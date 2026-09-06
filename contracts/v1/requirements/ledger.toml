@@ -1,0 +1,2631 @@
+# Claim-level requirement ledger (SPEC.md section 9).
+#
+# One entry per frozen normative Solidity claim. Every entry carries at least one exact
+# planned Foundry selector: the selector namespace is a stable contract fixed now, so a
+# later ticket implements the claim its predecessor named instead of inventing one.
+#
+# Activation is two-dimensional, and a claim is active only when BOTH switches are on:
+#
+#   activated_tickets   the owning ticket's work has landed;
+#   activated_gates     the gate that class of evidence must run under is authorized.
+#
+# An activated ticket may therefore still hold claims pending, but only when their
+# designated gate is not activated. That was the earlier offline C5 state; the C5 evidence
+# activation candidate turned on both C5 and the separately authorized fork gate, and this
+# regent-alv1.7 successor adds C6. Once a claim's owner and its gate are both activated, the
+# claim MUST be active. Activation is not execution: this candidate changed four production
+# contracts, so the fork gate has to run again against its bytecode under the founder's
+# separate read-only authority before the fork claims carry evidence for it.
+#
+# status = "active"   the claim's selectors must exist, must execute exactly once under the
+#                     designated gate, and must pass; a gate-dependency claim additionally
+#                     requires the gate's own verified receipt for its ID.
+# status = "pending"  the claim's selectors are reserved names only. They need not exist,
+#                     they may not be executed against this ID, and nothing can mark the
+#                     claim complete. A pending selector is never evidence.
+#
+# bin/check-requirements.py enforces every rule above, plus global selector uniqueness and
+# the requirement-ID prefix of each selector, and reconciles the executed test multiset
+# against Foundry's own compiled listing.
+
+[ledger]
+version = 1
+authority = "SPEC.md"
+activated_tickets = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C6.1", "regent-839.7", "regent-alv1.13"]
+
+# `fork` is activated only with the separately discovered, independently reviewed, and
+# committed Base observation record. The compare-only gate must execute every mapped fork
+# selector exactly once, against the production bytecode of the candidate being closed. Every
+# fork claim is proved at the committed pinned header; a named subset — DEP-040, DEP-041,
+# DEP-042, DEP-043, DEP-047, DEP-050, DEP-051, DEP-052 and GAS-006 — is proved again at the
+# later head, and each claim's selector list below is the enumeration of where it runs.
+#
+# `deployment` is activated by regent-839.7, the candidate that carries that gate's own
+# evidence. Its claims are proved by `bin/deployment-gate.sh --offline`, which needs no
+# provider: the five creation transactions reach no external contract, so the whole ceremony
+# is decidable offline and the chief's separately authorized Base rehearsal re-runs the same
+# selectors against a read-only fork rather than proving different ones.
+activated_gates = ["hermetic", "invariant", "fork", "deployment"]
+groups = [
+    "DEP",
+    "FAC",
+    "TOK",
+    "STR",
+    "ESC",
+    "HOK",
+    "SPL",
+    "RCV",
+    "MIG",
+    "FAIL",
+    "INV",
+    "GAS",
+    "ABI",
+]
+
+# ---------------------------------------------------------------------------
+# DEP — compiler and full recursive gitlink pins; chain ID; every external
+#       address, exact runtime code hash, proxy status, relevant getter, zero
+#       CCA controller, and clone implementation and runtime hashes
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "DEP-001"
+statement = "The CCA v2.1 dependency is materialized at the founder-frozen commit 7d7602d257733315434570f2a0c2f94f1c7b207a that SPEC.md section 3 records."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_001_CcaPinEqualsFrozenFounderCommit"]
+
+[[requirement]]
+id = "DEP-002"
+statement = "The Liquidity Launcher dependency is materialized at the founder-frozen commit 3a3103543f50a13a0ae52a253bb98a925d72146f that SPEC.md section 3 records."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_002_LiquidityLauncherPinEqualsFrozenFounderCommit"]
+
+[[requirement]]
+id = "DEP-003"
+statement = "The UERC20 factory dependency is materialized at the founder-frozen commit 09ae130f7a10f7c1b96e0dc7d9724d567080c4ef that SPEC.md section 3 records."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_003_Uerc20FactoryPinEqualsFrozenFounderCommit"]
+
+[[requirement]]
+id = "DEP-004"
+statement = "The launcher gitlink recorded inside the pinned CCA v2.1 commit's own tree equals the founder-frozen Liquidity Launcher pin, so the two frozen upstreams agree."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_004_CcaRecordedLauncherGitlinkEqualsFounderLauncherPin"]
+
+[[requirement]]
+id = "DEP-005"
+statement = "The complete recursive gitlink closure is materialized offline from real Git metadata: every root and nested submodule is present, clean, and at exactly the commit its own pinned parent records, and the set of closure paths is the frozen set."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_005_RecursiveClosureShapeIsFrozen"]
+
+[[requirement]]
+id = "DEP-006"
+statement = "This repository's own forge-std identity equals the forge-std gitlink recorded by the pinned Liquidity Launcher tree."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_006_ForgeStdMirrorsLauncherRecordedGitlink"]
+
+[[requirement]]
+id = "DEP-007"
+statement = "The founder-selected UERC20 factory pin and the Liquidity Launcher's nested UERC20 dependency are distinct commits and remain separately bound."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_007_FounderUerc20FactoryIsDistinctFromLauncherUerc20"]
+
+[[requirement]]
+id = "DEP-008"
+statement = ".gitmodules declares exactly the frozen root submodule set, so no undeclared root dependency can enter the build."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_008_RootSubmoduleSetIsFrozen"]
+
+[[requirement]]
+id = "DEP-009"
+statement = "The compiled artifacts record Solidity 0.8.26+commit.8a97fa7a, optimizer enabled with 200 runs, via-IR, the cancun EVM version, and disabled bytecode metadata."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_009_CompiledBuildIdentityIsFrozen"]
+
+[[requirement]]
+id = "DEP-010"
+statement = "The Foundry, Slither, and ledger-check interpreter identities executing the required gate equal the repository's frozen toolchain identity."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_010_ToolchainIdentityIsFrozen"]
+
+[[requirement]]
+id = "DEP-011"
+statement = "SPEC.md hashes to the frozen C0 authority digest."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_011_SpecDigestIsFrozen"]
+
+[[requirement]]
+id = "DEP-012"
+statement = "The chain manifest, the frozen-identity fixture, and the compiled binding source each bind every SPEC.md binding under that binding's own SPEC.md name, with no additional, missing, renamed, reordered, or duplicated binding."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_012_BindingSetIsExactlyTheFrozenSet"]
+
+[[requirement]]
+id = "DEP-013"
+statement = "The admitted CCA admission function is defined in the pinned CCA v2.1 implementation source at the recorded path with exactly the signature protocolFeeController(), view state mutability, and the recorded return type, as a body-bearing definition rather than an interface declaration."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_013_CcaAdmissionProvenanceIsFrozen"]
+
+[[requirement]]
+id = "DEP-014"
+statement = "The required gate executes with Foundry offline and FFI disabled, as reported by the effective configuration rather than by the committed file alone."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_014_GatePostureIsOfflineWithFfiDisabled"]
+
+[[requirement]]
+id = "DEP-015"
+statement = "The effective fuzz and invariant seed, run, depth, rejection, revert, and shrink settings equal the committed frozen values, so no environment override can change the required gate's test portfolio."
+owner = "C0"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_015_DeterministicTestPortfolioIsFrozen"]
+
+# C5 adds one gate-dependency claim of its own. The freezer is the only writer of the frozen
+# ABI, surface, size and manifest documents, and the only producer of this claim's receipt
+# line. Deleting `bin/freeze-artifacts.py check` from `bin/gate.sh` therefore does not
+# quietly stop checking the freeze — it leaves DEP-016 without its verified receipt and
+# fails the ledger reconciliation.
+#
+# regent-alv1.6.1 correction. The C5 statement asserted that every src/** byte equals the C4
+# capture. That was true while C5's only production edit was a comment, and it is obsolete the
+# moment a successor corrects production behaviour. Relaxing it silently would have been worse
+# than replacing it, so the universal claim becomes an enumerated one: the historical C4 capture
+# stays immutable and byte-identical, exactly the contracts the frozen final-source-delta record
+# names may differ, each of them must really differ, and every other contract must still match.
+[[requirement]]
+id = "DEP-016"
+statement = "The required gate regenerates every frozen ABI, surface, size and manifest document from the compiled artifacts in check mode and fails on any byte of drift; the historical C4 runtime capture stays byte-identical to the blob its capture commit committed directly on integrated C4; exactly the src/** contracts the frozen final-source-delta record names may differ from that capture and each of them must actually differ; and every other src/** contract's runtime and creation byte strings still equal it exactly. The gate proves which production bytes moved, never why they moved."
+owner = "C5"
+contract = "repository"
+evidence_class = "gate-dependency"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_016_FrozenManifestRecordsTheAdmittedIdentitiesAndNoDeployment"]
+
+[[requirement]]
+id = "DEP-020"
+statement = "The compiled REGENT binding equals the frozen address 0x6f89bcA4eA5931EdFCB09786267b251DeE752b07."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_020_RegentBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-021"
+statement = "The compiled USDC binding equals the frozen address 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_021_UsdcBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-022"
+statement = "The compiled CCA factory binding equals the frozen address 0x000000001F26a0044BaA66024e7b6599c61963F8."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_022_CcaFactoryBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-023"
+statement = "The compiled PoolManager binding equals the frozen address 0x498581fF718922c3f8e6A244956aF099B2652b2b."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_023_PoolManagerBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-024"
+statement = "The compiled PositionManager binding equals the frozen address 0x7C5f5A4bBd8fD63184577525326123B519429bDc."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_024_PositionManagerBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-025"
+statement = "The compiled Live staking binding equals the frozen address 0xb027Dc261636E30Cbc0fE25b2F8e1ed273354AB5."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_025_LiveStakingBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-026"
+statement = "The compiled Governance and Regent Safe binding equals the frozen address 0x9fa152B0EAdbFe9A7c5C0a8e1D11784f22669a3e."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_026_GovernanceAndRegentSafeBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-027"
+statement = "The compiled Dead address binding equals the frozen address 0x000000000000000000000000000000000000dEaD."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_027_DeadAddressBindingEqualsFrozenAddress"]
+
+[[requirement]]
+id = "DEP-028"
+statement = "The compiled CCA runtime code hash constant equals the frozen value 0xa1d2a90564f4f63580b25de42efaff92505c254b00fc666f65ab38126cce5cfa."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_028_CcaFactoryRuntimeCodeHashEqualsFrozenValue"]
+
+[[requirement]]
+id = "DEP-029"
+statement = "The compiled binding set is designated for Base mainnet, chain id 8453. Whether each address is actually deployed on that chain is deployed-runtime truth and stays fork evidence."
+owner = "C0"
+contract = "BaseBindings"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_DEP_029_CompiledBindingSetIsDesignatedForBaseMainnet"]
+
+[[requirement]]
+id = "DEP-040"
+statement = "On Base, the bound CCA factory's deployed runtime code hash equals the frozen value, and any mismatch stops admission."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_040_ForkPinnedCcaFactoryRuntimeCodeHashMatchesFrozenValue",
+    "test_DEP_040_ForkLatestCcaFactoryRuntimeCodeHashMatchesFrozenValue",
+]
+
+[[requirement]]
+id = "DEP-041"
+statement = "On Base, the bound CCA factory's protocolFeeController() returns address(0), and any mismatch stops admission."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_041_ForkPinnedCcaFactoryProtocolFeeControllerIsZero",
+    "test_DEP_041_ForkLatestCcaFactoryProtocolFeeControllerIsZero",
+]
+
+[[requirement]]
+id = "DEP-042"
+statement = "On Base, every frozen contract binding carries nonempty deployed runtime code and the dead address carries none."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_042_ForkPinnedEveryBindingHasTheExpectedRuntimeCodePresence",
+    "test_DEP_042_ForkLatestEveryBindingHasTheExpectedRuntimeCodePresence",
+]
+
+# regent-alv1.6.1 correction. "Proxy status" was open enough to be read as universal non-proxy
+# detection. It is not: the gate recognizes four patterns and says so, and the Safe singleton
+# pattern is admitted for exactly one address because slot 0 is ordinary storage.
+[[requirement]]
+id = "DEP-043"
+statement = "On Base, each frozen binding is classified live against exactly the supported proxy patterns — the EIP-1967, EIP-1822, and ZeppelinOS implementation slots for every binding, plus a Safe singleton detector applied only to the frozen Regent Safe and only when its slot-0 address, its masterCopy() return, its delegating-stub runtime shape, and a code-bearing implementation all agree — and the family, implementation address, implementation runtime code hash, and implementation runtime length each equal the reviewed record. A binding matching none of those patterns is reported as no_supported_proxy_pattern, which is a statement about what was measured and never a claim that the address is not a proxy. Runtime code hashes stay mandatory for every binding regardless of family, and any mismatch stops the gate."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_043_ForkPinnedEveryBindingProxyStatusMatchesTheManifest",
+    "test_DEP_043_ForkLatestEveryBindingProxyStatusMatchesTheManifest",
+]
+
+# regent-4wx narrowing. Proved at the committed pinned header only. The fresh-head subset re-reads
+# the deployed code identity of both tokens (DEP-042, DEP-043, DEP-051), which is what would have to
+# move before their transfer, allowance and getter semantics could.
+[[requirement]]
+id = "DEP-044"
+statement = "On Base at the committed pinned header, the REGENT and USDC bindings answer decimals, symbol, balanceOf, allowance, and transfer with the semantics the accounting paths rely on."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_DEP_044_ForkPinnedRegentAndUsdcGettersMatchAssumedSemantics"]
+
+# regent-4wx narrowing. Proved at the committed pinned header only, and this is the one narrowing
+# with an accepted cost: paused() is mutable deployed state, so the fresh-head subset does not
+# re-read it. docs/audit/fork-authority-and-state-inventory.md records that it must be read
+# immediately before any separately authorized deployment.
+[[requirement]]
+id = "DEP-045"
+statement = "On Base at the committed pinned header, the live staking binding answers depositUSDC and its admitted getters as the splitter assumes, including the owner-driven paused failure path; because paused() is mutable deployed state and is not re-read at the later head, it must be read again immediately before any separately authorized deployment."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_DEP_045_ForkPinnedLiveStakingDepositUsdcMatchesAssumedSemantics"]
+
+# regent-alv1.7 correction, narrowed to the pinned header by regent-4wx: this claim drives two real
+# launches, two real bids and a real migration against the shared Base singletons, and the
+# fresh-head subset re-reads the deployed code identity of both managers instead of repeating it.
+# The semantics the migration path relies on changed with C6-I8: the
+# strategy no longer settles the shared PositionManager's whole balance, so the deployed-contract
+# claim is now preservation rather than disposition. MIG-022 owns the hermetic half.
+[[requirement]]
+id = "DEP-046"
+statement = "On Base at the committed pinned header, the PoolManager and PositionManager bindings answer the getters and present the semantics the migration path relies on, including that a real graduation against the deployed PositionManager settles only the exact amounts this launch funds and preserves every other REGENT, SUBJECT and cross-launch balance held there to the unit."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_DEP_046_ForkPinnedPoolAndPositionManagerGettersMatchAssumedSemantics"]
+
+[[requirement]]
+id = "DEP-047"
+statement = "On Base, block.chainid is 8453 at the gate's fork."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_047_ForkPinnedChainIdIsBaseMainnet",
+    "test_DEP_047_ForkLatestChainIdIsBaseMainnet",
+]
+
+# regent-4wx narrowing. Proved at the committed pinned header only; DEP-040 and DEP-051 re-read the
+# CCA factory's and Permit2's deployed runtime code identity at the later head.
+[[requirement]]
+id = "DEP-048"
+statement = "On Base at the committed pinned header, the real CCA auction and the real Permit2 deployment behave as the bidding, exit, claim, and refund paths assume."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_DEP_048_ForkPinnedCcaAndPermit2BehaveAsAssumed"]
+
+# regent-4wx narrowing. Proved at the committed pinned header only.
+[[requirement]]
+id = "DEP-049"
+statement = "On Base at the committed pinned header, both terminal paths \u2014 graduation and failure retirement \u2014 execute end to end against the real external contracts."
+owner = "C5"
+contract = "system"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_DEP_049_ForkPinnedBothTerminalPathsExecuteEndToEnd"]
+
+# C5 narrowing, narrowed again by regent-4wx. Verdict agreement is between the header recorded for
+# this candidate and a later head captured for the same candidate, and it now covers the exact
+# cross-header subset rather than every fork claim: the claims that still run at both headers are
+# DEP-040, DEP-041, DEP-042, DEP-043, DEP-047, DEP-051, DEP-052, GAS-006 and DEP-050's own
+# per-binding verdicts. bin/fork-gate.sh holds the later key set to an equality against exactly
+# that, so a later run that quietly shrank fails instead of reconciling a smaller intersection.
+[[requirement]]
+id = "DEP-050"
+statement = "The authorized fork gate reaches the same normalized verdict at the pinned block header recorded for this candidate and at the later Base head captured for the same candidate, for exactly the cross-header claim subset: DEP-040, DEP-041, DEP-042, DEP-043, DEP-047, DEP-051, DEP-052, GAS-006, and every per-binding verdict this claim's own selectors emit. The gate compares the later verdict key set to that subset by equality — a missing key and an extra key each fail — and requires every shared key's decision to be identical."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_050_ForkPinnedNormalizedVerdictsAreRecorded",
+    "test_DEP_050_ForkLatestNormalizedVerdictsMatchThePinnedHeader",
+]
+
+# regent-4wx correction. The earlier statement said this compared against "the final chain
+# manifest". It does not and cannot: every binding row in contracts/autolaunch-release-manifest.json
+# carries a null runtime_code_hash and status "fork_pending", so comparing against it would compare
+# against nothing. The authority this claim actually reads is the separately reviewed and committed
+# fork observation record, and the statement now names it.
+[[requirement]]
+id = "DEP-051"
+statement = "On Base, at the committed pinned header and again at the later head, every external binding's exact deployed runtime code hash equals the runtime code hash reports/frozen/fork-observations.json records for that binding, and the deployed CCA factory additionally equals the frozen admission hash compiled into BaseBindings."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_051_ForkPinnedEveryBindingRuntimeCodeHashMatchesTheManifest",
+    "test_DEP_051_ForkLatestEveryBindingRuntimeCodeHashMatchesTheManifest",
+]
+
+# regent-alv1.6.1 addition. Every other fork claim reads chain state at a header; this one binds the
+# header. Fork selection compares the whole recorded header against live state before the calling
+# claim executes, so no claim can prove anything about a block it has not identified, and the two
+# committed records are proved to stand in the fixed relationship discovery constructed.
+[[requirement]]
+id = "DEP-052"
+statement = "Before any fork claim executes, the selected fork's block number, parent block number, parent block hash, timestamp, base fee, and chain id are each compared against the committed observation record for that header; and the two committed headers are exactly the fixed pinned-to-later distance apart, each record's parent number is its own predecessor, and the later header's timestamp is strictly greater than the pinned header's."
+owner = "C5"
+contract = "BaseBindings"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_DEP_052_ForkPinnedHeaderIsFullyBoundToTheCommittedRecord",
+    "test_DEP_052_ForkLatestHeaderIsFullyBoundToTheCommittedRecord",
+]
+
+# regent-alv1.6.1 addition, narrowed and extended by regent-4wx. The founder-authorized
+# exact-production lifecycle suite: the whole Autolaunch path, deployed from the exact final
+# artifacts and driven through production-reachable callers against the real frozen Base bindings.
+# One lifecycle portfolio runs, at the committed pinned header; the fresh-head subset does not
+# repeat it. The existing focused fork claims and the complete-transaction gas claims stay separate
+# named proofs; this one is the end-to-end path they each cut one slice out of. The C9 supply-
+# coverage division and the C10 exact-supply binding, explicit recognition amounts and delayed value
+# exits are now proved here on the real path rather than assumed from the hermetic gate.
+[[requirement]]
+id = "DEP-053"
+statement = "On Base at the committed pinned header, one suite deploys the exact final production UERC20 factory, C1 implementations, factory, strategy, and mined hook, reconciles their creation and runtime code identities against the frozen build, and then — through production-reachable callers only, against the real CCA, Permit2, REGENT, USDC, live staking, PoolManager, and PositionManager bindings — drives exact wallet fee approval and launch, five-argument bidding, a failed auction with full bidder refund and exactly 100 billion SUBJECT retired to the dead address, a graduated auction migrating at the CCA final price with bidder exit and SUBJECT claim, SUBJECT stake, canonical receiver provenance, atomic canonical receiver payments in USDC, REGENT, and SUBJECT with their exact nonzero references, splitter skims, and both aggregate USDC paths: a bare transfer to the canonical receiver followed by sweep(address), and a bare transfer to its splitter followed by recognizeSurplusRevenue(address). Each aggregate path succeeds through the live staking binding, conserves skim, staker liability and custody, and treasury remainder, clears allowances, and carries bytes32(0) through its contract events and observable live-staking calldata. The bound splitter's SUBJECT reports exactly the 100 billion supply its initialization requires. A same-block unstake, claim and claimAll are each refused with the exact SameBlockStakeExit(account, stakeBlock) while principal, entitlement, splitter inventory and protected inventory all stay put, and exactly one block later a claim, a claimAll and a complete unstake return the exact entitlements and exactly the principal. Two real Uniswap v4 exact-input swaps charge both realized fee assets: REGENT in charges SUBJECT, then that SUBJECT output funds the reverse swap and charges REGENT. For each fee asset the suite proves the exact Safe lane, the exact splitter recognition and downstream skim/coverage routing, zero attributable hook balance, and zero splitter allowance. For every recognition it reads RevenueRecognized from the run's logs, holds gross, skim, net, stakerShare and treasuryShare to independently derived arithmetic and to gross == skim + stakerShare + treasuryShare, and asserts the reported stakerShare as both the staker liability delta and splitter-held delta and treasuryShare as the launch treasury delta in that transaction. It asserts exact final balances and allowances, both lifecycles, dead-address ownership of the LP NFT, actual position consumption and both residues, and no unexplained production-contract balance. Test-only funding and routing is itemized and manufactures no protocol authority, code, custody, or otherwise unreachable state."
+owner = "C5"
+contract = "system"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_DEP_053_ForkPinnedCompleteProductionLifecycleExecutesEndToEnd"]
+
+# Repository-owned code, so this stays hermetic: the escrow, splitter, and receiver
+# implementations and their clones are deployed by this system's own tests, and their code
+# identity is a compile-time and local-deployment fact rather than external chain truth.
+[[requirement]]
+id = "DEP-060"
+statement = "The pinned UERC20 factory and the escrow, splitter, and receiver clone implementations present exactly the runtime code hashes the Autolaunch factory admits at construction, those admitted hashes equal the compiled frozen artifacts' own runtime hashes, any other code at any of those four addresses is rejected before anything is deployed, and every clone this graph creates presents the exact Solady 44-byte clone runtime derived from its implementation."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_DEP_060_CloneImplementationAndCloneRuntimeHashesMatchTheFrozenArtifacts",
+    "test_DEP_060_Uerc20FactoryRuntimeIdentityIsTheAdmittedOne",
+    "test_DEP_060_ConstructorRejectsAnyUnexpectedRuntimeCodeHash",
+]
+
+# The deployment ceremony itself, owned entirely by regent-839.7 and closed only by
+# `bin/deployment-gate.sh` under the `deployment` gate. These claims are about the five
+# creation transactions a founder-selected deployer sends and about nothing else: they add no
+# production behaviour, and every one of them is proved by running the real
+# `script/DeployAutolaunchV1.s.sol` from `test-deployment/`. They are deliberately not fork
+# claims — the ceremony reaches no external contract at all, so a provider would prove nothing
+# about it — and deliberately not hermetic claims, because their selectors live outside the
+# offline test root and the required gate must never execute or close them.
+
+[[requirement]]
+id = "DEP-070"
+statement = "The ceremony is exactly five direct, zero-value creation transactions from the founder-selected deployer, in the order UERC20Factory, ConditionalVestingEscrowV1, SubjectSplitterV1, PaymentReceiverV1, RegentsAutolaunchFactoryV1, landing on that deployer's own CREATE addresses at the pinned starting nonce and the four offsets after it, advancing the deployer's nonce by exactly five and leaving no created contract holding ETH."
+owner = "regent-839.7"
+contract = "deployment-ceremony"
+evidence_class = "deployment-ceremony"
+gate = "deployment"
+status = "active"
+selectors = [
+    "test_DEP_070_FiveTopLevelCreationsLandOnThePinnedNonceSequence",
+    "testFuzz_DEP_070_TopLevelDerivationIsTheDeployerCreateSequence",
+]
+
+[[requirement]]
+id = "DEP-071"
+statement = "The Autolaunch factory's constructor alone creates the two internal contracts: RegentLBPStrategy at the factory's first internal CREATE, factory nonce 1, and RegentFeeHook by CREATE2 over the packet's pre-mined salt and the frozen build's exact hook initcode, at an address carrying exactly the three permission bits the hook declares; the factory makes no third internal creation."
+owner = "regent-839.7"
+contract = "deployment-ceremony"
+evidence_class = "deployment-ceremony"
+gate = "deployment"
+status = "active"
+selectors = ["test_DEP_071_FactoryAloneCreatesTheStrategyAndTheMinedHook"]
+
+[[requirement]]
+id = "DEP-072"
+statement = "Every constructor binding and runtime readback across the seven contracts the ceremony produces is exact: the factory's token factory, strategy and hook, its initial launch fee, first launch id and paused state — the fifth receipt leaves launches closed; the strategy's factory, three clone implementations and bound hook; the hook's PoolManager and strategy; and the deployed runtime code hash of each of the four admitted addresses equals the hash the factory constructor admitted."
+owner = "regent-839.7"
+contract = "deployment-ceremony"
+evidence_class = "deployment-ceremony"
+gate = "deployment"
+status = "active"
+selectors = ["test_DEP_072_EveryConstructorBindingAndReadbackIsExact"]
+
+[[requirement]]
+id = "DEP-073"
+statement = "After the five creations the disposable deployer holds no protocol authority anywhere in the graph: every governance-only and factory-only entry point refuses it, the frozen Governance/Regent Safe is the sole launch-fee and pause authority, and no contract the ceremony created holds ETH. The created graph is still paused, and impersonating that exact Safe address and calling the real unpauseLaunches() opens it — which proves only that the graph admits that one address as its activation authority, never that the live Safe's signers executed anything and never that any activation is authorized."
+owner = "regent-839.7"
+contract = "deployment-ceremony"
+evidence_class = "deployment-ceremony"
+gate = "deployment"
+status = "active"
+selectors = ["test_DEP_073_TheDeployerRetainsNoProtocolAuthority"]
+
+[[requirement]]
+id = "DEP-074"
+statement = "Every contract the ceremony creates, the two internal ones included, deploys runtime within the EIP-170 limit and is created from initcode within the EIP-3860 limit, measured from the ceremony's own execution against the exact constructor arguments it uses. The in-EVM gas each of the five creations consumes is measured and held under 14,000,000 as a guardrail only: it excludes the intrinsic cost, the initcode calldata cost and EIP-3860's per-word charge a real creation transaction carries, so it is a floor and never a complete-transaction gas result. No complete deployment-transaction gas figure is claimed by this or any other requirement, and the full per-transaction estimates stay pending the exact selected deployer and salt and an authorized rehearsal."
+owner = "regent-839.7"
+contract = "deployment-ceremony"
+evidence_class = "deployment-ceremony"
+gate = "deployment"
+status = "active"
+selectors = ["test_DEP_074_EveryCreationFitsTheDeployabilityLimits"]
+
+[[requirement]]
+id = "DEP-075"
+statement = "The ceremony aborts during simulation, before it creates anything and therefore before any transaction sequence exists for a broadcast to send, on an unselected deployer, a hook salt whose derived address does not carry the three permission bits, a chain that is not Base mainnet, or a deployer nonce that is not the pinned starting nonce; and because a completed ceremony leaves the deployer past that nonce, the same packet is refused rather than resumed or replayed."
+owner = "regent-839.7"
+contract = "deployment-ceremony"
+evidence_class = "deployment-ceremony"
+gate = "deployment"
+status = "active"
+selectors = ["test_DEP_075_AnyPinnedValueMismatchAbortsBeforeTheFirstCreation"]
+
+# ---------------------------------------------------------------------------
+# FAC — governance-only fee and pause; pause scope; fee-update and
+#       fee-collection events; exact positive and zero fee allowances plus
+#       cleanup; stale-fee and complete-launch rollback; metadata bounds;
+#       sequential IDs; duplicate names; no user salts; launcher provenance;
+#       fixed start; reachable raise; and complete launch
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "FAC-001"
+statement = "Launch IDs are sequential."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_001_LaunchUsesSequentialIdentity"]
+
+# C5 correction. The launcher does influence the created SUBJECT's CREATE2 address, because
+# the pinned UERC20 factory hashes name and symbol into its own salt. That is upstream
+# identity derivation, not an Autolaunch salt: it grants no authority, no address selection
+# beyond the fields the token already carries, and no second launch for one SUBJECT.
+[[requirement]]
+id = "FAC-002"
+statement = "Internal salts derive only from the launch ID: the only launch-specific entropy Autolaunch supplies is bytes32(launchId), used as the UERC20 graffiti and as the CCA caller salt, around which each pinned upstream hashes its own documented identity fields — so name and symbol do move the pinned UERC20 CREATE2 address, while Autolaunch itself exposes no public or creator-selected salt and that derivation confers no authority."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_002_SaltDerivesOnlyFromLaunchId"]
+
+[[requirement]]
+id = "FAC-003"
+statement = "Duplicate names and symbols are allowed."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_003_DuplicateNamesAndSymbolsAreAllowed"]
+
+[[requirement]]
+id = "FAC-004"
+statement = "Supply is exactly 100 billion 18-decimal SUBJECT allocated 10% auction, 5% LP reserve, and 85% vesting."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_004_SupplySplitsExactlyTenFiveEightyFive"]
+
+[[requirement]]
+id = "FAC-005"
+statement = "The initial launch fee is exactly 1,000,000 REGENT and goes to the Regent Safe."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_005_InitialLaunchFeeIsOneMillionRegentToTheSafe"]
+
+[[requirement]]
+id = "FAC-006"
+statement = "Governance may change the launch fee, including to zero, and no other actor may."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_006_OnlyGovernanceChangesTheLaunchFee"]
+
+[[requirement]]
+id = "FAC-007"
+statement = "Every freshly constructed factory begins paused, so construction alone admits no launch: launchesPaused() is true, a launch reverts with LaunchesArePaused before any fee movement, launch-ID allocation, deployment or event, pauseLaunches() reverts with LaunchesAlreadyPaused, and the constructor emits no pause or unpause event. Governance may then pause and unpause only new launches, and no other actor holds that authority."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_FAC_007_AFreshFactoryIsBornPausedUntilGovernanceOpensIt",
+    "test_FAC_007_OnlyGovernancePausesNewLaunches",
+]
+
+[[requirement]]
+id = "FAC-008"
+statement = "The factory allowance must equal the expected positive fee exactly."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_008_AllowanceMustEqualTheExpectedPositiveFee"]
+
+[[requirement]]
+id = "FAC-009"
+statement = "A zero launch fee requires a zero factory allowance."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_009_ZeroFeeRequiresZeroAllowance"]
+
+[[requirement]]
+id = "FAC-010"
+statement = "A stale expected launch fee reverts everything."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_010_StaleExpectedFeeRevertsTheWholeLaunch"]
+
+[[requirement]]
+id = "FAC-011"
+statement = "The auction start is always block.number plus 1,800."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_011_AuctionStartIsAlwaysBlockNumberPlus1800"]
+
+[[requirement]]
+id = "FAC-012"
+statement = "There is no user-supplied start, floor, hook, pool setting, Safe, ERC-8004 identity, or salt."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_012_NoUserSuppliedStartFloorHookPoolSafeIdentityOrSalt"]
+
+[[requirement]]
+id = "FAC-013"
+statement = "Metadata is nonempty and byte-bounded: name 64, symbol 16, description 512, website 256, image 256."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_013_MetadataIsNonemptyAndByteBounded"]
+
+[[requirement]]
+id = "FAC-014"
+statement = "Maximum-length, one-byte-over, and malformed UTF-8 metadata inputs are handled at their exact byte boundary."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_014_MetadataBoundaryInputsBehaveExactly"]
+
+# C5 correction, corrected again by regent-alv1.7 and by regent-alv1.7.1. The launcher chooses the
+# treasury, so a hostile or broken treasury can strand or break its own launch's value; that damage
+# stays confined to that launch. The honest limit of that sentence: lifecycle state and the isolated
+# 5% reserve are isolated, but value the launcher deliberately points at another launch's artifact
+# is not. The proved case is an already-deployed splitter, which is what admission really admits; a
+# collision with a *future* clone address is STR-019's stall, and it is recoverable rather than
+# permanent. No denylist is added for either.
+[[requirement]]
+id = "FAC-015"
+statement = "The treasury is immutable and launcher-chosen. A treasury that can never move what it receives strands only its own launch's payouts, while a second launch sharing the same factory, strategy and hook graduates, registers its own pool, and gets its own splitter, receiver and treasury payouts untouched. Lifecycle state and each launch's isolated 5% reserve are always isolated; explicit value routed to a launcher-selected cross-launch treasury is not, and a launch whose treasury is another launch's already-deployed splitter or receiver delivers its own payouts into that other launch's ordinary accounting."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_FAC_015_TreasuryIsImmutable",
+    "test_FAC_015_CrossLaunchTreasuryIsNotValueIsolated",
+]
+
+# regent-alv1.7 retirement. FAC-016 claimed the recovery admin was immutable and admitted as a
+# deployed contract at launch. C6 deletes the recovery admin outright, so the claim has no
+# subject left; it is retired here rather than repointed at replacement behaviour, and its
+# selector test_FAC_016_RecoveryAdminIsAnImmutableDeployedContract is deleted with it. The ID is
+# never reused. Launch-time admission still exists, but it admits the treasury, not an
+# administrator, and it is STR-019 and FAC-028.
+
+[[requirement]]
+id = "FAC-017"
+statement = "Launcher provenance gives no authority."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_017_LauncherProvenanceGivesNoAuthority"]
+
+[[requirement]]
+id = "FAC-018"
+statement = "A later failed auction does not refund the launch fee."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_018_FailedAuctionDoesNotRefundTheLaunchFee"]
+
+[[requirement]]
+id = "FAC-019"
+statement = "A factory pause never blocks existing auctions, finalization, refunds, staking, claims, swaps, payments, vesting, or recovery."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_019_PauseNeverBlocksExistingLifecycleOperations"]
+
+[[requirement]]
+id = "FAC-020"
+statement = "A complete launch produces the SUBJECT token, the CCA auction, and pending escrow in one transaction."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_020_CompleteLaunchProducesTokenAuctionAndEscrow"]
+
+[[requirement]]
+id = "FAC-021"
+statement = "A failure at any launch stage rolls the whole launch back with no partial state."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_021_AnyLaunchStageFailureRollsBackCompletely"]
+
+[[requirement]]
+id = "FAC-022"
+statement = "Simultaneous launches in the same block share the one shared strategy and the one shared hook while remaining independent, isolated, and correctly identified."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_022_SimultaneousLaunchesShareOneStrategyAndHookAndStayIsolated"]
+
+[[requirement]]
+id = "FAC-023"
+# C5 correction. The C4 statement admitted the interval without saying what a launch at
+# either end actually settles on, which let the maximum *bid* price be read as a clearing
+# price. It is not: a one-wei raise is met by the first admitted bid and clears at the fixed
+# floor, and the recorded LP consumption at that clearing price is the real evidence.
+statement = "The required raise is nonzero and mathematically reachable for every admitted launch: one wei is admitted and, when met, graduates at the fixed floor clearing price rather than at any bid maximum, the exact MAX_REACHABLE_RAISE boundary is admitted, and the one-wei extreme asserts the exact LP amounts the position consumed."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_023_RequiredRaiseIsNonzeroAndReachable"]
+
+[[requirement]]
+id = "FAC-024"
+statement = "Every canonical or custom payment receiver created by the admitted graph maps non-enumerably to exactly its factory launch, while unknown addresses, external lookalike clones, pending or failed launches, and reverted creations map to zero. createPaymentReceiver remains callable by anyone only for a graduated launch and registers only after successful initialization. Canonical registration is callable only by the immutable strategy, requires its complete graduated distribution with nonzero launch ID and receiver and exact factory launch auction, SUBJECT, escrow and treasury identity, and the mapping never makes a receiver canonical."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_FAC_024_CreatePaymentReceiverIsPermissionlessAndCustomOnly",
+    "test_FAC_024_CanonicalRegistrationRejectsUnauthorizedAndMismatchedState",
+]
+
+[[requirement]]
+id = "FAC-025"
+statement = "A governance launch-fee change emits the fee-update event carrying the exact previous and new fee."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_025_FeeUpdateEmitsTheExactPreviousAndNewFee"]
+
+[[requirement]]
+id = "FAC-026"
+statement = "A successful launch that collects a positive fee emits the fee-collection event carrying the exact payer, amount, and Regent Safe destination."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_026_SuccessfulFeeCollectionEmitsTheExactCollectionEvent"]
+
+# regent-alv1.7 addition. The launch-time treasury refusal lands after the fee has moved, after
+# the SUBJECT exists and after the escrow has been cloned and funded, so it is the widest rollback
+# the launch path has. STR-019 owns the refusal set; this owns its atomicity at the factory.
+[[requirement]]
+id = "FAC-028"
+statement = "Each of the six treasuries the strategy refuses at launch rolls the whole attempted launch back together — the fee movement, the created SUBJECT, the cloned and funded escrow, the auction, the launch ID, both records and every event — and disturbs no existing launch's lifecycle, escrow custody or isolated 5% reserve."
+owner = "C6.1"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_028_RefusedTreasuryRollsTheWholeLaunchBack"]
+
+[[requirement]]
+id = "FAC-027"
+statement = "A positive-fee launch consumes the whole expected allowance and leaves the factory with zero residual REGENT allowance from the payer."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAC_027_PositiveFeeLaunchLeavesNoResidualAllowance"]
+
+# ---------------------------------------------------------------------------
+# TOK — exactly 100B supply; 18 decimals; Autolaunch factory creator; immutable
+#       metadata; and no public mint, owner, tax, blacklist, upgrade, or
+#       administrative burn
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "TOK-001"
+statement = "SUBJECT total supply is exactly 100 billion units."
+owner = "C4"
+contract = "SubjectToken"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_TOK_001_TotalSupplyIsExactlyOneHundredBillion"]
+
+[[requirement]]
+id = "TOK-002"
+statement = "SUBJECT has 18 decimals."
+owner = "C4"
+contract = "SubjectToken"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_TOK_002_DecimalsAreEighteen"]
+
+[[requirement]]
+id = "TOK-003"
+statement = "The Autolaunch factory is the only creator of an admitted SUBJECT: only a token this factory created and recorded in its launch mapping is an admitted SUBJECT, and every admitted SUBJECT records this factory as its creator. The pinned UERC20 factory is permissionless, so an unrelated caller may still create an unrelated UERC20, but it is never admitted or recorded as an Autolaunch SUBJECT."
+owner = "C4"
+contract = "SubjectToken"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_TOK_003_AutolaunchFactoryIsTheOnlyRecordedCreator"]
+
+[[requirement]]
+id = "TOK-004"
+statement = "SUBJECT name, symbol, description, website, and image equal the launch parameters that created it and are immutable for the life of the token."
+owner = "C4"
+contract = "SubjectToken"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_TOK_004_LaunchMetadataIsImmutableAndEqualsItsLaunchParameters"]
+
+[[requirement]]
+id = "TOK-005"
+statement = "SUBJECT exposes no public mint, owner, tax, blacklist, upgrade, or administrative burn power after creation."
+owner = "C4"
+contract = "SubjectToken"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_TOK_005_NoPublicMintOwnerTaxBlacklistUpgradeOrAdministrativeBurn"]
+
+# ---------------------------------------------------------------------------
+# STR — only the canonical factory initializes; unknown auctions are rejected;
+#       exact 10/5/85 transfer; per-auction reserve isolation; permissionless
+#       migration; exact CCA parameters; final-price conversion in both currency
+#       orderings; one-shot finalization; and no committed retry state
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "STR-001"
+statement = "The shared strategy receives one irreversible binding to the factory and the hook."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_001_FactoryAndHookBindingIsIrreversible",
+    "test_STR_001_BindHookRejectsCodelessOrMismatchedHooks",
+    "test_STR_001_FactoryBindsWhileStillConstructing",
+    "test_STR_001_ImmutableBindingsAreFixedAtConstruction",
+    "test_STR_001_FactoryConstructionBindsStrategyToFactoryAndHook",
+]
+
+[[requirement]]
+id = "STR-002"
+statement = "Only the bound factory initializes distributions."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_002_OnlyTheBoundFactoryInitializesDistributions",
+    "test_STR_002_InitializationIsImpossibleBeforeHookBinding",
+]
+
+[[requirement]]
+id = "STR-003"
+statement = "Anyone may call migrate(auction)."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_003_MigrateIsPermissionless"]
+
+[[requirement]]
+id = "STR-004"
+statement = "Technical migration failure is an ordinary EVM revert with no retry counter, retry mode, alternate pool, recovery migration, or committed technical-failure state. The named external-boundary matrix includes the factory receiver-provenance callback after receiver initialization, vesting activation and the complete terminal distribution write; failure there rolls back the mapping, distribution, vesting, clones and nonces, balances, pool and hook state, and every event."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_004_TechnicalFailureIsAnOrdinaryRevertWithNoRetryState",
+    "test_STR_004_RollbackIsCompleteAfterEveryExternalStage",
+    "test_STR_004_RollbackIsCompleteAtEveryNamedExternalBoundary",
+    "test_STR_004_ReentrantDependencyCannotEnterASecondMutation",
+    "test_STR_004_NoRetryRecoveryOrAlternatePoolSurfaceExists",
+    "test_STR_004_CheckpointExhaustionIsResolvedUpstreamNotByRetryState",
+]
+
+[[requirement]]
+id = "STR-005"
+statement = "The auction duration is fixed at 86,401 blocks."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_005_AuctionDurationIs86401Blocks"]
+
+[[requirement]]
+id = "STR-006"
+statement = "The claim delay is fixed at 64 blocks."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_006_ClaimDelayIs64Blocks"]
+
+[[requirement]]
+id = "STR-007"
+statement = "Migration eligibility is the auction end plus 128 blocks."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_007_MigrationEligibilityIsEndPlus128Blocks"]
+
+[[requirement]]
+id = "STR-008"
+statement = "The auction schedule is the frozen 104-byte, 13-step schedule."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_008_ScheduleIsTheFrozen104ByteThirteenStepSchedule"]
+
+[[requirement]]
+id = "STR-009"
+statement = "The floor price is Q96 79,228,162,514,264,337,593,543,900."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_009_FloorPriceIsTheFrozenQ96Value"]
+
+[[requirement]]
+id = "STR-010"
+statement = "The bid tick is Q96 792,281,625,142,643,375,935,439."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_010_BidTickIsTheFrozenQ96Value"]
+
+[[requirement]]
+id = "STR-011"
+statement = "The auction protocol fee is 0%."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_011_AuctionProtocolFeeIsZero",
+    "test_STR_011_NonZeroProtocolFeeControllerIsRejected",
+]
+
+# C5 disambiguation, statement only. STR-012 and STR-018 own single-operation behaviour;
+# sequence-level cross-launch isolation is INV-009's and repeated terminal calls are
+# MIG-018's. No selector and no test moves.
+[[requirement]]
+id = "STR-012"
+statement = "One single operation never commingles or crosses reserves: at the moment of any one initialization or migration, each auction's 5% LP reserve is that auction's alone and no other auction's reserve is credited, consumed, or reachable. Sequence-level cross-launch isolation over reachable operation orders is INV-009."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_012_ReserveIsIsolatedPerAuction",
+    "test_STR_012_SimultaneousLaunchesCannotShareAReserve",
+]
+
+[[requirement]]
+id = "STR-013"
+statement = "Canonical initialization admits only the frozen CCA parameter set for a launch."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_013_CanonicalInitializationAdmitsOnlyTheFrozenParameterSet",
+    "test_STR_013_StartIsAlwaysCurrentBlockPlus1800",
+    "test_STR_013_InauthenticEscrowIsRejected",
+    "test_STR_013_UnreachableRequiredRaiseIsRejected",
+    "test_STR_013_AdmittedMaximumRaiseIsReachedByRealOnGridBidding",
+    "test_STR_013_UnexpectedTokenBehaviourRollsInitializationBack",
+]
+
+[[requirement]]
+id = "STR-014"
+# C5 correction. The C3 zero-liquidity fuzz derived its minimum raise from a claim the pinned
+# CCA does not make — that a graduating checkpoint always clears the whole remaining supply.
+# It does not: a graduated auction may leave supply unsold, and that unsold supply returns to
+# escrow. The relationship the pinned CCA does prove is a single uniform clearing price over
+# whatever supply actually sold, so the raise is derived from that instead.
+statement = "Both currency orderings produce the same economic price relationships, and every reachable pair of settled clearing price and actually-sold supply — the only price/raise relationship the pinned CCA proves, bounded below by the price of one indivisible SUBJECT unit — converts inside the v4 tick range and plans one nonzero full-range position in both orderings."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_014_BothCurrencyOrderingsPreservePriceRelationships",
+    "test_STR_014_ReachablePriceBoundariesConvertInBothOrderings",
+    "testFuzz_STR_014_EveryReachableFinalPriceConvertsInsideTheTickRange",
+    "testFuzz_STR_014_GraduatedDistributionNeverPlansZeroLiquidity",
+]
+
+[[requirement]]
+id = "STR-015"
+statement = "Finalization proves graduation from the completed checkpoint state before any migration work commits."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_015_FinalizationProvesGraduationBeforeCommitting",
+    "test_STR_015_GraduationExecutesTheCompleteTerminalOrder",
+    "test_STR_015_ActualLpConsumptionIsRecorded",
+    "test_STR_015_UnrelatedStrategyRegentIsPreserved",
+    "test_STR_015_GiftedSubjectIsRoutedToEscrow",
+    "test_STR_015_MigrationBeforeEligibilityIsRejected",
+]
+
+[[requirement]]
+id = "STR-016"
+statement = "The strategy rejects initialization and migration calls naming an auction it did not itself record."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_016_UnknownAuctionIsRejected"]
+
+# Owned by C4 because the transfer it proves spans the factory, the strategy, and escrow;
+# no single earlier contract can close it alone.
+[[requirement]]
+id = "STR-017"
+statement = "Canonical initialization transfers exactly 10% of supply to the auction, 5% to the strategy reserve, and 85% to escrow, with no rounding residue anywhere."
+owner = "C4"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_STR_017_DistributionIsExactlyTenFiveEightyFive"]
+
+# C5 disambiguation, statement only. STR-018 owns the single repeated-call rejection at the
+# strategy; MIG-018 owns the graduated-launch repeat and its value-movement proof.
+[[requirement]]
+id = "STR-018"
+statement = "An auction finalizes exactly once: a second finalization of the same auction, from any caller, reverts at the strategy and commits no further state. Repeated terminal calls across a longer reachable sequence are MIG-018 and INV-007."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_018_FinalizationIsOneShot",
+    "test_STR_018_RepeatedFailureMigrationIsRejected",
+]
+
+# regent-alv1.7 addition, corrected by regent-alv1.7.1. The system's one launch-time treasury
+# admission, owned by the strategy and run after the escrow is authenticated and before the auction
+# exists. The refusal set is closed and exact: six shared-system destinations by address, and
+# nothing else. C6's clone-runtime fingerprint and future-slot rules are deleted along with the
+# CREATE2 machinery they depended on, so an already-deployed escrow, splitter or receiver, and an
+# address a later ordinary-CREATE clone will occupy, are all admitted. The nonce-dependent stall
+# that admission produces is bounded and recoverable, and is proved rather than prevented. There is
+# no registry, no generalized denylist and no code-presence requirement.
+[[requirement]]
+id = "STR-019"
+statement = "RegentLBPStrategy.initializeDistribution owns one launch-time treasury admission, run after the escrow is authenticated and before the auction is created. It refuses exactly six addresses — the bound factory, the shared strategy, the bound fee hook, the frozen PoolManager, the frozen PositionManager, and the frozen live staking contract — and performs no code-length, codehash, interface, registry or predicted-address test of any kind. Every other treasury is admitted, including the dead address, an ordinary EOA, an arbitrary deployed contract, the Governance and Regent Safe, a live CCA auction, an already-deployed Autolaunch escrow, splitter or receiver, and an address the strategy's current CREATE nonce would later produce. A refused treasury reverts before any reserve is pulled and before any auction exists. A treasury that collides with the strategy's next clone address makes that graduation's clone initializer revert, which rolls the whole migration back including the nonce advance, so the launch stalls with its raised REGENT still in the CCA, its escrow still pending, its reserve and unsold SUBJECT unmoved, no pool or vesting begun, and the CCA's own exit and claim rights intact — until any other launch's graduation moves the nonce past the collision, after which the stalled launch migrates normally."
+owner = "C6.1"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_STR_019_RefusedTreasuryClassesAreRejectedBeforeTheAuctionExists",
+    "test_STR_019_AdmissibleTreasuryClassesAreAccepted",
+    "test_STR_019_NextCloneTreasuryStallsMigrationUntilAnInterveningGraduationMovesTheNonce",
+]
+
+# ---------------------------------------------------------------------------
+# ESC — one-time initialization; exact 85% pending custody; no pending release;
+#       strategy-only resolution; success starts 365-day linear vesting to the
+#       fixed treasury beneficiary; failure retires exactly 100B; and late
+#       failed SUBJECT goes only to the dead address
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "ESC-001"
+statement = "Escrow initialization is atomic and happens exactly once per launch: it accepts pending launch custody in the same transaction that binds the launch, and a second initialization reverts."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_001_InitializationIsAtomicAndHappensExactlyOnce"]
+
+[[requirement]]
+id = "ESC-002"
+statement = "Escrow resolves a launch exactly once, to graduation or to failure, and never both."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_002_ResolutionHappensExactlyOnceAndIsExclusive"]
+
+[[requirement]]
+id = "ESC-003"
+statement = "On economic failure the strategy sends its isolated 5% reserve to escrow."
+owner = "C3"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_ESC_003_FailureSendsTheIsolatedReserveToEscrow",
+    "test_ESC_003_ZeroBidFailureRetiresTheCompleteSupply",
+    "test_ESC_003_FailedLaunchCreatesNoGraduatedArtifacts",
+]
+
+[[requirement]]
+id = "ESC-004"
+statement = "On economic failure escrow sweeps the failed-auction 10%."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_004_FailureSweepsTheFailedAuctionAllocation"]
+
+[[requirement]]
+id = "ESC-005"
+statement = "On economic failure escrow proves exactly 100 billion SUBJECT and sends it to the dead address."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_005_FailureProvesFullSupplyBeforeRetiring"]
+
+[[requirement]]
+id = "ESC-006"
+statement = "SUBJECT arriving at escrow after a failed retirement is retired to the dead address without reopening the launch."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_006_LateFailedSubjectIsRetiredWithoutReopening"]
+
+[[requirement]]
+id = "ESC-007"
+statement = "On graduation escrow activates 365-day vesting starting at the graduation timestamp."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_007_GraduationActivatesThreeSixtyFiveDayVesting"]
+
+[[requirement]]
+id = "ESC-008"
+statement = "Escrow holds no authority to move custody outside the two specified resolutions."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_008_EscrowHoldsNoCustodyAuthorityOutsideResolution"]
+
+[[requirement]]
+id = "ESC-009"
+statement = "Pending custody is exactly 85% of the 100 billion SUBJECT supply for the launch, to the unit."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_009_PendingCustodyIsExactlyEightyFivePercent"]
+
+[[requirement]]
+id = "ESC-010"
+statement = "No caller can release any pending custody while the launch is pending; release exists only through the two specified resolutions."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_010_PendingCustodyCannotBeReleasedBeforeResolution"]
+
+[[requirement]]
+id = "ESC-011"
+statement = "Only the bound strategy may resolve a launch to graduation or to failure; every other caller is rejected."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_011_OnlyTheStrategyResolvesALaunch"]
+
+[[requirement]]
+id = "ESC-012"
+statement = "Graduation vesting releases the custodied SUBJECT linearly over exactly 365 days, releasing nothing before the start and everything at the end."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_012_VestingReleasesLinearlyOverThreeSixtyFiveDays"]
+
+[[requirement]]
+id = "ESC-013"
+statement = "The vesting beneficiary is the immutable treasury fixed at initialization and can never be changed or redirected."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_013_VestingBeneficiaryIsTheFixedImmutableTreasury"]
+
+[[requirement]]
+id = "ESC-014"
+statement = "Only the bound strategy can make escrow checkpoint and sweep its canonical graduated auction, exactly once, before vesting activation."
+owner = "C1"
+contract = "ConditionalVestingEscrowV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ESC_014_GraduatedUnsoldSubjectIsSweptBeforeVesting"]
+
+# ---------------------------------------------------------------------------
+# HOK — FA-07 realized unspecified-currency fees, exact after-swap permissions,
+#       two independently floored in-kind lanes, synchronous conservation and
+#       rollback, caller limits and observability, frozen surface replacement,
+#       and representative official-pool paths for both charged assets
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "HOK-001"
+statement = "Every registered official-pool swap derives its fee token from the unspecified currency and its fee base from the absolute actual unspecified component of core's raw BalanceDelta after execution. The positive return delta changes only that currency: both currency orderings, all four exact-input and exact-output forms, and full, one-tick partial, zero, sub-threshold, and raw int128 minimum fills preserve the specified-currency core result and charge only from realized execution. Each raw int128 minimum unspecified component has fee base 2**127, each lane is floor(2**127 / 100), and the returned unspecified delta is exactly twice that lane."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_HOK_001_FA07_I1_AllTradeFormsAndOrderingsUseRealizedUnspecifiedCurrency",
+    "test_HOK_001_FA07_I1_PriceLimitedPartialAndZeroFillsRemainValid",
+    "test_HOK_001_FA07_I1_RawInt128MinimumUnspecifiedComponentsAreExact",
+]
+
+[[requirement]]
+id = "HOK-002"
+statement = "Each lane is independently floor(feeBase / 100) in the realized unspecified asset. One exact lane goes directly to the Governance and Regent Safe and one exact lane goes through the registered splitter's unchanged in-kind accounting; a zero lane performs no fee settlement call, and successful settlement restores the hook's attributable balance and allowance for REGENT and SUBJECT alike."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_HOK_002_FA07_I2_RoundingBoundariesAreMeasuredFromExecution",
+    "test_HOK_002_FA07_I2_BothAssetsRouteInKindWithExactCleanLanes",
+]
+
+[[requirement]]
+id = "HOK-003"
+statement = "The hook declares exactly beforeInitialize, afterSwap, and afterSwapReturnDelta; its mined address carries exactly those bits, while beforeSwap remains inherited but disabled and directly callable only by PoolManager. The immutable PoolManager and strategy bindings, strategy-only write-once exact-key registration and initialization, and PoolManager-plus-registered-key callback boundary remain unchanged."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_HOK_003_FA07_I3_ImmutableBindingsAndExactRegistrationAuthority",
+    "test_HOK_003_FA07_I3_PermissionsAndInheritedBeforeSwapBoundaryAreExact",
+    "test_HOK_003_FA07_I3_FactoryHookAddressCarriesExactPermissionBits",
+    "test_HOK_003_FA07_I3_FactoryBindsHookToStrategyAndPoolManager",
+]
+
+[[requirement]]
+id = "HOK-004"
+statement = "For both fee assets, each successful callback settles both lanes synchronously and emits only after cleanup. Splitter revert, under-pull or refund, exact-output take-before-settle reserve exhaustion, foreign callback attempts, and reentrant authority attempts revert atomically without advancing pool state, token movement, lane delivery, splitter accounting, hook inventory, or allowance."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_HOK_004_FA07_I4_SplitterFailuresRollbackBothFeeAssets",
+    "test_HOK_004_FA07_I4_ExactOutputReserveExhaustionRollsBack",
+    "test_HOK_004_FA07_I4_ForeignAndReentrantCallbacksGainNoAuthority",
+]
+
+[[requirement]]
+id = "HOK-005"
+statement = "For exact input and exact output in both directions, a caller's minimum-output and maximum-input limits are enforced against the final post-hook wallet delta. SwapFeeSettled exposes exactly the pool, callback sender, charged token, realized fee base, one-percent lane, and exact-input mode; sender is router context only and grants no authority."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_HOK_005_FA07_I5_PostHookWalletLimitsAreExact",
+    "test_HOK_005_FA07_I5_EventUsesRouterContextWithoutAuthority",
+]
+
+[[requirement]]
+id = "HOK-006"
+statement = "The obsolete specified-REGENT pre-swap fee path, its beforeSwap permission and return-delta bit, its error and state remnants, and the old event identity are absent. The inherited beforeSwap selector remains at BaseHook's PoolManager boundary, the replacement event is SwapFeeSettled(bytes32,address,address,uint256,uint256,bool) with three indexed fields, and no flush, threshold, keeper, pause, router allowlist, splitter replacement, fee setter, sweep, or recovery control plane exists."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_HOK_006_FA07_I6_ObsoletePreSwapControlPlaneIsAbsent"]
+
+[[requirement]]
+id = "HOK-007"
+statement = "A representative production-shaped official-pool exact-input swap executes locally for each charged asset against the pinned PoolManager and real splitter, delivering both lanes in kind while preserving the specified input, and compatibility is claimed only for the single-pool router paths covered by the test portfolio."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_HOK_007_FA07_I7_OfficialPathChargesRealizedSubjectOutputInKind",
+    "test_HOK_007_FA07_I7_OfficialPathChargesRealizedRegentOutputInKind",
+]
+
+# ---------------------------------------------------------------------------
+# SPL — exactly three supported assets; exact 2% skim and destinations;
+#       zero-stake treasury routing; stake and unstake snapshots; caller-only
+#       claims; fixed three-token claimAll; one protected remainder per token;
+#       principal protection; direct deposits and surplus recognition;
+#       unsupported-token recovery exclusions; and forced-ETH behavior
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "SPL-001"
+statement = "The splitter recognizes exactly USDC, REGENT, and its own SUBJECT token."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_001_RecognizedAssetsAreExactlyUsdcRegentAndSubject"]
+
+[[requirement]]
+id = "SPL-002"
+statement = "Every recognized inflow floors a 2% skim exactly once."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_002_EveryRecognizedInflowIsSkimmedExactlyOnce"]
+
+[[requirement]]
+id = "SPL-003"
+statement = "The USDC skim uses exact approval, live staking depositUSDC, behavior verification, and allowance cleanup."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_003_UsdcSkimApprovesDepositsVerifiesAndClearsAllowance"]
+
+[[requirement]]
+id = "SPL-004"
+statement = "REGENT and SUBJECT skims go to the Regent Safe."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_004_RegentAndSubjectSkimsGoToTheRegentSafe"]
+
+[[requirement]]
+id = "SPL-005"
+statement = "Current SUBJECT stakers collectively receive the floored fraction of the post-skim net represented by the staked share of the complete 100 billion SUBJECT supply, and divide only that allocation pro rata, so an account staking a tenth of the supply earns a tenth of the net whether it is the only staker or one of many."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_005_NetSplitsByFixedSupplyCoverage"]
+
+[[requirement]]
+id = "SPL-006"
+statement = "Whatever the staked supply does not cover, coverage rounding included and the whole net when nothing is staked, reaches the immutable treasury in the same recognition; a treasury delivery that fails rolls that whole recognition back."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_006_UncoveredNetGoesImmediatelyToTheImmutableTreasury"]
+
+[[requirement]]
+id = "SPL-007"
+statement = "One staker-owned arithmetic remainder per token is protected and carried forward."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_007_PerTokenRemainderIsProtectedAndCarriedForward"]
+
+[[requirement]]
+id = "SPL-008"
+statement = "Staked SUBJECT principal, claims, and remainder are excluded from surplus and recovery."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_008_PrincipalClaimsAndRemainderAreExcludedFromSurplus"]
+
+[[requirement]]
+id = "SPL-009"
+statement = "Staking and accrual are immediate, but every value exit — unstake, partial or complete, claim, and claimAll — requires a later block than that caller's own latest stake, and every later stake resets the delay for that caller's whole position and its already accrued claims; unstake refuses a zero amount and an over-withdrawal first, in that order, claim refuses an unsupported token first, a same-block claim with nothing to pay is refused rather than a no-op, a refused exit mutates no principal, claim, reward, or treasury state, and an atomic stake, recognize, claim and unstake attempt fails entirely."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "test_SPL_009_StakeAndAccrualTakeEffectImmediately",
+    "test_SPL_009_EveryValueExitWaitsForTheBlockAfterTheStake",
+]
+
+[[requirement]]
+id = "SPL-010"
+statement = "Claims and unstaking are independent of the factory launch pause."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_010_ClaimsAndUnstakingIgnoreTheLaunchPause"]
+
+[[requirement]]
+id = "SPL-011"
+statement = "Supported bare transfers become revenue only through permissionless surplus recognition, whose one-argument aggregate path asserts no attributable reference and propagates bytes32(0) through RevenueRecognized and live-staking metadata; direct recognized deposits preserve their caller's exact reference."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_011_BareTransfersBecomeRevenueOnlyThroughRecognition"]
+
+# SPEC.md section 9 names `testFuzz_SPL_012_RecognizedRevenueRemainsSolvent` as a founder
+# exemplar selector, so SPL-012 owns solvency and SPL-014 owns the caller-only surface.
+# This is the only SPL meaning that moved.
+[[requirement]]
+id = "SPL-012"
+statement = "Recognized revenue keeps the splitter solvent for every recognized token across arbitrary amounts."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "testFuzz_SPL_012_RecognizedRevenueRemainsSolvent",
+    "testFuzz_SPL_012_PaidPlusClaimableNeverExceedsRecognizedRevenue",
+]
+
+[[requirement]]
+id = "SPL-013"
+statement = "Across zero stake, a first stake, a full unstake, a restake, interleaved deposits, and claims taken before and after each stake change, every staker is paid exactly the share of its launch's staker allocation that its staked snapshot earned, and never a unit that was never allocated."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = [
+    "testFuzz_SPL_013_StakeSnapshotsPayExactlyWhatWasEarned",
+    "test_SPL_013_StakeChangesNeverOverCreditOrStrandWholeUnits",
+]
+
+[[requirement]]
+id = "SPL-014"
+statement = "stake, unstake, claim, claimAll, depositRecognizedRevenue, and recognizeSurplusRevenue act only for the caller."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_014_CallerOnlyFunctionsActOnlyForTheCaller"]
+
+[[requirement]]
+id = "SPL-015"
+statement = "claimAll settles exactly the three recognized tokens and nothing else."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_015_ClaimAllSettlesExactlyTheThreeRecognizedTokens"]
+
+[[requirement]]
+id = "SPL-016"
+statement = "The 2% skim floors exactly at recognized inflow amounts 0, 1, 49, 50, 99, 100, 9,999, and 10,000."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_016_SkimRoundingIsExactAtTheInflowBoundaryInputs"]
+
+# regent-alv1.7 rewrite. The administrator is deleted rather than replaced, so the old claim and
+# its selector are retired together and this is the new normative statement, not the old one
+# repointed. Removing the caller check is safe because the call has nothing left to choose: the
+# amount is the whole recoverable balance and the destination is the immutable treasury.
+[[requirement]]
+id = "SPL-017"
+statement = "Splitter recovery of an unsupported ERC20 or of forced ETH is permissionless: any caller may trigger it, each call moves the splitter's complete balance of that asset and only to the immutable treasury, the caller can name neither an amount nor a destination and keeps nothing, a zero recoverable balance reverts without mutating anything, and a hostile unsupported token can fail only its own recovery call."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_017_RecoveryIsPermissionlessWholeBalanceToTheTreasury"]
+
+[[requirement]]
+id = "SPL-018"
+statement = "USDC, REGENT, SUBJECT, staked principal, unclaimed claims, and the carried remainder are permanently protected from splitter recovery."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_018_RecoveryCanNeverReachProtectedSplitterAssets"]
+
+[[requirement]]
+id = "SPL-019"
+statement = "Ordinary ETH transfers to the splitter revert, so only forced ETH can ever be present."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_019_OrdinaryEthTransfersRevert"]
+
+[[requirement]]
+id = "SPL-020"
+statement = "depositRecognizedRevenue recognizes the exact deposited amount once and records the caller's revenueRef in its event."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_020_DepositRecognizedRevenueRecognizesExactlyOnce"]
+
+[[requirement]]
+id = "SPL-021"
+statement = "Reentrancy attempts through a recognized token cannot change skim, stake, or claim accounting."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_021_ReentrancyCannotChangeSplitterAccounting"]
+
+[[requirement]]
+id = "SPL-022"
+statement = "A recovery token that re-enters the splitter during recoverUnsupportedToken cannot change skim, stake, claim, or remainder accounting and cannot reach USDC, REGENT, SUBJECT, staked principal, unclaimed claims, or the carried remainder."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_022_RecoveryTokenReentrancyCannotReachProtectedSplitterAssets"]
+
+[[requirement]]
+id = "SPL-023"
+statement = "A splitter binds only a SUBJECT reporting exactly the complete 100 billion supply its net is divided by: initialization reads that supply once, after the duplicate-token refusal and before any binding is written, and a supply one unit short, one unit over, absent, or unreadable leaves the clone unbound; no copy of the supply is stored, no getter or error is added for it, and no later path reads it again."
+owner = "C1"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_SPL_023_InitializationBindsOnlyTheCompleteSubjectSupply"]
+
+# ---------------------------------------------------------------------------
+# RCV — canonical and custom creation; referral boundaries, flooring,
+#       beneficiary, and referral-before-splitter ordering; atomic pay and
+#       sweep; supported-token validation; note defaults, editor, and event;
+#       immutable beneficiary, splitter, and referral; and recovery fixed to
+#       treasury
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "RCV-001"
+statement = "Anyone may pay gas to create a custom receiver, and its creator edits its note."
+owner = "C4"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_001_CustomReceiverCreationIsPermissionless"]
+
+[[requirement]]
+id = "RCV-002"
+statement = "The referral share is immutable for the life of a receiver."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_002_ReferralShareIsImmutable"]
+
+[[requirement]]
+id = "RCV-003"
+statement = "The referral share is 0 through 2.5% inclusive, and boundary values 0, 1, 249, 250, and 251 bps behave exactly as specified."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_003_ReferralBoundaryValuesBehaveExactly"]
+
+[[requirement]]
+id = "RCV-004"
+statement = "Referral payout runs before splitter processing."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_004_ReferralRunsBeforeSplitterProcessing"]
+
+[[requirement]]
+id = "RCV-005"
+statement = "The canonical receiver has zero referral and a treasury-edited note."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_005_CanonicalReceiverHasZeroReferralAndTreasuryNote"]
+
+[[requirement]]
+id = "RCV-006"
+statement = "The note defaults to the receiver address encoded as bytes32 and appears with paymentRef in events."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_006_NoteDefaultsToTheReceiverAddressAndIsEmitted"]
+
+[[requirement]]
+id = "RCV-007"
+statement = "pay and bare-transfer sweep use the same atomic referral-before-splitter route; pay preserves its caller's exact payment reference while one-argument aggregate sweep asserts no attributable reference and propagates bytes32(0) through PaymentRouted, RevenueRecognized and downstream staking metadata."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_007_PayAndSweepShareTheSameAtomicRoute"]
+
+[[requirement]]
+id = "RCV-008"
+statement = "Ordinary ETH transfers to a receiver revert."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_008_OrdinaryEthTransfersRevert"]
+
+# regent-alv1.7 rewrite, for the same reason as SPL-017: the administrator is deleted, so the old
+# claim and its selector are retired together rather than repointed.
+[[requirement]]
+id = "RCV-009"
+statement = "Receiver recovery of an unsupported ERC20 or of forced ETH is permissionless: any caller may trigger it, each call moves the receiver's complete balance of that asset and only to the immutable treasury, the caller can name neither an amount nor a destination and keeps nothing, and a zero recoverable balance reverts without mutating anything."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_009_RecoveryIsPermissionlessWholeBalanceToTheTreasury"]
+
+[[requirement]]
+id = "RCV-010"
+statement = "USDC, REGENT, and SUBJECT are permanently protected from receiver recovery."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_010_RecoveryCanNeverReachSupportedTokens"]
+
+[[requirement]]
+id = "RCV-011"
+statement = "There is no unsupported-token enumeration, and a malicious token can fail only its own recovery call."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_011_MaliciousTokenFailsOnlyItsOwnRecoveryCall"]
+
+[[requirement]]
+id = "RCV-012"
+statement = "pay and sweep accept only the supported tokens and reject every other token."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_012_PayAndSweepValidateSupportedTokens"]
+
+[[requirement]]
+id = "RCV-013"
+statement = "The beneficiary and the splitter binding are immutable for the life of a receiver."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_013_BeneficiaryAndSplitterBindingsAreImmutable"]
+
+[[requirement]]
+id = "RCV-014"
+statement = "The referral payment is the floored referral share of the payment amount, to the unit, and is paid only to the receiver's immutable beneficiary."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_014_ReferralPaymentIsExactlyFlooredToTheImmutableBeneficiary"]
+
+[[requirement]]
+id = "RCV-015"
+statement = "Reentrancy attempted from the pay, sweep, or recovery paths cannot change receiver referral, skim, or net accounting and cannot move value twice."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_015_PaySweepAndRecoveryReentrancyCannotChangeAccounting"]
+
+[[requirement]]
+id = "RCV-016"
+statement = "A receiver's note editor is fixed at initialization and every other caller is rejected."
+owner = "C1"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_RCV_016_NoteEditorIsFixedAtInitialization"]
+
+# ---------------------------------------------------------------------------
+# MIG — graduation ordering; write-once PoolId; exact final price in both
+#       currency orders; static 0.30% and tick 60; one full-range NFT at the
+#       dead address; actual LP consumption; separate residues; canonical
+#       receiver; active vesting; migration-dependency reentrancy rejection;
+#       and complete rollback after every external call
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "MIG-001"
+statement = "Graduation checkpoints and proves graduation before any other migration step."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_001_CheckpointAndProofComeFirst"]
+
+[[requirement]]
+id = "MIG-002"
+statement = "Graduation derives the final-price PoolKey and PoolId."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_002_DerivesFinalPricePoolKeyAndPoolId"]
+
+# regent-alv1.7.1 statement correction. The splitter is an ordinary CREATE clone again, so its
+# address is a function of the strategy's nonce and is deliberately not asserted. The selector
+# asserts what identity actually means here: exactly two contracts created, the recorded one
+# presenting the fixed minimal-clone runtime of the bound implementation, and every binding this
+# launch's own.
+[[requirement]]
+id = "MIG-003"
+statement = "Graduation deploys the splitter as one ordinary clone of the bound implementation and records it once, bound to this launch's SUBJECT, treasury and frozen protocol bindings."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_003_DeploysTheSplitterClone"]
+
+[[requirement]]
+id = "MIG-004"
+statement = "Graduation registers the PoolId once in the hook."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_004_RegistersThePoolIdOnceInTheHook"]
+
+[[requirement]]
+id = "MIG-005"
+statement = "Graduation sweeps REGENT and initializes the pool at the exact CCA final price."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_005_InitializesThePoolAtTheExactFinalPrice"]
+
+[[requirement]]
+id = "MIG-006"
+statement = "Graduation mints one full-range LP position and sends its NFT to the dead address."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_006_MintsOneFullRangePositionToTheDeadAddress"]
+
+[[requirement]]
+id = "MIG-007"
+statement = "Graduation sends unused REGENT to the immutable treasury."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_007_UnusedRegentGoesToTheImmutableTreasury"]
+
+[[requirement]]
+id = "MIG-008"
+statement = "Graduation sends the unused SUBJECT reserve to escrow."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_008_UnusedSubjectReserveGoesToEscrow"]
+
+[[requirement]]
+id = "MIG-009"
+statement = "Graduation sweeps successful-auction unsold SUBJECT into escrow."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_009_UnsoldSubjectIsSweptIntoEscrow"]
+
+[[requirement]]
+id = "MIG-010"
+statement = "Graduation deploys and initializes the canonical zero-referral receiver, which remains canonical only because the strategy records it and emits LaunchGraduated; the factory mapping records only its launch provenance."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_010_DeploysTheCanonicalZeroReferralReceiver"]
+
+[[requirement]]
+id = "MIG-011"
+statement = "Graduation activates 365-day vesting from the graduation timestamp."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_011_ActivatesVestingFromTheGraduationTimestamp"]
+
+[[requirement]]
+id = "MIG-012"
+statement = "Graduation writes the complete terminal distribution, registers the canonical receiver's factory provenance, and emits LaunchGraduated atomically; no intermediate mapping, distribution, vesting, clone, pool, balance or event effect survives a failure."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_012_RecordsGraduationAtomically"]
+
+[[requirement]]
+id = "MIG-013"
+statement = "The fourteen graduation steps execute in exactly the specified order: receiver initialization, vesting activation, complete terminal distribution write, factory provenance registration, and LaunchGraduated are the final five."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_013_FourteenStepsExecuteInTheSpecifiedOrder"]
+
+[[requirement]]
+id = "MIG-014"
+statement = "The official pool is static 0.30% with tick spacing 60 and one managed full-range position."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_014_OfficialPoolIsStaticThirtyBipsTickSpacingSixty"]
+
+[[requirement]]
+id = "MIG-015"
+statement = "Third parties may add independent positions without affecting the managed position."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_015_ThirdPartyPositionsDoNotAffectTheManagedPosition"]
+
+[[requirement]]
+id = "MIG-016"
+statement = "Actual token use and residues after graduation match the specified destinations exactly, with no stranded launch inventory."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_016_TokenUseAndResiduesMatchExactly"]
+
+# C5 correction. Rollback is enumerated for both terminal paths, not graduation alone, and the
+# claim records exactly which TAKE_PAIR residue shapes the pinned planner can actually produce
+# rather than asserting a residue shape that may be unreachable.
+[[requirement]]
+id = "MIG-017"
+statement = "Failure after every external call on either terminal path — graduation and failure retirement alike — rolls back to the exact pre-migration state, and the migration leaves no TAKE_PAIR residue at the plan's real refund recipient, which is the strategy as MSG_SENDER and never the PositionManager: the PoolManager charges exactly the amounts the strategy funded, so the pinned planner's refund returns exactly zero in both currencies and the strategy forwards only its own unused raise and unused reserve."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_017_FailureAtEveryExternalCallRollsBack"]
+
+# C5 disambiguation, statement only. MIG-018 owns repeated terminal calls on a graduated
+# launch and the proof that nothing moved; STR-018 owns the strategy-level one-shot rejection.
+[[requirement]]
+id = "MIG-018"
+statement = "A repeated finalization attempt on a graduated launch reverts and moves no value: no balance, clone, registration, pool, position, escrow, or recorded field changes."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_018_RepeatedGraduationRevertsAndMovesNoValue"]
+
+[[requirement]]
+id = "MIG-019"
+statement = "A migration dependency that re-enters the migration path is rejected and the whole migration rolls back to the pre-migration state."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_019_MigrationDependencyReentrancyIsRejectedWithCompleteRollback"]
+
+# regent-alv1.7 retirement. MIG-020 was the terminal-path liveness half of FAC-016: a launch whose
+# recovery admin was destroyed after admission still migrated. C6 deletes the recovery admin, so
+# the claim has no subject left. It is retired rather than repointed, its selector
+# test_MIG_020_GraduationSurvivesRecoveryAdminDestroyedAtLaunch is deleted, and the ID is never
+# reused.
+
+# regent-alv1.7.1 retirement. MIG-021 was the terminal half of C6's CREATE2 clone identity: the two
+# addresses launch-time admission refused were the two addresses graduation deployed to. C6.1
+# restores the upstream ordinary `LibClone.clone`, so there is no launch-derived clone address, no
+# future-slot refusal, and therefore no loop to close. The claim has no subject left. It is retired
+# rather than repointed at replacement behaviour, its selector
+# test_MIG_021_OwnCloneSlotsAreRefusedAndAreExactlyWhereGraduationDeploys is deleted along with the
+# first-principles helper test/mocks/LaunchCloneSlots.sol it used, and the ID is never reused.
+# MIG-003 owns ordinary clone identity; STR-019 owns the nonce-collision stall admission accepts.
+# test/integration/AutolaunchTerminalCustody.t.sol survives for MIG-022.
+
+# regent-alv1.7 addition. The second C6 blocker, closed. The pinned planner closes every plan by
+# settling CONTRACT_BALANCE of each pool currency, which resolves to the *shared* PositionManager's
+# whole balance; the strategy replaces those two settlement amounts with the exact two amounts it
+# transfers in, leaving the pinned action sequence and every mint parameter untouched. The
+# regression is measured on a real graduation with both pool assets pre-seeded through production
+# paths, and DEP-046 measures the same property against the deployed PositionManager on Base.
+[[requirement]]
+id = "MIG-022"
+statement = "Graduation funds the PositionManager with exactly the two amounts this launch's own position consumes. REGENT and SUBJECT already held at the shared PositionManager are preserved to the unit across a real graduation, never become this launch's credit, and reach neither its treasury nor its escrow, while the launch's own LP consumption, residue routing and recorded artifacts stay exact."
+owner = "C6"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_MIG_022_GraduationLeavesForeignPositionManagerBalancesUntouched"]
+
+# ---------------------------------------------------------------------------
+# FAIL — unmet raise, zero bids, partial bidding, full failed inventory return,
+#        exact dead-address delta, bidder refunds, no graduated infrastructure,
+#        and repeated-finalization rejection
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "FAIL-001"
+statement = "An auction that does not meet the required raise resolves as economically failed."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_001_UnmetRaiseResolvesAsFailed"]
+
+[[requirement]]
+id = "FAIL-002"
+statement = "An auction with zero bids resolves as economically failed."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_002_ZeroBidsResolveAsFailed"]
+
+[[requirement]]
+id = "FAIL-003"
+statement = "An auction with partial bids below the required raise resolves as economically failed."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_003_PartialBidsBelowTheRaiseResolveAsFailed"]
+
+[[requirement]]
+id = "FAIL-004"
+statement = "Failure retirement proves exactly 100 billion SUBJECT before sending it to the dead address."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_004_RetirementProvesFullInventoryFirst"]
+
+[[requirement]]
+id = "FAIL-005"
+statement = "The dead address balance delta equals the full retired supply."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_005_DeadAddressDeltaEqualsTheRetiredSupply"]
+
+[[requirement]]
+id = "FAIL-006"
+statement = "Bidder REGENT remains refundable from the CCA after failure retirement."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_006_BidderRefundsSurviveRetirement"]
+
+[[requirement]]
+id = "FAIL-007"
+statement = "Failure commits no pool, splitter, receiver, hook registration, or vesting."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_007_FailureCommitsNoDownstreamInfrastructure"]
+
+[[requirement]]
+id = "FAIL-008"
+statement = "A repeated failure resolution attempt reverts and moves no additional value."
+owner = "C4"
+contract = "migration"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_FAIL_008_RepeatedFailureResolutionMovesNoValue"]
+
+# ---------------------------------------------------------------------------
+# INV — total-supply conservation; splitter solvency; SUBJECT principal and
+#       protected-remainder conservation; no cross-launch reserve use; no
+#       unexplained factory, strategy, or hook balances; immutable lifecycle;
+#       receiver conservation; and hook conservation
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "INV-001"
+statement = "Total SUBJECT supply is conserved across every reachable sequence of launch, auction, migration, and failure operations."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_001_SubjectSupplyIsConserved"]
+
+[[requirement]]
+id = "INV-002"
+statement = "The splitter remains solvent for every recognized token across every reachable operation sequence, holding exactly the principal it custodies plus the liability it still owes, while the treasury holds exactly the net that the staked supply never covered."
+owner = "C5"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_002_SplitterRemainsSolvent"]
+
+# C5 correction. INV-003 is the principal model and INV-005 is the remainder model; they are
+# deliberately not one accounting statement. INV-003 measures staked SUBJECT principal alone
+# against custody, and says nothing about reward division.
+[[requirement]]
+id = "INV-003"
+statement = "Staked SUBJECT principal is never spent: the splitter always custodies at least totalStaked SUBJECT, the sum of every account's stakedOf equals totalStaked exactly, and no revenue, claim, surplus-recognition, or recovery path can reduce that custody except an unstake by its own owner."
+owner = "C5"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_003_StakedPrincipalIsNeverSpent"]
+
+[[requirement]]
+id = "INV-004"
+statement = "Across arbitrary sequences of both-direction exact-input, exact-output and zero-lane swaps through both tested single-pool routers, the hook never retains attributable REGENT or SUBJECT, never spends an explained external gift of either asset, never leaves either splitter allowance, and conserves both token supplies."
+owner = "regent-alv1.13"
+contract = "RegentFeeHook"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_004_FA07_I4_HookNeverRetainsAttributableFeeAssets"]
+
+# C5 correction. The remainder model is separate from the principal model. It measures the
+# scaled reward numerator only: the single carried remainder plus every account's banked
+# sub-unit dust, neither dropped nor credited twice.
+[[requirement]]
+id = "INV-005"
+statement = "The per-token staker-owned remainder is never lost and never double-paid: the carried scaled remainder stays strictly below totalStaked, every account's banked sub-unit dust stays strictly below SCALE, and total claimable whole units plus every banked fraction never exceeds the recognized unclaimed liability for that token."
+owner = "C5"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_005_RemainderIsNeverLostOrDoublePaid"]
+
+# C5 correction. INV-006 is the per-launch conservation model: this launch's reserve equals
+# exactly what its own specified destinations have consumed plus what the strategy still
+# custodies for it. Cross-launch reachability is INV-009's separate model.
+[[requirement]]
+id = "INV-006"
+statement = "One launch's isolated 5% LP reserve is conserved to the unit: while the launch is active the strategy custodies exactly RESERVE_ALLOCATION of that launch's SUBJECT; on graduation the reserve equals the exact LP SUBJECT the full-range position consumed plus the exact SUBJECT residue returned to that launch's own escrow; on failure it equals the exact amount retired to the dead address through that launch's own escrow. No part of it reaches a treasury, another launch, or any other destination, and nothing is stranded or created."
+owner = "C5"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_006_IsolatedReserveIsConserved"]
+
+[[requirement]]
+id = "INV-007"
+statement = "Every launch occupies exactly one lifecycle state, and graduation and failure are mutually exclusive and terminal."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_007_LifecycleStatesAreExclusiveAndTerminal"]
+
+[[requirement]]
+id = "INV-008"
+statement = "Receiver accounting conserves referral, skim, and net payment amounts for every payment sequence."
+owner = "C5"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_008_ReceiverAccountingIsConserved"]
+
+# C5 correction. INV-009 is the sequence-level model: it replays reachable operation orders
+# across simultaneous launches and proves no launch's reserve is ever credited to, consumed
+# by, or reachable from another. It is a different accounting model from INV-006, which
+# conserves one launch's own reserve against its own specified destinations.
+[[requirement]]
+id = "INV-009"
+statement = "Across every reachable interleaving of bid, block progression, migration, vesting release, late retirement, and external-gift operations over three simultaneous launches created in one block, no launch's 5% LP reserve is ever consumed by, credited to, or reachable from another launch, and each launch's SUBJECT held by the shared strategy is attributable to that launch alone. Launch creation itself is not one of the interleaved operations: the three launches are created before the sequence begins, and STR-012 owns single-operation creation isolation."
+owner = "C5"
+contract = "RegentLBPStrategy"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = [
+    "invariant_INV_009_ReservesAreNeverUsedAcrossLaunches",
+    "test_INV_009_HandlerReleaseAndGiftBranchesAreReachable",
+]
+
+# C5 correction. Absolute balances are the wrong model: a stranger may gift SUBJECT, REGENT,
+# or USDC to the factory, the strategy, or the hook at any time, and neither a gift nor an
+# allowance may be counted as protocol inventory or be able to brick another launch's flow.
+[[requirement]]
+id = "INV-010"
+statement = "The factory, the strategy, and the hook hold no attributable balance of SUBJECT, REGENT, or USDC beyond what the specified flows account for, and no named allowance beyond what an in-flight specified flow requires: an explained external gift is never counted as protocol inventory, is never spendable as another launch's budget, and never blocks any other flow."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-invariant"
+gate = "invariant"
+status = "active"
+selectors = ["invariant_INV_010_NoUnexplainedFactoryStrategyOrHookBalances"]
+
+# ---------------------------------------------------------------------------
+# GAS — every runtime and initcode limit plus the complete direct-wallet launch,
+#       successful migration, and failed migration at or below 14M under maximum
+#       metadata, worst valid raise/inventory, cold external state, intrinsic
+#       gas, and calldata gas
+#
+# GAS-001/002 are hermetic because a runtime or initcode size is a compile-time
+# fact. GAS-003 through GAS-006 are fork-only: cold deployed external state,
+# intrinsic transaction cost, and calldata cost are not reachable from a
+# hermetic mock, so no hermetic test may close them.
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "GAS-001"
+statement = "Every deployable contract's runtime size is within the EIP-170 limit with the recorded margin, and the frozen record carries its exact compiler build and EVM keccak-256 runtime code identity: the six production contracts, the pinned UERC20 factory the ceremony also deploys, the per-launch UERC20 build the pinned factory deploys, the three clone implementations, and the fixed 44-byte clone runtime."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_GAS_001_RuntimeSizesAreWithinEip170WithMargin"]
+
+[[requirement]]
+id = "GAS-002"
+statement = "Every deployment's creation bytecode plus its ABI-encoded constructor arguments is within the EIP-3860 limit with the recorded margin, the frozen record carries its exact constructor shape and creation code identity, and the pinned UERC20 factory and per-launch UERC20 creation builds are recorded with their own margins."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_GAS_002_InitcodeSizesAreWithinEip3860WithMargin"]
+
+# C5 addition, corrected by regent-alv1.6.1. The supported hook callbacks' cold and warm cost is
+# recorded separately rather than hidden inside the three complete-transaction totals. The earlier
+# statement also held the measurement to a 100,000-gas target and a 300,000-gas ceiling; neither
+# value exists in Uniswap v4, in any pinned dependency, or in a founder requirement, so both
+# literals and their pass/fail assertions are removed and this claim records its measurements
+# instead of inventing a protocol limit. The 14,000,000 complete-transaction ceiling is the only
+# absolute gas limit this repository asserts, and GAS-003 through GAS-006 own it.
+[[requirement]]
+id = "GAS-007"
+statement = "The supported hook callbacks' cold and warm gas, and a second supported router's own sync/settle timing, are measured as a controlled difference against a zero-lane swap one wei apart on an identically built pool, and are reconciled by the gate against the figures the audit packet publishes. The measurement asserts only what it establishes: the charging swap costs more than its zero-lane control cold and warm, warm is cheaper than cold in both pairs, a production-sized lane is dearer than a boundary one, and the hook retains neither REGENT nor a splitter allowance. No absolute callback gas limit is asserted, because no pinned dependency or founder requirement states one; the alternate-router total is recorded only. The cold figure is the posture a real user transaction meets on a pool's first swap; the warm figure is only the control that proves the cold one was cold."
+owner = "C5"
+contract = "RegentFeeHook"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_GAS_007_HookCallbackAndRouterSettlementGasAreMeasured"]
+
+# regent-4wx narrowing. The three envelopes are measured at the committed pinned header. The gas
+# schedule they apply is read from the committed observation for the header being measured, and
+# GAS-006 — the claim about what the figure is — still runs at both headers.
+[[requirement]]
+id = "GAS-003"
+statement = "On the authorized Base fork at the committed pinned header, the complete direct-wallet launch transaction stays at or below 14,000,000 gas under the worst admitted conditions: maximum-length metadata, the worst valid required raise, and cold deployed external state."
+owner = "C5"
+contract = "AutolaunchFactory"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_GAS_003_ForkPinnedCompleteLaunchStaysUnderFourteenMillion"]
+
+[[requirement]]
+id = "GAS-004"
+statement = "On the authorized Base fork at the committed pinned header, the complete successful migration transaction stays at or below 14,000,000 gas under the worst admitted conditions, including cold deployed external state and the largest admitted pool and inventory state."
+owner = "C5"
+contract = "migration"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_GAS_004_ForkPinnedCompleteGraduationStaysUnderFourteenMillion"]
+
+[[requirement]]
+id = "GAS-005"
+statement = "On the authorized Base fork at the committed pinned header, the complete failed migration transaction stays at or below 14,000,000 gas under the worst admitted conditions, including cold deployed external state."
+owner = "C5"
+contract = "migration"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = ["test_GAS_005_ForkPinnedCompleteFailureRetirementStaysUnderFourteenMillion"]
+
+# The shared measurement method behind GAS-003, GAS-004, and GAS-005, proved once at each committed
+# header. It does not restate their caps: it proves that the number each of them compares against
+# 14,000,000 is the full outer transaction, intrinsic gas and calldata gas included.
+[[requirement]]
+id = "GAS-006"
+statement = "On the authorized Base fork, at the committed pinned header and again at the later head, the gas figure measured for every complete-transaction claim is the full outer transaction, including the intrinsic transaction cost and the calldata cost, and not an inner call's gas."
+owner = "C5"
+contract = "system"
+evidence_class = "fork-execution"
+gate = "fork"
+status = "active"
+selectors = [
+    "test_GAS_006_ForkPinnedMeasurementCoversTheFullOuterTransaction",
+    "test_GAS_006_ForkLatestMeasurementCoversTheFullOuterTransaction",
+]
+
+# ---------------------------------------------------------------------------
+# ABI — exact selectors, event topics, indexed fields, integer widths, clone
+#       initializers, and absence of obsolete Safe, ERC-8004, registry, flush,
+#       and retry interfaces
+# ---------------------------------------------------------------------------
+
+[[requirement]]
+id = "ABI-001"
+statement = "The admitted CCA admission selector is the keccak-derived selector of protocolFeeController(), whose definition comes from the pinned CCA v2.1 implementation source."
+owner = "C0"
+contract = "chain-contracts"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_001_ProtocolFeeControllerSelectorDerivesFromPinnedSignature"]
+
+[[requirement]]
+id = "ABI-002"
+statement = "The factory's public mutation surface is exactly launch, setLaunchFee, pauseLaunches, unpauseLaunches, createPaymentReceiver, and the immutable-strategy-only registerCanonicalPaymentReceiver callback; it additionally exposes the non-enumerable launchIdOfPaymentReceiver getter and no receiver list, count, pagination, canonical flag, mutable administration or provenance event."
+owner = "C5"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_002_FactoryPublicMutationSurfaceIsExact"]
+
+[[requirement]]
+id = "ABI-003"
+statement = "LaunchParams contains only name, symbol, description, website, image, treasury, requiredRegentRaised, and expectedLaunchFee."
+owner = "C5"
+contract = "AutolaunchFactory"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_003_LaunchParamsFieldsAreExact"]
+
+[[requirement]]
+id = "ABI-004"
+statement = "The splitter's caller-only surface is exactly stake(uint256), unstake(uint256), claim(address), claimAll(), depositRecognizedRevenue(address,uint256,bytes32), and recognizeSurplusRevenue(address); the old two-argument aggregate selector is absent. The exit delay contributes exactly one ABI member to it, the SameBlockStakeExit(address,uint256) error, and the supply precondition contributes none, so the complete error surface stays at the eleven the splitter declares plus its three inherited; and there is no getter for the per-account stake block the delay enforces or for the fixed supply the net is divided by and initialization requires."
+owner = "C5"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_004_SplitterCallerOnlySurfaceIsExact"]
+
+[[requirement]]
+id = "ABI-005"
+statement = "Beyond those six caller-only functions the splitter exposes only its one-shot initializer and its two permissionless recovery functions, recoverUnsupportedToken(address) and recoverForcedETH(), and no other mutating entrypoint."
+owner = "C5"
+contract = "SubjectSplitterV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_005_SplitterRecoverySurfaceIsExact"]
+
+[[requirement]]
+id = "ABI-006"
+statement = "The receiver's surface is exactly pay(address,uint256,bytes32), sweep(address), setReceiverNote(bytes32), recoverUnsupportedToken(address), recoverForcedETH(), and its one-shot initializer; the old two-argument aggregate sweep selector is absent."
+owner = "C5"
+contract = "PaymentReceiverV1"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_006_ReceiverSurfaceIsExact"]
+
+# C5 narrowing. This claim is compiler and frozen-artifact truth only. It proves that every
+# frozen event signature, topic, indexed flag and integer width equals what the compiler
+# actually produced. It makes no claim about any downstream consumer's parity; the Ash
+# watcher's own coverage is separate product work under 490.8.2/.3.
+[[requirement]]
+id = "ABI-007"
+statement = "Every production event's topic0, exact integer and value widths, and exact indexed-field identity — which argument is indexed, at which position, under which name — equal what the compiler produced and what the frozen ABI surface records, byte for byte, in both directions."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_007_EventTopicsIndexingAndWidthsAreFrozen"]
+
+[[requirement]]
+id = "ABI-008"
+statement = "Every clone initializer can run exactly once and cannot be re-run by any caller."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_008_CloneInitializersRunExactlyOnce"]
+
+[[requirement]]
+id = "ABI-009"
+statement = "No obsolete Safe, ERC-8004, registry, flush, or retry interface from the superseded Autolaunch graph remains in the frozen ABI."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_009_NoObsoleteSupersededInterfaceRemains"]
+
+[[requirement]]
+id = "ABI-010"
+statement = "Every pinned upstream event this repository consumes is frozen with its exact topic0, indexed-field positions, names, and widths — including BidSubmitted(uint256 indexed id, address indexed owner, uint256 priceQ96, uint128 amount) — and the consumed Permit2 surface is exactly the founder-selected allowance flow of approve and allowance, with no permit-signature, batched, or permitTransferFrom entry point implied."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_010_ConsumedUpstreamEventAndPermit2SurfaceIsFrozen"]
+
+[[requirement]]
+id = "ABI-011"
+statement = "The exact return tuple layout of launches(), distribution(), poolKeyOf(), and getHookPermissions() is frozen field by field alongside the input tuples, and each frozen layout equals what the live contracts actually return."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_011_ReturnTupleLayoutsAreFrozen"]
+
+# regent-alv1.7 rewrite. C6 deletes the recovery administrator outright, so the surviving half of
+# the regent-alv1.6.1 claim — the strategy's own RecoveryAdminHasNoCode(address) — is deleted too
+# and the claim is restated as the whole-surface deletion it now is. A hard-deleted selector is
+# proved by ABI diff, never by calling it. A runtime byte scan is deliberately excluded for the
+# errors: it is sound for a deleted function, whose dispatcher must carry the selector literally,
+# and ABI-009 uses it there, but under this repository's via-IR build solc rewrites a custom
+# error's revert prologue constant into whatever encoding is cheapest, so a live error's four
+# selector bytes can be absent from the runtime and a scan would prove nothing either way.
+[[requirement]]
+id = "ABI-012"
+statement = "The whole recovery-administration ABI surface is deleted: the strategy's RecoveryAdminHasNoCode(address) selector 0xa6397a8c, the earlier splitter RecoveryAdminHasNoCode() selector 0x4f986444, the splitter's and receiver's NotRecoveryAdmin(address) error, and the splitter's and receiver's recoveryAdmin() getter appear on no production contract's frozen surface, and no generated per-contract ABI document names a recovery admin under any name, arity or member kind. Recovery itself survives in its amount-free permissionless form on both clones."
+owner = "C5"
+contract = "system"
+evidence_class = "solidity-hermetic"
+gate = "hermetic"
+status = "active"
+selectors = ["test_ABI_012_DeletedRecoveryAdministrationSurfaceIsAbsent"]
