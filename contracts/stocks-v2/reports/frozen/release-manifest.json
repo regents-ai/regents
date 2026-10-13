@@ -30,16 +30,16 @@
       "deployed_by": "deployment script (CREATE from the deployer)",
       "compiler": "0.8.26+commit.8a97fa7a",
       "runtime_bytes": 21577,
-      "runtime_keccak256": "0x185a8b4c0d331b627ee094ee864b6c2cbae67812df72f16822e34d7a735ad376",
-      "runtime_sha256": "c5f892c3b8c076f624115fedf02f34ee044e15235a0bae43a94b91d459eb0cba",
-      "runtime_object_sha256": "2fb794758065c70bf894a56e8a9a2995e7614c74df1ca4af74f591b0d4c1b726",
+      "runtime_keccak256": "0x4bd9b2685aa585d7477214ecaed23172c9b0f04348f060bb3103c051cf59319a",
+      "runtime_sha256": "187886e0c71c729a5b8a262fc973f767dd797831a0d9f290095a312cc43044b1",
+      "runtime_object_sha256": "06a56abd272bfacb78100bb55e4f7a2d296d0b113aeb2bd1b4e8e8be450779d6",
       "runtime_immutable_references": 4,
       "runtime_linked_libraries": [],
       "runtime_keccak256_is_deployed_codehash": false,
       "creation_bytes": 41787,
-      "creation_keccak256": "0xb1090a175d8a4e1ee527b0b62c80d810a40163f36e3a39e1bb78955aa25d498a",
-      "creation_sha256": "9e370de5f8f17e295d9b43188655955f65d1d2100e6c0a1f747604fe0d105436",
-      "creation_object_sha256": "12b7c8d754997a288b4cd8939aff834bf2e13efd749503e53a7ea0ba8b117da2",
+      "creation_keccak256": "0x7732a5f81485e060ec8a951f8017a07b44d42bdbb6cfd243f5016199aa59ae3a",
+      "creation_sha256": "03655f766582fe4bb5063a535f8db3c752467f569fa83c0d80e9a6a969782919",
+      "creation_object_sha256": "ee0692ccb69403a6fb529ac13ce98eadfbd30ed2fc751263f586af7b1531bfd8",
       "creation_linked_libraries": [],
       "constructor": [
         "address uerc20Factory_",
@@ -273,17 +273,17 @@
     },
     "FixtureStockRoute": {
       "source": "src/routes/FixtureStockRoute.sol",
-      "runtime_bytes": 1041,
-      "runtime_object_sha256": "ce690e89c0ecf87f5c6f45c5dbb07f81b967e276e51f70b5e81c0f7247545551",
-      "creation_bytes": 1299,
-      "creation_object_sha256": "d6c62e2d4485d5b367992ce26a31c75a55db298782fb038316246e820ed4cd9b"
+      "runtime_bytes": 1120,
+      "runtime_object_sha256": "9a8a1d3cc4d4287d18f8eb51d7b0960c3a7956977861d5620fa3fe3db172ef64",
+      "creation_bytes": 1425,
+      "creation_object_sha256": "e80aa1bd3d18028e23033d7d0ed4a7042a4fa2d2db7b1ff2dcf989a97d02e0d1"
     },
     "FixtureStockToken": {
       "source": "src/fixtures/FixtureStockToken.sol",
-      "runtime_bytes": 3228,
-      "runtime_object_sha256": "a63840041e0e98ba9b4561d6a1b0723c7be02a53e37eda2c0e51574c4d33beb5",
-      "creation_bytes": 3254,
-      "creation_object_sha256": "2384faedd2eab2e3999e85b09c26152c901cb8880d8dd711de1a07b5d3a64160"
+      "runtime_bytes": 3556,
+      "runtime_object_sha256": "2f03d4a70130e220b4b3ca6bf2151aef22b2a63d6c13f1f6a3648813adb1538b",
+      "creation_bytes": 3582,
+      "creation_object_sha256": "01025dc8dc2533b34634287e311ac21b6fad5f715413fd34947900d686ca2502"
     },
     "IChainlinkAggregatorMinimal": {
       "source": "src/interfaces/IChainlinkAggregatorMinimal.sol",

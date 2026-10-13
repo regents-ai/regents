@@ -64,7 +64,7 @@ abstract contract StocksFixture is Test, DeployPermit2 {
     uint256 internal constant FLOOR_PRICE_Q96 = StocksPreset.FLOOR_PRICE_Q96;
 
     /// @dev The raise every launch must reach: the whole sale allocation at the floor, rounded up
-    ///      (`StocksPreset.REQUIRED_STOCK_RAISED`). 26,834,004 base units, about 0.27 of an 8-decimal
+    ///      (`StocksPreset.REQUIRED_STOCK_RAISED`). 26,969,530 base units, about 0.27 of an 8-decimal
     ///      share.
     uint128 internal constant REQUIRED_RAISE = StocksPreset.REQUIRED_STOCK_RAISED;
 
@@ -170,8 +170,8 @@ abstract contract StocksFixture is Test, DeployPermit2 {
         locker = MemestockLPLocker(launchpad.locker());
         adapter = new StockBidAdapterV1(address(launchpad));
 
-        routeLow = new FixtureStockRoute(STOCK_LOW, USDC_PER_SHARE);
-        routeHigh = new FixtureStockRoute(STOCK_HIGH, USDC_PER_SHARE);
+        routeLow = new FixtureStockRoute(STOCK_LOW, address(0), USDC_PER_SHARE);
+        routeHigh = new FixtureStockRoute(STOCK_HIGH, address(0), USDC_PER_SHARE);
         _fundRoute(routeLow, stockLow);
         _fundRoute(routeHigh, stockHigh);
 
