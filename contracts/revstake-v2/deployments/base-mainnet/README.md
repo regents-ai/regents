@@ -1,19 +1,24 @@
 # Base mainnet
 
-`mainnet-no-go-packet.json` was prepared on 1 October 2026 for the 1 October launch terms, against
-live Base at block 52059675 for deployer `0x9b2C414614aEE294202c1219520955EF3B596031` at nonce 28
-(founder decision 1a, 29 September 2026), and rehearsed on a Base node after block 52059692. Its
-digest is `0xea59e17dfba46987fd75b3d9f8d937783a4324234e03bbbabf01bc47d124cfba`. Nothing may be sent
-until the founder names that digest. The 29 September packet (digest `0x78e5…79a2`) was never sent
-and no longer matches the source.
+`mainnet-no-go-packet.json` was prepared on 6 October 2026 for the 1 October hook lanes kept by
+founder decision 22 c (1% Regent and 2% to the splitter, no creator lane), against live Base at block 52258768 for deployer
+`0x9b2C414614aEE294202c1219520955EF3B596031` at nonce 28 (founder decision 1a, 29 September 2026),
+and rehearsed on a Base node after block 52258789. Its digest is
+`0xf6c2bcac6100455da994e5822ec6f40777b26f3885a1e9c1cd525cc9ba5ec862`. The founder named that digest
+(decision 56, 6 October 2026) and sent the five creations himself at Base blocks 52267808 to
+52268160; `deployed-manifest.json` records them, all eight contracts' code proven against the
+frozen build and the twelve wiring readbacks matched. The 5 October packet (digest
+`0xc006a3afe15d7fa26b88d28c0a6560265a6e390cdfe5cc0d7f82fc82343cdb23`), the 1 October packet (digest
+`0xea59e17dfba46987fd75b3d9f8d937783a4324234e03bbbabf01bc47d124cfba`) and the 29 September packet
+(digest `0x78e5…79a2`) were never sent and no longer match the source.
 
 Two files live in this directory, and keeping them apart is the point.
 
 - `mainnet-no-go-packet.json` is a **proposal**: the selection (deployer, starting nonce, mined
   hook salt, the eight predicted addresses), the observed external state and the creation
   topology. `render` re-derives it offline and compares it byte for byte.
-- `deployed-manifest.json` is a **record**, empty until `record` fills it from confirmed Base
-  receipts. No simulated fact reaches it.
+- `deployed-manifest.json` is a **record**, filled by `record` from the confirmed Base receipts
+  of 6 October 2026. No simulated fact reaches it.
 
 The tool is the shared one in `contracts/stocks-v2/bin/ceremony.py`, run from this package
 directory (`python3 ../stocks-v2/bin/ceremony.py <mode>`). It refuses to run beside any signing,
@@ -117,7 +122,7 @@ cast call 0xf4F591E63f4B6d8240a150081C1CA7Edfaeb768E "launchesPaused()(bool)" --
 Put the five transaction hashes, in nonce order, in a file `{"transactions": ["0x…", …]}` and run:
 
 ```bash
-REGENT_BASE_RPC_URL=https://mainnet.base.org python3 ../stocks-v2/bin/ceremony.py record --receipts receipts.json --approved-digest 0xea59e17dfba46987fd75b3d9f8d937783a4324234e03bbbabf01bc47d124cfba
+REGENT_BASE_RPC_URL=https://mainnet.base.org python3 ../stocks-v2/bin/ceremony.py record --receipts receipts.json --approved-digest 0xf6c2bcac6100455da994e5822ec6f40777b26f3885a1e9c1cd525cc9ba5ec862
 ```
 
 It checks every receipt against the packet, proves all eight contracts' code against the frozen
@@ -146,3 +151,22 @@ AGI (version 1 Memestake launch 3, auction `0xd4cecfbf6d1e4afb46b054d1b7a284f450
 without being migrated. Read on Base on 1 October 2026: `nextBidId()` 0, `currencyRaised()` 0,
 `totalCleared()` 0, no `BidSubmitted` event. Nobody bid, so it stays ended and unmigrated
 (founder decision 18: migrate only if it had bids). Pausing the launchpad does not change it.
+
+## Closing before Base's faster blocks
+
+Base moves from 2 second to 0.2 second blocks on 5 November 2026 at 18:00 UTC. Auctions and
+vesting here count blocks, so a launch made now would run ten times faster after that moment.
+Founder decision 1a (30 October 2026): stop new launches on both open Base launchers now. The
+Governance Safe `0x9fa152B0EAdbFe9A7c5C0a8e1D11784f22669a3e` (2 of 3) sends one batch,
+[`safe-pause-before-denim.json`](../../../stocks-v2/deployments/base-mainnet/safe-pause-before-denim.json):
+
+| Call | Target |
+| --- | --- |
+| `pauseLaunches()` (`0xe79b502e`) | Memestake version 2 launchpad `0x1d4bc582a9193061d53c4BFA429D366Ed38eEd0B` |
+| `pauseLaunches()` (`0xe79b502e`) | Revstake version 2 factory `0xf4F591E63f4B6d8240a150081C1CA7Edfaeb768E` |
+
+Read on Base at block 53,304,257 (30 October 2026, 22:05 UTC): both `launchesPaused()` false;
+each call simulated from the Safe without a revert (44,831 and 45,011 gas); Safe nonce 75.
+Pausing stops new launches only. The six existing launches, their auctions, claims, refunds,
+staking and fee collection are untouched. Version 3, built for the faster blocks, opens later
+by its own decision.
