@@ -3,15 +3,12 @@ pragma solidity 0.8.26;
 
 import {VRFV2PlusClient} from "../../src/vendor/chainlink/libraries/VRFV2PlusClient.sol";
 
-/// @dev The parts of Chainlink's VRF v2.5 coordinator a fleet and the deployment scripts touch,
-/// with the real coordinator's errors, bounds and request event: subscriptions with an owner and
-/// consumers, the consumer check, the confirmation, gas and word bounds, the extra-args tag,
-/// proving keys, and a callback made with exactly the requested gas whose revert is recorded and
-/// not passed on. Request ids are computed as the real coordinator computes them, and a request
-/// writes what the real one writes — one new slot and the consumer's nonce — so a purchase measured
-/// against this mock costs about what it costs against the real coordinator.
-/// `setRevertAll` makes every request revert, and `setRequestGasBurn` makes every request spend that
-/// much more gas, so a test can starve it.
+/// @dev The Base-fork lab's stand-in for the parts of Chainlink's VRF v2.5 coordinator a fleet and
+/// the deployment scripts touch, with the real coordinator's errors, bounds and request event:
+/// subscriptions with an owner and consumers, the consumer check, the confirmation, gas and word
+/// bounds, the extra-args tag, proving keys, and a callback made with exactly the requested gas
+/// whose revert is not passed on. Request ids are computed as the real coordinator computes them,
+/// and a request writes what the real one writes — one new slot and the consumer's nonce.
 contract MockVRFCoordinatorV2Plus {
     error InvalidSubscription();
     error MustBeSubOwner(address owner);
@@ -22,7 +19,6 @@ contract MockVRFCoordinatorV2Plus {
     error InvalidExtraArgsTag();
     error NoCorrespondingRequest();
     error InsufficientGasForConsumer(uint256 have, uint256 want);
-    error RequestsOff();
 
     /// @dev The real coordinator's request event, topic for topic.
     event RandomWordsRequested(
@@ -64,36 +60,15 @@ contract MockVRFCoordinatorV2Plus {
     mapping(uint256 subId => address[] consumers) private _consumers;
     mapping(address consumer => mapping(uint256 subId => ConsumerConfig)) public consumerConfig;
     mapping(uint256 requestId => Pending) public pending;
-    /// @dev The two test switches share one slot, so reading them adds one cold read to a request,
-    /// not two, and a measured purchase is inflated as little as possible.
-    bool public revertAll;
-    uint64 public requestGasBurn;
     uint256 private _subscriptions;
-
-    /// @notice What the last `fulfill` saw: whether the callback succeeded and the gas it used.
-    bool public lastCallbackSuccess;
-    uint256 public lastCallbackGasUsed;
 
     function addProvingKey(bytes32 keyHash, uint64 maxGas) external {
         s_provingKeys[keyHash] = ProvingKey({exists: true, maxGas: maxGas});
     }
 
-    function setRevertAll(bool on) external {
-        revertAll = on;
-    }
-
-    function setRequestGasBurn(uint64 gasAmount) external {
-        requestGasBurn = gasAmount;
-    }
-
     function createSubscription() external returns (uint256 subId) {
         subId = uint256(keccak256(abi.encode(address(this), msg.sender, ++_subscriptions)));
         subscriptionOwner[subId] = msg.sender;
-    }
-
-    /// @notice Opens a subscription under a chosen id, so a second coordinator can know the same id.
-    function openSubscription(uint256 subId, address owner) external {
-        subscriptionOwner[subId] = owner;
     }
 
     function fundSubscriptionWithNative(uint256 subId) external payable {
@@ -121,12 +96,6 @@ contract MockVRFCoordinatorV2Plus {
     }
 
     function requestRandomWords(VRFV2PlusClient.RandomWordsRequest calldata req) external returns (uint256 requestId) {
-        if (revertAll) revert RequestsOff();
-        if (requestGasBurn != 0) {
-            uint256 available = gasleft();
-            uint256 stop = available > requestGasBurn ? available - requestGasBurn : 0;
-            while (gasleft() > stop) {}
-        }
         if (subscriptionOwner[req.subId] == address(0)) revert InvalidSubscription();
         ConsumerConfig memory config = consumerConfig[msg.sender][req.subId];
         if (!config.active) revert InvalidConsumer(req.subId, msg.sender);
@@ -167,8 +136,7 @@ contract MockVRFCoordinatorV2Plus {
     }
 
     /// @notice Answers a pending request as the real coordinator does: the callback gets exactly the
-    /// requested gas, its revert is recorded rather than passed on, and the request is gone either
-    /// way.
+    /// requested gas, its revert is not passed on, and the request is gone either way.
     function fulfill(uint256 requestId, uint256[] calldata words) external returns (bool success) {
         Pending memory request = pending[requestId];
         if (request.sender == address(0)) revert NoCorrespondingRequest();
@@ -179,9 +147,6 @@ contract MockVRFCoordinatorV2Plus {
         if (available - available / 64 <= uint256(request.callbackGasLimit) + 10_000) {
             revert InsufficientGasForConsumer(available, request.callbackGasLimit);
         }
-        uint256 before = gasleft();
         (success,) = request.sender.call{gas: request.callbackGasLimit}(data);
-        lastCallbackGasUsed = before - gasleft();
-        lastCallbackSuccess = success;
     }
 }
