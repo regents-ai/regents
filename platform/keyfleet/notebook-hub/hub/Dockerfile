@@ -138,5 +138,7 @@ ENV MARIMOHUB_VERSION=$MARIMOHUB_VERSION \
 COPY --from=build /repo/apps/server/dist ./dist
 COPY --from=build /repo/packages/web/dist ./public
 COPY --from=build /repo/packages/compute-fly/dist/index.mjs /etc/marimohub/fly-compute.mjs
+# Drop privileges for the runtime process.
+USER node
 EXPOSE 3000
 CMD ["node", "dist/index.mjs"]
