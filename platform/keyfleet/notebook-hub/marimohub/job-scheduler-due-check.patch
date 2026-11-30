@@ -1,0 +1,226 @@
+diff --git a/packages/core/src/services/jobs/JobRunService.test.ts b/packages/core/src/services/jobs/JobRunService.test.ts
+index 5b8f3c5..ee47a23 100644
+--- a/packages/core/src/services/jobs/JobRunService.test.ts
++++ b/packages/core/src/services/jobs/JobRunService.test.ts
+@@ -1,6 +1,6 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+ import { BUCKET_SCAN_CONCURRENCY } from '../../constants';
+-import { NotFoundError } from '../../errors';
++import { NotFoundError, PreconditionFailedError } from '../../errors';
+ import { createRunId, SandboxId } from '../../ids';
+ import type { NotebookId, ProjectId } from '../../ids';
+ import { paths } from '../../paths';
+@@ -230,6 +230,47 @@ describe('JobRunService', () => {
+ 		vi.useRealTimers();
+ 	});
+ 
++	it('succeeds when a renewal write landed before a retried PreconditionFailedError', async () => {
++		vi.useFakeTimers();
++		vi.setSystemTime('2026-09-02T00:00:00.000Z');
++		let release!: () => void;
++		const blocked = new Promise<void>((resolve) => {
++			release = resolve;
++		});
++		const key = paths.jobOperationClaim(pid, nid, job.id);
++		const put = env.bucket.put.bind(env.bucket);
++		let renewWrites = 0;
++		const putSpy = vi.spyOn(env.bucket, 'put').mockImplementation(async (k, body, opts) => {
++			const res = await put(k, body, opts);
++			if (k === key && opts?.onlyIfEtagMatches && ++renewWrites === 1) {
++				throw new PreconditionFailedError('simulated retry of landed renewal write');
++			}
++			return res;
++		});
++		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
++		try {
++			const mutation = runs.withJobMutation(job, () => blocked);
++			await vi.advanceTimersByTimeAsync(0);
++			const first = await (await env.bucket.get(key))!.json<{ holder: string }>();
++
++			await vi.advanceTimersByTimeAsync(10_001);
++			const renewed = await (await env.bucket.get(key))!.json<{ holder: string }>();
++			expect(Number(renewed.holder.split(':')[0])).toBeGreaterThan(
++				Number(first.holder.split(':')[0]),
++			);
++			expect(
++				errorSpy.mock.calls.some(([line]) => String(line).includes('job_operation_renew_failed')),
++			).toBe(false);
++
++			release();
++			await mutation;
++		} finally {
++			putSpy.mockRestore();
++			errorSpy.mockRestore();
++			vi.useRealTimers();
++		}
++	});
++
+ 	it('applies FSM transitions with CAS and retains the marker for finalization', async () => {
+ 		const run = await enqueue();
+ 		const provisioning = await runs.transition(run, 'provision', () => ({ sandbox_id: undefined }));
+diff --git a/packages/core/src/services/jobs/JobRunService.ts b/packages/core/src/services/jobs/JobRunService.ts
+index 37e99c5..dc1b82d 100644
+--- a/packages/core/src/services/jobs/JobRunService.ts
++++ b/packages/core/src/services/jobs/JobRunService.ts
+@@ -4,7 +4,7 @@ import type { Metrics } from '../../ports/metrics';
+ import { BUCKET_SCAN_CONCURRENCY } from '../../constants';
+ import { mapWithConcurrency } from '../../concurrency';
+ import { Millis, sleep } from '../../duration';
+-import { NotFoundError, UnavailableError } from '../../errors';
++import { NotFoundError, PreconditionFailedError, UnavailableError } from '../../errors';
+ import { createRunId, JobId, NotebookId, RunId } from '../../ids';
+ import type { ProjectId, UserId, VersionId } from '../../ids';
+ import { logOperationalError } from '../../operationalLog';
+@@ -188,10 +188,26 @@ export class JobRunService {
+ 			const current = parseOperationHolder(await existing.json());
+ 			if (!current || operationHolderToken(current) !== token) return null;
+ 			const renewed = `${Date.now() + JOB_OPERATION_TTL_MS}:${token}`;
+-			await cas.put(key, JSON.stringify({ holder: renewed }), {
+-				onlyIfEtagMatches: existing.etag,
+-			});
+-			return renewed;
++			try {
++				await cas.put(key, JSON.stringify({ holder: renewed }), {
++					onlyIfEtagMatches: existing.etag,
++				});
++				return renewed;
++			} catch (err) {
++				// A conditional write that landed before a retried store error comes
++				// back as a conflict; if our exact expiry and token are stored, we won.
++				if (err instanceof Error && err.cause instanceof PreconditionFailedError) {
++					const stored = await this.bucket.get(key).catch(() => null);
++					if (stored) {
++						try {
++							if (parseOperationHolder(await stored.json()) === renewed) return renewed;
++						} catch {
++							// Fall through to normal CAS retry on an unreadable claim body.
++						}
++					}
++				}
++				throw err;
++			}
+ 		});
+ 	}
+ 
+diff --git a/packages/core/src/services/jobs/JobScheduler.test.ts b/packages/core/src/services/jobs/JobScheduler.test.ts
+index 2ee3df5..54fd716 100644
+--- a/packages/core/src/services/jobs/JobScheduler.test.ts
++++ b/packages/core/src/services/jobs/JobScheduler.test.ts
+@@ -245,6 +245,31 @@ describe('JobScheduler', () => {
+ 		},
+ 	);
+ 
++	it('skips fire() and per-job locks for unscheduled, disabled, and not-due jobs', async () => {
++		await createJob({ name: 'manual', schedule: undefined });
++		await createJob({
++			name: 'disabled',
++			enabled: false,
++			schedule: { cron: '* * * * *', timezone: 'UTC' },
++		});
++		// T0 is 06:00 UTC; a 12:00 UTC job is outside the 10-minute catch-up window.
++		await createJob({
++			name: 'later',
++			enabled: true,
++			schedule: { cron: '0 12 * * *', timezone: 'UTC' },
++		});
++		const mutation = vi.spyOn(env.jobRuns, 'withJobMutation');
++		const head = vi.spyOn(env.bucket, 'head');
++		const jobReads = vi.spyOn(env.jobs, 'getJob');
++		const s = scheduler(fakeRunner(env));
++
++		const result = await s.tick();
++		expect(result).toMatchObject({ fired: 0, errors: 0 });
++		expect(mutation).not.toHaveBeenCalled();
++		expect(head).not.toHaveBeenCalled();
++		expect(jobReads).not.toHaveBeenCalled();
++	});
++
+ 	it('shares admission reads across queued runs and refreshes them on the next tick', async () => {
+ 		const jobs = [
+ 			await createJob({ schedule: undefined }),
+@@ -262,10 +287,10 @@ describe('JobScheduler', () => {
+ 
+ 		expect((await s.tick()).dispatched).toBe(0);
+ 
+-		// Fire checks each job once; admission shares one read per parent and job.
+-		expect(projectReads).toHaveBeenCalledTimes(jobs.length + 1);
+-		expect(notebookReads).toHaveBeenCalledTimes(jobs.length + 1);
+-		expect(jobReads).toHaveBeenCalledTimes(jobs.length * 2);
++		// Unscheduled jobs skip fire(); admission shares one read per parent and job.
++		expect(projectReads).toHaveBeenCalledTimes(1);
++		expect(notebookReads).toHaveBeenCalledTimes(1);
++		expect(jobReads).toHaveBeenCalledTimes(jobs.length);
+ 		await env.notebooks.deleteNotebook(pid, nid, ACTOR);
+ 		expect((await s.tick()).dispatched).toBe(0);
+ 		for (const job of jobs) {
+@@ -692,12 +717,17 @@ describe('JobScheduler', () => {
+ 		expect((await scheduler(fakeRunner(env)).tick()).fired).toBe(0);
+ 	});
+ 
+-	it('loads the authoritative head when the snapshot scheduling fields are stale', async () => {
+-		const job = await createJob();
++	it('loads the authoritative head when a stale snapshot still shows a job as due', async () => {
++		const job = await createJob({ enabled: false });
+ 		await env.catalog.updateNotebookEntry('test.jobs.stale', ACTOR, pid, nid, (notebook) => ({
+ 			jobs: (notebook.jobs ?? []).map((entry) =>
+ 				entry.id === job.id
+-					? { id: entry.id, enabled: false, updated_at: entry.updated_at }
++					? {
++							id: entry.id,
++							enabled: true,
++							schedule: { cron: '* * * * *', timezone: 'UTC' },
++							updated_at: entry.updated_at,
++						}
+ 					: entry,
+ 			),
+ 		}));
+@@ -705,8 +735,8 @@ describe('JobScheduler', () => {
+ 			config: { ...CONFIG, maxConcurrentRuns: 0 },
+ 		});
+ 
+-		expect(await s.tick()).toMatchObject({ fired: 1, errors: 0 });
+-		expect(await env.jobRuns.listRuns(pid, nid, job.id)).toHaveLength(1);
++		expect(await s.tick()).toMatchObject({ fired: 0, errors: 0 });
++		expect(await env.jobRuns.listRuns(pid, nid, job.id)).toEqual([]);
+ 	});
+ 
+ 	it('scans active-run storage a constant number of times per tick', async () => {
+diff --git a/packages/core/src/services/jobs/JobScheduler.ts b/packages/core/src/services/jobs/JobScheduler.ts
+index ae137a0..fbc335c 100644
+--- a/packages/core/src/services/jobs/JobScheduler.ts
++++ b/packages/core/src/services/jobs/JobScheduler.ts
+@@ -11,7 +11,7 @@ import type { JobId, NotebookId, ProjectId, RunId, VersionId } from '../../ids';
+ import { logEvent } from '../../logs';
+ import { logOperationalError } from '../../operationalLog';
+ import { notificationRouter } from '../../notifications';
+-import type { JobDefinition, JobRun, NotebookMeta, Project } from '../../schema';
++import type { JobDefinition, JobRun, NotebookMeta, Project, SnapshotJobEntry } from '../../schema';
+ import type { CatalogService } from '../catalog/CatalogService';
+ import type { EventService } from '../catalog/EventService';
+ import type { NotebookService } from '../content/NotebookService';
+@@ -150,6 +150,17 @@ export function admit(
+ 	return admitted;
+ }
+ 
++function isDueInSnapshot(entry: SnapshotJobEntry, now: number, catchupWindowMs: number): boolean {
++	if (!entry.enabled || !entry.schedule) return false;
++	try {
++		const cron = parseCron(entry.schedule.cron);
++		return previousOccurrence(cron, entry.schedule.timezone, now, catchupWindowMs) !== null;
++	} catch {
++		// Let fire() log job_schedule_invalid for an unparseable schedule.
++		return true;
++	}
++}
++
+ /**
+  * The scheduler tick: fire due occurrences (claiming each exactly once across
+  * replicas), dispatch queued runs under the concurrency caps, enforce run
+@@ -198,6 +209,7 @@ export class JobScheduler {
+ 		);
+ 		for (const { projectId, notebookId, entry } of indexedJobs(snapshot)) {
+ 			if (!beforeFire.complete) break;
++			if (!isDueInSnapshot(entry, now, this.deps.config.catchupWindowMs)) continue;
+ 			try {
+ 				const jobKey = `${projectId}:${entry.id}`;
+ 				const fired = await this.fire(projectId, notebookId, entry.id, now, activeJobs.has(jobKey));

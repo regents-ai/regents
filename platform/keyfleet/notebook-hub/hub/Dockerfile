@@ -95,6 +95,11 @@ RUN git apply /tmp/workspace-listing.patch
 # answer it.
 COPY marimohub/run-start-once.patch /tmp/run-start-once.patch
 RUN git apply /tmp/run-start-once.patch
+# The job scheduler skips unscheduled, disabled and not-yet-due jobs using the
+# catalog snapshot instead of locking and reading S3 for every job every minute,
+# and a mutation-lease renewal that landed before a retried conflict still wins.
+COPY marimohub/job-scheduler-due-check.patch /tmp/job-scheduler-due-check.patch
+RUN git apply /tmp/job-scheduler-due-check.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
