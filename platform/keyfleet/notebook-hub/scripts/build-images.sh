@@ -11,7 +11,7 @@ work="$("$here/scripts/workspace.sh" | tail -n 1)"
 # shellcheck source=../marimohub/pin.env
 source "$here/marimohub/pin.env"
 tag="${MARIMOHUB_COMMIT:0:7}"
-hub_tag="$tag-$(cat "$here"/marimohub/*.patch | shasum -a 256 | cut -c1-7)"
+hub_tag="$tag-$(cat "$here"/marimohub/*.patch "$here"/hub/Dockerfile | shasum -a 256 | cut -c1-7)"
 
 docker build \
   --build-context notebook_bridge="$work/packages/notebook-bridge" \
