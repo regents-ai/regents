@@ -1,0 +1,131 @@
+diff --git a/apps/server/src/backgroundLoops.test.ts b/apps/server/src/backgroundLoops.test.ts
+index 6a7755aa..f6e87053 100644
+--- a/apps/server/src/backgroundLoops.test.ts
++++ b/apps/server/src/backgroundLoops.test.ts
+@@ -629,6 +629,56 @@ describe('BackgroundLoops', () => {
+ 		expect(names).not.toContain('test_overlap');
+ 		expect(names.filter((event) => event === 'test_report_failed')).toHaveLength(3);
+ 	});
++
++	it('logs a single transient 408 RequestCanceled blip as warn and escalates consecutive failures to error', async () => {
++		const cancelled = () =>
++			Object.assign(new Error('Request is canceled.'), {
++				name: 'RequestCanceled',
++				$metadata: { httpStatusCode: 408, requestId: 'req-408', attempts: 5 },
++				$call: { command: 'ListObjectsV2Command', key: 'projects/' },
++			});
++		const run = vi
++			.fn()
++			.mockRejectedValueOnce(cancelled())
++			.mockResolvedValueOnce(undefined)
++			.mockRejectedValueOnce(cancelled())
++			.mockRejectedValueOnce(cancelled());
++		start(run, { failureEvent: 'maintenance_failed' });
++
++		// First isolated 408 blip -> warn with storage metadata and consecutive_failures: 1
++		await vi.advanceTimersByTimeAsync(0);
++		// Second tick succeeds and resets consecutive_failures to 0
++		await vi.advanceTimersByTimeAsync(100);
++		// Third tick hits a fresh 408 blip -> warn again
++		await vi.advanceTimersByTimeAsync(100);
++		// Fourth tick hits a second consecutive 408 -> escalates to error
++		await vi.advanceTimersByTimeAsync(100);
++
++		const failures = events().filter((event) => event.event === 'maintenance_failed');
++		expect(failures).toHaveLength(3);
++		expect(failures[0]).toMatchObject({
++			level: 'warn',
++			name: 'RequestCanceled',
++			consecutive_failures: 1,
++			storage: {
++				command: 'ListObjectsV2Command',
++				key: 'projects/',
++				http_status: 408,
++				request_id: 'req-408',
++				attempts: 5,
++			},
++		});
++		expect(failures[1]).toMatchObject({
++			level: 'warn',
++			name: 'RequestCanceled',
++			consecutive_failures: 1,
++		});
++		expect(failures[2]).toMatchObject({
++			level: 'error',
++			name: 'RequestCanceled',
++			consecutive_failures: 2,
++		});
++	});
+ });
+ 
+ describe('BackgroundLoops tracing', () => {
+diff --git a/apps/server/src/backgroundLoops.ts b/apps/server/src/backgroundLoops.ts
+index 7e78cab8..0eb4000c 100644
+--- a/apps/server/src/backgroundLoops.ts
++++ b/apps/server/src/backgroundLoops.ts
+@@ -4,6 +4,7 @@ import { SpanStatusCode, trace } from '@opentelemetry/api';
+ import type { ApiDeps } from '@marimo-hub/api';
+ import { InFlightWork, withAbortSignal, withDeadline } from '@marimo-hub/core';
+ import type { MaintenanceLock, Metrics } from '@marimo-hub/core';
++import { storageMetadata } from '@marimo-hub/core/operational-log';
+ import { logEvent } from './log';
+ import { settleEach } from './promise';
+ 
+@@ -76,12 +77,28 @@ class LoopStoppedError extends Error {
+ 	override name = 'LoopStoppedError';
+ }
+ 
+-function logFailure(event: string, error: unknown, fields: Record<string, unknown> = {}) {
++function isTransientStoreCancel(error: unknown): boolean {
++	if (!error || typeof error !== 'object') return false;
++	const { name, $metadata } = error as {
++		name?: unknown;
++		$metadata?: { httpStatusCode?: unknown };
++	};
++	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled';
++}
++
++function logFailure(
++	event: string,
++	error: unknown,
++	fields: Record<string, unknown> = {},
++	level: 'warn' | 'error' = 'error',
++) {
++	const storage = storageMetadata(error);
+ 	logEvent({
+-		level: 'error',
++		level,
+ 		event,
+ 		error: error instanceof Error ? error.message : String(error),
+ 		name: error instanceof Error ? error.name : undefined,
++		...(storage ? { storage } : {}),
+ 		...fields,
+ 	});
+ }
+@@ -293,11 +310,21 @@ export class BackgroundLoops {
+ 				state.stalled = true;
+ 				this.metrics?.increment('loop.timeouts', 1, { loop: name });
+ 			}
+-			logFailure(outcome === 'stalled' ? `${name}_stalled` : state.failure_event, error, {
+-				holder,
+-				deadline_ms: state.deadline_ms,
+-				duration_ms: state.last_duration_ms,
+-			});
++			const level =
++				outcome === 'failed' && state.consecutive_failures < 2 && isTransientStoreCancel(error)
++					? 'warn'
++					: 'error';
++			logFailure(
++				outcome === 'stalled' ? `${name}_stalled` : state.failure_event,
++				error,
++				{
++					holder,
++					deadline_ms: state.deadline_ms,
++					duration_ms: state.last_duration_ms,
++					consecutive_failures: state.consecutive_failures,
++				},
++				level,
++			);
+ 		}
+ 		this.publish(name, state);
+ 	}

@@ -100,6 +100,11 @@ RUN git apply /tmp/run-start-once.patch
 # and a mutation-lease renewal that landed before a retried conflict still wins.
 COPY marimohub/job-scheduler-due-check.patch /tmp/job-scheduler-due-check.patch
 RUN git apply /tmp/job-scheduler-due-check.patch
+# A single transient Tigris 408 RequestCanceled blip in a background loop logs at
+# warn (with storage metadata) and escalates to error on two or more consecutive
+# failures, so one-off store cancels do not page Sentinel while sustained outages do.
+COPY marimohub/loop-transient-408-warn.patch /tmp/loop-transient-408-warn.patch
+RUN git apply /tmp/loop-transient-408-warn.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
