@@ -1,0 +1,80 @@
+diff --git a/packages/core/src/services/content/PreviewStore.test.ts b/packages/core/src/services/content/PreviewStore.test.ts
+index eef0eed2..d5fae10b 100644
+--- a/packages/core/src/services/content/PreviewStore.test.ts
++++ b/packages/core/src/services/content/PreviewStore.test.ts
+@@ -387,6 +387,13 @@ describe('PreviewStore no-op mutations', () => {
+ 		expect((await store.project(pid)).revision).not.toBe(revision);
+ 	});
+ 
++	it('skips reading the cleanup cursor when no project has active previews', async () => {
++		const { store, bucket } = fixture();
++		const reads = vi.spyOn(bucket, 'get');
++		expect(await store.nextProjects('cleanup')).toEqual([]);
++		expect(reads).not.toHaveBeenCalled();
++	});
++
+ 	it('advances scheduling cursors only when they move and never seeds claims into cleanup', async () => {
+ 		const { store, bucket, intent } = fixture();
+ 		await store.reserve(intent());
+diff --git a/packages/core/src/services/content/PreviewStore.ts b/packages/core/src/services/content/PreviewStore.ts
+index 4a875c9c..01178ef1 100644
+--- a/packages/core/src/services/content/PreviewStore.ts
++++ b/packages/core/src/services/content/PreviewStore.ts
+@@ -274,15 +274,18 @@ export class PreviewStore {
+ 		if (workId) await this.removeInactiveWork(record.project_id, workId);
+ 	}
+ 
+-	async projectPage(startAfter?: string) {
++	async projectPage(startAfter?: string, prefetched?: Awaited<ReturnType<Bucket['list']>>) {
+ 		let cursor = startAfter;
+ 		const projects: ProjectId[] = [];
+ 		for (let scanned = 0; scanned < PREVIEW_LIMITS.workPagesPerTick; scanned++) {
+-			const page = await this.bucket.list({
+-				prefix: previewActiveProjectPrefix,
+-				startAfter: cursor,
+-				limit: PREVIEW_LIMITS.projectsPerTick - projects.length,
+-			});
++			const page =
++				scanned === 0 && !startAfter && prefetched
++					? prefetched
++					: await this.bucket.list({
++							prefix: previewActiveProjectPrefix,
++							startAfter: cursor,
++							limit: PREVIEW_LIMITS.projectsPerTick - projects.length,
++						});
+ 			for (const object of page.objects) {
+ 				try {
+ 					const [pid, filename] = object.key.slice(previewActiveProjectPrefix.length).split('/');
+@@ -306,14 +309,27 @@ export class PreviewStore {
+ 	}
+ 
+ 	async nextProjects(lane: 'prepare' | 'cleanup'): Promise<ProjectId[]> {
+-		const advance = async (record: { cursor?: string }) => {
++		if (lane === 'cleanup') {
++			// Avoid reading the absent cleanup cursor object on every maintenance tick
++			// when no project has active preview work; reuse the first page when work exists.
++			const firstPage = await this.bucket.list({
++				prefix: previewActiveProjectPrefix,
++				limit: PREVIEW_LIMITS.projectsPerTick,
++			});
++			if (firstPage.objects.length === 0) return [];
++			let prefetched: typeof firstPage | undefined = firstPage;
++			return this.change(previewCleanupCursorKey, PreviewCursorSchema, {}, async (record) => {
++				const page = await this.projectPage(record.cursor, prefetched);
++				prefetched = undefined;
++				record.cursor = page.cursor;
++				return page.projects;
++			});
++		}
++		return this.change(previewWorkKey, PreviewWorkSchema, { claims: [] }, async (record) => {
+ 			const page = await this.projectPage(record.cursor);
+ 			record.cursor = page.cursor;
+ 			return page.projects;
+-		};
+-		return lane === 'prepare'
+-			? this.change(previewWorkKey, PreviewWorkSchema, { claims: [] }, advance)
+-			: this.change(previewCleanupCursorKey, PreviewCursorSchema, {}, advance);
++		});
+ 	}
+ 
+ 	async claim(pid: ProjectId, id: PreviewId) {

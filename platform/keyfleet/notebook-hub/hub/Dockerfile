@@ -105,16 +105,31 @@ RUN git apply /tmp/job-scheduler-due-check.patch
 # failures, so one-off store cancels do not page Sentinel while sustained outages do.
 COPY marimohub/loop-transient-408-warn.patch /tmp/loop-transient-408-warn.patch
 RUN git apply /tmp/loop-transient-408-warn.patch
+# Preview cleanup lists active preview markers first and returns early when none
+# exist, avoiding a missing-key GetObject on _system/preview-cleanup-cursor.json
+# every five minutes while reusing the first page when active previews exist.
+COPY marimohub/preview-cleanup-empty-skip.patch /tmp/preview-cleanup-empty-skip.patch
+RUN git apply /tmp/preview-cleanup-empty-skip.patch
+# A lease write that landed before a 408 RequestCanceled or TimeoutError still
+# wins once verified on read-back, preventing 10-15 minute self-lockouts.
+COPY marimohub/maintenance-lock-uncertain-write.patch /tmp/maintenance-lock-uncertain-write.patch
+RUN git apply /tmp/maintenance-lock-uncertain-write.patch
+# Tigris global buckets can serve stale cached reads during regional failover;
+# sending X-Tigris-Consistent: true on Tigris endpoints enforces strong
+# read-after-write consistency across regions.
+COPY marimohub/storage-tigris-consistent.patch /tmp/storage-tigris-consistent.patch
+RUN git apply /tmp/storage-tigris-consistent.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
 # marimohub's catalog tests, with the three catalog-commit.patch adds and the
 # maintenance-lock-landed.patch lease tests.
 RUN cd packages/core && pnpm exec vp test run src/services/catalog/
-# The notebook, workspace and thumbnail tests, with the sweep-concurrency.patch add,
-# the notebook-prune-hourly.patch adds and the workspace-revision.patch stale-write
-# tests, and the storage client's tests, with the storage-read-retry.patch adds.
-RUN cd packages/core && pnpm exec vp test run src/services/content/NotebookService.test.ts src/services/content/NotebookWorkspaceService.test.ts src/services/content/ThumbnailService.test.ts
+# The notebook, workspace, preview and thumbnail tests, with the sweep-concurrency.patch
+# add, the notebook-prune-hourly.patch adds, the workspace-revision.patch stale-write
+# tests and the preview-cleanup-empty-skip.patch add, and the storage client's tests,
+# with the storage-read-retry.patch and storage-tigris-consistent.patch adds.
+RUN cd packages/core && pnpm exec vp test run src/services/content/NotebookService.test.ts src/services/content/NotebookWorkspaceService.test.ts src/services/content/ThumbnailService.test.ts src/services/content/PreviewStore.test.ts
 RUN cd packages/storage-s3 && pnpm exec vp test run
 # The server's loop and startup tests, with the lease and hourly prune adds, and the
 # Cloudflare example's tests for its lease calls.
