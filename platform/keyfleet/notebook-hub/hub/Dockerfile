@@ -119,6 +119,11 @@ RUN git apply /tmp/maintenance-lock-uncertain-write.patch
 # read-after-write consistency across regions.
 COPY marimohub/storage-tigris-consistent.patch /tmp/storage-tigris-consistent.patch
 RUN git apply /tmp/storage-tigris-consistent.patch
+# Per-job 30-day history pruning runs at most hourly and scans jobs in parallel
+# (BUCKET_SCAN_CONCURRENCY=16), warning on transient 408 store cancels while
+# stale run markers still prune every five-minute maintenance tick.
+COPY marimohub/job-prune-concurrency-hourly.patch /tmp/job-prune-concurrency-hourly.patch
+RUN git apply /tmp/job-prune-concurrency-hourly.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
