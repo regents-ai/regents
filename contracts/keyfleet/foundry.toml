@@ -8,6 +8,7 @@ fs_permissions = [
   { access = "read", path = "./deployments" },
   { access = "write", path = "./deployments/anvil.deployed.json" },
   { access = "write", path = "./deployments/base.deployed.json" },
+  { access = "read-write", path = "./deployments/base.influencer-v2.json" },
   { access = "read-write", path = "./deployments/base-fork-lab.json" },
   { access = "write", path = "./deployments/safe" },
   { access = "read", path = "./broadcast/DeployKeyfleets.s.sol" },
