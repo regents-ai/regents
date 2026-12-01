@@ -1,5 +1,6 @@
 [profile.default]
 src = "src"
+test = "test"
 script = "script"
 out = "out"
 libs = ["lib"]
@@ -21,6 +22,8 @@ cbor_metadata = false
 # reaches `forge script` too. The deploy, Safe-step, record and lab scripts keep running as they
 # always have, with it off.
 isolate = false
+
+[profile.deep]
 
 [fmt]
 ignore = ["src/vendor/**"]
