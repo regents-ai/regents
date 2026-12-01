@@ -124,6 +124,11 @@ RUN git apply /tmp/storage-tigris-consistent.patch
 # stale run markers still prune every five-minute maintenance tick.
 COPY marimohub/job-prune-concurrency-hourly.patch /tmp/job-prune-concurrency-hourly.patch
 RUN git apply /tmp/job-prune-concurrency-hourly.patch
+# Non-fatal boot preflight timeouts, best-effort lease releases, and single-pool
+# app-pool sweep blips caused by transient Tigris 408/TimeoutError log at warn
+# while fatal preflight and non-transient errors continue logging at error.
+COPY marimohub/transient-408-warn-remaining.patch /tmp/transient-408-warn-remaining.patch
+RUN git apply /tmp/transient-408-warn-remaining.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build

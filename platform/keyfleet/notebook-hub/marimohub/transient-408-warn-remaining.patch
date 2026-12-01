@@ -1,0 +1,336 @@
+diff --git a/apps/server/src/backgroundLoops.test.ts b/apps/server/src/backgroundLoops.test.ts
+index f6e87053..018ced04 100644
+--- a/apps/server/src/backgroundLoops.test.ts
++++ b/apps/server/src/backgroundLoops.test.ts
+@@ -679,6 +679,44 @@ describe('BackgroundLoops', () => {
+ 			consecutive_failures: 2,
+ 		});
+ 	});
++
++	it('logs transient 408 RequestCanceled lease release failures as warn', async () => {
++		const lock = {
++			acquire: vi.fn().mockResolvedValue({ acquired: true }),
++			release: vi
++				.fn()
++				.mockRejectedValueOnce(
++					Object.assign(new Error('Request is canceled.'), {
++						name: 'RequestCanceled',
++						$metadata: { httpStatusCode: 408, requestId: 'req-rel-408', attempts: 5 },
++						$call: { command: 'GetObjectCommand', key: '_system/_session_lifecycle.lock' },
++					}),
++				)
++				.mockRejectedValueOnce(new Error('permission denied')),
++		} as unknown as MaintenanceLock;
++		const run = vi.fn().mockResolvedValue(undefined);
++		start(run, { lock });
++
++		await vi.advanceTimersByTimeAsync(0);
++		await vi.advanceTimersByTimeAsync(100);
++
++		const releases = events().filter((event) => event.event === 'test_release_failed');
++		expect(releases).toHaveLength(2);
++		expect(releases[0]).toMatchObject({
++			level: 'warn',
++			name: 'RequestCanceled',
++			storage: expect.objectContaining({
++				command: 'GetObjectCommand',
++				key: '_system/_session_lifecycle.lock',
++				http_status: 408,
++				request_id: 'req-rel-408',
++			}),
++		});
++		expect(releases[1]).toMatchObject({
++			level: 'error',
++			error: 'permission denied',
++		});
++	});
+ });
+ 
+ describe('BackgroundLoops tracing', () => {
+diff --git a/apps/server/src/backgroundLoops.ts b/apps/server/src/backgroundLoops.ts
+index 0eb4000c..bea19baf 100644
+--- a/apps/server/src/backgroundLoops.ts
++++ b/apps/server/src/backgroundLoops.ts
+@@ -83,7 +83,7 @@ function isTransientStoreCancel(error: unknown): boolean {
+ 		name?: unknown;
+ 		$metadata?: { httpStatusCode?: unknown };
+ 	};
+-	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled';
++	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled' || name === 'TimeoutError';
+ }
+ 
+ function logFailure(
+@@ -185,7 +185,12 @@ export class BackgroundLoops {
+ 					await withAbortSignal(lease.lock.release(lease.holder, signal), signal).catch(
+ 						(error: unknown) => {
+ 							if (!signal.aborted)
+-								logFailure(`${name}_release_failed`, error, { holder: lease.holder });
++								logFailure(
++									`${name}_release_failed`,
++									error,
++									{ holder: lease.holder },
++									isTransientStoreCancel(error) ? 'warn' : 'error',
++								);
+ 						},
+ 					);
+ 			}
+diff --git a/apps/server/src/bootstrap.test.ts b/apps/server/src/bootstrap.test.ts
+index fb4f97a3..25dd5110 100644
+--- a/apps/server/src/bootstrap.test.ts
++++ b/apps/server/src/bootstrap.test.ts
+@@ -232,6 +232,12 @@ describe('bootstrap', () => {
+ 		await expect(bootstrap(BASE_ENV, harness.overrides)).resolves.toBeUndefined();
+ 		expect(harness.exit).toHaveBeenCalledWith(1);
+ 		expect(harness.serveFn).not.toHaveBeenCalled();
++		expect(
++			vi
++				.mocked(console.log)
++				.mock.calls.map(([line]) => JSON.parse(String(line)))
++				.find((entry) => entry.event === 'preflight_check'),
++		).toMatchObject({ level: 'error', check: 'storage', fatal: true });
+ 	});
+ 
+ 	it('serves after a non-fatal preflight failure', async () => {
+@@ -253,6 +259,12 @@ describe('bootstrap', () => {
+ 		await expect(bootstrap(BASE_ENV, harness.overrides)).resolves.toBeDefined();
+ 		expect(harness.serveFn).toHaveBeenCalledOnce();
+ 		expect(harness.exit).not.toHaveBeenCalled();
++		expect(
++			vi
++				.mocked(console.log)
++				.mock.calls.map(([line]) => JSON.parse(String(line)))
++				.find((entry) => entry.event === 'preflight_check'),
++		).toMatchObject({ level: 'warn', check: 'storage', fatal: false });
+ 	});
+ 
+ 	it('passes the port and fetch handler as the exact default serve options', async () => {
+diff --git a/apps/server/src/bootstrap.ts b/apps/server/src/bootstrap.ts
+index f3e51b5f..b6ccc112 100644
+--- a/apps/server/src/bootstrap.ts
++++ b/apps/server/src/bootstrap.ts
+@@ -124,7 +124,7 @@ export async function bootstrap(
+ 		for (const check of report.checks) {
+ 			if (check.status === 'ok' || check.status === 'skipped') continue;
+ 			logEvent({
+-				level: check.status === 'fail' ? 'error' : 'warn',
++				level: check.status === 'fail' && check.fatal ? 'error' : 'warn',
+ 				event: 'preflight_check',
+ 				check: check.name,
+ 				status: check.status,
+diff --git a/packages/api/src/appPools.ts b/packages/api/src/appPools.ts
+index 1e9b4d72..47824795 100644
+--- a/packages/api/src/appPools.ts
++++ b/packages/api/src/appPools.ts
+@@ -3,7 +3,9 @@ import {
+ 	AppPoolStore,
+ 	BUCKET_SCAN_CONCURRENCY,
+ 	mapWithConcurrency,
++	logEvent,
+ 	logOperationalError,
++	storageMetadata,
+ 	kernelActiveConnections,
+ 	localKernelBasePath,
+ 	NotebookId,
+@@ -20,6 +22,15 @@ import {
+ import type { ApiDeps } from './context';
+ import { previewAppPoolPolicy } from './previewPolicy';
+ 
++function isTransientStoreError(error: unknown): boolean {
++	if (!error || typeof error !== 'object') return false;
++	const { name, $metadata } = error as {
++		name?: unknown;
++		$metadata?: { httpStatusCode?: unknown };
++	};
++	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled' || name === 'TimeoutError';
++}
++
+ export async function sweepAppPools(
+ 	deps: Pick<ApiDeps, 'bucket' | 'services' | 'compute' | 'policy' | 'metrics'> & {
+ 		sandbox: Pick<ApiDeps['sandbox'], 'persistWorkspace' | 'workdir' | 'sessionLifetime'>;
+@@ -123,11 +134,24 @@ export async function sweepAppPools(
+ 					},
+ 				});
+ 			} catch (error) {
+-				logOperationalError(
+-					'app_pool_sweep_failed',
+-					{ operation: 'app_pool.sweep', project_id: pid, notebook_id: nid },
+-					error,
+-				);
++				if (isTransientStoreError(error)) {
++					const storage = storageMetadata(error);
++					logEvent({
++						level: 'warn',
++						event: 'app_pool_sweep_failed',
++						operation: 'app_pool.sweep',
++						project_id: pid,
++						notebook_id: nid,
++						name: error instanceof Error ? error.name : undefined,
++						...(storage ? { storage } : {}),
++					});
++				} else {
++					logOperationalError(
++						'app_pool_sweep_failed',
++						{ operation: 'app_pool.sweep', project_id: pid, notebook_id: nid },
++						error,
++					);
++				}
+ 			}
+ 		});
+ 		cursor = page.truncated ? page.cursor : undefined;
+diff --git a/packages/api/src/routes/sessions.appPool.test.ts b/packages/api/src/routes/sessions.appPool.test.ts
+index b8c71e49..ac3c4d46 100644
+--- a/packages/api/src/routes/sessions.appPool.test.ts
++++ b/packages/api/src/routes/sessions.appPool.test.ts
+@@ -1116,4 +1116,61 @@ describe('app pool HTTP integration', () => {
+ 			clock.mockRestore();
+ 		}
+ 	});
++
++	it('logs transient 408 RequestCanceled and TimeoutError during sweep as warn instead of error', async () => {
++		await start();
++		const poolKey = paths.appPool(pid, nid);
++		const origGet = bucket.get.bind(bucket);
++		let calls = 0;
++		vi.spyOn(bucket, 'get').mockImplementation(async (key) => {
++			if (key === poolKey) {
++				calls++;
++				if (calls === 1) {
++					throw Object.assign(new Error('Request is canceled.'), {
++						name: 'RequestCanceled',
++						$metadata: { httpStatusCode: 408, requestId: 'req-pool-408', attempts: 5 },
++						$call: { command: 'GetObjectCommand', key },
++					});
++				}
++				if (calls === 2) {
++					throw new DOMException('S3 request timed out', 'TimeoutError');
++				}
++				throw new Error('corrupt storage');
++			}
++			return origGet(key);
++		});
++		const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
++		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
++		try {
++			await sweepAppPools(api().deps);
++			await sweepAppPools(api().deps);
++			expect(errors).not.toHaveBeenCalled();
++			const warnEvents = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
++			expect(warnEvents).toContainEqual(
++				expect.objectContaining({
++					level: 'warn',
++					event: 'app_pool_sweep_failed',
++					name: 'RequestCanceled',
++					storage: expect.objectContaining({ http_status: 408, request_id: 'req-pool-408' }),
++				}),
++			);
++			expect(warnEvents).toContainEqual(
++				expect.objectContaining({
++					level: 'warn',
++					event: 'app_pool_sweep_failed',
++					name: 'TimeoutError',
++				}),
++			);
++
++			await sweepAppPools(api().deps);
++			expect(errors).toHaveBeenCalledTimes(1);
++			expect(JSON.parse(String(errors.mock.calls[0][0]))).toMatchObject({
++				level: 'error',
++				event: 'app_pool_sweep_failed',
++			});
++		} finally {
++			logs.mockRestore();
++			errors.mockRestore();
++		}
++	});
+ });
+diff --git a/packages/core/src/operationalLog.ts b/packages/core/src/operationalLog.ts
+index 5984f7be..f5997d5c 100644
+--- a/packages/core/src/operationalLog.ts
++++ b/packages/core/src/operationalLog.ts
+@@ -5,7 +5,10 @@
+  * paths only, so safe to log; a store support ticket needs the ids.
+  */
+ export function storageMetadata(err: unknown): Record<string, string | number> | undefined {
+-	const failed = err as { $metadata?: Record<string, unknown>; $call?: Record<string, unknown> } | null;
++	const failed = err as {
++		$metadata?: Record<string, unknown>;
++		$call?: Record<string, unknown>;
++	} | null;
+ 	const meta = failed?.$metadata;
+ 	if (!meta || typeof meta !== 'object') return undefined;
+ 	const out: Record<string, string | number> = {};
+diff --git a/packages/core/src/services/catalog/MaintenanceLock.test.ts b/packages/core/src/services/catalog/MaintenanceLock.test.ts
+index 6825b94b..786c5e55 100644
+--- a/packages/core/src/services/catalog/MaintenanceLock.test.ts
++++ b/packages/core/src/services/catalog/MaintenanceLock.test.ts
+@@ -286,4 +286,37 @@ describe('MaintenanceLock', () => {
+ 		expect(stored).not.toBeNull();
+ 		expect((await stored!.json<{ holder: string }>()).holder).toBe('B');
+ 	});
++
++	it('logs transient 408 RequestCanceled on release put as warn instead of error', async () => {
++		expect(await lock.acquire('A', 10_000)).toEqual(ACQUIRED);
++		const originalPut = bucket.put.bind(bucket);
++		vi.spyOn(bucket, 'put').mockImplementation(async (key, value, opts) => {
++			if (opts?.onlyIfEtagMatches) {
++				throw Object.assign(new Error('Request is canceled.'), {
++					name: 'RequestCanceled',
++					$metadata: { httpStatusCode: 408, requestId: 'req-lock-rel', attempts: 1 },
++					$call: { command: 'PutObjectCommand', key },
++				});
++			}
++			return originalPut(key, value, opts);
++		});
++		const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
++		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
++		try {
++			await lock.release('A');
++			expect(errors).not.toHaveBeenCalled();
++			const events = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
++			expect(events).toContainEqual(
++				expect.objectContaining({
++					level: 'warn',
++					event: 'maintenance_lock_release_failed',
++					name: 'RequestCanceled',
++					storage: expect.objectContaining({ http_status: 408, request_id: 'req-lock-rel' }),
++				}),
++			);
++		} finally {
++			logs.mockRestore();
++			errors.mockRestore();
++		}
++	});
+ });
+diff --git a/packages/core/src/services/catalog/MaintenanceLock.ts b/packages/core/src/services/catalog/MaintenanceLock.ts
+index a200fe8b..cb9ad69a 100644
+--- a/packages/core/src/services/catalog/MaintenanceLock.ts
++++ b/packages/core/src/services/catalog/MaintenanceLock.ts
+@@ -4,7 +4,8 @@ import { z } from 'zod';
+ import type { Bucket } from '../../ports/bucket';
+ import { Millis } from '../../duration';
+ import { PreconditionFailedError } from '../../errors';
+-import { logOperationalError } from '../../operationalLog';
++import { logEvent } from '../../logs';
++import { logOperationalError, storageMetadata } from '../../operationalLog';
+ import { paths } from '../../paths';
+ import { parseStored, StoredObjectError } from '../../schema';
+ import { putIfAbsent } from './cas';
+@@ -152,6 +153,18 @@ export class MaintenanceLock {
+ 			.put(this.key, JSON.stringify(expired), { onlyIfEtagMatches: existing.etag })
+ 			.catch((err) => {
+ 				if (err instanceof PreconditionFailedError) return;
++				if (isUncertainWriteError(err)) {
++					const storage = storageMetadata(err);
++					logEvent({
++						level: 'warn',
++						event: 'maintenance_lock_release_failed',
++						operation: 'maintenance_lock.release',
++						object: this.key,
++						name: err instanceof Error ? err.name : undefined,
++						...(storage ? { storage } : {}),
++					});
++					return;
++				}
+ 				logOperationalError(
+ 					'maintenance_lock_release_failed',
+ 					{ operation: 'maintenance_lock.release', object: this.key },
