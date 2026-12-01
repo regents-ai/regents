@@ -20,7 +20,7 @@ profile, a `KeyfleetVotes` controller, a `KeyfleetTreasury` and a
 | four deployers | one each | Nothing; each holds one fleet contract's creation code |
 | `KeyfleetManager` | one per fleet | Type, starting price, Accelerant step, keys minted, the Cascade reserve, the owed protocol share, name, description, image link, joining requirements |
 | `KeyfleetVotes` | one per fleet | Presence, proposals and ballots |
-| `KeyfleetTreasury` | one per fleet | The fleet's free capital; makes approved proposals' exact calls; runs the daily split |
+| `KeyfleetTreasury` | one per fleet | The fleet's free capital; makes approved proposals' exact calls; runs the **Daily Treasury Slice** (`daily split` / `daily share`) |
 | `KeyfleetRewards` | one per fleet | What each key and each wallet is owed |
 
 `KeyfleetPresets` is a pure library holding every price, supply and
@@ -29,6 +29,45 @@ purchase-split rule, with Classic's price table in the generated
 inlined into `KeyfleetVotes`. No contract has an administrator, an upgrade path,
 a pause, a burn, a proxy or a `delegatecall`, and no contract has a setter for
 any price, supply, split, rate bound, route or royalty.
+
+## Deployed Base Mainnet (`8453`) Contract Addresses
+
+All live Keyfleet v1 contracts below are deployed and verified on Base Mainnet (`chainId: 8453`, `KeyfleetKeys.phase() == 2`, `fleetCount == 5`). On-chain ERC-721 metadata (`tokenURI` / `contractURI`) resolves to `https://keyfleet.ai/metadata/keys/` and `https://keyfleet.ai/metadata/collection.json`.
+
+### Core v1 Protocol
+
+| Contract | Base Mainnet (`8453`) Address | Role |
+| --- | --- | --- |
+| `KeyfleetKeys` (ERC-721) | `0xaBC959B463542497639adA57388c65D05AB34A30` | Single collection for all fleet Keys (`tokenId = fleetId * 10^10 + keyNumber`) |
+| `KeyfleetFactory` (v1) | `0x82F62aE092DcF99fFa7fF15a9ac63488D5b4F5C7` | Deploys per-fleet `Manager`, `Votes`, `Treasury`, and `Rewards` contracts |
+| `KeyfleetShards` | `0x10F30317Bf391b3D64D1F59373217C3D6c9eC785` | Time-boxed 1–365 day agent shards and per-Key agent-voting switches |
+| `KeyfleetRegentBuyer` | `0xAb600D0e4F8663647D0A363eaf4C6F2FaA4ed43A` | Fixed USDC → WETH (Uniswap v3) → REGENT (Uniswap v4) conversion route |
+| `KeyfleetClubClaims` | `0xBEc5172295eBc925CaEFD8883b52fd2d5A4826EF` | Fallback custody for unclaimed Regents Club Keys and accrued payouts |
+
+### Founding Fleets (Live on Base)
+
+| Fleet | Contract | Base Mainnet (`8453`) Address |
+| --- | --- | --- |
+| **Classic #1** (`fleet_tech_classic`, `fleetId = 1`) | `KeyfleetManager` | `0xc73D8774Dfc51bc11207DC04B0ff5117C30458B6` |
+| **Classic #1** (`fleet_tech_classic`, `fleetId = 1`) | `KeyfleetVotes` | `0x46cf93db79733c4d080961b6EF417FC7d4352289` |
+| **Classic #1** (`fleet_tech_classic`, `fleetId = 1`) | `KeyfleetTreasury` | `0x9AB20836654DFB78D2FCD59A9968103D96C464a3` |
+| **Classic #1** (`fleet_tech_classic`, `fleetId = 1`) | `KeyfleetRewards` | `0xb718FF380bC5d14cAdD7fabBeBe6497Ce3Ee1feb` |
+| **Regents Club** (`regents_club`, `fleetId = 5`) | `KeyfleetManager` | `0xA908e9e9baC3E3956c9929D786e6f83526dcab79` |
+| **Regents Club** (`regents_club`, `fleetId = 5`) | `KeyfleetVotes` | `0x2b86E8834D868660946CBF0F7979bBde76E7E70F` |
+| **Regents Club** (`regents_club`, `fleetId = 5`) | `KeyfleetTreasury` | `0x48c5501A7F127030F4AC04E87e3C6EB1D29bb767` |
+| **Regents Club** (`regents_club`, `fleetId = 5`) | `KeyfleetRewards` | `0x1a996723835d7B57732f33025528704FCB1c1B8a` |
+
+### Shared Base Mainnet Dependencies & v2 Deterministic Factory
+
+| Contract | Base Mainnet (`8453`) Address | Notes |
+| --- | --- | --- |
+| Base `USDC` (6 decimals) | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` | Key purchases, protocol share, v2 bonding curves |
+| `REGENT` (18 decimals) | `0x6f89bcA4eA5931EdFCB09786267b251DeE752b07` | Treasury capital asset & Daily Treasury Slice slot |
+| `RegentRevenueStaking` | `0xb027Dc261636E30Cbc0fE25b2F8e1ed273354AB5` | Receives 10% v1 protocol share and 1% v2 Influencer staker fee |
+| `AutolaunchFactory` (Revstake v2) | `0xf4F591E63f4B6d8240a150081C1CA7Edfaeb768E` | Fleet token launches bound via `bindLaunchToken` |
+| `RegentsClubPass` (ERC-721) | `0x2208aaDBdEcd47D3B4430b5b75a175f6d885D487` | 1:1 Pass eligibility for Regents Club Keys 1–1,998 |
+| Regents Safe (Base) | `0x9fa152B0EAdbFe9A7c5C0a8e1D11784f22669a3e` | Phase opener, keeper, and 2.5% ERC-2981 resale royalty recipient |
+| `KeyfleetInfluencerFactory` (v2) | `0x63F298495a3eBdD5A1DEC757cD16dd6E50640505` | Deterministic CREATE2 via Arachnid proxy (`0x4e59b44847b379578588920cA78FbF26c0B4956C`), salt `keccak256("keyfleet.influencer.factory.v2")` (`contracts/deployments/base.influencer-v2.json`; pre-broadcast on Base mainnet) |
 
 ## Status
 
@@ -83,13 +122,16 @@ and what the code on this branch does:
 - The fleet's treasury is its one payment address. Every token it receives is
   treasury capital. Money sent to the fleet's manager outside a purchase is
   forwarded to the treasury unswapped. The treasury spends only by making an
-  approved proposal's exact calls, apart from the daily split, which shares a
+  approved proposal's exact calls, apart from the **Daily Treasury Slice**
+  (called `daily split` / `daily share` in the contract functions
+  `runDailySplit`, `runVotedSplit`, and `setDailySplitBps`), which shares a
   small part of its ETH, REGENT and USDC (and OUSD once a vote admits it, and
   the fleet's own token once launched) equally across the fleet's keys that
   were minted at least 2 days before.
 - A fleet may launch its own token through Autolaunch Revstake v2 on Base, by a
-  vote. Once the launch has sold, anyone may bind its token to the daily split,
-  once; only tokens already released to the treasury are split.
+  vote. Once the launch has sold, anyone may bind its token to the Daily
+  Treasury Slice (`daily split`), once; only tokens already released to the
+  treasury are split.
 - Syndicate and Cascade have no last level: the same Fibonacci supply and 1.2×
   price rule go on for as long as keys sell. Only Classic (1,024 keys) and
   Accelerant (2,000 keys) have a supply limit.
@@ -114,8 +156,8 @@ and what the code on this branch does:
   out. A proposal makes at most one payment, and no proposal may move tokens or
   ETH any other way.
 - For its first 7 days after its sales open, a fleet's proposals may only
-  change its name, description and image, its daily split rate and whether a
-  key's edits are restricted; none may move money.
+  change its name, description and image, its Daily Treasury Slice (`daily split`)
+  rate and whether a key's edits are restricted; none may move money.
 - A key's edits are restricted, or freed again, only by a passed proposal's
   call.
 - A new key waits 2 days from its mint before it can take part; a transfer does
@@ -261,6 +303,83 @@ share for REGENT stakers. The rest depends on the preset:
   gross plus any rounding dust, is a USDC rebate to the current holder of the
   preceding key. The first Accelerant key has no predecessor and its rest, 90%,
   is the treasury's part.
+
+### Trading #1 (`trading_alpha`) 256-Key Curve & Sealed Seasons Boundary
+
+Trading #1 (`trading_alpha`) uses the platform's `:trading` preset
+(`Regents.Keyfleet.Fleets.Presets.trading_price/1`) with a hard cap of **256 Keys**
+stepping cleanly across every fourth slot of the Classic 10–100 USDC price table
+(`classic_idx = min(mint_index * 4, 1023)` for 0-based `mint_index` in `0..255`):
+
+| Trading #1 Key | `mint_index` | Classic Table Index (`Key #`) | Primary Price (USDC) |
+| --- | ---: | ---: | ---: |
+| Key #1 | 0 | `0` (Classic #1) | `10.00 USDC` |
+| Key #2 | 1 | `4` (Classic #5) | `10.09 USDC` |
+| Key #10 | 9 | `36` (Classic #37) | `10.84 USDC` |
+| Key #32 | 31 | `124` (Classic #125) | `13.22 USDC` |
+| Key #64 | 63 | `252` (Classic #253) | `17.63 USDC` |
+| Key #128 | 127 | `508` (Classic #509) | `31.37 USDC` |
+| Key #192 | 191 | `764` (Classic #765) | `55.82 USDC` |
+| Key #255 | 254 | `1016` (Classic #1017) | `98.44 USDC` |
+| Key #256 | 255 | `1020` (Classic #1021) | `99.33 USDC` |
+
+All 256 Keys sum to **9,976.35 USDC** gross primary revenue under the standard
+`10%` USDC to `RegentRevenueStaking` / `90%` to fleet treasury as `REGENT` split.
+
+**On-chain vs. off-chain boundary:** The Base contracts own Key issuance,
+1–365 day agent Shards, fleet treasury custody, governance, and the Daily
+Treasury Slice. Trading #1's **sealed `3h`, `24h`, and `7d` Seasons** (scored
+against Coinbase spot open/close prices with exact integer cross-multiplication,
+a `1%` / `0.01` switching margin to take the crown from the defending holding,
+and earliest `lock_order` tie-breaking), **versioned evidence-gated Takes**
+(requiring `notebook_commit_ref` or `evidence_url` and independent peer-Key
+verification — self-verification by the authoring Key is rejected), and the
+**non-custodial paper ledger** (`execution_mode: :paper`) run off-chain in the
+Regents platform (`https://regents.sh/keyfleet/trading/1`), gated by on-chain
+Key/Shard membership. No trading collateral is custodied by Keyfleet contracts.
+
+## Contracts v2: Classic v2 (Socialist Bleed) & Influencer Fleets
+
+`contracts/src/v2/` ships two governance-free, immutable architectures alongside
+v1 without modifying any v1 contract (full specification, math proofs, and
+EIP-170 size table in [`src/v2/README.md`](src/v2/README.md)):
+
+1. **Classic v2 — Socialist Bleed (`KeyfleetSocialistTreasury`,
+   `KeyfleetNoGovernanceVotes`, `KeyfleetSocialistDeployers`):**
+   - Drop-in replacements for v1 `KeyfleetTreasury` and `KeyfleetVotes` wired
+     directly into unmodified `KeyfleetFactory`, `KeyfleetManager`,
+     `KeyfleetKeys`, and `KeyfleetRewards`.
+   - **Zero governance & zero discretionary spend:** Every v1 voting/proposal
+     entrypoint reverts `GovernanceDisabled()`, and `executeBatch`/`pay`/`advance`
+     are removed. Funds leave the treasury only through `runDailySplit()` into
+     `KeyfleetRewards` (plus the atomic `depositProtocolShare()` pass-through).
+   - **Fixed `1%/day` Daily Treasury Slice (`DAILY_BLEED_BPS = 100`) with zero
+     minimum balance floor:** Bound assets (ETH, `REGENT`, `USDC`, and optional
+     graduated Autolaunch `launchToken`) bleed continuously with closed-form
+     multi-day catch-up (`1 - 0.99^d`, up to `365` days per call in `1e27` RAY
+     ceiling arithmetic) and a non-drifting whole-day watermark (`lastRunAt`
+     advances in exact `1 days` increments from `firstMintAt + 2 days`).
+2. **Influencer Fleets (`KeyfleetInfluencer`, `KeyfleetInfluencerFactory`):**
+   - Standalone sovereign-creator key markets deployed permissionlessly via
+     `KeyfleetInfluencerFactory` (deterministic Base CREATE2
+     `0x63F298495a3eBdD5A1DEC757cD16dd6E50640505`; `contracts/deployments/base.influencer-v2.json`),
+     with zero DAO treasury, zero governance, and a permanent non-sellable
+     **Creator Genesis Key #1** (`totalKeys() == 1 + paidSupply >= 1`, rotatable
+     via 2-step `proposeCreator` / `acceptCreator`).
+   - **Shallow quadratic 6-decimal USDC bonding curve:**
+     `P(s) = basePrice + quadSlope * s^2` (factory default `1.00 USDC` base,
+     `0.01 USDC` slope: Key #1 = `$1.00`, Key #10 = `$1.81`, Key #50 = `$25.01`,
+     Key #100 = `$99.01`), with exact closed-form reserve
+     `R(n) = n * basePrice + quadSlope * ((n - 1) * n * (2n - 1)) / 6`
+     (`100%` reserve-backed redemptions, zero rounding drift across batch sizes).
+   - **Exact `5%` fee split on every buy and sell:** **`2%` Creator**
+     (`CREATOR_FEE_BPS = 200`, pull-claimable), **`2%` Active Key Holders**
+     (`HOLDERS_FEE_BPS = 200`, `1e27`-scaled `rewardPerKeyIndex` with
+     unamplified per-account remainder accounting, distributed before mint on
+     buys and after burn on sells to prevent self-dealing), and **`1%` `REGENT`
+     Stakers** (`STAKERS_FEE_BPS = 100`, queued in `stakersFeeOwed` and
+     permissionlessly flushed via `flushStakerFees()` so staking pauses never
+     block subscriber exits).
 
 ## The collection
 
@@ -1107,11 +1226,13 @@ protocol share and the ledger's backing are never in the treasury and are out of
 any vote's reach. Tokens that take a fee when they move, or rebase, are not
 supported.
 
-### The daily split
+### Daily Treasury Slice (daily split / daily share)
 
-Once a day the treasury shares a fixed part of its balance of each bound asset
-equally across every mature key of the fleet, one minted at least `KEY_MATURITY`
-(2 days) before the run. The bound assets are ETH,
+Once a day the treasury releases the **Daily Treasury Slice** (implemented as
+`runDailySplit()` / `runVotedSplit()` and referred to in contract events as the
+*daily split* or *daily share*), sharing a fixed part of its balance of each
+bound asset equally across every mature key of the fleet, one minted at least
+`KEY_MATURITY` (2 days) before the run. The bound assets are ETH,
 REGENT and USDC; REGENT is fixed at deployment as `REGENT()`, on Base
 `0x6f89bcA4eA5931EdFCB09786267b251DeE752b07`. OUSD has a slot that starts empty:
 a passed proposal may fill it once with `admitOusd(token)`, which refuses the
