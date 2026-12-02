@@ -1,0 +1,467 @@
+diff --git a/packages/api/src/previews.ts b/packages/api/src/previews.ts
+index 393d964..3cfc2f7 100644
+--- a/packages/api/src/previews.ts
++++ b/packages/api/src/previews.ts
+@@ -1,5 +1,11 @@
+ import { cachedRead } from '@marimo-hub/core/async';
+-import { AppPoolStore, logOperationalError, NotFoundError, sessionMode } from '@marimo-hub/core';
++import {
++	AppPoolStore,
++	logOperationalError,
++	logSweepOperationalError,
++	NotFoundError,
++	sessionMode,
++} from '@marimo-hub/core';
+ import type { NotebookId, NotebookPreview, ProjectId } from '@marimo-hub/core';
+ import type { ApiDeps } from './context';
+ import { sessionRetirer } from './shared';
+@@ -51,7 +57,7 @@ async function retirePreviewRuntime(
+ 				complete = false;
+ 		} catch (error) {
+ 			complete = false;
+-			logOperationalError(
++			logSweepOperationalError(
+ 				'preview_cleanup_failed',
+ 				{ operation: 'preview.cleanup', session_id: session.session_id },
+ 				error,
+@@ -121,7 +127,7 @@ export async function sweepPreviews(deps: ApiDeps): Promise<void> {
+ 				);
+ 			}
+ 		} catch (error) {
+-			logOperationalError(
++			logSweepOperationalError(
+ 				'preview_reconciliation_failed',
+ 				{ operation: 'preview.reconcile', preview_id: record.id },
+ 				error,
+diff --git a/packages/core/src/operationalLog.ts b/packages/core/src/operationalLog.ts
+index f5997d5..a56095c 100644
+--- a/packages/core/src/operationalLog.ts
++++ b/packages/core/src/operationalLog.ts
+@@ -1,3 +1,5 @@
++import { logEvent } from './logs';
++
+ /**
+  * What an object store said about a failed call (AWS SDK `$metadata`): its HTTP
+  * status, its request ids and how many tries were made, with the call and the
+@@ -98,3 +100,40 @@ export function logOperationalError(
+ 		console.error(line);
+ 	} catch {}
+ }
++
++/** Whether an error is a transient object-store cancellation or timeout (e.g. Tigris 408). */
++export function isTransientStoreError(err: unknown): boolean {
++	if (!err || typeof err !== 'object') return false;
++	const { name, $metadata } = err as {
++		name?: unknown;
++		$metadata?: { httpStatusCode?: unknown };
++	};
++	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled' || name === 'TimeoutError';
++}
++
++/**
++ * Emit a fail-open log for periodic background sweeps: transient store 408 /
++ * TimeoutError blips log at `warn` (preserving storage metadata) because the
++ * next scheduled tick retries automatically, while every other failure logs at
++ * `error`.
++ */
++export function logSweepOperationalError(
++	event: string,
++	fields: Record<string, unknown>,
++	err: unknown,
++): void {
++	if (isTransientStoreError(err)) {
++		const context = { ...fields };
++		for (const key of ['ts', 'level', 'event', 'error']) delete context[key];
++		const storage = storageMetadata(err);
++		logEvent({
++			...context,
++			level: 'warn',
++			event,
++			name: err instanceof Error ? err.name : undefined,
++			...(storage ? { storage } : {}),
++		});
++		return;
++	}
++	logOperationalError(event, fields, err);
++}
+diff --git a/packages/core/src/services/content/NotebookImportService.ts b/packages/core/src/services/content/NotebookImportService.ts
+index a59cb28..af1f654 100644
+--- a/packages/core/src/services/content/NotebookImportService.ts
++++ b/packages/core/src/services/content/NotebookImportService.ts
+@@ -5,7 +5,7 @@ import {
+ 	ImportRestartRequiredError,
+ 	NotFoundError,
+ } from '../../errors';
+-import { logOperationalError } from '../../operationalLog';
++import { logOperationalError, logSweepOperationalError } from '../../operationalLog';
+ import { createImportId, createNotebookId, ImportId } from '../../ids';
+ import type { ProjectId, UserId } from '../../ids';
+ import type { Bucket } from '../../ports/bucket';
+@@ -338,7 +338,7 @@ export class NotebookImportService {
+ 				try {
+ 					await this.publish(projectId, id, item.input, item.actor);
+ 				} catch (error) {
+-					logOperationalError(
++					logSweepOperationalError(
+ 						'notebook_import_publish_retry_failed',
+ 						{ projectId, notebookId: item.notebook_id },
+ 						error,
+diff --git a/packages/core/src/services/content/NotebookService.test.ts b/packages/core/src/services/content/NotebookService.test.ts
+index 4358622..d51d4b9 100644
+--- a/packages/core/src/services/content/NotebookService.test.ts
++++ b/packages/core/src/services/content/NotebookService.test.ts
+@@ -2644,6 +2644,81 @@ describe('NotebookService', () => {
+ 			const prefix = `${paths.project(projectId).notebook(nb.id).base}/`;
+ 			expect((await listAllKeys(bucket, prefix)).length).toBeGreaterThan(0);
+ 		});
++
++		it('logs transient 408 and TimeoutError cleanup failures as warn while keeping other errors at error', async () => {
++			const uploadsPrefix = paths.project(projectId).objectUploadsPrefix;
++			const importsPrefix = paths.project(projectId).notebookImportsPrefix;
++			const origList = bucket.list.bind(bucket);
++			let mode: 'transient' | 'fatal' = 'transient';
++			vi.spyOn(bucket, 'list').mockImplementation(async (options) => {
++				if (options?.prefix === uploadsPrefix) {
++					if (mode === 'transient') {
++						throw Object.assign(new Error('Request is canceled.'), {
++							name: 'RequestCanceled',
++							$metadata: { httpStatusCode: 408, requestId: 'req-obj-408', attempts: 5 },
++							$call: { command: 'ListObjectsV2Command', key: uploadsPrefix },
++						});
++					}
++					throw new Error('uploads store denied');
++				}
++				if (options?.prefix === importsPrefix) {
++					if (mode === 'transient') {
++						throw new DOMException('S3 request timed out', 'TimeoutError');
++					}
++					throw new Error('imports store denied');
++				}
++				return origList(options);
++			});
++			const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
++			const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
++			try {
++				expect((await notebooks.sweepDeletedNotebooks()).purged).toBe(0);
++				expect(errors).not.toHaveBeenCalled();
++				const warnEvents = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
++				expect(warnEvents).toContainEqual(
++					expect.objectContaining({
++						level: 'warn',
++						event: 'object_uploads.cleanup_failed',
++						project_id: projectId,
++						name: 'RequestCanceled',
++						storage: expect.objectContaining({
++							command: 'ListObjectsV2Command',
++							http_status: 408,
++							request_id: 'req-obj-408',
++						}),
++					}),
++				);
++				expect(warnEvents).toContainEqual(
++					expect.objectContaining({
++						level: 'warn',
++						event: 'notebook_imports.cleanup_failed',
++						project_id: projectId,
++						name: 'TimeoutError',
++					}),
++				);
++
++				mode = 'fatal';
++				expect((await notebooks.sweepDeletedNotebooks()).purged).toBe(0);
++				const errorEvents = errors.mock.calls.map(([line]) => JSON.parse(String(line)));
++				expect(errorEvents).toContainEqual(
++					expect.objectContaining({
++						level: 'error',
++						event: 'object_uploads.cleanup_failed',
++						project_id: projectId,
++					}),
++				);
++				expect(errorEvents).toContainEqual(
++					expect.objectContaining({
++						level: 'error',
++						event: 'notebook_imports.cleanup_failed',
++						project_id: projectId,
++					}),
++				);
++			} finally {
++				logs.mockRestore();
++				errors.mockRestore();
++			}
++		});
+ 	});
+ 
+ 	describe('pruneNotebooks', () => {
+@@ -2696,6 +2771,57 @@ describe('NotebookService', () => {
+ 			const prefixes = list.mock.calls.map(([options]) => options?.prefix ?? '');
+ 			expect(prefixes.filter((prefix) => prefix.startsWith(notebookBase))).toEqual([]);
+ 		});
++
++		it('logs transient 408 workspace upload and thumbnail prune blips as warn instead of error', async () => {
++			const nb = await notebooks.createNotebook(
++				projectId,
++				{ title: 'NB', description: 'D', code: 'v1' },
++				ACTOR,
++			);
++			const nbPaths = paths.project(projectId).notebook(nb.id);
++			const uploadsPrefix = `${nbPaths.base}/uploads/`;
++			const origList = bucket.list.bind(bucket);
++			vi.spyOn(bucket, 'list').mockImplementation(async (options) => {
++				if (options?.prefix === uploadsPrefix || options?.prefix === nbPaths.thumbnailImages) {
++					throw Object.assign(new Error('Request is canceled.'), {
++						name: 'RequestCanceled',
++						$metadata: { httpStatusCode: 408, requestId: 'req-prune-nb-408', attempts: 5 },
++						$call: { command: 'ListObjectsV2Command', key: options.prefix },
++					});
++				}
++				return origList(options);
++			});
++			const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
++			const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
++			try {
++				expect(await notebooks.pruneNotebooks()).toBe(1);
++				expect(errors).not.toHaveBeenCalled();
++				const warnEvents = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
++				expect(warnEvents).toContainEqual(
++					expect.objectContaining({
++						level: 'warn',
++						event: 'workspace_uploads.cleanup_failed',
++						project_id: projectId,
++						notebook_id: nb.id,
++						name: 'RequestCanceled',
++						storage: expect.objectContaining({ http_status: 408, request_id: 'req-prune-nb-408' }),
++					}),
++				);
++				expect(warnEvents).toContainEqual(
++					expect.objectContaining({
++						level: 'warn',
++						event: 'thumbnails.cleanup_failed',
++						project_id: projectId,
++						notebook_id: nb.id,
++						name: 'RequestCanceled',
++						storage: expect.objectContaining({ http_status: 408, request_id: 'req-prune-nb-408' }),
++					}),
++				);
++			} finally {
++				logs.mockRestore();
++				errors.mockRestore();
++			}
++		});
+ 	});
+ 
+ 	describe('filesystem-snapshot pointer', () => {
+diff --git a/packages/core/src/services/content/NotebookService.ts b/packages/core/src/services/content/NotebookService.ts
+index fc9b100..e041724 100644
+--- a/packages/core/src/services/content/NotebookService.ts
++++ b/packages/core/src/services/content/NotebookService.ts
+@@ -29,7 +29,7 @@ import type { NotebookId, ProjectId, UserId } from '../../ids';
+ import { noopMetrics } from '../../ports/metrics';
+ import type { Metrics } from '../../ports/metrics';
+ import { paths } from '../../paths';
+-import { logOperationalError } from '../../operationalLog';
++import { logOperationalError, logSweepOperationalError } from '../../operationalLog';
+ import { compensableWrite, metricsObserver, saga } from '../../saga';
+ import {
+ 	FsSnapshotSchema,
+@@ -1554,14 +1554,14 @@ export class NotebookService {
+ 			await new ResumableUploads(this.bucket, paths.project(project.id).objectUploadsPrefix)
+ 				.sweep()
+ 				.catch((error) =>
+-					logOperationalError(
++					logSweepOperationalError(
+ 						'object_uploads.cleanup_failed',
+ 						{ operation: 'prune', project_id: project.id },
+ 						error,
+ 					),
+ 				);
+ 			await this.imports.sweep(project.id).catch((error) => {
+-				logOperationalError(
++				logSweepOperationalError(
+ 					'notebook_imports.cleanup_failed',
+ 					{ operation: 'prune', project_id: project.id },
+ 					error,
+@@ -1627,14 +1627,14 @@ export class NotebookService {
+ 		// Each notebook is a few bucket round trips, so they run side by side.
+ 		await mapWithConcurrency(notebooks, BUCKET_SCAN_CONCURRENCY, async ({ project, nb }) => {
+ 			await this.workspace.sweepUploads(project.id, nb.id).catch((error) => {
+-				logOperationalError(
++				logSweepOperationalError(
+ 					'workspace_uploads.cleanup_failed',
+ 					{ operation: 'prune', project_id: project.id, notebook_id: nb.id },
+ 					error,
+ 				);
+ 			});
+ 			await this.thumbnails.prune(project.id, nb.id).catch((error) => {
+-				logOperationalError(
++				logSweepOperationalError(
+ 					'thumbnails.cleanup_failed',
+ 					{ operation: 'prune', project_id: project.id, notebook_id: nb.id },
+ 					error,
+diff --git a/packages/core/src/services/content/PreviewStore.ts b/packages/core/src/services/content/PreviewStore.ts
+index 01178ef..e079a2e 100644
+--- a/packages/core/src/services/content/PreviewStore.ts
++++ b/packages/core/src/services/content/PreviewStore.ts
+@@ -6,7 +6,7 @@ import { createPreviewId } from '../../ids';
+ import { ConflictError, NotFoundError, ResourceExhaustedError } from '../../errors';
+ import { readStored, ProjectIdSchema, NotebookIdSchema } from '../../schema';
+ import { withCasRetry } from '../catalog/cas';
+-import { logOperationalError } from '../../operationalLog';
++import { logSweepOperationalError } from '../../operationalLog';
+ import { paths } from '../../paths';
+ import { PreviewRecordSchema, PreviewIdSchema } from './notebookPreviews';
+ import type { NotebookPreview } from './notebookPreviews';
+@@ -295,7 +295,7 @@ export class PreviewStore {
+ 					if (project.entries.length > 0 && project.work_id === workId) projects.push(projectId);
+ 					else await this.removeInactiveWork(projectId, workId);
+ 				} catch (error) {
+-					logOperationalError(
++					logSweepOperationalError(
+ 						'preview_work_scan_failed',
+ 						{ operation: 'preview.scan', key: object.key },
+ 						error,
+diff --git a/packages/core/src/services/content/ResumableUploads.ts b/packages/core/src/services/content/ResumableUploads.ts
+index bcbe632..8863670 100644
+--- a/packages/core/src/services/content/ResumableUploads.ts
++++ b/packages/core/src/services/content/ResumableUploads.ts
+@@ -8,7 +8,7 @@ import {
+ 	ResourceExhaustedError,
+ } from '../../errors';
+ import type { UserId } from '../../ids';
+-import { logOperationalError } from '../../operationalLog';
++import { logOperationalError, logSweepOperationalError } from '../../operationalLog';
+ import type { Bucket, BucketObject, BucketMultipartOptions } from '../../ports/bucket';
+ import { readStored, StoredObjectError } from '../../schema';
+ import { UPLOAD_PART_BYTES, UploadStatusSchema } from '../../uploads';
+@@ -449,7 +449,7 @@ export class ResumableUploads {
+ 				await this.expire(id);
+ 				if (record.expires_at + RECEIPT_RETENTION_MS <= now) await this.bucket.delete(this.key(id));
+ 			} catch (error) {
+-				logOperationalError('upload_sweep_failed', { upload_id: id }, error);
++				logSweepOperationalError('upload_sweep_failed', { upload_id: id }, error);
+ 			}
+ 		}
+ 	}
+diff --git a/packages/core/src/services/jobs/JobScheduler.ts b/packages/core/src/services/jobs/JobScheduler.ts
+index 9d91cb3..a5b6d1c 100644
+--- a/packages/core/src/services/jobs/JobScheduler.ts
++++ b/packages/core/src/services/jobs/JobScheduler.ts
+@@ -10,7 +10,7 @@ import { NotFoundError, UnavailableError } from '../../errors';
+ import { createRunId, SandboxId, SYSTEM_ACTOR } from '../../ids';
+ import type { JobId, NotebookId, ProjectId, RunId, VersionId } from '../../ids';
+ import { logEvent } from '../../logs';
+-import { logOperationalError, storageMetadata } from '../../operationalLog';
++import { logOperationalError, logSweepOperationalError } from '../../operationalLog';
+ import { notificationRouter } from '../../notifications';
+ import type { JobDefinition, JobRun, NotebookMeta, Project, SnapshotJobEntry } from '../../schema';
+ import type { CatalogService } from '../catalog/CatalogService';
+@@ -151,15 +151,6 @@ export function admit(
+ 	return admitted;
+ }
+ 
+-function isTransientStoreCancel(err: unknown): boolean {
+-	if (!err || typeof err !== 'object') return false;
+-	const { name, $metadata } = err as {
+-		name?: unknown;
+-		$metadata?: { httpStatusCode?: unknown };
+-	};
+-	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled';
+-}
+-
+ function isDueInSnapshot(entry: SnapshotJobEntry, now: number, catchupWindowMs: number): boolean {
+ 	if (!entry.enabled || !entry.schedule) return false;
+ 	try {
+@@ -274,7 +265,7 @@ export class JobScheduler {
+ 				} catch (err) {
+ 					ownershipComplete = false;
+ 					result.errors++;
+-					logOperationalError(
++					logSweepOperationalError(
+ 						'job_run_marker_prune_failed',
+ 						{ operation: 'job.scheduler.marker.prune', run_id: marker.run_id },
+ 						err,
+@@ -678,30 +669,16 @@ export class JobScheduler {
+ 						Math.max(retentionMs, Number(this.deps.config.catchupWindowMs)),
+ 					);
+ 				} catch (err) {
+-					if (isTransientStoreCancel(err)) {
+-						const storage = storageMetadata(err);
+-						logEvent({
+-							level: 'warn',
+-							event: 'job_prune_failed',
++					logSweepOperationalError(
++						'job_prune_failed',
++						{
+ 							operation: 'job.scheduler.prune',
+ 							project_id: projectId,
+ 							notebook_id: notebookId,
+ 							job_id: entry.id,
+-							name: err instanceof Error ? err.name : undefined,
+-							...(storage ? { storage } : {}),
+-						});
+-					} else {
+-						logOperationalError(
+-							'job_prune_failed',
+-							{
+-								operation: 'job.scheduler.prune',
+-								project_id: projectId,
+-								notebook_id: notebookId,
+-								job_id: entry.id,
+-							},
+-							err,
+-						);
+-					}
++						},
++						err,
++					);
+ 					return 0;
+ 				}
+ 			},
+diff --git a/packages/core/src/services/runtime/ReconciliationService.ts b/packages/core/src/services/runtime/ReconciliationService.ts
+index 32df88b..b873dfc 100644
+--- a/packages/core/src/services/runtime/ReconciliationService.ts
++++ b/packages/core/src/services/runtime/ReconciliationService.ts
+@@ -6,7 +6,7 @@ import { withDeadline } from '../../async';
+ import { Millis } from '../../duration';
+ import { mapWithConcurrency } from '../../concurrency';
+ import type { SandboxId, SessionId } from '../../ids';
+-import { logOperationalError } from '../../operationalLog';
++import { logOperationalError, logSweepOperationalError } from '../../operationalLog';
+ import { paths } from '../../paths';
+ import type { SandboxProvider } from '../../ports/sandbox';
+ import { readStored } from '../../schema';
+@@ -152,7 +152,7 @@ export class ReconciliationService {
+ 					return;
+ 				}
+ 			} catch (error) {
+-				logOperationalError(
++				logSweepOperationalError(
+ 					'session_reclaim_failed',
+ 					{ operation: 'session.reclaim', session_id: session.session_id },
+ 					error,
+@@ -206,7 +206,7 @@ export class ReconciliationService {
+ 			for (const id of await WarmPoolStore.allOwnedSandboxIds(this.bucket)) ownedSandboxIds.add(id);
+ 		} catch (error) {
+ 			reapOrphans = false;
+-			logOperationalError(
++			logSweepOperationalError(
+ 				'warm_pool_ownership_unavailable',
+ 				{ operation: 'reconciliation.warm_pools' },
+ 				error,
+@@ -241,7 +241,7 @@ export class ReconciliationService {
+ 				}
+ 			} catch (err) {
+ 				reapOrphans = false;
+-				logOperationalError(
++				logSweepOperationalError(
+ 					'job_run_index_unavailable',
+ 					{ operation: 'reconciliation.job_runs.list' },
+ 					err,
+@@ -305,7 +305,7 @@ export class ReconciliationService {
+ 					await this.sessions.releaseAppFor(session);
+ 				}
+ 			} catch (error) {
+-				logOperationalError(
++				logSweepOperationalError(
+ 					'session_reconcile_failed',
+ 					{ operation: 'session.reconcile', session_id: session.session_id },
+ 					error,

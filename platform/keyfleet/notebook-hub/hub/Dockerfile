@@ -129,6 +129,12 @@ RUN git apply /tmp/job-prune-concurrency-hourly.patch
 # while fatal preflight and non-transient errors continue logging at error.
 COPY marimohub/transient-408-warn-remaining.patch /tmp/transient-408-warn-remaining.patch
 RUN git apply /tmp/transient-408-warn-remaining.patch
+# Periodic best-effort GC, preview, reconciliation, and job-marker sweeps log
+# transient Tigris 408/TimeoutError blips at warn (preserving storage metadata)
+# because the next scheduled tick retries automatically; non-transient errors
+# continue logging at error.
+COPY marimohub/sweep-transient-408-warn.patch /tmp/sweep-transient-408-warn.patch
+RUN git apply /tmp/sweep-transient-408-warn.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
