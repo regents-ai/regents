@@ -27,9 +27,15 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
   @impl true
   def mount(%{"id" => id}, _session, socket) do
     case Ecto.UUID.cast(id) do
-      {:ok, id} -> {:ok, load(socket, id)}
+      {:ok, id} -> {:ok, socket |> assign(:list_url, ~p"/techtree/wallet-bench") |> load(id)}
       :error -> raise RegentsWeb.NotFoundError, "no wallet test has that number"
     end
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    query = for key <- ~w(test view all), is_binary(params[key]), do: {key, params[key]}
+    {:noreply, assign(socket, :list_url, ~p"/techtree/wallet-bench?#{query}")}
   end
 
   # Primary attempt read runs synchronously so 404s and first-byte verdicts
@@ -90,7 +96,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
     <Layouts.page wide>
       <article class="wallet-bench">
         <header class="page-heading wallet-bench__intro">
-          <p class="back-link"><.link navigate={~p"/techtree/wallet-bench"}>← Wallet tests</.link></p>
+          <p class="back-link"><.link navigate={@list_url}>← Wallet tests</.link></p>
           <h1>Wallet Bench</h1>
           <p class="empty-state" role="status">{Copy.unreadable()}</p>
         </header>
@@ -110,7 +116,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
     <Layouts.page wide>
       <article class="wallet-bench">
         <header class="page-heading wallet-bench__intro">
-          <p class="back-link"><.link navigate={~p"/techtree/wallet-bench"}>← Wallet tests</.link></p>
+          <p class="back-link"><.link navigate={@list_url}>← Wallet tests</.link></p>
           <h1>{Copy.pair(@attempt)}</h1>
           <p class="wallet-bench__lede">
             {Copy.status(@attempt.state)}. Started {Calendar.strftime(

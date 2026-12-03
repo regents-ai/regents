@@ -99,7 +99,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
   end
 
   # This page's address with some of its state changed; the defaults stay out of it.
-  defp here(assigns, changes) do
+  defp here(assigns, changes, path \\ "/techtree/wallet-bench") do
     state =
       %{test: assigns.test, view: assigns.view, all: assigns.all?, result: assigns.result_id}
       |> Map.merge(Map.new(changes))
@@ -113,7 +113,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
       ]
       |> Enum.reject(fn {_key, value} -> is_nil(value) end)
 
-    if query == [], do: ~p"/techtree/wallet-bench", else: ~p"/techtree/wallet-bench?#{query}"
+    if query == [], do: path, else: path <> "?" <> URI.encode_query(query)
   end
 
   @impl true
@@ -281,7 +281,9 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
               <tbody>
                 <tr :for={attempt <- @listed} id={"attempt-#{attempt.id}"}>
                   <th scope="row">
-                    <.link navigate={~p"/techtree/wallet-bench/#{attempt.id}"}>{Copy.pair(attempt)}</.link>
+                    <.link navigate={here(assigns, [], ~p"/techtree/wallet-bench/#{attempt.id}")}>{Copy.pair(
+                      attempt
+                    )}</.link>
                   </th>
                   <td class="results-ledger__date" data-label="Started">
                     {Calendar.strftime(attempt.inserted_at, "%d %b %Y %H:%M")} UTC
@@ -330,7 +332,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
                     {note.text}
                     <.link
                       :if={note.attempt_id}
-                      navigate={~p"/techtree/wallet-bench/#{note.attempt_id}"}
+                      navigate={here(assigns, [], ~p"/techtree/wallet-bench/#{note.attempt_id}")}
                     >
                       See the run
                     </.link>
@@ -370,7 +372,12 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
           </p>
         </details>
 
-        <.result_window :if={@result} attempt={@result} test={@test} />
+        <.result_window
+          :if={@result}
+          attempt={@result}
+          test={@test}
+          detail_url={here(assigns, [result: nil], ~p"/techtree/wallet-bench/#{@result.id}")}
+        />
       </div>
     </Layouts.page>
     """
@@ -439,6 +446,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
 
   attr :attempt, :map, required: true
   attr :test, :atom, required: true
+  attr :detail_url, :string, required: true
 
   defp result_window(assigns) do
     assigns = assign(assigns, result_turn: Copy.result_turn(assigns.attempt.turns, assigns.test))
@@ -448,6 +456,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
       id="result-window"
       class="wallet-bench__window"
       aria-labelledby="result-title"
+      closedby="any"
       phx-hook="InfoDialog"
       data-open
       data-motion="css"
@@ -481,7 +490,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
         >
           Download full results
         </a>
-        <.link navigate={~p"/techtree/wallet-bench/#{@attempt.id}"} class="text-link">
+        <.link navigate={@detail_url} class="text-link">
           Open the full test page →
         </.link>
       </footer>

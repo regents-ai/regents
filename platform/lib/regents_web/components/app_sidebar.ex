@@ -126,7 +126,7 @@ defmodule RegentsWeb.Components.AppSidebar do
           product={product}
           label={label}
           icon={icon}
-          links={links ++ @extra_links}
+          links={with_extra_links(product, links, @extra_links)}
           path={@path}
           section_path={@section_path}
           current
@@ -349,6 +349,13 @@ defmodule RegentsWeb.Components.AppSidebar do
   defp earn_links do
     if Regents.Autolaunch.Earn.Catalog.enabled?(), do: [{"Earn", "/autolaunch/earn"}], else: []
   end
+
+  defp with_extra_links("techtree", links, extra) do
+    {docs, pages} = Enum.split_with(links, fn {_label, href} -> href == "/docs/techtree" end)
+    pages ++ extra ++ docs
+  end
+
+  defp with_extra_links(_product, links, extra), do: links ++ extra
 
   defp current_link(links, path) do
     links

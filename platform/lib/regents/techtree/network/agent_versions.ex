@@ -16,7 +16,8 @@ defmodule Regents.Techtree.Network.AgentVersions do
     :before_sequence,
     :limit,
     :track,
-    :lane
+    :lane,
+    :open
   ]
 
   def families(entries) do
@@ -81,9 +82,9 @@ defmodule Regents.Techtree.Network.AgentVersions do
     params =
       for key <- @coordinates,
           name = Atom.to_string(key),
-          value = if(is_map(coordinates), do: Map.get(coordinates, name), else: coordinates[key]),
-          value,
-          not is_map(coordinates) or is_binary(value),
+          value =
+            if(is_map(coordinates), do: Map.get(coordinates, name), else: coordinates[key]),
+          is_binary(value) or (not is_map(coordinates) and is_integer(value)),
           do: {name, to_string(value)}
 
     case params do

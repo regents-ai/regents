@@ -9454,3 +9454,9 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - **Web v556** (`3e475771`, image `registry.fly.io/regents-sh-web:main-3e475771c512`, switched bluegreen zero downtime):
   - Campaign 8/9 six-lane Techtree OSS uplift & Experiments API (`bf3d36d8`), Autolaunch `-35.41%` LOC consolidation (`2c404ff7`, `-35,285` LOC across 38 net-negative commits), five-surface blind-agent parity across docs/MCP/WebMCP/OpenAPI/CLI (`7dba2de9`), and Prompt #7 Wave 2 compile-graph cut `49 -> 3` (`0` cycles, `@xref_ceiling 3`, warm `mix precommit` `14.26s`). No database migrations after `v551`.
 - Rollback target prior to `v556`: `v555` (`registry.fly.io/regents-sh-web:main-255a2fd55163`).
+
+## 2026-12-07 — Techtree results and Wallet Bench navigation
+
+- Results keep the experiment and publication filters together. Returning from a published result restores the list, and a task outcome can be refreshed or shared.
+- Wallet Bench returns to the selected view after opening a test. Clicking the score dialog backdrop closes it.
+- Techtree's sidebar places Docs after the services and keeps Results selected on comparison pages.

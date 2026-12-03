@@ -68,8 +68,16 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   def mount(%{"bundle_digest" => digest} = params, _session, socket) do
     case Query.get_entry(digest) do
       {:ok, entry} ->
+        path = "/techtree/results/" <> entry.bundle_digest
+
         {:ok,
-         socket |> assign(assigns_for(entry)) |> assign(:results_path, AgentVersions.url(params))}
+         socket
+         |> assign(assigns_for(entry))
+         |> assign(
+           task_filter: task_outcome(params["task"]),
+           results_path: AgentVersions.url(params),
+           detail_url: AgentVersions.url(params, path)
+         )}
 
       :error ->
         raise RegentsWeb.NotFoundError, "no run is published under that fingerprint"
@@ -77,11 +85,32 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   end
 
   @impl true
-  def handle_event("filter_tasks", %{"filter" => filter}, socket) do
-    task_filter =
-      if filter in ~w(all better same worse), do: String.to_existing_atom(filter), else: :all
+  def handle_params(params, _uri, socket) do
+    path = "/techtree/results/" <> socket.assigns.entry.bundle_digest
 
-    {:noreply, assign(socket, task_filter: task_filter)}
+    {:noreply,
+     assign(socket,
+       task_filter: task_outcome(params["task"]),
+       results_path: AgentVersions.url(params),
+       detail_url: AgentVersions.url(params, path)
+     )}
+  end
+
+  defp task_outcome(filter) when filter in ~w(better same worse),
+    do: String.to_existing_atom(filter)
+
+  defp task_outcome(_filter), do: :all
+
+  @impl true
+  def handle_event("filter_tasks", %{"filter" => filter}, socket) do
+    path = socket.assigns.detail_url
+
+    path =
+      if filter in ~w(better same worse),
+        do: path |> URI.parse() |> URI.append_query("task=" <> filter) |> URI.to_string(),
+        else: path
+
+    {:noreply, push_patch(socket, to: path)}
   end
 
   # Any other press, one sent by hand, changes nothing.
@@ -375,6 +404,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
 
         <Regent.Primitives.disclosure
           id="run-all-tasks"
+          open={@task_filter != :all}
           summary={"All #{@entry.task_count} tasks"}
           index="01"
           class="integrity-details"
@@ -522,7 +552,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
       </section>
 
       <p class="mk-section mk-links">
-        <a href={~p"/techtree/results"} class="text-link">All Results</a>
+        <a href={@results_path} class="text-link">All Results</a>
         <a href={~p"/techtree/docs/verify"} class="text-link">How to check it</a>
       </p>
     </Layouts.page>
@@ -594,7 +624,6 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
       examples: ResultAssessment.examples(groups),
       one_skill?: campaign["mutation_contract"]["maximum_skills"] == 1,
       tasks: tasks,
-      task_filter: :all,
       published: CampaignFacts.for_campaign(campaign),
       limits: trial && limits(trial),
       rerun: rerun(current_climb, trial, entry.bundle_digest),

@@ -77,7 +77,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   alias RegentsWeb.Techtree.TrainCopy
 
   @published_result_params ~w(agent agent_version model challenge route before_sequence limit)
-  @results_return_params @published_result_params ++ ~w(track lane)
+  @results_return_params @published_result_params ++ ~w(track lane open)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -94,7 +94,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
        exp_track: "all",
        exp_lane: "all",
        expanded_experiments: MapSet.new(),
-       results_query_params: %{}
+       results_query_params: %{},
+       experiment_query: []
      )}
   end
 
@@ -120,7 +121,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   defp show_selection(socket, families, params, options) do
     with {:ok, selection} <- AgentVersions.select(families, params),
          {:ok, filters} <- ResultFilters.select(selection, params) do
-      chosen = chosen(selection, filters)
+      chosen = chosen(selection, filters) ++ socket.assigns.experiment_query
       filter_opts = query_options(chosen)
       page = Query.page(Keyword.merge(options, filter_opts))
       climb = chosen_climb(filters.challenge)
@@ -194,7 +195,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   defp choose(chosen, key, value) do
     chosen
-    |> Keyword.take(Enum.take_while(@order, &(&1 != key)))
+    |> Keyword.take(Enum.take_while(@order, &(&1 != key)) ++ [:track, :lane, :open])
     |> Keyword.put(key, value)
     |> AgentVersions.url()
   end
@@ -257,32 +258,35 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   defp apply_experiment_params(socket, params) do
     track = Experiments.normalize_track(Map.get(params, "track"))
     lane = Experiments.normalize_lane(Map.get(params, "lane"))
+    valid_open = valid_open_experiment(socket.assigns.experiments, Map.get(params, "open"))
+    expanded = maybe_open_experiment(socket.assigns.expanded_experiments, valid_open)
+    exp_query = experiment_query(track, lane, valid_open)
 
-    expanded =
-      maybe_open_experiment(
-        socket.assigns.expanded_experiments,
-        socket.assigns.experiments,
-        Map.get(params, "open")
-      )
+    results_query_params =
+      params
+      |> Map.take(@results_return_params)
+      |> then(fn map -> if valid_open, do: map, else: Map.delete(map, "open") end)
 
     socket
     |> apply_experiment_filters(track, lane)
     |> assign(
       expanded_experiments: expanded,
-      results_query_params: Map.take(params, @results_return_params),
+      results_query_params: results_query_params,
+      experiment_query: exp_query,
       formal_summary: Registry.summary()
     )
   end
 
-  defp maybe_open_experiment(expanded, experiments, open_id) when is_binary(open_id) do
-    if Enum.any?(experiments, &(&1.id == open_id)) do
-      MapSet.put(expanded, open_id)
-    else
-      expanded
-    end
+  defp valid_open_experiment(experiments, open_id) when is_binary(open_id) do
+    if Enum.any?(experiments, &(&1.id == open_id)), do: open_id, else: nil
   end
 
-  defp maybe_open_experiment(expanded, _experiments, _open_id), do: expanded
+  defp valid_open_experiment(_experiments, _open_id), do: nil
+
+  defp maybe_open_experiment(expanded, open_id) when is_binary(open_id),
+    do: MapSet.put(expanded, open_id)
+
+  defp maybe_open_experiment(expanded, _open_id), do: expanded
 
   defp maybe_push_experiment_patch(socket, track, lane) do
     if connected?(socket) do
@@ -293,27 +297,25 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   end
 
   defp experiments_patch_path(socket, track, lane) do
-    results_params = Map.get(socket.assigns, :results_query_params, %{})
-
-    preserved =
-      for key <- @published_result_params,
-          value = Map.get(results_params, key),
-          is_binary(value),
-          do: {key, value}
-
-    exp_params =
-      []
+    params =
+      socket.assigns.results_query_params
+      |> Map.take(@published_result_params)
       |> maybe_put_param("track", track)
       |> maybe_put_param("lane", lane)
+      |> maybe_put_param("open", socket.assigns.experiment_query[:open])
 
-    case preserved ++ exp_params do
-      [] -> "/techtree/results"
-      query -> "/techtree/results?" <> URI.encode_query(query)
-    end
+    AgentVersions.url(params)
   end
 
-  defp maybe_put_param(params, _key, "all"), do: params
-  defp maybe_put_param(params, key, value), do: params ++ [{key, value}]
+  defp maybe_put_param(params, _key, value) when value in [nil, "all"], do: params
+  defp maybe_put_param(params, key, value) when is_binary(value), do: Map.put(params, key, value)
+  defp maybe_put_param(params, _key, _value), do: params
+
+  defp experiment_query(track, lane, open) do
+    Enum.reject([track: track, lane: lane, open: open], fn {_key, value} ->
+      value in [nil, "all"]
+    end)
+  end
 
   defp apply_experiment_filters(socket, track, lane) do
     visible = Experiments.filter(socket.assigns.experiments, track, lane)
@@ -526,12 +528,16 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
         <p :if={@empty == :no_match} id="results-no-match" class="runs-index__empty empty-state">
           {no_match_words(@asked_for)}<br />
-          <.link {RegentsWeb.patch_link(@connected, ~p"/techtree/results")}>Show the newest Results</.link>
+          <.link {RegentsWeb.patch_link(@connected, AgentVersions.url(@experiment_query))}>
+            Show the newest Results
+          </.link>
         </p>
 
         <p :if={@empty == :unreadable} id="results-unreadable" class="runs-index__empty empty-state">
           This address doesn't describe a list of Results.<br />
-          <.link {RegentsWeb.patch_link(@connected, ~p"/techtree/results")}>Show the newest Results</.link>
+          <.link {RegentsWeb.patch_link(@connected, AgentVersions.url(@experiment_query))}>
+            Show the newest Results
+          </.link>
         </p>
 
         <p

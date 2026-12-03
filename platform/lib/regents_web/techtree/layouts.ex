@@ -38,6 +38,9 @@ defmodule RegentsWeb.Techtree.Layouts do
       account_control={@account_control}
       current_path={@current_path}
       sidebar_links={@service_links}
+      sidebar_section={
+        if String.starts_with?(@current_path, "/techtree/train/"), do: "/techtree/results"
+      }
       sidebar_guides={@guide_navigation}
     >
       <:workspace_actions><BookCall.book_call /></:workspace_actions>
