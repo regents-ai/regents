@@ -28,7 +28,11 @@ defmodule RegentsWeb.Autolaunch.MarketTickerLive do
       class={["market-ticker", @paused && "market-ticker--paused"]}
       aria-label="Recent bids and trades"
       data-shell-behind-menu
-      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["inert"])}
+      phx-mounted={
+        Phoenix.LiveView.JS.ignore_attributes(["inert"])
+        |> Phoenix.LiveView.JS.add_class("has-market-ticker", to: "body")
+      }
+      phx-remove={Phoenix.LiveView.JS.remove_class("has-market-ticker", to: "body")}
     >
       <button
         type="button"

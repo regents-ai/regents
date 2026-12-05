@@ -354,6 +354,9 @@ export const MarketingPage: Hook = {
     }
 
     // Modal windows (e.g. #tools 22 WebMCP tools dialog).
+    const syncWindowOpen = () => {
+      docRoot.toggleAttribute("data-window-open", Boolean(page.querySelector("dialog.window[open]")))
+    }
     const openers = new Map<HTMLDialogElement, HTMLButtonElement>()
     for (const opener of page.querySelectorAll<HTMLButtonElement>("[data-window-open]")) {
       const id = opener.getAttribute("aria-controls")
@@ -363,6 +366,7 @@ export const MarketingPage: Hook = {
         dialog.toggleAttribute("data-instant", (event as MouseEvent).detail === 0)
         openers.set(dialog, opener)
         if (!dialog.open) dialog.showModal()
+        syncWindowOpen()
         dialog.scrollTop = 0
       })
     }
@@ -386,7 +390,10 @@ export const MarketingPage: Hook = {
           dialog.close()
         })
       }
-      listen(dialog, "close", () => openers.get(dialog)?.focus())
+      listen(dialog, "close", () => {
+        syncWindowOpen()
+        openers.get(dialog)?.focus()
+      })
     }
 
     // Copy buttons with selectable-text fallback when clipboard access is blocked.
@@ -424,6 +431,7 @@ export const MarketingPage: Hook = {
       for (const timer of copyTimers) window.clearTimeout(timer)
       for (const dispose of cleanups) dispose()
       if (sheet?.hasAttribute("data-open")) closeSheet({returnFocus: false})
+      delete docRoot.dataset.windowOpen
     }
   },
 

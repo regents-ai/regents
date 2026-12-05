@@ -28,8 +28,13 @@
 <% footer? =
   !home? and !marketing_page and !shell? and
     @site_product not in ~w(techtree keyfleet autolaunch patchbay) %>
+<% workspace? =
+  !marketing_page and RegentsWeb.Components.AppSidebar.workspace?(@conn.request_path) %>
+<% harbour_sea? = !!assigns[:harbour_sea] %>
+<% showcase? = @conn.request_path in ["/showcase", "/showcase/privy"] %>
 <html
   lang="en"
+  class={showcase? && "sc-page"}
   data-marketing={marketing_page && ""}
   data-page={marketing_page}
   data-hero-mode={if(marketing_page == "home", do: hero_mode(@conn))}
@@ -188,7 +193,12 @@
     <script defer phx-track-static type="module" src={~p"/assets/js/app.js"}>
     </script>
   </head>
-  <body class={footer? && "regent-page-frame"}>
+  <body class={[
+    footer? && "regent-page-frame",
+    workspace? && "workspace-page",
+    harbour_sea? && "harbour-sea-page",
+    showcase? && "sc-page"
+  ]}>
     {if assigns[:harbour_sea], do: RegentsWeb.Keyfleet.HarbourSeaLive.sea(@conn)}
     <RegentsWeb.Components.Shell.site_bar
       :if={

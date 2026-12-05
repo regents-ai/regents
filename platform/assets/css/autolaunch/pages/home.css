@@ -259,7 +259,7 @@
 .creator-connections > p { margin: 0; font-size: .875rem; color: var(--color-fg-muted); }
 .creator-connections > p:empty { display: none; }
 
-body:has(.market-ticker) { padding-bottom: var(--market-ticker-height); }
+body.has-market-ticker { padding-bottom: var(--market-ticker-height); }
 .market-ticker {
   position: fixed; inset: auto 0 0; z-index: var(--rg-layer-card); display: flex; height: var(--market-ticker-height); padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border-top: 1px solid var(--hairline-strong); background: var(--color-surface); color: var(--color-fg);
 }

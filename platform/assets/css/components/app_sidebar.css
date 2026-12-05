@@ -1,6 +1,6 @@
 /* The workspace's chrome: the bar along the top and the sidebar down the start,
    both on the surface, around the page's own ground. */
-body:has(.workspace-bar) {
+body.workspace-page {
   --workspace-sidebar-width: 14rem;
   --workspace-rail-width: 4rem;
   --workspace-bar-height: 3.5rem;
@@ -8,7 +8,7 @@ body:has(.workspace-bar) {
   padding-inline-start: var(--workspace-sidebar-size);
 }
 
-body:has(.workspace-bar[data-collapsed="true"]) {
+body.workspace-page.workspace-collapsed {
   --workspace-sidebar-size: var(--workspace-rail-width);
 }
 
@@ -218,7 +218,7 @@ body:has(.workspace-bar[data-collapsed="true"]) {
 }
 
 @media print {
-  body:has(.workspace-bar) { padding-inline-start: 0; }
+  body.workspace-page { padding-inline-start: 0; }
   .workspace-bar { display: none; }
 }
 
@@ -345,7 +345,7 @@ body:has(.workspace-bar[data-collapsed="true"]) {
 }
 
 @media (max-width: 47.99rem) {
-  body:has(.workspace-bar) {
+  body.workspace-page {
     padding-inline-start: 0;
   }
 

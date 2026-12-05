@@ -19,7 +19,7 @@ defmodule RegentsWeb.Keyfleet.NotebookOpenHTML do
         <title>Notebooks · {@fleet_name} · Keyfleet</title>
         <link rel="stylesheet" href={~p"/assets/js/app.css"} />
       </head>
-      <body>
+      <body class="rg-utility-page">
         <Regent.Utility.page
           title={if @by_itself?, do: "Opening notebooks", else: "Open notebooks"}
           id="notebook-entry-page"

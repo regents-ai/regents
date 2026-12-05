@@ -16,8 +16,8 @@
   .privy-reference-content { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
   .privy-reference-content > section { padding: 16px; }
 }
-html:has(.sc) { scroll-behavior: auto; }
-body:has(.sc) { margin: 0; background: var(--color-bg); color: var(--color-fg); overflow: auto; }
+html.sc-page { scroll-behavior: auto; }
+body.sc-page { margin: 0; background: var(--color-bg); color: var(--color-fg); overflow: auto; }
 .sc { min-height: 100vh; font-family: var(--font-family-ui); font-size: 14px; background: var(--color-bg); }
 .sc a { text-decoration: none; }
 .sc a:hover { text-decoration: underline; }

@@ -7,6 +7,8 @@ export function installAppSidebar() {
 
   const mount = () => {
     const bar = document.getElementById("workspace-bar")
+    document.body.classList.toggle("workspace-page", Boolean(bar))
+    if (!bar) document.body.classList.remove("workspace-collapsed")
     if (bar === current) return
     cleanup?.()
     current = bar
@@ -43,6 +45,7 @@ function mountSidebar(bar: HTMLElement) {
 
     bar.dataset.collapsed = String(collapsed)
     bar.dataset.mobileOpen = String(mobileOpen)
+    document.body.classList.toggle("workspace-collapsed", collapsed)
     toggle.setAttribute("aria-expanded", String(expanded))
     toggle.setAttribute("aria-label", label)
   }

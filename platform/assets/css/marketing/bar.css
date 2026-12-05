@@ -45,7 +45,7 @@
   }
 }
 
-:root[data-sheet-open]:is([data-marketing], :has([data-public-header])) {
+:root[data-sheet-open] {
   overflow: hidden;
 }
 
@@ -82,6 +82,12 @@
   .bar[data-scrolled]::before,
   .bar[data-sheet]::before {
     opacity: 1;
+  }
+  /* Without script data-scrolled is never set, so keep the bar ground solid. */
+  @media (scripting: none) {
+    .bar::before {
+      opacity: 1;
+    }
   }
   @media (width > 64rem) {
     .bar[data-lit]::before {

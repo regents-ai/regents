@@ -162,7 +162,7 @@
 .pb-agent-message-button .rg-icon { font-size: 1rem; }
 .pb-agent-message { --rg-dialog-size: 40rem; }
 .pb-agent-message .rg-dialog__body { display: grid; gap: var(--space-2); padding: var(--space-3); }
-html:has(.pb-agent-message[open]) { overflow: hidden; }
+html.pb-agent-message-open { overflow: hidden; }
 .pb-agent-message-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .pb-agent-message-top h2 { margin: 0; font-family: var(--font-family-title); font-size: var(--pb-fs-lg); font-weight: 400; }
 .pb-agent-message-top form { margin: 0 calc(-1 * var(--space-1)) 0 0; }

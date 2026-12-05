@@ -12,6 +12,18 @@ export function installAgentMessage() {
     const dialog = opener && document.getElementById(opener.getAttribute("aria-controls") ?? "")
     if (dialog instanceof HTMLDialogElement) {
       dialog.showModal()
+      if (dialog.classList.contains("pb-agent-message")) {
+        document.documentElement.classList.add("pb-agent-message-open")
+        dialog.addEventListener(
+          "close",
+          () => {
+            if (!document.querySelector(".pb-agent-message[open]")) {
+              document.documentElement.classList.remove("pb-agent-message-open")
+            }
+          },
+          {once: true},
+        )
+      }
       return
     }
 

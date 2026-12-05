@@ -12,7 +12,7 @@
   }
 }
 
-:root[data-marketing]:has(.window[open]) {
+:root[data-marketing][data-window-open] {
   overflow: hidden;
 }
 

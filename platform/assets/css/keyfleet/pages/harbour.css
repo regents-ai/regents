@@ -105,7 +105,7 @@
 
 /* The html element keeps the ground, which shows while the city loads and where
    there is no WebGPU; everything above it lets the city through. */
-body:has(> .harbour-sea) {
+body.harbour-sea-page {
   --sea-lift: 560ms;
   background: transparent;
 }
@@ -113,11 +113,11 @@ body:has(> .harbour-sea) {
 /* The root view only holds fixed parts, so it takes no room. The footer rule
    in app.css would otherwise let it grow as the body's first child, and the
    html in front outweighs that rule. */
-:scope body:has(> .harbour-sea) > .harbour-sea {
+:scope body.harbour-sea-page > .harbour-sea {
   flex: none;
 }
 
-body:has(> .harbour-sea) #app-shell {
+body.harbour-sea-page #app-shell {
   z-index: 1;
   background: transparent;
   transition:
@@ -128,12 +128,12 @@ body:has(> .harbour-sea) #app-shell {
 
 /* Cards already paint their own ground. The account pages stand on the
    ground whole, so the city never shows through them. */
-body:has(> .harbour-sea) #route-content:has(.account-page) {
+body.harbour-sea-page #route-content:has(.account-page) {
   background: var(--color-bg);
 }
 
 /* The footer at the end of the page stands on the same ground as the header. */
-body:has(> .harbour-sea) #app-shell-scroller > .regent-footer {
+body.harbour-sea-page #app-shell-scroller > .regent-footer {
   background: var(--color-bg);
 }
 
@@ -261,13 +261,13 @@ body[data-sea-lifted] .harbour-sea__bar {
 /* Lifted: the page, menus and footer included, rises off the top and only the
    city is left. Hidden once it has gone, so the keyboard and screen readers
    skip it and land on the button and the city. */
-body[data-sea-lifted]:has(> .harbour-sea) {
+body.harbour-sea-page[data-sea-lifted] {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
 
-body[data-sea-lifted]:has(> .harbour-sea) #app-shell {
+body.harbour-sea-page[data-sea-lifted] #app-shell {
   translate: 0 -100%;
   opacity: 0;
   visibility: hidden;
@@ -428,13 +428,13 @@ body[data-sea-lifted]:has(> .harbour-sea) #app-shell {
 
 @media (prefers-reduced-motion: reduce) {
   .harbour-sea__stage canvas,
-  body:has(> .harbour-sea) #app-shell,
-  body[data-sea-lifted]:has(> .harbour-sea) #app-shell {
+  body.harbour-sea-page #app-shell,
+  body.harbour-sea-page[data-sea-lifted] #app-shell {
     transition: none;
   }
 
   /* No slide: the page simply goes. */
-  body[data-sea-lifted]:has(> .harbour-sea) #app-shell {
+  body.harbour-sea-page[data-sea-lifted] #app-shell {
     translate: none;
   }
 }
