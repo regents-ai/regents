@@ -1078,13 +1078,16 @@ defmodule RegentsWeb.Stake.StakeActions do
   defp revenue_share(position, total_supply_raw) do
     case atomic(total_supply_raw) do
       {:ok, total_supply} when total_supply > 0 ->
-        position
-        |> Decimal.new()
-        |> Decimal.mult(100)
-        |> Decimal.div(Decimal.new(total_supply))
-        |> Decimal.round(4, :down)
-        |> Decimal.to_string(:normal)
-        |> Kernel.<>("%")
+        basis_hundredths = div(position * 1_000_000, total_supply)
+        whole = div(basis_hundredths, 10_000)
+
+        frac =
+          basis_hundredths
+          |> rem(10_000)
+          |> Integer.to_string()
+          |> String.pad_leading(4, "0")
+
+        "#{whole}.#{frac}%"
 
       _unavailable ->
         "0.0000%"

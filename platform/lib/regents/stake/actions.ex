@@ -6,6 +6,9 @@ defmodule Regents.Stake.Actions do
   alias Regents.Stake.RpcClient
 
   @claims ~w(claim_usdc claim_regent claim_and_restake_regent)
+  @decimals 18
+  @max_atomic Integer.pow(2, 256) - 1
+  @max_atomic_digits @max_atomic |> Integer.to_string() |> byte_size()
 
   def overview(_input, _context) do
     case Regents.Stake.SnapshotCache.snapshot() do
@@ -28,21 +31,28 @@ defmodule Regents.Stake.Actions do
   end
 
   def parse_amount(value) when is_binary(value) do
-    value = String.trim(value)
-
-    with true <- String.match?(value, ~r/^\d+(?:\.\d{1,18})?$/),
-         {decimal, ""} <- Decimal.parse(value),
-         :gt <- Decimal.compare(decimal, 0),
-         scaled <- Decimal.mult(decimal, Decimal.new(Integer.pow(10, 18))),
-         rounded <- Decimal.round(scaled, 0),
-         :eq <- Decimal.compare(scaled, rounded) do
-      {:ok, Decimal.to_integer(rounded)}
+    with {:ok, whole, fraction} <- split_amount(String.trim(value)),
+         digits =
+           (whole <> String.pad_trailing(fraction, @decimals, "0"))
+           |> String.trim_leading("0"),
+         true <- digits != "" and byte_size(digits) <= @max_atomic_digits,
+         amount = String.to_integer(digits),
+         true <- amount <= @max_atomic do
+      {:ok, amount}
     else
       _ -> {:error, :invalid_amount}
     end
   end
 
   def parse_amount(_), do: {:error, :invalid_amount}
+
+  defp split_amount(value) do
+    case Regex.run(~r/\A(\d+)(?:\.(\d{1,18}))?\z/, value) do
+      [_all, whole] -> {:ok, whole, ""}
+      [_all, whole, fraction] -> {:ok, whole, fraction}
+      _invalid -> :error
+    end
+  end
 
   def limit_refusal(%{paused: true}, "stake", _), do: :staking_paused
 
