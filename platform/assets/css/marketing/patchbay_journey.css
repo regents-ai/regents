@@ -504,6 +504,7 @@
     font: inherit;
     text-align: start;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
   .pbj-tab__port {
     box-sizing: border-box;
@@ -537,7 +538,7 @@
     outline: 2px solid var(--color-focus, var(--journey-accent));
     outline-offset: 2px;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .pbj-tab:hover {
       border-color: color-mix(in oklab, var(--pbj-tone) 60%, var(--color-border));
     }
@@ -653,7 +654,7 @@
     outline: 2px solid var(--color-focus, var(--journey-accent));
     outline-offset: -2px;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .pbj-demo__row > a:hover {
       background: color-mix(in oklch, var(--color-fg) 5%, transparent);
     }

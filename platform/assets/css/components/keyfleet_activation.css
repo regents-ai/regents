@@ -705,11 +705,9 @@
     color: var(--color-fg-muted);
   }
 
-  /* The fields keep the shared field look (app.css); only their width and
-     size are set here. */
+  /* The fields keep the shared field look (app.css); only their width is set here. */
   .kf-form__field :is(input, select, textarea) {
     width: 100%;
-    font-size: max(0.9rem, var(--field-text-floor));
   }
 
   /* Influencer Fleet v2 bonding curve graduation simulator. */

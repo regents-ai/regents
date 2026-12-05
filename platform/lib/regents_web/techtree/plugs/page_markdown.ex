@@ -106,7 +106,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
          {:ok, attempt} when not is_nil(attempt) <-
            Outage.read(fn ->
              WalletBench.get_attempt!(uuid,
-               load: [:machine, :turns, :model_spend_usd, :judge_cost_usd],
+               load: [:turns, :model_spend_usd, :judge_cost_usd],
                not_found_error?: false
              )
            end) do

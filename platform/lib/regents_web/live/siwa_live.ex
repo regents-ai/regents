@@ -46,7 +46,7 @@ defmodule RegentsWeb.SiwaLive do
     %{label: "Pairing guide", href: "/docs/pairing", primary: true, external: false},
     %{label: "Hosted MCP", href: "/docs/mcp", primary: false, external: false},
     %{
-      label: "Agent skill (siwa.regents.sh)",
+      label: "SIWA skill",
       href: "https://siwa.regents.sh/skill.md",
       primary: false,
       external: true

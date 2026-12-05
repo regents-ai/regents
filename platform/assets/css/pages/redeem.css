@@ -798,10 +798,10 @@
   .redeem-intro-media { width: min(100%, 19rem); }
   .redeem-layout { grid-template-columns: minmax(0, 1fr); }
   .redeem-position { position: relative; }
+  .redeem-collection-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 50rem) {
-  .redeem-collection-grid { grid-template-columns: minmax(0, 1fr); }
   .redeem-collection-card { grid-template-columns: minmax(8rem, 0.55fr) minmax(0, 1fr); grid-template-rows: auto; }
   .redeem-collection-copy { border-top: 0; border-inline-start: 1px solid var(--hairline); }
   .redeem-section-heading { flex-direction: column; }

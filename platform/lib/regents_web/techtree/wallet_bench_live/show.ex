@@ -202,7 +202,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
         </section>
 
         <section class="wallet-bench__section" aria-labelledby="history">
-          <h2 id="history">What happened</h2>
+          <h2 id="history">Timeline</h2>
           <ol class="wallet-bench__events">
             <li :for={event <- @events}>
               <time datetime={DateTime.to_iso8601(event.inserted_at)}>

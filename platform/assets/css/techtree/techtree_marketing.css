@@ -69,7 +69,9 @@
   gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; color: var(--color-fg);
   text-decoration: none;
 }
-.skills-promo__results a:hover strong { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .skills-promo__results a:hover strong { text-decoration: underline; }
+}
 .skills-promo__results a > span { grid-column: 1; color: var(--color-fg-muted); }
 .skills-promo__results a > svg { grid-area: 1 / 2 / span 2; width: 1rem; height: 1rem; }
 /* A title that changes in place takes focus without a ring: it is where the
@@ -261,6 +263,10 @@
   .mk-opening { padding-inline: var(--space-2); border-radius: var(--radius-lg); }
   .mk-tools > div { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-2); }
   .mk-offer > section, .mk-sequence > li { padding: var(--space-2); }
+}
+@media (max-width: 24rem) {
+  /* Keep single-word titles such as "Environments" whole on 320-350px phones. */
+  .mk-opening .mk-opening__title { font-size: 2.25rem; }
 }
 @media (forced-colors: active) {
   .mk-sequence > li, .mk-steps > li, .mk-offer > section, .mk-tallies > div, .mk-opening__price { border-color: CanvasText; }

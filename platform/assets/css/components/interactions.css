@@ -184,7 +184,10 @@ a.pb-tag,
 .pb-menu a,
 .pb-tool-row,
 .pb-site-agent-panel summary,
+.pbj-tab,
 /* Techtree */
+.ttj-pick,
+.ttj-case,
 .mk-service,
 .mk-tile,
 .mk-news__card,
@@ -433,6 +436,7 @@ a.wallet-bench__score {
   .covered-calls__pills > button:active,
   .pb-connect-choice:active,
   .pb-oa-chip button:active,
+  .ttj-case:active,
   .footer__icons a:active {
     transform: scale(var(--active-scale));
   }
@@ -454,6 +458,8 @@ a.wallet-bench__score {
   .upcoming-stock:active,
   .pb-showcase-tile:active,
   .pb-row:active,
+  .pbj-tab:active,
+  .ttj-pick:active,
   .mk-service:active,
   .mk-tile:active,
   .mk-news__card:active,

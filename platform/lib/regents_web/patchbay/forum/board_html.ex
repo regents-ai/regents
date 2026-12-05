@@ -1067,14 +1067,31 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   defp parsed(body), do: MDEx.parse_document!(body, extension: [inline_code_attributes: false])
 
-  defp words(document) do
-    document
-    |> Enum.flat_map(fn
-      %struct{literal: text} when struct in [MDEx.Text, MDEx.Code, MDEx.CodeBlock] -> [text]
-      _node -> []
-    end)
+  defp words(%MDEx.Document{nodes: nodes}), do: block_words(nodes)
+
+  defp block_words(nodes) do
+    nodes
+    |> Enum.map(&node_words/1)
+    |> Enum.reject(&(&1 == ""))
     |> Enum.join(" ")
   end
+
+  defp inline_words(nodes), do: Enum.map_join(nodes, "", &inline_node/1)
+
+  defp node_words(%MDEx.CodeBlock{literal: text}), do: text
+
+  defp node_words(%struct{nodes: nodes})
+       when struct in [MDEx.Paragraph, MDEx.Heading, MDEx.TableCell],
+       do: inline_words(nodes)
+
+  defp node_words(%struct{literal: text}) when struct in [MDEx.Text, MDEx.Code], do: text
+  defp node_words(%{nodes: nodes}) when is_list(nodes), do: block_words(nodes)
+  defp node_words(_node), do: ""
+
+  defp inline_node(%struct{literal: text}) when struct in [MDEx.Text, MDEx.Code], do: text
+  defp inline_node(%struct{}) when struct in [MDEx.SoftBreak, MDEx.LineBreak], do: " "
+  defp inline_node(%{nodes: nodes}) when is_list(nodes), do: inline_words(nodes)
+  defp inline_node(_node), do: ""
 
   @doc "A post's or reply's own words as one line of plain text; empty when it has none."
   def plain_words(post), do: post |> own_words() |> one_line()

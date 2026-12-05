@@ -312,6 +312,32 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
   def plain_file(value) when value in [nil, ""], do: nil
   def plain_file(value), do: value
 
+  @version_labels [
+    {"harness", "Agent"},
+    {"wallet", "Wallet"},
+    {"wallet_verified", "Wallet release verified"},
+    {"model", "Coding model"},
+    {"setup", "Account setup"},
+    {"hosted_model", "Hosted model"},
+    {"reasoning_effort", "Effort"},
+    {"os", "Machine"},
+    {"judge", "Judge"},
+    {"recipe", "Recipe"},
+    {"batch", "Batch"},
+    {"requested_wallet", "Requested wallet"},
+    {"protocol", "Protocol"},
+    {"access", "Access"}
+  ]
+
+  @version_label_map Map.new(@version_labels)
+
+  @doc "The human-readable label for a recorded version or context key."
+  def version_label(key) do
+    Map.get_lazy(@version_label_map, key, fn ->
+      key |> to_string() |> String.replace("_", " ") |> String.capitalize()
+    end)
+  end
+
   @doc """
   What a run's versions record, in a fixed order, skipping what was not
   recorded. They are its set's, as Techtree settled them, with the run's own
@@ -323,22 +349,7 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
       |> Map.put("batch", (run.versions || %{})["batch"])
       |> Map.update!("wallet", &(&1 || "Unknown (no verified release recorded)"))
 
-    for {key, label} <- [
-          {"harness", "Agent"},
-          {"wallet", "Wallet"},
-          {"wallet_verified", "Wallet release verified"},
-          {"model", "Coding model"},
-          {"setup", "Account setup"},
-          {"hosted_model", "Hosted model"},
-          {"reasoning_effort", "Effort"},
-          {"os", "Machine"},
-          {"judge", "Judge"},
-          {"recipe", "Recipe"},
-          {"batch", "Batch"},
-          {"requested_wallet", "Requested wallet"},
-          {"protocol", "Protocol"},
-          {"access", "Access"}
-        ],
+    for {key, label} <- @version_labels,
         value <-
           [Map.get(versions, key, if(key in ~w(protocol access), do: "Unknown (not recorded)"))],
         value not in [nil, ""],
@@ -711,8 +722,9 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
           </p>
           <dl :if={@comparison.differences != []} class="patchbay-facts">
             <div :for={change <- @comparison.differences}>
-              <dt>{change.key}</dt><dd>
-                {Sets.display(change.before)} → {Sets.display(change.after)}
+              <dt>{version_label(change.key)}</dt>
+              <dd>
+                <code>{Sets.display(change.before)}</code> → <code>{Sets.display(change.after)}</code>
               </dd>
             </div>
           </dl>

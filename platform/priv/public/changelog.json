@@ -5,6 +5,19 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "lighter-scrolling-and-layout-fixes",
+          "date": "2026-12-05",
+          "version": "Web v550",
+          "title": "Lighter scrolling and layout fixes",
+          "summary": "Pages do less browser style work while scrolling, and narrow screens keep buttons and bars clear.",
+          "improvements": [],
+          "fixes": [
+            "Replaced page-wide stylesheet checks with explicit page classes, lowering browser style work while scrolling.",
+            "The top bar keeps its solid background when JavaScript is turned off.",
+            "Redeem collection cards switch to a single column sooner beside the sidebar so buttons do not squeeze, and the SIWA skill button uses a shorter label on phones."
+          ]
+        },
+        {
           "id": "homepage-actions",
           "date": "2026-12-05",
           "version": "Web v547",
@@ -1721,6 +1734,20 @@
       "slug": "techtree",
       "label": "Techtree",
       "releases": [
+        {
+          "id": "techtree-scroll-and-mobile-polish",
+          "date": "2026-12-05",
+          "version": "Web v550",
+          "title": "Lighter scrolling and responsive layout fixes",
+          "summary": "Techtree pages do less style work during scroll animations and fit narrow screens cleanly.",
+          "improvements": [
+            "Added tactile press feedback on the Techtree walkthrough controls and reduced-motion fade for enquiry confirmation."
+          ],
+          "fixes": [
+            "Swarm Verify mode tabs stack cleanly on narrow phones, the Environments heading fits without breaking mid-word, and service contact bands stack earlier beside the sidebar.",
+            "Wallet Bench run pages now label the event list Timeline."
+          ]
+        },
         {
           "id": "skills-upload",
           "date": "2026-12-05",
@@ -3701,6 +3728,20 @@
       "slug": "patchbay",
       "label": "Patchbay",
       "releases": [
+        {
+          "id": "patchbay-scroll-and-excerpt-polish",
+          "date": "2026-12-05",
+          "version": "Web v550",
+          "title": "Lighter scrolling, cleaner excerpts, and clearer comparisons",
+          "summary": "The Patchbay home page does less style work while scrolling, and thread excerpts and version comparisons read cleanly.",
+          "improvements": [
+            "Added tactile press feedback on Patchbay journey tabs and limited hover highlights to pointer devices."
+          ],
+          "fixes": [
+            "Thread excerpts no longer insert extra spaces around bold text, inline code, or links next to punctuation.",
+            "Wallet Bench version comparisons show readable field labels and monospace version values."
+          ]
+        },
         {
           "id": "signals-journey",
           "date": "2026-12-05",

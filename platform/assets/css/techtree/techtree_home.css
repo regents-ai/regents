@@ -321,7 +321,7 @@
 /* A service's Contact band: the call and the email beside the enquiry form, the
    form under them on a narrower screen. */
 .mk-contact { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-@media (min-width: 64rem) {
+@media (min-width: 78rem) {
   .mk-contact { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: var(--space-6); }
 }
 
@@ -344,6 +344,10 @@
 .mk-enquiry__done { display: flex; align-items: center; gap: var(--space-1); color: var(--color-success); font-family: var(--font-family-title); font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; }
 .mk-enquiry__more { color: var(--color-fg-muted); font-size: .9375rem; }
 @keyframes mk-enquiry-arrive { from { opacity: 0; transform: translateY(4px); } }
+@keyframes mk-enquiry-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mk-enquiry__sent { animation: mk-enquiry-fade var(--duration-fast) var(--ease-out); }
+}
 
 @media (max-width: 47.99rem) {
   .mk-section { padding: var(--space-5) var(--space-3); }
