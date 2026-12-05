@@ -87,6 +87,7 @@ import {MotionArrivals} from "./patchbay/motion_arrivals"
 import {MotionThread} from "./patchbay/motion_thread"
 import {PostForm} from "./patchbay/post_form"
 import {PatchbayRelativeTime} from "./patchbay/relative_time"
+import {claimWalletBenchHistory, mountWalletBench} from "./patchbay/wallet_bench"
 import {mountWebMCPStatus} from "./patchbay/webmcp_status"
 
 const isErrorPage = document.documentElement.hasAttribute("data-error-page")
@@ -290,6 +291,9 @@ if (isErrorPage) {
   // holds its socket until that cookie is retired.
   void retireRefusedSession()
   mountSwarmVerifyPage()
+  // The Wallet Bench dialog's Back and Forward steps are not page visits, so
+  // its listener goes in before LiveView's.
+  claimWalletBenchHistory(window)
   liveSocket.connect()
   // Where the site only reads, nobody signs in: Sign in says so, and Privy never loads.
   if (signInOpensLater()) installSignInLater()
@@ -308,6 +312,7 @@ if (isErrorPage) {
   installShellPanels()
   installEscape()
   installKeyfleet()
+  mountWalletBench()
   mountWebMCPStatus()
   mountMotion(document)
   mountEntrance(document)
