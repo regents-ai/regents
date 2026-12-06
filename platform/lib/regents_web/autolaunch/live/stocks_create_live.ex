@@ -25,6 +25,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     "autosave_stocks_terms" => :autosave_terms
   }
   @chains %{"base" => :base, "robinhood" => :robinhood}
+  @empty_market %{prices: %{}, venues: []}
 
   def mount(params, _, socket) do
     socket =
@@ -35,7 +36,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
         linked_pair: linked_pair(params),
         suggested_stock: nil,
         draft: nil,
-        market: %{prices: %{}, venues: []},
+        market: @empty_market,
         market_loading?: false,
         stock_sort: "alphabetical"
       )
@@ -75,20 +76,23 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
   def handle_params(_, _, s), do: {:noreply, s}
 
-  def handle_event(event, params, socket) when event in @autosave_events do
-    values = Map.take(params["stock_draft"] || %{}, Map.fetch!(@sections, event))
-    {:noreply, autosaved(socket, event, values)}
-  end
+  def handle_event(event, params, socket) when event in @autosave_events,
+    do:
+      {:noreply,
+       autosaved(
+         socket,
+         event,
+         Map.take(params["stock_draft"] || %{}, Map.fetch!(@sections, event))
+       )}
 
   def handle_event("type_stocks_token_details", params, s),
     do: {:noreply, CreateForm.merge_typed(s, params, "stock_draft", @token_detail_params)}
 
   def handle_event("autosave_stocks_field", %{"field" => f, "value" => v}, socket)
       when f in @token_detail_params and is_binary(v) do
-    if v == CreateForm.saved_value(socket.assigns.draft || socket.assigns.sketch, f) and
-         not is_map_key(socket.assigns.draft_errors, f),
-       do: {:noreply, socket},
-       else: {:noreply, autosaved(socket, "autosave_stocks_token_details", %{f => v})}
+    CreateForm.autosave_field(socket, socket.assigns.draft || socket.assigns.sketch, f, v, fn ->
+      autosaved(socket, "autosave_stocks_token_details", %{f => v})
+    end)
   end
 
   def handle_event("use_linked_stock", _, %{assigns: %{suggested_stock: stock}} = s)
@@ -134,12 +138,9 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     do: {:noreply, assign(s, market: m, market_loading?: false)}
 
   def handle_async(:market, _, s),
-    do: {:noreply, assign(s, market: %{prices: %{}, venues: []}, market_loading?: false)}
+    do: {:noreply, assign(s, market: @empty_market, market_loading?: false)}
 
-  def handle_async(:launches_paused, {:ok, {:ok, p}}, s),
-    do: {:noreply, assign(s, launches_paused?: p)}
-
-  def handle_async(:launches_paused, _, s), do: {:noreply, s}
+  def handle_async(:launches_paused, res, s), do: CreateForm.handle_paused_async(res, s)
 
   def render(assigns) do
     assigns = assign(assigns, render_assigns(assigns))
@@ -251,8 +252,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
               amount={@opening.price}
               unit={@stock.symbol}
               rate={@opening.rate}
-            />
-            <span :if={!@stock}>Choose a stock</span>
+            /><span :if={!@stock}>Choose a stock</span>
           </dd>
         </div>
         <div>
@@ -288,20 +288,16 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
           Robinhood launches are not open yet.
           <span :if={@current_human_id}>Your draft is saved and will be ready to launch here when they open.</span>
         </p>
-        <p :if={@launch_chain == :base && @launches_paused?} class="create-page__notice" role="status">
-          New launches are paused right now.
-        </p>
-        <Regent.Primitives.button
-          :if={!@current_human_id}
-          type="button"
-          class="create-page__launch-button"
-          data-account-target="sign-in"
-        >Sign in to save and launch</Regent.Primitives.button>
+        <.paused_notice show={@launch_chain == :base && @launches_paused?} />
+        <.sign_in_launch_button show={!@current_human_id} />
         <div id="stocks-launch-side" class="create-page__launch-card"></div>
-        <%= if @current_human_id && (@launch_chain == :base || @robinhood_open?) && !@launch_ready? && !@reviewing? && !@launched? do %>
-          <Regent.Primitives.button type="button" class="create-page__launch-button" disabled>Review launch</Regent.Primitives.button>
-          <p class="create-page__need">Still needed: {CreateForm.still_needed(@missing)}</p>
-        <% end %>
+        <.review_needed
+          show={
+            @current_human_id != nil && (@launch_chain == :base || @robinhood_open?) &&
+              !@launch_ready? && !@reviewing? && !@launched?
+          }
+          missing={@missing}
+        />
       </:launch_controls>
       <:after_launch><.live_component :if={@faucet_comp} {@faucet_comp} /></:after_launch>
     </.create_page>
@@ -329,107 +325,89 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
         errors: CreateForm.marked(a.draft_errors, a.draft_values),
         attach?: true
       },
-      page: page_spec(a),
-      card: card_spec(a, stock, ticker),
-      plan: plan_spec(a, stock, ticker),
+      page: %{
+        kind: :memestock,
+        heading: "Create Memestock",
+        href: "/autolaunch/create",
+        status: a.status,
+        section_id: "memestock-form",
+        section_class: "create-page__form memestock rg-panel rg-panel--surface",
+        data_chain: a.launch_chain,
+        section_label: "Your memestock",
+        draft: a.draft,
+        change_event: "type_stocks_token_details",
+        submit_event: "autosave_stocks_token_details",
+        upload: a[:uploads][:stocks_image],
+        image_notice: a.image_notice,
+        symbol_hint: a.ticker_taken? && "Another launch already uses this ticker.",
+        fold_prefix: "stocks",
+        links_given?: Enum.any?(@link_params, &(a.draft_values[&1] != "")),
+        desc_placeholder: "What is this token about?",
+        human_id: a.current_human_id,
+        session_lease: a.session_lease,
+        tx_id: "stocks-transactions",
+        notice: a.draft_notice,
+        carry_id: "memestock-carry-over",
+        carry_key: "autolaunch:create:memestock"
+      },
+      card: %{
+        id: "memestock-summary",
+        name: a.draft_values["name"],
+        symbol: a.draft_values["symbol"],
+        image: a.draft_values["image"],
+        color: a.image_color,
+        pair: if(stock, do: stock.symbol, else: "stock"),
+        chain: a.launch_chain,
+        sold: "49.75%",
+        connections: a.creator_connections,
+        terms: LaunchActions.terms(a.launch_chain, ticker)
+      },
+      plan: %{
+        id: "memestock-plan",
+        kind: :memestock,
+        chain: a.launch_chain,
+        ticker: ticker,
+        currency: stock && stock.symbol,
+        minimum: minimum_raise(stock),
+        chosen: [
+          {"Chain", LaunchChain.label(a.launch_chain)},
+          {"Paired stock",
+           if(stock,
+             do: "#{stock.symbol} · #{AutolaunchHelpers.stock_words(a.launch_chain)}",
+             else: "Choose a stock"
+           )}
+        ]
+      },
       wallet_comp: wallet_comp(a, ready?, rh?),
       faucet_comp: faucet_comp(a)
     ]
   end
 
-  defp page_spec(a) do
-    %{
-      kind: :memestock,
-      heading: "Create Memestock",
-      href: "/autolaunch/create",
-      status: a.status,
-      section_id: "memestock-form",
-      section_class: "create-page__form memestock rg-panel rg-panel--surface",
-      data_chain: a.launch_chain,
-      section_label: "Your memestock",
-      draft: a.draft,
-      change_event: "type_stocks_token_details",
-      submit_event: "autosave_stocks_token_details",
-      upload: a[:uploads][:stocks_image],
-      image_notice: a.image_notice,
-      symbol_hint: a.ticker_taken? && "Another launch already uses this ticker.",
-      fold_prefix: "stocks",
-      links_given?: Enum.any?(@link_params, &(a.draft_values[&1] != "")),
-      desc_placeholder: "What is this token about?",
-      human_id: a.current_human_id,
-      session_lease: a.session_lease,
-      tx_id: "stocks-transactions",
-      notice: a.draft_notice,
-      carry_id: "memestock-carry-over",
-      carry_key: "autolaunch:create:memestock"
-    }
-  end
-
-  defp card_spec(a, stock, ticker) do
-    %{
-      id: "memestock-summary",
-      name: a.draft_values["name"],
-      symbol: a.draft_values["symbol"],
-      image: a.draft_values["image"],
-      color: a.image_color,
-      pair: if(stock, do: stock.symbol, else: "stock"),
-      chain: a.launch_chain,
-      sold: "49.75%",
-      connections: a.creator_connections,
-      terms: LaunchActions.terms(a.launch_chain, ticker)
-    }
-  end
-
-  defp plan_spec(a, stock, ticker) do
-    %{
-      id: "memestock-plan",
-      kind: :memestock,
-      chain: a.launch_chain,
-      ticker: ticker,
-      currency: stock && stock.symbol,
-      minimum: minimum_raise(stock),
-      chosen: [
-        {"Chain", LaunchChain.label(a.launch_chain)},
-        {"Paired stock",
-         if(stock,
-           do: "#{stock.symbol} · #{AutolaunchHelpers.stock_words(a.launch_chain)}",
-           else: "Choose a stock"
-         )}
-      ]
-    }
-  end
-
-  defp faucet_comp(a) do
-    if a.current_human_id && a.launch_chain == :base && Stocks.Faucet.available?(),
+  defp faucet_comp(%{current_human_id: id, launch_chain: :base, session_lease: l})
+       when not is_nil(id) do
+    if Stocks.Faucet.available?(),
       do: %{
         module: RegentsWeb.Autolaunch.TestFundsComponent,
         id: "autolaunch-test-funds",
-        current_human_id: a.current_human_id,
-        session_lease: a.session_lease
+        current_human_id: id,
+        session_lease: l
       }
   end
+
+  defp faucet_comp(_), do: nil
 
   defp wallet_comp(a, ready?, rh?) do
     open? = ready? || a.reviewing? || a.launched?
 
-    base = %{
-      module: RegentsWeb.Autolaunch.LaunchWalletComponent,
-      draft: a.draft,
-      listings: a.listings,
-      current_human_id: a.current_human_id,
-      session_lease: a.session_lease,
-      side: "#stocks-launch-side"
-    }
-
     cond do
       a.launch_chain == :robinhood && rh? && open? ->
-        Map.merge(base, %{
+        CreateForm.wallet_spec(a, a.draft, "#stocks-launch-side", %{
           kind: :robinhood_stocks,
           id: "autolaunch-robinhood-stocks-launch-#{a.draft.id}"
         })
 
       a.launch_chain == :base && open? ->
-        Map.merge(base, %{
+        CreateForm.wallet_spec(a, a.draft, "#stocks-launch-side", %{
           kind: :base_stocks,
           id: "autolaunch-stocks-launch-wallet-#{a.draft.id}",
           authenticated: true,
@@ -497,49 +475,51 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   defp chosen_chain(%{assigns: %{launch_chain: c}} = s, c), do: {:ok, s}
 
   defp chosen_chain(socket, chain) do
-    with {:ok, sock} <- switch_chain(socket, chain) do
-      {:ok,
-       sock
-       |> assign(draft_errors: %{}, draft_notice: nil, market: %{prices: %{}, venues: []})
-       |> clear_linked_pair()
-       |> assign_market()
-       |> keep()}
+    case switch_chain(socket, chain) do
+      {:ok, sock} ->
+        {:ok,
+         sock
+         |> assign(draft_errors: %{}, draft_notice: nil, market: @empty_market)
+         |> clear_linked_pair()
+         |> assign_market()
+         |> keep()}
+
+      :error ->
+        :error
     end
   end
 
   defp save_section(socket, event, values) do
-    case CreateForm.human_actor(socket) do
-      nil ->
-        case Regents.Autolaunch.sketch_stocks_launch_draft(
-               socket.assigns.sketch,
-               Map.fetch!(@actions, event),
-               values
-             ) do
-          {:ok, sk} -> {:ok, assign_sketch(socket, sk)}
-          err -> {:error, CreateForm.field_errors(err, @stored_params)}
-        end
-
-      actor ->
-        case save_draft(socket, actor, &autosave(event, &1, values, actor)) do
-          {:ok, saved} -> {:ok, assign_draft(socket, saved)}
-          err -> {:error, CreateForm.field_errors(err, @stored_params)}
-        end
-    end
+    CreateForm.save_section(
+      socket,
+      @stored_params,
+      fn sk ->
+        with {:ok, s} <-
+               Regents.Autolaunch.sketch_stocks_launch_draft(
+                 sk,
+                 Map.fetch!(@actions, event),
+                 values
+               ),
+             do: {:ok, assign_sketch(socket, s)}
+      end,
+      fn actor ->
+        with {:ok, saved} <- save_draft(socket, actor, &autosave(event, &1, values, actor)),
+             do: {:ok, assign_draft(socket, saved)}
+      end
+    )
   end
 
   defp switch_chain(socket, chain) do
     res =
-      case CreateForm.human_actor(socket) do
-        nil ->
-          with {:ok, sk} <-
-                 Regents.Autolaunch.sketch_stocks_launch_draft(
-                   socket.assigns.sketch,
-                   :choose_chain,
-                   %{chain: chain}
-                 ),
-               do: {:ok, assign_sketch(socket, sk)}
-
-        actor ->
+      CreateForm.save_section(
+        socket,
+        @stored_params,
+        fn sk ->
+          with {:ok, s} <-
+                 Regents.Autolaunch.sketch_stocks_launch_draft(sk, :choose_chain, %{chain: chain}),
+               do: {:ok, assign_sketch(socket, s)}
+        end,
+        fn actor ->
           with {:ok, saved} <-
                  save_draft(
                    socket,
@@ -547,9 +527,13 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
                    &Regents.Autolaunch.choose_stocks_launch_chain(&1, chain, actor: actor)
                  ),
                do: {:ok, assign_draft(socket, saved)}
-      end
+        end
+      )
 
-    with {:error, _} <- res, do: :error
+    case res do
+      {:ok, sock} -> {:ok, sock}
+      {:error, _} -> :error
+    end
   end
 
   defp restore(socket, values) do
@@ -702,7 +686,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
     case result do
       {:ok, sel} ->
-        assign(sel, suggested_stock: nil, market: %{prices: %{}, venues: []})
+        assign(sel, suggested_stock: nil, market: @empty_market)
 
       {:error, {:selection_changed, d}} ->
         socket |> assign_draft(d) |> assign(suggested_stock: stock)

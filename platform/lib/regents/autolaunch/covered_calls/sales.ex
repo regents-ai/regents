@@ -70,7 +70,9 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
     with {:ok, blk} <- Rpc.deployment_block(m.contract, head.number, opts),
          do:
            CoveredCalls.open_covered_call_cursor(
-             %{chain_id: m.chain_id, contract: m.contract, next_block: blk}, actor: @actor)
+             %{chain_id: m.chain_id, contract: m.contract, next_block: blk},
+             actor: @actor
+           )
   end
 
   defp opened(cur, _, _, _), do: {:ok, cur}
@@ -100,7 +102,9 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
              m.contract,
              from,
              cur.next_block - 1,
-             txs, actor: @actor),
+             txs,
+             actor: @actor
+           ),
          {fresh, moved} = compare(read, saved, from, to - @reread),
          {:ok, fresh} <- counterparties(fresh, m, head, opts),
          {:ok, cur} <- commit(cur, fresh, to, head) do

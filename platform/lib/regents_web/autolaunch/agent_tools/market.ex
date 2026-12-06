@@ -21,24 +21,18 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       argument :availability, :atom,
         constraints: [one_of: [:all, :available, :soon, :feed_required]]
 
-      argument :q, :string, constraints: @text
+      for f <- [:q, :cursor], do: argument(f, :string, constraints: @text)
       argument :limit, :integer
-      argument :cursor, :string, constraints: @text
       run fn %{arguments: args}, _ -> MarketAnswer.stocks(args) end
     end
 
     action :stock, :map do
       argument :symbol, :string, allow_nil?: false
-      run fn %{arguments: %{symbol: symbol}}, _ -> MarketAnswer.stock(symbol) end
+      run fn %{arguments: %{symbol: s}}, _ -> MarketAnswer.stock(s) end
     end
 
-    action :opportunities, :map do
-      run fn _, _ -> Opportunities.list() end
-    end
-
-    action :automations, :map do
-      run fn _, _ -> Automations.list() end
-    end
+    action :opportunities, :map, do: run(fn _, _ -> Opportunities.list() end)
+    action :automations, :map, do: run(fn _, _ -> Automations.list() end)
 
     action :auctions_answer, :map do
       for f <- [:after, :q], do: argument(f, :string, constraints: @text)
@@ -47,16 +41,16 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       for f <- [:x, :ens, :github], do: argument(f, :boolean)
 
       argument :state, :atom,
-        constraints: [one_of: [:all, :created, :active, :ended, :failed, :graduated, :finished]]
+        constraints: [one_of: ~w(all created active ended failed graduated finished)a]
 
       argument :sort, :atom, constraints: [one_of: [:newest, :ending, :volume]]
       argument :limit, :integer
-      run fn input, _ -> input.arguments |> MarketAnswer.params() |> MarketAnswer.auctions() end
+      run fn i, _ -> i.arguments |> MarketAnswer.params() |> MarketAnswer.auctions() end
     end
 
     action :auction_answer, :map do
       argument :id, :string, allow_nil?: false, constraints: @raw
-      run fn input, _ -> input.arguments |> MarketAnswer.params() |> MarketAnswer.auction() end
+      run fn i, _ -> i.arguments |> MarketAnswer.params() |> MarketAnswer.auction() end
     end
 
     action :counts_answer, :map do
@@ -82,8 +76,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       for f <- [:amount, :max_price],
           do: argument(f, :string, allow_nil?: false, constraints: @text)
 
-      run fn input, _ ->
-        input.arguments |> MarketAnswer.params() |> MarketAnswer.bid_quote() |> ApiError.data()
+      run fn i, _ ->
+        i.arguments |> MarketAnswer.params() |> MarketAnswer.bid_quote() |> ApiError.data()
       end
     end
 
@@ -93,34 +87,37 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       argument :kind, :atom, constraints: @kinds
       for f <- [:x, :ens, :github], do: argument(f, :boolean)
       argument :limit, :integer
-      run fn input, _ -> input.arguments |> MarketAnswer.params() |> MarketAnswer.tokens() end
+      run fn i, _ -> i.arguments |> MarketAnswer.params() |> MarketAnswer.tokens() end
     end
 
     action :token_answer, :map do
       argument :id, :string, allow_nil?: false, constraints: @raw
 
-      run fn input, _ ->
-        input.arguments |> MarketAnswer.params() |> MarketAnswer.token() |> ApiError.data()
+      run fn i, _ ->
+        i.arguments |> MarketAnswer.params() |> MarketAnswer.token() |> ApiError.data()
       end
     end
 
     action :treasury_answer, :map do
       argument :address, :string, allow_nil?: false, constraints: @raw
 
-      run fn input, _ ->
-        input.arguments |> MarketAnswer.params() |> MarketAnswer.treasury() |> ApiError.data()
+      run fn i, _ ->
+        i.arguments |> MarketAnswer.params() |> MarketAnswer.treasury() |> ApiError.data()
       end
     end
 
-    action :after_hour_stocks_list, :map do
-      run fn _, _ -> Exposure.exposure_series_list(actor: nil) |> ExposureAnswer.answer(:list) end
-    end
+    action :after_hour_stocks_list, :map,
+      do:
+        run(fn _, _ ->
+          Exposure.exposure_series_list(actor: nil) |> ExposureAnswer.answer(:list)
+        end)
 
     action :after_hour_stocks_series, :map do
       argument :series, :string, allow_nil?: false, constraints: @raw
 
-      run fn %{arguments: %{series: series}}, _ ->
-        Exposure.exposure_series(series, actor: nil)
+      run fn %{arguments: %{series: s}}, _ ->
+        s
+        |> Exposure.exposure_series(actor: nil)
         |> ExposureAnswer.answer(:series)
         |> ApiError.data()
       end
@@ -132,15 +129,14 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
     end
 
     action :trade_spreads, :map do
-      argument :amount, :string
-      argument :symbols, :string
-      run fn input, _ -> TradeAnswer.spreads(input.arguments) end
+      for f <- [:amount, :symbols], do: argument(f, :string)
+      run fn i, _ -> TradeAnswer.spreads(i.arguments) end
     end
 
     action :strategy_plan, :map do
       for f <- [:goal, :amount], do: argument(f, :string, allow_nil?: false)
 
-      for f <- [:chain, :sell, :buy, :symbol, :asset, :preference, :gas_usd, :current_product],
+      for f <- ~w(chain sell buy symbol asset preference gas_usd current_product)a,
           do: argument(f, :string)
 
       for f <- [:vault_apys, :execution_quotes],
@@ -148,8 +144,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
 
       for f <- [:current_apy_bps, :slippage_bps], do: argument(f, :integer)
 
-      run fn input, _ ->
-        input.arguments
+      run fn i, _ ->
+        i.arguments
         |> Map.new(fn
           {k, %Ash.Union{value: v}} -> {k, v}
           kv -> kv
@@ -175,12 +171,13 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       authorize_if always()
     end
 
-    policy action([:after_hour_stocks_list, :after_hour_stocks_series]) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :exposure}
-    end
-
-    policy action([:trade_assets, :trade_quote]) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :trade}
+    for {actions, feature} <- [
+          {[:after_hour_stocks_list, :after_hour_stocks_series], :exposure},
+          {[:trade_assets, :trade_quote], :trade}
+        ] do
+      policy action(actions) do
+        authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: feature}
+      end
     end
   end
 end

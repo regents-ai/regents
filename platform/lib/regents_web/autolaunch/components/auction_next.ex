@@ -131,7 +131,12 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     assigns =
       assign(assigns,
         ends_at: ends_at(assigns.snapshot, assigns.chain),
-        short_from: AuctionFigures.minimum_warning_from(assigns.auction)
+        short_from: AuctionFigures.minimum_warning_from(assigns.auction),
+        count_attrs: [
+          class: "auction-next-figure__value",
+          "phx-hook": "MotionCount",
+          "data-variant": RegentsWeb.Motion.standard("count")
+        ]
       )
 
     ~H"""
@@ -140,22 +145,14 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         <dt>
           {if @ends_at, do: "Price now", else: "Final price"} · per 1M {@token_symbol}
           <Regent.Primitives.tip id="auction-next-price-tip" label="About the price">
-            {if @ends_at,
-              do:
-                "The auction starts at a floor price and goes up over time, with each block clearing at the highest price where demand exceeds supply.",
-              else:
-                "The price the last block of bidding cleared at. Every winning bid pays this price for its tokens."}
+            {price_tip(@ends_at)}
           </Regent.Primitives.tip>
         </dt>
         <dd>
-          <strong
-            id="auction-next-price"
-            class="auction-next-figure__value"
-            phx-hook="MotionCount"
-            data-variant={RegentsWeb.Motion.standard("count")}
-          >
-            <TokenDisplay.price amount={per_million(@snapshot.clearing)} unit={@symbol} />
-          </strong>
+          <strong id="auction-next-price" {@count_attrs}><TokenDisplay.price
+            amount={per_million(@snapshot.clearing)}
+            unit={@symbol}
+          /></strong>
           <Regent.Primitives.disclosure
             id="auction-next-exact"
             summary="Exact"
@@ -171,14 +168,10 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       <div :if={@raised} class="auction-next-figure">
         <dt>Raised</dt>
         <dd>
-          <strong
-            id="auction-next-raised"
-            class="auction-next-figure__value"
-            phx-hook="MotionCount"
-            data-variant={RegentsWeb.Motion.standard("count")}
-          >
-            <TokenDisplay.price amount={@raised} unit={@symbol} />
-          </strong>
+          <strong id="auction-next-raised" {@count_attrs}><TokenDisplay.price
+            amount={@raised}
+            unit={@symbol}
+          /></strong>
           <span class="auction-next-figure__note">Spent by bids so far.</span>
         </dd>
       </div>
@@ -226,6 +219,14 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     </script>
     """
   end
+
+  defp price_tip(nil),
+    do:
+      "The price the last block of bidding cleared at. Every winning bid pays this price for its tokens."
+
+  defp price_tip(_),
+    do:
+      "The auction starts at a floor price and goes up over time, with each block clearing at the highest price where demand exceeds supply."
 
   defp ends_at(%{clock: c, blocks: %{end: f}}, _) when c >= f, do: nil
 
@@ -290,11 +291,36 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   attr :token_symbol, :string, required: true
 
   def filmstrip(assigns) do
-    assigns =
-      assign(assigns,
-        f: film(assigns),
-        ended: assigns.snapshot.clock >= assigns.snapshot.blocks.end
-      )
+    f = film(assigns)
+    ended = assigns.snapshot.clock >= assigns.snapshot.blocks.end
+
+    lines =
+      Enum.map(
+        f.marks,
+        &[
+          class: "auction-next-film__bid",
+          "data-above": to_string(&1.above),
+          x1: &1.x1,
+          x2: &1.x2,
+          y1: &1.y,
+          y2: &1.y
+        ]
+      ) ++
+        if(f.draft_y,
+          do: [
+            [class: "auction-next-film__draft", x1: "0", x2: "600", y1: f.draft_y, y2: f.draft_y]
+          ],
+          else: []
+        ) ++
+        [[class: "auction-next-film__now", x1: f.now_x, x2: f.now_x, y1: "0", y2: "200"]] ++
+        if(f.scrub,
+          do: [
+            [class: "auction-next-film__scrub", x1: f.scrub.x, x2: f.scrub.x, y1: "0", y2: "200"]
+          ],
+          else: []
+        )
+
+    assigns = assign(assigns, f: f, ended: ended, lines: lines)
 
     ~H"""
     <section id={@id} class="auction-next-card auction-next-film" aria-labelledby={"#{@id}-title"}>
@@ -303,13 +329,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           Per 1M {@token_symbol}
         </p>
       </header>
-      <p class="auction-next-lead">
-        {if @ended,
-          do:
-            "The line is the price each block recorded; the bars are the supply each stage releases.",
-          else:
-            "The line is the price each block recorded, the dashed line is your max price, and the bars are the supply each stage releases."}
-      </p>
+      <p class="auction-next-lead">{film_lead(@ended)}</p>
       <div class="auction-next-film__plot">
         <span class="auction-next-film__axis auction-next-film__axis--top"><TokenDisplay.price
           amount={per_million(@f.top)}
@@ -337,42 +357,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
               d={@f.line}
               vector-effect="non-scaling-stroke"
             />
-            <line
-              :for={m <- @f.marks}
-              class="auction-next-film__bid"
-              data-above={to_string(m.above)}
-              x1={m.x1}
-              x2={m.x2}
-              y1={m.y}
-              y2={m.y}
-              vector-effect="non-scaling-stroke"
-            />
-            <line
-              :if={@f.draft_y}
-              class="auction-next-film__draft"
-              x1="0"
-              x2="600"
-              y1={@f.draft_y}
-              y2={@f.draft_y}
-              vector-effect="non-scaling-stroke"
-            />
-            <line
-              class="auction-next-film__now"
-              x1={@f.now_x}
-              x2={@f.now_x}
-              y1="0"
-              y2="200"
-              vector-effect="non-scaling-stroke"
-            />
-            <line
-              :if={@f.scrub}
-              class="auction-next-film__scrub"
-              x1={@f.scrub.x}
-              x2={@f.scrub.x}
-              y1="0"
-              y2="200"
-              vector-effect="non-scaling-stroke"
-            />
+            <line :for={l <- @lines} vector-effect="non-scaling-stroke" {l} />
           </svg>
           <span
             :if={@f.scrub}
@@ -462,9 +447,12 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           <caption>Recorded prices, per 1M {@token_symbol}</caption>
           <thead>
             <tr>
-              <th scope="col">Block</th><th scope="col">Price per 1M</th><th scope="col">
-                Sold so far
-              </th><th scope="col">Supply released by then</th>
+              <th
+                :for={h <- ["Block", "Price per 1M", "Sold so far", "Supply released by then"]}
+                scope="col"
+              >
+                {h}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -480,8 +468,11 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           <caption>Release schedule</caption>
           <thead>
             <tr>
-              <th scope="col">Blocks</th><th scope="col">Share of supply per block</th><th scope="col">
-                Share of supply in this stage
+              <th
+                :for={h <- ["Blocks", "Share of supply per block", "Share of supply in this stage"]}
+                scope="col"
+              >
+                {h}
               </th>
             </tr>
           </thead>
@@ -497,6 +488,13 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     </section>
     """
   end
+
+  defp film_lead(true),
+    do: "The line is the price each block recorded; the bars are the supply each stage releases."
+
+  defp film_lead(false),
+    do:
+      "The line is the price each block recorded, the dashed line is your max price, and the bars are the supply each stage releases."
 
   defp film(%{snapshot: snap, points: pts, bids: bids, draft: draft, at: at}) do
     %{start: st, end: fin} = snap.blocks
@@ -666,9 +664,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             |> JS.push(value: %{price: @snapshot.price_to_beat}, target: "##{@bid_form}")
             |> JS.focus(to: "##{@bid_form}-max-fdv")
           }
-        >
-          Use this price
-        </Regent.Primitives.button>
+        >Use this price</Regent.Primitives.button>
       </div>
       <form
         :if={@h}
@@ -771,8 +767,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           <caption>Prices bids are waiting at, lowest first</caption>
           <thead>
             <tr>
-              <th scope="col">Price per 1M</th><th scope="col">Bidding here</th><th scope="col">
-                More bidding needed
+              <th :for={h <- ["Price per 1M", "Bidding here", "More bidding needed"]} scope="col">
+                {h}
               </th>
             </tr>
           </thead>
@@ -990,27 +986,29 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         <div>
           <dt>Owner</dt>
           <dd>
-            <Regent.Primitives.address id={"#{@id}-owner"} address={@r.owner} variant="compact" />
-            <small>{owner_note(@r.owner, @wallet)}</small>
+            <Regent.Primitives.address id={"#{@id}-owner"} address={@r.owner} variant="compact" /><small>{owner_note(
+              @r.owner,
+              @wallet
+            )}</small>
           </dd>
         </div>
         <div :if={@r.outcome != :failed}>
           <dt>Claiming tokens</dt><dd>{claiming(@r.outcome, @claim_block)}</dd>
         </div>
         <div :if={@r.outcome != :failed}>
-          <dt>Getting unspent money back</dt>
-          <dd>
-            {if @r.state == :withdrawn,
-              do: "Already returned when the bid was withdrawn.",
-              else:
-                "When the bid is withdrawn: after bidding ends, or earlier once the price passes this bid's maximum."}
-          </dd>
+          <dt>Getting unspent money back</dt><dd>{unspent_note(@r.state)}</dd>
         </div>
       </dl>
       <p class="auction-next-source">Read from the chain at block {grouped(@r.block)}.</p>
     </article>
     """
   end
+
+  defp unspent_note(:withdrawn), do: "Already returned when the bid was withdrawn."
+
+  defp unspent_note(_),
+    do:
+      "When the bid is withdrawn: after bidding ends, or earlier once the price passes this bid's maximum."
 
   defp standing_text(s, e), do: Map.fetch!(@standings, {s, e})
 
@@ -1211,23 +1209,10 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
                       )}</time>
                     </td>
                     <td>
-                      <TokenDisplay.price
-                        amount={Decimal.to_string(b.display_amount, :normal)}
-                        unit={b.display_symbol}
-                      />
+                      <TokenDisplay.price amount={plain(b.display_amount)} unit={b.display_symbol} />
                     </td>
-                    <td>
-                      <TokenDisplay.price
-                        amount={Decimal.to_string(b.amount, :normal)}
-                        unit={@symbol}
-                      />
-                    </td>
-                    <td>
-                      <TokenDisplay.price
-                        amount={Decimal.to_string(b.max_price, :normal)}
-                        unit={@symbol}
-                      />
-                    </td>
+                    <td><TokenDisplay.price amount={plain(b.amount)} unit={@symbol} /></td>
+                    <td><TokenDisplay.price amount={plain(b.max_price)} unit={@symbol} /></td>
                     <td>
                       <a
                         :if={!@test_chain}
@@ -1302,9 +1287,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             aria-controls={"#{@id}-panel-#{i}"}
             aria-selected={to_string(i == 0)}
             phx-click={chosen_tab(@id, i, length(@tabs))}
-          >
-            {tab.label}
-          </button>
+          >{tab.label}</button>
         </div>
         {render_slot(@aside)}
       </div>

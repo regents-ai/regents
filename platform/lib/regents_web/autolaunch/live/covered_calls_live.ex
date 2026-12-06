@@ -15,12 +15,22 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   @ticket %{"amount" => "", "expiry" => nil, "strike" => "1", "custom" => "", "premium" => nil}
   @presets ~w(0 1 2)
   @max_offer_id 2 ** 256 - 1
-  @chain_unreadable [
-    :chain_unavailable,
-    :invalid_chain_response,
-    :invalid_block_header,
-    :wrong_chain
-  ]
+  @chain_unreadable ~w(chain_unavailable invalid_chain_response invalid_block_header wrong_chain)a
+  @base_spec %{
+    seller?: false,
+    balance: nil,
+    strike_label: "Strike",
+    break_even: nil,
+    follow: nil,
+    receipt_tag: :h4,
+    tip: nil,
+    refused: nil,
+    note: nil,
+    buyer_first: nil,
+    max: nil,
+    too_many: false,
+    unlisted: nil
+  }
 
   def mount(_params, _session, socket) do
     with true <- Deployment.enabled?(),
@@ -206,7 +216,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     do: put_fields(s, key, Map.put(s.assigns.fields[key], name, val))
 
   defp put_fields(s, key, fs), do: s |> update(:fields, &Map.put(&1, key, fs)) |> read_quote()
-
   defp chosen(nil), do: nil
 
   defp chosen(text) when is_binary(text) and byte_size(text) <= 79 do
@@ -242,10 +251,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     end
   end
 
-  defp read_book(s) do
-    sym = s.assigns.market.symbol
-    start_async(s, :book, fn -> CoveredCalls.read_covered_call_book(sym) end)
-  end
+  defp read_book(s),
+    do:
+      start_async(s, :book, fn -> CoveredCalls.read_covered_call_book(s.assigns.market.symbol) end)
 
   defp read_linked(%{assigns: %{book: %AsyncResult{ok?: true, result: book}}} = s) do
     case {unlisted_link(s.assigns, book), s.assigns.linked} do
@@ -300,9 +308,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   defp schedule_due(s), do: s
 
-  defp deadline(times, %{now: now, read_at: at}) do
-    if w = Terms.next_wait(times, now), do: DateTime.to_unix(at, :millisecond) + (w + 5) * 1_000
-  end
+  defp deadline(times, %{now: now, read_at: at}),
+    do:
+      if(w = Terms.next_wait(times, now),
+        do: DateTime.to_unix(at, :millisecond) + (w + 5) * 1_000
+      )
 
   defp unlisted_link(%{tab: :sell, bid: id}, b) when is_integer(id),
     do: unlisted_link(:bid, id, b.bids)
@@ -406,11 +416,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     end
   end
 
-  defp request(t) do
-    [expiry: t.expiry, amount: t.amount, strike_per_token: t.strike, premium_per_token: t.typed]
-    |> Enum.reject(&is_nil(elem(&1, 1)))
-    |> Map.new()
-  end
+  defp request(t),
+    do:
+      [expiry: t.expiry, amount: t.amount, strike_per_token: t.strike, premium_per_token: t.typed]
+      |> Enum.reject(&is_nil(elem(&1, 1)))
+      |> Map.new()
 
   defp answers?(nil, _), do: false
   defp answers?(q, asked), do: Enum.all?(asked, fn {k, v} -> q[k] == v end)
@@ -430,8 +440,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         <div class="covered-calls__intro">
           <h1>Covered calls</h1>
           <p>
-            List stock you own at a strike price and expiry you choose. If a buyer takes the call,
-            you receive a premium. If they exercise, you sell the stock at the strike price.
+            List stock you own at a strike price and expiry you choose. If a buyer takes the call, you receive a premium. If they exercise, you sell the stock at the strike price.
           </p>
           <.link navigate={~p"/autolaunch/stocks/#{@market.symbol}"} class="standalone-link">Review {@market.symbol} before writing a call</.link>
           <p id="covered-calls-eligibility" class="covered-calls__eligibility">
@@ -646,9 +655,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             <td data-label={@scol}>
               {F.tokens(Terms.available(item), @r.unit)} {@sym}
               <small>{shares(Terms.available(item), @r)}</small>
-              <small :if={@kind == :bid && Terms.least_sale(item) != @r.unit}>
-                Min {F.tokens(Terms.least_sale(item), @r.unit)} {@sym}
-              </small>
+              <small :if={@kind == :bid && Terms.least_sale(item) != @r.unit}>Min {F.tokens(
+                Terms.least_sale(item),
+                @r.unit
+              )} {@sym}</small>
             </td>
             <td class="covered-calls__row-action">
               <.link
@@ -656,9 +666,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
                 class="rg-button rg-button--secondary"
                 aria-label={F.offer_label(@act, @sym, item)}
                 aria-expanded={to_string(@selected == item.id)}
-              >
-                {@act}
-              </.link>
+              >{@act}</.link>
             </td>
           </tr>
         </tbody>
@@ -695,10 +703,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     ] ++ tab_specs(a.tab, book, %{tl: tl, tb: tb, open: open, bids: bids, a: a, ctx: ctx})
   end
 
-  defp tab_specs(_tab, nil, _d),
-    do: [buy_spec: nil, sale_spec: nil, bid_spec: nil, sell_spec: nil]
+  defp tab_specs(_, nil, _), do: [buy_spec: nil, sale_spec: nil, bid_spec: nil, sell_spec: nil]
 
-  defp tab_specs(:buy, _book, %{tl: tl, open: open, a: a, ctx: ctx}),
+  defp tab_specs(:buy, _, %{tl: tl, open: open, a: a, ctx: ctx}),
     do: [
       buy_spec: tl && buy_spec(tl, open, a.buy, ctx),
       sale_spec: nil,
@@ -706,7 +713,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       sell_spec: nil
     ]
 
-  defp tab_specs(:sell, _book, %{tb: tb, bids: bids, a: a, ctx: ctx}),
+  defp tab_specs(:sell, _, %{tb: tb, bids: bids, a: a, ctx: ctx}),
     do: [
       buy_spec: nil,
       sale_spec: tb && sale_spec(tb, bids, a.sale, a.balance, ctx),
@@ -714,7 +721,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       sell_spec: write_spec(:sell, a.fields.sell, a.quote, a.balance, ctx)
     ]
 
-  defp tab_specs(:bid, _book, %{a: a, ctx: ctx}),
+  defp tab_specs(:bid, _, %{a: a, ctx: ctx}),
     do: [
       buy_spec: nil,
       sale_spec: nil,
@@ -722,41 +729,43 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       sell_spec: nil
     ]
 
-  defp cc_comp(id, kind, ord, ctx, extra \\ %{}) do
-    Map.merge(
-      %{
-        module: CoveredCallComponent,
-        id: id,
-        kind: kind,
-        symbol: ctx.market.symbol,
-        unit: ctx.reading.unit,
-        order: ord,
-        session_lease: ctx.session_lease,
-        current_human_id: ctx.human_id
-      },
-      extra
-    )
-  end
+  defp cc_comp(id, kind, ord, ctx, extra \\ %{}),
+    do:
+      Map.merge(
+        %{
+          module: CoveredCallComponent,
+          id: id,
+          kind: kind,
+          symbol: ctx.market.symbol,
+          unit: ctx.reading.unit,
+          order: ord,
+          session_lease: ctx.session_lease,
+          current_human_id: ctx.human_id
+        },
+        extra
+      )
 
-  defp write_spec(:sell, fs, q, bal, %{market: %{symbol: sym}, reading: r} = ctx) do
+  defp spec(ctx, attrs),
+    do:
+      @base_spec
+      |> Map.merge(%{ctx: ctx, sym: ctx.market.symbol, unit: ctx.reading.unit})
+      |> Map.merge(attrs)
+
+  defp write_spec(:sell, fs, q, bal, %{reading: r} = ctx) do
     t = ticket(fs, r, q.value)
     rec = t.receipt
 
-    %{
+    spec(ctx, %{
       kind: :write,
       mode: :sell,
       seller?: true,
       id: "covered-calls-sell",
       name: "sell",
-      ctx: ctx,
-      sym: sym,
-      unit: r.unit,
       t: t,
       fields: fs,
       balance: bal,
       strike: t.strike,
       strike_label: nil,
-      break_even: nil,
       follow: "covered-calls-sell-form",
       comp: cc_comp("covered-call-list", :list, t.order, ctx),
       receipt_tag: :h3,
@@ -773,7 +782,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       note:
         {"covered-calls-sell-paid",
          "Paid to your wallet each time a buyer buys. Nothing is paid until someone buys."},
-      buyer_first: nil,
       outcomes: %{
         prefix: "covered-calls-sell-",
         net: rec && rec.net_premium,
@@ -782,7 +790,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         unsold?: true,
         under: nil
       }
-    }
+    })
   end
 
   defp write_spec(:bid, fs, q, bal, %{market: %{symbol: sym}, reading: %{unit: u} = r} = ctx) do
@@ -792,20 +800,15 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     be = t.strike && t.premium && t.strike + t.premium
     min_s = Terms.min_sale(t.amount || u, u)
 
-    %{
+    spec(ctx, %{
       kind: :write,
       mode: :bid,
-      seller?: false,
       id: "covered-calls-bid",
       name: "bid",
-      ctx: ctx,
-      sym: sym,
-      unit: u,
       t: t,
       fields: fs,
       balance: bal,
       strike: t.strike,
-      strike_label: "Strike",
       break_even: be,
       follow: "covered-calls-bid-form",
       comp: cc_comp("covered-call-bid", :bid, t.order, ctx),
@@ -825,7 +828,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
          "Held by the contract until a seller sells to you. Not guaranteed to fill. Stop and refund the rest at any time. Each sale arrives as its own position to exercise."},
       buyer_first: "Approve USDC and place the bid now.",
       outcomes: %{strike: t.strike, break_even: be}
-    }
+    })
   end
 
   defp sale_spec(
@@ -840,7 +843,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     id = "covered-call-sell-#{offer.id}"
     un = unlisted(offer, offered, r, &Terms.for_sellers(&1, spot(r)))
 
-    %{
+    spec(ctx, %{
       kind: :fill,
       mode: :sale,
       seller?: true,
@@ -848,18 +851,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       title: "Sell now",
       event: "sale",
       value: typed,
-      too_many: false,
       left: F.tokens(left, u),
       max: bal && min(bal, left),
       balance: bal,
       unlisted: un && unlisted_words(un, :bid, sym),
-      ctx: ctx,
-      sym: sym,
-      unit: u,
       strike: offer.strike_per_token,
-      strike_label: "Strike",
-      break_even: nil,
-      follow: nil,
       comp:
         cc_comp(
           "covered-call-sale-#{offer.id}",
@@ -868,14 +864,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           ctx,
           %{bid: offer}
         ),
-      receipt_tag: :h4,
       tip:
         "1% of the premium goes to REGENT stakers. If the calls are exercised, the strike waits in the contract until you collect it.",
-      refused: nil,
       rows: sale_rows(id, sale, ex, left, Terms.least_sale(offer), u, sym),
       expiry: offer.expiry,
-      note: nil,
-      buyer_first: nil,
       outcomes: %{
         prefix: nil,
         net: sale && sale.receive,
@@ -884,10 +876,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         unsold?: false,
         under: under_price(offer, amt || u, r)
       }
-    }
+    })
   end
 
-  defp sale_amounts(_offer, nil, _u), do: {nil, nil}
+  defp sale_amounts(_, nil, _), do: {nil, nil}
 
   defp sale_amounts(offer, amt, u),
     do: {Terms.sale(offer, amt, u), Terms.usdc_for(amt, offer.strike_per_token, u)}
@@ -917,26 +909,18 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     id = "covered-call-buy-#{offer.id}"
     un = unlisted(offer, offered, r, &Terms.for_buyers/1)
 
-    %{
+    spec(ctx, %{
       kind: :fill,
       mode: :buy,
-      seller?: false,
       id: id,
       title: "Buy calls",
       event: "buy",
       value: typed || F.tokens(left, u),
       too_many: too,
       left: F.tokens(left, u),
-      max: nil,
-      balance: nil,
       unlisted: un && unlisted_words(un, :listing, sym),
-      ctx: ctx,
-      sym: sym,
-      unit: u,
       strike: offer.strike_per_token,
-      strike_label: "Strike",
       break_even: be,
-      follow: nil,
       comp:
         cc_comp(
           "covered-call-fill-#{offer.id}",
@@ -945,16 +929,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           ctx,
           %{listing: offer}
         ),
-      receipt_tag: :h4,
-      tip: nil,
-      refused: nil,
       rows:
         buyer_rows(id, %{pay: pay, ex: ex, amt: amt, strike: offer.strike_per_token, be: be}, ctx),
       expiry: offer.expiry,
-      note: nil,
       buyer_first: "Approve USDC and buy now.",
       outcomes: %{strike: offer.strike_per_token, break_even: be}
-    }
+    })
   end
 
   defp buyer_rows(id, b, %{market: %{symbol: sym}, reading: %{unit: u} = r}) do
@@ -1018,9 +998,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
                 id={"#{@s.id}-available"}
                 class="covered-calls__hint"
                 aria-live="polite"
-              >
-                {if @s.too_many, do: "Only #{@s.left} available", else: "of #{@s.left}"}
-              </small>
+              >{if @s.too_many, do: "Only #{@s.left} available", else: "of #{@s.left}"}</small>
             </div>
             <.amount_input
               id={"#{@s.id}-amount"}
@@ -1092,35 +1070,32 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   defp receipt_row(%{r: {:lead, dt, id, val, yid, small}} = assigns) do
     assigns = assign(assigns, dt: dt, id: id, val: val, yid: yid, small: small)
-
-    ~H"""
-    <div>
-      <dt>{@dt}</dt><dd class="covered-calls__lead">
-        <span id={@id} data-count>{@val}</span><small id={@yid}>{@small}</small>
-      </dd>
-    </div>
-    """
+    ~H'<div>
+  <dt>{@dt}</dt><dd class="covered-calls__lead">
+    <span id={@id} data-count>{@val}</span><small id={@yid}>{@small}</small>
+  </dd>
+</div>'
   end
 
   defp receipt_row(%{r: {:row, dt, id, val, count?}} = assigns) do
     assigns = assign(assigns, dt: dt, id: id, val: val, count?: count?)
-    ~H"<div>
+    ~H'<div>
   <dt>{@dt}</dt><dd id={@id} data-count={@count?}>{@val}</dd>
-</div>"
+</div>'
   end
 
   defp receipt_row(%{r: {:small, dt, id, val, small}} = assigns) do
     assigns = assign(assigns, dt: dt, id: id, val: val, small: small)
-    ~H"<div>
+    ~H'<div>
   <dt>{@dt}</dt><dd id={@id}>{@val} <small>{@small}</small></dd>
-</div>"
+</div>'
   end
 
   defp receipt_row(%{r: {:get, dt, id, val, sub}} = assigns) do
     assigns = assign(assigns, dt: dt, id: id, val: val, sub: sub)
-    ~H"<div>
+    ~H'<div>
   <dt>{@dt}</dt><dd id={@id}><span data-count>{@val}</span><small :if={@sub}>{@sub}</small></dd>
-</div>"
+</div>'
   end
 
   defp balance_max(assigns) do
@@ -1267,9 +1242,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             class="covered-calls__suggested"
             phx-click={"#{@name}_suggested"}
             inert={!suggest?(@t)}
-          >
-            Model {F.usd(@t.suggested)}
-          </button>
+          >Model {F.usd(@t.suggested)}</button>
         </div>
         <.amount_input
           id={"covered-calls-#{@name}-premium"}
@@ -1290,32 +1263,26 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   end
 
   defp amount_input(assigns) do
-    assigns =
-      assigns
-      |> assign_new(:placeholder, fn -> "0" end)
-      |> assign_new(:label, fn -> nil end)
-      |> assign_new(:invalid, fn -> nil end)
-      |> assign_new(:described_by, fn -> nil end)
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:inert, fn -> false end)
+    a = assigns
+
+    attrs = [
+      id: a.id,
+      name: a.name,
+      type: "text",
+      value: a.value,
+      inputmode: "decimal",
+      autocomplete: "off",
+      spellcheck: "false",
+      placeholder: a[:placeholder] || "0",
+      "aria-label": a[:label],
+      "aria-invalid": a[:invalid],
+      "aria-describedby": a[:described_by]
+    ]
+
+    assigns = assign(a, attrs: attrs, wrap_class: a[:class], wrap_inert: a[:inert] || false)
 
     ~H"""
-    <span class={["covered-calls__input", @class]} inert={@inert}>
-      <input
-        id={@id}
-        name={@name}
-        type="text"
-        value={@value}
-        inputmode="decimal"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder={@placeholder}
-        aria-label={@label}
-        aria-invalid={@invalid}
-        aria-describedby={@described_by}
-      />
-      <span aria-hidden="true">{@unit}</span>
-    </span>
+    <span class={["covered-calls__input", @wrap_class]} inert={@wrap_inert}><input {@attrs} /><span aria-hidden="true">{@unit}</span></span>
     """
   end
 
@@ -1323,16 +1290,17 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     ~H"""
     <ul id={@id} class="covered-calls__outcomes" aria-label="Outcomes">
       <li id={@o.prefix && "#{@o.prefix}kept"}>
-        <strong>Not exercised</strong><span data-count>{F.usd(@o.net)}</span>
-        <small>You keep the premium and collect your {yours(@o.amount, @unit, @sym)} after the window closes</small>
+        <strong>Not exercised</strong><span data-count>{F.usd(@o.net)}</span><small>You keep the premium and collect your {yours(
+          @o.amount,
+          @unit,
+          @sym
+        )} after the window closes</small>
       </li>
       <li id={@o.prefix && "#{@o.prefix}taken"}>
-        <strong>Exercised</strong><span data-count>{F.usd(@o.exercised)}</span>
-        <small>You keep the premium and collect the strike; the {@sym} goes to the buyer</small>
+        <strong>Exercised</strong><span data-count>{F.usd(@o.exercised)}</span><small>You keep the premium and collect the strike; the {@sym} goes to the buyer</small>
       </li>
       <li :if={@o.unsold?} id={@o.prefix && "#{@o.prefix}unsold"}>
-        <strong>Unsold</strong><span data-count>{held(@o.amount, @unit, @sym)}</span>
-        <small>Take it back at any time. Sold calls stay locked until the window closes.</small>
+        <strong>Unsold</strong><span data-count>{held(@o.amount, @unit, @sym)}</span><small>Take it back at any time. Sold calls stay locked until the window closes.</small>
       </li>
     </ul>
     """
@@ -1342,11 +1310,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     ~H"""
     <p id={@id} class="covered-calls__risks">
       <strong>Risks</strong>
-      <span :if={@under} id={"#{@id}-under"}>
-        This bid is under the price: if exercised you receive {F.usd(@under.receive)} for {@under.tokens} {@sym} priced at {F.usd(
-          @under.worth
-        )}.
-      </span>
+      <span :if={@under} id={"#{@id}-under"}>This bid is under the price: if exercised you receive {F.usd(
+        @under.receive
+      )} for {@under.tokens} {@sym} priced at {F.usd(@under.worth)}.</span>
       Once sold, your {@sym} is locked until the window closes on {F.window_closes(@expiry)}.
       If the price falls you cannot sell it before then. If the price rises above the strike,
       the gain above it goes to the buyer. The buyer chooses. Nothing is exercised automatically.
@@ -1413,9 +1379,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         data-strike={p[:strike]}
         phx-click={p.event}
         {%{"phx-value-#{p.name}" => p.value}}
-      >
-        {render_slot(p)}
-      </button>
+      >{render_slot(p)}</button>
     </div>
     """
   end
@@ -1535,12 +1499,13 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     end
   end
 
-  defp price_words(%{price: %{updated_at: at}, now: now} = r, s) do
-    if spot(r),
-      do:
-        "Chainlink's price for #{s} on Base, #{age(now - at)}. A reference, not a price you can trade at.",
-      else: "Chainlink's price for #{s} on Base is more than four days old."
-  end
+  defp price_words(%{price: %{updated_at: at}, now: now} = r, s),
+    do:
+      if(spot(r),
+        do:
+          "Chainlink's price for #{s} on Base, #{age(now - at)}. A reference, not a price you can trade at.",
+        else: "Chainlink's price for #{s} on Base is more than four days old."
+      )
 
   defp price_words(_, s), do: "Chainlink's price for #{s} on Base couldn't be read just now."
 

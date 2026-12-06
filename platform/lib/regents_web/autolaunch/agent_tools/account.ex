@@ -24,37 +24,38 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
   actions do
     action :revstake_draft, :map do
       allow_nil? true
-      run fn _, %{actor: actor} -> ApiError.data(AccountAnswer.draft("revstake", actor)) end
+      run fn _, %{actor: a} -> ApiError.data(AccountAnswer.draft("revstake", a)) end
     end
 
     action :revstake_draft_save, :map do
       for f <- @draft_fields ++ [:treasury], do: argument(f, :string, constraints: @text)
       argument :treasury_path, :atom, constraints: [one_of: [:safe, :contract, :eoa]]
       argument :image, :map
-      run fn input, %{actor: actor} -> __MODULE__.save("revstake", input.arguments, actor) end
+      run fn i, %{actor: a} -> __MODULE__.save("revstake", i.arguments, a) end
     end
 
     action :memestock_draft, :map do
       allow_nil? true
-      run fn _, %{actor: actor} -> ApiError.data(AccountAnswer.draft("memestock", actor)) end
+      run fn _, %{actor: a} -> ApiError.data(AccountAnswer.draft("memestock", a)) end
     end
 
     action :memestock_draft_save, :map do
       for f <- @draft_fields ++ [:stock_address], do: argument(f, :string, constraints: @text)
       argument :chain, :atom, constraints: [one_of: [:base, :robinhood]]
       argument :image, :map
-      run fn input, %{actor: actor} -> __MODULE__.save("memestock", input.arguments, actor) end
+      run fn i, %{actor: a} -> __MODULE__.save("memestock", i.arguments, a) end
     end
 
     action :my_positions, :map do
-      run fn _, %{actor: actor} -> ApiError.data(AccountAnswer.positions(actor)) end
+      run fn _, %{actor: a} -> ApiError.data(AccountAnswer.positions(a)) end
     end
 
     action :my_after_hour_stocks, :map do
       argument :series, :string, allow_nil?: false, constraints: @raw
 
-      run fn %{arguments: %{series: series}}, %{actor: actor} ->
-        Exposure.exposure_holdings(series, actor: actor)
+      run fn %{arguments: %{series: s}}, %{actor: a} ->
+        s
+        |> Exposure.exposure_holdings(actor: a)
         |> ExposureAnswer.answer(:holdings)
         |> ApiError.data()
       end
@@ -65,7 +66,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
       argument :kind, :atom,
         allow_nil?: false,
-        constraints: [one_of: [:buy, :sell, :mint, :redeem, :update, :end]]
+        constraints: [one_of: ~w(buy sell mint redeem update end)a]
 
       argument :leg, :atom, constraints: [one_of: [:overnight, :session]]
       argument :amount, :integer, constraints: [min: 1, max: @uint256_max]
@@ -75,16 +76,18 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
-        if Regents.Autolaunch.Prelaunch.read_only?() do
-          {:error, Prelaunch.refusal()}
-        else
-          extra = args |> Map.drop([:series, :kind]) |> drop_nils()
-
-          Exposure.prepare_exposure(args.series, args.kind, extra, actor: actor)
-          |> ExposureAnswer.answer(:prepare)
-          |> ApiError.data()
-        end
+      run fn %{arguments: args}, %{actor: a} ->
+        if Regents.Autolaunch.Prelaunch.read_only?(),
+          do: {:error, Prelaunch.refusal()},
+          else:
+            args.series
+            |> Exposure.prepare_exposure(
+              args.kind,
+              args |> Map.drop([:series, :kind]) |> drop_nils(),
+              actor: a
+            )
+            |> ExposureAnswer.answer(:prepare)
+            |> ApiError.data()
       end
     end
 
@@ -98,11 +101,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :slippage_percent, :string, constraints: @text
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
-        prepare_step(
-          fn -> Regents.Autolaunch.prepare_bid(drop_nils(args), actor: actor) end,
-          AgentBid.Refused
-        )
+      run fn %{arguments: args}, %{actor: a} ->
+        prepare_step(&Regents.Autolaunch.prepare_bid/2, args, a, AgentBid.Refused)
       end
     end
 
@@ -110,11 +110,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :bid, :string, allow_nil?: false, constraints: @raw
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
-        prepare_step(
-          fn -> Regents.Autolaunch.prepare_bid_settlement(drop_nils(args), actor: actor) end,
-          AgentBid.Refused
-        )
+      run fn %{arguments: args}, %{actor: a} ->
+        prepare_step(&Regents.Autolaunch.prepare_bid_settlement/2, args, a, AgentBid.Refused)
       end
     end
 
@@ -127,9 +124,11 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :slippage_percent, :string, constraints: @text
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
+      run fn %{arguments: args}, %{actor: a} ->
         prepare_step(
-          fn -> Regents.Autolaunch.prepare_robinhood_bid(drop_nils(args), actor: actor) end,
+          &Regents.Autolaunch.prepare_robinhood_bid/2,
+          args,
+          a,
           AgentRobinhoodBid.Refused
         )
       end
@@ -139,11 +138,11 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :bid, :string, allow_nil?: false, constraints: @raw
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
+      run fn %{arguments: args}, %{actor: a} ->
         prepare_step(
-          fn ->
-            Regents.Autolaunch.prepare_robinhood_bid_settlement(drop_nils(args), actor: actor)
-          end,
+          &Regents.Autolaunch.prepare_robinhood_bid_settlement/2,
+          args,
+          a,
           AgentRobinhoodBid.Refused
         )
       end
@@ -153,11 +152,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :draft, :uuid, allow_nil?: false
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
-        prepare_step(
-          fn -> Regents.Autolaunch.prepare_launch(drop_nils(args), actor: actor) end,
-          AgentLaunch.Refused
-        )
+      run fn %{arguments: args}, %{actor: a} ->
+        prepare_step(&Regents.Autolaunch.prepare_launch/2, args, a, AgentLaunch.Refused)
       end
     end
 
@@ -165,11 +161,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :auction_id, :uuid, allow_nil?: false
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
-        prepare_step(
-          fn -> Regents.Autolaunch.prepare_finish(drop_nils(args), actor: actor) end,
-          AgentFinish.Refused
-        )
+      run fn %{arguments: args}, %{actor: a} ->
+        prepare_step(&Regents.Autolaunch.prepare_finish/2, args, a, AgentFinish.Refused)
       end
     end
 
@@ -179,11 +172,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :amount, :string, constraints: @text
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
-        prepare_step(
-          fn -> Regents.Autolaunch.prepare_stake(drop_nils(args), actor: actor) end,
-          AgentStake.Refused
-        )
+      run fn %{arguments: args}, %{actor: a} ->
+        prepare_step(&Regents.Autolaunch.prepare_stake/2, args, a, AgentStake.Refused)
       end
     end
 
@@ -196,10 +186,10 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :slippage_bps, :integer, constraints: [min: 1, max: 1000]
       argument :signer, :string, constraints: @raw
 
-      run fn %{arguments: args}, %{actor: actor} ->
+      run fn %{arguments: args}, %{actor: a} ->
         if Regents.Autolaunch.Prelaunch.read_only?(),
           do: {:error, Prelaunch.refusal()},
-          else: TradeAnswer.prepare(args, actor)
+          else: TradeAnswer.prepare(args, a)
       end
     end
   end
@@ -213,21 +203,18 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
         |> ApiError.data()
   end
 
-  defp prepare_step(fun, refused_mod) do
+  defp prepare_step(fun, args, actor, refused_mod) do
     if Regents.Autolaunch.Prelaunch.read_only?() do
       {:error, Prelaunch.refusal()}
     else
-      case fun.() do
+      case fun.(drop_nils(args), actor: actor) do
         {:ok, answer} ->
           {:ok, answer}
 
         {:error, %Ash.Error.Unknown{errors: [%{__struct__: ^refused_mod} = refused | _]}} ->
           {:error, refused}
 
-        {:error, %Ash.Error.Invalid{}} ->
-          {:error, refused_mod.exception(reason: :invalid_request)}
-
-        {:error, %Ash.Error.Forbidden{}} ->
+        {:error, %mod{}} when mod in [Ash.Error.Invalid, Ash.Error.Forbidden] ->
           {:error, refused_mod.exception(reason: :invalid_request)}
 
         {:error, other} ->
@@ -236,26 +223,18 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
   end
 
-  defp drop_nils(map), do: Map.reject(map, fn {_k, v} -> is_nil(v) end)
+  defp drop_nils(map), do: Map.reject(map, fn {_, v} -> is_nil(v) end)
 
   policies do
     policy always() do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy action([
-             :revstake_draft_save,
-             :memestock_draft_save,
-             :after_hour_stocks_prepare,
-             :bid_prepare,
-             :bid_settlement_prepare,
-             :robinhood_bid_prepare,
-             :robinhood_bid_settlement_prepare,
-             :launch_prepare,
-             :finish_prepare,
-             :stake_prepare,
-             :trade_prepare
-           ]) do
+    policy action(~w(
+      revstake_draft_save memestock_draft_save after_hour_stocks_prepare bid_prepare
+      bid_settlement_prepare robinhood_bid_prepare robinhood_bid_settlement_prepare
+      launch_prepare finish_prepare stake_prepare trade_prepare
+    )a) do
       authorize_if Regents.Autolaunch.LaunchesOpen
     end
 

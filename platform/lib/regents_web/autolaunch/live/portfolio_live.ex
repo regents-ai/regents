@@ -101,15 +101,19 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     {:noreply, s}
   end
 
-  def handle_info({:covered_call_pressed, press}, s) do
-    read_covered_calls(s, pressed: press)
-    {:noreply, s}
-  end
+  def handle_info({:covered_call_pressed, press}, s),
+    do:
+      (
+        read_covered_calls(s, pressed: press)
+        {:noreply, s}
+      )
 
-  def handle_info(:covered_calls_due, s) do
-    read_covered_calls(s, [])
-    {:noreply, s}
-  end
+  def handle_info(:covered_calls_due, s),
+    do:
+      (
+        read_covered_calls(s, [])
+        {:noreply, s}
+      )
 
   def handle_info({:covered_call_done, done}, s) do
     send_update(RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent,
@@ -149,6 +153,19 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     {rh_hist, rh_cur} = Enum.split_with(rh, &(&1.standing in @robinhood_history))
     rh? = RobinhoodLab.configured?()
     reads = [:bids, :token_holdings, :books] ++ if(rh?, do: [:robinhood_positions], else: [])
+    opens = if(Regents.Autolaunch.Prelaunch.read_only?(), do: "soon")
+    signed_in? = assigns.account_control.kind == :signed_in
+    human_id = current_human_id(assigns.access_context)
+
+    cur_rows =
+      Enum.map(
+        Enum.sort_by(cur, &(&1.status == :active)),
+        &base_bid_row(&1, assigns.books.result[&1.auction.id], assigns.rates)
+      ) ++ Enum.map(Enum.sort_by(rh_cur, &(rh_action(&1) == nil)), &rh_bid_row(&1, assigns.rates))
+
+    hist_rows =
+      Enum.map(hist, &base_bid_row(&1, nil, assigns.rates)) ++
+        Enum.map(rh_hist, &rh_bid_row(&1, assigns.rates))
 
     assigns =
       assigns
@@ -156,15 +173,26 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       |> assign_portfolio_reads(reads)
       |> assign(
         positions: pos,
-        history: hist,
-        current: Enum.sort_by(cur, &(&1.status == :active)),
-        rh_hist: rh_hist,
-        rh_cur: Enum.sort_by(rh_cur, &(rh_action(&1) == nil)),
+        current: cur,
+        rh_all: rh_cur ++ rh_hist,
+        cur_rows: cur_rows,
+        hist_rows: hist_rows,
         rh?: rh?,
         holdings: assigns.token_holdings.result || [],
-        opens: if(Regents.Autolaunch.Prelaunch.read_only?(), do: "soon"),
-        signed_in?: assigns.account_control.kind == :signed_in,
-        human_id: current_human_id(assigns.access_context)
+        opens: opens,
+        human_id: human_id,
+        bid_ctx: %{
+          opens: opens,
+          signed_in?: signed_in?,
+          human_id: human_id,
+          session_lease: assigns.session_lease,
+          account_control: assigns.account_control
+        },
+        auth: [
+          authenticated: signed_in?,
+          current_human_id: human_id,
+          session_lease: assigns.session_lease
+        ]
       )
 
     ~H"""
@@ -232,7 +260,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             <caption class="visually-hidden">Your launches</caption>
             <thead>
               <tr>
-                <th scope="col">Launch</th><th scope="col">Kind</th><th scope="col">Status</th>
+                <th :for={h <- ~w(Launch Kind Status)} scope="col">{h}</th>
               </tr>
             </thead>
             <tbody>
@@ -275,11 +303,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                   />
                   <span :if={!e.image} aria-hidden="true">{String.first(e.name)}</span>
                 </span>
-                <span class="portfolio__draft-label">
-                  <strong>{e.name}</strong><small>{if e.symbol,
-                    do: "#{e.symbol} · #{e.kind}",
-                    else: e.kind}</small>
-                </span>
+                <span class="portfolio__draft-label"><strong>{e.name}</strong><small>{if e.symbol,
+                  do: "#{e.symbol} · #{e.kind}",
+                  else: e.kind}</small></span>
               </span>
               <.link navigate={e.path} class="rg-button rg-button--quiet">Continue creating</.link>
             </li>
@@ -294,38 +320,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       >
         <h2 id="portfolio-bids-title" class="portfolio__title">Your bids</h2>
         <.read_note read={@bids} read_at={@read_at[:bids]} subject="Your bids" />
-        <div
-          :if={@current != [] || @rh_cur != [] || unread?(@rh?, @robinhood_positions)}
-          class="market-list__scroll"
-        >
-          <table class="market-list__table portfolio__table">
-            <caption class="visually-hidden">Your bids</caption>
-            <.bid_head />
-            <.bid_row
-              :for={p <- @current}
-              row={base_bid_row(p, @books.result[p.auction.id], @rates)}
-              opens={@opens}
-              signed_in?={@signed_in?}
-              human_id={@human_id}
-              session_lease={@session_lease}
-              account_control={@account_control}
-            />
-            <.bid_row
-              :for={p <- @rh_cur}
-              row={rh_bid_row(p, @rates)}
-              opens={@opens}
-              signed_in?={@signed_in?}
-              human_id={@human_id}
-              session_lease={@session_lease}
-              account_control={@account_control}
-            />
-            <tbody :if={@current == [] && unread?(@rh?, @robinhood_positions)}>
-              <tr class="market-list__skeleton" aria-hidden="true">
-                <td colspan="5"><span class="loading-block"></span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <.bid_table
+          :if={@cur_rows != [] || unread?(@rh?, @robinhood_positions)}
+          caption="Your bids"
+          rows={@cur_rows}
+          ctx={@bid_ctx}
+          skeleton?={@current == [] && unread?(@rh?, @robinhood_positions)}
+        />
         <div
           :if={@rh? && (@current != [] || @robinhood_positions.failed)}
           class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
@@ -338,45 +339,19 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           />
         </div>
         <div
-          :if={
-            read?(@bids) && @current == [] &&
-              (!@rh? || (read?(@robinhood_positions) && @rh_cur == []))
-          }
+          :if={read?(@bids) && @cur_rows == [] && (!@rh? || read?(@robinhood_positions))}
           class="market-list__scroll market-list__empty"
         >
           <h2>No open bids</h2><p>Your bids will appear here.</p>
           <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Explore auctions</.link>
         </div>
         <Regent.Primitives.disclosure
-          :if={@history != [] || @rh_hist != []}
+          :if={@hist_rows != []}
           id="portfolio-history"
           class="portfolio__history"
-          summary={"Past bids · #{length(@history) + length(@rh_hist)}"}
+          summary={"Past bids · #{length(@hist_rows)}"}
         >
-          <div class="market-list__scroll">
-            <table class="market-list__table portfolio__table">
-              <caption class="visually-hidden">Past bids</caption>
-              <.bid_head />
-              <.bid_row
-                :for={p <- @history}
-                row={base_bid_row(p, nil, @rates)}
-                opens={@opens}
-                signed_in?={@signed_in?}
-                human_id={@human_id}
-                session_lease={@session_lease}
-                account_control={@account_control}
-              />
-              <.bid_row
-                :for={p <- @rh_hist}
-                row={rh_bid_row(p, @rates)}
-                opens={@opens}
-                signed_in?={@signed_in?}
-                human_id={@human_id}
-                session_lease={@session_lease}
-                account_control={@account_control}
-              />
-            </table>
-          </div>
+          <.bid_table caption="Past bids" rows={@hist_rows} ctx={@bid_ctx} skeleton?={false} />
         </Regent.Primitives.disclosure>
       </section>
       <.live_component
@@ -416,9 +391,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             <caption class="visually-hidden">Your tokens</caption>
             <thead>
               <tr>
-                <th scope="col">Token</th><th scope="col">Held</th><th scope="col">Staked</th><th scope="col">
-                  Rewards
-                </th>
+                <th :for={h <- ~w(Token Held Staked Rewards)} scope="col">{h}</th>
               </tr>
             </thead>
             <.holding
@@ -448,26 +421,35 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       <.dialog
         dialog={@dialog}
         positions={@positions}
-        robinhood={@rh_cur ++ @rh_hist}
+        robinhood={@rh_all}
         holdings={@holdings}
         observed={@robinhood_clock}
-        signed_in?={@signed_in?}
-        human_id={@human_id}
-        session_lease={@session_lease}
+        auth={@auth}
       />
     </section>
     """
   end
 
-  defp bid_head(assigns) do
+  defp bid_table(assigns) do
     ~H"""
-    <thead>
-      <tr>
-        <th scope="col">Token</th><th scope="col">Your bid</th><th scope="col">Max price</th><th scope="col">
-          Action
-        </th><th scope="col">Status</th>
-      </tr>
-    </thead>
+    <div class="market-list__scroll">
+      <table class="market-list__table portfolio__table">
+        <caption class="visually-hidden">{@caption}</caption>
+        <thead>
+          <tr>
+            <th :for={h <- ["Token", "Your bid", "Max price", "Action", "Status"]} scope="col">
+              {h}
+            </th>
+          </tr>
+        </thead>
+        <.bid_row :for={r <- @rows} row={r} ctx={@ctx} />
+        <tbody :if={@skeleton?}>
+          <tr class="market-list__skeleton" aria-hidden="true">
+            <td colspan="5"><span class="loading-block"></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     """
   end
 
@@ -586,14 +568,14 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-click={@row.bid_more.event}
               phx-value-id={@row.bid_more.id}
               phx-value-mode={@row.bid_more.mode}
-              disabled={!!@opens}
+              disabled={!!@ctx.opens}
             >Bid more</Regent.Primitives.button>
             <.link navigate={@row.details_path} class="rg-button rg-button--quiet">Details</.link>
             <ShareDialog.share_launch
               :if={@row.auction}
               id={"portfolio-share-#{@row.key}"}
               auction={@row.auction}
-              account_control={@account_control}
+              account_control={@ctx.account_control}
             />
           </div>
         </td>
@@ -602,8 +584,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             :if={@row.auction}
             id={"portfolio-time-#{@row.key}"}
             auction={@row.auction}
-          />
-          <span :if={!@row.auction}>-</span>
+          /><span :if={!@row.auction}>-</span>
         </td>
       </tr>
       <tr :if={@row.early} class="portfolio__actions">
@@ -614,9 +595,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             early
             position={@row.early.pos}
             recheck={@row.early.block}
-            authenticated={@signed_in?}
-            current_human_id={@human_id}
-            session_lease={@session_lease}
+            authenticated={@ctx.signed_in?}
+            current_human_id={@ctx.human_id}
+            session_lease={@ctx.session_lease}
           />
         </td>
       </tr>
@@ -675,9 +656,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-value-direction="sell"
               disabled={!!@opens}
             >Sell</Regent.Primitives.button>
-            <.link navigate={@stake_path} class="rg-button rg-button--secondary">
-              {if @holding.claimable != [], do: "Stake or claim rewards", else: "Stake"}
-            </.link>
+            <.link navigate={@stake_path} class="rg-button rg-button--secondary">{if @holding.claimable !=
+                                                                                       [],
+                                                                                     do:
+                                                                                       "Stake or claim rewards",
+                                                                                     else: "Stake"}</.link>
             <ShareDialog.share_launch
               id={"portfolio-share-#{@id}"}
               auction={@token.auction}
@@ -698,36 +681,25 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         Enum.find_value(assigns.positions, &(&1.auction.id == id && &1.auction))
       )
 
-    ~H'<.bid_modal
-  :if={@a}
-  id={"portfolio-bid-#{@a.id}"}
-  auction={@a}
-  page={:portfolio}
-  authenticated={@signed_in?}
-  current_human_id={@human_id}
-  session_lease={@session_lease}
-/>'
+    ~H'<.bid_modal :if={@a} id={"portfolio-bid-#{@a.id}"} auction={@a} page={:portfolio} {@auth} />'
   end
 
   defp dialog(%{dialog: %{kind: :settle, id: id}} = assigns) do
     assigns = assign(assigns, :p, Enum.find(assigns.positions, &(&1.id == id)))
-
-    ~H'<.settlement_modal
-  :if={@p}
-  id={"portfolio-settle-#{@p.id}"}
-  position={@p}
-  authenticated={@signed_in?}
-  current_human_id={@human_id}
-  session_lease={@session_lease}
-/>'
+    ~H'<.settlement_modal :if={@p} id={"portfolio-settle-#{@p.id}"} position={@p} {@auth} />'
   end
 
   defp dialog(%{dialog: %{kind: :robinhood, id: id, mode: mode}} = assigns) do
     pos = Enum.find(assigns.robinhood, &(&1.listing && &1.listing.id == id))
     l = pos && pos.listing
-    ended = if l && mode == "settle", do: BidComponent.ended_copy(l)
-    stake = if l && pos.token, do: Paths.token_stake(l)
-    assigns = assign(assigns, l: l, mode: mode, ended: ended, stake: stake)
+
+    assigns =
+      assign(assigns,
+        l: l,
+        mode: mode,
+        ended: if(l && mode == "settle", do: BidComponent.ended_copy(l)),
+        stake: if(l && pos.token, do: Paths.token_stake(l))
+      )
 
     ~H'<.robinhood_bid_modal
   :if={@l}
@@ -737,25 +709,24 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   stake_path={@stake}
   page={:portfolio}
   observed={@observed}
-  authenticated={@signed_in?}
-  current_human_id={@human_id}
-  session_lease={@session_lease}
+  {@auth}
 />'
   end
 
   defp dialog(%{dialog: %{kind: :trade, id: id, direction: dir}} = assigns) do
-    tok = Enum.find_value(assigns.holdings, &(&1.token && &1.token.id == id && &1.token))
-    assigns = assign(assigns, tok: tok, dir: dir)
+    assigns =
+      assign(assigns,
+        tok: Enum.find_value(assigns.holdings, &(&1.token && &1.token.id == id && &1.token)),
+        dir: dir
+      )
 
     ~H'<.swap_modal
   :if={@tok}
   id={"portfolio-trade-#{@dir}-#{@tok.id}"}
   token={@tok}
   direction={@dir}
-  authenticated={@signed_in?}
-  current_human_id={@human_id}
-  session_lease={@session_lease}
   portfolio={false}
+  {@auth}
 />'
   end
 
@@ -771,13 +742,14 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp rh_action(%{standing: :claimable}), do: :claim
   defp rh_action(%{standing: s}) when s in [:sharing, :outbid], do: :early
   defp rh_action(_), do: nil
-
   defp base_standing(%{status: :active}, s, %{fresh?: true}) when s != nil, do: book_standing(s)
 
-  defp base_standing(%{status: :active}, s, _) when s != nil do
-    {w, tone} = book_standing(s)
-    {w <> " · may be out of date", tone}
-  end
+  defp base_standing(%{status: :active}, s, _) when s != nil,
+    do:
+      (
+        {w, tone} = book_standing(s)
+        {w <> " · may be out of date", tone}
+      )
 
   defp base_standing(%{status: :active, auction: %{state: :active}}, nil, %{book: nil}),
     do: {"Price unavailable", "neutral"}
@@ -913,8 +885,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   end
 
   defp present_or_nil(v) when is_binary(v) do
-    t = String.trim(v)
-    if t == "", do: nil, else: t
+    case String.trim(v) do
+      "" -> nil
+      t -> t
+    end
   end
 
   defp present_or_nil(_), do: nil
@@ -1098,8 +1072,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       >
         <li :for={{p, r} <- @rows} id={"#{@id}-#{p.id}"} class="earn-portfolio__row">
           <div>
-            <strong>{p.asset}</strong>
-            <p class="earn-portfolio__muted">{p.market} · {Earn.Catalog.chain_name(p)}</p>
+            <strong>{p.asset}</strong><p class="earn-portfolio__muted">
+              {p.market} · {Earn.Catalog.chain_name(p)}
+            </p>
           </div>
           <.earn_held id={"#{@id}-#{p.id}"} product={p} read={r} />
         </li>
@@ -1130,11 +1105,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  defp earn_held(%{read: {:error, _}} = assigns) do
-    ~H"""
-    <p id={"#{@id}-balance"} class="earn-portfolio__muted" role="alert">Couldn't be read just now.</p>
-    """
-  end
+  defp earn_held(%{read: {:error, _}} = assigns),
+    do:
+      ~H|<p id={"#{@id}-balance"} class="earn-portfolio__muted" role="alert">Couldn't be read just now.</p>|
 
   attr :holdings, :any, required: true
   attr :rates, :any, required: true
@@ -1306,11 +1279,9 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
         :if={@holdings.failed || match?({:error, _}, @holdings.result) || @unread > 0}
         class="portfolio__hint"
       >
-        <span role="alert">
-          {if @unread > 0 && @unread < @total && !@holdings.failed,
-            do: "Some series couldn't be read. Showing the positions that loaded.",
-            else: "Your After-hours and Market-hours tokens couldn't be read just now."}
-        </span>
+        <span role="alert">{if @unread > 0 && @unread < @total && !@holdings.failed,
+          do: "Some series couldn't be read. Showing the positions that loaded.",
+          else: "Your After-hours and Market-hours tokens couldn't be read just now."}</span>
         <button
           type="button"
           class="rg-button rg-button--secondary"
@@ -1327,9 +1298,7 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
           <caption class="visually-hidden">Your After-hours and Market-hours tokens</caption>
           <thead>
             <tr>
-              <th scope="col">Series</th><th scope="col">After-hours</th><th scope="col">
-                Market-hours
-              </th><th scope="col">Value</th>
+              <th :for={h <- ["Series", "After-hours", "Market-hours", "Value"]} scope="col">{h}</th>
               <th scope="col"><span class="visually-hidden">Action</span></th>
             </tr>
           </thead>
@@ -1342,13 +1311,9 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
               <td data-label="Market-hours">{F.tokens(h.session, h.series.stock.decimals)}</td>
               <td data-label="Value">{value(h)}</td>
               <td class="exposure__row-action">
-                <.link navigate={series_path(h)} class="rg-button rg-button--secondary">{if redeemable?(
-                                                                                              h
-                                                                                            ),
-                                                                                            do:
-                                                                                              "Redeem",
-                                                                                            else:
-                                                                                              "View series"}</.link>
+                <.link navigate={series_path(h)} class="rg-button rg-button--secondary">{action_word(
+                  h
+                )}</.link>
               </td>
             </tr>
           </tbody>
@@ -1366,19 +1331,18 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
     """
   end
 
+  defp action_word(h), do: if(redeemable?(h), do: "Redeem", else: "View series")
   defp redeemable?(%{redeemable: %{overnight: o, session: s}}), do: o > 0 or s > 0
 
-  defp series_path(h) do
-    q = [series: h.series.address] ++ if(redeemable?(h), do: [tab: "redeem"], else: [])
-    ~p"/autolaunch/stock/isolated-afters?#{q}"
-  end
+  defp series_path(h),
+    do:
+      ~p"/autolaunch/stock/isolated-afters?#{[series: h.series.address] ++ if(redeemable?(h), do: [tab: "redeem"], else: [])}"
 
   defp value(%{series: %{settled: 0}}), do: "—"
 
   defp value(%{series: %{status: :ended} = s, redeemable: %{paid: p}}),
     do: "#{F.tokens(p, s.stock.decimals)} #{s.stock.symbol}"
 
-  defp value(%{series: s} = h) do
-    F.usd(div(h.overnight * s.night + h.session * s.day, Integer.pow(10, s.stock.decimals)))
-  end
+  defp value(%{series: s} = h),
+    do: F.usd(div(h.overnight * s.night + h.session * s.day, Integer.pow(10, s.stock.decimals)))
 end

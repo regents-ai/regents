@@ -108,13 +108,15 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
         exit: {:refused, :auction_not_ended},
         graduated?: false,
         currency_raised: r
-      }), do: {:minimum, r}
+      }),
+      do: {:minimum, r}
 
   def return_status(%{
         exit: {:refused, :auction_not_ended},
         final_clearing_price_q96: p,
         bid: %{max_price_q96: p}
-      }), do: :buying
+      }),
+      do: :buying
 
   def return_status(%{exit: {:refused, :auction_not_ended}}), do: :in
   def return_status(%{exit: {:refused, r}}), do: {:refused, r}

@@ -33,7 +33,6 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
     AgentSwap => :swap,
     AgentPayment => :payment
   }
-
   @query_reads ~w(
     counts counts_answer auctions_answer auction_answer bid_quote_answer stocks stock
     opportunities automations tokens_answer token_answer after_hour_stocks_list
@@ -43,27 +42,26 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
     stake_prepare points
   )a
 
-  def input_refusal(Market, :bid_quote_answer, %{"input" => %{"amount" => amount}})
-      when not is_binary(amount),
+  def input_refusal(Market, :bid_quote_answer, %{"input" => %{"amount" => a}})
+      when not is_binary(a),
       do: text(MarketAnswer.invalid_decimal("invalid_amount", "amount"))
 
-  def input_refusal(Market, :bid_quote_answer, %{"input" => %{"max_price" => price}})
-      when not is_binary(price),
+  def input_refusal(Market, :bid_quote_answer, %{"input" => %{"max_price" => p}})
+      when not is_binary(p),
       do: text(MarketAnswer.invalid_decimal("invalid_max_price", "max_price"))
 
-  def input_refusal(resource, action, _arguments), do: refused(resource, action)
+  def input_refusal(resource, action, _), do: refused(resource, action)
 
-  defp refused(Regents.Autolaunch.Earn.Product, _earn),
+  defp refused(Regents.Autolaunch.Earn.Product, _),
     do: Jason.encode!(EarnAnswer.body(:invalid_request))
 
-  defp refused(resource, _action) when is_map_key(@agent_kinds, resource),
-    do: Jason.encode!(AgentAnswer.body(@agent_kinds[resource], :invalid_request))
+  defp refused(r, _) when is_map_key(@agent_kinds, r),
+    do: Jason.encode!(AgentAnswer.body(@agent_kinds[r], :invalid_request))
 
-  defp refused(_resource, cc)
-       when cc in [:book_answer, :quote, :positions_answer, :prepare_answer],
-       do: Jason.encode!(CoveredCallsAnswer.body(:invalid_request))
+  defp refused(_, cc) when cc in [:book_answer, :quote, :positions_answer, :prepare_answer],
+    do: Jason.encode!(CoveredCallsAnswer.body(:invalid_request))
 
-  defp refused(Regents.Autolaunch.Exposure.Series, _exposure),
+  defp refused(Regents.Autolaunch.Exposure.Series, _),
     do: text(ExposureAnswer.refusal(:invalid_request))
 
   defp refused(Market, a) when a in [:trade_assets, :trade_quote, :trade_spreads, :strategy_plan],
@@ -72,43 +70,37 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
   defp refused(Account, :trade_prepare), do: text(TradeAnswer.invalid_request())
   defp refused(Market, :treasury_answer), do: text(MarketAnswer.invalid_treasury())
 
-  defp refused(Account, save) when save in [:revstake_draft_save, :memestock_draft_save],
+  defp refused(Account, s) when s in [:revstake_draft_save, :memestock_draft_save],
     do: text(AccountAnswer.invalid_draft())
 
-  defp refused(_resource, read) when read in @query_reads, do: text(MarketAnswer.invalid_query())
-  defp refused(_resource, _action), do: Jason.encode!(RegentMCPAgents.Tools.refusal())
+  defp refused(_, r) when r in @query_reads, do: text(MarketAnswer.invalid_query())
+  defp refused(_, _), do: Jason.encode!(RegentMCPAgents.Tools.refusal())
   defp text({:error, refusal}), do: text(refusal)
-
-  defp text(%Refusal{code: code, message: message, hint: hint}),
-    do: Jason.encode!(ApiError.body(code, message, hint))
+  defp text(%Refusal{code: c, message: m, hint: h}), do: Jason.encode!(ApiError.body(c, m, h))
 end
 
 defimpl AshAi.ToToolError, for: Regents.Account.Agents.Connection.Refused do
-  def to_tool_error(%{error: %{} = error, retry_after: retry_after}),
-    do:
-      Jason.encode!(
-        if(retry_after, do: %{error: error, retry_after: retry_after}, else: %{error: error})
-      )
+  def to_tool_error(%{error: %{} = e, retry_after: r}),
+    do: Jason.encode!(if(r, do: %{error: e, retry_after: r}, else: %{error: e}))
 
-  def to_tool_error(%{wait: seconds}) when is_integer(seconds),
-    do: Jason.encode!(RegentMCPAgents.Tools.wait(seconds))
+  def to_tool_error(%{wait: s}) when is_integer(s),
+    do: Jason.encode!(RegentMCPAgents.Tools.wait(s))
 
-  def to_tool_error(_refused), do: Jason.encode!(RegentMCPAgents.Tools.refusal())
+  def to_tool_error(_), do: Jason.encode!(RegentMCPAgents.Tools.refusal())
 end
 
 defimpl AshAi.ToToolError, for: RegentsWeb.Autolaunch.Refusal do
-  def to_tool_error(%{code: code, message: message, hint: hint}),
-    do: Jason.encode!(RegentsWeb.Autolaunch.ApiError.body(code, message, hint))
+  def to_tool_error(%{code: c, message: m, hint: h}),
+    do: Jason.encode!(RegentsWeb.Autolaunch.ApiError.body(c, m, h))
 end
 
-defimpl AshAi.ToToolError, for: Regents.Autolaunch.CoveredCalls.Refused do
-  def to_tool_error(%{reason: reason}),
-    do: Jason.encode!(RegentsWeb.Autolaunch.CoveredCallsAnswer.body(reason))
-end
-
-defimpl AshAi.ToToolError, for: Regents.Autolaunch.Earn.Refused do
-  def to_tool_error(%{reason: reason}),
-    do: Jason.encode!(RegentsWeb.Autolaunch.EarnAnswer.body(reason))
+for {mod, answer} <- [
+      {Regents.Autolaunch.CoveredCalls.Refused, RegentsWeb.Autolaunch.CoveredCallsAnswer},
+      {Regents.Autolaunch.Earn.Refused, RegentsWeb.Autolaunch.EarnAnswer}
+    ] do
+  defimpl AshAi.ToToolError, for: mod do
+    def to_tool_error(%{reason: r}), do: Jason.encode!(unquote(answer).body(r))
+  end
 end
 
 for {mod, kind} <- [
@@ -121,8 +113,8 @@ for {mod, kind} <- [
       {Regents.Autolaunch.AgentPayment.Refused, :payment}
     ] do
   defimpl AshAi.ToToolError, for: mod do
-    def to_tool_error(refused),
-      do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(unquote(kind), refused))
+    def to_tool_error(r),
+      do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(unquote(kind), r))
   end
 end
 

@@ -3,18 +3,14 @@ defmodule RegentsWeb.Autolaunch.AgentTools do
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
   alias RegentsWeb.Autolaunch.AgentTools.{Account, Market}
 
-  @manifest_files [
-    "priv/autolaunch/tool_manifest.json",
-    "priv/autolaunch/exposure_tools.json",
-    "priv/autolaunch/trade_tools.json",
-    "priv/autolaunch/agent_bids_tools.json",
-    "priv/autolaunch/agent_robinhood_bids_tools.json",
-    "priv/autolaunch/agent_launches_tools.json",
-    "priv/autolaunch/agent_finish_tools.json",
-    "priv/autolaunch/agent_stake_tools.json"
-  ]
+  @manifest_files ~w(
+    tool_manifest.json exposure_tools.json trade_tools.json agent_bids_tools.json
+    agent_robinhood_bids_tools.json agent_launches_tools.json agent_finish_tools.json
+    agent_stake_tools.json
+  )
 
-  for path <- @manifest_files, do: @external_resource(Application.app_dir(:regents, path))
+  for f <- @manifest_files,
+      do: @external_resource(Application.app_dir(:regents, "priv/autolaunch/" <> f))
 
   @browser_signing [
     " Signed: your browser host signs it with your own agent key, as regents browser does.",
@@ -23,7 +19,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools do
   @browser_tools (for file <- @manifest_files,
                       tool <-
                         :regents
-                        |> Application.app_dir(file)
+                        |> Application.app_dir("priv/autolaunch/" <> file)
                         |> File.read!()
                         |> Jason.decode!()
                         |> Map.fetch!("tools"),
@@ -119,14 +115,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.FeatureEnabled do
   @moduledoc false
   use Ash.Policy.SimpleCheck
 
-  @flags [
-    :exposure,
-    :agent_bids,
-    :agent_robinhood_bids,
-    :agent_launches,
-    :agent_finish,
-    :agent_staking
-  ]
+  @flags ~w(exposure agent_bids agent_robinhood_bids agent_launches agent_finish agent_staking)a
 
   @impl true
   def describe(opts), do: "Autolaunch feature #{Keyword.fetch!(opts, :feature)} is enabled"

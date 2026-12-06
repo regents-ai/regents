@@ -31,7 +31,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   }
 
   alias Regents.SharedReading
-  alias RegentsWeb.Autolaunch.Components.MarketCard
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
   alias RegentsWeb.Live.Session
 
   @link_params ~w(telegram discord other_link_1 other_link_2 other_link_3)
@@ -116,12 +116,17 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     Accounts.subscribe_linked_identities(actor.human_account_id)
   end
 
-  def handle_common_info({:launch_review, :open}, s, _cfg),
+  def handle_paused_async({:ok, {:ok, p}}, s), do: {:noreply, assign(s, launches_paused?: p)}
+  def handle_paused_async(_, s), do: {:noreply, s}
+
+  def handle_common_info({:launch_review, :open}, s, _),
     do: {:noreply, assign(s, reviewing?: true, draft_notice: nil)}
 
   def handle_common_info({:launch_review, news}, s, cfg) when news in [:closed, :launched] do
-    s = if news == :launched && cfg[:on_launched], do: cfg.on_launched.(s), else: s
-    s = assign(s, reviewing?: false, launched?: news == :launched)
+    s =
+      s
+      |> then(&if(news == :launched && cfg[:on_launched], do: cfg.on_launched.(&1), else: &1))
+      |> assign(reviewing?: false, launched?: news == :launched)
 
     case human_actor(s) do
       nil -> {:noreply, s}
@@ -138,18 +143,13 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def handle_common_info({:linked_identities_changed, _, _}, s, cfg),
     do: {:noreply, refresh_linked_identities(s, cfg.assign_connections)}
 
-  def handle_common_info({:shared_reading, {:chain_head, head}}, s, %{
-        head: head,
-        paused: paused
-      }),
-      do: {:noreply, start_async(s, :launches_paused, paused)}
+  def handle_common_info({:shared_reading, {:chain_head, h}}, s, %{head: h, paused: p}),
+    do: {:noreply, start_async(s, :launches_paused, p)}
 
-  def handle_common_info({:agent_draft_saved, kind}, %{assigns: %{reviewing?: true}} = s, %{
-        kind: kind
-      }),
+  def handle_common_info({:agent_draft_saved, k}, %{assigns: %{reviewing?: true}} = s, %{kind: k}),
       do: {:noreply, s}
 
-  def handle_common_info({:agent_draft_saved, kind}, s, %{kind: kind} = cfg),
+  def handle_common_info({:agent_draft_saved, k}, s, %{kind: k} = cfg),
     do: apply_agent_draft(s, cfg.reload_draft, cfg.assign_loaded, cfg[:after_agent] || (& &1))
 
   def merge_typed(s, params, root, keys),
@@ -157,6 +157,39 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       assign(s,
         draft_values: Map.merge(s.assigns.draft_values, Map.take(params[root] || %{}, keys))
       )
+
+  def autosave_field(socket, src, f, v, save_fn) do
+    if v == saved_value(src, f) and not is_map_key(socket.assigns.draft_errors, f),
+      do: {:noreply, socket},
+      else: {:noreply, save_fn.()}
+  end
+
+  def save_section(socket, stored_params, sketch_fn, actor_fn) do
+    res =
+      case human_actor(socket) do
+        nil -> sketch_fn.(socket.assigns.sketch)
+        actor -> actor_fn.(actor)
+      end
+
+    case res do
+      {:ok, saved} -> {:ok, saved}
+      err -> {:error, field_errors(err, stored_params)}
+    end
+  end
+
+  def wallet_spec(a, draft, side, extra \\ %{}) do
+    Map.merge(
+      %{
+        module: RegentsWeb.Autolaunch.LaunchWalletComponent,
+        draft: draft,
+        listings: a.listings,
+        current_human_id: a.current_human_id,
+        session_lease: a.session_lease,
+        side: side
+      },
+      extra
+    )
+  end
 
   def restore_event(%{assigns: %{status: :error}} = s, _, _), do: {:reply, %{taken: false}, s}
   def restore_event(s, values, f), do: {:reply, %{taken: true}, f.(s, values)}
@@ -215,12 +248,8 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def human_actor(_), do: nil
 
   def creator_connections(id) do
-    creator = %{creator_human_account_id: id}
-
-    RegentsWeb.Autolaunch.Components.AutolaunchHelpers.connections_for(
-      creator,
-      RegentsWeb.Autolaunch.Components.AutolaunchHelpers.creator_connections_for([creator])
-    )
+    c = %{creator_human_account_id: id}
+    AutolaunchHelpers.connections_for(c, AutolaunchHelpers.creator_connections_for([c]))
   end
 
   def refresh_linked_identities(%{assigns: %{current_human_id: id}} = s, assign_fn)
@@ -236,8 +265,8 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   def refresh_linked_identities(s, _), do: s
 
-  def assign_ticker_taken(socket),
-    do: assign(socket, ticker_taken?: Ticker.taken?(socket.assigns.draft_values["symbol"]))
+  def assign_ticker_taken(s),
+    do: assign(s, ticker_taken?: Ticker.taken?(s.assigns.draft_values["symbol"]))
 
   def allow_image_upload(socket, name, progress_fn) do
     allow_upload(socket, name,
@@ -282,9 +311,9 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       end)
 
   def draft_values(draft, params) do
-    Map.new(params, fn param ->
-      value = Map.get(draft, String.to_existing_atom(param))
-      {param, if(is_nil(value), do: "", else: to_string(value))}
+    Map.new(params, fn p ->
+      v = Map.get(draft, String.to_existing_atom(p))
+      {p, if(is_nil(v), do: "", else: to_string(v))}
     end)
   end
 
@@ -301,15 +330,15 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def unsaved_notice(_, _),
     do: %{tone: :error, message: "That change could not be saved. Check the marked field."}
 
-  def field_errors({:error, %Ash.Changeset{errors: errors}}, params),
-    do: field_errors({:error, Ash.Error.to_error_class(errors)}, params)
+  def field_errors({:error, %Ash.Changeset{errors: e}}, params),
+    do: field_errors({:error, Ash.Error.to_error_class(e)}, params)
 
   def field_errors({:error, %Ash.Error.Invalid{errors: errors}} = failure, params) do
     marked =
-      for %{field: field} = e <- errors,
-          to_string(field) in params,
+      for %{field: f} = e <- errors,
+          to_string(f) in params,
           into: %{},
-          do: {to_string(field), error_message(e)}
+          do: {to_string(f), error_message(e)}
 
     if marked == %{}, do: unmarked(failure), else: marked
   end
@@ -352,8 +381,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   defp image_error_copy({:error, :sign_in_unread}),
     do: "That did not go through. Try again in a moment."
 
-  defp image_error_copy(_),
-    do: "That file is not a complete PNG, JPEG, or WebP image under 2 MB."
+  defp image_error_copy(_), do: "That file is not a complete PNG, JPEG, or WebP image under 2 MB."
 
   def present(value, placeholder) do
     case String.trim(value || "") do
@@ -367,7 +395,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     {symbol, website} = {values["symbol"], values["website"]}
 
     LaunchLinks.problems(links)
-    |> Map.new(fn {field, hint} -> {Atom.to_string(field), hint} end)
+    |> Map.new(fn {f, hint} -> {Atom.to_string(f), hint} end)
     |> then(
       &if(symbol in [nil, ""] or Ticker.complete?(symbol),
         do: &1,
@@ -554,6 +582,37 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     """
   end
 
+  attr :show, :boolean, required: true
+
+  def paused_notice(assigns),
+    do:
+      ~H'<p :if={@show} class="create-page__notice" role="status">New launches are paused right now.</p>'
+
+  attr :show, :boolean, required: true
+
+  def sign_in_launch_button(assigns) do
+    ~H"""
+    <Regent.Primitives.button
+      :if={@show}
+      type="button"
+      class="create-page__launch-button"
+      data-account-target="sign-in"
+    >Sign in to save and launch</Regent.Primitives.button>
+    """
+  end
+
+  attr :show, :boolean, required: true
+  attr :missing, :list, required: true
+
+  def review_needed(assigns) do
+    ~H"""
+    <%= if @show do %>
+      <Regent.Primitives.button type="button" class="create-page__launch-button" disabled>Review launch</Regent.Primitives.button>
+      <p class="create-page__need">Still needed: {still_needed(@missing)}</p>
+    <% end %>
+    """
+  end
+
   attr :id, :string, required: true
   attr :icon, :string, required: true
   attr :title, :string, required: true
@@ -636,17 +695,17 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     """
   end
 
-  def close_menu(js \\ %JS{}, id) do
-    js
-    |> JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
-    |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-button")
-  end
+  def close_menu(js \\ %JS{}, id),
+    do:
+      js
+      |> JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
+      |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-button")
 
-  defp toggle_menu(id) do
-    JS.toggle_attribute({"hidden", "hidden"}, to: "##{id}-list")
-    |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-button")
-    |> JS.focus_first(to: "##{id}-list")
-  end
+  defp toggle_menu(id),
+    do:
+      JS.toggle_attribute({"hidden", "hidden"}, to: "##{id}-list")
+      |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-button")
+      |> JS.focus_first(to: "##{id}-list")
 
   attr :f, :map, required: true
   attr :param, :string, required: true
@@ -673,14 +732,13 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         id: id,
         val: val,
         err: err,
-        desc: if(desc == "", do: nil, else: desc),
         common: [
           id: id,
           name: "#{f.prefix}[#{assigns.param}]",
           form: f[:attach?] && f.form_id,
           placeholder: assigns.placeholder,
           "aria-invalid": err && "true",
-          "aria-describedby": if(desc == "", do: nil, else: desc),
+          "aria-describedby": if(desc != "", do: desc),
           "phx-debounce": "150",
           "phx-blur": f.blur,
           "phx-value-field": assigns.param
@@ -1035,10 +1093,18 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   end
 
   defp connected_account(%{verified_at: %DateTime{}, username: u} = c)
-       when is_binary(u) and u != "",
-       do: c
+       when is_binary(u) and u != "", do: c
 
   defp connected_account(_), do: nil
+
+  defp plan_card(assigns) do
+    ~H"""
+    <section id={"#{@id}-#{@key}"} class="create-next__card" aria-labelledby={"#{@id}-#{@key}-title"}>
+      <h2 id={"#{@id}-#{@key}-title"} class="create-next__title">{@title}</h2>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
 
   defp launch_plan(assigns) do
     p = assigns.plan
@@ -1049,20 +1115,21 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         do: RevstakeLaunchActions.schedule(),
         else: LaunchActions.schedule(chain)
 
-    supply = launch_supply(p.kind, chain)
+    {words, parts} = launch_supply(p.kind, chain)
 
     assigns =
       assign(assigns,
         p: p,
-        supply: supply,
+        words: words,
+        parts: parts,
         unit: p[:currency] || if(p.kind == :memestock, do: "the stock", else: "REGENT"),
         proceeds: @proceeds[p.kind],
         fees: launch_fees(p.kind, chain),
         milestones: launch_milestones(chain, sched),
         fixed_rows: [
-          {"Supply", supply.words},
+          {"Supply", words},
           {"Auction · pool · #{if p.kind == :memestock, do: "creator", else: "treasury"}",
-           Enum.map_join(supply.parts, " · ", &"#{&1.share}%")},
+           Enum.map_join(parts, " · ", &"#{elem(&1, 3)}%")},
           {"Minimum raise", p.minimum},
           {"Bidding opens", "#{LaunchChain.time_estimate(chain, sched.opens)} after launch"},
           {"Auction length", LaunchChain.time_estimate(chain, sched.length)},
@@ -1073,37 +1140,30 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
     ~H"""
     <div id={@p.id} class="create-next">
-      <section
-        id={"#{@p.id}-supply"}
-        class="create-next__card"
-        aria-labelledby={"#{@p.id}-supply-title"}
-      >
-        <h2 id={"#{@p.id}-supply-title"} class="create-next__title">Supply</h2>
+      <.plan_card id={@p.id} key="supply" title="Supply">
         <div class="create-next__flow">
           <div class="create-next__source">
-            <span>Minted once</span><strong>{@supply.words}</strong><span>{@p.ticker}</span>
+            <span>Minted once</span><strong>{@words}</strong><span>{@p.ticker}</span>
           </div>
           <ul class="create-next__parts">
-            <li :for={pt <- @supply.parts} class={"create-next__part create-next__part--#{pt.key}"}>
-              <span class="create-next__part-head"><span>{pt.label}</span><strong>{pt.amount}</strong></span>
-              <span class="create-next__part-note">{pt.note}</span>
+            <li
+              :for={{k, label, amt, _, note} <- @parts}
+              class={"create-next__part create-next__part--#{k}"}
+            >
+              <span class="create-next__part-head"><span>{label}</span><strong>{amt}</strong></span>
+              <span class="create-next__part-note">{note}</span>
             </li>
           </ul>
         </div>
         <div class="create-next__bar" aria-hidden="true">
           <span
-            :for={pt <- @supply.parts}
-            class={"create-next__bar-part create-next__part--#{pt.key}"}
-            style={"width: #{pt.share}%"}
+            :for={{k, _, _, share, _} <- @parts}
+            class={"create-next__bar-part create-next__part--#{k}"}
+            style={"width: #{share}%"}
           ></span>
         </div>
-      </section>
-      <section
-        id={"#{@p.id}-money"}
-        class="create-next__card"
-        aria-labelledby={"#{@p.id}-money-title"}
-      >
-        <h2 id={"#{@p.id}-money-title"} class="create-next__title">Proceeds</h2>
+      </.plan_card>
+      <.plan_card id={@p.id} key="money" title="Proceeds">
         <div class="create-next__flow">
           <div class="create-next__source">
             <span>Everything the auction raises</span><strong>{@unit}</strong>
@@ -1123,20 +1183,15 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         </p>
         <h3 class="create-next__subtitle">Trading fees</h3>
         <ul class="create-next__fees">
-          <li :for={f <- @fees}>
-            <span>{f.label}</span>
-            <span class="create-next__fee-track" aria-hidden="true"><span style={"width: #{f.width}%"}></span></span>
-            <strong>{f.rate}</strong>
-            <span class="create-next__part-note">{f.note}</span>
+          <li :for={{label, rate, width, note} <- @fees}>
+            <span>{label}</span>
+            <span class="create-next__fee-track" aria-hidden="true"><span style={"width: #{width}%"}></span></span>
+            <strong>{rate}</strong>
+            <span class="create-next__part-note">{note}</span>
           </li>
         </ul>
-      </section>
-      <section
-        id={"#{@p.id}-auction"}
-        class="create-next__card"
-        aria-labelledby={"#{@p.id}-auction-title"}
-      >
-        <h2 id={"#{@p.id}-auction-title"} class="create-next__title">Auction</h2>
+      </.plan_card>
+      <.plan_card id={@p.id} key="auction" title="Auction">
         <dl class="create-next__facts">
           <div>
             <dt>Minimum raise</dt><dd>{@p.minimum}</dd>
@@ -1148,27 +1203,15 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         <p class="create-next__note">
           <.link navigate={~p"/autolaunch/how-it-works#how-it-works-auction"} class="standalone-link">How the auction works</.link>
         </p>
-      </section>
-      <section
-        id={"#{@p.id}-timeline"}
-        class="create-next__card"
-        aria-labelledby={"#{@p.id}-timeline-title"}
-      >
-        <h2 id={"#{@p.id}-timeline-title"} class="create-next__title">Timeline</h2>
+      </.plan_card>
+      <.plan_card id={@p.id} key="timeline" title="Timeline">
         <ol class="create-next__timeline">
-          <li :for={m <- @milestones} class="create-next__milestone">
-            <span class="create-next__when">{m.at}</span>
-            <strong>{m.label}</strong>
-            <span class="create-next__part-note">{m.note}</span>
+          <li :for={{at, label, note} <- @milestones} class="create-next__milestone">
+            <span class="create-next__when">{at}</span><strong>{label}</strong><span class="create-next__part-note">{note}</span>
           </li>
         </ol>
-      </section>
-      <section
-        id={"#{@p.id}-terms"}
-        class="create-next__card"
-        aria-labelledby={"#{@p.id}-terms-title"}
-      >
-        <h2 id={"#{@p.id}-terms-title"} class="create-next__title">Terms</h2>
+      </.plan_card>
+      <.plan_card id={@p.id} key="terms" title="Terms">
         <h3 class="create-next__subtitle">You choose</h3>
         <dl class="create-next__facts">
           <div :for={{l, v} <- @p.chosen}>
@@ -1181,7 +1224,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
             <dt>{l}</dt><dd>{v}</dd>
           </div>
         </dl>
-      </section>
+      </.plan_card>
     </div>
     """
   end
@@ -1190,130 +1233,61 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     FeeSchedule.lanes(chain, :v2)
     |> Enum.map(fn l ->
       {pct, "%"} = Float.parse(l.rate)
-
-      %{
-        label: l.label,
-        rate: l.rate,
-        percent: pct,
-        note: "Of #{FeeSchedule.charged_on(l.charged_on)}, to #{l.receiver}."
-      }
+      {l.label, l.rate, pct, "Of #{FeeSchedule.charged_on(l.charged_on)}, to #{l.receiver}."}
     end)
     |> with_widths()
   end
 
   defp launch_fees(:revstake, _) do
     with_widths([
-      %{
-        label: "Regent",
-        rate: "1.00%",
-        percent: 1.0,
-        note: "REGENT goes directly to REGENT staking; launch tokens go to the Regent Safe."
-      },
-      %{
-        label: "Token stakers",
-        rate: "2.00%",
-        percent: 2.0,
-        note: "Of every trade, sent to the token's staking, which sends 2% of it to Regent."
-      },
-      %{
-        label: "Pool fee",
-        rate: "0.30%",
-        percent: 0.3,
-        note: "What the locked liquidity earns is added to the token's staking rewards."
-      }
+      {"Regent", "1.00%", 1.0,
+       "REGENT goes directly to REGENT staking; launch tokens go to the Regent Safe."},
+      {"Token stakers", "2.00%", 2.0,
+       "Of every trade, sent to the token's staking, which sends 2% of it to Regent."},
+      {"Pool fee", "0.30%", 0.3,
+       "What the locked liquidity earns is added to the token's staking rewards."}
     ])
   end
 
   defp with_widths(fees) do
-    largest = fees |> Enum.map(& &1.percent) |> Enum.max()
-    Enum.map(fees, &Map.put(&1, :width, round(&1.percent / largest * 100)))
+    largest = fees |> Enum.map(&elem(&1, 2)) |> Enum.max()
+    Enum.map(fees, fn {l, r, pct, note} -> {l, r, round(pct / largest * 100), note} end)
   end
 
-  defp launch_supply(:memestock, chain),
-    do: %{
-      words: "1 billion",
-      parts: [
-        %{
-          key: :auction,
-          label: "Auction",
-          amount: "497.5 million",
-          share: 49.75,
-          note: "Winning bidders claim what they bought."
-        },
-        %{
-          key: :pool,
-          label: "Trading pool",
-          amount: "497.5 million",
-          share: 49.75,
-          note:
-            "At the final price, the stock raised funds liquidity at every price; any stock left over from rounding is added to the REGENT stakers' fee. Remaining reserve is liquidity in the token alone, for prices above the opening token price. Both are locked forever."
-        },
-        %{
-          key: :creator,
-          label: "You, the creator",
-          amount: "5 million",
-          share: 0.5,
-          note:
-            "Released to you #{LaunchActions.release(chain)} from graduation. Anyone can send the release, and it always pays you."
-        }
-      ]
-    }
+  defp launch_supply(:memestock, chain) do
+    {"1 billion",
+     [
+       {:auction, "Auction", "497.5 million", 49.75, "Winning bidders claim what they bought."},
+       {:pool, "Trading pool", "497.5 million", 49.75,
+        "At the final price, the stock raised funds liquidity at every price; any stock left over from rounding is added to the REGENT stakers' fee. Remaining reserve is liquidity in the token alone, for prices above the opening token price. Both are locked forever."},
+       {:creator, "You, the creator", "5 million", 0.5,
+        "Released to you #{LaunchActions.release(chain)} from graduation. Anyone can send the release, and it always pays you."}
+     ]}
+  end
 
-  defp launch_supply(:revstake, _),
-    do: %{
-      words: "100 billion",
-      parts: [
-        %{
-          key: :auction,
-          label: "Auction",
-          amount: "20 billion",
-          share: 20,
-          note: "Winning bidders claim what they bought."
-        },
-        %{
-          key: :pool,
-          label: "Trading pool",
-          amount: "Up to 10 billion",
-          share: 10,
-          note: "Paired with up to half the REGENT raised and locked forever."
-        },
-        %{
-          key: :creator,
-          label: "Your treasury",
-          amount: "70 billion",
-          share: 70,
-          note:
-            "Released over 365 days from graduation, with the unpaired reserve and auction rounding leftovers."
-        }
-      ]
-    }
+  defp launch_supply(:revstake, _) do
+    {"100 billion",
+     [
+       {:auction, "Auction", "20 billion", 20, "Winning bidders claim what they bought."},
+       {:pool, "Trading pool", "Up to 10 billion", 10,
+        "Paired with up to half the REGENT raised and locked forever."},
+       {:creator, "Your treasury", "70 billion", 70,
+        "Released over 365 days from graduation, with the unpaired reserve and auction rounding leftovers."}
+     ]}
+  end
 
   defp launch_milestones(chain, %{opens: o, length: len, claim: c, pool: p}) do
     ends = o + len
 
     [
-      %{
-        at: "At launch",
-        label: "Your token is created",
-        note: "Its auction times are fixed now."
-      },
-      %{at: after_launch(chain, o), label: "Bidding opens", note: "Anyone can bid from here."},
-      %{
-        at: after_launch(chain, ends),
-        label: "Bidding ends",
-        note: "The final price is set, and every bid still buying at it wins tokens."
-      },
-      %{
-        at: after_launch(chain, ends + c),
-        label: "Tokens can be claimed",
-        note: "Winning bidders claim the tokens they bought."
-      },
-      %{
-        at: after_launch(chain, ends + p),
-        label: "Trading opens",
-        note:
-          "The locked trading pool can open, and anyone can open it. From then the token can be bought and sold."
-      }
+      {"At launch", "Your token is created", "Its auction times are fixed now."},
+      {after_launch(chain, o), "Bidding opens", "Anyone can bid from here."},
+      {after_launch(chain, ends), "Bidding ends",
+       "The final price is set, and every bid still buying at it wins tokens."},
+      {after_launch(chain, ends + c), "Tokens can be claimed",
+       "Winning bidders claim the tokens they bought."},
+      {after_launch(chain, ends + p), "Trading opens",
+       "The locked trading pool can open, and anyone can open it. From then the token can be bought and sold."}
     ]
   end
 

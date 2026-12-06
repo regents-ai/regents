@@ -100,10 +100,14 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
   def handle_params(_, _, socket), do: {:noreply, socket}
 
-  def handle_event(event, params, socket) when event in @autosave_events do
-    values = Map.take(params["launch_draft"] || %{}, Map.fetch!(@sections, event))
-    {:noreply, autosaved(socket, event, values)}
-  end
+  def handle_event(event, params, socket) when event in @autosave_events,
+    do:
+      {:noreply,
+       autosaved(
+         socket,
+         event,
+         Map.take(params["launch_draft"] || %{}, Map.fetch!(@sections, event))
+       )}
 
   def handle_event("type_launch_token_details", params, s),
     do: {:noreply, CreateForm.merge_typed(s, params, "launch_draft", @typed_params)}
@@ -117,9 +121,9 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       when is_map_key(@typed_fields, f) and is_binary(v) do
     src = List.first(socket.assigns.launch_drafts) || socket.assigns.sketch
 
-    if v == CreateForm.saved_value(src, f) and not is_map_key(socket.assigns.draft_errors, f),
-      do: {:noreply, socket},
-      else: {:noreply, autosaved(socket, Map.fetch!(@typed_fields, f), %{f => v})}
+    CreateForm.autosave_field(socket, src, f, v, fn ->
+      autosaved(socket, Map.fetch!(@typed_fields, f), %{f => v})
+    end)
   end
 
   def handle_event("restore_draft", %{"values" => values}, socket) when is_map(values),
@@ -172,6 +176,14 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     confirm? = draft && LaunchDraft.treasury_confirmation_needed?(draft)
     custody = custody(assigns.draft_values["treasury_path"])
 
+    base_ctx = %{
+      prefix: "launch_draft",
+      blur: "autosave_launch_field",
+      values: assigns.draft_values,
+      errors: marks,
+      refusal?: true
+    }
+
     assigns =
       assign(assigns,
         active_draft: draft,
@@ -183,22 +195,8 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
         custody: custody,
         opening: LaunchActions.opening(),
         rate: regent_rate(assigns.regent_rate),
-        field_ctx: %{
-          form_id: "launch-token-details",
-          prefix: "launch_draft",
-          blur: "autosave_launch_field",
-          values: assigns.draft_values,
-          errors: marks,
-          refusal?: true
-        },
-        treasury_ctx: %{
-          form_id: "launch-treasury-details",
-          prefix: "launch_draft",
-          blur: "autosave_launch_field",
-          values: assigns.draft_values,
-          errors: marks,
-          refusal?: true
-        },
+        field_ctx: Map.put(base_ctx, :form_id, "launch-token-details"),
+        treasury_ctx: Map.put(base_ctx, :form_id, "launch-treasury-details"),
         page: %{
           kind: :revstake,
           heading: "Create Revstake",
@@ -304,9 +302,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
         </div>
       </:summary_rows>
       <:launch_controls>
-        <p :if={@launches_paused?} class="create-page__notice" role="status">
-          New launches are paused right now.
-        </p>
+        <.paused_notice show={@launches_paused?} />
         <.agent_treasury
           :if={@launch_ready? && !@reviewing? && @confirm_treasury?}
           treasury={@active_draft.treasury}
@@ -316,16 +312,11 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
           typed={@no_connections_typed}
         />
         <div id="launch-side" class="create-page__launch-card"></div>
-        <%= if @current_human_id && !@launch_ready? && !@reviewing? && !@launched? do %>
-          <Regent.Primitives.button type="button" class="create-page__launch-button" disabled>Review launch</Regent.Primitives.button>
-          <p class="create-page__need">Still needed: {CreateForm.still_needed(@missing)}</p>
-        <% end %>
-        <Regent.Primitives.button
-          :if={!@current_human_id}
-          type="button"
-          class="create-page__launch-button"
-          data-account-target="sign-in"
-        >Sign in to save and launch</Regent.Primitives.button>
+        <.review_needed
+          show={@current_human_id != nil && !@launch_ready? && !@reviewing? && !@launched?}
+          missing={@missing}
+        />
+        <.sign_in_launch_button show={!@current_human_id} />
       </:launch_controls>
     </.create_page>
     """
@@ -338,17 +329,12 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
            (((ready? && !confirm?) || a.reviewing?) && (a.has_connections || a.connections_waived)))
 
     if show?,
-      do: %{
-        module: RegentsWeb.Autolaunch.LaunchWalletComponent,
-        id: "autolaunch-launch-wallet-#{draft.id}",
-        draft: draft,
-        authenticated: true,
-        launches_paused?: a.launches_paused?,
-        listings: a.listings,
-        current_human_id: a.current_human_id,
-        session_lease: a.session_lease,
-        side: "#launch-side"
-      }
+      do:
+        CreateForm.wallet_spec(a, draft, "#launch-side", %{
+          id: "autolaunch-launch-wallet-#{draft.id}",
+          authenticated: true,
+          launches_paused?: a.launches_paused?
+        })
   end
 
   def handle_info(msg, socket) do
@@ -368,10 +354,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   def handle_async(:treasury_check, res, s),
     do: {:noreply, assign(s, treasury_check: checked(s.assigns.treasury_check, res))}
 
-  def handle_async(:launches_paused, {:ok, {:ok, p}}, s),
-    do: {:noreply, assign(s, launches_paused?: p)}
-
-  def handle_async(:launches_paused, _, s), do: {:noreply, s}
+  def handle_async(:launches_paused, res, s), do: CreateForm.handle_paused_async(res, s)
 
   defp autosaved(socket, event, values) do
     refused = Map.drop(socket.assigns.draft_errors, Map.keys(values))
@@ -398,25 +381,20 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   end
 
   defp save_section(socket, event, values) do
-    case CreateForm.human_actor(socket) do
-      nil ->
-        case Regents.Autolaunch.sketch_launch_draft(
-               socket.assigns.sketch,
-               Map.fetch!(@actions, event),
-               values
-             ) do
-          {:ok, sketch} -> {:ok, assign_sketch(socket, sketch)}
-          error -> {:error, CreateForm.field_errors(error, @stored_params)}
-        end
-
-      actor ->
+    CreateForm.save_section(
+      socket,
+      @stored_params,
+      fn sk ->
+        with {:ok, s} <-
+               Regents.Autolaunch.sketch_launch_draft(sk, Map.fetch!(@actions, event), values),
+             do: {:ok, assign_sketch(socket, s)}
+      end,
+      fn actor ->
         with {:ok, _} <- save_draft(socket, actor, &autosave_draft(event, &1, values, actor)),
-             {:ok, reloaded} <- reload_draft(actor) do
-          {:ok, assign_loaded_draft(socket, reloaded, actor)}
-        else
-          error -> {:error, CreateForm.field_errors(error, @stored_params)}
-        end
-    end
+             {:ok, reloaded} <- reload_draft(actor),
+             do: {:ok, assign_loaded_draft(socket, reloaded, actor)}
+      end
+    )
   end
 
   defp restore(socket, values) do
@@ -435,11 +413,11 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
   defp keep(s), do: CreateForm.keep_unsaved(s, %LaunchDraft{}, @stored_params)
 
-  defp assign_sketch(s, sketch),
+  defp assign_sketch(s, sk),
     do:
       assign(s,
-        sketch: sketch,
-        draft_values: CreateForm.draft_values(sketch, @stored_params),
+        sketch: sk,
+        draft_values: CreateForm.draft_values(sk, @stored_params),
         status: :ready
       )
 
@@ -558,10 +536,12 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp safe_line(%{state: st}), do: Map.get(@safe_lines, st)
   defp safe_line(_), do: nil
 
-  defp custody(path) do
-    val = if path in [nil, ""], do: "safe", else: to_string(path)
-    Enum.find(@custody_options, &(&1.value == val))
-  end
+  defp custody(path),
+    do:
+      Enum.find(
+        @custody_options,
+        &(&1.value == if(path in [nil, ""], do: "safe", else: to_string(path)))
+      )
 
   defp custody_menu(assigns) do
     assigns = assign(assigns, :options, @custody_options)
