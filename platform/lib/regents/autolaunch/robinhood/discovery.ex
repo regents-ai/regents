@@ -10,7 +10,7 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
   require Ash.Query
   require Logger
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{Auction, ChainWatch, LabProjection, LaunchedDrafts}
+  alias Regents.Autolaunch.{Auction, ChainWatch, LabProjection, LaunchReviews}
   alias Regents.Autolaunch.Auction.MarketState
   alias Regents.Autolaunch.Robinhood.{Lab, Launchpad}
   alias Regents.Autolaunch.Stocks.LaunchActions
@@ -109,7 +109,7 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
   defp adopt(review, launch) do
     with {:ok, _adopted} <-
            Regents.Autolaunch.adopt_robinhood_launch_review(review, actor: @actor) do
-      LaunchedDrafts.clear(:memestock, review.human_account_id, launch.name, launch.symbol)
+      LaunchReviews.clear_draft(:memestock, review.human_account_id, launch.name, launch.symbol)
     end
   end
 

@@ -8,7 +8,6 @@ defmodule Regents.Autolaunch.BidActions do
     Auction,
     AuctionFigures,
     BidPrice,
-    BidSlippage,
     Lab,
     LabAbi,
     LabRpc,
@@ -125,7 +124,9 @@ defmodule Regents.Autolaunch.BidActions do
 
   defp payment(%{pay_with: "USDC"} = req, typed, a) do
     with {:ok, bps} <-
-           refusable(BidSlippage.parse(Map.get(req, :slippage_percent, BidSlippage.default()))),
+           refusable(
+             BidPrice.parse_slippage(Map.get(req, :slippage_percent, BidPrice.default_slippage()))
+           ),
          :ok <- if(a.kind == :stocks, do: :ok, else: unavailable(:usdc_bids_unavailable)),
          {:ok, usdc_amt} <- refusable(atomic_amount(typed, @usdc_decimals)),
          do: {:ok, {:usdc, usdc_amt, bps}}
@@ -266,7 +267,7 @@ defmodule Regents.Autolaunch.BidActions do
          facts:
            bid
            |> facts(Rpc.format_units(usdc_amt, @usdc_decimals), "USDC", min_units)
-           |> Map.put(:slippage_percent, BidSlippage.percent(bps)),
+           |> Map.put(:slippage_percent, BidPrice.slippage_percent(bps)),
          context:
            context(bid, %{currency_symbol: "USDC", adapter: u.adapter, usdc_atomic: usdc_amt})
        }}
@@ -298,7 +299,7 @@ defmodule Regents.Autolaunch.BidActions do
       )
 
   defp min_stock_out(q, bps) when q > 0 do
-    case BidSlippage.minimum(q, bps) do
+    case BidPrice.min_slippage(q, bps) do
       m when m in 1..@uint128_max -> {:ok, m}
       _ -> unavailable(:usdc_route_unavailable)
     end

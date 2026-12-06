@@ -6,9 +6,8 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
     only: [assign_async: 3, attach_hook: 4, connected?: 1, push_patch: 2, start_async: 3]
 
   alias Phoenix.LiveView.AsyncResult
-  alias Regents.Autolaunch.UsdRates
   alias Regents.Limits
-  alias RegentsWeb.Autolaunch.HomeMarket
+  alias RegentsWeb.Autolaunch.{HomeMarket, UsdValue}
 
   def admit(socket) do
     if connected?(socket),
@@ -71,7 +70,7 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
 
   def filtered(%{assigns: %{options: nil}} = socket, options, reads) do
     socket = assign(socket, :options, options)
-    reads = [{:rates, fn -> {:ok, UsdRates.rates()} end} | reads]
+    reads = [{:rates, fn -> {:ok, UsdValue.rates()} end} | reads]
 
     case spend(socket, reads) do
       {:ok, socket} -> put_page(socket, initial_read(fn -> read(options, nil) end))

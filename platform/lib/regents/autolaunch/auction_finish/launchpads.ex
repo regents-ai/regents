@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   @moduledoc false
   alias RegentChain.Address
-  alias Regents.Autolaunch.Chain.{Client, DefiCodec, Lifecycle, Rpc}
+  alias Regents.Autolaunch.Chain.{Client, DefiCodec, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}
   alias Regents.Autolaunch.Robinhood.BlockClock
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
@@ -196,7 +196,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   defp robinhood(err, _), do: err
 
   defp finish_state(lc) do
-    case Lifecycle.fetch(lc) do
+    case LabAbi.lifecycle(lc) do
       {:ok, :active} -> {:ok, :running}
       {:ok, fin} when fin in [:graduated, :failed] -> {:ok, fin}
       _ -> {:error, :launch_not_found}

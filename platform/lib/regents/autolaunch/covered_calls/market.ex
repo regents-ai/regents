@@ -10,19 +10,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
 
   @amount [min: 1, max: 2 ** 128 - 1]
   @expiry [min: 0, max: 2 ** 64 - 1]
-  @kinds [
-    :list,
-    :fill,
-    :cancel,
-    :exercise,
-    :claim,
-    :collect_strike,
-    :bid,
-    :raise_bid,
-    :cancel_bid,
-    :refund_bid,
-    :sell_to_bid
-  ]
+  @kinds ~w(list fill cancel exercise claim collect_strike bid raise_bid cancel_bid refund_bid sell_to_bid)a
   @symbol "The stock token's symbol exactly as the site lists it, such as AMZNc."
 
   actions do

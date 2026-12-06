@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
   @moduledoc false
   alias Regents.Autolaunch.Auction.MarketState
   alias Regents.Autolaunch.{AuctionFigures, LabAbi}
-  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Lifecycle, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.Assets
@@ -46,7 +46,7 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
          clearing_price_q96: clr,
          currency_raised: raised,
          pool:
-           if Lifecycle.graduated?(rec.lifecycle) do
+           if LabAbi.graduated?(rec.lifecycle) do
              %{
                pool_id: "0x" <> DefiCodec.hex_pad(rec.pool_id, 64),
                token: DefiCodec.word_address(rec.new_token),

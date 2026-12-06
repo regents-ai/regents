@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Stocks.Lab do
   @moduledoc false
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
-  alias Regents.Autolaunch.{Lab, LabRpcUrl}
+  alias Regents.Autolaunch.{Lab, LabRpc}
   alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
   alias Regents.Chain.Address
 
@@ -65,7 +65,7 @@ defmodule Regents.Autolaunch.Stocks.Lab do
 
   def load(path) do
     with {:ok, decoded} <- Loader.read_json(path),
-         {:ok, public_rpc_url} <- LabRpcUrl.public(decoded["public_rpc_url"]),
+         {:ok, public_rpc_url} <- LabRpc.public_rpc(decoded["public_rpc_url"]),
          {:ok, chain_id} <- Lab.chain_id(decoded["chain_id"]),
          {:ok, addresses} <- Loader.exact_addresses(decoded["addresses"], @address_keys),
          {:ok, faucet} <- faucet_section(decoded["faucet"], chain_id),

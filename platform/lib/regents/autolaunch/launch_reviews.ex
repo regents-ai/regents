@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.LaunchReviews do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{LabProjection, LaunchActions, LaunchedDrafts, LaunchOperation}
+  alias Regents.Autolaunch.{LabProjection, LaunchActions, LaunchOperation}
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchOperation, as: StocksLaunchOperation
 
@@ -54,7 +54,7 @@ defmodule Regents.Autolaunch.LaunchReviews do
            {:ok, notes} <- project(kind, rev, res),
            {:ok, rev} <- verified(kind, rev, res),
            :ok <-
-             LaunchedDrafts.clear(
+             clear_draft(
                draft_kind(kind),
                rev.human_account_id,
                rev.review["facts"]["name"],
@@ -95,4 +95,28 @@ defmodule Regents.Autolaunch.LaunchReviews do
   defp verify(:stocks_launch, rev, hash), do: StocksLaunchActions.verify_launch(rev, hash)
   defp draft_kind(:launch), do: :revstake
   defp draft_kind(:stocks_launch), do: :memestock
+
+  def clear_draft(kind, account_id, name, symbol) do
+    res =
+      case kind do
+        :revstake ->
+          account_id
+          |> Regents.Autolaunch.query_to_launch_draft_naming_listed_launch(name, symbol,
+            actor: @system
+          )
+          |> Regents.Autolaunch.clear_launch_draft(actor: @system)
+
+        :memestock ->
+          account_id
+          |> Regents.Autolaunch.query_to_stocks_launch_draft_naming_listed_launch(name, symbol,
+            actor: @system
+          )
+          |> Regents.Autolaunch.clear_stocks_launch_draft(actor: @system)
+      end
+
+    case res do
+      %Ash.BulkResult{status: :success} -> :ok
+      %Ash.BulkResult{errors: errors} -> {:error, Ash.Error.to_error_class(errors)}
+    end
+  end
 end

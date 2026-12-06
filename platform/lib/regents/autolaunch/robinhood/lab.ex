@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Robinhood.Lab do
   @moduledoc false
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
-  alias Regents.Autolaunch.{Lab, LabRpcUrl}
+  alias Regents.Autolaunch.{Lab, LabRpc}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
 
   @test_chain_id 31_338
@@ -57,8 +57,8 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
     with {:ok, decoded} <- Loader.read_json(path),
          rpc_candidate =
            Application.get_env(:regents, :autolaunch_robinhood_rpc_url) || decoded["rpc_url"],
-         {:ok, rpc_url} <- LabRpcUrl.admitted(rpc_candidate),
-         {:ok, public_rpc_url} <- LabRpcUrl.public(decoded["public_rpc_url"], rpc_url),
+         {:ok, rpc_url} <- LabRpc.admitted_rpc(rpc_candidate),
+         {:ok, public_rpc_url} <- LabRpc.public_rpc(decoded["public_rpc_url"], rpc_url),
          {:ok, chain_id} <- Lab.chain_id(decoded["chain_id"]),
          {:ok, run_id} <- run_id(decoded["run_id"]),
          {:ok, addresses} <-

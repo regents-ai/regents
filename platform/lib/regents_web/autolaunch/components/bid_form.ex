@@ -25,7 +25,7 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
       stop: nil,
       fdv: "",
       price: "",
-      slippage_percent: Regents.Autolaunch.BidSlippage.default()
+      slippage_percent: Regents.Autolaunch.BidPrice.default_slippage()
     }
 
   def at_price(form, price), do: %{form | basis: "price", price: price}

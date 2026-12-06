@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch do
   @moduledoc false
   use Boundary,
     top_level?: true,
-    deps: [Regents, Regents.Chain, Regents.Stake],
+    deps: [Regents, Regents.Chain],
     exports: [
       AgentBid,
       AgentBid.Refused,
@@ -30,11 +30,9 @@ defmodule Regents.Autolaunch do
       BidActions,
       BidPrice,
       BidSettlementActions,
-      BidSlippage,
       Chain.Abi,
       Chain.Calls,
       Chain.Client,
-      Chain.Lifecycle,
       Chain.Multicall,
       Chain.Rpc,
       ChainHead,
@@ -80,7 +78,6 @@ defmodule Regents.Autolaunch do
       LaunchDraftImageStorage,
       LaunchLinks,
       LaunchReviews,
-      LaunchedDrafts,
       Listings,
       MarketIntelligence,
       MarketIntelligence.Refresher,
@@ -88,7 +85,6 @@ defmodule Regents.Autolaunch do
       Opportunities,
       Pool,
       Prelaunch,
-      PriceFeedHistory,
       PublicIdentity,
       ReadFailedError,
       ReadFailure,
@@ -135,8 +131,6 @@ defmodule Regents.Autolaunch do
       Trade.Strategy,
       TreasurySecurity,
       UnavailableError,
-      UsdRates,
-      WalletHistory,
       XOAuth
     ]
 

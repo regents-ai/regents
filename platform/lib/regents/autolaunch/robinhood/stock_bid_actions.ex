@@ -3,7 +3,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
 
   alias RegentChain.Address
-  alias Regents.Autolaunch.{BidPrice, BidSlippage, LabAbi, LabRpc}
+  alias Regents.Autolaunch.{BidPrice, LabAbi, LabRpc}
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, StockVenue}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -22,7 +22,9 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
 
   def review(%{auction: a, usdg_amount: u_amt, max_price: mp} = req, signer) do
     with {:ok, bps} <-
-           refusable(BidSlippage.parse(Map.get(req, :slippage_percent, BidSlippage.default()))),
+           refusable(
+             BidPrice.parse_slippage(Map.get(req, :slippage_percent, BidPrice.default_slippage()))
+           ),
          {:ok, c} <- robinhood_lab(),
          {:ok, a} <- address(a, :invalid_auction),
          {:ok, u_amt} <- usdg_amount(u_amt),
@@ -122,13 +124,13 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   defp executable(u_amt, price, snap, hdr, bps) do
     with :ok <- biddable(u_amt, snap),
          min when is_integer(min) and min in 1..@uint128_max <-
-           BidSlippage.minimum(snap.stock_quote, bps) do
+           BidPrice.min_slippage(snap.stock_quote, bps) do
       {:ok,
        %{
          usdg_amount: u_amt,
          stock_quote: snap.stock_quote,
          min_stock_out: min,
-         slippage_percent: BidSlippage.percent(bps),
+         slippage_percent: BidPrice.slippage_percent(bps),
          max_price_entered: price.entered_stock_per_new,
          max_price_q96: snap.max_price_q96,
          max_price_adjusted:

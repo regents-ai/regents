@@ -1,6 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
   @moduledoc false
-  alias Regents.Autolaunch.{CoveredCalls, Exposure, PriceFeedHistory}
+  alias Regents.Autolaunch.{CoveredCalls, Exposure}
   alias Regents.Autolaunch.Stocks.Assets
   alias RegentsWeb.Autolaunch.{CoveredCallsFormat, ExposureFormat, PublicDocuments, UsdValue}
   alias RegentsWeb.Autolaunch.ShareVideo.Canvas
@@ -25,7 +25,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
          {:ok, %{market: market} = book} <- CoveredCalls.Book.read(symbol),
          {:ok, block, opts} <- CoveredCalls.Chain.latest(config.lab),
          from = block.timestamp - @covered_calls_days * 86_400,
-         {:ok, history} <- PriceFeedHistory.since(market.feed, from, block, opts),
+         {:ok, history} <- CoveredCalls.PriceLine.since(market.feed, from, block, opts),
          {:ok, figures} <- covered_call_figures(book, wallet) do
       {:ok,
        %{
@@ -52,7 +52,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
          {:ok, series} <- Exposure.Chain.series(address, config, block, opts),
          from =
            min(hd(series.boundaries) - @exposure_lead, block.timestamp - @exposure_days * 86_400),
-         {:ok, history} <- PriceFeedHistory.since(series.feed, from, block, opts),
+         {:ok, history} <- CoveredCalls.PriceLine.since(series.feed, from, block, opts),
          {:ok, figures} <- exposure_figures(series, history, wallet, block, opts) do
       {:ok,
        %{

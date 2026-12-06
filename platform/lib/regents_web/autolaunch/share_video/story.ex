@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
   @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
-  alias Regents.Autolaunch.{Pool, TokenTrades, WalletHistory}
+  alias Regents.Autolaunch.{Pool, TokenTrades}
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.ShareCard.Draw
@@ -120,7 +120,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
 
   defp with_wallet(story, pool, venue, wallet, bids, trades, clock) do
     with {:ok, moved} <-
-           WalletHistory.transfers(
+           StakeActions.wallet_transfers(
              pool.token.address,
              wallet,
              pool.logs_from,
@@ -128,7 +128,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
              venue.opts
            ),
          {:ok, stakes} <-
-           WalletHistory.stakes(
+           StakeActions.wallet_stakes(
              pool.fees.splitter.address,
              wallet,
              pool.logs_from,

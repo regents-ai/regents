@@ -3,7 +3,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [chain: 1, unavailable: 1]
   alias RegentChain.Address
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Lifecycle, Rpc, StockVenue}
+  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc}
   alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -207,7 +207,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
            Address.equal?(lr, cr.launcher) and Address.equal?(nt, cr.new_token) and
              Address.equal?(stk, cr.stock) and Address.equal?(a, cr.auction) and
              r.start_block == cr.start_block and r.end_block == cr.end_block,
-         {:ok, lc} <- Lifecycle.fetch(r.lifecycle) do
+         {:ok, lc} <- LabAbi.lifecycle(r.lifecycle) do
       {:ok,
        %{
          "launch_id" => "#{cr.launch_id}",

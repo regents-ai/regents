@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Lab do
   @moduledoc false
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
-  alias Regents.Autolaunch.{LabAbi, LabRpc, LabRpcUrl}
+  alias Regents.Autolaunch.{LabAbi, LabRpc}
 
   @test_chain_id 31_337
   @five_pow_96 Integer.pow(5, 96)
@@ -86,7 +86,7 @@ defmodule Regents.Autolaunch.Lab do
 
   def load(path) do
     with {:ok, decoded} <- Loader.read_json(path),
-         {:ok, public_rpc_url} <- LabRpcUrl.public(decoded["public_rpc_url"]),
+         {:ok, public_rpc_url} <- LabRpc.public_rpc(decoded["public_rpc_url"]),
          {:ok, chain_id} <- chain_id(decoded["chain_id"]),
          {:ok, addresses} <- Loader.exact_addresses(decoded["addresses"], @address_keys),
          {:ok, abis} <- Loader.exact_abis(decoded["abis"], @abi_keys),

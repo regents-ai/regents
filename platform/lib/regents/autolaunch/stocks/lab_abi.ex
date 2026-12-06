@@ -5,51 +5,17 @@ defmodule Regents.Autolaunch.Stocks.LabAbi do
   @launch_params "(string,string,string,string,string,address)"
   @launch_record "(address,address,address,address,address,uint64,uint64,uint64,uint64,uint8,bytes32,uint160,uint256,uint128,uint128,uint256,uint128,uint64,uint128,uint256)"
   @v1_launch_record "(address,address,address,address,address,uint64,uint64,uint64,uint64,uint128,uint256,uint8,bytes32,uint160,uint256,uint128,uint128,uint256,uint256,uint128)"
-  @launch_fields [
-    :launcher,
-    :new_token,
-    :stock,
-    :auction,
-    :splitter,
-    :start_block,
-    :end_block,
-    :claim_block,
-    :migration_block,
-    :lifecycle,
-    :pool_id,
-    :final_sqrt_price_x96,
-    :lp_token_id,
-    :lp_stock_used,
-    :lp_new_used,
-    :new_only_token_id,
-    :new_only_used,
-    :vesting_start_block,
-    :creator_released,
-    :retired_new
-  ]
+  @launch_fields ~w(
+    launcher new_token stock auction splitter start_block end_block claim_block migration_block
+    lifecycle pool_id final_sqrt_price_x96 lp_token_id lp_stock_used lp_new_used
+    new_only_token_id new_only_used vesting_start_block creator_released retired_new
+  )a
   @v3_launch_fields List.replace_at(@launch_fields, 17, :vesting_start)
-  @v1_launch_fields [
-    :launcher,
-    :new_token,
-    :stock,
-    :auction,
-    :splitter,
-    :start_block,
-    :end_block,
-    :claim_block,
-    :migration_block,
-    :required_stock_raised,
-    :floor_price_q96,
-    :lifecycle,
-    :pool_id,
-    :final_sqrt_price_x96,
-    :lp_token_id,
-    :lp_stock_used,
-    :lp_new_used,
-    :retired_new,
-    :stock_only_token_id,
-    :stock_only_used
-  ]
+  @v1_launch_fields ~w(
+    launcher new_token stock auction splitter start_block end_block claim_block migration_block
+    required_stock_raised floor_price_q96 lifecycle pool_id final_sqrt_price_x96 lp_token_id
+    lp_stock_used lp_new_used retired_new stock_only_token_id stock_only_used
+  )a
   @launch_created "StockLaunchCreated(uint256,address,address,address,address,uint64,uint64,uint256,uint256,uint256)"
   @launch_graduated "StockLaunchGraduated(uint256,address,bytes32,uint160,uint256,uint128,uint128,uint256,uint128,uint256,uint256,uint256)"
   @creator_vesting_released "CreatorVestingReleased(uint256,address,uint256)"

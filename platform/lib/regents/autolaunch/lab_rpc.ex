@@ -89,4 +89,44 @@ defmodule Regents.Autolaunch.LabRpc do
   defp data(c, k, sig, args), do: LabAbi.encode(Lab.abi!(c, abi(k)), sig, args)
   defp abi(:regent), do: "token"
   defp abi(k) when k in [:factory, :strategy, :permit2], do: Atom.to_string(k)
+
+  def public_rpc(nil), do: {:error, :missing_public_rpc}
+
+  def public_rpc(v) do
+    case admitted_rpc(v) do
+      {:ok, url} -> {:ok, url}
+      {:error, _} -> {:error, :invalid_public_rpc}
+    end
+  end
+
+  def public_rpc(nil, rpc),
+    do: if(loopback?(rpc), do: {:ok, rpc}, else: {:error, :missing_public_rpc})
+
+  def public_rpc(v, _) when is_binary(v) do
+    with {:ok, %URI{scheme: "https", host: h} = u} <- URI.new(v),
+         true <- bare?(u) and is_binary(h) and h != "",
+         do: {:ok, URI.to_string(u)},
+         else: (_ -> {:error, :invalid_public_rpc})
+  end
+
+  def public_rpc(_, _), do: {:error, :invalid_public_rpc}
+
+  def admitted_rpc(v) when is_binary(v) do
+    case URI.new(v) do
+      {:ok, %URI{scheme: "http", host: "127.0.0.1", port: p, path: path} = u}
+      when path in [nil, ""] and is_integer(p) and p in 1..65_535 ->
+        if bare?(u), do: {:ok, "http://127.0.0.1:#{p}"}, else: {:error, :rpc_not_admitted}
+
+      {:ok, %URI{scheme: "https", host: h} = u} when is_binary(h) and h != "" ->
+        if bare?(u), do: {:ok, URI.to_string(u)}, else: {:error, :rpc_not_admitted}
+
+      _ ->
+        {:error, :rpc_not_admitted}
+    end
+  end
+
+  def admitted_rpc(_), do: {:error, :rpc_not_admitted}
+  def loopback?(rpc), do: match?({:ok, %URI{host: "127.0.0.1"}}, URI.new(rpc))
+  defp bare?(%URI{userinfo: nil, query: nil, fragment: nil}), do: true
+  defp bare?(_), do: false
 end

@@ -1,12 +1,12 @@
 defmodule Regents.Autolaunch.Auction.MarketState do
   @moduledoc false
-  alias Regents.Autolaunch.Chain.Lifecycle
+  alias Regents.Autolaunch.LabAbi
 
   @type t :: :created | :active | :ended | :graduated | :failed
   @rank %{created: 0, active: 1, ended: 2, graduated: 3, failed: 3}
 
   def observed(lifecycle, clock, start_block, end_block),
-    do: scheduled(Lifecycle.fetch(lifecycle), clock, start_block, end_block)
+    do: scheduled(LabAbi.lifecycle(lifecycle), clock, start_block, end_block)
 
   defp scheduled({:ok, done}, _, _, _) when done in [:graduated, :failed], do: done
   defp scheduled(_, clock, start_block, _) when clock < start_block, do: :created

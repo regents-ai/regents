@@ -18,9 +18,9 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   import RegentsWeb.Components.ValueCards
   alias Phoenix.LiveView.{AsyncResult, JS}
-  alias Regents.Autolaunch.{Lab, UsdRates}
+  alias Regents.Autolaunch.Lab
   alias RegentsWeb.Autolaunch.Components.HomeProducts
-  alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, Paths, PublicDocuments}
+  alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, Paths, PublicDocuments, UsdValue}
 
   @lists [auctions: "Auctions", tokens: "Tokens"]
   @earn_leader_refresh_ms :timer.minutes(1)
@@ -210,7 +210,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       socket =
         socket
         |> assign(backed: row(read_backed()), coming: row(read_coming()))
-        |> assign_async(:rates, fn -> {:ok, %{rates: UsdRates.rates()}} end)
+        |> assign_async(:rates, fn -> {:ok, %{rates: UsdValue.rates()}} end)
 
       case LiveListings.read(socket.assigns.market_options, nil) do
         {:ok, page} -> put_market(socket, page)

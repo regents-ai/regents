@@ -7,25 +7,12 @@ defmodule Regents.Autolaunch.LabAbi do
   @fees_deposited "FeesDeposited(uint256,address,address,address,uint256,uint256)"
   @claimed "Claimed(address,address,uint256)"
 
-  @distribution_fields [
-    :lifecycle,
-    :start_block,
-    :end_block,
-    :claim_block,
-    :migration_block,
-    :reserve,
-    :lp_regent_used,
-    :lp_subject_used,
-    :final_sqrt_price_x96,
-    :launch_id,
-    :subject,
-    :escrow,
-    :treasury,
-    :splitter,
-    :receiver,
-    :pool_id,
-    :lp_token_id
-  ]
+  @lifecycle %{0 => :none, 1 => :active, 2 => :graduated, 3 => :failed}
+  @distribution_fields ~w(
+    lifecycle start_block end_block claim_block migration_block reserve lp_regent_used
+    lp_subject_used final_sqrt_price_x96 launch_id subject escrow treasury splitter receiver
+    pool_id lp_token_id
+  )a
 
   @required %{
     "factory" => [
@@ -118,6 +105,8 @@ defmodule Regents.Autolaunch.LabAbi do
     ]
   }
 
+  def lifecycle(n), do: Map.fetch(@lifecycle, n)
+  def graduated?(n), do: lifecycle(n) == {:ok, :graduated}
   def distribution_words, do: length(@distribution_fields)
   def common_required(:full_auction), do: @required["auction"]
 

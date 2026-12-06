@@ -5,48 +5,16 @@ defmodule Regents.Autolaunch.Robinhood.LabAbi do
   @stocks_launch_params "((string,string,string,string,string),address)"
   @launch_record "(address,address,address,address,uint64,uint64,uint64,uint64,uint8,bytes32,uint160,address,uint256,uint128,uint128,uint256,uint128,uint64,uint128,uint256)"
   @v1_launch_record "(address,address,address,address,uint64,uint64,uint64,uint64,uint128,uint256,uint8,bytes32,uint160,address,uint256,uint128,uint128,uint256)"
-  @launch_fields [
-    :launcher,
-    :new_token,
-    :currency,
-    :auction,
-    :start_block,
-    :end_block,
-    :claim_block,
-    :migration_block,
-    :lifecycle,
-    :pool_id,
-    :final_sqrt_price_x96,
-    :splitter,
-    :lp_token_id,
-    :lp_currency_used,
-    :lp_new_used,
-    :new_only_token_id,
-    :new_only_used,
-    :vesting_start_block,
-    :creator_released,
-    :retired_new
-  ]
-  @v1_launch_fields [
-    :launcher,
-    :new_token,
-    :currency,
-    :auction,
-    :start_block,
-    :end_block,
-    :claim_block,
-    :migration_block,
-    :required_stock_raised,
-    :floor_price_q96,
-    :lifecycle,
-    :pool_id,
-    :final_sqrt_price_x96,
-    :splitter,
-    :lp_token_id,
-    :lp_currency_used,
-    :lp_new_used,
-    :retired_new
-  ]
+  @launch_fields ~w(
+    launcher new_token currency auction start_block end_block claim_block migration_block
+    lifecycle pool_id final_sqrt_price_x96 splitter lp_token_id lp_currency_used lp_new_used
+    new_only_token_id new_only_used vesting_start_block creator_released retired_new
+  )a
+  @v1_launch_fields ~w(
+    launcher new_token currency auction start_block end_block claim_block migration_block
+    required_stock_raised floor_price_q96 lifecycle pool_id final_sqrt_price_x96 splitter
+    lp_token_id lp_currency_used lp_new_used retired_new
+  )a
   @stock_launch_created "StockLaunchCreated(uint256,address,address,address,address,uint64,uint64,uint128,uint128,uint128)"
   @creator_vesting_released "CreatorVestingReleased(uint256,address,uint256)"
   @protocol_lane_settled "ProtocolLaneSettled(bytes32,uint256,uint256)"

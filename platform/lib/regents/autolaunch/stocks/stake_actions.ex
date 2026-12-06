@@ -4,7 +4,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
-  alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool, WalletHistory}
+  alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
@@ -129,13 +129,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
     with {:ok, claimed} <-
            chain(
-             WalletHistory.claimed(
-               pool.fees.splitter.address,
-               holder,
-               pool.logs_from,
-               pool.block,
-               rpc
-             )
+             claimed_logs(pool.fees.splitter.address, holder, pool.logs_from, pool.block, rpc)
            ) do
       got = &Map.get(claimed, String.downcase(&1), 0)
 
@@ -530,4 +524,72 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   end
 
   defp units(a, d), do: Rpc.format_units(a, d)
+
+  def wallet_transfers(token, wallet, from_blk, blk, opts) do
+    t = LabAbi.topic("Transfer(address,address,uint256)")
+    w = addr_topic(wallet)
+
+    with {:ok, rec} <- clean_logs(token, from_blk, blk, [t, nil, w], opts),
+         {:ok, sent} <- clean_logs(token, from_blk, blk, [t, w], opts),
+         do:
+           {:ok,
+            %{
+              received: MapSet.new(rec, &String.downcase(&1["transactionHash"])),
+              sent: MapSet.new(sent, &String.downcase(&1["transactionHash"]))
+            }}
+  end
+
+  def wallet_stakes(splitter, wallet, from_blk, blk, opts) do
+    topics = [LabAbi.topic("Staked(address,uint256)"), addr_topic(wallet)]
+
+    with {:ok, logs} <- clean_logs(splitter, from_blk, blk, topics, opts),
+         do: decode_stakes(logs)
+  end
+
+  defp decode_stakes(logs) do
+    logs
+    |> Enum.reduce_while({:ok, []}, fn log, {:ok, acc} ->
+      case stake_log(log) do
+        {:ok, s} -> {:cont, {:ok, [s | acc]}}
+        :error -> {:halt, {:error, :invalid_chain_response}}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      err -> err
+    end
+  end
+
+  defp claimed_logs(splitter, account, from_blk, blk, opts) do
+    topics = [LabAbi.topic("Claimed(address,address,uint256)"), addr_topic(account)]
+
+    with {:ok, logs} <- Rpc.logs(splitter, topics, from_blk, blk.number, opts) do
+      {:ok,
+       Enum.reduce(logs, %{}, fn %{"topics" => ts, "data" => "0x" <> data}, sums ->
+         [amt] = for <<w::binary-size(64) <- data>>, do: String.to_integer(w, 16)
+         "0x" <> aw = Enum.at(ts, 2)
+         {:ok, asset} = aw |> String.to_integer(16) |> Abi.word_address()
+         Map.update(sums, String.downcase(asset), amt, &(&1 + amt))
+       end)}
+    end
+  end
+
+  defp stake_log(%{"removed" => false, "blockNumber" => "0x" <> n, "data" => "0x" <> d}) do
+    with {num, ""} <- Integer.parse(n, 16),
+         <<amt::binary-size(64)>> <- d,
+         {a, ""} <- Integer.parse(amt, 16),
+         do: {:ok, %{block_number: num, amount: a}},
+         else: (_ -> :error)
+  end
+
+  defp stake_log(_), do: :error
+
+  defp clean_logs(addr, from_blk, blk, topics, opts) do
+    with {:ok, logs} <- Rpc.logs(addr, topics, from_blk, blk.number, opts),
+         do: {:ok, Enum.reject(logs, & &1["removed"])}
+  end
+
+  defp addr_topic(a),
+    do:
+      "0x" <> (a |> String.trim_leading("0x") |> String.downcase() |> String.pad_leading(64, "0"))
 end

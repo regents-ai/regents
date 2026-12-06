@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.Pool do
   @moduledoc false
   import Ecto.Query
   alias RegentChain.Address
-  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Lifecycle, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, TokenTrade}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -764,20 +764,16 @@ defmodule Regents.Autolaunch.Pool do
   end
 
   defp memestock_launch(:base, r) do
-    with true <- Lifecycle.graduated?(r.lifecycle),
+    with true <- LabAbi.graduated?(r.lifecycle),
          {:ok, new_token} <- Abi.word_address(r.new_token),
          {:ok, stock} <- Abi.word_address(r.stock),
          {:ok, splitter} <- Abi.word_address(r.splitter) do
       {:ok,
        Map.merge(
-         Map.take(r, [
-           :migration_block,
-           :final_sqrt_price_x96,
-           :lp_token_id,
-           :lp_stock_used,
-           :lp_new_used,
-           :retired_new
-         ]),
+         Map.take(
+           r,
+           ~w(migration_block final_sqrt_price_x96 lp_token_id lp_stock_used lp_new_used retired_new)a
+         ),
          %{new_token: new_token, stock: stock, splitter: splitter, pool_id: bytes32(r.pool_id)}
        )}
     else
@@ -790,7 +786,7 @@ defmodule Regents.Autolaunch.Pool do
     with {:ok, new_token} <- Abi.word_address(r.new_token),
          {:ok, stock} <- Abi.word_address(r.currency),
          {:ok, auction} <- Abi.word_address(r.auction),
-         true <- Lifecycle.graduated?(r.lifecycle),
+         true <- LabAbi.graduated?(r.lifecycle),
          {:ok, splitter} <- Abi.word_address(r.splitter) do
       {:ok,
        %{

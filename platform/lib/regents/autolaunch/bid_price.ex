@@ -34,4 +34,28 @@ defmodule Regents.Autolaunch.BidPrice do
       do: {:ok, price},
       else: {:error, :price_below_admissible_tick}
   end
+
+  def default_slippage, do: "5"
+
+  def parse_slippage(v) when is_binary(v) and byte_size(v) <= 5 do
+    if v =~ ~r/\A\d{1,2}(?:\.\d{1,2})?\z/ do
+      [w, f] = String.split(v <> ".", ".") |> Enum.take(2)
+      {:ok, String.to_integer(w) * 100 + String.to_integer(String.pad_trailing(f, 2, "0"))}
+    else
+      {:error, :invalid_slippage}
+    end
+  end
+
+  def parse_slippage(_), do: {:error, :invalid_slippage}
+
+  def min_slippage(q, bps) when is_integer(q) and q > 0 and bps in 0..9_999,
+    do: q - div(q * bps, 10_000)
+
+  def slippage_percent(bps),
+    do:
+      bps
+      |> Decimal.new()
+      |> Decimal.div(100)
+      |> Decimal.normalize()
+      |> Decimal.to_string(:normal)
 end

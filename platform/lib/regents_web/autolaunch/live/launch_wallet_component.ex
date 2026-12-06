@@ -4,7 +4,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
   alias Phoenix.LiveView.JS
   alias RegentChain.Review
-  alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft, LaunchedDrafts, LaunchReviews}
+  alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft, LaunchReviews}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
@@ -606,7 +606,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
       p ->
         {draft_kind, find} = launch_finder(s.assigns.kind)
 
-        LaunchedDrafts.clear(
+        LaunchReviews.clear_draft(
           draft_kind,
           s.assigns.current_human_id,
           p.facts["name"],

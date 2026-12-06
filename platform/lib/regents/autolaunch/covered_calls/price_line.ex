@@ -1,14 +1,21 @@
 defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   @moduledoc false
   use GenServer
+  import Bitwise
+  alias RegentChain.Call
+  alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.CoveredCalls.{Chain, Deployment}
-  alias Regents.Autolaunch.PriceFeedHistory
   alias Regents.{ProductActivity, SharedReading}
 
   @every_ms 300_000
   @month 30 * 86_400
   @stretch div(@month, 238) + 1
-  @type reading :: %{decimals: non_neg_integer(), points: [PriceFeedHistory.point()]}
+  @batch 16
+  @most 600
+  @concurrency 8
+  @read_timeout 20_000
+  @type point :: {at :: non_neg_integer(), answer :: integer()}
+  @type reading :: %{decimals: non_neg_integer(), points: [point()]}
 
   def children do
     case Deployment.current() do
@@ -93,14 +100,14 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   defp next(nil, feed, block, opts) do
     cutoff = block.timestamp - @month
 
-    with {:ok, %{decimals: dec, points: pts}} <- PriceFeedHistory.since(feed, cutoff, block, opts),
+    with {:ok, %{decimals: dec, points: pts}} <- since(feed, cutoff, block, opts),
          do: {:ok, %{decimals: dec, points: thin(pts, cutoff)}}
   end
 
   defp next(%{decimals: dec, points: held}, feed, block, opts) do
     {newest, _} = List.last(held)
 
-    with {:ok, %{points: fresh}} <- PriceFeedHistory.since(feed, newest, block, opts) do
+    with {:ok, %{points: fresh}} <- since(feed, newest, block, opts) do
       newer = Enum.filter(fresh, fn {at, _} -> at > newest end)
       {:ok, %{decimals: dec, points: thin(held ++ newer, block.timestamp - @month)}}
     end
@@ -111,5 +118,57 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
     in_force = if past == [], do: [], else: [List.last(past)]
     kept = within |> Enum.chunk_by(fn {at, _} -> div(at, @stretch) end) |> Enum.map(&List.last/1)
     in_force ++ kept
+  end
+
+  def since(feed, from, block, opts) do
+    with {:ok, dec} <- Rpc.call_uint(feed, Call.encode("decimals()", []), block, opts),
+         {:ok, [id, ans, _, upd, _]} <-
+           Rpc.call_words(feed, Call.encode("latestRoundData()", []), block, 5, opts),
+         {:ok, older} <-
+           walk(feed, id >>> 64, (id &&& 0xFFFFFFFFFFFFFFFF) - 1, from, [{upd, ans}], block, opts),
+         do: {:ok, %{decimals: dec, points: older}}
+  end
+
+  defp walk(_, _, r, from, [{oldest, _} | _] = kept, _, _)
+       when r < 1 or oldest <= from or length(kept) >= @most,
+       do: {:ok, since_from(kept, from)}
+
+  defp walk(feed, ph, r, from, kept, blk, opts) do
+    low = max(r - @batch + 1, 1)
+
+    with {:ok, read} <- rounds(feed, ph, low..r//1, blk, opts) do
+      walk(feed, ph, low - 1, from, Enum.reject(read, &(elem(&1, 0) == 0)) ++ kept, blk, opts)
+    end
+  end
+
+  defp since_from(pts, from) do
+    case Enum.split_while(pts, &(elem(&1, 0) <= from)) do
+      {[], after_from} -> after_from
+      {before, after_from} -> [List.last(before) | after_from]
+    end
+  end
+
+  defp rounds(feed, ph, range, blk, opts) do
+    range
+    |> Task.async_stream(
+      &Rpc.call_words(
+        feed,
+        Call.encode("getRoundData(uint80)", [(ph <<< 64) + &1]),
+        blk,
+        5,
+        opts
+      ),
+      max_concurrency: @concurrency,
+      timeout: @read_timeout,
+      on_timeout: :kill_task
+    )
+    |> Enum.reduce_while({:ok, []}, fn
+      {:ok, {:ok, [_, ans, _, at, _]}}, {:ok, kept} -> {:cont, {:ok, [{at, ans} | kept]}}
+      _, _ -> {:halt, {:error, :chain_unavailable}}
+    end)
+    |> case do
+      {:ok, kept} -> {:ok, Enum.reverse(kept)}
+      err -> err
+    end
   end
 end

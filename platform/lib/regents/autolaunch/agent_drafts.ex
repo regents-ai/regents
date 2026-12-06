@@ -9,22 +9,10 @@ defmodule Regents.Autolaunch.AgentDrafts do
     "revstake" => {LaunchDraft, LaunchDraftImageStorage},
     "memestock" => {StocksDraft, StocksImageStorage}
   }
-  @shared_keys [
-    :id,
-    :name,
-    :symbol,
-    :description,
-    :website,
-    :telegram,
-    :discord,
-    :other_link_1,
-    :other_link_2,
-    :other_link_3,
-    :image,
-    :agent_set_fields,
-    :updated_at,
-    :last_agent_pairing_id
-  ]
+  @shared_keys ~w(
+    id name symbol description website telegram discord other_link_1 other_link_2 other_link_3
+    image agent_set_fields updated_at last_agent_pairing_id
+  )a
 
   def subscribe(kind, human_id),
     do: Phoenix.PubSub.subscribe(Regents.PubSub, "#{kind}_agent_draft:#{human_id}")
