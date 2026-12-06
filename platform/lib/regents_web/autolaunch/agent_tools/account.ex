@@ -1,9 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AgentTools.Account do
-  @moduledoc """
-  Paired-agent private Autolaunch reads, launch draft saves, Exposure holdings/
-  steps, and non-custodial unsigned step builders exposed through the unified
-  `/mcp` server.
-  """
+  @moduledoc false
 
   use Ash.Resource,
     otp_app: :regents,
@@ -21,61 +17,42 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
   alias RegentsWeb.Autolaunch.{AccountAnswer, ApiError, ExposureAnswer, Prelaunch, TradeAnswer}
 
-  # Text goes to the draft as the route takes it: untrimmed, empty included.
   @text [allow_empty?: true, trim?: false]
+  @raw [trim?: false]
   @uint256_max 2 ** 256 - 1
+  @draft_fields ~w(name symbol description website telegram discord other_link_1 other_link_2 other_link_3)a
 
   actions do
     action :revstake_draft, :map do
       allow_nil? true
-      run fn _input, %{actor: actor} -> ApiError.data(AccountAnswer.draft("revstake", actor)) end
+      run fn _, %{actor: actor} -> ApiError.data(AccountAnswer.draft("revstake", actor)) end
     end
 
     action :revstake_draft_save, :map do
-      argument :name, :string, constraints: @text
-      argument :symbol, :string, constraints: @text
-      argument :description, :string, constraints: @text
-      argument :website, :string, constraints: @text
-      argument :telegram, :string, constraints: @text
-      argument :discord, :string, constraints: @text
-      argument :other_link_1, :string, constraints: @text
-      argument :other_link_2, :string, constraints: @text
-      argument :other_link_3, :string, constraints: @text
-      argument :treasury, :string, constraints: @text
+      for f <- @draft_fields ++ [:treasury], do: argument(f, :string, constraints: @text)
       argument :treasury_path, :atom, constraints: [one_of: [:safe, :contract, :eoa]]
       argument :image, :map
-
       run fn input, %{actor: actor} -> __MODULE__.save("revstake", input.arguments, actor) end
     end
 
     action :memestock_draft, :map do
       allow_nil? true
-      run fn _input, %{actor: actor} -> ApiError.data(AccountAnswer.draft("memestock", actor)) end
+      run fn _, %{actor: actor} -> ApiError.data(AccountAnswer.draft("memestock", actor)) end
     end
 
     action :memestock_draft_save, :map do
-      argument :name, :string, constraints: @text
-      argument :symbol, :string, constraints: @text
-      argument :description, :string, constraints: @text
-      argument :website, :string, constraints: @text
-      argument :telegram, :string, constraints: @text
-      argument :discord, :string, constraints: @text
-      argument :other_link_1, :string, constraints: @text
-      argument :other_link_2, :string, constraints: @text
-      argument :other_link_3, :string, constraints: @text
+      for f <- @draft_fields ++ [:stock_address], do: argument(f, :string, constraints: @text)
       argument :chain, :atom, constraints: [one_of: [:base, :robinhood]]
-      argument :stock_address, :string, constraints: @text
       argument :image, :map
-
       run fn input, %{actor: actor} -> __MODULE__.save("memestock", input.arguments, actor) end
     end
 
     action :my_positions, :map do
-      run fn _input, %{actor: actor} -> ApiError.data(AccountAnswer.positions(actor)) end
+      run fn _, %{actor: actor} -> ApiError.data(AccountAnswer.positions(actor)) end
     end
 
     action :my_after_hour_stocks, :map do
-      argument :series, :string, allow_nil?: false, constraints: [trim?: false]
+      argument :series, :string, allow_nil?: false, constraints: @raw
 
       run fn %{arguments: %{series: series}}, %{actor: actor} ->
         Exposure.exposure_holdings(series, actor: actor)
@@ -85,7 +62,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
 
     action :after_hour_stocks_prepare, :map do
-      argument :series, :string, allow_nil?: false, constraints: [trim?: false]
+      argument :series, :string, allow_nil?: false, constraints: @raw
 
       argument :kind, :atom,
         allow_nil?: false,
@@ -93,9 +70,11 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
       argument :leg, :atom, constraints: [one_of: [:overnight, :session]]
       argument :amount, :integer, constraints: [min: 1, max: @uint256_max]
-      argument :overnight, :integer, constraints: [min: 0, max: @uint256_max]
-      argument :session, :integer, constraints: [min: 0, max: @uint256_max]
-      argument :signer, :string, constraints: [trim?: false]
+
+      for f <- [:overnight, :session],
+          do: argument(f, :integer, constraints: [min: 0, max: @uint256_max])
+
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         if Regents.Autolaunch.Prelaunch.read_only?() do
@@ -112,11 +91,13 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
     action :bid_prepare, :map do
       argument :auction_id, :uuid, allow_nil?: false
-      argument :amount, :string, allow_nil?: false, constraints: @text
-      argument :max_price, :string, allow_nil?: false, constraints: @text
+
+      for f <- [:amount, :max_price],
+          do: argument(f, :string, allow_nil?: false, constraints: @text)
+
       argument :pay_with, :atom, constraints: [one_of: [:USDC]]
       argument :slippage_percent, :string, constraints: @text
-      argument :signer, :string, constraints: [trim?: false]
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -127,8 +108,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
 
     action :bid_settlement_prepare, :map do
-      argument :bid, :string, allow_nil?: false, constraints: [trim?: false]
-      argument :signer, :string, constraints: [trim?: false]
+      argument :bid, :string, allow_nil?: false, constraints: @raw
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -140,10 +121,12 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
     action :robinhood_bid_prepare, :map do
       argument :auction_id, :uuid, allow_nil?: false
-      argument :usdg_amount, :string, allow_nil?: false, constraints: @text
-      argument :max_price, :string, allow_nil?: false, constraints: @text
+
+      for f <- [:usdg_amount, :max_price],
+          do: argument(f, :string, allow_nil?: false, constraints: @text)
+
       argument :slippage_percent, :string, constraints: @text
-      argument :signer, :string, constraints: [trim?: false]
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -154,8 +137,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
 
     action :robinhood_bid_settlement_prepare, :map do
-      argument :bid, :string, allow_nil?: false, constraints: [trim?: false]
-      argument :signer, :string, constraints: [trim?: false]
+      argument :bid, :string, allow_nil?: false, constraints: @raw
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -169,7 +152,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
     action :launch_prepare, :map do
       argument :draft, :uuid, allow_nil?: false
-      argument :signer, :string, constraints: [trim?: false]
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -181,7 +164,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
     action :finish_prepare, :map do
       argument :auction_id, :uuid, allow_nil?: false
-      argument :signer, :string, constraints: [trim?: false]
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -195,7 +178,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :token_id, :uuid, allow_nil?: false
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: [:stake, :unstake, :claim]]
       argument :amount, :string, constraints: @text
-      argument :signer, :string, constraints: [trim?: false]
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
         prepare_step(
@@ -207,18 +190,17 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
     action :trade_prepare, :map do
       argument :chain, :atom, allow_nil?: false, constraints: [one_of: [:base, :robinhood]]
-      argument :sell, :string, allow_nil?: false, constraints: [trim?: false]
-      argument :buy, :string, allow_nil?: false, constraints: [trim?: false]
-      argument :amount, :string, allow_nil?: false, constraints: [trim?: false]
+
+      for f <- [:sell, :buy, :amount],
+          do: argument(f, :string, allow_nil?: false, constraints: @raw)
+
       argument :slippage_bps, :integer, constraints: [min: 1, max: 1000]
-      argument :signer, :string, constraints: [trim?: false]
+      argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: actor} ->
-        if Regents.Autolaunch.Prelaunch.read_only?() do
-          {:error, Prelaunch.refusal()}
-        else
-          TradeAnswer.prepare(args, actor)
-        end
+        if Regents.Autolaunch.Prelaunch.read_only?(),
+          do: {:error, Prelaunch.refusal()},
+          else: TradeAnswer.prepare(args, actor)
       end
     end
   end
@@ -279,33 +261,18 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       authorize_if Regents.Autolaunch.LaunchesOpen
     end
 
-    policy action([:my_after_hour_stocks, :after_hour_stocks_prepare]) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :exposure}
-    end
-
-    policy action([:bid_prepare, :bid_settlement_prepare]) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :agent_bids}
-    end
-
-    policy action([:robinhood_bid_prepare, :robinhood_bid_settlement_prepare]) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled,
-                    feature: :agent_robinhood_bids}
-    end
-
-    policy action(:launch_prepare) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :agent_launches}
-    end
-
-    policy action(:finish_prepare) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :agent_finish}
-    end
-
-    policy action(:stake_prepare) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :agent_staking}
-    end
-
-    policy action(:trade_prepare) do
-      authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: :trade}
+    for {actions, feature} <- [
+          {[:my_after_hour_stocks, :after_hour_stocks_prepare], :exposure},
+          {[:bid_prepare, :bid_settlement_prepare], :agent_bids},
+          {[:robinhood_bid_prepare, :robinhood_bid_settlement_prepare], :agent_robinhood_bids},
+          {:launch_prepare, :agent_launches},
+          {:finish_prepare, :agent_finish},
+          {:stake_prepare, :agent_staking},
+          {:trade_prepare, :trade}
+        ] do
+      policy action(actions) do
+        authorize_if {RegentsWeb.Autolaunch.AgentTools.FeatureEnabled, feature: feature}
+      end
     end
   end
 end

@@ -1584,33 +1584,33 @@ defmodule RegentsWeb.Router do
     get "/earn/positions", EarnAgentController, :positions
     post "/earn/steps", EarnAgentController, :prepare
     post "/trade/steps", TradeAgentController, :prepare
-    post "/bids/steps", AgentBidController, :prepare
-    post "/bids/:bid/steps", AgentBidController, :settle
-    post "/robinhood/bids/steps", AgentRobinhoodBidController, :prepare
-    post "/robinhood/bids/:bid/steps", AgentRobinhoodBidController, :settle
-    post "/launches/:draft/steps", AgentLaunchController, :prepare
+    post "/bids/steps", AgentActionsController, :bid_prepare
+    post "/bids/:bid/steps", AgentActionsController, :bid_settle
+    post "/robinhood/bids/steps", AgentActionsController, :robinhood_bid_prepare
+    post "/robinhood/bids/:bid/steps", AgentActionsController, :robinhood_bid_settle
+    post "/launches/:draft/steps", AgentActionsController, :launch_prepare
   end
 
   # Like their MCP tools, these answer only while the site switches them on
   # (AUTOLAUNCH_AGENT_FINISH / AUTOLAUNCH_AGENT_STAKING); off, they are not found.
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_finish, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/auctions/:auction_id/finish/steps", AgentFinishController, :prepare
+    post "/auctions/:auction_id/finish/steps", AgentActionsController, :finish_prepare
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_staking, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/tokens/:token_id/stake/steps", AgentStakeController, :prepare
+    post "/tokens/:token_id/stake/steps", AgentActionsController, :stake_prepare
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_swaps, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/tokens/:token_id/swap/steps", AgentSwapController, :prepare
+    post "/tokens/:token_id/swap/steps", AgentActionsController, :swap_prepare
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_payments, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/tokens/:token_id/payment/steps", AgentPaymentController, :prepare
+    post "/tokens/:token_id/payment/steps", AgentActionsController, :payment_prepare
   end
 
   scope "/autolaunch", RegentsWeb.Autolaunch do

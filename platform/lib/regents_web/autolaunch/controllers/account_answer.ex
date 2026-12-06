@@ -1,16 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AccountAnswer do
-  @moduledoc """
-  A paired agent's private reads and its launch draft saves, for the person it
-  acts for: the draft of each kind and its save, the person's bids and
-  holdings, and their Points. Each answer is the whole JSON document its
-  signed route sends (`RegentsWeb.Autolaunch.AgentAccountController`), whose `data` its
-  hosted MCP tool gives, Points' whole (`Regents.Autolaunch.AgentAccount`), or the
-  refusal both give (`RegentsWeb.Autolaunch.Refusal`). The bids and holdings are also
-  what a person signed in on this site reads
-  (`RegentsWeb.Autolaunch.MyPositionsController`).
-  Nothing here holds a wallet, signs or launches: the person reviews a draft
-  and signs its launch on the create page.
-  """
+  @moduledoc false
 
   alias RegentChain.Address
   alias Regents.Account.Accounts
@@ -22,19 +11,13 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
 
   @read_ms 30_000
 
-  @doc "The person's draft of `kind`, null before there is one."
   def draft(kind, %Agent{} = actor) do
     case AgentDrafts.read(kind, actor) do
       {:ok, draft} -> {:ok, %{data: AgentDrafts.present(draft), kind: kind}}
-      _unavailable -> account_unavailable()
+      _ -> account_unavailable()
     end
   end
 
-  @doc """
-  Saves `params`, the route's body, on the person's draft of `kind`: everything
-  the person's create form takes. The person still reviews and signs the launch
-  (`Regents.Autolaunch.AgentDrafts`).
-  """
   def save_draft(kind, params, %Agent{} = actor) do
     case AgentDrafts.save(kind, params, actor) do
       {:ok, draft} ->
@@ -56,12 +39,11 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
            "The picture is larger than 2 MB, or more than 4096 by 4096 pixels."
          )}
 
-      {:error, _invalid} ->
+      {:error, _} ->
         invalid_draft()
     end
   end
 
-  @doc "The refusal for a draft save the route would not take."
   def invalid_draft,
     do:
       {:error,
@@ -71,25 +53,12 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
          "The draft was not saved. Send only the draft's own fields, each as text, and check your current pairing."
        )}
 
-  @doc """
-  A hosted draft save's input as its route's body: each field given, by its
-  name, a choice as its text; a picture given as null is no picture, as on the
-  route.
-  """
-  def draft_params(arguments),
-    do: Map.new(arguments, fn {name, value} -> {Atom.to_string(name), field(value)} end)
+  def draft_params(args),
+    do:
+      Map.new(args, fn {k, v} ->
+        {Atom.to_string(k), if(is_atom(v) and not is_nil(v), do: Atom.to_string(v), else: v)}
+      end)
 
-  defp field(nil), do: nil
-  defp field(value) when is_atom(value), do: Atom.to_string(value)
-  defp field(value), do: value
-
-  @doc """
-  The bids and holdings of the person a paired agent acts for, on its signed
-  route and its hosted tool alike: read from the account its pairing named
-  when the agent was let in (`Regents.Autolaunch.Agents.resolve/1`), by that account's
-  id, so no later read can name another. The person may have signed in
-  without a wallet; then there is no wallet to read.
-  """
   def positions(%Agent{human_account_id: id} = actor) do
     case Accounts.points_account(id, actor: %System{}, not_found_error?: false) do
       {:ok, %{} = account} ->
@@ -112,11 +81,6 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
     end
   end
 
-  @doc """
-  The bids and holdings of a signed-in person's one signed-in wallet, read now
-  from the site's records and each chain independently so a slow or failing
-  Robinhood read never discards successful Base results.
-  """
   def positions(%Human{} = actor, account), do: wallet_positions(actor, account)
 
   defp wallet_positions(actor, account) do
@@ -141,7 +105,7 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
       fn -> TokenHoldings.read_wallet(actor, wallet) end
     ]
 
-    [base_res, robinhood_res, holdings_res] =
+    [base_res, rh_res, holdings_res] =
       Regents.Autolaunch.TaskSupervisor
       |> Task.Supervisor.async_stream_nolink(reads, & &1.(),
         timeout: @read_ms,
@@ -149,19 +113,14 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
       )
       |> Enum.to_list()
 
-    combine_wallet_positions(base_res, robinhood_res, holdings_res)
+    combine_wallet_positions(base_res, rh_res, holdings_res)
   end
 
   @doc false
-  @spec combine_wallet_positions(term(), term(), term()) ::
-          {:ok, map()} | {:error, Refusal.t()}
-  def combine_wallet_positions(base_res, robinhood_res, holdings_res) do
-    base_state = unpack_read_result(base_res)
-    robinhood_state = unpack_read_result(robinhood_res)
-    holdings_state = unpack_read_result(holdings_res)
+  def combine_wallet_positions(base_res, rh_res, holdings_res) do
+    [base_s, rh_s, hold_s] = Enum.map([base_res, rh_res, holdings_res], &unpack/1)
 
-    if base_state == :unavailable and robinhood_state == :unavailable and
-         holdings_state == :unavailable do
+    if base_s == :unavailable and rh_s == :unavailable and hold_s == :unavailable do
       {:error,
        Refusal.new(
          :service_unavailable,
@@ -169,36 +128,33 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
          "Your bids and tokens could not be read just now."
        )}
     else
-      base = ok_list(base_state)
-      robinhood = ok_list(robinhood_state)
-      holdings = ok_list(holdings_state)
+      base = ok_list(base_s)
       books = if base == [], do: %{}, else: books(base)
 
-      chain_status = %{
-        base: status_label(base_state),
-        robinhood: status_label(robinhood_state),
-        tokens: status_label(holdings_state)
+      status = %{
+        base: status_label(base_s),
+        robinhood: status_label(rh_s),
+        tokens: status_label(hold_s)
       }
 
       {:ok,
        %{
          data: %{
-           bids: Enum.map(base, &base_bid(&1, books)) ++ Enum.map(robinhood, &robinhood_bid/1),
-           tokens: Enum.map(holdings, &token/1),
-           chain_status: chain_status,
-           partial: Enum.any?(Map.values(chain_status), &(&1 != "ok"))
+           bids:
+             Enum.map(base, &base_bid(&1, books)) ++ Enum.map(ok_list(rh_s), &robinhood_bid/1),
+           tokens: Enum.map(ok_list(hold_s), &token/1),
+           chain_status: status,
+           partial: Enum.any?(Map.values(status), &(&1 != "ok"))
          }
        }}
     end
   end
 
-  defp unpack_read_result({:ok, {:ok, list}}) when is_list(list), do: {:ok, list}
-  defp unpack_read_result(_failed), do: :unavailable
-
+  defp unpack({:ok, {:ok, list}}) when is_list(list), do: {:ok, list}
+  defp unpack(_), do: :unavailable
   defp ok_list({:ok, list}), do: list
   defp ok_list(:unavailable), do: []
-
-  defp status_label({:ok, _list}), do: "ok"
+  defp status_label({:ok, _}), do: "ok"
   defp status_label(:unavailable), do: "unavailable"
 
   defp account_unavailable,
@@ -216,105 +172,90 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
   defp read_bids(actor, wallet),
     do: Regents.Autolaunch.list_wallet_bid_positions([wallet], actor: actor)
 
-  # The price books of the auctions still taking bids that the Base bids are
-  # in; a book that cannot be read leaves its bids' standing unread.
   defp books(positions) do
     auctions =
-      for %{status: :active, auction: %{state: :active} = auction} <- positions,
-          uniq: true,
-          do: auction
+      for %{status: :active, auction: %{state: :active} = a} <- positions, uniq: true, do: a
 
-    for auction <- auctions,
-        {:ok, book} <- [AuctionBook.base(auction)],
-        into: %{},
-        do: {auction.id, book}
+    for a <- auctions, {:ok, book} <- [AuctionBook.base(a)], into: %{}, do: {a.id, book}
   end
 
-  defp base_bid(position, books) do
-    auction = position.auction
-    {standing, can} = base_standing(position, Map.get(books, auction.id))
+  defp base_bid(pos, books) do
+    a = pos.auction
+    {standing, can} = base_standing(pos, Map.get(books, a.id))
 
     %{
-      bid: position.bid_id,
+      bid: pos.bid_id,
       chain: "base",
-      name: auction.title,
-      symbol: auction.token_symbol,
-      currency: auction.quote_token_symbol,
-      amount: position.amount,
-      max_price: position.max_price,
+      name: a.title,
+      symbol: a.token_symbol,
+      currency: a.quote_token_symbol,
+      amount: pos.amount,
+      max_price: pos.max_price,
       standing: standing,
       can: can,
-      page: PublicDocuments.url(Paths.auction(auction)),
-      bid_page: PublicDocuments.url(Paths.bid(position.bid_id))
+      page: PublicDocuments.url(Paths.auction(a)),
+      bid_page: PublicDocuments.url(Paths.bid(pos.bid_id))
     }
   end
 
   defp base_standing(%{status: :active, auction: %{state: :active}}, nil),
     do: {"bidding_open", nil}
 
-  defp base_standing(%{status: :active, auction: %{state: :active} = auction} = position, book),
-    do: live_standing(AuctionBook.bid_standing(position, auction, book))
+  defp base_standing(%{status: :active, auction: %{state: :active} = a} = p, book),
+    do: live_standing(AuctionBook.bid_standing(p, a, book))
 
-  defp base_standing(%{status: :active}, _book), do: {"bidding_ended", nil}
+  defp base_standing(%{status: :active}, _), do: {"bidding_ended", nil}
 
-  defp base_standing(%{status: :returnable} = position, _book) do
-    if BidSettlementComponent.spent?(position),
-      do: {"claim_ready", "claim"},
-      else: {"withdraw_ready", "withdraw"}
-  end
+  defp base_standing(%{status: :returnable} = p, _),
+    do:
+      if(BidSettlementComponent.spent?(p),
+        do: {"claim_ready", "claim"},
+        else: {"withdraw_ready", "withdraw"}
+      )
 
-  defp base_standing(%{status: :claimable}, _book), do: {"claim_ready", "claim"}
+  defp base_standing(%{status: :claimable}, _), do: {"claim_ready", "claim"}
+  defp base_standing(%{status: :awaiting_claim}, _), do: {"claim_later", nil}
+  defp base_standing(_, _), do: {"done", nil}
 
-  defp base_standing(%{status: :awaiting_claim}, _book), do: {"claim_later", nil}
-
-  defp base_standing(_settled, _book), do: {"done", nil}
-
-  defp robinhood_bid(position) do
-    {standing, can} = robinhood_standing(position.standing)
-    bid = String.downcase("#{position.auction}:#{position.bid_id}")
+  defp robinhood_bid(pos) do
+    {standing, can} = rh_standing(pos.standing)
+    bid = String.downcase("#{pos.auction}:#{pos.bid_id}")
 
     %{
       bid: bid,
       chain: "robinhood",
-      name: position.name,
-      symbol: position.symbol,
-      currency: position.stock_symbol,
-      amount: position.committed,
-      max_price: position.max_price,
+      name: pos.name,
+      symbol: pos.symbol,
+      currency: pos.stock_symbol,
+      amount: pos.committed,
+      max_price: pos.max_price,
       standing: standing,
       can: can,
-      page: position.listing && PublicDocuments.url(Paths.auction(position.listing)),
+      page: pos.listing && PublicDocuments.url(Paths.auction(pos.listing)),
       bid_page: PublicDocuments.url(Paths.bid(bid))
     }
   end
 
-  defp robinhood_standing(standing) when standing in [:in, :sharing, :outbid],
-    do: live_standing(standing)
+  defp rh_standing(s) when s in [:in, :sharing, :outbid], do: live_standing(s)
+  defp rh_standing(:ended), do: {"bidding_ended", nil}
+  defp rh_standing(s) when s in [:refundable, :graduated], do: {"withdraw_ready", "withdraw"}
+  defp rh_standing(:filled), do: {"claim_later", nil}
+  defp rh_standing(:claimable), do: {"claim_ready", "claim"}
+  defp rh_standing(_), do: {"done", nil}
 
-  defp robinhood_standing(:ended), do: {"bidding_ended", nil}
-
-  defp robinhood_standing(standing) when standing in [:refundable, :graduated],
-    do: {"withdraw_ready", "withdraw"}
-
-  defp robinhood_standing(:filled), do: {"claim_later", nil}
-  defp robinhood_standing(:claimable), do: {"claim_ready", "claim"}
-  defp robinhood_standing(_settled), do: {"done", nil}
-
-  # A bid while bidding is open, against the auction's price. One that is not
-  # buying may take its unspent money back early; its card says when.
   defp live_standing(:in), do: {"buying", nil}
   defp live_standing(:sharing), do: {"sharing_price", "early_return"}
   defp live_standing(:outbid), do: {"outbid", "early_return"}
 
-  defp token(holding) do
+  defp token(h) do
     %{
-      name: holding.name,
-      symbol: holding.symbol,
-      chain: Atom.to_string(holding.chain),
-      held: holding.held,
-      staked: holding.staked,
-      claimable: holding.claimable,
-      page: holding.token && PublicDocuments.url(Paths.token(holding.token.auction))
+      name: h.name,
+      symbol: h.symbol,
+      chain: Atom.to_string(h.chain),
+      held: h.held,
+      staked: h.staked,
+      claimable: h.claimable,
+      page: h.token && PublicDocuments.url(Paths.token(h.token.auction))
     }
   end
 end

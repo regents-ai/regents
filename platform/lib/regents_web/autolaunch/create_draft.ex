@@ -1,0 +1,369 @@
+defmodule RegentsWeb.Autolaunch.CreateDraft do
+  @moduledoc false
+
+  use Phoenix.Component
+
+  require Logger
+
+  import Phoenix.LiveView, only: [consume_uploaded_entry: 3, send_update: 2]
+  import RegentsWeb.Autolaunch.Components.CreateForm, only: [fold: 1, signed_out_socials: 1]
+
+  alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch.Ticker
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
+  alias RegentsWeb.Live.Session
+
+  @link_params ~w(telegram discord other_link_1 other_link_2 other_link_3)
+
+  def link_params, do: @link_params
+
+  def human_actor(%{assigns: %{access_context: %{principal: {:human, %{id: id}}}}})
+      when is_integer(id),
+      do: %Human{human_account_id: id}
+
+  def human_actor(_), do: nil
+
+  def creator_connections(id) do
+    creator = %{creator_human_account_id: id}
+
+    AutolaunchHelpers.connections_for(
+      creator,
+      AutolaunchHelpers.creator_connections_for([creator])
+    )
+  end
+
+  def refresh_linked_identities(socket, assign_fn) do
+    if is_integer(socket.assigns.current_human_id) do
+      send_update(RegentsWeb.Autolaunch.CreatorConnectionsComponent,
+        id: "creator-connections",
+        current_human_id: socket.assigns.current_human_id,
+        session_lease: socket.assigns.session_lease
+      )
+
+      assign_fn.(socket)
+    else
+      socket
+    end
+  end
+
+  def assign_ticker_taken(socket),
+    do: assign(socket, ticker_taken?: Ticker.taken?(socket.assigns.draft_values["symbol"]))
+
+  def draft_values(draft, params) do
+    Map.new(params, fn param ->
+      value = Map.get(draft, String.to_existing_atom(param))
+
+      {param,
+       cond do
+         is_nil(value) -> ""
+         is_atom(value) -> Atom.to_string(value)
+         true -> value
+       end}
+    end)
+  end
+
+  def saved_notice(%{assigns: %{current_human_id: nil}}, _msg), do: nil
+  def saved_notice(_socket, msg), do: %{tone: :success, message: msg}
+
+  def unsaved_notice(%{assigns: %{current_human_id: nil}}, _errors), do: nil
+
+  def unsaved_notice(_socket, errors) when errors == %{},
+    do: %{
+      tone: :error,
+      message: "That change could not be saved just now. Try again in a moment."
+    }
+
+  def unsaved_notice(_socket, _errors),
+    do: %{tone: :error, message: "That change could not be saved. Check the marked field."}
+
+  def restore_sections(socket, events, sections, values, save_fn) do
+    Enum.reduce(events, {socket, %{}, %{}}, fn event, acc ->
+      restore_section(acc, event, Map.take(values, Map.fetch!(sections, event)), save_fn)
+    end)
+  end
+
+  defp restore_section(acc, _event, section, _save_fn) when map_size(section) == 0, do: acc
+
+  defp restore_section({sock, unsaved, errors}, event, section, save_fn) do
+    case save_fn.(sock, event, section) do
+      {:ok, sock} -> {sock, unsaved, errors}
+      {:error, marked} -> {sock, Map.merge(unsaved, section), Map.merge(errors, marked)}
+    end
+  end
+
+  def field_errors({:error, %Ash.Changeset{errors: errors}}, params),
+    do: field_errors({:error, Ash.Error.to_error_class(errors)}, params)
+
+  def field_errors({:error, %Ash.Error.Invalid{errors: errors}} = failure, params) do
+    marked =
+      for %{field: field} = error <- errors,
+          to_string(field) in params,
+          into: %{},
+          do: {to_string(field), error_message(error)}
+
+    if marked == %{}, do: unmarked(failure), else: marked
+  end
+
+  def field_errors({:error, :sign_in_unread}, _params), do: %{}
+  def field_errors(failure, _params), do: unmarked(failure)
+
+  defp unmarked(failure) do
+    Logger.warning("launch draft could not be saved: #{inspect(failure)}")
+    %{}
+  end
+
+  defp error_message(%Ash.Error.Changes.Required{}), do: "Fill this in."
+  defp error_message(%{message: message}), do: message
+
+  # Phoenix supplies the completed-upload temp path; it is never accepted from
+  # request parameters or other user-controlled path input.
+  # sobelow_skip ["Traversal.FileModule"]
+  def finish_image(entry, socket, attach_fn, on_saved) do
+    with bytes when is_binary(bytes) <-
+           consume_uploaded_entry(socket, entry, fn %{path: path} -> File.read(path) end),
+         %Human{} = actor <- human_actor(socket),
+         {:ok, stored} <- attach_fn.(socket, actor, bytes, entry) do
+      {:noreply, on_saved.(socket, stored, actor)}
+    else
+      {:error, :image_changed} ->
+        {:noreply,
+         assign(socket,
+           image_notice:
+             "The saved image changed while this one was uploading. Your newer image was kept; choose again to replace it."
+         )}
+
+      {:error, :too_many_pixels} ->
+        {:noreply,
+         assign(socket,
+           image_notice: "That picture is too big. Choose one no larger than 4096 by 4096 pixels."
+         )}
+
+      {:error, :sign_in_unread} ->
+        {:noreply,
+         assign(socket, image_notice: "That did not go through. Try again in a moment.")}
+
+      {:error, ended} when ended in [:stale_authority, :session_lease_required] ->
+        {:noreply, Session.lapse(socket)}
+
+      _error ->
+        {:noreply,
+         assign(socket,
+           image_notice: "That file is not a complete PNG, JPEG, or WebP image under 2 MB."
+         )}
+    end
+  end
+
+  def present(value, placeholder) do
+    case String.trim(value) do
+      "" -> placeholder
+      trimmed -> trimmed
+    end
+  end
+
+  attr :href, :string, required: true
+
+  def draft_error_state(assigns) do
+    ~H"""
+    <div class="autolaunch-empty" role="alert">
+      <h2>Your draft didn’t open</h2>
+      <p>It could not be read just now. Nothing you saved is lost.</p>
+      <a href={@href} class="rg-button rg-button--primary">
+        <span class="rg-button__label">Try again</span>
+      </a>
+    </div>
+    """
+  end
+
+  attr :form_id, :string, required: true
+  attr :prefix, :string, required: true
+  attr :blur_event, :string, required: true
+  attr :param, :string, required: true
+  attr :label, :string, required: true
+  attr :kind, :atom, default: :text
+  attr :optional, :boolean, default: false
+  attr :placeholder, :string, default: nil
+  attr :hint, :string, default: nil
+  attr :warning, :string, default: nil
+  attr :value, :string, default: nil
+  attr :error, :string, default: nil
+  attr :attach_form, :boolean, default: false
+  attr :motion_refusal, :boolean, default: false
+  slot :inner_block
+
+  def draft_field(assigns) do
+    id = "#{assigns.form_id}-#{assigns.param}"
+
+    described_by =
+      [
+        assigns.hint && "#{id}-hint",
+        assigns.warning && "#{id}-warning",
+        assigns.error && "#{id}-error"
+      ]
+      |> Enum.filter(&is_binary/1)
+      |> Enum.join(" ")
+
+    assigns =
+      assign(assigns, id: id, described_by: if(described_by == "", do: nil, else: described_by))
+
+    ~H"""
+    <div class="rg-field create-field">
+      <label for={@id}>
+        {@label}
+        <span :if={@optional} class="create-field__optional">optional</span>
+      </label>
+      <textarea
+        :if={@kind == :long_text}
+        id={@id}
+        name={"#{@prefix}[#{@param}]"}
+        form={@attach_form && @form_id}
+        rows="3"
+        placeholder={@placeholder}
+        aria-invalid={@error && "true"}
+        aria-describedby={@described_by}
+        phx-debounce="150"
+        phx-blur={@blur_event}
+        phx-value-field={@param}
+      >{@value}</textarea>
+      <input
+        :if={@kind == :text}
+        type="text"
+        id={@id}
+        name={"#{@prefix}[#{@param}]"}
+        form={@attach_form && @form_id}
+        value={@value}
+        placeholder={@placeholder}
+        autocomplete="off"
+        aria-invalid={@error && "true"}
+        aria-describedby={@described_by}
+        phx-debounce="150"
+        phx-blur={@blur_event}
+        phx-value-field={@param}
+      />
+      {render_slot(@inner_block)}
+      <p :if={@hint} id={"#{@id}-hint"} class="create-page__hint">{@hint}</p>
+      <p :if={@warning} id={"#{@id}-warning"} class="create-page__hint" role="status">{@warning}</p>
+      <p
+        :if={@error}
+        id={"#{@id}-error"}
+        class="autolaunch-draft-error"
+        role="alert"
+        phx-hook={@motion_refusal && "MotionRefusal"}
+        data-refused={@motion_refusal}
+      >
+        {@error}
+      </p>
+    </div>
+    """
+  end
+
+  attr :fold_prefix, :string, required: true
+  attr :form_id, :string, required: true
+  attr :prefix, :string, required: true
+  attr :blur_event, :string, required: true
+  attr :values, :map, required: true
+  attr :errors, :map, required: true
+  attr :links_given?, :boolean, required: true
+  attr :description_placeholder, :string, default: nil
+  attr :attach_form, :boolean, default: false
+  attr :motion_refusal, :boolean, default: false
+
+  def token_folds(assigns) do
+    ~H"""
+    <div class="create-page__folds">
+      <.fold id={"#{@fold_prefix}-token-about"} icon="file-text" title="Description & website" open>
+        <.draft_field
+          form_id={@form_id}
+          prefix={@prefix}
+          blur_event={@blur_event}
+          param="description"
+          label="Description"
+          kind={:long_text}
+          placeholder={@description_placeholder}
+          value={@values["description"]}
+          error={@errors["description"]}
+          attach_form={@attach_form}
+          motion_refusal={@motion_refusal}
+        />
+        <.draft_field
+          form_id={@form_id}
+          prefix={@prefix}
+          blur_event={@blur_event}
+          param="website"
+          label="Website"
+          optional
+          placeholder="https://"
+          value={@values["website"]}
+          error={@errors["website"]}
+          attach_form={@attach_form}
+          motion_refusal={@motion_refusal}
+        />
+      </.fold>
+      <.fold id={"#{@fold_prefix}-token-links"} icon="link" title="Links" open={@links_given?}>
+        <div class="create-page__pair">
+          <.draft_field
+            form_id={@form_id}
+            prefix={@prefix}
+            blur_event={@blur_event}
+            param="telegram"
+            label="Telegram"
+            optional
+            placeholder="https://t.me/yourgroup"
+            value={@values["telegram"]}
+            error={@errors["telegram"]}
+            attach_form={@attach_form}
+            motion_refusal={@motion_refusal}
+          />
+          <.draft_field
+            form_id={@form_id}
+            prefix={@prefix}
+            blur_event={@blur_event}
+            param="discord"
+            label="Discord"
+            optional
+            placeholder="https://discord.gg/invite"
+            value={@values["discord"]}
+            error={@errors["discord"]}
+            attach_form={@attach_form}
+            motion_refusal={@motion_refusal}
+          />
+        </div>
+        <.draft_field
+          :for={param <- ~w(other_link_1 other_link_2 other_link_3)}
+          form_id={@form_id}
+          prefix={@prefix}
+          blur_event={@blur_event}
+          param={param}
+          label="Other link"
+          optional
+          placeholder="https://"
+          value={@values[param]}
+          error={@errors[param]}
+          attach_form={@attach_form}
+          motion_refusal={@motion_refusal}
+        />
+      </.fold>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :current_human_id, :any, required: true
+  attr :session_lease, :any, default: nil
+
+  def socials_fold(assigns) do
+    ~H"""
+    <.fold id={@id} icon="user" title="Socials">
+      <.live_component
+        :if={@current_human_id}
+        module={RegentsWeb.Autolaunch.CreatorConnectionsComponent}
+        id="creator-connections"
+        current_human_id={@current_human_id}
+        session_lease={@session_lease}
+        bare
+        notify
+      />
+      <.signed_out_socials :if={!@current_human_id} />
+    </.fold>
+    """
+  end
+end

@@ -1,11 +1,5 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
-  @moduledoc """
-  The covered-call answers every HTTP route gives (`RegentsWeb.Autolaunch.CoveredCallsController`,
-  `RegentsWeb.Autolaunch.CoveredCallsAgentController`): the answer the operation built
-  (`Regents.Autolaunch.CoveredCalls.Answer`) as `data`, or its refusal with its status
-  and words. The hosted MCP tools give the same refusals in the same words
-  (`body/1`, through `RegentsWeb.Autolaunch.ToolErrors`).
-  """
+  @moduledoc false
 
   import Phoenix.Controller, only: [json: 2]
 
@@ -14,11 +8,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
 
   @integer_fields ~w(listing_id bid_id amount strike_per_token premium_per_token expiry)
   @quote_fields ~w(expiry amount strike_per_token premium_per_token)
-
-  @chain_unavailable {:service_unavailable,
-                      "Covered calls could not be read from the chain just now."}
-  @site_unavailable {:service_unavailable,
-                     "Covered calls are not available on this site right now."}
+  @chain_unavail {:service_unavailable,
+                  "Covered calls could not be read from the chain just now."}
+  @site_unavail {:service_unavailable, "Covered calls are not available on this site right now."}
 
   @refusals %{
     unknown_market: {:not_found, "There is no covered-call market for that stock."},
@@ -38,73 +30,48 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
     price_unavailable:
       {:service_unavailable,
        "The stock's reference price is not available right now, so no premium is suggested."},
-    chain_unavailable: @chain_unavailable,
-    # The node answered something that is not Base or not a block: to an agent,
-    # the chain could not be read just now.
-    invalid_chain_response: @chain_unavailable,
-    invalid_block_header: @chain_unavailable,
-    wrong_chain: @chain_unavailable,
-    # The site started with a covered-calls description for another chain than
-    # its Base deployment's, or with a Base deployment id that is empty; the start
-    # refuses every other fault in either description.
+    chain_unavailable: @chain_unavail,
+    invalid_chain_response: @chain_unavail,
+    invalid_block_header: @chain_unavail,
+    wrong_chain: @chain_unavail,
     covered_calls_off: {:not_found, "Covered calls are not enabled on this site."},
-    covered_calls_deployment_missing: @site_unavailable,
-    base_deployment_mismatch: @site_unavailable,
-    missing_deployment_id: @site_unavailable
+    covered_calls_deployment_missing: @site_unavail,
+    base_deployment_mismatch: @site_unavail,
+    missing_deployment_id: @site_unavail
   }
 
-  @doc "Answers with the operation's answer, or with the refusal it carries."
   def send(conn, {:ok, answer}), do: json(conn, %{data: answer})
   def send(conn, {:error, error}), do: refuse(conn, reason(error))
 
-  @doc "Answers with the refusal named `reason`."
   def refuse(conn, reason) do
     {status, message} = Map.fetch!(@refusals, reason)
     ApiError.send(conn, status, Atom.to_string(reason), message, amount_hint(reason))
   end
 
-  @doc "The error document of the refusal named `reason`, as the routes send it."
   def body(reason) do
-    {_status, message} = Map.fetch!(@refusals, reason)
+    {_, message} = Map.fetch!(@refusals, reason)
     ApiError.body(Atom.to_string(reason), message, amount_hint(reason))
   end
 
-  defp amount_hint(reason) when reason in [:invalid_amount, :invalid_request],
-    do: "Use raw stock units for size and micro-USDC (6 decimals) for strike and premium."
-
-  defp amount_hint(_reason), do: nil
-
-  @doc """
-  A quote request's body as the quote action's inputs, or `:error` when it
-  names a field the action does not take or gives one that is not a whole
-  number. A missing expiry is the action's to refuse.
-  """
   def quote_input(body) do
-    if Enum.all?(body, fn {key, value} -> key in @quote_fields and is_integer(value) end),
+    if Enum.all?(body, fn {k, v} -> k in @quote_fields and is_integer(v) end),
       do: {:ok, body},
       else: :error
   end
 
-  @doc """
-  A step request's body as the prepare action's inputs, or `:error` when it
-  names a field the action does not take or gives one the wrong type.
-  """
   def prepare_input(%{"kind" => kind} = body) when is_binary(kind) do
-    if Enum.all?(body, &prepare_field?/1),
-      do: {:ok, Map.delete(body, "kind")},
-      else: :error
+    if Enum.all?(body, &prepare_field?/1), do: {:ok, Map.delete(body, "kind")}, else: :error
   end
 
-  def prepare_input(_body), do: :error
+  def prepare_input(_), do: :error
 
-  defp prepare_field?({"kind", value}), do: is_binary(value)
-  defp prepare_field?({"signer", value}), do: is_binary(value)
-  defp prepare_field?({key, value}) when key in @integer_fields, do: is_integer(value)
-  defp prepare_field?(_field), do: false
+  defp amount_hint(r) when r in [:invalid_amount, :invalid_request],
+    do: "Use raw stock units for size and micro-USDC (6 decimals) for strike and premium."
 
-  # Inputs the action itself refuses (a kind it does not know, an amount below
-  # one) are the caller's to fix; a refusal the operation names keeps its own
-  # reason.
+  defp amount_hint(_), do: nil
+  defp prepare_field?({k, v}) when k in ["kind", "signer"], do: is_binary(v)
+  defp prepare_field?({k, v}) when k in @integer_fields, do: is_integer(v)
+  defp prepare_field?(_), do: false
   defp reason(%Ash.Error.Invalid{}), do: :invalid_request
   defp reason(error), do: CoveredCalls.reason(error)
 end

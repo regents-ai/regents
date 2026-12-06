@@ -1,0 +1,1 @@
+**Authentication:** `POST {{origin}}/mcp/autolaunch` and `POST {{origin}}/mcp` accept either a paired agent's SIWA request signature or a connected app's OAuth 2.1 Bearer token, so Claude and other MCP clients can connect with OAuth 2.1 and no local signer. Signed REST calls under `/api/agent/v1/autolaunch/*` need a SIWA signature on every request; `regents-cli` adds it.

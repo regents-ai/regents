@@ -1,47 +1,29 @@
 defmodule RegentsWeb.Autolaunch.MarketPageLive do
-  @moduledoc """
-  An auction's page at `/auctions/<TICKER>/<tail>` or its token's at
-  `/tokens/<TICKER>/<tail>` (see `RegentsWeb.Autolaunch.Paths`), on either chain.
+  @moduledoc false
 
-  Base and Robinhood keep their own pages. This finds the one listed auction
-  the address names, picks its chain's page, hands that page the record it
-  reads by, and passes every later callback straight to it. It also gives the
-  first render, the one link previews read, the page's share details
-  (`RegentsWeb.Autolaunch.ShareCard`). An address that names nothing, or an auction
-  whose token has not launched, is the site's 404.
-  """
   use RegentsWeb, :live_view
 
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-
-  alias RegentsWeb.Autolaunch.ShareCard
-  alias RegentsWeb.NotFoundError
 
   alias RegentsWeb.Autolaunch.{
     AuctionLive,
     HomeMarket,
     Paths,
     PublicDocuments,
-    RobinhoodAuctionLive,
-    RobinhoodTokenLive,
+    ShareCard,
     TokenLive
   }
 
-  # Each chain's page names its tab from its entry in `PublicDocuments`.
-  @pages %{
-    AuctionLive => :auction,
-    RobinhoodAuctionLive => :robinhood_auction,
-    TokenLive => :token,
-    RobinhoodTokenLive => :robinhood_token
-  }
+  alias RegentsWeb.NotFoundError
 
   def mount(%{"symbol" => symbol, "tail" => tail}, session, socket) do
-    {page, page_params, share, auction} = page!(socket.assigns.live_action, symbol, tail)
+    {page, doc_kind, page_params, share, auction} =
+      page!(socket.assigns.live_action, symbol, tail)
 
     socket
     |> assign(market_page: page, market_page_params: page_params)
     |> assign(:share, if(connected?(socket), do: nil, else: share))
-    |> assign(PublicDocuments.market_page(@pages[page], auction.title, auction.token_symbol))
+    |> assign(PublicDocuments.market_page(doc_kind, auction.title, auction.token_symbol))
     |> then(&page.mount(Map.put(page_params, "resolved_auction", auction), session, &1))
   end
 
@@ -56,11 +38,8 @@ defmodule RegentsWeb.Autolaunch.MarketPageLive do
     do: socket.assigns.market_page.handle_event(event, params, socket)
 
   def handle_info(message, socket), do: socket.assigns.market_page.handle_info(message, socket)
-
   def render(assigns), do: assigns.market_page.render(assigns)
 
-  # Each chain's page, the parameter it reads its record by, the page's share
-  # details and the auction it names.
   defp page!(:auction, symbol, tail) do
     case Paths.find_auction(symbol, tail) do
       {:ok, auction} -> auction_page(auction)
@@ -78,21 +57,27 @@ defmodule RegentsWeb.Autolaunch.MarketPageLive do
   defp auction_page(auction) do
     if RobinhoodLab.chain?(auction.chain_id),
       do:
-        {RobinhoodAuctionLive,
-         %{"auction_id" => auction.id, "auction" => auction.auction_address},
-         ShareCard.meta(auction), auction},
+        {AuctionLive, :robinhood_auction,
+         %{
+           "chain" => :robinhood,
+           "auction_id" => auction.id,
+           "auction" => auction.auction_address
+         }, ShareCard.meta(auction), auction},
       else:
-        {AuctionLive, %{"auction_id" => auction.id, "kind" => auction.kind},
+        {AuctionLive, :auction,
+         %{"chain" => :base, "auction_id" => auction.id, "kind" => auction.kind},
          ShareCard.meta(auction), auction}
   end
 
   defp token_page(auction, token) do
     if RobinhoodLab.chain?(auction.chain_id),
       do:
-        {RobinhoodTokenLive, %{"token" => auction.token_address, "auction_id" => auction.id},
+        {TokenLive, :robinhood_token,
+         %{"chain" => :robinhood, "token" => auction.token_address, "auction_id" => auction.id},
          ShareCard.token_meta(auction, token), auction},
       else:
-        {TokenLive, %{"token_id" => token.id, "auction_id" => auction.id},
+        {TokenLive, :token,
+         %{"chain" => :base, "token_id" => token.id, "auction_id" => auction.id},
          ShareCard.token_meta(auction, token), auction}
   end
 end

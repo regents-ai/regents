@@ -1,22 +1,8 @@
 defmodule RegentsWeb.Autolaunch.ExposureAnswer do
-  @moduledoc """
-  The Exposure answers every HTTP route gives (`RegentsWeb.Autolaunch.ExposureController`,
-  `RegentsWeb.Autolaunch.ExposureAgentController`), and the hosted MCP tools that read,
-  so the public, signed-in, signed-agent and hosted doors share one shape and
-  one set of refusals. The figures come
-  unchanged from `Regents.Autolaunch.Exposure`: stock and leg amounts in raw token
-  units, prices and ledgers in WAD (18-decimal) dollars per stock token, pool
-  quotes in micro-USDC (6 decimals), times in Unix seconds.
-
-  A step the chain's own state makes certain to fail is not a refusal: it is
-  answered 200 with `blocked` naming the reason, beside the steps themselves,
-  or with no steps for a buy or sell with nothing to swap (`no_liquidity`,
-  `too_small`).
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.Exposure
-  alias RegentsWeb.Autolaunch.ApiError
-  alias RegentsWeb.Autolaunch.Refusal
+  alias RegentsWeb.Autolaunch.{ApiError, Refusal}
 
   @integer_fields ~w(amount overnight session)
 
@@ -44,10 +30,10 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
     not_overdue: "The recording window for the next price is still open."
   }
 
-  @chain_unavailable {:service_unavailable,
-                      "Isolated Exposure to After-hours Stocks could not be read from the chain just now."}
-  @site_unavailable {:service_unavailable,
-                     "Isolated Exposure to After-hours Stocks is not available on this site right now."}
+  @chain_unavail {:service_unavailable,
+                  "Isolated Exposure to After-hours Stocks could not be read from the chain just now."}
+  @site_unavail {:service_unavailable,
+                 "Isolated Exposure to After-hours Stocks is not available on this site right now."}
 
   @refusals %{
     unknown_series:
@@ -66,176 +52,144 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
     wrong_signer: {:forbidden, "That wallet is not one of this account's own wallets."},
     wallet_required: {:conflict, "This account has no wallet to act with."},
     authentication_required: {:unauthorized, "Nobody is signed in on this site in this browser."},
-    chain_unavailable: @chain_unavailable,
-    # The node answered something that is not Base or not a block: to an agent,
-    # the chain could not be read just now.
-    invalid_chain_response: @chain_unavailable,
-    invalid_block_header: @chain_unavailable,
-    wrong_chain: @chain_unavailable,
-    # The site started with an Exposure description for another chain than its
-    # Base deployment's, or with a Base deployment id that is empty; the start
-    # refuses every other fault in either description.
+    chain_unavailable: @chain_unavail,
+    invalid_chain_response: @chain_unavail,
+    invalid_block_header: @chain_unavail,
+    wrong_chain: @chain_unavail,
     exposure_off:
       {:not_found, "Isolated Exposure to After-hours Stocks is not enabled on this site."},
-    exposure_deployment_missing: @site_unavailable,
-    base_deployment_mismatch: @site_unavailable,
-    missing_deployment_id: @site_unavailable
+    exposure_deployment_missing: @site_unavail,
+    base_deployment_mismatch: @site_unavail,
+    missing_deployment_id: @site_unavail
   }
 
-  @doc "Answers with `result`'s figures shaped by `shape`, or with the refusal it carries."
   def send(conn, result, shape), do: ApiError.answer(conn, answer(result, shape))
-
-  @doc "Answers with the refusal named `reason`."
   def refuse(conn, reason), do: ApiError.answer(conn, {:error, refusal(reason)})
 
-  @doc """
-  The whole document a route answers `result` with, its figures shaped by
-  `shape`, or the refusal it carries; a hosted MCP tool gives its `data`
-  (`Regents.Autolaunch.Exposure.Series`' answer actions).
-  """
   def answer({:ok, result}, shape), do: {:ok, %{data: present(shape, result)}}
   def answer({:error, error}, _shape), do: {:error, refusal(reason(error))}
 
-  @doc "The refusal named `reason`, with its status and words."
   def refusal(reason) do
     {status, message} = Map.fetch!(@refusals, reason)
-    Refusal.new(status, Atom.to_string(reason), message, amount_hint(reason))
+
+    hint =
+      if reason in [:invalid_amount, :invalid_request],
+        do:
+          "Use micro-USDC (6 decimals) for a buy amount, raw leg units for sell and redeem, and raw stock units for mint."
+
+    Refusal.new(status, Atom.to_string(reason), message, hint)
   end
 
-  @doc """
-  A step request's body as the prepare action's inputs, or `:error` when it
-  names a field the action does not take or gives one the wrong type.
-  """
   def prepare_input(%{"kind" => kind} = body) when is_binary(kind) do
     if Enum.all?(body, &prepare_field?/1),
       do:
         {:ok,
-         body
-         |> Map.delete("kind")
-         |> Map.new(fn {key, value} -> {String.to_existing_atom(key), value} end)},
+         body |> Map.delete("kind") |> Map.new(fn {k, v} -> {String.to_existing_atom(k), v} end)},
       else: :error
   end
 
-  def prepare_input(_body), do: :error
+  def prepare_input(_), do: :error
 
-  defp amount_hint(reason) when reason in [:invalid_amount, :invalid_request],
-    do:
-      "Use micro-USDC (6 decimals) for a buy amount, raw leg units for sell and redeem, and raw stock units for mint."
+  defp prepare_field?({k, v}) when k in ["kind", "signer"], do: is_binary(v)
+  defp prepare_field?({"leg", v}), do: v in ["overnight", "session"]
+  defp prepare_field?({k, v}) when k in @integer_fields, do: is_integer(v)
+  defp prepare_field?(_), do: false
 
-  defp amount_hint(_reason), do: nil
-
-  defp prepare_field?({"kind", value}), do: is_binary(value)
-  defp prepare_field?({"signer", value}), do: is_binary(value)
-  defp prepare_field?({"leg", value}), do: value in ["overnight", "session"]
-  defp prepare_field?({key, value}) when key in @integer_fields, do: is_integer(value)
-  defp prepare_field?(_field), do: false
-
-  # Inputs the action itself refuses (a kind it does not know, a negative
-  # amount) are the caller's to fix; a refusal the operation names keeps its
-  # own reason.
   defp reason(%Ash.Error.Invalid{}), do: :invalid_request
   defp reason(error), do: Exposure.reason(error)
 
   defp present(:list, list), do: Enum.map(list, &present(:series, &1))
 
-  defp present(:series, series) do
+  defp present(:series, s) do
     %{
-      address: series.address,
-      block: series.block,
-      now: series.now,
-      read_at: series.read_at,
-      stock: series.stock,
+      address: s.address,
+      block: s.block,
+      now: s.now,
+      read_at: s.read_at,
+      stock: s.stock,
       after_hours:
-        Map.merge(series.overnight, %{
-          ledger: series.night,
-          supply: series.supply.overnight,
-          pool: series.pools.overnight
+        Map.merge(s.overnight, %{
+          ledger: s.night,
+          supply: s.supply.overnight,
+          pool: s.pools.overnight
         }),
       market_hours:
-        Map.merge(series.session, %{
-          ledger: series.day,
-          supply: series.supply.session,
-          pool: series.pools.session
-        }),
-      oracle: series.oracle,
-      feed: series.feed,
-      feed_phase: series.phase,
-      terms_hash: series.terms_hash,
+        Map.merge(s.session, %{ledger: s.day, supply: s.supply.session, pool: s.pools.session}),
+      oracle: s.oracle,
+      feed: s.feed,
+      feed_phase: s.phase,
+      terms_hash: s.terms_hash,
       terms_url:
-        RegentsWeb.Endpoint.url() <>
-          "/autolaunch/stock/isolated-afters/terms/" <> series.terms_hash,
-      status: series.status,
-      end_reason: series.end_reason,
-      price: series.price,
-      deposit_cap: series.deposit_cap,
-      deposited: series.accounted,
-      held: series.held,
-      max_report_delay: series.max_report_delay,
+        RegentsWeb.Endpoint.url() <> "/autolaunch/stock/isolated-afters/terms/" <> s.terms_hash,
+      status: s.status,
+      end_reason: s.end_reason,
+      price: s.price,
+      deposit_cap: s.deposit_cap,
+      deposited: s.accounted,
+      held: s.held,
+      max_report_delay: s.max_report_delay,
       schedule:
         Enum.with_index(
-          series.boundaries,
+          s.boundaries,
           &%{index: &2, at: &1, kind: if(rem(&2, 2) == 1, do: :open, else: :close)}
         ),
-      prints: Enum.map(series.prints, &print/1),
-      next: next(series.next)
+      prints: Enum.map(s.prints, &print/1),
+      next: next(s.next)
     }
   end
 
-  defp present(:holdings, holdings) do
+  defp present(:holdings, h) do
     %{
-      series: holdings.series.address,
-      wallet: holdings.wallet,
-      read_at: holdings.read_at,
-      after_hours: holdings.overnight,
-      market_hours: holdings.session,
-      stock: holdings.stock,
-      stock_allowance: holdings.allowance,
-      usdc: holdings.usdc,
+      series: h.series.address,
+      wallet: h.wallet,
+      read_at: h.read_at,
+      after_hours: h.overnight,
+      market_hours: h.session,
+      stock: h.stock,
+      stock_allowance: h.allowance,
+      usdc: h.usdc,
       returnable: %{
-        after_hours: holdings.redeemable.overnight,
-        market_hours: holdings.redeemable.session,
-        stock: holdings.redeemable.paid
+        after_hours: h.redeemable.overnight,
+        market_hours: h.redeemable.session,
+        stock: h.redeemable.paid
       }
     }
   end
 
-  defp present(:prepare, prepared) do
-    %{
-      kind: prepared.kind,
-      signer: prepared.signer,
-      chain: prepared.chain,
-      steps: prepared.steps,
-      approved: prepared.approved,
-      blocked: blocked(prepared.blocked),
-      facts: prepared.facts
+  defp present(:prepare, p),
+    do: %{
+      kind: p.kind,
+      signer: p.signer,
+      chain: p.chain,
+      steps: p.steps,
+      approved: p.approved,
+      blocked: blocked(p.blocked),
+      facts: p.facts
     }
-  end
 
   defp next(nil), do: nil
 
-  defp next(next) do
-    %{
-      index: next.index,
-      at: next.at,
-      kind: if(next.open?, do: :open, else: :close),
-      recordable_at: next.recordable_at,
-      deadline: next.deadline
+  defp next(n),
+    do: %{
+      index: n.index,
+      at: n.at,
+      kind: if(n.open?, do: :open, else: :close),
+      recordable_at: n.recordable_at,
+      deadline: n.deadline
     }
-  end
 
-  defp print(print) do
-    %{
-      index: print.index,
-      at: print.at,
-      kind: if(print.open?, do: :open, else: :close),
-      price: print.price,
-      after_hours: print.night,
-      market_hours: print.day,
-      feed_round_id: print.round_id,
-      feed_updated_at: print.updated_at,
-      recorded_at: print.finalized_at
+  defp print(p),
+    do: %{
+      index: p.index,
+      at: p.at,
+      kind: if(p.open?, do: :open, else: :close),
+      price: p.price,
+      after_hours: p.night,
+      market_hours: p.day,
+      feed_round_id: p.round_id,
+      feed_updated_at: p.updated_at,
+      recorded_at: p.finalized_at
     }
-  end
 
   defp blocked(nil), do: nil
   defp blocked(reason), do: %{code: reason, message: Map.fetch!(@blocked, reason)}
