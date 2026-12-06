@@ -798,7 +798,10 @@ defmodule RegentsWeb.Router do
     get "/projects/:id", AgentAccountController, :project
     get "/orders", AccountOrdersController, :index
     post "/orders", AccountOrdersController, :create
+    post "/orders/skills-promo", AccountOrdersController, :create_skills_promo
     get "/orders/:id", AccountOrdersController, :show
+    post "/orders/:id/adoption-plan", AccountOrdersController, :plan_adoption
+    post "/orders/:id/adoption-report", AccountOrdersController, :report_adoption
     post "/orders/:id/cancel", AccountOrdersController, :cancel
     post "/orders/:id/confirm-payment", AccountOrdersController, :confirm_payment
     post "/orders/:id/authorize-payment", AccountOrdersController, :authorize_payment

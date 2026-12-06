@@ -351,6 +351,51 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
+    tool :techtree_orders_create_skills_promo,
+         RegentsWeb.Techtree.AgentTools.Account,
+         :orders_create_skills_promo do
+      title("Start a Skills promotion order")
+
+      description "Upload a Skill archive to start an at-cost Skills promotion order. Card payment happens on the order page in the owner's browser."
+
+      annotations(
+        read_only_hint: false,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
+    tool :techtree_orders_plan_adoption,
+         RegentsWeb.Techtree.AgentTools.Account,
+         :orders_plan_adoption do
+      title("Save a Skills adoption plan")
+
+      description "Save the workflow, setup, owner, and target result for an open Skills order (requires paired SIWA agent)."
+
+      annotations(
+        read_only_hint: false,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
+    tool :techtree_orders_report_adoption,
+         RegentsWeb.Techtree.AgentTools.Account,
+         :orders_report_adoption do
+      title("Report Skills adoption")
+
+      description "Record adoption status and optional next-job trigger on a delivered Skills order (requires paired SIWA agent)."
+
+      annotations(
+        read_only_hint: false,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
     tool :techtree_orders_submit_materials,
          RegentsWeb.Techtree.AgentTools.Account,
          :orders_submit_materials do

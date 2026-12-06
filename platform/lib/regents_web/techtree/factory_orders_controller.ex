@@ -360,12 +360,17 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
     trace_sha =
       if is_binary(payload[:trace]), do: Regents.Techtree.Projects.Package.sha256(payload.trace)
 
-    if order.external_job_id == payload.job_id and order.staged_sha256 == payload.sha256 and
-         order.trace_sha256 == trace_sha and
-         order.trace_unavailable == payload[:trace_unavailable] and
-         Regents.Techtree.Projects.Package.sha256(payload.bytes) == payload.sha256,
-       do: {:ok, true},
-       else: {:error, "The staged report or trace differs from this submission."}
+    with {:ok, accounting} <- Factory.pilot_run_status(payload[:run_status], order),
+         true <-
+           order.external_job_id == payload.job_id and order.staged_sha256 == payload.sha256 and
+             order.trace_sha256 == trace_sha and
+             order.trace_unavailable == payload[:trace_unavailable] and
+             order.failure_accounting == accounting and
+             Regents.Techtree.Projects.Package.sha256(payload.bytes) == payload.sha256 do
+      {:ok, true}
+    else
+      _ -> {:error, "The staged report or trace differs from this submission."}
+    end
   end
 
   defp stage_or_replay(_, _), do: {:error, "The pilot is not running."}
@@ -437,7 +442,8 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
          sha256: sha256,
          bytes: bytes,
          trace: params["trace"],
-         trace_unavailable: params["trace_unavailable"]
+         trace_unavailable: params["trace_unavailable"],
+         run_status: params["run_status"]
        }}
     else
       false ->

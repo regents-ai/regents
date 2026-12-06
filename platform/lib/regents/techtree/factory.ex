@@ -10,7 +10,7 @@ defmodule Regents.Techtree.Factory do
 
   use Ash.Domain, otp_app: :regents, extensions: [AshPhoenix]
 
-  alias Regents.Account.Actors.{Admin, Human}
+  alias Regents.Account.Actors.Admin
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Techtree.Factory.{Order, PilotAttemptNotes, PilotInvoice, PilotTrace, SkillsPromo}
   alias Regents.Techtree.Projects.Package
@@ -103,7 +103,8 @@ defmodule Regents.Techtree.Factory do
   @spec skills_promo_terms() :: String.t()
   defdelegate skills_promo_terms, to: SkillsPromo, as: :terms
 
-  def open_skills_promo(input, actor: %Human{human_account_id: owner_id} = actor) do
+  def open_skills_promo(input, actor: %{human_account_id: owner_id} = actor)
+      when is_integer(owner_id) do
     case Regents.Limits.spend(:techtree_enquiries, {:skills_promo, owner_id}) do
       :ok ->
         case create_skills_promo(input, actor: actor) do
@@ -123,7 +124,7 @@ defmodule Regents.Techtree.Factory do
          bytes when is_binary(bytes) and byte_size(bytes) <= 5_242_880 <-
            field(input, :material_archive),
          {:ok, %Order{} = order} <- get_skills_promo_request(id, actor: actor),
-         true <- order.material_sha256 == Regents.Techtree.Catalog.Digest.hash_bytes(bytes) do
+         true <- order.material_sha256 == Package.sha256(bytes) do
       {:ok, order}
     else
       _ -> error
@@ -396,7 +397,12 @@ defmodule Regents.Techtree.Factory do
 
   def pilot_review_package(id, opts), do: file_bytes(read_pilot_stage(id, opts), :staged_archive)
   def pilot_review_trace(id, opts), do: file_bytes(read_founder_trace(id, opts), :staged_trace)
-  def get_released_trace(id, opts), do: file_bytes(read_released_trace(id, opts), :staged_trace)
+
+  def get_released_trace(id, opts) do
+    with {:ok, bytes} <- file_bytes(read_released_trace(id, opts), :staged_trace) do
+      PilotTrace.customer_bytes(bytes)
+    end
+  end
 
   def pilot_review_notes(%Order{trace_sha256: sha} = order, opts) when is_binary(sha) do
     case pilot_review_trace(order.id, opts) do
@@ -428,6 +434,7 @@ defmodule Regents.Techtree.Factory do
              managed_lane?: Order.managed_pilot?(order) and order.lane != :skills
            ),
          true <- verified.manifest["job_id"] == job,
+         {:ok, accounting} <- PilotTrace.failure(payload[:run_status], order),
          :ok <- PilotTrace.availability(payload[:trace], payload[:trace_unavailable]),
          {:ok, trace, trace_sha} <- PilotTrace.validate(payload[:trace], order, job) do
       store_pilot_stage(
@@ -440,7 +447,8 @@ defmodule Regents.Techtree.Factory do
           staged_verdict: verified.manifest["verdict"],
           staged_trace: trace,
           trace_unavailable: payload[:trace_unavailable],
-          trace_sha256: trace_sha
+          trace_sha256: trace_sha,
+          failure_accounting: accounting
         },
         actor: actor
       )
@@ -551,6 +559,8 @@ defmodule Regents.Techtree.Factory do
        }}
     end
   end
+
+  def pilot_run_status(status, order), do: PilotTrace.failure(status, order)
 
   def pilot_refund(order), do: PilotInvoice.refund(order)
 

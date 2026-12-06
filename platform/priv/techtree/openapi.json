@@ -884,6 +884,52 @@
         }
       }
     },
+    "/api/v1/techtree/account/orders/skills-promo": {
+      "post": {
+        "operationId": "createTechtreeSkillsPromo",
+        "summary": "Upload a Skill archive to start an at-cost Skills promotion order.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "material_archive_base64"
+                ],
+                "properties": {
+                  "material_archive_base64": {
+                    "type": "string",
+                    "maxLength": 6990508,
+                    "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and a cases/ folder with at least three JSON cases."
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Optional client UUID for idempotent retries."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created Skills promotion order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Skill archive or request_id"
+          }
+        }
+      }
+    },
     "/api/v1/techtree/account/orders/{id}": {
       "get": {
         "operationId": "getTechtreeOrder",
@@ -909,6 +955,147 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/account/orders/{id}/adoption-plan": {
+      "post": {
+        "operationId": "planTechtreeOrderAdoption",
+        "summary": "Save the workflow, setup, owner, and target result for an open Skills order.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "adoption_workflow",
+                  "adoption_setup",
+                  "adoption_owner",
+                  "adoption_target"
+                ],
+                "properties": {
+                  "adoption_workflow": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Recurring workflow that uses the Skill."
+                  },
+                  "adoption_setup": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "Agent harness and model that run the Skill."
+                  },
+                  "adoption_owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Person or team responsible for installing the result."
+                  },
+                  "adoption_target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Measurable result needed before adopting the Skill."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved adoption plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found for this account"
+          },
+          "422": {
+            "description": "Invalid adoption fields or closed/non-Skills order"
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/account/orders/{id}/adoption-report": {
+      "post": {
+        "operationId": "reportTechtreeOrderAdoption",
+        "summary": "Record adoption status and optional next-job trigger on a delivered Skills order.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "adoption_status"
+                ],
+                "properties": {
+                  "adoption_status": {
+                    "type": "string",
+                    "enum": [
+                      "revised",
+                      "test",
+                      "none"
+                    ],
+                    "description": "Adoption outcome: revised, test, or none."
+                  },
+                  "return_trigger": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Optional event that would prompt another run, such as a model upgrade or new failure."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved adoption report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found for this account"
+          },
+          "422": {
+            "description": "Invalid adoption status or undelivered/non-Skills order"
           }
         }
       }
@@ -1532,7 +1719,7 @@
     "/api/v1/techtree/account/orders/{id}/trace": {
       "get": {
         "operationId": "downloadTechtreeOrderTrace",
-        "summary": "Download the customer-owned trace released with the order",
+        "summary": "Download the customer-safe trace released with the order",
         "parameters": [
           {
             "name": "id",

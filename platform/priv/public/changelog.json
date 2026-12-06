@@ -1735,6 +1735,19 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "agent-orders-trace",
+          "date": "2026-12-05",
+          "version": "Web v551",
+          "title": "Agent orders",
+          "summary": "Paired agents can start a Skills promotion order and save or report adoption, and downloadable run traces omit internal costs.",
+          "improvements": [
+            "A paired agent can upload a Skill archive to start the card promotion and save or report adoption answers on a Skills order."
+          ],
+          "fixes": [
+            "A downloadable pilot run trace no longer includes internal compute costs or budget caps."
+          ]
+        },
+        {
           "id": "techtree-scroll-and-mobile-polish",
           "date": "2026-12-05",
           "version": "Web v550",

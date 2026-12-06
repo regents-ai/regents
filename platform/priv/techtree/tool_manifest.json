@@ -929,6 +929,195 @@
       }
     },
     {
+      "name": "techtree_orders_create_skills_promo",
+      "title": "Start a Skills promotion order",
+      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Card payment happens on the order page in the owner's browser.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "material_archive_base64": {
+            "type": "string",
+            "maxLength": 6990508,
+            "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and a cases/ folder with at least three JSON cases."
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional client UUID for idempotent retries."
+          }
+        },
+        "required": [
+          "material_archive_base64"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": false,
+        "consequentialHint": true
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": true,
+      "payment": "none",
+      "route": "POST /api/v1/techtree/account/orders/skills-promo",
+      "scope": "site",
+      "operation_id": "createTechtreeSkillsPromo",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "write",
+      "interfaces": {
+        "mcp": "techtree_orders_create_skills_promo",
+        "http": "POST /api/v1/techtree/account/orders/skills-promo",
+        "cli": {
+          "command": "orders create-skills-promo"
+        },
+        "webmcp": "techtree_orders_create_skills_promo"
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/techtree/account/orders/skills-promo",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_orders_plan_adoption",
+      "title": "Save a Skills adoption plan",
+      "description": "Save the workflow, setup, owner, and target result for an open Skills order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Order UUID."
+          },
+          "adoption_workflow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Recurring workflow that uses the Skill."
+          },
+          "adoption_setup": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Agent harness and model that run the Skill."
+          },
+          "adoption_owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Person or team responsible for installing the result."
+          },
+          "adoption_target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Measurable result needed before adopting the Skill."
+          }
+        },
+        "required": [
+          "id",
+          "adoption_workflow",
+          "adoption_setup",
+          "adoption_owner",
+          "adoption_target"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": false,
+        "consequentialHint": true
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": true,
+      "payment": "none",
+      "route": "POST /api/v1/techtree/account/orders/{id}/adoption-plan",
+      "scope": "site",
+      "operation_id": "planTechtreeOrderAdoption",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "write",
+      "interfaces": {
+        "mcp": "techtree_orders_plan_adoption",
+        "http": "POST /api/v1/techtree/account/orders/{id}/adoption-plan",
+        "cli": {
+          "command": "orders plan-adoption <id>"
+        },
+        "webmcp": "techtree_orders_plan_adoption"
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/techtree/account/orders/{id}/adoption-plan",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_orders_report_adoption",
+      "title": "Report Skills adoption",
+      "description": "Record adoption status and optional next-job trigger on a delivered Skills order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Order UUID."
+          },
+          "adoption_status": {
+            "type": "string",
+            "enum": [
+              "revised",
+              "test",
+              "none"
+            ],
+            "description": "Adoption outcome: revised, test, or none."
+          },
+          "return_trigger": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional event that would prompt another run, such as a model upgrade or new failure."
+          }
+        },
+        "required": [
+          "id",
+          "adoption_status"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": false,
+        "consequentialHint": true
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": true,
+      "payment": "none",
+      "route": "POST /api/v1/techtree/account/orders/{id}/adoption-report",
+      "scope": "site",
+      "operation_id": "reportTechtreeOrderAdoption",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "write",
+      "interfaces": {
+        "mcp": "techtree_orders_report_adoption",
+        "http": "POST /api/v1/techtree/account/orders/{id}/adoption-report",
+        "cli": {
+          "command": "orders report-adoption <id>"
+        },
+        "webmcp": "techtree_orders_report_adoption"
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/techtree/account/orders/{id}/adoption-report",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_orders_submit_materials",
       "title": "Submit pilot materials",
       "description": "Upload or replace the benchmark archive for an issued pilot invoice before the run starts.",
@@ -960,7 +1149,7 @@
       "requires": "siwa_and_pairing",
       "state_changing": true,
       "payment": "none",
-      "route": "POST /api/v1/techtree/account/orders/{id}/authorize-payment",
+      "route": "POST /api/v1/techtree/account/orders/{id}/materials",
       "scope": "site",
       "operation_id": "submitTechtreePilotMaterials",
       "authentication": "siwa_per_request",

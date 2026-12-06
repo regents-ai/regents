@@ -76,7 +76,8 @@ defmodule Regents.Techtree.Factory.Order do
     :staged_sha256,
     :staged_verdict,
     :trace_sha256,
-    :cogs_cap_cents
+    :cogs_cap_cents,
+    :cogs_limit_cents
   ]
   @founder Regents.Techtree.Factory.Order.Founder
   @pilot_cents 14_900
@@ -135,7 +136,6 @@ defmodule Regents.Techtree.Factory.Order do
     :model_tier,
     :diagnostic_fee_cents,
     :commercial_terms,
-    :cogs_limit_cents,
     :claimed_at,
     :delivered_at,
     :refused_at,
@@ -246,6 +246,7 @@ defmodule Regents.Techtree.Factory.Order do
       accept []
       argument :request_id, :uuid, allow_nil?: false
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
+      change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:lane, :skills)
       change set_attribute(:offer, @skills_promo)
       change set_attribute(:title, "Improve a Skill")
@@ -307,6 +308,22 @@ defmodule Regents.Techtree.Factory.Order do
       get? true
       filter expr(state == :delivered and include_trace == true)
       prepare build(select: [:id, :staged_trace])
+
+      prepare after_action(fn _query, records, _context ->
+                Enum.reduce_while(records, {:ok, []}, fn record, {:ok, acc} ->
+                  case Regents.Techtree.Factory.PilotTrace.customer_bytes(record.staged_trace) do
+                    {:ok, safe_bytes} ->
+                      {:cont, {:ok, [%{record | staged_trace: safe_bytes} | acc]}}
+
+                    {:error, reason} ->
+                      {:halt, {:error, reason}}
+                  end
+                end)
+                |> case do
+                  {:ok, sanitized} -> {:ok, Enum.reverse(sanitized)}
+                  error -> error
+                end
+              end)
     end
 
     update :log_pilot_call do
@@ -383,16 +400,22 @@ defmodule Regents.Techtree.Factory.Order do
     update :plan_adoption do
       accept [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
       require_attributes [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
+      require_atomic? false
+      change {RegentAgents.RequirePairing, repo: Regents.Repo}
       validate attribute_equals(:lane, :skills), message: "This order is not a Skills order."
       validate negate(one_of(:state, @closed_states)), message: "This order is closed."
+      change filter(expr(lane == :skills and state not in ^@closed_states))
     end
 
     update :report_adoption do
       accept [:adoption_status, :return_trigger]
       require_attributes [:adoption_status]
+      require_atomic? false
+      change {RegentAgents.RequirePairing, repo: Regents.Repo}
       validate attribute_equals(:lane, :skills), message: "This order is not a Skills order."
       validate attribute_equals(:state, :delivered), message: "This order is not delivered yet."
-      change atomic_update(:adoption_reported_at, expr(now()))
+      change filter(expr(lane == :skills and state == :delivered))
+      change set_attribute(:adoption_reported_at, &DateTime.utc_now/0)
     end
 
     update :record_handling do
@@ -510,6 +533,7 @@ defmodule Regents.Techtree.Factory.Order do
         :staged_trace,
         :trace_unavailable,
         :trace_sha256,
+        :failure_accounting,
         :external_job_id
       ]
 
@@ -875,31 +899,33 @@ defmodule Regents.Techtree.Factory.Order do
       authorize_if expr(state != :intake or offer == ^@skills_promo)
     end
 
-    policy action(:request_skills_promo) do
-      authorize_if actor_attribute_equals(:role, :human)
-    end
-
-    policy action(:own_skills_promo_request) do
-      forbid_unless actor_attribute_equals(:role, :human)
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
-
-    policy action([:plan_adoption, :report_adoption]) do
-      forbid_unless actor_attribute_equals(:role, :human)
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
-
-    policy action(:request) do
+    policy action([:request, :request_skills_promo]) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy action([:mine, :own, :cancel, :released_trace]) do
+    policy action([
+             :mine,
+             :own,
+             :own_skills_promo_request,
+             :plan_adoption,
+             :report_adoption,
+             :cancel,
+             :released_trace
+           ]) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy action([:mine, :own, :cancel, :released_trace]) do
+    policy action([
+             :mine,
+             :own,
+             :own_skills_promo_request,
+             :plan_adoption,
+             :report_adoption,
+             :cancel,
+             :released_trace
+           ]) do
       authorize_if expr(human_account_id == ^actor(:human_account_id))
     end
   end

@@ -12,17 +12,24 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
   @spec terms() :: String.t()
   def terms, do: @terms
 
-  def prepare(changeset, %{actor: %Human{human_account_id: owner_id}}) do
+  def prepare(changeset, %{actor: actor}) when is_map(actor) do
     bytes = Changeset.get_argument(changeset, :material_archive)
 
-    case Package.check_intake_archive(bytes, :skills_pilot) do
-      {:ok, %{sha256: sha, size: size}} ->
-        changeset
-        |> Changeset.force_change_attribute(:human_account_id, owner_id)
-        |> Changeset.force_change_attribute(:material_archive, bytes)
-        |> Changeset.force_change_attribute(:material_sha256, sha)
-        |> Changeset.force_change_attribute(:material_size, size)
-        |> Changeset.force_change_attribute(:commercial_terms, @terms)
+    with {:ok, owner_id, wallet} <- promo_requester(actor),
+         {:ok, %{sha256: sha, size: size}} <- Package.check_intake_archive(bytes, :skills_pilot) do
+      changeset
+      |> Changeset.force_change_attribute(:human_account_id, owner_id)
+      |> maybe_put_agent_wallet(wallet)
+      |> Changeset.force_change_attribute(:material_archive, bytes)
+      |> Changeset.force_change_attribute(:material_sha256, sha)
+      |> Changeset.force_change_attribute(:material_size, size)
+      |> Changeset.force_change_attribute(:commercial_terms, @terms)
+    else
+      :unauthenticated ->
+        Changeset.add_error(changeset,
+          field: :material_archive,
+          message: "Sign in to upload a Skill."
+        )
 
       {:error, problem} ->
         Changeset.add_error(changeset, field: :material_archive, message: problem)
@@ -35,6 +42,20 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
         field: :material_archive,
         message: "Sign in to upload a Skill."
       )
+
+  defp promo_requester(%Human{human_account_id: owner_id}) when is_integer(owner_id),
+    do: {:ok, owner_id, nil}
+
+  defp promo_requester(%{role: :agent, human_account_id: owner_id, wallet_address: wallet})
+       when is_integer(owner_id) and is_binary(wallet),
+       do: {:ok, owner_id, String.downcase(wallet)}
+
+  defp promo_requester(_), do: :unauthenticated
+
+  defp maybe_put_agent_wallet(changeset, nil), do: changeset
+
+  defp maybe_put_agent_wallet(changeset, wallet),
+    do: Changeset.force_change_attribute(changeset, :agent_wallet, wallet)
 
   def quote(changeset, _) do
     amount = Changeset.get_argument(changeset, :amount_cents)

@@ -460,9 +460,7 @@
                 id="pilot-stage-trace"
                 href={~p"/admin/techtree/pilots/#{@order.id}/trace"}
                 download
-              >{if @skills_promo?,
-                do: "Review private run trace",
-                else: "Review customer-safe trace JSON"}</a>
+              >Review staged trace JSON</a>
             </p>
             <p :if={Map.get(@order, :trace_unavailable) == "complete_trace_exceeds_size_limit"}>
               The complete trace exceeded the file size limit and is unavailable.

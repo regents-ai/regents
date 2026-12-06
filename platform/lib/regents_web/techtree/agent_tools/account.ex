@@ -292,6 +292,112 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
       end
     end
 
+    action :orders_create_skills_promo, :map do
+      description "Upload a Skill archive to start an at-cost Skills promotion order. Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`."
+
+      argument :material_archive_base64, :string,
+        allow_nil?: false,
+        sensitive?: true,
+        constraints: [max_length: 6_990_508]
+
+      argument :request_id, :uuid, allow_nil?: true
+
+      run fn %{arguments: args}, context ->
+        params = %{
+          "material_archive_base64" => args.material_archive_base64,
+          "request_id" => args[:request_id]
+        }
+
+        case AccountOrdersController.submit_skills_promo(params, context.actor) do
+          {:ok, order} -> {:ok, AccountOrdersController.serialize_order(order)}
+          {:error, code, message, hint} -> refused(code, message, hint)
+          :database_down -> unavailable()
+        end
+      end
+    end
+
+    action :orders_plan_adoption, :map do
+      description "Save the workflow, setup, owner, and target result for an open Skills order."
+
+      argument :id, :uuid, allow_nil?: false
+
+      argument :adoption_workflow, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 500]
+
+      argument :adoption_setup, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 300]
+
+      argument :adoption_owner, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 200]
+
+      argument :adoption_target, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 500]
+
+      run fn %{arguments: args}, context ->
+        params = %{
+          "adoption_workflow" => args.adoption_workflow,
+          "adoption_setup" => args.adoption_setup,
+          "adoption_owner" => args.adoption_owner,
+          "adoption_target" => args.adoption_target
+        }
+
+        case AccountOrdersController.save_adoption_plan(args.id, params, context.actor) do
+          {:ok, order} ->
+            {:ok, AccountOrdersController.serialize_order(order)}
+
+          :not_found ->
+            refused(
+              "order_not_found",
+              "Your person has no Techtree order with that id.",
+              "Call techtree_orders_list to list your orders."
+            )
+
+          {:error, code, message, hint} ->
+            refused(code, message, hint)
+
+          :database_down ->
+            unavailable()
+        end
+      end
+    end
+
+    action :orders_report_adoption, :map do
+      description "Record adoption status and optional next-job trigger on a delivered Skills order."
+
+      argument :id, :uuid, allow_nil?: false
+      argument :adoption_status, :string, allow_nil?: false
+      argument :return_trigger, :string, allow_nil?: true, constraints: [max_length: 500]
+
+      run fn %{arguments: args}, context ->
+        params = %{
+          "adoption_status" => args.adoption_status,
+          "return_trigger" => args[:return_trigger]
+        }
+
+        case AccountOrdersController.save_adoption_report(args.id, params, context.actor) do
+          {:ok, order} ->
+            {:ok, AccountOrdersController.serialize_order(order)}
+
+          :not_found ->
+            refused(
+              "order_not_found",
+              "Your person has no Techtree order with that id.",
+              "Call techtree_orders_list to list your orders."
+            )
+
+          {:error, code, message, hint} ->
+            refused(code, message, hint)
+
+          :database_down ->
+            unavailable()
+        end
+      end
+    end
+
     action :orders_submit_materials, :map do
       description "Upload benchmark materials for an order Sean has invited the customer to complete."
       argument :id, :uuid, allow_nil?: false

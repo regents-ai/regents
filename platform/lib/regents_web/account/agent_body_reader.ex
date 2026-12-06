@@ -105,6 +105,18 @@ defmodule RegentsWeb.Account.AgentBodyReader do
        }),
        do: true
 
+  defp techtree_order_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "account", "orders", "skills-promo"]
+       }),
+       do: true
+
+  defp techtree_order_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "account", "orders", _id, "materials"]
+       }),
+       do: true
+
   defp techtree_order_post?(_conn), do: false
 
   defp techtree_factory_result_limit(

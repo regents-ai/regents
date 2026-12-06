@@ -5,7 +5,10 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   - `GET  /api/v1/techtree/account/orders`
   - `POST /api/v1/techtree/account/orders`
+  - `POST /api/v1/techtree/account/orders/skills-promo`
   - `GET  /api/v1/techtree/account/orders/:id`
+  - `POST /api/v1/techtree/account/orders/:id/adoption-plan`
+  - `POST /api/v1/techtree/account/orders/:id/adoption-report`
   - `POST /api/v1/techtree/account/orders/:id/cancel`
   """
 
@@ -69,6 +72,54 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
           )
       end
     else
+      {:error, code, message, hint} ->
+        ExactResponse.send_error(conn, 422, code, message, hint)
+
+      :database_down ->
+        unavailable(conn)
+    end
+  end
+
+  def create_skills_promo(conn, params) do
+    case submit_skills_promo(params, conn.assigns.actor) do
+      {:ok, order} ->
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_status(201)
+        |> json(serialize_order(order))
+
+      {:error, code, message, hint} ->
+        ExactResponse.send_error(conn, 422, code, message, hint)
+
+      :database_down ->
+        unavailable(conn)
+    end
+  end
+
+  def plan_adoption(conn, %{"id" => id} = params) do
+    case save_adoption_plan(id, params, conn.assigns.actor) do
+      {:ok, order} ->
+        private_json(conn, serialize_order(order))
+
+      :not_found ->
+        order_not_found(conn)
+
+      {:error, code, message, hint} ->
+        ExactResponse.send_error(conn, 422, code, message, hint)
+
+      :database_down ->
+        unavailable(conn)
+    end
+  end
+
+  def report_adoption(conn, %{"id" => id} = params) do
+    case save_adoption_report(id, params, conn.assigns.actor) do
+      {:ok, order} ->
+        private_json(conn, serialize_order(order))
+
+      :not_found ->
+        order_not_found(conn)
+
       {:error, code, message, hint} ->
         ExactResponse.send_error(conn, 422, code, message, hint)
 
@@ -195,23 +246,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       accepted_max_cents: order.accepted_max_cents,
       amount_due_cents: order.amount_due_cents,
       payment_transaction_hash: order.payment_transaction_hash,
-      quote:
-        if order.quote_amount do
-          %{
-            amount_usdc_micro: order.quote_amount,
-            cents: Order.quote_cents(order.quote_amount),
-            scope: order.quote_scope,
-            expires_at: order.quote_expires_at,
-            payment_reference: order.payment_reference
-          }
-        end,
-      materials:
-        if order.material_sha256 do
-          %{
-            sha256: order.material_sha256,
-            size_bytes: order.material_size
-          }
-        end,
+      quote: serialize_quote(order),
+      materials: serialize_materials(order),
       requested_at: order.requested_at,
       quoted_at: order.quoted_at,
       paid_at: order.paid_at,
@@ -221,23 +257,52 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       materials_approved_at: order.materials_approved_at,
       started_at: order.started_at,
       handoff_explanation: if(order.state == :delivered, do: order.handoff_explanation),
-      trace_url:
-        if(order.state == :delivered and order.include_trace,
-          do: url(~p"/api/v1/techtree/account/orders/#{order.id}/trace")
-        ),
+      trace_url: trace_url(order),
       cancelled_at: order.cancelled_at,
+      order_url: url(~p"/techtree/account/orders/#{order.id}"),
+      card_checkout_ready: card_checkout_ready?(order),
+      adoption: serialize_adoption(order),
       delivered_project_id: order.delivered_project_id,
-      delivered_project_url:
-        if order.delivered_project_id do
-          url(~p"/techtree/account/projects/#{order.delivered_project_id}")
-        end,
-      delivered_project_api_url:
-        if order.delivered_project_id do
-          url(~p"/api/v1/techtree/account/projects/#{order.delivered_project_id}")
-        end
+      delivered_project_url: delivered_project_url(order.delivered_project_id),
+      delivered_project_api_url: delivered_project_api_url(order.delivered_project_id)
     }
     |> Map.merge(customer_terms(order))
   end
+
+  defp serialize_quote(%{quote_amount: amount} = order) when not is_nil(amount) do
+    %{
+      amount_usdc_micro: amount,
+      cents: Order.quote_cents(amount),
+      scope: order.quote_scope,
+      expires_at: order.quote_expires_at,
+      payment_reference: order.payment_reference
+    }
+  end
+
+  defp serialize_quote(_order), do: nil
+
+  defp serialize_materials(%{material_sha256: sha, material_size: size}) when is_binary(sha),
+    do: %{sha256: sha, size_bytes: size}
+
+  defp serialize_materials(_order), do: nil
+
+  defp trace_url(%{id: id, state: :delivered, include_trace: true}),
+    do: url(~p"/api/v1/techtree/account/orders/#{id}/trace")
+
+  defp trace_url(_order), do: nil
+
+  defp card_checkout_ready?(order) do
+    Order.skills_promo?(order) and order.state == :awaiting_payment and
+      not is_nil(order.invoice_sent_at) and is_nil(order.paid_at)
+  end
+
+  defp delivered_project_url(id) when is_binary(id), do: url(~p"/techtree/account/projects/#{id}")
+  defp delivered_project_url(_), do: nil
+
+  defp delivered_project_api_url(id) when is_binary(id),
+    do: url(~p"/api/v1/techtree/account/projects/#{id}")
+
+  defp delivered_project_api_url(_), do: nil
 
   defp customer_terms(order) do
     if Order.pilot?(order) do
@@ -255,6 +320,164 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
         runbook: Runbook.to_bridge_map(order.runbook)
       }
     end
+  end
+
+  defp serialize_adoption(%Order{lane: :skills} = order) do
+    %{
+      workflow: order.adoption_workflow,
+      setup: order.adoption_setup,
+      owner: order.adoption_owner,
+      target: order.adoption_target,
+      status: order.adoption_status,
+      return_trigger: order.return_trigger,
+      reported_at: order.adoption_reported_at
+    }
+  end
+
+  defp serialize_adoption(_order), do: nil
+
+  @max_intake_bytes 5_242_880
+  @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
+  @adoption_statuses %{"revised" => :revised, "test" => :test, "none" => :none}
+
+  @doc false
+  def submit_skills_promo(params, actor) when is_map(params) do
+    with {:ok, request_id} <- parse_request_uuid(params["request_id"]),
+         {:ok, bytes} <- decode_promo_archive(params["material_archive_base64"]),
+         {:ok, result} <-
+           Outage.read(fn ->
+             Factory.open_skills_promo(
+               %{request_id: request_id, material_archive: bytes},
+               actor: actor
+             )
+           end) do
+      case result do
+        {:ok, order} ->
+          {:ok, order}
+
+        {:error, reason} ->
+          {:error, :skills_promo_invalid,
+           validation_message(reason, "The Skill archive could not be accepted."),
+           "Send material_archive_base64 for a .tar.gz up to 5 MiB containing SKILL.md and a cases/ folder with at least three JSON cases."}
+      end
+    end
+  end
+
+  @doc false
+  def save_adoption_plan(id, params, actor) when is_map(params) do
+    attrs = %{
+      adoption_workflow: params["adoption_workflow"],
+      adoption_setup: params["adoption_setup"],
+      adoption_owner: params["adoption_owner"],
+      adoption_target: params["adoption_target"]
+    }
+
+    with {:ok, uuid} <- cast_uuid(id),
+         {:ok, %Order{} = order} <-
+           Outage.read(fn -> Factory.get_my_order(uuid, actor: actor) end)
+           |> unwrap_order(),
+         {:ok, result} <-
+           Outage.read(fn -> Factory.plan_adoption(order, attrs, actor: actor) end) do
+      case result do
+        {:ok, updated} ->
+          {:ok, updated}
+
+        {:error, reason} ->
+          {:error, :adoption_plan_invalid,
+           validation_message(reason, "The adoption plan could not be saved."),
+           "Pass non-empty adoption_workflow, adoption_setup, adoption_owner, and adoption_target on an open Skills order."}
+      end
+    end
+  end
+
+  @doc false
+  def save_adoption_report(id, params, actor) when is_map(params) do
+    with {:ok, uuid} <- cast_uuid(id),
+         {:ok, status} <- parse_adoption_status(params["adoption_status"]),
+         {:ok, %Order{} = order} <-
+           Outage.read(fn -> Factory.get_my_order(uuid, actor: actor) end)
+           |> unwrap_order(),
+         attrs = maybe_put(%{adoption_status: status}, :return_trigger, params["return_trigger"]),
+         {:ok, result} <-
+           Outage.read(fn -> Factory.report_adoption(order, attrs, actor: actor) end) do
+      case result do
+        {:ok, updated} ->
+          {:ok, updated}
+
+        {:error, reason} ->
+          {:error, :adoption_report_invalid,
+           validation_message(reason, "The adoption report could not be saved."),
+           "Report adoption_status (revised|test|none) and optional return_trigger on a delivered Skills order."}
+      end
+    end
+  end
+
+  defp unwrap_order({:ok, {:ok, %Order{} = order}}), do: {:ok, order}
+  defp unwrap_order(:database_down), do: :database_down
+  defp unwrap_order(_other), do: :not_found
+
+  defp parse_request_uuid(nil), do: {:ok, Ecto.UUID.generate()}
+  defp parse_request_uuid(""), do: {:ok, Ecto.UUID.generate()}
+
+  defp parse_request_uuid(raw) when is_binary(raw) do
+    case Ecto.UUID.cast(raw) do
+      {:ok, uuid} ->
+        {:ok, uuid}
+
+      :error ->
+        {:error, :invalid_request_id, "request_id must be a valid UUID.",
+         "Omit request_id or pass a standard 36-character UUID."}
+    end
+  end
+
+  defp parse_request_uuid(_other) do
+    {:error, :invalid_request_id, "request_id must be a valid UUID.",
+     "Omit request_id or pass a standard 36-character UUID."}
+  end
+
+  defp decode_promo_archive(encoded)
+       when is_binary(encoded) and byte_size(encoded) > 0 and
+              byte_size(encoded) <= @max_intake_base64 do
+    case Base.decode64(encoded) do
+      {:ok, bytes} when byte_size(bytes) <= @max_intake_bytes ->
+        {:ok, bytes}
+
+      {:ok, _oversized} ->
+        {:error, :materials_too_large, "The Skill archive exceeds 5 MiB.",
+         "Keep the .tar.gz archive at or below 5 MiB."}
+
+      :error ->
+        {:error, :invalid_base64, "material_archive_base64 must be valid base64.",
+         "Encode the .tar.gz archive with standard base64."}
+    end
+  end
+
+  defp decode_promo_archive(encoded)
+       when is_binary(encoded) and byte_size(encoded) > @max_intake_base64 do
+    {:error, :materials_too_large, "The Skill archive exceeds 5 MiB.",
+     "Keep the .tar.gz archive at or below 5 MiB."}
+  end
+
+  defp decode_promo_archive(_missing) do
+    {:error, :materials_missing, "material_archive_base64 is required.",
+     "Send base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and cases/."}
+  end
+
+  defp parse_adoption_status(raw) when is_binary(raw) do
+    case Map.fetch(@adoption_statuses, raw) do
+      {:ok, status} ->
+        {:ok, status}
+
+      :error ->
+        {:error, :invalid_adoption_status,
+         "adoption_status must be one of revised, test, or none.",
+         "Pass adoption_status: \"revised\" | \"test\" | \"none\"."}
+    end
+  end
+
+  defp parse_adoption_status(_other) do
+    {:error, :invalid_adoption_status, "adoption_status must be one of revised, test, or none.",
+     "Pass adoption_status: \"revised\" | \"test\" | \"none\"."}
   end
 
   @doc false

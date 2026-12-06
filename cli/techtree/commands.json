@@ -149,6 +149,108 @@
       ]
     },
     {
+      "command": "orders create-skills-promo",
+      "operation_id": "createTechtreeSkillsPromo",
+      "method": "POST",
+      "path": "/api/v1/techtree/account/orders/skills-promo",
+      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Card payment happens on the order page in the owner's browser.",
+      "authority": "paired_agent",
+      "effect": "write",
+      "webmcp": "techtree_orders_create_skills_promo",
+      "stdin_fields": [
+        {
+          "field": "material_archive_base64",
+          "type": "string",
+          "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and a cases/ folder with at least three JSON cases.",
+          "required": true
+        },
+        {
+          "field": "request_id",
+          "type": "string",
+          "description": "Optional client UUID for idempotent retries.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "command": "orders plan-adoption <id>",
+      "operation_id": "planTechtreeOrderAdoption",
+      "method": "POST",
+      "path": "/api/v1/techtree/account/orders/{id}/adoption-plan",
+      "description": "Save the workflow, setup, owner, and target result for an open Skills order.",
+      "authority": "paired_agent",
+      "effect": "write",
+      "webmcp": "techtree_orders_plan_adoption",
+      "arguments": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "in": "path",
+          "field": "id",
+          "description": "The order UUID from orders list."
+        }
+      ],
+      "stdin_fields": [
+        {
+          "field": "adoption_workflow",
+          "type": "string",
+          "description": "Recurring workflow that uses the Skill.",
+          "required": true
+        },
+        {
+          "field": "adoption_setup",
+          "type": "string",
+          "description": "Agent harness and model that run the Skill.",
+          "required": true
+        },
+        {
+          "field": "adoption_owner",
+          "type": "string",
+          "description": "Person or team responsible for installing the result.",
+          "required": true
+        },
+        {
+          "field": "adoption_target",
+          "type": "string",
+          "description": "Measurable result needed before adopting the Skill.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "orders report-adoption <id>",
+      "operation_id": "reportTechtreeOrderAdoption",
+      "method": "POST",
+      "path": "/api/v1/techtree/account/orders/{id}/adoption-report",
+      "description": "Record adoption status and optional next-job trigger on a delivered Skills order.",
+      "authority": "paired_agent",
+      "effect": "write",
+      "webmcp": "techtree_orders_report_adoption",
+      "arguments": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "in": "path",
+          "field": "id",
+          "description": "The order UUID from orders list."
+        }
+      ],
+      "stdin_fields": [
+        {
+          "field": "adoption_status",
+          "type": "string",
+          "description": "Adoption outcome: revised, test, or none.",
+          "required": true
+        },
+        {
+          "field": "return_trigger",
+          "type": "string",
+          "description": "Optional event that would prompt another run, such as a model upgrade or new failure.",
+          "required": false
+        }
+      ]
+    },
+    {
       "command": "orders authorize-payment <id>",
       "operation_id": "authorizeTechtreePilotPayment",
       "method": "POST",
