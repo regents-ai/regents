@@ -1,17 +1,5 @@
 defmodule Regents.Autolaunch.LabLaunchChainClient do
-  @moduledoc """
-  The one Base boundary a direct-wallet launch has.
-
-  `snapshot/1` answers the whole reviewed question at one canonical safe block:
-  the admitted factory's identity and pause state, the reciprocal
-  factory/strategy binding, the strategy's bound fee hook, and the strategy's
-  founder-frozen launch terms. There is no partial answer: a review is derived
-  from one snapshot or from none.
-
-  `verify/2` is read-only: whether the transaction `hash` carried out a saved
-  review's launch step (`Regents.Autolaunch.LaunchOperation`), is still pending,
-  reverted, or created a launch other than the one reviewed.
-  """
+  @moduledoc false
 
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, LaunchAbi}
@@ -61,12 +49,10 @@ defmodule Regents.Autolaunch.LabLaunchChainClient do
          do: settled(outcome, signer, facts, config)
   end
 
-  # Every term is one of the strategy's constants, read with no argument.
   defp terms(config, block, opts) do
-    LaunchAbi.terms()
-    |> Enum.reduce_while({:ok, %{}}, fn key, {:ok, terms} ->
+    Enum.reduce_while(LaunchAbi.terms(), {:ok, %{}}, fn key, {:ok, acc} ->
       case LabRpc.uint(config, :strategy, LaunchAbi.term_signature(key), [], block, opts) do
-        {:ok, value} -> {:cont, {:ok, Map.put(terms, key, value)}}
+        {:ok, value} -> {:cont, {:ok, Map.put(acc, key, value)}}
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
@@ -75,15 +61,13 @@ defmodule Regents.Autolaunch.LabLaunchChainClient do
   defp settled(:pending, _signer, _facts, _config), do: {:ok, %{outcome: :pending}}
   defp settled(:reverted, _signer, _facts, _config), do: {:ok, %{outcome: :reverted}}
 
-  defp settled({:success, logs}, signer, facts, config),
-    do: verify_launch(logs, signer, facts, config)
+  defp settled({:success, logs}, signer, facts, config) do
+    opts = LabRpc.opts(config)
 
-  defp verify_launch(logs, signer, facts, config) do
     with {:ok, block} <- LabRpc.block_from_logs(logs),
          {:ok, event} <- LaunchAbi.launch_created(logs, Lab.address!(config, :factory)),
          true <- Address.equal?(event.launcher, signer),
          true <- Address.equal?(event.treasury, facts["treasury"]),
-         opts = LabRpc.opts(config),
          {:ok, record_words} <-
            LabRpc.words(config, :factory, "launches(uint256)", [event.launch_id], 5, block, opts),
          {:ok, launch_id} <-
@@ -118,25 +102,17 @@ defmodule Regents.Autolaunch.LabLaunchChainClient do
     end
   end
 
-  defp record_matches?([launcher, subject, auction, escrow, treasury], event) do
-    with {:ok, launcher} <- Abi.word_address(launcher),
-         {:ok, subject} <- Abi.word_address(subject),
-         {:ok, auction} <- Abi.word_address(auction),
-         {:ok, escrow} <- Abi.word_address(escrow),
-         {:ok, treasury} <- Abi.word_address(treasury) do
-      Enum.all?(
-        [
-          {launcher, event.launcher},
-          {subject, event.subject},
-          {auction, event.auction},
-          {escrow, event.escrow},
-          {treasury, event.treasury}
-        ],
-        fn {left, right} -> Address.equal?(left, right) end
-      )
-    else
-      _ -> false
-    end
+  defp record_matches?([_, _, _, _, _] = words, event) do
+    expected = [event.launcher, event.subject, event.auction, event.escrow, event.treasury]
+
+    words
+    |> Enum.zip(expected)
+    |> Enum.all?(fn {word, target} ->
+      case Abi.word_address(word) do
+        {:ok, addr} -> Address.equal?(addr, target)
+        :error -> false
+      end
+    end)
   end
 
   defp record_matches?(_words, _event), do: false

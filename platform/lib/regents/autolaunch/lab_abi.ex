@@ -121,6 +121,45 @@ defmodule Regents.Autolaunch.LabAbi do
 
   def distribution_words, do: length(@distribution_fields)
 
+  def common_required(:full_auction), do: @required["auction"]
+
+  def common_required(:stocks_auction) do
+    Enum.reject(@required["auction"], fn
+      {:f, {sig, _, _}} ->
+        sig in [
+          "exitBid(uint256)",
+          "exitPartiallyFilledBid(uint256,uint64,uint64)",
+          "claimTokens(uint256)",
+          "checkpoints(uint64)"
+        ]
+
+      {:e, {sig, _}} ->
+        sig in [
+          "BidExited(uint256,address,uint256,uint256)",
+          "TokensClaimed(uint256,address,uint256)"
+        ]
+    end)
+  end
+
+  def common_required(:stocks_locker),
+    do:
+      @required["lp_locker"] ++
+        [e: {"PositionLocked(uint256,bytes32,address)", [true, true, true]}]
+
+  def common_required(:stocks_splitter) do
+    @required["splitter"]
+    |> Enum.reject(&match?({:f, {"usdc()", _, _}}, &1))
+    |> Kernel.++(
+      f: {"memestock()", "view", ["address"]},
+      f: {"stock()", "view", ["address"]},
+      f: {"dollar()", "view", ["address"]},
+      f: {"claim(address)", "nonpayable", []}
+    )
+  end
+
+  def common_required(:erc20), do: @required["token"]
+  def common_required(:permit2), do: @required["permit2"]
+
   def distribution(words) when length(words) == length(@distribution_fields),
     do: @distribution_fields |> Enum.zip(words) |> Map.new()
 

@@ -1,14 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.LaunchOperations do
-  @moduledoc """
-  What every wallet action shares: the signed-in wallet a review binds to
-  (`signed_in_wallet/3`, used by Revstake launches, bids, settlements, swaps
-  and every Stocks and Robinhood action), and for Stocks and Robinhood the
-  refusal each one answers with and the one private write of
-  `Regents.Autolaunch.Stocks.LaunchOperation`.
-
-  Every durable write runs inside `SessionAuthority.transact_lease/3` against the
-  account that callback locked, exactly as the Agent launch boundary does.
-  """
+  @moduledoc false
 
   alias RegentChain.Address
   alias Regents.Account.Accounts.SessionAuthority
@@ -17,39 +8,38 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
 
   @actor %System{}
   @domain Regents.Autolaunch
-  @transient [:chain_unavailable, :invalid_chain_response, :transaction_missing]
+  @transient [
+    :chain_unavailable,
+    :invalid_chain_response,
+    :invalid_block_header,
+    :transaction_missing
+  ]
 
   @type lease :: %{lineage: String.t(), account_id: integer()}
 
-  @doc """
-  The signed-in person, their account and the wallet their action binds to:
-  `address` has to be one of the wallets the account the session lease names
-  links, read inside the lease now, never a guess. A refusal names `resource`,
-  the record the action reviews.
-  """
   @spec signed_in_wallet(term(), keyword(), module()) ::
           {:ok,
            %{actor: Human.t(), account: Ash.Resource.record(), signer: String.t(), lease: lease()}}
           | {:error, term()}
   def signed_in_wallet(address, opts, resource \\ LaunchOperation) do
     with {:ok, actor} <- human(opts),
-         {:ok, signer} <- address(address),
+         {:ok, signer} <- normalize(address),
          {:ok, lease} <- lease(opts),
          {:ok, account} <- leased(lease),
          :ok <- same_account(actor, account),
          :ok <- linked(account, signer) do
       {:ok, %{actor: actor, account: account, signer: signer, lease: lease}}
     else
-      {:refused, reason} -> refusal(resource, reason)
+      {:refused, reason} -> unavailable(reason, resource)
       unread -> unread
     end
   end
 
   @spec transact(lease(), (Ash.Resource.record() -> {:ok, term()} | {:error, term()})) ::
           {:ok, term()} | {:error, term()}
-  def transact(%{lineage: lineage, account_id: account_id}, callback) do
+  def transact(%{lineage: lineage, account_id: account_id}, callback, resource \\ LaunchOperation) do
     case SessionAuthority.transact_lease(lineage, account_id, callback) do
-      {:error, :stale_authority} -> unavailable(:session_unavailable)
+      {:error, :stale_authority} -> unavailable(:session_unavailable, resource)
       result -> result
     end
   end
@@ -67,23 +57,56 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
   end
 
   @spec signer_matches(Ash.Resource.record(), String.t()) :: :ok | {:error, term()}
-  def signer_matches(account, signer) do
+  def signer_matches(account, signer, resource \\ LaunchOperation) do
     case linked(account, signer) do
       :ok -> :ok
-      {:refused, reason} -> unavailable(reason)
+      {:refused, reason} -> unavailable(reason, resource)
     end
   end
 
-  @doc "A chain read's answer, with every passing fault refused as `:chain_unavailable`."
-  @spec chain({:ok, term()} | {:error, term()}) :: {:ok, term()} | {:error, term()}
-  def chain({:ok, value}), do: {:ok, value}
-  def chain({:error, reason}) when reason in @transient, do: unavailable(:chain_unavailable)
-  def chain({:error, reason}), do: unavailable(reason)
+  @spec reviewed(Ash.Resource.record()) :: map()
+  def reviewed(%{action_id: action_id, review: review}) do
+    %{"chain" => chain, "signer" => signer, "step" => step, "facts" => facts} = review
 
-  @spec unavailable(atom()) :: {:error, Ash.Error.Invalid.Unavailable.t()}
-  def unavailable(reason), do: refusal(LaunchOperation, reason)
+    %{
+      action_id: action_id,
+      signer: signer,
+      chain: %{chain_id: chain["chain_id"], name: chain["name"], rpc_url: chain["rpc_url"]},
+      steps: [
+        %{
+          kind: step["kind"],
+          step: step["step"],
+          to: step["to"],
+          data: step["data"],
+          value: step["value"]
+        }
+      ],
+      facts: facts
+    }
+  end
 
-  defp refusal(resource, reason),
+  @spec address(term(), atom(), module()) :: {:ok, String.t()} | {:error, term()}
+  def address(value, reason \\ :invalid_address, resource \\ LaunchOperation) do
+    case Address.normalize(value) do
+      {:ok, addr} -> {:ok, addr}
+      :error -> unavailable(reason, resource)
+    end
+  end
+
+  @spec chain({:ok, term()} | {:error, term()}, module()) :: {:ok, term()} | {:error, term()}
+  def chain(result, resource \\ LaunchOperation)
+  def chain({:ok, value}, _resource), do: {:ok, value}
+
+  def chain({:error, reason}, resource) when reason in @transient,
+    do: unavailable(:chain_unavailable, resource)
+
+  def chain({:error, reason}, resource), do: unavailable(reason, resource)
+
+  def refusable({:error, reason}, resource), do: unavailable(reason, resource)
+  def refusable(result, _resource), do: result
+
+  @spec unavailable(atom(), module()) :: {:error, Ash.Error.Invalid.Unavailable.t()}
+  def unavailable(reason, resource \\ LaunchOperation),
     do: {:error, Ash.Error.Invalid.Unavailable.exception(resource: resource, reason: reason)}
 
   defp human(opts) do
@@ -93,7 +116,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  defp address(value) do
+  defp normalize(value) do
     case Address.normalize(value) do
       {:ok, address} -> {:ok, address}
       :error -> {:refused, :invalid_address}
@@ -111,8 +134,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  # A lineage that has been revoked, rebound or whose provider evidence has
-  # lapsed resolves to no account.
   defp leased(%{lineage: lineage, account_id: account_id}) do
     case SessionAuthority.leased_account(lineage, account_id) do
       nil -> {:refused, :session_unavailable}
@@ -123,7 +144,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  # The lease and the acting human have to name one account.
   defp same_account(%Human{human_account_id: id}, %{id: id}), do: :ok
   defp same_account(_actor, _account), do: {:refused, :session_unavailable}
 

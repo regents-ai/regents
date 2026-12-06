@@ -1,23 +1,9 @@
 defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
-  @moduledoc """
-  The one chain boundary a USDG bid on a Robinhood memestock auction has: one
-  snapshot before review.
-
-  A bid is funded in USDG, committed in STOCK (the auction's currency), and any
-  unspent auction currency comes back as STOCK; the purchased token a winning
-  bid claims is the NEW token. `snapshot/1` answers at one pinned block: the
-  bid adapter's bindings, the auction's STOCK and its admission record, the
-  signer's USDG balance and allowance to the adapter, the admitted route's
-  estimate of the STOCK the USDG buys, the auction's price limits, the
-  requested maximum aligned to the auction's tick grid, a tick the auction
-  holds below it (`Regents.Autolaunch.Chain.CcaLists.tick_hint/4`), and the block it
-  pinned with the clock the auction keeps time by there (`clock`,
-  `Regents.Autolaunch.Robinhood.BlockClock`).
-  """
+  @moduledoc false
 
   alias RegentChain.Address
   alias Regents.Autolaunch.BidPrice
-  alias Regents.Autolaunch.Chain.{Abi, CcaLists, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -25,10 +11,10 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
   @spec snapshot(map()) :: {:ok, map()} | {:error, atom()}
   def snapshot(%{auction: auction, signer: signer, usdg_amount: usdg_amount, max_price_q96: max}) do
     with {:ok, config} <- Lab.current(),
-         opts <- Lab.rpc_opts(config),
-         adapter <- Lab.address!(config, :bid_adapter),
-         launchpad <- Lab.address!(config, :stocks_launchpad),
-         usdg <- Lab.address!(config, :usdg),
+         opts = Lab.rpc_opts(config),
+         adapter = Lab.address!(config, :bid_adapter),
+         launchpad = Lab.address!(config, :stocks_launchpad),
+         usdg = Lab.address!(config, :usdg),
          {:ok, block} <- Rpc.latest_block(opts),
          {:ok, clock} <- BlockClock.read(block, opts),
          :ok <- LabRpc.ensure_contract(adapter, block, opts),
@@ -36,15 +22,42 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
          :ok <- adapter_bound(config, adapter, launchpad, usdg, block, opts),
          {:ok, stock} <- auction_stock(config, auction, block, opts),
          {:ok, words} <-
-           launchpad_words(config, "stockAdmission(address)", [stock], 3, block, opts),
-         {:ok, admission} <- admission(words),
-         {:ok, route} <- routed(admission),
-         {:ok, usdg_balance} <- usdg_uint(config, "balanceOf(address)", [signer], block, opts),
-         {:ok, usdg_allowance} <- allowance(config, signer, block, opts),
-         {:ok, stock_quote} <- stock_quote(config, route, usdg, stock, usdg_amount, block, opts),
+           lp_call(config, :words, "stockAdmission(address)", [stock], 3, block, opts),
+         {:ok, admission} <- StockVenue.stock_admission(words, true),
+         {:ok, route} <-
+           if(admission.route,
+             do: {:ok, admission.route},
+             else: {:error, :stock_route_unavailable}
+           ),
+         {:ok, usdg_balance} <-
+           erc20_uint(config, usdg, "balanceOf(address)", [signer], block, opts),
+         {:ok, usdg_allowance} <-
+           erc20_uint(config, usdg, "allowance(address,address)", [signer, adapter], block, opts),
+         {:ok, stock_quote} <-
+           Rpc.call_uint(
+             route,
+             LabAbi.encode(
+               Lab.abi!(config, :stock_route),
+               "quoteExactIn(address,address,uint256)",
+               [usdg, stock, usdg_amount]
+             ),
+             block,
+             opts
+           ),
          {:ok, facts} <- auction_facts(config, auction, clock, block, opts),
-         {:ok, aligned} <- aligned_price(max, facts),
-         {:ok, prev_tick} <- predecessor(config, auction, aligned, block, opts) do
+         {:ok, aligned} <- if(max, do: BidPrice.align(max, facts), else: {:ok, nil}),
+         {:ok, prev_tick} <-
+           if(aligned,
+             do:
+               StockVenue.tick_predecessor(
+                 Lab.abi!(config, :auction),
+                 auction,
+                 aligned,
+                 block,
+                 opts
+               ),
+             else: {:ok, 0}
+           ) do
       {:ok,
        %{
          adapter: adapter,
@@ -70,16 +83,14 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
     end
   end
 
-  # The adapter is bound at construction to one launchpad and that launchpad's
-  # USDG; a lab whose adapter names other contracts is not the reviewed lab.
   defp adapter_bound(config, adapter, launchpad, usdg, block, opts) do
     abi = Lab.abi!(config, :bid_adapter)
 
-    with {:ok, bound_launchpad} <-
+    with {:ok, bound_lp} <-
            Rpc.call_address(adapter, LabAbi.encode(abi, "launchpad()", []), block, opts),
          {:ok, bound_usdg} <-
            Rpc.call_address(adapter, LabAbi.encode(abi, "usdg()", []), block, opts),
-         true <- Address.equal?(bound_launchpad, launchpad) and Address.equal?(bound_usdg, usdg) do
+         true <- Address.equal?(bound_lp, launchpad) and Address.equal?(bound_usdg, usdg) do
       :ok
     else
       false -> {:error, :lab_config_changed}
@@ -87,15 +98,14 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
     end
   end
 
-  # The STOCK an auction sells for: the launchpad's record for that auction and
-  # the auction's own currency must name the same token.
   defp auction_stock(config, auction, block, opts) do
     with {:ok, launch_id} <-
-           launchpad_uint(config, "launchIdOfAuction(address)", [auction], block, opts),
+           lp_call(config, :uint, "launchIdOfAuction(address)", [auction], nil, block, opts),
          true <- launch_id > 0 || {:error, :unknown_auction},
          {:ok, record} <-
-           launchpad_words(
+           lp_call(
              config,
+             :words,
              "launches(uint256)",
              [launch_id],
              RobinhoodLabAbi.launch_record_words(),
@@ -103,7 +113,13 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
              opts
            ),
          {:ok, stock} <- record |> Enum.at(2) |> Abi.word_address(),
-         {:ok, currency} <- auction_address(config, auction, "currency()", [], block, opts),
+         {:ok, currency} <-
+           Rpc.call_address(
+             auction,
+             LabAbi.encode(Lab.abi!(config, :auction), "currency()", []),
+             block,
+             opts
+           ),
          true <- Address.equal?(stock, currency) do
       {:ok, stock}
     else
@@ -113,54 +129,20 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
     end
   end
 
-  # `stockAdmission(stock)`: admitted, decimals, route. A stock that was never
-  # admitted answers false, 0 and the zero route; a revoked stock answers false
-  # with the decimals and route it was admitted with, and its existing auctions
-  # keep bidding through that route. An admitted stock always has a route.
-  defp admission([admitted, decimals, route])
-       when admitted in [0, 1] and decimals in 0..255 do
-    case {admitted, Abi.word_address(route), route} do
-      {1, {:ok, route}, _word} -> {:ok, %{admitted: true, decimals: decimals, route: route}}
-      {0, {:ok, route}, _word} -> {:ok, %{admitted: false, decimals: decimals, route: route}}
-      {0, :error, 0} -> {:ok, %{admitted: false, decimals: decimals, route: nil}}
-      _other -> :error
-    end
-  end
-
-  defp admission(_words), do: :error
-
-  defp routed(%{route: nil}), do: {:error, :stock_route_unavailable}
-  defp routed(%{route: route}), do: {:ok, route}
-
-  defp stock_quote(config, route, usdg, stock, usdg_amount, block, opts) do
-    Rpc.call_uint(
-      route,
-      LabAbi.encode(
-        Lab.abi!(config, :stock_route),
-        "quoteExactIn(address,address,uint256)",
-        [usdg, stock, usdg_amount]
-      ),
-      block,
-      opts
-    )
-  end
-
-  # The schedule and price limits are plain reads at any block. `checkpoint()`
-  # reverts before the start block, so its clearing price is simulated (an
-  # eth_call pinned to the snapshot block, never a transaction) only once the
-  # auction is active; before that the stored `clearingPrice()` is the only
-  # clearing price there is, and the snapshot says which one it reports.
   defp auction_facts(config, auction, clock, block, opts) do
-    with {:ok, spacing} <- auction_uint(config, auction, "tickSpacing()", [], block, opts),
-         {:ok, floor} <- auction_uint(config, auction, "floorPrice()", [], block, opts),
-         {:ok, cap} <- auction_uint(config, auction, "MAX_BID_PRICE()", [], block, opts),
-         {:ok, stored} <- auction_uint(config, auction, "clearingPrice()", [], block, opts),
-         {:ok, start_block} <- auction_uint(config, auction, "startBlock()", [], block, opts),
-         {:ok, end_block} <- auction_uint(config, auction, "endBlock()", [], block, opts),
-         {:ok, claim_block} <- auction_uint(config, auction, "claimBlock()", [], block, opts),
-         {:ok, graduated} <- auction_bool(config, auction, "isGraduated()", [], block, opts),
-         {:ok, simulated} <-
-           simulated_clearing(config, auction, start_block, clock, block, opts) do
+    abi = Lab.abi!(config, :auction)
+    uint = &Rpc.call_uint(auction, LabAbi.encode(abi, &1, []), block, opts)
+
+    with {:ok, spacing} <- uint.("tickSpacing()"),
+         {:ok, floor} <- uint.("floorPrice()"),
+         {:ok, cap} <- uint.("MAX_BID_PRICE()"),
+         {:ok, stored} <- uint.("clearingPrice()"),
+         {:ok, start_block} <- uint.("startBlock()"),
+         {:ok, end_block} <- uint.("endBlock()"),
+         {:ok, claim_block} <- uint.("claimBlock()"),
+         {:ok, graduated} <-
+           Rpc.call_bool(auction, LabAbi.encode(abi, "isGraduated()", []), block, opts),
+         {:ok, simulated} <- simulated_clearing(abi, auction, start_block, clock, block, opts) do
       {:ok,
        %{
          tick_spacing_q96: spacing,
@@ -179,86 +161,35 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
     end
   end
 
-  defp simulated_clearing(_config, _auction, start_block, clock, _block, _opts)
+  defp simulated_clearing(_abi, _auction, start_block, clock, _block, _opts)
        when clock < start_block,
        do: {:ok, nil}
 
-  defp simulated_clearing(config, auction, _start_block, _clock, block, opts) do
-    with {:ok, [clearing, _raised, _mps_per_price, _mps, _prev, _next]} <-
-           auction_words(config, auction, "checkpoint()", [], block, opts, 6),
+  defp simulated_clearing(abi, auction, _start_block, _clock, block, opts) do
+    with {:ok, [clearing | _]} <-
+           Rpc.call_words(auction, LabAbi.encode(abi, "checkpoint()", []), block, 6, opts),
          do: {:ok, clearing}
   end
 
-  # A review without a maximum price has nothing to align and no predecessor.
-  defp aligned_price(nil, _facts), do: {:ok, nil}
-  defp aligned_price(max, facts), do: BidPrice.align(max, facts)
+  defp lp_call(config, :uint, sig, args, _count, block, opts),
+    do:
+      Rpc.call_uint(
+        Lab.address!(config, :stocks_launchpad),
+        LabAbi.encode(Lab.abi!(config, :stocks_launchpad), sig, args),
+        block,
+        opts
+      )
 
-  # A tick the auction holds below the aligned price (`CcaLists.tick_hint/4`).
-  defp predecessor(_config, _auction, nil, _block, _opts), do: {:ok, 0}
+  defp lp_call(config, :words, sig, args, count, block, opts),
+    do:
+      Rpc.call_words(
+        Lab.address!(config, :stocks_launchpad),
+        LabAbi.encode(Lab.abi!(config, :stocks_launchpad), sig, args),
+        block,
+        count,
+        opts
+      )
 
-  defp predecessor(config, auction, max_price, block, opts) do
-    read_next = fn price ->
-      with {:ok, [next, _demand]} <-
-             auction_words(config, auction, "ticks(uint256)", [price], block, opts, 2),
-           do: {:ok, next}
-    end
-
-    with {:ok, floor} <- auction_uint(config, auction, "floorPrice()", [], block, opts),
-         {:ok, next_active} <-
-           Rpc.call_uint(auction, LabAbi.selector("nextActiveTickPrice()"), block, opts),
-         do: CcaLists.tick_hint(read_next, floor, next_active, max_price)
-  end
-
-  defp auction_uint(config, auction, signature, arguments, block, opts),
-    do: Rpc.call_uint(auction, auction_data(config, signature, arguments), block, opts)
-
-  defp auction_bool(config, auction, signature, arguments, block, opts),
-    do: Rpc.call_bool(auction, auction_data(config, signature, arguments), block, opts)
-
-  defp auction_address(config, auction, signature, arguments, block, opts),
-    do: Rpc.call_address(auction, auction_data(config, signature, arguments), block, opts)
-
-  defp auction_words(config, auction, signature, arguments, block, opts, count),
-    do: Rpc.call_words(auction, auction_data(config, signature, arguments), block, count, opts)
-
-  defp auction_data(config, signature, arguments),
-    do: LabAbi.encode(Lab.abi!(config, :auction), signature, arguments)
-
-  defp launchpad_uint(config, signature, arguments, block, opts) do
-    Rpc.call_uint(
-      Lab.address!(config, :stocks_launchpad),
-      LabAbi.encode(Lab.abi!(config, :stocks_launchpad), signature, arguments),
-      block,
-      opts
-    )
-  end
-
-  defp launchpad_words(config, signature, arguments, count, block, opts) do
-    Rpc.call_words(
-      Lab.address!(config, :stocks_launchpad),
-      LabAbi.encode(Lab.abi!(config, :stocks_launchpad), signature, arguments),
-      block,
-      count,
-      opts
-    )
-  end
-
-  defp usdg_uint(config, signature, arguments, block, opts) do
-    Rpc.call_uint(
-      Lab.address!(config, :usdg),
-      LabAbi.encode(Lab.abi!(config, :erc20), signature, arguments),
-      block,
-      opts
-    )
-  end
-
-  defp allowance(config, signer, block, opts) do
-    usdg_uint(
-      config,
-      "allowance(address,address)",
-      [signer, Lab.address!(config, :bid_adapter)],
-      block,
-      opts
-    )
-  end
+  defp erc20_uint(config, token, sig, args, block, opts),
+    do: Rpc.call_uint(token, LabAbi.encode(Lab.abi!(config, :erc20), sig, args), block, opts)
 end

@@ -1,38 +1,22 @@
 defmodule Regents.Autolaunch.LabBidSettlementChainClient do
-  @moduledoc """
-  The one fork boundary a Base bid settlement has: one snapshot before review.
-
-  `snapshot/1` pins one block on the Base fork, reads the auction's schedule,
-  currency and the bid's own record once the auction has issued its id, and
-  asks the auction what settling would do through
-  `Regents.Autolaunch.Chain.CcaSettlement`, which simulates the auction's
-  own `checkpoint()`, `isGraduated()`, `clearingPrice()`, then the exit and
-  the claim from the bid's owner, deriving `exitPartiallyFilledBid` hints when
-  the bid needs them.
-
-  What a sent step did is read from its receipt by
-  `Regents.Autolaunch.BidSettlementActions.result/3`.
-  """
-
-  alias Regents.Autolaunch.Chain.{CcaSettlement, Rpc}
+  @moduledoc false
 
   alias RegentChain.Address
+  alias Regents.Autolaunch.Chain.{CcaSettlement, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}
 
-  @binding_keys [:regent]
-
-  @doc """
-  Everything the review states about one bid position, read and simulated at
-  one block. An id the auction has not issued is refused as `:bid_not_found`
-  before its record is asked for (`CcaSettlement.bid/3`).
-  """
   @spec snapshot(map()) :: {:ok, map()} | {:error, atom()}
   def snapshot(%{auction: auction, bid_id: bid_id, signer: signer})
       when is_integer(bid_id) and bid_id >= 0 do
     with {:ok, auction} <- Address.normalize(auction),
-         {:ok, config, block, opts} <- LabRpc.current(@binding_keys),
+         {:ok, config, block, opts} <- LabRpc.current([:regent]),
          :ok <- LabRpc.ensure_contract(auction, block, opts),
-         venue <- venue(config, block, opts),
+         venue <- %{
+           abi: Lab.abi!(config, :auction),
+           rpc_url: Application.fetch_env!(:regents, :base_read_rpc_url),
+           block: block,
+           opts: opts
+         },
          {:ok, end_block} <- call_uint(venue, auction, "endBlock()"),
          {:ok, claim_block} <- call_uint(venue, auction, "claimBlock()"),
          {:ok, currency} <-
@@ -56,15 +40,6 @@ defmodule Regents.Autolaunch.LabBidSettlementChainClient do
     end
   end
 
-  defp venue(config, block, opts) do
-    %{
-      abi: Lab.abi!(config, :auction),
-      rpc_url: Application.fetch_env!(:regents, :base_read_rpc_url),
-      block: block,
-      opts: opts
-    }
-  end
-
-  defp call_uint(venue, address, signature),
-    do: Rpc.call_uint(address, LabAbi.encode(venue.abi, signature, []), venue.block, venue.opts)
+  defp call_uint(venue, address, sig),
+    do: Rpc.call_uint(address, LabAbi.encode(venue.abi, sig, []), venue.block, venue.opts)
 end
