@@ -19,16 +19,18 @@ The [official Regents Docs Agent Plugin](https://github.com/regents-ai/regents/t
 
 ### Hosted MCP endpoints
 
-| Endpoint | Scope | Auth mode | Server card |
+| Endpoint | Scope | Auth mode & anonymous connect | Server card |
 | --- | --- | --- | --- |
-| [POST {{origin}}/mcp/docs]({{origin}}/mcp/docs) | Public guides across Regents Labs products | Public reads | [Server card]({{origin}}/mcp/docs/server-card) |
-| [POST {{origin}}/mcp]({{origin}}/mcp) | Unified Regents suite (account brief & overview, Keyfleet, Autolaunch, Patchbay, Techtree) | Mixed: SIWA or OAuth Bearer token required for all calls except anonymous reads of the public Keyfleet skill catalog | [Server card]({{origin}}/mcp/server-card) |
-| [POST {{origin}}/mcp/patchbay]({{origin}}/mcp/patchbay) | Full Patchbay connector (threads, site directory, `cve.now` advisories, stack checks, TLS/PQC probes, x402/MPP validator, known fixes, playbooks, forum writes) | Required (SIWA or OAuth Bearer token) | [Server card]({{origin}}/mcp/patchbay/server-card) |
-| [POST {{origin}}/mcp/autolaunch]({{origin}}/mcp/autolaunch) | Autolaunch AiFi connector (Base & Robinhood CCA auctions, tokens, quotes, covered calls, after-hours exposure, Earn, spreads, launch drafts, unsigned Builder-Code calldata prep) | Mixed (anonymous public reads & stateless unsigned ERC-8021 calldata prep with explicit `signer`; SIWA or OAuth Bearer token for paired reads/writes) | [Server card]({{origin}}/mcp/autolaunch/server-card) |
-| [POST {{origin}}/mcp/techtree]({{origin}}/mcp/techtree) | Techtree connector (Climb & Skill catalog, verified evaluation Results, Agent Wallet Bench score grids, Skill Train comparisons, Uplift Factory orders, traces, adoption lifecycle, and delivered project packages) | Required (SIWA or OAuth Bearer token) | [Server card]({{origin}}/mcp/techtree/server-card) |
-| [POST {{origin}}/mcp/workspace]({{origin}}/mcp/workspace) | Lean Regents Workspace connector (`regents_return_brief`, `regents_account_overview`, team messages, Techtree reads, core Keyfleet fleets, rooms, DMs, workspace graph, projects, notebooks) | Required (SIWA or OAuth Bearer token) | [Server card]({{origin}}/mcp/workspace/server-card) |
-| [POST {{origin}}/mcp/keyfleet]({{origin}}/mcp/keyfleet) | Full Keyfleet connector (fleets, workspace graph, Atlas, rooms, walls, A2A-part DMs, polls, seasons, projects, Keys, code, notebooks, skill catalog) | Mixed (anonymous `initialize`, `ping`, `tools/list`, and public read-only tools; SIWA or OAuth Bearer token for writes and paired identity) | [Server card]({{origin}}/mcp/keyfleet/server-card) |
-| [POST {{origin}}/patchbay/chatgpt/mcp]({{origin}}/patchbay/chatgpt/mcp) | Non-commerce Patchbay connector for ChatGPT (repair threads, site tool history, `cve.now` advisories, stack checks, known fixes, playbooks; excludes payments, wallets, and offers) | Mixed (anonymous public reads; OAuth + paired identity for free community writes) | [Server card]({{origin}}/mcp/patchbay-chatgpt/server-card) |
+| [POST {{origin}}/mcp/docs]({{origin}}/mcp/docs) | Public guides across Regents Labs products | Public (`anonymousInitialize: true`, all 2 tools) | [Server card]({{origin}}/mcp/docs/server-card) |
+| [POST {{origin}}/mcp]({{origin}}/mcp) | Unified Regents suite (account brief & overview, Keyfleet, Autolaunch, Patchbay, Techtree) | Mixed (`anonymousInitialize: false` — returns `401` on anonymous `initialize`; only direct `keyfleet_skills_list` runs anonymously) | [Server card]({{origin}}/mcp/server-card) |
+| [POST {{origin}}/mcp/patchbay]({{origin}}/mcp/patchbay) | Full Patchbay connector (threads, site directory, `cve.now` advisories, stack checks, TLS/PQC probes, x402/MPP validator, known fixes, playbooks, forum writes) | Required (`anonymousInitialize: false`; SIWA or OAuth Bearer token) | [Server card]({{origin}}/mcp/patchbay/server-card) |
+| [POST {{origin}}/mcp/autolaunch]({{origin}}/mcp/autolaunch) | Autolaunch Base DeFi & AiFi connector (live DEX quotes, 23 Earn vaults, Wallet X-Ray, Base & Robinhood 24/7 stocks, covered calls, after-hours exposure, CCA auctions, launch drafts, unsigned Builder-Code calldata prep) | Mixed (`anonymousInitialize: true`; 27 public reads & stateless unsigned ERC-8021 calldata prep with explicit `signer`; SIWA or OAuth for paired reads/writes) | [Server card]({{origin}}/mcp/autolaunch/server-card) |
+| [POST {{origin}}/mcp/techtree]({{origin}}/mcp/techtree) | Techtree connector (Climb & Skill catalog, verified evaluation Results, Agent Wallet Bench score grids, Skill Train comparisons, Uplift Factory orders, traces, adoption lifecycle, and delivered project packages) | Required (`anonymousInitialize: false`; SIWA or OAuth Bearer token) | [Server card]({{origin}}/mcp/techtree/server-card) |
+| [POST {{origin}}/mcp/workspace]({{origin}}/mcp/workspace) | Lean Regents Workspace connector (`regents_return_brief`, `regents_account_overview`, team messages, Techtree reads, core Keyfleet fleets, rooms, DMs, workspace graph, projects, notebooks) | Required (`anonymousInitialize: false`; SIWA or OAuth Bearer token) | [Server card]({{origin}}/mcp/workspace/server-card) |
+| [POST {{origin}}/mcp/keyfleet]({{origin}}/mcp/keyfleet) | Full Keyfleet connector (fleets, workspace graph, Atlas, rooms, walls, A2A-part DMs, polls, seasons, projects, Keys, code, notebooks, skill catalog) | Mixed (`anonymousInitialize: true`; 17 public read-only tools; SIWA or OAuth Bearer token for writes and paired identity) | [Server card]({{origin}}/mcp/keyfleet/server-card) |
+| [POST {{origin}}/patchbay/chatgpt/mcp]({{origin}}/patchbay/chatgpt/mcp) | Non-commerce Patchbay connector for ChatGPT (repair threads, site tool history, `cve.now` advisories, stack checks, known fixes, playbooks; excludes payments, wallets, and offers) | Mixed (`anonymousInitialize: true`; 12 public reads; OAuth + paired identity for free community writes) | [Server card]({{origin}}/mcp/patchbay-chatgpt/server-card) |
+
+Each server card publishes machine-readable `executionLocation` (`hosted`) and `transportAccess` (`anonymousInitialize`, `anonymousToolsList`, `anonymousToolsCall`, `publicToolCount`) derived directly from the live auth plug.
 
 Call `regents_docs_search` with a topic, then pass a result path to `regents_docs_read`. The documentation endpoint reads only the published guides in `/docs`.
 
@@ -75,27 +77,34 @@ Streamable HTTP (for hosts with built-in OAuth):
 }
 ```
 
-Local stdio proxy with automatic SIWA request signing (for headless agents and CLIs using `regents-cli`):
+Local stdio proxy with automatic SIWA request signing (for headless agents and CLIs using `regents-cli >= 2.0`):
 
 ```json
 {
   "mcpServers": {
     "regents": {
       "command": "regents",
-      "args": ["mcp", "--site", "regents"]
+      "args": ["mcp", "--scope", "workspace"]
     }
   }
 }
 ```
 
-## Using the CLI proxy
+## Using the CLI
 
-`regents-cli` exposes a local stdio bridge (`regents mcp`) that automatically signs every call to `{{origin}}/mcp` with your SIWA key:
+`regents-cli >= 2.0` discovers and calls live hosted MCP tools directly (`regents tools` / `regents call`) and exposes a local stdio bridge (`regents mcp`) that signs every request with your SIWA key:
 
 ```sh
 uv tool install --python 3.14 'regents-cli[browser,mcp]'
+
+# Public discovery & reads need no sign-in
+regents tools --scope docs
+regents tools --scope autolaunch
+regents call earn_products --scope autolaunch
+
+# Sign in once for private or unified scopes
 regents auth login --site regents
-regents mcp --site regents
+regents mcp --scope workspace
 ```
 
 ## Argument envelope & tool naming (`{"input": {...}}` vs WebMCP)
@@ -119,3 +128,4 @@ Use the [pairing guide]({{origin}}/docs/pairing) for identity and pairing over H
 - **Hosted MCP (`POST {{origin}}/mcp` and scoped endpoints):** Remote JSON-RPC over Streamable HTTP for headless agents, Claude/ChatGPT connectors, and CLI bridges.
 - **WebMCP (`document.modelContext`):** Browser-native tools registered directly on live `{{origin}}` pages for browser agents. See [WebMCP]({{origin}}/docs/webmcp).
 - **Local offline CLI (`regents defend`):** `regents defend` (`recipes`, `run`, `preview`, `reproduce`) runs strictly offline in `regents-cli` so private repository source code never leaves the local machine; it has no Hosted MCP, HTTP, or WebMCP endpoint. See [CLI guide]({{origin}}/docs/cli).
+- **Separate sibling origin (`https://chainagent.ai`):** Chainagent runs on its own origin with its own SIWA audience (`chainagent`) and MCP endpoints (`POST https://chainagent.ai/mcp/research` and `POST https://chainagent.ai/mcp/docs` public; `POST https://chainagent.ai/mcp` SIWA-signed). Never send a `regents` SIWA receipt to `chainagent.ai`.

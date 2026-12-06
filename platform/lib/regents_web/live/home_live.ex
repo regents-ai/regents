@@ -384,7 +384,7 @@ defmodule RegentsWeb.HomeLive do
       %{
         name: "autolaunch",
         line:
-          "Launch a memecoin paired with a tokenized stock on Base or Robinhood Chain, sell calls on your stock, or raise early backing for an agent that earns.",
+          "Base DeFi & AiFi: live Base DEX quotes, 23 multi-protocol Earn vaults, Wallet X-Ray, 24/7 tokenized stocks on Base and Robinhood Chain, covered calls, and fair clearing auctions.",
         site: "https://regents.sh/autolaunch",
         github: "https://github.com/regents-ai/autolaunch"
       },

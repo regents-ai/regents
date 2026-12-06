@@ -334,41 +334,25 @@ defmodule RegentsWeb.McpConnectors do
   @spec supported_protocol_versions() :: [String.t()]
   def supported_protocol_versions, do: @supported_protocol_versions
 
-  @doc """
-  Whether a tool name requires authentication on a `:mixed` auth connector
-  (so unauthenticated `tools/call` triggers an OAuth `401` challenge).
-
-  Default-deny: only the explicit anonymous read allowlist may run without auth.
-  """
-  @spec auth_required_tool?(connector_id(), String.t()) :: boolean()
-  def auth_required_tool?(:patchbay_chatgpt, tool_name) when is_binary(tool_name) do
-    tool_name not in @patchbay_chatgpt_public_read_names
-  end
-
-  def auth_required_tool?(:docs, tool_name), do: tool_name not in @docs_tool_names
-
-  def auth_required_tool?(:unified, tool_name), do: tool_name != "keyfleet_skills_list"
-
-  def auth_required_tool?(:keyfleet, tool_name),
-    do: tool_name not in ~w(
-        keyfleet_skills_list
-        keyfleet_fleets_list
-        keyfleet_fleets_show
-        keyfleet_workspace_pulse
-        keyfleet_proposals_list
-        keyfleet_fleet_publications
-        keyfleet_treasury_show
-        keyfleet_fleet_seasons
-        keyfleet_fleet_season
-        keyfleet_fleet_seasons_leaderboard
-        keyfleet_fleet_trading_takes
-        keyfleet_about
-        keyfleet_docs
-        keyfleet_influencer_fleets_list
-        keyfleet_influencer_fleet_show
-        keyfleet_influencer_quote
-        keyfleet_influencer_prepare_tx
-      )
+  @keyfleet_public_tools ~w(
+    keyfleet_skills_list
+    keyfleet_fleets_list
+    keyfleet_fleets_show
+    keyfleet_workspace_pulse
+    keyfleet_proposals_list
+    keyfleet_fleet_publications
+    keyfleet_treasury_show
+    keyfleet_fleet_seasons
+    keyfleet_fleet_season
+    keyfleet_fleet_seasons_leaderboard
+    keyfleet_fleet_trading_takes
+    keyfleet_about
+    keyfleet_docs
+    keyfleet_influencer_fleets_list
+    keyfleet_influencer_fleet_show
+    keyfleet_influencer_quote
+    keyfleet_influencer_prepare_tx
+  )
 
   @autolaunch_public_tools ~w(
     earn_products
@@ -400,8 +384,95 @@ defmodule RegentsWeb.McpConnectors do
     autolaunch_bid_quote
   )
 
-  def auth_required_tool?(:autolaunch, tool_name) when is_binary(tool_name),
-    do: tool_name not in @autolaunch_public_tools
+  @anonymous_initialize_connectors [:docs, :keyfleet, :patchbay_chatgpt, :autolaunch]
+
+  @doc "Whether an unauthenticated client may run MCP initialize/ping/tools/list on this connector."
+  @spec anonymous_initialize?(connector_id()) :: boolean()
+  def anonymous_initialize?(id), do: id in @anonymous_initialize_connectors
+
+  @doc "Tool names that may run without authentication on this connector."
+  @spec public_tool_names(connector_id()) :: [String.t()]
+  def public_tool_names(:docs), do: @docs_tool_names
+  def public_tool_names(:patchbay_chatgpt), do: @patchbay_chatgpt_public_read_names
+  def public_tool_names(:keyfleet), do: @keyfleet_public_tools
+  def public_tool_names(:autolaunch), do: @autolaunch_public_tools
+  def public_tool_names(:unified), do: ["keyfleet_skills_list"]
+  def public_tool_names(_connector), do: []
+
+  @doc """
+  Machine-readable transport access summary separating anonymous handshake/discovery
+  from tool-level authorization, derived from the same allowlist as `McpAgent`.
+  """
+  @spec transport_access(connector_id()) :: map()
+  def transport_access(id) do
+    public_tools = public_tool_names(id)
+    anon_init = anonymous_initialize?(id)
+
+    anon_call =
+      cond do
+        id == :docs -> "all"
+        anon_init and public_tools != [] -> "public_subset"
+        public_tools != [] -> "single_public_tool"
+        true -> "none"
+      end
+
+    %{
+      "anonymousInitialize" => anon_init,
+      "anonymousToolsList" => anon_init,
+      "anonymousToolsCall" => anon_call,
+      "publicToolCount" => length(public_tools)
+    }
+  end
+
+  @doc "Related Regents family capabilities that live outside hosted regents.sh MCP."
+  @spec related_products() :: [map()]
+  def related_products do
+    [
+      %{
+        "name" => "Chainagent",
+        "executionLocation" => "hosted_external_origin",
+        "origin" => "https://chainagent.ai",
+        "siwaAudience" => "chainagent",
+        "credentialBoundary" =>
+          "Separate origin and SIWA audience; never send a regents receipt to chainagent.ai.",
+        "remotes" => [
+          %{
+            "name" => "chainagent-research",
+            "url" => "https://chainagent.ai/mcp/research",
+            "anonymousInitialize" => true
+          },
+          %{
+            "name" => "chainagent-docs",
+            "url" => "https://chainagent.ai/mcp/docs",
+            "anonymousInitialize" => true
+          },
+          %{
+            "name" => "chainagent",
+            "url" => "https://chainagent.ai/mcp",
+            "anonymousInitialize" => false
+          }
+        ]
+      },
+      %{
+        "name" => "Regents Defend",
+        "executionLocation" => "local_cli",
+        "command" => "regents defend",
+        "summary" =>
+          "Local offline deterministic security repair and clean-room reproduction via regents-cli; zero HTTP, Hosted MCP, or WebMCP upload endpoints."
+      }
+    ]
+  end
+
+  @doc """
+  Whether a tool name requires authentication on a `:mixed` auth connector
+  (so unauthenticated `tools/call` triggers an OAuth `401` challenge).
+
+  Default-deny: only the explicit anonymous read allowlist may run without auth.
+  """
+  @spec auth_required_tool?(connector_id(), String.t()) :: boolean()
+  def auth_required_tool?(connector, tool_name) when is_binary(tool_name) do
+    tool_name not in public_tool_names(connector)
+  end
 
   def auth_required_tool?(_connector, _tool_name), do: true
 
@@ -591,6 +662,8 @@ defmodule RegentsWeb.McpConnectors do
         "source" => "github",
         "url" => "https://github.com/regents-ai/regents"
       },
+      "executionLocation" => "hosted",
+      "transportAccess" => transport_access(id),
       "authentication" => %{
         "mode" => Atom.to_string(spec.auth_mode),
         "oauthProtectedResource" => PublicDocuments.url(spec.resource_metadata_path),
@@ -632,6 +705,10 @@ defmodule RegentsWeb.McpConnectors do
         "type" => "streamable-http",
         "name" => spec.mcp_name,
         "url" => PublicDocuments.url(spec.path),
+        "authMode" => Atom.to_string(spec.auth_mode),
+        "anonymousInitialize" => anonymous_initialize?(id),
+        "publicToolCount" => length(public_tool_names(id)),
+        "executionLocation" => "hosted",
         "supportedProtocolVersions" => @supported_protocol_versions
       }
     end)

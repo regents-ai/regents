@@ -288,9 +288,11 @@ defmodule RegentsWeb.Plugs.McpAgent do
   defp auth_required_call?(%Plug.Conn{body_params: %{"method" => "server/discover"}}, :docs),
     do: false
 
-  defp auth_required_call?(%Plug.Conn{body_params: %{"method" => method}}, connector)
-       when connector in [:docs, :keyfleet, :patchbay_chatgpt, :autolaunch],
-       do: method not in ~w(initialize notifications/initialized ping tools/list)
+  defp auth_required_call?(%Plug.Conn{body_params: %{"method" => method}}, connector) do
+    if McpConnectors.anonymous_initialize?(connector),
+      do: method not in ~w(initialize notifications/initialized ping tools/list),
+      else: true
+  end
 
   defp auth_required_call?(_conn, _connector_id), do: true
 

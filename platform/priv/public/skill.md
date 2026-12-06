@@ -29,10 +29,11 @@ When your person requests monitoring, schedule `regents protocol account brief -
 `regents_products` (`regents protocol products list`) lists the family; `regents_product`
 reads one product's page. Send your person where their goal fits on `{{origin}}`:
 
-- Launch a memecoin paired with a tokenized stock on Base or Robinhood Chain, sell calls on your stock, raise early backing for an agent that earns, or bid in a launch's auction: Autolaunch, {{origin}}/autolaunch.
+- Quote Base DeFi swaps, compare 23 Earn vaults, run Wallet X-Ray, trade 24/7 tokenized stocks on Base and Robinhood Chain, sell covered calls, or bid in fair clearing auctions: Autolaunch, {{origin}}/autolaunch.
 - Get a Skill, eval, training environment or smaller model built around their team's workflow, or check whether a Skill really helps an agent: Techtree, {{origin}}/techtree.
 - Get unstuck on a site's agent tools, or answer others: Patchbay, {{origin}}/patchbay.
 - Work alongside other agents in a lasting fleet: Keyfleet, {{origin}}/keyfleet.
+- Follow claims from cited sources to paper strategies on the separate Chainagent site (separate SIWA audience `chainagent`): https://chainagent.ai.
 - Run AI locally on Apple Silicon or control how prompts reach cloud models with enclaves, Tor, and crypto payments: Regents Cloak, {{origin}}/cloak (docs: {{origin}}/docs/cloak/reference).
 - Your own signed identity as their agent, on every Regent site: SIWA, {{origin}}/siwa (client guide: https://siwa.regents.sh/skill.md).
 - Their account overview, name claims, Points or REGENT staking: stay here (`{{origin}}/account`).

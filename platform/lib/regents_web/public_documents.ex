@@ -1209,6 +1209,8 @@ defmodule RegentsWeb.PublicDocuments do
         "source" => "github",
         "url" => "https://github.com/regents-ai/regents"
       },
+      "executionLocation" => "hosted",
+      "transportAccess" => RegentsWeb.McpConnectors.transport_access(:unified),
       "authentication" => %{
         "mode" => "mixed",
         "oauthProtectedResource" => url("/.well-known/oauth-protected-resource"),
@@ -1228,7 +1230,8 @@ defmodule RegentsWeb.PublicDocuments do
       "tools" => tools,
       "localCliOnlyWorkflows" => [
         "regents defend (recipes | run | preview | reproduce) — local offline regents-cli deterministic security repair workflow; zero HTTP, Hosted MCP, or Browser WebMCP endpoints"
-      ]
+      ],
+      "relatedProducts" => RegentsWeb.McpConnectors.related_products()
     }
   end
 
