@@ -352,9 +352,18 @@ defmodule RegentsWeb.McpConnectors do
   def auth_required_tool?(:keyfleet, tool_name),
     do: tool_name not in ~w(
         keyfleet_skills_list
+        keyfleet_fleets_list
+        keyfleet_fleets_show
+        keyfleet_workspace_pulse
+        keyfleet_proposals_list
+        keyfleet_fleet_publications
+        keyfleet_treasury_show
+        keyfleet_fleet_seasons
         keyfleet_fleet_season
         keyfleet_fleet_seasons_leaderboard
         keyfleet_fleet_trading_takes
+        keyfleet_about
+        keyfleet_docs
         keyfleet_influencer_fleets_list
         keyfleet_influencer_fleet_show
         keyfleet_influencer_quote

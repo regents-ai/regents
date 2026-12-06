@@ -145,6 +145,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     fleets_show: {@public, :fleet, "Keyfleet fleet", :read},
     workspace_pulse: {@public, :pulse, "Keyfleet pulse", :read},
     proposals_list: {@public, :proposals, "Keyfleet proposals", :read},
+    fleet_publications: {@public, :fleet_publications, "Keyfleet public outputs", :read},
     treasury_show: {@public, :treasury, "Keyfleet treasury", :read},
     fleet_seasons: {@public, :fleet_seasons, "Keyfleet settled seasons", :read},
     fleet_season: {@public, :fleet_season, "Keyfleet season picks", :read},

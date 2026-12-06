@@ -57,6 +57,7 @@ defmodule RegentsWeb.Keyfleet do
       PublicDocuments,
       PublicPagesController,
       PublicProposalsController,
+      PublicPublicationsController,
       PublicSeasonsController,
       RouteCatalog,
       ShareCardController,

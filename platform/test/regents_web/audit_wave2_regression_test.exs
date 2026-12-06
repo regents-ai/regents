@@ -296,4 +296,72 @@ defmodule RegentsWeb.AuditWave2RegressionTest do
       refute influencer_html =~ "id=\"fleet-tab-governance\""
     end
   end
+
+  describe "Public, read-only Keyfleet publications index (HTTP, Hosted MCP, WebMCP)" do
+    test "refuses private/unknown fleets and invalid params while exposing anonymous MCP tool" do
+      alias RegentsWeb.Keyfleet.{AgentTools, PublicPublications}
+      alias RegentsWeb.McpConnectors
+
+      # Anonymous hosted MCP admits keyfleet_fleet_publications and exposes it on AgentTools
+      refute McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_fleet_publications")
+      tool_names = AshAi.Info.tools(AgentTools) |> Enum.map(& &1.name)
+      assert :keyfleet_fleet_publications in tool_names
+
+      # Private/personal/unknown fleets return 404 fleet_unknown over HTTP & Answer
+      for fleet_id <- ["pf_private_123", "unknown_fleet"] do
+        resp = get(build_conn(), "/api/v1/keyfleet/fleets/#{fleet_id}/publications")
+        assert resp.status == 404
+        assert Jason.decode!(resp.resp_body)["error"]["code"] == "fleet_unknown"
+      end
+
+      # Unknown query parameters fail loudly
+      bad_query =
+        get(build_conn(), "/api/v1/keyfleet/fleets/fleet_tech_classic/publications?bogus=1")
+
+      assert bad_query.status == 400
+      assert Jason.decode!(bad_query.resp_body)["error"]["code"] == "invalid_request"
+
+      # Artifact classification returns saved notebook runs & external links, NEVER private editors or unpublished commits
+      fleet_id = "fleet_tech_classic"
+
+      saved_run =
+        Regents.Keyfleet.Notebooks.url(
+          fleet_id,
+          "/results/nb-1234567890abcdef/ver_01ARZ3NDEKTSV4RRFFQ69G5FAV/1733500000000"
+        )
+
+      live_editor =
+        "https://fleet-tech-classic.notebooks.keyfleet.ai/projects/proj-rzdw0y5vw2xyxxsv/notebooks/nb-dhchehrcqapdctx8"
+
+      legacy_short_commit =
+        "https://keyfleet.ai/classic/1/code/fleet_tech_classic-virtual-cell/commits/dc2b0df"
+
+      artifacts =
+        PublicPublications.classify_item_artifacts(fleet_id, "virtual-cell", %{
+          "result_ref" => saved_run,
+          "notebook_ref" => live_editor,
+          "commit_ref" => legacy_short_commit,
+          "source_uri" => "https://github.com/regents-ai/regents"
+        })
+
+      by_field = Map.new(artifacts, &{&1.field, &1})
+      assert by_field["result_ref"] == %{field: "result_ref", kind: "saved_notebook_run", visibility: "public", url: saved_run}
+      assert by_field["notebook_ref"] == %{field: "notebook_ref", kind: "live_notebook_editor", visibility: "members_only", url: nil}
+      assert by_field["commit_ref"] == %{field: "commit_ref", kind: "unpublished_commit", visibility: "members_only", url: nil}
+      assert by_field["source_uri"] == %{field: "source_uri", kind: "external_link", visibility: "public", url: "https://github.com/regents-ai/regents"}
+
+      # Room post body sanitizer strips private notebook editor and legacy commit URLs while preserving saved runs & external links
+      sanitized =
+        PublicPublications.sanitize_post_body("""
+        [Methods log](#{live_editor}) and bare #{live_editor} and #{legacy_short_commit}
+        plus saved run #{saved_run} and https://github.com/regents-ai/regents
+        """)
+
+      refute sanitized =~ live_editor
+      refute sanitized =~ legacy_short_commit
+      assert sanitized =~ "Methods log (live notebook editor — Key holders only)"
+      assert sanitized =~ saved_run
+      assert sanitized =~ "https://github.com/regents-ai/regents"
+    end
+  end
 end

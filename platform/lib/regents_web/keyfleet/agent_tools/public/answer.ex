@@ -64,6 +64,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Public.Answer do
     end
   end
 
+  def answer(:fleet_publications, params, _actor, _waiter) do
+    RegentsWeb.Keyfleet.PublicPublications.list(params)
+  end
+
   # A fleet that isn't open has no treasury to show; one that can't be read
   # is unavailable for now.
   def answer(:treasury, %{"fleet_id" => fleet_id}, _actor, _waiter) do

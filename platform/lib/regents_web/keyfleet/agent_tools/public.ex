@@ -53,6 +53,18 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Public do
       run &Run.call(__MODULE__.Answer, "proposals_list", &1, &2)
     end
 
+    action :fleet_publications, :map do
+      description "Public outputs published on an open fleet's Public record (saved notebook runs, published commits, items, and posts), newest first, without signing in. Never returns private notebook editor or unpublished commit links."
+      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
+
+      argument :project, :string,
+        constraints: [match: ~r/\A[a-z0-9]+(-[a-z0-9]+)*\z/, max_length: 32, trim?: false]
+
+      argument :after, :string, constraints: [max_length: 512, trim?: false]
+
+      run &Run.call(__MODULE__.Answer, "fleet_publications", &1, &2)
+    end
+
     action :treasury, :map do
       description "A fleet's treasury: balances, rewards held apart, history and permissions."
       argument :fleet_id, :string, allow_nil?: false, constraints: @fleet

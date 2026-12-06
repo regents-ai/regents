@@ -254,6 +254,29 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       path: manifestPathBuilder("/api/v1/keyfleet/fleets/{fleet_id}/proposals"),
     },
     {
+      name: "keyfleet_fleet_publications",
+      manifestName: "fleet_publications",
+      title: "List Keyfleet public outputs",
+      description:
+        "Read an open fleet's public outputs from its Public record (saved notebook runs, published commits, items, and posts) without signing in. Never returns private editor links.",
+      properties: {
+        fleet_id: {type: "string", description: "Open fleet id (e.g. fleet_tech_classic)"},
+        project: {
+          type: "string",
+          description: "Optional project slug to filter public outputs.",
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$",
+        },
+        after: {
+          type: "string",
+          description:
+            "Pass next_cursor from your last page unchanged for older public outputs; omit for newest.",
+        },
+      },
+      required: ["fleet_id"],
+      annotations: {untrustedContentHint: true},
+      path: manifestPathBuilder("/api/v1/keyfleet/fleets/{fleet_id}/publications"),
+    },
+    {
       name: "keyfleet_fleet_treasury",
       manifestName: "treasury_show",
       title: "Read Keyfleet treasury",
@@ -900,6 +923,7 @@ const KEYFLEET_CORE_PUBLIC = new Set([
   "skills_list",
   "keyfleet_workspace_pulse",
   "keyfleet_fleet_proposals",
+  "keyfleet_fleet_publications",
   "keyfleet_fleet_treasury",
   "keyfleet_fleet_seasons",
   "keyfleet_fleet_season",

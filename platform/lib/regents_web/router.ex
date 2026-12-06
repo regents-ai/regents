@@ -1314,6 +1314,7 @@ defmodule RegentsWeb.Router do
     get "/fleets", DirectoryController, :index_json
     get "/fleets/:fleet_id", DirectoryController, :show_json
     get "/fleets/:fleet_id/workspace/pulse", WorkspacePulseController, :show
+    get "/fleets/:fleet_id/publications", PublicPublicationsController, :index
     get "/fleets/:fleet_id/treasury", TreasuryController, :show
     get "/fleets/:fleet_id/proposals", PublicProposalsController, :index
     get "/fleets/:fleet_id/seasons", PublicSeasonsController, :index

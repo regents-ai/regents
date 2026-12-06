@@ -161,6 +161,8 @@ defmodule RegentsWeb.Keyfleet.Refusal do
       {"The treasury figures cannot be read right now.", "Try again in a moment."},
     "proposals_unavailable" =>
       {"The proposal list cannot be read right now.", "Try again in a moment."},
+    "publications_unavailable" =>
+      {"The public outputs cannot be read right now.", "Try again in a moment."},
     "invalid_pulse_cursor" =>
       {"The pulse takes only an optional after cursor.",
        "Omit it for the latest changes, or pass next_after from the previous read unchanged."},
