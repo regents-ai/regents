@@ -195,8 +195,6 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   @doc false
@@ -223,8 +221,6 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   # A Robinhood Chain auction the site lists and shows, as its page reads it;
@@ -246,10 +242,9 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
   # hidden or not, as on the bid's page, and its number one the auction can
   # hold; any other bid is none of the person's here, known before anything is
   # read.
-  defp listed_bid(bid) do
-    [address, number] = String.split(bid, ":")
-
-    with true <- String.to_integer(number) <= @max_bid_number || {:error, :not_your_bid},
+  defp listed_bid(bid) when is_binary(bid) do
+    with [address, number] <- String.split(bid, ":", parts: 2),
+         {parsed, ""} when parsed >= 0 and parsed <= @max_bid_number <- Integer.parse(number),
          {:ok, %Regents.Autolaunch.Auction{} = auction} <-
            Regents.Autolaunch.get_held_robinhood_auction(address,
              actor: %Regents.Account.Actors.System{}
@@ -258,8 +253,11 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
     else
       {:ok, nil} -> {:error, :not_your_bid}
       {:error, error} -> {:error, error}
+      _malformed -> {:error, :not_your_bid}
     end
   end
+
+  defp listed_bid(_bid), do: {:error, :not_your_bid}
 
   # The review's request: the auction's own address and the figures as typed.
   # A slippage left out is the page's own starting one.

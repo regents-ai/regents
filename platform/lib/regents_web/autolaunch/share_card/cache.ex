@@ -15,18 +15,34 @@ defmodule RegentsWeb.Autolaunch.ShareCard.Cache do
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
+  @doc "Looks up a kept PNG for `key` at `version` directly from ETS."
+  @spec get(term(), String.t()) :: {:ok, binary()} | :miss
+  def get(key, version) do
+    case :ets.lookup(@table, key) do
+      [{^key, ^version, png}] -> {:ok, png}
+      _missing_or_older -> :miss
+    end
+  end
+
+  @doc "Stores a rendered PNG for `key` at `version` in ETS."
+  @spec put(term(), String.t(), binary()) :: :ok
+  def put(key, version, png) when is_binary(png) do
+    :ets.insert(@table, {key, version, png})
+    :ok
+  end
+
   @doc "The picture kept for `key` at `version`, or the one `draw` makes, kept when it succeeds."
   @spec fetch(term(), String.t(), (-> {:ok, binary()} | {:error, term()})) ::
           {:ok, binary()} | {:error, term()}
   def fetch(key, version, draw) do
-    case :ets.lookup(@table, key) do
-      [{^key, ^version, png}] -> {:ok, png}
-      _missing_or_older -> draw.() |> keep(key, version)
+    case get(key, version) do
+      {:ok, _png} = hit -> hit
+      :miss -> draw.() |> keep(key, version)
     end
   end
 
   defp keep({:ok, png} = drawn, key, version) do
-    :ets.insert(@table, {key, version, png})
+    put(key, version, png)
     drawn
   end
 

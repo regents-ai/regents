@@ -12,7 +12,10 @@ defmodule Regents.Autolaunch.ChainWatch do
   Each reader brings its jobs forward when a person's on-chain press lands
   (`Regents.Autolaunch.ChainRefresh`) through `soon/1`.
   """
-  use Oban.Worker, queue: :autolaunch_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :autolaunch_default,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Autolaunch.{AuctionActivity, AuctionMarket, TokenTrades}
   alias Regents.Autolaunch.CoveredCalls.Sales

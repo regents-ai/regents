@@ -192,8 +192,6 @@ defmodule Regents.Autolaunch.AgentLaunch do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   # The person's draft of either kind, with its picture, through the agent's
@@ -264,8 +262,8 @@ defmodule Regents.Autolaunch.AgentLaunch do
 
   # A refusal holds the code of the reason it names (`code/1`), which Ash would
   # otherwise turn into text (`RegentsWeb.Autolaunch.AgentLaunchAnswer`), as a write
-  # does with the reason its own change named. One nobody named, or a raise, is
-  # logged by kind alone (`Regents.Autolaunch.ReadFailure`).
+  # does with the reason its own change named. An unnamed error tuple is logged
+  # by kind alone (`Regents.Autolaunch.ReadFailure`); real exceptions propagate.
   defp refused({:ok, _answer} = answered), do: answered
   defp refused({:error, %Unavailable{reason: reason}}), do: refused({:error, reason})
 

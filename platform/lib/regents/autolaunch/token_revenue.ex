@@ -30,6 +30,10 @@ defmodule Regents.Autolaunch.TokenRevenue do
       prepare build(sort: [block_number: :desc, log_index: :desc], limit: 50)
     end
 
+    read :projection
+
+    destroy :purge
+
     create :record do
       accept [
         :token_id,
@@ -62,7 +66,7 @@ defmodule Regents.Autolaunch.TokenRevenue do
       authorize_if always()
     end
 
-    policy action(:record) do
+    policy action([:record, :projection, :purge]) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
   end

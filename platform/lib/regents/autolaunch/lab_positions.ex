@@ -176,7 +176,7 @@ defmodule Regents.Autolaunch.LabPositions do
       domain: @domain,
       actor: @actor
     )
-    |> Ash.create(domain: @domain, actor: @actor)
+    |> Ash.create()
   end
 
   defp exited_at(%{exited_at: nil}, %{exited: true}), do: DateTime.utc_now()

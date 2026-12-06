@@ -47,14 +47,14 @@ defmodule Regents.Autolaunch.ShareVideoRequest.Changes.DailyLimit do
   defp made_today do
     ShareVideoRequest
     |> Ash.Query.for_read(:made_today, %{}, actor: %System{})
-    |> Ash.count!(actor: %System{})
+    |> Ash.count!()
   end
 
   defp queued?(key) do
     ShareVideoRequest
     |> Ash.Query.for_read(:queued, %{}, actor: %System{})
     |> Ash.Query.filter(key == ^key)
-    |> Ash.exists?(actor: %System{})
+    |> Ash.exists?()
   end
 
   # Held until the request's transaction ends.

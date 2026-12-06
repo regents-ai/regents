@@ -21,7 +21,7 @@ defmodule RegentsWeb.Autolaunch.OnchainCalls do
   """
 
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [start_async: 3]
+  import Phoenix.LiveView, only: [send_update_after: 4, start_async: 3]
 
   alias Regents.Autolaunch.Chain.Calls
   alias RegentsWeb.Autolaunch.OnchainSteps
@@ -203,9 +203,26 @@ defmodule RegentsWeb.Autolaunch.OnchainCalls do
     end
   end
 
-  defp check(socket, %{id: calls_id, hash: hash, reads: reads, review: review, proof: proof}) do
+  @doc "Runs a scheduled receipt recheck for a pending batch."
+  def recheck(socket, calls_id) do
+    case Enum.find(socket.assigns.batches, &(&1.id == calls_id and &1.outcome == :pending)) do
+      nil -> socket
+      entry -> run_check(socket, entry)
+    end
+  end
+
+  defp check(socket, %{reads: 0} = entry), do: run_check(socket, entry)
+
+  defp check(%{assigns: %{myself: myself}} = socket, %{id: calls_id, reads: reads})
+       when reads > 0 and not is_nil(myself) do
+    send_update_after(self(), myself, %{recheck_onchain_calls: calls_id}, @recheck_ms)
+    socket
+  end
+
+  defp check(socket, entry), do: run_check(socket, entry)
+
+  defp run_check(socket, %{id: calls_id, hash: hash, review: review, proof: proof}) do
     start_async(socket, {:onchain_calls, calls_id}, fn ->
-      if reads > 0, do: Process.sleep(@recheck_ms)
       Calls.outcome(review, hash, proof)
     end)
   end

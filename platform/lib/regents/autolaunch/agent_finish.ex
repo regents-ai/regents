@@ -115,8 +115,6 @@ defmodule Regents.Autolaunch.AgentFinish do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   # An auction the site lists and shows, as its page reads it; an id naming any
@@ -142,10 +140,9 @@ defmodule Regents.Autolaunch.AgentFinish do
   # A refusal holds the code of the reason it names (`code/1`), which Ash would
   # otherwise turn into text (`RegentsWeb.Autolaunch.AgentFinishAnswer`). Every step
   # but the listing names its reason as an atom; the listing's failed read is
-  # Ash's own error. One nobody named, or a raise, which the function's rescue
-  # catches as the backstop it is, is logged by kind alone
-  # (`Regents.Autolaunch.ReadFailure`) and answered `finish_unavailable`, as a
-  # reason that maps there is (`code/1`).
+  # Ash's own error. An unnamed error tuple is logged by kind alone
+  # (`Regents.Autolaunch.ReadFailure`) and answered `finish_unavailable`; real
+  # exceptions propagate instead of masquerading as refusals.
   defp refused({:ok, _answer} = answered), do: answered
   defp refused({:error, %Refused{}} = refusal), do: refusal
 

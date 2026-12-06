@@ -34,6 +34,10 @@ defmodule Regents.Autolaunch.BidSettlement do
       prepare build(sort: [block_number: :asc, log_index: :asc])
     end
 
+    read :projection
+
+    destroy :purge
+
     create :record do
       accept [
         :auction_id,
@@ -70,7 +74,7 @@ defmodule Regents.Autolaunch.BidSettlement do
       authorize_if always()
     end
 
-    policy action(:record) do
+    policy action([:record, :projection, :purge]) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
   end

@@ -333,7 +333,7 @@ defmodule Regents.Autolaunch.TreasurySecurity do
           domain: Regents.Autolaunch,
           actor: %System{}
         )
-        |> Ash.create(domain: Regents.Autolaunch, actor: %System{})
+        |> Ash.create()
 
       report ->
         {:ok, report}

@@ -56,6 +56,9 @@ defmodule RegentsWeb.Redeem.RedeemLive do
        )}
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(assigns, socket) do
     {:ok,
      socket

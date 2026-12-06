@@ -71,6 +71,9 @@ defmodule RegentsWeb.Stake.StakeActions do
   # A different wallet's figures are not this one's: what was typed for the
   # last one is cleared.
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(assigns, socket) do
     socket =
       if Map.has_key?(assigns, :wallet) and assigns.wallet != socket.assigns.wallet,

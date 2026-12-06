@@ -73,6 +73,9 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   # A review's deadline and allowance window are fifteen minutes long, so it
   # is built again once it is ten minutes old (`OnchainSteps.refresh_later/1`).
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{refresh_review: review_id}, socket) do
     case socket.assigns.review do
       %{id: ^review_id} -> {:ok, rebuilt(socket, nil)}

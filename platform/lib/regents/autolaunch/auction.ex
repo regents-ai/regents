@@ -66,7 +66,7 @@ defmodule Regents.Autolaunch.Auction do
     end
 
     update :refresh_activity do
-      require_atomic? false
+      atomic_upgrade_with :market
       accept @activity_place ++ @activity_figures
 
       # Whether the pass saved a bid, a clearing price or a withdraw or claim
@@ -345,7 +345,7 @@ defmodule Regents.Autolaunch.Auction do
     end
 
     update :set_bid_terms do
-      require_atomic? false
+      atomic_upgrade_with :market
 
       accept [
         :auction_address,
@@ -360,7 +360,7 @@ defmodule Regents.Autolaunch.Auction do
     # never leaves graduated or failed (`Regents.Autolaunch.Auction.MarketState.join/2`),
     # whatever the reading says.
     update :refresh_lab_market do
-      require_atomic? false
+      atomic_upgrade_with :market
 
       accept [
         :state,
@@ -371,26 +371,7 @@ defmodule Regents.Autolaunch.Auction do
         :token_supply
       ]
 
-      change fn changeset, context ->
-        Ash.Changeset.before_action(changeset, fn changeset ->
-          case Regents.Autolaunch.get_lab_market_auction_for_update(
-                 changeset.data.id,
-                 actor: context.actor
-               ) do
-            {:ok, current} ->
-              observed = Ash.Changeset.get_attribute(changeset, :state)
-
-              %{changeset | data: current}
-              |> Ash.Changeset.force_change_attribute(
-                :state,
-                Regents.Autolaunch.Auction.MarketState.join(current.state, observed)
-              )
-
-            {:error, reason} ->
-              Ash.Changeset.add_error(changeset, reason)
-          end
-        end)
-      end
+      change Regents.Autolaunch.Auction.Changes.JoinMarketState
     end
 
     # Takes an auction off every public list and page, or puts it back; an

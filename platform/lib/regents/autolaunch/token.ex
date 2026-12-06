@@ -258,8 +258,10 @@ defmodule Regents.Autolaunch.Token do
              end)
     end
 
+    read :market
+
     update :set_price_snapshot do
-      require_atomic? false
+      atomic_upgrade_with :market
       accept [:price_quote, :price_source, :price_updated_at]
     end
 
@@ -271,7 +273,7 @@ defmodule Regents.Autolaunch.Token do
     end
 
     update :refresh_trades do
-      require_atomic? false
+      atomic_upgrade_with :market
       accept [:trades_next_block, :trades_last_hash]
     end
   end
@@ -295,6 +297,7 @@ defmodule Regents.Autolaunch.Token do
     end
 
     policy action([
+             :market,
              :project_lab,
              :projection_by_auction,
              :set_price_snapshot,

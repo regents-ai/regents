@@ -46,6 +46,9 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(assigns, socket) do
     seen = Map.fetch(socket.assigns, :observed)
     socket = socket |> assign(assigns) |> OnchainSteps.adopt() |> followed()

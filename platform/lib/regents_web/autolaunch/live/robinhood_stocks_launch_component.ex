@@ -49,6 +49,9 @@ defmodule RegentsWeb.Autolaunch.RobinhoodStocksLaunchComponent do
   # The review on the page, checked against the chain again once it is ten
   # minutes old (`RegentsWeb.Autolaunch.LaunchSteps.refreshed/4`).
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{refresh_review: review_id}, socket),
     do: {:ok, LaunchSteps.refreshed(socket, review_id, current(socket), &prepare(socket, &1))}
 

@@ -106,6 +106,9 @@ defmodule RegentsWeb.Autolaunch.RobinhoodStockBidComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{refresh_bids: true}, socket), do: {:ok, read_bids(socket)}
 
   # Linked identities changed in another tab (such as /account/connections); refresh X in place.

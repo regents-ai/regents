@@ -930,12 +930,8 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
   defp keep(socket), do: socket
 
-  defp sketch(draft, action, values) do
-    case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
-      {:ok, sketch} -> {:ok, sketch}
-      {:error, changeset} -> {:error, Ash.Error.to_error_class(changeset.errors)}
-    end
-  end
+  defp sketch(draft, action, values),
+    do: Regents.Autolaunch.sketch_stocks_launch_draft(draft, action, values)
 
   defp assign_sketch(socket, sketch) do
     socket

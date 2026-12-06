@@ -151,16 +151,17 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
          do: :ok
   end
 
-  defp receipt(_rpc, _hash, 0),
-    do: {:error, "The transaction was sent but no receipt arrived yet."}
-
-  defp receipt(rpc, hash, attempts) do
+  # Bounded lab-only Anvil fork polling; never runs on mainnet or inside a GenServer.
+  defp receipt(rpc, hash, attempts) when attempts > 0 do
     case rpc.("eth_getTransactionReceipt", [hash]) do
       {:ok, %{"status" => "0x1"}} ->
         :ok
 
       {:ok, %{"status" => "0x0"}} ->
         {:error, "The transaction #{hash} reverted on the lab."}
+
+      {:ok, nil} when attempts == 1 ->
+        {:error, "The transaction was sent but no receipt arrived yet."}
 
       {:ok, nil} ->
         Process.sleep(@receipt_wait_ms)

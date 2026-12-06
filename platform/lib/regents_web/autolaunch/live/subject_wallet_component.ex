@@ -88,6 +88,9 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(assigns, socket) do
     {:ok, socket |> assign(assigns) |> OnchainSteps.adopt() |> followed() |> read_state()}
   end

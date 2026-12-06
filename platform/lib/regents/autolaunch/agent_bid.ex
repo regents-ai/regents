@@ -188,8 +188,6 @@ defmodule Regents.Autolaunch.AgentBid do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   @doc false
@@ -211,8 +209,6 @@ defmodule Regents.Autolaunch.AgentBid do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   # The review's request: the figures as typed, and the currency paid as the

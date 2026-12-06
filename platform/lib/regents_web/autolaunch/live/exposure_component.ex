@@ -52,6 +52,9 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{refresh: ref}, %{assigns: %{refresh: ref}} = socket), do: {:ok, sync(socket)}
   def update(%{refresh: _older}, socket), do: {:ok, socket}
 

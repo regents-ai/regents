@@ -31,6 +31,9 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(assigns, socket) do
     pair_changed? = pair_changed?(socket.assigns, assigns)
     quote_inputs_changed? = pair_changed? or quote_inputs_changed?(socket.assigns, assigns)

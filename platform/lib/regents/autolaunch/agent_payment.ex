@@ -161,8 +161,6 @@ defmodule Regents.Autolaunch.AgentPayment do
        }}
     end
     |> refused()
-  rescue
-    failure -> refused({:error, failure})
   end
 
   defp offered_here(%{chain_id: 8453, kind: :agent}) do
@@ -197,10 +195,9 @@ defmodule Regents.Autolaunch.AgentPayment do
   # A refusal holds the code of the reason it names (`code/1`), which Ash would
   # otherwise turn into text (`RegentsWeb.Autolaunch.AgentPaymentAnswer`). The review
   # names its reasons inside Ash's own unavailable error; the listing's failed
-  # read is Ash's own error. One nobody named, or a raise, which the function's
-  # rescue catches (Ash raises a raise in an action's `run` again rather than
-  # returning it, so the route would crash), is logged by kind alone
-  # (`Regents.Autolaunch.ReadFailure`) and answered `payment_unavailable`.
+  # read is Ash's own error. An unnamed error tuple is logged by kind alone
+  # (`Regents.Autolaunch.ReadFailure`) and answered `payment_unavailable`; real
+  # exceptions propagate instead of masquerading as refusals.
   defp refused({:ok, _answer} = answered), do: answered
 
   defp refused({:error, %Ash.Error.Invalid.Unavailable{reason: reason}}),

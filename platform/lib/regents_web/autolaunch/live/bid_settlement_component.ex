@@ -98,6 +98,9 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{refresh_review: review_id}, socket) do
     case socket.assigns.review do
       %{id: ^review_id} = review ->

@@ -569,8 +569,8 @@ defmodule Regents.Autolaunch.AuctionActivity do
     do: Regents.Autolaunch.Stocks.MarketData.stock_price(chain, auction.quote_token_symbol)
 
   # This system projection locks its parent auction before replacing confirmed
-  # events and aggregating their exact amounts in SQL. Notifications come only
-  # from the parent Ash update after the enclosing transaction commits.
+  # events and aggregating their exact amounts through Ash. Notifications come
+  # only from the parent Ash update after the enclosing transaction commits.
   defp commit(
          auction,
          first,
@@ -584,22 +584,9 @@ defmodule Regents.Autolaunch.AuctionActivity do
     Repo.transaction(fn ->
       current = locked(auction)
 
-      Repo.delete_all(
-        from(b in BidActivity, where: b.auction_id == ^auction.id and b.block_number >= ^first),
-        prefix: "autolaunch_app"
-      )
-
-      Repo.delete_all(
-        from(p in AuctionPricePoint,
-          where: p.auction_id == ^auction.id and p.block_number >= ^first
-        ),
-        prefix: "autolaunch_app"
-      )
-
-      Repo.delete_all(
-        from(s in BidSettlement, where: s.auction_id == ^auction.id and s.block_number >= ^first),
-        prefix: "autolaunch_app"
-      )
+      purge_from(BidActivity, auction.id, first)
+      purge_from(AuctionPricePoint, auction.id, first)
+      purge_from(BidSettlement, auction.id, first)
 
       Ash.bulk_create!(bids, BidActivity, :record, actor: @actor, return_errors?: true)
       Ash.bulk_create!(points, AuctionPricePoint, :record, actor: @actor, return_errors?: true)
@@ -612,11 +599,10 @@ defmodule Regents.Autolaunch.AuctionActivity do
       record_positions(auction)
 
       total =
-        Repo.one(
-          from(b in BidActivity, where: b.auction_id == ^auction.id, select: sum(b.amount)),
-          prefix: "autolaunch_app"
-        ) ||
-          Decimal.new(0)
+        BidActivity
+        |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+        |> Ash.Query.filter(auction_id == ^auction.id)
+        |> Ash.sum!(:amount) || Decimal.new(0)
 
       Ash.update!(
         current,
@@ -665,12 +651,13 @@ defmodule Regents.Autolaunch.AuctionActivity do
           where: b.auction_id == ^auction.id and not is_nil(b.onchain_bid_id),
           select: b.onchain_bid_id
 
-      # One SQL anti-join between two system-owned tables, inside the same locked
-      # transaction as the commit; the writes still go through the Ash action.
+      # ReadModel escape hatch: one SQL anti-join between two system-owned
+      # tables inside the locked commit transaction, inheriting the resource's
+      # configured schema prefix; writes still go through the Ash action.
       from(a in BidActivity,
         where: a.auction_id == ^auction.id and a.bid_id not in subquery(saved)
       )
-      |> Repo.all(prefix: "autolaunch_app")
+      |> Repo.all(prefix: AshPostgres.DataLayer.Info.schema(BidActivity))
       |> Enum.map(fn activity ->
         %{
           bid_id:
@@ -697,17 +684,9 @@ defmodule Regents.Autolaunch.AuctionActivity do
     Repo.transaction(fn ->
       current = locked(auction)
 
-      Repo.delete_all(from(b in BidActivity, where: b.auction_id == ^auction.id),
-        prefix: "autolaunch_app"
-      )
-
-      Repo.delete_all(from(p in AuctionPricePoint, where: p.auction_id == ^auction.id),
-        prefix: "autolaunch_app"
-      )
-
-      Repo.delete_all(from(s in BidSettlement, where: s.auction_id == ^auction.id),
-        prefix: "autolaunch_app"
-      )
+      purge_all(BidActivity, auction.id)
+      purge_all(AuctionPricePoint, auction.id)
+      purge_all(BidSettlement, auction.id)
 
       Ash.update!(
         current,
@@ -725,6 +704,20 @@ defmodule Regents.Autolaunch.AuctionActivity do
       )
     end)
     |> notified({:ok, :behind})
+  end
+
+  defp purge_from(resource, auction_id, first) do
+    resource
+    |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+    |> Ash.Query.filter(auction_id == ^auction_id and block_number >= ^first)
+    |> Ash.bulk_destroy!(:purge, %{}, actor: @actor, strategy: :atomic, return_errors?: true)
+  end
+
+  defp purge_all(resource, auction_id) do
+    resource
+    |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+    |> Ash.Query.filter(auction_id == ^auction_id)
+    |> Ash.bulk_destroy!(:purge, %{}, actor: @actor, strategy: :atomic, return_errors?: true)
   end
 
   # The auction row, locked for the rest of the transaction. A pass whose

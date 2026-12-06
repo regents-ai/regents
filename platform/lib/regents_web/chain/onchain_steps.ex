@@ -265,6 +265,17 @@ defmodule RegentsWeb.Chain.OnchainSteps do
     do:
       "This transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
 
+  @doc "Runs a scheduled receipt recheck if `hash` is still pending."
+  def recheck(socket, hash) do
+    case Enum.find(
+           socket.assigns.presses.sent,
+           &(&1.hash == hash and &1.outcome == :pending and not is_nil(&1.step))
+         ) do
+      nil -> socket
+      press -> ReceiptCheck.run(socket, Client, press)
+    end
+  end
+
   defp check(socket, %{step: nil}), do: socket
 
   defp check(socket, press), do: ReceiptCheck.start(socket, Client, press)

@@ -216,15 +216,15 @@ defmodule Regents.Autolaunch.LabProjection do
     |> Ash.Query.for_read(:mine, %{}, domain: @domain, authorize?: false)
     |> Ash.Query.filter(bid_id == ^bid_id)
     |> Ash.Query.lock(:for_update)
-    |> Ash.read_one(domain: @domain, authorize?: false)
+    |> Ash.read_one()
     |> present(:bid_not_found)
   end
 
   defp read_launch(auction_id) do
     LaunchJob
-    |> Ash.Query.new(domain: @domain)
+    |> Ash.Query.for_read(:read, %{}, domain: @domain, actor: @actor)
     |> Ash.Query.filter(auction_id == ^auction_id)
-    |> Ash.read_one(domain: @domain, actor: @actor)
+    |> Ash.read_one()
     |> present(:launch_not_found)
   end
 
@@ -234,7 +234,7 @@ defmodule Regents.Autolaunch.LabProjection do
   defp create(resource, action, attributes) do
     resource
     |> Ash.Changeset.for_create(action, attributes, domain: @domain, actor: @actor)
-    |> Ash.create(domain: @domain, actor: @actor)
+    |> Ash.create()
   end
 
   # The same write, returning its notifications for the caller to send after
@@ -242,7 +242,7 @@ defmodule Regents.Autolaunch.LabProjection do
   defp create_quietly(resource, action, attributes) do
     resource
     |> Ash.Changeset.for_create(action, attributes, domain: @domain, actor: @actor)
-    |> Ash.create(domain: @domain, actor: @actor, return_notifications?: true)
+    |> Ash.create(return_notifications?: true)
   end
 
   # One Ash transaction, so pages hear of these writes only once they are

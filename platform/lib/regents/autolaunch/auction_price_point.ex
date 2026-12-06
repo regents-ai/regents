@@ -25,6 +25,10 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
       prepare build(sort: [block_number: :asc, log_index: :asc])
     end
 
+    read :projection
+
+    destroy :purge
+
     # The auction's last price event in a block before `block_number`.
     read :latest_before do
       get? true
@@ -48,7 +52,7 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
       authorize_if always()
     end
 
-    policy action([:latest_before, :record]) do
+    policy action([:latest_before, :record, :projection, :purge]) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
   end

@@ -214,6 +214,9 @@ defmodule RegentsWeb.Keyfleet.WalletPanel do
   @impl true
   # The group's own timer: only the latest one builds the steps again, and
   # its read is counted, whatever it follows.
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{rebuild: timer}, socket) do
     {:ok, if(timer == socket.assigns.rebuild, do: sync(socket, :counted), else: socket)}
   end

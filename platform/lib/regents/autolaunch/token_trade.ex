@@ -45,6 +45,10 @@ defmodule Regents.Autolaunch.TokenTrade do
       prepare build(sort: [block_number: :asc, log_index: :asc])
     end
 
+    read :projection
+
+    destroy :purge
+
     # One trade by the pool log it came from, for the site's own check of it
     # (`Regents.Autolaunch.Points.Trade`).
     read :by_pool_log do
@@ -116,7 +120,7 @@ defmodule Regents.Autolaunch.TokenTrade do
       authorize_if always()
     end
 
-    policy action([:record, :by_pool_log]) do
+    policy action([:record, :by_pool_log, :projection, :purge]) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
   end

@@ -78,6 +78,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(assigns, socket) do
     # A new tab starts empty, and a review open on the other one closes.
     changed? = socket.assigns[:kind] not in [nil, assigns.kind]

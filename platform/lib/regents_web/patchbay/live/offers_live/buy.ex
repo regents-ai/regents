@@ -37,6 +37,9 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{read: true}, socket), do: {:ok, read_figures(socket)}
 
   def update(assigns, socket) do

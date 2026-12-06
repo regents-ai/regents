@@ -737,7 +737,29 @@ defmodule Regents.Autolaunch do
     Regents.Autolaunch.Auction
     |> Ash.Query.for_read(:by_creator, %{}, opts)
     |> Ash.Query.unset([:limit, :sort])
-    |> Ash.count!(opts)
+    |> Ash.count!()
+  end
+
+  @doc "Applies and validates an in-memory Revstake draft sketch without persisting."
+  def sketch_launch_draft(%Regents.Autolaunch.LaunchDraft{} = draft, action, values)
+      when action in [:autosave_token_details, :autosave_treasury] do
+    case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
+      {:ok, sketch} -> {:ok, sketch}
+      {:error, changeset} -> {:error, Ash.Error.to_error_class(changeset.errors)}
+    end
+  end
+
+  @doc "Applies and validates an in-memory Memestock draft sketch without persisting."
+  def sketch_stocks_launch_draft(
+        %Regents.Autolaunch.Stocks.LaunchDraft{} = draft,
+        action,
+        values
+      )
+      when action in [:autosave_token_details, :autosave_terms, :choose_chain] do
+    case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
+      {:ok, sketch} -> {:ok, sketch}
+      {:error, changeset} -> {:error, Ash.Error.to_error_class(changeset.errors)}
+    end
   end
 
   @doc "Checks that the auction table answers a bounded read."

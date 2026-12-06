@@ -89,6 +89,9 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   # A price the page's ladder handle set as the limit; nothing is sent from it.
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
   def update(%{use_price: price}, socket), do: {:ok, at_price(socket, price)}
 
   # Linked identities changed in another tab (such as /account/connections); refresh X in place.

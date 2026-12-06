@@ -472,31 +472,34 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp word_address_at(body, index),
     do: decode_word_address("0x" <> binary_part(body, index * 64, 64))
 
-  defp word_uint_at(body, index) do
+  defp word_uint_at(body, index)
+       when is_binary(body) and is_integer(index) and index >= 0 and
+              byte_size(body) >= (index + 1) * 64 do
     word = binary_part(body, index * 64, 64)
 
     case Integer.parse(word, 16) do
       {value, ""} -> {:ok, value}
       _ -> {:error, :invalid_chain_response}
     end
-  rescue
-    _ -> {:error, :invalid_chain_response}
   end
 
-  defp dynamic_bytes(body, offset) when rem(offset, 32) == 0 do
+  defp word_uint_at(_body, _index), do: {:error, :invalid_chain_response}
+
+  defp dynamic_bytes(body, offset)
+       when is_binary(body) and is_integer(offset) and offset >= 0 and rem(offset, 32) == 0 do
     index = div(offset, 32)
 
     with {:ok, size} <- word_uint_at(body, index),
          true <- size <= 131_072,
          start = (index + 1) * 64,
-         bytes when byte_size(bytes) == size * 2 <- binary_part(body, start, size * 2),
+         length = size * 2,
+         true <- start + length <= byte_size(body),
+         bytes = binary_part(body, start, length),
          {:ok, _decoded} <- Base.decode16(bytes, case: :mixed) do
       {:ok, "0x" <> downcase(bytes)}
     else
       _ -> {:error, :treasury_execution_input_invalid}
     end
-  rescue
-    _ -> {:error, :treasury_execution_input_invalid}
   end
 
   defp dynamic_bytes(_body, _offset), do: {:error, :treasury_execution_input_invalid}
@@ -533,11 +536,13 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp hex(value), do: "0x" <> String.downcase(Integer.to_string(value, 16))
 
   defp keccak("0x" <> hex) do
-    {:ok, bytes} = Base.decode16(hex, case: :mixed)
-    "0x" <> Base.encode16(ExKeccak.hash_256(bytes), case: :lower)
-  rescue
-    _ -> "invalid"
+    case Base.decode16(hex, case: :mixed) do
+      {:ok, bytes} -> "0x" <> Base.encode16(ExKeccak.hash_256(bytes), case: :lower)
+      :error -> "invalid"
+    end
   end
+
+  defp keccak(_other), do: "invalid"
 
   defp downcase(value) when is_binary(value), do: String.downcase(value)
   defp downcase(_value), do: nil

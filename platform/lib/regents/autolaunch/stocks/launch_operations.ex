@@ -63,7 +63,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
       domain: @domain,
       actor: @actor
     )
-    |> Ash.create(actor: @actor)
+    |> Ash.create()
   end
 
   @spec signer_matches(Ash.Resource.record(), String.t()) :: :ok | {:error, term()}

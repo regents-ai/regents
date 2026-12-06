@@ -50,7 +50,6 @@ defmodule Regents.Autolaunch.TokenTrades do
     unique: [keys: [:token_id], period: :infinity, states: :incomplete]
 
   @behaviour Regents.Chain.Refresh
-  import Ecto.Query
   require Ash.Query
   require Logger
   alias Regents.Account.Actors.System
@@ -563,12 +562,12 @@ defmodule Regents.Autolaunch.TokenTrades do
   defp saved(token, trades) do
     hashes = trades |> Enum.map(& &1.transaction_hash) |> Enum.uniq()
 
-    from(t in TokenTrade,
-      where: t.token_id == ^token.id and t.transaction_hash in ^hashes,
-      select: {t.transaction_hash, t.log_index}
-    )
-    |> Repo.all(prefix: "autolaunch_app")
-    |> MapSet.new()
+    TokenTrade
+    |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+    |> Ash.Query.filter(token_id == ^token.id and transaction_hash in ^hashes)
+    |> Ash.Query.select([:transaction_hash, :log_index])
+    |> Ash.read!()
+    |> MapSet.new(&{&1.transaction_hash, &1.log_index})
   end
 
   # The lookups run in a task of their own under `Regents.Autolaunch.TaskSupervisor`,
@@ -654,20 +653,25 @@ defmodule Regents.Autolaunch.TokenTrades do
       read = MapSet.new(trades, &{&1.transaction_hash, &1.log_index})
 
       gone =
-        from(t in TokenTrade,
-          where: t.token_id == ^token.id and t.block_number >= ^first,
-          select: {t.id, t.transaction_hash, t.log_index}
-        )
-        |> Repo.all(prefix: "autolaunch_app")
-        |> Enum.reject(fn {_id, transaction, index} -> {transaction, index} in read end)
-        |> Enum.map(&elem(&1, 0))
+        TokenTrade
+        |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+        |> Ash.Query.filter(token_id == ^token.id and block_number >= ^first)
+        |> Ash.Query.select([:id, :transaction_hash, :log_index])
+        |> Ash.read!()
+        |> Enum.reject(&({&1.transaction_hash, &1.log_index} in read))
+        |> Enum.map(& &1.id)
 
-      Repo.delete_all(from(t in TokenTrade, where: t.id in ^gone), prefix: "autolaunch_app")
+      if gone != [] do
+        TokenTrade
+        |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+        |> Ash.Query.filter(id in ^gone)
+        |> Ash.bulk_destroy!(:purge, %{}, actor: @actor, strategy: :atomic, return_errors?: true)
+      end
 
-      Repo.delete_all(
-        from(r in TokenRevenue, where: r.token_id == ^token.id and r.block_number >= ^first),
-        prefix: "autolaunch_app"
-      )
+      TokenRevenue
+      |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+      |> Ash.Query.filter(token_id == ^token.id and block_number >= ^first)
+      |> Ash.bulk_destroy!(:purge, %{}, actor: @actor, strategy: :atomic, return_errors?: true)
 
       Ash.bulk_create!(revenue, TokenRevenue, :record, actor: @actor, return_errors?: true)
       Ash.bulk_create!(stakes, TokenStake, :record, actor: @actor, return_errors?: true)
@@ -708,13 +712,15 @@ defmodule Regents.Autolaunch.TokenTrades do
     Repo.transaction(fn ->
       current = locked(token)
 
-      Repo.delete_all(from(t in TokenTrade, where: t.token_id == ^token.id),
-        prefix: "autolaunch_app"
-      )
+      TokenTrade
+      |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+      |> Ash.Query.filter(token_id == ^token.id)
+      |> Ash.bulk_destroy!(:purge, %{}, actor: @actor, strategy: :atomic, return_errors?: true)
 
-      Repo.delete_all(from(r in TokenRevenue, where: r.token_id == ^token.id),
-        prefix: "autolaunch_app"
-      )
+      TokenRevenue
+      |> Ash.Query.for_read(:projection, %{}, actor: @actor)
+      |> Ash.Query.filter(token_id == ^token.id)
+      |> Ash.bulk_destroy!(:purge, %{}, actor: @actor, strategy: :atomic, return_errors?: true)
 
       Ash.update!(
         current,

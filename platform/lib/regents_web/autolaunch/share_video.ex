@@ -240,7 +240,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo do
     ShareVideoRequest
     |> Ash.Query.for_read(:queued, %{}, actor: %System{})
     |> Ash.Query.filter(inserted_at < ^request.inserted_at)
-    |> Ash.count(actor: %System{})
+    |> Ash.count()
     |> case do
       {:ok, ahead} -> {:waiting, ahead}
       {:error, error} -> {:error, failure(error)}

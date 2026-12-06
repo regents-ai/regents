@@ -82,6 +82,12 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   end
 
   @impl true
+  def update(%{recheck_onchain_step: hash}, socket),
+    do: {:ok, OnchainSteps.recheck(socket, hash)}
+
+  def update(%{recheck_onchain_calls: calls_id}, socket),
+    do: {:ok, OnchainCalls.recheck(socket, calls_id)}
+
   def update(assigns, socket) do
     mode = socket.assigns[:mode]
 
