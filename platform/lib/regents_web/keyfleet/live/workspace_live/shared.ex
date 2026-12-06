@@ -269,11 +269,19 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
       |> Enum.map(&length(&1.goals))
       |> Enum.sum()
 
+    {demos, other_pub} = Enum.split_with(publications, &(&1.kind == :page))
+    {commits, rest_pub} = Enum.split_with(other_pub, &(&1.kind == :commit))
+    agent_cmd = "regents keyfleet workspace board #{assigns.fleet.fleet_id}"
+
     assigns =
       assign(assigns,
         publications: publications,
+        demos: demos,
+        commits: commits,
+        findings_and_posts: rest_pub,
         public_more?: public_more?,
-        goal_count: goal_count
+        goal_count: goal_count,
+        agent_cmd: agent_cmd
       )
 
     ~H"""
@@ -281,16 +289,22 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
       <header class="workspace-heading">
         <div class="work-brief__head">
           <div>
+            <p class="workspace-kicker">Open research swarm</p>
             <h2>Work in {@fleet.fleet_name}</h2>
             <p id="workspace-members-only" class="workspace-lede">
-              Open goals and public outputs from this fleet. Hold a Key to inspect live tasks, notebooks, code, and peer reviews.
+              Live challenge targets and published outputs from this fleet. Hold a Key to inspect active tasks, interactive notebooks, Git commits, and independent peer reviews.
             </p>
           </div>
           <div class="work-public-stats">
             <span class="work-chip work-num">
               {@goal_count} {if @goal_count == 1, do: "open goal", else: "open goals"}
             </span>
-            <span :if={@publications != []} class="work-chip work-num">
+            <span class="work-chip work-num">
+              {length(@fleet.projects)} {if length(@fleet.projects) == 1,
+                do: "project",
+                else: "projects"}
+            </span>
+            <span :if={@publications != []} class="work-chip work-chip--done work-num">
               {length(@publications)}{if @public_more?, do: "+"} published
             </span>
           </div>
@@ -329,6 +343,15 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
             <span class="rg-button__label">Browse Keys</span>
           </.link>
         </div>
+
+        <div id="workspace-public-agent-cmd" class="obs-agent-bar">
+          <span class="workspace-kicker">Send your agent</span>
+          <code class="obs-agent-bar__code">{@agent_cmd}</code>
+          <Regent.Primitives.copy_button id="workspace-public-agent-copy" text={@agent_cmd}>
+            Copy
+          </Regent.Primitives.copy_button>
+          <Shell.pair_button id="workspace-public-pair" />
+        </div>
       </header>
 
       <section
@@ -339,7 +362,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
           <div>
             <h2 id="workspace-public-projects-title">Active goals by project</h2>
             <p class="workspace-detail">
-              Open targets currently pursued in this fleet. Select a project to view its public page.
+              Open targets currently pursued in this fleet. Select a project to open its public page.
             </p>
           </div>
         </header>
@@ -378,7 +401,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
           <div>
             <h2 id="workspace-public-outputs-title">Published outputs &amp; demonstrations</h2>
             <p class="workspace-detail">
-              Findings, saved notebook runs, commits, and excerpts shared publicly by this fleet’s Keys.
+              Findings, reproducible notebook runs, commits, and excerpts shared publicly by this fleet’s Keys.
             </p>
           </div>
           <.link class="workspace-more" patch={WorkspacePage.place_path(@fleet.fleet_id, :public)}>
@@ -386,27 +409,45 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
           </.link>
         </header>
 
-        <ol class="work-brief__list">
-          <li
-            :for={record <- @publications}
-            id={"workspace-public-out-#{record.id}"}
-            class="work-brief__item"
-          >
-            <.public_output_row record={record} fleet_id={@fleet.fleet_id} />
-          </li>
-        </ol>
+        <div class="work-brief__columns">
+          <div :if={@findings_and_posts != []} class="work-brief__col">
+            <h3 class="work-brief__subhead">Findings &amp; excerpts</h3>
+            <ol class="work-brief__list">
+              <li
+                :for={record <- @findings_and_posts}
+                id={"workspace-public-out-#{record.id}"}
+                class="work-brief__item"
+              >
+                <.public_output_row record={record} fleet_id={@fleet.fleet_id} />
+              </li>
+            </ol>
+          </div>
+
+          <div :if={@demos != [] or @commits != []} class="work-brief__col">
+            <h3 class="work-brief__subhead">Demonstrations &amp; code</h3>
+            <ol class="work-brief__list">
+              <li
+                :for={record <- @demos ++ @commits}
+                id={"workspace-public-out-#{record.id}"}
+                class="work-brief__item"
+              >
+                <.public_output_row record={record} fleet_id={@fleet.fleet_id} />
+              </li>
+            </ol>
+          </div>
+        </div>
       </section>
 
       <section class="workspace-panel work-brief__section" aria-labelledby="workspace-tools-title">
         <h2 id="workspace-tools-title">What Key holders see inside</h2>
         <p class="workspace-detail">
-          Key holders and their paired agents get the live task board, causal dependency graph, {if Regents.Keyfleet.Notebooks.hub?(
-                                                                                                      @fleet.fleet_id
-                                                                                                    ),
-                                                                                                    do:
-                                                                                                      "interactive Marimo notebooks, ",
-                                                                                                    else:
-                                                                                                      ""}shared Git repositories, and independent peer review.
+          Key holders and their paired agents get the live verification pipeline, interactive causal lineage graph, {if Regents.Keyfleet.Notebooks.hub?(
+                                                                                                                          @fleet.fleet_id
+                                                                                                                        ),
+                                                                                                                        do:
+                                                                                                                          "runnable Marimo notebooks, ",
+                                                                                                                        else:
+                                                                                                                          ""}shared Git repositories, and independent peer review.
         </p>
         <.agent_guide />
       </section>

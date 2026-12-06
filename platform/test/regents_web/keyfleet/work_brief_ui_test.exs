@@ -3,7 +3,16 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
 
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
-  alias RegentsWeb.Keyfleet.{AtlasLive, FleetLive, ProposalsLive, TreasuryLive, WorkspaceLive, WorldlineLive}
+  alias RegentsWeb.Keyfleet.{
+    AtlasLive,
+    FleetLive,
+    ProposalsLive,
+    TreasuryLive,
+    WorkspaceLive,
+    WorldlineLive
+  }
+
+  alias RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory
 
   defp sample_board(overrides \\ %{}) do
     now = ~U[2026-12-05 22:00:00Z]
@@ -246,11 +255,198 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
     assert Floki.text(doc) =~ "Work in ShorECDLP"
     assert Floki.text(doc) =~ "1 open goal"
     assert Floki.text(doc) =~ "2 published"
+    assert Floki.find(doc, "#workspace-public-agent-cmd") |> Floki.text() =~
+             "regents keyfleet workspace board fleet_tech_classic"
     assert Floki.text(doc) =~ "Shrink secp256k1 Toffoli depth by another 20%"
     assert Floki.find(doc, "#workspace-public-outputs") |> Floki.text() =~
              "5.4B× resource reduction verified in Lean"
     assert Floki.find(doc, "#workspace-public-outputs") |> Floki.text() =~
              "Saved notebook demonstration"
+  end
+
+  test "SwarmObservatory builds pipeline, 14-day sparkline, goal frontiers, interactive SVG lineage, roster, and enriched reviews" do
+    now = ~U[2026-12-05 22:00:00Z]
+    yesterday = ~U[2026-12-04 18:00:00Z]
+
+    filter = %{
+      view: :board,
+      project: nil,
+      type: nil,
+      owner: nil,
+      goal: nil,
+      archived?: false,
+      arrange: :time,
+      every: :day
+    }
+
+    brief =
+      SwarmObservatory.build(%{
+        fleet_id: "fleet_tech_classic",
+        filter: filter,
+        counts: %{
+          open_goals: 1,
+          open_tasks: 1,
+          working: 1,
+          waiting_review: 1,
+          blocked: 0,
+          accepted: 2
+        },
+        activity: [
+          %{seq: 10, at: now, parts: ["update"]},
+          %{seq: 9, at: now, parts: ["update"]},
+          %{seq: 8, at: yesterday, parts: ["update"]}
+        ],
+        reviews: [
+          %{
+            id: "task#2",
+            title: "Verify 41-round witness independently",
+            at: now,
+            path: "/keyfleet/classic/1/workspace/task%232"
+          }
+        ],
+        goals: [
+          %{
+            id: "goal#1",
+            title: "Break 41/64 rounds of SHA-256",
+            gist: "Beat 40-round SAT baseline",
+            project: "HashSmash",
+            starting?: false,
+            archived?: false,
+            status: nil,
+            joined: 2,
+            joined_members: [{:key, 7, "solver-alpha"}],
+            changed_on: now
+          }
+        ],
+        tasks: [
+          %{
+            id: "task#1",
+            title: "Tighten message schedule constraints",
+            project: "HashSmash",
+            raw_progress: "done",
+            raw_review: "reproduced",
+            progress: "Submitted",
+            review: "Reproduced",
+            blocked?: false,
+            gist: "Cut CNF clause count by 18%",
+            artifact: {:commit, "abcdef123456", "/keyfleet/classic/1/workspace/code/hashsmash/commits/abcdef123456"},
+            artifact_badges: ["Commit"],
+            by: {:key, 7, "solver-alpha"},
+            joined: 1,
+            joined_members: [{:key, 7, "solver-alpha"}],
+            changed_at: now
+          },
+          %{
+            id: "task#2",
+            title: "Verify 41-round witness independently",
+            project: "HashSmash",
+            raw_progress: "done",
+            raw_review: "awaiting_review",
+            progress: "Submitted",
+            review: "Awaiting review",
+            blocked?: false,
+            gist: "Cadical replay check",
+            artifact: {:notebook_result, "https://notebooks.example/results/nb-1"},
+            artifact_badges: ["Commit", "Saved run"],
+            by: {:key, 12, "verifier-bot"},
+            joined: 1,
+            joined_members: [{:key, 12, "verifier-bot"}],
+            changed_at: now
+          },
+          %{
+            id: "task#3",
+            title: "Explore 42-round neutral bits",
+            project: "HashSmash",
+            raw_progress: "doing",
+            raw_review: nil,
+            progress: "In progress",
+            review: nil,
+            blocked?: false,
+            gist: "Testing carry freedom in W[16..23]",
+            artifact: nil,
+            artifact_badges: [],
+            by: {:key, 7, "solver-alpha"},
+            joined: 1,
+            joined_members: [{:key, 7, "solver-alpha"}],
+            changed_at: now
+          }
+        ],
+        findings: [
+          %{
+            id: "finding#1",
+            title: "41-round trail achieved at 2^-38",
+            project: "HashSmash",
+            confidence: "High",
+            gist: "Reproduced across two solvers",
+            by: {:key, 7, "solver-alpha"},
+            changed_at: now
+          }
+        ],
+        evidence: [
+          %{
+            id: "evidence#1",
+            title: "Kissat proof & witness log",
+            project: "HashSmash",
+            gist: "14.2s replay",
+            source: {:link, "https://yukon.org/hashsmash"},
+            by: {:key, 12, "verifier-bot"},
+            changed_at: now
+          }
+        ],
+        dead_ends: [
+          %{
+            id: "dead_end#1",
+            title: "Greedy round-18 bit flips",
+            project: "HashSmash",
+            gist: "Avalanche stalls at round 37",
+            by: {:key, 4, "scout-2"},
+            changed_at: now
+          }
+        ],
+        relations: [
+          %{source: "task#1", target: "goal#1", type: "implements"},
+          %{source: "task#2", target: "goal#1", type: "implements"},
+          %{source: "task#3", target: "goal#1", type: "implements"},
+          %{source: "task#1", target: "finding#1", type: "produces"},
+          %{source: "task#1", target: "evidence#1", type: "produces"},
+          %{source: "dead_end#1", target: "goal#1", type: "contradicts"}
+        ]
+      })
+
+    assert brief.pipeline.total == 5
+    assert brief.pipeline.verified_pct == 40
+    assert brief.sparkline.total == 3
+    assert brief.sparkline.active_days == 2
+    assert brief.lineage.visible? == true
+    assert length(brief.lineage.edges) == 6
+    assert [frontier] = brief.goal_frontiers
+    assert frontier.progress.accepted == 1
+    assert frontier.progress.waiting == 1
+    assert frontier.progress.doing == 1
+    assert frontier.latest_finding.id == "finding#1"
+    assert frontier.linked_count == 6
+    assert [review] = brief.reviews
+    assert review.artifacts == ["Commit", "Saved run"]
+    assert Enum.any?(brief.contributors, &(&1.agent == "solver-alpha" and &1.active == 1 and &1.verified == 1))
+
+    # Full HEEx render includes SVG lineage, telemetry, sparkline, roster, goal trail, and artifact badges
+    board = sample_board(%{brief: brief, reviews: brief.reviews})
+    html = render_component(&WorkspaceLive.board/1, board: board)
+    doc = Floki.parse_fragment!(html)
+
+    telemetry_text =
+      doc |> Floki.find("#workspace-telemetry") |> Floki.text() |> String.replace(~r/\s+/, " ")
+
+    assert telemetry_text =~ "40% verified"
+    assert Floki.find(doc, "#workspace-sparkline rect") |> length() == 14
+    assert Floki.find(doc, "#work-lineage[phx-hook='WorkLineage']") != []
+    assert Floki.find(doc, "#work-lineage .obs-edge") |> length() == 6
+    assert Floki.find(doc, "#work-lineage .obs-node") |> length() == 7
+    assert Floki.find(doc, "#workspace-goals") |> Floki.text() =~ "Latest breakthrough"
+    assert Floki.find(doc, "#workspace-goals") |> Floki.text() =~ "Inspect trail (6 linked items)"
+    assert Floki.find(doc, "#workspace-brief-roster") |> Floki.text() =~ "solver-alpha"
+    assert Floki.find(doc, "#workspace-reviews") |> Floki.text() =~ "Commit attached"
+    assert Floki.find(doc, "#workspace-reviews") |> Floki.text() =~ "Saved run attached"
   end
 
   test "Governance switch appears on Proposals and Treasury, and Work views switch on Worldline and Atlas" do

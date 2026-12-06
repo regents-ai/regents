@@ -45,7 +45,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
       </nav>
     </div>
 
-    <.counts :if={@board.ready?} counts={@board.counts} />
+    <.counts :if={@board.ready? and @board.filter.view == :graph} counts={@board.counts} />
 
     <Shared.unavailable :if={not @board.ready?} />
     <.board_view :if={@board.ready? and @board.filter.view == :board} board={@board} />

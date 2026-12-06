@@ -24,6 +24,7 @@ import {ScheduleCard} from "./hooks/schedule_card"
 import {ScrollRow} from "./hooks/scroll_row"
 import {Tour} from "./hooks/tour"
 import {TreeCanvas} from "./hooks/tree_canvas"
+import {WorkLineage} from "./hooks/work_lineage"
 import {Worldline} from "./hooks/worldline"
 
 export const keyfleetHooks = {
@@ -50,6 +51,7 @@ export const keyfleetHooks = {
   ScheduleCard,
   ScrollRow,
   TreeCanvas,
+  WorkLineage,
   Worldline,
 }
 

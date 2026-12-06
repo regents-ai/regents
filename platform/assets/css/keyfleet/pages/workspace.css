@@ -283,8 +283,520 @@ a.work-brief__item-title:hover {
 }
 
 .work-chip--warn {
-  border-color: color-mix(in srgb, var(--ash-accent-warm, var(--palette-tangerine-deep)) 40%, transparent);
-  color: var(--ash-accent-warm, var(--palette-tangerine-deep));
+  border-color: color-mix(in oklab, var(--ash-accent-warm) 42%, transparent);
+  color: var(--ash-accent-warm);
+}
+
+.work-chip--done {
+  border-color: color-mix(in oklab, var(--color-success) 42%, transparent);
+  background: var(--color-success-tint);
+  color: var(--color-success);
+}
+
+.work-chip--doing {
+  border-color: color-mix(in oklab, var(--ash-accent) 42%, transparent);
+  background: var(--color-accent-tint);
+  color: var(--color-fg);
+}
+
+.work-chip--waiting {
+  border-color: color-mix(in oklab, var(--color-warning) 45%, transparent);
+  background: var(--color-warning-tint);
+  color: var(--color-fg);
+}
+
+/* Swarm Observatory: Telemetry command bar, 14-day sparkline, focus filter,
+   interactive SVG causal lineage map, goal frontier progress, roster & public agent bar. */
+.obs-telemetry {
+  display: grid;
+  gap: 1rem;
+  justify-items: stretch;
+}
+
+.obs-telemetry__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(14rem, 1fr);
+  gap: 1.25rem;
+  align-items: end;
+  width: 100%;
+}
+
+.obs-pipeline {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.obs-pipeline__headline {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.obs-pipeline__headline strong {
+  font-family: var(--font-family-title);
+  font-size: 1.45rem;
+  font-weight: 400;
+}
+
+.obs-pipeline__track,
+.obs-goal-progress__bar {
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  gap: 1px;
+}
+
+.obs-goal-progress__bar {
+  height: 0.35rem;
+}
+
+.obs-pipeline__seg {
+  display: block;
+  min-width: 0.25rem;
+  height: 100%;
+}
+
+.obs-pipeline__seg[data-tone="done"],
+.obs-dot[data-tone="done"],
+.obs-pipeline__item[data-tone="done"] .obs-dot {
+  background: var(--color-success);
+}
+
+.obs-pipeline__seg[data-tone="waiting"],
+.obs-dot[data-tone="waiting"],
+.obs-pipeline__item[data-tone="waiting"] .obs-dot {
+  background: var(--color-warning);
+}
+
+.obs-pipeline__seg[data-tone="doing"],
+.obs-dot[data-tone="doing"],
+.obs-pipeline__item[data-tone="doing"] .obs-dot {
+  background: var(--ash-accent);
+}
+
+.obs-pipeline__seg[data-tone="open"],
+.obs-dot[data-tone="open"],
+.obs-pipeline__item[data-tone="open"] .obs-dot {
+  background: var(--ash-line-strong);
+}
+
+.obs-pipeline__seg[data-tone="held"],
+.obs-dot[data-tone="held"],
+.obs-pipeline__item[data-tone="held"] .obs-dot {
+  background: var(--ash-accent-warm);
+}
+
+.obs-pipeline__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted);
+}
+
+.obs-pipeline__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.obs-pipeline__item strong {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.obs-pipeline__item[data-empty="true"] {
+  opacity: 0.55;
+}
+
+.obs-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--ash-line-strong);
+}
+
+.obs-spark {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  padding-inline-start: 1.25rem;
+  border-inline-start: 1px solid var(--hairline);
+}
+
+.obs-spark__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.obs-spark__stat {
+  font-size: 0.85rem;
+}
+
+.obs-spark__svg {
+  display: block;
+  width: 100%;
+  max-width: 17rem;
+  height: auto;
+}
+
+.obs-spark__axis {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+
+.obs-spark__bar {
+  fill: var(--ash-accent);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.obs-spark__bar--idle {
+  fill: var(--hairline);
+}
+
+/* Instant zero-roundtrip focus switcher */
+.obs-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.obs-focus__btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.obs-focus__btn[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--color-accent-tint);
+  color: var(--color-fg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .obs-focus__btn[aria-pressed="false"]:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-fg);
+  }
+}
+
+#workspace-work-brief[data-focus="goals"] .obs-section:not([data-section="goals"]),
+#workspace-work-brief[data-focus="outputs"] .obs-section:not([data-section="outputs"]),
+#workspace-work-brief[data-focus="active"] .obs-section:not([data-section="active"]),
+#workspace-work-brief[data-focus="reviews"] .obs-section:not([data-section="reviews"]),
+#workspace-work-brief[data-focus="dead_ends"] .obs-section:not([data-section="dead_ends"]) {
+  display: none;
+}
+
+#workspace-work-brief[data-focus="active"] .work-brief__split,
+#workspace-work-brief[data-focus="reviews"] .work-brief__split {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Interactive 4-column SVG Causal Lineage Map */
+.obs-lineage {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  padding: 0.5rem;
+}
+
+.obs-lineage__svg {
+  display: block;
+  width: 100%;
+  min-width: 44rem;
+  height: auto;
+}
+
+.obs-lineage__col-label {
+  fill: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 10px;
+  letter-spacing: var(--tracking-microlabel);
+  text-transform: uppercase;
+}
+
+.obs-edge {
+  fill: none;
+  stroke: var(--ash-line-strong);
+  stroke-width: 1.5;
+  opacity: 0.55;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    stroke-width var(--duration-fast) var(--ease-out),
+    stroke var(--duration-fast) var(--ease-out);
+}
+
+.obs-edge[data-tone="done"] {
+  stroke: var(--color-success);
+}
+
+.obs-edge[data-tone="held"] {
+  stroke: var(--ash-accent-warm);
+  stroke-dasharray: 4 3;
+}
+
+.obs-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.obs-node__box {
+  fill: var(--color-surface);
+  stroke: var(--hairline);
+  stroke-width: 1;
+  transition:
+    stroke var(--duration-fast) var(--ease-out),
+    stroke-width var(--duration-fast) var(--ease-out);
+}
+
+.obs-node[data-tone="dead"] .obs-node__box {
+  stroke-dasharray: 4 3;
+}
+
+.obs-node__bar {
+  fill: var(--ash-line-strong);
+}
+
+.obs-node[data-tone="done"] .obs-node__bar { fill: var(--color-success); }
+.obs-node[data-tone="doing"] .obs-node__bar { fill: var(--ash-accent); }
+.obs-node[data-tone="waiting"] .obs-node__bar { fill: var(--color-warning); }
+.obs-node[data-tone="held"] .obs-node__bar,
+.obs-node[data-tone="dead"] .obs-node__bar { fill: var(--ash-accent-warm); }
+
+.obs-node__kind {
+  fill: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.obs-node__title {
+  fill: var(--color-fg);
+  font-family: var(--font-family-body, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.obs-node:focus-visible .obs-node__box,
+.obs-node:hover .obs-node__box,
+.obs-node[data-chain="selected"] .obs-node__box {
+  stroke: var(--ash-accent);
+  stroke-width: 1.75;
+}
+
+.obs-lineage[data-lineage-active="true"] .obs-node:not([data-chain]) {
+  opacity: 0.25;
+}
+
+.obs-lineage[data-lineage-active="true"] .obs-edge:not([data-chain]) {
+  opacity: 0.1;
+}
+
+.obs-lineage[data-lineage-active="true"] .obs-edge[data-chain="active"] {
+  opacity: 1;
+  stroke-width: 2.25;
+}
+
+/* Goal Frontier Cards: progress, pinned breakthrough, contributors & inline trail */
+.obs-goal-card {
+  gap: 0.65rem;
+}
+
+.obs-goal-progress {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.obs-goal-progress__stats {
+  font-size: 0.8rem;
+  color: var(--color-fg-muted);
+}
+
+.obs-goal-progress__stats strong {
+  color: var(--color-fg);
+}
+
+.obs-text-warn {
+  color: var(--ash-accent-warm);
+}
+
+.obs-goal-highlight {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.obs-goal-actors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.55rem;
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted);
+}
+
+.obs-goal-actors__label {
+  font-family: var(--font-family-ui);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-microlabel);
+}
+
+.obs-actor-tag a {
+  color: var(--color-fg);
+  text-underline-offset: 0.16em;
+}
+
+.obs-goal-trail {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.obs-goal-trail__summary {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.obs-goal-trail__summary:hover {
+  color: var(--color-fg);
+}
+
+.obs-goal-trail__body {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.55rem;
+}
+
+.obs-trail-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obs-trail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.obs-trail-link {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+}
+
+/* Active Swarm Roster */
+.obs-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.65rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obs-contributor {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.obs-contributor__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.obs-contributor__name {
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.obs-contributor__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.obs-contributor__task {
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.obs-review-artifacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.obs-dead-ends {
+  border-style: dashed;
+}
+
+/* Public Observatory one-click agent command bar */
+.obs-agent-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.obs-agent-bar__code {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-family: var(--font-family-ui);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
 }
 
 .work-num {
@@ -1080,8 +1592,16 @@ a.work-brief__item-title:hover {
   }
 
   .work-brief__columns,
-  .work-brief__split {
+  .work-brief__split,
+  .obs-telemetry__grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .obs-spark {
+    padding-inline-start: 0;
+    padding-top: 0.75rem;
+    border-inline-start: 0;
+    border-top: 1px solid var(--hairline);
   }
 }
 

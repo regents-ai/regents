@@ -57,6 +57,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   alias RegentsWeb.Keyfleet.KeyLinks
   alias RegentsWeb.Keyfleet.RoomsLive
   alias RegentsWeb.Keyfleet.WorkspaceGraph
+  alias RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory
   alias RegentsWeb.NotFoundError
 
   @types ~w(goal task finding evidence service note dead_end review)
@@ -531,7 +532,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           fleet.id
           |> Graph.workspace_cards!(
             Map.put(within, :type, "finding"),
-            Keyword.put(opts, :page, limit: 6)
+            Keyword.put(opts, :page, limit: 8)
           )
           |> Map.fetch!(:results)
 
@@ -539,34 +540,43 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           fleet.id
           |> Graph.workspace_cards!(
             Map.put(within, :type, "evidence"),
-            Keyword.put(opts, :page, limit: 6)
+            Keyword.put(opts, :page, limit: 8)
           )
           |> Map.fetch!(:results)
 
-        active_tasks =
+        tasks =
           fleet.id
           |> Graph.workspace_cards!(
             Map.put(within, :type, "task"),
-            Keyword.put(opts, :page, limit: 16)
+            Keyword.put(opts, :page, limit: 24)
           )
           |> Map.fetch!(:results)
-          |> Enum.filter(&(&1.card["progress"] in ["doing", "blocked"]))
-          |> Enum.take(8)
 
         dead_ends =
           fleet.id
           |> Graph.workspace_cards!(
             Map.put(within, :type, "dead_end"),
-            Keyword.put(opts, :page, limit: 4)
+            Keyword.put(opts, :page, limit: 6)
           )
           |> Map.fetch!(:results)
 
+        brief_objects = goals ++ tasks ++ findings ++ evidence ++ dead_ends
+
+        brief_ids =
+          brief_objects
+          |> Enum.map(& &1.id)
+          |> Enum.uniq()
+          |> Enum.take(120)
+
+        relations =
+          if brief_ids == [],
+            do: [],
+            else: Graph.relations_among!(fleet.id, brief_ids, [query: [limit: 200]] ++ opts)
+
         agents =
           agent_names(
-            Enum.map(
-              page.results ++ findings ++ evidence ++ active_tasks ++ dead_ends,
-              &creator_wallet(&1.sys)
-            ) ++
+            Enum.map(page.results ++ brief_objects, &creator_wallet(&1.sys)) ++
+              Enum.flat_map(goals ++ tasks, &joined_wallets(&1.sys)) ++
               Enum.map(activity, &actor_wallet/1)
           )
 
@@ -579,32 +589,43 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           |> Map.fetch!(:results)
           |> Map.new(&{&1.changed_seq, &1.card["gist"]})
 
+        counts = Graph.tally!(fleet.id, filter.project, opts)
+
+        activity_lines =
+          Enum.map(activity, &Map.put(line(&1, titles, agents), :note, notes[&1.seq]))
+
+        reviews = awaiting_review(fleet.id, within, opts)
+        goal_rows = Enum.map(goals, &goal_row(&1, labels, agents))
+
+        brief =
+          SwarmObservatory.build(%{
+            fleet_id: fleet.id,
+            filter: filter,
+            counts: counts,
+            activity: activity_lines,
+            reviews: reviews,
+            goals: goal_rows,
+            tasks: Enum.map(tasks, &brief_task(&1, fleet.id, agents, labels)),
+            findings: Enum.map(findings, &brief_finding(&1, agents, labels)),
+            evidence: Enum.map(evidence, &brief_evidence(&1, fleet.id, agents, labels)),
+            dead_ends: Enum.map(dead_ends, &brief_dead_end(&1, agents, labels)),
+            relations: relations
+          })
+
         %{
           ready?: true,
           seen: seen(cursor),
           filter: filter,
-          counts: Graph.tally!(fleet.id, filter.project, opts),
+          counts: counts,
           cards: Enum.map(page.results, &entry(&1, filter, fleet.id, agents, labels)),
-          goals: Enum.map(goals, &goal_row(&1, labels)),
-          brief: %{
-            findings: Enum.map(findings, &brief_finding(&1, agents, labels)),
-            evidence: Enum.map(evidence, &brief_evidence(&1, fleet.id, agents, labels)),
-            active_tasks: Enum.map(active_tasks, &brief_task(&1, fleet.id, agents, labels)),
-            dead_ends: Enum.map(dead_ends, &brief_dead_end(&1, agents, labels)),
-            all_findings_path:
-              board_path(fleet.id, %{filter | type: "finding", archived?: false}),
-            all_evidence_path:
-              board_path(fleet.id, %{filter | type: "evidence", archived?: false}),
-            all_tasks_path: board_path(fleet.id, %{filter | type: "task", archived?: false}),
-            all_dead_ends_path:
-              board_path(fleet.id, %{filter | type: "dead_end", archived?: false})
-          },
+          goals: goal_rows,
+          brief: brief,
           all_goals: board_path(fleet.id, %{filter | type: "goal", archived?: false}),
           first_page?: not paged?(params),
           first_page: board_path(fleet.id, filter),
           pages: page_links(page, params, &board_path(fleet.id, filter, &1)),
-          activity: Enum.map(activity, &Map.put(line(&1, titles, agents), :note, notes[&1.seq])),
-          reviews: awaiting_review(fleet.id, within, opts)
+          activity: activity_lines,
+          reviews: brief.reviews
         }
 
       {:missing, _name} ->
@@ -1730,7 +1751,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   defp entry(object, _filter, fleet_id, agents, labels),
     do: card(object, fleet_id, agents, labels)
 
-  defp goal_row(object, labels) do
+  defp goal_row(object, labels, agents \\ %{}) do
     %{
       id: object.id,
       title: object.title,
@@ -1740,8 +1761,16 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
       archived?: archived?(object.sys),
       status: goal_standing(object.card["status"]),
       joined: length(joined(object.sys)),
+      joined_members: joined_members(object.sys, agents),
       changed_on: time(object.changed_at)
     }
+  end
+
+  defp joined_members(sys, agents) do
+    for member <- joined(sys),
+        do:
+          {:key, member["key"]["token_id"],
+           agents[agent_wallet(member["kind"], member["wallet"])]}
   end
 
   defp brief_finding(object, agents, labels) do
@@ -1769,21 +1798,36 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   end
 
   defp brief_task(object, fleet_id, agents, labels) do
-    artifact =
-      source(object.card["result_ref"], fleet_id) ||
-        source(object.card["commit_ref"], fleet_id) ||
-        source(object.card["notebook_ref"], fleet_id)
+    result_link = source(object.card["result_ref"], fleet_id)
+    commit_link = source(object.card["commit_ref"], fleet_id)
+    notebook_link = source(object.card["notebook_ref"], fleet_id)
+    artifact = result_link || commit_link || notebook_link
+
+    artifact_badges =
+      Enum.reject(
+        [
+          commit_link && "Commit",
+          notebook_link && "Notebook",
+          result_link && "Saved run"
+        ],
+        &is_nil/1
+      )
 
     %{
       id: object.id,
       title: object.title,
       project: labels[object.project],
+      raw_progress: object.card["progress"],
+      raw_review: object.review,
       progress: choice("progress", object.card["progress"]),
-      blocked?: object.card["progress"] == "blocked",
+      review: object.review && choice("review", object.review),
+      blocked?: object.card["progress"] == "blocked" or object.review == "disputed",
       gist: object.card["gist"],
       artifact: artifact,
+      artifact_badges: artifact_badges,
       by: created_by(object.sys, agents),
       joined: length(joined(object.sys)),
+      joined_members: joined_members(object.sys, agents),
       changed_at: time(object.changed_at)
     }
   end
