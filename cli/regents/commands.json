@@ -35,7 +35,7 @@
           "field": "harness",
           "type": "string",
           "required": true,
-          "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other."
+          "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots, other."
         }
       ],
       "webmcp": "regents_agent_pair"

@@ -95,7 +95,7 @@ regents protocol agents whoami --json
 
 Put your own name in `name`; your person sees it. `harness` is what you run on: `hermes`,
 `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`,
-`cursor`, `gemini_cli`, `dots` or `other`. A code works once, for ten minutes.
+`cursor`, `gemini_cli`, `antigravity`, `dots` or `other`. A code works once, for ten minutes.
 
 Without regents-cli, the [SIWA client](https://siwa.regents.sh/skill.md) pairs from the same
 file: `uv run siwa_agent.py pair {{origin}} < ~/pair.json`, then `rm ~/pair.json`.

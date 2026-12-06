@@ -16,15 +16,17 @@ defmodule RegentAgents.Harness do
       claude: [label: "Claude"],
       cursor: [label: "Cursor"],
       gemini_cli: [label: "Gemini CLI"],
+      antigravity: [label: "Antigravity"],
       dots: [label: "Dots"],
       other: [label: "Other"]
     ]
 
   @doc """
-  The ten agents the pairing box offers, in its order: any agent, OpenAI's Codex,
-  Grok Bot, Muse, Hermes, Dots, IronClaw, OpenClaw, Claude Code and Pi. Every
-  site offers all ten (`RegentAgents.PairingMessage` has their words). An agent
-  on any other harness, NemoClaw among them, pairs as any agent.
+  The eleven agents the pairing box offers, in its order: any agent, OpenAI's
+  Codex, Grok Bot, Muse, Hermes, Dots, IronClaw, OpenClaw, Claude Code,
+  Antigravity and Pi. Every site offers all eleven (`RegentAgents.PairingMessage`
+  has their words). An agent on any other harness, NemoClaw among them, pairs as
+  any agent.
   """
   def featured,
     do: [
@@ -37,6 +39,7 @@ defmodule RegentAgents.Harness do
       :ironclaw,
       :openclaw,
       :claude_code,
+      :antigravity,
       :pi
     ]
 

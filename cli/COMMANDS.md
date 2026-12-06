@@ -38,7 +38,7 @@ fields to `POST /api/agents/v1/pair`. Keep the code out of command arguments,
 shell command text and saved reports. Pair only with the owner's approval;
 this consumes their code once and enables no spending. The name is up to 80
 characters. Supported harness values are `hermes`, `grok_bot`, `muse`, `openclaw`,
-`nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `dots`
+`nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `antigravity`, `dots`
 and `other`; the existing server validates them. `--code`, `--name` and
 `--harness` are no longer pairing flags.
 

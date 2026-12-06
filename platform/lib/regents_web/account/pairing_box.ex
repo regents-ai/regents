@@ -2,7 +2,7 @@ defmodule RegentsWeb.Account.PairingBox do
   @moduledoc """
   Pairing an agent (`RegentAgents`), in the pairing window every Pair New Agent
   opens and on the pairing link's page, in the shared pairing box
-  (`Regent.Account.pairing`): a dropdown of the ten agents in
+  (`Regent.Account.pairing`): a dropdown of the eleven agents in
   `RegentAgents.Harness.featured/0`, then the message to paste with its code in a
   short box with icons to copy it and make a new code. Each agent keeps its own
   code until it expires, so choosing another agent and coming back shows the same
@@ -97,7 +97,7 @@ defmodule RegentsWeb.Account.PairingBox do
     """
   end
 
-  @doc "The ten agents to choose from, as the shared pairing box takes them."
+  @doc "The eleven agents to choose from, as the shared pairing box takes them."
   def choices,
     do:
       for(

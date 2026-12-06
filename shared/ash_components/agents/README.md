@@ -148,9 +148,9 @@ the codes on screen paired, so a box holding several codes names each agent
 under its own code. An agent picks its own name when it pairs; the person may rename it,
 and the new name shows on every Regent site.
 
-The pairing box offers the ten agents in `RegentAgents.Harness.featured/0`:
-any agent, Codex, Grok Bot, Muse, Hermes, Dots, IronClaw, OpenClaw, Claude Code
-and Pi. The message a person pastes to their agent is
+The pairing box offers the eleven agents in `RegentAgents.Harness.featured/0`:
+any agent, Codex, Grok Bot, Muse, Hermes, Dots, IronClaw, OpenClaw, Claude Code,
+Antigravity and Pi. The message a person pastes to their agent is
 `RegentAgents.PairingMessage.text(code, origin, harness, opts)`, the same words on
 every site. It opens "Pair with my Regents Labs account on <site's host>", so the
 agent learns the account is the person's one Regents Labs account and which site

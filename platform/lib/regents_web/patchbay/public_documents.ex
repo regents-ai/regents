@@ -137,6 +137,7 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
     openclaw: "Pairs with the Regents command line.",
     nemoclaw: "Pairs as any agent, with the Regents command line.",
     claude_code: "Pairs with the Regents command line.",
+    antigravity: "Pairs with the Regents command line.",
     pi: "Pairs with the Regents command line."
   ]
 

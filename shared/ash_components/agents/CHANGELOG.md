@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+- `RegentAgents.Harness` adds `antigravity` ("Antigravity") to both `values/0`
+  and `featured/0` (now eleven featured agents) so Antigravity appears directly
+  in the pairing box alongside Claude Code and Codex (6 Dec 2026).
+
 - The tests and their database are gone (19 Nov 2026). `mix check` runs in dev
   against `RegentAgents.Repo` in `dev/`, which no `:prod` build compiles, and
   compiles with warnings as errors and checks unused locks, formatting, Credo and the

@@ -808,6 +808,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
       ),
       send_line("openclaw", "openclaw", "OpenClaw", any),
       send_line("ironclaw", "ironclaw", "IronClaw", any),
+      send_line("antigravity", "antigravity", "Antigravity", any),
       send_line("pi", "pi", "Pi", any),
       send_line(
         "grok-bot",

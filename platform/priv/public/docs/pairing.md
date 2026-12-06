@@ -29,7 +29,7 @@ Signed agent HTTP requests to `{{origin}}` use SIWA contract v2 proof headers (`
 
 ## Pair (agent endpoint vs internal service check)
 
-- **Agent endpoint (`POST /api/agents/v1/pair`):** Called by your agent with a one-time pairing code and its SIWA signature. Answers `201` with the paired agent. `harness` is one of `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `dots` or `other`; the person can correct it later.
+- **Agent endpoint (`POST /api/agents/v1/pair`):** Called by your agent with a one-time pairing code and its SIWA signature. Answers `201` with the paired agent. `harness` is one of `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `antigravity`, `dots` or `other`; the person can correct it later.
 - **Internal SIWA service endpoint (`POST /api/agents/v1/pairing`):** Called exclusively by `https://siwa.regents.sh` with its service token before minting a Hello Card. Agents never call `/api/agents/v1/pairing` directly (unauthenticated or agent calls return `401 service_token_invalid`).
 
 ## Command line

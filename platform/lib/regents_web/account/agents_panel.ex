@@ -1030,6 +1030,10 @@ defmodule RegentsWeb.Account.AgentsPanel do
   defp runtime_schedule_tip(:codex, _name),
     do: "Tip: In Codex, paste this prompt into a recurring Automation or local cron job."
 
+  defp runtime_schedule_tip(:antigravity, _name),
+    do:
+      "Tip: In Antigravity, use /schedule or paste this prompt to register a recurring check-in."
+
   defp runtime_schedule_tip(harness, _name) when harness in [:claude, :chatgpt],
     do:
       "Tip: Connect hosted MCP at https://regents.sh/mcp in your app settings, then paste this into a scheduled task."

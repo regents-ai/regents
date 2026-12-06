@@ -10,6 +10,13 @@ defmodule RegentsWeb.Account.AgentStart do
   @agents [
     %{id: "hermes", label: "Hermes", name: "Hermes", harness: "hermes", client: :cli},
     %{id: "codex", label: "Codex", name: "Codex", harness: "codex", client: :cli},
+    %{
+      id: "antigravity",
+      label: "Antigravity",
+      name: "Antigravity",
+      harness: "antigravity",
+      client: :cli
+    },
     %{id: "grok_bot", label: "Grok Bot", name: "Grok Bot", harness: "grok_bot", client: :siwa},
     %{id: "muse", label: "Muse", name: "Muse", harness: "muse", client: :siwa},
     %{id: "dots", label: "Dots", name: "Dots", harness: "dots", client: :siwa},
@@ -52,7 +59,7 @@ defmodule RegentsWeb.Account.AgentStart do
 
   def connection_methods, do: @connection_methods
 
-  @harnesses "hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots or other"
+  @harnesses "hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots or other"
 
   def agents, do: @agents
 

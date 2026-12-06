@@ -1145,6 +1145,7 @@ components:
       - codex
       - cursor
       - gemini_cli
+      - antigravity
       - dots
       - other
     PairedAgent:

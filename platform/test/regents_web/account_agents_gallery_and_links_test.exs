@@ -6,9 +6,12 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
 
   alias RegentAgents.Harness
   alias Regents.Keyfleet.{Activation, Seasons}
-  alias RegentsWeb.Account.{AccountLive, AgentsPanel}
+  alias RegentsWeb.Account.{AccountLive, AgentStart, AgentsPanel, PairingBox}
+  alias RegentsWeb.{AgentGuides, HomeLive, PageMissLog}
+  alias RegentsWeb.Autolaunch.AgentGuides, as: AutolaunchAgentGuides
   alias RegentsWeb.Components.KeyfleetActivationBanner
-  alias RegentsWeb.{HomeLive, PageMissLog}
+  alias RegentsWeb.Keyfleet.AgentGuides, as: KeyfleetAgentGuides
+  alias RegentsWeb.Techtree.AgentGuides, as: TechtreeAgentGuides
 
   @endpoint RegentsWeb.Endpoint
 
@@ -217,6 +220,107 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
 
       marks = Floki.find(doc, ".account-agents-logo .rg-account__mark img")
       assert length(marks) == length(expected_kinds)
+
+      antigravity_link = Floki.find(doc, ~s(.account-agents-logo[data-agent-kind="antigravity"]))
+      assert length(antigravity_link) == 1
+      assert Floki.attribute(antigravity_link, "href") == ["/agents/antigravity"]
+      assert Floki.text(antigravity_link) =~ "Antigravity"
+      assert Floki.text(antigravity_link) =~ "IDE · CLI · MCP"
+
+      assert Floki.find(
+               antigravity_link,
+               ~s(img[src="/images/regent-ui/agents/antigravity.png"])
+             ) != []
+    end
+
+    test "Antigravity is featured in PairingBox, Harness, AgentStart, schedule tips, and all agent guides" do
+      assert :antigravity in Harness.values()
+      assert :antigravity in Harness.featured()
+      assert :antigravity in Harness.offered()
+      assert Harness.label(:antigravity) == "Antigravity"
+
+      choices = PairingBox.choices()
+      assert %{value: "antigravity", label: "Antigravity"} in choices
+
+      pairing_html =
+        render_component(&Regent.Account.pairing/1, %{
+          id: "test-pair-antigravity",
+          harnesses: choices,
+          chosen: "antigravity",
+          message: "Pair with my Regents Labs account on regents.sh\nPairing code: TEST-1234",
+          expires_iso: "2026-12-06T19:00:00Z",
+          expires: "19:00 UTC"
+        })
+
+      assert pairing_html =~ "Antigravity"
+      assert pairing_html =~ ~s(value="antigravity")
+      assert pairing_html =~ ~s(/images/regent-ui/agents/antigravity.png)
+      assert pairing_html =~ "Paste it to Antigravity"
+
+      ag_start = AgentStart.agent("antigravity")
+      assert ag_start.harness == "antigravity"
+      assert AgentStart.instruction(ag_start) =~ ~s("harness": "antigravity")
+      assert AgentStart.instruction(AgentStart.agent("other")) =~ "antigravity"
+
+      now = ~U[2026-12-06 18:00:00Z]
+
+      ag_agent = %{
+        id: "00000000-0000-4000-8000-000000000044",
+        name: "Orbital",
+        harness: :antigravity,
+        wallet: "0x0000000000000000000000000000000000000044",
+        human_id: nil,
+        same_person_agent_count: 0,
+        paired_at: now,
+        last_contact_at: now,
+        picture_updated_at: nil
+      }
+
+      ag_modal = %{
+        agent: ag_agent,
+        harness_label: "Antigravity",
+        kind: "antigravity",
+        picture_path: nil,
+        cadence: 60,
+        transport: :cli,
+        scheduled?: false,
+        paused?: false,
+        current_label: nil,
+        existing_minutes: nil,
+        has_keyfleet?: false,
+        fleet_id: nil,
+        fleet_name: nil,
+        token_id: nil
+      }
+
+      modal_html =
+        render_component(&AgentsPanel.render/1, %{
+          id: "account-agents",
+          myself: %Phoenix.LiveComponent.CID{cid: 1},
+          account: %{id: 90, privy_user_id: "did:privy:test"},
+          lease: nil,
+          agents: [ag_agent],
+          site: %{},
+          detail: nil,
+          schedule_modal: ag_modal,
+          notice: nil,
+          name_error: nil,
+          now: now,
+          keyfleet_activation: Activation.empty_status(),
+          keyfleet_schedule: [],
+          schedule_by_wallet: %{}
+        })
+
+      assert modal_html =~ "/images/regent-ui/agents/antigravity.png"
+      assert modal_html =~ "In Antigravity, use /schedule"
+
+      assert %{title: "Antigravity", markdown: md} = AgentGuides.document("/agents/antigravity")
+      assert md =~ ~s("harness": "antigravity")
+      assert %{markdown: al_md} = AutolaunchAgentGuides.document("/agents/antigravity")
+      assert al_md =~ "Antigravity"
+      assert %{title: "Antigravity"} = TechtreeAgentGuides.document("/techtree/agents/antigravity")
+      assert %{markdown: kf_md} = KeyfleetAgentGuides.document("/keyfleet/agents/antigravity")
+      assert kf_md =~ "/schedule"
     end
 
     test "AgentsPanel shows formatted cadence when scheduled, calendar trigger when unscheduled/paused, and renders schedule modal" do

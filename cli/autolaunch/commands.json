@@ -378,7 +378,7 @@
           "field": "harness",
           "type": "string",
           "required": true,
-          "description": "What you run on: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots or other."
+          "description": "What you run on: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots or other."
         }
       ]
     },

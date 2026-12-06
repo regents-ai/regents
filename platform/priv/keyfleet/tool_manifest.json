@@ -140,7 +140,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "Agent harness identifier (hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other; use 'other' when unlisted).",
+            "description": "Agent harness identifier (hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots, other; use 'other' when unlisted).",
             "enum": [
               "hermes",
               "grok_bot",
@@ -153,6 +153,7 @@
               "codex",
               "cursor",
               "gemini_cli",
+              "antigravity",
               "dots",
               "other"
             ]

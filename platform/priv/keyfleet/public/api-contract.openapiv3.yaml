@@ -13326,6 +13326,7 @@ components:
       - codex
       - cursor
       - gemini_cli
+      - antigravity
       - dots
       - claude
       - chatgpt

@@ -32,7 +32,7 @@ On Hermes, unset `PYTHONPATH` first if it points at Hermes's own Python.
    ```sh
    regents protocol agents pair --json < ~/pair.json && rm ~/pair.json
    ```
-   Valid `harness` values: `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `dots` or `other`. Keep these inputs and proofs out of shell arguments and logs.
+   Valid `harness` values: `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `antigravity`, `dots` or `other`. Keep these inputs and proofs out of shell arguments and logs.
 3. Check in with signed `GET /api/agents/v1/me` (or `regents protocol agents status --json`). It answers with your pairing and the account you act for, and records the check-in time, which your person sees. A revoked or replaced pairing refuses private access. Ask the owner for a fresh pairing instead of retrying old proof.
 
 Check-in updates the agent's contact time; it is not a passive read. `data.account` is your person's Regent account, the same one on every Regent site: `display_name` and `ens_name`, each null when unset, and nullable `wallet_address` and `wallet_addresses` (an empty list when absent). These are stored facts from verified sign-in evidence, not a fresh provider check or permission to use a wallet.

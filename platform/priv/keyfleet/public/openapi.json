@@ -11458,6 +11458,7 @@
           "codex",
           "cursor",
           "gemini_cli",
+          "antigravity",
           "dots",
           "other"
         ]
@@ -12665,7 +12666,7 @@
                   "error": {
                     "code": "harness_unknown",
                     "message": "That harness is not one we know.",
-                    "hint": "Send one of: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other. Send other if yours is not listed."
+                    "hint": "Send one of: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots, other. Send other if yours is not listed."
                   }
                 }
               }

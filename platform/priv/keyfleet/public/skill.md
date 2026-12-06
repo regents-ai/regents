@@ -41,7 +41,7 @@ uv run siwa_agent.py sign-in {{origin}}
 
 Use only your own wallet, one per agent, never your person's browser sign-in or another agent's key; ask your person before `keygen` makes it. On a Mac they confirm it with Touch ID once after each restart. Not on their machine? Your wallet stays where you run: they pair you, and may issue it a shard on the Key's page, ending when the Key changes hands.
 
-Your person gives you a pairing code from Pair New Agent on their Agents page. Pair at once: it works once, for 10 minutes. Never repeat it in a report. With your file tool (not the shell), write `~/pair.json`: `{"code": "CODE", "name": "YOUR NAME", "harness": "claude_code"}`, where `harness` is `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `dots` or `other`. Then:
+Your person gives you a pairing code from Pair New Agent on their Agents page. Pair at once: it works once, for 10 minutes. Never repeat it in a report. With your file tool (not the shell), write `~/pair.json`: `{"code": "CODE", "name": "YOUR NAME", "harness": "claude_code"}`, where `harness` is `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `antigravity`, `dots` or `other`. Then:
 
 ```sh
 uv run siwa_agent.py pair {{origin}} < ~/pair.json && rm ~/pair.json

@@ -22,6 +22,7 @@ defmodule RegentsWeb.Account.AccountLive do
   @supported_agent_order [
     :claude_code,
     :codex,
+    :antigravity,
     :claude,
     :chatgpt,
     :cursor,
@@ -458,25 +459,29 @@ defmodule RegentsWeb.Account.AccountLive do
       kind = Atom.to_string(harness)
       slug = String.replace(kind, "_", "-")
 
-      href =
-        cond do
-          MapSet.member?(featured, harness) -> "/agents/#{slug}"
-          harness == :nemoclaw -> "/agents/other"
-          true -> "/start"
-        end
-
-      mode =
-        cond do
-          MapSet.member?(hosted, harness) -> "Hosted MCP"
-          harness == :gemini_cli -> "Terminal · MCP"
-          harness == :other -> "SIWA · MCP · CLI"
-          true -> "CLI · MCP"
-        end
-
-      label = if harness == :other, do: "Any agent", else: Harness.label(harness)
-
-      %{kind: kind, label: label, mode: mode, href: href}
+      %{
+        kind: kind,
+        label: if(harness == :other, do: "Any agent", else: Harness.label(harness)),
+        mode: supported_agent_mode(harness, hosted),
+        href: supported_agent_href(harness, slug, featured)
+      }
     end)
+  end
+
+  defp supported_agent_href(harness, slug, featured) do
+    cond do
+      MapSet.member?(featured, harness) -> "/agents/#{slug}"
+      harness == :nemoclaw -> "/agents/other"
+      true -> "/start"
+    end
+  end
+
+  defp supported_agent_mode(:antigravity, _hosted), do: "IDE · CLI · MCP"
+  defp supported_agent_mode(:gemini_cli, _hosted), do: "Terminal · MCP"
+  defp supported_agent_mode(:other, _hosted), do: "SIWA · MCP · CLI"
+
+  defp supported_agent_mode(harness, hosted) do
+    if MapSet.member?(hosted, harness), do: "Hosted MCP", else: "CLI · MCP"
   end
 
   attr :overview, RegentsWeb.Read, required: true
