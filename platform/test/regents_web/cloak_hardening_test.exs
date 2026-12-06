@@ -483,5 +483,24 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert has_private_write? == true
       assert body["private_write_available"] == true
     end
+
+    test "GET /changelog/cloak serves Mac 0.7.2 Beta (451) in HTML and Markdown" do
+      html_conn =
+        conn(:get, "/changelog/cloak")
+        |> put_req_header("accept", "text/html")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
+      assert html_conn.resp_body =~ "15 verified formal models (66 configs)"
+
+      md_conn =
+        conn(:get, "/changelog/cloak")
+        |> put_req_header("accept", "text/markdown")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
+    end
   end
 end

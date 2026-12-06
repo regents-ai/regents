@@ -2808,6 +2808,20 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-7-2",
+          "date": "2026-12-06",
+          "version": "Mac 0.7.2 Beta (451)",
+          "title": "Direct GitHub changelog link, single-message profile quotes, and 15 verified formal models",
+          "summary": "Open the GitHub changelog directly from update checks, enforce strict single-message quote verification on Portable AI Profile imports, and inspect all 15 verified formal models (66 configs) plus 6 Z3 checks in Trust & Proofs.",
+          "improvements": [
+            "Added a direct View Changelog on GitHub link inside the You're up to date! window.",
+            "Updated Trust & Proofs to reflect all 15 verified formal models (66 configs) and 6 Z3 checks."
+          ],
+          "fixes": [
+            "Tightened Portable AI Profile imports to verify quotes strictly within a single user message."
+          ]
+        },
+        {
           "id": "mac-0-7-0",
           "date": "2026-12-06",
           "version": "Mac 0.7.0 Beta (425)",
