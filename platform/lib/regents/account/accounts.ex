@@ -12,6 +12,10 @@ defmodule Regents.Account.Accounts do
     register_resource(Regents.Account.Accounts.LinkedIdentity)
 
     register_resource(Regents.Account.Accounts.PublicLink)
+
+    register_resource(Regents.Account.Accounts.MobileAccountBridge)
+
+    register_resource(Regents.Account.Accounts.MobileQrChallenge)
   end
 
   @doc "The PubSub topic notified whenever `human_account_id`'s linked identities change."
@@ -337,5 +341,27 @@ defmodule Regents.Account.Accounts do
     {:query_to_public_links_for_accounts, 1},
     {:query_to_public_links_for_accounts, 2},
     {:query_to_public_links_for_accounts, 3}
+  ])
+
+  delegate_interface(Regents.Account.Accounts.MobileAccountBridge, [
+    {:can_read_mobile_account_summary, 2..4},
+    {:can_read_mobile_account_summary?, 2..4},
+    {:read_mobile_account_summary, 1..3},
+    {:read_mobile_account_summary!, 1..3}
+  ])
+
+  delegate_interface(Regents.Account.Accounts.MobileQrChallenge, [
+    {:can_confirm_mobile_qr_challenge, 4..6},
+    {:can_confirm_mobile_qr_challenge?, 4..6},
+    {:can_get_mobile_qr_challenge, 2..4},
+    {:can_get_mobile_qr_challenge?, 2..4},
+    {:can_issue_mobile_qr_challenge, 3..5},
+    {:can_issue_mobile_qr_challenge?, 3..5},
+    {:confirm_mobile_qr_challenge, 3..5},
+    {:confirm_mobile_qr_challenge!, 3..5},
+    {:get_mobile_qr_challenge, 1..3},
+    {:get_mobile_qr_challenge!, 1..3},
+    {:issue_mobile_qr_challenge, 2..4},
+    {:issue_mobile_qr_challenge!, 2..4}
   ])
 end

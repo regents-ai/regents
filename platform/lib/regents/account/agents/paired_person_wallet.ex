@@ -45,11 +45,20 @@ defmodule Regents.Account.Agents.PairedPersonWallet do
 
   actions do
     defaults [:read]
+
+    read :for_human_account do
+      argument :human_account_id, :integer, allow_nil?: false
+      filter expr(human_account_id == ^arg(:human_account_id))
+    end
   end
 
   policies do
     policy action_type(:read) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
+  end
+
+  code_interface do
+    define :paired_wallets_for_account, action: :for_human_account, args: [:human_account_id]
   end
 end

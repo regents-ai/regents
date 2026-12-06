@@ -83,4 +83,12 @@ defmodule Regents.Account.Agents do
     {:query_to_pairings_by_wallets, 2},
     {:query_to_pairings_by_wallets, 3}
   ])
+
+  delegate_interface(Regents.Account.Agents.PairedPersonWallet, [
+    {:can_paired_wallets_for_account, 2..4},
+    {:can_paired_wallets_for_account?, 2..4},
+    {:paired_wallets_for_account, 1..3},
+    {:paired_wallets_for_account!, 1..3},
+    {:query_to_paired_wallets_for_account, 1..3}
+  ])
 end

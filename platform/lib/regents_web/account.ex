@@ -13,6 +13,7 @@ defmodule RegentsWeb.Account do
       Identity,
       MenuAgents,
       MenuLive,
+      MobileAccountController,
       Names,
       NamesLive,
       OwnedClaimsController,

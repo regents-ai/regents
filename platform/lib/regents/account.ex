@@ -11,6 +11,8 @@ defmodule Regents.Account do
       Accounts,
       Accounts.HumanAccount,
       Accounts.LinkedIdentity.Providers,
+      Accounts.MobileAccountBridge,
+      Accounts.MobileQrChallenge,
       Accounts.PublicLink,
       Accounts.SessionAuthority,
       Accounts.VerifiedSession,
