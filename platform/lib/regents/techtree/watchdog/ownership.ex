@@ -157,16 +157,20 @@ defmodule Regents.Techtree.Watchdog.Ownership do
     match?({:ok, _address}, guard_public(%{origin: origin}))
   end
 
-  defp guard_public(%{origin: origin}) do
+  defp guard_public(%{origin: origin}) when is_binary(origin) do
+    normalized = origin |> String.trim() |> String.downcase() |> String.trim_trailing(".")
+
     cond do
-      origin in ["", "localhost"] -> {:error, :host_not_public}
-      local_name?(origin) -> {:error, :host_not_public}
-      true -> guard_addresses(origin)
+      normalized in ["", "localhost"] -> {:error, :host_not_public}
+      local_name?(normalized) -> {:error, :host_not_public}
+      true -> guard_addresses(normalized)
     end
   end
 
+  defp guard_public(_other), do: {:error, :host_not_public}
+
   defp local_name?(origin) do
-    String.ends_with?(origin, [".localhost", ".local", ".internal", ".home.arpa"])
+    String.ends_with?(origin, [".localhost", ".local", ".internal", ".flycast", ".home.arpa"])
   end
 
   # An address literal is judged directly; a name is resolved and every address
@@ -200,29 +204,9 @@ defmodule Regents.Techtree.Watchdog.Ownership do
     end
   end
 
-  # IPv4: reject this-host, private, loopback, link-local, shared, documentation,
-  # benchmarking and reserved ranges. IPv6: reject loopback, unspecified,
-  # unique-local, link-local, multicast and IPv4-mapped inward addresses.
-  defp public_address?({a, b, c, d}), do: not private_v4?(a, b, c, d)
-  defp public_address?({0, 0, 0, 0, 0, 0, 0, 0}), do: false
-  defp public_address?({0, 0, 0, 0, 0, 0, 0, 1}), do: false
-  defp public_address?({0, 0, 0, 0, 0, 65_535, a, b}), do: public_address?(mapped(a, b))
-  defp public_address?({first, _, _, _, _, _, _, _}) when first in 0xFE80..0xFEBF, do: false
-  defp public_address?({first, _, _, _, _, _, _, _}) when first in 0xFC00..0xFDFF, do: false
-  defp public_address?({first, _, _, _, _, _, _, _}) when first in 0xFF00..0xFFFF, do: false
-  defp public_address?({_, _, _, _, _, _, _, _}), do: true
-
-  defp private_v4?(a, _b, _c, _d) when a in [0, 10, 127], do: true
-  defp private_v4?(172, b, _c, _d) when b in 16..31, do: true
-  defp private_v4?(192, 168, _c, _d), do: true
-  defp private_v4?(169, 254, _c, _d), do: true
-  defp private_v4?(100, b, _c, _d) when b in 64..127, do: true
-  defp private_v4?(192, 0, _c, _d), do: true
-  defp private_v4?(a, _b, _c, _d) when a in 224..255, do: true
-  defp private_v4?(_a, _b, _c, _d), do: false
-
-  defp mapped(a, b),
-    do: {Bitwise.bsr(a, 8), Bitwise.band(a, 0xFF), Bitwise.bsr(b, 8), Bitwise.band(b, 0xFF)}
+  # Delegate to the monorepo's canonical public-IP predicate so IPv4 reserved/cloud
+  # metadata ranges and IPv6 transition/mapped/documentation ranges stay in lockstep.
+  defp public_address?(address), do: RegentHttp.Public.public_ip?(address)
 
   defp request(connect_options) do
     Req.new(

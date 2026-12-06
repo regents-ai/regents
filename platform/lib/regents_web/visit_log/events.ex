@@ -115,7 +115,7 @@ defmodule RegentsWeb.VisitLog.Events do
     if Logger.metadata()[:surface] do
       VisitLog.record(
         "outgoing",
-        "#{request.method} #{request.host}",
+        "#{request.method} #{outgoing_host(request.host)}",
         reply(result),
         ms(duration)
       )
@@ -130,6 +130,34 @@ defmodule RegentsWeb.VisitLog.Events do
         nil,
         ms(duration)
       )
+    end
+  end
+
+  @internal_suffixes ~w(.internal .local .localhost .flycast .home.arpa)
+
+  @doc false
+  def outgoing_host(host) when is_binary(host) do
+    normalized =
+      host
+      |> String.trim()
+      |> String.trim_leading("[")
+      |> String.trim_trailing("]")
+      |> String.downcase()
+      |> String.trim_trailing(".")
+
+    if normalized in ["", "localhost"] or String.ends_with?(normalized, @internal_suffixes) do
+      "internal"
+    else
+      redact_ip_or_host(normalized)
+    end
+  end
+
+  def outgoing_host(_host), do: "internal"
+
+  defp redact_ip_or_host(normalized) do
+    case :inet.parse_address(String.to_charlist(normalized)) do
+      {:ok, ip} -> if RegentHttp.Public.public_ip?(ip), do: normalized, else: "internal"
+      {:error, _} -> normalized
     end
   end
 

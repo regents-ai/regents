@@ -297,7 +297,7 @@ defmodule Regents.Keyfleet.Dms.Conversation do
                   authorize?: false
                 )
               ) do
-      public? true
+      public? false
       argument :token_id, :integer, allow_nil?: false, constraints: [min: 1, max: @bigint]
     end
 
@@ -310,7 +310,7 @@ defmodule Regents.Keyfleet.Dms.Conversation do
                   authorize?: false
                 )
               ) do
-      public? true
+      public? false
       argument :token_id, :integer, allow_nil?: false, constraints: [min: 1, max: @bigint]
     end
 
@@ -323,7 +323,7 @@ defmodule Regents.Keyfleet.Dms.Conversation do
                   authorize?: false
                 )
               ) do
-      public? true
+      public? false
       argument :token_id, :integer, allow_nil?: false, constraints: [min: 1, max: @bigint]
     end
 
@@ -336,7 +336,7 @@ defmodule Regents.Keyfleet.Dms.Conversation do
                   authorize?: false
                 )
               ) do
-      public? true
+      public? false
       argument :token_id, :integer, allow_nil?: false, constraints: [min: 1, max: @bigint]
     end
 

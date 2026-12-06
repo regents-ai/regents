@@ -58,8 +58,11 @@ defmodule Regents.Cluster do
 
     for peer <- discover_peers(app), not MapSet.member?(connected, peer) do
       case Node.connect(peer) do
-        true -> Logger.info("Connected to cluster peer #{peer}")
-        _ -> :ok
+        true ->
+          Logger.info("Connected to cluster peer for #{app} (peers=#{length(Node.list())})")
+
+        _ ->
+          :ok
       end
     end
 

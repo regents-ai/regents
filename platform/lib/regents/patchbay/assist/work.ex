@@ -112,10 +112,14 @@ defmodule Regents.Patchbay.Assist.Work do
 
     :ok
   rescue
-    error -> stopped(run, Exception.message(error))
+    error -> stopped(run, inspect(error.__struct__))
   catch
-    :exit, reason -> stopped(run, inspect(reason))
+    :exit, reason -> stopped(run, exit_class(reason))
   end
+
+  defp exit_class({reason, _}) when is_atom(reason), do: "exit:#{reason}"
+  defp exit_class(reason) when is_atom(reason), do: "exit:#{reason}"
+  defp exit_class(_reason), do: "exit"
 
   # The run as the work started it is behind by every step written since;
   # the note is appended to the steps as stored, so those are kept.

@@ -22,7 +22,14 @@ defmodule RegentsWeb.Plugs.Parsers do
   def call(conn, opts) do
     Plug.Parsers.call(conn, compiled_opts(request_opts(conn, opts)))
   rescue
-    error -> Plug.Conn.WrapperError.reraise(conn, :error, error, __STACKTRACE__)
+    error ->
+      conn =
+        case conn.private[:mcp_address_settle] do
+          settle when is_function(settle, 1) -> settle.(conn)
+          _ -> conn
+        end
+
+      Plug.Conn.WrapperError.reraise(conn, :error, error, __STACKTRACE__)
   end
 
   # These connectors expose the formal proof submission tool. By the time

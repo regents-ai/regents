@@ -304,7 +304,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   defp delivered_project_api_url(_), do: nil
 
-  defp customer_terms(order) do
+  @doc false
+  def customer_terms(order) do
     if Order.pilot?(order) do
       %{
         terms: Order.pilot_terms(order),

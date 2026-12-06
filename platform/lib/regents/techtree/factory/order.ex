@@ -484,13 +484,20 @@ defmodule Regents.Techtree.Factory.Order do
       change fn changeset, _ ->
         runbook =
           changeset.data.runbook
-          |> Map.take([:default_gpu, :default_learning_rate, :default_training_mode])
+          |> Map.take([
+            :max_gpu_cents,
+            :default_gpu,
+            :default_learning_rate,
+            :default_training_mode
+          ])
 
+        # Keep staff-only `cogs_cap_cents` strictly out of the customer-visible
+        # `runbook` attribute; the operator bridge injects `cogs_cap_cents` at
+        # serialization time in `FactoryOrdersController`.
         frozen =
           Map.merge(runbook, %{
             mode: :supervised,
-            auto_deliver: false,
-            max_gpu_cents: Ash.Changeset.get_attribute(changeset, :cogs_cap_cents)
+            auto_deliver: false
           })
 
         Ash.Changeset.force_change_attribute(changeset, :runbook, frozen)

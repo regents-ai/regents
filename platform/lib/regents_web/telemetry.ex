@@ -105,9 +105,9 @@ defmodule RegentsWeb.Telemetry do
 
     :ok
   rescue
-    error -> not_measured("oldest waiting job ages", Exception.message(error))
+    error -> not_measured("oldest waiting job ages", inspect(error.__struct__))
   catch
-    :exit, reason -> not_measured("oldest waiting job ages", Exception.format_exit(reason))
+    :exit, reason -> not_measured("oldest waiting job ages", exit_class(reason))
   end
 
   defp query_oldest_job_ages(queues) do
@@ -142,9 +142,9 @@ defmodule RegentsWeb.Telemetry do
 
     :ok
   rescue
-    error -> not_measured("operator wallet numbers", Exception.message(error))
+    error -> not_measured("operator wallet numbers", inspect(error.__struct__))
   catch
-    :exit, reason -> not_measured("operator wallet numbers", Exception.format_exit(reason))
+    :exit, reason -> not_measured("operator wallet numbers", exit_class(reason))
   end
 
   @doc false
@@ -163,9 +163,9 @@ defmodule RegentsWeb.Telemetry do
 
     :ok
   rescue
-    error -> not_measured("unconfirmed send age", Exception.message(error))
+    error -> not_measured("unconfirmed send age", inspect(error.__struct__))
   catch
-    :exit, reason -> not_measured("unconfirmed send age", Exception.format_exit(reason))
+    :exit, reason -> not_measured("unconfirmed send age", exit_class(reason))
   end
 
   defp unconfirmed_age_ms(_now, nil), do: 0
@@ -176,6 +176,10 @@ defmodule RegentsWeb.Telemetry do
   end
 
   defp not_measured(what, why), do: Logger.warning("#{what} not measured: #{why}")
+
+  defp exit_class({reason, _}) when is_atom(reason), do: "exit:#{reason}"
+  defp exit_class(reason) when is_atom(reason), do: "exit:#{reason}"
+  defp exit_class(_reason), do: "exit"
 
   defp metrics do
     [

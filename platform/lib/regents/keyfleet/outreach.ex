@@ -263,11 +263,11 @@ defmodule Regents.Keyfleet.Outreach do
     "\"" <> String.replace(text, "\"", "\"\"") <> "\""
   end
 
-  defp neutralize_formula(<<first, _rest::binary>> = text) when first in [?=, ?+, ?-, ?@] do
-    "'" <> text
-  end
+  @formula_trigger ~r/\A(?:[\t\r]|[\s\p{Z}]*[=+\-@])/u
 
-  defp neutralize_formula(text), do: text
+  defp neutralize_formula(text) when is_binary(text) do
+    if Regex.match?(@formula_trigger, text), do: "'" <> text, else: text
+  end
 
   defp key_summary([single]), do: "Key ##{single}"
   defp key_summary([a, b]), do: "Keys ##{a} & ##{b}"

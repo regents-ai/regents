@@ -78,8 +78,7 @@ defmodule Regents.Patchbay.Forum.TakeSitePicture do
 
       # The page answered with an error status, so the machine took no picture of it.
       {:ok, %Req.Response{status: 422, body: body}} ->
-        %{"page_status" => status} = Jason.decode!(body)
-        {:error, {:page_status, status}}
+        decode_page_status(body)
 
       # A live screenshot machine reporting that the target page could not be
       # loaded (distinct from a Fly proxy 502 when the machine itself crashed).
@@ -97,6 +96,16 @@ defmodule Regents.Patchbay.Forum.TakeSitePicture do
 
       {:error, exception} ->
         {:error, exception}
+    end
+  end
+
+  defp decode_page_status(body) do
+    case Jason.decode(body) do
+      {:ok, %{"page_status" => status}} when is_integer(status) and status in 100..599 ->
+        {:error, {:page_status, status}}
+
+      _other ->
+        {:error, {:status, 422}}
     end
   end
 

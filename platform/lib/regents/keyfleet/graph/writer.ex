@@ -216,20 +216,22 @@ defmodule Regents.Keyfleet.Graph.Writer do
   rescue
     error ->
       Logger.warning(
-        "graph write for #{state.fleet_id} not sent: its ownership check raised: " <>
-          Exception.message(error)
+        "graph write for #{state.fleet_id} not sent: its ownership check raised #{inspect(error.__struct__)}"
       )
 
       {:error, :unavailable}
   catch
     :exit, reason ->
       Logger.warning(
-        "graph write for #{state.fleet_id} not sent: its ownership check exited: " <>
-          Exception.format_exit(reason)
+        "graph write for #{state.fleet_id} not sent: its ownership check exited (#{exit_class(reason)})"
       )
 
       {:error, :unavailable}
   end
+
+  defp exit_class({reason, _}) when is_atom(reason), do: Atom.to_string(reason)
+  defp exit_class(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp exit_class(_reason), do: "exit"
 
   @impl true
   def handle_info(:start_host, state), do: {:noreply, start_host(state)}

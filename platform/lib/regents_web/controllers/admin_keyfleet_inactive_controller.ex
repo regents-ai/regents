@@ -15,6 +15,8 @@ defmodule RegentsWeb.AdminKeyfleetInactiveController do
     body = Outreach.to_csv(cohort.rows, RegentsWeb.Endpoint.url())
 
     conn
+    |> put_resp_header("cache-control", "private, no-store")
+    |> put_resp_header("x-content-type-options", "nosniff")
     |> put_resp_content_type("text/csv", "utf-8")
     |> put_resp_header(
       "content-disposition",

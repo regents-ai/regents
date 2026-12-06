@@ -346,7 +346,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       argument :document, :map, allow_nil?: false
 
       run fn %{arguments: %{document: doc}}, context ->
-        rate_key = {:mcp, Map.get(context, :actor) || :anonymous}
+        rate_key = submit_rate_key(context)
 
         if Regents.Runtime.rate_limiter_started?() and
              Regents.Limits.spend(:techtree_formal_proof_submits, rate_key) == :limited do
@@ -377,6 +377,27 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       authorize_if always()
     end
   end
+
+  defp submit_rate_key(context) do
+    case actor_rate_key(Map.get(context, :actor)) do
+      nil ->
+        tag = get_in(context, [Access.key(:source_context, %{}), :patchbay_limit_key])
+        if is_binary(tag) and tag != "", do: {:mcp, :client, tag}, else: {:mcp, :anonymous}
+
+      stable ->
+        {:mcp, stable}
+    end
+  end
+
+  defp actor_rate_key(%{privy_user_id: id}) when is_binary(id) and id != "", do: {:privy, id}
+
+  defp actor_rate_key(%{principal: %{subject: sub}}) when is_binary(sub) and sub != "",
+    do: {:oauth, sub}
+
+  defp actor_rate_key(%{wallet_address: addr}) when is_binary(addr) and addr != "",
+    do: {:wallet, String.downcase(addr)}
+
+  defp actor_rate_key(_other), do: nil
 
   defp read_publication(digest) do
     case Outage.read(fn -> fetch_entry_with_runs(digest) end) do

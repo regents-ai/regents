@@ -170,14 +170,15 @@ defmodule Regents.Keyfleet.Chain.RpcClient do
       {:error, {:rpc_error, error}} ->
         refused_or_failed(method, error)
 
-      {:error, {:unavailable, %{status: 429} = detail}} ->
-        Logger.warning("chain read failed #{inspect(Map.put(detail, :method, method))}")
+      {:error, {:unavailable, %{status: 429}}} ->
+        Logger.warning("chain read failed #{inspect(%{method: method, class: "http_429"})}")
         count_failure(method, "http_429")
         {:error, :chain_busy}
 
       {:error, {:unavailable, detail}} ->
-        Logger.warning("chain read failed #{inspect(Map.put(detail, :method, method))}")
-        count_failure(method, class(detail))
+        failure_class = class(detail)
+        Logger.warning("chain read failed #{inspect(%{method: method, class: failure_class})}")
+        count_failure(method, failure_class)
         {:error, :chain_unavailable}
     end
   end
@@ -188,9 +189,7 @@ defmodule Regents.Keyfleet.Chain.RpcClient do
     if JsonRpc.reverted?(error) do
       {:error, :reverted}
     else
-      Logger.warning(
-        "chain read failed #{inspect(%{method: method, code: error.code, message: error.message})}"
-      )
+      Logger.warning("chain read failed #{inspect(%{method: method, code: error.code})}")
 
       count_failure(method, "rpc")
       {:error, :chain_unavailable}

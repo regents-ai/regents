@@ -65,12 +65,28 @@ defmodule RegentsWeb.Plugs.McpAgent do
   @doc """
   Counts the request against its address before the body is read. While the
   connector is on, one with a token waits for token verification unless its
-  address has spent its 120/min budget.
+  address has spent its 120/min budget. If the request exits early (for example
+  malformed JSON, body too large, or an unknown path) without verifying a token
+  or reaching `refuse/4`, the before-send hook still charges the address bucket.
   """
   def limit_address(conn) do
-    if waits_for_token?(conn) and not spent?(conn, @address),
-      do: conn,
-      else: RateLimit.call(conn, @address)
+    if waits_for_token?(conn) and not spent?(conn, @address) do
+      conn
+      |> put_private(:mcp_address_settle, &__MODULE__.settle_unverified_address/1)
+      |> register_before_send(&__MODULE__.settle_unverified_address/1)
+    else
+      RateLimit.call(conn, @address)
+    end
+  end
+
+  @doc false
+  def settle_unverified_address(conn) do
+    if conn.private[:mcp_address_settled] do
+      conn
+    else
+      _ = RateLimiter.admit({@address.policy, address_key(conn)}, @address.limit, @address.window)
+      put_private(conn, :mcp_address_settled, true)
+    end
   end
 
   defp waits_for_token?(conn),
@@ -114,10 +130,11 @@ defmodule RegentsWeb.Plugs.McpAgent do
 
   defp admit_call(
          %{
-           body_params: %{"method" => "tools/call", "params" => %{"name" => "regents_agent_pair"}}
+           body_params: %{"method" => "tools/call", "params" => %{"name" => name}}
          } = conn,
-         %{id: :unified} = spec
-       ) do
+         spec
+       )
+       when name in ["regents_agent_pair", "pair_identity"] do
     case limit_pair(conn) do
       %{halted: true} = limited -> counted(limited, spec.id, :none)
       admitted -> caller(admitted, spec)
@@ -206,6 +223,7 @@ defmodule RegentsWeb.Plugs.McpAgent do
          ["Bearer " <> bearer] <- token,
          {:ok, principal} <- RegentOAuth.verify(bearer, RegentOAuth.resource(), scope()) do
       conn
+      |> put_private(:mcp_address_settled, true)
       |> Ash.PlugHelpers.set_actor(%ConnectedApp{principal: principal})
       |> spend(@connected_address)
       |> spend(@budget)
@@ -284,13 +302,10 @@ defmodule RegentsWeb.Plugs.McpAgent do
     do: false
 
   defp auth_required_call?(%Plug.Conn{body_params: %{"method" => method}}, connector)
-       when connector in [:docs, :keyfleet],
+       when connector in [:docs, :keyfleet, :patchbay_chatgpt],
        do: method not in ~w(initialize notifications/initialized ping tools/list)
 
-  defp auth_required_call?(_conn, connector) when connector in [:docs, :keyfleet, :unified],
-    do: true
-
-  defp auth_required_call?(_conn, _connector_id), do: false
+  defp auth_required_call?(_conn, _connector_id), do: true
 
   defp challenge(conn, spec) do
     header =
@@ -313,7 +328,12 @@ defmodule RegentsWeb.Plugs.McpAgent do
     do: refuse(conn, spec, mode, &refusal(&1, spec, code))
 
   defp refuse(conn, spec, mode, refusal) do
-    conn = if waits_for_token?(conn), do: RateLimit.call(conn, @address), else: conn
+    conn =
+      if waits_for_token?(conn) do
+        conn |> put_private(:mcp_address_settled, true) |> RateLimit.call(@address)
+      else
+        conn
+      end
 
     if conn.halted,
       do: counted(conn, spec.id, mode),

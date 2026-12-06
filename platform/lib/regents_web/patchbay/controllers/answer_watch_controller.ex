@@ -18,7 +18,10 @@ defmodule RegentsWeb.Patchbay.AnswerWatchController do
 
     rows = [Enum.map(@columns, &Atom.to_string/1) | Enum.map(answers, &row/1)]
 
-    send_download(conn, {:binary, Enum.map_join(rows, "", &line/1)},
+    conn
+    |> put_resp_header("cache-control", "private, no-store")
+    |> put_resp_header("x-content-type-options", "nosniff")
+    |> send_download({:binary, Enum.map_join(rows, "", &line/1)},
       filename: "patchbay-ai-answers.csv",
       content_type: "text/csv"
     )
@@ -33,10 +36,13 @@ defmodule RegentsWeb.Patchbay.AnswerWatchController do
 
   defp line(cells), do: Enum.map_join(cells, ",", &cell/1) <> "\r\n"
 
+  @formula_trigger ~r/\A(?:[\t\r]|[\s\p{Z}]*[=+\-@])/u
+
   # Every cell is quoted. A cell that a spreadsheet would read as a formula
+  # (including leading tabs, carriage returns, or whitespace before =/+/-/@)
   # starts with an apostrophe, since the answers are other services' words.
   defp cell(value) do
-    value = if String.starts_with?(value, ["=", "+", "-", "@"]), do: "'" <> value, else: value
+    value = if Regex.match?(@formula_trigger, value), do: "'" <> value, else: value
     ~s(") <> String.replace(value, ~s("), ~s("")) <> ~s(")
   end
 end

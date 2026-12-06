@@ -102,7 +102,7 @@ defmodule RegentsWeb.Techtree.FormalLive do
   @body ["Company:", "Code:", "Property to prove:", "Where it runs:"]
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, session, socket) do
     all_proofs = Registry.list()
 
     {:ok,
@@ -115,7 +115,7 @@ defmodule RegentsWeb.Techtree.FormalLive do
        filter_pq_only: false,
        proofs: all_proofs,
        registry_summary: Registry.summary(all_proofs),
-       submit_rate_key: peer_rate_key(socket),
+       submit_rate_key: submit_rate_key(session, socket),
        proof_input: "",
        submit_result: nil,
        submit_error: nil
@@ -145,6 +145,13 @@ defmodule RegentsWeb.Techtree.FormalLive do
   end
 
   defp allowed_filter(_value, _allowed), do: nil
+
+  defp submit_rate_key(session, socket) do
+    case Map.get(session, "client_tag") do
+      tag when is_binary(tag) and tag != "" -> {:live, tag}
+      _ -> peer_rate_key(socket)
+    end
+  end
 
   defp peer_rate_key(socket) do
     case get_connect_info(socket, :peer_data) do

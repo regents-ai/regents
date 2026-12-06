@@ -463,7 +463,8 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
      "Send JSON with job_id, sha256 (64 hex), positive size_bytes, and archive_base64."}
   end
 
-  defp bridge_order(order) do
+  @doc false
+  def bridge_order(order) do
     %{
       "id" => order.id,
       "project_name" => order.project_name || fallback_project_name(order),
@@ -477,9 +478,17 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
         "account_id" => nil
       },
       "quote_cents" => Order.quote_cents(order.quote_amount),
-      "runbook" => Runbook.to_bridge_map(order.runbook)
+      "runbook" => bridge_runbook(order)
     }
     |> add_pilot_terms(order)
+  end
+
+  defp bridge_runbook(order) do
+    runbook = Runbook.to_bridge_map(order.runbook)
+
+    if is_integer(order.cogs_cap_cents),
+      do: Map.put(runbook, "max_gpu_cents", order.cogs_cap_cents),
+      else: runbook
   end
 
   defp add_pilot_terms(details, order) do

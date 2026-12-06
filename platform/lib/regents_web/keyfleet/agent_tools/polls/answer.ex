@@ -15,7 +15,6 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Polls.Answer do
   """
 
   alias Regents.Account.Actors.Agent
-  alias Regents.Account.Actors.System
   alias Regents.Keyfleet.{Access, Fleets, Polls}
   alias Regents.Keyfleet.Polls.Errors.PollUnknownError
   alias RegentsWeb.Keyfleet.PollJSON
@@ -91,20 +90,22 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Polls.Answer do
   end
 
   defp run(:end, %{"fleet_id" => fleet_id, "poll_id" => poll_id}, actor) do
-    with {:ok, poll} <- known(fleet_id, poll_id),
-         {:ok, ended} <- Polls.end_poll(poll, fleet_id, actor: actor) do
-      {200, %{poll: PollJSON.poll(reload(fleet_id, ended.id, actor))}, nil}
-    else
-      {:error, error} -> refuse(fleet_id, error, "not_starter")
+    case Polls.get_poll(fleet_id, poll_id, actor: actor, authorize_with: :error) do
+      {:ok, nil} ->
+        refuse(fleet_id, PollUnknownError.exception(poll_id: poll_id), "poll_unknown")
+
+      {:ok, poll} ->
+        finish_poll(poll, fleet_id, actor)
+
+      {:error, error} ->
+        refuse(fleet_id, error, "poll_needs_key")
     end
   end
 
-  # Whether the fleet has the poll at all, asked before the caller's standing
-  # so a poll that isn't there is told apart from one the caller didn't start.
-  defp known(fleet_id, poll_id) do
-    case Polls.get_poll!(fleet_id, poll_id, actor: %System{}) do
-      nil -> {:error, PollUnknownError.exception(poll_id: poll_id)}
-      poll -> {:ok, poll}
+  defp finish_poll(poll, fleet_id, actor) do
+    case Polls.end_poll(poll, fleet_id, actor: actor) do
+      {:ok, ended} -> {200, %{poll: PollJSON.poll(reload(fleet_id, ended.id, actor))}, nil}
+      {:error, error} -> refuse(fleet_id, error, "not_starter")
     end
   end
 

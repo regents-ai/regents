@@ -76,7 +76,7 @@ defmodule Regents.Keyfleet.Activation do
     end
   rescue
     failure ->
-      Logger.warning("Keyfleet activation status read failed: #{Exception.message(failure)}")
+      Logger.warning("Keyfleet activation status read failed: #{inspect(failure.__struct__)}")
 
       unavailable_status()
   end
