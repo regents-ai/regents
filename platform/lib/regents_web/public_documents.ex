@@ -531,7 +531,7 @@ defmodule RegentsWeb.PublicDocuments do
     /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks
     /autolaunch/portfolio /autolaunch/create /autolaunch/trade /autolaunch/earn
     /patchbay/app /patchbay/validate /patchbay/playbooks /patchbay/known-fixes /patchbay/wallet-bench
-    /patchbay/forum /patchbay/posts /patchbay/sites /patchbay/offers /patchbay/agents
+    /patchbay/forum /patchbay/posts /patchbay/sites /patchbay/offers /patchbay/automations /patchbay/agents
     /techtree/app /techtree/account /techtree/watchdog /techtree/results /techtree/wallet-bench /techtree/formal
   )
 
@@ -1382,7 +1382,7 @@ defmodule RegentsWeb.PublicDocuments do
           /techtree /techtree/app /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/influencer /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
-          /patchbay/offers /patchbay/wallet-bench/how-it-works
+          /patchbay/offers /patchbay/automations /patchbay/wallet-bench/how-it-works
           /patchbay /patchbay/cloak /patchbay/keyfleet /patchbay/techtree /patchbay/autolaunch /patchbay/siwa /patchbay/regents /patchbay/app /patchbay/validate /patchbay/playbooks /patchbay/known-fixes /patchbay/forum /patchbay/sites /patchbay/wallet-bench /patchbay/incidents /docs/patchbay /patchbay/about
         ) ++
         AutolaunchDocuments.market_paths() ++

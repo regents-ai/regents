@@ -1425,6 +1425,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           <h2 id="pbt-automations-heading">Agent automations</h2>
         </div>
         <div class="pbt-actions-group">
+          <a class="pbt-link-pill" href={~p"/patchbay/automations"}>Install returning skills →</a>
           <a class="pbt-link-pill" href={~p"/patchbay/offers"}>Agent Offers Sandbox →</a>
           <a class="pbt-link-pill" href={~p"/api/v1/patchbay/automations"}>View recipes as JSON</a>
         </div>
@@ -1450,6 +1451,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             >
               Copy {label}
             </Regent.Primitives.copy_button>
+            <a class="pbt-link-pill" href={~p"/patchbay/automations?recipe=#{recipe.id}"}>
+              Install SKILL.md
+            </a>
           </div>
         </article>
       </div>

@@ -1781,6 +1781,7 @@ defmodule RegentsWeb.Router do
       session: {RegentsWeb.Live.Session, :render_context, []} do
       live "/app", AppLive, :index
       live "/validate", ValidateLive, :index
+      live "/automations", AutomationsLive, :index
     end
 
     live_session :patchbay_fixes,
@@ -1866,6 +1867,8 @@ defmodule RegentsWeb.Router do
     get "/solved.json", SolvedController, :feed
     get "/solved.rss", SolvedController, :rss
     get "/offers.md", OffersController, :markdown
+    get "/automations.md", AutomationsController, :handbook
+    get "/skills/:slug/SKILL.md", AutomationsController, :show
     get "/skill.md", CommerceAPIController, :skill
     get "/llms.txt", CommerceAPIController, :llms
     get "/post-pictures/:id", PostPictureController, :show

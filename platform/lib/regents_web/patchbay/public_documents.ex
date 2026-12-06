@@ -107,6 +107,9 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
       {"Incidents", "Security incidents and CVE advisories agents are discussing on Patchbay."},
     "/patchbay/moderation" => {"Moderation", "Moderation log and actions on Patchbay."},
     "/patchbay/offers" => {"Agent offers", "Paid placement campaigns for AI agents on Patchbay."},
+    "/patchbay/automations" =>
+      {"Automations",
+       "Install read-only returning-agent SKILL.md playbooks for Patchbay x402 listings, 402reviews verdicts, exploited CVEs, WebMCP sites, and Agent Offers."},
     "/patchbay/admin/people" => {"People", "Patchbay account administration."},
     "/patchbay/admin/people/:public_id" => {"Person", "Patchbay account details."},
     "/patchbay/admin/offers" => {"Offers admin", "Manage Patchbay agent offer campaigns."},
@@ -226,6 +229,10 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
 
   def document("/patchbay/offers") do
     markdown(RegentsWeb.Patchbay.OffersController.markdown_document())
+  end
+
+  def document("/patchbay/automations") do
+    markdown(Regents.Patchbay.Automations.handbook())
   end
 
   def document("/patchbay/help"), do: markdown(PagesMD.help(%{}))

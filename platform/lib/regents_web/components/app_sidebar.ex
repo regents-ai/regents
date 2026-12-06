@@ -273,6 +273,7 @@ defmodule RegentsWeb.Components.AppSidebar do
          {"CVE Security", "/patchbay/incidents"},
          {"Validate", "/patchbay/validate"},
          {"Wallet Bench", "/patchbay/wallet-bench"},
+         {"Automations", "/patchbay/automations"},
          {"Offers", "/patchbay/offers"},
          {"Threads", "/patchbay/forum"},
          {"Sites", "/patchbay/sites"},

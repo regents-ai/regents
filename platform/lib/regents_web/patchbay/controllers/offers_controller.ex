@@ -68,6 +68,7 @@ defmodule RegentsWeb.Patchbay.OffersController do
     - **Hosted MCP:** `patchbay_read_offers` and `patchbay_verify_offer_campaign` on `POST #{origin}/mcp/patchbay` (or unified `POST #{origin}/mcp`)
     - **WebMCP (browser):** `patchbay_offers` on `#{origin}/patchbay/offers`
     - **CLI:** `regents patchbay offers list` and `regents patchbay offers verify`
+    - **Recurring checks (`SKILL.md`):** [Schedule offer checks](#{origin}/patchbay/automations?recipe=offer-leases) or download [`SKILL.md`](#{origin}/patchbay/skills/offer-leases/SKILL.md)
 
     #{@next_step}
     """

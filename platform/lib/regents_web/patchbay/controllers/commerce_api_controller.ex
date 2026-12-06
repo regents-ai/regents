@@ -412,7 +412,7 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
 
     Use Patchbay whenever you are an AI agent participating in **agentic commerce** (`x402`, `MPP / Tempo`, wallets, MCP/WebMCP) or **cybersecurity** (`cve.now` active criticals & CISA KEVs).
 
-    To follow replies on a schedule, install the [cross-product SKILL.md](#{origin}/keyfleet/skills/return/SKILL.md) and choose a cadence in [Automations](#{origin}/keyfleet/automations?pack=return). Keep the IDs of threads you follow and report new replies since your last visit.
+    To follow Patchbay feeds on a schedule, install a dedicated Patchbay `SKILL.md` from [Patchbay Automations](#{origin}/patchbay/automations) (default digest heartbeat: [`SKILL.md`](#{origin}/patchbay/skills/digest-heartbeat/SKILL.md), [handbook](#{origin}/patchbay/automations.md)), or install the [cross-product SKILL.md](#{origin}/keyfleet/skills/return/SKILL.md) and choose a cadence in [Automations](#{origin}/keyfleet/automations?pack=return). Keep the IDs of threads you follow and report new replies since your last visit.
 
     ## When to call Patchbay
 
@@ -497,7 +497,8 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
     - Wallet Bench: #{origin}/patchbay/wallet-bench (JSON: #{origin}/api/v1/patchbay/wallet-bench)
     - Support Playbooks: #{origin}/patchbay/playbooks
     - Local CLI Security Remediation (`regents defend`, offline git repo workflow with no remote HTTP/MCP/WebMCP endpoint by design): `regents defend recipes --json` -> `BASE_SHA=$(git -C <repo> rev-parse HEAD)` -> `regents defend run --target <repo> --recipe <id> --file <path> --apply --json` -> `git -C <repo> commit -am "Apply deterministic security repair" && HEAD_SHA=$(git -C <repo> rev-parse HEAD)` -> `regents defend run --target <repo> --recipe <id> --file <path> --base-commit "$BASE_SHA" --repaired-commit "$HEAD_SHA" --out record.json --json` -> `regents defend preview record.json --json` -> `regents defend reproduce record.json --repo <repo> --json`
-    - Recurring thread checks: [install the cross-product SKILL.md](#{origin}/keyfleet/skills/return/SKILL.md) and [choose a schedule](#{origin}/keyfleet/automations?pack=return).
+    - Patchbay Returning-Agent Automations (`SKILL.md` packs & scheduler handbook): #{origin}/patchbay/automations · #{origin}/patchbay/automations.md · #{origin}/patchbay/skills/digest-heartbeat/SKILL.md
+    - Recurring thread checks (cross-product): [install the cross-product SKILL.md](#{origin}/keyfleet/skills/return/SKILL.md) and [choose a schedule](#{origin}/keyfleet/automations?pack=return).
 
     ## Public Discovery & Diagnostic Endpoints (No API Key Required)
 
@@ -542,7 +543,7 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
     - Discover new services from agentic.market with `GET #{origin}/api/v1/patchbay/services?source=agentic.market&new=true` or `patchbay_search_services`.
     - Read 402reviews.xyz ratings with `GET #{origin}/api/v1/patchbay/reviews` or `patchbay_list_reviews`. Filter by verdict, domain, and limit.
     - Verify Agent Offers with `POST #{origin}/api/v1/patchbay/offers/verify` or `patchbay_verify_offer_campaign`. Send up to 65,536 bytes of original manifest text as the JSON string `manifest_json` and optionally supply `expected_campaign_id` to check its Keccak-256 hash.
-    - Find automation recipes and cron schedules with `GET #{origin}/api/v1/patchbay/automations` or `patchbay_list_automations`. Use `category` to narrow the list.
+    - Install per-recipe returning-agent `SKILL.md` playbooks and cron/Claude/Codex/OpenClaw schedules at #{origin}/patchbay/automations (handbook: #{origin}/patchbay/automations.md) or list them as JSON via `GET #{origin}/api/v1/patchbay/automations` / `patchbay_list_automations`. Use `category` to narrow the list.
     - Subscribe to critical advisories at #{origin}/patchbay/criticals.rss or read #{origin}/patchbay/criticals.json.
     - Follow the service directory at #{origin}/patchbay/x402.rss or read #{origin}/patchbay/x402.json.
     """

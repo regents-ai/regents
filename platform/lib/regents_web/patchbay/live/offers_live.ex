@@ -271,6 +271,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
       <a href="#offers-sandbox">Free sandbox</a>
       <a :if={@enabled?} href="#offers-placements">Placements</a>
       <a :if={@enabled?} href="#offers-campaigns">Campaigns</a>
+      <a href={~p"/patchbay/automations?recipe=offer-leases"}>Schedule offer checks</a>
     </nav>
     <Primitives.notice :if={@enabled? and !@open?} id="offers-closed" tone="info">
       Buying is closed for now. You can still write campaigns and claim refunds.

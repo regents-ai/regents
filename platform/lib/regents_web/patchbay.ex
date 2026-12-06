@@ -13,6 +13,8 @@ defmodule RegentsWeb.Patchbay do
       AnswerWatchController,
       AppLive,
       AssistAPI.RunController,
+      AutomationsController,
+      AutomationsLive,
       BlogController,
       CommerceAPIController,
       CurrentProfile,
