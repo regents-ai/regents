@@ -1,0 +1,247 @@
+{
+  "schema_version": "techtree.train.v1alpha3",
+  "kind": "Comparison",
+  "date": "2026-12-06",
+  "skill": {
+    "name": "Supabase Postgres Best Practices",
+    "maker": "Supabase",
+    "collection": "agent-skills",
+    "license": "MIT",
+    "summary": "Postgres schema, indexing, Row-Level Security, locking, and connection-pooling guidelines from Supabase: 31 rules in 8 categories, ranked by impact.",
+    "github_url": "https://github.com/supabase/agent-skills/tree/c9be0e931b7930f7d02126d04774d904c381e7d7/skills/supabase-postgres-best-practices",
+    "skills_sh_url": "https://skills.sh/supabase/agent-skills/supabase-postgres-best-practices"
+  },
+  "task": "Given a Postgres SQL query, schema migration, RLS policy, or connection configuration, reply with the exact category Prefix (including its trailing hyphen) of the rule it breaks in Supabase Postgres Best Practices, and nothing else; an answer counts only when it matches exactly.",
+  "agent": {
+    "maker": "NVIDIA",
+    "name": "Nemotron 3 Nano 4B",
+    "model": "nemotron-3-nano:4b"
+  },
+  "scorer": {
+    "maker": "Prime Intellect",
+    "name": "Verifiers",
+    "version": "0.4.1"
+  },
+  "checker": {
+    "maker": "NVIDIA",
+    "name": "SkillEvaluator",
+    "version": "1.2.0"
+  },
+  "rewriter": {
+    "maker": "Google DeepMind",
+    "name": "Gemini 3.1 Pro"
+  },
+  "reviser": {
+    "maker": "Techtree",
+    "name": "Colab Skills Loop"
+  },
+  "proposer": {
+    "maker": "Google DeepMind",
+    "name": "Gemini 3.1 Pro"
+  },
+  "selected": "revision",
+  "repeats": 3,
+  "cases": {
+    "working": 26,
+    "choosing": 21,
+    "final": 37
+  },
+  "start": {
+    "no_skill": 0,
+    "original": 34
+  },
+  "choosing": {
+    "original": 37,
+    "rewrite": 55,
+    "revision": 59
+  },
+  "final": [
+    {
+      "case": "abandoned-open-transactions-hours",
+      "original": 1,
+      "improved": 2
+    },
+    {
+      "case": "audit-log-export-offset-walk",
+      "original": 0,
+      "improved": 2
+    },
+    {
+      "case": "author-posts-per-row-roundtrip",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "cascade-delete-unindexed-child-fk",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "changelog-multi-keyword-like-filter",
+      "original": 0,
+      "improved": 2
+    },
+    {
+      "case": "dummy-table-for-singleton-cron",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "excessive-work-mem-per-backend",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "feature-flag-select-then-insert-race",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "feature-manifest-jsonb-tag-containment",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "half-billion-row-unpartitioned-logs",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "high-churn-queue-dead-tuple-bloat",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "idempotent-fk-invalid-alter-syntax",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "inventory-swap-unsorted-row-locks",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "iot-billion-row-timestamp-btree",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "jdbc-threshold-transaction-pooler",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "medical-notes-app-filter-only",
+      "original": 3,
+      "improved": 0
+    },
+    {
+      "case": "missing-top-total-exec-time-visibility",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "outbox-pending-dispatch-index",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "overnight-idle-client-slots",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "payroll-slips-no-force-rls",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "pgbouncer-transaction-mode-prepare",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "prisma-named-statements-port-6543",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "private-documents-table-exposed",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "project-board-cards-loop-queries",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "quoted-camelcase-table-and-columns",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "ram-overcommitted-max-connections",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "sentinel-row-lock-report-builder",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "serverless-direct-port-exhaustion",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "shipment-join-carrier-code",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "support-ticket-ilike-body-search",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "telemetry-flush-one-insert-per-metric",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "tenant-invoices-missing-rls",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "unindexed-rls-policy-subquery",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "unique-bookmark-check-before-insert",
+      "original": 1,
+      "improved": 1
+    },
+    {
+      "case": "unread-alerts-full-index",
+      "original": 0,
+      "improved": 2
+    },
+    {
+      "case": "video-transcode-claim-contention",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "webhook-payload-jsonb-key-scan",
+      "original": 0,
+      "improved": 2
+    }
+  ],
+  "p_value": 1.4203679205752624e-12,
+  "chance_level": 0.05
+}

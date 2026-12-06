@@ -4,6 +4,7 @@
 
 - **Pilot adoption.** Adoption plans and post-delivery adoption reports now cover Evals, Environments, Models and Forecasting pilot orders alongside Skills, across the order page, delivered project page, pilot desk and paired-agent tools.
 - **Agent handoff.** Paired agents can read released pilot traces via `techtree_orders_trace` and inspect `ADOPTION.md`, archive file paths and deployment recommendations directly from `techtree_account_project` and `techtree_account_project_package`.
+- **Public Skill comparisons & Campaign 9 experiments.** Published three `Improved` held-out Skill comparisons (`React Best Practices`, `Supabase Postgres Best Practices`, and `Vercel Composition Patterns` on Nemotron-3-Nano-4B) and three Campaign 9 Factory Experiment receipts (`Model-Climb` surgical rsLoRA, `Evals` multi-model SQL triage & local-judge injection calibration, and `Forecasting` multi-origin hourly agent workload CRPS ensemble).
 
 ## Website (2026-12-05)
 

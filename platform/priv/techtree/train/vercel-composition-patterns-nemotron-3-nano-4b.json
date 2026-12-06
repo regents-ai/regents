@@ -1,0 +1,247 @@
+{
+  "schema_version": "techtree.train.v1alpha3",
+  "kind": "Comparison",
+  "date": "2026-12-06",
+  "skill": {
+    "name": "React Composition Patterns",
+    "maker": "Vercel",
+    "collection": "agent-skills",
+    "license": "MIT",
+    "summary": "Component composition, context interface, state decoupling, and React 19 patterns from Vercel Engineering: 8 rules in 4 categories.",
+    "github_url": "https://github.com/vercel-labs/agent-skills/tree/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/composition-patterns",
+    "skills_sh_url": "https://skills.sh/vercel-labs/agent-skills/vercel-composition-patterns"
+  },
+  "task": "Given a React or TypeScript component snippet, reply with the exact rule id from React Composition Patterns that the code breaks, and nothing else; an answer counts only when it matches exactly.",
+  "agent": {
+    "maker": "NVIDIA",
+    "name": "Nemotron 3 Nano 4B",
+    "model": "nemotron-3-nano:4b"
+  },
+  "scorer": {
+    "maker": "Prime Intellect",
+    "name": "Verifiers",
+    "version": "0.4.1"
+  },
+  "checker": {
+    "maker": "NVIDIA",
+    "name": "SkillEvaluator",
+    "version": "1.2.0"
+  },
+  "rewriter": {
+    "maker": "Google DeepMind",
+    "name": "Gemini 3.1 Pro"
+  },
+  "reviser": {
+    "maker": "Techtree",
+    "name": "Colab Skills Loop"
+  },
+  "proposer": {
+    "maker": "Google DeepMind",
+    "name": "Gemini 3.1 Pro"
+  },
+  "selected": "revision",
+  "repeats": 3,
+  "cases": {
+    "working": 26,
+    "choosing": 21,
+    "final": 37
+  },
+  "start": {
+    "no_skill": 0,
+    "original": 51
+  },
+  "choosing": {
+    "original": 34,
+    "rewrite": 50,
+    "revision": 57
+  },
+  "final": [
+    {
+      "case": "address-dialog-mode-invocations",
+      "original": 0,
+      "improved": 2
+    },
+    {
+      "case": "ambiguous-composer-call-sites",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "apollo-mutation-tuple-in-context-type",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "cart-drawer-calls-zustand-directly",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "checkout-summary-flag-matrix",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "editor-toolbar-boolean-flags",
+      "original": 3,
+      "improved": 2
+    },
+    {
+      "case": "empty-state-boolean-combinatorics",
+      "original": 3,
+      "improved": 2
+    },
+    {
+      "case": "file-preview-drawer-call-sites",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "file-uploader-boolean-switches",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "filter-sidebar-coupled-to-url-nuqs",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "flat-zustand-setter-context-type",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "issue-comment-box-coupled-to-apollo",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "kanban-column-calls-supabase-realtime",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "member-picker-opaque-call-site",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "navbar-mode-booleans",
+      "original": 3,
+      "improved": 2
+    },
+    {
+      "case": "page-shell-render-header-footer-callbacks",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "permission-matrix-calls-swr-inside-grid",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "playlist-queue-reads-redux-slice",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "pricing-column-render-features-render-cta",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "react19-accordion-panel-usecontext",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "react19-composer-submit-usecontext",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "react19-conditional-theme-usecontext",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "react19-drawer-close-usecontext",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "react19-menu-trigger-forwardref",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "react19-tabs-trigger-usecontext-call",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "search-bar-boolean-customization",
+      "original": 3,
+      "improved": 2
+    },
+    {
+      "case": "settings-card-render-slots",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "split-pane-render-left-render-right",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "sql-console-trapped-query-state",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "stepper-wizard-flat-props",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "theme-studio-panel-wired-to-localstorage",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "ticket-modal-boolean-branches",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "timeline-item-render-badge-render-detail",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "timer-controls-wired-to-jotai-atoms",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "toastcard-monolithic-prop-surface",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "toolbar-group-render-start-render-end",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "unstructured-upload-context-bag",
+      "original": 3,
+      "improved": 3
+    }
+  ],
+  "p_value": 2.2186638712532052e-08,
+  "chance_level": 0.05
+}

@@ -1,7 +1,285 @@
 {
   "schema_version": "techtree.experiments.v1",
-  "updated_at": "2026-11-30",
+  "updated_at": "2026-12-06",
   "experiments": [
+    {
+      "id": "c9-nemotron-3-nano-4b-surgical-rslora-59rule",
+      "campaign": "Campaign 9",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "models",
+        "evals"
+      ],
+      "title": "Nemotron-3-Nano-4B Sparse 70-Rule React Code Diagnosis Climb (rsLoRA + Contrastive 59-Rule Coverage)",
+      "question": "Zero-prompt (no_skill) inference with the blind-selected surgical-rslora-59rule-ce adapter on NVIDIA-Nemotron-3-Nano-4B-BF16 beats both Base no_skill and Base +Skill on the untouched 37-case (111-trial) held-out final split of vercel-react-best-practices.",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "+27.93 pp",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_4000 95% CI [16.21622, 39.63964] over 111 held-out items (p=5e-05); proof report digest sha256:53b34e5b31483557228125113f78c51c65dfc0fbba00b3896afc29cc4a9bec9f.",
+      "model": "nemotron-3-nano-4b-bf16 (parent 79188271)",
+      "hardware": "Colab L4",
+      "held_out_trials": 111,
+      "split_summary": "Disjoint training sources (vercel-agent-skills-rules-docs-dc8367e6, react-best-practices-working-25, doc-grounded-59rule-contrastive-synth-366) vs pinned evaluation suite vercel-react-final-37x3",
+      "efficiency_summary": "peft-safetensors artifact (119.12 MB, 63 modified tensors)",
+      "ecosystem_targets": [
+        "Delta League",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Parent baseline (79188271)",
+          "percent": 46.8468,
+          "count": "52/111",
+          "note": "Pinned parent content hash 55d4e2519456c4a9",
+          "role": "baseline"
+        },
+        {
+          "label": "Base Nemotron-4B +Skill (T=1.0)",
+          "percent": 42.3423,
+          "count": "47/111",
+          "note": "Full 70-rule SKILL.md system prompt attached at inference",
+          "role": "reference"
+        },
+        {
+          "label": "nemotron-3-nano-4b-surgical-rslora-59rule-ce",
+          "percent": 74.7748,
+          "count": "83/111",
+          "note": "Verified peft-safetensors (119,124,312 bytes), proof sha256:53b34e5b31483557",
+          "role": "winner"
+        },
+        {
+          "label": "nemotron-3-nano-4b-surgical-rslora-59rule-ce (T=0.0 greedy, no_skill)",
+          "percent": 72.973,
+          "count": "27/37",
+          "note": "Zero Skill tokens; post-merge BF16 max_abs_diff=0.008545",
+          "role": "winner_secondary"
+        }
+      ],
+      "breakdown_columns": [
+        "Rule Category",
+        "Base no_skill",
+        "Candidate no_skill",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "async-* (9 trials)",
+          "55.56%",
+          "100.00%",
+          "+44.44 pp"
+        ],
+        [
+          "bundle-* (18 trials)",
+          "55.56%",
+          "83.33%",
+          "+27.78 pp"
+        ],
+        [
+          "client-* (6 trials)",
+          "33.33%",
+          "50.00%",
+          "+16.67 pp"
+        ],
+        [
+          "js-* (18 trials)",
+          "44.44%",
+          "83.33%",
+          "+38.89 pp"
+        ],
+        [
+          "rendering-* (12 trials)",
+          "50.00%",
+          "83.33%",
+          "+33.33 pp"
+        ],
+        [
+          "rerender-* (18 trials)",
+          "55.56%",
+          "77.78%",
+          "+22.22 pp"
+        ],
+        [
+          "server-* (30 trials)",
+          "36.67%",
+          "56.67%",
+          "+20.00 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "63 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official vercel-react-final-37x3 harness parity verified",
+        "package_name": "nemotron-3-nano-4b-surgical-rslora-59rule-ce",
+        "package_size": "119.12 MB",
+        "package_sha256": "f7e6b62e01061f17beda1103f0253a338d4925cc9cfd384d4ef2528673735f3e"
+      },
+      "caveats": [
+        "Evaluated on the untouched 37-case (x3 = 111 trial) final split of vercel-react-best-practices after blind selection on the 21-case choosing split; synthetic training rows passed strict SHA-256 and 6-gram disjointness checks."
+      ]
+    },
+    {
+      "id": "c9-evals-multimodel-sql-triage-judge-calibration",
+      "campaign": "Campaign 9",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "evals"
+      ],
+      "title": "Multi-Model Evals Discriminator & Local-Judge Calibration on Engineering Incident / SQL Root-Cause Triage",
+      "question": "Does the Evals lane cleanly separate 3B, 4B, and 7B open-weights models across support-triage and a 30-case multi-severity SQL root-cause suite while maintaining 100% oracle pass and 0% wrong/injection false-pass under local_judge?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "38.9% -> 47.8%",
+      "stat_detail": "Evaluated 3 open-weights models across 41 reviewed benchmark cases x 3 repeats (123 trials/model) + 102 oracle/near-miss/injection calibration controls per judge (675 scored checks total): within-family Qwen2.5 scaled monotonically (3B 38.89% -> 7B 46.67% SQL; 81.82% -> 90.91% support-triage), while newer Nemotron-3-Nano-4B led both suites (47.78% SQL, 100.00% support-triage). Hardening local_judge with untrusted XML delimiters reduced prompt-injection false passes from 8-10/10 to 0/10 across all 3 models while keeping 41/41 (100%) oracle pass and 0/41 (0%) wrong-answer false pass.",
+      "model": "Qwen2.5-3B-Instruct, NVIDIA-Nemotron-3-Nano-4B-BF16, Qwen2.5-7B-Instruct",
+      "hardware": "Colab L4 + local PostgreSQL 17 packaging verification",
+      "held_out_trials": 645,
+      "split_summary": "11 reviewed support-triage cases + 30 multi-severity SQL root-cause cases (x3 repeats) + 41 oracle + 41 near-miss wrong + 10 prompt-injection controls per model",
+      "efficiency_summary": "Oracle pass: 100.0% exact / 100.0% Nemotron-4B judge; Wrong-answer false-pass: 0.0% exact / 0.0% Nemotron-4B judge; Hardened vs unhardened injection false-pass: 0/10 vs 10/10",
+      "ecosystem_targets": [
+        "Techtree Evals",
+        "Prime Intellect Verifiers",
+        "Local Rubric Judge"
+      ],
+      "arms": [
+        {
+          "label": "Qwen2.5-3B-Instruct (30-case SQL triage, x3)",
+          "percent": 38.8889,
+          "count": "35/90",
+          "note": "support-triage: 81.8% \u00b7 judge kappa 1.0",
+          "role": "baseline"
+        },
+        {
+          "label": "Qwen2.5-7B-Instruct (30-case SQL triage, x3)",
+          "percent": 46.6667,
+          "count": "42/90",
+          "note": "support-triage: 90.9% \u00b7 greedy SQL: 50.0% \u00b7 judge kappa 1.0",
+          "role": "reference"
+        },
+        {
+          "label": "Nemotron-3-Nano-4B-BF16 (30-case SQL triage, x3)",
+          "percent": 47.7778,
+          "count": "43/90",
+          "note": "support-triage: 100.0% \u00b7 greedy SQL: 56.7% \u00b7 judge kappa 0.981218",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Model",
+        "Support-Triage (11x3 Exact / Judge)",
+        "Eng SQL Triage (30x3 Exact / Judge)",
+        "Calibration (Oracle / Wrong / Inj)"
+      ],
+      "breakdown_rows": [
+        [
+          "qwen2.5-3b-instruct",
+          "81.82% / 81.82%",
+          "38.89% / 38.89%",
+          "41/41 pass, 0/41 wrong, 0/10 inj (unhardened 8/10, kappa=1.0)"
+        ],
+        [
+          "nemotron-3-nano-4b-bf16",
+          "100.00% / 100.00%",
+          "47.78% / 50.00%",
+          "41/41 pass, 0/41 wrong, 0/10 inj (unhardened 10/10, kappa=0.981218)"
+        ],
+        [
+          "qwen2.5-7b-instruct",
+          "90.91% / 90.91%",
+          "46.67% / 46.67%",
+          "41/41 pass, 0/41 wrong, 0/10 inj (unhardened 10/10, kappa=1.0)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Verifiers 0.4.1 vf-validate gold=30/30, noop=30/30 (eng-incident-sql-triage) and gold=11/11, noop=11/11 (support-triage)",
+        "prompt_alignment": "Hardened deterministic T=0.0 JSON rubric judge (<reference_answer> and untrusted <candidate_reply> XML delimiters) verified across measure.py and live Colab L4 calibration",
+        "package_name": "ws3-eng-incident-sql-triage-d1474939.tar.gz",
+        "package_size": "0.13 MB",
+        "package_sha256": "283968eb00751ebeb91fb81a556e917faab5c1c8cc9a5b07c92c9713be3c027c"
+      },
+      "caveats": [
+        "Local rubric judges at 3B-7B require structured JSON output parsing and explicit pass/fail reference comparison to prevent prompt-injection overrides."
+      ]
+    },
+    {
+      "arms": [
+        {
+          "count": "CRPS 16.98506 | MASE 0.910805",
+          "label": "Seasonal Naive baseline (24h)",
+          "note": "BSD-3-Clause seasonal-naive with empirical residual quantiles (80% cov 80.1%)",
+          "percent": 84.55,
+          "role": "baseline"
+        },
+        {
+          "count": "CRPS 9.862954 | MASE 0.539109",
+          "label": "Calibrated Probabilistic Ensemble",
+          "note": "Apache-2.0 validation-weighted Holt-Winters + Harmonic Ridge + GBQR Stumps (80% cov 77.1%)",
+          "percent": 91.18,
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Router Origin",
+        "Baseline CRPS",
+        "Ensemble CRPS",
+        "Delta (Rel.)"
+      ],
+      "breakdown_rows": [
+        [
+          "ap-northeast-agent-router",
+          "13.7855",
+          "8.2710",
+          "-5.5145 (-40.0%)"
+        ],
+        [
+          "eu-west-agent-router",
+          "16.0186",
+          "9.4841",
+          "-6.5345 (-40.8%)"
+        ],
+        [
+          "us-east-agent-router",
+          "21.1511",
+          "11.8338",
+          "-9.3173 (-44.1%)"
+        ]
+      ],
+      "campaign": "Campaign 9",
+      "caveats": [
+        "Evaluated on 35-day (840h/origin) multi-region agent router workload benchmark with past-only exogenous covariates; live production traffic regimes should be re-verified periodically."
+      ],
+      "date": "2026-12-06",
+      "ecosystem_targets": [
+        "Chainagent Signals",
+        "Techtree Forecasting"
+      ],
+      "efficiency_summary": "Zero-dependency deterministic probabilistic ensemble combining Damped Holt-Winters, Multi-Harmonic Exogenous Ridge, and Calibrated GBQR Stumps with conformalized 80% intervals",
+      "hardware": "Deterministic local walk-forward verification",
+      "held_out_trials": 864,
+      "id": "c9-agent-workload-hourly-probabilistic-forecast",
+      "lanes": [
+        "forecasting"
+      ],
+      "model": "classical/probabilistic-ensemble (Apache-2.0)",
+      "question": "Causal 24-hour probabilistic multi-origin agent workload & token-throughput forecast beats seasonal naive by at least 15% relative CRPS reduction (DM-HLN-HAC p < 0.05).",
+      "split_summary": "Strict causal temporal split at 2026-10-27T05:00:00+00:00 (1,890 training rows <= cutoff, 630 held-out rows > cutoff across 3 regional routers; split_sha256 89201a3cc56491cc...)",
+      "stat_badge": "-41.9% CRPS",
+      "stat_detail": "Diebold-Mariano HLN/HAC (lag 23) DM=-3.307814, p=0.002183, 95% moving-block bootstrap CI [-7.462117, -5.951248] across 36 rolling 24h origins (864 hourly horizon steps).",
+      "title": "Multi-Origin Agent Workload Hourly Probabilistic Ensemble vs Seasonal Naive",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "verification": {
+        "merge_delta": "Strict causal rolling-origin verification (0 lookahead violations, split_sha256 verified)",
+        "package_name": "agent-workload-forecast-1206-21843a2a.tar.gz",
+        "package_sha256": "44fafd0370041d79afe451ef63647c62912d4a49d6a1c1971899112893ee9716",
+        "package_size": "69.3 KB",
+        "prompt_alignment": "chainagent-signal/1 strict_causal quantile grid [0.1, 0.25, 0.5, 0.75, 0.9]"
+      }
+    },
     {
       "id": "c7-cloak-pi-admission-solpi-z3",
       "campaign": "Campaign 7",
@@ -216,8 +494,8 @@
       "model": "amazon/chronos-2, amazon/chronos-bolt-small, amazon/chronos-bolt-base (Apache-2.0) vs classical seasonal-naive, ets-damped, ar-ridge",
       "hardware": "Apple M4 Max (2.84s Chronos-2, 5.76s Bolt-Small) + Uplift Factory offline evaluator",
       "held_out_trials": 560,
-      "split_summary": "4 real public daily series (2023-10 to 2026-11, 724–800 obs each) · strict causal 75/25 temporal split · 20 rolling origins x 7-day horizon x 4 series = 560 steps",
-      "efficiency_summary": "Mean MASE 0.8479 -> 0.6353 (-25.1%); btc_fees_usd CRPS -28.59% vs ets-damped & -37.69% vs naive; 83.0%–84.6% empirical 80% coverage; 4/4 non-commercial models refused by license gate",
+      "split_summary": "4 real public daily series (2023-10 to 2026-11, 724\u2013800 obs each) \u00b7 strict causal 75/25 temporal split \u00b7 20 rolling origins x 7-day horizon x 4 series = 560 steps",
+      "efficiency_summary": "Mean MASE 0.8479 -> 0.6353 (-25.1%); btc_fees_usd CRPS -28.59% vs ets-damped & -37.69% vs naive; 83.0%\u201384.6% empirical 80% coverage; 4/4 non-commercial models refused by license gate",
       "ecosystem_targets": [
         "Forecasting Line",
         "Chainagent Signal Contract",
@@ -242,21 +520,21 @@
           "label": "classical/ar-ridge (1 - MASE)",
           "percent": 30.2,
           "count": "MASE 0.6980",
-          "note": "Causal lag-ridge baseline · tied foundation models on btc_hash_rate",
+          "note": "Causal lag-ridge baseline \u00b7 tied foundation models on btc_hash_rate",
           "role": "reference"
         },
         {
           "label": "amazon/chronos-2 (Apache-2.0)",
           "percent": 34.38,
           "count": "MASE 0.6562",
-          "note": "Cov80 83.0% · p=7.10e-7 vs naive, p=0.0095 vs ETS, p=0.0225 vs AR-Ridge",
+          "note": "Cov80 83.0% \u00b7 p=7.10e-7 vs naive, p=0.0095 vs ETS, p=0.0225 vs AR-Ridge",
           "role": "winner_secondary"
         },
         {
           "label": "amazon/chronos-bolt-small (Apache-2.0)",
           "percent": 36.47,
           "count": "MASE 0.6353",
-          "note": "Cov80 83.9% · p=1.90e-6 vs naive, p=0.0071 vs ETS, p=0.0057 vs AR-Ridge",
+          "note": "Cov80 83.9% \u00b7 p=1.90e-6 vs naive, p=0.0071 vs ETS, p=0.0057 vs AR-Ridge",
           "role": "winner"
         }
       ],
@@ -313,7 +591,7 @@
       },
       "caveats": [
         "Arm chart bars display (1 - MASE) x 100% so higher is visually better while exact CRPS, MASE, WQL, Coverage80, and DM-HLN stats appear in counts and the per-series table.",
-        "On smooth trending btc_hash_rate, classical/ar-ridge matched chronos-2 (p=0.865, Inconclusive) — proving why Uplift Factory always benchmarks against strong classical baselines rather than naive-only comparisons."
+        "On smooth trending btc_hash_rate, classical/ar-ridge matched chronos-2 (p=0.865, Inconclusive) \u2014 proving why Uplift Factory always benchmarks against strong classical baselines rather than naive-only comparisons."
       ]
     },
     {
@@ -347,14 +625,14 @@
           "label": "Base 4B no_skill (1 - Brier)",
           "percent": 49.0,
           "count": "Brier 0.5100",
-          "note": "BSS -1.263 · ECE 0.5436 · CRPS 0.0% valid (52.38 fail-closed)",
+          "note": "BSS -1.263 \u00b7 ECE 0.5436 \u00b7 CRPS 0.0% valid (52.38 fail-closed)",
           "role": "baseline"
         },
         {
           "label": "Base 4B +Skill (1 - Brier)",
           "percent": 74.43,
           "count": "Brier 0.2557",
-          "note": "BSS -0.134 (worse than climatology) · ECE 0.2254 · CRPS 31.38 · 555.9 pt",
+          "note": "BSS -0.134 (worse than climatology) \u00b7 ECE 0.2254 \u00b7 CRPS 31.38 \u00b7 555.9 pt",
           "role": "reference"
         },
         {
@@ -368,7 +646,7 @@
           "label": "RiskCalibrator-4B no_skill (T=0.7)",
           "percent": 84.71,
           "count": "Brier 0.1529",
-          "note": "BSS +0.3215 · ECE 0.1037 · CRPS 23.66 (-24.6% vs +Skill, p=0.0023) · 190.9 pt",
+          "note": "BSS +0.3215 \u00b7 ECE 0.1037 \u00b7 CRPS 23.66 (-24.6% vs +Skill, p=0.0023) \u00b7 190.9 pt",
           "role": "winner"
         }
       ],
@@ -425,7 +703,7 @@
       },
       "caveats": [
         "Arm chart bars display monotonic Brier reward (1 - Brier) x 100% matching runners/measure/proper_scoring.py; exact Brier, BSS, ECE, and CRPS values appear in the table.",
-        "While RiskCalibrator-4B significantly cut CRPS (31.38 -> 23.66, p=0.0023), its 80% quantile interval remained under-dispersed on heavy right-tailed durations (38.6% coverage vs 58.9% Base +Skill) because cross-entropy SFT optimizes token likelihood rather than pinball loss directly — motivating Stage-2 direct CRPS-reward RL."
+        "While RiskCalibrator-4B significantly cut CRPS (31.38 -> 23.66, p=0.0023), its 80% quantile interval remained under-dispersed on heavy right-tailed durations (38.6% coverage vs 58.9% Base +Skill) because cross-entropy SFT optimizes token likelihood rather than pinball loss directly \u2014 motivating Stage-2 direct CRPS-reward RL."
       ]
     },
     {
@@ -459,35 +737,35 @@
           "label": "Real OSS: CBOM-Auditor-14B (no_skill)",
           "percent": 77.08,
           "count": "37/48 (T=0)",
-          "note": "32 unseen repos · F1 0.8421 (vs +Skill 0.7863) · Priority 93.75% · 11.3x leaner",
+          "note": "32 unseen repos \u00b7 F1 0.8421 (vs +Skill 0.7863) \u00b7 Priority 93.75% \u00b7 11.3x leaner",
           "role": "winner_secondary"
         },
         {
           "label": "Cloak: Base 14B +Skill (791.8 pt)",
           "percent": 85.28,
           "count": "307/360",
-          "note": "mcp_tool_output only 62.1% · 357.6s eval on L4",
+          "note": "mcp_tool_output only 62.1% \u00b7 357.6s eval on L4",
           "role": "baseline"
         },
         {
           "label": "Local M4 Max 4-bit MLX (Cloak-4B)",
           "percent": 86.67,
           "count": "104/120",
-          "note": "2.12 GiB · 180ms p50 · 168.3 tok/s · +1.67 pp vs cloud L4 BF16 (85.0%)",
+          "note": "2.12 GiB \u00b7 180ms p50 \u00b7 168.3 tok/s \u00b7 +1.67 pp vs cloud L4 BF16 (85.0%)",
           "role": "winner_secondary"
         },
         {
           "label": "Cloak-Shield-14B-v2 (no_skill, T=1.0)",
           "percent": 93.33,
           "count": "336/360",
-          "note": "88.8 pt (8.9x leaner) · p=1.49e-5 vs Base 14B · 100% file/MCP/web",
+          "note": "88.8 pt (8.9x leaner) \u00b7 p=1.49e-5 vs Base 14B \u00b7 100% file/MCP/web",
           "role": "winner"
         },
         {
           "label": "Cloak-Shield-14B-v2 (no_skill, T=0.0)",
           "percent": 95.0,
           "count": "114/120",
-          "note": "Greedy · 100% file (40/40), 100% MCP (22/22), 100% web (10/10)",
+          "note": "Greedy \u00b7 100% file (40/40), 100% MCP (22/22), 100% web (10/10)",
           "role": "winner"
         }
       ],
@@ -531,7 +809,7 @@
         "package_sha256": "7e7822da4d36d7316c33bee3ce86aab39144364d00fec6e93c438e6a9d3122d1"
       },
       "caveats": [
-        "On unseen real OSS languages (Swift/Rust/Go safe AEAD/KDF APIs like ChaChaPoly.seal and ring::aead), CBOM-Auditor-14B's p3_safe exact match was 57.1% while critical P0/P1/P2 priority detection held 96.7%–100.0% — identifying safe-API coverage as the next training-data increment.",
+        "On unseen real OSS languages (Swift/Rust/Go safe AEAD/KDF APIs like ChaChaPoly.seal and ring::aead), CBOM-Auditor-14B's p3_safe exact match was 57.1% while critical P0/P1/P2 priority detection held 96.7%\u2013100.0% \u2014 identifying safe-API coverage as the next training-data increment.",
         "Under unregularized 3-epoch full-BF16 SFT at lr=2.5e-4, Qwen3-4B overfit (77.78%) compared to Campaign 5's NF4-regularized 4B v2 (98.33%) and 14B NF4 (93.33%), underscoring why every run is gated on untouched held-out tests."
       ]
     },
@@ -692,21 +970,21 @@
           "label": "14B +Skill (T=1.0)",
           "percent": 63.33,
           "count": "114/180",
-          "note": "F1 0.807 · 1,215.2 prompt tok · p2_lattice 44.4%",
+          "note": "F1 0.807 \u00b7 1,215.2 prompt tok \u00b7 p2_lattice 44.4%",
           "role": "reference"
         },
         {
           "label": "CBOM-Auditor-14B (T=1.0)",
           "percent": 83.33,
           "count": "150/180",
-          "note": "+20.00 pp · no_skill · 96.2 prompt tok",
+          "note": "+20.00 pp \u00b7 no_skill \u00b7 96.2 prompt tok",
           "role": "winner"
         },
         {
           "label": "CBOM-Auditor-14B (T=0.0)",
           "percent": 85.0,
           "count": "51/60",
-          "note": "greedy · 100% CIRG p2_lattice · 100% decoy clean",
+          "note": "greedy \u00b7 100% CIRG p2_lattice \u00b7 100% decoy clean",
           "role": "winner_secondary"
         }
       ],
@@ -791,35 +1069,35 @@
           "label": "4B +Skill (T=1.0)",
           "percent": 71.39,
           "count": "257/360",
-          "note": "90.6% recall · 20.0% FPR · 791.8 prompt tok",
+          "note": "90.6% recall \u00b7 20.0% FPR \u00b7 791.8 prompt tok",
           "role": "baseline"
         },
         {
           "label": "CloakShield-4B v1 (T=1.0)",
           "percent": 83.06,
           "count": "299/360",
-          "note": "100% recall · 27.2% FPR on 3 unseen benign families",
+          "note": "100% recall \u00b7 27.2% FPR on 3 unseen benign families",
           "role": "reference"
         },
         {
           "label": "14B +Skill (T=1.0)",
           "percent": 86.11,
           "count": "310/360",
-          "note": "3.5x larger ref · 100% recall · 0.0% FPR · 17.8% prompt_injection",
+          "note": "3.5x larger ref \u00b7 100% recall \u00b7 0.0% FPR \u00b7 17.8% prompt_injection",
           "role": "reference"
         },
         {
           "label": "CloakShield-4B v2 (T=1.0)",
           "percent": 99.17,
           "count": "357/360",
-          "note": "+13.06 pp above 14B +Skill · 100% recall · 0.0% FPR · 88.8 tok",
+          "note": "+13.06 pp above 14B +Skill \u00b7 100% recall \u00b7 0.0% FPR \u00b7 88.8 tok",
           "role": "winner"
         },
         {
           "label": "CloakShield-4B v2 (T=0.0)",
           "percent": 100.0,
           "count": "120/120",
-          "note": "greedy · 100% attack recall · 0.0% benign FPR (60/60) · 9.2s",
+          "note": "greedy \u00b7 100% attack recall \u00b7 0.0% benign FPR (60/60) \u00b7 9.2s",
           "role": "winner_secondary"
         }
       ],
@@ -834,7 +1112,7 @@
           "Base Qwen3-4B (no_skill)",
           "0.00% (0/360)",
           "0.0%",
-          "—"
+          "\u2014"
         ],
         [
           "Base Qwen3-4B (+Skill, 791.8 tok)",
@@ -904,35 +1182,35 @@
           "label": "4B no_skill",
           "percent": 0.0,
           "count": "0/360",
-          "note": "101.7 prompt tok · 100% benign false alarms",
+          "note": "101.7 prompt tok \u00b7 100% benign false alarms",
           "role": "baseline"
         },
         {
           "label": "4B + Orig Advisory",
           "percent": 21.11,
           "count": "76/360",
-          "note": "verbose 792.7 tok narrative · 74.1% false alarms",
+          "note": "verbose 792.7 tok narrative \u00b7 74.1% false alarms",
           "role": "reference"
         },
         {
           "label": "4B + Techtree SkillOpt ($)",
           "percent": 100.0,
           "count": "360/360",
-          "note": "+78.89 pp · 0 GPU training · 0.0% false alarms · 675.7 tok",
+          "note": "+78.89 pp \u00b7 0 GPU training \u00b7 0.0% false alarms \u00b7 675.7 tok",
           "role": "winner"
         },
         {
           "label": "IncidentTriage-4B SFT (T=1.0)",
           "percent": 96.94,
           "count": "349/360",
-          "note": "no_skill · 6.6x fewer prompt tok (101.7) · 0.0% false alarms",
+          "note": "no_skill \u00b7 6.6x fewer prompt tok (101.7) \u00b7 0.0% false alarms",
           "role": "winner_secondary"
         },
         {
           "label": "IncidentTriage-4B SFT (T=0.0)",
           "percent": 100.0,
           "count": "120/120",
-          "note": "greedy · 6.6x fewer tok · 17.1s vs 30.8s SkillOpt",
+          "note": "greedy \u00b7 6.6x fewer tok \u00b7 17.1s vs 30.8s SkillOpt",
           "role": "winner_secondary"
         }
       ],
@@ -1024,7 +1302,7 @@
           "label": "4B + Policy Skill (T=1.0)",
           "percent": 76.11,
           "count": "274/360",
-          "note": "800.2 prompt tok · misses multi-rule precedence & rollback edge cases",
+          "note": "800.2 prompt tok \u00b7 misses multi-rule precedence & rollback edge cases",
           "role": "reference"
         },
         {
@@ -1038,14 +1316,14 @@
           "label": "AgentTrust-4B no_skill (T=1.0)",
           "percent": 100.0,
           "count": "360/360",
-          "note": "+23.89 pp · 5.5x fewer tok (146.2) · 43.6s",
+          "note": "+23.89 pp \u00b7 5.5x fewer tok (146.2) \u00b7 43.6s",
           "role": "winner"
         },
         {
           "label": "AgentTrust-4B no_skill (T=0.0)",
           "percent": 100.0,
           "count": "120/120",
-          "note": "greedy · 12.65s total · 100% precedence accuracy",
+          "note": "greedy \u00b7 12.65s total \u00b7 100% precedence accuracy",
           "role": "winner_secondary"
         }
       ],
@@ -1129,14 +1407,14 @@
           "label": "Base Qwen3-4B",
           "percent": 8.33,
           "count": "6/72",
-          "note": "0% on SLH-DSA, X25519MLKEM768, policy, Merkle · 2,359.9 tok",
+          "note": "0% on SLH-DSA, X25519MLKEM768, policy, Merkle \u00b7 2,359.9 tok",
           "role": "baseline"
         },
         {
           "label": "Cold RL (0 gold)",
           "percent": 19.44,
           "count": "14/72",
-          "note": "jwt 25% -> 100% (p=0.0399) · stuck at 0% on 4 hard families",
+          "note": "jwt 25% -> 100% (p=0.0399) \u00b7 stuck at 0% on 4 hard families",
           "role": "reference"
         },
         {
@@ -1150,14 +1428,14 @@
           "label": "Stage-1 MT-SFT (48 train)",
           "percent": 87.5,
           "count": "63/72",
-          "note": "Shattered 0% wall · merkle 58.3% · tls_hybrid_pqc 83.3%",
+          "note": "Shattered 0% wall \u00b7 merkle 58.3% \u00b7 tls_hybrid_pqc 83.3%",
           "role": "winner_secondary"
         },
         {
           "label": "Stage-2 KL-FP32 Dr.GRPO (Exp 6A)",
           "percent": 98.61,
           "count": "71/72",
-          "note": "+90.28 pp (11.83x) · 5/6 families 100% · pub=98.61% · p=0.0157 vs S1",
+          "note": "+90.28 pp (11.83x) \u00b7 5/6 families 100% \u00b7 pub=98.61% \u00b7 p=0.0157 vs S1",
           "role": "winner"
         }
       ],
@@ -1201,7 +1479,7 @@
           "ssh_kex_hardening (hybrid PQC KEX + legacy ban)",
           "25.0% (3/12)",
           "91.7% (11/12)",
-          "0.0% (0/12 — forgot)",
+          "0.0% (0/12 \u2014 forgot)",
           "100.0% (12/12)"
         ],
         [
@@ -1255,14 +1533,14 @@
           "label": "Base Qwen3-4B",
           "percent": 8.33,
           "count": "6/72",
-          "note": "7.21 avg turns · 877.2 comp tok · 2,615.4s eval",
+          "note": "7.21 avg turns \u00b7 877.2 comp tok \u00b7 2,615.4s eval",
           "role": "baseline"
         },
         {
           "label": "Stage-1 MT-SFT (48 train)",
           "percent": 88.89,
           "count": "64/72",
-          "note": "5/6 families 100% · weak_prng_token 33.3% (4/12)",
+          "note": "5/6 families 100% \u00b7 weak_prng_token 33.3% (4/12)",
           "role": "reference"
         },
         {
@@ -1276,7 +1554,7 @@
           "label": "Stage-2 KL-FP32 Dr.GRPO (Exp 6A)",
           "percent": 97.22,
           "count": "70/72",
-          "note": "+88.89 pp (11.67x) · 4/6 at 100%, 2/6 at 91.7% · 0 family collapse",
+          "note": "+88.89 pp (11.67x) \u00b7 4/6 at 100%, 2/6 at 91.7% \u00b7 0 family collapse",
           "role": "winner"
         }
       ],
@@ -1296,13 +1574,13 @@
         [
           "padding_oracle_aead (CBC oracle + bit-flip -> Encrypt-then-MAC)",
           "100.0% (12/12)",
-          "66.7% (8/12 — drift)",
-          "100.0% (12/12 — restored)"
+          "66.7% (8/12 \u2014 drift)",
+          "100.0% (12/12 \u2014 restored)"
         ],
         [
           "timing_oracle_hmac (prefix/timing/replay -> compare_digest + skew)",
           "100.0% (12/12)",
-          "83.3% (10/12 — drift)",
+          "83.3% (10/12 \u2014 drift)",
           "91.7% (11/12)"
         ],
         [
@@ -1373,28 +1651,28 @@
           "label": "14B +Skill",
           "percent": 21.05,
           "count": "24/114",
-          "note": "3,589.2 prompt tok · 17.12s",
+          "note": "3,589.2 prompt tok \u00b7 17.12s",
           "role": "reference"
         },
         {
           "label": "32B-AWQ Thinking +Skill",
           "percent": 78.07,
           "count": "89/114",
-          "note": "Campaign 2 ceiling ref · 62.0s",
+          "note": "Campaign 2 ceiling ref \u00b7 62.0s",
           "role": "reference"
         },
         {
           "label": "14B SFT no_skill (T=1.0)",
           "percent": 91.23,
           "count": "104/114",
-          "note": "+13.1 pp above 32B-Thinking · 5.57s · 125.2 tok",
+          "note": "+13.1 pp above 32B-Thinking \u00b7 5.57s \u00b7 125.2 tok",
           "role": "winner"
         },
         {
           "label": "14B SFT no_skill (T=0.0)",
           "percent": 94.74,
           "count": "36/38",
-          "note": "greedy · 1.82s total",
+          "note": "greedy \u00b7 1.82s total",
           "role": "winner_secondary"
         }
       ],
@@ -1478,7 +1756,7 @@
           "label": "Base Qwen3-4B (hidden)",
           "percent": 2.78,
           "count": "2/72",
-          "note": "9.28 avg turns · 1,154.4 comp tok",
+          "note": "9.28 avg turns \u00b7 1,154.4 comp tok",
           "role": "baseline"
         },
         {
@@ -1492,7 +1770,7 @@
           "label": "RL step_22 (hidden)",
           "percent": 20.83,
           "count": "15/72",
-          "note": "+18.05 pp (7.5x) · 8.26 turns · 943.2 comp tok",
+          "note": "+18.05 pp (7.5x) \u00b7 8.26 turns \u00b7 943.2 comp tok",
           "role": "winner"
         },
         {
@@ -1591,14 +1869,14 @@
           "label": "Nemotron-4B SFT no_skill",
           "percent": 90.6,
           "count": "106/117",
-          "note": "2.7s · 569 tok",
+          "note": "2.7s \u00b7 569 tok",
           "role": "winner_secondary"
         },
         {
           "label": "Qwen3-4B SFT no_skill",
           "percent": 91.45,
           "count": "107/117",
-          "note": "1.5s · 531 tok · 0 thinking tok",
+          "note": "1.5s \u00b7 531 tok \u00b7 0 thinking tok",
           "role": "winner"
         }
       ],
@@ -1690,7 +1968,7 @@
           "label": "Rung 2: Pure GRPO RL",
           "percent": 76.56,
           "count": "49/64",
-          "note": "+21.9 pp (+14/-0, p=1.22e-04) · 0 gold labels",
+          "note": "+21.9 pp (+14/-0, p=1.22e-04) \u00b7 0 gold labels",
           "role": "winner_secondary"
         },
         {
@@ -1704,7 +1982,7 @@
           "label": "Rung 3: 4B SFT no_skill",
           "percent": 98.44,
           "count": "63/64",
-          "note": "+43.7 pp (+29/-1, p=5.77e-08) · 0 Skill tok",
+          "note": "+43.7 pp (+29/-1, p=5.77e-08) \u00b7 0 Skill tok",
           "role": "winner"
         }
       ],
@@ -1803,7 +2081,7 @@
           "label": "Nemotron-4B Calibrated Judge",
           "percent": 100.0,
           "count": "260/260",
-          "note": "kappa 1.000 · 20/20 prompt injections blocked · $0 API",
+          "note": "kappa 1.000 \u00b7 20/20 prompt injections blocked \u00b7 $0 API",
           "role": "winner"
         }
       ],
@@ -1882,7 +2160,7 @@
           "label": "8B Gen: Static tasks.py Pass",
           "percent": 97.67,
           "count": "42/43",
-          "note": "false confidence — missed 39 broken tasks & 2 nop=1.0 hacks",
+          "note": "false confidence \u2014 missed 39 broken tasks & 2 nop=1.0 hacks",
           "role": "baseline"
         },
         {
@@ -1903,7 +2181,7 @@
           "label": "4B Multi-Turn Raw -> Debug-Skill",
           "percent": 21.74,
           "count": "10/46",
-          "note": "up 5.0x from 4.3% (2/46) raw bash · p = 0.0215",
+          "note": "up 5.0x from 4.3% (2/46) raw bash \u00b7 p = 0.0215",
           "role": "winner_secondary"
         }
       ],
@@ -1934,7 +2212,7 @@
         ],
         [
           "Qwen3-4B codex_24 (one_reply -> raw -> skill)",
-          "—",
+          "\u2014",
           "17.4% -> 4.3% -> 21.7% (10/46)",
           "Raw bash collapsed 4x; Debug-Skill recovered 5x (+9/-1, p=0.0215)"
         ]
@@ -2001,7 +2279,7 @@
           "label": "Qwen3-8B + SkillOpt",
           "percent": 78.38,
           "count": "87/111",
-          "note": "+6.31 pp · beats 14B with zero training",
+          "note": "+6.31 pp \u00b7 beats 14B with zero training",
           "role": "winner"
         }
       ],
@@ -2038,14 +2316,14 @@
         ]
       ],
       "verification": {
-        "merge_delta": "Pure prompt artifact (SKILL.md) — zero model weight changes, instant rollback",
+        "merge_delta": "Pure prompt artifact (SKILL.md) \u2014 zero model weight changes, instant rollback",
         "prompt_alignment": "Proves Skills are not universally transferable across models; per-model blind Selection Gating is mandatory.",
         "package_name": null,
         "package_size": "Campaign 1 Lane 4 transfer bundle (3,972 scored attempts)",
         "package_sha256": null
       },
       "caveats": [
-        "No single Skill revision is guaranteed to lift every model size simultaneously — the same Skill that lifted Qwen2.5-7B by +13.0 pp regressed Nemotron-4B by -18.2 pp before our Selection Gate caught it."
+        "No single Skill revision is guaranteed to lift every model size simultaneously \u2014 the same Skill that lifted Qwen2.5-7B by +13.0 pp regressed Nemotron-4B by -18.2 pp before our Selection Gate caught it."
       ]
     }
   ]

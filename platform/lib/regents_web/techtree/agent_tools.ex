@@ -367,7 +367,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_orders_trace, RegentsWeb.Techtree.AgentTools.Account, :orders_trace do
+    tool :techtree_orders_trace,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_trace do
       title("Read a delivered order trace")
 
       description "Read the customer-safe JSON execution trace released on a delivered pilot order."
