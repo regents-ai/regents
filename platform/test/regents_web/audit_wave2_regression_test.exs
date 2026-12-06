@@ -189,4 +189,111 @@ defmodule RegentsWeb.AuditWave2RegressionTest do
       assert html =~ "First safe step:"
     end
   end
+
+  describe "#17: Keyfleet alternate fleet types render role-appropriate tabs and open-proposal badge" do
+    test "Classic/DAO shows Work/Chat/Keys/Governance + open-proposal count; Personal shows Work/Chat; Influencer shows Work/Chat/Curve" do
+      base_fleet = %{
+        fleet_id: "fleet_tech_classic",
+        chain_id: 8453,
+        name: "Classic #1",
+        layout: :classic,
+        kind: :classic,
+        coming_soon?: false,
+        deployed?: true,
+        current?: true,
+        progress: %{total_minted: 15, max_supply: 100},
+        held: nil,
+        holders: %{holders: 12},
+        agents_here: 4,
+        open_proposals: [
+          %{
+            number: 7,
+            status: :open,
+            closes_at: DateTime.add(DateTime.utc_now(), 3600, :second),
+            actions: [%{text: "Upgrade treasury guardrail", address: nil}],
+            yes: 3,
+            no: 0,
+            abstain: 0,
+            counted: 3
+          }
+        ],
+        rooms: [],
+        active_agents: []
+      }
+
+      render_fleet = fn fleet, place ->
+        render_component(&RegentsWeb.Keyfleet.FleetLive.page/1,
+          fleet: fleet,
+          place: place,
+          params: %{},
+          connected: true,
+          actor: nil,
+          account: nil,
+          lease: nil,
+          client_tag: "test",
+          quotes: [],
+          room: nil,
+          posts: nil,
+          room_notice: nil,
+          season: nil,
+          season_picks: [],
+          now: %{empty?: true, earlier: nil, recent_work: []},
+          inner_block: []
+        )
+      end
+
+      # 1. Classic/DAO fleet: Work, Chat, Keys, Governance + open proposal badge (1 open)
+      classic_html = render_fleet.(base_fleet, :workspace)
+      assert classic_html =~ "id=\"fleet-tab-workspace\""
+      assert classic_html =~ "id=\"fleet-tab-hall\""
+      assert classic_html =~ "id=\"fleet-tab-keys\""
+      assert classic_html =~ "id=\"fleet-tab-governance\""
+      assert classic_html =~ "class=\"fleet-tab-count\""
+      assert classic_html =~ ~r/class="fleet-tab-count">\s*1<span class="visually-hidden"> open<\/span>/
+      refute classic_html =~ "id=\"fleet-tab-curve\""
+
+      # Worldline and Atlas deep-link places keep Work tab active
+      worldline_html = render_fleet.(base_fleet, :worldline)
+      assert worldline_html =~ "data-view=\"worldline\""
+      assert worldline_html =~ "id=\"fleet-tab-workspace\""
+
+      atlas_html = render_fleet.(base_fleet, :atlas)
+      assert atlas_html =~ "data-view=\"atlas\""
+      assert atlas_html =~ "id=\"fleet-tab-workspace\""
+
+      # 2. Personal fleet: Work and Chat only (no Keys, Governance, or Curve)
+      personal_fleet = %{
+        base_fleet
+        | fleet_id: "fleet_personal_1",
+          name: "My Personal Fleet",
+          layout: :personal,
+          kind: :personal,
+          open_proposals: []
+      }
+
+      personal_html = render_fleet.(personal_fleet, :workspace)
+      assert personal_html =~ "id=\"fleet-tab-workspace\""
+      assert personal_html =~ "id=\"fleet-tab-hall\""
+      refute personal_html =~ "id=\"fleet-tab-keys\""
+      refute personal_html =~ "id=\"fleet-tab-governance\""
+      refute personal_html =~ "id=\"fleet-tab-curve\""
+
+      # 3. Creator/Influencer fleet: Work, Chat, and Curve & Keys (no Keys/Governance)
+      influencer_fleet = %{
+        base_fleet
+        | fleet_id: "fleet_influencer_demo",
+          name: "Creator Fleet",
+          layout: :influencer,
+          kind: :influencer,
+          open_proposals: []
+      }
+
+      influencer_html = render_fleet.(influencer_fleet, :workspace)
+      assert influencer_html =~ "id=\"fleet-tab-workspace\""
+      assert influencer_html =~ "id=\"fleet-tab-hall\""
+      assert influencer_html =~ "id=\"fleet-tab-curve\""
+      refute influencer_html =~ "id=\"fleet-tab-keys\""
+      refute influencer_html =~ "id=\"fleet-tab-governance\""
+    end
+  end
 end
