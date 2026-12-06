@@ -188,12 +188,19 @@ defmodule Regents.Techtree.Factory do
   end
 
   defp with_locked_skills_promo(%Order{id: id}, [actor: %Admin{} = actor], action) do
-    if Regents.pilot_founder?(actor),
-      do: Ash.transact(Order, fn -> locked_skills_promo(id, actor, action) end),
-      else: {:error, "Founder access required."}
+    if Regents.pilot_founder?(actor) do
+      Order
+      |> Ash.transact(fn -> locked_skills_promo(id, actor, action) end)
+      |> unwrap_transact_result()
+    else
+      {:error, "Founder access required."}
+    end
   end
 
   defp with_locked_skills_promo(_, _, _), do: {:error, "Founder access required."}
+
+  defp unwrap_transact_result({:ok, {:ok, value}}), do: {:ok, value}
+  defp unwrap_transact_result(other), do: other
 
   defp locked_skills_promo(id, actor, action) do
     with %Order{} <- Order.lock_for_update!(__MODULE__, id),

@@ -113,6 +113,25 @@
       "webmcp": "techtree_orders_show"
     },
     {
+      "command": "orders trace <id>",
+      "operation_id": "downloadTechtreeOrderTrace",
+      "method": "GET",
+      "path": "/api/v1/techtree/account/orders/{id}/trace",
+      "description": "Read the customer-safe JSON execution trace released on a delivered pilot order.",
+      "authority": "paired_agent",
+      "effect": "read",
+      "arguments": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "in": "path",
+          "field": "id",
+          "description": "The order UUID from orders list."
+        }
+      ],
+      "webmcp": "techtree_orders_trace"
+    },
+    {
       "command": "orders create",
       "operation_id": "createTechtreeOrder",
       "method": "POST",
@@ -177,7 +196,7 @@
       "operation_id": "planTechtreeOrderAdoption",
       "method": "POST",
       "path": "/api/v1/techtree/account/orders/{id}/adoption-plan",
-      "description": "Save the workflow, setup, owner, and target result for an open Skills order.",
+      "description": "Save pre-run adoption commitments (workflow, setup, owner, and target result) on an open pilot order across any lane.",
       "authority": "paired_agent",
       "effect": "write",
       "webmcp": "techtree_orders_plan_adoption",
@@ -194,13 +213,13 @@
         {
           "field": "adoption_workflow",
           "type": "string",
-          "description": "Recurring workflow that uses the Skill.",
+          "description": "Recurring workflow or gate that uses the deliverable.",
           "required": true
         },
         {
           "field": "adoption_setup",
           "type": "string",
-          "description": "Agent harness and model that run the Skill.",
+          "description": "Agent harness, runtime, and model setup.",
           "required": true
         },
         {
@@ -212,7 +231,7 @@
         {
           "field": "adoption_target",
           "type": "string",
-          "description": "Measurable result needed before adopting the Skill.",
+          "description": "Measurable result needed before adopting the deliverable.",
           "required": true
         }
       ]
@@ -222,7 +241,7 @@
       "operation_id": "reportTechtreeOrderAdoption",
       "method": "POST",
       "path": "/api/v1/techtree/account/orders/{id}/adoption-report",
-      "description": "Record adoption status and optional next-job trigger on a delivered Skills order.",
+      "description": "Record post-delivery adoption status and optional next-job trigger on a delivered pilot order across any lane.",
       "authority": "paired_agent",
       "effect": "write",
       "webmcp": "techtree_orders_report_adoption",

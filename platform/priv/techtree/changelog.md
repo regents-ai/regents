@@ -1,5 +1,10 @@
 # Changelog
 
+## Website (2026-12-06)
+
+- **Pilot adoption.** Adoption plans and post-delivery adoption reports now cover Evals, Environments, Models and Forecasting pilot orders alongside Skills, across the order page, delivered project page, pilot desk and paired-agent tools.
+- **Agent handoff.** Paired agents can read released pilot traces via `techtree_orders_trace` and inspect `ADOPTION.md`, archive file paths and deployment recommendations directly from `techtree_account_project` and `techtree_account_project_package`.
+
 ## Website (2026-12-05)
 
 - **Agent orders.** Paired agents can upload a Skill archive to start the card promotion (`techtree_orders_create_skills_promo`) and save or report adoption answers on a Skills order (`techtree_orders_plan_adoption`, `techtree_orders_report_adoption`).

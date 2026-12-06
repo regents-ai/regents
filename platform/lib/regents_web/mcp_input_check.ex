@@ -22,19 +22,28 @@ defmodule RegentsWeb.McpInputCheck do
     research? =
       resource == Autolaunch.AgentTools.Market and action in [:strategy_plan, :trade_spreads]
 
-    with {:ok, input} <- input(arguments),
+    with {:ok, input, normalized} <- input(tool, arguments, fields),
          true <- valid_fields?(input, fields, research?),
          %{valid?: true} <-
            Ash.ActionInput.for_action(resource, action, input, actor: context[:actor]) do
-      {:ok, arguments}
+      {:ok, normalized}
     else
       _ -> {:error, refusal(tool, arguments)}
     end
   end
 
-  defp input(%{"input" => %{} = input} = args) when map_size(args) == 1, do: {:ok, input}
-  defp input(%{} = args) when map_size(args) == 0, do: {:ok, %{}}
-  defp input(_), do: :error
+  defp input(_tool, %{"input" => %{} = input} = args, _fields) when map_size(args) == 1,
+    do: {:ok, input, args}
+
+  defp input(_tool, %{} = args, _fields) when map_size(args) == 0,
+    do: {:ok, %{}, args}
+
+  defp input(%AshAi.Tool{domain: Techtree.AgentTools}, %{} = args, fields)
+       when fields != [] and not is_map_key(args, "input") do
+    {:ok, args, %{"input" => args}}
+  end
+
+  defp input(_tool, _args, _fields), do: :error
 
   @doc false
   def valid_fields?(input, fields, research? \\ false),
@@ -106,10 +115,21 @@ defmodule RegentsWeb.McpInputCheck do
   defp refusal(%{domain: Regents.Products.AccountOverview}, _args),
     do: Jason.encode!(RegentMCPAgents.Tools.refusal())
 
+  defp refusal(
+         %{
+           domain: Techtree.AgentTools,
+           resource: resource,
+           action: %{name: action, arguments: fields}
+         },
+         args
+       ) do
+    detail = techtree_input_hint(resource, action, fields, args)
+    invalid("The Techtree tool received invalid input.", detail)
+  end
+
   defp refusal(%{domain: domain, action: %{name: action}}, _args) do
     product =
       case domain do
-        Techtree.AgentTools -> "Techtree"
         Patchbay.AgentTools -> "Patchbay"
         _ -> "Regents"
       end
@@ -118,6 +138,67 @@ defmodule RegentsWeb.McpInputCheck do
       "The #{product} tool received invalid input.",
       "Use the inputs in the hosted tool schema for #{action}."
     )
+  end
+
+  defp techtree_input_hint(resource, action, fields, %{"input" => %{} = input} = args)
+       when map_size(args) == 1 do
+    allowed_names = Enum.map(fields, &Atom.to_string(&1.name))
+    unknown = Map.keys(input) |> Enum.reject(&(&1 in allowed_names)) |> Enum.sort()
+    required_missing = missing_required_fields(fields, input)
+
+    cond do
+      unknown != [] ->
+        ~s[Unsupported field(s) #{Enum.join(unknown, ", ")} for #{action}. Allowed fields inside {"input": {...}}: #{Enum.join(allowed_names, ", ")}.]
+
+      required_missing != [] ->
+        ~s[Missing required field(s) #{Enum.join(required_missing, ", ")} inside {"input": {...}} for #{action}.]
+
+      true ->
+        action_input_error_hint(resource, action, input, allowed_names)
+    end
+  end
+
+  defp techtree_input_hint(resource, action, fields, %{} = flat)
+       when fields != [] and not is_map_key(flat, "input") and map_size(flat) > 0,
+       do: techtree_input_hint(resource, action, fields, %{"input" => flat})
+
+  defp techtree_input_hint(_resource, action, fields, _args) do
+    allowed_names = Enum.map(fields, &Atom.to_string(&1.name))
+
+    if allowed_names == [] do
+      "Pass empty arguments {} for #{action}."
+    else
+      ~s[Wrap arguments under {"input": {#{Enum.join(allowed_names, ", ")}}} for #{action}.]
+    end
+  end
+
+  defp missing_required_fields(fields, input) do
+    fields
+    |> Enum.filter(&required_argument?/1)
+    |> Enum.map(&Atom.to_string(&1.name))
+    |> Enum.filter(&blank_input_value?(input, &1))
+  end
+
+  defp required_argument?(arg), do: not arg.allow_nil? and is_nil(arg.default)
+  defp blank_input_value?(input, key), do: Map.get(input, key) in [nil, ""]
+
+  defp action_input_error_hint(resource, action, input, allowed_names) do
+    case Ash.ActionInput.for_action(resource, action, input) do
+      %{errors: [_ | _] = errors} ->
+        msg = Enum.map_join(errors, "; ", &format_action_error/1)
+
+        "Invalid field value for #{action} (#{msg}). Omit optional UUID fields like request_id rather than passing placeholder text."
+
+      _ ->
+        ~s[Check field types inside {"input": {...}} for #{action} (allowed: #{Enum.join(allowed_names, ", ")}).]
+    end
+  end
+
+  defp format_action_error(err) do
+    case Map.get(err, :field) do
+      nil -> Exception.message(err)
+      field -> "#{field}: #{Exception.message(err)}"
+    end
   end
 
   defp invalid_message do

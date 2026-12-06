@@ -397,7 +397,7 @@ defmodule RegentsWeb.AdminPilotsLive do
       do:
         plan ++
           [
-            {"Status", Keyword.fetch!(Order.adoption_statuses(), order.adoption_status)},
+            {"Status", Keyword.fetch!(Order.adoption_statuses(order), order.adoption_status)},
             {"Next job", order.return_trigger}
           ],
       else: plan

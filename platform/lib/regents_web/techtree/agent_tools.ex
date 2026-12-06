@@ -117,7 +117,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :wallet_bench do
       title("Read Techtree Wallet Bench")
 
-      description "Read the live Agent Wallet Bench score grids comparing coding agents across wallet tools."
+      description "Read the public third-party Agent Wallet Bench score grids comparing coding agents across wallet tools (not your person's private Uplift Factory projects — use techtree_account_projects for delivered account work)."
 
       annotations(
         read_only_hint: true,
@@ -132,7 +132,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :wallet_bench_show do
       title("Read a Techtree Wallet Bench test")
 
-      description "Read one Agent Wallet Bench attempt's summary, rulings, timeline, and checks by attempt UUID."
+      description "Read one public Agent Wallet Bench attempt's summary, rulings, timeline, and checks by attempt UUID."
 
       annotations(
         read_only_hint: true,
@@ -237,7 +237,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :publication_submit do
       title("Publish or withdraw a Techtree Result")
 
-      description "Submit an independently signed Techtree Result proof bundle or withdrawal request as raw JSON bytes (requires paired SIWA agent; /mcp caps total JSON at 512 KiB)."
+      description "Submit an independently signed public Climb Result proof bundle or withdrawal request as raw JSON bytes (not for Uplift Factory Skill testing — use techtree_orders_create_skills_promo or techtree_orders_create to evaluate or improve a Skill)."
 
       annotations(
         read_only_hint: false,
@@ -252,7 +252,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :account_projects do
       title("List delivered Techtree projects")
 
-      description "List Techtree projects delivered to your paired person, newest first (requires paired SIWA agent)."
+      description "List Uplift Factory projects delivered to your paired person across Skills, Evals, Environments, Models, and Forecasting, newest first, with each project's id, verdict, and page URL."
 
       annotations(
         read_only_hint: true,
@@ -267,7 +267,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :account_project do
       title("Read one delivered Techtree project")
 
-      description "Read one delivered Techtree project with its structured manifest, rerun_test receipt, report, and package metadata (requires paired SIWA agent)."
+      description "Read one delivered Techtree project's verdict, deployment_recommendation, held-out summary scores, per-case breakdown, adoption card, rerun_test receipt, report_md, and download_url."
 
       annotations(
         read_only_hint: true,
@@ -282,7 +282,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :account_project_package do
       title("Download a delivered Techtree project package")
 
-      description "Read a delivered Techtree project's gzipped tar package metadata and base64-encoded bytes when within the 512 KiB MCP limit, or its signed HTTP download URL for larger archives (requires paired SIWA agent)."
+      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns browser_download_url, signed_api_download_url, sha256, file_paths, verdict, deployment_recommendation, adoption_md, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
       annotations(
         read_only_hint: true,
@@ -342,7 +342,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_list do
       title("List Techtree Uplift Factory orders")
 
-      description "List Uplift Factory orders belonging to your paired person, newest first (requires paired SIWA agent)."
+      description "List your paired person's Uplift Factory orders across Skills, Evals, Environments, Models, and Forecasting, newest first, with state, pricing terms, adoption plan/report, and delivered_project_id."
 
       annotations(
         read_only_hint: true,
@@ -357,7 +357,20 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_show do
       title("Read one Techtree Uplift Factory order")
 
-      description "Read one Uplift Factory order's state, quote, runbook, materials sha256, and delivered project link (requires paired SIWA agent)."
+      description "Read one Uplift Factory order's state, invoice or card pricing terms, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
+
+      annotations(
+        read_only_hint: true,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
+    tool :techtree_orders_trace, RegentsWeb.Techtree.AgentTools.Account, :orders_trace do
+      title("Read a delivered order trace")
+
+      description "Read the customer-safe JSON execution trace released on a delivered pilot order."
 
       annotations(
         read_only_hint: true,
@@ -372,7 +385,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_create do
       title("Request a Techtree Uplift Factory order")
 
-      description "Request a managed Uplift Factory order. Sean issues factory invoices and materials requests from the admin desk."
+      description "Request a managed Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC). Accepts optional base64 .tar.gz material_archive_base64 and optional pre-run adoption_* fields."
 
       annotations(
         read_only_hint: false,
@@ -387,7 +400,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_create_skills_promo do
       title("Start a Skills promotion order")
 
-      description "Upload a Skill archive to start an at-cost Skills promotion order. Card payment happens on the order page in the owner's browser."
+      description ~s[Upload a base64 .tar.gz Skill archive (<folder>/SKILL.md plus >= 3 <folder>/cases/<id>.json files with {"prompt","answer","wrong"}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Card payment happens on the returned order_url.]
 
       annotations(
         read_only_hint: false,
@@ -400,9 +413,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
     tool :techtree_orders_plan_adoption,
          resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_plan_adoption do
-      title("Save a Skills adoption plan")
+      title("Save an order adoption plan")
 
-      description "Save the workflow, setup, owner, and target result for an open Skills order (requires paired SIWA agent)."
+      description "Save pre-run adoption commitments (adoption_workflow, adoption_setup, adoption_owner, adoption_target) on an open pilot order across any lane (skills, evals, environments, models, forecasting)."
 
       annotations(
         read_only_hint: false,
@@ -415,9 +428,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
     tool :techtree_orders_report_adoption,
          resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_report_adoption do
-      title("Report Skills adoption")
+      title("Report order adoption")
 
-      description "Record adoption status and optional next-job trigger on a delivered Skills order (requires paired SIWA agent)."
+      description "Record post-delivery adoption outcome (revised, test, or none) and optional return_trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting)."
 
       annotations(
         read_only_hint: false,

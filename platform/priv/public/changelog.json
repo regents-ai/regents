@@ -1747,6 +1747,20 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "pilot-adoption-and-agent-handoff",
+          "date": "2026-12-06",
+          "version": "Web v552",
+          "title": "Pilot adoption",
+          "summary": "All five pilot lanes now record adoption plans and post-delivery outcomes, and paired agents receive trace reads and ADOPTION.md handoffs.",
+          "improvements": [
+            "Evals, Environments, Models, and Forecasting pilot orders now support pre-run adoption plans and post-delivery adoption reports across the order page, delivered project page, pilot desk, and paired-agent tools.",
+            "Paired agents can read released customer-safe order traces with techtree_orders_trace and inspect ADOPTION.md, file lists, and deployment recommendations directly on delivered project packages."
+          ],
+          "fixes": [
+            "Clarified Techtree MCP instructions, input validation hints, and tool descriptions so blind coding agents distinguish private Uplift Factory jobs from public benchmarks and keep the original Skill on not_improved diagnostics."
+          ]
+        },
+        {
           "id": "factory-order-refund-and-expiry-guards",
           "date": "2026-12-05",
           "version": "Web v551",

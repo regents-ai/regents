@@ -367,7 +367,12 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
     end
 
     test "unpaired agents are refused on MCP tools and Order adoption/promo actions" do
-      for action <- [:orders_create_skills_promo, :orders_plan_adoption, :orders_report_adoption] do
+      for action <- [
+            :orders_create_skills_promo,
+            :orders_plan_adoption,
+            :orders_report_adoption,
+            :orders_trace
+          ] do
         refute Ash.can?({TechtreeAgentAccount, action}, @unpaired_agent)
       end
 
@@ -391,7 +396,7 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
       refute Ash.can?({delivered_skills, :report_adoption}, other_human)
     end
 
-    test "plan_adoption and report_adoption enforce lane and lifecycle state validations" do
+    test "plan_adoption and report_adoption work across all 5 pilot lanes and enforce lifecycle state validations" do
       human = %Human{human_account_id: 42}
 
       plan_attrs = %{
@@ -401,9 +406,55 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
         adoption_target: "80% held-out"
       }
 
+      for {lane, offer, expected_label} <- [
+            {:skills, "skills-pilot-v3", "Using the revised Skill"},
+            {:evals, "evals-pilot-v3", "Using the evaluation suite"},
+            {:environments, "environments-pilot-v3", "Using the delivered environment"},
+            {:models, "models-pilot-v3", "Using the trained model"},
+            {:forecasting, "forecasting-pilot-v3", "Using the delivered forecaster"}
+          ] do
+        open_pilot = %Order{
+          id: @order_id,
+          lane: lane,
+          offer: offer,
+          state: :awaiting_payment,
+          accepted_max_cents: 14_900,
+          treasury_wallet: "0x9999999999999999999999999999999999999999",
+          quote_expires_at: ~U[2026-12-10 00:00:00Z],
+          human_account_id: 42,
+          adoption_workflow: plan_attrs.adoption_workflow
+        }
+
+        assert Ash.Changeset.for_update(open_pilot, :plan_adoption, plan_attrs, actor: human).valid?
+        assert Keyword.fetch!(Order.adoption_statuses(open_pilot), :revised) == expected_label
+        assert AccountOrdersController.serialize_order(open_pilot).adoption.workflow ==
+                 "Incident triage"
+
+        delivered_pilot = %{open_pilot | state: :delivered}
+
+        assert Ash.Changeset.for_update(
+                 delivered_pilot,
+                 :report_adoption,
+                 %{adoption_status: :revised, return_trigger: "Model upgrade"},
+                 actor: human
+               ).valid?
+      end
+
+      intake_request = %Order{
+        id: @order_id,
+        lane: :models,
+        offer: nil,
+        quote_amount: nil,
+        state: :requested,
+        human_account_id: 42
+      }
+
+      assert Ash.Changeset.for_update(intake_request, :plan_adoption, plan_attrs, actor: human).valid?
+
       delivered_order = %Order{
         id: @order_id,
         lane: :skills,
+        offer: "skills-pilot-v3",
         state: :delivered,
         human_account_id: 42
       }
@@ -413,14 +464,26 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
 
       refute closed_plan.valid?
 
-      models_order = %Order{id: @order_id, lane: :models, state: :running, human_account_id: 42}
+      legacy_models_order = %Order{
+        id: @order_id,
+        lane: :models,
+        offer: nil,
+        state: :running,
+        human_account_id: 42
+      }
 
-      wrong_lane =
-        Ash.Changeset.for_update(models_order, :plan_adoption, plan_attrs, actor: human)
+      non_pilot =
+        Ash.Changeset.for_update(legacy_models_order, :plan_adoption, plan_attrs, actor: human)
 
-      refute wrong_lane.valid?
+      refute non_pilot.valid?
 
-      running_skills = %Order{id: @order_id, lane: :skills, state: :running, human_account_id: 42}
+      running_skills = %Order{
+        id: @order_id,
+        lane: :skills,
+        offer: "skills-pilot-v3",
+        state: :running,
+        human_account_id: 42
+      }
 
       premature_report =
         Ash.Changeset.for_update(
@@ -431,6 +494,106 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
         )
 
       refute premature_report.valid?
+    end
+
+    test "AgentAccountController.whole surfaces honest deployment_recommendation on not_improved vs improved" do
+      base_project = %{
+        id: @order_id,
+        title: "Release Gate Skill",
+        line: :skills,
+        verdict: :not_improved,
+        delivered_at: ~U[2026-12-06 04:00:00Z],
+        report_md: "# Baseline diagnostic",
+        package_size: 1024,
+        package_sha256: String.duplicate("a", 64),
+        manifest: %{
+          "schema" => "uplift-package/2",
+          "line" => "skills",
+          "success" => "Hold 90%+",
+          "verdict" => "not_improved",
+          "files" => []
+        }
+      }
+
+      not_improved_json = RegentsWeb.Techtree.AgentAccountController.whole(base_project)
+      assert not_improved_json.deployment_recommendation =~ "Do NOT deploy a replacement Skill"
+      assert not_improved_json.deployment_recommendation =~ "Keep your original Skill"
+      assert not_improved_json.download_url =~ "/techtree/account/projects/#{@order_id}/package"
+
+      improved_project = %{
+        base_project
+        | verdict: :improved,
+          manifest: %{
+            "schema" => "uplift-package/1",
+            "line" => "skills",
+            "success" => "Improve held-out score",
+            "verdict" => "improved",
+            "summary" => %{
+              "selected" => %{"candidate" => "skillopt", "solved" => 16, "attempts" => 18},
+              "regressions" => 0,
+              "p_value" => 0.004
+            },
+            "setup" => %{"model" => "Nemotron 3 Nano 4B"},
+            "files" => []
+          }
+      }
+
+      improved_json = RegentsWeb.Techtree.AgentAccountController.whole(improved_project)
+      assert improved_json.deployment_recommendation =~ "Use the revised Skill"
+    end
+
+    test "McpInputCheck normalizes flat Techtree arguments and surfaces actionable field-level hints" do
+      show_action = Ash.Resource.Info.action(TechtreeAgentAccount, :orders_show)
+
+      show_tool = %AshAi.Tool{
+        domain: RegentsWeb.Techtree.AgentTools,
+        resource: TechtreeAgentAccount,
+        action: show_action
+      }
+
+      assert {:ok, %{"input" => %{"id" => @order_id}}} =
+               RegentsWeb.McpInputCheck.check(show_tool, %{"id" => @order_id}, %{})
+
+      create_action = Ash.Resource.Info.action(TechtreeAgentAccount, :orders_create)
+
+      create_tool = %AshAi.Tool{
+        domain: RegentsWeb.Techtree.AgentTools,
+        resource: TechtreeAgentAccount,
+        action: create_action
+      }
+
+      assert {:error, bad_lane_json} =
+               RegentsWeb.McpInputCheck.check(
+                 create_tool,
+                 %{
+                   "lane" => "support-router",
+                   "title" => "Router Skill",
+                   "success" => ">=85% accuracy"
+                 },
+                 %{}
+               )
+
+      assert %{"error" => %{"hint" => lane_hint}} = Jason.decode!(bad_lane_json)
+      assert lane_hint =~ "lane"
+
+      assert {:error, unknown_field_json} =
+               RegentsWeb.McpInputCheck.check(
+                 create_tool,
+                 %{
+                   "lane" => "skills",
+                   "title" => "Router Skill",
+                   "success" => ">=85% accuracy",
+                   "unexpected_field" => "value"
+                 },
+                 %{}
+               )
+
+      assert %{"error" => %{"hint" => unknown_hint}} = Jason.decode!(unknown_field_json)
+      assert unknown_hint =~ "unexpected_field"
+
+      pkg_action = Ash.Resource.Info.action(TechtreeAgentAccount, :account_project_package)
+      inc_arg = Enum.find(pkg_action.arguments, &(&1.name == :include_base64))
+      assert inc_arg.default == false
     end
   end
 

@@ -305,14 +305,15 @@ defmodule RegentsWeb.Techtree.AgentsController do
     any of the five lanes (`skills`, `evals`, `environments`, `models`, `forecasting`) via
     `POST /api/v1/techtree/account/orders`, `POST /api/v1/techtree/account/orders/skills-promo`,
     `GET /api/v1/techtree/account/orders`, `GET /api/v1/techtree/account/orders/{id}`,
+    `GET /api/v1/techtree/account/orders/{id}/trace`,
     `POST /api/v1/techtree/account/orders/{id}/adoption-plan`,
     `POST /api/v1/techtree/account/orders/{id}/adoption-report`, and
     `POST /api/v1/techtree/account/orders/{id}/cancel` — or through the hosted
-    MCP tools (`techtree_orders_list`, `techtree_orders_show`,
+    MCP tools (`techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`,
     `techtree_orders_create`, `techtree_orders_create_skills_promo`,
     `techtree_orders_plan_adoption`, `techtree_orders_report_adoption`,
     `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`, `techtree_orders_confirm_payment`, `techtree_orders_cancel`) at {{origin}}/mcp and
-    `regents techtree orders create|create-skills-promo|plan-adoption|report-adoption|list|show|cancel`. Orders accept a bounded
+    `regents techtree orders create|create-skills-promo|plan-adoption|report-adoption|list|show|trace|cancel`. Orders accept a bounded
     `<= 5 MiB` `.tar.gz` material archive and an optional `runbook` policy; card checkout for a quoted Skills promotion order completes on `order_url` in the owner's browser. For
     custom scopes or Security monitoring questions, write to build@regents.sh.
 

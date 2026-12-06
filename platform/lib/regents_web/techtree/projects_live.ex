@@ -100,9 +100,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     end
   end
 
-  # The order that delivered a Skills project, loaded asynchronously on connected
+  # The pilot order that delivered a project, loaded asynchronously on connected
   # mounts so the secondary lookup never blocks dead or live render.
-  defp assign_adoption_order_id(socket, %{line: :skills, id: project_id}, actor) do
+  defp assign_adoption_order_id(socket, %{id: project_id}, actor) do
     assign_async(
       socket,
       :adoption_order_id,
@@ -309,18 +309,21 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     </section>
 
     <section
-      :if={@adoption}
+      :if={@adoption || @adoption_order_id}
       id="project-adoption"
       class="account-panel account-details"
       aria-labelledby="project-adoption-title"
     >
       <h2 id="project-adoption-title">Adoption</h2>
-      <dl>
+      <dl :if={@adoption}>
         <div :for={row <- @adoption}>
           <dt>{row.term}</dt>
           <dd>{row.text}</dd>
         </div>
       </dl>
+      <p :if={!@adoption}>
+        Record your team’s adoption status and any follow-up trigger on the order that delivered this package.
+      </p>
       <div :if={@adoption_order_id} class="project-download__action">
         <a
           id="project-adoption-report"

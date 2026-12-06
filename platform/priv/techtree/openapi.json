@@ -858,6 +858,26 @@
                   "customer_contact_email": {
                     "type": "string"
                   },
+                  "adoption_workflow": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "adoption_setup": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "adoption_owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "adoption_target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
                   "runbook": {
                     "type": "object"
                   },
@@ -962,7 +982,7 @@
     "/api/v1/techtree/account/orders/{id}/adoption-plan": {
       "post": {
         "operationId": "planTechtreeOrderAdoption",
-        "summary": "Save the workflow, setup, owner, and target result for an open Skills order.",
+        "summary": "Save pre-run adoption commitments (workflow, setup, owner, and target result) on an open pilot order across any lane.",
         "parameters": [
           {
             "name": "id",
@@ -991,13 +1011,13 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500,
-                    "description": "Recurring workflow that uses the Skill."
+                    "description": "Recurring workflow or gate that uses the deliverable."
                   },
                   "adoption_setup": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 300,
-                    "description": "Agent harness and model that run the Skill."
+                    "maxLength": 500,
+                    "description": "Agent harness, runtime, and model setup."
                   },
                   "adoption_owner": {
                     "type": "string",
@@ -1009,7 +1029,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500,
-                    "description": "Measurable result needed before adopting the Skill."
+                    "description": "Measurable result needed before adopting the deliverable."
                   }
                 }
               }
@@ -1031,7 +1051,7 @@
             "description": "Order not found for this account"
           },
           "422": {
-            "description": "Invalid adoption fields or closed/non-Skills order"
+            "description": "Invalid adoption fields or closed/unsupported order"
           }
         }
       }
@@ -1039,7 +1059,7 @@
     "/api/v1/techtree/account/orders/{id}/adoption-report": {
       "post": {
         "operationId": "reportTechtreeOrderAdoption",
-        "summary": "Record adoption status and optional next-job trigger on a delivered Skills order.",
+        "summary": "Record post-delivery adoption status and optional next-job trigger on a delivered pilot order across any lane.",
         "parameters": [
           {
             "name": "id",
@@ -1095,7 +1115,7 @@
             "description": "Order not found for this account"
           },
           "422": {
-            "description": "Invalid adoption status or undelivered/non-Skills order"
+            "description": "Invalid adoption status or undelivered/unsupported order"
           }
         }
       }

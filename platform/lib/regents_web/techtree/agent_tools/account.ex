@@ -43,9 +43,13 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :account_project, :map do
-      description "Read one delivered Techtree project with its structured manifest, rerun_test receipt, scoring, signal_contract, adoption card, report, and package metadata."
+      description "Read one delivered Techtree project with its verdict, deployment_recommendation, structured manifest, rerun_test receipt, scoring, signal_contract, adoption card, report_md, and package download links."
 
-      argument :id, :string, allow_nil?: false, constraints: [min_length: 36, max_length: 36]
+      argument :id, :string,
+        allow_nil?: false,
+        constraints: [min_length: 36, max_length: 36],
+        description:
+          "Delivered project UUID (36 chars) from techtree_account_projects or order.delivered_project_id."
 
       run fn %{arguments: %{id: id}}, context ->
         with {:ok, uuid} <- Ecto.UUID.cast(id),
@@ -67,11 +71,24 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :account_project_package, :map do
-      description "Download a delivered Techtree project's gzipped tar package archive (base64-encoded when within the 512 KiB MCP budget, otherwise returns metadata and signed HTTP download URL)."
+      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns browser_download_url, signed_api_download_url, sha256, file_paths, verdict, deployment_recommendation, adoption_md, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
-      argument :id, :string, allow_nil?: false, constraints: [min_length: 36, max_length: 36]
+      argument :id, :string,
+        allow_nil?: false,
+        constraints: [min_length: 36, max_length: 36],
+        description:
+          "Delivered project UUID (36 chars) from techtree_account_projects or order.delivered_project_id."
 
-      run fn %{arguments: %{id: id}}, context ->
+      argument :include_base64, :boolean,
+        allow_nil?: true,
+        default: false,
+        description:
+          "Set true ONLY when your caller needs raw base64 .tar.gz bytes inline over MCP (<= 350 KiB). Leave false (default) to keep LLM context lean and use download_url, signed_api_download_url, adoption_md, and text_files instead."
+
+      run fn %{arguments: args}, context ->
+        id = args.id
+        include_base64? = args[:include_base64] == true
+
         with {:ok, uuid} <- Ecto.UUID.cast(id),
              {:ok, %{} = project} <-
                Outage.read(fn ->
@@ -79,9 +96,19 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
                end) do
           bytes = project.package
           size = byte_size(bytes)
+          origin = RegentsWeb.Endpoint.url()
+          api_url = origin <> "/api/v1/techtree/account/projects/#{project.id}/package"
+          browser_url = origin <> "/techtree/account/projects/#{project.id}/package"
+          project_url = origin <> "/techtree/account/projects/#{project.id}"
+          meta = Outage.read(fn -> Projects.get_my_project!(uuid, actor: context.actor) end)
 
-          url =
-            RegentsWeb.Endpoint.url() <> "/api/v1/techtree/account/projects/#{project.id}/package"
+          whole =
+            case meta do
+              {:ok, %{} = full} -> AgentAccountController.whole(full)
+              _ -> %{}
+            end
+
+          {file_paths, adoption_md, text_files} = inspect_package_archive(bytes)
 
           base = %{
             id: project.id,
@@ -89,18 +116,32 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
             content_type: "application/gzip",
             size_bytes: size,
             sha256: project.package_sha256,
-            download_url: url
+            download_url: browser_url,
+            browser_download_url: browser_url,
+            signed_api_download_url: api_url,
+            project_url: project_url,
+            verdict: Map.get(whole, :verdict),
+            deployment_recommendation: Map.get(whole, :deployment_recommendation),
+            adoption: Map.get(whole, :adoption),
+            adoption_md: adoption_md,
+            text_files: text_files,
+            file_paths: file_paths
           }
 
-          if size <= @max_mcp_package_bytes do
-            {:ok, Map.put(base, :package_base64, Base.encode64(bytes))}
-          else
-            {:ok,
-             Map.merge(base, %{
-               inline_omitted: true,
-               hint:
-                 "Archive exceeds inline MCP size (#{size} bytes). Download via signed HTTP GET #{url} or `regents techtree account project-package #{project.id}`."
-             })}
+          cond do
+            not include_base64? ->
+              {:ok, base}
+
+            size <= @max_mcp_package_bytes ->
+              {:ok, Map.put(base, :package_base64, Base.encode64(bytes))}
+
+            true ->
+              {:ok,
+               Map.merge(base, %{
+                 inline_omitted: true,
+                 hint:
+                   "Archive exceeds inline MCP size (#{size} bytes). Download via signed HTTP GET #{api_url} or `regents techtree account project-package #{project.id}`, or share #{browser_url} with your person."
+               })}
           end
         else
           :database_down ->
@@ -239,9 +280,12 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_show, :map do
-      description "Read one Techtree Uplift Factory order's state, quote, runbook, materials digest, and delivered project link."
+      description "Read one Techtree Uplift Factory order's state, pricing terms, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
 
-      argument :id, :string, allow_nil?: false, constraints: [min_length: 36, max_length: 36]
+      argument :id, :string,
+        allow_nil?: false,
+        constraints: [min_length: 36, max_length: 36],
+        description: "Order UUID (36 chars) from techtree_orders_list."
 
       run fn %{arguments: %{id: id}}, context ->
         with {:ok, uuid} <- Ecto.UUID.cast(id),
@@ -262,25 +306,97 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
       end
     end
 
-    action :orders_create, :map do
-      description "Request a new Techtree Uplift Factory order in one of five lanes (skills, evals, environments, models, forecasting). Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB intake archives use POST /api/v1/techtree/account/orders or `regents techtree orders create`."
+    action :orders_trace, :map do
+      description "Read the customer-safe JSON execution trace released on a delivered pilot order."
 
-      argument :lane, :string, allow_nil?: false
-      argument :title, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 200]
+      argument :id, :uuid,
+        allow_nil?: false,
+        description: "Delivered pilot order UUID (36 chars) whose trace_url is non-null."
+
+      run fn %{arguments: %{id: id}}, context ->
+        case Outage.read(fn -> Factory.get_released_trace(id, actor: context.actor) end) do
+          {:ok, {:ok, bytes}} when is_binary(bytes) ->
+            {:ok, Jason.decode!(bytes)}
+
+          :database_down ->
+            unavailable()
+
+          _missing ->
+            refused(
+              "trace_not_found",
+              "No released execution trace is available for that order.",
+              "Check techtree_orders_show to confirm state is delivered and trace_url is present."
+            )
+        end
+      end
+    end
+
+    action :orders_create, :map do
+      description "Request a managed Techtree Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC). Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB intake archives use POST /api/v1/techtree/account/orders or `regents techtree orders create`."
+
+      argument :lane, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:skills, :evals, :environments, :models, :forecasting]],
+        description: "Exact Techtree lane: skills, evals, environments, models, or forecasting."
+
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 200],
+        description: "Short order title (1-200 chars)."
 
       argument :success, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 2000]
+        constraints: [min_length: 1, max_length: 2000],
+        description: "Measurable acceptance criterion for the run."
 
-      argument :project_name, :string, allow_nil?: true, constraints: [max_length: 63]
+      argument :project_name, :string,
+        allow_nil?: true,
+        constraints: [max_length: 63],
+        description: "Optional lowercase slug (letters, digits, hyphens; <= 63 chars)."
+
       argument :customer_company, :string, allow_nil?: true, constraints: [max_length: 200]
       argument :customer_contact_name, :string, allow_nil?: true, constraints: [max_length: 200]
       argument :customer_contact_email, :string, allow_nil?: true, constraints: [max_length: 320]
-      argument :runbook, :map, allow_nil?: true
-      argument :material_archive_base64, :string, allow_nil?: true
+
+      argument :adoption_workflow, :string,
+        allow_nil?: true,
+        constraints: [min_length: 1, max_length: 500],
+        description: "Optional pre-run adoption plan: recurring workflow using this deliverable."
+
+      argument :adoption_setup, :string,
+        allow_nil?: true,
+        constraints: [min_length: 1, max_length: 500],
+        description: "Optional pre-run adoption plan: agent harness, runtime, and model setup."
+
+      argument :adoption_owner, :string,
+        allow_nil?: true,
+        constraints: [min_length: 1, max_length: 200],
+        description: "Optional pre-run adoption plan: person or team installing the result."
+
+      argument :adoption_target, :string,
+        allow_nil?: true,
+        constraints: [min_length: 1, max_length: 500],
+        description: "Optional pre-run adoption plan: measurable bar needed before adopting."
+
+      argument :runbook, :map,
+        allow_nil?: true,
+        description:
+          "Optional automation policy object; ONLY keys allowed: mode ('supervised'|'auto'), auto_deliver (boolean), max_gpu_cents (integer), default_gpu ('auto'|'L4'|'G4'|'A100'|'H100'), default_learning_rate (0..1], default_training_mode ('sft'|'rl'). Omit if unsure."
+
+      argument :material_archive_base64, :string,
+        allow_nil?: true,
+        description:
+          "Optional exact base64 .tar.gz string (<= 5 MiB) returned by packing your local directory on disk first, or omit this field — NEVER fabricate, guess, or type base64 bytes yourself."
 
       run fn %{arguments: args}, context ->
-        params = Map.new(args, fn {k, v} -> {Atom.to_string(k), v} end)
+        params =
+          Map.new(args, fn
+            {k, v} when is_atom(v) and not is_boolean(v) and not is_nil(v) ->
+              {Atom.to_string(k), Atom.to_string(v)}
+
+            {k, v} ->
+              {Atom.to_string(k), v}
+          end)
 
         case AccountOrdersController.build_request_input(params) do
           {:ok, input} ->
@@ -293,14 +409,19 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_create_skills_promo, :map do
-      description "Upload a Skill archive to start an at-cost Skills promotion order. Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`."
+      description ~s[Upload a base64 .tar.gz Skill archive (<folder>/SKILL.md + >= 3 <folder>/cases/<id>.json with {"prompt","answer","wrong"}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`.]
 
       argument :material_archive_base64, :string,
         allow_nil?: false,
         sensitive?: true,
-        constraints: [max_length: 6_990_508]
+        constraints: [max_length: 6_990_508],
+        description:
+          "Exact base64 .tar.gz string returned by packing your local Skill directory on disk first (containing <folder>/SKILL.md and >= 3 <folder>/cases/<id>.json files with keys prompt, answer, wrong). NEVER synthesize, guess, or type base64 bytes yourself — always call your local archive-packing tool first and pass its exact output string."
 
-      argument :request_id, :uuid, allow_nil?: true
+      argument :request_id, :uuid,
+        allow_nil?: true,
+        description:
+          "Optional 36-char UUID v4 for idempotent retries. Omit this field to auto-generate a UUID (never pass non-UUID strings)."
 
       run fn %{arguments: args}, context ->
         params = %{
@@ -317,25 +438,31 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_plan_adoption, :map do
-      description "Save the workflow, setup, owner, and target result for an open Skills order."
+      description "Save pre-run adoption commitments (workflow, setup, owner, target) on an open pilot order across any lane (skills, evals, environments, models, forecasting)."
 
-      argument :id, :uuid, allow_nil?: false
+      argument :id, :uuid,
+        allow_nil?: false,
+        description: "Open order UUID (36 chars) from techtree_orders_list or order creation."
 
       argument :adoption_workflow, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 500]
+        constraints: [min_length: 1, max_length: 500],
+        description: "Recurring workflow or gate using this deliverable."
 
       argument :adoption_setup, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 300]
+        constraints: [min_length: 1, max_length: 500],
+        description: "Agent harness, runtime, and model setup."
 
       argument :adoption_owner, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 200]
+        constraints: [min_length: 1, max_length: 200],
+        description: "Person or team responsible for installing the result."
 
       argument :adoption_target, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 500]
+        constraints: [min_length: 1, max_length: 500],
+        description: "Measurable bar needed before adopting the result."
 
       run fn %{arguments: args}, context ->
         params = %{
@@ -366,15 +493,27 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_report_adoption, :map do
-      description "Record adoption status and optional next-job trigger on a delivered Skills order."
+      description "Record post-delivery adoption status (revised, test, or none) and optional next-job trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting)."
 
-      argument :id, :uuid, allow_nil?: false
-      argument :adoption_status, :string, allow_nil?: false
-      argument :return_trigger, :string, allow_nil?: true, constraints: [max_length: 500]
+      argument :id, :uuid,
+        allow_nil?: false,
+        description: "Delivered order UUID (36 chars) from techtree_orders_list."
+
+      argument :adoption_status, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:revised, :test, :none]],
+        description:
+          "Adoption outcome: revised (using delivered result), test (using test only), or none."
+
+      argument :return_trigger, :string,
+        allow_nil?: true,
+        constraints: [max_length: 500],
+        description:
+          "Optional event that would trigger a follow-up run, such as a model upgrade or new failure."
 
       run fn %{arguments: args}, context ->
         params = %{
-          "adoption_status" => args.adoption_status,
+          "adoption_status" => Atom.to_string(args.adoption_status),
           "return_trigger" => args[:return_trigger]
         }
 
@@ -657,11 +796,52 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         refused(
           "order_invalid",
           Factory.format_error(error, "Order fields or materials failed validation."),
-          "Check lane, title, success, runbook, and material_archive_base64."
+          "Check lane (skills|evals|environments|models|forecasting), title, success, runbook, and material_archive_base64 (pack the local folder into real base64 .tar.gz bytes first, or omit material_archive_base64 on orders_create)."
         )
 
       :database_down ->
         unavailable()
+    end
+  end
+
+  @key_package_text_suffixes [
+    "ADOPTION.md",
+    "selected/SKILL.md",
+    "original/SKILL.md",
+    "report.md",
+    "rerun/README.md"
+  ]
+
+  defp inspect_package_archive(bytes) when is_binary(bytes) do
+    case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do
+      {:ok, entries} ->
+        files =
+          Enum.map(entries, fn {name, bin} -> {List.to_string(name), IO.iodata_to_binary(bin)} end)
+
+        paths = Enum.map(files, &elem(&1, 0)) |> Enum.sort()
+        adoption_md = find_adoption_markdown(files)
+        text_files = extract_key_text_files(files)
+        {paths, adoption_md, text_files}
+
+      _ ->
+        {[], nil, %{}}
+    end
+  end
+
+  defp find_adoption_markdown(files) do
+    Enum.find_value(files, fn {path, content} ->
+      if path == "ADOPTION.md" or String.ends_with?(path, "/ADOPTION.md"), do: content
+    end)
+  end
+
+  defp extract_key_text_files(files) do
+    for {path, content} <- files,
+        byte_size(content) <= 16_384,
+        String.valid?(content),
+        suffix <- @key_package_text_suffixes,
+        path == suffix or String.ends_with?(path, "/" <> suffix),
+        into: %{} do
+      {suffix, content}
     end
   end
 

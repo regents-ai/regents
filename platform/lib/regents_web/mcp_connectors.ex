@@ -221,8 +221,8 @@ defmodule RegentsWeb.McpConnectors do
     techtree: %{
       id: :techtree,
       discovery_queries: [
-        "Which skills have verified evaluation results?",
-        "How do the published wallet benchmarks compare?"
+        "Make this skill more reliable and show me what changed.",
+        "Our Techtree job finished — should we deploy the new skill file?"
       ],
       slug: "techtree",
       path: "/mcp/techtree",
@@ -231,7 +231,7 @@ defmodule RegentsWeb.McpConnectors do
       registry_name: "io.github.regents-ai/techtree",
       title: "Techtree",
       description:
-        "Read Techtree Climbs, skill comparisons, evaluation results and wallet benchmarks.",
+        "Submit and track Uplift Factory orders across Skills, Evals, Environments, Models, and Forecasting, download verified delivered packages, and read Techtree Climbs, Results, and Wallet Bench.",
       website_path: "/techtree/app",
       server_card_path: "/mcp/techtree/server-card",
       resource_metadata_path: "/.well-known/oauth-protected-resource/mcp/techtree",
@@ -462,8 +462,17 @@ defmodule RegentsWeb.McpConnectors do
   def instructions(:techtree) do
     """
     Techtree scoped MCP server at #{PublicDocuments.url("/mcp/techtree")}.
-    Covers the active Climb and Skill catalog, CLI bootstrap metadata, verified evaluation Results, Agent Wallet Bench score grids, and Skill Train comparison reports (`techtree_*`).
-    Start at #{PublicDocuments.url("/techtree/app")} and #{PublicDocuments.url("/techtree/docs")}.
+    1. Uplift Factory orders & Skill testing/improvement (`techtree_orders_*`):
+       - Inspect the user's local workspace files first. Never invent or hallucinate benchmark files.
+       - A valid Skills `.tar.gz` archive (`<= 5 MiB`; `/mcp` JSON cap 512 KiB) must contain `<folder>/SKILL.md` and `<folder>/cases/<id>.json` with at least 3 JSON cases (`{"prompt": "...", "answer": "...", "wrong": "..."}`). If `cases/*.json` are missing, tell the user clearly what is missing and ask for >= 3 test cases before submitting.
+       - To test or improve a local Skill archive by card: ALWAYS call your local archive-packing tool on the Skill folder FIRST to obtain its real base64 `.tar.gz` string (never fabricate base64 bytes yourself), then call `techtree_orders_create_skills_promo` (at-cost card checkout on the returned `order_url`; if starting score >= 90%, not improved, or inconclusive, only the $20 diagnostic applies and the remainder refunds).
+       - To request a managed USDC pilot across `skills` ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive; full $149 refund if no valid report), `evals` ($399 USDC), `environments` ($899 USDC), `models` ($1,490 standard / $2,990 MoE USDC), or `forecasting` ($1,790 USDC): call `techtree_orders_create` with `lane` in `skills|evals|environments|models|forecasting`.
+       - Save pre-run adoption commitments (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`) on any open pilot order with `techtree_orders_plan_adoption`, and report post-delivery status (`revised|test|none`) with `techtree_orders_report_adoption`.
+    2. Delivered jobs, downloadable packages & honest verdicts (`techtree_account_projects`, `techtree_account_project`, `techtree_account_project_package`, `techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`):
+       - For questions about your person's completed jobs, downloads, or what was tested, call `techtree_orders_list` / `techtree_account_projects` -> `techtree_account_project` -> `techtree_account_project_package` (do NOT confuse with `techtree_wallet_bench`, which is the public third-party wallet benchmark).
+       - Call `techtree_account_project_package` on delivered projects to read `download_url` (`/techtree/account/projects/<id>/package`), `signed_api_download_url`, `adoption_md` (`ADOPTION.md`), `text_files` (`original/SKILL.md`, `selected/SKILL.md`, `report.md`), and `verdict`, and download/unpack `signed_api_download_url` into the user's workspace when saving locally.
+       - Never treat "job delivered" as "verified improvement": when `verdict` is `not_improved`, `regressed`, `no_difference`, or `inconclusive` (for example a >= 90% baseline diagnostic where `ADOPTION.md` says `Keep your original Skill.`), advise keeping the original Skill and NOT deploying a replacement file.
+    3. Public catalog & benchmarks: `techtree_catalog`, `techtree_climb`, `techtree_publications`, `techtree_train_comparisons`, `techtree_wallet_bench`, `techtree_formal_proofs`. Docs at #{PublicDocuments.url("/techtree/skill.md")} and #{PublicDocuments.url("/techtree/pricing")}.
     """
   end
 

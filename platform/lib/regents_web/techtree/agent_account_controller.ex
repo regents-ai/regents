@@ -85,6 +85,8 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
           get_in(rerun_test, ["training", "inference_prompt_mode"])
       end
 
+    adoption_rows = AdoptionCard.rows(project)
+
     project
     |> listed()
     |> Map.merge(%{
@@ -94,7 +96,8 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
       cases: manifest["cases"],
       selection: manifest["selection"],
       setup: manifest["setup"],
-      adoption: AdoptionCard.rows(project),
+      adoption: adoption_rows,
+      deployment_recommendation: deployment_recommendation(project, adoption_rows),
       rerun_test: rerun_test,
       scoring: if(is_map(rerun_test), do: rerun_test["scoring"]),
       signal_contract: if(is_map(rerun_test), do: rerun_test["signal_contract"]),
@@ -102,13 +105,43 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
       serve_files: serve_files,
       files: manifest["files"],
       report_md: project.report_md,
+      download_url: url(~p"/techtree/account/projects/#{project.id}/package"),
       package: %{
         size_bytes: project.package_size,
         sha256: project.package_sha256,
-        url: url(~p"/api/v1/techtree/account/projects/#{project.id}/package")
+        url: url(~p"/api/v1/techtree/account/projects/#{project.id}/package"),
+        browser_download_url: url(~p"/techtree/account/projects/#{project.id}/package")
       }
     })
   end
+
+  defp deployment_recommendation(%{line: :skills, verdict: verdict}, adoption_rows) do
+    version_row =
+      is_list(adoption_rows) &&
+        Enum.find_value(adoption_rows, fn %{term: t, text: txt} -> if t == "Version", do: txt end)
+
+    cond do
+      is_binary(version_row) and String.starts_with?(version_row, "Keep your original Skill") ->
+        "Do NOT deploy a replacement Skill: #{version_row} (verdict: #{verdict})."
+
+      is_binary(version_row) ->
+        version_row
+
+      verdict == :improved ->
+        "Use the revised Skill in selected/SKILL.md."
+
+      true ->
+        "Do NOT deploy a replacement Skill: keep your original Skill (verdict: #{verdict})."
+    end
+  end
+
+  defp deployment_recommendation(%{verdict: :improved}, _rows),
+    do:
+      "Verified improvement on held-out evaluation; review report_md and rerun_test before deploying."
+
+  defp deployment_recommendation(%{verdict: verdict}, _rows),
+    do:
+      "Verdict is #{verdict}; keep your existing baseline until a verified improvement is measured."
 
   defp project_not_found(conn),
     do:

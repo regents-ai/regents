@@ -59,10 +59,38 @@ defmodule Regents.Techtree.Factory.Order do
   ]
   @closed_states [:delivered, :failed, :refused, :expired, :cancelled]
   @adoption_statuses [
-    revised: "Using the revised Skill",
+    revised: "Using the delivered result",
     test: "Using the test only",
     none: "Not using it"
   ]
+
+  @lane_adoption_statuses %{
+    skills: [
+      revised: "Using the revised Skill",
+      test: "Using the test only",
+      none: "Not using it"
+    ],
+    evals: [
+      revised: "Using the evaluation suite",
+      test: "Using the test only",
+      none: "Not using it"
+    ],
+    environments: [
+      revised: "Using the delivered environment",
+      test: "Using the test only",
+      none: "Not using it"
+    ],
+    models: [
+      revised: "Using the trained model",
+      test: "Using the test only",
+      none: "Not using it"
+    ],
+    forecasting: [
+      revised: "Using the delivered forecaster",
+      test: "Using the test only",
+      none: "Not using it"
+    ]
+  }
   @cogs_max_cents 1000
   @staff_fields [
     :handling_minutes,
@@ -208,6 +236,10 @@ defmodule Regents.Techtree.Factory.Order do
         :customer_company,
         :customer_contact_name,
         :customer_contact_email,
+        :adoption_workflow,
+        :adoption_setup,
+        :adoption_owner,
+        :adoption_target,
         :runbook
       ]
 
@@ -405,9 +437,25 @@ defmodule Regents.Techtree.Factory.Order do
       require_attributes [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
       require_atomic? false
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
-      validate attribute_equals(:lane, :skills), message: "This order is not a Skills order."
+
+      validate fn changeset, _context ->
+        if adoption_supported?(changeset.data) do
+          :ok
+        else
+          {:error,
+           field: :offer, message: "Adoption plans are available on managed pilot orders."}
+        end
+      end
+
       validate negate(one_of(:state, @closed_states)), message: "This order is closed."
-      change filter(expr(lane == :skills and state not in ^@closed_states))
+
+      change filter(
+               expr(
+                 (lane == :skills or offer in ^@pilots or
+                    (is_nil(offer) and is_nil(quote_amount) and state in [:requested, :checking])) and
+                   state not in ^@closed_states
+               )
+             )
     end
 
     update :report_adoption do
@@ -415,9 +463,18 @@ defmodule Regents.Techtree.Factory.Order do
       require_attributes [:adoption_status]
       require_atomic? false
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
-      validate attribute_equals(:lane, :skills), message: "This order is not a Skills order."
+
+      validate fn changeset, _context ->
+        if adoption_supported?(changeset.data) do
+          :ok
+        else
+          {:error,
+           field: :offer, message: "Adoption reporting is available on managed pilot orders."}
+        end
+      end
+
       validate attribute_equals(:state, :delivered), message: "This order is not delivered yet."
-      change filter(expr(lane == :skills and state == :delivered))
+      change filter(expr((lane == :skills or offer in ^@pilots) and state == :delivered))
       change set_attribute(:adoption_reported_at, &DateTime.utc_now/0)
     end
 
@@ -590,7 +647,12 @@ defmodule Regents.Techtree.Factory.Order do
     read :delivery_order_for_project do
       get? true
       argument :project_id, :uuid, allow_nil?: false
-      filter expr(delivered_project_id == ^arg(:project_id))
+
+      filter expr(
+               delivered_project_id == ^arg(:project_id) and
+                 (lane == :skills or offer in ^@pilots)
+             )
+
       prepare build(select: [:id, :human_account_id], sort: [requested_at: :desc], limit: 1)
     end
 
@@ -1133,8 +1195,23 @@ defmodule Regents.Techtree.Factory.Order do
   @doc "True once an order is delivered, failed, refused, expired or cancelled."
   def closed?(%{state: state}), do: state in @closed_states
 
+  @doc "True when an order supports pre-run adoption planning and post-delivery adoption reporting."
+  def adoption_supported?(%__MODULE__{} = order) do
+    order.lane == :skills or pilot?(order) or
+      (is_nil(order.offer) and is_nil(order.quote_amount) and
+         order.state in [:requested, :checking])
+  end
+
+  def adoption_supported?(_), do: false
+
   @doc "The customer's adoption answers, each with the words both pages show."
   def adoption_statuses, do: @adoption_statuses
+  def adoption_statuses(%__MODULE__{lane: lane}), do: adoption_statuses(lane)
+
+  def adoption_statuses(lane) when is_atom(lane),
+    do: Map.get(@lane_adoption_statuses, lane, @adoption_statuses)
+
+  def adoption_statuses(_), do: @adoption_statuses
 
   def stripe_checkout_url(%{
         offer: @skills_promo,

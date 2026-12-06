@@ -28,13 +28,65 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
 
-  # The adoption plan's fields: name, label, hint and longest answer.
-  @plan_fields [
-    {:adoption_workflow, "Workflow", "The recurring work this Skill does for your team.", 500},
-    {:adoption_setup, "Setup", "Agent, model, and how the Skill is loaded.", 500},
-    {:adoption_owner, "Owner", "The person who will install the result.", 200},
-    {:adoption_target, "Target", "The result that would make you adopt it.", 500}
-  ]
+  # The adoption plan's fields: name, label, hint and longest answer per lane.
+  defp plan_fields(:skills) do
+    [
+      {:adoption_workflow, "Workflow", "The recurring work this Skill does for your team.", 500},
+      {:adoption_setup, "Setup", "Agent, model, and way the Skill loads.", 500},
+      {:adoption_owner, "Owner", "The person who will install the result.", 200},
+      {:adoption_target, "Target", "The result that would make you adopt it.", 500}
+    ]
+  end
+
+  defp plan_fields(:evals) do
+    [
+      {:adoption_workflow, "Workflow", "The release check or gate this evaluation suite guards.",
+       500},
+      {:adoption_setup, "Setup", "CI runner, harness, and model under test.", 500},
+      {:adoption_owner, "Owner", "The person or team running the suite.", 200},
+      {:adoption_target, "Target", "The agreement or coverage bar needed before adopting it.",
+       500}
+    ]
+  end
+
+  defp plan_fields(:environments) do
+    [
+      {:adoption_workflow, "Workflow", "The training or evaluation loop using this environment.",
+       500},
+      {:adoption_setup, "Setup", "Container runtime, trainer, and agent harness.", 500},
+      {:adoption_owner, "Owner", "The person or team operating the environment.", 200},
+      {:adoption_target, "Target", "The verifier reliability bar needed before adopting it.", 500}
+    ]
+  end
+
+  defp plan_fields(:models) do
+    [
+      {:adoption_workflow, "Workflow", "The production task or route this model serves.", 500},
+      {:adoption_setup, "Setup", "Serving engine, hardware, and base checkpoint.", 500},
+      {:adoption_owner, "Owner", "The person or team deploying the checkpoint.", 200},
+      {:adoption_target, "Target",
+       "The held-out score and latency bar needed before adopting it.", 500}
+    ]
+  end
+
+  defp plan_fields(:forecasting) do
+    [
+      {:adoption_workflow, "Workflow",
+       "The recurring decision or market this forecaster informs.", 500},
+      {:adoption_setup, "Setup", "Data feed, cadence, and execution pipeline.", 500},
+      {:adoption_owner, "Owner", "The person or team operating the forecaster.", 200},
+      {:adoption_target, "Target", "The calibration or Brier bar needed before adopting it.", 500}
+    ]
+  end
+
+  defp plan_fields(_other) do
+    [
+      {:adoption_workflow, "Workflow", "The recurring work this deliverable supports.", 500},
+      {:adoption_setup, "Setup", "Runtime, harness, and model setup.", 500},
+      {:adoption_owner, "Owner", "The person or team installing the result.", 200},
+      {:adoption_target, "Target", "The measured result needed before adopting it.", 500}
+    ]
+  end
 
   @impl true
   def mount(_params, session, socket) do
@@ -83,18 +135,19 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     end
   end
 
-  # A Skills order's plan stays open until the order closes, and its report opens
+  # A pilot order's plan stays open until the order closes, and its report opens
   # once it is delivered. Neither shows on the read-only site.
-  defp adoption_forms(%Order{lane: :skills} = order, actor) do
+  defp adoption_forms(%Order{} = order, actor) do
     writable? = not Regents.read_only?()
+    supported? = Order.adoption_supported?(order)
 
     [
       plan_form:
-        if(writable? and not Order.closed?(order),
+        if(writable? and supported? and not Order.closed?(order),
           do: order |> Factory.form_to_plan_adoption(actor: actor, as: "adoption") |> to_form()
         ),
       report_form:
-        if(writable? and order.state == :delivered,
+        if(writable? and supported? and order.state == :delivered,
           do: order |> Factory.form_to_report_adoption(actor: actor, as: "report") |> to_form()
         )
     ]
@@ -361,7 +414,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     end
   end
 
-  defp form_fields(:plan_form), do: Enum.map(@plan_fields, &elem(&1, 0))
+  defp form_fields(:plan_form),
+    do: [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
+
   defp form_fields(:report_form), do: [:adoption_status, :return_trigger]
 
   # A refusal no field on the form shows, such as an order that closed meanwhile.
@@ -559,9 +614,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         show_cli: show_cli,
         package_cli: package_cli,
         milestones: milestones(order),
-        plan_fields: @plan_fields,
+        plan_fields: plan_fields(order.lane),
         plan_saved?:
-          order.lane == :skills and order.state == :delivered and
+          Order.adoption_supported?(order) and order.state == :delivered and
             is_binary(order.adoption_workflow),
         status_errors:
           if(assigns.report_form,
@@ -790,7 +845,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           <legend>Status</legend>
           <%!-- Sends the group even with nothing chosen, so its "required" line can show. --%>
           <input type="hidden" name={@report_form[:adoption_status].name} value="" />
-          <label :for={{value, label} <- Order.adoption_statuses()}>
+          <label :for={{value, label} <- Order.adoption_statuses(@order)}>
             <input
               type="radio"
               name={@report_form[:adoption_status].name}

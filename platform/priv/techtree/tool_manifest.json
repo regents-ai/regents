@@ -837,9 +837,56 @@
       }
     },
     {
+      "name": "techtree_orders_trace",
+      "title": "Read a delivered order trace",
+      "description": "Read the customer-safe JSON execution trace released on a delivered pilot order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Order UUID."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true,
+        "consequentialHint": false
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/account/orders/{id}/trace",
+      "scope": "site",
+      "operation_id": "downloadTechtreeOrderTrace",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "mcp": "techtree_orders_trace",
+        "http": "GET /api/v1/techtree/account/orders/{id}/trace",
+        "cli": {
+          "command": "orders trace <id>"
+        },
+        "webmcp": "techtree_orders_trace"
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/account/orders/{id}/trace",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_orders_create",
       "title": "Request a Techtree Uplift Factory order",
-      "description": "Request a managed factory order. Sean issues pilot invoices separately.",
+      "description": "Request a managed pilot order across skills ($149 USDC max), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -882,6 +929,30 @@
           "customer_contact_email": {
             "type": "string",
             "maxLength": 320
+          },
+          "adoption_workflow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Optional pre-run adoption plan: recurring workflow or gate using this deliverable."
+          },
+          "adoption_setup": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Optional pre-run adoption plan: agent harness, runtime, and model setup."
+          },
+          "adoption_owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Optional pre-run adoption plan: person or team installing the result."
+          },
+          "adoption_target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Optional pre-run adoption plan: measurable bar needed before adopting."
           },
           "runbook": {
             "type": "object",
@@ -982,8 +1053,8 @@
     },
     {
       "name": "techtree_orders_plan_adoption",
-      "title": "Save a Skills adoption plan",
-      "description": "Save the workflow, setup, owner, and target result for an open Skills order.",
+      "title": "Save an order adoption plan",
+      "description": "Save pre-run adoption commitments (workflow, setup, owner, and target result) on an open pilot order across any lane (skills, evals, environments, models, forecasting).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -996,13 +1067,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "description": "Recurring workflow that uses the Skill."
+            "description": "Recurring workflow or gate that uses the deliverable."
           },
           "adoption_setup": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 300,
-            "description": "Agent harness and model that run the Skill."
+            "maxLength": 500,
+            "description": "Agent harness, runtime, and model setup."
           },
           "adoption_owner": {
             "type": "string",
@@ -1014,7 +1085,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "description": "Measurable result needed before adopting the Skill."
+            "description": "Measurable result needed before adopting the deliverable."
           }
         },
         "required": [
@@ -1057,8 +1128,8 @@
     },
     {
       "name": "techtree_orders_report_adoption",
-      "title": "Report Skills adoption",
-      "description": "Record adoption status and optional next-job trigger on a delivered Skills order.",
+      "title": "Report order adoption",
+      "description": "Record post-delivery adoption status and optional next-job trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting).",
       "input_schema": {
         "type": "object",
         "properties": {

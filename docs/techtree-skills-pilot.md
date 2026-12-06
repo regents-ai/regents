@@ -26,11 +26,11 @@ If the customer cancels after a quote, deactivate the Stripe link. A payment tha
 
 ## Adoption
 
-The riskiest outcome is a customer who likes the result and never uses it. Each Skills order collects the answers that show whether it was used.
+The riskiest outcome is a customer who likes the result and never uses it. Every managed pilot order (`skills`, `evals`, `environments`, `models`, and `forecasting`) collects the answers that show whether it was used.
 
-- **Before the work.** The customer’s order page asks for the Workflow the Skill serves, their Setup (agent, model, how the Skill is loaded), the Owner who will install the result, and the Target that would make them adopt it. Read these in the desk’s **Adoption** block before choosing cases and settings. A missing Owner is the main warning sign.
-- **With the result.** The delivered project page carries an adoption card: which version to use, what it was tested with, how to install it, what changed, tradeoffs, rollback and the check to rerun. Agents read the same card from the project answer.
-- **After delivery.** The order page asks for a Status (using the revised Skill, using the test only, or not using it) and **Next job**: the event that would bring them back, such as a model change or a new failure. Ask for these in the delivery message; the project page links to them.
+- **Before the work.** The customer’s order page asks for the Workflow the deliverable serves, their Setup (agent, harness, runtime, and model), the Owner who will install the result, and the Target that would make them adopt it. Read these in the desk’s **Adoption** block before choosing cases and settings. A missing Owner is the main warning sign.
+- **With the result.** Every delivered Skills project page carries an adoption card: version choice, tested model compatibility, installation step, changes, tradeoffs, rollback and the check to rerun. Agents read the same card and `ADOPTION.md` from the project and package answers, and all delivered pilot project pages link straight to **Report adoption** on the delivering order.
+- **After delivery.** The order page asks for a Status (using the delivered result, using the test only, or not using it) and **Next job**: the event that would bring them back, such as a model change or a new failure. Ask for these in the delivery message; the project page links to them.
 - **Handling.** Under **Handling** on any order, record your total minutes: intake, setup, review, packaging and support. Only the founder sees this.
 
 The desk’s list opens with five figures over the orders it holds: Requests, Delivered, Adopted (status is revised or test), Repeat (accounts with two or more paid orders) and Minutes (average handling per order that has it).

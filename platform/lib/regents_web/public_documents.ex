@@ -1213,7 +1213,8 @@ defmodule RegentsWeb.PublicDocuments do
        RegentsWeb.Keyfleet.AgentFilesController.guide()},
       {"patchbay", "/patchbay/skill.md", "Find support and verified fixes for agent tools.",
        RegentsWeb.Patchbay.CommerceAPIController.skill_markdown()},
-      {"techtree", "/techtree/skill.md", "Read skill comparisons and published results.",
+      {"techtree", "/techtree/skill.md",
+       "Test and improve Skills, manage Uplift Factory pilot orders and delivered packages, and read published results.",
        RegentsWeb.ProductAgentDocsController.skill_markdown("techtree")},
       {"autolaunch", "/autolaunch/skill.md", "Explore Autolaunch markets and auctions.",
        RegentsWeb.ProductAgentDocsController.skill_markdown("autolaunch")}

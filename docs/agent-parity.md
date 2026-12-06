@@ -156,8 +156,9 @@ reads it yet. A page that comes to show one says only "paired with a person on
 | Action | Page | WebMCP | MCP | Connector | CLI | Protected | Gap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Start a Skills promotion order (upload) | `/techtree/services/skills` Your Skill (upload) | `techtree_orders_create_skills_promo` | `techtree_orders_create_skills_promo` | — | `orders create-skills-promo` (source; CLI release pending) | no | R1, R3 |
-| Save an adoption plan | `/techtree/account/orders/:id` Adoption | `techtree_orders_plan_adoption` | `techtree_orders_plan_adoption` | — | `orders plan-adoption <id>` (source; CLI release pending) | no | R1, R3 |
-| Report adoption | `/techtree/account/orders/:id` Adoption | `techtree_orders_report_adoption` | `techtree_orders_report_adoption` | — | `orders report-adoption <id>` (source; CLI release pending) | no | R1, R3 |
+| Save an adoption plan (all pilot lanes) | `/techtree/account/orders/:id` Adoption | `techtree_orders_plan_adoption` | `techtree_orders_plan_adoption` | — | `orders plan-adoption <id>` (source; CLI release pending) | no | R1, R3 |
+| Report adoption (all pilot lanes) | `/techtree/account/orders/:id` Adoption | `techtree_orders_report_adoption` | `techtree_orders_report_adoption` | — | `orders report-adoption <id>` (source; CLI release pending) | no | R1, R3 |
+| Read released order trace | `/techtree/account/orders/:id/trace` | `techtree_orders_trace` | `techtree_orders_trace` | — | `orders trace <id>` (source; CLI release pending) | no | R1, R3 |
 
 ## Admin
 
@@ -247,12 +248,13 @@ reads it yet. A page that comes to show one says only "paired with a person on
   for the site's admins. Protected (production data); after R1.
 - **R16. Saved errors are page-only.** `/admin/errors` is for the site's admins in a
   browser. An admin agent needs the same read. Protected (production data); after R1.
-- **R17. Closed 5 Dec 2026.** Paired SIWA agents start Skills promotion orders and save or
-  report adoption on the same `Regents.Techtree.Factory` actions as the browser
-  (`open_skills_promo`, `plan_adoption`, `report_adoption`) via
+- **R17. Closed 5 Dec 2026 (extended across all pilot lanes 6 Dec 2026).** Paired SIWA agents start Skills promotion orders, read released traces, and save or
+  report adoption across all five managed pilot lanes (`skills`, `evals`, `environments`, `models`, `forecasting`) on the same `Regents.Techtree.Factory` actions as the browser
+  (`open_skills_promo`, `get_released_trace`, `plan_adoption`, `report_adoption`) via
   `POST /api/v1/techtree/account/orders/skills-promo`,
+  `GET /api/v1/techtree/account/orders/{id}/trace`,
   `POST /api/v1/techtree/account/orders/{id}/adoption-plan` and
   `POST /api/v1/techtree/account/orders/{id}/adoption-report`, WebMCP and hosted `/mcp`
-  tools `techtree_orders_create_skills_promo`, `techtree_orders_plan_adoption` and
+  tools `techtree_orders_create_skills_promo`, `techtree_orders_trace`, `techtree_orders_plan_adoption` and
   `techtree_orders_report_adoption`, and `cli/techtree/commands.json` commands (`regents-cli`
   package release and R1/R3 remain separate).

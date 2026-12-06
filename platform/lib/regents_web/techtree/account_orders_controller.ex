@@ -264,7 +264,9 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       adoption: serialize_adoption(order),
       delivered_project_id: order.delivered_project_id,
       delivered_project_url: delivered_project_url(order.delivered_project_id),
-      delivered_project_api_url: delivered_project_api_url(order.delivered_project_id)
+      delivered_project_package_url: delivered_project_package_url(order.delivered_project_id),
+      delivered_project_api_url: delivered_project_api_url(order.delivered_project_id),
+      next_step: order_next_step(order)
     }
     |> Map.merge(customer_terms(order))
   end
@@ -299,10 +301,41 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   defp delivered_project_url(id) when is_binary(id), do: url(~p"/techtree/account/projects/#{id}")
   defp delivered_project_url(_), do: nil
 
+  defp delivered_project_package_url(id) when is_binary(id),
+    do: url(~p"/techtree/account/projects/#{id}/package")
+
+  defp delivered_project_package_url(_), do: nil
+
   defp delivered_project_api_url(id) when is_binary(id),
     do: url(~p"/api/v1/techtree/account/projects/#{id}")
 
   defp delivered_project_api_url(_), do: nil
+
+  defp order_next_step(%Order{state: :delivered, delivered_project_id: id}) when is_binary(id) do
+    "Call techtree_account_project and techtree_account_project_package with id #{id} to inspect the measured verdict, report, ADOPTION.md, and download the verified .tar.gz archive."
+  end
+
+  defp order_next_step(%Order{} = order) do
+    cond do
+      card_checkout_ready?(order) ->
+        "Share #{url(~p"/techtree/account/orders/#{order.id}")} with your person so they can pay by card."
+
+      order.state == :intake and Order.skills_promo?(order) ->
+        "Share #{url(~p"/techtree/account/orders/#{order.id}")} with your person; Techtree is preparing the card checkout link."
+
+      order.state == :awaiting_payment and is_nil(order.paid_at) ->
+        "Share #{url(~p"/techtree/account/orders/#{order.id}")} with your person to review the invoice and authorize payment."
+
+      order.state in [:requested, :checking, :intake] ->
+        "Order received. Optionally save an adoption plan with techtree_orders_plan_adoption while Sean prepares the pilot invoice."
+
+      order.state in [:paid, :running, :awaiting_decision, :review] ->
+        "Order is in progress (#{order.state}). Poll techtree_orders_show until state reaches delivered."
+
+      true ->
+        nil
+    end
+  end
 
   @doc false
   def customer_terms(order) do
@@ -323,16 +356,18 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     end
   end
 
-  defp serialize_adoption(%Order{lane: :skills} = order) do
-    %{
-      workflow: order.adoption_workflow,
-      setup: order.adoption_setup,
-      owner: order.adoption_owner,
-      target: order.adoption_target,
-      status: order.adoption_status,
-      return_trigger: order.return_trigger,
-      reported_at: order.adoption_reported_at
-    }
+  defp serialize_adoption(%Order{} = order) do
+    if Order.adoption_supported?(order) do
+      %{
+        workflow: order.adoption_workflow,
+        setup: order.adoption_setup,
+        owner: order.adoption_owner,
+        target: order.adoption_target,
+        status: order.adoption_status,
+        return_trigger: order.return_trigger,
+        reported_at: order.adoption_reported_at
+      }
+    end
   end
 
   defp serialize_adoption(_order), do: nil
@@ -386,7 +421,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
         {:error, reason} ->
           {:error, :adoption_plan_invalid,
            validation_message(reason, "The adoption plan could not be saved."),
-           "Pass non-empty adoption_workflow, adoption_setup, adoption_owner, and adoption_target on an open Skills order."}
+           "Pass non-empty adoption_workflow, adoption_setup, adoption_owner, and adoption_target on an open pilot order."}
       end
     end
   end
@@ -408,7 +443,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
         {:error, reason} ->
           {:error, :adoption_report_invalid,
            validation_message(reason, "The adoption report could not be saved."),
-           "Report adoption_status (revised|test|none) and optional return_trigger on a delivered Skills order."}
+           "Report adoption_status (revised|test|none) and optional return_trigger on a delivered pilot order."}
       end
     end
   end
@@ -449,7 +484,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
       :error ->
         {:error, :invalid_base64, "material_archive_base64 must be valid base64.",
-         "Encode the .tar.gz archive with standard base64."}
+         "Pack the local Skill folder into a real .tar.gz archive first and pass its standard base64 bytes (never pass placeholder text)."}
     end
   end
 
@@ -501,6 +536,10 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
         |> maybe_put(:customer_company, params["customer_company"])
         |> maybe_put(:customer_contact_name, params["customer_contact_name"])
         |> maybe_put(:customer_contact_email, params["customer_contact_email"])
+        |> maybe_put(:adoption_workflow, params["adoption_workflow"])
+        |> maybe_put(:adoption_setup, params["adoption_setup"])
+        |> maybe_put(:adoption_owner, params["adoption_owner"])
+        |> maybe_put(:adoption_target, params["adoption_target"])
         |> maybe_put(:material_archive_base64, params["material_archive_base64"])
         |> maybe_put(:runbook, runbook)
 

@@ -620,7 +620,7 @@
           <% end %>
         </section>
         <section
-          :if={@order.lane == :skills}
+          :if={Order.adoption_supported?(@order)}
           id="pilot-adoption"
           aria-labelledby="pilot-adoption-heading"
           class="pilot-desk__section"
