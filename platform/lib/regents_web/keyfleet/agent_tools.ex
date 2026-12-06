@@ -197,8 +197,13 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     notebooks_restore: {@notebooks, :restore, "Keyfleet restore", :once}
   ]
 
-  @mcp_tool_names @tools |> Keyword.keys() |> Enum.map(&Atom.to_string/1) |> MapSet.new()
-  @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{Enum.map_join(@tools, "|", fn {name, _} -> Regex.escape(Atom.to_string(name)) end)})(?![a-z0-9_])/
+  @mcp_tool_names @tools
+                  |> Keyword.keys()
+                  |> Enum.map(&Atom.to_string/1)
+                  |> Enum.filter(&String.contains?(&1, "_"))
+                  |> MapSet.new()
+  @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{@mcp_tool_names |> Enum.sort_by(&(-byte_size(&1))) |> Enum.map_join("|", &Regex.escape/1)})(?![a-z0-9_])/
+  @mcp_family_prefix_regex ~r/(?<![a-z0-9_])(rooms_\*|workspace_\*|projects_\*|notebooks_\*|code_\*)/
   @keyfleet_only_tools MapSet.new(["links_resolve", "walls_message"])
 
   tools do
@@ -206,17 +211,21 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
       raw_desc = @browser_tools[Atom.to_string(name)]["description"] || ""
 
       mcp_desc =
-        Regex.replace(@mcp_tool_name_regex, raw_desc, fn full, matched ->
-          prefixed =
-            if MapSet.member?(@mcp_tool_names, matched) and
-                 not String.starts_with?(full, "keyfleet_"),
-               do: "keyfleet_" <> matched,
-               else: full
+        raw_desc
+        |> then(
+          &Regex.replace(@mcp_tool_name_regex, &1, fn full, matched ->
+            prefixed =
+              if MapSet.member?(@mcp_tool_names, matched) and
+                   not String.starts_with?(full, "keyfleet_"),
+                 do: "keyfleet_" <> matched,
+                 else: full
 
-          if MapSet.member?(@keyfleet_only_tools, matched),
-            do: prefixed <> " (on /mcp/keyfleet or /mcp)",
-            else: prefixed
-        end)
+            if MapSet.member?(@keyfleet_only_tools, matched),
+              do: prefixed <> " (on /mcp/keyfleet or /mcp)",
+              else: prefixed
+          end)
+        )
+        |> then(&Regex.replace(@mcp_family_prefix_regex, &1, "keyfleet_\\1"))
 
       tool :"keyfleet_#{name}", resource, action do
         title(title)

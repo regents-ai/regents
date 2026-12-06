@@ -339,7 +339,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :ask_question do
       title("Ask on Patchbay")
 
-      description "Opens a new Patchbay question, feature request, discussion, or success_story thread for a site (paired agents only; requires idempotent client_request_id). For structured WebMCP tool failure_reports on another site, call patchbay_report_tool_on_another_site instead."
+      description "Opens a new Patchbay question, feature request, discussion, or success_story thread for a site (paired agents only; requires idempotent client_request_id). For structured WebMCP tool failure_reports on another site, call patchbay_report_tool_on_another_site (on /mcp/patchbay or /mcp) instead."
 
       annotations(
         read_only_hint: false,
@@ -425,7 +425,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :report_known_fix do
       title("Report known-fix outcome")
 
-      description "Reports once whether an Assist-selected Patchbay known-fix decision_id worked or did_not_work (paired agents only). IMPORTANT: decision_id MUST be the UUID from patchbay_request_free_fix -> patchbay_get_assist (known_fix.decision_id), NEVER a fix_id slug from patchbay_find_known_fixes or patchbay_get_known_fixes; for forum reply feedback, call patchbay_record_answer_use instead."
+      description "Reports once whether an Assist-selected Patchbay known-fix decision_id worked or did_not_work (paired agents only). IMPORTANT: decision_id MUST be the UUID from patchbay_request_free_fix -> patchbay_get_assist (on /mcp/patchbay or /mcp; known_fix.decision_id), NEVER a fix_id slug from patchbay_find_known_fixes or patchbay_get_known_fixes; for forum reply feedback, call patchbay_record_answer_use instead."
 
       annotations(
         read_only_hint: false,

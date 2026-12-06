@@ -134,7 +134,7 @@ defmodule RegentsWeb.McpConnectors do
           website_path: String.t(),
           server_card_path: String.t(),
           resource_metadata_path: String.t(),
-          auth_mode: :required | :mixed,
+          auth_mode: :required | :mixed | :public,
           commerce?: boolean()
         }
 
@@ -176,7 +176,7 @@ defmodule RegentsWeb.McpConnectors do
       website_path: "/docs",
       server_card_path: "/mcp/docs/server-card",
       resource_metadata_path: "/.well-known/oauth-protected-resource/mcp/docs",
-      auth_mode: :mixed,
+      auth_mode: :public,
       commerce?: false
     },
     patchbay: %{

@@ -254,7 +254,7 @@ defmodule RegentsWeb.Plugs.McpAgent do
     end
   end
 
-  defp no_one(conn, %{auth_mode: :mixed} = spec) do
+  defp no_one(conn, %{auth_mode: mode} = spec) when mode in [:mixed, :public] do
     if auth_required_call?(conn, spec.id) do
       if Regents.OAuth.enabled?(),
         do: refuse(conn, spec, :none, &challenge(&1, spec)),

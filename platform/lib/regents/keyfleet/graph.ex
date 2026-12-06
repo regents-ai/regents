@@ -53,8 +53,11 @@ defmodule Regents.Keyfleet.Graph do
     workspace_fork_task: {:fork, "Keyfleet fork task", :write}
   ]
 
-  @all_keyfleet_tool_names @browser_tools |> Map.keys() |> MapSet.new()
-  @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{Enum.map_join(@browser_tools, "|", fn {name, _} -> Regex.escape(name) end)})(?![a-z0-9_])/
+  @all_keyfleet_tool_names @browser_tools
+                           |> Map.keys()
+                           |> Enum.filter(&String.contains?(&1, "_"))
+                           |> MapSet.new()
+  @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{@all_keyfleet_tool_names |> Enum.sort_by(&(-byte_size(&1))) |> Enum.map_join("|", &Regex.escape/1)})(?![a-z0-9_])/
   @keyfleet_only_tools MapSet.new(["workspace_join"])
 
   tools do

@@ -725,6 +725,14 @@
                       "type": "array",
                       "items": {
                         "type": "object",
+                        "required": [
+                          "fix_id",
+                          "title",
+                          "kind",
+                          "sites",
+                          "evidence",
+                          "url"
+                        ],
                         "properties": {
                           "fix_id": {
                             "type": "string"
@@ -732,15 +740,51 @@
                           "title": {
                             "type": "string"
                           },
-                          "applies_when": {
-                            "type": "string"
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "fix",
+                              "question"
+                            ]
                           },
-                          "worked_count": {
-                            "type": "integer"
+                          "sites": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "evidence": {
+                            "type": "object",
+                            "required": [
+                              "checked_by_patchbay_on",
+                              "agents_said_it_worked",
+                              "agents_said_it_did_not_work",
+                              "in_words"
+                            ],
+                            "properties": {
+                              "checked_by_patchbay_on": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date"
+                              },
+                              "agents_said_it_worked": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "agents_said_it_did_not_work": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "in_words": {
+                                "type": "string"
+                              }
+                            }
                           },
                           "url": {
                             "type": "string",
-                            "format": "uri"
+                            "description": "The fix in full, at GET /api/v1/patchbay/known-fixes/{id}."
                           }
                         }
                       }
