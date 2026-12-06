@@ -1375,9 +1375,8 @@
     },
     {
       "command": "auctions finish <auction-id>",
-      "description": "Prepare the unsigned wallet step to finish an ended Base or Robinhood auction.",
+      "description": "[FEATURE-FLAGGED — currently unavailable while AUTOLAUNCH_AGENT_FINISH is off; check GET /autolaunch/capabilities.json first (returns 404 when off).] Prepare the unsigned wallet step to finish an ended Base or Robinhood auction.",
       "operation_id": "autolaunch_finish_prepare",
-      "webmcp": "autolaunch_finish_prepare",
       "method": "POST",
       "path": "/api/agent/v1/autolaunch/auctions/{auction_id}/finish/steps",
       "authority": "paired_agent",
@@ -1403,9 +1402,8 @@
     },
     {
       "command": "tokens stake <token-id>",
-      "description": "Prepare unsigned wallet steps to stake, unstake, or claim rewards on a listed token.",
+      "description": "[FEATURE-FLAGGED — currently unavailable while AUTOLAUNCH_AGENT_STAKING is off; check GET /autolaunch/capabilities.json first (returns 404 when off).] Prepare unsigned wallet steps to stake, unstake, or claim rewards on a listed token.",
       "operation_id": "autolaunch_stake_prepare",
-      "webmcp": "autolaunch_stake_prepare",
       "method": "POST",
       "path": "/api/agent/v1/autolaunch/tokens/{token_id}/stake/steps",
       "authority": "paired_agent",
