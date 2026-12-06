@@ -4,7 +4,10 @@ defmodule Regents.Keyfleet.Notebooks.DailyBackup do
   changed notebook for each fleet with a notebook hub
   (`Regents.Keyfleet.Notebooks.Backups`), and removes copies kept longer than 90 days.
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 3
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 3,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System
   alias Regents.Keyfleet.Notebooks

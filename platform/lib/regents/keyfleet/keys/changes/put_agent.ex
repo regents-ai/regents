@@ -66,9 +66,10 @@ defmodule Regents.Keyfleet.Keys.Changes.PutAgent do
   # The named agent's row in the fleet, if it has one.
   defp lock_row(fleet_id, pairing_id, actor) do
     AgentKey
+    |> Ash.Query.for_read(:read, %{}, actor: actor)
     |> Ash.Query.filter(fleet_id == ^fleet_id and paired_agent_id == ^pairing_id)
     |> Ash.Query.lock(:for_update)
-    |> Ash.read_one(actor: actor)
+    |> Ash.read_one()
   end
 
   # The Key's ownership record now, whose epoch the write keeps, and the

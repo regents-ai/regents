@@ -12,7 +12,10 @@ defmodule Regents.Keyfleet.Keys.DeckEndCheck do
   fleet is in its window. A fleet whose supply is its deck, as Classic
   #1's and the Regents Club's are, never draws and is never named.
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Keyfleet.Fleets.{Presets, Rules}
   alias Regents.Keyfleet.Keys.DeckEndingError

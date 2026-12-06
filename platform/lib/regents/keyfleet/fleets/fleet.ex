@@ -341,7 +341,6 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
 
     update :update_quotas do
       public? false
-      require_atomic? false
 
       accept [
         :max_code_repositories,
@@ -354,7 +353,6 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
 
     update :configure_trading do
       public? false
-      require_atomic? false
 
       accept [:trading_enabled, :season_horizons, :evidence_gate_required, :coming_soon]
     end
@@ -593,15 +591,9 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
       event: "personal_fleets_changed"
 
     publish :register_influencer, ["fleets", "influencer"], event: "influencer_fleets_changed"
-  end
 
-  changes do
-    change fn changeset, _context ->
-             Ash.Changeset.after_action(changeset, fn _changeset, record ->
-               Regents.Keyfleet.Fleets.Cache.invalidate(record.id)
-               {:ok, record}
-             end)
-           end,
-           on: [:create, :update, :destroy]
+    publish_all :create, "fleets_cache", event: "invalidate"
+    publish_all :update, "fleets_cache", event: "invalidate"
+    publish_all :destroy, "fleets_cache", event: "invalidate"
   end
 end

@@ -702,7 +702,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
 
     rooms =
       fleet_id
-      |> Rooms.list_rooms!(authorize?: false)
+      |> Rooms.list_rooms!(actor: %Regents.Account.Actors.System{})
       |> Map.new(&{&1.slug, RoomsLive.room_label(&1)})
 
     objects = public_objects(fleet_id, for(%{kind: :item, item: id} <- publications, do: id))

@@ -17,7 +17,10 @@ defmodule Regents.Keyfleet.Keys.PresenceTimer do
     * under 0.0002 ETH in the wallet, about five days of marking 49 Keys;
     * a shard ending within 30 days, after which the timer can't mark that Key.
   """
-  use Oban.Worker, queue: :keyfleet_chain, max_attempts: 1
+  use Oban.Worker,
+    queue: :keyfleet_chain,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   alias RegentChain.Abi
   alias RegentChain.Transaction

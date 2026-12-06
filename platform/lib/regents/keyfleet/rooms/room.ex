@@ -315,6 +315,7 @@ defmodule Regents.Keyfleet.Rooms.Room do
 
     # Anyone else is shown the rooms anyone reads, and finds no other room.
     policy action([:for_fleet, :in_fleet]) do
+      authorize_if actor_attribute_equals(:role, :system)
       authorize_if {Regents.Keyfleet.Access.Check, read: :rooms, scope: :fleet_id}
       authorize_if Regents.Keyfleet.Rooms.Checks.InRoomsAnyoneReads
     end

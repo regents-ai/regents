@@ -155,6 +155,8 @@ defmodule Regents.Keyfleet.Graph.Object do
         allow_nil?: false,
         constraints: [one_of: [:goals, :work, :outputs, :open]]
 
+      pagination offset?: true, countable: true, required?: false
+
       filter expr(
                fleet_id == ^arg(:fleet_id) and project == ^arg(:project) and
                  fragment("(? ->> 'archived') IS DISTINCT FROM 'true'", sys) and

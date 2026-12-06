@@ -7,7 +7,10 @@ defmodule Regents.Keyfleet.Chain.Watch do
   while the site runs is read from the next turn on, or sooner when a
   person's on-chain press lands (`refresh/1`).
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   @behaviour Regents.Chain.Refresh
 

@@ -18,6 +18,8 @@ defmodule Regents.Keyfleet.Supervisor do
   """
   use Supervisor
 
+  import Cachex.Spec, only: [expiration: 1, hook: 1]
+
   def start_link(serving?: serving?),
     do: Supervisor.start_link(__MODULE__, serving?, name: __MODULE__)
 
@@ -41,6 +43,13 @@ defmodule Regents.Keyfleet.Supervisor do
       ([
          {Task.Supervisor, name: Regents.Keyfleet.ErrorSaves, max_children: 20},
          Regents.Keyfleet.AccessCache,
+         Supervisor.child_spec(
+           {Cachex,
+            name: Regents.Keyfleet.Fleets.Cache.cache(),
+            expiration: expiration(interval: :timer.seconds(15)),
+            hooks: [hook(module: Cachex.Limit.Scheduled, args: {1_000, [], []})]},
+           id: Regents.Keyfleet.Fleets.Cache.cache()
+         ),
          Regents.Keyfleet.Fleets.Cache,
          Regents.Keyfleet.Chain.RewardsWaiting,
          if(serving?, do: Regents.Keyfleet.Graph.Client),

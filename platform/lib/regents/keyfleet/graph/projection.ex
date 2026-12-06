@@ -117,7 +117,12 @@ defmodule Regents.Keyfleet.Graph.Projection do
       project(fleet_id, events, known.objects)
       Atlas.Count.copied(held, events, known.objects, next_seq)
 
-      with {:ok, cursor} <- Graph.advance_cursor(cursor, %{applied_seq: next_seq}, actor: @system),
+      with {:ok, cursor} <-
+             Graph.advance_cursor(
+               cursor,
+               %{from: cursor.applied_seq, applied_seq: next_seq},
+               actor: @system
+             ),
            do: cursor
     end)
   end

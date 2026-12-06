@@ -19,7 +19,6 @@ defmodule RegentsWeb.Keyfleet.ProjectPage do
   """
 
   alias Regents.Keyfleet.{Fleets, Graph, Notebooks, Projects}
-  alias Regents.Keyfleet.Graph.Object
   alias RegentsWeb.Keyfleet.{ActivityLines, DirectoryMD, WorkspacePage}
   alias RegentsWeb.NotFoundError
 
@@ -137,8 +136,8 @@ defmodule RegentsWeb.Keyfleet.ProjectPage do
   end
 
   defp read_part(fleet_id, name, part) do
-    query = Ash.Query.for_read(Object, :shown, %{fleet_id: fleet_id, project: name, part: part})
-    {query |> Ash.Query.limit(@shown) |> Ash.read!(), Ash.count!(query)}
+    page = Graph.shown_objects!(fleet_id, name, part, page: [limit: @shown, count: true])
+    {page.results, page.count}
   end
 
   defp item(fleet_id, object, agents) do

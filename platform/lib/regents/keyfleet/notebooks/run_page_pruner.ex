@@ -11,7 +11,10 @@ defmodule Regents.Keyfleet.Notebooks.RunPagePruner do
   leaves nothing half done, and a second run clears only what is past its
   time by then.
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 3
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 3,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System
   alias Regents.Keyfleet.Notebooks

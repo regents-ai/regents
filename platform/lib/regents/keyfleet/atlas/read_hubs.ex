@@ -3,7 +3,10 @@ defmodule Regents.Keyfleet.Atlas.ReadHubs do
   Every hour (`config :regents, Oban, cron:`): queues a read of each fleet's
   notebook hub for the Atlas (`Regents.Keyfleet.Atlas.ReadHub`).
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Keyfleet.Atlas.ReadHub
   alias Regents.Keyfleet.Notebooks

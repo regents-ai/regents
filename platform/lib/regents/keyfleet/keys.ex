@@ -6,8 +6,6 @@ defmodule Regents.Keyfleet.Keys do
   """
   use Ash.Domain
 
-  import Ecto.Query, only: [from: 2, subquery: 1, union: 2, union_all: 2]
-
   require Ash.Query
   require Logger
 
@@ -16,6 +14,7 @@ defmodule Regents.Keyfleet.Keys do
   alias Regents.Keyfleet.Decks
   alias Regents.Keyfleet.Fleets.Fleet
   alias Regents.Keyfleet.Keys.AgentKey
+  alias Regents.Keyfleet.Keys.ReadModel
 
   resources do
     resource Regents.Keyfleet.Keys.KeyAttachment do
@@ -835,7 +834,8 @@ defmodule Regents.Keyfleet.Keys do
   def count_holders(fleet_id, since) do
     acted =
       Enum.uniq(
-        acted_keys(fleet_id, since) ++ Regents.Keyfleet.Agents.keys_active_since!(fleet_id, since)
+        ReadModel.acted_keys(fleet_id, since) ++
+          Regents.Keyfleet.Agents.keys_active_since!(fleet_id, since)
       )
 
     with {:ok, holders} <- count_owners(fleet_id, nil),
@@ -855,75 +855,17 @@ defmodule Regents.Keyfleet.Keys do
   wallets, count: count}`, its wallets lowest first; holders with as many keys
   are ordered by their lowest wallet.
   """
-  def holders(fleet_id, left_out, offset, limit) do
-    from(key in subquery(owned(fleet_id)),
-      left_join: linked in subquery(linked_wallets()),
-      on: linked.wallet == key.owner_wallet,
-      where: key.owner_wallet not in ^left_out,
-      group_by: fragment("coalesce(?::text, ?)", linked.account_id, key.owner_wallet),
-      order_by: [desc: count(), asc: min(key.owner_wallet)],
-      offset: ^offset,
-      limit: ^limit,
-      select: %{
-        account_id: max(linked.account_id),
-        wallets: fragment("array_agg(DISTINCT ? ORDER BY ?)", key.owner_wallet, key.owner_wallet),
-        count: count()
-      }
-    )
-    # Ownership is public, and so is every address a Regent account links, so
-    # keys are counted by person here directly.
-    |> Regents.Repo.all()
-  end
+  def holders(fleet_id, left_out, offset, limit),
+    do: ReadModel.holders(fleet_id, left_out, offset, limit)
 
   @doc "The id of the Regent account linking `wallet`, as `holders/4` counts it, or nil."
-  def holder_account_id(wallet) do
-    from(linked in subquery(linked_wallets()),
-      where: linked.wallet == ^String.downcase(wallet),
-      select: linked.account_id
-    )
-    # Every address a Regent account links is public, as in holders/4.
-    |> Regents.Repo.one()
-  end
-
-  # Every address a Regent account links, lowercase, with the account it
-  # belongs to; an address two accounts claim goes to the older one.
-  defp linked_wallets do
-    from(
-      linked in fragment("""
-      SELECT lower(wallet) AS wallet, min(account.id) AS account_id
-      FROM regent_names.platform_human_users AS account
-      CROSS JOIN LATERAL unnest(account.wallet_addresses || account.wallet_address) AS wallet
-      WHERE wallet IS NOT NULL
-      GROUP BY lower(wallet)
-      """),
-      select: %{wallet: linked.wallet, account_id: linked.account_id}
-    )
-  end
+  def holder_account_id(wallet), do: ReadModel.holder_account_id(wallet)
 
   @doc """
   The lowest `shown` key numbers each of `wallets` holds in the fleet today,
   as `%{wallet => token_ids}`, lowest first.
   """
-  def lowest_held(fleet_id, wallets, shown) do
-    ranked =
-      from(key in subquery(owned(fleet_id)),
-        where: key.owner_wallet in ^wallets,
-        select: %{
-          wallet: key.owner_wallet,
-          token_id: key.token_id,
-          place: over(row_number(), partition_by: key.owner_wallet, order_by: key.token_id)
-        }
-      )
-
-    from(key in subquery(ranked),
-      where: key.place <= ^shown,
-      order_by: [key.wallet, key.token_id],
-      select: {key.wallet, key.token_id}
-    )
-    # Ownership is public; a window over each holder's Keys is read here directly.
-    |> Regents.Repo.all()
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-  end
+  def lowest_held(fleet_id, wallets, shown), do: ReadModel.lowest_held(fleet_id, wallets, shown)
 
   @doc """
   Which of `wallets` hold a key of the fleet with a vote now (see the
@@ -957,67 +899,7 @@ defmodule Regents.Keyfleet.Keys do
   poll started or voted in. `%{wallet => at}`, leaving out the wallets that
   have done none of these.
   """
-  def last_active(fleet_id, wallets) do
-    held = from(key in subquery(owned(fleet_id)), where: key.owner_wallet in ^wallets)
-
-    renewed =
-      from(p in "key_presences",
-        prefix: ^Regents.Keyfleet.schema(),
-        join: key in subquery(held),
-        on: p.token_id == key.token_id and p.ownership_epoch == key.ownership_epoch,
-        where: p.fleet_id == ^fleet_id and p.kind == "present",
-        select: %{wallet: key.owner_wallet, at: type(p.at, :naive_datetime_usec)}
-      )
-
-    posted =
-      from(m in "messages",
-        prefix: ^Regents.Keyfleet.schema(),
-        join: key in subquery(held),
-        on: m.as_key == key.token_id and m.inserted_at >= key.observed_at,
-        where: m.fleet_id == ^fleet_id,
-        select: %{wallet: key.owner_wallet, at: m.inserted_at}
-      )
-
-    messaged =
-      from(d in "dm_messages",
-        prefix: ^Regents.Keyfleet.schema(),
-        join: key in subquery(held),
-        on: d.from_token_id == key.token_id and d.inserted_at >= key.observed_at,
-        where: d.fleet_id == ^fleet_id,
-        select: %{wallet: key.owner_wallet, at: d.inserted_at}
-      )
-
-    started =
-      from(p in "polls",
-        prefix: ^Regents.Keyfleet.schema(),
-        join: key in subquery(held),
-        on: p.started_by_key == key.token_id and p.inserted_at >= key.observed_at,
-        where: p.fleet_id == ^fleet_id,
-        select: %{wallet: key.owner_wallet, at: p.inserted_at}
-      )
-
-    voted =
-      from(v in "poll_votes",
-        prefix: ^Regents.Keyfleet.schema(),
-        join: p in "polls",
-        prefix: ^Regents.Keyfleet.schema(),
-        on: p.id == v.poll_id,
-        join: key in subquery(held),
-        on: v.token_id == key.token_id and v.inserted_at >= key.observed_at,
-        where: p.fleet_id == ^fleet_id,
-        select: %{wallet: key.owner_wallet, at: v.inserted_at}
-      )
-
-    events = renewed |> union_all(^posted) |> union_all(^messaged) |> union_all(^started)
-
-    from(event in subquery(union_all(events, ^voted)),
-      group_by: event.wallet,
-      select: {event.wallet, max(event.at)}
-    )
-    # Only each holder's latest time leaves the database, never what was said.
-    |> Regents.Repo.all()
-    |> Map.new(fn {wallet, at} -> {wallet, DateTime.from_naive!(at, "Etc/UTC")} end)
-  end
+  def last_active(fleet_id, wallets), do: ReadModel.last_active(fleet_id, wallets)
 
   @doc """
   The holder of each of `token_ids` today and the Key they write as, as
@@ -1041,9 +923,9 @@ defmodule Regents.Keyfleet.Keys do
       |> Ash.read!()
       |> Map.new(&{&1.token_id, &1.owner_wallet})
 
-    linked = linked_to(owners |> Map.values() |> Enum.uniq())
+    linked = ReadModel.linked_to(owners |> Map.values() |> Enum.uniq())
     account_ids = linked |> Map.values() |> Enum.uniq()
-    wallets = account_wallets(account_ids)
+    wallets = ReadModel.account_wallets(account_ids)
     # Every address of those accounts, not only the ones holding `token_ids`.
     holders =
       for {account_id, own} <- wallets, wallet <- own, into: linked, do: {wallet, account_id}
@@ -1079,31 +961,6 @@ defmodule Regents.Keyfleet.Keys do
     end)
   end
 
-  # The account linking each of `wallets`, as `holders/4` counts them; an
-  # address no account links is left out.
-  defp linked_to(wallets) do
-    from(linked in subquery(linked_wallets()),
-      where: linked.wallet in ^wallets,
-      select: {linked.wallet, linked.account_id}
-    )
-    # Every address a Regent account links is public, as in holders/4.
-    |> Regents.Repo.all()
-    |> Map.new()
-  end
-
-  # Every address each of `account_ids` links, as `holders/4` counts them.
-  defp account_wallets([]), do: %{}
-
-  defp account_wallets(account_ids) do
-    from(linked in subquery(linked_wallets()),
-      where: linked.account_id in ^account_ids,
-      select: {linked.account_id, linked.wallet}
-    )
-    # Every address a Regent account links is public, as in holders/4.
-    |> Regents.Repo.all()
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-  end
-
   # The key each of `account_ids` chose to write as in the fleet. What a
   # person writes shows it beside their words, so it is no secret.
   defp chosen_keys(_fleet_id, []), do: %{}
@@ -1126,16 +983,6 @@ defmodule Regents.Keyfleet.Keys do
     |> Map.new(&{&1.id, &1.wallet_address && String.downcase(&1.wallet_address)})
   end
 
-  # The fleet's keys with their owners today, as `:owned_in_fleet` reads them.
-  defp owned(fleet_id) do
-    {:ok, query} =
-      Regents.Keyfleet.Keys.KeyAttachment
-      |> Ash.Query.for_read(:owned_in_fleet, %{fleet_id: fleet_id})
-      |> Ash.Query.data_layer_query()
-
-    query
-  end
-
   defp count_owners(_fleet_id, []), do: {:ok, 0}
 
   defp count_owners(fleet_id, token_ids) do
@@ -1146,50 +993,6 @@ defmodule Regents.Keyfleet.Keys do
       {:ok, %{owners: owners}} -> {:ok, owners}
       {:error, failure} -> {:error, failure}
     end
-  end
-
-  # The keys that posted, sent a direct message, or started or voted in a
-  # poll in the fleet since `since`, read across the four tables at once
-  # since no one resource reads them all.
-  defp acted_keys(fleet_id, since) do
-    since = DateTime.to_naive(since)
-
-    posted =
-      from(m in "messages",
-        prefix: ^Regents.Keyfleet.schema(),
-        where: m.fleet_id == ^fleet_id and m.inserted_at >= ^since and not is_nil(m.as_key),
-        select: m.as_key
-      )
-
-    messaged =
-      from(d in "dm_messages",
-        prefix: ^Regents.Keyfleet.schema(),
-        where: d.fleet_id == ^fleet_id and d.inserted_at >= ^since,
-        select: d.from_token_id
-      )
-
-    started =
-      from(p in "polls",
-        prefix: ^Regents.Keyfleet.schema(),
-        where: p.fleet_id == ^fleet_id and p.inserted_at >= ^since,
-        select: p.started_by_key
-      )
-
-    voted =
-      from(v in "poll_votes",
-        prefix: ^Regents.Keyfleet.schema(),
-        join: p in "polls",
-        prefix: ^Regents.Keyfleet.schema(),
-        on: p.id == v.poll_id,
-        where: p.fleet_id == ^fleet_id and v.inserted_at >= ^since,
-        select: v.token_id
-      )
-
-    posted
-    |> union(^messaged)
-    |> union(^started)
-    |> union(^voted)
-    |> Regents.Repo.all()
   end
 
   @doc """

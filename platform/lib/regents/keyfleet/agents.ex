@@ -71,7 +71,10 @@ defmodule Regents.Keyfleet.Agents do
   def save_checkpoint(actor, fleet_id, expected_revision, state) do
     case checkpoint(fleet_id, actor: actor) do
       {:ok, %Checkpoint{revision: ^expected_revision} = kept} ->
-        with {:error, error} <- Ash.update(kept, %{state: state}, action: :save, actor: actor),
+        with {:error, error} <-
+               kept
+               |> Ash.Changeset.for_update(:save, %{state: state}, actor: actor)
+               |> Ash.update(),
              do: saved_since(error, actor, fleet_id)
 
       {:ok, current} ->

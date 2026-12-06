@@ -5,7 +5,10 @@ defmodule Regents.Keyfleet.Notebooks.Reconcile do
   hub catches up with anything a run missed, such as a shard running out, and
   clears the "Open notebooks" links a day past their time.
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 3
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 3,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System
   alias Regents.Keyfleet.Notebooks

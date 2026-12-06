@@ -9,7 +9,10 @@ defmodule Regents.Keyfleet.Usage.Count do
   Counting a month again gives the same figures while its records have not
   changed.
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System
   alias Regents.Keyfleet.{Notebooks, Usage}

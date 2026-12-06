@@ -4,7 +4,10 @@ defmodule Regents.Keyfleet.Seasons.Turns do
   deployed or trading-enabled fleet across every horizon configured on that
   fleet (`"3h"`, `"24h"`, `"7d"`).
   """
-  use Oban.Worker, queue: :keyfleet_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :keyfleet_default,
+    max_attempts: 1,
+    unique: [period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System
   alias Regents.Keyfleet.{Fleets, Seasons}

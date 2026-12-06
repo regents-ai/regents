@@ -48,11 +48,8 @@ defmodule Regents.Keyfleet.Graph.Cursor do
       public? false
       accept [:applied_seq]
       require_attributes [:applied_seq]
-      require_atomic? false
-
-      change fn changeset, _context ->
-        Ash.Changeset.filter(changeset, expr(applied_seq == ^changeset.data.applied_seq))
-      end
+      argument :from, :integer, allow_nil?: false
+      change filter(expr(applied_seq == ^arg(:from)))
     end
 
     destroy :forget do

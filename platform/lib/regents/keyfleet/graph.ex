@@ -76,6 +76,7 @@ defmodule Regents.Keyfleet.Graph do
       define :selected_objects, action: :selected, args: [:fleet_id, :project, :ids]
       define :search_objects, action: :search, args: [:fleet_id, :query]
       define :open_goals, action: :open_goals, args: [:fleet_id]
+      define :shown_objects, action: :shown, args: [:fleet_id, :project, :part]
 
       define :shown_goal_tasks,
         action: :shown_goal_tasks,

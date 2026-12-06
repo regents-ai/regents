@@ -17,6 +17,8 @@ defmodule Regents.Keyfleet.AccessCache do
 
   @table __MODULE__
   @topic "keyfleet:fleet_access"
+  @sweep_interval_ms :timer.minutes(1)
+  @max_entries 5_000
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -31,6 +33,7 @@ defmodule Regents.Keyfleet.AccessCache do
   @doc "Records that `subject` was just let into `place` of the fleet, for `ttl_ms`."
   def admit(place, fleet_id, subject, found, ttl_ms) do
     :ets.insert(@table, {{place, fleet_id, subject}, now() + ttl_ms, found})
+    maybe_schedule_eviction()
     :ok
   end
 
@@ -46,6 +49,7 @@ defmodule Regents.Keyfleet.AccessCache do
   def init(nil) do
     :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
     :ok = Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
+    schedule_sweep()
     {:ok, nil}
   end
 
@@ -58,6 +62,44 @@ defmodule Regents.Keyfleet.AccessCache do
   def handle_info({:end_fleet, place, fleet_id}, state) do
     :ets.match_delete(@table, {{place, fleet_id, :_}, :_, :_})
     {:noreply, state}
+  end
+
+  def handle_info(:sweep, state) do
+    sweep_expired()
+    trim_to_cap()
+    schedule_sweep()
+    {:noreply, state}
+  end
+
+  def handle_info(:trim, state) do
+    sweep_expired()
+    trim_to_cap()
+    {:noreply, state}
+  end
+
+  defp schedule_sweep, do: Process.send_after(self(), :sweep, @sweep_interval_ms)
+
+  defp maybe_schedule_eviction do
+    if :ets.info(@table, :size) > @max_entries do
+      if pid = Process.whereis(__MODULE__), do: send(pid, :trim)
+    end
+  end
+
+  defp sweep_expired do
+    cutoff = now()
+    :ets.select_delete(@table, [{{:_, :"$1", :_}, [{:"=<", :"$1", cutoff}], [true]}])
+  end
+
+  defp trim_to_cap do
+    size = :ets.info(@table, :size)
+
+    if is_integer(size) and size > @max_entries do
+      @table
+      |> :ets.tab2list()
+      |> Enum.sort_by(&elem(&1, 1))
+      |> Enum.take(size - @max_entries)
+      |> Enum.each(fn {key, _, _} -> :ets.delete(@table, key) end)
+    end
   end
 
   defp now, do: System.monotonic_time(:millisecond)

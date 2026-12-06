@@ -87,7 +87,7 @@ defmodule RegentsWeb.Keyfleet.AtlasPage do
   defp titled(counts, fleet_id) do
     titles =
       fleet_id
-      |> Projects.project_titles!(authorize?: false)
+      |> Projects.project_titles!()
       |> Map.new(&{&1.name, &1.title})
 
     for %{project: project} = count <- counts,

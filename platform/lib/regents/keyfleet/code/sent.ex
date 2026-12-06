@@ -8,7 +8,10 @@ defmodule Regents.Keyfleet.Code.Sent do
   simply run again: a commit already recorded keeps the push that sent it
   first. A failed run tries again a minute later, up to `max_attempts` runs.
   """
-  use Oban.Worker, queue: :keyfleet_code_store, max_attempts: 20
+  use Oban.Worker,
+    queue: :keyfleet_code_store,
+    max_attempts: 20,
+    unique: [keys: [:push_id], period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System
   alias Regents.Keyfleet.Code

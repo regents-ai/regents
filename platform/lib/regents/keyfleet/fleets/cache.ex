@@ -1,29 +1,33 @@
 defmodule Regents.Keyfleet.Fleets.Cache do
   @moduledoc """
-  Short-lived ETS read cache for `Regents.Keyfleet.Fleets` records and the
-  public catalog, so rendering pages that build hundreds of fleet/key links
-  does not issue hundreds of identical database queries per request.
+  Bounded, single-flight Cachex read cache for `Regents.Keyfleet.Fleets` records
+  and the public catalog, so rendering pages that build hundreds of fleet/key
+  links does not issue hundreds of identical database queries per request or
+  stampede on expiry.
 
   Only persisted fleet records and non-empty public catalog lists are cached
-  (never unknown ids), bounded by the number of rows in `keyfleet_app.fleets`.
-  Any fleet write clears the affected entry and catalog immediately on this
-  node and broadcasts invalidation over `Regents.PubSub` for peer nodes.
+  (never unknown ids), bounded by `Cachex.Limit.Scheduled` and periodic TTL
+  expiration. Any fleet write clears the affected entry and catalog immediately
+  on this node and broadcasts invalidation over `Regents.PubSub` for peer nodes.
   Set `config :regents, :fleets_cache_ttl_ms, 0` to bypass caching (used in
   sandboxed tests).
   """
   use GenServer
 
-  @table __MODULE__
+  @cache :keyfleet_fleets_cache
   @topic "keyfleet:fleets_cache"
   @default_ttl_ms 30_000
 
+  @doc "Cachex cache name supervised by `Regents.Keyfleet.Supervisor`."
+  def cache, do: @cache
+
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
-  @doc "Reads `fleet_id` from ETS when fresh, otherwise runs `loader` and caches persisted records."
+  @doc "Reads `fleet_id` from cache when fresh, otherwise runs `loader` once (coalesced) and caches persisted records."
   def fetch_fleet(fleet_id, loader) when is_binary(fleet_id) and is_function(loader, 0) do
     case ttl_ms() do
       ttl when ttl > 0 ->
-        if table_ready?() do
+        if cache_ready?() do
           read_or_load_fleet(fleet_id, loader, ttl)
         else
           loader.()
@@ -34,11 +38,11 @@ defmodule Regents.Keyfleet.Fleets.Cache do
     end
   end
 
-  @doc "Reads the public fleet rows from ETS when fresh, otherwise runs `loader` and caches non-empty lists."
+  @doc "Reads the public fleet rows from cache when fresh, otherwise runs `loader` once (coalesced) and caches non-empty lists."
   def fetch_catalog(loader) when is_function(loader, 0) do
     case ttl_ms() do
       ttl when ttl > 0 ->
-        if table_ready?() do
+        if cache_ready?() do
           read_or_load_catalog(loader, ttl)
         else
           loader.()
@@ -65,7 +69,6 @@ defmodule Regents.Keyfleet.Fleets.Cache do
 
   @impl GenServer
   def init(nil) do
-    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
     :ok = Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
     {:ok, nil}
   end
@@ -76,62 +79,59 @@ defmodule Regents.Keyfleet.Fleets.Cache do
     {:noreply, state}
   end
 
+  def handle_info(
+        %Phoenix.Socket.Broadcast{
+          topic: @topic,
+          event: "invalidate",
+          payload: %Ash.Notifier.Notification{data: %{id: fleet_id}}
+        },
+        state
+      )
+      when is_binary(fleet_id) do
+    delete_fleet(fleet_id)
+    {:noreply, state}
+  end
+
   def handle_info(:invalidate_all, state) do
     delete_all()
     {:noreply, state}
   end
 
   defp read_or_load_fleet(fleet_id, loader, ttl) do
-    case :ets.lookup(@table, {:fleet, fleet_id}) do
-      [{_key, until, fleet}] ->
-        if until > now(), do: fleet, else: load_fleet(fleet_id, loader, ttl)
-
-      [] ->
-        load_fleet(fleet_id, loader, ttl)
-    end
-  end
-
-  defp load_fleet(fleet_id, loader, ttl) do
-    case loader.() do
-      %{__struct__: _, id: ^fleet_id} = fleet ->
-        :ets.insert(@table, {{:fleet, fleet_id}, now() + ttl, fleet})
-        fleet
-
-      other ->
-        other
-    end
+    @cache
+    |> Cachex.fetch({:fleet, fleet_id}, fn _key -> commit_fleet(fleet_id, loader.(), ttl) end)
+    |> unwrap_fetch(loader)
   end
 
   defp read_or_load_catalog(loader, ttl) do
-    case :ets.lookup(@table, :public_catalog) do
-      [{:public_catalog, until, rows}] ->
-        if until > now(), do: rows, else: load_catalog(loader, ttl)
-
-      [] ->
-        load_catalog(loader, ttl)
-    end
+    @cache
+    |> Cachex.fetch(:public_catalog, fn _key -> commit_catalog(loader.(), ttl) end)
+    |> unwrap_fetch(loader)
   end
 
-  defp load_catalog(loader, ttl) do
-    case loader.() do
-      [_ | _] = rows ->
-        :ets.insert(@table, {:public_catalog, now() + ttl, rows})
-        rows
+  defp commit_fleet(fleet_id, %{__struct__: _, id: fleet_id} = fleet, ttl),
+    do: {:commit, fleet, expire: ttl}
 
-      other ->
-        other
-    end
-  end
+  defp commit_fleet(_fleet_id, other, _ttl), do: {:ignore, other}
+
+  defp commit_catalog([_ | _] = rows, ttl), do: {:commit, rows, expire: ttl}
+  defp commit_catalog(other, _ttl), do: {:ignore, other}
+
+  defp unwrap_fetch({:ok, value}, _loader), do: value
+  defp unwrap_fetch({:commit, value, _opts}, _loader), do: value
+  defp unwrap_fetch({:commit, value}, _loader), do: value
+  defp unwrap_fetch({:ignore, value}, _loader), do: value
+  defp unwrap_fetch({:error, _reason}, loader), do: loader.()
 
   defp delete_fleet(fleet_id) do
-    if table_ready?() do
-      :ets.delete(@table, {:fleet, fleet_id})
-      :ets.delete(@table, :public_catalog)
+    if cache_ready?() do
+      _ = Cachex.del(@cache, {:fleet, fleet_id})
+      _ = Cachex.del(@cache, :public_catalog)
     end
   end
 
   defp delete_all do
-    if table_ready?(), do: :ets.delete_all_objects(@table)
+    if cache_ready?(), do: _ = Cachex.clear(@cache)
   end
 
   defp broadcast(message) do
@@ -140,7 +140,6 @@ defmodule Regents.Keyfleet.Fleets.Cache do
     end
   end
 
-  defp table_ready?, do: :ets.whereis(@table) != :undefined
+  defp cache_ready?, do: Process.whereis(@cache) != nil
   defp ttl_ms, do: Application.get_env(:regents, :fleets_cache_ttl_ms, @default_ttl_ms)
-  defp now, do: System.monotonic_time(:millisecond)
 end
