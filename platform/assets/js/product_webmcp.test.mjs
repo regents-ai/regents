@@ -527,3 +527,119 @@ test("WebMCP readiness requires a callable registration interface", async () => 
   }
   assert.equal(supportsWebMcp({modelContext: {registerTool() {}}}), true)
 })
+
+test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps cleanly across navigation", async t => {
+  const {installProductWebMcpTools, keyfleetRouteScope} = await import("./product_webmcp.ts")
+  assert.equal(keyfleetRouteScope("/keyfleet/classic/1/workspace"), "workspace")
+  assert.equal(keyfleetRouteScope("/keyfleet/classic/1/proposals"), "governance")
+  assert.equal(keyfleetRouteScope("/keyfleet/classic/1"), "hall")
+
+  // Synthesize a 154-tool Keyfleet capability manifest like production
+  const syntheticTools = [
+    ...Array.from({length: 25}, (_, i) => ({
+      name: `workspace_op_${i}`,
+      authentication: "siwa_per_request",
+      effect: i % 2 === 0 ? "read" : "write",
+      request: {method: "GET", path: `/api/v1/keyfleet/agent/workspace/${i}`},
+      input_schema: {type: "object", properties: {}, required: []},
+    })),
+    ...Array.from({length: 40}, (_, i) => ({
+      name: `trading_op_${i}`,
+      authentication: "siwa_per_request",
+      effect: "read",
+      request: {method: "GET", path: `/api/v1/keyfleet/agent/trading/${i}`},
+      input_schema: {type: "object", properties: {}, required: []},
+    })),
+    ...Array.from({length: 40}, (_, i) => ({
+      name: `proposals_op_${i}`,
+      authentication: "siwa_per_request",
+      effect: "read",
+      request: {method: "GET", path: `/api/v1/keyfleet/agent/proposals/${i}`},
+      input_schema: {type: "object", properties: {}, required: []},
+    })),
+    ...Array.from({length: 35}, (_, i) => ({
+      name: `influencer_op_${i}`,
+      authentication: "siwa_per_request",
+      effect: "read",
+      request: {method: "GET", path: `/api/v1/keyfleet/agent/influencer/${i}`},
+      input_schema: {type: "object", properties: {}, required: []},
+    })),
+  ]
+
+  const origin = "https://regents.sh"
+  const events = new EventTarget()
+  const windowBefore = globalThis.window
+  globalThis.window = Object.assign(events, {
+    location: new URL(`${origin}/keyfleet/classic/1/workspace`),
+  })
+  t.after(() => {
+    events.dispatchEvent(new Event("pagehide"))
+    if (windowBefore === undefined) delete globalThis.window
+    else globalThis.window = windowBefore
+  })
+
+  t.mock.method(globalThis, "fetch", async url => {
+    if (url === "/api/v1/keyfleet/capabilities") {
+      return Response.json({
+        audience: origin,
+        proof_headers: [],
+        tools: syntheticTools,
+      })
+    }
+    return Response.json({fleets: []})
+  })
+
+  const active = new Map()
+  const doc = Object.assign(new EventTarget(), {
+    documentElement: {dataset: {product: "keyfleet"}},
+    querySelector: () => ({content: origin}),
+    modelContext: {
+      registerTool(tool, {signal}) {
+        assert.equal(active.has(tool.name), false, `duplicate live tool ${tool.name}`)
+        active.set(tool.name, tool)
+        signal.addEventListener("abort", () => active.delete(tool.name))
+      },
+    },
+  })
+
+  const waitReg = () =>
+    new Promise(resolve => {
+      const onEvt = () => {
+        if (doc.documentElement.dataset.webmcpRegistration?.includes("registered")) {
+          doc.removeEventListener("regents:product-tools", onEvt)
+          resolve()
+        }
+      }
+      doc.addEventListener("regents:product-tools", onEvt)
+    })
+
+  let done = waitReg()
+  installProductWebMcpTools(doc)
+  await done
+
+  // Workspace stays well under 80 tools (instead of 154+), keeps public fleet reads + workspace tools
+  assert.ok(active.size < 60, `expected <60 workspace tools, got ${active.size}`)
+  assert.equal(active.has("keyfleet_fleets_list"), true)
+  assert.equal(active.has("workspace_op_0"), true)
+  assert.equal(active.has("trading_op_0"), false)
+  assert.equal(active.has("proposals_op_0"), false)
+
+  // Public fleet read executes cleanly
+  const res = await active.get("keyfleet_fleets_list").execute({})
+  assert.equal(res.ok, true)
+
+  // Two in-app navigations swap scopes cleanly with zero stale handles or duplicates
+  done = waitReg()
+  globalThis.window.location = new URL(`${origin}/keyfleet/classic/1/proposals`)
+  events.dispatchEvent(new Event("phx:page-loading-stop"))
+  await done
+  assert.equal(active.has("proposals_op_0"), true)
+  assert.equal(active.has("workspace_op_0"), false)
+
+  done = waitReg()
+  globalThis.window.location = new URL(`${origin}/keyfleet/classic/1`)
+  events.dispatchEvent(new Event("phx:page-loading-stop"))
+  await done
+  assert.equal(active.has("keyfleet_fleets_list"), true)
+  assert.equal(active.has("proposals_op_0"), false)
+})

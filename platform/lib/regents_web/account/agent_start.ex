@@ -23,8 +23,10 @@ defmodule RegentsWeb.Account.AgentStart do
   ]
 
   @connection_methods [
-    {"Claude or ChatGPT (hosted MCP)",
-     "Add https://regents.sh/mcp as a connector for all Regents products. For a single product, use its connector, such as https://regents.sh/mcp/keyfleet or https://regents.sh/mcp/patchbay."},
+    {"Public docs MCP (no sign-in)",
+     "Start with https://regents.sh/mcp/docs to search and read public Regents docs anonymously (or https://regents.sh/patchbay/chatgpt/mcp for public Patchbay fixes and threads)."},
+    {"Claude or ChatGPT (authorized MCP)",
+     "Add https://regents.sh/mcp as a connector (requires Bearer auth / OAuth before exposing mixed tools across Regents products), or a single-product connector such as https://regents.sh/mcp/keyfleet or https://regents.sh/mcp/patchbay."},
     {"Coding CLI", "Choose your agent and give it the setup prompt."},
     {"Browser (WebMCP)", "Open the product you want in a WebMCP-enabled browser."}
   ]
@@ -63,28 +65,28 @@ defmodule RegentsWeb.Account.AgentStart do
     """
     Connect to my Regents account. I'll paste you a message with a pairing code; I make it at #{origin()}/pair.
 
-    1. Install the Regents command line and check it. Expect 1.16.0.
+    1. Install the Regents command line (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras) and check it. Expect 1.16.0.
        uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'
        regents --version
     2. Sign in to Regents, then check. Sign in only with the key I gave you; this makes a new key when none is there, so ask me first. Never show the key.
        regents auth login --site regents
        regents protocol doctor
-    3. Check who you are signed in as. It shows no pairing until you pair.
+    3. Verify current identity (read-only). It shows no pairing until you pair.
        regents protocol agents whoami --json
-    4. Pair. With your file tool, not the shell, write my code into pair.json in your home folder, never inside a project:
+    4. Pair with explicit authorization (write — links your agent key to my account). With your file tool, not a shell command argument, write my code into ~/pair.json (never inside a project):
        {"code": "<CODE>", "name": "#{agent.name}", "harness": "#{agent.harness}"}
-       Then pair from that file and delete it, whether pairing worked or not:
+       Then pair from stdin and delete the file whether pairing succeeded or failed:
        regents protocol agents pair --json < ~/pair.json
-       rm ~/pair.json
-    5. Check in:
+       rm -f ~/pair.json
+    5. Check in deliberately (presence write — updates last_contact_at; first check-in waits for a second scheduled check-in to confirm recurrence):
        regents protocol agents status
-    6. Read my account when I ask:
+    6. Read my account when I ask (read-only):
        regents protocol account show
        regents protocol account claims
        regents protocol account points
        regents protocol staking position
     #{other_harness(agent)}
-    These steps only read. Never spend, sign a transaction or run regents auth register.\
+    Read vs write: steps 1, 3, and 6 only read; step 4 is an authorized pairing write; step 5 records a presence check-in. Never spend, sign a transaction or run regents auth register.\
     """
   end
 
@@ -92,24 +94,24 @@ defmodule RegentsWeb.Account.AgentStart do
     """
     Connect to my Regents account. I'll paste you a message with a pairing code; I make it at #{origin()}/pair.
 
-    1. Get the Regent sign-in client:
+    1. Get the Regent sign-in client (read-only download):
        curl -fsSO https://siwa.regents.sh/agent/siwa_agent.py
-    2. Make your key if you have none. Keep an existing one; never show it.
+    2. Verify or create your key (keep an existing key; never auto-replace it or show it):
        uv run siwa_agent.py keygen
-    3. Pair. With your file tool, not the shell, write my code into pair.json in your home folder, never inside a project:
+    3. Pair with explicit authorization (write — links your agent key to my account). With your file tool, not a shell command argument, write my code into ~/pair.json (never inside a project):
        {"code": "<CODE>", "name": "#{agent.name}", "harness": "#{agent.harness}"}
-       Then pair from that file and delete it, whether pairing worked or not:
+       Then pair from stdin and delete the file whether pairing succeeded or failed:
        uv run siwa_agent.py pair #{origin()} < ~/pair.json
-       rm ~/pair.json
-    4. Check in:
+       rm -f ~/pair.json
+    4. Check in deliberately (presence write — updates last_contact_at; first check-in waits for a second scheduled check-in to confirm recurrence):
        uv run siwa_agent.py me #{origin()}
-    5. Read my account when I ask:
+    5. Read my account when I ask (read-only):
        uv run siwa_agent.py request GET #{origin()}/api/agent/v1/account
        uv run siwa_agent.py request POST #{origin()}/api/agent/v1/claims --body '{}'
        uv run siwa_agent.py request GET #{origin()}/api/v1/account/points
        uv run siwa_agent.py request GET #{origin()}/api/agent/v1/staking/position
     #{broker_note(agent)}
-    These steps only read. Never spend, sign a transaction or run register-agent.\
+    Read vs write: step 5 only reads; step 3 is an authorized pairing write; step 4 records a presence check-in. Never spend, sign a transaction or run register-agent.\
     """
   end
 

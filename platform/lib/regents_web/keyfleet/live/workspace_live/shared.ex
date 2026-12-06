@@ -263,9 +263,13 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
   def members_only(assigns) do
     publications = Map.get(assigns.fleet, :public, [])
     public_more? = Map.get(assigns.fleet, :public_more?, false)
+    requested_view = Map.get(assigns.fleet, :requested_view, :project)
+
+    {active_projects, archived_projects} =
+      Enum.split_with(assigns.fleet.projects, &(Map.get(&1, :state, :active) == :active))
 
     goal_count =
-      assigns.fleet.projects
+      active_projects
       |> Enum.map(&length(&1.goals))
       |> Enum.sum()
 
@@ -275,6 +279,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
 
     assigns =
       assign(assigns,
+        active_projects: active_projects,
+        archived_projects: archived_projects,
+        requested_view: requested_view,
+        restricted_label: restricted_view_label(requested_view),
         publications: publications,
         demos: demos,
         commits: commits,
@@ -286,6 +294,19 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
 
     ~H"""
     <article id={@id} class="workspace-page">
+      <section
+        :if={@restricted_label}
+        id="workspace-restricted-view"
+        class="workspace-panel obs-restricted-notice"
+        role="status"
+      >
+        <p class="workspace-kicker">Members-only view · {@restricted_label}</p>
+        <p class="workspace-detail">
+          The live {@restricted_label} view in {@fleet.fleet_name} is restricted to Key holders.
+          Sign in or hold a Key to open this route directly, or explore the fleet’s open goals and published record below.
+        </p>
+      </section>
+
       <header class="workspace-heading">
         <div class="work-brief__head">
           <div>
@@ -300,9 +321,9 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
               {@goal_count} {if @goal_count == 1, do: "open goal", else: "open goals"}
             </span>
             <span class="work-chip work-num">
-              {length(@fleet.projects)} {if length(@fleet.projects) == 1,
-                do: "project",
-                else: "projects"}
+              {length(@active_projects)} {if length(@active_projects) == 1,
+                do: "active project",
+                else: "active projects"}
             </span>
             <span :if={@publications != []} class="work-chip work-chip--done work-num">
               {length(@publications)}{if @public_more?, do: "+"} published
@@ -366,10 +387,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
             </p>
           </div>
         </header>
-        <p :if={@fleet.projects == []} class="workspace-detail">No projects yet.</p>
-        <div :if={@fleet.projects != []} class="work-public-projects">
+        <p :if={@active_projects == []} class="workspace-detail">No active projects yet.</p>
+        <div :if={@active_projects != []} class="work-public-projects">
           <div
-            :for={{project, i} <- Enum.with_index(@fleet.projects)}
+            :for={{project, i} <- Enum.with_index(@active_projects)}
             id={"workspace-public-project-#{i}"}
             class="workspace-public-project work-goal-card"
           >
@@ -388,6 +409,21 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
               <li :for={goal <- project.goals}>{goal}</li>
             </ul>
           </div>
+        </div>
+        <div
+          :if={@archived_projects != []}
+          id="workspace-public-archived-projects"
+          class="obs-archived-projects"
+        >
+          <p class="workspace-kicker">Archived projects (history)</p>
+          <ul class="obs-archived-projects__list">
+            <li :for={project <- @archived_projects}>
+              <.link patch={ProjectPage.path(@fleet.fleet_id, project.name)}>
+                {project.title}
+              </.link>
+              <span class="work-chip">Archived</span>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -455,6 +491,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
     """
   end
 
+  defp restricted_view_label(:graph), do: "Graph"
+  defp restricted_view_label(:docs), do: "Notebooks"
+  defp restricted_view_label(:code), do: "Code"
+  defp restricted_view_label(_other), do: nil
+
   attr :record, :map, required: true
   attr :fleet_id, :string, required: true
 
@@ -492,10 +533,13 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
       >
         Saved notebook demonstration
       </a>
-      <span class="work-chip">Notebook run</span>
+      <span class="work-chip work-chip--done">Immutable snapshot</span>
     </div>
+    <p class="work-brief__gist">
+      Static saved Marimo run — inspect rendered outputs without sign-in. Live editor remains Key-holder only.
+    </p>
     <p class="work-brief__meta">
-      <span>{ActivityLines.key_name(@record.key, nil)}</span>
+      <span>Published by {ActivityLines.key_name(@record.key, nil)}</span>
       <span :if={@record.label} class="workspace-project-tag">{@record.label}</span>
       <RegentsWeb.Keyfleet.Time.local
         id={"pub-out-#{@record.id}-at"}
@@ -663,10 +707,38 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
     ~H|<.link class="workspace-uri" patch={@path} data-commit={@hash}>commit {String.slice(@hash, 0, 12)}</.link>|
   end
 
+  def value(%{value: {:public_commit, hash, path}} = assigns) do
+    assigns = assign(assigns, hash: hash, path: path)
+
+    ~H|<.link class="workspace-uri" patch={@path} data-commit={@hash}>Public commit {String.slice(
+  @hash,
+  0,
+  12
+)} (read-only files)</.link>|
+  end
+
+  def value(%{value: {:protected_commit, uri}} = assigns) do
+    assigns = assign(assigns, :uri, uri)
+
+    ~H|<span class="workspace-detail" data-protected-artifact="commit">Commit reference (Key holders only — not published publicly)</span>|
+  end
+
+  def value(%{value: {:protected_notebook, uri}} = assigns) do
+    assigns = assign(assigns, :uri, uri)
+
+    ~H|<span class="workspace-detail" data-protected-artifact="notebook">Live notebook editor (Key holders only)</span>|
+  end
+
   def value(%{value: {:notebook_result, uri}} = assigns) do
     assigns = assign(assigns, :uri, uri)
 
-    ~H|<a class="workspace-uri" href={@uri} rel="noopener noreferrer" data-notebook-result>Saved notebook result</a>|
+    ~H|<a
+  class="workspace-uri"
+  href={@uri}
+  target="_blank"
+  rel="noopener noreferrer"
+  data-notebook-result
+>Saved notebook result (static snapshot)</a>|
   end
 
   def value(%{value: {:notebook, path}} = assigns) do

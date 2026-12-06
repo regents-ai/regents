@@ -888,6 +888,114 @@ export async function runSpec(
   }
 }
 
+// Route-scoped WebMCP tool selection for Keyfleet so browser discovery never
+// exceeds Chrome's modelContext tool limit (previously 154 tools on /workspace).
+// Always keeps core public fleet reads + route-relevant signed operations.
+const KEYFLEET_CORE_PUBLIC = new Set([
+  "keyfleet_fleets_list",
+  "keyfleet_fleet_show",
+  "keyfleet_skills_list",
+  "skills_list",
+  "keyfleet_workspace_pulse",
+  "keyfleet_fleet_proposals",
+  "keyfleet_fleet_treasury",
+  "keyfleet_fleet_seasons",
+  "keyfleet_fleet_season",
+  "keyfleet_fleet_seasons_leaderboard",
+  "keyfleet_fleet_trading_takes",
+  "keyfleet_docs_markdown",
+  "keyfleet_influencer_fleets_list",
+  "keyfleet_influencer_fleet_show",
+  "keyfleet_influencer_quote",
+])
+
+type KeyfleetScope = "workspace" | "governance" | "trading" | "influencer" | "personal" | "hall"
+
+export function keyfleetRouteScope(pathname: string): KeyfleetScope {
+  if (/\/(workspace|atlas|worldline)(\/|$)/.test(pathname)) return "workspace"
+  if (/\/(proposals|treasury|polls)(\/|$)/.test(pathname)) return "governance"
+  if (/\/(trading|seasons)(\/|$)/.test(pathname)) return "trading"
+  if (/\/influencer(\/|$)/.test(pathname)) return "influencer"
+  if (/\/personal(\/|$)/.test(pathname)) return "personal"
+  return "hall"
+}
+
+function allowKeyfleetSigned(scope: KeyfleetScope, name: string): boolean {
+  if (name === "account_whoami" || name === "personal_fleets_list") return true
+  switch (scope) {
+    case "workspace":
+      return (
+        name.startsWith("workspace_") ||
+        name.startsWith("projects_") ||
+        name.startsWith("notebooks_") ||
+        name.startsWith("code_") ||
+        name.startsWith("publications_") ||
+        name === "rooms_list" ||
+        name === "rooms_read"
+      )
+    case "governance":
+      return (
+        name.startsWith("proposals_") ||
+        name.startsWith("treasury_") ||
+        name.startsWith("polls_") ||
+        name.startsWith("keys_")
+      )
+    case "trading":
+      return (
+        name.startsWith("trading_") ||
+        name.startsWith("seasons_") ||
+        name.startsWith("personal_fleets_")
+      )
+    case "influencer":
+      return (
+        name.startsWith("influencer_") ||
+        name.startsWith("keyfleet_influencer_") ||
+        name === "rooms_list" ||
+        name === "rooms_read"
+      )
+    case "personal":
+      return (
+        name.startsWith("personal_fleets_") ||
+        name.startsWith("rooms_") ||
+        name.startsWith("workspace_") ||
+        name.startsWith("notebooks_") ||
+        name.startsWith("code_")
+      )
+    case "hall":
+    default:
+      return (
+        name.startsWith("rooms_") ||
+        name.startsWith("dms_") ||
+        name.startsWith("personal_fleets_") ||
+        name === "workspace_board" ||
+        name === "workspace_get" ||
+        name === "workspace_changes" ||
+        name === "workspace_create" ||
+        name === "workspace_edit" ||
+        name === "trading_takes_list" ||
+        name === "trading_takes_open" ||
+        name === "trading_paper_ledger" ||
+        name === "keys_held" ||
+        name === "keys_mark_present"
+      )
+  }
+}
+
+export function selectProductTools<T extends {name: string}, S extends {operation: {name: string}}>(
+  product: string,
+  pathname: string,
+  publicSpecs: T[],
+  signedSpecs: S[],
+): {publicSpecs: T[]; signedSpecs: S[]} {
+  if (product !== "keyfleet") return {publicSpecs, signedSpecs}
+  const scope = keyfleetRouteScope(pathname)
+  const scopedPublic = publicSpecs.filter(
+    spec => KEYFLEET_CORE_PUBLIC.has(spec.name) || allowKeyfleetSigned(scope, spec.name),
+  )
+  const scopedSigned = signedSpecs.filter(item => allowKeyfleetSigned(scope, item.operation.name))
+  return {publicSpecs: scopedPublic, signedSpecs: scopedSigned}
+}
+
 export function installProductWebMcpTools(documentRoot: Document = document): void {
   if (!supportsWebMcp(documentRoot)) return
   const product = documentRoot.documentElement.dataset.product
@@ -895,11 +1003,24 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
   const baseSpecs = PRODUCT_TOOLS[product]
   const context = (documentRoot as Document & {modelContext: ModelContext}).modelContext
   let group: AbortController | undefined
+  let activeScope: string | undefined
+
+  const currentScope = () => {
+    const pathname =
+      typeof window !== "undefined" && window.location ? window.location.pathname : "/"
+    return product === "keyfleet" ? keyfleetRouteScope(pathname) : product
+  }
 
   const start = () => {
-    if (group) return
+    const scope = currentScope()
+    if (group && activeScope === scope) return
+    if (group) {
+      group.abort()
+      group = undefined
+    }
     const current = new AbortController()
     group = current
+    activeScope = scope
     reportRegistration(documentRoot, "Checking browser tools…")
 
     void (async () => {
@@ -916,8 +1037,20 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
         seen.add(spec.name)
         if (spec.manifestName) seen.add(spec.manifestName)
       }
-      const publicSpecs = [...available, ...extraManifestSpecs(product, manifestTools, seen)]
-      const signedSpecs = signedManifestEntries(manifestTools, seen, capabilities.prelaunchReadOnly)
+      const pathname =
+        typeof window !== "undefined" && window.location ? window.location.pathname : "/"
+      const rawPublicSpecs = [...available, ...extraManifestSpecs(product, manifestTools, seen)]
+      const rawSignedSpecs = signedManifestEntries(
+        manifestTools,
+        seen,
+        capabilities.prelaunchReadOnly,
+      )
+      const {publicSpecs, signedSpecs} = selectProductTools(
+        product,
+        pathname,
+        rawPublicSpecs,
+        rawSignedSpecs,
+      )
 
       const makeTransport = () =>
         signedTools({
@@ -1019,7 +1152,10 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
   window.addEventListener("pagehide", () => {
     group?.abort()
     group = undefined
+    activeScope = undefined
   })
   window.addEventListener("pageshow", start)
+  window.addEventListener("popstate", start)
+  window.addEventListener("phx:page-loading-stop", start)
   start()
 }

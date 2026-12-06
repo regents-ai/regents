@@ -542,6 +542,66 @@ defmodule Regents.Keyfleet.Graph.Object do
                  max_page_size: 20
     end
 
+    # Active and blocked/disputed tasks, matching `Graph.tally/3`'s exact
+    # `:working` and `:blocked` predicates before applying any limit so newer
+    # completed tasks can never mask in-progress or blocked work.
+    read :active_tasks do
+      argument :fleet_id, :string, allow_nil?: false
+      argument :project, :string, constraints: @text
+
+      filter expr(
+               fleet_id == ^arg(:fleet_id) and type == "task" and
+                 (is_nil(^arg(:project)) or project == ^arg(:project)) and
+                 fragment("(? ->> 'archived') IS DISTINCT FROM 'true'", sys) and
+                 (fragment("(? ->> 'progress') IN ('doing', 'blocked')", data) or
+                    review == "disputed")
+             )
+
+      prepare build(
+                sort: [changed_seq: :desc, id: :desc],
+                select: [
+                  :fleet_id,
+                  :id,
+                  :type,
+                  :project,
+                  :sys,
+                  :version,
+                  :changed_seq,
+                  :changed_at
+                ],
+                load: [:title, :card, :review]
+              )
+    end
+
+    # Verified (reproduced or accepted) tasks, matching `Graph.tally/3`'s exact
+    # `:accepted` predicate before applying any limit.
+    read :verified_tasks do
+      argument :fleet_id, :string, allow_nil?: false
+      argument :project, :string, constraints: @text
+
+      filter expr(
+               fleet_id == ^arg(:fleet_id) and type == "task" and
+                 (is_nil(^arg(:project)) or project == ^arg(:project)) and
+                 fragment("(? ->> 'archived') IS DISTINCT FROM 'true'", sys) and
+                 review in ["accepted", "reproduced"]
+             )
+
+      prepare build(
+                sort: [changed_seq: :desc, id: :desc],
+                select: [
+                  :fleet_id,
+                  :id,
+                  :type,
+                  :project,
+                  :sys,
+                  :version,
+                  :changed_seq,
+                  :changed_at
+                ],
+                load: [:title, :card, :review]
+              )
+    end
+
     # The tasks awaiting review at their current version, the project's or the
     # whole fleet's, archived ones left out, the longest wait first: a task's
     # wait began when its current version was made (`changed_at`). Callers
@@ -701,6 +761,8 @@ defmodule Regents.Keyfleet.Graph.Object do
              :tasks_joined_by,
              :review_queue,
              :awaiting_review,
+             :active_tasks,
+             :verified_tasks,
              :joined_by,
              :citing,
              :citing_any,

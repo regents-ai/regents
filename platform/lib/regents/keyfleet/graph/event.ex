@@ -216,6 +216,29 @@ defmodule Regents.Keyfleet.Graph.Event do
       end
     end
 
+    # Timestamps of all visible workspace activity events from `since` onward
+    # (ISO-8601 UTC string), used to build exact 14-day UTC activity buckets
+    # without the 30-row cap of `:activity`.
+    read :window_timestamps do
+      argument :fleet_id, :string, allow_nil?: false
+      argument :project, :string, constraints: @text
+      argument :since, :string, allow_nil?: false, constraints: @text
+
+      filter expr(
+               fleet_id == ^arg(:fleet_id) and type != "keyfleet.command" and
+                 (is_nil(^arg(:project)) or fragment("? = ANY(?)", ^arg(:project), projects)) and
+                 not (type == "relation.created" and
+                        fragment("(? #>> '{relation,type}') = 'reviews'", payload)) and
+                 timestamp >= ^arg(:since)
+             )
+
+      prepare build(
+                sort: [seq: :desc],
+                limit: 5000,
+                select: [:fleet_id, :seq, :timestamp]
+              )
+    end
+
     # The fleet's notable changes before `before_seq` (from the newest when
     # nil), newest first, `limit` at most, each with what a line about it
     # needs and not the text it carries. `keys` and `wallet` keep the changes
@@ -424,7 +447,7 @@ defmodule Regents.Keyfleet.Graph.Event do
       authorize_if always()
     end
 
-    policy action([:page, :about_object, :activity, :history, :command]) do
+    policy action([:page, :about_object, :activity, :window_timestamps, :history, :command]) do
       authorize_if Regents.Keyfleet.Graph.Checks.KeyReader
     end
 

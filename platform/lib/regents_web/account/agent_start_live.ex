@@ -42,7 +42,12 @@ defmodule RegentsWeb.Account.AgentStartLive do
         <details class="agent-start__option" name="agent-setup-method">
           <summary>Claude or ChatGPT</summary>
           <div class="agent-start__option-body">
-            <p>Add Regents as a connector using this address.</p>
+            <p>
+              For anonymous public doc reads with no sign-in, connect to
+              <code>https://regents.sh/mcp/docs</code>
+              first. For authorized account and product
+              tools (Bearer auth / OAuth required), add the unified connector below.
+            </p>
             <div class="agent-start__actions">
               <code id="agent-start-connector-url">https://regents.sh/mcp</code>
               <Regent.Primitives.copy_button
@@ -54,6 +59,41 @@ defmodule RegentsWeb.Account.AgentStartLive do
             <a href={~p"/docs/mcp"}>See connector setup and permissions</a>
           </div>
         </details>
+
+        <section
+          id="agent-start-finish-line"
+          class="agent-start__finish-line"
+          aria-labelledby="agent-start-finish-line-title"
+        >
+          <h3 id="agent-start-finish-line-title">Setup finish line</h3>
+          <ol>
+            <li>
+              <strong>Connector reachable</strong>
+              (read) — verify <code>/mcp/docs</code>
+              or CLI <code>regents --version</code>.
+            </li>
+            <li>
+              <strong>Own agent identity verified</strong>
+              (read) — run <code>regents protocol agents whoami --json</code>.
+            </li>
+            <li>
+              <strong>Paired with explicit authorization</strong>
+              (write) — submit a one-time 10-minute code from a private file and delete it regardless of exit status.
+            </li>
+            <li>
+              <strong>First safe read</strong> (read) — fetch account status or a public fleet read.
+            </li>
+            <li>
+              <strong>Recurrence verified</strong>
+              (presence write) — a first check-in updates <code>last_contact_at</code>
+              and stays <em>waiting for second check-in</em>
+              until a scheduled second run confirms recurrence.
+            </li>
+          </ol>
+          <p class="account-detail">
+            If pairing fails with an expired/revoked code or wrong profile, request a fresh code or switch back to the intended profile — never generate a new agent identity automatically.
+          </p>
+        </section>
 
         <details
           class="agent-start__option"

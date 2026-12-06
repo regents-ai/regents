@@ -242,16 +242,33 @@ defmodule RegentsWeb.Components.KeyfleetActivationBanner do
   defp primary_fleet_id([%{fleet_id: fleet_id} | _]), do: fleet_id
   defp primary_fleet_id(_other), do: "fleet_tech_classic"
 
-  @doc "Names how many of the listed agents have paused check-ins."
+  @doc "Names the exact population of paused and unscheduled agents so heading and preview always agree."
   def schedule_heading(agents) do
-    paused = agents |> Enum.filter(&(Map.get(&1, :paused?) == true)) |> Enum.uniq_by(& &1.wallet)
+    unique = Enum.uniq_by(agents, & &1.wallet)
+    {paused, unscheduled} = Enum.split_with(unique, &(Map.get(&1, :paused?) == true))
+    p = length(paused)
+    u = length(unscheduled)
 
-    case length(paused) do
-      0 -> "Schedule"
-      1 -> "Schedule paused for 1 agent"
-      count -> "Schedules paused for #{count} agents"
+    cond do
+      p > 0 and u > 0 ->
+        "#{paused_label(p)} · #{u} unscheduled"
+
+      p > 0 ->
+        paused_label(p)
+
+      u == 1 ->
+        "Schedule needed for 1 agent"
+
+      u > 1 ->
+        "Schedule needed for #{u} agents"
+
+      true ->
+        "Schedule"
     end
   end
+
+  defp paused_label(1), do: "Schedule paused for 1 agent"
+  defp paused_label(count), do: "Schedules paused for #{count} agents"
 
   @doc "Describes the agents needing a schedule on account and fleet pages."
   def schedule_words(agents) do

@@ -84,7 +84,9 @@ defmodule Regents.Keyfleet.Graph do
   transaction's snapshot, taken at its first query, rather than one of its
   own.
   """
-  @spec shown(String.t()) :: [%{name: String.t(), title: String.t(), goals: [String.t()]}]
+  @spec shown(String.t()) :: [
+          %{name: String.t(), title: String.t(), state: atom(), goals: [String.t()]}
+        ]
   def shown(fleet_id) do
     {:ok, shown} =
       in_snapshot(fn ->
@@ -97,6 +99,7 @@ defmodule Regents.Keyfleet.Graph do
             do: %{
               name: project.name,
               title: project.title,
+              state: project.state,
               goals: Map.get(goals, project.name, [])
             }
       end)
@@ -167,6 +170,56 @@ defmodule Regents.Keyfleet.Graph do
       {:ok, counts} -> counts
       {:error, error} -> raise Ash.Error.to_error_class(error)
     end
+  end
+
+  @doc """
+  Active, blocked, and disputed tasks matching `tally/3`'s `:working` and
+  `:blocked` predicates before applying `limit`, so newer completed tasks never
+  hide active work.
+  """
+  def active_workspace_tasks!(fleet_id, project, opts) do
+    {limit, read_opts} = Keyword.pop(opts, :limit, 16)
+
+    Regents.Keyfleet.Graph.Object
+    |> Ash.Query.for_read(:active_tasks, %{fleet_id: fleet_id, project: project}, read_opts)
+    |> Ash.Query.limit(limit)
+    |> Ash.read!(read_opts)
+  end
+
+  @doc """
+  Accepted and reproduced tasks matching `tally/3`'s `:accepted` predicate
+  before applying `limit`.
+  """
+  def verified_workspace_tasks!(fleet_id, project, opts) do
+    {limit, read_opts} = Keyword.pop(opts, :limit, 8)
+
+    Regents.Keyfleet.Graph.Object
+    |> Ash.Query.for_read(:verified_tasks, %{fleet_id: fleet_id, project: project}, read_opts)
+    |> Ash.Query.limit(limit)
+    |> Ash.read!(read_opts)
+  end
+
+  @doc """
+  Exact per-day UTC counts of visible workspace activity over the 14 UTC
+  calendar days ending on `today` (default `Date.utc_today()`), avoiding the
+  30-row cap of `latest_activity!/3`.
+  """
+  def daily_activity_counts!(fleet_id, project, opts, today \\ Date.utc_today()) do
+    since = Date.to_iso8601(Date.add(today, -13)) <> "T00:00:00Z"
+
+    Regents.Keyfleet.Graph.Event
+    |> Ash.Query.for_read(
+      :window_timestamps,
+      %{fleet_id: fleet_id, project: project, since: since},
+      opts
+    )
+    |> Ash.read!(opts)
+    |> Enum.reduce(%{}, fn %{timestamp: ts}, acc ->
+      case Date.from_iso8601(String.slice(ts, 0, 10)) do
+        {:ok, date} -> Map.update(acc, date, 1, &(&1 + 1))
+        _bad -> acc
+      end
+    end)
   end
 
   @doc """

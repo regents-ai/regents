@@ -21,13 +21,6 @@ defmodule RegentsWeb.Components.PostMath do
       detail: "TLS hybrid PQ & downgrade probes, CBOM diff receipts, authority inventory",
       href: "/patchbay/validate?tab=crypto"
     },
-    "Cloak" => %{
-      state: :live,
-      short: "Live",
-      label: "Post-Math · Live",
-      detail: "X25519MLKEM768 NEAR TLS transport & ML-DSA-65 release verification",
-      href: "/cloak"
-    },
     "Autolaunch" => %{
       state: :inventory,
       short: "Inventory",

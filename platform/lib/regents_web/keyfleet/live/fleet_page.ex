@@ -79,6 +79,7 @@ defmodule RegentsWeb.Keyfleet.FleetPage do
       %{
         name: project.name,
         title: seen(project.title, "A project"),
+        state: Map.get(project, :state, :active),
         goals: Enum.map(project.goals, &seen(&1, "A goal"))
       }
     end

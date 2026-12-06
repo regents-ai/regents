@@ -330,9 +330,12 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     else
       {:missing, _name} -> raise NotFoundError
       {:members_only, name} when place == :public -> public_board(fleet_id, name, params)
-      {:members_only, name} -> members_only(fleet_id, name)
+      {:members_only, name} -> members_only(fleet_id, name, requested_view(place, params))
     end
   end
+
+  defp requested_view(:project, %{"view" => "graph"}), do: :graph
+  defp requested_view(place, _params), do: place
 
   # The Public place as a visitor reads it, with the projects as their pages
   # show them.
@@ -552,6 +555,15 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           )
           |> Map.fetch!(:results)
 
+        active_task_records =
+          Graph.active_workspace_tasks!(fleet.id, filter.project, Keyword.put(opts, :limit, 16))
+
+        verified_task_records =
+          Graph.verified_workspace_tasks!(fleet.id, filter.project, Keyword.put(opts, :limit, 8))
+
+        all_task_records =
+          Enum.uniq_by(active_task_records ++ verified_task_records ++ tasks, & &1.id)
+
         dead_ends =
           fleet.id
           |> Graph.workspace_cards!(
@@ -560,7 +572,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           )
           |> Map.fetch!(:results)
 
-        brief_objects = goals ++ tasks ++ findings ++ evidence ++ dead_ends
+        brief_objects = goals ++ all_task_records ++ findings ++ evidence ++ dead_ends
 
         brief_ids =
           brief_objects
@@ -576,7 +588,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
         agents =
           agent_names(
             Enum.map(page.results ++ brief_objects, &creator_wallet(&1.sys)) ++
-              Enum.flat_map(goals ++ tasks, &joined_wallets(&1.sys)) ++
+              Enum.flat_map(goals ++ all_task_records, &joined_wallets(&1.sys)) ++
               Enum.map(activity, &actor_wallet/1)
           )
 
@@ -590,6 +602,8 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           |> Map.new(&{&1.changed_seq, &1.card["gist"]})
 
         counts = Graph.tally!(fleet.id, filter.project, opts)
+        today = Date.utc_today()
+        daily_activity = Graph.daily_activity_counts!(fleet.id, filter.project, opts, today)
 
         activity_lines =
           Enum.map(activity, &Map.put(line(&1, titles, agents), :note, notes[&1.seq]))
@@ -603,9 +617,15 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
             filter: filter,
             counts: counts,
             activity: activity_lines,
+            daily_activity: daily_activity,
+            today: today,
             reviews: reviews,
             goals: goal_rows,
-            tasks: Enum.map(tasks, &brief_task(&1, fleet.id, agents, labels)),
+            tasks: Enum.map(all_task_records, &brief_task(&1, fleet.id, agents, labels)),
+            active_tasks:
+              Enum.map(active_task_records, &brief_task(&1, fleet.id, agents, labels)),
+            verified_tasks:
+              Enum.map(verified_task_records, &brief_task(&1, fleet.id, agents, labels)),
             findings: Enum.map(findings, &brief_finding(&1, agents, labels)),
             evidence: Enum.map(evidence, &brief_evidence(&1, fleet.id, agents, labels)),
             dead_ends: Enum.map(dead_ends, &brief_dead_end(&1, agents, labels)),
@@ -842,11 +862,11 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   end
 
   # An item archived since it was made public stops showing.
-  defp public_record(%{kind: :item, item: id}, _rooms, objects, agents) do
+  defp public_record(%{kind: :item, item: id} = publication, _rooms, objects, agents) do
     case objects[id] do
       %{sys: %{"archived" => true}} -> nil
       nil -> nil
-      object -> %{item: public_item(object, agents)}
+      object -> %{item: public_item(publication.fleet_id, object, agents)}
     end
   end
 
@@ -872,9 +892,10 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   defp public_objects(fleet_id, ids),
     do: fleet_id |> Graph.read_objects!(ids, actor: %System{}) |> Map.new(&{&1.id, &1})
 
-  # What a visitor reads of an item: its words and choices, each address as
-  # written, never a link into the members' pages.
-  defp public_item(object, agents) do
+  # What a visitor reads of an item: its words and choices, emitting canonical
+  # public links only for published commits and static saved notebook runs,
+  # never broken 404/short-SHA commit URLs or protected live-editor redirects.
+  defp public_item(fleet_id, object, agents) do
     %{
       type: object.type,
       title: object.data["title"],
@@ -882,7 +903,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
       changed_at: time(object.changed_at),
       fields:
         Enum.flat_map(Map.get(@fields, object.type, []), fn {field, label} ->
-          case public_value(field, object.data[field]) do
+          case public_value(field, object.data[field], fleet_id, object.project) do
             nil -> []
             shown -> [{label, shown}]
           end
@@ -890,11 +911,79 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     }
   end
 
-  defp public_value(_field, nil), do: nil
-  defp public_value(_field, []), do: nil
+  defp public_value(_field, nil, _fleet_id, _project), do: nil
+  defp public_value(_field, [], _fleet_id, _project), do: nil
 
-  defp public_value(field, value) when is_map_key(@choices, field), do: choice(field, value)
-  defp public_value(_field, value), do: value(value)
+  defp public_value(field, value, _fleet_id, _project) when is_map_key(@choices, field),
+    do: choice(field, value)
+
+  defp public_value(field, uri, fleet_id, project)
+       when field in ["source_uri", "result_ref", "commit_ref", "notebook_ref"] and
+              is_binary(uri),
+       do: public_source(uri, fleet_id, project)
+
+  defp public_value(_field, value, _fleet_id, _project), do: value(value)
+
+  @doc false
+  def public_source(uri, fleet_id, project \\ nil) when is_binary(uri) do
+    cond do
+      saved_notebook_result?(uri, fleet_id) ->
+        {:notebook_result, uri}
+
+      protected_notebook_url?(uri, fleet_id) ->
+        {:protected_notebook, uri}
+
+      true ->
+        public_commit_or_link(uri, fleet_id, project)
+    end
+  end
+
+  defp saved_notebook_result?(uri, fleet_id) do
+    saved = String.replace_prefix(uri, Notebooks.url(fleet_id, "/results/"), "")
+    saved != uri and Regex.match?(@saved_result, saved)
+  end
+
+  defp protected_notebook_url?(uri, fleet_id) do
+    nb_path = String.replace_prefix(uri, Notebooks.url(fleet_id, ""), "")
+
+    (nb_path != uri and (Notebooks.notebook?(nb_path) or String.contains?(nb_path, "/notebooks/"))) or
+      internal_notebook_open_url?(uri)
+  end
+
+  defp public_commit_or_link(uri, fleet_id, project) do
+    case fleet_commit(uri, fleet_id) do
+      {repository, hash} ->
+        public_commit_ref(fleet_id, project, repository, hash, uri)
+
+      nil ->
+        if internal_code_or_notebook_url?(uri, fleet_id),
+          do: {:protected_commit, uri},
+          else: value(uri)
+    end
+  end
+
+  defp public_commit_ref(fleet_id, project, repository, hash, uri) do
+    if is_binary(project) and
+         Projects.commit_publication!(fleet_id, project, hash, actor: %System{}) != nil do
+      {:public_commit, hash, Code.files_path(fleet_id, repository, "", hash)}
+    else
+      {:protected_commit, uri}
+    end
+  end
+
+  defp internal_notebook_open_url?(uri) do
+    base = Endpoint.url()
+    String.starts_with?(uri, base <> "/keyfleet/") and String.contains?(uri, "/notebooks/")
+  end
+
+  defp internal_code_or_notebook_url?(uri, fleet_id) do
+    base = Endpoint.url()
+
+    String.starts_with?(uri, base <> "/keyfleet/") and
+      (String.contains?(uri, "/code/") or String.contains?(uri, "/commits/") or
+         String.contains?(uri, "/notebooks/")) and
+      not String.starts_with?(uri, Notebooks.url(fleet_id, "/results/"))
+  end
 
   defp room_choice(room), do: %{slug: room.slug, label: RoomsLive.room_label(room)}
 
@@ -1117,7 +1206,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     }
   end
 
-  defp members_only(fleet_id, name) do
+  defp members_only(fleet_id, name, requested_view \\ :project) do
     project_records = Projects.project_titles!(fleet_id)
     %{public: publications, public_more: more?} = public(fleet_id, nil, project_records, nil, %{})
     {shown, rest} = Enum.split(publications, 6)
@@ -1126,6 +1215,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
       fleet_id: fleet_id,
       fleet_name: name,
       members_only?: true,
+      requested_view: requested_view,
       seen: nil,
       projects: FleetPage.read_recent_work(fleet_id),
       public: shown,

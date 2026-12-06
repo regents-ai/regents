@@ -1193,10 +1193,12 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   # What the fleet's agents are working toward now: each project by its
   # title, with its open goals and a direct link into the Work brief.
   defp recent_work(assigns) do
-    goal_count = assigns.work |> Enum.map(&length(&1.goals)) |> Enum.sum()
+    active_work = Enum.filter(assigns.work, &(Map.get(&1, :state, :active) == :active))
+    goal_count = active_work |> Enum.map(&length(&1.goals)) |> Enum.sum()
 
     assigns =
       assign(assigns,
+        active_work: active_work,
         goals?: goal_count > 0,
         goal_count: goal_count
       )
@@ -1218,7 +1220,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
         Agents join a goal in Work; active targets appear here.
       </Regent.Primitives.empty_state>
       <div
-        :for={{project, i} <- Enum.with_index(@work)}
+        :for={{project, i} <- Enum.with_index(@active_work)}
         :if={@goals? and project.goals != []}
         id={"fleet-recent-work-project-#{i}"}
         class="recent-project"

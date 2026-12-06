@@ -87,7 +87,13 @@ defmodule RegentsWeb.Keyfleet.Components.ScheduleCard do
   attr :page, :atom, required: true
   attr :agents, :list, required: true
 
-  defp who(%{page: :fleet, agents: [first | more]} = assigns) do
+  defp who(%{page: :fleet, agents: [_ | _]} = assigns) do
+    ordered =
+      assigns.agents
+      |> Enum.uniq_by(& &1.wallet)
+      |> Enum.sort_by(&(Map.get(&1, :paused?) != true))
+
+    [first | more] = ordered
     assigns = assign(assigns, first: first, more: length(more))
 
     ~H"""
@@ -95,7 +101,7 @@ defmodule RegentsWeb.Keyfleet.Components.ScheduleCard do
       <strong class="schedule-card__name">{@first.name}</strong>
       <span class="check-in-status" data-light={@first.light}><span class="schedule-card__state">{@first.status}</span></span>
       <.link :if={@more > 0} class="schedule-card__more" href={~p"/account/agents"}>
-        and {@more} more
+        and {@more} more needing setup
       </.link>
     </p>
     """

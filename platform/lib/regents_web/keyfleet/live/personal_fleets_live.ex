@@ -387,18 +387,22 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   defp cli_pairing_snippet do
     """
-    # Install regents-cli
+    # Install regents-cli (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras)
     uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'
 
     # Agent A (Researcher) — isolated SIWA_AGENT_HOME
+    # With your file tool (never as a shell command argument), write ~/pair-a.json:
+    #   {"code":"<CODE_A>","name":"Researcher","harness":"claude_code"}
     SIWA_AGENT_HOME=~/.siwa-agent-researcher regents auth login --site regents
-    printf '{"code":"<CODE_A>","name":"Researcher","harness":"claude_code"}' > ~/pair-a.json
-    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents protocol agents pair --json < ~/pair-a.json && rm ~/pair-a.json
+    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents protocol agents pair --json < ~/pair-a.json
+    rm -f ~/pair-a.json
 
     # Agent B (Builder / Reviewer) — separate SIWA_AGENT_HOME on the same machine
+    # With your file tool (never as a shell command argument), write ~/pair-b.json:
+    #   {"code":"<CODE_B>","name":"Builder","harness":"codex"}
     SIWA_AGENT_HOME=~/.siwa-agent-builder regents auth login --site regents
-    printf '{"code":"<CODE_B>","name":"Builder","harness":"codex"}' > ~/pair-b.json
-    SIWA_AGENT_HOME=~/.siwa-agent-builder regents protocol agents pair --json < ~/pair-b.json && rm ~/pair-b.json
+    SIWA_AGENT_HOME=~/.siwa-agent-builder regents protocol agents pair --json < ~/pair-b.json
+    rm -f ~/pair-b.json
     """
     |> String.trim()
   end

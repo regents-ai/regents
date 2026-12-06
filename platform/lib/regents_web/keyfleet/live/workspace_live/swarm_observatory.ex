@@ -48,14 +48,29 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
     dead_ends_by_id = Map.new(dead_ends, &{&1.id, &1})
 
     active_tasks =
-      tasks
-      |> Enum.filter(&(&1.raw_progress in ["doing", "blocked"]))
-      |> Enum.take(8)
+      case Map.get(input, :active_tasks) do
+        list when is_list(list) ->
+          Enum.take(list, 8)
+
+        nil ->
+          tasks
+          |> Enum.filter(&active_task?/1)
+          |> Enum.take(8)
+      end
 
     verified_tasks =
-      tasks
-      |> Enum.filter(&(&1.raw_review in ["reproduced", "accepted"]))
-      |> Enum.take(6)
+      case Map.get(input, :verified_tasks) do
+        list when is_list(list) ->
+          Enum.take(list, 6)
+
+        nil ->
+          tasks
+          |> Enum.filter(&(&1.raw_review in ["reproduced", "accepted"]))
+          |> Enum.take(6)
+      end
+
+    today = Map.get(input, :today, Date.utc_today())
+    activity_source = Map.get(input, :daily_activity) || activity
 
     goal_frontiers =
       build_goal_frontiers(
@@ -69,7 +84,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
 
     %{
       pipeline: build_pipeline(counts),
-      sparkline: build_sparkline(activity),
+      sparkline: build_sparkline(activity_source, today),
       goal_frontiers: goal_frontiers,
       lineage: build_lineage(fleet_id, goals, tasks, findings, dead_ends, evidence, relations),
       contributors: build_contributors(tasks, findings, evidence, dead_ends),
@@ -125,20 +140,18 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
   end
 
   @doc """
-  Builds a 14-day activity sparkline from notable workspace events.
+  Builds 14 UTC calendar-day activity buckets ending on `today` (default
+  `Date.utc_today()`). Accepts either a pre-aggregated `%{Date.t() => count}`
+  map (from `Graph.daily_activity_counts!/4`) or a list of activity maps with
+  `:at` `DateTime`s. Events outside `[today - 13, today]` are excluded so
+  historical-only activity never masquerades as recent 14-day momentum.
   """
-  def build_sparkline(activity) when is_list(activity) do
-    dates =
-      activity
-      |> Enum.map(&event_date/1)
-      |> Enum.reject(&is_nil/1)
+  def build_sparkline(source, today \\ Date.utc_today())
 
-    end_date = Enum.max(dates, Date, fn -> Date.utc_today() end)
-    counts_by_day = Enum.frequencies(dates)
-
+  def build_sparkline(counts_by_day, %Date{} = today) when is_map(counts_by_day) do
     days =
       for offset <- (@spark_days - 1)..0//-1 do
-        day = Date.add(end_date, -offset)
+        day = Date.add(today, -offset)
         %{date: day, count: Map.get(counts_by_day, day, 0)}
       end
 
@@ -161,6 +174,20 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
       active_days: Enum.count(days, &(&1.count > 0)),
       bars: bars
     }
+  end
+
+  def build_sparkline(activity, %Date{} = today) when is_list(activity) do
+    counts_by_day =
+      activity
+      |> Enum.map(&event_date/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.frequencies()
+
+    build_sparkline(counts_by_day, today)
+  end
+
+  defp active_task?(task) do
+    task.raw_progress in ["doing", "blocked"] or task.raw_review == "disputed"
   end
 
   defp event_date(%{at: %DateTime{} = dt}), do: DateTime.to_date(dt)

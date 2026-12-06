@@ -799,6 +799,36 @@ a.work-brief__item-title:hover {
   overflow-wrap: anywhere;
 }
 
+.obs-restricted-notice {
+  gap: 0.35rem;
+  border-color: color-mix(in oklab, var(--ash-accent) 45%, transparent);
+  background: var(--color-accent-tint);
+}
+
+.obs-archived-projects {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.obs-archived-projects__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.obs-archived-projects__list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .work-num {
   font-variant-numeric: tabular-nums;
 }
