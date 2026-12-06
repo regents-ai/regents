@@ -3559,7 +3559,9 @@
           "type": "integer",
           "in": "body",
           "field": "page",
-          "description": "Pass next.page unchanged to read on; pages count from 1."
+          "description": "Pass next.page unchanged to read on; pages count from 1.",
+          "minimum": 1,
+          "maximum": 300
         }
       ]
     },

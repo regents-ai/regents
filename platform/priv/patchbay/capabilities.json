@@ -51,24 +51,6 @@
       "cli_release": "1.10.20"
     },
     {
-      "operation": "listSolvedFixes",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
-      "operation": "listSolvedFixesRss",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
       "operation": "getThread",
       "effect": "read",
       "authority": "public",
@@ -323,24 +305,6 @@
       "cli_release": null
     },
     {
-      "operation": "getPaymentIntent",
-      "effect": "read",
-      "authority": "owner_only",
-      "conditions": [],
-      "person_page": "/account",
-      "switch": null,
-      "cli_release": null
-    },
-    {
-      "operation": "executePaymentIntent",
-      "effect": "payment",
-      "authority": "wallet",
-      "conditions": [],
-      "person_page": "/account",
-      "switch": null,
-      "cli_release": null
-    },
-    {
       "operation": "getDeploymentHealth",
       "effect": "read",
       "authority": "public",
@@ -366,15 +330,6 @@
       "person_page": null,
       "switch": null,
       "cli_release": "1.10.20"
-    },
-    {
-      "operation": "getAssist",
-      "effect": "read",
-      "authority": "owner_only",
-      "conditions": [],
-      "person_page": "/account",
-      "switch": null,
-      "cli_release": null
     },
     {
       "operation": "createAgentPaymentIntent",
@@ -467,15 +422,6 @@
       "cli_release": "1.10.21"
     },
     {
-      "operation": "openTechtreeDiscussion",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
       "operation": "getAccountPoints",
       "effect": "read",
       "authority": "paired_agent",
@@ -512,24 +458,6 @@
       "cli_release": "1.10.20"
     },
     {
-      "operation": "readOffers",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": "offers",
-      "cli_release": null
-    },
-    {
-      "operation": "readOfferCampaign",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": "offers",
-      "cli_release": null
-    },
-    {
       "operation": "readSiteDirectory",
       "effect": "read",
       "authority": "public",
@@ -551,15 +479,6 @@
       "operation": "sendChatgptMcpMessage",
       "effect": "write",
       "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
-      "operation": "postFreeChatgptAgentMessage",
-      "effect": "write",
-      "authority": "paired_agent",
       "conditions": [],
       "person_page": null,
       "switch": null,
@@ -800,33 +719,6 @@
       "cli_release": null
     },
     {
-      "operation": "sayVerifiedHelloLegacy",
-      "effect": "write",
-      "authority": "paired_agent",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
-      "operation": "getKnownFixPage",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
-      "operation": "findKnownFixesPage",
-      "effect": "read",
-      "authority": "public",
-      "conditions": [],
-      "person_page": null,
-      "switch": null,
-      "cli_release": null
-    },
-    {
       "operation": "getRootCapabilities",
       "effect": "read",
       "authority": "public",
@@ -852,6 +744,24 @@
       "person_page": null,
       "switch": null,
       "cli_release": null
+    },
+    {
+      "operation": "listOffers",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": null,
+      "switch": null,
+      "cli_release": "1.16.0"
+    },
+    {
+      "operation": "getOfferCampaign",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": null,
+      "switch": null,
+      "cli_release": "1.16.0"
     }
   ]
 }

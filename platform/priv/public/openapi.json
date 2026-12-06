@@ -347,23 +347,32 @@
         "security": [],
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Keyword filter across service names, hosts, and descriptions."
+          },
+          {
             "name": "protocol",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string",
               "enum": [
                 "x402",
                 "mpp",
                 "webmcp",
-                "mcp",
-                "siwa",
-                "llms_txt"
+                "mcp"
               ]
             }
           },
           {
             "name": "rail",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -371,21 +380,47 @@
           {
             "name": "category",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "q",
+            "name": "verified",
             "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "new",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
             "name": "limit",
             "in": "query",
-            "description": "Page size (1..200, default 50).",
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -396,9 +431,11 @@
           {
             "name": "cursor",
             "in": "query",
-            "description": "Non-negative offset cursor returned as pagination.next_cursor.",
+            "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
             }
           }
         ],
@@ -709,6 +746,7 @@
           {
             "name": "kev",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "boolean"
             }
@@ -716,6 +754,7 @@
           {
             "name": "unfixed",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "boolean"
             }
@@ -723,6 +762,7 @@
           {
             "name": "ecosystem",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -730,6 +770,7 @@
           {
             "name": "severity",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string",
               "enum": [
@@ -738,18 +779,17 @@
                 "high",
                 "medium",
                 "low"
-              ],
-              "default": "all"
+              ]
             }
           },
           {
             "name": "limit",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 100,
-              "default": 25
+              "maximum": 200
             }
           }
         ],
@@ -775,14 +815,33 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "description": "Supply either `manifest` (raw lockfile or CycloneDX/SPDX SBOM text up to 2 MB) or `packages` (explicit list of {name, version, ecosystem}).",
                 "properties": {
                   "manifest": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Raw lockfile or SBOM text (package-lock.json, uv.lock, Cargo.lock, mix.lock, go.mod, etc.)."
                   },
                   "packages": {
                     "type": "array",
+                    "description": "Explicit package list when no raw manifest file is sent.",
                     "items": {
-                      "type": "object"
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "version",
+                        "ecosystem"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "ecosystem": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -6006,7 +6065,30 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ]
       }
     },
     "/sandbox/api/agent/v1/account": {
@@ -6108,6 +6190,9 @@
           },
           {
             "$ref": "#/components/parameters/HttpSignature"
+          },
+          {
+            "$ref": "#/components/parameters/ContentDigest"
           }
         ],
         "security": [
@@ -6232,7 +6317,33 @@
           "429": {
             "description": "Allowance exhausted"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          },
+          {
+            "$ref": "#/components/parameters/ContentDigest"
+          }
+        ]
       }
     },
     "/api/agent/v1/patchbay/assists/{id}": {
@@ -6253,6 +6364,27 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
           }
         ],
         "responses": {
@@ -7040,7 +7172,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "description": "pairing_failed, invalid_name, harness_unknown, agent_limit, agent_not_paired, person_not_here, verification_failed, duplicate_proof, unsupported_query, missing_signed_body or siwa_request_failed, or a code the sign-in service gave, which https://siwa.regents.sh/skill.md explains"
+                "description": "pairing_failed, invalid_name, harness_unknown, agent_limit, agent_not_paired, person_not_here, verification_failed, duplicate_proof, unsupported_query, missing_signed_body or siwa_request_failed, or a code the sign-in service gave, which https://regents.sh/docs/pairing explains"
               },
               "message": {
                 "type": "string"
@@ -9436,7 +9568,7 @@
                   "error": {
                     "code": "verification_failed",
                     "message": "The signed agent request could not be verified.",
-                    "hint": "Sign the request with your agent key as https://siwa.regents.sh/skill.md describes, then send it again."
+                    "hint": "Sign the request with your agent key as https://regents.sh/docs/pairing describes, then send it again."
                   }
                 }
               },
@@ -9444,7 +9576,7 @@
                 "value": {
                   "error": {
                     "code": "http_headers_missing",
-                    "hint": "The request's signature headers are missing, too old or malformed. Send it with `uv run siwa_agent.py request METHOD URL`, which signs each request fresh, just before sending. Each signature works once, for two minutes.",
+                    "hint": "The request's signature headers are missing, too old or malformed. Send it with `regents auth login --site regents`, which signs each request fresh, just before sending. Each signature works once, for two minutes.",
                     "message": "missing required signed agent headers"
                   }
                 }
