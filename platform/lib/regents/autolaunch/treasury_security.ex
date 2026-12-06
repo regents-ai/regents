@@ -17,60 +17,39 @@ defmodule Regents.Autolaunch.TreasurySecurity do
     unsupported: "unsupported"
   }
 
-  def observe(address, evidence, actor) do
+  def observe(addr, evidence, actor) do
     with :ok <- authorized_actor(actor),
-         {:ok, address} <- Address.normalize(address),
-         {:ok, evidence} <- evidence_input(evidence),
-         {:ok, observation} <- TreasuryChainClient.observe(address, evidence),
-         {:ok, attrs} <- report_attrs(address, observation),
+         {:ok, addr} <- Address.normalize(addr),
+         {:ok, ev} <- evidence_input(evidence),
+         {:ok, obs} <- TreasuryChainClient.observe(addr, ev),
+         {:ok, attrs} <- report_attrs(addr, obs),
          do: persist_observation(attrs)
   end
 
-  def associate_report_address(changeset),
-    do: Ash.Changeset.before_action(changeset, &associate_attribute_report/1)
+  def associate_report_address(cs),
+    do: Ash.Changeset.before_action(cs, &associate_attribute_report/1)
 
-  def associate_token_report(changeset) do
-    Ash.Changeset.before_action(changeset, fn cs ->
-      with {:ok, auction} <- auction(Ash.Changeset.get_attribute(cs, :auction_id)),
-           {:ok, binding} <- auction_binding(auction),
-           :ok <- subject_agrees(Ash.Changeset.get_attribute(cs, :subject_id), binding) do
-        bind_auction_report(cs, binding)
-      else
-        {:error, msg} -> provenance_error(cs, msg)
-      end
-    end)
-  end
+  def revalidate_bound(report, req \\ :verified)
 
-  def associate_launch_job_report(changeset) do
-    Ash.Changeset.before_action(changeset, fn cs ->
-      case Ash.Changeset.get_attribute(cs, :auction_id) do
-        nil -> associate_attribute_report(cs)
-        id -> bind_launch_job_auction_report(cs, id)
-      end
-    end)
-  end
-
-  def revalidate_bound(report, requirement \\ :verified)
-
-  def revalidate_bound(%TreasurySecurityReport{} = bound, requirement) do
-    with :ok <- bound_allowed(bound, requirement),
+  def revalidate_bound(%TreasurySecurityReport{} = bound, req) do
+    with :ok <- bound_allowed(bound, req),
          true <-
            TreasuryChainClient.canonical?(bound.source_block_number, bound.source_block_hash),
          {:ok, fresh} <- observe(bound.address, evidence_hashes(bound), %System{}),
-         :ok <- same_security_state(bound, fresh, requirement) do
+         :ok <- same_security_state(bound, fresh, req) do
       {:ok, fresh}
     else
       false -> {:error, :treasury_source_reorged}
-      {:error, reason} -> {:error, reason}
+      err -> err
     end
   end
 
   def revalidate_bound(_, _), do: {:error, :treasury_report_missing}
 
-  def fingerprint(address, obs) do
-    canonical = [
+  def fingerprint(addr, obs) do
+    data = [
       @chain_id,
-      address,
+      addr,
       obs.runtime_identity,
       obs.safe_singleton,
       obs.safe_version,
@@ -81,7 +60,7 @@ defmodule Regents.Autolaunch.TreasurySecurity do
       obs.fallback_handler
     ]
 
-    "0x" <> (:crypto.hash(:sha256, Jason.encode!(canonical)) |> Base.encode16(case: :lower))
+    "0x" <> (:crypto.hash(:sha256, Jason.encode!(data)) |> Base.encode16(case: :lower))
   end
 
   def public_view(nil), do: nil
@@ -103,8 +82,8 @@ defmodule Regents.Autolaunch.TreasurySecurity do
     }
   end
 
-  def safe_check(address) do
-    case TreasuryChainClient.observe_latest(address) do
+  def safe_check(addr) do
+    case TreasuryChainClient.observe_latest(addr) do
       {:ok, obs} ->
         {:ok, safe_check_answer(classification(obs), obs)}
 
@@ -112,8 +91,8 @@ defmodule Regents.Autolaunch.TreasurySecurity do
       when r in [:treasury_safe_evidence_mismatch, :treasury_observation_incomplete] ->
         {:ok, :no_safe}
 
-      {:error, r} ->
-        {:error, r}
+      err ->
+        err
     end
   end
 
@@ -126,15 +105,13 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp safe_check_answer(:supported_safe, _), do: :other_safe
   defp safe_check_answer(_, _), do: :no_safe
 
-  defp report_attrs(address, obs) do
-    class = classification(obs)
-    fp = fingerprint(address, obs)
-    ev = obs.evidence || %{}
+  defp report_attrs(addr, obs) do
+    {class, fp, ev} = {classification(obs), fingerprint(addr, obs), obs.evidence || %{}}
     verified? = verified_safe?(class, obs, ev, fp)
 
     {:ok,
      %{
-       address: address,
+       address: addr,
        chain_id: @chain_id,
        classification: class,
        safe_version: obs.safe_version,
@@ -226,22 +203,21 @@ defmodule Regents.Autolaunch.TreasurySecurity do
     Ash.transaction(TreasurySecurityReport, fn ->
       with :ok <- lock_address(attrs.address),
            {:ok, reports} <-
-             Regents.Autolaunch.list_treasury_security_reports(attrs.address, actor: nil) do
-        persist_or_return(reports, attrs)
-      end
+             Regents.Autolaunch.list_treasury_security_reports(attrs.address, actor: nil),
+           do: persist_or_return(reports, attrs)
     end)
     |> case do
-      {:ok, result} -> result
-      {:error, reason} -> {:error, reason}
+      {:ok, res} -> res
+      err -> err
     end
   end
 
-  defp lock_address(address) do
-    <<key::signed-64, _::binary>> = :crypto.hash(:sha256, address)
+  defp lock_address(addr) do
+    <<key::signed-64, _::binary>> = :crypto.hash(:sha256, addr)
     # Advisory transaction lock serializing concurrent report writes per treasury address.
     case Repo.query("SELECT pg_advisory_xact_lock($1::bigint)", [key]) do
       {:ok, _} -> :ok
-      {:error, reason} -> {:error, reason}
+      err -> err
     end
   end
 
@@ -286,87 +262,13 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp evidence_input(_), do: {:error, :treasury_evidence_hash_invalid}
 
   defp associate_attribute_report(cs) do
-    report_id = Ash.Changeset.get_attribute(cs, :treasury_security_report_id)
+    rid = Ash.Changeset.get_attribute(cs, :treasury_security_report_id)
     addr = Ash.Changeset.get_attribute(cs, :treasury_address)
 
-    case report_id && Regents.Autolaunch.get_treasury_security_report(report_id, actor: nil) do
+    case rid && Regents.Autolaunch.get_treasury_security_report(rid, actor: nil) do
       nil -> cs
       {:ok, %{address: r_addr}} -> associate_report_address(cs, addr, r_addr)
       _ -> provenance_error(cs, "does not identify a treasury security report")
-    end
-  end
-
-  defp auction(id) do
-    case Regents.Autolaunch.get_public_auction(id, actor: nil) do
-      {:ok, %{} = a} -> {:ok, a}
-      _ -> {:error, "requires an existing auction"}
-    end
-  end
-
-  defp auction_binding(%{
-         treasury_security_report_id: nil,
-         treasury_address: nil,
-         treasury_security_report: nil
-       }),
-       do: {:ok, %{report_id: nil, address: nil}}
-
-  defp auction_binding(%{
-         treasury_security_report_id: id,
-         treasury_address: a,
-         treasury_security_report: %{id: id, address: a}
-       }),
-       do: {:ok, %{report_id: id, address: a}}
-
-  defp auction_binding(_), do: {:error, "auction custody provenance is inconsistent"}
-
-  defp bind_launch_job_auction_report(cs, id) do
-    with {:ok, a} <- auction(id),
-         {:ok, b} <- auction_binding(a) do
-      bind_auction_report(cs, b)
-    else
-      {:error, msg} -> provenance_error(cs, msg)
-    end
-  end
-
-  defp subject_agrees(nil, _), do: :ok
-
-  defp subject_agrees(subject_id, binding) do
-    case Regents.Autolaunch.get_public_subject(subject_id, actor: nil) do
-      {:ok, %{treasury_security_report_id: nil, treasury_address: s_addr}} ->
-        if match?(
-             {{:ok, a}, {:ok, a}},
-             {Address.normalize(s_addr), Address.normalize(binding.address)}
-           ),
-           do: :ok,
-           else: {:error, "subject custody provenance must match its auction"}
-
-      {:ok,
-       %{
-         treasury_security_report_id: id,
-         treasury_address: a,
-         treasury_security_report: %{id: id, address: a}
-       }} ->
-        if binding == %{report_id: id, address: a},
-          do: :ok,
-          else: {:error, "subject custody provenance must match its auction"}
-
-      {:ok, _} ->
-        {:error, "subject custody provenance must match its auction"}
-
-      _ ->
-        {:error, "requires an existing subject"}
-    end
-  end
-
-  defp bind_auction_report(cs, binding) do
-    supplied = Ash.Changeset.get_attribute(cs, :treasury_security_report_id)
-
-    if is_nil(supplied) or supplied == binding.report_id do
-      cs
-      |> Ash.Changeset.force_change_attribute(:treasury_security_report_id, binding.report_id)
-      |> Ash.Changeset.force_change_attribute(:treasury_address, binding.address)
-    else
-      provenance_error(cs, "must match the referenced auction")
     end
   end
 

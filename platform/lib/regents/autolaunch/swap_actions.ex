@@ -23,112 +23,91 @@ defmodule Regents.Autolaunch.SwapActions do
   @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
   @pool_key_sig "(address,address,uint24,int24,address)"
 
-  def prepare(
-        %{launch: _, amount: _, direction: direction, protection: protection} = request,
-        address,
-        opts
-      )
-      when direction in [:buy, :sell] do
-    with {:ok, protection} <- protection(protection),
-         {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts),
-         do: review(request, signer, protection)
+  def prepare(%{launch: _, amount: _, direction: dir, protection: prot} = req, addr, opts)
+      when dir in [:buy, :sell] do
+    with {:ok, p} <- protection(prot),
+         {:ok, %{signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts),
+         do: review(req, s, p)
   end
 
-  def prepare(_request, _address, _opts), do: unavailable(:invalid_direction)
+  def prepare(_, _, _), do: unavailable(:invalid_direction)
 
-  def review(
-        %{launch: _, amount: _, direction: direction, protection: protection} = request,
-        signer
-      )
-      when direction in [:buy, :sell] do
-    with {:ok, protection} <- protection(protection), do: review(request, signer, protection)
+  def review(%{launch: _, amount: _, direction: dir, protection: prot} = req, signer)
+      when dir in [:buy, :sell] do
+    with {:ok, p} <- protection(prot), do: review(req, signer, p)
   end
 
-  def review(_request, _signer), do: unavailable(:invalid_direction)
+  def review(_, _), do: unavailable(:invalid_direction)
 
-  defp review(%{launch: launch, direction: direction, amount: amount}, signer, protection) do
-    with :ok <- typed(amount),
+  defp review(%{launch: launch, direction: dir, amount: amt}, signer, prot) do
+    with :ok <- typed(amt),
          {:ok, pool} <- pool(launch),
-         {:ok, venue} <- venue(pool),
-         trade = trade(pool, direction),
-         {:ok, amount_in} <- amount_in(amount, trade.sell.decimals),
-         {:ok, snapshot} <- snapshot(trade, signer, amount_in, pool.block, venue),
-         {:ok, min_out} <- min_out(snapshot.quote, protection),
-         :ok <-
-           if(snapshot.balance < amount_in, do: unavailable(:amount_above_balance), else: :ok) do
-      {:ok,
-       build(
-         trade,
-         %{amount_in: amount_in, min_out: min_out, protection: protection},
-         snapshot,
-         pool,
-         venue
-       )}
-    end
+         {:ok, v} <- venue(pool),
+         t = trade(pool, dir),
+         {:ok, amt_in} <- amount_in(amt, t.sell.decimals),
+         {:ok, snap} <- snapshot(t, signer, amt_in, pool.block, v),
+         {:ok, min_out} <- min_out(snap.quote, prot),
+         :ok <- if(snap.balance < amt_in, do: unavailable(:amount_above_balance), else: :ok),
+         do:
+           {:ok,
+            build(t, %{amount_in: amt_in, min_out: min_out, protection: prot}, snap, pool, v)}
   end
 
   def default_protection, do: @default_protection
 
-  def estimate(%{launch: launch, direction: direction, amount: amount})
-      when direction in [:buy, :sell] do
+  def estimate(%{launch: launch, direction: dir, amount: amt}) when dir in [:buy, :sell] do
     with {:ok, pool} <- pool(launch),
-         {:ok, venue} <- venue(pool),
-         trade = trade(pool, direction),
-         {:ok, amount_in} <- amount_in(amount, trade.sell.decimals),
-         {:ok, quote} <- quote_swap(trade, amount_in, pool.block, venue) do
-      {:ok, %{received: units(quote, trade.buy), rate: rate(trade, amount_in, quote, pool)}}
-    end
+         {:ok, v} <- venue(pool),
+         t = trade(pool, dir),
+         {:ok, amt_in} <- amount_in(amt, t.sell.decimals),
+         {:ok, q} <- quote_swap(t, amt_in, pool.block, v),
+         do: {:ok, %{received: units(q, t.buy), rate: rate(t, amt_in, q, pool)}}
   end
 
-  def balances(launch, address) do
-    with {:ok, holder} <- LaunchOperations.address(address),
+  def balances(launch, addr) do
+    with {:ok, holder} <- LaunchOperations.address(addr),
          {:ok, pool} <- pool(launch),
-         {:ok, venue} <- venue(pool),
-         {:ok, token} <- balance(pool.token, holder, pool.block, venue.rpc),
-         {:ok, currency} <- balance(pool.currency, holder, pool.block, venue.rpc) do
-      {:ok, %{token: token, currency: currency}}
-    end
+         {:ok, v} <- venue(pool),
+         {:ok, tok} <- balance(pool.token, holder, pool.block, v.rpc),
+         {:ok, cur} <- balance(pool.currency, holder, pool.block, v.rpc),
+         do: {:ok, %{token: tok, currency: cur}}
   end
 
-  defp balance(asset, holder, block, rpc) do
-    with {:ok, atomic} <-
-           chain(
-             Rpc.call_uint(asset.address, Abi.encode_erc20("balance_of", [holder]), block, rpc)
-           ) do
-      {:ok,
-       %{
-         atomic: atomic,
-         decimals: asset.decimals,
-         shown: RegentFormat.token_amount(atomic, asset.decimals)
-       }}
-    end
+  defp balance(asset, holder, blk, rpc) do
+    with {:ok, a} <-
+           chain(Rpc.call_uint(asset.address, Abi.encode_erc20("balance_of", [holder]), blk, rpc)),
+         do:
+           {:ok,
+            %{
+              atomic: a,
+              decimals: asset.decimals,
+              shown: RegentFormat.token_amount(a, asset.decimals)
+            }}
   end
 
-  def portion(%{atomic: atomic, decimals: decimals}, percent) when percent in 1..100,
-    do: Rpc.format_units(div(atomic * percent, 100), decimals)
+  def portion(%{atomic: a, decimals: d}, pct) when pct in 1..100,
+    do: Rpc.format_units(div(a * pct, 100), d)
 
-  defp rate(trade, amount_in, quote, pool) do
-    {token_atomic, currency_atomic} =
-      if trade.direction == :buy, do: {quote, amount_in}, else: {amount_in, quote}
+  defp rate(t, amt_in, q, pool) do
+    {tok_a, cur_a} = if t.direction == :buy, do: {q, amt_in}, else: {amt_in, q}
 
     price =
-      currency_atomic
+      cur_a
       |> Decimal.new()
       |> Decimal.div(Decimal.new(Integer.pow(10, pool.currency.decimals)))
-      |> Decimal.div(Decimal.div(token_atomic, Integer.pow(10, pool.token.decimals)))
+      |> Decimal.div(Decimal.div(tok_a, Integer.pow(10, pool.token.decimals)))
 
     "1 #{pool.token.symbol} = #{RegentFormat.amount(price)} #{pool.currency.symbol}"
   end
 
-  defp pool(%{chain: :base, auction: auction}),
-    do: auction |> Pool.read(history?: false) |> pooled()
+  defp pool(%{chain: :base, auction: a}), do: a |> Pool.read(history?: false) |> pooled()
 
-  defp pool(%{chain: :robinhood, auction: auction}),
-    do: auction |> RobinhoodPool.read(history?: false) |> pooled()
+  defp pool(%{chain: :robinhood, auction: a}),
+    do: a |> RobinhoodPool.read(history?: false) |> pooled()
 
   defp pool(_), do: unavailable(:swap_unavailable)
-  defp pooled({:ok, pool}), do: {:ok, pool}
-  defp pooled({:error, reason}) when reason in @transient, do: unavailable(:chain_unavailable)
+  defp pooled({:ok, p}), do: {:ok, p}
+  defp pooled({:error, r}) when r in @transient, do: unavailable(:chain_unavailable)
   defp pooled({:error, :not_graduated}), do: unavailable(:swap_not_open)
   defp pooled({:error, _}), do: unavailable(:swap_unavailable)
   defp venue(%{chain: :base, kind: :agent}), do: base_venue(Lab.current(), &LabRpc.opts/1)
@@ -137,16 +116,16 @@ defmodule Regents.Autolaunch.SwapActions do
     do: base_venue(StocksLab.current(), &StocksLab.rpc_opts/1)
 
   defp venue(%{chain: :robinhood, kind: :stocks}) do
-    with {:ok, config} <- RobinhoodLab.current(),
-         {:ok, %{router: router, quoter: quoter}} <- RobinhoodLab.swap_addresses(config) do
+    with {:ok, c} <- RobinhoodLab.current(),
+         {:ok, %{router: rt, quoter: qt}} <- RobinhoodLab.swap_addresses(c) do
       {:ok,
        %{
          chain: :robinhood,
-         network: Client.chain(config),
-         rpc: RobinhoodLab.rpc_opts(config),
-         router: router,
-         quoter: quoter,
-         permit2: RobinhoodLab.address!(config, :permit2)
+         network: Client.chain(c),
+         rpc: RobinhoodLab.rpc_opts(c),
+         router: rt,
+         quoter: qt,
+         permit2: RobinhoodLab.address!(c, :permit2)
        }}
     else
       _ -> unavailable(:swap_unavailable)
@@ -155,13 +134,13 @@ defmodule Regents.Autolaunch.SwapActions do
 
   defp venue(_), do: unavailable(:swap_unavailable)
 
-  defp base_venue({:ok, config}, rpc),
+  defp base_venue({:ok, c}, rpc),
     do:
       {:ok,
        %{
          chain: :base,
-         network: Client.chain(config),
-         rpc: rpc.(config),
+         network: Client.chain(c),
+         rpc: rpc.(c),
          router: @base_router,
          quoter: @base_quoter,
          permit2: Permit2Abi.address()
@@ -169,28 +148,27 @@ defmodule Regents.Autolaunch.SwapActions do
 
   defp base_venue({:error, _}, _), do: unavailable(:swap_unavailable)
 
-  defp trade(pool, direction) do
-    {sell, buy} =
-      if direction == :buy, do: {pool.currency, pool.token}, else: {pool.token, pool.currency}
+  defp trade(p, dir) do
+    {sell, buy} = if dir == :buy, do: {p.currency, p.token}, else: {p.token, p.currency}
 
     {c0, c1} =
-      if pool.token_is_currency0?,
-        do: {pool.token.address, pool.currency.address},
-        else: {pool.currency.address, pool.token.address}
+      if p.token_is_currency0?,
+        do: {p.token.address, p.currency.address},
+        else: {p.currency.address, p.token.address}
 
     %{
-      direction: direction,
+      direction: dir,
       sell: sell,
       buy: buy,
       zero_for_one: Address.equal?(sell.address, c0),
-      pool_key: {c0, c1, pool.pool_fee, pool.tick_spacing, pool.hook}
+      pool_key: {c0, c1, p.pool_fee, p.tick_spacing, p.hook}
     }
   end
 
-  def protection(value) when is_binary(value) do
-    with true <- Regex.match?(~r/\A[0-9]{1,2}(\.[0-9]{0,18})?\z/, value),
+  def protection(v) when is_binary(v) do
+    with true <- Regex.match?(~r/\A[0-9]{1,2}(\.[0-9]{0,18})?\z/, v),
          bps when bps in @protection_range <-
-           value
+           v
            |> Decimal.new()
            |> Decimal.mult(100)
            |> Decimal.round(0, :half_up)
@@ -211,204 +189,173 @@ defmodule Regents.Autolaunch.SwapActions do
       |> Decimal.normalize()
       |> Decimal.to_string(:normal)
 
-  defp typed(value) when is_binary(value) do
-    case Amounts.decimal_ratio(value) do
+  defp typed(v) when is_binary(v) do
+    case Amounts.decimal_ratio(v) do
       {:ok, 0, _} -> unavailable(:amount_required)
       {:ok, _, _} -> :ok
-      {:error, reason} -> unavailable(reason)
+      {:error, r} -> unavailable(r)
     end
   end
 
   defp typed(_), do: unavailable(:amount_required)
 
-  defp amount_in(value, decimals) when is_binary(value) do
-    case Amounts.parse_units(value, decimals) do
-      {:ok, amount} when amount in 1..@max_input -> {:ok, amount}
+  defp amount_in(v, dec) when is_binary(v) do
+    case Amounts.parse_units(v, dec) do
+      {:ok, a} when a in 1..@max_input -> {:ok, a}
       {:ok, 0} -> unavailable(:amount_required)
       {:ok, _} -> unavailable(:amount_too_large)
-      {:error, reason} -> unavailable(reason)
+      {:error, r} -> unavailable(r)
     end
   end
 
   defp amount_in(_, _), do: unavailable(:amount_required)
 
-  defp snapshot(trade, signer, amount_in, block, venue) do
-    token = trade.sell.address
-    rpc = venue.rpc
+  defp snapshot(t, signer, amt_in, blk, v) do
+    {tok, rpc} = {t.sell.address, v.rpc}
 
-    with :ok <- deployed(venue.router, block, rpc),
-         :ok <- deployed(venue.quoter, block, rpc),
-         :ok <- deployed(venue.permit2, block, rpc),
-         {:ok, balance} <-
-           chain(Rpc.call_uint(token, Abi.encode_erc20("balance_of", [signer]), block, rpc)),
-         {:ok, token_allowance} <-
-           chain(
-             Rpc.call_uint(
-               token,
-               Abi.encode_erc20("allowance", [signer, venue.permit2]),
-               block,
-               rpc
-             )
-           ),
-         {:ok, permit2_words} <-
+    with :ok <- deployed(v.router, blk, rpc),
+         :ok <- deployed(v.quoter, blk, rpc),
+         :ok <- deployed(v.permit2, blk, rpc),
+         {:ok, bal} <-
+           chain(Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [signer]), blk, rpc)),
+         {:ok, allow} <-
+           chain(Rpc.call_uint(tok, Abi.encode_erc20("allowance", [signer, v.permit2]), blk, rpc)),
+         {:ok, p2_w} <-
            chain(
              Rpc.call_words(
-               venue.permit2,
-               Permit2Abi.encode_allowance(signer, token, venue.router),
-               block,
+               v.permit2,
+               Permit2Abi.encode_allowance(signer, tok, v.router),
+               blk,
                3,
                rpc
              )
            ),
-         {:ok, permit2} <- decode_permit2(permit2_words),
-         {:ok, quote} <- quote_swap(trade, amount_in, block, venue) do
-      {:ok,
-       %{
-         balance: balance,
-         token_allowance: token_allowance,
-         permit2: permit2,
-         quote: quote,
-         block: block
-       }}
+         {:ok, p2} <- decode_permit2(p2_w),
+         {:ok, q} <- quote_swap(t, amt_in, blk, v) do
+      {:ok, %{balance: bal, token_allowance: allow, permit2: p2, quote: q, block: blk}}
     end
   end
 
-  defp decode_permit2(words) do
-    case Permit2Abi.decode_allowance(words) do
+  defp decode_permit2(ws) do
+    case Permit2Abi.decode_allowance(ws) do
       {:ok, p} -> {:ok, p}
       :error -> unavailable(:invalid_chain_response)
     end
   end
 
-  defp deployed(address, block, rpc) do
-    case LabRpc.ensure_contract(address, block, rpc) do
+  defp deployed(addr, blk, rpc) do
+    case LabRpc.ensure_contract(addr, blk, rpc) do
       :ok -> :ok
-      error -> chain(error)
+      err -> chain(err)
     end
   end
 
-  defp quote_swap(trade, amount_in, block, venue) do
+  defp quote_swap(t, amt_in, blk, v) do
     data =
-      Call.encode(
-        "quoteExactInputSingle((#{@pool_key_sig},bool,uint128,bytes))",
-        [{trade.pool_key, trade.zero_for_one, amount_in, "0x"}]
-      )
+      Call.encode("quoteExactInputSingle((#{@pool_key_sig},bool,uint128,bytes))", [
+        {t.pool_key, t.zero_for_one, amt_in, "0x"}
+      ])
 
-    case Rpc.call_words(venue.quoter, data, block, 2, venue.rpc) do
-      {:ok, [amount_out, _gas]} when amount_out > 0 -> {:ok, amount_out}
+    case Rpc.call_words(v.quoter, data, blk, 2, v.rpc) do
+      {:ok, [out, _]} when out > 0 -> {:ok, out}
       {:ok, _} -> unavailable(:quote_unavailable)
-      {:error, reason} when reason in @transient -> unavailable(:quote_unavailable)
+      {:error, r} when r in @transient -> unavailable(:quote_unavailable)
     end
   end
 
-  defp min_out(quote, protection) do
-    case quote - div(quote * protection, 10_000) do
-      min when min in 1..@uint128_max -> {:ok, min}
+  defp min_out(q, prot) do
+    case q - div(q * prot, 10_000) do
+      m when m in 1..@uint128_max -> {:ok, m}
       _ -> unavailable(:quote_unavailable)
     end
   end
 
-  defp build(
-         trade,
-         %{amount_in: amount_in, min_out: min_out, protection: protection},
-         snapshot,
-         pool,
-         venue
-       ) do
+  defp build(t, %{amount_in: a_in, min_out: min_o, protection: prot}, snap, p, v) do
     deadline = System.os_time(:second) + @deadline_seconds
 
     %{
-      chain: venue.network,
-      block: pool.block.number,
+      chain: v.network,
+      block: p.block.number,
       expires_at: deadline,
-      steps: reviewed_steps(trade, amount_in, min_out, deadline, snapshot, venue),
+      steps: reviewed_steps(t, a_in, min_o, deadline, snap, v),
       facts: %{
-        pay: units(amount_in, trade.sell),
-        sell_symbol: trade.sell.symbol,
-        receive: units(snapshot.quote, trade.buy),
-        minimum: units(min_out, trade.buy),
-        buy_symbol: trade.buy.symbol,
-        protection: protection_percent(protection),
-        fees: fees(pool, trade)
+        pay: units(a_in, t.sell),
+        sell_symbol: t.sell.symbol,
+        receive: units(snap.quote, t.buy),
+        minimum: units(min_o, t.buy),
+        buy_symbol: t.buy.symbol,
+        protection: protection_percent(prot),
+        fees: fees(p, t)
       },
       context: %{
-        token: pool.token.address,
-        direction: trade.direction,
-        buy: trade.buy.address,
-        buy_symbol: trade.buy.symbol,
-        buy_decimals: trade.buy.decimals,
-        sell_symbol: trade.sell.symbol,
-        sell_decimals: trade.sell.decimals,
-        amount_in: amount_in
+        token: p.token.address,
+        direction: t.direction,
+        buy: t.buy.address,
+        buy_symbol: t.buy.symbol,
+        buy_decimals: t.buy.decimals,
+        sell_symbol: t.sell.symbol,
+        sell_decimals: t.sell.decimals,
+        amount_in: a_in
       }
     }
   end
 
-  defp fees(%{kind: :stocks, chain: chain, version: version, currency: stock}, trade) do
-    Enum.map(FeeSchedule.lanes(chain, version), fn
-      %{charged_on: :paid} = lane ->
-        "#{lane.label}: #{lane.rate} of the #{trade.sell.symbol} you pay"
+  defp fees(%{kind: :stocks, chain: ch, version: ver, currency: stk}, t) do
+    Enum.map(FeeSchedule.lanes(ch, ver), fn
+      %{charged_on: :paid} = l ->
+        "#{l.label}: #{l.rate} of the #{t.sell.symbol} you pay"
 
-      %{charged_on: :stock} = lane ->
-        "#{lane.label}: #{lane.rate} of the #{stock.symbol} amount, before fees"
+      %{charged_on: :stock} = l ->
+        "#{l.label}: #{l.rate} of the #{stk.symbol} amount, before fees"
     end)
   end
 
-  defp fees(%{kind: :agent, lp_fee: lp_fee}, _trade),
-    do: ["Trading fees, including the #{lp_fee} pool fee"]
+  defp fees(%{kind: :agent, lp_fee: f}, _), do: ["Trading fees, including the #{f} pool fee"]
 
-  defp reviewed_steps(trade, amount_in, min_out, deadline, snapshot, venue) do
-    token_step =
-      if snapshot.token_allowance >= amount_in,
-        do: [],
-        else: [
-          Review.step(
-            "token_approval",
-            trade.sell.address,
-            Abi.encode_erc20("approve", [venue.permit2, amount_in])
-          )
-        ]
+  defp reviewed_steps(t, a_in, min_o, deadline, snap, v) do
+    tok_step =
+      LabRpc.erc20_approve(
+        "token_approval",
+        t.sell.address,
+        v.permit2,
+        a_in,
+        snap.token_allowance
+      )
 
-    permit2_step =
-      case snapshot.permit2 do
-        %{amount: allowed, expiration: until} when allowed >= amount_in and until >= deadline ->
+    p2_step =
+      case snap.permit2 do
+        %{amount: a, expiration: u} when a >= a_in and u >= deadline ->
           []
 
         _ ->
-          until = System.os_time(:second) + @permit2_seconds
+          u = System.os_time(:second) + @permit2_seconds
 
           [
             Review.step(
               "permit2_approval",
-              venue.permit2,
-              Permit2Abi.encode_approve(trade.sell.address, venue.router, amount_in, until)
+              v.permit2,
+              Permit2Abi.encode_approve(t.sell.address, v.router, a_in, u)
             )
           ]
       end
 
-    token_step ++
-      permit2_step ++
-      [Review.step("swap", venue.router, swap_data(venue, trade, amount_in, min_out, deadline))]
+    tok_step ++ p2_step ++ [Review.step("swap", v.router, swap_data(v, t, a_in, min_o, deadline))]
   end
 
-  defp swap_data(venue, trade, amount_in, min_out, deadline) do
+  defp swap_data(v, t, a_in, min_o, deadline) do
     swap =
-      case venue.chain do
-        :base ->
-          abi_encode(
-            "(#{@pool_key_sig},bool,uint128,uint128,bytes)",
-            [{trade.pool_key, trade.zero_for_one, amount_in, min_out, "0x"}]
-          )
+      if v.chain == :base,
+        do:
+          abi_encode("(#{@pool_key_sig},bool,uint128,uint128,bytes)", [
+            {t.pool_key, t.zero_for_one, a_in, min_o, "0x"}
+          ]),
+        else:
+          abi_encode("(#{@pool_key_sig},bool,uint128,uint128,uint256,bytes)", [
+            {t.pool_key, t.zero_for_one, a_in, min_o, 0, "0x"}
+          ])
 
-        :robinhood ->
-          abi_encode(
-            "(#{@pool_key_sig},bool,uint128,uint128,uint256,bytes)",
-            [{trade.pool_key, trade.zero_for_one, amount_in, min_out, 0, "0x"}]
-          )
-      end
-
-    settle = abi_encode("address,uint256", [trade.sell.address, amount_in])
-    take = abi_encode("address,uint256", [trade.buy.address, min_out])
+    settle = abi_encode("address,uint256", [t.sell.address, a_in])
+    take = abi_encode("address,uint256", [t.buy.address, min_o])
     v4_swap = abi_encode("bytes,bytes[]", [@v4_actions, [swap, settle, take]])
     Call.encode("execute(bytes,bytes[],uint256)", [@commands, [v4_swap], deadline])
   end
@@ -416,31 +363,28 @@ defmodule Regents.Autolaunch.SwapActions do
   defp abi_encode(types, args),
     do: "0x" <> String.slice(Call.encode("f(#{types})", args), 10..-1//1)
 
-  def result(context, signer, logs) do
-    "0x" <> signer_hex = signer
-    to = "0x" <> String.pad_leading(String.downcase(signer_hex), 64, "0")
+  def result(ctx, "0x" <> hex, logs) do
+    to = "0x" <> String.pad_leading(String.downcase(hex), 64, "0")
 
     received =
-      logs
-      |> Enum.filter(fn log ->
-        topics =
-          if is_list(log["topics"]), do: Enum.map(log["topics"], &String.downcase/1), else: []
-
-        Address.equal?(log["address"], context.buy) and
-          match?([@transfer_topic, _from, ^to], topics)
-      end)
-      |> Enum.reduce(0, fn %{"data" => "0x" <> hex}, total ->
-        total + String.to_integer(hex, 16)
-      end)
+      for log <- logs,
+          topics =
+            if(is_list(log["topics"]), do: Enum.map(log["topics"], &String.downcase/1), else: []),
+          Address.equal?(log["address"], ctx.buy),
+          match?([@transfer_topic, _, ^to], topics),
+          %{"data" => "0x" <> d} = log,
+          reduce: 0 do
+        acc -> acc + String.to_integer(d, 16)
+      end
 
     %{
-      "received_atomic" => Integer.to_string(received),
-      "received_units" => Rpc.format_units(received, context.buy_decimals),
-      "paid_units" => Rpc.format_units(context.amount_in, context.sell_decimals),
-      "sell_symbol" => context.sell_symbol,
-      "buy_symbol" => context.buy_symbol
+      "received_atomic" => "#{received}",
+      "received_units" => Rpc.format_units(received, ctx.buy_decimals),
+      "paid_units" => Rpc.format_units(ctx.amount_in, ctx.sell_decimals),
+      "sell_symbol" => ctx.sell_symbol,
+      "buy_symbol" => ctx.buy_symbol
     }
   end
 
-  defp units(amount, %{decimals: decimals}), do: Rpc.format_units(amount, decimals)
+  defp units(amt, %{decimals: dec}), do: Rpc.format_units(amt, dec)
 end

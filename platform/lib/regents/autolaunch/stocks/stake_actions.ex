@@ -1,11 +1,10 @@
 defmodule Regents.Autolaunch.Stocks.StakeActions do
   @moduledoc false
-  import Regents.Autolaunch.Stocks.LaunchOperations,
-    only: [address: 1, chain: 1, unavailable: 1]
+  import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 1, chain: 1, unavailable: 1]
 
-  alias RegentChain.{Address, Review}
+  alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
-  alias Regents.Autolaunch.{Lab, LabAbi, Pool, WalletHistory}
+  alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool, WalletHistory}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
@@ -21,56 +20,57 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   @transient [:chain_unavailable, :invalid_chain_response, :transaction_missing]
   @unreadable @transient ++ [:invalid_block_header, :wrong_chain]
 
-  def position(pool, address, opts \\ []) do
-    with {:ok, holder} <- address(address),
+  def position(pool, addr, opts \\ []) do
+    with {:ok, holder} <- address(addr),
          {:ok, config} <- lab(venue(pool)),
-         {:ok, holding} <- holding(pool, holder, config),
+         {:ok, hold} <- holding(pool, holder, config),
          {:ok, claimed} <-
            if(Keyword.get(opts, :claimed?, true),
              do: claimed_so_far(pool, holder, config),
              else: {:ok, nil}
            ),
-         do: {:ok, Map.put(holding, :claimed, claimed)}
+         do: {:ok, Map.put(hold, :claimed, claimed)}
   end
 
-  def prepare(request, address, opts) do
-    with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts),
-         do: review(request, signer)
+  def prepare(req, addr, opts) do
+    with {:ok, %{signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts), do: review(req, s)
   end
 
-  def review(%{kind: kind, launch: launch} = request, signer) when kind in @kinds do
+  def review(%{kind: kind, launch: launch} = req, signer) when kind in @kinds do
     with {:ok, typed} <-
-           if(kind == :unstake,
-             do: parsed(Map.get(request, :amount)),
-             else: {:ok, Map.get(request, :amount)}
-           ),
+           if(kind == :unstake, do: parsed(req[:amount]), else: {:ok, req[:amount]}),
          {:ok, pool} <- pool(launch),
          v = venue(pool),
-         true <- kind in v.kinds || unavailable(:unknown_action),
-         :ok <-
-           if(kind == :convert and not Address.equal?(pool.fees.regent.converter, signer),
-             do: unavailable(:not_converter),
-             else: :ok
-           ),
-         :ok <-
-           if(kind == :release and is_nil(pool.vesting),
-             do: unavailable(:unknown_action),
-             else: :ok
-           ),
+         :ok <- validate_review(kind, pool, v, signer),
          {:ok, config} <- lab(v),
-         {:ok, contracts} <- contracts(pool, v, config),
+         {:ok, cs} <- contracts(pool, v, config),
          {:ok, holder} <- address(signer),
          {:ok, wallet} <- holding(pool, holder, config),
-         {:ok, amount} <- amount(kind, typed, wallet),
-         {:ok, amount} <-
-           conversion(kind, amount, Map.get(request, :floor), pool, config, contracts),
-         do: {:ok, build(kind, pool, config, contracts, wallet, amount)}
+         {:ok, amt} <- amount(kind, typed, wallet),
+         {:ok, amt} <- conversion(kind, amt, req[:floor], pool, config, cs),
+         do: {:ok, build(kind, pool, config, cs, wallet, amt)}
   end
 
-  def review(_request, _signer), do: unavailable(:unknown_action)
+  def review(_, _), do: unavailable(:unknown_action)
 
-  def portion(%{atomic: atomic, decimals: decimals}, percent) when percent in 1..100,
-    do: Rpc.format_units(div(atomic * percent, 100), decimals)
+  def portion(%{atomic: a, decimals: d}, pct) when pct in 1..100,
+    do: Rpc.format_units(div(a * pct, 100), d)
+
+  defp validate_review(kind, pool, v, signer) do
+    cond do
+      kind not in v.kinds ->
+        unavailable(:unknown_action)
+
+      kind == :convert and not Address.equal?(pool.fees.regent.converter, signer) ->
+        unavailable(:not_converter)
+
+      kind == :release and is_nil(pool.vesting) ->
+        unavailable(:unknown_action)
+
+      true ->
+        :ok
+    end
+  end
 
   defp venue(%{chain: :base, kind: :agent}),
     do: %{lab: Lab, abi: LabAbi, kinds: [:stake, :unstake, :claim, :settle]}
@@ -95,56 +95,37 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
       kinds: @kinds
     }
 
-  defp holding(pool, holder, config) do
-    splitter = pool.fees.splitter.address
+  defp holding(pool, holder, c) do
+    sp = pool.fees.splitter.address
     dollar = pool.fees.splitter.dollar
     v = venue(pool)
-    rpc = v.lab.rpc_opts(config)
-    abi = v.lab.abi!(config, :splitter)
+    {rpc, abi, blk} = {v.lab.rpc_opts(c), v.lab.abi!(c, :splitter), pool.block}
+    erc = &chain(Rpc.call_uint(pool.token.address, Abi.encode_erc20(&1, &2), blk, rpc))
+    sp_u = &chain(LabRpc.abi_uint(sp, abi, &1, &2, blk, rpc))
 
-    claim =
-      &splitter_uint(splitter, abi, "claimable(address,address)", [&1, holder], pool.block, rpc)
-
-    with {:ok, balance} <-
-           chain(
-             Rpc.call_uint(
-               pool.token.address,
-               Abi.encode_erc20("balance_of", [holder]),
-               pool.block,
-               rpc
-             )
-           ),
-         {:ok, allowance} <-
-           chain(
-             Rpc.call_uint(
-               pool.token.address,
-               Abi.encode_erc20("allowance", [holder, splitter]),
-               pool.block,
-               rpc
-             )
-           ),
-         {:ok, staked} <-
-           splitter_uint(splitter, abi, "stakedOf(address)", [holder], pool.block, rpc),
-         {:ok, dollar_owed} <- claim.(dollar.address),
-         {:ok, token} <- claim.(pool.token.address),
-         {:ok, stock} <- claim.(pool.currency.address) do
+    with {:ok, bal} <- erc.("balance_of", [holder]),
+         {:ok, allow} <- erc.("allowance", [holder, sp]),
+         {:ok, staked} <- sp_u.("stakedOf(address)", [holder]),
+         {:ok, d_owed} <- sp_u.("claimable(address,address)", [dollar.address, holder]),
+         {:ok, tok} <- sp_u.("claimable(address,address)", [pool.token.address, holder]),
+         {:ok, stk} <- sp_u.("claimable(address,address)", [pool.currency.address, holder]) do
       {:ok,
        %{
-         balance: amount_map(balance, @token_decimals),
-         staked: amount_map(staked, @token_decimals),
-         allowance: allowance,
+         balance: amt_map(bal, @token_decimals),
+         staked: amt_map(staked, @token_decimals),
+         allowance: allow,
          claimable: %{
-           dollar: amount_map(dollar_owed, dollar.decimals),
-           token: amount_map(token, @token_decimals),
-           stock: amount_map(stock, pool.currency.decimals)
+           dollar: amt_map(d_owed, dollar.decimals),
+           token: amt_map(tok, @token_decimals),
+           stock: amt_map(stk, pool.currency.decimals)
          }
        }}
     end
   end
 
-  defp claimed_so_far(pool, holder, config) do
+  defp claimed_so_far(pool, holder, c) do
     dollar = pool.fees.splitter.dollar
-    rpc = venue(pool).lab.rpc_opts(config)
+    rpc = venue(pool).lab.rpc_opts(c)
 
     with {:ok, claimed} <-
            chain(
@@ -156,435 +137,389 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
                rpc
              )
            ) do
-      c = &Map.get(claimed, String.downcase(&1), 0)
+      got = &Map.get(claimed, String.downcase(&1), 0)
 
       {:ok,
        %{
-         dollar: amount_map(c.(dollar.address), dollar.decimals),
-         token: amount_map(c.(pool.token.address), @token_decimals),
-         stock: amount_map(c.(pool.currency.address), pool.currency.decimals)
+         dollar: amt_map(got.(dollar.address), dollar.decimals),
+         token: amt_map(got.(pool.token.address), @token_decimals),
+         stock: amt_map(got.(pool.currency.address), pool.currency.decimals)
        }}
     end
   end
 
-  defp splitter_uint(splitter, abi, sig, args, block, rpc),
-    do: chain(Rpc.call_uint(splitter, LabAbi.encode(abi, sig, args), block, rpc))
-
-  defp amount_map(atomic, decimals),
-    do: %{atomic: atomic, decimals: decimals, shown: Rpc.format_units(atomic, decimals)}
-
+  defp amt_map(a, d), do: %{atomic: a, decimals: d, shown: Rpc.format_units(a, d)}
   defp amount(:stake, _, %{balance: %{atomic: 0}}), do: unavailable(:nothing_to_stake)
-  defp amount(:stake, _, wallet), do: {:ok, wallet.balance.atomic}
+  defp amount(:stake, _, w), do: {:ok, w.balance.atomic}
 
-  defp amount(:unstake, amount, wallet),
-    do:
-      if(amount <= wallet.staked.atomic,
-        do: {:ok, amount},
-        else: unavailable(:amount_above_stake)
-      )
+  defp amount(:unstake, a, w),
+    do: if(a <= w.staked.atomic, do: {:ok, a}, else: unavailable(:amount_above_stake))
 
-  defp amount(:convert, value, _), do: {:ok, value}
+  defp amount(:convert, v, _), do: {:ok, v}
   defp amount(_, _, _), do: {:ok, nil}
-  defp parsed(value, decimals \\ @token_decimals)
 
-  defp parsed(value, decimals) when is_binary(value) do
-    case Amounts.parse_units(value, decimals) do
-      {:ok, amount} when amount in 1..@uint128_max -> {:ok, amount}
+  defp parsed(v, d \\ @token_decimals)
+
+  defp parsed(v, d) when is_binary(v) do
+    case Amounts.parse_units(v, d) do
+      {:ok, a} when a in 1..@uint128_max -> {:ok, a}
       {:ok, 0} -> unavailable(:amount_required)
       {:ok, _} -> unavailable(:amount_too_large)
-      {:error, reason} -> unavailable(reason)
+      {:error, r} -> unavailable(r)
     end
   end
 
   defp parsed(_, _), do: unavailable(:amount_required)
-  defp settle_lane?(%{kind: :stocks} = pool), do: pool.fees.stakers.accrued_atomic > 0
+  defp settle_lane?(%{kind: :stocks} = p), do: p.fees.stakers.accrued_atomic > 0
   defp settle_lane?(_), do: false
 
-  defp conversion(:convert, value, floor, pool, config, contracts) when is_boolean(floor) do
-    v = venue(pool)
-    rpc = v.lab.rpc_opts(config)
+  defp conversion(:convert, val, floor, pool, c, cs) when is_boolean(floor) do
+    {v, rpc} = {venue(pool), venue(pool).lab.rpc_opts(c)}
 
-    with {:ok, stock} <- parsed(value, pool.currency.decimals),
-         true <- stock <= pool.fees.regent.accrued_atomic || unavailable(:amount_above_share),
-         {:ok, route} <- route(contracts, pool, rpc),
-         do: conversion_floor(floor, stock, v, config, route, pool, rpc)
+    with {:ok, stk} <- parsed(val, pool.currency.decimals),
+         true <- stk <= pool.fees.regent.accrued_atomic || unavailable(:amount_above_share),
+         {:ok, rt} <- route(cs, pool, rpc),
+         do: conversion_floor(floor, stk, v, c, rt, pool, rpc)
   end
 
   defp conversion(:convert, _, _, _, _, _), do: unavailable(:unknown_action)
-  defp conversion(_, amount, _, _, _, _), do: {:ok, amount}
+  defp conversion(_, amt, _, _, _, _), do: {:ok, amt}
+  defp conversion_floor(false, stk, _, _, _, _, _), do: {:ok, %{stock: stk, worth: nil, least: 0}}
 
-  defp conversion_floor(false, stock, _, _, _, _, _),
-    do: {:ok, %{stock: stock, worth: nil, least: 0}}
+  defp conversion_floor(true, stk, v, c, rt, pool, rpc) do
+    args = [pool.currency.address, pool.fees.splitter.dollar.address, stk]
 
-  defp conversion_floor(true, stock, v, config, route, pool, rpc) do
-    with {:ok, worth} <- quote_route(v, config, route, pool, stock, rpc),
-         do: {:ok, %{stock: stock, worth: worth, least: div(worth * @floor_bps, @bps)}}
+    case LabRpc.abi_uint(
+           rt,
+           v.lab.abi!(c, v.route),
+           "quoteExactIn(address,address,uint256)",
+           args,
+           pool.block,
+           rpc
+         ) do
+      {:ok, worth} -> {:ok, %{stock: stk, worth: worth, least: div(worth * @floor_bps, @bps)}}
+      {:error, r} when r in @transient -> unavailable(:chain_unavailable)
+    end
   end
 
-  defp route(contracts, pool, rpc) do
-    data =
-      LabAbi.encode(contracts.abis["launchpad"], "stockAdmission(address)", [
-        pool.currency.address
-      ])
-
-    with {:ok, [_, _, route]} <-
-           chain(Rpc.call_words(contracts.launchpad, data, pool.block, 3, rpc)) do
-      case Abi.word_address(route) do
+  defp route(cs, pool, rpc) do
+    with {:ok, [_, _, rt]} <-
+           chain(
+             LabRpc.abi_words(
+               cs.launchpad,
+               cs.abis["launchpad"],
+               "stockAdmission(address)",
+               [pool.currency.address],
+               3,
+               pool.block,
+               rpc
+             )
+           ) do
+      case Abi.word_address(rt) do
         {:ok, addr} -> {:ok, addr}
         :error -> unavailable(:no_route)
       end
     end
   end
 
-  defp quote_route(v, config, route, pool, stock, rpc) do
-    data =
-      LabAbi.encode(
-        v.lab.abi!(config, v.route),
-        "quoteExactIn(address,address,uint256)",
-        [pool.currency.address, pool.fees.splitter.dollar.address, stock]
-      )
+  defp pool(%{chain: :base, auction: a}), do: a |> Pool.read(history?: false) |> pooled()
 
-    case Rpc.call_uint(route, data, pool.block, rpc) do
-      {:ok, worth} -> {:ok, worth}
-      {:error, reason} when reason in @transient -> unavailable(:chain_unavailable)
-    end
-  end
+  defp pool(%{chain: :robinhood, auction: a}),
+    do: a |> RobinhoodPool.read(history?: false) |> pooled()
 
-  defp pool(%{chain: :base, auction: auction}),
-    do: auction |> Pool.read(history?: false) |> pooled()
-
-  defp pool(%{chain: :robinhood, auction: auction}),
-    do: auction |> RobinhoodPool.read(history?: false) |> pooled()
-
-  defp pooled({:ok, pool}), do: {:ok, pool}
-  defp pooled({:error, reason}) when reason in @unreadable, do: unavailable(:chain_unavailable)
+  defp pooled({:ok, p}), do: {:ok, p}
+  defp pooled({:error, r}) when r in @unreadable, do: unavailable(:chain_unavailable)
   defp pooled({:error, _}), do: unavailable(:stake_unavailable)
 
   defp lab(v) do
     case v.lab.current() do
-      {:ok, config} -> {:ok, config}
+      {:ok, c} -> {:ok, c}
       {:error, _} -> unavailable(:stake_unavailable)
     end
   end
 
-  defp contracts(%{kind: :agent} = pool, v, config),
+  defp contracts(%{kind: :agent} = p, v, c),
     do:
       {:ok,
        %{
-         hook: pool.hook,
-         locker: pool.locker,
-         abis: %{"hook" => v.lab.abi!(config, :hook), "locker" => v.lab.abi!(config, :lp_locker)}
+         hook: p.hook,
+         locker: p.locker,
+         abis: %{"hook" => v.lab.abi!(c, :hook), "locker" => v.lab.abi!(c, :lp_locker)}
        }}
 
-  defp contracts(%{kind: :stocks, version: version}, v, config) do
-    case v.lab.contracts(config, version) do
-      {:ok, contracts} -> {:ok, contracts}
+  defp contracts(%{kind: :stocks, version: ver}, v, c) do
+    case v.lab.contracts(c, ver) do
+      {:ok, cs} -> {:ok, cs}
       {:error, _} -> unavailable(:stake_unavailable)
     end
   end
 
-  defp build(kind, pool, config, contracts, wallet, amount) do
-    v = venue(pool)
+  defp build(kind, p, c, cs, wallet, amt) do
+    v = venue(p)
+    d = p.fees.splitter.dollar
 
     %{
       kind: kind,
-      chain: Client.chain(config),
-      block: pool.block.number,
+      chain: Client.chain(c),
+      block: p.block.number,
       position: wallet,
-      steps: reviewed_steps(kind, pool, {v, config, contracts}, wallet, amount),
-      facts: facts(kind, pool, wallet, amount),
+      steps: reviewed_steps(kind, p, {v, c, cs}, wallet, amt),
+      facts: facts(kind, p, wallet, amt),
       context: %{
         venue: v,
-        splitter: pool.fees.splitter.address,
-        hook: contracts.hook,
-        locker: contracts.locker,
-        token: pool.token.address,
-        token_symbol: pool.token.symbol,
-        currency: pool.currency.address,
-        currency_symbol: pool.currency.symbol,
-        currency_decimals: pool.currency.decimals,
-        dollar: pool.fees.splitter.dollar.address,
-        dollar_symbol: pool.fees.splitter.dollar.symbol,
-        dollar_decimals: pool.fees.splitter.dollar.decimals,
-        launchpad: contracts[:launchpad],
-        amount_atomic: if(is_map(amount), do: amount.stock, else: amount)
+        splitter: p.fees.splitter.address,
+        hook: cs.hook,
+        locker: cs.locker,
+        token: p.token.address,
+        token_symbol: p.token.symbol,
+        currency: p.currency.address,
+        currency_symbol: p.currency.symbol,
+        currency_decimals: p.currency.decimals,
+        dollar: d.address,
+        dollar_symbol: d.symbol,
+        dollar_decimals: d.decimals,
+        launchpad: cs[:launchpad],
+        amount_atomic: if(is_map(amt), do: amt.stock, else: amt)
       }
     }
   end
 
-  defp facts(:stake, pool, wallet, amount),
-    do: [
-      ["You stake", "#{units(amount, @token_decimals)} #{pool.token.symbol}"],
-      [
-        "Your stake after",
-        "#{units(wallet.staked.atomic + amount, @token_decimals)} #{pool.token.symbol}"
-      ]
-    ]
+  defp facts(k, p, w, a) when k in [:stake, :unstake] do
+    after_amt = if k == :stake, do: w.staked.atomic + a, else: w.staked.atomic - a
 
-  defp facts(:unstake, pool, wallet, amount),
-    do: [
-      ["You unstake", "#{units(amount, @token_decimals)} #{pool.token.symbol}"],
-      [
-        "Your stake after",
-        "#{units(wallet.staked.atomic - amount, @token_decimals)} #{pool.token.symbol}"
-      ]
+    [
+      ["You #{k}", "#{units(a, @token_decimals)} #{p.token.symbol}"],
+      ["Your stake after", "#{units(after_amt, @token_decimals)} #{p.token.symbol}"]
     ]
+  end
 
-  defp facts(:claim, pool, wallet, amount),
+  defp facts(:claim, p, w, a),
     do:
       [
-        [pool.fees.splitter.dollar.symbol, wallet.claimable.dollar.shown],
-        [pool.token.symbol, wallet.claimable.token.shown],
-        [pool.currency.symbol, wallet.claimable.stock.shown]
-      ] ++ facts(:settle, pool, wallet, amount)
+        [p.fees.splitter.dollar.symbol, w.claimable.dollar.shown],
+        [p.token.symbol, w.claimable.token.shown],
+        [p.currency.symbol, w.claimable.stock.shown]
+      ] ++ facts(:settle, p, w, a)
 
-  defp facts(:settle, pool, _, _) do
+  defp facts(:settle, p, _, _) do
     lane =
-      if settle_lane?(pool),
-        do: [["Waiting in the pool", "#{pool.fees.stakers.accrued} #{pool.currency.symbol}"]],
+      if settle_lane?(p),
+        do: [["Waiting in the pool", "#{p.fees.stakers.accrued} #{p.currency.symbol}"]],
         else: []
 
     lane ++
-      Enum.map(pool.positions, fn pos ->
+      Enum.map(p.positions, fn pos ->
         copy =
           case pos.uncollected do
             nil ->
               "Not readable right now"
 
             %{token_amount: t, currency_amount: c} ->
-              "#{t} #{pool.token.symbol} · #{c} #{pool.currency.symbol}"
+              "#{t} #{p.token.symbol} · #{c} #{p.currency.symbol}"
           end
 
         [pos.label <> " position", copy]
       end)
   end
 
-  defp facts(:release, pool, _, _),
+  defp facts(:release, p, _, _),
     do: [
-      ["Paid to the creator", pool.vesting.creator],
-      ["Ready to release", "#{pool.vesting.releasable} #{pool.token.symbol}"],
-      ["Released so far", "#{pool.vesting.released} #{pool.token.symbol}"]
+      ["Paid to the creator", p.vesting.creator],
+      ["Ready to release", "#{p.vesting.releasable} #{p.token.symbol}"],
+      ["Released so far", "#{p.vesting.released} #{p.token.symbol}"]
     ]
 
-  defp facts(:convert, pool, _, %{stock: stock, worth: nil}),
-    do: [
-      ["Waiting in REGENT's share", "#{pool.fees.regent.accrued} #{pool.currency.symbol}"],
-      ["You convert", "#{units(stock, pool.currency.decimals)} #{pool.currency.symbol}"],
-      ["Least accepted", "No minimum"]
-    ]
+  defp facts(:convert, p, _, %{stock: stk, worth: worth, least: least}) do
+    d = p.fees.splitter.dollar
 
-  defp facts(:convert, pool, _, %{stock: stock, worth: worth, least: least}) do
-    dollar = pool.fees.splitter.dollar
+    tail =
+      if worth,
+        do: [
+          ["Worth at the Chainlink price", "#{units(worth, d.decimals)} #{d.symbol}"],
+          ["Least accepted", "#{units(least, d.decimals)} #{d.symbol}"]
+        ],
+        else: [["Least accepted", "No minimum"]]
 
     [
-      ["Waiting in REGENT's share", "#{pool.fees.regent.accrued} #{pool.currency.symbol}"],
-      ["You convert", "#{units(stock, pool.currency.decimals)} #{pool.currency.symbol}"],
-      ["Worth at the Chainlink price", "#{units(worth, dollar.decimals)} #{dollar.symbol}"],
-      ["Least accepted", "#{units(least, dollar.decimals)} #{dollar.symbol}"]
-    ]
+      ["Waiting in REGENT's share", "#{p.fees.regent.accrued} #{p.currency.symbol}"],
+      ["You convert", "#{units(stk, p.currency.decimals)} #{p.currency.symbol}"]
+    ] ++ tail
   end
 
-  defp reviewed_steps(:stake, pool, {v, config, _}, wallet, amount) do
-    splitter = pool.fees.splitter.address
+  defp reviewed_steps(:stake, p, {v, c, _}, w, a) do
+    sp = p.fees.splitter.address
 
-    approval =
-      if wallet.allowance >= amount,
-        do: [],
-        else: [
-          Review.step(
-            "token_approval",
-            pool.token.address,
-            Abi.encode_erc20("approve", [splitter, amount])
-          )
-        ]
-
-    approval ++
-      [Review.step("stake", splitter, splitter_data(v, config, "stake(uint256)", [amount]))]
+    LabRpc.erc20_approve("token_approval", p.token.address, sp, a, w.allowance) ++
+      [LabRpc.abi_step("stake", sp, v.lab.abi!(c, :splitter), "stake(uint256)", [a])]
   end
 
-  defp reviewed_steps(:unstake, pool, {v, config, _}, _, amount),
+  defp reviewed_steps(:unstake, p, {v, c, _}, _, a),
     do: [
-      Review.step(
+      LabRpc.abi_step(
         "unstake",
-        pool.fees.splitter.address,
-        splitter_data(v, config, "unstake(uint256)", [amount])
+        p.fees.splitter.address,
+        v.lab.abi!(c, :splitter),
+        "unstake(uint256)",
+        [a]
       )
     ]
 
-  defp reviewed_steps(:claim, pool, {v, config, contracts}, wallet, amount),
+  defp reviewed_steps(:claim, p, {v, c, cs}, w, a),
     do:
-      reviewed_steps(:settle, pool, {v, config, contracts}, wallet, amount) ++
+      reviewed_steps(:settle, p, {v, c, cs}, w, a) ++
         [
-          Review.step(
+          LabRpc.abi_step(
             "claim",
-            pool.fees.splitter.address,
-            splitter_data(v, config, "claimAll()", [])
+            p.fees.splitter.address,
+            v.lab.abi!(c, :splitter),
+            "claimAll()",
+            []
           )
         ]
 
-  defp reviewed_steps(:settle, pool, {_, _, contracts}, _, _) do
+  defp reviewed_steps(:settle, p, {_, _, cs}, _, _) do
     lane =
-      if settle_lane?(pool),
+      if settle_lane?(p),
         do: [
-          Review.step(
-            "settle",
-            contracts.hook,
-            LabAbi.encode(contracts.abis["hook"], "settleStakerLane(bytes32)", [pool.pool_id])
-          )
+          LabRpc.abi_step("settle", cs.hook, cs.abis["hook"], "settleStakerLane(bytes32)", [
+            p.pool_id
+          ])
         ],
         else: []
 
     lane ++
-      Enum.map(pool.positions, fn pos ->
-        Review.step(
-          "collect_" <> Atom.to_string(pos.key),
-          contracts.locker,
-          LabAbi.encode(contracts.abis["locker"], "collect(uint256)", [pos.token_id])
-        )
-      end)
-  end
-
-  defp reviewed_steps(:release, pool, {_, _, contracts}, _, _),
-    do: [
-      Review.step(
-        "release",
-        contracts.launchpad,
-        LabAbi.encode(contracts.abis["launchpad"], "releaseCreatorVesting(uint256)", [
-          pool.launch_id
+      Enum.map(p.positions, fn pos ->
+        LabRpc.abi_step("collect_#{pos.key}", cs.locker, cs.abis["locker"], "collect(uint256)", [
+          pos.token_id
         ])
-      )
-    ]
-
-  defp reviewed_steps(:convert, pool, {v, _, contracts}, _, %{stock: stock, least: least}),
-    do: [
-      Review.step(
-        "convert",
-        contracts.hook,
-        LabAbi.encode(contracts.abis["hook"], v.convert, [pool.pool_id, stock, least])
-      )
-    ]
-
-  defp splitter_data(v, config, sig, args),
-    do: LabAbi.encode(v.lab.abi!(config, :splitter), sig, args)
-
-  def result(_context, "token_approval", _logs), do: nil
-  def result(context, name, logs), do: moved(String.to_existing_atom(name), context, logs)
-
-  def results(context, names, logs) do
-    deposits = emitted(logs, context.locker, context.venue.abi.fees_deposited_signature())
-    collects = Enum.filter(names, &String.starts_with?(&1, "collect_"))
-    deposits = if length(deposits) == length(collects), do: deposits, else: []
-
-    {results, _} =
-      Enum.map_reduce(names, deposits, fn
-        "collect_" <> _, [deposit | left] -> {collected(context, deposit), left}
-        "collect_" <> _, [] -> {nil, []}
-        name, left -> {result(context, name, logs), left}
       end)
-
-    results
   end
 
-  defp moved(step, context, _logs) when step in [:stake, :unstake],
+  defp reviewed_steps(:release, p, {_, _, cs}, _, _),
+    do: [
+      LabRpc.abi_step(
+        "release",
+        cs.launchpad,
+        cs.abis["launchpad"],
+        "releaseCreatorVesting(uint256)",
+        [p.launch_id]
+      )
+    ]
+
+  defp reviewed_steps(:convert, p, {v, _, cs}, _, %{stock: s, least: l}),
+    do: [LabRpc.abi_step("convert", cs.hook, cs.abis["hook"], v.convert, [p.pool_id, s, l])]
+
+  def result(_ctx, "token_approval", _logs), do: nil
+  def result(ctx, name, logs), do: moved(String.to_existing_atom(name), ctx, logs)
+
+  def results(ctx, names, logs) do
+    deps = emitted(logs, ctx.locker, ctx.venue.abi.fees_deposited_signature())
+
+    deps =
+      if length(deps) == Enum.count(names, &String.starts_with?(&1, "collect_")),
+        do: deps,
+        else: []
+
+    {res, _} =
+      Enum.map_reduce(names, deps, fn
+        "collect_" <> _, [d | rest] -> {collected(ctx, d), rest}
+        "collect_" <> _, [] -> {nil, []}
+        name, rest -> {result(ctx, name, logs), rest}
+      end)
+
+    res
+  end
+
+  defp moved(step, ctx, _logs) when step in [:stake, :unstake],
     do: %{
-      "kind" => Atom.to_string(step),
-      "amount_units" => units(context.amount_atomic, @token_decimals),
-      "token_symbol" => context.token_symbol
+      "kind" => "#{step}",
+      "amount_units" => units(ctx.amount_atomic, @token_decimals),
+      "token_symbol" => ctx.token_symbol
     }
 
-  defp moved(:claim, context, logs) do
-    per_token =
+  defp moved(:claim, ctx, logs) do
+    per =
       logs
-      |> emitted(context.splitter, context.venue.abi.claimed_signature())
-      |> Enum.reduce(%{}, fn {[_account, token], [amount]}, sums ->
-        Map.update(sums, token, amount, &(&1 + amount))
-      end)
+      |> emitted(ctx.splitter, ctx.venue.abi.claimed_signature())
+      |> Enum.reduce(%{}, fn {[_, tok], [amt]}, acc -> Map.update(acc, tok, amt, &(&1 + amt)) end)
 
-    c = &Map.get(per_token, String.downcase(&1), 0)
+    c = &Map.get(per, String.downcase(&1), 0)
 
     %{
       "kind" => "claim",
-      "paid" => per_token != %{},
-      "dollar_units" => units(c.(context.dollar), context.dollar_decimals),
-      "token_units" => units(c.(context.token), @token_decimals),
-      "stock_units" => units(c.(context.currency), context.currency_decimals),
-      "dollar_symbol" => context.dollar_symbol,
-      "token_symbol" => context.token_symbol,
-      "currency_symbol" => context.currency_symbol
+      "paid" => per != %{},
+      "dollar_units" => units(c.(ctx.dollar), ctx.dollar_decimals),
+      "token_units" => units(c.(ctx.token), @token_decimals),
+      "stock_units" => units(c.(ctx.currency), ctx.currency_decimals),
+      "dollar_symbol" => ctx.dollar_symbol,
+      "token_symbol" => ctx.token_symbol,
+      "currency_symbol" => ctx.currency_symbol
     }
   end
 
-  defp moved(:settle, context, logs) do
-    [{_, [amount]}] =
-      emitted(logs, context.hook, context.venue.abi.staker_lane_settled_signature())
+  defp moved(:settle, ctx, logs) do
+    [{_, [amt]}] = emitted(logs, ctx.hook, ctx.venue.abi.staker_lane_settled_signature())
 
     %{
       "kind" => "settle",
-      "settled_units" => units(amount, context.currency_decimals),
-      "currency_symbol" => context.currency_symbol
+      "settled_units" => units(amt, ctx.currency_decimals),
+      "currency_symbol" => ctx.currency_symbol
     }
   end
 
-  defp moved(:release, context, logs) do
-    amount =
+  defp moved(:release, ctx, logs) do
+    amt =
       logs
-      |> emitted(context.launchpad, context.venue.abi.creator_vesting_released_signature())
-      |> Enum.reduce(0, fn {_, [amt]}, sum -> sum + amt end)
+      |> emitted(ctx.launchpad, ctx.venue.abi.creator_vesting_released_signature())
+      |> Enum.reduce(0, fn {_, [a]}, s -> s + a end)
 
     %{
       "kind" => "release",
-      "token_units" => units(amount, @token_decimals),
-      "token_symbol" => context.token_symbol
+      "token_units" => units(amt, @token_decimals),
+      "token_symbol" => ctx.token_symbol
     }
   end
 
-  defp moved(step, context, logs)
+  defp moved(step, ctx, logs)
        when step in [:collect_full_range, :collect_stock_only, :collect_new_only] do
-    [deposit] = emitted(logs, context.locker, context.venue.abi.fees_deposited_signature())
-    collected(context, deposit)
+    [d] = emitted(logs, ctx.locker, ctx.venue.abi.fees_deposited_signature())
+    collected(ctx, d)
   end
 
-  defp moved(:convert, context, logs) do
-    [{_, [converted, deposited]}] = emitted(logs, context.hook, context.venue.converted)
+  defp moved(:convert, ctx, logs) do
+    [{_, [conv, dep]}] = emitted(logs, ctx.hook, ctx.venue.converted)
 
     %{
       "kind" => "convert",
-      "converted_units" => units(converted, context.currency_decimals),
-      "currency_symbol" => context.currency_symbol,
-      "dollar_units" => units(deposited, context.dollar_decimals),
-      "dollar_symbol" => context.dollar_symbol
+      "converted_units" => units(conv, ctx.currency_decimals),
+      "currency_symbol" => ctx.currency_symbol,
+      "dollar_units" => units(dep, ctx.dollar_decimals),
+      "dollar_symbol" => ctx.dollar_symbol
     }
   end
 
-  defp collected(context, {_, [currency0, _, amount0, amount1]}) do
-    {:ok, currency0} = Abi.word_address(currency0)
-
-    {token, currency} =
-      if Address.equal?(currency0, context.token),
-        do: {amount0, amount1},
-        else: {amount1, amount0}
+  defp collected(ctx, {_, [c0, _, a0, a1]}) do
+    {:ok, c0} = Abi.word_address(c0)
+    {tok, cur} = if Address.equal?(c0, ctx.token), do: {a0, a1}, else: {a1, a0}
 
     %{
       "kind" => "collect",
-      "token_units" => units(token, @token_decimals),
-      "currency_units" => units(currency, context.currency_decimals),
-      "token_symbol" => context.token_symbol,
-      "currency_symbol" => context.currency_symbol
+      "token_units" => units(tok, @token_decimals),
+      "currency_units" => units(cur, ctx.currency_decimals),
+      "token_symbol" => ctx.token_symbol,
+      "currency_symbol" => ctx.currency_symbol
     }
   end
 
-  defp emitted(logs, emitter, signature) do
-    topic = LabAbi.topic(signature)
+  defp emitted(logs, emitter, sig) do
+    topic = LabAbi.topic(sig)
 
-    logs
-    |> Enum.filter(fn log ->
-      Address.equal?(log["address"], emitter) and String.downcase(hd(log["topics"])) == topic
-    end)
-    |> Enum.map(fn log ->
+    for log <- logs,
+        Address.equal?(log["address"], emitter) and String.downcase(hd(log["topics"])) == topic do
       indexed = log["topics"] |> tl() |> Enum.map(&topic_value/1)
       %{"data" => "0x" <> hex} = log
       {indexed, for(<<w::binary-size(64) <- hex>>, do: String.to_integer(w, 16))}
-    end)
+    end
   end
 
   defp topic_value("0x" <> hex) do
@@ -594,5 +529,5 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
     end
   end
 
-  defp units(amount, decimals), do: Rpc.format_units(amount, decimals)
+  defp units(a, d), do: Rpc.format_units(a, d)
 end

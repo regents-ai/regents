@@ -34,21 +34,21 @@ defmodule Regents.Autolaunch.RegentFacts do
   @memestock_base_tag :binary.decode_unsigned(String.pad_trailing("autolaunch-stocks", 32, <<0>>))
   @robinhood_tag :binary.decode_unsigned(String.pad_trailing("autolaunch-robinhood", 32, <<0>>))
 
-  def start_link(options \\ []) do
-    name = Keyword.get(options, :name, __MODULE__)
-    GenServer.start_link(__MODULE__, Keyword.put(options, :name, name), name: name)
+  def start_link(opts \\ []) do
+    name = Keyword.get(opts, :name, __MODULE__)
+    GenServer.start_link(__MODULE__, Keyword.put(opts, :name, name), name: name)
   end
 
   def pool, do: @pool
 
   def read(server \\ __MODULE__) do
     case lookup_reading(server) do
-      {:fresh, reading} ->
-        {:ok, reading}
+      {:fresh, r} ->
+        {:ok, r}
 
-      {:stale, reading} ->
+      {:stale, r} ->
         GenServer.cast(server, :ensure_refresh)
-        {:ok, reading}
+        {:ok, r}
 
       :miss ->
         GenServer.call(server, :await_read, @reading_timeout)
@@ -60,17 +60,17 @@ defmodule Regents.Autolaunch.RegentFacts do
   def refresh(_), do: :ok
 
   @impl GenServer
-  def init(options) do
-    name = Keyword.get(options, :name, __MODULE__)
-    table = Keyword.get(options, :table, name)
+  def init(opts) do
+    name = Keyword.get(opts, :name, __MODULE__)
+    table = Keyword.get(opts, :table, name)
     :ets.new(table, [:named_table, :set, :protected, read_concurrency: true])
 
     {:ok,
      %{
        table: table,
-       ttl_ms: Keyword.get(options, :ttl_ms, @ttl_ms),
-       reader: Keyword.get(options, :reader, &read_base/1),
-       task_supervisor: Keyword.get(options, :task_supervisor, @tasks),
+       ttl_ms: Keyword.get(opts, :ttl_ms, @ttl_ms),
+       reader: Keyword.get(opts, :reader, &read_base/1),
+       task_supervisor: Keyword.get(opts, :task_supervisor, @tasks),
        reading: nil,
        read_at: nil,
        expires_at: nil,
@@ -80,94 +80,81 @@ defmodule Regents.Autolaunch.RegentFacts do
   end
 
   @impl GenServer
-  def handle_cast(:refresh, %{reading: reading, read_at: read_at, expires_at: expires_at} = state)
-      when is_map(reading) do
-    shortened = min(expires_at, read_at + Regents.Chain.Refresh.gap_s() * 1_000)
-    :ets.insert(state.table, {:reading, reading, shortened})
-    {:noreply, %{state | expires_at: shortened}}
+  def handle_cast(:refresh, %{reading: r, read_at: at, expires_at: exp} = st) when is_map(r) do
+    short = min(exp, at + Regents.Chain.Refresh.gap_s() * 1_000)
+    :ets.insert(st.table, {:reading, r, short})
+    {:noreply, %{st | expires_at: short}}
   end
 
-  def handle_cast(:refresh, state), do: {:noreply, state}
-  def handle_cast(:ensure_refresh, state), do: {:noreply, maybe_start_refresh(state)}
+  def handle_cast(:refresh, st), do: {:noreply, st}
+  def handle_cast(:ensure_refresh, st), do: {:noreply, maybe_start_refresh(st)}
 
   @impl GenServer
-  def handle_call(:await_read, _from, %{reading: reading} = state) when is_map(reading),
-    do: {:reply, {:ok, reading}, maybe_start_refresh(state)}
+  def handle_call(:await_read, _, %{reading: r} = st) when is_map(r),
+    do: {:reply, {:ok, r}, maybe_start_refresh(st)}
 
-  def handle_call(:await_read, from, state) do
-    state = start_refresh(state)
-    {:noreply, %{state | waiters: [from | state.waiters]}}
+  def handle_call(:await_read, from, st) do
+    st = start_refresh(st)
+    {:noreply, %{st | waiters: [from | st.waiters]}}
   end
 
   @impl GenServer
-  def handle_info({ref, result}, %{task_ref: ref} = state) do
+  def handle_info({ref, res}, %{task_ref: ref} = st) do
     Process.demonitor(ref, [:flush])
-    {:noreply, finish_refresh(state, result)}
+    {:noreply, finish_refresh(st, res)}
   end
 
-  def handle_info({:DOWN, ref, :process, _pid, reason}, %{task_ref: ref} = state) do
-    if reason != :normal, do: Logger.warning("REGENT facts refresh crashed: #{inspect(reason)}")
-    {:noreply, finish_refresh(state, {:error, :chain_unavailable})}
+  def handle_info({:DOWN, ref, :process, _, r}, %{task_ref: ref} = st) do
+    if r != :normal, do: Logger.warning("REGENT facts refresh crashed: #{inspect(r)}")
+    {:noreply, finish_refresh(st, {:error, :chain_unavailable})}
   end
 
-  def handle_info(_, state), do: {:noreply, state}
+  def handle_info(_, st), do: {:noreply, st}
 
   defp lookup_reading(table) when is_atom(table) do
     case :ets.lookup(table, :reading) do
-      [{:reading, reading, expires_at}] ->
-        if expires_at > now(), do: {:fresh, reading}, else: {:stale, reading}
-
-      [] ->
-        :miss
+      [{:reading, r, exp}] -> if exp > now(), do: {:fresh, r}, else: {:stale, r}
+      [] -> :miss
     end
   rescue
     ArgumentError -> :miss
   end
 
-  defp maybe_start_refresh(%{task_ref: ref} = state) when not is_nil(ref), do: state
+  defp maybe_start_refresh(%{task_ref: ref} = st) when not is_nil(ref), do: st
 
-  defp maybe_start_refresh(%{expires_at: expires_at} = state) when is_integer(expires_at),
-    do: if(expires_at <= now(), do: start_refresh(state), else: state)
+  defp maybe_start_refresh(%{expires_at: exp} = st) when is_integer(exp),
+    do: if(exp <= now(), do: start_refresh(st), else: st)
 
-  defp maybe_start_refresh(state), do: start_refresh(state)
-  defp start_refresh(%{task_ref: ref} = state) when not is_nil(ref), do: state
+  defp maybe_start_refresh(st), do: start_refresh(st)
+  defp start_refresh(%{task_ref: ref} = st) when not is_nil(ref), do: st
 
-  defp start_refresh(state) do
+  defp start_refresh(st) do
     kept =
-      case state.reading,
+      case st.reading,
         do: (
           %{deposits_7d: %{} = d} -> d
           _ -> nil
         )
 
-    reader = state.reader
-    %{state | task_ref: run_async(state.task_supervisor, fn -> reader.(kept) end)}
+    reader = st.reader
+    %{st | task_ref: run_async(st.task_supervisor, fn -> reader.(kept) end)}
   end
 
-  defp finish_refresh(state, {:ok, reading}) do
-    read_at = now()
-    expires_at = read_at + state.ttl_ms
-    :ets.insert(state.table, {:reading, reading, expires_at})
-    Enum.each(state.waiters, &GenServer.reply(&1, {:ok, reading}))
-
-    %{
-      state
-      | reading: reading,
-        read_at: read_at,
-        expires_at: expires_at,
-        task_ref: nil,
-        waiters: []
-    }
+  defp finish_refresh(st, {:ok, r}) do
+    {at, exp} = {now(), now() + st.ttl_ms}
+    :ets.insert(st.table, {:reading, r, exp})
+    Enum.each(st.waiters, &GenServer.reply(&1, {:ok, r}))
+    %{st | reading: r, read_at: at, expires_at: exp, task_ref: nil, waiters: []}
   end
 
-  defp finish_refresh(state, {:error, reason}) do
-    Enum.each(state.waiters, &GenServer.reply(&1, {:error, reason}))
-    %{state | task_ref: nil, waiters: []}
+  defp finish_refresh(st, {:error, r}) do
+    Enum.each(st.waiters, &GenServer.reply(&1, {:error, r}))
+    %{st | task_ref: nil, waiters: []}
   end
 
-  defp run_async(supervisor, fun) do
-    if is_atom(supervisor) and Process.whereis(supervisor) != nil do
-      Task.Supervisor.async_nolink(supervisor, fun).ref
+  defp run_async(sup, fun) do
+    if is_atom(sup) and Process.whereis(sup) != nil do
+      Task.Supervisor.async_nolink(sup, fun).ref
     else
       parent = self()
 
@@ -184,140 +171,93 @@ defmodule Regents.Autolaunch.RegentFacts do
   end
 
   defp read_base(kept) do
-    token = Abi.regent_address()
-    staking = @staking["address"]
+    {tok, st} = {Abi.regent_address(), @staking["address"]}
 
-    with {:ok, block} <- Rpc.safe_block(),
-         {:ok, static} <- read_static_batch(token, staking, block),
+    with {:ok, blk} <- Rpc.safe_block(),
+         {:ok, s} <- read_static_batch(tok, st, blk),
          :ok <-
-           if(Address.equal?(static.stake_token, token),
-             do: :ok,
-             else: {:error, :stake_token_mismatch}
-           ),
-         {:ok, treasury_held, deposits_7d, price_usd} <-
-           read_followups(token, staking, static.treasury, block, kept) do
-      circulating =
-        max(
-          static.total_supply - static.vault_held - treasury_held - static.redeemer_held -
-            static.inventory,
-          0
-        )
+           if(Address.equal?(s.stake_token, tok), do: :ok, else: {:error, :stake_token_mismatch}),
+         {:ok, t_held, d7, price} <- read_followups(tok, st, s.treasury, blk, kept) do
+      circ = max(s.total_supply - s.vault_held - t_held - s.redeemer_held - s.inventory, 0)
 
       {:ok,
        %{
-         block_number: block.number,
-         token_address: token,
-         staking_address: staking,
-         total_supply: regent(static.total_supply),
-         total_staked: regent(static.total_staked),
-         circulating_supply: regent(circulating),
+         block_number: blk.number,
+         token_address: tok,
+         staking_address: st,
+         total_supply: regent(s.total_supply),
+         total_staked: regent(s.total_staked),
+         circulating_supply: regent(circ),
          staked_share_bps:
-           if(circulating > 0 and static.total_staked <= circulating,
-             do: div(static.total_staked * 10_000, circulating),
+           if(circ > 0 and s.total_staked <= circ,
+             do: div(s.total_staked * 10_000, circ),
              else: :unavailable
            ),
-         usdc_received_lifetime: Rpc.format_units(static.usdc_received, @usdc_decimals),
-         usdc_credited_lifetime: Rpc.format_units(static.usdc_credited, @usdc_decimals),
+         usdc_received_lifetime: Rpc.format_units(s.usdc_received, @usdc_decimals),
+         usdc_credited_lifetime: Rpc.format_units(s.usdc_credited, @usdc_decimals),
          usdc_treasury_lifetime:
-           Rpc.format_units(static.usdc_received - static.usdc_credited, @usdc_decimals),
-         revenue_share_denominator: regent(static.denominator),
+           Rpc.format_units(s.usdc_received - s.usdc_credited, @usdc_decimals),
+         revenue_share_denominator: regent(s.denominator),
          staked_denominator_share:
-           if(static.denominator > 0,
-             do: Decimal.div(static.total_staked, static.denominator),
+           if(s.denominator > 0,
+             do: Decimal.div(s.total_staked, s.denominator),
              else: :unavailable
            ),
-         deposits_7d: deposits_7d,
-         emission_apr_percent: Rpc.format_units(static.apr_bps, 2),
-         price_usd: price_usd,
+         deposits_7d: d7,
+         emission_apr_percent: Rpc.format_units(s.apr_bps, 2),
+         price_usd: price,
          clanker_vault: %{
            address: @clanker_vault,
-           amount: regent(static.vault_held),
-           locked_until: DateTime.from_unix!(static.locked_until),
-           vested_by: DateTime.from_unix!(static.vested_by)
+           amount: regent(s.vault_held),
+           locked_until: DateTime.from_unix!(s.locked_until),
+           vested_by: DateTime.from_unix!(s.vested_by)
          },
-         treasury: %{address: static.treasury, amount: regent(treasury_held)},
-         animata_redeemer: %{address: @animata_redeemer, amount: regent(static.redeemer_held)},
-         reward_inventory: %{address: staking, amount: regent(static.inventory)}
+         treasury: %{address: s.treasury, amount: regent(t_held)},
+         animata_redeemer: %{address: @animata_redeemer, amount: regent(s.redeemer_held)},
+         reward_inventory: %{address: st, amount: regent(s.inventory)}
        }}
     end
   end
 
-  defp read_static_batch(token, staking, block) do
-    "0x" <> token_hex = token
+  defp read_static_batch(tok, st, blk) do
+    "0x" <> hex = tok
 
-    reads = [
-      {staking, staking_selector("stake_token")},
-      {token, "0x18160ddd"},
-      {staking, staking_selector("total_staked")},
-      {staking, "0xcf51bfdd"},
-      {staking, "0x98460766"},
-      {staking, "0xe3961f2a"},
-      {staking, "0x8ba7fda0"},
-      {staking, "0xeb4eebc7"},
-      {staking, "0xe2cfe6b9"},
-      {token, Abi.encode_erc20("balance_of", [@animata_redeemer])},
-      {token, Abi.encode_erc20("balance_of", [@clanker_vault])},
-      {@clanker_vault, "0xb81b8630" <> String.pad_leading(String.downcase(token_hex), 64, "0")}
+    specs = [
+      {:stake_token, :addr, {st, staking_selector("stake_token")}},
+      {:total_supply, :uint, {tok, "0x18160ddd"}},
+      {:total_staked, :uint, {st, staking_selector("total_staked")}},
+      {:usdc_received, :uint, {st, "0xcf51bfdd"}},
+      {:usdc_credited, :uint, {st, "0x98460766"}},
+      {:denominator, :uint, {st, "0xe3961f2a"}},
+      {:apr_bps, :uint, {st, "0x8ba7fda0"}},
+      {:treasury, :addr, {st, "0xeb4eebc7"}},
+      {:inventory, :uint, {st, "0xe2cfe6b9"}},
+      {:redeemer_held, :uint, {tok, Abi.encode_erc20("balance_of", [@animata_redeemer])}},
+      {:vault_held, :uint, {tok, Abi.encode_erc20("balance_of", [@clanker_vault])}},
+      {:vault_words, {:words, 6},
+       {@clanker_vault, "0xb81b8630" <> String.pad_leading(String.downcase(hex), 64, "0")}}
     ]
 
-    decoders = [
-      :addr,
-      :uint,
-      :uint,
-      :uint,
-      :uint,
-      :uint,
-      :uint,
-      :addr,
-      :uint,
-      :uint,
-      :uint,
-      {:words, 6}
-    ]
-
-    with {:ok, raw} <- Multicall.read(reads, block, []),
-         {:ok,
-          [
-            stake_token,
-            total_supply,
-            total_staked,
-            usdc_received,
-            usdc_credited,
-            denominator,
-            apr_bps,
-            treasury,
-            inventory,
-            redeemer_held,
-            vault_held,
-            [_, _, _, locked_until, vested_by, _]
-          ]} <- LogScanner.map_ok(Enum.zip(decoders, raw), fn {k, v} -> decode_mc(k, v) end) do
-      {:ok,
-       %{
-         stake_token: stake_token,
-         total_supply: total_supply,
-         total_staked: total_staked,
-         usdc_received: usdc_received,
-         usdc_credited: usdc_credited,
-         denominator: denominator,
-         apr_bps: apr_bps,
-         treasury: treasury,
-         inventory: inventory,
-         redeemer_held: redeemer_held,
-         vault_held: vault_held,
-         locked_until: locked_until,
-         vested_by: vested_by
-       }}
+    with {:ok, raw} <- Multicall.read(Enum.map(specs, &elem(&1, 2)), blk, []),
+         {:ok, vals} <- LogScanner.map_ok(Enum.zip(specs, raw), &decode_spec/1) do
+      m = Map.new(vals)
+      [_, _, _, lu, vb, _] = m.vault_words
+      {:ok, m |> Map.delete(:vault_words) |> Map.merge(%{locked_until: lu, vested_by: vb})}
     end
   end
 
-  defp read_followups(token, staking, treasury, block, kept) do
+  defp decode_spec({{k, t, _}, v}) do
+    with {:ok, d} <- decode_mc(t, v), do: {:ok, {k, d}}
+  end
+
+  defp read_followups(tok, st, treasury, blk, kept) do
     jobs = [
-      fn -> Rpc.call_uint(token, Abi.encode_erc20("balance_of", [treasury]), block) end,
-      fn -> deposits_7d(staking, block, kept) end,
-      fn -> price_usd(token) end
+      fn -> Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [treasury]), blk) end,
+      fn -> deposits_7d(st, blk, kept) end,
+      fn -> price_usd(tok) end
     ]
 
-    results =
+    res =
       if Process.whereis(@tasks) != nil do
         @tasks
         |> Task.Supervisor.async_stream_nolink(jobs, & &1.(),
@@ -330,15 +270,10 @@ defmodule Regents.Autolaunch.RegentFacts do
         Enum.map(jobs, &{:ok, &1.()})
       end
 
-    case results do
-      [{:ok, {:ok, treasury_held}}, deposits_res, price_res] ->
-        {:ok, treasury_held, unwrap_ok(deposits_res), unwrap_ok(price_res)}
-
-      [{:ok, {:error, reason}}, _, _] ->
-        {:error, reason}
-
-      _ ->
-        {:error, :chain_unavailable}
+    case res do
+      [{:ok, {:ok, t_held}}, d_res, p_res] -> {:ok, t_held, unwrap_ok(d_res), unwrap_ok(p_res)}
+      [{:ok, {:error, r}}, _, _] -> {:error, r}
+      _ -> {:error, :chain_unavailable}
     end
   end
 
@@ -354,35 +289,32 @@ defmodule Regents.Autolaunch.RegentFacts do
     do: {:ok, for(<<w::256 <- b>>, do: w)}
 
   defp decode_mc(_, _), do: {:error, :invalid_chain_response}
-  defp regent(amount), do: Rpc.format_units(amount, @regent_decimals)
+  defp regent(a), do: Rpc.format_units(a, @regent_decimals)
 
   defp staking_selector(id),
     do: @staking["reads"] |> Enum.find(&(&1["id"] == id)) |> Map.fetch!("selector")
 
-  defp deposits_7d(staking, block, kept) do
-    since = block.timestamp - @window_seconds
-    low = if kept, do: kept.from_block, else: max(block.number - @most_blocks + 1, 0)
+  defp deposits_7d(st, blk, kept) do
+    since = blk.timestamp - @window_seconds
+    low = if kept, do: kept.from_block, else: max(blk.number - @most_blocks + 1, 0)
 
-    with {:ok, first} <- first_after(low, block.number, since),
-         {:ok, new} <-
-           new_deposits(staking, if(kept, do: kept.to_block + 1, else: first), block.number) do
-      held = if kept, do: Enum.filter(kept.deposits, &(&1.block >= first)), else: []
-      deposits = new ++ held
-      found = deposits |> Enum.map(& &1.source) |> Enum.uniq()
+    with {:ok, first} <- first_after(low, blk.number, since),
+         {:ok, new} <- new_deposits(st, if(kept, do: kept.to_block + 1, else: first), blk.number) do
+      deps = new ++ if(kept, do: Enum.filter(kept.deposits, &(&1.block >= first)), else: [])
+      found = deps |> Enum.map(& &1.source) |> Enum.uniq()
       tags = found |> Enum.filter(&match?({:tag, _}, &1)) |> Enum.sort()
 
-      sources =
+      srcs =
         [:memestock_base, :token_splitters, :robinhood] ++
           tags ++ Enum.filter(found, &(&1 == :unattributed))
 
       %{
         from_block: first,
-        to_block: block.number,
-        deposits: deposits,
-        count: length(deposits),
-        total: allocation(deposits),
-        sources:
-          for(s <- sources, do: {s, deposits |> Enum.filter(&(&1.source == s)) |> allocation()})
+        to_block: blk.number,
+        deposits: deps,
+        count: length(deps),
+        total: allocation(deps),
+        sources: for(s <- srcs, do: {s, deps |> Enum.filter(&(&1.source == s)) |> allocation()})
       }
     else
       failed ->
@@ -404,11 +336,11 @@ defmodule Regents.Autolaunch.RegentFacts do
     end
   end
 
-  defp new_deposits(staking, from_block, to_block) do
+  defp new_deposits(st, from_blk, to_blk) do
     stretches =
-      from_block |> Stream.iterate(&(&1 + @chunk_blocks)) |> Stream.take_while(&(&1 <= to_block))
+      from_blk |> Stream.iterate(&(&1 + @chunk_blocks)) |> Stream.take_while(&(&1 <= to_blk))
 
-    read = &stretch_deposits(staking, &1, min(&1 + @chunk_blocks - 1, to_block))
+    read = &stretch_deposits(st, &1, min(&1 + @chunk_blocks - 1, to_blk))
     opts = [max_concurrency: @chunk_concurrency, timeout: @read_timeout, on_timeout: :kill_task]
 
     stream =
@@ -417,46 +349,44 @@ defmodule Regents.Autolaunch.RegentFacts do
         else: Task.async_stream(stretches, read, opts)
 
     Enum.reduce_while(stream, {:ok, []}, fn
-      {:ok, {:ok, deposits}}, {:ok, all} -> {:cont, {:ok, deposits ++ all}}
+      {:ok, {:ok, deps}}, {:ok, all} -> {:cont, {:ok, deps ++ all}}
       failed, _ -> {:halt, {:failed, failed}}
     end)
   end
 
-  defp allocation(deposits) do
-    usdc = fn k ->
-      deposits |> Enum.map(&Map.fetch!(&1, k)) |> Enum.sum() |> Rpc.format_units(@usdc_decimals)
-    end
-
-    %{received: usdc.(:received), stakers: usdc.(:stakers), treasury: usdc.(:treasury)}
+  defp allocation(deps) do
+    Map.new([:received, :stakers, :treasury], fn k ->
+      {k, deps |> Enum.map(&Map.fetch!(&1, k)) |> Enum.sum() |> Rpc.format_units(@usdc_decimals)}
+    end)
   end
 
-  defp stretch_deposits(staking, from_block, to_block) do
-    filter = %{
-      address: staking,
+  defp stretch_deposits(st, from_blk, to_blk) do
+    f = %{
+      address: st,
       topics: [@usdc_deposited],
-      fromBlock: LogScanner.hex(from_block),
-      toBlock: LogScanner.hex(to_block)
+      fromBlock: LogScanner.hex(from_blk),
+      toBlock: LogScanner.hex(to_blk)
     }
 
-    case Rpc.request("eth_getLogs", [filter]) do
-      {:ok, logs} when is_list(logs) -> decode_deposits(logs, staking)
+    case Rpc.request("eth_getLogs", [f]) do
+      {:ok, logs} when is_list(logs) -> decode_deposits(logs, st)
       {:ok, _} -> {:error, :invalid_chain_response}
-      {:error, reason} -> {:error, reason}
+      err -> err
     end
   end
 
-  defp decode_deposits(logs, staking) do
+  defp decode_deposits(logs, st) do
     LogScanner.map_ok(logs, fn log ->
-      case Abi.one_event([log], @usdc_deposited, staking, 3, 4) do
-        {:ok, {_, [received, stakers, treasury, tag]}} ->
-          "0x" <> number = log["blockNumber"]
+      case Abi.one_event([log], @usdc_deposited, st, 3, 4) do
+        {:ok, {_, [r, s, t, tag]}} ->
+          "0x" <> num = log["blockNumber"]
 
           {:ok,
            %{
-             block: String.to_integer(number, 16),
-             received: received,
-             stakers: stakers,
-             treasury: treasury,
+             block: String.to_integer(num, 16),
+             received: r,
+             stakers: s,
+             treasury: t,
              source: source(tag)
            }}
 
@@ -483,22 +413,20 @@ defmodule Regents.Autolaunch.RegentFacts do
     end
   end
 
-  defp price_usd(token) do
+  defp price_usd(tok) do
     with {:ok,
           %{
             status: 200,
-            body: %{"pairs" => [%{"baseToken" => %{"address" => base}, "priceUsd" => price} | _]}
+            body: %{"pairs" => [%{"baseToken" => %{"address" => base}, "priceUsd" => p} | _]}
           }}
-         when is_binary(price) <-
+         when is_binary(p) <-
            Req.get("https://api.dexscreener.com/latest/dex/pairs/base/#{@pool}",
              connect_options: [timeout: 3_000],
              receive_timeout: 5_000,
              retry: false
            ),
-         true <-
-           Address.equal?(base, token) and byte_size(price) <= 100 and
-             price =~ ~r/^\d+(?:\.\d+)?$/ do
-      price
+         true <- Address.equal?(base, tok) and byte_size(p) <= 100 and p =~ ~r/^\d+(?:\.\d+)?$/ do
+      p
     else
       _ -> :unavailable
     end

@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.Stocks.LaunchActions do
   @moduledoc false
-  import Regents.Autolaunch.Stocks.LaunchOperations,
-    only: [address: 2, chain: 1, unavailable: 1]
+  import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
 
   alias RegentChain.Review
   alias Regents.Autolaunch.Chain.{Client, Rpc}
@@ -54,7 +53,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
 
     [
       {"Launch fee", "None"},
-      {"Token decimals", Integer.to_string(@new_decimals)},
+      {"Token decimals", "#{@new_decimals}"},
       {"Initial supply", "1,000,000,000 #{ticker}"},
       {"Sold at auction", "497,500,000 #{ticker} (49.75%)"},
       {"Pool reserve", "497,500,000 #{ticker} (49.75%)"},
@@ -81,160 +80,141 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
       ]
   end
 
-  def schedule_copy(chain, blocks),
-    do:
-      "#{Amounts.grouped(Integer.to_string(blocks))} blocks, #{LaunchChain.time_estimate(chain, blocks)}"
+  def schedule_copy(ch, blks),
+    do: "#{Amounts.grouped("#{blks}")} blocks, #{LaunchChain.time_estimate(ch, blks)}"
 
-  defp vesting_copy(chain, {:blocks, blocks}),
-    do: "block by block over #{schedule_copy(chain, blocks)}"
-
-  defp vesting_copy(chain, vesting), do: release_words(chain, vesting)
-  def schedule(chain, version), do: Map.fetch!(@schedules, {chain, version})
+  defp vesting_copy(ch, {:blocks, b}), do: "block by block over #{schedule_copy(ch, b)}"
+  defp vesting_copy(ch, v), do: release_words(ch, v)
+  def schedule(ch, ver), do: Map.fetch!(@schedules, {ch, ver})
   def schedule(:base), do: schedule(:base, Lab.current!().version)
   def schedule(:robinhood), do: schedule(:robinhood, :v2)
-  def release(chain, version), do: release_words(chain, schedule(chain, version).vesting)
-  def release(chain), do: release_words(chain, schedule(chain).vesting)
+  def release(ch, ver), do: release_words(ch, schedule(ch, ver).vesting)
+  def release(ch), do: release_words(ch, schedule(ch).vesting)
 
-  defp release_words(chain, {:blocks, blocks}),
-    do: "block by block over #{LaunchChain.time_estimate(chain, blocks)}"
+  defp release_words(ch, {:blocks, b}),
+    do: "block by block over #{LaunchChain.time_estimate(ch, b)}"
 
-  defp release_words(_chain, {:seconds, seconds}),
-    do: "steadily over #{div(seconds, 86_400)} days"
+  defp release_words(_, {:seconds, s}), do: "steadily over #{div(s, 86_400)} days"
 
-  def vesting_seconds(chain, version) do
-    {:seconds, seconds} = schedule(chain, version).vesting
-    seconds
+  def vesting_seconds(ch, ver) do
+    {:seconds, s} = schedule(ch, ver).vesting
+    s
   end
 
-  def opening(stock_decimals) do
-    price = Amounts.format_cca_price(@floor_price_q96, stock_decimals, @new_decimals)
-
-    %{
-      price: price,
-      fdv: price |> Decimal.new(max_digits: :infinity) |> Decimal.mult(@total_supply)
-    }
+  def opening(dec) do
+    p = Amounts.format_cca_price(@floor_price_q96, dec, @new_decimals)
+    %{price: p, fdv: p |> Decimal.new(max_digits: :infinity) |> Decimal.mult(@total_supply)}
   end
 
   def required_stock_raised, do: div(@auction_inventory * @floor_price_q96 + @q96 - 1, @q96)
   def minimum_raise, do: required_stock_raised() + 1
 
-  def prepare(draft_id, address, opts) do
+  def prepare(draft_id, addr, opts) do
     with {:ok, %{actor: actor, signer: signer, lease: lease}} <-
-           LaunchOperations.signed_in_wallet(address, opts),
-         {:ok, draft} <- owned_draft(draft_id, actor),
-         {:ok, review} <- review(draft, signer),
-         {:ok, operation} <- open(lease, draft, signer, review) do
-      {:ok, reviewed(operation)}
-    end
+           LaunchOperations.signed_in_wallet(addr, opts),
+         {:ok, draft} <- owned_draft(draft_id, actor, :base),
+         {:ok, rev} <- review(draft, signer),
+         {:ok, op} <- open(lease, draft, signer, rev),
+         do: {:ok, reviewed(op)}
   end
 
   def review(%{chain: :base} = draft, signer) do
-    with {:ok, fields} <- launchable(draft),
-         {:ok, config} <- stocks_lab(),
-         {:ok, snapshot} <- chain(LabLaunchChainClient.snapshot(%{stock: fields.stock})),
-         {:ok, executable} <- executable(snapshot),
-         do: {:ok, saved_review(draft, fields, executable, signer, snapshot, config)}
+    with {:ok, f} <- launchable(draft),
+         {:ok, c} <- stocks_lab(),
+         {:ok, snap} <- chain(LabLaunchChainClient.snapshot(%{stock: f.stock})),
+         {:ok, ex} <- executable(snap),
+         do: {:ok, saved_review(draft, f, ex, signer, snap, c)}
   end
 
   def current(%{facts: facts}) do
     case chain(LabLaunchChainClient.snapshot(%{stock: facts["stock"]})) do
-      {:ok, snapshot} -> if standing?(snapshot, facts), do: :current, else: :changed
+      {:ok, s} -> if standing?(s, facts), do: :current, else: :changed
       {:error, _} -> :unread
     end
   end
 
-  def standing?(%{paused: paused, admission: admission} = snapshot, facts),
-    do:
-      not paused and admission.admitted and snapshot.launchpad == facts["launchpad"] and
-        Integer.to_string(admission.decimals) == facts["stock_decimals"] and
-        admission.route == facts["route"]
+  def standing?(%{paused: p, admission: a} = s, f) do
+    not p and a.admitted and s.launchpad == f["launchpad"] and
+      "#{a.decimals}" == f["stock_decimals"] and
+      a.route == f["route"]
+  end
 
   def launches_paused, do: LabLaunchChainClient.launches_paused()
-  defdelegate reviewed(operation), to: LaunchOperations
+  defdelegate reviewed(op), to: LaunchOperations
   def executable(%{paused: true}), do: unavailable(:launches_paused)
   def executable(%{admission: %{admitted: false}}), do: unavailable(:stock_not_admitted)
 
-  def executable(snapshot) do
+  def executable(snap) do
     {:ok,
      %{
        floor_price_q96: @floor_price_q96,
        tick_spacing_q96: div(@floor_price_q96, @tick_divisor),
        required_stock_raised: required_stock_raised(),
-       stock_decimals: snapshot.admission.decimals
+       stock_decimals: snap.admission.decimals
      }}
   end
 
-  def base_facts(chain, draft, fields, executable, schedule, snapshot, risk) do
+  def base_facts(ch, draft, f, ex, sched, snap, risk) do
     %{
       "draft_id" => draft.id,
-      "name" => fields.name,
-      "symbol" => fields.symbol,
-      "description" => fields.description,
-      "website" => fields.website,
-      "telegram" => fields.telegram,
-      "discord" => fields.discord,
-      "links" => fields.links,
-      "image" => fields.image,
-      "stock" => fields.stock,
-      "stock_symbol" => fields.stock_symbol,
+      "name" => f.name,
+      "symbol" => f.symbol,
+      "description" => f.description,
+      "website" => f.website,
+      "telegram" => f.telegram,
+      "discord" => f.discord,
+      "links" => f.links,
+      "image" => f.image,
+      "stock" => f.stock,
+      "stock_symbol" => f.stock_symbol,
       "agent_set_fields" => Enum.map(draft.agent_set_fields, &Atom.to_string/1),
-      "stock_decimals" => Integer.to_string(executable.stock_decimals),
-      "start_lead_blocks" => Integer.to_string(schedule.opens),
-      "auction_duration_blocks" => Integer.to_string(schedule.length),
-      "required_stock_raised" => Integer.to_string(executable.required_stock_raised),
-      "floor_price_q96" => Integer.to_string(executable.floor_price_q96),
-      "tick_spacing_q96" => Integer.to_string(executable.tick_spacing_q96),
-      "launchpad" => snapshot.launchpad,
-      "route" => snapshot.admission.route,
-      "block_number" => snapshot.block.number,
-      "block_hash" => snapshot.block.hash,
-      "terms" => Enum.map(terms(chain, fields.symbol), fn {label, value} -> [label, value] end),
+      "stock_decimals" => "#{ex.stock_decimals}",
+      "start_lead_blocks" => "#{sched.opens}",
+      "auction_duration_blocks" => "#{sched.length}",
+      "required_stock_raised" => "#{ex.required_stock_raised}",
+      "floor_price_q96" => "#{ex.floor_price_q96}",
+      "tick_spacing_q96" => "#{ex.tick_spacing_q96}",
+      "launchpad" => snap.launchpad,
+      "route" => snap.admission.route,
+      "block_number" => snap.block.number,
+      "block_hash" => snap.block.hash,
+      "terms" => Enum.map(terms(ch, f.symbol), fn {l, v} -> [l, v] end),
       "risk" => risk
     }
   end
 
-  defp saved_review(draft, fields, executable, signer, snapshot, config) do
+  def owned_draft(draft_id, actor, chain) do
+    case Regents.Autolaunch.get_my_stocks_launch_draft_by_id(draft_id, actor: actor) do
+      {:ok, %{chain: ^chain} = d} -> {:ok, d}
+      {:ok, _} -> unavailable(:launch_draft_not_found)
+      {:error, _} -> unavailable(:launch_draft_unavailable)
+    end
+  end
+
+  defp saved_review(draft, f, ex, signer, snap, c) do
     facts =
       :base
-      |> base_facts(
-        draft,
-        fields,
-        executable,
-        schedule(:base, config.version),
-        snapshot,
-        risk_copy()
-      )
+      |> base_facts(draft, f, ex, schedule(:base, c.version), snap, risk_copy())
       |> Map.merge(%{
-        "minimum_raise_units" => Rpc.format_units(minimum_raise(), executable.stock_decimals),
+        "minimum_raise_units" => Rpc.format_units(minimum_raise(), ex.stock_decimals),
         "floor_price_executable" =>
-          Amounts.format_cca_price(
-            executable.floor_price_q96,
-            executable.stock_decimals,
-            @new_decimals
-          ),
-        "hook" => snapshot.hook
+          Amounts.format_cca_price(ex.floor_price_q96, ex.stock_decimals, @new_decimals),
+        "hook" => snap.hook
       })
 
     %{
-      "chain" => Client.chain(config),
+      "chain" => Client.chain(c),
       "signer" => signer,
-      "step" => Review.step("launch", snapshot.launchpad, launch_data(fields, config)),
+      "step" => Review.step("launch", snap.launchpad, launch_data(f, c)),
       "facts" => facts
     }
     |> Jason.encode!()
     |> Jason.decode!()
   end
 
-  def launch_data(fields, config) do
-    LabAbi.encode(Lab.abi!(config, :launchpad), StocksLabAbi.launch_signature(), [
-      [
-        fields.name,
-        fields.symbol,
-        fields.description,
-        fields.website,
-        fields.image,
-        fields.stock
-      ]
+  def launch_data(f, c) do
+    LabAbi.encode(Lab.abi!(c, :launchpad), StocksLabAbi.launch_signature(), [
+      [f.name, f.symbol, f.description, f.website, f.image, f.stock]
     ])
   end
 
@@ -246,36 +226,25 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
         "Your wallet creates this launch on Base. There is no launch fee. A launch cannot be undone."
   end
 
-  defp owned_draft(draft_id, actor) do
-    case Regents.Autolaunch.get_my_stocks_launch_draft_by_id(draft_id, actor: actor) do
-      {:ok, %{chain: :base} = draft} -> {:ok, draft}
-      {:ok, _} -> unavailable(:launch_draft_not_found)
-      {:error, _} -> unavailable(:launch_draft_unavailable)
-    end
-  end
-
-  def launchable(draft) do
+  def launchable(d) do
     with true <-
-           LaunchDraft.token_details_complete?(draft) || unavailable(:launch_metadata_incomplete),
+           LaunchDraft.token_details_complete?(d) || unavailable(:launch_metadata_incomplete),
          true <-
-           Enum.all?(@metadata, fn {field, limit} ->
-             byte_size(Map.fetch!(draft, field)) <= limit
-           end) ||
+           Enum.all?(@metadata, fn {k, lim} -> byte_size(Map.fetch!(d, k)) <= lim end) ||
              unavailable(:launch_metadata_incomplete),
-         {:ok, asset} <-
-           Assets.fetch(draft.stock_chain_id, draft.stock_address || "") |> refusable(),
-         {:ok, stock} <- address(asset.address, :stock_invalid) do
+         {:ok, asset} <- Assets.fetch(d.stock_chain_id, d.stock_address || "") |> refusable(),
+         {:ok, stk} <- address(asset.address, :stock_invalid) do
       {:ok,
        %{
-         name: draft.name,
-         symbol: draft.symbol,
-         description: draft.description,
-         website: LaunchDraft.onchain_website(draft),
-         telegram: draft.telegram,
-         discord: draft.discord,
-         links: LaunchLinks.others(draft),
-         image: draft.image,
-         stock: stock,
+         name: d.name,
+         symbol: d.symbol,
+         description: d.description,
+         website: LaunchDraft.onchain_website(d),
+         telegram: d.telegram,
+         discord: d.discord,
+         links: LaunchLinks.others(d),
+         image: d.image,
+         stock: stk,
          stock_symbol: asset.symbol
        }}
     end
@@ -283,18 +252,18 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
 
   defp stocks_lab do
     case Lab.current() do
-      {:ok, config} -> {:ok, config}
+      {:ok, c} -> {:ok, c}
       {:error, _} -> unavailable(:stocks_unavailable)
     end
   end
 
-  defp open(lease, draft, signer, review) do
-    LaunchOperations.transact(lease, fn account ->
-      with :ok <- LaunchOperations.signer_matches(account, signer) do
-        LaunchOperations.create(account, %{
+  defp open(lease, draft, signer, rev) do
+    LaunchOperations.transact(lease, fn acct ->
+      with :ok <- LaunchOperations.signer_matches(acct, signer) do
+        LaunchOperations.create(acct, %{
           action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
           launch_draft_id: draft.id,
-          review: review,
+          review: rev,
           signer: signer,
           step: :launch
         })
@@ -302,6 +271,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     end)
   end
 
-  defp refusable({:error, reason}), do: unavailable(reason)
-  defp refusable(result), do: result
+  defp refusable({:error, r}), do: unavailable(r)
+  defp refusable(r), do: r
 end

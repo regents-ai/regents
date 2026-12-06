@@ -1,108 +1,92 @@
 defmodule Regents.Autolaunch.LabRpc do
   @moduledoc false
-  alias Regents.Autolaunch.Chain.Rpc
+  alias RegentChain.Review
+  alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi}
 
   def current(required_addresses \\ []) do
     with {:ok, config} <- Lab.current(),
          opts = opts(config),
          {:ok, block} <- Rpc.latest_block(opts),
-         :ok <- live_contracts(config, required_addresses, block, opts) do
-      {:ok, config, block, opts}
-    end
+         :ok <- live_contracts(config, required_addresses, block, opts),
+         do: {:ok, config, block, opts}
   end
 
-  def opts(config, scope \\ "autolaunch local lab") do
-    [
-      expected_chain_id: config.chain_id,
-      log_scope: scope
-    ]
-  end
+  def opts(config, scope \\ "autolaunch local lab"),
+    do: [expected_chain_id: config.chain_id, log_scope: scope]
 
-  def uint(config, contract, signature, arguments, block, opts) do
-    address = Lab.address!(config, contract)
-    Rpc.call_uint(address, data(config, contract, signature, arguments), block, opts)
-  end
+  def uint(c, k, sig, args, blk, opts),
+    do: Rpc.call_uint(Lab.address!(c, k), data(c, k, sig, args), blk, opts)
 
-  def bool(config, contract, signature, arguments, block, opts) do
-    address = Lab.address!(config, contract)
-    Rpc.call_bool(address, data(config, contract, signature, arguments), block, opts)
-  end
+  def bool(c, k, sig, args, blk, opts),
+    do: Rpc.call_bool(Lab.address!(c, k), data(c, k, sig, args), blk, opts)
 
-  def address(config, contract, signature, arguments, block, opts) do
-    address = Lab.address!(config, contract)
-    Rpc.call_address(address, data(config, contract, signature, arguments), block, opts)
-  end
+  def address(c, k, sig, args, blk, opts),
+    do: Rpc.call_address(Lab.address!(c, k), data(c, k, sig, args), blk, opts)
 
-  def words(config, contract, signature, arguments, count, block, opts) do
-    address = Lab.address!(config, contract)
-    Rpc.call_words(address, data(config, contract, signature, arguments), block, count, opts)
-  end
+  def words(c, k, sig, args, n, blk, opts),
+    do: Rpc.call_words(Lab.address!(c, k), data(c, k, sig, args), blk, n, opts)
 
-  def call_uint(config, address, abi_name, signature, arguments, block, opts) do
-    Rpc.call_uint(
-      address,
-      LabAbi.encode(Lab.abi!(config, abi_name), signature, arguments),
-      block,
-      opts
-    )
-  end
+  def call_uint(c, addr, abi, sig, args, blk, opts),
+    do: abi_uint(addr, Lab.abi!(c, abi), sig, args, blk, opts)
 
-  def call_words(config, address, abi_name, signature, arguments, count, block, opts) do
-    Rpc.call_words(
-      address,
-      LabAbi.encode(Lab.abi!(config, abi_name), signature, arguments),
-      block,
-      count,
-      opts
-    )
-  end
+  def call_words(c, addr, abi, sig, args, n, blk, opts),
+    do: abi_words(addr, Lab.abi!(c, abi), sig, args, n, blk, opts)
 
-  def ensure_contract(address, block, opts) do
-    case Rpc.request(
-           "eth_getCode",
-           [address, %{blockHash: block.hash, requireCanonical: true}],
-           opts
-         ) do
+  def abi_uint(addr, abi, sig, args, blk, opts),
+    do: Rpc.call_uint(addr, LabAbi.encode(abi, sig, args), blk, opts)
+
+  def abi_bool(addr, abi, sig, args, blk, opts),
+    do: Rpc.call_bool(addr, LabAbi.encode(abi, sig, args), blk, opts)
+
+  def abi_address(addr, abi, sig, args, blk, opts),
+    do: Rpc.call_address(addr, LabAbi.encode(abi, sig, args), blk, opts)
+
+  def abi_words(addr, abi, sig, args, n, blk, opts),
+    do: Rpc.call_words(addr, LabAbi.encode(abi, sig, args), blk, n, opts)
+
+  def abi_step(name, to, abi, sig, args), do: Review.step(name, to, LabAbi.encode(abi, sig, args))
+
+  def erc20_approve(_name, _token, _spender, amount, allowance) when allowance >= amount, do: []
+
+  def erc20_approve(name, token, spender, amount, _allowance),
+    do: [Review.step(name, token, Abi.encode_erc20("approve", [spender, amount]))]
+
+  def ensure_contract(addr, blk, opts) do
+    case Rpc.request("eth_getCode", [addr, %{blockHash: blk.hash, requireCanonical: true}], opts) do
       {:ok, "0x" <> code} when code != "" -> :ok
-      {:ok, _empty_or_invalid} -> {:error, :lab_contract_missing}
+      {:ok, _} -> {:error, :lab_contract_missing}
       {:error, reason} -> {:error, reason}
     end
   end
 
   def outcome(opts, signer, %{"to" => to, "data" => data}, hash) do
-    with {:ok, block} <- Rpc.latest_block(opts),
-         do: Rpc.canonical_outcome(hash, signer, to, data, block, opts)
+    with {:ok, blk} <- Rpc.latest_block(opts),
+         do: Rpc.canonical_outcome(hash, signer, to, data, blk, opts)
   end
 
   def block_from_logs(logs) when is_list(logs) do
     case logs |> Enum.map(& &1["blockHash"]) |> Enum.uniq() do
-      [hash] when is_binary(hash) ->
-        if Rpc.valid_hash?(hash),
-          do: {:ok, %{hash: String.downcase(hash)}},
+      [h] when is_binary(h) ->
+        if Rpc.valid_hash?(h),
+          do: {:ok, %{hash: String.downcase(h)}},
           else: {:error, :invalid_receipt}
 
-      _other ->
+      _ ->
         {:error, :invalid_receipt}
     end
   end
 
-  defp live_contracts(config, keys, block, opts) do
-    Enum.reduce_while(keys, :ok, fn key, :ok ->
-      address = Lab.address!(config, key)
-
-      case ensure_contract(address, block, opts) do
+  defp live_contracts(c, keys, blk, opts) do
+    Enum.reduce_while(keys, :ok, fn k, :ok ->
+      case ensure_contract(Lab.address!(c, k), blk, opts) do
         :ok -> {:cont, :ok}
-        {:error, reason} -> {:halt, {:error, reason}}
+        err -> {:halt, err}
       end
     end)
   end
 
-  defp data(config, contract, signature, arguments),
-    do: LabAbi.encode(Lab.abi!(config, abi(contract)), signature, arguments)
-
+  defp data(c, k, sig, args), do: LabAbi.encode(Lab.abi!(c, abi(k)), sig, args)
   defp abi(:regent), do: "token"
-
-  defp abi(contract) when contract in [:factory, :strategy, :permit2],
-    do: Atom.to_string(contract)
+  defp abi(k) when k in [:factory, :strategy, :permit2], do: Atom.to_string(k)
 end
