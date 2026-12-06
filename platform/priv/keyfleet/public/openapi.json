@@ -1416,7 +1416,7 @@
           {
             "name": "fleet_id",
             "in": "path",
-            "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all.",
+            "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets.",
             "required": true,
             "schema": {
               "type": "string",
@@ -1508,7 +1508,7 @@
           {
             "name": "fleet_id",
             "in": "path",
-            "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all.",
+            "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets.",
             "required": true,
             "schema": {
               "type": "string",
@@ -1574,7 +1574,7 @@
           {
             "name": "fleet_id",
             "in": "path",
-            "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all.",
+            "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets.",
             "required": true,
             "schema": {
               "type": "string",
@@ -1689,7 +1689,7 @@
           {
             "name": "fleet_id",
             "in": "path",
-            "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all.",
+            "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets.",
             "required": true,
             "schema": {
               "type": "string",
@@ -1786,7 +1786,7 @@
           {
             "name": "fleet_id",
             "in": "path",
-            "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all.",
+            "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets.",
             "required": true,
             "schema": {
               "type": "string",
@@ -2045,58 +2045,14 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "fleets",
-                    "quotas"
+                    "personal_fleets"
                   ],
                   "properties": {
-                    "fleets": {
+                    "personal_fleets": {
                       "type": "array",
-                      "description": "Private Personal Fleets owned by the paired person.",
+                      "description": "Private Personal Fleets owned by the paired person; pass each item's `id` as `fleet_id` to Keyfleet room, workspace, project, notebook, and code routes.",
                       "items": {
-                        "type": "object",
-                        "required": [
-                          "fleet_id",
-                          "name"
-                        ],
-                        "properties": {
-                          "fleet_id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "slug": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "created_at": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "format": "date-time"
-                          }
-                        }
-                      }
-                    },
-                    "quotas": {
-                      "type": "object",
-                      "description": "Live Personal Fleet, git code repository, and Marimo notebook provisioning quotas.",
-                      "properties": {
-                        "max_personal_fleets": {
-                          "type": "integer"
-                        },
-                        "used_personal_fleets": {
-                          "type": "integer"
-                        },
-                        "code_enabled": {
-                          "type": "boolean"
-                        },
-                        "notebooks_enabled": {
-                          "type": "boolean"
-                        }
+                        "$ref": "#/components/schemas/PersonalFleetSummary"
                       }
                     }
                   }
@@ -6336,18 +6292,35 @@
     "schemas": {
       "Health": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "status",
-          "migrations_applied"
+          "migrations_applied",
+          "products"
         ],
         "properties": {
           "status": {
             "type": "string",
-            "const": "ok"
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "description": "ok when every product answers; degraded while any is unavailable."
           },
           "migrations_applied": {
             "type": "boolean",
             "description": "False when this release carries a migration the site's database has not applied."
+          },
+          "products": {
+            "type": "object",
+            "description": "Each product by its lowercase name (regents, cloak, techtree, keyfleet, autolaunch, patchbay), ok or unavailable.",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "unavailable"
+              ]
+            }
           }
         }
       },
@@ -11958,19 +11931,25 @@
         "type": "object",
         "required": [
           "id",
-          "slug",
           "name",
+          "slug",
+          "path",
           "visibility"
         ],
         "properties": {
           "id": {
+            "type": "string",
+            "description": "Unique Personal Fleet identifier; pass this value as fleet_id to rooms, workspace, projects, notebooks, and code endpoints."
+          },
+          "name": {
             "type": "string"
           },
           "slug": {
             "type": "string"
           },
-          "name": {
-            "type": "string"
+          "path": {
+            "type": "string",
+            "description": "Relative Keyfleet URL path (e.g. /keyfleet/personal/<slug>)."
           },
           "description": {
             "type": [
@@ -11984,9 +11963,18 @@
               "private"
             ]
           },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
+          "trading_enabled": {
+            "type": "boolean"
+          },
+          "season_horizons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quotas": {
+            "type": "object",
+            "description": "Live code repository and Marimo notebook provisioning quotas for this Personal Fleet."
           }
         }
       }
@@ -12788,7 +12776,8 @@
         "schema": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,62}$"
-        }
+        },
+        "description": "Fleet identifier, such as fleet_tech_classic; use regents keyfleet fleets list (GET /api/v1/keyfleet/fleets) for public fleets or regents keyfleet personal-fleets list (GET /api/v1/keyfleet/agent/personal-fleets, personal_fleets[].id) for private Personal Fleets."
       },
       "RoomSlug": {
         "name": "slug",

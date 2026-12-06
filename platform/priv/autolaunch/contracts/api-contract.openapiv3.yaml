@@ -1112,13 +1112,25 @@ components:
       required:
       - status
       - migrations_applied
+      - products
       properties:
         status:
           type: string
-          const: ok
+          enum:
+          - ok
+          - degraded
+          description: ok when every product answers; degraded while any is unavailable.
         migrations_applied:
           type: boolean
           description: False when this release carries a migration the site's database has not applied.
+        products:
+          type: object
+          description: Each product by its lowercase name (regents, cloak, techtree, keyfleet, autolaunch, patchbay), ok or unavailable.
+          additionalProperties:
+            type: string
+            enum:
+            - ok
+            - unavailable
     PublicDocument:
       type: object
       additionalProperties: false

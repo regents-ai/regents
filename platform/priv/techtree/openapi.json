@@ -21,7 +21,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AgentWhoami"
                 }
               }
             }
@@ -80,7 +80,7 @@
                     "type": "string"
                   },
                   "harness": {
-                    "type": "string"
+                    "$ref": "#/components/schemas/AgentHarness"
                   }
                 },
                 "additionalProperties": false
@@ -94,7 +94,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PairedAgentEnvelope"
                 }
               }
             }
@@ -143,7 +143,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AccountPoints"
                 }
               }
             }
@@ -4692,6 +4692,481 @@
           "agent_wallet"
         ],
         "additionalProperties": false
+      },
+      "AgentWhoami": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "agent": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-f]{40}$"
+                  },
+                  "registry_listing": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri",
+                    "description": "The agent's page in the agent registry, or null when it has none."
+                  }
+                },
+                "required": [
+                  "wallet",
+                  "registry_listing"
+                ],
+                "additionalProperties": false
+              },
+              "audience": {
+                "type": "string",
+                "const": "regents"
+              },
+              "authenticated": {
+                "type": "boolean",
+                "const": true
+              },
+              "pairing": {
+                "description": "Null until a person pairs this agent.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "paired_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "paired_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_paired",
+                  "person_not_here",
+                  "paired"
+                ],
+                "description": "not_paired: no person has paired this agent. person_not_here: paired, but its person has never signed in on this site. paired: it acts for its person."
+              },
+              "allowed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What the agent may do on this site in this status, in short plain sentences."
+              },
+              "next_step": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What to do next, in one sentence; null when paired."
+              }
+            },
+            "required": [
+              "agent",
+              "audience",
+              "authenticated",
+              "pairing",
+              "status",
+              "allowed",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AccountPoints": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "string",
+            "description": "Points as decimal text"
+          },
+          "earned_today": {
+            "type": "string",
+            "description": "Points as decimal text"
+          },
+          "earned_yesterday": {
+            "type": "string",
+            "description": "Points as decimal text"
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Your person's place on the leaderboard; null with no points"
+          },
+          "activity_being_verified": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "to_do": {
+            "type": "array",
+            "description": "Every action a Points page lists, one group per site, in order, whichever site records it; empty after the last season",
+            "items": {
+              "type": "object",
+              "properties": {
+                "site": {
+                  "type": "string",
+                  "enum": [
+                    "Account",
+                    "Autolaunch",
+                    "Keyfleet",
+                    "Patchbay",
+                    "Cloak"
+                  ]
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "repeats": {
+                        "type": "string",
+                        "enum": [
+                          "once",
+                          "daily"
+                        ]
+                      },
+                      "points": {
+                        "type": [
+                          "string",
+                          "boolean"
+                        ],
+                        "description": "Whole points as text; false before earning opens"
+                      },
+                      "done": {
+                        "type": "boolean",
+                        "description": "A one-time action earned on any site, or a daily one whose count today is used"
+                      },
+                      "left": {
+                        "type": "boolean",
+                        "description": "Whether this action can still earn, today for a daily one"
+                      },
+                      "today": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "done": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "of": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "done",
+                          "of"
+                        ],
+                        "additionalProperties": false,
+                        "description": "How many of a repeated daily action are done today; null otherwise"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "repeats",
+                      "points",
+                      "done",
+                      "left",
+                      "today"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "site",
+                "actions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "daily_limits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "string",
+                  "description": "Points as decimal text"
+                },
+                "remaining": {
+                  "type": "string",
+                  "description": "Points as decimal text"
+                }
+              },
+              "required": [
+                "name",
+                "limit",
+                "remaining"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "leaderboard": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "null when the person shows by their wallet"
+                },
+                "wallet": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ens_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "points": {
+                  "type": "string",
+                  "description": "Points as decimal text"
+                },
+                "you": {
+                  "type": "boolean",
+                  "description": "Whether this row is your person"
+                }
+              },
+              "required": [
+                "rank",
+                "name",
+                "wallet",
+                "ens_name",
+                "points",
+                "you"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "entries": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "earned_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "string",
+                  "description": "Points as decimal text"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "counted",
+                    "allowance_reached",
+                    "correction"
+                  ]
+                },
+                "allowance_reduction": {
+                  "type": "string",
+                  "description": "Points as decimal text"
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "agent",
+                    "person"
+                  ]
+                },
+                "agent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The name the person gave the agent that earned it"
+                }
+              },
+              "required": [
+                "label",
+                "points",
+                "status",
+                "allowance_reduction",
+                "by",
+                "agent",
+                "earned_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "period_bonuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "period": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "points": {
+                  "type": "string",
+                  "description": "Points as decimal text"
+                },
+                "nft_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bonus_percent": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "period",
+                "points",
+                "nft_count",
+                "bonus_percent"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "description": "What to do next; present only when there is something to say"
+          }
+        },
+        "required": [
+          "points",
+          "earned_today",
+          "earned_yesterday",
+          "rank",
+          "activity_being_verified",
+          "to_do",
+          "daily_limits",
+          "leaderboard",
+          "entries",
+          "period_bonuses",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "PairedAgentEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PairedAgent"
+          }
+        }
+      },
+      "PairedAgent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "harness",
+          "wallet",
+          "paired_at",
+          "last_contact_at",
+          "registry_listing",
+          "human_backed",
+          "same_person_agent_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "harness": {
+            "$ref": "#/components/schemas/AgentHarness"
+          },
+          "wallet": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "paired_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_contact_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registry_listing": {
+            "description": "The agent's page in the agent registry, or null when it has no listing there.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "human_backed": {
+            "description": "Whether a person verified with World ID stands behind the agent. Once true, it stays true, because the first person saved stays linked to the agent for good.",
+            "type": "boolean"
+          },
+          "same_person_agent_count": {
+            "description": "How many agents, this one included, the same verified person stands behind, or null when no verified person stands behind the agent.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
       }
     },
     "parameters": {

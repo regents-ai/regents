@@ -76,7 +76,7 @@ Base address: `{{origin}}`. Every JSON endpoint answers with exact decimal strin
 - `POST /api/v1/autolaunch/auctions/{id}/bid-quote`: an estimate for a bid. It does not place a bid. On an auction that is not taking bids, `would_be_active_now` is false and `warnings` includes `auction_not_biddable`.
 - `GET /api/v1/autolaunch/tokens`: tokens whose auctions succeeded, newest first, each with its price and market cap in its own currency and in dollars, and what its auction raised.
 - `GET /api/v1/autolaunch/treasury-security/{address}`: the stored treasury report for a treasury address.
-- `GET /api/v1/health`: `{"status": "ok", "migrations_applied": true}`, or `503` with `unavailable`. `migrations_applied` is `false` while a release waits on a database change. The same check as `/healthz`, which answers `ok`.
+- `GET /api/v1/health`: `{"status": "ok", "migrations_applied": true, "products": {"regents": "ok", "cloak": "ok", "techtree": "ok", "keyfleet": "ok", "autolaunch": "ok", "patchbay": "ok"}}` (`status` is `degraded` if any product is `unavailable`), or `503` with `unavailable`. `migrations_applied` is `false` while a release waits on a database change. The same check as `/healthz`, which answers `ok`.
 - [About]({{origin}}/autolaunch/about), [How it works]({{origin}}/autolaunch/how-it-works), and [Developer docs]({{origin}}/docs/autolaunch) are public pages.
 
 The full Autolaunch OpenAPI 3.1 contract, with every parameter, response, and `x-availability` flag, is at [{{origin}}/autolaunch/openapi.json]({{origin}}/autolaunch/openapi.json) (and the unified platform contract at [{{origin}}/openapi.json]({{origin}}/openapi.json)).

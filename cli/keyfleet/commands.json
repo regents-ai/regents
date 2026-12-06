@@ -78,7 +78,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -189,7 +189,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -208,7 +208,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -313,7 +313,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "number",
@@ -352,7 +352,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "number",
@@ -379,7 +379,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "number",
@@ -406,7 +406,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -425,7 +425,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -444,7 +444,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -471,7 +471,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "advance",
@@ -505,7 +505,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "step",
@@ -537,7 +537,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -564,7 +564,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -583,7 +583,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -602,7 +602,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -629,7 +629,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -656,7 +656,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -683,7 +683,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -722,7 +722,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -755,7 +755,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -782,7 +782,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -801,7 +801,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "room",
@@ -860,7 +860,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "room",
@@ -919,7 +919,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "room",
@@ -974,7 +974,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "room",
@@ -1010,7 +1010,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "room",
@@ -1053,7 +1053,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -1128,7 +1128,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1188,7 +1188,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1248,7 +1248,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1298,7 +1298,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1332,7 +1332,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1359,7 +1359,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "wallet",
@@ -1385,7 +1385,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -1418,7 +1418,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "query",
@@ -1462,7 +1462,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1489,7 +1489,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -1508,7 +1508,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "id",
@@ -1534,7 +1534,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -1553,7 +1553,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -1572,7 +1572,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -1653,7 +1653,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -1672,7 +1672,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1699,7 +1699,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -1726,7 +1726,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -1748,7 +1748,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "minutes",
@@ -1796,7 +1796,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "poll",
@@ -1825,7 +1825,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "poll",
@@ -1870,7 +1870,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "poll",
@@ -1896,7 +1896,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -1927,7 +1927,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "product",
@@ -1969,7 +1969,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -2009,7 +2009,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "number",
@@ -2069,7 +2069,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "id",
@@ -2115,7 +2115,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -2185,7 +2185,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -2254,7 +2254,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -2302,7 +2302,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2358,7 +2358,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2432,7 +2432,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2494,7 +2494,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2538,7 +2538,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2594,7 +2594,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2638,7 +2638,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2682,7 +2682,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2750,7 +2750,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2824,7 +2824,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -2868,7 +2868,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -2910,7 +2910,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -2952,7 +2952,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ]
     },
@@ -2974,7 +2974,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3021,7 +3021,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3051,7 +3051,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3088,7 +3088,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3125,7 +3125,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3169,7 +3169,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3209,7 +3209,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3249,7 +3249,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3292,7 +3292,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3352,7 +3352,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3389,7 +3389,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3426,7 +3426,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3470,7 +3470,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -3507,7 +3507,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3536,7 +3536,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3583,7 +3583,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3619,7 +3619,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3662,7 +3662,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3705,7 +3705,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3751,7 +3751,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3794,7 +3794,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3830,7 +3830,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3897,7 +3897,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3954,7 +3954,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -3997,7 +3997,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -4048,7 +4048,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -4105,7 +4105,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -4144,7 +4144,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -4183,7 +4183,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -4212,7 +4212,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "project",
@@ -4259,7 +4259,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -4290,7 +4290,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -4385,7 +4385,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "flags": [
@@ -4511,7 +4511,7 @@
           "field": "harness",
           "type": "string",
           "required": true,
-          "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other."
+          "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots, other."
         }
       ]
     },
@@ -4674,7 +4674,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "number",
@@ -4721,7 +4721,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -4750,7 +4750,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -4814,7 +4814,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         }
       ],
       "stdin_fields": [
@@ -4844,7 +4844,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -4900,7 +4900,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -4937,7 +4937,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -4974,7 +4974,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -5011,7 +5011,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -5056,7 +5056,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",
@@ -5095,7 +5095,7 @@
           "type": "string",
           "in": "path",
           "field": "fleet_id",
-          "description": "The fleet's id, such as fleet_tech_classic; `regents keyfleet fleets list` names them all."
+          "description": "The fleet's id, such as fleet_tech_classic; use `regents keyfleet fleets list` for public fleets or `regents keyfleet personal-fleets list` for private Personal Fleets."
         },
         {
           "name": "key",

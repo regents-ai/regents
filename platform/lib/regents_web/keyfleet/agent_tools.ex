@@ -199,6 +199,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
 
   @mcp_tool_names @tools |> Keyword.keys() |> Enum.map(&Atom.to_string/1) |> MapSet.new()
   @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{Enum.map_join(@tools, "|", fn {name, _} -> Regex.escape(Atom.to_string(name)) end)})(?![a-z0-9_])/
+  @keyfleet_only_tools MapSet.new(["links_resolve", "walls_message"])
 
   tools do
     for {name, {resource, action, title, kind}} <- @tools do
@@ -206,10 +207,15 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
 
       mcp_desc =
         Regex.replace(@mcp_tool_name_regex, raw_desc, fn full, matched ->
-          if MapSet.member?(@mcp_tool_names, matched) and
-               not String.starts_with?(full, "keyfleet_"),
-             do: "keyfleet_" <> matched,
-             else: full
+          prefixed =
+            if MapSet.member?(@mcp_tool_names, matched) and
+                 not String.starts_with?(full, "keyfleet_"),
+               do: "keyfleet_" <> matched,
+               else: full
+
+          if MapSet.member?(@keyfleet_only_tools, matched),
+            do: prefixed <> " (on /mcp/keyfleet or /mcp)",
+            else: prefixed
         end)
 
       tool :"keyfleet_#{name}", resource, action do

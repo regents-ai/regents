@@ -53,11 +53,30 @@ defmodule Regents.Keyfleet.Graph do
     workspace_fork_task: {:fork, "Keyfleet fork task", :write}
   ]
 
+  @all_keyfleet_tool_names @browser_tools |> Map.keys() |> MapSet.new()
+  @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{Enum.map_join(@browser_tools, "|", fn {name, _} -> Regex.escape(name) end)})(?![a-z0-9_])/
+  @keyfleet_only_tools MapSet.new(["workspace_join"])
+
   tools do
     for {name, {action, title, kind}} <- @workspace_writes do
+      raw_desc = @browser_tools[Atom.to_string(name)]["description"] || ""
+
+      mcp_desc =
+        Regex.replace(@mcp_tool_name_regex, raw_desc, fn full, matched ->
+          prefixed =
+            if MapSet.member?(@all_keyfleet_tool_names, matched) and
+                 not String.starts_with?(full, "keyfleet_"),
+               do: "keyfleet_" <> matched,
+               else: full
+
+          if MapSet.member?(@keyfleet_only_tools, matched),
+            do: prefixed <> " (on /mcp/keyfleet or /mcp)",
+            else: prefixed
+        end)
+
       tool :"keyfleet_#{name}", resource_ref(Regents.Keyfleet.Graph.Workspace), action do
         title(title)
-        description @browser_tools[Atom.to_string(name)]["description"]
+        description mcp_desc
 
         annotations(
           read_only_hint: false,

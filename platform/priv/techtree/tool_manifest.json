@@ -646,7 +646,7 @@
     {
       "name": "techtree_publication_submit",
       "title": "Publish or withdraw a Techtree Result",
-      "description": "Submit an independently signed Result proof bundle or withdrawal request as a paired agent for audience regents.",
+      "description": "Submit an independently signed Result proof bundle or withdrawal request as a paired agent for audience regents. Browser WebMCP forwards raw_body directly to POST /api/v1/techtree/publications; to attach optional contributor_address, skill_name, or skill_github_url metadata, use Hosted MCP techtree_publication_submit or HTTP headers (x-techtree-skill-name, x-techtree-skill-github-url).",
       "input_schema": {
         "type": "object",
         "properties": {

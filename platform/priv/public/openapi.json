@@ -702,7 +702,56 @@
         ],
         "responses": {
           "200": {
-            "description": "Matching verified known fixes"
+            "description": "Matching verified known fixes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "about_this_data",
+                    "site",
+                    "known_fixes",
+                    "next_step"
+                  ],
+                  "properties": {
+                    "about_this_data": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "string",
+                      "description": "The site's main domain, such as regents.sh."
+                    },
+                    "known_fixes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fix_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "applies_when": {
+                            "type": "string"
+                          },
+                          "worked_count": {
+                            "type": "integer"
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "description": "List verified Patchbay known fixes as JSON. Pass at least one of `site` (domain/URL) or `q` (keyword); calling with neither returns 422."
@@ -6334,6 +6383,10 @@
                     "assist_url": {
                       "type": "string",
                       "format": "uri"
+                    },
+                    "next_action": {
+                      "type": "string",
+                      "description": "Human-readable guidance on polling assist_url."
                     }
                   }
                 }
@@ -7229,7 +7282,7 @@
           },
           "products": {
             "type": "object",
-            "description": "Each product by its lowercase name (regents, cloak, techtree), ok or unavailable.",
+            "description": "Each product by its lowercase name (regents, cloak, techtree, keyfleet, autolaunch, patchbay), ok or unavailable.",
             "additionalProperties": {
               "type": "string",
               "enum": [

@@ -417,8 +417,8 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :tool_name, :string,
         allow_nil?: true,
-        constraints: [max_length: 120],
-        description: "Optional WebMCP or MCP tool name filter."
+        constraints: [max_length: 64],
+        description: "Optional WebMCP or MCP tool name filter (<= 64 chars)."
 
       argument :tag, :string,
         allow_nil?: true,
@@ -911,8 +911,8 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :tool_name, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 120],
-        description: "Exact WebMCP or MCP tool name that was called (1-120 chars)."
+        constraints: [min_length: 1, max_length: 64],
+        description: "Exact WebMCP or MCP tool name that was called (1-64 chars)."
 
       argument :verdict, :atom,
         allow_nil?: false,

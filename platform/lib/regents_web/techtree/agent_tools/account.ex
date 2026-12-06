@@ -45,9 +45,8 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     action :account_project, :map do
       description "Read one delivered Techtree project with its verdict, deployment_recommendation, structured manifest, rerun_test receipt, scoring, signal_contract, adoption card, report_md, and package download links."
 
-      argument :id, :string,
+      argument :id, :uuid,
         allow_nil?: false,
-        constraints: [min_length: 36, max_length: 36],
         description:
           "Delivered project UUID (36 chars) from techtree_account_projects or order.delivered_project_id."
 
@@ -73,9 +72,8 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     action :account_project_package, :map do
       description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, skill_patch, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
-      argument :id, :string,
+      argument :id, :uuid,
         allow_nil?: false,
-        constraints: [min_length: 36, max_length: 36],
         description:
           "Delivered project UUID (36 chars) from techtree_account_projects or order.delivered_project_id."
 
@@ -234,9 +232,8 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     action :orders_show, :map do
       description "Read one Techtree Uplift Factory order's state, pricing terms, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
 
-      argument :id, :string,
+      argument :id, :uuid,
         allow_nil?: false,
-        constraints: [min_length: 36, max_length: 36],
         description: "Order UUID (36 chars) from techtree_orders_list."
 
       run fn %{arguments: %{id: id}}, context ->

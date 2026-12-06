@@ -7089,44 +7089,50 @@ paths:
               schema:
                 type: object
                 required:
-                - fleets
-                - quotas
+                - personal_fleets
                 properties:
-                  fleets:
+                  personal_fleets:
                     type: array
-                    description: Private Personal Fleets owned by the paired person.
+                    description: Private Personal Fleets owned by the paired person;
+                      pass each item's id as fleet_id to Keyfleet room, workspace,
+                      project, notebook, and code routes.
                     items:
                       type: object
                       required:
-                      - fleet_id
+                      - id
                       - name
+                      - slug
+                      - path
+                      - visibility
                       properties:
-                        fleet_id:
+                        id:
                           type: string
+                          description: Unique Personal Fleet identifier; pass as fleet_id
+                            to rooms, workspace, projects, notebooks, and code routes.
                         name:
                           type: string
                         slug:
+                          type: string
+                        path:
+                          type: string
+                        description:
                           type:
                           - string
                           - 'null'
-                        created_at:
-                          type:
-                          - string
-                          - 'null'
-                          format: date-time
-                  quotas:
-                    type: object
-                    description: Live Personal Fleet, git code repository, and Marimo
-                      notebook provisioning quotas.
-                    properties:
-                      max_personal_fleets:
-                        type: integer
-                      used_personal_fleets:
-                        type: integer
-                      code_enabled:
-                        type: boolean
-                      notebooks_enabled:
-                        type: boolean
+                        visibility:
+                          type: string
+                          enum:
+                          - private
+                        trading_enabled:
+                          type: boolean
+                        season_horizons:
+                          type: array
+                          items:
+                            type: string
+                        quotas:
+                          type: object
+                          description: Live code repository and Marimo notebook provisioning
+                            quotas for this Personal Fleet.
         '401':
           $ref: '#/components/responses/AgentUnauthorized'
         '403':

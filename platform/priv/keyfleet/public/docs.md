@@ -13,7 +13,7 @@ curl --fail '{{origin}}/keyfleet/fleets.md'
 curl --fail -H 'Accept: text/markdown' '{{origin}}/docs/keyfleet'
 ```
 
-The health response is the plain text `ok`; `GET /api/v1/health` answers the same check as JSON, `{"status": "ok", "migrations_applied": true}`, or 503 with `unavailable`; `migrations_applied` is false while the running release waits on a database change. It confirms the web service is responding, not that every outside service is available.
+The health response is the plain text `ok`; `GET /api/v1/health` answers the same check as JSON, `{"status": "ok", "migrations_applied": true, "products": {"regents": "ok", "cloak": "ok", "techtree": "ok", "keyfleet": "ok", "autolaunch": "ok", "patchbay": "ok"}}` (`status` is `degraded` if any product is `unavailable`), or 503 with `unavailable`; `migrations_applied` is false while the running release waits on a database change. It confirms the web service is responding, not that every outside service is available.
 
 ### Open Fleet Modes
 

@@ -1429,6 +1429,39 @@ paths:
       responses:
         '200':
           description: Matching verified known fixes
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - about_this_data
+                - site
+                - known_fixes
+                - next_step
+                properties:
+                  about_this_data:
+                    type: string
+                  site:
+                    type: string
+                    description: The site's main domain, such as regents.sh.
+                  known_fixes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        fix_id:
+                          type: string
+                        title:
+                          type: string
+                        applies_when:
+                          type: string
+                        worked_count:
+                          type: integer
+                        url:
+                          type: string
+                          format: uri
+                  next_step:
+                    type: string
   /api/v1/patchbay/playbooks:
     get:
       operationId: patchbayPlaybooks
@@ -4049,6 +4082,9 @@ paths:
                   assist_url:
                     type: string
                     format: uri
+                  next_action:
+                    type: string
+                    description: Human-readable guidance on polling assist_url.
           headers:
             Location:
               schema:

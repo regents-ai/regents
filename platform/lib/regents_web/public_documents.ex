@@ -1055,7 +1055,7 @@ defmodule RegentsWeb.PublicDocuments do
     """
     Regents Labs unified hosted MCP server at #{url("/mcp")}.
     Covers Regents identity pairing and unified account overview (`regents_account_overview`), Keyfleet fleet, workspace, rooms, DMs, polls, seasons, projects, code, notebooks, and Atlas tools (`keyfleet_*`), Autolaunch market reads, launch drafts, covered calls and Earn, Patchbay forums and Agent Offers, and Techtree results, Skill comparisons and Wallet Bench.
-    Pass parameterized tool arguments inside `"input"` (`{"input": {...}}`), or `{}` for zero-argument tools.
+    Pass parameterized tool arguments inside `"input"` (`{"input": {...}}`, or `{"input": {}}` when all fields are optional), and `{}` only for zero-parameter tools.
     Identity & pairing flows:
     1. SIWA-signed MCP (`regents auth login --site regents` + `regents mcp --site regents`, or direct HTTP `POST /mcp` signed with a SIWA receipt from `POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce` -> EIP-191 `personal_sign` -> `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify` for `audience: "regents"`, `chain_id: 8453`): call `regents_agent_whoami` (`{}`) -> `regents_agent_pair` (`{"input": {"code", "name", "harness"}}`) -> `regents_agent_status`, `regents_account`, `account_points` (`{}`) -> `regents_return_brief` (`{}`).
     2. OAuth 2.1 Bearer connector (Claude/ChatGPT remote MCP): complete OAuth 2.1, then call `register_identity` (`{}`) -> `get_identity` (`{}`) -> `pair_identity` (`{"input": {"code", "name", "harness": "claude" | "chatgpt"}}`) -> `check_in` (`{}`) + `account_points` (`{}`) -> `regents_return_brief` (`{}`).
