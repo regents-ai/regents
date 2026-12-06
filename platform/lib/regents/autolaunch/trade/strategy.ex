@@ -1,9 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Strategy do
-  @moduledoc """
-  Builds conditional, unsigned plans from the local catalogs and the caller's
-  observations. Planning never fetches a quote, reads a wallet, or prepares a
-  transaction. Each step names its hosted MCP tool and browser tool separately.
-  """
+  @moduledoc false
 
   alias RegentChain.BuilderCode
   alias Regents.Autolaunch.Earn.Amount
@@ -19,14 +15,17 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     "stock_rotation" => ~w(chain sell buy slippage_bps)a,
     "best_stock_execution" => ~w(symbol slippage_bps execution_quotes)a
   }
+  @browser_tools %{
+    "earn_products" => "autolaunch_earn_products",
+    "earn_positions" => "autolaunch_earn_positions",
+    "earn_quote" => "autolaunch_earn_quote",
+    "prepare_earn" => "autolaunch_earn_prepare"
+  }
   @max_safe_integer 9_007_199_254_740_991
   @steakhouse "robinhood-morpho-steakhouse-usdg"
 
-  @doc "The goals supported by the strategy planner."
   def goals, do: @goals
 
-  @doc "Returns an ordered plan whose tool calls remain subject to their stated conditions."
-  @spec plan(map()) :: {:ok, map()} | {:error, atom()}
   def plan(params) when is_map(params) do
     input = Map.new(@fields, &{&1, Map.get(params, &1, Map.get(params, Atom.to_string(&1)))})
     goal = input.goal
@@ -53,18 +52,18 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     end
   end
 
-  def plan(_params), do: {:error, :invalid_request}
+  def plan(_), do: {:error, :invalid_request}
 
   defp validate_goal_fields(input, params) do
     allowed = [:goal, :amount | @goal_fields[input.goal]]
 
-    unique_keys? =
+    unique? =
       Enum.all?(
         @fields,
         &(not (Map.has_key?(params, &1) and Map.has_key?(params, Atom.to_string(&1))))
       )
 
-    if unique_keys? and Enum.all?(input, fn {key, value} -> is_nil(value) or key in allowed end),
+    if unique? and Enum.all?(input, fn {k, v} -> is_nil(v) or k in allowed end),
       do: :ok,
       else: {:error, :invalid_request}
   end
@@ -89,7 +88,6 @@ defmodule Regents.Autolaunch.Trade.Strategy do
         |> Enum.map(&yield_row(&1, current, rates, baseline, units, gas))
 
       {decision, target} = select_yield(rows)
-      deposits = migration_steps(decision, current, target, units)
 
       {:ok,
        %{
@@ -121,7 +119,7 @@ defmodule Regents.Autolaunch.Trade.Strategy do
                %{},
                "Confirm the funded chain, settlement asset and current position."
              )
-           ] ++ deposits
+           ] ++ migration_steps(decision, current, target, units)
        }}
     end
   end
@@ -137,7 +135,11 @@ defmodule Regents.Autolaunch.Trade.Strategy do
       steps =
         if choice == "sgov" do
           args = trade_args(:robinhood, "USDG", "SGOV", amount, input.slippage_bps)
-          trade_steps(args)
+
+          [
+            quote_step(args, "Read the live price and minimum output."),
+            prepare(args, "Only after reviewing a positive minimum and the route's liquidity.")
+          ]
         else
           [
             step(
@@ -171,10 +173,9 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     with {:ok, sell} <- stock(chain, input.sell),
          {:ok, buy} <- stock(chain, input.buy),
          true <- sell.address != buy.address or {:error, :same_asset},
-         {:ok, amount, _units} <- amount(input.amount, sell.decimals),
-         {:ok, result} <- rotation(chain, sell.symbol, buy.symbol, amount, input.slippage_bps) do
-      {:ok, Map.put(result, :amount, amount)}
-    end
+         {:ok, amount, _} <- amount(input.amount, sell.decimals),
+         {:ok, result} <- rotation(chain, sell.symbol, buy.symbol, amount, input.slippage_bps),
+         do: {:ok, Map.put(result, :amount, amount)}
   end
 
   defp build("best_stock_execution", input) do
@@ -229,8 +230,8 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     first_bps = div(slip, 2)
     first = trade_args(chain, sell, cash, amount, first_bps)
     second = trade_args(chain, cash, buy, nil, slip - first_bps) |> Map.delete(:amount)
-    quote_binding = %{amount: "First quote's buy.min_amount, in human #{cash}."}
-    settled_binding = %{amount: "Confirmed first swap's net #{cash} proceeds, in human #{cash}."}
+    quote_bind = %{amount: "First quote's buy.min_amount, in human #{cash}."}
+    settled_bind = %{amount: "Confirmed first swap's net #{cash} proceeds, in human #{cash}."}
 
     {:ok,
      %{
@@ -249,7 +250,7 @@ defmodule Regents.Autolaunch.Trade.Strategy do
              "Preview the purchase at the minimum sale proceeds. Record buy.min_amount_units as the end-to-end floor."
            ),
            :bindings,
-           quote_binding
+           quote_bind
          ),
          prepare(first, "Only after both quotes and their combined floor have been reviewed."),
          Map.put(
@@ -258,7 +259,7 @@ defmodule Regents.Autolaunch.Trade.Strategy do
              "Requote with the exact attributable #{cash} received after the first swap succeeds."
            ),
            :bindings,
-           settled_binding
+           settled_bind
          ),
          Map.put(
            prepare(
@@ -266,48 +267,46 @@ defmodule Regents.Autolaunch.Trade.Strategy do
              "Only if the fresh minimum output still meets the original end-to-end floor."
            ),
            :bindings,
-           settled_binding
+           settled_bind
          )
        ]
      }}
   end
 
-  defp stock(chain, identifier) when is_binary(identifier) do
-    identifiers =
-      if chain == :base, do: [identifier, String.trim(identifier) <> "c"], else: [identifier]
+  defp stock(chain, id) when is_binary(id) do
+    ids = if chain == :base, do: [id, String.trim(id) <> "c"], else: [id]
 
-    stock =
-      Enum.find_value(identifiers, fn id ->
-        case Catalog.find_asset(chain, id) do
+    found =
+      Enum.find_value(ids, fn candidate ->
+        case Catalog.find_asset(chain, candidate) do
           {:ok, %{category: "stock"} = asset} -> asset
           _ -> nil
         end
       end)
 
-    if stock, do: {:ok, stock}, else: {:error, :unknown_asset}
+    if found, do: {:ok, found}, else: {:error, :unknown_asset}
   end
 
-  defp stock(_chain, _identifier), do: {:error, :unknown_asset}
+  defp stock(_, _), do: {:error, :unknown_asset}
 
-  defp shared_pair(identifier) when is_binary(identifier) do
-    symbol = identifier |> String.trim() |> String.upcase()
+  defp shared_pair(id) when is_binary(id) do
+    sym = id |> String.trim() |> String.upcase()
 
-    case Enum.find(Spreads.pairs(), fn pair ->
-           symbol in [String.upcase(pair.ticker), String.upcase(pair.base_symbol)]
-         end) do
+    case Enum.find(
+           Spreads.pairs(),
+           &(sym in [String.upcase(&1.ticker), String.upcase(&1.base_symbol)])
+         ) do
       nil -> {:error, :unknown_asset}
       pair -> {:ok, pair}
     end
   end
 
-  defp shared_pair(_identifier), do: {:error, :unknown_asset}
+  defp shared_pair(_), do: {:error, :unknown_asset}
 
   defp eligible_products(products, input) do
-    chain_id = %{all: nil, base: 8453, robinhood: 4663}[input.chain]
+    cid = %{all: nil, base: 8453, robinhood: 4663}[input.chain]
 
-    case Enum.filter(products, fn p ->
-           input.asset in [nil, p.asset] and chain_id in [nil, p.chain_id]
-         end) do
+    case Enum.filter(products, &(input.asset in [nil, &1.asset] and cid in [nil, &1.chain_id])) do
       [] -> {:error, :unknown_asset}
       eligible -> {:ok, eligible}
     end
@@ -322,33 +321,34 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     end
   end
 
-  defp consistent_baseline(nil, _rates, _baseline), do: :ok
+  defp consistent_baseline(nil, _, _), do: :ok
 
-  defp consistent_baseline(current, rates, baseline) do
-    if is_integer(baseline) and rates[current.id] not in [nil, baseline],
-      do: {:error, :invalid_rate},
-      else: :ok
-  end
+  defp consistent_baseline(current, rates, baseline),
+    do:
+      if(is_integer(baseline) and rates[current.id] not in [nil, baseline],
+        do: {:error, :invalid_rate},
+        else: :ok
+      )
 
-  defp earn_units(units) when units <= @max_safe_integer, do: :ok
-  defp earn_units(_oversized), do: {:error, :invalid_amount}
+  defp earn_units(u) when u <= @max_safe_integer, do: :ok
+  defp earn_units(_), do: {:error, :invalid_amount}
 
-  defp same_funding?(_product, nil), do: true
-  defp same_funding?(p, current), do: p.asset == current.asset and p.chain_id == current.chain_id
+  defp same_funding?(_, nil), do: true
+  defp same_funding?(p, c), do: p.asset == c.asset and p.chain_id == c.chain_id
 
-  defp risk_delta(_product, nil), do: %{baseline: "unknown"}
+  defp risk_delta(_, nil), do: %{baseline: "unknown"}
 
-  defp risk_delta(p, current) do
+  defp risk_delta(p, c) do
     %{
-      baseline: current.id,
-      changes_protocol: p.protocol != current.protocol,
-      changes_pool: p.pool != current.pool,
-      changes_adapter: EarnCatalog.kind(p) != EarnCatalog.kind(current),
-      changes_morpho_vault: p.protocol == "Morpho" and p.id != current.id
+      baseline: c.id,
+      changes_protocol: p.protocol != c.protocol,
+      changes_pool: p.pool != c.pool,
+      changes_adapter: EarnCatalog.kind(p) != EarnCatalog.kind(c),
+      changes_morpho_vault: p.protocol == "Morpho" and p.id != c.id
     }
   end
 
-  defp observations(nil, _products), do: {:ok, %{}}
+  defp observations(nil, _), do: {:ok, %{}}
 
   defp observations(json, products) when is_binary(json) and byte_size(json) <= 8192 do
     case Jason.decode(json) do
@@ -360,51 +360,43 @@ defmodule Regents.Autolaunch.Trade.Strategy do
   defp observations(rates, products) when is_map(rates) do
     ids = MapSet.new(products, & &1.id)
 
-    if Enum.all?(rates, fn {id, rate} ->
-         MapSet.member?(ids, id) and is_integer(rate) and rate in 0..1_000_000
-       end) do
-      {:ok, rates}
-    else
-      {:error, :invalid_rates}
-    end
+    if Enum.all?(rates, fn {id, r} ->
+         MapSet.member?(ids, id) and is_integer(r) and r in 0..1_000_000
+       end),
+       do: {:ok, rates},
+       else: {:error, :invalid_rates}
   end
 
-  defp observations(_rates, _products), do: {:error, :invalid_rates}
+  defp observations(_, _), do: {:error, :invalid_rates}
 
-  defp yield_row(product, current, rates, baseline, principal, gas) do
-    rate = rates[product.id]
+  defp yield_row(p, current, rates, baseline, principal, gas) do
+    rate = rates[p.id]
     uplift = if is_integer(rate) and is_integer(baseline), do: rate - baseline
 
     breakeven =
-      if is_integer(uplift) and uplift > 0 and is_integer(gas) do
-        # Principal and gas both use six decimal places. Round the recovery period up.
-        daily_denominator = principal * uplift
-        div(gas * 365 * 10_000 + daily_denominator - 1, daily_denominator)
-      end
+      if is_integer(uplift) and uplift > 0 and is_integer(gas),
+        do: div(gas * 365 * 10_000 + principal * uplift - 1, principal * uplift)
 
     %{
-      product: product.id,
-      chain_id: product.chain_id,
-      asset: product.asset,
-      protocol: product.protocol,
+      product: p.id,
+      chain_id: p.chain_id,
+      asset: p.asset,
+      protocol: p.protocol,
       observed_apy_bps: rate,
       uplift_bps: uplift,
       gas_breakeven_days: breakeven,
-      risk_delta: risk_delta(product, current),
-      risks: EarnCatalog.risks(product)
+      risk_delta: risk_delta(p, current),
+      risks: EarnCatalog.risks(p)
     }
   end
 
   defp select_yield(rows) do
-    # With incomplete observations a winner is unknown. Different assets require
-    # a funding choice; picking the highest rate would imply an unquoted transfer.
     comparable? =
-      Enum.all?(rows, &is_integer(&1.uplift_bps)) and
-        match?([_], Enum.uniq_by(rows, & &1.asset))
+      Enum.all?(rows, &is_integer(&1.uplift_bps)) and match?([_], Enum.uniq_by(rows, & &1.asset))
 
     if comparable? do
       case Enum.min_by(rows, &{-&1.uplift_bps, &1.product}) do
-        %{uplift_bps: uplift, product: product} when uplift > 0 -> {"verify_candidate", product}
+        %{uplift_bps: u, product: p} when u > 0 -> {"verify_candidate", p}
         _ -> {"hold", nil}
       end
     else
@@ -412,10 +404,10 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     end
   end
 
-  defp migration_steps("hold", _current, _target, _units), do: []
-  defp migration_steps(_decision, nil, target, units), do: deposit_steps(target, units)
+  defp migration_steps("hold", _, _, _), do: []
+  defp migration_steps(_, nil, target, units), do: deposit_steps(target, units)
 
-  defp migration_steps(_decision, current, target, units) do
+  defp migration_steps(_, current, target, units) do
     args = %{kind: "withdraw", product: current.id, amount: units}
 
     [
@@ -433,8 +425,10 @@ defmodule Regents.Autolaunch.Trade.Strategy do
   end
 
   defp deposit_steps(product, units) do
-    args = %{kind: "deposit", amount: units}
-    args = if product, do: Map.put(args, :product, product), else: args
+    args =
+      if product,
+        do: %{kind: "deposit", amount: units, product: product},
+        else: %{kind: "deposit", amount: units}
 
     calls = [
       step(
@@ -449,50 +443,37 @@ defmodule Regents.Autolaunch.Trade.Strategy do
       )
     ]
 
-    if product do
-      calls
-    else
-      Enum.map(
-        calls,
-        &Map.put(&1, :bindings, %{product: "Chosen eligible product id from earn_products."})
-      )
-    end
+    if product,
+      do: calls,
+      else:
+        Enum.map(
+          calls,
+          &Map.put(&1, :bindings, %{product: "Chosen eligible product id from earn_products."})
+        )
   end
 
-  defp trade_steps(args),
-    do: [
-      quote_step(args, "Read the live price and minimum output."),
-      prepare(args, "Only after reviewing a positive minimum and the route's liquidity.")
-    ]
+  defp quote_step(args, cond_text), do: step("autolaunch_trade_quote", args, cond_text)
+  defp prepare(args, cond_text), do: step("autolaunch_trade_prepare", args, cond_text)
 
-  defp quote_step(args, condition), do: step("autolaunch_trade_quote", args, condition)
-  defp prepare(args, condition), do: step("autolaunch_trade_prepare", args, condition)
+  defp step(tool, args, cond_text),
+    do: %{
+      tool: tool,
+      webmcp: Map.get(@browser_tools, tool, tool),
+      arguments: args,
+      condition: cond_text
+    }
 
-  defp step(tool, args, condition) do
-    browser =
-      case tool do
-        "earn_products" -> "autolaunch_earn_products"
-        "earn_positions" -> "autolaunch_earn_positions"
-        "earn_quote" -> "autolaunch_earn_quote"
-        "prepare_earn" -> "autolaunch_earn_prepare"
-        trade -> trade
-      end
+  defp trade_args(chain, sell, buy, amt, slip),
+    do: %{chain: Atom.to_string(chain), sell: sell, buy: buy, amount: amt, slippage_bps: slip}
 
-    %{tool: tool, webmcp: browser, arguments: args, condition: condition}
-  end
-
-  defp trade_args(chain, sell, buy, amount, slip) do
-    %{chain: Atom.to_string(chain), sell: sell, buy: buy, amount: amount, slippage_bps: slip}
-  end
-
-  defp amount(raw, decimals) when is_binary(raw) and byte_size(raw) <= 100 do
-    case Amount.entry(raw, decimals) do
-      {:valid, units} -> {:ok, Amount.text(units, decimals), units}
+  defp amount(raw, dec) when is_binary(raw) and byte_size(raw) <= 100 do
+    case Amount.entry(raw, dec) do
+      {:valid, units} -> {:ok, Amount.text(units, dec), units}
       _ -> {:error, :invalid_amount}
     end
   end
 
-  defp amount(_raw, _decimals), do: {:error, :invalid_amount}
+  defp amount(_, _), do: {:error, :invalid_amount}
 
   defp gas_units(nil), do: {:ok, nil}
 
@@ -504,18 +485,17 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     end
   end
 
-  defp gas_units(_text), do: {:error, :invalid_gas}
+  defp gas_units(_), do: {:error, :invalid_gas}
 
-  defp integer_in(nil, _range, default, _error), do: {:ok, default}
+  defp integer_in(nil, _range, default, _err), do: {:ok, default}
 
-  defp integer_in(text, range, default, error) when is_binary(text) and byte_size(text) <= 10 do
+  defp integer_in(text, range, default, err) when is_binary(text) and byte_size(text) <= 10 do
     case Integer.parse(text) do
-      {value, ""} -> integer_in(value, range, default, error)
-      _ -> {:error, error}
+      {v, ""} -> integer_in(v, range, default, err)
+      _ -> {:error, err}
     end
   end
 
-  defp integer_in(value, range, _default, error) do
-    if is_integer(value) and value in range, do: {:ok, value}, else: {:error, error}
-  end
+  defp integer_in(v, range, _default, err),
+    do: if(is_integer(v) and v in range, do: {:ok, v}, else: {:error, err})
 end

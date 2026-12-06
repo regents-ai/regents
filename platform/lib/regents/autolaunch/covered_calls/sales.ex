@@ -1,42 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Sales do
-  @moduledoc """
-  Reads each covered-call market's contract for calls that changed hands and
-  saves each once (`Regents.Autolaunch.CoveredCalls.Sale`), at the latest block, so
-  Regent Points can offer its seller and its buyer their award.
-
-  Two logs are sales: `Filled`, a buyer buying from a listing, and `SoldToBid`,
-  a seller selling into a bid. Each names one side as the wallet that called
-  the contract; the other is read from the contract at the head, the listing's
-  seller or the bid's bidder, both fixed when the listing or bid was made.
-  `Listed` and `BidPosted` alone are no sale and are not read.
-
-  Each market has one job (`Regents.Autolaunch.ChainWatch` makes sure of it while
-  covered calls are on). The first pass opens the contract's cursor at the
-  block it was deployed in. Each pass reads the head, then, in one log search
-  of at most 10,000 blocks that the node may make smaller, the last 300 blocks
-  it already read (ten minutes of Base) and the new ones after them, and saves
-  the new sales and moves the cursor in one transaction. The cursor moves only
-  from where the pass found it, so of two passes that overlap only the first
-  saves; the other reads again a second later.
-
-  A transaction's sales are saved by the first pass that reads it and kept as
-  first saved: wherever the chain puts that transaction later, nothing from it
-  is saved or offered again. Each saved transaction is checked once, by the
-  pass that reads its block for the last time (the one whose search ends 300
-  blocks or more after it). If its sales then no longer match the saved ones
-  (moved to another block, in a block whose hash changed, changed, or gone),
-  that is one warning line naming the contract and the transaction, and the
-  pass carries on: the saved sales stay, with what they earned. A log that does
-  not read as a sale is skipped with one warning, when its block is first read.
-
-  The job then waits a second while the contract is behind the head and five
-  minutes once it has caught up. A node that does not answer, or answers with
-  something that is not what was asked, is one warning line and a minute's
-  wait, with nothing saved. Every pass that read the head reports how far the
-  chain's covered-call cursors trail it, committed or not, so a reader held up
-  by its node shows a lag that grows. It does nothing while covered calls are
-  off or their contracts are not described.
-  """
+  @moduledoc false
   use Oban.Worker,
     queue: :autolaunch_chain,
     max_attempts: 20,
@@ -47,7 +10,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
 
   alias RegentChain.{Address, Event}
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.Chain.Rpc
+  alias Regents.Autolaunch.Chain.{LogScanner, Rpc}
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Chain, Cursor, Deployment}
   alias Regents.Repo
@@ -59,8 +22,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
     "Filled(uint256,address,uint256,uint256,uint256)" => :filled,
     "SoldToBid(uint256,uint256,address,uint256,uint256,uint256)" => :sold_to_bid
   }
-  # The node did not answer, answered with something that is not what was
-  # asked, or answered for a block that has since moved.
   @unavailable [
     :chain_unavailable,
     :invalid_chain_response,
@@ -71,11 +32,10 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
     :head_moved
   ]
 
-  @doc "Each covered-call market's reading job, none while covered calls are off (`Regents.Autolaunch.ChainWatch`)."
   def jobs do
     case Deployment.current() do
       {:ok, config} -> Enum.map(config.markets, &new(%{contract: &1.contract}))
-      {:error, _off} -> []
+      {:error, _} -> []
     end
   end
 
@@ -93,8 +53,8 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
   @impl Oban.Worker
   def backoff(%Oban.Job{}), do: 60
 
-  defp next({:ok, :behind}, _market), do: {:snooze, 1}
-  defp next({:ok, :caught_up}, _market), do: {:snooze, 300}
+  defp next({:ok, :behind}, _), do: {:snooze, 1}
+  defp next({:ok, :caught_up}, _), do: {:snooze, 300}
 
   defp next({:error, reason}, market) when reason in @unavailable do
     Logger.warning(
@@ -104,7 +64,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
     {:snooze, 60}
   end
 
-  defp next({:error, reason}, _market), do: {:error, reason}
+  defp next({:error, reason}, _), do: {:error, reason}
 
   defp read(market, lab) do
     with {:ok, cursor} <-
@@ -128,22 +88,25 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
     end
   end
 
-  defp opened(cursor, _market, _head, _opts), do: {:ok, cursor}
+  defp opened(cursor, _, _, _), do: {:ok, cursor}
 
-  # A head below the cursor is a node answering behind the one that answered
-  # last time, not a change of the chain: there is nothing new to read.
-  defp pass(%{next_block: next}, _market, %{number: head}, _opts) when next > head,
-    do: {:ok, :caught_up}
+  defp pass(%{next_block: next}, _, %{number: head}, _) when next > head, do: {:ok, :caught_up}
 
   defp pass(cursor, market, head, opts) do
     from = max(cursor.next_block - @reread, 0)
     to = min(head.number, from + @stretch - 1)
-    topics = Map.new(@events, fn {signature, event} -> {Event.topic0(signature), event} end)
+    topics = Map.new(@events, fn {sig, ev} -> {Event.topic0(sig), ev} end)
 
     with {:ok, logs} <- Rpc.logs(market.contract, [Map.keys(topics)], from, to, opts),
          {read, unread} = decode(logs, market, topics, cursor.next_block),
-         {:ok, headers} <- headers(read, opts),
-         {:ok, read} <- map_ok(read, &placed(&1, headers)),
+         {:ok, headers} <-
+           LogScanner.read_each(
+             Enum.map(read, & &1.block_number),
+             &numbered_header(&1, opts),
+             15_000,
+             :headers_unavailable
+           ),
+         {:ok, read} <- LogScanner.map_ok(read, &placed(&1, headers)),
          {:ok, saved} <-
            CoveredCalls.seen_covered_call_sales(
              market.chain_id,
@@ -158,12 +121,11 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
          {:ok, cursor} <- commit(cursor, fresh, to, head) do
       Enum.each(unread, &Logger.warning/1)
 
-      for transaction <- moved,
-          do:
-            Logger.warning(
-              "Covered-call sales on #{market.contract} in transaction #{transaction} " <>
-                "no longer match the chain; the sales saved first are kept"
-            )
+      for tx <- moved do
+        Logger.warning(
+          "Covered-call sales on #{market.contract} in transaction #{tx} no longer match the chain; the sales saved first are kept"
+        )
+      end
 
       {:ok, if(cursor.next_block > head.number, do: :caught_up, else: :behind)}
     else
@@ -172,70 +134,35 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
     end
   end
 
-  # The logs that read as sales, and a warning for each one that does not,
-  # given only when its block is first read: one in the 300 blocks read again
-  # was named by the pass that first read it.
   defp decode(logs, market, topics, next) do
     decoded = Enum.map(logs, &{&1, decoded(&1, market, topics)})
-    sales = for {_log, {:ok, sale}} <- decoded, do: sale
+    sales = for {_, {:ok, s}} <- decoded, do: s
 
     unread =
-      for {log, :error} <- decoded,
-          new?(log, next),
-          do:
-            "Covered-call log on #{market.contract} in transaction #{transaction(log)} " <>
-              "skipped: it does not read as a sale"
+      for {log, :error} <- decoded, new?(log, next) do
+        tx = if is_binary(log["transactionHash"]), do: log["transactionHash"], else: "unknown"
+
+        "Covered-call log on #{market.contract} in transaction #{tx} skipped: it does not read as a sale"
+      end
 
     {sales, unread}
   end
 
-  defp new?(%{"blockNumber" => number}, next) do
-    case quantity(number) do
-      {:ok, block} -> block >= next
-      :error -> true
+  defp new?(%{"blockNumber" => n}, next) do
+    case LogScanner.quantity(n) do
+      {:ok, blk} -> blk >= next
+      _ -> true
     end
   end
 
-  defp new?(_log, _next), do: true
+  defp new?(_, _), do: true
 
-  defp transaction(%{"transactionHash" => hash}) when is_binary(hash), do: hash
-  defp transaction(_log), do: "unknown"
-
-  # The blocks the sales were read in.
-  defp headers(sales, opts) do
-    sales
-    |> Enum.map(& &1.block_number)
-    |> Enum.uniq()
-    |> Task.async_stream(&header(&1, opts),
-      max_concurrency: 4,
-      timeout: 15_000,
-      on_timeout: :kill_task
-    )
-    |> Enum.reduce_while({:ok, %{}}, fn
-      {:ok, {:ok, {number, header}}}, {:ok, acc} -> {:cont, {:ok, Map.put(acc, number, header)}}
-      _failed, _acc -> {:halt, {:error, :headers_unavailable}}
-    end)
+  defp numbered_header(number, opts) do
+    with {:ok, %{hash: hash, timestamp: sec}} <- LogScanner.header(number, opts),
+         {:ok, at} <- DateTime.from_unix(sec),
+         do: {:ok, {number, %{hash: hash, at: at}}}
   end
 
-  defp header(number, opts) do
-    with {:ok, %{"hash" => hash, "timestamp" => timestamp}} <-
-           Rpc.request(
-             "eth_getBlockByNumber",
-             ["0x" <> Integer.to_string(number, 16), false],
-             opts
-           ),
-         true <- Rpc.valid_hash?(hash),
-         {:ok, seconds} <- quantity(timestamp),
-         {:ok, at} <- DateTime.from_unix(seconds) do
-      {:ok, {number, %{hash: String.downcase(hash), at: at}}}
-    else
-      _unavailable -> {:error, :header_unavailable}
-    end
-  end
-
-  # A sale in its block as the pass read it. A log from another block than
-  # the one read under its number is from a chain that has since moved, and
-  # the pass is read again.
   defp placed(sale, headers) do
     %{hash: hash, at: at} = headers[sale.block_number]
 
@@ -244,111 +171,91 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
       else: {:error, :head_moved}
   end
 
-  # The sales of transactions not saved yet, and each saved transaction this
-  # pass reads for the last time (in a block from `from` to `last`, which the
-  # next pass's search starts after) whose sales read now no longer match the
-  # saved ones. A transaction's sales are all in one block.
   defp compare(read, saved, from, last) do
     saved = Enum.group_by(saved, & &1.transaction_hash)
     read_now = Enum.group_by(read, & &1.transaction_hash)
     fresh = Enum.reject(read, &Map.has_key?(saved, &1.transaction_hash))
 
     moved =
-      for {transaction, [%{block_number: block} | _] = rows} <- saved,
-          from <= block and block <= last,
-          facts(rows) != facts(Map.get(read_now, transaction, [])),
-          do: transaction
+      for {tx, [%{block_number: blk} | _] = rows} <- saved,
+          from <= blk and blk <= last,
+          facts(rows) != facts(Map.get(read_now, tx, [])),
+          do: tx
 
     {fresh, Enum.sort(moved)}
   end
 
-  # What a sale's log says, the side read from the contract left out.
   defp facts(sales) do
     sales
-    |> Enum.map(fn sale ->
-      {sale.log_index, sale.block_number, sale.block_hash, sale.event, sale.listing_id,
-       sale.bid_id, named(sale), Decimal.to_integer(sale.amount),
-       Decimal.to_integer(sale.premium), Decimal.to_integer(sale.fee)}
+    |> Enum.map(fn s ->
+      side = if s.event == :filled, do: s.buyer, else: s.seller
+
+      {s.log_index, s.block_number, s.block_hash, s.event, s.listing_id, s.bid_id, side,
+       Decimal.to_integer(s.amount), Decimal.to_integer(s.premium), Decimal.to_integer(s.fee)}
     end)
     |> Enum.sort()
   end
 
-  defp named(%{event: :filled, buyer: buyer}), do: buyer
-  defp named(%{event: :sold_to_bid, seller: seller}), do: seller
-
   defp decoded(%{} = log, market, topics) do
     with false <- log["removed"],
          true <- Address.equal?(log["address"], market.contract),
-         {:ok, number} <- quantity(log["blockNumber"]),
-         {:ok, index} <- quantity(log["logIndex"]),
+         {:ok, number} <- LogScanner.quantity(log["blockNumber"]),
+         {:ok, index} <- LogScanner.quantity(log["logIndex"]),
          true <- Rpc.valid_hash?(log["transactionHash"]) and Rpc.valid_hash?(log["blockHash"]),
          [topic | indexed] when is_binary(topic) <- log["topics"],
          {:ok, event} <- Map.fetch(topics, String.downcase(topic)),
          {:ok, sides} <- sides(event, indexed),
-         {:ok, amounts} <- amounts(log["data"]) do
+         {:ok, [amount, premium, fee]} <- LogScanner.words(log["data"]) do
       {:ok,
-       %{
-         chain_id: market.chain_id,
-         contract: market.contract,
-         stock: market.stock,
-         event: event,
-         transaction_hash: String.downcase(log["transactionHash"]),
-         log_index: index,
-         block_number: number,
-         block_hash: String.downcase(log["blockHash"])
-       }
-       |> Map.merge(sides)
-       |> Map.merge(amounts)}
+       Map.merge(
+         %{
+           chain_id: market.chain_id,
+           contract: market.contract,
+           stock: market.stock,
+           event: event,
+           transaction_hash: String.downcase(log["transactionHash"]),
+           log_index: index,
+           block_number: number,
+           block_hash: String.downcase(log["blockHash"]),
+           amount: Decimal.new(amount),
+           premium: Decimal.new(premium),
+           fee: Decimal.new(fee)
+         },
+         sides
+       )}
     else
-      _malformed -> :error
+      _ -> :error
     end
   end
 
-  defp decoded(_log, _market, _topics), do: :error
+  defp decoded(_, _, _), do: :error
 
-  # `Filled(listingId, buyer)` names the buyer; `SoldToBid(bidId, listingId,
-  # seller)` the seller. Listings and bids count from 1.
   defp sides(:filled, [listing, buyer]) do
-    with {:ok, [listing, buyer]} <- words([listing, buyer]),
+    with {:ok, [listing, buyer]} <- topic_words([listing, buyer]),
          true <- listing > 0,
          {:ok, buyer} <- Event.address(buyer),
          do: {:ok, %{listing_id: listing, bid_id: nil, buyer: buyer}}
   end
 
   defp sides(:sold_to_bid, [bid, listing, seller]) do
-    with {:ok, [bid, listing, seller]} <- words([bid, listing, seller]),
+    with {:ok, [bid, listing, seller]} <- topic_words([bid, listing, seller]),
          true <- bid > 0 and listing > 0,
          {:ok, seller} <- Event.address(seller),
          do: {:ok, %{listing_id: listing, bid_id: bid, seller: seller}}
   end
 
-  defp sides(_event, _indexed), do: :error
+  defp sides(_, _), do: :error
 
-  defp amounts("0x" <> data) do
-    case Base.decode16(data, case: :mixed) do
-      {:ok, <<amount::256, premium::256, fee::256>>} ->
-        {:ok,
-         %{amount: Decimal.new(amount), premium: Decimal.new(premium), fee: Decimal.new(fee)}}
+  defp topic_words(topics) do
+    LogScanner.map_ok(topics, fn
+      "0x" <> w when byte_size(w) == 64 ->
+        with {:ok, <<v::256>>} <- Base.decode16(w, case: :mixed), do: {:ok, v}
 
-      _malformed ->
-        :error
-    end
-  end
-
-  defp amounts(_data), do: :error
-
-  defp words(topics) do
-    map_ok(topics, fn
-      "0x" <> word when byte_size(word) == 64 ->
-        with {:ok, <<value::256>>} <- Base.decode16(word, case: :mixed), do: {:ok, value}
-
-      _malformed ->
+      _ ->
         :error
     end)
   end
 
-  # The other side of each sale, read from the contract at the head: a
-  # listing's seller and a bid's bidder never change once made.
   defp counterparties(sales, market, head, opts) do
     listings = for %{event: :filled, listing_id: id} <- sales, uniq: true, do: id
     bids = for %{event: :sold_to_bid, bid_id: id} <- sales, uniq: true, do: id
@@ -360,16 +267,12 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
 
       {:ok,
        Enum.map(sales, fn
-         %{event: :filled} = sale -> Map.put(sale, :seller, sellers[sale.listing_id])
-         %{event: :sold_to_bid} = sale -> Map.put(sale, :buyer, bidders[sale.bid_id])
+         %{event: :filled} = s -> Map.put(s, :seller, sellers[s.listing_id])
+         %{event: :sold_to_bid} = s -> Map.put(s, :buyer, bidders[s.bid_id])
        end)}
     end
   end
 
-  # The new sales and the cursor's move commit together. A cursor another pass
-  # moved first leaves this pass with nothing to add. An action that fails
-  # rolls the whole transaction back with its own error, in whichever form Ash
-  # gives it, so the errors are read through `Ash.Error.to_error_class/1`.
   defp commit(cursor, sales, to, head) do
     Repo.transaction(fn ->
       with :ok <- record(sales),
@@ -407,15 +310,12 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
   defp record(sales) do
     Enum.reduce_while(sales, :ok, fn sale, :ok ->
       case CoveredCalls.record_covered_call_sale(sale, actor: @actor) do
-        {:ok, _sale} -> {:cont, :ok}
+        {:ok, _} -> {:cont, :ok}
         {:error, error} -> {:halt, {:error, error}}
       end
     end)
   end
 
-  # How far the chain's furthest-behind covered-call cursor trails the head,
-  # after every pass that read the head, whether it saved or not. None before
-  # any cursor on the chain is open.
   defp lag(market, head) do
     least =
       Cursor
@@ -424,33 +324,10 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
 
     if least,
       do:
-        :telemetry.execute(
-          [:regents, :indexer, :lag],
-          %{blocks: max(head.number - (least - 1), 0)},
-          %{indexer: :covered_call_sales, chain_id: market.chain_id}
+        LogScanner.emit_lag(
+          :covered_call_sales,
+          market.chain_id,
+          max(head.number - (least - 1), 0)
         )
-  end
-
-  defp quantity("0x" <> hex) when hex != "" do
-    case Integer.parse(hex, 16) do
-      {value, ""} -> {:ok, value}
-      _malformed -> :error
-    end
-  end
-
-  defp quantity(_value), do: :error
-
-  defp map_ok(items, read) do
-    items
-    |> Enum.reduce_while({:ok, []}, fn item, {:ok, kept} ->
-      case read.(item) do
-        {:ok, value} -> {:cont, {:ok, [value | kept]}}
-        error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, kept} -> {:ok, Enum.reverse(kept)}
-      error -> error
-    end
   end
 end

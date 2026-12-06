@@ -1,10 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Spreads do
-  @moduledoc """
-  Compares the cost of buying the same equity with USDC and USDG at equal dollar
-  notionals. Positive basis points mean Base is more expensive. Both quotes are
-  ask prices. Independent inventory and a fresh sell quote on the other chain
-  are required to execute the two trades.
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.Earn.Amount
   alias Regents.Autolaunch.Trade.{Catalog, Quote}
@@ -13,58 +8,48 @@ defmodule Regents.Autolaunch.Trade.Spreads do
   @chains [:base, :robinhood]
   @stable %{base: "USDC", robinhood: "USDG"}
 
-  @doc "Verified Base stock pools with a matching admitted Robinhood 24/7 stock route."
   def pairs, do: Catalog.stock_pairs()
 
-  @doc """
-  Takes two buy quotes in smallest units. Each has amount_in, in_decimals,
-  amount_out, decimals, and symbol. Optional Unix timestamps describe block
-  times; a reader can flag an expired quote with stale: true.
-
-  Returns the signed difference in prices over their midpoint, truncated toward
-  zero in basis points. Direction uses the unrounded difference. For recurring
-  decimals, the USD price strings show up to 18 fractional digits. The reduced
-  USD-per-share fractions retain the full value.
-  """
-  @spec compute_spread(map(), map()) :: map() | {:error, atom()}
   def compute_spread(base, robinhood) do
     with :ok <- validate_leg(base),
          :ok <- validate_leg(robinhood),
          :ok <- compare_legs(base, robinhood) do
       {bn, bd} = price(base)
       {rn, rd} = price(robinhood)
-      left = bn * rd
-      right = rn * bd
-      difference = left - right
-      {cheaper, direction} = direction(difference)
+      {left, right} = {bn * rd, rn * bd}
+      diff = left - right
+      {cheaper, direction} = direction(diff)
 
       %{
-        spread_bps: div(difference * 20_000, left + right),
+        spread_bps: div(diff * 20_000, left + right),
         cheaper_chain: cheaper,
         direction: direction,
-        base_price_usd: display_price(bn, bd),
-        robinhood_price_usd: display_price(rn, rd),
-        base_price_ratio: ratio(bn, bd),
-        robinhood_price_ratio: ratio(rn, rd)
+        base_price_usd: Amount.text(div(bn * 10 ** 18, bd), 18),
+        robinhood_price_usd: Amount.text(div(rn * 10 ** 18, rd), 18),
+        base_price_ratio: %{numerator: Integer.to_string(bn), denominator: Integer.to_string(bd)},
+        robinhood_price_ratio: %{
+          numerator: Integer.to_string(rn),
+          denominator: Integer.to_string(rd)
+        }
       }
     end
   end
 
   defp validate_leg(%{stale: true}), do: {:error, :stale_quote}
 
-  defp validate_leg(%{timestamp: timestamp}) when not is_integer(timestamp) or timestamp < 0,
+  defp validate_leg(%{timestamp: ts}) when not is_integer(ts) or ts < 0,
     do: {:error, :invalid_quote}
 
   defp validate_leg(%{
-         amount_in: input,
+         amount_in: inp,
          amount_out: out,
          in_decimals: di,
-         decimals: decimals,
-         symbol: symbol
+         decimals: dec,
+         symbol: sym
        })
-       when is_integer(input) and is_integer(out) and di in 0..255 and decimals in 0..255 and
-              is_binary(symbol) and symbol != "" do
-    if min(input, out) > 0, do: :ok, else: {:error, :nonpositive_quote}
+       when is_integer(inp) and is_integer(out) and di in 0..255 and dec in 0..255 and
+              is_binary(sym) and sym != "" do
+    if min(inp, out) > 0, do: :ok, else: {:error, :nonpositive_quote}
   end
 
   defp validate_leg(_), do: {:error, :invalid_quote}
@@ -87,25 +72,21 @@ defmodule Regents.Autolaunch.Trade.Spreads do
   end
 
   defp price(leg) do
-    n = leg.amount_in * 10 ** leg.decimals
-    d = leg.amount_out * 10 ** leg.in_decimals
-    gcd = Integer.gcd(n, d)
-    {div(n, gcd), div(d, gcd)}
+    {n, d} = {leg.amount_in * 10 ** leg.decimals, leg.amount_out * 10 ** leg.in_decimals}
+    g = Integer.gcd(n, d)
+    {div(n, g), div(d, g)}
   end
-
-  defp display_price(n, d), do: Amount.text(div(n * 10 ** 18, d), 18)
-  defp ratio(n, d), do: %{numerator: Integer.to_string(n), denominator: Integer.to_string(d)}
 
   defp direction(delta) when delta > 0, do: {"robinhood", "buy_robinhood_sell_base"}
   defp direction(delta) when delta < 0, do: {"base", "buy_base_sell_robinhood"}
   defp direction(0), do: {"parity", "neutral"}
 
-  @doc "Reads both chains concurrently for the selected tickers, or all pairs at $100 by default."
   def scan(params), do: scan(params, &Quote.quote/1, Regents.Autolaunch.TaskSupervisor)
 
-  @doc false
   def scan(params, read, supervisor) when is_map(params) do
-    with :ok <- validate_keys(params),
+    with true <-
+           Enum.all?(Map.keys(params), &(&1 in [:amount, "amount", :symbols, "symbols"])) or
+             {:error, :invalid_request},
          {:ok, amount} <- notional(Map.get(params, :amount, Map.get(params, "amount", "100"))),
          {:ok, selected} <- select_pairs(Map.get(params, :symbols, Map.get(params, "symbols"))) do
       requests = for pair <- selected, chain <- @chains, do: {pair, chain}
@@ -115,21 +96,14 @@ defmodule Regents.Autolaunch.Trade.Spreads do
         |> Task.Supervisor.async_stream_nolink(
           requests,
           fn {pair, chain} ->
-            params = %{
-              chain: chain,
-              sell: @stable[chain],
-              buy: symbol(pair, chain),
-              amount: amount
-            }
-
-            read.(params)
+            read.(%{chain: chain, sell: @stable[chain], buy: symbol(pair, chain), amount: amount})
           end,
           max_concurrency: 6,
           timeout: 25_000,
           on_timeout: :kill_task
         )
         |> Enum.zip(requests)
-        |> Map.new(fn {outcome, {pair, chain}} -> {{pair.ticker, chain}, outcome} end)
+        |> Map.new(fn {out, {pair, chain}} -> {{pair.ticker, chain}, out} end)
 
       now = System.system_time(:second)
       {spreads, errors} = Enum.reduce(selected, {[], []}, &collect(&1, results, now, amount, &2))
@@ -157,13 +131,7 @@ defmodule Regents.Autolaunch.Trade.Spreads do
     end
   end
 
-  def scan(_, _read, _supervisor), do: {:error, :invalid_request}
-
-  defp validate_keys(params) do
-    if Enum.all?(Map.keys(params), &(&1 in [:amount, "amount", :symbols, "symbols"])),
-      do: :ok,
-      else: {:error, :invalid_request}
-  end
+  def scan(_, _, _), do: {:error, :invalid_request}
 
   defp notional(text) when is_binary(text) do
     case Amount.entry(text, 6) do
@@ -194,85 +162,82 @@ defmodule Regents.Autolaunch.Trade.Spreads do
   defp select_pairs(_), do: {:error, :invalid_symbols}
 
   defp collect(pair, results, now, amount, {spreads, errors}) do
-    base = leg(results[{pair.ticker, :base}], now)
-    rh = leg(results[{pair.ticker, :robinhood}], now)
-
-    case {base, rh} do
-      {{:ok, b}, {:ok, r}} ->
-        case compute_spread(b, r) do
-          {:error, reason} ->
-            {spreads, [error(pair, :pair, reason) | errors]}
-
-          spread ->
-            row =
-              pair
-              |> Map.merge(spread)
-              |> Map.merge(%{
-                base_stock: b.asset,
-                robinhood_stock: r.asset,
-                base_block: b.block,
-                robinhood_block: r.block,
-                prepare: prepare(spread.cheaper_chain, pair, amount, b, r)
-              })
-
-            {[row | spreads], errors}
-        end
-
-      _ ->
-        failed =
-          for {chain, {:error, reason}} <- [base: base, robinhood: rh],
-              do: error(pair, chain, reason)
-
-        partial =
-          for {chain, {:ok, leg}} <- [base: base, robinhood: rh], into: %{} do
-            {chain,
-             %{
-               stock: leg.asset,
-               shares: Amount.text(leg.amount_out, leg.decimals),
-               block: leg.block
-             }}
-          end
-
-        failed =
-          if partial == %{},
-            do: failed,
-            else: Enum.map(failed, &Map.put(&1, :available_quote, partial))
-
-        {spreads, Enum.reverse(failed, errors)}
+    case {leg(results[{pair.ticker, :base}], now), leg(results[{pair.ticker, :robinhood}], now)} do
+      {{:ok, b}, {:ok, r}} -> collect_pair(pair, b, r, amount, spreads, errors)
+      {base, rh} -> {spreads, collect_partial_errors(pair, base, rh, errors)}
     end
+  end
+
+  defp collect_pair(pair, b, r, amount, spreads, errors) do
+    case compute_spread(b, r) do
+      {:error, reason} ->
+        {spreads, [error(pair, :pair, reason) | errors]}
+
+      spread ->
+        row =
+          pair
+          |> Map.merge(spread)
+          |> Map.merge(%{
+            base_stock: b.asset,
+            robinhood_stock: r.asset,
+            base_block: b.block,
+            robinhood_block: r.block,
+            prepare: prepare(spread.cheaper_chain, pair, amount, b, r)
+          })
+
+        {[row | spreads], errors}
+    end
+  end
+
+  defp collect_partial_errors(pair, base, rh, errors) do
+    failed =
+      for {chain, {:error, reason}} <- [base: base, robinhood: rh], do: error(pair, chain, reason)
+
+    partial =
+      for {chain, {:ok, l}} <- [base: base, robinhood: rh], into: %{} do
+        {chain, %{stock: l.asset, shares: Amount.text(l.amount_out, l.decimals), block: l.block}}
+      end
+
+    failed =
+      if partial == %{},
+        do: failed,
+        else: Enum.map(failed, &Map.put(&1, :available_quote, partial))
+
+    Enum.reverse(failed, errors)
   end
 
   defp leg(
          {:ok,
           {:ok,
            %{
-             block: %{timestamp: timestamp} = block,
-             buy: %{symbol: symbol, decimals: decimals} = buy,
-             sell: %{decimals: in_decimals},
-             amount_in: input,
-             best: %{amount_out: output}
+             block: %{timestamp: ts} = block,
+             buy: %{symbol: sym, decimals: dec} = buy,
+             sell: %{decimals: in_dec},
+             amount_in: inp,
+             best: %{amount_out: out}
            }}},
          now
        ) do
-    leg = %{
-      symbol: symbol,
+    l = %{
+      symbol: sym,
       asset: Map.take(buy, [:symbol, :chain_id, :address, :decimals]),
-      decimals: decimals,
-      in_decimals: in_decimals,
-      amount_in: input,
-      amount_out: output,
+      decimals: dec,
+      in_decimals: in_dec,
+      amount_in: inp,
+      amount_out: out,
       block: Map.take(block, [:hash, :number, :timestamp]),
-      timestamp: timestamp
+      timestamp: ts
     }
 
-    with :ok <- validate_leg(leg) do
-      if timestamp in (now - @freshness_seconds)..(now + 15),
-        do: {:ok, leg},
-        else: {:error, :stale_quote}
-    end
+    with :ok <- validate_leg(l),
+         do:
+           if(ts in (now - @freshness_seconds)..(now + 15),
+             do: {:ok, l},
+             else: {:error, :stale_quote}
+           )
   end
 
-  defp leg({:ok, {:ok, _malformed}}, _now), do: {:error, :invalid_quote}
+  defp leg({:ok, {:ok, _}}, _), do: {:error, :invalid_quote}
   defp leg({:ok, {:error, reason}}, _) when is_atom(reason), do: {:error, reason}
   defp leg({:exit, :timeout}, _), do: {:error, :quote_timeout}
   defp leg(_, _), do: {:error, :quote_unavailable}
@@ -292,7 +257,6 @@ defmodule Regents.Autolaunch.Trade.Spreads do
     do: prepare_legs(:robinhood, :base, pair, amount, r, b)
 
   defp prepare_legs(buy, sell, pair, amount, acquired, other) do
-    # Convert the acquired shares to whole smallest units on the selling chain.
     units = div(acquired.amount_out * 10 ** other.decimals, 10 ** acquired.decimals)
     shares = Amount.text(units, other.decimals)
 

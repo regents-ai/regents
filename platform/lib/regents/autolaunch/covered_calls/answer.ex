@@ -1,21 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Answer do
-  @moduledoc """
-  The covered-call answers every agent surface gives, built once by the
-  operations they run (`Regents.Autolaunch.CoveredCalls.Market`'s `:book_answer`,
-  `:positions_answer` and `:prepare_answer`): the HTTP routes send them as their
-  `data`, and the hosted MCP tools as their result. The figures come unchanged
-  from the readings: stock amounts in raw token units, prices and USDC in
-  micro-USDC (6 decimals), times in Unix seconds. A book answers with the open
-  listings and bids on the expiries the site offers, at most fifty of each for
-  each expiry, each best first, beside how many of each are open in all
-  (`Regents.Autolaunch.CoveredCalls.Book`). Each answer names the stock
-  its calls are on (`market`: symbol, issuer, chain and the exact addresses of
-  the stock and of its covered-calls contract).
-
-  A step the chain's own state makes certain to fail is not a refusal: it is
-  answered with `blocked` naming the reason, in code and words, beside the steps
-  themselves. A refusal is an `Regents.Autolaunch.CoveredCalls.Refused` naming its reason.
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Deployment, Refused, Terms}
@@ -46,7 +30,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Answer do
     nothing_to_refund: "No refund is waiting on this bid right now."
   }
 
-  @doc "A market's book as every agent surface answers it."
   def book({:ok, book}) do
     linked? = desk_market?(book.market)
 
@@ -71,120 +54,82 @@ defmodule Regents.Autolaunch.CoveredCalls.Answer do
 
   def book({:error, error}), do: refused(error)
 
-  @doc "A wallet's listings and holdings on a market as every agent surface answers them."
-  def positions({:ok, positions}) do
-    linked? = desk_market?(positions.market)
+  def positions({:ok, pos}) do
+    linked? = desk_market?(pos.market)
 
     {:ok,
      %{
-       symbol: positions.market.symbol,
-       market: Deployment.identity(positions.market),
-       wallet: positions.wallet,
-       now: positions.now,
-       read_at: positions.read_at,
-       unit: positions.unit,
-       sold: Enum.map(positions.sold, &listing(&1, positions.now, linked?)),
-       holdings: Enum.map(positions.holdings, &holding(&1, positions.now)),
+       symbol: pos.market.symbol,
+       market: Deployment.identity(pos.market),
+       wallet: pos.wallet,
+       now: pos.now,
+       read_at: pos.read_at,
+       unit: pos.unit,
+       sold: Enum.map(pos.sold, &listing(&1, pos.now, linked?)),
+       holdings: Enum.map(pos.holdings, &holding(&1, pos.now)),
        bids:
-         Enum.map(
-           positions.bids,
-           &(&1 |> bid(positions.now, linked?) |> Map.put(:refundable, &1.refundable))
-         ),
-       balance: positions.balance
+         Enum.map(pos.bids, &(&1 |> bid(pos.now, linked?) |> Map.put(:refundable, &1.refundable))),
+       balance: pos.balance
      }}
   end
 
   def positions({:error, error}), do: refused(error)
 
-  @doc "One action's wallet steps as every agent surface answers them."
-  def prepare({:ok, prepared}) do
-    {:ok,
-     %{
-       kind: prepared.kind,
-       signer: prepared.signer,
-       market: prepared.market,
-       chain: prepared.chain,
-       steps: prepared.steps,
-       approved: prepared.approved,
-       blocked: blocked(prepared.blocked),
-       facts: prepared.facts
-     }}
-  end
+  def prepare({:ok, p}),
+    do:
+      {:ok,
+       p
+       |> Map.take([:kind, :signer, :market, :chain, :steps, :approved, :facts])
+       |> Map.put(:blocked, blocked(p.blocked))}
 
   def prepare({:error, error}), do: refused(error)
 
-  # A refusal the reading names keeps its reason.
   defp refused(error), do: {:error, Refused.exception(reason: CoveredCalls.reason(error))}
-
   defp blocked(nil), do: nil
   defp blocked(reason), do: %{code: reason, message: Map.fetch!(@blocked, reason)}
 
-  defp listing(listing, now, linked?) do
-    listing
-    |> Map.take([
-      :id,
-      :seller,
-      :expiry,
-      :amount,
-      :filled,
-      :exercised,
-      :strike_per_token,
-      :premium_per_token,
-      :stock_returned
-    ])
+  defp listing(l, now, linked?) do
+    l
+    |> Map.take(
+      ~w(id seller expiry amount filled exercised strike_per_token premium_per_token stock_returned)a
+    )
     |> Map.merge(%{
-      stage: Terms.stage(listing, now),
-      available: Terms.available(listing),
-      exercise_closes_at: listing.expiry + Terms.exercise_window(),
-      strike_due: Terms.strike_due(listing)
+      stage: Terms.stage(l, now),
+      available: Terms.available(l),
+      exercise_closes_at: l.expiry + Terms.exercise_window(),
+      strike_due: Terms.strike_due(l)
     })
     |> offer_link(:listing, linked?)
   end
 
-  # Calls held, with the terms a holder acts on: the strike to pay, and the
-  # one day they may be exercised in.
-  defp holding(%{listing: listing} = holding, now) do
-    holding
+  defp holding(%{listing: l} = h, now) do
+    h
     |> Map.take([:listing_id, :held, :claimable])
     |> Map.merge(%{
-      strike_per_token: listing.strike_per_token,
-      expiry: listing.expiry,
-      exercise_closes_at: listing.expiry + Terms.exercise_window(),
-      stage: Terms.stage(listing, now)
+      strike_per_token: l.strike_per_token,
+      expiry: l.expiry,
+      exercise_closes_at: l.expiry + Terms.exercise_window(),
+      stage: Terms.stage(l, now)
     })
   end
 
-  defp bid(bid, now, linked?) do
-    bid
-    |> Map.take([
-      :id,
-      :bidder,
-      :expiry,
-      :amount,
-      :filled,
-      :strike_per_token,
-      :premium_per_token,
-      :min_sale
-    ])
-    |> Map.merge(%{stage: Terms.bid_stage(bid, now), available: Terms.available(bid)})
+  defp bid(b, now, linked?) do
+    b
+    |> Map.take(~w(id bidder expiry amount filled strike_per_token premium_per_token min_sale)a)
+    |> Map.merge(%{stage: Terms.bid_stage(b, now), available: Terms.available(b)})
     |> offer_link(:bid, linked?)
   end
 
-  # The browser desk opens the first configured market.
-  defp desk_market?(%{symbol: symbol, contract: contract}) do
-    match?(
-      {:ok, %{markets: [%{symbol: ^symbol, contract: ^contract} | _]}},
-      Deployment.current()
-    )
-  end
+  defp desk_market?(%{symbol: s, contract: c}),
+    do: match?({:ok, %{markets: [%{symbol: ^s, contract: ^c} | _]}}, Deployment.current())
 
-  defp offer_link(offer, kind, true) do
-    Map.put(
-      offer,
-      :url,
-      Regents.Autolaunch.site_url() <> "/autolaunch/stock/covered-call?#{kind}=#{offer.id}"
-    )
-  end
+  defp offer_link(offer, kind, true),
+    do:
+      Map.put(
+        offer,
+        :url,
+        Regents.Autolaunch.site_url() <> "/autolaunch/stock/covered-call?#{kind}=#{offer.id}"
+      )
 
   defp offer_link(offer, _kind, false), do: offer
 end

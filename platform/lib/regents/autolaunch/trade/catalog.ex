@@ -1,16 +1,11 @@
 defmodule Regents.Autolaunch.Trade.Catalog do
-  @moduledoc """
-  Supported chains, tradeable DeFi assets and tokenized stocks on Base (8453), and all 25
-  live 24/7 tokenized stocks and ETFs on Robinhood Chain (4663) for single-player
-  multi-venue swap aggregation (`Regents.Autolaunch.Trade`).
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
   @robinhood_path Application.app_dir(:regents, "priv/autolaunch/deployment/robinhood.json")
   @external_resource @robinhood_path
-
   @robinhood_manifest @robinhood_path |> File.read!() |> Jason.decode!()
   @usdg_address @robinhood_manifest |> get_in(["addresses", "usdg"]) |> String.downcase()
 
@@ -27,71 +22,16 @@ defmodule Regents.Autolaunch.Trade.Catalog do
     aerodrome_v2_factory: "0x420dd381b31aef6683db6b902084cb0ffece40da"
   }
 
-  @base_assets [
-    %{
-      chain: :base,
-      chain_id: 8453,
-      symbol: "USDC",
-      name: "USD Coin",
-      address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-      decimals: 6,
-      category: "stablecoin",
-      route: nil
-    },
-    %{
-      chain: :base,
-      chain_id: 8453,
-      symbol: "WETH",
-      name: "Wrapped Ether",
-      address: "0x4200000000000000000000000000000000000006",
-      decimals: 18,
-      category: "crypto",
-      route: nil
-    },
-    %{
-      chain: :base,
-      chain_id: 8453,
-      symbol: "cbBTC",
-      name: "Coinbase Wrapped BTC",
-      address: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
-      decimals: 8,
-      category: "crypto",
-      route: nil
-    },
-    %{
-      chain: :base,
-      chain_id: 8453,
-      symbol: "cbETH",
-      name: "Coinbase Wrapped Staked ETH",
-      address: "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22",
-      decimals: 18,
-      category: "lst",
-      route: nil
-    },
-    %{
-      chain: :base,
-      chain_id: 8453,
-      symbol: "wstETH",
-      name: "Wrapped stETH",
-      address: "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452",
-      decimals: 18,
-      category: "lst",
-      route: nil
-    },
-    %{
-      chain: :base,
-      chain_id: 8453,
-      symbol: "EURC",
-      name: "Euro Coin",
-      address: "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42",
-      decimals: 6,
-      category: "stablecoin",
-      route: nil
-    }
+  @base_seed [
+    {"USDC", "USD Coin", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", 6, "stablecoin"},
+    {"WETH", "Wrapped Ether", "0x4200000000000000000000000000000000000006", 18, "crypto"},
+    {"cbBTC", "Coinbase Wrapped BTC", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 8, "crypto"},
+    {"cbETH", "Coinbase Wrapped Staked ETH", "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22", 18,
+     "lst"},
+    {"wstETH", "Wrapped stETH", "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452", 18, "lst"},
+    {"EURC", "Euro Coin", "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42", 6, "stablecoin"}
   ]
 
-  # Pool observations select quote candidates. Quote reads current liquidity at a
-  # fresh block before publishing a price or preparing a swap.
   @stocks_path Application.app_dir(:regents, "priv/autolaunch/stocks/upcoming-2026-11-30.json")
   @external_resource @stocks_path
   @stock_rows @stocks_path |> File.read!() |> Jason.decode!() |> Map.fetch!("stocks")
@@ -100,22 +40,34 @@ defmodule Regents.Autolaunch.Trade.Catalog do
                      pools = Regents.Autolaunch.Trade.StockPool.verified(row),
                      pools != [],
                      do: {row, pools}
-  @stock_pools Map.new(Enum.flat_map(@routed_stocks, fn {_row, pools} -> pools end))
+  @stock_pools Map.new(Enum.flat_map(@routed_stocks, &elem(&1, 1)))
 
-  @base_stocks (for {row, _pools} <- @routed_stocks do
-                  %{
-                    chain: :base,
-                    chain_id: 8453,
-                    symbol: row["symbol"],
-                    name: row["name"],
-                    address: String.downcase(row["token_address"]),
-                    decimals: 8,
-                    category: "stock",
-                    route: nil
-                  }
-                end)
-
-  @base_assets @base_assets ++ @base_stocks
+  @base_assets for(
+                 {sym, name, addr, dec, cat} <- @base_seed,
+                 do: %{
+                   chain: :base,
+                   chain_id: 8453,
+                   symbol: sym,
+                   name: name,
+                   address: addr,
+                   decimals: dec,
+                   category: cat,
+                   route: nil
+                 }
+               ) ++
+                 for(
+                   {row, _} <- @routed_stocks,
+                   do: %{
+                     chain: :base,
+                     chain_id: 8453,
+                     symbol: row["symbol"],
+                     name: row["name"],
+                     address: String.downcase(row["token_address"]),
+                     decimals: 8,
+                     category: "stock",
+                     route: nil
+                   }
+                 )
 
   @usdg_asset %{
     chain: :robinhood,
@@ -128,152 +80,97 @@ defmodule Regents.Autolaunch.Trade.Catalog do
     route: nil
   }
 
-  @robinhood_stocks (for stock <- Map.get(@robinhood_manifest, "stocks", []),
-                         stock["launch_admission"] == "admitted" and is_binary(stock["route"]) do
-                       %{
-                         chain: :robinhood,
-                         chain_id: 4663,
-                         symbol: stock["symbol"],
-                         name: stock["name"],
-                         address: String.downcase(stock["address"]),
-                         decimals: stock["decimals"] || 18,
-                         category: "stock",
-                         route: String.downcase(stock["route"])
-                       }
-                     end)
+  @robinhood_stocks for(
+                      stock <- Map.get(@robinhood_manifest, "stocks", []),
+                      stock["launch_admission"] == "admitted" and is_binary(stock["route"]),
+                      do: %{
+                        chain: :robinhood,
+                        chain_id: 4663,
+                        symbol: stock["symbol"],
+                        name: stock["name"],
+                        address: String.downcase(stock["address"]),
+                        decimals: stock["decimals"] || 18,
+                        category: "stock",
+                        route: String.downcase(stock["route"])
+                      }
+                    )
 
   @robinhood_assets [@usdg_asset | @robinhood_stocks]
 
-  @stock_pairs for {%{"ticker" => ticker, "symbol" => base}, _pools} <-
-                     @routed_stocks,
-                   %{symbol: robinhood} <- @robinhood_stocks,
-                   ticker == robinhood,
-                   do: %{ticker: ticker, base_symbol: base, robinhood_symbol: robinhood}
-
-  @stock_pairs Enum.sort_by(@stock_pairs, & &1.ticker)
-
-  @doc "Base stocks with a verified pool and an admitted Robinhood counterpart, sorted by ticker."
-  def stock_pairs, do: @stock_pairs
+  @stock_pairs for(
+                 {%{"ticker" => ticker, "symbol" => base}, _} <- @routed_stocks,
+                 %{symbol: rh} <- @robinhood_stocks,
+                 ticker == rh,
+                 do: %{ticker: ticker, base_symbol: base, robinhood_symbol: rh}
+               )
+               |> Enum.sort_by(& &1.ticker)
 
   @type chain :: :base | :robinhood
+  @type asset :: map()
 
-  @type asset :: %{
-          chain: chain(),
-          chain_id: pos_integer(),
-          symbol: String.t(),
-          name: String.t(),
-          address: String.t(),
-          decimals: pos_integer(),
-          category: String.t(),
-          route: String.t() | nil
-        }
-
-  @doc "Whether at least one trading chain deployment is configured on this site."
-  @spec enabled?() :: boolean()
+  def stock_pairs, do: @stock_pairs
   def enabled?, do: Lab.configured?() or RobinhoodLab.configured?()
-
-  @doc "Pinned Base DEX router and quoter addresses."
-  @spec base_routers() :: map()
   def base_routers, do: @base_routers
-
-  @doc "Add verified pool identity to a Base observation while preserving its date and quantities."
   def stock_pool(pool), do: Map.merge(pool, Map.get(@stock_pools, pool["identifier"], %{}))
-
-  @doc "The Robinhood Chain USDG settlement asset."
-  @spec usdg() :: asset()
   def usdg, do: @usdg_asset
 
-  @doc "All chains active on this deployment."
-  @spec active_chains() :: [chain()]
   def active_chains do
     chains = if Lab.configured?(), do: [:base], else: []
     if RobinhoodLab.configured?(), do: chains ++ [:robinhood], else: chains
   end
 
-  @doc "Human display name for a chain key."
-  @spec chain_name(chain()) :: String.t()
   def chain_name(:base), do: "Base"
   def chain_name(:robinhood), do: "Robinhood Chain"
 
-  @doc "Chain metadata summary for API and MCP responses."
-  @spec chain_info(chain()) :: map()
-  def chain_info(:base) do
-    %{
+  def chain_info(:base),
+    do: %{
       id: "base",
       chain_id: 8453,
       name: "Base",
       venues: ["Uniswap V3", "Aerodrome Slipstream", "Aerodrome V2"],
       asset_count: length(@base_assets)
     }
-  end
 
-  def chain_info(:robinhood) do
-    %{
+  def chain_info(:robinhood),
+    do: %{
       id: "robinhood",
       chain_id: 4663,
       name: "Robinhood Chain",
       venues: ["Robinhood 24/7 Stock Route"],
       asset_count: length(@robinhood_assets)
     }
-  end
 
-  @doc "Normalizes a chain selector string, atom, or chain id."
-  @spec normalize_chain(term()) :: {:ok, chain()} | {:error, :unknown_chain}
-  def normalize_chain(chain) when chain in [:base, "base", "Base", "8453", 8453], do: {:ok, :base}
+  def normalize_chain(c) when c in [:base, "base", "Base", "8453", 8453], do: {:ok, :base}
 
-  def normalize_chain(chain)
-      when chain in [:robinhood, "robinhood", "Robinhood", "4663", 4663],
-      do: {:ok, :robinhood}
+  def normalize_chain(c) when c in [:robinhood, "robinhood", "Robinhood", "4663", 4663],
+    do: {:ok, :robinhood}
 
-  def normalize_chain(_other), do: {:error, :unknown_chain}
+  def normalize_chain(_), do: {:error, :unknown_chain}
 
-  @doc "Normalizes an optional chain filter (`all`, `base`, or `robinhood`)."
-  @spec normalize_filter(term()) :: {:ok, :all | chain()} | {:error, :unknown_chain}
-  def normalize_filter(value) when value in [nil, "", :all, "all"], do: {:ok, :all}
-  def normalize_filter(value), do: normalize_chain(value)
+  def normalize_filter(v) when v in [nil, "", :all, "all"], do: {:ok, :all}
+  def normalize_filter(v), do: normalize_chain(v)
 
-  @doc "All configured assets on `chain` (or across active chains when `:all`)."
-  @spec assets(:all | chain()) :: [asset()]
   def assets(:all), do: Enum.flat_map(active_chains(), &assets/1)
   def assets(:base), do: @base_assets
   def assets(:robinhood), do: @robinhood_assets
 
-  @doc "Finds an asset on `chain` by symbol or lowercase/checksummed contract address."
-  @spec find_asset(chain(), term()) :: {:ok, asset()} | {:error, :unknown_asset}
   def find_asset(chain, identifier) when is_binary(identifier) do
     target = identifier |> String.trim() |> String.downcase()
 
-    chain
-    |> assets()
-    |> Enum.find(fn asset ->
-      String.downcase(asset.symbol) == target or asset.address == target
-    end)
-    |> case do
+    case Enum.find(assets(chain), &(String.downcase(&1.symbol) == target or &1.address == target)) do
       nil -> {:error, :unknown_asset}
       asset -> {:ok, asset}
     end
   end
 
-  def find_asset(_chain, _identifier), do: {:error, :unknown_asset}
+  def find_asset(_, _), do: {:error, :unknown_asset}
 
-  @doc "Resolves the configured RPC lab for `chain`."
-  @spec lab(chain()) :: {:ok, map()} | {:error, :chain_unavailable}
-  def lab(:base) do
-    case Lab.current() do
-      {:ok, lab} -> {:ok, lab}
-      {:error, _reason} -> {:error, :chain_unavailable}
-    end
-  end
+  def lab(:base), do: unwrap_lab(Lab.current())
+  def lab(:robinhood), do: unwrap_lab(RobinhoodLab.current())
 
-  def lab(:robinhood) do
-    case RobinhoodLab.current() do
-      {:ok, lab} -> {:ok, lab}
-      {:error, _reason} -> {:error, :chain_unavailable}
-    end
-  end
+  defp unwrap_lab({:ok, lab}), do: {:ok, lab}
+  defp unwrap_lab({:error, _}), do: {:error, :chain_unavailable}
 
-  @doc "RPC options for reading `chain` against `lab`."
-  @spec rpc_opts(chain(), map()) :: keyword()
   def rpc_opts(:base, lab), do: Lab.rpc_opts(lab, "autolaunch trade")
   def rpc_opts(:robinhood, lab), do: RobinhoodLab.rpc_opts(lab)
 end
