@@ -4,15 +4,15 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
 
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.StoredImage
-  alias RegentsWeb.Autolaunch.SwapComponent
+  alias RegentsWeb.Autolaunch.{BidComponent, BidSettlementComponent, SwapComponent}
 
   attr :id, :string, required: true
-  attr :token, :map, required: true, doc: "a launched token with its auction loaded"
-  attr :direction, :atom, default: :buy, values: [:buy, :sell], doc: "the side the form opens on"
+  attr :token, :map, required: true
+  attr :direction, :atom, default: :buy, values: [:buy, :sell]
   attr :authenticated, :boolean, default: false
   attr :current_human_id, :integer, default: nil
   attr :session_lease, :map, default: nil
-  attr :portfolio, :boolean, default: true, doc: "false on the portfolio itself"
+  attr :portfolio, :boolean, default: true
 
   def swap_modal(assigns) do
     assigns =
@@ -26,7 +26,6 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
       <:title>
         <h2 id={@id <> "-title"}>Trade <span class="ticker">{@presentation.symbol}</span></h2>
       </:title>
-      <%!-- The swap's Review button dips as the token page's does (`SiteButtons`). --%>
       <div
         id={@id <> "-buttons"}
         phx-hook="SiteButtons"
@@ -50,28 +49,16 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
     """
   end
 
-  # The pool a token trades in and the currency it is entered with: a
-  # Robinhood token's pool is named by its auction's address.
-  defp pool(auction) do
-    if RobinhoodLab.chain?(auction.chain_id),
-      do: %{
-        launch: %{chain: :robinhood, auction: auction},
-        currency: auction.quote_token_symbol
-      },
-      else: %{
-        launch: %{chain: :base, auction: auction},
-        currency: SwapComponent.entry_symbol(auction)
-      }
+  defp pool(a) do
+    if RobinhoodLab.chain?(a.chain_id),
+      do: %{launch: %{chain: :robinhood, auction: a}, currency: a.quote_token_symbol},
+      else: %{launch: %{chain: :base, auction: a}, currency: SwapComponent.entry_symbol(a)}
   end
 
-  @doc """
-  Whether a launched token, with its auction loaded, can be swapped from this
-  site; `robinhood_swap?` is `RobinhoodLab.swap_configured?/0`, read once by the page.
-  """
-  def tradable?(%{auction: auction}, robinhood_swap?) do
-    if RobinhoodLab.chain?(auction.chain_id),
-      do: robinhood_swap?,
-      else: not is_nil(SwapComponent.entry_symbol(auction))
+  def tradable?(%{auction: a}, rh_swap?) do
+    if RobinhoodLab.chain?(a.chain_id),
+      do: rh_swap?,
+      else: not is_nil(SwapComponent.entry_symbol(a))
   end
 
   attr :id, :string, required: true
@@ -79,7 +66,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
   attr :authenticated, :boolean, default: false
   attr :current_human_id, :integer, default: nil
   attr :session_lease, :map, default: nil
-  attr :page, :atom, default: nil, values: [nil, :portfolio], doc: "the page the dialog sits on"
+  attr :page, :atom, default: nil, values: [nil, :portfolio]
 
   def bid_modal(assigns) do
     ~H"""
@@ -88,7 +75,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
         <.auction_title id={@id <> "-title"} auction={@auction}>Bid on</.auction_title>
       </:title>
       <.live_component
-        module={RegentsWeb.Autolaunch.BidComponent}
+        module={BidComponent}
         id={@id <> "-input"}
         auction={@auction}
         page={@page}
@@ -101,22 +88,14 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
   end
 
   attr :id, :string, required: true
-  attr :auction, :map, required: true, doc: "a listed Robinhood auction row"
-
-  attr :ended, :string,
-    default: nil,
-    doc: "what the auction's end means for bidders; the dialog then settles the wallet's bids"
-
-  attr :stake_path, :string, default: nil, doc: "where claimed tokens are staked"
+  attr :auction, :map, required: true
+  attr :ended, :string, default: nil
+  attr :stake_path, :string, default: nil
   attr :authenticated, :boolean, default: false
   attr :current_human_id, :integer, default: nil
   attr :session_lease, :map, default: nil
-  attr :page, :atom, default: nil, values: [nil, :portfolio], doc: "the page the dialog sits on"
-
-  attr :observed, :integer,
-    required: true,
-    doc:
-      "Robinhood's clock as the page last read it (`Regents.Autolaunch.ChainHead.block/1`), nil before then"
+  attr :page, :atom, default: nil, values: [nil, :portfolio]
+  attr :observed, :integer, required: true
 
   def robinhood_bid_modal(assigns) do
     ~H"""
@@ -127,7 +106,8 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
         </.auction_title>
       </:title>
       <.live_component
-        module={RegentsWeb.Autolaunch.RobinhoodStockBidComponent}
+        module={BidComponent}
+        chain={:robinhood}
         id={@id <> "-input"}
         auction={@auction.auction_address}
         launch={@auction}
@@ -145,12 +125,11 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
   end
 
   attr :id, :string, required: true
-  attr :position, :map, required: true, doc: "a stored Base bid with its auction loaded"
+  attr :position, :map, required: true
   attr :authenticated, :boolean, default: false
   attr :current_human_id, :integer, default: nil
   attr :session_lease, :map, default: nil
 
-  @doc "One ended Base bid's settlement card, for withdrawing its money or claiming its tokens."
   def settlement_modal(assigns) do
     ~H"""
     <.window id={@id} record_id={@position.id} close_label="Close">
@@ -158,7 +137,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
         <.auction_title id={@id <> "-title"} auction={@position.auction}>Your bid on</.auction_title>
       </:title>
       <.live_component
-        module={RegentsWeb.Autolaunch.BidSettlementComponent}
+        module={BidSettlementComponent}
         id={@id <> "-input"}
         position={@position}
         authenticated={@authenticated}
@@ -175,8 +154,6 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
   slot :title, required: true
   slot :inner_block, required: true
 
-  # The browser's own dialog every trade and bid opens in: its title and
-  # Close in the header, then the panel it is for.
   defp window(assigns) do
     ~H"""
     <dialog
@@ -190,9 +167,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
     >
       <header class="token-swap-modal__header">
         {render_slot(@title)}
-        <Regent.Primitives.button variant="quiet" data-close-swap aria-label={@close_label}>
-          Close
-        </Regent.Primitives.button>
+        <Regent.Primitives.button variant="quiet" data-close-swap aria-label={@close_label}>Close</Regent.Primitives.button>
       </header>
       {render_slot(@inner_block)}
     </dialog>
@@ -201,10 +176,8 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
 
   attr :id, :string, required: true
   attr :auction, :map, required: true
-  slot :inner_block, required: true, doc: "the words before the auction's name"
+  slot :inner_block, required: true
 
-  # A bid window's title: the auction's picture, then what the window is for
-  # and the auction's name.
   defp auction_title(assigns) do
     ~H"""
     <div class="token-swap-modal__title">

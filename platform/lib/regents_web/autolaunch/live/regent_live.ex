@@ -3,8 +3,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
 
   use RegentsWeb, :live_view
 
-  alias Regents.Autolaunch.Lab
-  alias Regents.Autolaunch.{MemestockLanes, RegentFacts}
+  alias Regents.Autolaunch.{Lab, MemestockLanes, RegentFacts}
   alias Regents.Autolaunch.Stocks.Amounts
   alias RegentsWeb.Autolaunch.Components.{RegentNext, TokenLinks}
   alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
@@ -20,41 +19,29 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     {"Patchbay", ["10% of priority question payments"]}
   ]
 
-  def mount(_params, _session, socket) do
+  def mount(_, _, socket) do
     {:ok,
      socket
      |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/regent"))
-     |> assign(:local_lab?, Lab.test_chain?())
-     |> assign(:revenue_sources, @revenue_sources)
-     |> assign_async(:facts, fn ->
-       with {:ok, facts} <- RegentFacts.read(), do: {:ok, %{facts: facts}}
-     end)
+     |> assign(local_lab?: Lab.test_chain?(), revenue_sources: @revenue_sources)
+     |> assign_async(:facts, fn -> with {:ok, f} <- RegentFacts.read(), do: {:ok, %{facts: f}} end)
      |> assign_async(:base_lane, fn ->
-       with {:ok, lane} <- MemestockLanes.base(), do: {:ok, %{base_lane: lane}}
+       with {:ok, l} <- MemestockLanes.base(), do: {:ok, %{base_lane: l}}
      end)
      |> assign_async(:robinhood_lane, fn ->
-       with {:ok, lane} <- MemestockLanes.robinhood(), do: {:ok, %{robinhood_lane: lane}}
+       with {:ok, l} <- MemestockLanes.robinhood(), do: {:ok, %{robinhood_lane: l}}
      end)}
   end
 
-  # Where the USDC went, deposit by deposit and source by source, how the next
-  # one would split, Memestock's two chains kept apart, and REGENT emissions as
-  # a stream of their own. Every figure and link is public Base mainnet; a
-  # local-fork site says so, because the fork carries its own test REGENT that
-  # none of this reaches. Its links carry their own ids: the top bar's REGENT
-  # menu already uses regent-buy and regent-chart.
   def render(assigns) do
     ~H"""
     <div class="fact-page regent-next">
       <header class="autolaunch-heading">
         <h1>REGENT</h1>
       </header>
-
       <p :if={@local_lab?} id="regent-next-scope" class="regent-scope" role="note">
-        Public Base mainnet data and links. The test REGENT on this fork is separate and is
-        not bought, staked or redeemed here.
+        Public Base mainnet data and links. The test REGENT on this fork is separate and is not bought, staked or redeemed here.
       </p>
-
       <nav class="regent-links" aria-describedby={if @local_lab?, do: "regent-next-scope"}>
         <a
           id="regent-next-buy"
@@ -65,13 +52,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         >
           <span class="rg-button__label">Buy REGENT</span>
         </a>
-        <.link
-          class="rg-button rg-button--secondary"
-          id="regent-next-stake"
-          navigate="/stake"
-        >
-          Stake REGENT
-        </.link>
+        <.link class="rg-button rg-button--secondary" id="regent-next-stake" navigate="/stake">Stake REGENT</.link>
         <a
           id="regent-next-chart"
           class="rg-button rg-button--secondary"
@@ -81,15 +62,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         >
           View REGENT Chart
         </a>
-        <.link
-          class="rg-button rg-button--secondary"
-          id="regent-next-redeem"
-          navigate="/redeem"
-        >
-          Redeem
-        </.link>
+        <.link class="rg-button rg-button--secondary" id="regent-next-redeem" navigate="/redeem">Redeem</.link>
       </nav>
-
       <RegentsWeb.Autolaunch.Components.Loading.placeholder
         :if={@facts.loading}
         id="regent-next-loading"
@@ -99,7 +73,6 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       <p :if={@facts.failed} id="regent-next-unavailable" class="regent-status">
         REGENT figures are unavailable right now.
       </p>
-
       <div :if={@facts.ok?} class="regent-next-layout">
         <RegentNext.deposit_allocation facts={@facts.result} />
         <RegentNext.next_split facts={@facts.result} />
@@ -124,38 +97,35 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           <p class="regent-next-muted">
             Your USDC and REGENT rewards are not shown here. They are on the staking page.
           </p>
-          <.link class="regent-next-link" navigate="/stake">
-            See your rewards on Stake
-          </.link>
+          <.link class="regent-next-link" navigate="/stake">See your rewards on Stake</.link>
         </section>
       </div>
-
       <dl :if={@facts.ok?} id="regent-next-supply" class="regent-figures">
         <div>
-          <dt>REGENT staked</dt>
-          <dd><TokenDisplay.amount amount={@facts.result.total_staked} unit="REGENT" /></dd>
+          <dt>REGENT staked</dt><dd>
+            <TokenDisplay.amount amount={@facts.result.total_staked} unit="REGENT" />
+          </dd>
         </div>
         <div>
-          <dt>Circulating REGENT</dt>
-          <dd><TokenDisplay.amount amount={@facts.result.circulating_supply} unit="REGENT" /></dd>
+          <dt>Circulating REGENT</dt><dd>
+            <TokenDisplay.amount amount={@facts.result.circulating_supply} unit="REGENT" />
+          </dd>
         </div>
         <div>
-          <dt>Circulating market cap</dt>
-          <dd>{market_cap(@facts.result)}</dd>
+          <dt>Circulating market cap</dt><dd>{market_cap(@facts.result)}</dd>
         </div>
         <div>
-          <dt>Total REGENT</dt>
-          <dd><TokenDisplay.amount amount={@facts.result.total_supply} unit="REGENT" /></dd>
+          <dt>Total REGENT</dt><dd>
+            <TokenDisplay.amount amount={@facts.result.total_supply} unit="REGENT" />
+          </dd>
         </div>
       </dl>
-
       <section class="fact-page__section" aria-labelledby="regent-next-products">
         <h2 id="regent-next-products">Revenue</h2>
         <table class="fact-table">
           <thead>
             <tr>
-              <th scope="col">Product</th>
-              <th scope="col">Pays in</th>
+              <th scope="col">Product</th><th scope="col">Pays in</th>
             </tr>
           </thead>
           <tbody>
@@ -171,59 +141,44 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           Revstake's 1% collected in REGENT reaches REGENT staking as REGENT; its launch-token fees go to the Regent Safe. The 2% each token's staking sends to Regent also goes to the Safe when it is in launch tokens or paired tokens. Robinhood's REGENT stakers' fee, in USDG, is held on Robinhood Chain until the transfer to Base is set up.
         </p>
       </section>
-
       <.circulating :if={@facts.ok?} facts={@facts.result} />
-
       <.contracts :if={@facts.ok?} facts={@facts.result} />
     </div>
     """
   end
 
-  attr :facts, :map, required: true
-
-  # How much of the circulating supply is staked, and the four holdings it
-  # leaves out.
   defp circulating(assigns) do
     ~H"""
-    <section
-      class="fact-page__section"
-      aria-labelledby="regent-circulating"
-    >
+    <section class="fact-page__section" aria-labelledby="regent-circulating">
       <h2 id="regent-circulating">Circulating supply</h2>
       <p :if={@facts.staked_share_bps != :unavailable} id="regent-staked-share">
         <strong class="fact-page__hi">{percent(@facts.staked_share_bps)}</strong>
         of circulating REGENT is staked.
       </p>
-      <div
-        :if={@facts.staked_share_bps != :unavailable}
-        class="regent-share"
-        aria-hidden="true"
-      >
+      <div :if={@facts.staked_share_bps != :unavailable} class="regent-share" aria-hidden="true">
         <span style={"width: #{percent(@facts.staked_share_bps)}"}></span>
       </div>
       <table class="fact-table">
         <thead>
           <tr>
-            <th scope="col">Not circulating</th>
-            <th scope="col" class="fact-table__amount">Amount</th>
-            <th scope="col">When it circulates</th>
+            <th scope="col">Not circulating</th><th scope="col" class="fact-table__amount">Amount</th><th scope="col">
+              When it circulates
+            </th>
           </tr>
         </thead>
         <tbody>
-          <tr :for={holding <- holdings(@facts)}>
+          <tr :for={h <- holdings(@facts)}>
             <th scope="row">
               <a
-                href={"https://basescan.org/address/#{holding.address}"}
+                href={"https://basescan.org/address/#{h.address}"}
                 target="_blank"
                 rel="noopener noreferrer"
-              >
-                {holding.name}
-              </a>
+              >{h.name}</a>
             </th>
             <td data-label="Amount" class="fact-table__amount">
-              <TokenDisplay.amount amount={holding.amount} unit="REGENT" />
+              <TokenDisplay.amount amount={h.amount} unit="REGENT" />
             </td>
-            <td data-label="When it circulates">{holding.release}</td>
+            <td data-label="When it circulates">{h.release}</td>
           </tr>
         </tbody>
       </table>
@@ -236,8 +191,6 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     """
   end
 
-  attr :facts, :map, required: true
-
   defp contracts(assigns) do
     ~H"""
     <details class="fact-more">
@@ -249,9 +202,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
             href={"https://basescan.org/token/#{@facts.token_address}"}
             target="_blank"
             rel="noopener noreferrer"
-          >
-            {@facts.token_address}
-          </a>
+          >{@facts.token_address}</a>
         </dd>
         <dt>Staking contract</dt>
         <dd>
@@ -259,9 +210,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
             href={"https://basescan.org/address/#{@facts.staking_address}"}
             target="_blank"
             rel="noopener noreferrer"
-          >
-            {@facts.staking_address}
-          </a>
+          >{@facts.staking_address}</a>
         </dd>
         <dt>Updated</dt>
         <dd>Figures are read from Base every five minutes.</dd>
@@ -270,45 +219,41 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     """
   end
 
-  # The four holdings the circulating supply leaves out, each with the words for
-  # how it comes back. Only the vault has dates; they are the chain's own.
-  defp holdings(facts) do
-    [
+  defp holdings(f),
+    do: [
       %{
         name: "Clanker vault",
-        address: facts.clanker_vault.address,
-        amount: facts.clanker_vault.amount,
+        address: f.clanker_vault.address,
+        amount: f.clanker_vault.amount,
         release:
-          "Locked until #{day(facts.clanker_vault.locked_until)}, then released gradually until #{day(facts.clanker_vault.vested_by)}."
+          "Locked until #{day(f.clanker_vault.locked_until)}, then released gradually until #{day(f.clanker_vault.vested_by)}."
       },
       %{
         name: "Regent treasury",
-        address: facts.treasury.address,
-        amount: facts.treasury.amount,
+        address: f.treasury.address,
+        amount: f.treasury.amount,
         release: "Held by Regent. No release date."
       },
       %{
         name: "Animata redeemer",
-        address: facts.animata_redeemer.address,
-        amount: facts.animata_redeemer.amount,
+        address: f.animata_redeemer.address,
+        amount: f.animata_redeemer.amount,
         release:
           "As Animata I and II holders redeem: 5 million REGENT per token, over seven days."
       },
       %{
         name: "Staking rewards",
-        address: facts.reward_inventory.address,
-        amount: facts.reward_inventory.amount,
+        address: f.reward_inventory.address,
+        amount: f.reward_inventory.amount,
         release: "Paid to stakers as REGENT emissions."
       }
     ]
-  end
 
   defp day(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y")
-
   defp market_cap(%{price_usd: :unavailable}), do: "Unavailable"
 
-  defp market_cap(%{price_usd: price, circulating_supply: circulating}),
-    do: price |> Decimal.new() |> Decimal.mult(Decimal.new(circulating)) |> UsdValue.dollars()
+  defp market_cap(%{price_usd: p, circulating_supply: c}),
+    do: p |> Decimal.new() |> Decimal.mult(Decimal.new(c)) |> UsdValue.dollars()
 
   defp percent(bps), do: "#{bps |> Decimal.new() |> Decimal.div(100) |> Decimal.round(2)}%"
 end

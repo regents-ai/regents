@@ -1,245 +1,203 @@
 defmodule RegentsWeb.Autolaunch.TokenDetails do
-  @moduledoc """
-  Everything a graduated token's page keeps out of sight, as structured plain
-  text a person copies for their agent: the token and its pool, how its
-  staking pays out, the fee each trade pays and where it has gone so far, the
-  Uniswap Liquidity Pool's locked positions, the treasury of a Revstake
-  launch, and the copying wallet's own stake and rewards when they are known.
-
-  `details` is what the page has read:
-
-    * `:name`, `:symbol`, `:url` - the token as the page presents it;
-    * `:auction` - the launch's auction record;
-    * `:pool` - its pool facts (`Regents.Autolaunch.Pool` or
-      `Regents.Autolaunch.Robinhood.Pool`);
-    * `:fees` - `Regents.Autolaunch.PoolFees.totals/2` for the pool;
-    * `:supply` - the whole supply in whole tokens, or nil;
-    * `:price` - the stored price to every digit, or nil;
-    * `:treasury` - a Revstake treasury's public security view, `:unverified`
-      on a local fork, or nil for a Memestock launch;
-    * `:raised` - what its auction raised, when the page has read it.
-
-  Every figure is one the page already read; nothing here reads the chain.
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule}
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, LaunchTrust}
 
   @bps 10_000
-  # RegentFeeHook's Regent lane on every Revstake trade, beside the stakers' lane.
   @revstake_regent_bps 100
+  @lane_names %{
+    creator: "Paid to the creator",
+    regent: "Converted for REGENT stakers",
+    stakers: "Sent to stakers"
+  }
 
-  @doc """
-  The reward assets a launch's staking pays by design, as the keys of a
-  wallet's claimable figures: a Memestock splitter is paid the stock (its
-  hook's staker lane and the locked liquidity's fees) and the token (the
-  locked liquidity's fees); a Revstake splitter is paid REGENT and the token
-  by every trade and the locked liquidity, and the dollar its launcher sends.
-  """
   def paid_assets(%{kind: :stocks}), do: [:token, :stock]
   def paid_assets(%{kind: :agent}), do: [:token, :stock, :dollar]
 
-  @doc "The text copied for `details`, with `wallet`'s position when it has been read."
-  def text(details, wallet, position) do
-    %{pool: pool} = details
-
+  def text(%{pool: pool} = d, wallet, pos) do
     [
-      head(details),
-      token(details),
-      supply(details),
-      staking(details),
+      head(d),
+      token(d),
+      supply(d),
+      staking(d),
       trade_fees(pool),
       liquidity(pool),
       settlements(pool),
-      treasury(details),
-      yours(pool, wallet, position)
+      treasury(d),
+      yours(pool, wallet, pos)
     ]
     |> List.flatten()
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
   end
 
-  defp head(%{pool: pool} = details) do
-    [
-      "#{details.name} (#{details.symbol}) on Autolaunch",
-      "Page: #{details.url}",
+  defp head(%{pool: pool} = d),
+    do: [
+      "#{d.name} (#{d.symbol}) on Autolaunch",
+      "Page: #{d.url}",
       "Kind: #{kind_name(pool)}",
-      "Network: #{network(pool)}",
+      "Network: #{if pool[:chain] == :robinhood, do: "Robinhood Chain", else: "Base"}",
       "Read from the chain at block #{grouped(pool.block.number)}.",
       ""
     ]
-  end
 
-  defp token(%{pool: pool} = details) do
-    [
+  defp token(%{pool: p} = d),
+    do: [
       "## Token",
-      "- Token address: #{pool.token.address}",
-      "- Trades against: #{pool.currency.symbol} #{pool.currency.address} (#{pool.currency.decimals} decimal places)",
-      "- Latest recorded price: " <> price_now(details.price, pool),
-      pool[:graduation_price] &&
-        "- Price when the pool opened: " <> price(pool.graduation_price, pool),
-      details.supply && "- Total supply: #{whole(details.supply)} #{pool.token.symbol}",
-      details[:raised] && "- Raised in its auction: #{details.raised} #{pool.currency.symbol}",
-      pool[:unsold] &&
-        "- Unsold tokens: #{pool.unsold.amount} #{pool.token.symbol}, #{unsold(pool.unsold)} #{pool.unsold.address}",
+      "- Token address: #{p.token.address}",
+      "- Trades against: #{p.currency.symbol} #{p.currency.address} (#{p.currency.decimals} decimal places)",
+      "- Latest recorded price: " <> price_now(d.price, p),
+      p[:graduation_price] && "- Price when the pool opened: " <> price(p.graduation_price, p),
+      d.supply && "- Total supply: #{whole(d.supply)} #{p.token.symbol}",
+      d[:raised] && "- Raised in its auction: #{d.raised} #{p.currency.symbol}",
+      p[:unsold] &&
+        "- Unsold tokens: #{p.unsold.amount} #{p.token.symbol}, #{unsold(p.unsold)} #{p.unsold.address}",
       ""
     ]
-  end
 
-  # How the launch's supply is split, as its launch type fixes it.
-  defp supply(%{auction: auction} = details) do
-    %{name: name, rows: rows, explained_at: path} = LaunchTrust.supply_rows(auction)
+  defp supply(%{auction: a} = d) do
+    %{name: name, rows: rows, explained_at: path} = LaunchTrust.supply_rows(a)
 
     [
       "## Supply",
-      Enum.map(rows, fn {label, amount, after_auction} ->
-        "- #{label}: #{amount}; #{after_auction}"
-      end),
-      "- How every #{name} token is split: #{URI.merge(details.url, path)}",
+      Enum.map(rows, fn {l, amt, after_a} -> "- #{l}: #{amt}; #{after_a}" end),
+      "- How every #{name} token is split: #{URI.merge(d.url, path)}",
       ""
     ]
   end
 
-  defp staking(%{pool: pool} = details) do
-    splitter = pool.fees.splitter
+  defp staking(%{pool: p} = d) do
+    sp = p.fees.splitter
 
     [
       "## Staking",
-      "- Staking contract: #{splitter.address}",
-      "- Staked by everyone: #{splitter.total_staked} #{pool.token.symbol}" <>
-        of_supply(splitter.total_staked_atomic, details.supply, pool),
-      "- Pays rewards in: " <>
-        Enum.map_join(paid_assets(pool), ", ", &asset(pool, &1).symbol),
-      "- How rewards are split: " <> split_rule(pool),
-      "- Trading fees charged, last 24 hours: " <>
-        fee_total(details.fees && details.fees.day, pool),
-      "- Trading fees charged, all time: " <>
-        fee_total(details.fees && details.fees.all_time, pool),
+      "- Staking contract: #{sp.address}",
+      "- Staked by everyone: #{sp.total_staked} #{p.token.symbol}" <>
+        of_supply(sp.total_staked_atomic, d.supply, p),
+      "- Pays rewards in: " <> Enum.map_join(paid_assets(p), ", ", &asset(p, &1).symbol),
+      "- How rewards are split: " <> split_rule(p),
+      "- Trading fees charged, last 24 hours: " <> fee_total(d.fees && d.fees.day, p),
+      "- Trading fees charged, all time: " <> fee_total(d.fees && d.fees.all_time, p),
       "- Tokens are not locked: unstake any time after the block you staked in. Claiming opens from that block too, and staking more starts the wait again.",
       "- Claim rewards first moves the trading fees still waiting in the pool into the staking contract, then sends every reward it has counted for you: in one wallet request when your wallet can send calls together, otherwise one step at a time. Settle contract does only the first part; anyone can press it.",
       ""
     ]
   end
 
-  defp trade_fees(%{kind: :agent} = pool) do
-    [
+  defp trade_fees(%{kind: :agent} = p),
+    do: [
       "## Fees on each trade",
-      "- Stakers: #{bps_percent(pool.fees.lane_bps)} of every trade, paid into the staking contract with the trade itself, in #{pool.currency.symbol} or #{pool.token.symbol} depending on the side. Sent so far: #{pool.fees.per_lane.currency} #{pool.currency.symbol} and #{pool.fees.per_lane.token} #{pool.token.symbol} over #{pool.fees.swaps} trades.",
-      "- Regent: #{bps_percent(@revstake_regent_bps)} of every trade: REGENT goes directly to REGENT staking, #{pool.token.symbol} to the Regent Safe. Not part of #{pool.token.symbol} staking rewards.",
-      "- Uniswap pool fee: #{pool.lp_fee}, earned by the Uniswap Liquidity Pool and sent to stakers when collected.",
-      "- Pool fee contract: #{pool.hook}",
+      "- Stakers: #{bps_percent(p.fees.lane_bps)} of every trade, paid into the staking contract with the trade itself, in #{p.currency.symbol} or #{p.token.symbol} depending on the side. Sent so far: #{p.fees.per_lane.currency} #{p.currency.symbol} and #{p.fees.per_lane.token} #{p.token.symbol} over #{p.fees.swaps} trades.",
+      "- Regent: #{bps_percent(@revstake_regent_bps)} of every trade: REGENT goes directly to REGENT staking, #{p.token.symbol} to the Regent Safe. Not part of #{p.token.symbol} staking rewards.",
+      "- Uniswap pool fee: #{p.lp_fee}, earned by the Uniswap Liquidity Pool and sent to stakers when collected.",
+      "- Pool fee contract: #{p.hook}",
       ""
     ]
-  end
 
-  defp trade_fees(%{kind: :stocks} = pool) do
-    lane = &FeeSchedule.lane(pool.chain, pool.version, &1)
-    %{stakers: stakers, regent: regent} = pool.fees
+  defp trade_fees(%{kind: :stocks} = p) do
+    lane = &FeeSchedule.lane(p.chain, p.version, &1)
+    %{stakers: st, regent: reg} = p.fees
 
     [
       "## Fees on each trade",
-      "- Stakers: #{lane.(:stakers).rate} of the #{pool.currency.symbol} amount of every trade, before fees. Waiting in the pool now: #{stakers.accrued} #{pool.currency.symbol}. Sent to the staking contract so far: #{stakers.settled_currency} #{pool.currency.symbol}.",
-      "- REGENT stakers: #{lane.(:regent).rate} of the #{pool.currency.symbol} amount, before fees. Waiting in the pool: #{regent.accrued} #{pool.currency.symbol}; swapped so far: #{regent.settled_currency} #{pool.currency.symbol}; " <>
-        regent_paid(pool) <> " Not part of #{pool.token.symbol} staking rewards.",
-      creator_lane(pool),
+      "- Stakers: #{lane.(:stakers).rate} of the #{p.currency.symbol} amount of every trade, before fees. Waiting in the pool now: #{st.accrued} #{p.currency.symbol}. Sent to the staking contract so far: #{st.settled_currency} #{p.currency.symbol}.",
+      "- REGENT stakers: #{lane.(:regent).rate} of the #{p.currency.symbol} amount, before fees. Waiting in the pool: #{reg.accrued} #{p.currency.symbol}; swapped so far: #{reg.settled_currency} #{p.currency.symbol}; " <>
+        regent_paid(p) <> " Not part of #{p.token.symbol} staking rewards.",
+      creator_lane(p),
       "- Uniswap pool fee: #{lane.(:pool).rate}, earned by the Uniswap Liquidity Pool and sent to stakers when collected.",
-      "- Pool fee contract: #{pool.hook}",
+      "- Pool fee contract: #{p.hook}",
       ""
     ]
   end
 
-  defp regent_paid(%{chain: :base} = pool),
-    do: "paid into REGENT staking on Base: #{pool.fees.regent.settled_usdc} USDC."
+  defp regent_paid(%{chain: :base} = p),
+    do: "paid into REGENT staking on Base: #{p.fees.regent.settled_usdc} USDC."
 
-  defp regent_paid(pool),
+  defp regent_paid(p),
     do:
-      "sent on as USDG: #{pool.fees.regent.settled_usdc} USDG, held on Robinhood Chain until the transfer to Base is set up."
+      "sent on as USDG: #{p.fees.regent.settled_usdc} USDG, held on Robinhood Chain until the transfer to Base is set up."
 
-  defp creator_lane(%{version: version} = pool) when version in [:v2, :v3] do
-    creator = pool.fees.creator
-    rate = FeeSchedule.lane(pool.chain, version, :creator).rate
+  defp creator_lane(%{version: v} = p) when v in [:v2, :v3] do
+    c = p.fees.creator
+    rate = FeeSchedule.lane(p.chain, v, :creator).rate
 
     [
-      "- Creator: #{rate} of the #{pool.currency.symbol} amount, before fees, paid to the wallet that launched it. Waiting: #{creator.accrued} #{pool.currency.symbol}; paid so far: #{creator.settled_currency} #{pool.currency.symbol}.",
-      pool.vesting &&
-        "- Creator's #{pool.token.symbol}: #{pool.vesting.released} released so far, #{pool.vesting.releasable} ready to release to #{pool.vesting.creator}" <>
-          creator_period(pool.vesting) <> "."
+      "- Creator: #{rate} of the #{p.currency.symbol} amount, before fees, paid to the wallet that launched it. Waiting: #{c.accrued} #{p.currency.symbol}; paid so far: #{c.settled_currency} #{p.currency.symbol}.",
+      p.vesting &&
+        "- Creator's #{p.token.symbol}: #{p.vesting.released} released so far, #{p.vesting.releasable} ready to release to #{p.vesting.creator}" <>
+          creator_period(p.vesting) <> "."
     ]
   end
 
-  defp creator_lane(_pool), do: nil
+  defp creator_lane(_), do: nil
 
-  # A launch on Base's third launchpad releases the creator's tokens over 30
-  # days from the pool opening, so its dates are known once the pool opens.
-  defp creator_period(%{starts_at: starts_at, ends_at: ends_at}),
-    do: "; released steadily from #{date(starts_at)} to #{date(ends_at)}"
+  defp creator_period(%{starts_at: s, ends_at: e}),
+    do: "; released steadily from #{date(s)} to #{date(e)}"
 
-  defp creator_period(_vesting), do: ""
+  defp creator_period(_), do: ""
 
-  defp liquidity(pool) do
-    [
+  defp liquidity(p),
+    do: [
       "## Uniswap Liquidity Pool",
-      "- Pool id: #{pool.pool_id}",
-      "- Pool manager: #{pool.pool_manager}",
-      pool[:uniswap_url] && "- Uniswap: #{pool.uniswap_url}",
-      pool.current &&
-        "- Current tick #{pool.current.tick}, current liquidity #{grouped(pool.current.liquidity)}",
+      "- Pool id: #{p.pool_id}",
+      "- Pool manager: #{p.pool_manager}",
+      p[:uniswap_url] && "- Uniswap: #{p.uniswap_url}",
+      p.current &&
+        "- Current tick #{p.current.tick}, current liquidity #{grouped(p.current.liquidity)}",
       "- Locked forever: the launch's locker holds every position and can never take it out. It is not a price floor.",
       "- Uniswap shows the pool as it is now. Trades move the amounts on each side and other people can add their own liquidity, so Uniswap's numbers can differ from what was deposited at opening.",
-      Enum.map(pool.positions, &position(&1, pool)),
+      Enum.map(p.positions, &position(&1, p)),
       ""
     ]
-  end
 
-  defp position(position, pool) do
-    [
-      "- #{position.label} position ##{position.token_id}",
-      "  - Placed at opening: #{position.token_amount} #{pool.token.symbol} and #{position.currency_amount} #{pool.currency.symbol}",
-      position.holds &&
-        "  - Holds now: #{position.holds.token_amount} #{pool.token.symbol} and #{position.holds.currency_amount} #{pool.currency.symbol}; " <>
-          if(position.holds.in_range?,
+  defp position(pos, p),
+    do: [
+      "- #{pos.label} position ##{pos.token_id}",
+      "  - Placed at opening: #{pos.token_amount} #{p.token.symbol} and #{pos.currency_amount} #{p.currency.symbol}",
+      pos.holds &&
+        "  - Holds now: #{pos.holds.token_amount} #{p.token.symbol} and #{pos.holds.currency_amount} #{p.currency.symbol}; " <>
+          if(pos.holds.in_range?,
             do: "earning fees now (the price is inside its range)",
             else: "not earning fees now (the price is outside its range)"
           ),
-      "  - Fees waiting to collect: " <> uncollected(position.uncollected, pool),
+      "  - Fees waiting to collect: " <> uncollected(pos.uncollected, p),
       "  - " <>
-        if(position.locked?,
+        if(pos.locked?,
           do: "Locked by the launch's locker",
-          else: "Not held by the launch's locker; owner #{position.owner}"
+          else: "Not held by the launch's locker; owner #{pos.owner}"
         )
     ]
-  end
 
-  defp settlements(%{kind: :stocks, fees: %{settlements: [_ | _] = settlements}} = pool) do
-    [
+  defp settlements(%{kind: :stocks, fees: %{settlements: [_ | _] = ss}} = p),
+    do: [
       "## Settlements so far",
-      Enum.map(settlements, fn settlement ->
-        "- #{lane_name(settlement.lane)}: #{settlement.currency} #{pool.currency.symbol}" <>
-          if(settlement.usdc, do: ", #{settlement.usdc} USDC deposited", else: "") <>
-          " at block #{grouped(settlement.block)}, transaction #{settlement.transaction_hash}"
+      Enum.map(ss, fn s ->
+        "- #{@lane_names[s.lane]}: #{s.currency} #{p.currency.symbol}" <>
+          if(s.usdc, do: ", #{s.usdc} USDC deposited", else: "") <>
+          " at block #{grouped(s.block)}, transaction #{s.transaction_hash}"
       end),
       ""
     ]
-  end
 
-  defp settlements(_pool), do: nil
+  defp settlements(_), do: nil
 
-  defp treasury(%{pool: %{kind: :agent} = pool} = details) do
-    vesting = pool.treasury_vesting
+  defp treasury(%{pool: %{kind: :agent} = p} = d) do
+    v = p.treasury_vesting
 
     [
       "## Treasury",
-      "- Vesting escrow: #{vesting.address}, #{vesting_state(vesting)}",
-      "- Sent to the treasury: #{units(vesting.released, vesting)} #{pool.token.symbol}; ready to send: #{units(vesting.releasable, vesting)}; still locked: #{units(vesting.locked, vesting)}",
-      security(details.treasury),
+      "- Vesting escrow: #{v.address}, #{vesting_state(v)}",
+      "- Sent to the treasury: #{units(v.released, v)} #{p.token.symbol}; ready to send: #{units(v.releasable, v)}; still locked: #{units(v.locked, v)}",
+      security(d.treasury),
       ""
     ]
   end
 
-  defp treasury(_details), do: nil
+  defp treasury(_), do: nil
 
-  defp vesting_state(%{state: :graduated} = vesting),
-    do: "vesting in a straight line from #{date(vesting.starts_at)} to #{date(vesting.ends_at)}"
+  defp vesting_state(%{state: :graduated} = v),
+    do: "vesting in a straight line from #{date(v.starts_at)} to #{date(v.ends_at)}"
 
   defp vesting_state(%{state: :pending}), do: "vesting starts when the auction graduates"
   defp vesting_state(%{state: :failed}), do: "nothing vests: the launch did not graduate"
@@ -250,39 +208,36 @@ defmodule RegentsWeb.Autolaunch.TokenDetails do
   defp security(nil),
     do: "- Treasury security: no current treasury report; custody is unverified."
 
-  defp security(view) do
-    "- Treasury security: immutable recipient #{view.address}, " <>
-      "#{AutolaunchHelpers.display_action(view.classification)}, #{verification(view)}"
-  end
+  defp security(v),
+    do:
+      "- Treasury security: immutable recipient #{v.address}, #{AutolaunchHelpers.display_action(v.classification)}, #{verification(v)}"
 
-  defp verification(%{verification_state: "verified", source_block_number: block}),
-    do: "verified at Base block #{block}"
+  defp verification(%{verification_state: "verified", source_block_number: b}),
+    do: "verified at Base block #{b}"
 
-  defp verification(_unverified), do: "not verified"
+  defp verification(_), do: "not verified"
 
-  defp yours(_pool, nil, _position), do: nil
-  defp yours(_pool, _wallet, nil), do: nil
+  defp yours(_, nil, _), do: nil
+  defp yours(_, _, nil), do: nil
 
-  defp yours(pool, wallet, %{} = position) do
-    [
+  defp yours(p, w, %{} = pos),
+    do: [
       "## Your wallet",
-      "- Wallet: #{wallet}",
-      "- In your wallet: #{position.balance.shown} #{pool.token.symbol}",
-      "- Your stake: #{position.staked.shown} #{pool.token.symbol}",
-      Enum.map([:token, :stock, :dollar], fn key ->
-        symbol = asset(pool, key).symbol
-
-        "- #{symbol}: #{position.claimable[key].shown} to claim now, #{position.claimed[key].shown} claimed so far"
-      end)
+      "- Wallet: #{w}",
+      "- In your wallet: #{pos.balance.shown} #{p.token.symbol}",
+      "- Your stake: #{pos.staked.shown} #{p.token.symbol}",
+      Enum.map(
+        [:token, :stock, :dollar],
+        &"- #{asset(p, &1).symbol}: #{pos.claimable[&1].shown} to claim now, #{pos.claimed[&1].shown} claimed so far"
+      )
     ]
-  end
 
-  defp yours(_pool, wallet, :unread),
-    do: ["## Your wallet", "- Wallet: #{wallet}", "- Its figures could not be read just now."]
+  defp yours(_, w, :unread),
+    do: ["## Your wallet", "- Wallet: #{w}", "- Its figures could not be read just now."]
 
-  defp asset(pool, :token), do: pool.token
-  defp asset(pool, :stock), do: pool.currency
-  defp asset(pool, :dollar), do: pool.fees.splitter.dollar
+  defp asset(p, :token), do: p.token
+  defp asset(p, :stock), do: p.currency
+  defp asset(p, :dollar), do: p.fees.splitter.dollar
 
   defp kind_name(%{kind: :agent}),
     do: "Revstake (stakers share the revenue the launch sends and its trading fees)"
@@ -290,70 +245,49 @@ defmodule RegentsWeb.Autolaunch.TokenDetails do
   defp kind_name(%{kind: :stocks}),
     do: "Memestock (a memecoin paired with an onchain stock; stakers earn the stock)"
 
-  defp network(%{chain: :robinhood}), do: "Robinhood Chain"
-  defp network(_pool), do: "Base"
-
-  defp split_rule(%{kind: :stocks} = pool),
+  defp split_rule(%{kind: :stocks} = p),
     do:
-      "Regent keeps #{bps_percent(pool.fees.splitter.skim_bps)}; the rest is split by stake between everyone staked when it arrives. With nobody staking, all of it goes to Regent."
+      "Regent keeps #{bps_percent(p.fees.splitter.skim_bps)}; the rest is split by stake between everyone staked when it arrives. With nobody staking, all of it goes to Regent."
 
-  defp split_rule(%{kind: :agent} = pool),
+  defp split_rule(%{kind: :agent} = p),
     do:
-      "Regent keeps #{bps_percent(pool.fees.splitter.skim_bps)}; stakers get the rest in line with the share of the whole supply that is staked, and the part for unstaked #{pool.token.symbol} goes to the token's treasury."
+      "Regent keeps #{bps_percent(p.fees.splitter.skim_bps)}; stakers get the rest in line with the share of the whole supply that is staked, and the part for unstaked #{p.token.symbol} goes to the token's treasury."
 
-  defp of_supply(_staked, nil, _pool), do: ""
+  defp of_supply(_, nil, _), do: ""
 
-  defp of_supply(staked, supply, pool) do
-    whole = supply |> Decimal.mult(Integer.pow(10, pool.token.decimals)) |> Decimal.to_integer()
-
-    if whole > 0,
-      do: " (#{percent(Decimal.div(staked, whole))} of #{whole(supply)})",
-      else: ""
+  defp of_supply(staked, supply, p) do
+    whole = supply |> Decimal.mult(Integer.pow(10, p.token.decimals)) |> Decimal.to_integer()
+    if whole > 0, do: " (#{percent(Decimal.div(staked, whole))} of #{whole(supply)})", else: ""
   end
 
-  defp fee_total(nil, _pool), do: "still being counted"
+  defp fee_total(nil, _), do: "still being counted"
+  defp fee_total(a, p), do: "#{a.currency} #{p.currency.symbol} and #{a.token} #{p.token.symbol}"
+  defp price(nil, _), do: "not readable right now"
 
-  defp fee_total(amount, pool),
-    do: "#{amount.currency} #{pool.currency.symbol} and #{amount.token} #{pool.token.symbol}"
+  defp price(%{value: v}, p),
+    do: "#{Regents.Autolaunch.Pool.cut(v)} #{p.currency.symbol} per #{p.token.symbol}"
 
-  defp price(nil, _pool), do: "not readable right now"
+  defp price_now(nil, _), do: "not readable right now"
+  defp price_now(v, p), do: "#{v} #{p.currency.symbol} per #{p.token.symbol}"
+  defp uncollected(nil, _), do: "not readable right now"
 
-  # The pool's exact ratio runs to over a hundred digits; it is cut the one
-  # way the page cuts it.
-  defp price(%{value: value}, pool),
-    do: "#{Regents.Autolaunch.Pool.cut(value)} #{pool.currency.symbol} per #{pool.token.symbol}"
-
-  defp price_now(nil, _pool), do: "not readable right now"
-  defp price_now(price, pool), do: "#{price} #{pool.currency.symbol} per #{pool.token.symbol}"
-
-  defp uncollected(nil, _pool), do: "not readable right now"
-
-  defp uncollected(fees, pool),
-    do:
-      "#{fees.token_amount} #{pool.token.symbol} and #{fees.currency_amount} #{pool.currency.symbol}"
+  defp uncollected(f, p),
+    do: "#{f.token_amount} #{p.token.symbol} and #{f.currency_amount} #{p.currency.symbol}"
 
   defp unsold(%{disposition: :retired}), do: "retired forever at"
   defp unsold(%{disposition: :escrow}), do: "held by the launch's vesting escrow at"
-
-  defp lane_name(:creator), do: "Paid to the creator"
-  defp lane_name(:regent), do: "Converted for REGENT stakers"
-  defp lane_name(:stakers), do: "Sent to stakers"
-
-  defp units(amount, %{decimals: decimals}),
-    do: Regents.Autolaunch.Chain.Rpc.format_units(amount, decimals)
-
+  defp units(a, %{decimals: d}), do: Regents.Autolaunch.Chain.Rpc.format_units(a, d)
   defp date(unix), do: unix |> DateTime.from_unix!() |> Calendar.strftime("%-d %b %Y")
 
-  defp whole(supply),
-    do: supply |> Decimal.round(0, :down) |> Decimal.to_string(:normal) |> Amounts.grouped()
+  defp whole(s),
+    do: s |> Decimal.round(0, :down) |> Decimal.to_string(:normal) |> Amounts.grouped()
 
-  defp grouped(number), do: Amounts.grouped(Integer.to_string(number))
-
+  defp grouped(n), do: Amounts.grouped(Integer.to_string(n))
   defp bps_percent(bps), do: percent(Decimal.div(bps, @bps))
 
-  defp percent(fraction),
+  defp percent(f),
     do:
-      fraction
+      f
       |> Decimal.mult(100)
       |> Decimal.round(4)
       |> Decimal.normalize()

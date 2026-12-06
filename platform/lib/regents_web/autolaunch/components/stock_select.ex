@@ -1,18 +1,5 @@
 defmodule RegentsWeb.Autolaunch.Components.StockSelect do
-  @moduledoc """
-  The paired stock as a dropdown: the chosen stock's logo, ticker and token
-  name on a button, with its issuer, chain and address under it, and every
-  stock the chain offers as a row with its logo, its token's own name, its
-  past week's trading volume and its issuer, chain and address
-  (`RegentsWeb.Autolaunch.Components.StockIdentity`). Each row is a radio choice, so
-  the choice saves with the form it names like any other field.
-
-  Search narrows the rows in the browser as it is typed. Sorting is the
-  page's: it puts the rows in order, so keyboard and screen-reader order
-  match what is seen. Opening and closing happen in the browser; execution
-  admission remains server-owned. A press anywhere outside the picker, or
-  Escape, closes it.
-  """
+  @moduledoc false
   use Phoenix.Component
 
   alias Phoenix.LiveView.JS
@@ -22,13 +9,11 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
   alias RegentsWeb.Autolaunch.UsdValue
 
   @logo_dir Application.app_dir(:regents, "priv/static/images/autolaunch/stocks")
-
   @logo_files @logo_dir |> File.ls!() |> Enum.sort()
-  @logos for file <- @logo_files,
-             Path.extname(file) in ~w(.svg .png),
+  @logos for f <- @logo_files,
+             Path.extname(f) in ~w(.svg .png),
              into: %{},
-             do: {Path.rootname(file), "/images/autolaunch/stocks/" <> file}
-
+             do: {Path.rootname(f), "/images/autolaunch/stocks/" <> f}
   @sorts [
     {"alphabetical", "Alphabetical"},
     {"volume", "Trading Volume"},
@@ -36,30 +21,18 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
   ]
 
   def __mix_recompile__?, do: @logo_dir |> File.ls!() |> Enum.sort() != @logo_files
-
-  @doc "The gallery's sort orders, by the name the page sends back."
   def sorts, do: Enum.map(@sorts, &elem(&1, 0))
 
   attr :id, :string, required: true
   attr :name, :string, required: true
   attr :value, :string, default: ""
-
-  attr :chain, :atom,
-    required: true,
-    values: [:base, :robinhood],
-    doc: "the chain the stocks are on"
-
-  attr :stocks, :any,
-    required: true,
-    doc: "the chain's admitted stocks (`Regents.Autolaunch.Stocks.Assets.read/1`), or `:unread`"
-
+  attr :chain, :atom, required: true, values: [:base, :robinhood]
+  attr :stocks, :any, required: true
   attr :sort, :string, default: "alphabetical"
   attr :sort_event, :string, required: true
-  attr :form, :string, required: true, doc: "the id of the form the choice saves with"
-  attr :retry_event, :string, required: true, doc: "reads the stock list again"
+  attr :form, :string, required: true
+  attr :retry_event, :string, required: true
 
-  # A stock list that couldn't be read is said so in place of the dropdown, with
-  # Try again; the page's chain menu stays, so another chain can be chosen.
   def stock_select(%{stocks: :unread} = assigns) do
     ~H"""
     <div id={"#{@id}-unread"} class="stock-select">
@@ -74,10 +47,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
   end
 
   def stock_select(assigns) do
-    stocks =
-      assigns.stocks
-      |> Enum.map(&card/1)
-      |> ordered(assigns.sort)
+    stocks = assigns.stocks |> Enum.map(&card/1) |> ordered(assigns.sort)
 
     assigns =
       assign(assigns,
@@ -160,10 +130,10 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
           <fieldset id={"#{@id}-cards"} class="stock-gallery__cards">
             <legend class="visually-hidden">Paired stock</legend>
             <div
-              :for={stock <- @stocks}
-              id={"#{@id}-card-#{String.downcase(stock.address)}"}
+              :for={s <- @stocks}
+              id={"#{@id}-card-#{String.downcase(s.address)}"}
               class="stock-card"
-              data-search={stock.search}
+              data-search={s.search}
               phx-mounted={JS.ignore_attributes(["hidden"])}
             >
               <label class="stock-card__choice">
@@ -171,21 +141,21 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
                   type="radio"
                   name={@name}
                   form={@form}
-                  value={stock.address}
-                  checked={Address.equal?(@value, stock.address)}
+                  value={s.address}
+                  checked={Address.equal?(@value, s.address)}
                 />
-                <.stock_logo stock={stock} />
+                <.stock_logo stock={s} />
                 <span class="stock-card__names">
-                  <span class="stock-select__symbol">{stock.symbol}</span>
-                  <span class="stock-select__name">{stock.name}</span>
+                  <span class="stock-select__symbol">{s.symbol}</span>
+                  <span class="stock-select__name">{s.name}</span>
                 </span>
-                <span :if={stock.volume} class="stock-card__volume">{volume_line(stock.volume)}</span>
+                <span :if={s.volume} class="stock-card__volume">{volume_line(s.volume)}</span>
               </label>
               <StockIdentity.stock_identity
-                id={"#{@id}-identity-#{String.downcase(stock.address)}"}
+                id={"#{@id}-identity-#{String.downcase(s.address)}"}
                 class="stock-card__identity"
                 chain={@chain}
-                address={stock.address}
+                address={s.address}
               />
             </div>
           </fieldset>
@@ -207,23 +177,16 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
       </div>
     </div>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".StockGallery">
-      // Hides the cards the search does not name. The cards keep their
-      // hidden mark through page updates, so it is applied again after each.
-      // A card picked with the pointer closes the gallery; arrow keys move the
-      // choice without closing it, and Enter on a card closes it and returns
-      // to the button.
       export default {
         mounted() {
           this.search = this.el.querySelector("[data-stock-search]")
           this.search.addEventListener("input", () => this.narrow())
-          this.el.addEventListener("click", event => {
-            if (event.detail > 0 && event.target.closest(".stock-card__choice")) {
-              this.js().exec(this.el.dataset.close)
-            }
+          this.el.addEventListener("click", e => {
+            if (e.detail > 0 && e.target.closest(".stock-card__choice")) this.js().exec(this.el.dataset.close)
           })
-          this.el.addEventListener("keydown", event => {
-            if (event.key === "Enter" && event.target.type === "radio") {
-              event.preventDefault()
+          this.el.addEventListener("keydown", e => {
+            if (e.key === "Enter" && e.target.type === "radio") {
+              e.preventDefault()
               this.js().exec(this.el.dataset.close)
               document.getElementById(this.el.dataset.button).focus()
             }
@@ -233,80 +196,66 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
         narrow() {
           const words = this.search.value.trim().toLowerCase()
           const cards = [...this.el.querySelectorAll("[data-search]")]
-          cards.forEach(card => { card.hidden = words !== "" && !card.dataset.search.includes(words) })
+          cards.forEach(c => { c.hidden = words !== "" && !c.dataset.search.includes(words) })
           const empty = this.el.querySelector("[data-stock-empty]")
-          if (empty) empty.hidden = cards.some(card => !card.hidden)
+          if (empty) empty.hidden = cards.some(c => !c.hidden)
         }
       }
     </script>
     """
   end
 
-  # A card's facts: the added time is when this site first offered the stock;
-  # a stock offered before the site kept that record has none and sorts after
-  # those that do.
-  defp card(stock) do
-    %{
-      address: stock.address,
-      symbol: stock.symbol,
-      name: stock.name,
-      volume: weekly_volume(stock),
-      added_at: stock.offered_at,
-      search: String.downcase("#{stock.search_text} #{stock.address}")
+  defp card(s),
+    do: %{
+      address: s.address,
+      symbol: s.symbol,
+      name: s.name,
+      volume: weekly_volume(s),
+      added_at: s.offered_at,
+      search: String.downcase("#{s.search_text} #{s.address}")
     }
-  end
 
-  # The past week is the seven whole UTC days up to yesterday. Each morning's
-  # reads take a few hours, so until a stock's lands its count to the day
-  # before shows with that week named; an older count shows none, and neither
-  # does a week in which nothing traded.
   defp weekly_volume(%{
          weekly_volume_usd: %Decimal{} = usd,
-         weekly_volume_complete: complete?,
-         weekly_volume_through: through
-       }) do
-    if Decimal.gt?(usd, 0) and Date.diff(Date.utc_today(), through) <= 2,
-      do: %{usd: usd, complete?: complete?, through: through}
-  end
+         weekly_volume_complete: c?,
+         weekly_volume_through: t
+       }),
+       do:
+         if(Decimal.gt?(usd, 0) and Date.diff(Date.utc_today(), t) <= 2,
+           do: %{usd: usd, complete?: c?, through: t}
+         )
 
-  defp weekly_volume(_stock), do: nil
+  defp weekly_volume(_), do: nil
 
-  defp ordered(stocks, "volume"),
+  defp ordered(ss, "volume"),
     do:
       Enum.sort_by(
-        stocks,
+        ss,
         &{is_nil(&1.volume), -((&1.volume && Decimal.to_float(&1.volume.usd)) || 0), &1.symbol}
       )
 
-  # By the day each was first offered: stocks recorded the same day were added
-  # together, so they keep alphabetical order among themselves.
-  defp ordered(stocks, "added"),
+  defp ordered(ss, "added"),
     do:
       Enum.sort_by(
-        stocks,
+        ss,
         &{is_nil(&1.added_at),
          &1.added_at && -(&1.added_at |> DateTime.to_date() |> Date.to_gregorian_days()),
          &1.symbol}
       )
 
-  defp ordered(stocks, "alphabetical"), do: Enum.sort_by(stocks, & &1.symbol)
+  defp ordered(ss, "alphabetical"), do: Enum.sort_by(ss, & &1.symbol)
 
-  # A floor, from a stock whose pools GeckoTerminal lists over more than one
-  # page, reads as at least that much.
-  defp volume_line(%{usd: usd, complete?: complete?, through: through}) do
-    floor = if complete?, do: "", else: "+"
-
+  defp volume_line(%{usd: usd, complete?: c?, through: t}) do
     week =
-      if through == Date.add(Date.utc_today(), -1),
+      if t == Date.add(Date.utc_today(), -1),
         do: "past week",
-        else: "week to #{Calendar.strftime(through, "%-d %b")}"
+        else: "week to #{Calendar.strftime(t, "%-d %b")}"
 
-    "#{UsdValue.dollars(usd)}#{floor} #{week}"
+    "#{UsdValue.dollars(usd)}#{if c?, do: "", else: "+"} #{week}"
   end
 
   attr :stock, :map, required: true
 
-  @doc "A stock's logo on its round chip; its first letters when no logo is stored."
   def stock_logo(assigns) do
     ticker = Assets.ticker(assigns.stock.symbol)
     assigns = assign(assigns, ticker: ticker, logo: Map.get(@logos, ticker))
@@ -319,14 +268,14 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
     """
   end
 
-  defp toggle(id) do
-    JS.toggle_attribute({"hidden", "hidden"}, to: "##{id}-list")
-    |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-button")
-    |> JS.focus_first(to: "##{id}-list")
-  end
+  defp toggle(id),
+    do:
+      JS.toggle_attribute({"hidden", "hidden"}, to: "##{id}-list")
+      |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-button")
+      |> JS.focus_first(to: "##{id}-list")
 
-  defp close(id) do
-    JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
-    |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-button")
-  end
+  defp close(id),
+    do:
+      JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
+      |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-button")
 end

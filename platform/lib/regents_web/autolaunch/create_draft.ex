@@ -5,11 +5,20 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
 
   require Logger
 
-  import Phoenix.LiveView, only: [consume_uploaded_entry: 3, send_update: 2]
+  import Phoenix.LiveView,
+    only: [
+      allow_upload: 3,
+      connected?: 1,
+      consume_uploaded_entry: 3,
+      send_update: 2,
+      start_async: 3
+    ]
+
   import RegentsWeb.Autolaunch.Components.CreateForm, only: [fold: 1, signed_out_socials: 1]
 
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.Ticker
+  alias Regents.Autolaunch.{ChainHead, Ticker}
+  alias Regents.SharedReading
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Live.Session
 
@@ -49,6 +58,48 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
   def assign_ticker_taken(socket),
     do: assign(socket, ticker_taken?: Ticker.taken?(socket.assigns.draft_values["symbol"]))
 
+  def allow_image_upload(socket, name, progress_fn) do
+    allow_upload(socket, name,
+      accept: ~w(.png .jpg .jpeg .webp),
+      max_entries: 1,
+      max_file_size: 2_097_152,
+      auto_upload: true,
+      progress: progress_fn
+    )
+  end
+
+  def watch_launches_paused(socket, head_name, read_fn) do
+    if connected?(socket) do
+      SharedReading.subscribe(ChainHead.key(head_name))
+      start_async(socket, :launches_paused, read_fn)
+    else
+      socket
+    end
+  end
+
+  def current_or_new_draft(socket, actor, get_fn, create_fn) do
+    case get_fn.(actor) do
+      {:ok, nil} ->
+        Session.transact(socket, fn -> found_or_new_draft(actor, get_fn, create_fn) end)
+
+      read ->
+        read
+    end
+  end
+
+  def found_or_new_draft(actor, get_fn, create_fn) do
+    case get_fn.(actor) do
+      {:ok, nil} -> create_fn.(actor)
+      read -> read
+    end
+  end
+
+  def save_draft(socket, actor, get_fn, create_fn, write_fn),
+    do:
+      Session.transact(socket, fn ->
+        with {:ok, d} <- found_or_new_draft(actor, get_fn, create_fn), do: write_fn.(d)
+      end)
+
   def draft_values(draft, params) do
     Map.new(params, fn param ->
       value = Map.get(draft, String.to_existing_atom(param))
@@ -62,18 +113,17 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
     end)
   end
 
-  def saved_notice(%{assigns: %{current_human_id: nil}}, _msg), do: nil
-  def saved_notice(_socket, msg), do: %{tone: :success, message: msg}
+  def saved_notice(%{assigns: %{current_human_id: nil}}, _), do: nil
+  def saved_notice(_, msg), do: %{tone: :success, message: msg}
+  def unsaved_notice(%{assigns: %{current_human_id: nil}}, _), do: nil
 
-  def unsaved_notice(%{assigns: %{current_human_id: nil}}, _errors), do: nil
-
-  def unsaved_notice(_socket, errors) when errors == %{},
+  def unsaved_notice(_, errors) when errors == %{},
     do: %{
       tone: :error,
       message: "That change could not be saved just now. Try again in a moment."
     }
 
-  def unsaved_notice(_socket, _errors),
+  def unsaved_notice(_, _),
     do: %{tone: :error, message: "That change could not be saved. Check the marked field."}
 
   def restore_sections(socket, events, sections, values, save_fn) do
@@ -82,7 +132,7 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
     end)
   end
 
-  defp restore_section(acc, _event, section, _save_fn) when map_size(section) == 0, do: acc
+  defp restore_section(acc, _, section, _) when map_size(section) == 0, do: acc
 
   defp restore_section({sock, unsaved, errors}, event, section, save_fn) do
     case save_fn.(sock, event, section) do
@@ -104,8 +154,8 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
     if marked == %{}, do: unmarked(failure), else: marked
   end
 
-  def field_errors({:error, :sign_in_unread}, _params), do: %{}
-  def field_errors(failure, _params), do: unmarked(failure)
+  def field_errors({:error, :sign_in_unread}, _), do: %{}
+  def field_errors(failure, _), do: unmarked(failure)
 
   defp unmarked(failure) do
     Logger.warning("launch draft could not be saved: #{inspect(failure)}")
@@ -113,10 +163,9 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
   end
 
   defp error_message(%Ash.Error.Changes.Required{}), do: "Fill this in."
-  defp error_message(%{message: message}), do: message
+  defp error_message(%{message: msg}), do: msg
 
-  # Phoenix supplies the completed-upload temp path; it is never accepted from
-  # request parameters or other user-controlled path input.
+  # Phoenix supplies the completed-upload temp path; never user-controlled.
   # sobelow_skip ["Traversal.FileModule"]
   def finish_image(entry, socket, attach_fn, on_saved) do
     with bytes when is_binary(bytes) <-
@@ -145,7 +194,7 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
       {:error, ended} when ended in [:stale_authority, :session_lease_required] ->
         {:noreply, Session.lapse(socket)}
 
-      _error ->
+      _ ->
         {:noreply,
          assign(socket,
            image_notice: "That file is not a complete PNG, JPEG, or WebP image under 2 MB."
@@ -167,10 +216,22 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
     <div class="autolaunch-empty" role="alert">
       <h2>Your draft didn’t open</h2>
       <p>It could not be read just now. Nothing you saved is lost.</p>
-      <a href={@href} class="rg-button rg-button--primary">
-        <span class="rg-button__label">Try again</span>
-      </a>
+      <a href={@href} class="rg-button rg-button--primary"><span class="rg-button__label">Try again</span></a>
     </div>
+    """
+  end
+
+  attr :notice, :map, default: nil
+
+  def draft_notice(assigns) do
+    ~H"""
+    <p
+      :if={@notice}
+      class={"create-page__notice create-page__notice--#{@notice.tone}"}
+      role={if @notice.tone == :error, do: "alert", else: "status"}
+    >
+      {@notice.message}
+    </p>
     """
   end
 
@@ -208,8 +269,7 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
     ~H"""
     <div class="rg-field create-field">
       <label for={@id}>
-        {@label}
-        <span :if={@optional} class="create-field__optional">optional</span>
+        {@label}<span :if={@optional} class="create-field__optional">optional</span>
       </label>
       <textarea
         :if={@kind == :long_text}
@@ -301,28 +361,21 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
       <.fold id={"#{@fold_prefix}-token-links"} icon="link" title="Links" open={@links_given?}>
         <div class="create-page__pair">
           <.draft_field
+            :for={
+              {param, label, ph} <- [
+                {"telegram", "Telegram", "https://t.me/yourgroup"},
+                {"discord", "Discord", "https://discord.gg/invite"}
+              ]
+            }
             form_id={@form_id}
             prefix={@prefix}
             blur_event={@blur_event}
-            param="telegram"
-            label="Telegram"
+            param={param}
+            label={label}
             optional
-            placeholder="https://t.me/yourgroup"
-            value={@values["telegram"]}
-            error={@errors["telegram"]}
-            attach_form={@attach_form}
-            motion_refusal={@motion_refusal}
-          />
-          <.draft_field
-            form_id={@form_id}
-            prefix={@prefix}
-            blur_event={@blur_event}
-            param="discord"
-            label="Discord"
-            optional
-            placeholder="https://discord.gg/invite"
-            value={@values["discord"]}
-            error={@errors["discord"]}
+            placeholder={ph}
+            value={@values[param]}
+            error={@errors[param]}
             attach_form={@attach_form}
             motion_refusal={@motion_refusal}
           />

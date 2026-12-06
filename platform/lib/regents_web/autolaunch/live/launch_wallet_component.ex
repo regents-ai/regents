@@ -74,6 +74,11 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     "failed" => "Minimum raise not reached",
     "none" => "Not started"
   }
+  @custodies %{
+    "safe" => "2-of-3 Safe",
+    "contract" => "Existing contract",
+    "eoa" => "Single-key EOA"
+  }
 
   @impl true
   def mount(socket) do
@@ -93,11 +98,10 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, s), do: {:ok, OnchainSteps.recheck(s, hash)}
 
-  def update(%{refresh_review: review_id}, socket),
-    do: {:ok, LaunchSteps.refreshed(socket, review_id, current(socket), &prepare(socket, &1))}
+  def update(%{refresh_review: id}, s),
+    do: {:ok, LaunchSteps.refreshed(s, id, current(s), &prepare(s, &1))}
 
   def update(assigns, socket) do
     kind = Map.get(assigns, :kind, socket.assigns.kind)
@@ -105,27 +109,20 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     local_lab? =
       if kind == :robinhood_stocks, do: RobinhoodLab.test_chain?(), else: Lab.test_chain?()
 
-    report = if kind == :revstake, do: current_report(assigns.draft), else: nil
+    report = if kind == :revstake, do: current_report(assigns.draft)
 
-    socket =
-      socket
-      |> assign(assigns)
-      |> assign(kind: kind, local_lab?: local_lab?, treasury_report: report)
-      |> OnchainSteps.adopt()
-      |> LaunchSteps.followed()
-      |> LaunchSteps.relisted(socket.assigns.listings)
-      |> maybe_listed()
-
-    {:ok, socket}
+    {:ok,
+     socket
+     |> assign(assigns)
+     |> assign(kind: kind, local_lab?: local_lab?, treasury_report: report)
+     |> OnchainSteps.adopt()
+     |> LaunchSteps.followed()
+     |> LaunchSteps.relisted(socket.assigns.listings)
+     |> maybe_listed()}
   end
 
-  defp take_account(socket, account),
-    do:
-      OnchainSteps.take_account(
-        socket,
-        account,
-        &(&1 |> LaunchSteps.followed() |> maybe_listed())
-      )
+  defp take_account(s, acct),
+    do: OnchainSteps.take_account(s, acct, &(&1 |> LaunchSteps.followed() |> maybe_listed()))
 
   @impl true
   def render(assigns) do
@@ -226,9 +223,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         press_note={@press_note}
         target={@myself}
       >
-        <:rows>
-          <.kind_rows kind={@kind} id={@id} prepared={@prepared} chain={@chain} />
-        </:rows>
+        <:rows><.kind_rows kind={@kind} id={@id} prepared={@prepared} chain={@chain} /></:rows>
         <dl :if={@kind == :revstake} class="launch-wallet-terms">
           <div>
             <dt>Supply</dt><dd>{allocation_display(@prepared.facts["terms"])}</dd>
@@ -240,7 +235,6 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
             <dt>Network fee</dt><dd>Shown in your wallet before confirmation.</dd>
           </div>
         </dl>
-
         <Regent.Primitives.disclosure
           :if={@kind == :robinhood_stocks}
           id={"#{@id}-terms"}
@@ -253,7 +247,6 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
             </div>
           </dl>
         </Regent.Primitives.disclosure>
-
         <Regent.Primitives.disclosure
           id={"#{@id}-exact-values"}
           summary="Exact values"
@@ -298,56 +291,21 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     """
   end
 
-  defp kind_rows(%{kind: :base_stocks} = assigns) do
-    ~H"""
-    <div>
-      <dt>Auction currency</dt>
-      <dd>
-        {@prepared.facts["stock_symbol"]} · {StockIdentity.words(:base)}
-        <Regent.Primitives.address
-          id={"#{@id}-stock"}
-          address={@prepared.facts["stock"]}
-          variant="full"
-          chain={LaunchSteps.address_chain(@chain)}
-        />
-      </dd>
-    </div>
-    <div>
-      <dt>Minimum raise</dt>
-      <dd>
-        {TokenDisplay.short(@prepared.facts["minimum_raise_units"])} {@prepared.facts["stock_symbol"]}. If bids fall short, each bidder takes back their whole bid.
-      </dd>
-    </div>
-    <div>
-      <dt>Bidding opens</dt>
-      <dd>
-        {StocksLaunchActions.schedule_copy(:base, StocksLaunchActions.schedule(:base).opens)} after the launch is created
-      </dd>
-    </div>
-    <div>
-      <dt>Auction length</dt>
-      <dd>{StocksLaunchActions.schedule_copy(:base, StocksLaunchActions.schedule(:base).length)}</dd>
-    </div>
-    <div>
-      <dt>Starting price</dt>
-      <dd>
-        {TokenDisplay.short(@prepared.facts["floor_price_executable"])} {@prepared.facts[
-          "stock_symbol"
-        ]} per token, the lowest the auction accepts
-      </dd>
-    </div>
-    <div>
-      <dt>Launch fee</dt><dd>None</dd>
-    </div>
-    """
-  end
+  defp kind_rows(assigns) do
+    stock_chain = if assigns.kind == :robinhood_stocks, do: :robinhood, else: :base
 
-  defp kind_rows(%{kind: :robinhood_stocks} = assigns) do
+    rows =
+      if assigns.kind == :robinhood_stocks,
+        do: assigns.prepared.review,
+        else: base_stock_rows(assigns.prepared.facts)
+
+    assigns = assign(assigns, stock_chain: stock_chain, rows: rows)
+
     ~H"""
     <div>
       <dt>Auction currency</dt>
       <dd>
-        {@prepared.facts["stock_symbol"]} · {StockIdentity.words(:robinhood)}
+        {@prepared.facts["stock_symbol"]} · {StockIdentity.words(@stock_chain)}
         <Regent.Primitives.address
           id={"#{@id}-stock"}
           address={@prepared.facts["stock"]}
@@ -356,23 +314,42 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         />
       </dd>
     </div>
-    <div :for={[label, value] <- @prepared.review}>
+    <div :for={[label, value] <- @rows}>
       <dt>{label}</dt><dd>{value}</dd>
     </div>
     """
   end
 
+  defp base_stock_rows(f) do
+    sched = StocksLaunchActions.schedule(:base)
+
+    [
+      [
+        "Minimum raise",
+        "#{TokenDisplay.short(f["minimum_raise_units"])} #{f["stock_symbol"]}. If bids fall short, each bidder takes back their whole bid."
+      ],
+      [
+        "Bidding opens",
+        "#{StocksLaunchActions.schedule_copy(:base, sched.opens)} after the launch is created"
+      ],
+      ["Auction length", StocksLaunchActions.schedule_copy(:base, sched.length)],
+      [
+        "Starting price",
+        "#{TokenDisplay.short(f["floor_price_executable"])} #{f["stock_symbol"]} per token, the lowest the auction accepts"
+      ],
+      ["Launch fee", "None"]
+    ]
+  end
+
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do: {:noreply, socket |> LaunchSteps.activated(params) |> maybe_listed()}
+  def handle_event("onchain_active_wallet", p, s),
+    do: {:noreply, s |> LaunchSteps.activated(p) |> maybe_listed()}
 
-  def handle_event("review_launch", _params, socket),
-    do: {:noreply, LaunchSteps.review(socket, &prepare(socket, &1))}
-
-  def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
+  def handle_event("review_launch", _, s), do: {:noreply, LaunchSteps.review(s, &prepare(s, &1))}
+  def handle_event("step_sent", p, s), do: {:noreply, OnchainSteps.sent(s, p)}
 
   def handle_event("step_failed", params, socket) do
-    {flow, network} =
+    {flow, net} =
       case socket.assigns.kind do
         :revstake ->
           {:launch, Lab.network_name(Lab.chain_id())}
@@ -384,26 +361,25 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
           {:robinhood_launch, RobinhoodLab.network_name(RobinhoodLab.chain_id())}
       end
 
-    {:noreply, OnchainSteps.failed(socket, params, flow, network)}
+    {:noreply, OnchainSteps.failed(socket, params, flow, net)}
   end
 
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
-    do: {:noreply, OnchainSteps.check_again(socket, hash)}
+  def handle_event("check_again", %{"hash" => h}, s) when is_binary(h),
+    do: {:noreply, OnchainSteps.check_again(s, h)}
 
-  def handle_event("cancel_review", _params, socket),
-    do: {:noreply, LaunchSteps.withdrawn(socket)}
+  def handle_event("cancel_review", _, s), do: {:noreply, LaunchSteps.withdrawn(s)}
 
-  def handle_event("clear_launch", _params, socket),
-    do: {:noreply, socket |> assign(launched: nil) |> LaunchSteps.withdrawn()}
+  def handle_event("clear_launch", _, s),
+    do: {:noreply, s |> assign(launched: nil) |> LaunchSteps.withdrawn()}
 
   def handle_event(
         "verify_treasury",
         hashes,
-        %{assigns: %{kind: :revstake, local_lab?: false}} = socket
+        %{assigns: %{kind: :revstake, local_lab?: false}} = s
       ),
-      do: {:noreply, verify_treasury(hashes, socket)}
+      do: {:noreply, verify_treasury(hashes, s)}
 
-  def handle_event("verify_treasury", _hashes, socket), do: {:noreply, socket}
+  def handle_event("verify_treasury", _, s), do: {:noreply, s}
 
   @impl true
   def handle_async({:onchain_step, hash}, result, socket) do
@@ -416,7 +392,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
           &LaunchSteps.launched(&1, &2, :memestock, LaunchSteps.base_page(:stocks_launch))
 
         :robinhood_stocks ->
-          &LaunchSteps.launched(&1, &2, :memestock, fn p, h -> rh_launch_page(p, h) end)
+          fn s, e -> LaunchSteps.launched(s, e, :memestock, &rh_launch_page/2) end
       end
 
     {:noreply,
@@ -430,32 +406,30 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   end
 
   def handle_async({:launch_page, hash}, answer, socket) do
-    socket = LaunchSteps.found(socket, hash, answer)
+    s = LaunchSteps.found(socket, hash, answer)
 
-    socket =
-      if socket.assigns.kind == :robinhood_stocks,
-        do: socket |> assign(listed_for: nil) |> maybe_listed(),
-        else: socket
-
-    {:noreply, socket}
+    {:noreply,
+     if(s.assigns.kind == :robinhood_stocks,
+       do: s |> assign(listed_for: nil) |> maybe_listed(),
+       else: s
+     )}
   end
 
-  def handle_async(:launches, {:ok, {wallet, {:ok, %{launches: launches}}}}, socket) do
-    if wallet == shown_wallet(socket.assigns) do
-      pages =
-        Enum.map(launches, &Map.put(&1, "page", Paths.robinhood_auction_page(&1["auction"])))
-
-      {:noreply, assign(socket, launches: pages)}
-    else
-      {:noreply, socket}
-    end
+  def handle_async(:launches, {:ok, {wallet, {:ok, %{launches: ls}}}}, s) do
+    if wallet == shown_wallet(s.assigns),
+      do:
+        {:noreply,
+         assign(s,
+           launches:
+             Enum.map(ls, &Map.put(&1, "page", Paths.robinhood_auction_page(&1["auction"])))
+         )},
+      else: {:noreply, s}
   end
 
-  def handle_async(:launches, _unread, socket), do: {:noreply, socket}
+  def handle_async(:launches, _, s), do: {:noreply, s}
 
   defp prepare(socket, signer) do
-    id = socket.assigns.draft.id
-    opts = OnchainSteps.opts(socket)
+    {id, opts} = {socket.assigns.draft.id, OnchainSteps.opts(socket)}
 
     result =
       case socket.assigns.kind do
@@ -470,20 +444,18 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     end
   end
 
-  defp current(%{assigns: %{kind: :revstake}} = socket),
-    do: &LaunchActions.current(&1, OnchainSteps.opts(socket))
+  defp current(%{assigns: %{kind: :revstake}} = s),
+    do: &LaunchActions.current(&1, OnchainSteps.opts(s))
 
   defp current(%{assigns: %{kind: :base_stocks}}), do: &StocksLaunchActions.current/1
   defp current(%{assigns: %{kind: :robinhood_stocks}}), do: &RobinhoodLaunchActions.current/1
 
   defp rh_launch_page(prepared, hash) do
-    with {:ok, %{outcome: :confirmed, result: result}} <-
+    with {:ok, %{outcome: :confirmed, result: r}} <-
            RobinhoodLaunchActions.confirmed(prepared, hash),
-         page when is_binary(page) <- Paths.robinhood_auction_page(result["auction"]) do
-      {:ok, page}
-    else
-      _not_yet -> :not_yet
-    end
+         page when is_binary(page) <- Paths.robinhood_auction_page(r["auction"]),
+         do: {:ok, page},
+         else: (_ -> :not_yet)
   end
 
   defp maybe_listed(%{assigns: %{kind: :robinhood_stocks}} = socket) do
@@ -500,28 +472,23 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     end
   end
 
-  defp maybe_listed(socket), do: socket
+  defp maybe_listed(s), do: s
+  defp shown_wallet(%{linked: l, signed_in: o, active: a}), do: OnchainSteps.shown_wallet(l, o, a)
+  defp current_report(d), do: if(!Lab.test_chain?(), do: production_report(d))
 
-  defp shown_wallet(%{linked: linked, signed_in: own, active: active}),
-    do: OnchainSteps.shown_wallet(linked, own, active)
-
-  defp current_report(draft) do
-    if Lab.test_chain?(), do: nil, else: production_report(draft)
-  end
-
-  defp production_report(%{treasury: treasury}) when is_binary(treasury) do
-    case Regents.Autolaunch.current_treasury_security(treasury, actor: nil) do
+  defp production_report(%{treasury: t}) when is_binary(t) do
+    case Regents.Autolaunch.current_treasury_security(t, actor: nil) do
       {:ok, report} -> report
-      _error -> nil
+      _ -> nil
     end
   end
 
-  defp production_report(_draft), do: nil
-  defp verified?(report), do: match?(%{verification_state: :verified}, report)
+  defp production_report(_), do: nil
+  defp verified?(r), do: match?(%{verification_state: :verified}, r)
 
   defp verify_treasury(hashes, socket) do
-    result =
-      Session.fresh(socket.assigns.session_lease, fn _account ->
+    res =
+      Session.fresh(socket.assigns.session_lease, fn _ ->
         Regents.Autolaunch.observe_treasury_security(
           socket.assigns.draft.treasury,
           Map.take(hashes, ["usdc", "regent", "outbound"]),
@@ -529,7 +496,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         )
       end)
 
-    case result do
+    case res do
       {:ok, report} ->
         assign(socket,
           treasury_report: report,
@@ -541,39 +508,35 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     end
   end
 
-  defp explorer_chain(_kind, true), do: nil
+  defp explorer_chain(_, true), do: nil
   defp explorer_chain(:robinhood_stocks, false), do: :robinhood
-  defp explorer_chain(_base, false), do: :base
+  defp explorer_chain(_, false), do: :base
 
-  defp allocation_display(terms) do
-    "#{share(terms, "auction_allocation")} auction · " <>
-      "up to #{share(terms, "reserve_allocation")} for the pool · " <>
-      "#{share(terms, "pending_allocation")} or more vests to the treasury over a year"
-  end
+  defp allocation_display(t),
+    do:
+      "#{share(t, "auction_allocation")} auction · up to #{share(t, "reserve_allocation")} for the pool · #{share(t, "pending_allocation")} or more vests to the treasury over a year"
 
-  defp share(terms, key) do
+  defp share(t, key) do
     total =
       Enum.sum(
-        Enum.map(~w(auction_allocation reserve_allocation pending_allocation), &number(terms, &1))
+        Enum.map(~w(auction_allocation reserve_allocation pending_allocation), &number(t, &1))
       )
 
-    "#{div(number(terms, key) * 100, total)}%"
+    "#{div(number(t, key) * 100, total)}%"
   end
 
-  defp pool_fee(terms),
-    do: "#{:erlang.float_to_binary(number(terms, "pool_fee") / 10_000, decimals: 2)}%"
+  defp pool_fee(t), do: "#{:erlang.float_to_binary(number(t, "pool_fee") / 10_000, decimals: 2)}%"
+  defp number(t, k), do: t |> Map.fetch!(k) |> String.to_integer()
 
-  defp number(terms, key), do: terms |> Map.fetch!(key) |> String.to_integer()
-
-  defp exact_values(:revstake, facts, review) do
-    terms = facts["terms"]
+  defp exact_values(:revstake, f, r) do
+    terms = f["terms"]
 
     [
-      {"Factory", facts["factory"]},
-      {"Strategy", facts["strategy"]},
-      {"Treasury", facts["treasury"]},
-      {"Reviewed block", "#{facts["block_number"]} · #{facts["block_hash"]}"},
-      {"Calldata digest", LaunchSteps.digest(review)}
+      {"Factory", f["factory"]},
+      {"Strategy", f["strategy"]},
+      {"Treasury", f["treasury"]},
+      {"Reviewed block", "#{f["block_number"]} · #{f["block_hash"]}"},
+      {"Calldata digest", LaunchSteps.digest(r)}
     ] ++
       Enum.map(
         LaunchActions.terms(),
@@ -581,36 +544,33 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
       )
   end
 
-  defp exact_values(:base_stocks, facts, review) do
-    [
-      {"Launchpad", facts["launchpad"]},
-      {"Stock token", facts["stock"]},
-      {"Stock decimals", facts["stock_decimals"]},
-      {"Minimum raise (stock base units)", facts["required_stock_raised"]},
-      {"Starting price (every digit)",
-       "#{facts["floor_price_executable"]} #{facts["stock_symbol"]} per token"},
-      {"Starting price (Q96)", facts["floor_price_q96"]},
-      {"Bid tick spacing (Q96)", facts["tick_spacing_q96"]},
-      {"Bidding opens (blocks after creation)", facts["start_lead_blocks"]},
-      {"Auction length (blocks)", facts["auction_duration_blocks"]},
-      {"Reviewed block", "#{facts["block_number"]} · #{facts["block_hash"]}"},
-      {"Calldata digest", LaunchSteps.digest(review)}
-    ]
-  end
+  defp exact_values(kind, f, r) do
+    second =
+      if kind == :base_stocks, do: {"Stock token", f["stock"]}, else: {"Stock route", f["route"]}
 
-  defp exact_values(:robinhood_stocks, facts, review) do
+    exec =
+      if kind == :base_stocks,
+        do: [
+          {"Starting price (every digit)",
+           "#{f["floor_price_executable"]} #{f["stock_symbol"]} per token"}
+        ],
+        else: []
+
     [
-      {"Launchpad", facts["launchpad"]},
-      {"Stock route", facts["route"]},
-      {"Stock decimals", facts["stock_decimals"]},
-      {"Minimum raise (stock base units)", facts["required_stock_raised"]},
-      {"Starting price (Q96)", facts["floor_price_q96"]},
-      {"Bid tick spacing (Q96)", facts["tick_spacing_q96"]},
-      {"Bidding opens (blocks after creation)", facts["start_lead_blocks"]},
-      {"Auction length (blocks)", facts["auction_duration_blocks"]},
-      {"Reviewed block", "#{facts["block_number"]} · #{facts["block_hash"]}"},
-      {"Calldata digest", LaunchSteps.digest(review)}
-    ]
+      {"Launchpad", f["launchpad"]},
+      second,
+      {"Stock decimals", f["stock_decimals"]},
+      {"Minimum raise (stock base units)", f["required_stock_raised"]}
+    ] ++
+      exec ++
+      [
+        {"Starting price (Q96)", f["floor_price_q96"]},
+        {"Bid tick spacing (Q96)", f["tick_spacing_q96"]},
+        {"Bidding opens (blocks after creation)", f["start_lead_blocks"]},
+        {"Auction length (blocks)", f["auction_duration_blocks"]},
+        {"Reviewed block", "#{f["block_number"]} · #{f["block_hash"]}"},
+        {"Calldata digest", LaunchSteps.digest(r)}
+      ]
   end
 
   defp copy(kind, :chain_unavailable) when kind in [:revstake, :base_stocks] do
@@ -628,9 +588,6 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   defp copy(kind, reason),
     do: Map.get(@copy[kind], reason) || Map.get(@shared_copy, reason, @generic)
 
-  defp lifecycle(state), do: Map.get(@lifecycles, state, state)
-
-  defp custody_label("safe"), do: "2-of-3 Safe"
-  defp custody_label("contract"), do: "Existing contract"
-  defp custody_label("eoa"), do: "Single-key EOA"
+  defp custody_label(p), do: Map.fetch!(@custodies, p)
+  defp lifecycle(s), do: Map.get(@lifecycles, s, s)
 end

@@ -67,8 +67,8 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     end
   end
 
-  defp apply_prepare(socket, {:ok, prepared}), do: reviewed(socket, prepared)
-  defp apply_prepare(socket, {:error, message}), do: assign(socket, notice: message)
+  defp apply_prepare(s, {:ok, p}), do: reviewed(s, p)
+  defp apply_prepare(s, {:error, msg}), do: assign(s, notice: msg)
 
   defp reviewed(socket, prepared) do
     review = Review.new(socket.assigns.id, prepared.signer, prepared.chain, prepared.steps)
@@ -87,36 +87,34 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
   end
 
   defp rechecked(socket, current, prepare, note) do
-    %{review: review, presses: presses, prepared: prepared} = socket.assigns
+    %{review: r, presses: ps, prepared: p} = socket.assigns
 
     cond do
-      OnchainSteps.pending?(presses, review) -> OnchainSteps.refresh_later(socket)
-      current.(prepared) == :changed -> rebuild_review(socket, prepare.(review.signer), note)
+      OnchainSteps.pending?(ps, r) -> OnchainSteps.refresh_later(socket)
+      current.(p) == :changed -> rebuild_review(socket, prepare.(r.signer), note)
       true -> OnchainSteps.refresh_later(socket)
     end
   end
 
-  defp rebuild_review(socket, {:ok, prepared}, note),
-    do: socket |> reviewed(prepared) |> assign(press_note: note)
+  defp rebuild_review(s, {:ok, p}, note), do: s |> reviewed(p) |> assign(press_note: note)
 
-  defp rebuild_review(socket, {:error, msg}, _note),
-    do: socket |> assign(press_note: msg) |> OnchainSteps.refresh_later()
+  defp rebuild_review(s, {:error, msg}, _),
+    do: s |> assign(press_note: msg) |> OnchainSteps.refresh_later()
 
-  def refreshed(%{assigns: %{review: %{id: id}}} = socket, id, current, prepare),
-    do: rechecked(socket, current, prepare, @refreshed)
+  def refreshed(%{assigns: %{review: %{id: id}}} = s, id, cur, prep),
+    do: rechecked(s, cur, prep, @refreshed)
 
-  def refreshed(socket, _earlier_review, _current, _prepare), do: socket
+  def refreshed(s, _, _, _), do: s
 
-  def reverted(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}}, current, prepare),
-    do: rechecked(socket, current, prepare, @rebuilt)
+  def reverted(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}}, cur, prep),
+    do: rechecked(s, cur, prep, @rebuilt)
 
-  def reverted(socket, _earlier_review, _current, _prepare), do: socket
+  def reverted(s, _, _, _), do: s
+  def withdrawn(s), do: off_page(s, :closed)
 
-  def withdrawn(socket), do: off_page(socket, :closed)
-
-  defp off_page(socket, news) do
+  defp off_page(s, news) do
     send(self(), {:launch_review, news})
-    socket |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
+    s |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
   end
 
   def launched(socket, %{review: %{id: id}} = entry, draft_kind, find) do
@@ -124,20 +122,20 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
       nil ->
         socket
 
-      prepared ->
+      p ->
         LaunchedDrafts.clear(
           draft_kind,
           socket.assigns.current_human_id,
-          prepared.facts["name"],
-          prepared.facts["symbol"]
+          p.facts["name"],
+          p.facts["symbol"]
         )
 
         socket
         |> assign(
           launched: %{
             hash: entry.hash,
-            symbol: prepared.facts["symbol"],
-            prepared: prepared,
+            symbol: p.facts["symbol"],
+            prepared: p,
             find: find,
             path: nil,
             finding?: true
@@ -148,31 +146,30 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     end
   end
 
-  def found(%{assigns: %{launched: %{hash: hash} = launched}} = socket, hash, answer) do
-    path = match?({:ok, {:ok, _}}, answer) && elem(elem(answer, 1), 1)
-    assign(socket, launched: %{launched | path: path || nil, finding?: false})
+  def found(%{assigns: %{launched: %{hash: h} = l}} = s, h, ans) do
+    path = match?({:ok, {:ok, _}}, ans) && elem(elem(ans, 1), 1)
+    assign(s, launched: %{l | path: path || nil, finding?: false})
   end
 
-  def found(socket, _earlier_hash, _answer), do: socket
+  def found(s, _, _), do: s
+  def relisted(%{assigns: %{listings: seen}} = s, seen), do: s
+  def relisted(%{assigns: %{launched: %{path: nil}}} = s, _), do: find_page(s)
+  def relisted(s, _), do: s
 
-  def relisted(%{assigns: %{listings: seen}} = socket, seen), do: socket
-  def relisted(%{assigns: %{launched: %{path: nil}}} = socket, _seen), do: find_page(socket)
-  def relisted(socket, _seen), do: socket
-
-  defp find_page(%{assigns: %{launched: %{hash: hash, prepared: prepared, find: find}}} = socket),
-    do: start_async(socket, {:launch_page, hash}, fn -> find.(prepared, hash) end)
+  defp find_page(%{assigns: %{launched: %{hash: h, prepared: p, find: find}}} = s),
+    do: start_async(s, {:launch_page, h}, fn -> find.(p, h) end)
 
   def base_page(kind) do
-    fn %{action_id: action_id, chain: %{chain_id: chain_id}}, hash ->
-      with {:listed, _account_id, result} <- LaunchReviews.confirm(kind, action_id, hash),
-           {:ok, %{} = auction} <-
-             Regents.Autolaunch.get_auction_by_chain_address(chain_id, result["auction"],
+    fn %{action_id: action_id, chain: %{chain_id: cid}}, hash ->
+      with {:listed, _, res} <- LaunchReviews.confirm(kind, action_id, hash),
+           {:ok, %{} = a} <-
+             Regents.Autolaunch.get_auction_by_chain_address(cid, res["auction"],
                actor: %Regents.Account.Actors.System{},
                load: [:path_tail]
              ) do
-        {:ok, Paths.auction(auction)}
+        {:ok, Paths.auction(a)}
       else
-        _not_yet -> :not_yet
+        _ -> :not_yet
       end
     end
   end
@@ -181,15 +178,13 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     do: :crypto.hash(:sha256, data) |> Base.encode16(case: :lower)
 
   def address_chain(nil), do: "test"
-  def address_chain(chain) when chain in [:base, :robinhood], do: Atom.to_string(chain)
+  def address_chain(c) when c in [:base, :robinhood], do: Atom.to_string(c)
 
-  defp steps(%{review: %{} = review, presses: presses}),
-    do: Enum.map(review.steps, &OnchainSteps.step(presses, review, &1.step, "Create the launch"))
+  defp steps(%{review: %{} = r, presses: ps}),
+    do: Enum.map(r.steps, &OnchainSteps.step(ps, r, &1.step, "Create the launch"))
 
-  defp steps(_assigns), do: []
-
-  defp started?(presses, review),
-    do: Enum.any?(review.steps, &OnchainSteps.entry(presses, review, &1.step))
+  defp steps(_), do: []
+  defp started?(ps, r), do: Enum.any?(r.steps, &OnchainSteps.entry(ps, r, &1.step))
 
   attr :id, :string, required: true
   attr :hidden, :boolean, required: true
@@ -452,12 +447,12 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     """
   end
 
-  defp explore_copy(%{path: path}) when is_binary(path), do: "It's on Explore now."
+  defp explore_copy(%{path: p}) when is_binary(p), do: "It's on Explore now."
   defp explore_copy(%{finding?: true}), do: "Adding it to Explore…"
-  defp explore_copy(_launched), do: "It appears on Explore within a minute."
+  defp explore_copy(_), do: "It appears on Explore within a minute."
 
   defp chip(%{state: :ready}), do: "Ready"
-  defp chip(%{state: state}) when state in [:sent, :stalled], do: "Sent"
+  defp chip(%{state: s}) when s in [:sent, :stalled], do: "Sent"
   defp chip(%{state: :done}), do: "Confirmed"
   defp chip(%{state: :reverted}), do: "Reverted"
   defp chip(%{state: :other}), do: "Unresolved"

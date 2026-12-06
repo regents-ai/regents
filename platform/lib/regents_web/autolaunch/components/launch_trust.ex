@@ -1,18 +1,5 @@
 defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
-  @moduledoc """
-  What a buyer can check about a launch, in two separate parts. "Who's behind
-  it": the launching wallet and the accounts its creator proved they own,
-  which says who they are and nothing about the project's merits. "The launch
-  itself": its contracts, its launch type, how its supply is split and where
-  its liquidity stands; a Memestock launch's paired stock is named with its
-  issuer, chain and address. Liquidity reads as deposited only once the launch is
-  recorded as launched, and as locked only once the pool has been read from
-  the chain. Shown on auction pages on both chains (`launch_trust/1`); a
-  token's page shows the same creator and the launch's contracts
-  (`token_facts/1`), its launch type and supply among its market figures, and
-  the rest in the details its page copies for an agent (`supply_rows/1` and
-  `RegentsWeb.Autolaunch.TokenDetails`).
-  """
+  @moduledoc false
   use Phoenix.Component
 
   alias Regents.Autolaunch.Lab
@@ -20,53 +7,41 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
   alias Regents.Autolaunch.Stocks.LaunchActions
   alias RegentsWeb.Autolaunch.Components.{MarketCard, StockIdentity}
 
-  attr :auction, :map, required: true, doc: "the launch's auction record"
-
-  attr :connections, :map,
-    default: nil,
-    doc: "the creator's connected accounts; nil while they are still being read"
-
-  attr :token_path, :string, default: nil, doc: "the launched token's page, from an auction page"
-
-  attr :locked, :boolean,
-    default: nil,
-    doc: "whether every position of the pool is held by the locker, as the auction page read it"
+  attr :auction, :map, required: true
+  attr :connections, :map, default: nil
+  attr :token_path, :string, default: nil
+  attr :locked, :boolean, default: nil
 
   def launch_trust(assigns) do
-    auction = assigns.auction
+    a = assigns.auction
 
     assigns =
       assign(assigns,
-        address_chain: address_chain(auction),
-        contracts: contracts(auction, nil),
-        split: split(auction),
-        supply: supply(auction.token_supply),
-        liquidity: liquidity_state(auction.state)
+        address_chain: address_chain(a),
+        contracts: contracts(a, nil),
+        split: split(a),
+        supply: if(match?(%Decimal{}, a.token_supply), do: RegentFormat.amount(a.token_supply)),
+        liquidity: liquidity_state(a.state)
       )
 
     ~H"""
     <div class="launch-trust">
       <.creator auction={@auction} connections={@connections} />
-
       <section class="launch-trust__block" aria-labelledby="launch-trust-launch">
-        <h2 id="launch-trust-launch">
-          Additional Details
-        </h2>
+        <h2 id="launch-trust-launch">Additional Details</h2>
         <dl class="launch-trust__rows">
           <div>
-            <dt>Launch type</dt>
-            <dd><strong>{@split.name}</strong> · {@split.about}</dd>
+            <dt>Launch type</dt><dd><strong>{@split.name}</strong> · {@split.about}</dd>
           </div>
         </dl>
-
         <h3 class="autolaunch-micro">Contracts</h3>
         <dl class="launch-trust__rows">
-          <div :for={{{label, address}, index} <- Enum.with_index(@contracts)}>
+          <div :for={{{label, addr}, i} <- Enum.with_index(@contracts)}>
             <dt>{label}</dt>
             <dd>
               <Regent.Primitives.address
-                id={"launch-trust-contract-#{index}"}
-                address={address}
+                id={"launch-trust-contract-#{i}"}
+                address={addr}
                 chain={@address_chain}
               />
             </dd>
@@ -84,24 +59,18 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
             </dd>
           </div>
         </dl>
-
         <h3 class="autolaunch-micro">Token supply</h3>
         <dl class="launch-trust__rows">
           <div :if={@supply}>
-            <dt>Total supply</dt>
-            <dd><span class="figure__value">{@supply}</span></dd>
+            <dt>Total supply</dt><dd><span class="figure__value">{@supply}</span></dd>
           </div>
-          <div :for={{label, amount, after_auction} <- @split.rows}>
-            <dt>{label}</dt>
-            <dd><strong>{amount}</strong> · {after_auction}</dd>
+          <div :for={{label, amt, after_a} <- @split.rows}>
+            <dt>{label}</dt><dd><strong>{amt}</strong> · {after_a}</dd>
           </div>
         </dl>
         <p class="launch-trust__note">
-          <.link navigate="/autolaunch/how-it-works" class="standalone-link">
-            How every {@split.name} token is split
-          </.link>
+          <.link navigate="/autolaunch/how-it-works" class="standalone-link">How every {@split.name} token is split</.link>
         </p>
-
         <h3 class="autolaunch-micro">Uniswap Liquidity Pool</h3>
         <.liquidity liquidity={@liquidity} split={@split} token_path={@token_path} locked={@locked} />
       </section>
@@ -109,42 +78,36 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     """
   end
 
-  attr :auction, :map, required: true, doc: "the launch's auction record"
+  attr :auction, :map, required: true
   attr :connections, :map, default: nil
-  attr :pool, :map, required: true, doc: "the token page’s pool read"
+  attr :pool, :map, required: true
 
-  @doc """
-  A launched token's facts on its own page: who launched it, then its
-  contracts and its pool, each shortened with its copy icon and, for a
-  contract, its arrow to the chain's explorer.
-  """
   def token_facts(assigns) do
-    auction = assigns.auction
+    a = assigns.auction
     read = assigns.pool
     pool = if read.ok?, do: read.result
 
     assigns =
       assign(assigns,
-        address_chain: address_chain(auction),
-        contracts: contracts(auction, nil),
+        address_chain: address_chain(a),
+        contracts: contracts(a, nil),
         lockers: lockers(pool),
         pool_id: pool && pool.pool_id,
-        show_pool?: auction.state == :graduated && !!(read.loading || read.failed || read.ok?),
+        show_pool?: a.state == :graduated && !!(read.loading || read.failed || read.ok?),
         missing_value: if(read.loading, do: "Reading…", else: "Unavailable")
       )
 
     ~H"""
     <div class="launch-trust token-facts">
       <.creator auction={@auction} connections={@connections} />
-
       <section aria-labelledby="token-contracts">
         <h2 id="token-contracts" class="token-page__title">Contracts</h2>
         <ul class="token-facts__list">
-          <li :for={{{label, address}, index} <- Enum.with_index(@contracts)}>
+          <li :for={{{label, addr}, i} <- Enum.with_index(@contracts)}>
             <span class="token-facts__label">{label}</span>
             <Regent.Primitives.address
-              id={"token-facts-contract-#{index}"}
-              address={address}
+              id={"token-facts-contract-#{i}"}
+              address={addr}
               chain={@address_chain}
             />
           </li>
@@ -152,9 +115,9 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
             <span class="token-facts__label">Locker</span>
             <div :if={@lockers != []} class="token-facts__addresses">
               <Regent.Primitives.address
-                :for={{{_label, address}, index} <- Enum.with_index(@lockers, length(@contracts))}
-                id={"token-facts-contract-#{index}"}
-                address={address}
+                :for={{{_, addr}, i} <- Enum.with_index(@lockers, length(@contracts))}
+                id={"token-facts-contract-#{i}"}
+                address={addr}
                 chain={@address_chain}
               />
             </div>
@@ -191,35 +154,29 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     """
   end
 
-  @doc "A launch's type, Revstake or Memestock."
-  def launch_type(auction), do: split(auction).name
+  def launch_type(a), do: split(a).name
 
-  @doc """
-  How a launch's supply is split, as `{label, amount, what happens to it}`
-  rows, with the launch type's name and where the whole split is explained.
-  """
-  def supply_rows(auction) do
-    split = split(auction)
-    %{name: split.name, rows: split.rows, explained_at: "/how-it-works"}
+  def supply_rows(a) do
+    s = split(a)
+    %{name: s.name, rows: s.rows, explained_at: "/how-it-works"}
   end
 
-  attr :auction, :map, required: true
-  attr :connections, :map, default: nil
-
-  # Who launched it: the launching wallet and the accounts its creator proved
-  # they own, with anything else they named, unchecked.
   defp creator(assigns) do
-    auction = assigns.auction
+    a = assigns.auction
+
+    unchecked =
+      [
+        {"Website", MarketCard.web_link(a.website)},
+        {"Telegram", named_link(a.telegram)},
+        {"Discord", named_link(a.discord)}
+      ] ++ Enum.map(a.links, &{"Link", MarketCard.web_link(&1)})
 
     assigns =
       assign(assigns,
-        address_chain: address_chain(auction),
-        wallet: auction.creator_address,
+        address_chain: address_chain(a),
+        wallet: a.creator_address,
         accounts: accounts(assigns.connections),
-        website: MarketCard.web_link(auction.website),
-        telegram: named_link(auction.telegram),
-        discord: named_link(auction.discord),
-        links: Enum.flat_map(auction.links, &List.wrap(MarketCard.web_link(&1)))
+        unchecked: Enum.filter(unchecked, &elem(&1, 1))
       )
 
     ~H"""
@@ -236,34 +193,16 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
             />
           </dd>
         </div>
-        <div :for={{label, account} <- @accounts || []}>
+        <div :for={{label, acct} <- @accounts || []}>
           <dt>{label}</dt>
-          <dd :if={account}>
-            <a href={account.url} target="_blank" rel="noopener noreferrer">{account.handle}</a>
-            <span class="launch-trust__checked">
-              <span aria-hidden="true">✓</span> Ownership checked
-            </span>
+          <dd :if={acct}>
+            <a href={acct.url} target="_blank" rel="noopener noreferrer">{acct.handle}</a>
+            <span class="launch-trust__checked"><span aria-hidden="true">✓</span> Ownership checked</span>
           </dd>
-          <dd :if={!account} class="launch-trust__muted">Not connected</dd>
+          <dd :if={!acct} class="launch-trust__muted">Not connected</dd>
         </div>
-        <div :if={@website}>
-          <dt>Website</dt>
-          <dd>
-            <a href={@website.url} target="_blank" rel="noopener noreferrer nofollow">
-              {@website.label}
-            </a>
-            <span class="launch-trust__muted">Named by the creator, not checked</span>
-          </dd>
-        </div>
-        <div :for={{label, link} <- [{"Telegram", @telegram}, {"Discord", @discord}]} :if={link}>
+        <div :for={{label, link} <- @unchecked}>
           <dt>{label}</dt>
-          <dd>
-            <a href={link.url} target="_blank" rel="noopener noreferrer nofollow">{link.label}</a>
-            <span class="launch-trust__muted">Named by the creator, not checked</span>
-          </dd>
-        </div>
-        <div :for={link <- @links}>
-          <dt>Link</dt>
           <dd>
             <a href={link.url} target="_blank" rel="noopener noreferrer nofollow">{link.label}</a>
             <span class="launch-trust__muted">Named by the creator, not checked</span>
@@ -277,31 +216,22 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     """
   end
 
-  defp chain(auction), do: if(RobinhoodLab.chain?(auction.chain_id), do: :robinhood, else: :base)
+  defp chain(a), do: if(RobinhoodLab.chain?(a.chain_id), do: :robinhood, else: :base)
+  defp paired_stock?(%{kind: :stocks, quote_token_address: a}), do: is_binary(a)
+  defp paired_stock?(_), do: false
 
-  # A Memestock launch names the stock token it is priced and paid in.
-  defp paired_stock?(%{kind: :stocks, quote_token_address: address}), do: is_binary(address)
-  defp paired_stock?(_auction), do: false
-
-  # The chain `Regent.Primitives.address` opens the launch's addresses on; a local
-  # test chain has no explorer.
-  defp address_chain(auction) do
-    if Lab.test_chain?(auction.chain_id) or RobinhoodLab.test_chain?(auction.chain_id),
-      do: "test",
-      else: Atom.to_string(chain(auction))
-  end
-
-  attr :liquidity, :atom, required: true
-  attr :split, :map, required: true
-  attr :token_path, :string, default: nil
-  attr :locked, :boolean, default: nil
+  defp address_chain(a),
+    do:
+      if(Lab.test_chain?(a.chain_id) or RobinhoodLab.test_chain?(a.chain_id),
+        do: "test",
+        else: Atom.to_string(chain(a))
+      )
 
   defp liquidity(%{liquidity: :reserved} = assigns) do
     ~H"""
     <p class="launch-trust__status">Reserved for liquidity, not yet deposited</p>
     <p class="launch-trust__text">
-      {@split.reserve} is set aside for the pool. It goes into the pool, and is locked there,
-      only after a successful auction.
+      {@split.reserve} is set aside for the pool. It goes into the pool, and is locked there, only after a successful auction.
     </p>
     <p class="launch-trust__note">
       Uniswap shows only what is already in a pool, so it shows nothing for this token until then.
@@ -329,18 +259,6 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     <p :if={is_boolean(@locked) and is_binary(@token_path)} class="launch-trust__text">
       <.link navigate={@token_path} class="standalone-link">See the amounts on the token's page</.link>
     </p>
-    <.uniswap_note split={@split} />
-    """
-  end
-
-  defp deposited_status(true), do: "Deposited and locked"
-  defp deposited_status(false), do: "Deposited, not all of it locked"
-  defp deposited_status(nil), do: "Deposited when the auction launched"
-
-  attr :split, :map, required: true
-
-  defp uniswap_note(assigns) do
-    ~H"""
     <p class="launch-trust__note">
       Uniswap shows the pool as it is now. Trades move the amounts on each side, other people
       can add their own liquidity, and any reserve the pool did not need {@split.unused}, so
@@ -349,49 +267,45 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     """
   end
 
-  # A creator's Telegram group or Discord invite as a link, labelled by its
-  # address without https://.
-  defp named_link("https://" <> label = url), do: %{url: url, label: label}
-  defp named_link(_url), do: nil
+  defp deposited_status(true), do: "Deposited and locked"
+  defp deposited_status(false), do: "Deposited, not all of it locked"
+  defp deposited_status(nil), do: "Deposited when the auction launched"
 
-  # Each account kind the creator could connect, with the matching accounts
-  # or nil for a kind they have not connected; Company X only when there is one.
+  defp named_link("https://" <> label = url), do: %{url: url, label: label}
+  defp named_link(_), do: nil
+
   defp accounts(nil), do: nil
 
-  defp accounts(connections) do
-    connected = MarketCard.connection_list(connections)
+  defp accounts(conns) do
+    connected = MarketCard.connection_list(conns)
 
     Enum.flat_map(["X", "Company X", "ENS", "GitHub"], fn label ->
       case {label, Enum.filter(connected, &(&1.label == label))} do
         {"Company X", []} -> []
-        {label, []} -> [{label, nil}]
-        {label, matching} -> Enum.map(matching, &{label, &1})
+        {l, []} -> [{l, nil}]
+        {l, matching} -> Enum.map(matching, &{l, &1})
       end
     end)
   end
 
-  # The launch's own contracts the record names, then the locker that holds
-  # its pool position once the pool has been read.
-  defp contracts(auction, pool) do
-    treasury = if auction.kind == :agent, do: auction.treasury_address
+  defp contracts(a, pool) do
+    rows = [
+      {"Token", a.token_address},
+      {"Auction", a.auction_address},
+      {"Treasury", if(a.kind == :agent, do: a.treasury_address)}
+    ]
 
-    Enum.filter(
-      [
-        {"Token", auction.token_address},
-        {"Auction", auction.auction_address},
-        {"Treasury", treasury}
-      ],
-      fn {_label, address} -> is_binary(address) end
-    ) ++ lockers(pool)
+    Enum.filter(rows, &is_binary(elem(&1, 1))) ++ lockers(pool)
   end
 
-  defp lockers(pool) do
-    for %{locked?: true, owner: owner} <- (pool && pool.positions) || [],
+  defp lockers(pool),
+    do:
+      for(
+        %{locked?: true, owner: o} <- (pool && pool.positions) || [],
         uniq: true,
-        do: {"Locker", owner}
-  end
+        do: {"Locker", o}
+      )
 
-  # Each launch type's fixed split, as the How Autolaunch works page states it.
   defp split(%{kind: :agent}),
     do: %{
       name: "Revstake",
@@ -407,7 +321,6 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
       ]
     }
 
-  # The first four Memestock launches keep their original split.
   defp split(%{kind: :stocks, contracts_version: :v1}),
     do: %{
       name: "Memestock",
@@ -423,9 +336,8 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
       ]
     }
 
-  # The creator's release follows its own launchpad's schedule.
-  defp split(%{kind: :stocks, contracts_version: version} = auction) when version in [:v2, :v3] do
-    release = LaunchActions.release(chain(auction), version)
+  defp split(%{kind: :stocks, contracts_version: v} = a) when v in [:v2, :v3] do
+    release = LaunchActions.release(chain(a), v)
 
     %{
       name: "Memestock",
@@ -444,11 +356,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     }
   end
 
-  defp supply(%Decimal{} = supply), do: RegentFormat.amount(supply)
-
-  defp supply(nil), do: nil
-
   defp liquidity_state(:graduated), do: :deposited
   defp liquidity_state(:failed), do: :none
-  defp liquidity_state(_state), do: :reserved
+  defp liquidity_state(_), do: :reserved
 end

@@ -27,7 +27,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
 
   alias RegentsWeb.Autolaunch.{LabMarket, LiveListings, Paths, ShareCard, SwapComponent, UsdValue}
 
-  def mount(%{"chain" => :robinhood, "auction_id" => auction_id}, _session, socket) do
+  def mount(%{"chain" => :robinhood, "auction_id" => id}, _, socket) do
     {:ok,
      socket
      |> assign(
@@ -37,13 +37,13 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
        staked?: false,
        claimed?: false,
        balances_read: 0,
-       reading: auction_id |> LabMarket.reading() |> elem(0)
+       reading: id |> LabMarket.reading() |> elem(0)
      )
-     |> LabMarket.subscribe_market(auction_id)
+     |> LabMarket.subscribe_market(id)
      |> LabMarket.assign_robinhood_stale()}
   end
 
-  def mount(%{"auction_id" => auction_id}, _session, socket) do
+  def mount(%{"auction_id" => id}, _, socket) do
     {:ok,
      socket
      |> assign(
@@ -56,79 +56,66 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
        robinhood_stale?: false,
        token_failed?: false
      )
-     |> LabMarket.subscribe_market(auction_id)
+     |> LabMarket.subscribe_market(id)
      |> LiveListings.subscribe()}
   end
 
-  def handle_params(%{"token" => token} = params, _uri, %{assigns: %{chain: :robinhood}} = socket) do
-    socket =
-      assign(socket, trade: TokenTrade.pick(params["trade"], tabs(socket)), token_address: token)
-
-    {:noreply, load_page(socket)}
-  end
-
-  def handle_params(%{"token_id" => id} = params, _uri, socket) do
-    socket = assign(socket, trade: TokenTrade.pick(params["trade"], tabs(socket)), record_id: id)
-    {:noreply, load_page(socket)}
-  end
-
-  def handle_event("retry", _params, socket), do: {:noreply, load_page(socket)}
-
-  def handle_event("trade", %{"tab" => tab}, socket),
-    do: {:noreply, assign(socket, :trade, TokenTrade.pick(tab, tabs(socket)))}
-
-  def handle_event("reload_pool", _params, socket) do
-    if spend_page_read(socket) == :ok,
-      do: {:noreply, load_pool(socket, false)},
-      else: {:noreply, socket}
-  end
-
-  def handle_event("refresh_balances", _params, socket) do
-    if spend_page_read(socket) == :ok,
-      do: {:noreply, balances_read(socket)},
-      else: {:noreply, socket}
-  end
-
-  def handle_info({:staked, staked?}, socket) do
-    socket = assign(socket, :staked?, staked?)
-
-    if socket.assigns.trade in tabs(socket),
-      do: {:noreply, socket},
-      else: {:noreply, assign(socket, :trade, :stake)}
-  end
-
-  def handle_info(:reload_pool, socket), do: {:noreply, load_pool(socket, false)}
-  def handle_info(:refresh_balances, socket), do: {:noreply, balances_read(socket)}
-
-  def handle_info({:claimed, from}, socket),
+  def handle_params(%{"token" => token} = params, _, %{assigns: %{chain: :robinhood}} = s),
     do:
       {:noreply,
-       socket |> assign(claimed?: true, trade: :stake) |> push_event("stake-light", %{from: from})}
+       s
+       |> assign(trade: TokenTrade.pick(params["trade"], tabs(s)), token_address: token)
+       |> load_page()}
+
+  def handle_params(%{"token_id" => id} = params, _, s),
+    do:
+      {:noreply,
+       s |> assign(trade: TokenTrade.pick(params["trade"], tabs(s)), record_id: id) |> load_page()}
+
+  def handle_event("retry", _, s), do: {:noreply, load_page(s)}
+
+  def handle_event("trade", %{"tab" => tab}, s),
+    do: {:noreply, assign(s, :trade, TokenTrade.pick(tab, tabs(s)))}
+
+  def handle_event("reload_pool", _, s),
+    do: {:noreply, if(spend_page_read(s) == :ok, do: load_pool(s, false), else: s)}
+
+  def handle_event("refresh_balances", _, s),
+    do: {:noreply, if(spend_page_read(s) == :ok, do: balances_read(s), else: s)}
+
+  def handle_info({:staked, staked?}, s) do
+    s = assign(s, :staked?, staked?)
+    {:noreply, if(s.assigns.trade in tabs(s), do: s, else: assign(s, :trade, :stake))}
+  end
+
+  def handle_info(:reload_pool, s), do: {:noreply, load_pool(s, false)}
+  def handle_info(:refresh_balances, s), do: {:noreply, balances_read(s)}
+
+  def handle_info({:claimed, from}, s),
+    do:
+      {:noreply,
+       s |> assign(claimed?: true, trade: :stake) |> push_event("stake-light", %{from: from})}
 
   def handle_info(
-        %{topic: "public:auction_market:" <> _id} = notice,
-        %{assigns: %{chain: :robinhood}} = socket
+        %{topic: "public:auction_market:" <> _} = n,
+        %{assigns: %{chain: :robinhood}} = s
       ),
       do:
         {:noreply,
-         socket
-         |> assign(:reading, LabMarket.newer(socket.assigns.reading, notice.payload))
-         |> reload_rh_token()}
+         s |> assign(:reading, LabMarket.newer(s.assigns.reading, n.payload)) |> reload_rh_token()}
 
-  def handle_info(%{topic: "public:auction_market:" <> _id}, socket),
-    do: {:noreply, refresh_base(socket)}
+  def handle_info(%{topic: "public:auction_market:" <> _}, s), do: {:noreply, refresh_base(s)}
 
-  def handle_info({:shared_reading, {:chain_head, "robinhood"}}, socket),
-    do: {:noreply, LabMarket.robinhood_stale(socket)}
+  def handle_info({:shared_reading, {:chain_head, "robinhood"}}, s),
+    do: {:noreply, LabMarket.robinhood_stale(s)}
 
-  def handle_info({:autolaunch_listings_changed, auction_id}, socket) do
-    if auction_id == page_auction_id(socket.assigns[:page]),
-      do: {:noreply, LiveListings.schedule(socket)},
-      else: {:noreply, socket}
-  end
+  def handle_info({:autolaunch_listings_changed, id}, s),
+    do:
+      {:noreply,
+       if(id == page_auction_id(s.assigns[:page]), do: LiveListings.schedule(s), else: s)}
 
-  def handle_info(:reread_listings, socket),
-    do: {:noreply, socket |> LiveListings.taken() |> refresh_base()}
+  def handle_info(:reread_listings, s),
+    do: {:noreply, s |> LiveListings.taken() |> refresh_base()}
 
   def render(assigns) do
     assigns = prepare_render(assigns)
@@ -196,7 +183,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
           <.trade_widget id="trade" tab={@trade} swap={@swap?} staked={@staked?}>
             <:pane :if={@swap?} tab={:swap}>
               <.live_component
-                module={RegentsWeb.Autolaunch.SwapComponent}
+                module={SwapComponent}
                 id={"#{@comp_prefix}-trade-#{@comp_key}"}
                 launch={%{chain: @chain, auction: @view.auction}}
                 symbol={@view.symbol}
@@ -296,10 +283,11 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   attr :chain, :atom, default: :base
 
   def quote_swap(assigns) do
-    stable = if assigns.chain == :robinhood, do: "USDG", else: "USDC"
-
     assigns =
-      assign(assigns, currency: quote_currency(assigns.chain, assigns.auction), stable: stable)
+      assign(assigns,
+        currency: quote_currency(assigns.chain, assigns.auction),
+        stable: if(assigns.chain == :robinhood, do: "USDG", else: "USDC")
+      )
 
     ~H"""
     <.link
@@ -310,60 +298,54 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
     """
   end
 
-  def quote_currency(chain, %{chain_id: chain_id, quote_token_symbol: symbol} = auction) do
+  def quote_currency(chain, %{chain_id: cid, quote_token_symbol: sym} = a) do
     with true <- chain in Catalog.active_chains(),
-         {:ok, %{chain_id: ^chain_id, symbol: currency, address: address}} <-
-           Catalog.find_asset(chain, symbol),
-         true <- currency != RegentsWeb.Autolaunch.StockLive.stable(chain),
-         true <- matching_quote?(Map.get(auction, :quote_token_address), address) do
-      currency
-    else
-      _unavailable -> nil
-    end
+         {:ok, %{chain_id: ^cid, symbol: cur, address: addr}} <- Catalog.find_asset(chain, sym),
+         true <- cur != RegentsWeb.Autolaunch.StockLive.stable(chain),
+         true <- matching_quote?(Map.get(a, :quote_token_address), addr),
+         do: cur,
+         else: (_ -> nil)
   end
 
-  defp matching_quote?(nil, _address), do: true
+  defp matching_quote?(nil, _), do: true
+  defp matching_quote?(s, a) when is_binary(s), do: String.downcase(s) == a
+  defp matching_quote?(_, _), do: false
 
-  defp matching_quote?(stored, address) when is_binary(stored),
-    do: String.downcase(stored) == address
-
-  defp matching_quote?(_stored, _address), do: false
-
-  defp prepare_render(%{chain: :robinhood} = assigns) do
-    token = assigns[:token]
+  defp prepare_render(%{chain: :robinhood} = a) do
+    t = a[:token]
 
     view =
-      token &&
+      t &&
         %{
-          record: token,
-          auction: token.auction,
-          name: token.name,
-          symbol: token.symbol,
-          image: token.auction.image,
-          color: token.auction.image_color,
-          price: token.price_quote,
-          market_cap: token.market_cap,
-          connections: assigns[:creator_connections]
+          record: t,
+          auction: t.auction,
+          name: t.name,
+          symbol: t.symbol,
+          image: t.auction.image,
+          color: t.auction.image_color,
+          price: t.price_quote,
+          market_cap: t.market_cap,
+          connections: a[:creator_connections]
         }
 
-    assign(assigns,
-      ready?: assigns.open? && not is_nil(token),
+    assign(a,
+      ready?: a.open? && not is_nil(t),
       dom_id: "autolaunch-robinhood-token",
       chart_id: "robinhood-token-price-chart",
       chain_label: "Robinhood",
       comp_prefix: "robinhood",
-      comp_key: token && token.auction.auction_address,
-      unit: token && token.auction.quote_token_symbol,
+      comp_key: t && t.auction.auction_address,
+      unit: t && t.auction.quote_token_symbol,
       view: view,
       page_status: nil,
-      token_address_val: assigns[:token_address]
+      token_address_val: a[:token_address]
     )
   end
 
-  defp prepare_render(assigns) do
-    rec = page_record(assigns.page)
+  defp prepare_render(a) do
+    rec = page_record(a.page)
     pres = rec && Regents.Autolaunch.Token.presentation(rec)
-    status = page_status(assigns.page, :error)
+    status = page_status(a.page, :error)
 
     view =
       rec &&
@@ -376,10 +358,10 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
           color: pres.image_color,
           price: rec.price_quote,
           market_cap: rec.market_cap,
-          connections: page_connections(assigns.page)
+          connections: page_connections(a.page)
         }
 
-    assign(assigns,
+    assign(a,
       ready?: status == :ready && not is_nil(rec),
       dom_id: "autolaunch-token-detail",
       chart_id: "token-price-chart",
@@ -394,15 +376,12 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   end
 
   defp own_chart(%{ok?: true, result: %{prices: %{points: [_, _ | _]}}}, id), do: id
-  defp own_chart(_pool, _id), do: nil
+  defp own_chart(_, _), do: nil
+  defp tabs(%{assigns: %{chain: :robinhood, swap?: sw, staked?: st}}), do: TokenTrade.tabs(sw, st)
+  defp tabs(%{assigns: %{staked?: st}}), do: TokenTrade.tabs(true, st)
 
-  defp tabs(%{assigns: %{chain: :robinhood, swap?: swap?, staked?: staked?}}),
-    do: TokenTrade.tabs(swap?, staked?)
-
-  defp tabs(%{assigns: %{staked?: staked?}}), do: TokenTrade.tabs(true, staked?)
-
-  defp details(%{chain: :robinhood, view: v, pool: pool, fee_totals: fees, reading: reading}) do
-    %{
+  defp details(%{chain: chain, view: v, pool: pool, fee_totals: fees} = a) do
+    base = %{
       name: v.name,
       symbol: v.symbol,
       url: Paths.token_url(v.auction),
@@ -410,84 +389,53 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       pool: pool.result,
       fees: fees.result,
       supply: v.auction.token_supply,
-      price: v.price,
-      treasury: nil,
-      raised: reading && reading.market.currency_raised
+      price: v.price
     }
+
+    if chain == :robinhood do
+      Map.merge(base, %{treasury: nil, raised: a.reading && a.reading.market.currency_raised})
+    else
+      Map.put(base, :treasury, agent_treasury(v))
+    end
   end
 
-  defp details(%{view: v, pool: pool, fee_totals: fees}) do
-    treasury =
-      if v.auction.kind == :agent,
-        do:
-          if(Lab.test_chain?(),
-            do: :unverified,
-            else: TreasurySecurity.public_view(report(v.record))
-          )
+  defp agent_treasury(%{auction: %{kind: :agent}, record: rec}),
+    do: if(Lab.test_chain?(), do: :unverified, else: TreasurySecurity.public_view(report(rec)))
 
-    %{
-      name: v.name,
-      symbol: v.symbol,
-      url: Paths.token_url(v.auction),
-      auction: v.auction,
-      pool: pool.result,
-      fees: fees.result,
-      supply: v.auction.token_supply,
-      price: v.price,
-      treasury: treasury
-    }
-  end
-
-  defp states(%{chain: :robinhood} = assigns) do
-    ~H"""
-    <section
-      :if={!@open? || (!@token && !@token_failed?)}
-      id={@dom_id}
-      class="autolaunch-page autolaunch-empty"
-    >
-      <Regent.Structure.section_bar>
-        <h1 class="rg-section-bar__label">Token not found</h1>
-      </Regent.Structure.section_bar>
-      <p :if={!@open?}>Robinhood tokens are not open on this site yet.</p>
-      <p :if={@open?}>No graduated Robinhood token exists at {@token_address}.</p>
-      <.link navigate="/autolaunch/tokens">Return to Tokens</.link>
-    </section>
-    <section
-      :if={@open? && !@token && @token_failed?}
-      id={@dom_id}
-      class="autolaunch-page autolaunch-empty"
-      role="alert"
-    >
-      <Regent.Structure.section_bar>
-        <h1 class="rg-section-bar__label">Token unavailable</h1>
-      </Regent.Structure.section_bar>
-      <p>This token could not be loaded right now.</p>
-      <Regent.Primitives.button phx-click="retry" variant="secondary">Retry</Regent.Primitives.button>
-      <.link navigate="/autolaunch/tokens">Return to Tokens</.link>
-    </section>
-    """
-  end
+  defp agent_treasury(_), do: nil
 
   defp states(assigns) do
+    rh? = assigns.chain == :robinhood
+
+    not_found? =
+      if rh?,
+        do: !assigns.open? || (!assigns.token && !assigns.token_failed?),
+        else: assigns.page_status == :empty
+
+    error? =
+      if rh?,
+        do: assigns.open? && !assigns.token && assigns.token_failed?,
+        else: assigns.page_status == :error
+
+    assigns = assign(assigns, rh?: rh?, not_found?: not_found?, error?: error?)
+
     ~H"""
-    <div :if={@page_status == :loading} class="token-page__reading">
+    <div :if={!@rh? && @page_status == :loading} class="token-page__reading">
       <RegentsWeb.Autolaunch.Components.Loading.placeholder label="Reading the token" />
     </div>
-    <section :if={@page_status == :empty} id={@dom_id} class="autolaunch-page autolaunch-empty">
+    <section :if={@not_found?} id={@dom_id} class="autolaunch-page autolaunch-empty">
       <Regent.Structure.section_bar>
         <h1 class="rg-section-bar__label">Token not found</h1>
       </Regent.Structure.section_bar>
-      <p>This token is no longer listed.</p>
-      <.link navigate="/autolaunch/tokens" class="rg-button rg-button--primary">
-        <span class="rg-button__label">Return to Tokens</span>
+      <p :if={@rh? && !@open?}>Robinhood tokens are not open on this site yet.</p>
+      <p :if={@rh? && @open?}>No graduated Robinhood token exists at {@token_address}.</p>
+      <p :if={!@rh?}>This token is no longer listed.</p>
+      <.link navigate="/autolaunch/tokens" class={if !@rh?, do: "rg-button rg-button--primary"}>
+        <span :if={!@rh?} class="rg-button__label">Return to Tokens</span>
+        <span :if={@rh?}>Return to Tokens</span>
       </.link>
     </section>
-    <section
-      :if={@page_status == :error}
-      id={@dom_id}
-      class="autolaunch-page autolaunch-empty"
-      role="alert"
-    >
+    <section :if={@error?} id={@dom_id} class="autolaunch-page autolaunch-empty" role="alert">
       <Regent.Structure.section_bar>
         <h1 class="rg-section-bar__label">Token unavailable</h1>
       </Regent.Structure.section_bar>
@@ -498,60 +446,55 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
     """
   end
 
-  defp load_page(%{assigns: %{chain: :robinhood, open?: false}} = socket),
-    do: assign(socket, token: nil, token_failed?: false)
+  defp load_page(%{assigns: %{chain: :robinhood, open?: false}} = s),
+    do: assign(s, token: nil, token_failed?: false)
 
-  defp load_page(%{assigns: %{chain: :robinhood}} = socket) do
-    socket = socket |> assign(:token, nil) |> reload_rh_token()
-    token = socket.assigns.token
+  defp load_page(%{assigns: %{chain: :robinhood}} = s) do
+    s = s |> assign(:token, nil) |> reload_rh_token()
+    t = s.assigns.token
 
-    socket
-    |> assign(
-      :creator_connections,
-      token && connections_for(token, creator_connections_for([token]))
-    )
+    s
+    |> assign(:creator_connections, t && connections_for(t, creator_connections_for([t])))
     |> assign_async(
       :usd_rate,
-      fn ->
-        {:ok, %{usd_rate: token && UsdValue.auction_rate(UsdValue.rates(), token.auction)}}
-      end,
+      fn -> {:ok, %{usd_rate: t && UsdValue.auction_rate(UsdValue.rates(), t.auction)}} end,
       reset: true
     )
     |> load_pool(true)
   end
 
-  defp load_page(socket) do
-    id = socket.assigns.record_id
+  defp load_page(s) do
+    id = s.assigns.record_id
 
-    socket
+    s
     |> load_base_record(id)
     |> assign_async(:usd_rate, fn -> usd_rate(id) end, reset: true)
     |> load_revenue()
     |> load_pool(true)
   end
 
-  defp load_base_record(%{assigns: %{page: _prev}} = socket, id),
-    do: assign_async(socket, :page, fn -> load_token_page(id) end, reset: true)
+  defp load_base_record(%{assigns: %{page: _}} = s, id),
+    do: assign_async(s, :page, fn -> load_token_page(id) end, reset: true)
 
-  defp load_base_record(socket, id),
-    do: LiveListings.assign_initial(socket, :page, fn -> load_token_page(id) end)
+  defp load_base_record(s, id),
+    do: LiveListings.assign_initial(s, :page, fn -> load_token_page(id) end)
 
-  defp reload_rh_token(%{assigns: %{open?: false}} = socket), do: socket
+  defp reload_rh_token(%{assigns: %{open?: false}} = s), do: s
 
-  defp reload_rh_token(socket) do
-    case Regents.Autolaunch.get_robinhood_token(socket.assigns.token_address,
+  defp reload_rh_token(s) do
+    case Regents.Autolaunch.get_robinhood_token(s.assigns.token_address,
            actor: nil,
            load: [:market_cap]
          ) do
-      {:ok, token} -> assign(socket, token: token, token_failed?: false)
-      {:error, _} -> assign(socket, :token_failed?, true)
+      {:ok, t} -> assign(s, token: t, token_failed?: false)
+      {:error, _} -> assign(s, :token_failed?, true)
     end
   end
 
-  defp load_revenue(socket) do
-    id = socket.assigns.record_id
+  defp load_revenue(s) do
+    id = s.assigns.record_id
 
-    assign_async(socket, :revenue, fn ->
+    assign_async(s, :revenue, fn ->
       with {:ok, rows} <- Regents.Autolaunch.token_revenue(id, actor: nil),
            do: {:ok, %{revenue: rows}}
     end)
@@ -559,8 +502,8 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
 
   defp usd_rate(id) do
     case load_token_page(id) do
-      {:ok, %{page: %{record: %{auction: auction}}}} when is_map(auction) ->
-        {:ok, %{usd_rate: UsdValue.auction_rate(UsdValue.rates(), auction)}}
+      {:ok, %{page: %{record: %{auction: a}}}} when is_map(a) ->
+        {:ok, %{usd_rate: UsdValue.auction_rate(UsdValue.rates(), a)}}
 
       {:ok, _} ->
         {:ok, %{usd_rate: nil}}
@@ -570,58 +513,56 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
     end
   end
 
-  defp refresh_base(socket) do
-    id = socket.assigns.record_id
+  defp refresh_base(s) do
+    id = s.assigns.record_id
 
-    socket
+    s
     |> assign_async(:page, fn -> load_token_page(id) end, reset: false)
     |> load_revenue()
     |> load_pool(false)
   end
 
   defp page_auction_id(%{ok?: true, result: %{record: %{auction: %{id: id}}}}), do: id
-  defp page_auction_id(_page), do: nil
-  defp balances_read(socket), do: socket |> update(:balances_read, &(&1 + 1)) |> load_pool(false)
+  defp page_auction_id(_), do: nil
+  defp balances_read(s), do: s |> update(:balances_read, &(&1 + 1)) |> load_pool(false)
 
-  defp load_pool(%{assigns: %{chain: :robinhood, token: nil}} = socket, _reset?),
+  defp empty_pool(s),
     do:
-      assign(socket,
+      assign(s,
         pool: %Phoenix.LiveView.AsyncResult{},
         fee_totals: %Phoenix.LiveView.AsyncResult{}
       )
 
-  defp load_pool(%{assigns: %{chain: :robinhood, token: token}} = socket, reset?) do
+  defp load_pool(%{assigns: %{chain: :robinhood, token: nil}} = s, _), do: empty_pool(s)
+
+  defp load_pool(%{assigns: %{chain: :robinhood, token: t}} = s, reset?) do
     assign_async(
-      socket,
+      s,
       [:pool, :fee_totals],
       fn ->
-        with {:ok, facts} <- RobinhoodPool.read(token.auction),
-             do: {:ok, %{pool: facts, fee_totals: PoolFees.totals(facts, token)}}
+        with {:ok, f} <- RobinhoodPool.read(t.auction),
+             do: {:ok, %{pool: f, fee_totals: PoolFees.totals(f, t)}}
       end,
       reset: reset?
     )
   end
 
-  defp load_pool(socket, reset?) do
+  defp load_pool(s, reset?) do
     if Lab.configured?() do
-      id = socket.assigns.record_id
-      assign_async(socket, [:pool, :fee_totals], fn -> read_base_pool(id) end, reset: reset?)
+      id = s.assigns.record_id
+      assign_async(s, [:pool, :fee_totals], fn -> read_base_pool(id) end, reset: reset?)
     else
-      assign(socket,
-        pool: %Phoenix.LiveView.AsyncResult{},
-        fee_totals: %Phoenix.LiveView.AsyncResult{}
-      )
+      empty_pool(s)
     end
   end
 
   defp read_base_pool(id) do
-    with {:ok, %{page: %{record: %{auction: auction} = token}}} when is_map(auction) <-
-           load_token_page(id),
-         {:ok, facts} <- Pool.read(auction) do
-      {:ok, %{pool: facts, fee_totals: PoolFees.totals(facts, token)}}
+    with {:ok, %{page: %{record: %{auction: a} = t}}} when is_map(a) <- load_token_page(id),
+         {:ok, f} <- Pool.read(a) do
+      {:ok, %{pool: f, fee_totals: PoolFees.totals(f, t)}}
     else
       {:ok, _} -> {:error, :not_graduated}
-      {:error, reason} -> {:error, reason}
+      {:error, r} -> {:error, r}
     end
   end
 end

@@ -1,9 +1,5 @@
 defmodule RegentsWeb.Autolaunch.HowItWorksLive do
-  @moduledoc """
-  How Autolaunch works, at `/autolaunch/how-it-works`: the auction, each kind
-  of launch's supply, the trading fees and the staking rewards, with Copy to
-  Agent handing an agent the site's guide.
-  """
+  @moduledoc false
   use RegentsWeb, :live_view
 
   alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
@@ -11,34 +7,87 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
   alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}
   alias RegentsWeb.Autolaunch.PublicDocuments
 
-  # Every figure here is a fixed contract rule: RegentLBPStrategyV2 and
-  # ConditionalVestingEscrowV2 (Revstake supply), StocksPreset (Memestock
-  # supply), RegentFeeHook and the Memestock fee hooks (fees), SubjectSplitterV1
-  # and MemestockSplitterCore (staking rewards). Auction lengths and a Memestock
-  # creator's release are worked out from a new launch's schedule.
-  def mount(_params, _session, socket),
-    do:
-      {:ok,
-       socket
-       |> assign(PublicDocuments.page("/autolaunch/how-it-works"))
-       |> assign(
-         share_image: %{
-           url: url(~p"/images/autolaunch/og-how-it-works.png"),
-           size: {1200, 630},
-           alt:
-             "How Autolaunch works: Revstake has 100 billion tokens priced in REGENT; Memestock has 1 billion tokens paired with a stock."
-         },
-         agent_guide: RegentsWeb.PublicDocuments.llms(),
-         auction: %{
-           revstake: auction_length(:revstake, :base),
-           base: auction_length(:memestock, :base),
-           robinhood: auction_length(:memestock, :robinhood)
-         },
-         release: %{base: creator_release(:base), robinhood: creator_release(:robinhood)}
-       )}
+  @nav [
+    {"#how-it-works-auction", "Auction rules"},
+    {"#how-it-works-revstake", "Revstake supply"},
+    {"#how-it-works-memestock", "Memestock supply"},
+    {"#how-it-works-fees", "Fees"},
+    {"#how-it-works-staking", "Staking rewards"},
+    {"#how-it-works-regent", "REGENT"}
+  ]
 
-  # The page has no control that sends an event; one sent by hand changes nothing.
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
+  @auction_sections [
+    {"A simple mental model",
+     [
+       "Buyers specify their total budget and max price they would pay for a token.",
+       "Orders are spread across all remaining blocks and executed over time (like a TWAP).",
+       "The auction starts at a floor price and goes up over time, with each block clearing at the highest price where demand exceeds supply.",
+       "Each block where the clearing price is lower than your max price, you will receive tokens for a portion of your budget. If your max price is exceeded, the remainder of your TWAP is cancelled."
+     ]},
+    {"Why the price moves",
+     [
+       "Every CCA bid is split across all blocks for the remaining auction.",
+       "So the price stays at the floor until there is enough demand to buy out the entire auction at the floor or higher.",
+       "At that point every bid above the floor pushes the clearing price up, again spread across all remaining blocks. There is enough demand to buy out the rest of the auction at this higher price.",
+       "So: simple supply and demand."
+     ]},
+    {"What is the game theory?",
+     [
+       "Bid early with your real max budget and your real max price.",
+       "Your max price ensures you will not buy a single token above what you are willing to pay, and orders TWAP over the remaining duration, so waiting only gets you a worse average price.",
+       "With a well parameterized auction (not too fast), there are no crazy timing games, sniping, bundling, sandwiching, etc.",
+       "Everyone has equal access to buying at the same rates.",
+       "No advantages for advanced users or MEV bots.",
+       "Just real price discovery."
+     ]}
+  ]
+
+  @staking_rows [
+    {"Revstake", "2%",
+     "The other 98%, in line with the share of supply staked. The rest goes to the token's treasury."},
+    {"Memestock", "2%",
+     "The other 98%, split by stake. With nobody staking, all of it goes to Regent."}
+  ]
+
+  @more_details [
+    "Revstake fees come from the side of the trade you did not set: out of what you receive, or added to what you pay.",
+    "Memestock fees are held in the stock and paid onward after the trade.",
+    "Anyone can settle Memestock creator and token-staker fees. Converting the REGENT stakers' fee requires the authorized executor. Creator fees always pay the original launcher in stock.",
+    "Regent's 2% comes out of staking rewards. It is not another trading fee.",
+    "Retired tokens remain in reported total supply; they are held at the dead address.",
+    "The rates are fixed in the contracts and cannot be changed."
+  ]
+
+  def mount(_, _, socket) do
+    {:ok,
+     socket
+     |> assign(PublicDocuments.page("/autolaunch/how-it-works"))
+     |> assign(
+       share_image: %{
+         url: url(~p"/images/autolaunch/og-how-it-works.png"),
+         size: {1200, 630},
+         alt:
+           "How Autolaunch works: Revstake has 100 billion tokens priced in REGENT; Memestock has 1 billion tokens paired with a stock."
+       },
+       agent_guide: RegentsWeb.PublicDocuments.llms(),
+       nav: @nav,
+       auction_sections: @auction_sections,
+       staking_rows: @staking_rows,
+       more_details: @more_details,
+       auction: %{
+         revstake: LaunchChain.time_estimate(:base, RevstakeLaunchActions.schedule().length),
+         base: LaunchChain.time_estimate(:base, LaunchActions.schedule(:base).length),
+         robinhood:
+           LaunchChain.time_estimate(:robinhood, LaunchActions.schedule(:robinhood).length)
+       },
+       release: %{
+         base: LaunchActions.release(:base),
+         robinhood: LaunchActions.release(:robinhood)
+       }
+     )}
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
 
   def render(assigns) do
     ~H"""
@@ -56,12 +105,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
           </Regent.Primitives.copy_button>
         </div>
         <nav class="market-list__routes" aria-label="On this page">
-          <a href="#how-it-works-auction">Auction rules</a>
-          <a href="#how-it-works-revstake">Revstake supply</a>
-          <a href="#how-it-works-memestock">Memestock supply</a>
-          <a href="#how-it-works-fees">Fees</a>
-          <a href="#how-it-works-staking">Staking rewards</a>
-          <a href="#how-it-works-regent">REGENT</a>
+          <a :for={{href, label} <- @nav} href={href}>{label}</a>
         </nav>
       </header>
 
@@ -72,52 +116,12 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
           auction model for quality projects and teams to bootstrap liquidity, with healthy market
           behavior and true price discovery.
         </p>
-        <h3 class="fact-page__subhead">A simple mental model</h3>
-        <ul class="fact-page__list">
-          <li>Buyers specify their total budget and max price they would pay for a token.</li>
-          <li>
-            Orders are spread across all remaining blocks and executed over time (like a TWAP).
-          </li>
-          <li>
-            The auction starts at a floor price and goes up over time, with each block clearing at
-            the highest price where demand exceeds supply.
-          </li>
-          <li>
-            Each block where the clearing price is lower than your max price, you will receive
-            tokens for a portion of your budget. If your max price is exceeded, the remainder of
-            your TWAP is cancelled.
-          </li>
-        </ul>
-        <h3 class="fact-page__subhead">Why the price moves</h3>
-        <ul class="fact-page__list">
-          <li>Every CCA bid is split across all blocks for the remaining auction.</li>
-          <li>
-            So the price stays at the floor until there is enough demand to buy out the entire
-            auction at the floor or higher.
-          </li>
-          <li>
-            At that point every bid above the floor pushes the clearing price up, again spread
-            across all remaining blocks. There is enough demand to buy out the rest of the auction
-            at this higher price.
-          </li>
-          <li>So: simple supply and demand.</li>
-        </ul>
-        <h3 class="fact-page__subhead">What is the game theory?</h3>
-        <ul class="fact-page__list">
-          <li>Bid early with your real max budget and your real max price.</li>
-          <li>
-            Your max price ensures you will not buy a single token above what you are willing to
-            pay, and orders TWAP over the remaining duration, so waiting only gets you a worse
-            average price.
-          </li>
-          <li>
-            With a well parameterized auction (not too fast), there are no crazy timing games,
-            sniping, bundling, sandwiching, etc.
-          </li>
-          <li>Everyone has equal access to buying at the same rates.</li>
-          <li>No advantages for advanced users or MEV bots.</li>
-          <li>Just real price discovery.</li>
-        </ul>
+        <%= for {head, items} <- @auction_sections do %>
+          <h3 class="fact-page__subhead">{head}</h3>
+          <ul class="fact-page__list">
+            <li :for={item <- items}>{item}</li>
+          </ul>
+        <% end %>
         <p>
           Even if you bid $10b FDV at the start, you would not have overpaid, and instead
           executed at a DCA price between floor and clearing.
@@ -141,9 +145,9 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         <table class="fact-table">
           <thead>
             <tr>
-              <th scope="col">Allocation</th>
-              <th scope="col" class="fact-table__amount">Amount</th>
-              <th scope="col">After a successful auction</th>
+              <th scope="col">Allocation</th><th scope="col" class="fact-table__amount">Amount</th><th scope="col">
+                After a successful auction
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -171,8 +175,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
               </td>
               <td data-label="After a successful auction">
                 Released to the launch's treasury over <strong>365 days from graduation</strong>,
-                with the unpaired reserve and auction rounding leftovers. The treasury also receives at least half the
-                REGENT raised.
+                with the unpaired reserve and auction rounding leftovers. The treasury also receives at least half the REGENT raised.
               </td>
             </tr>
           </tbody>
@@ -200,15 +203,14 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         <p>
           Memestock launches last {@auction.base} on Base and {@auction.robinhood} on Robinhood
           Chain. 49.75% of the tokens are sold in the auction, 49.75% is reserved for the locked
-          trading pool, and 0.5% is released to the token's creator {@release.base} on Base and {@release.robinhood} on Robinhood Chain from graduation. Stakers earn the onchain stock
-          from fees.
+          trading pool, and 0.5% is released to the token's creator {@release.base} on Base and {@release.robinhood} on Robinhood Chain from graduation. Stakers earn the onchain stock from fees.
         </p>
         <table class="fact-table">
           <thead>
             <tr>
-              <th scope="col">Allocation</th>
-              <th scope="col" class="fact-table__amount">Amount</th>
-              <th scope="col">After a successful auction</th>
+              <th scope="col">Allocation</th><th scope="col" class="fact-table__amount">Amount</th><th scope="col">
+                After a successful auction
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -217,9 +219,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
               <td data-label="Amount" class="fact-table__amount">
                 <strong>497.5 million (49.75%)</strong>
               </td>
-              <td data-label="After a successful auction">
-                Winning bidders claim what they bought.
-              </td>
+              <td data-label="After a successful auction">Winning bidders claim what they bought.</td>
             </tr>
             <tr>
               <th scope="row">Liquidity reserve</th>
@@ -282,9 +282,9 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         <table class="fact-table">
           <thead>
             <tr>
-              <th scope="col">Launch</th>
-              <th scope="col">Fee paid in</th>
-              <th scope="col">Where it goes</th>
+              <th scope="col">Launch</th><th scope="col">Fee paid in</th><th scope="col">
+                Where it goes
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -304,9 +304,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
               </td>
             </tr>
             <tr>
-              <th scope="row">
-                Memestock <span class="fact-table__note">Robinhood Chain</span>
-              </th>
+              <th scope="row">Memestock <span class="fact-table__note">Robinhood Chain</span></th>
               <td data-label="Fee paid in">The paired stock, buying or selling</td>
               <td data-label="Where it goes">
                 {memestock_fees(
@@ -328,30 +326,16 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         <table class="fact-table">
           <thead>
             <tr>
-              <th scope="col">Launch</th>
-              <th scope="col" class="fact-table__amount">Regent</th>
-              <th scope="col">Stakers</th>
+              <th scope="col">Launch</th><th scope="col" class="fact-table__amount">Regent</th><th scope="col">
+                Stakers
+              </th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <th scope="row">Revstake</th>
-              <td data-label="Regent" class="fact-table__amount">
-                <strong>2%</strong>
-              </td>
-              <td data-label="Stakers">
-                The other 98%, in line with the share of supply staked. The rest goes to the token's
-                treasury.
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Memestock</th>
-              <td data-label="Regent" class="fact-table__amount">
-                <strong>2%</strong>
-              </td>
-              <td data-label="Stakers">
-                The other 98%, split by stake. With nobody staking, all of it goes to Regent.
-              </td>
+            <tr :for={{kind, cut, note} <- @staking_rows}>
+              <th scope="row">{kind}</th>
+              <td data-label="Regent" class="fact-table__amount"><strong>{cut}</strong></td>
+              <td data-label="Stakers">{note}</td>
             </tr>
           </tbody>
         </table>
@@ -368,18 +352,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
       <details class="fact-more">
         <summary>Show details</summary>
         <ul class="fact-more__body">
-          <li>
-            Revstake fees come from the side of the trade you did not set: out of what you receive,
-            or added to what you pay.
-          </li>
-          <li>Memestock fees are held in the stock and paid onward after the trade.</li>
-          <li>
-            Anyone can settle Memestock creator and token-staker fees. Converting the REGENT
-            stakers' fee requires the authorized executor. Creator fees always pay the original launcher in stock.
-          </li>
-          <li>Regent's 2% comes out of staking rewards. It is not another trading fee.</li>
-          <li>Retired tokens remain in reported total supply; they are held at the dead address.</li>
-          <li>The rates are fixed in the contracts and cannot be changed.</li>
+          <li :for={d <- @more_details}>{d}</li>
         </ul>
       </details>
       <RegentsWeb.Components.AgentReturnKit.access product="autolaunch" />
@@ -387,20 +360,9 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
     """
   end
 
-  # How long a launch's auction runs on `chain`, in words, from its fixed schedule.
-  defp auction_length(:revstake, :base),
-    do: LaunchChain.time_estimate(:base, RevstakeLaunchActions.schedule().length)
-
-  defp auction_length(:memestock, chain),
-    do: LaunchChain.time_estimate(chain, LaunchActions.schedule(chain).length)
-
-  # How a new Memestock launch on `chain` releases its creator's tokens, in words.
-  defp creator_release(chain), do: LaunchActions.release(chain)
-
-  # Where each share of a Memestock trading fee goes on `chain`.
-  defp memestock_fees(chain, regent_route),
+  defp memestock_fees(chain, route),
     do:
       "#{FeeSchedule.lane(chain, :v2, :stakers).rate} goes to the token’s staking. " <>
-        "#{FeeSchedule.lane(chain, :v2, :regent).rate} #{regent_route}. " <>
+        "#{FeeSchedule.lane(chain, :v2, :regent).rate} #{route}. " <>
         "#{FeeSchedule.lane(chain, :v2, :creator).rate} paid to the creator."
 end

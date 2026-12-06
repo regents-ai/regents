@@ -16,11 +16,11 @@ defmodule RegentsWeb.Autolaunch.BidLive do
   alias RegentsWeb.Autolaunch.Components.BidPlaced
 
   alias RegentsWeb.Autolaunch.{
+    BidComponent,
     BidSettlementComponent,
     LabMarket,
     LiveListings,
     Paths,
-    RobinhoodStockBidComponent,
     TokenDisplay
   }
 
@@ -244,7 +244,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
     <.robinhood_bid_modal
       id={"bid-#{@kind}-#{@listing.id}"}
       auction={@listing}
-      ended={if @kind == :settle, do: RobinhoodStockBidComponent.ended_copy(@listing)}
+      ended={if @kind == :settle, do: BidComponent.ended_copy(@listing)}
       stake_path={@stake_path}
       observed={@observed}
       authenticated={@signed_in?}

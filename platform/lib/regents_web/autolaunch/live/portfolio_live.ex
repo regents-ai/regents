@@ -20,10 +20,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   alias RegentsWeb.Autolaunch.Components.ShareLaunch
 
   alias RegentsWeb.Autolaunch.{
+    BidComponent,
     BidSettlementComponent,
     LabMarket,
     Paths,
-    RobinhoodStockBidComponent,
     TokenDisplay,
     UsdValue
   }
@@ -753,7 +753,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       assign(assigns,
         listing: l,
         mode: mode,
-        ended: if(l && mode == "settle", do: RobinhoodStockBidComponent.ended_copy(l)),
+        ended: if(l && mode == "settle", do: BidComponent.ended_copy(l)),
         stake_path: if(l && pos.token, do: Paths.token_stake(l))
       )
 

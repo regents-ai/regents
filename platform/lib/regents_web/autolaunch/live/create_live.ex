@@ -13,14 +13,13 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   import RegentsWeb.Autolaunch.Components.LaunchKindChoice
 
   import RegentsWeb.Autolaunch.CreateDraft,
-    only: [draft_error_state: 1, draft_field: 1, socials_fold: 1, token_folds: 1]
+    only: [draft_error_state: 1, draft_field: 1, draft_notice: 1, socials_fold: 1, token_folds: 1]
 
   alias RegentChain.Address
   alias Regents.Account.Accounts
 
   alias Regents.Autolaunch.{
     AgentDrafts,
-    ChainHead,
     ImageColor,
     Lab,
     LaunchActions,
@@ -30,7 +29,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     TreasurySecurity
   }
 
-  alias Regents.SharedReading
   alias RegentsWeb.Autolaunch.Components.MarketCard
   alias RegentsWeb.Autolaunch.{CreateDraft, DraftMarks, UsdValue}
   alias RegentsWeb.Live.Session
@@ -74,10 +72,18 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
      "2% goes to the token’s staking; 1% goes to REGENT staking when collected in REGENT, or to the Regent Safe when collected in launch tokens. The 0.30% pool fee is separate"}
   ]
 
+  @safe_lines %{
+    two_of_three_safe: "2-of-3 Safe found",
+    wallet: "This is a wallet, not a Safe",
+    no_safe: "No Safe at this address",
+    other_safe: "Safe, but not 2 of 3",
+    unread: "Base could not be read just now"
+  }
+
   @no_connections_ack "I realize my Revstake auction may not appear in the gallery or list, because reputation and social proof are important for raising initial funds for an agent"
   @eoa_ack "This auction will be owned by my EOA private key, and significant harm and token value will happen if it is lost or compromised. I was warned to create a Gnosis Safe or 0xSplits smart account as the owner, and I realize auction bidders and token owners will see that it is EOA-owned and more risky. I accept these problems, and wish to continue with EOA ownership of the token."
 
-  def mount(_params, _session, socket) do
+  def mount(_, _, socket) do
     actor = CreateDraft.human_actor(socket)
 
     socket =
@@ -106,7 +112,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       |> UsdValue.assign_rate(:regent_rate, :base, fn ->
         {:ok, %{regent_rate: UsdValue.rate(%{kind: :agent})}}
       end)
-      |> watch_launches_paused()
+      |> CreateDraft.watch_launches_paused("base", &LaunchActions.launches_paused/0)
 
     mount_for_actor(socket, actor)
   end
@@ -114,14 +120,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp mount_for_actor(socket, nil), do: {:ok, assign_sketch(socket, %LaunchDraft{})}
 
   defp mount_for_actor(socket, actor) do
-    socket =
-      allow_upload(socket, :launch_image,
-        accept: ~w(.png .jpg .jpeg .webp),
-        max_entries: 1,
-        max_file_size: 2_097_152,
-        auto_upload: true,
-        progress: &handle_image_progress/3
-      )
+    socket = CreateDraft.allow_image_upload(socket, :launch_image, &handle_image_progress/3)
 
     if connected?(socket) do
       Listings.subscribe()
@@ -133,24 +132,24 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end
   end
 
-  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+  def handle_params(_, _, socket), do: {:noreply, socket}
 
   def handle_event(event, params, socket) when event in @autosave_events do
     values = Map.take(params["launch_draft"] || %{}, Map.fetch!(@sections, event))
     {:noreply, autosaved(socket, event, values)}
   end
 
-  def handle_event("type_launch_token_details", params, socket),
-    do: {:noreply, typed_values(socket, params)}
+  def handle_event("type_launch_token_details", params, s),
+    do: {:noreply, typed_values(s, params)}
 
-  def handle_event("type_launch_treasury", params, socket),
-    do: {:noreply, socket |> typed_values(params) |> check_treasury()}
+  def handle_event("type_launch_treasury", params, s),
+    do: {:noreply, s |> typed_values(params) |> check_treasury()}
 
-  def handle_event("autosave_launch_field", %{"field" => field, "value" => value}, socket)
-      when is_map_key(@typed_fields, field) and is_binary(value) do
-    if value == saved_value(socket, field) and not is_map_key(socket.assigns.draft_errors, field),
+  def handle_event("autosave_launch_field", %{"field" => f, "value" => v}, socket)
+      when is_map_key(@typed_fields, f) and is_binary(v) do
+    if v == saved_value(socket, f) and not is_map_key(socket.assigns.draft_errors, f),
       do: {:noreply, socket},
-      else: {:noreply, autosaved(socket, Map.fetch!(@typed_fields, field), %{field => value})}
+      else: {:noreply, autosaved(socket, Map.fetch!(@typed_fields, f), %{f => v})}
   end
 
   def handle_event("restore_draft", %{"values" => values}, socket) when is_map(values) do
@@ -159,15 +158,11 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       else: {:reply, %{taken: true}, restore(socket, values)}
   end
 
-  def handle_event(
-        "confirm_agent_treasury",
-        %{"treasury" => treasury, "confirmed" => "true"},
-        socket
-      )
-      when is_binary(treasury) do
+  def handle_event("confirm_agent_treasury", %{"treasury" => t, "confirmed" => "true"}, socket)
+      when is_binary(t) do
     actor = CreateDraft.human_actor(socket)
 
-    with {:ok, _} <- Session.transact(socket, fn -> confirm_treasury(actor, treasury) end),
+    with {:ok, _} <- Session.transact(socket, fn -> confirm_treasury(actor, t) end),
          {:ok, draft} <- reload_draft(actor) do
       {:noreply, assign_loaded_draft(socket, draft, actor)}
     else
@@ -188,15 +183,15 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end
   end
 
-  def handle_event("confirm_agent_treasury", _, socket), do: {:noreply, socket}
+  def handle_event("confirm_agent_treasury", _, s), do: {:noreply, s}
 
-  def handle_event("no_connections_typed", %{"typed" => typed}, socket) when is_binary(typed),
-    do: {:noreply, assign(socket, no_connections_typed: typed)}
+  def handle_event("no_connections_typed", %{"typed" => typed}, s) when is_binary(typed),
+    do: {:noreply, assign(s, no_connections_typed: typed)}
 
-  def handle_event("no_connections_confirmed", %{"typed" => typed}, socket) when is_binary(typed),
+  def handle_event("no_connections_confirmed", %{"typed" => typed}, s) when is_binary(typed),
     do:
       {:noreply,
-       assign(socket,
+       assign(s,
          no_connections_typed: typed,
          connections_waived: String.trim(typed) == @no_connections_ack
        )}
@@ -403,13 +398,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
             >
               Sign in to save and launch
             </Regent.Primitives.button>
-            <p
-              :if={@draft_notice}
-              class={"create-page__notice create-page__notice--#{@draft_notice.tone}"}
-              role={if @draft_notice.tone == :error, do: "alert", else: "status"}
-            >
-              {@draft_notice.message}
-            </p>
+            <.draft_notice notice={@draft_notice} />
           </div>
         </aside>
       </div>
@@ -432,8 +421,8 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     """
   end
 
-  def handle_info({:launch_review, :open}, socket),
-    do: {:noreply, assign(socket, reviewing?: true, draft_notice: nil)}
+  def handle_info({:launch_review, :open}, s),
+    do: {:noreply, assign(s, reviewing?: true, draft_notice: nil)}
 
   def handle_info({:launch_review, news}, socket) when news in [:closed, :launched] do
     socket = assign(socket, reviewing?: false, launched?: news == :launched)
@@ -449,20 +438,19 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end
   end
 
-  def handle_info({:autolaunch_listings_changed, _}, socket),
-    do: {:noreply, update(socket, :listings, &(&1 + 1))}
+  def handle_info({:autolaunch_listings_changed, _}, s),
+    do: {:noreply, update(s, :listings, &(&1 + 1))}
 
-  def handle_info({:creator_connections, :changed}, socket),
-    do: {:noreply, assign_connections(socket)}
+  def handle_info({:creator_connections, :changed}, s), do: {:noreply, assign_connections(s)}
 
-  def handle_info({:linked_identities_changed, _, _}, socket),
-    do: {:noreply, CreateDraft.refresh_linked_identities(socket, &assign_connections/1)}
+  def handle_info({:linked_identities_changed, _, _}, s),
+    do: {:noreply, CreateDraft.refresh_linked_identities(s, &assign_connections/1)}
 
-  def handle_info({:shared_reading, {:chain_head, "base"}}, socket),
-    do: {:noreply, read_launches_paused(socket)}
+  def handle_info({:shared_reading, {:chain_head, "base"}}, s),
+    do: {:noreply, start_async(s, :launches_paused, &LaunchActions.launches_paused/0)}
 
-  def handle_info({:agent_draft_saved, "revstake"}, %{assigns: %{reviewing?: true}} = socket),
-    do: {:noreply, socket}
+  def handle_info({:agent_draft_saved, "revstake"}, %{assigns: %{reviewing?: true}} = s),
+    do: {:noreply, s}
 
   def handle_info({:agent_draft_saved, "revstake"}, socket) do
     actor = CreateDraft.human_actor(socket)
@@ -470,11 +458,11 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
     case reload_draft(actor) do
       {:ok, draft} ->
-        socket = assign_loaded_draft(socket, draft, actor)
+        s = assign_loaded_draft(socket, draft, actor)
 
         {:noreply,
-         socket
-         |> assign(draft_values: Map.merge(socket.assigns.draft_values, unsaved))
+         s
+         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
          |> CreateDraft.assign_ticker_taken()
          |> check_treasury()}
 
@@ -483,23 +471,30 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end
   end
 
-  def handle_async(:treasury_check, result, socket),
-    do: {:noreply, assign(socket, treasury_check: checked(socket.assigns.treasury_check, result))}
+  def handle_async(:treasury_check, res, s),
+    do: {:noreply, assign(s, treasury_check: checked(s.assigns.treasury_check, res))}
 
-  def handle_async(:launches_paused, {:ok, {:ok, paused}}, socket),
-    do: {:noreply, assign(socket, launches_paused?: paused)}
+  def handle_async(:launches_paused, {:ok, {:ok, paused}}, s),
+    do: {:noreply, assign(s, launches_paused?: paused)}
 
-  def handle_async(:launches_paused, _, socket), do: {:noreply, socket}
+  def handle_async(:launches_paused, _, s), do: {:noreply, s}
 
-  defp typed_values(socket, params) do
-    values = Map.take(params["launch_draft"] || %{}, @typed_params)
-    assign(socket, draft_values: Map.merge(socket.assigns.draft_values, values))
-  end
+  defp typed_values(s, params),
+    do:
+      assign(s,
+        draft_values:
+          Map.merge(
+            s.assigns.draft_values,
+            Map.take(params["launch_draft"] || %{}, @typed_params)
+          )
+      )
 
-  defp saved_value(socket, field) do
-    draft = List.first(socket.assigns.launch_drafts) || socket.assigns.sketch
-    Map.get(draft, String.to_existing_atom(field)) || ""
-  end
+  defp saved_value(s, field),
+    do:
+      Map.get(
+        List.first(s.assigns.launch_drafts) || s.assigns.sketch,
+        String.to_existing_atom(field)
+      ) || ""
 
   defp autosaved(socket, event, values) do
     refused = Map.drop(socket.assigns.draft_errors, Map.keys(values))
@@ -567,16 +562,16 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     |> check_treasury()
   end
 
-  defp keep(%{assigns: %{current_human_id: nil}} = socket) do
+  defp keep(%{assigns: %{current_human_id: nil}} = s) do
     fresh = CreateDraft.draft_values(%LaunchDraft{}, @stored_params)
-    keep_draft(socket, Map.reject(socket.assigns.draft_values, fn {k, v} -> fresh[k] == v end))
+    keep_draft(s, Map.reject(s.assigns.draft_values, fn {k, v} -> fresh[k] == v end))
   end
 
-  defp keep(socket), do: socket
+  defp keep(s), do: s
 
-  defp assign_sketch(socket, sketch),
+  defp assign_sketch(s, sketch),
     do:
-      assign(socket,
+      assign(s,
         sketch: sketch,
         draft_values: CreateDraft.draft_values(sketch, @stored_params),
         status: :ready
@@ -601,10 +596,10 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end)
   end
 
-  defp handle_image_progress(:launch_image, _, socket), do: {:noreply, socket}
+  defp handle_image_progress(:launch_image, _, s), do: {:noreply, s}
 
   defp load_create(socket, actor) do
-    case current_or_new_draft(socket, actor) do
+    case CreateDraft.current_or_new_draft(socket, actor, &get_draft/1, &create_draft/1) do
       {:ok, draft} ->
         socket
         |> assign_loaded_draft(draft, actor)
@@ -617,32 +612,19 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end
   end
 
-  defp watch_launches_paused(socket) do
-    if connected?(socket) do
-      SharedReading.subscribe(ChainHead.key("base"))
-      read_launches_paused(socket)
-    else
-      socket
-    end
-  end
-
-  defp read_launches_paused(socket),
-    do: start_async(socket, :launches_paused, &LaunchActions.launches_paused/0)
-
-  defp assign_loaded_draft(socket, draft, actor) do
-    socket
-    |> assign_draft_values(CreateDraft.draft_values(draft, @stored_params))
-    |> assign(launch_drafts: [draft], current_human_id: actor.human_account_id, status: :ready)
-  end
+  defp assign_loaded_draft(s, draft, actor),
+    do:
+      s
+      |> assign_draft_values(CreateDraft.draft_values(draft, @stored_params))
+      |> assign(launch_drafts: [draft], current_human_id: actor.human_account_id, status: :ready)
 
   defp assign_draft_values(
-         %{assigns: %{draft_values: %{"image" => img}}} = socket,
-         %{"image" => img} = values
-       ),
-       do: assign(socket, draft_values: values)
+         %{assigns: %{draft_values: %{"image" => img}}} = s,
+         %{"image" => img} = v
+       ), do: assign(s, draft_values: v)
 
-  defp assign_draft_values(socket, %{"image" => img} = values),
-    do: assign(socket, draft_values: values, image_color: ImageColor.for_url(img))
+  defp assign_draft_values(s, %{"image" => img} = v),
+    do: assign(s, draft_values: v, image_color: ImageColor.for_url(img))
 
   defp check_treasury(socket) do
     case {safe_address(socket.assigns.draft_values), socket.assigns.treasury_check} do
@@ -659,9 +641,8 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     end
   end
 
-  defp safe_address(%{"treasury_path" => "safe", "treasury" => t}) do
-    if LaunchDraft.treasury_address?(t) and not Lab.test_chain?(), do: String.downcase(t)
-  end
+  defp safe_address(%{"treasury_path" => "safe", "treasury" => t}),
+    do: if(LaunchDraft.treasury_address?(t) and not Lab.test_chain?(), do: String.downcase(t))
 
   defp safe_address(_), do: nil
 
@@ -676,14 +657,16 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp checked(%{state: :checking} = c, {:exit, _}), do: %{c | state: :unread}
   defp checked(c, _), do: c
 
-  defp save_draft(socket, actor, write),
-    do:
-      Session.transact(socket, fn -> with {:ok, d} <- found_or_new_draft(actor), do: write.(d) end)
+  defp get_draft(a), do: Regents.Autolaunch.get_my_account_launch_draft(actor: a)
+  defp create_draft(a), do: Regents.Autolaunch.create_launch_draft(%{}, actor: a)
 
-  defp attach_image(socket, actor, bytes, entry),
+  defp save_draft(s, a, write),
+    do: CreateDraft.save_draft(s, a, &get_draft/1, &create_draft/1, write)
+
+  defp attach_image(s, actor, bytes, entry),
     do:
       save_draft(
-        socket,
+        s,
         actor,
         &LaunchDraftImageStorage.store_and_attach(
           &1,
@@ -694,60 +677,42 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
         )
       )
 
-  defp confirm_treasury(actor, treasury) do
-    with {:ok, d} <- reload_draft(actor),
-         do: Regents.Autolaunch.confirm_launch_agent_treasury(d, treasury, actor: actor)
-  end
-
-  defp current_or_new_draft(socket, actor) do
-    case Regents.Autolaunch.get_my_account_launch_draft(actor: actor) do
-      {:ok, nil} -> Session.transact(socket, fn -> found_or_new_draft(actor) end)
-      read -> read
-    end
-  end
-
-  defp found_or_new_draft(actor) do
-    case Regents.Autolaunch.get_my_account_launch_draft(actor: actor) do
-      {:ok, nil} -> Regents.Autolaunch.create_launch_draft(%{}, actor: actor)
-      read -> read
-    end
-  end
+  defp confirm_treasury(actor, t),
+    do:
+      with(
+        {:ok, d} <- reload_draft(actor),
+        do: Regents.Autolaunch.confirm_launch_agent_treasury(d, t, actor: actor)
+      )
 
   defp reload_draft(actor) do
-    case Regents.Autolaunch.get_my_account_launch_draft(actor: actor) do
+    case get_draft(actor) do
       {:ok, nil} -> {:error, :image_unavailable}
       other -> other
     end
   end
 
-  defp assign_connections(%{assigns: %{current_human_id: id}} = socket),
+  defp assign_connections(%{assigns: %{current_human_id: id}} = s),
     do:
-      assign(socket,
+      assign(s,
         has_connections: Regents.Autolaunch.PublicIdentity.connected?(id),
         creator_connections: CreateDraft.creator_connections(id)
       )
 
-  defp treasury_ready?(draft, check),
+  defp treasury_ready?(d, c),
     do:
-      LaunchDraft.treasury_complete?(draft) and
-        (draft.treasury_path != :safe or Lab.test_chain?() or safe_found?(draft.treasury, check))
+      LaunchDraft.treasury_complete?(d) and
+        (d.treasury_path != :safe or Lab.test_chain?() or safe_found?(d.treasury, c))
 
   defp safe_found?(t, %{address: a, state: :two_of_three_safe}), do: Address.equal?(t, a)
   defp safe_found?(_, _), do: false
-
   defp regent_rate(%{ok?: true, result: %Decimal{} = r}), do: r
   defp regent_rate(_), do: nil
-
-  defp safe_line(%{state: :two_of_three_safe}), do: "2-of-3 Safe found"
-  defp safe_line(%{state: :wallet}), do: "This is a wallet, not a Safe"
-  defp safe_line(%{state: :no_safe}), do: "No Safe at this address"
-  defp safe_line(%{state: :other_safe}), do: "Safe, but not 2 of 3"
-  defp safe_line(%{state: :unread}), do: "Base could not be read just now"
+  defp safe_line(%{state: st}), do: Map.get(@safe_lines, st)
   defp safe_line(_), do: nil
 
   defp custody(path) do
-    value = if path in [nil, ""], do: "safe", else: to_string(path)
-    Enum.find(@custody_options, &(&1.value == value))
+    val = if path in [nil, ""], do: "safe", else: to_string(path)
+    Enum.find(@custody_options, &(&1.value == val))
   end
 
   defp custody_menu(assigns) do
