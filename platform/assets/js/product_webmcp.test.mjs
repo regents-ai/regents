@@ -583,16 +583,49 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
       return Response.json({
         audience: origin,
         proof_headers: [],
-        tools: syntheticTools,
+        tools: [
+          {
+            name: "docs",
+            title: "Documentation",
+            description: "Read Keyfleet docs",
+            authentication: "public",
+            availability: "available",
+            effect: "read",
+            http: {method: "GET", path: "/docs/keyfleet", accept: "text/markdown"},
+          },
+          {
+            name: "about",
+            title: "About Keyfleet",
+            description: "Read Keyfleet overview",
+            authentication: "public",
+            availability: "available",
+            effect: "read",
+            http: {method: "GET", path: "/keyfleet/about", accept: "text/markdown"},
+          },
+          ...syntheticTools,
+        ],
       })
     }
     return Response.json({fleets: []})
   })
 
   const active = new Map()
+  const countSpan = {textContent: "154 WebMCP Tools"}
+  const footerButton = {
+    dataset: {},
+    attrs: new Map(),
+    querySelector: sel => (sel === "[data-agent-tools-count]" ? countSpan : null),
+    setAttribute(k, v) { this.attrs.set(k, v) },
+  }
+  const dialogTitle = {textContent: "Agents see 154 WebMCP Tools"}
   const doc = Object.assign(new EventTarget(), {
     documentElement: {dataset: {product: "keyfleet"}},
-    querySelector: () => ({content: origin}),
+    querySelector: sel => {
+      if (sel === "dialog[data-agent-tools] h2") return dialogTitle
+      return {content: origin}
+    },
+    querySelectorAll: sel =>
+      sel === "button.agent-tools-button[data-agent-tools-open]" ? [footerButton] : [],
     modelContext: {
       registerTool(tool, {signal}) {
         assert.equal(active.has(tool.name), false, `duplicate live tool ${tool.name}`)
@@ -617,25 +650,36 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
   installProductWebMcpTools(doc)
   await done
 
-  // Workspace stays well under 80 tools (instead of 154+), keeps public fleet reads + workspace tools
+  // Workspace stays well under 80 tools (instead of 154+), keeps public fleet reads + keyfleet_docs + workspace tools
   assert.ok(active.size < 60, `expected <60 workspace tools, got ${active.size}`)
   assert.equal(active.has("keyfleet_fleets_list"), true)
+  assert.equal(active.has("keyfleet_docs"), true)
+  assert.equal(active.has("keyfleet_about"), true)
   assert.equal(active.has("workspace_op_0"), true)
   assert.equal(active.has("trading_op_0"), false)
   assert.equal(active.has("proposals_op_0"), false)
+  const workRouteCount = Number(doc.documentElement.dataset.webmcpRouteCount)
+  assert.ok(workRouteCount > active.size && workRouteCount < 154)
+  assert.equal(countSpan.textContent, `${workRouteCount} WebMCP Tools`)
+  assert.equal(footerButton.attrs.get("aria-label"), `Agents see ${workRouteCount} WebMCP Tools`)
+  assert.equal(dialogTitle.textContent, `Agents see ${workRouteCount} WebMCP Tools`)
 
   // Public fleet read executes cleanly
   const res = await active.get("keyfleet_fleets_list").execute({})
   assert.equal(res.ok, true)
 
-  // Two in-app navigations swap scopes cleanly with zero stale handles or duplicates
+  // Two in-app navigations swap scopes cleanly with zero stale handles or duplicates, keeping keyfleet_docs & updating footer count
   const staleWorkspaceTool = active.get("workspace_op_0")
   done = waitReg()
   globalThis.window.location = new URL(`${origin}/keyfleet/classic/1/proposals`)
   events.dispatchEvent(new Event("phx:page-loading-stop"))
   await done
   assert.equal(active.has("proposals_op_0"), true)
+  assert.equal(active.has("keyfleet_docs"), true)
   assert.equal(active.has("workspace_op_0"), false)
+  const govRouteCount = Number(doc.documentElement.dataset.webmcpRouteCount)
+  assert.notEqual(govRouteCount, workRouteCount)
+  assert.equal(countSpan.textContent, `${govRouteCount} WebMCP Tools`)
 
   // Calling a stale handle after navigation returns a retryable re-discovery hint (#9)
   const staleResult = await staleWorkspaceTool.execute({})

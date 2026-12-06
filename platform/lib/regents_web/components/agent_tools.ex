@@ -59,8 +59,10 @@ defmodule RegentsWeb.Components.AgentTools do
       aria-controls={@dialog}
       aria-label={@label}
       data-agent-tools-open
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["aria-label", "data-route-count"])}
     >
-      <span class="agent-tools-button__lead">Agents see</span> {@count}
+      <span class="agent-tools-button__lead">Agents see</span>
+      <span id={"#{@id}-count"} data-agent-tools-count phx-update="ignore">{@count}</span>
     </button>
     """
   end

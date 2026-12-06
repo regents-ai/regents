@@ -20,6 +20,24 @@ const reads = new WeakMap<HTMLDialogElement, Promise<void>>()
  * site's tools for the copy-all button, until one read succeeds.
  */
 export function installAgentTools() {
+  const syncCount = () => {
+    const total = document.documentElement.dataset.webmcpRouteCount
+    if (!total) return
+    const label = `${total} WebMCP Tools`
+    for (const button of document.querySelectorAll<HTMLButtonElement>("button.agent-tools-button[data-agent-tools-open]")) {
+      const countEl = button.querySelector<HTMLElement>("[data-agent-tools-count]")
+      if (countEl) countEl.textContent = label
+      button.setAttribute("aria-label", `Agents see ${label}`)
+      button.dataset.routeCount = total
+    }
+    const dialogTitle = document.querySelector<HTMLElement>("dialog[data-agent-tools] h2")
+    if (dialogTitle) dialogTitle.textContent = `Agents see ${label}`
+  }
+
+  document.addEventListener("regents:product-tools", syncCount)
+  window.addEventListener("phx:page-loading-stop", syncCount)
+  syncCount()
+
   document.addEventListener("click", event => {
     const target = event.target instanceof Element ? event.target : null
     const opener = target?.closest<HTMLButtonElement>("[data-agent-tools-open]")

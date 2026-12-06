@@ -892,6 +892,8 @@ export async function runSpec(
 // exceeds Chrome's modelContext tool limit (previously 154 tools on /workspace).
 // Always keeps core public fleet reads + route-relevant signed operations.
 const KEYFLEET_CORE_PUBLIC = new Set([
+  "keyfleet_about",
+  "keyfleet_docs",
   "keyfleet_fleets_list",
   "keyfleet_fleet_show",
   "keyfleet_skills_list",
@@ -903,7 +905,6 @@ const KEYFLEET_CORE_PUBLIC = new Set([
   "keyfleet_fleet_season",
   "keyfleet_fleet_seasons_leaderboard",
   "keyfleet_fleet_trading_takes",
-  "keyfleet_docs_markdown",
   "keyfleet_influencer_fleets_list",
   "keyfleet_influencer_fleet_show",
   "keyfleet_influencer_quote",
@@ -1160,9 +1161,27 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
       if (current.signal.aborted) return
       const count = results.filter(result => result.status === "fulfilled").length
       const failed = results.length - count
+      const totalRouteTools = CORE_TOOL_NAMES.size + count
+      documentRoot.documentElement.dataset.webmcpRouteCount = String(totalRouteTools)
+      documentRoot.documentElement.dataset.webmcpProductCount = String(count)
+      documentRoot.documentElement.dataset.webmcpScope = scope
+      syncRouteToolCountUI(documentRoot, totalRouteTools)
       reportRegistration(documentRoot,
         `${count} product tools registered in this browser.${failed ? ` ${failed} failed to register.` : ""}`)
     })()
+  }
+
+  const syncRouteToolCountUI = (root: Document, total: number) => {
+    if (typeof root.querySelectorAll !== "function") return
+    const label = `${total} WebMCP Tools`
+    for (const button of root.querySelectorAll<HTMLButtonElement>("button.agent-tools-button[data-agent-tools-open]")) {
+      const countEl = button.querySelector<HTMLElement>("[data-agent-tools-count]")
+      if (countEl) countEl.textContent = label
+      button.setAttribute("aria-label", `Agents see ${label}`)
+      button.dataset.routeCount = String(total)
+    }
+    const dialogTitle = root.querySelector<HTMLElement>("dialog[data-agent-tools] h2")
+    if (dialogTitle) dialogTitle.textContent = `Agents see ${label}`
   }
 
   window.addEventListener("pagehide", () => {
