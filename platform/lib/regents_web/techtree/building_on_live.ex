@@ -20,7 +20,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
 
   import RegentsWeb.Techtree.PageCopy, only: [page_copy: 1]
 
-  alias Regents.Techtree.PartnerBriefs
+  alias Regents.Techtree.{Experiments, PartnerBriefs}
   alias RegentsWeb.Techtree.Components.BookCall
   alias RegentsWeb.Techtree.Layouts
 
@@ -117,6 +117,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
       <.honest_scope_section
         exclusions={@brief.exclusions}
         next_anchor_note={@brief.next_anchor_note}
+        total_experiments={length(Experiments.list())}
       />
       <.contact_band brief={@brief} mailto={@mailto} />
     </Layouts.page>
@@ -352,7 +353,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
           <p class="exp-card__meta">
             <span>{@exp.campaign}</span>
             <span aria-hidden="true">·</span>
-            <span>{Enum.join(@exp.lanes, " / ")}</span>
+            <span>{Enum.map_join(@exp.lanes, " / ", &Experiments.lane_label/1)}</span>
             <span aria-hidden="true">·</span>
             <span>{@exp.held_out_trials} trials</span>
           </p>
@@ -484,6 +485,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
 
   attr :exclusions, :list, required: true
   attr :next_anchor_note, :string, required: true
+  attr :total_experiments, :integer, required: true
 
   defp honest_scope_section(assigns) do
     ~H"""
@@ -492,7 +494,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
         <p class="mk-eyebrow">Honest scope</p>
         <h2 id="honest-scope-title">What we intentionally left off this page</h2>
         <p>
-          All 19 Uplift Factory runs stay public on <a href="/techtree/results">/techtree/results</a>,
+          All {@total_experiments} Uplift Factory runs stay public on <a href="/techtree/results">/techtree/results</a>,
           including customer-facing synthetic checks. We excluded the items beside this note from
           this engineering brief because they are synthetic, small-sample, or non-adversarial.
         </p>

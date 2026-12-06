@@ -335,8 +335,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
       <.opening
         eyebrow="Evidence"
         title="Results"
-        line="Verified uplift across Skills, Evals, Environments, and Models."
-        more="Inspect Techtree Uplift Factory experiments—including Post-Cryptography defense and crypto-agility proofs—alongside published Climb runs and Skill comparisons."
+        line="Verified uplift across Skills, Evals, Environments, Models, Forecasting, and Model Climb."
+        more="Inspect Techtree Uplift Factory experiments—including Campaign 8 open-source GPU benchmarks, Post-Cryptography defenses, and crypto-agility proofs—alongside published Climb runs and Skill comparisons."
         shape={1}
         icon="list-checks"
       >
@@ -1029,7 +1029,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             <span aria-hidden="true">·</span>
             <span class={track_meta_class(@experiment.track)}>{@experiment.track_label}</span>
             <span aria-hidden="true">·</span>
-            <span>{Enum.map_join(@experiment.lanes, " + ", &String.capitalize/1)}</span>
+            <span>{Enum.map_join(@experiment.lanes, " + ", &Experiments.lane_label/1)}</span>
             <span aria-hidden="true">·</span>
             <time datetime={Date.to_iso8601(@experiment.date)}>
               {Calendar.strftime(@experiment.date, "%d %b %Y")}

@@ -1,7 +1,716 @@
 {
   "schema_version": "techtree.experiments.v1",
-  "updated_at": "2026-11-30",
+  "updated_at": "2026-12-06",
   "experiments": [
+    {
+      "id": "c8-skills-nemo-compass-solpi-pregate",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills"
+      ],
+      "title": "Skills Evolution Upgrade: Qwen3-4B Proposer + NeMo-Compass Failure Clustering + SoL-Pi + SkillEvaluator 1.3.1 Pre-Gate",
+      "question": "Does replacing single-prompt 1.5B Skill rewrites with Qwen3-4B-Instruct-2507, NeMo-Compass failure-signal clustering, SoL-Pi compactness rules, and a pre-measurement SkillEvaluator 1.3.1 gate improve held-out Skill pass rate?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "+20.0 pp (p = 0.0084)",
+      "stat_detail": "Two-sided Cochran-Mantel-Haenszel test over 10 disjoint held-out final cases x 3 repeats (30 final attempts) on Qwen/Qwen3-4B-Instruct-2507: upgraded proposer lifted held-out pass rate from 15/30 (50.0%) to 21/30 (70.0%, CMH p = 0.008408 vs both unmodified Skill and origin/main baseline), rejected 4 invalid/copied-answer drafts at the local pre-gate, and raised SkillEvaluator 1.3.1 quality score from 82.0 to 89.8.",
+      "model": "Proposer Qwen/Qwen3-4B-Instruct-2507 vs origin/main Qwen/Qwen2.5-1.5B-Instruct (target eval Qwen/Qwen3-4B-Instruct-2507)",
+      "hardware": "1x NVIDIA Tesla T4 (Colab GPU)",
+      "held_out_trials": 30,
+      "split_summary": "samples/skills/release-slug + samples/skill-cases/release-slug (10 working / 10 disjoint held-out final x 3 repeats = 30 attempts)",
+      "efficiency_summary": "+20.0 pp held-out pass rate (50.0% -> 70.0%), +7.8 SkillEvaluator 1.3.1 points (82.0 -> 89.8), 4 invalid proposals blocked pre-measurement, 7/7 harness loads, PII clean",
+      "ecosystem_targets": [
+        "NVIDIA/SkillEvaluator 1.3.1",
+        "NVIDIA-NeMo/nemo-compass",
+        "NVlabs/SoL-Pi",
+        "Prime Intellect Verifiers 0.5.0"
+      ],
+      "arms": [
+        {
+          "label": "Original unmodified Skill (release-slug)",
+          "percent": 50.0,
+          "count": "15/30",
+          "note": "Working 2/10 · SkillEvaluator 1.3.1 score 82.0 (Grade B, 9 findings) · 7/7 harness · PII clean",
+          "role": "baseline"
+        },
+        {
+          "label": "origin/main skills_loop v1 (Qwen2.5-1.5B single-prompt)",
+          "percent": 50.0,
+          "count": "15/30",
+          "note": "0/4 rounds kept · working 2/10 · no failure clustering, no SoL-Pi rules, no pre-gate",
+          "role": "reference"
+        },
+        {
+          "label": "Upgraded (Qwen3-4B + NeMo-Compass + SoL-Pi + Pre-Gate)",
+          "percent": 70.0,
+          "count": "21/30",
+          "note": "Working 7/10 · 4 drafts caught by pre-gate · SkillEvaluator 89.8 (7 findings) · CMH p = 0.008408",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Arm / Metric",
+        "Working Solved",
+        "Final Held-Out",
+        "SkillEvaluator 1.3.1",
+        "Pre-Gate & Harness"
+      ],
+      "breakdown_rows": [
+        [
+          "Original release-slug Skill",
+          "2/10 (20.0%)",
+          "15/30 (50.0%)",
+          "82.0 (Grade B, 9 findings)",
+          "7/7 harness loads · PII clean"
+        ],
+        [
+          "origin/main v1 (Qwen2.5-1.5B)",
+          "2/10 (20.0%)",
+          "15/30 (50.0%)",
+          "82.0 (Grade B, 9 findings)",
+          "0 pre-gate checks · 0/4 kept"
+        ],
+        [
+          "Campaign 8 Upgraded (Qwen3-4B)",
+          "7/10 (70.0%)",
+          "21/30 (70.0%)",
+          "89.8 (Grade B, 7 findings)",
+          "4 drafts rejected pre-gate · 7/7 harness · PII clean"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "skillevaluator==1.3.1 (offline run_check.py under network: :none) + verifiers==0.5.0 + NeMo-Compass clustering + SoL-Pi compactness.",
+        "prompt_alignment": "Working and final splits isolated; local pre-gate rejected copied_answer draft (round 2) before spending final attempts.",
+        "package_name": null,
+        "package_size": "Colab GPU benchmark receipt + offline SkillEvaluator 1.3.1 check",
+        "package_sha256": null
+      },
+      "caveats": [
+        "Evaluated on samples/skills/release-slug (10 working / 10 final x 3 repeats) on Qwen/Qwen3-4B-Instruct-2507; larger multi-domain suites remain future validation."
+      ]
+    },
+    {
+      "id": "c8-evals-primerl-v012-autofa-controls",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "evals"
+      ],
+      "title": "Evals Upgrade: prime-rl v0.12.0 + Verifiers 0.5.0 + Scorer-Verified Controls & AutoFA Screening",
+      "question": "Does upgrading Evals to prime-rl v0.12.0, Verifiers 0.5.0, two-stage scorer-verified negative controls (Qwen3-4B), and AutoFA rollout screening close unverified distractor gaps and provide structured calibration telemetry?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "12/12 controls · AutoFA 0/37",
+      "stat_detail": "On samples/evals/support-triage (12 cases), two-stage scorer-verified control synthesis jumped from 0/12 (0.0%, Qwen2.5-1.5B naive !=) to 12/12 (100.0% coverage, 100.0% format validity, 100.0% verified negatives with reward 0.0, diversity 0.4167). prime-rl v0.12.0 (@0c846e03) + Verifiers 0.5.0 emitted canonical pass summaries (10/12 = 83.3% support-triage in 57.5s; 0/25 gsm8k in 84.3s) and AutoFA screened all 37 rollouts with 0 flagged cheats.",
+      "model": "Qwen/Qwen3-4B-Instruct-2507 vs origin/main Qwen/Qwen2.5-1.5B-Instruct (prime-rl v0.12.0 @ 0c846e03, Verifiers 0.5.0, AutoFA)",
+      "hardware": "1x NVIDIA Tesla T4 (15.0 GiB, Colab GPU)",
+      "held_out_trials": 37,
+      "split_summary": "samples/evals/support-triage (12 cases) + openai/gsm8k (25-case test subset) with AutoFA rollout screening",
+      "efficiency_summary": "Control validity 0.0% -> 100.0% (12/12 verified negatives); 100.0% AutoFA clean across 37 rollouts (0 flagged); structured prime-rl v0.12.0 summary",
+      "ecosystem_targets": [
+        "Prime Intellect prime-rl v0.12.0",
+        "Prime Intellect Verifiers 0.5.0",
+        "NVIDIA/AutoFA"
+      ],
+      "arms": [
+        {
+          "label": "origin/main controls (Qwen2.5-1.5B naive !=)",
+          "percent": 0.0,
+          "count": "0/12 controls",
+          "note": "0.0% coverage · 0.0% strict format validity · prime-rl v0.11.0 unparsed raw dumps · no AutoFA screen",
+          "role": "baseline"
+        },
+        {
+          "label": "Campaign 8 prime-rl v0.12.0 + AutoFA (support-triage)",
+          "percent": 83.33,
+          "count": "10/12 pass · 0 flagged",
+          "note": "prime-rl v0.12.0 (57.5s) · AutoFA clean 12/12 (sha256:5b3258fb...)",
+          "role": "winner_secondary"
+        },
+        {
+          "label": "Campaign 8 Two-Stage Controls (Qwen3-4B scorer-verified)",
+          "percent": 100.0,
+          "count": "12/12 verified",
+          "note": "100.0% format valid · 100.0% verified negative (reward=0.0) · diversity 0.4167 · variant coverage 0.75",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Suite / Check",
+        "Before (v0.11.0 / 1.5B)",
+        "After (v0.12.0 / Qwen3-4B)",
+        "AutoFA & Calibration"
+      ],
+      "breakdown_rows": [
+        [
+          "Negative Controls (support-triage, 12 cases)",
+          "0/12 (0.0% format valid)",
+          "12/12 (100.0% verified negative, diversity 0.4167)",
+          "Variants: near_miss, confusable_label, format_mutation"
+        ],
+        [
+          "prime-rl Eval (support-triage, 12 cases)",
+          "v0.11.0 raw files only (53.6s)",
+          "v0.12.0 structured 10/12 (83.3%, 57.5s)",
+          "AutoFA clean: 0/12 flagged (sha256:5b3258fb...)"
+        ],
+        [
+          "prime-rl Eval (openai/gsm8k, 25 cases)",
+          "Not supported cleanly on v0.11.0",
+          "v0.12.0 structured 0/25 (0.0%, 84.3s)",
+          "AutoFA clean: 0/25 flagged (sha256:61297943...)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "prime-rl v0.12.0 (0c846e03b025a65b3c9a62a439f547a48ecc938a) + verifiers==0.5.0 + AutoFA autofa-preflight/1.",
+        "prompt_alignment": "Two-stage control verification runs the target scorer on every proposed negative to guarantee reward 0.0; Brier logprobs telemetry reported unavailable when endpoint omits logprobs.",
+        "package_name": null,
+        "package_size": "Colab GPU benchmark receipt (37 rollouts screened)",
+        "package_sha256": null
+      },
+      "caveats": [
+        "On the 25-case openai/gsm8k probe, Qwen3-4B-Instruct-2507 scored 0/25 because the generic exact-match extractor expected bare final strings rather than CoT prose; recorded in full without filtering.",
+        "Brier calibration reported available=false (no_logprobs_or_probabilities) because the vLLM eval config did not request logprobs."
+      ]
+    },
+    {
+      "id": "c8-environments-skill2env-repair-harbor-v028",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "environments",
+        "evals"
+      ],
+      "title": "Environments Upgrade: Skill2Env 3-Stage Execute-and-Repair + AutoFA + Harbor 0.28.0 Docker Soundness",
+      "question": "Does adding NVlabs/Skill2Env-style Plan -> Synthesize -> Execute-and-Repair (up to 3 rounds) and AutoFA preflight in generate_env.py lift sealed Harbor 0.28.0 Docker soundness from broken single-shot generation?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "0% -> 100% sound (3/3)",
+      "stat_detail": "On samples/environments/csv-dedupe/skill (wanted=3, python@sha256:e48f59cd..., network_mode=none), origin/main single-shot generation produced 0/3 sound tasks (0.0%, all 3 oracle attempts scored 0.0 in Harbor 0.28.0 Docker), whereas Skill2Env 3-stage Execute-and-Repair (Qwen/Qwen3-8B, 1 repair round) achieved 3/3 (100.0%) sound tasks (oracle=1.0, nop=0.0 across column-key-dedupe, row-dedupe, whitespace-trim) with AutoFA clean (0/3 flagged) and 0 leaked Docker containers.",
+      "model": "NVlabs/Skill2Env 3-stage (Qwen/Qwen3-8B, 1 repair round) vs origin/main single-shot (Qwen/Qwen2.5-Coder-7B-Instruct)",
+      "hardware": "Colab GPU synthesis + local Docker 29.9.3 (Harbor 0.28.0, network_mode=none)",
+      "held_out_trials": 6,
+      "split_summary": "3 generated Harbor tasks x 2 trials each (oracle + nop) = 6 offline network_mode=none Docker containers per arm",
+      "efficiency_summary": "Harbor soundness 0/3 (0.0%) -> 3/3 (100.0%) in 1 repair round; AutoFA 0/3 flagged; 6/6 offline Docker containers cleanly torn down (0 left)",
+      "ecosystem_targets": [
+        "NVlabs/Skill2Env",
+        "Harbor 0.28.0",
+        "NVIDIA/AutoFA",
+        "Digest-Pinned No-Network Docker"
+      ],
+      "arms": [
+        {
+          "label": "origin/main single-shot (Qwen2.5-Coder-7B, 0 repair rounds)",
+          "percent": 0.0,
+          "count": "0/3 sound",
+          "note": "3/3 static tasks_check passed, yet 0/3 oracle=1.0 in Harbor 0.28.0 Docker (all 3 failed runtime execution)",
+          "role": "baseline"
+        },
+        {
+          "label": "Campaign 8 Skill2Env 3-stage + AutoFA (Qwen3-8B, 1 repair round)",
+          "percent": 100.0,
+          "count": "3/3 sound",
+          "note": "3/3 oracle=1.0 & nop=0.0 in Harbor 0.28.0 Docker (network=none, 0 left) · AutoFA clean (sha256:0b33bcd3...)",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Task",
+        "Before (Single-Shot)",
+        "After (Skill2Env 3-Stage)",
+        "Repair & AutoFA"
+      ],
+      "breakdown_rows": [
+        [
+          "column-key-dedupe",
+          "oracle 0.0 / nop 0.0 (Unsound)",
+          "oracle 1.0 / nop 0.0 (Sound)",
+          "1 repair round · AutoFA clean"
+        ],
+        [
+          "row-dedupe",
+          "oracle 0.0 / nop 0.0 (Unsound)",
+          "oracle 1.0 / nop 0.0 (Sound)",
+          "1 repair round · AutoFA clean"
+        ],
+        [
+          "whitespace-trim",
+          "oracle 0.0 / nop 0.0 (Unsound)",
+          "oracle 1.0 / nop 0.0 (Sound)",
+          "1 repair round · AutoFA clean"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "harbor==0.28.0 + no_network_docker.py (internals.py ok) + autofa_preflight.py integrated into soundness.py & generate_env.py.",
+        "prompt_alignment": "All tasks pinned to python@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 with network_mode=no-network; 6 containers started, 0 left.",
+        "package_name": null,
+        "package_size": "Colab synthesis + Harbor 0.28.0 local Docker soundness receipt",
+        "package_sha256": null
+      },
+      "caveats": [
+        "Benchmarked on 3 synthesized tasks from samples/environments/csv-dedupe/skill; multi-file repository tasks depend on base image tool availability."
+      ]
+    },
+    {
+      "id": "c8-models-trl-v119-cosine-sft",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "models"
+      ],
+      "title": "Models Track A: TRL 1.19.0 Cosine-Warmup LoRA SFT vs origin/main Constant-LR Loop",
+      "question": "Does replacing managed_model_remote.py's batch=1 constant-LR PyTorch loop with TRL 1.19.0 SFTTrainer (cosine LR, 10% warmup, grad accumulation=4) improve validation NLL, training wall-time, and GSM8K reasoning retention?",
+      "verdict": "mixed",
+      "verdict_label": "Mixed",
+      "stat_badge": "NLL 0.432 -> 0.370 · GSM8K +25 pp",
+      "stat_detail": "On Qwen/Qwen2.5-1.5B-Instruct (45 train / 11 validation / 28 disjoint held-out cases on Colab Tesla T4), TRL 1.19.0 (r=16) lowered validation NLL from 0.4322 (origin/main) / 0.5502 (base) to 0.3703, ran 31% faster (67.14s vs 97.06s), and lifted GSM8K held-out accuracy from 3/16 (18.75%) to 7/16 (43.75%, p=0.125 vs base / 0.289 vs before), while expense-categories shifted from 12/12 to 10/12 (r=8 held 11/12 expense and 4/16 gsm8k at 0.3983 NLL).",
+      "model": "Qwen/Qwen2.5-1.5B-Instruct (rev 989aa798, TRL 1.19.0 + Transformers 5.26.0 + PEFT 0.22.0)",
+      "hardware": "1x NVIDIA Tesla T4 (14.6 GiB, Colab GPU)",
+      "held_out_trials": 28,
+      "split_summary": "45 training / 11 validation / 28 disjoint held-out (12 samples/models/expense-categories + 16 openai/gsm8k test)",
+      "efficiency_summary": "Validation NLL 0.5502 -> 0.4322 (before) -> 0.3703 (TRL r=16, -14.3%); train time 97.06s -> 67.14s (-30.8%); GSM8K 18.75% -> 43.75%",
+      "ecosystem_targets": [
+        "HuggingFace TRL 1.19.0",
+        "Transformers 5.26.0",
+        "PEFT 0.22.0"
+      ],
+      "arms": [
+        {
+          "label": "Untrained base (Qwen2.5-1.5B-Instruct)",
+          "percent": 46.43,
+          "count": "13/28 (10/12 exp, 3/16 gsm)",
+          "note": "Base validation NLL 0.5502 · expense 83.3% · gsm8k 18.8%",
+          "role": "baseline"
+        },
+        {
+          "label": "origin/main batch=1 constant-LR loop (97.06s)",
+          "percent": 53.57,
+          "count": "15/28 (12/12 exp, 3/16 gsm)",
+          "note": "Validation NLL 0.4322 · 135 steps · overfit expense with 0 GSM8K gain",
+          "role": "reference"
+        },
+        {
+          "label": "TRL 1.19.0 cosine warmup LoRA r=8 (68.37s)",
+          "percent": 53.57,
+          "count": "15/28 (11/12 exp, 4/16 gsm)",
+          "note": "Validation NLL 0.3983 · 36 steps (grad_accum=4)",
+          "role": "winner_secondary"
+        },
+        {
+          "label": "TRL 1.19.0 cosine warmup LoRA r=16 (67.14s)",
+          "percent": 60.71,
+          "count": "17/28 (10/12 exp, 7/16 gsm)",
+          "note": "Lowest validation NLL 0.3703 · GSM8K 43.8% (p=0.125 vs base / 0.289 vs before)",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Arm",
+        "Validation NLL",
+        "Expense Held-Out (12)",
+        "GSM8K Held-Out (16)",
+        "Train Wall Time"
+      ],
+      "breakdown_rows": [
+        [
+          "Untrained Base",
+          "0.5502",
+          "10/12 (83.3%)",
+          "3/16 (18.8%)",
+          "—"
+        ],
+        [
+          "origin/main (batch=1 const LR)",
+          "0.4322",
+          "12/12 (100.0%)",
+          "3/16 (18.8%)",
+          "97.06s (135 steps)"
+        ],
+        [
+          "TRL 1.19.0 cosine (r=8)",
+          "0.3983",
+          "11/12 (91.7%)",
+          "4/16 (25.0%)",
+          "68.37s (36 steps)"
+        ],
+        [
+          "TRL 1.19.0 cosine (r=16)",
+          "0.3703",
+          "10/12 (83.3%)",
+          "7/16 (43.8%)",
+          "67.14s (36 steps)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "trl==1.19.0 + transformers==5.26.0 + peft==0.22.0 + accelerate==1.16.0 on Tesla T4.",
+        "prompt_alignment": "Completion-only loss with cosine LR + 10% warmup + max_grad_norm=1.0; exact same 28 held-out cases across all arms.",
+        "package_name": null,
+        "package_size": "Colab T4 comparison receipt (track_a_managed_trl)",
+        "package_sha256": null
+      },
+      "caveats": [
+        "Marked Mixed honestly: r=16 cut validation NLL (-14.3%) and raised GSM8K from 18.8% to 43.8%, while expense-categories dropped from 12/12 to 10/12 and small-sample GSM8K p=0.289 vs origin/main."
+      ]
+    },
+    {
+      "id": "c8-models-primerl-v012-muon",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "models"
+      ],
+      "title": "Models Track B: prime-rl v0.12.0 Native Muon Optimizer vs v0.11.0 AdamW on L4",
+      "question": "Does upgrading prime-rl from v0.11.0 (AdamW) to v0.12.0 (native Muon optimizer + compiled layers) recover single-L4 4B SFT stability on expense-categories and GSM8K?",
+      "verdict": "mixed",
+      "verdict_label": "Mixed",
+      "stat_badge": "0% -> 35.7% recovery",
+      "stat_detail": "On Qwen/Qwen3-4B-Instruct-2507 (20-step Colab L4 SFT evaluated on 28 held-out items), prime-rl v0.11.0 AdamW collapsed completely to 0/12 expense and 0/16 gsm8k (0.0%), whereas prime-rl v0.12.0 (@0c846e03) with native Muon recovered to 7/12 (58.3%) expense and 3/16 (18.8%) gsm8k (10/28 overall, gsm8k p=0.25 vs v0.11.0), though still trailing the untrained base on expense (12/12).",
+      "model": "Qwen/Qwen3-4B-Instruct-2507 (prime-rl v0.12.0 @ 0c846e03 Muon vs v0.11.0 @ 4cec5277 AdamW)",
+      "hardware": "1x NVIDIA L4 (22.0 GiB, Colab GPU)",
+      "held_out_trials": 28,
+      "split_summary": "20-step prime-rl SFT on NVIDIA L4 evaluated over 12 expense-categories + 16 openai/gsm8k held-out items",
+      "efficiency_summary": "prime-rl v0.12.0 Muon prevented total v0.11.0 collapse (0/28 -> 10/28); 327.21s (0.0611 steps/s) on single L4",
+      "ecosystem_targets": [
+        "Prime Intellect prime-rl v0.12.0",
+        "Muon Optimizer"
+      ],
+      "arms": [
+        {
+          "label": "prime-rl v0.11.0 AdamW (288.52s)",
+          "percent": 0.0,
+          "count": "0/28 (0/12 exp, 0/16 gsm)",
+          "note": "Total held-out collapse under v0.11.0 default AdamW config",
+          "role": "baseline"
+        },
+        {
+          "label": "prime-rl v0.12.0 Muon (327.21s)",
+          "percent": 35.71,
+          "count": "10/28 (7/12 exp, 3/16 gsm)",
+          "note": "Recovered GSM8K parity with base (3/16) and 7/12 expense; gsm8k p=0.25 vs v0.11.0",
+          "role": "winner"
+        },
+        {
+          "label": "Untrained Base (Qwen3-4B-Instruct-2507)",
+          "percent": 53.57,
+          "count": "15/28 (12/12 exp, 3/16 gsm)",
+          "note": "Unfine-tuned reference on the same 28 held-out cases",
+          "role": "reference"
+        }
+      ],
+      "breakdown_columns": [
+        "Arm",
+        "Expense Held-Out (12)",
+        "GSM8K Held-Out (16)",
+        "Steps / Speed"
+      ],
+      "breakdown_rows": [
+        [
+          "Untrained Base",
+          "12/12 (100.0%)",
+          "3/16 (18.8%)",
+          "—"
+        ],
+        [
+          "prime-rl v0.11.0 (AdamW)",
+          "0/12 (0.0%)",
+          "0/16 (0.0%)",
+          "20 steps · 0.0693 steps/s (288.52s)"
+        ],
+        [
+          "prime-rl v0.12.0 (Muon)",
+          "7/12 (58.3%)",
+          "3/16 (18.8%)",
+          "20 steps · 0.0611 steps/s (327.21s)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "prime-rl v0.12.0 (0c846e03b025a65b3c9a62a439f547a48ecc938a) with --optimizer muon wired in plan.py & train_prime_rl.py.",
+        "prompt_alignment": "Both runs executed on identical 28 held-out items on NVIDIA L4; v0.12.0 entrypoints validated offline via cli(SFTConfig).",
+        "package_name": null,
+        "package_size": "Colab L4 comparison receipt (track_b_prime_rl)",
+        "package_sha256": null
+      },
+      "caveats": [
+        "Marked Mixed honestly: prime-rl v0.12.0 Muon eliminated the 0/28 v0.11.0 collapse, yet 20 short steps on a small dataset still scored below the untrained base on expense-categories (7/12 vs 12/12)."
+      ]
+    },
+    {
+      "id": "c8-forecasting-chronos3-conformal-cqr",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "forecasting",
+        "evals"
+      ],
+      "title": "Forecasting Upgrade: Chronos-3 (Apache-2.0) + StatsForecast 2.1.1 + Causal Split-Conformal CQR",
+      "question": "Do Chronos-3 foundation models (chronos-forecasting 3.0.0) and StatsForecast 2.1.1 with strictly causal Split-Conformal Quantile Calibration (CQR) beat classical ETS/AR-Ridge baselines on daily and multi-series hourly grid load?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "p = 4.58e-11 · CRPS -66.8%",
+      "stat_detail": "Causal walk-forward Diebold-Mariano HLN/HAC tests across daily grid load (24 origins x 7d = 168 steps, HAC lag 6) and 8-zone hourly ERCOT load (64 origins x 24h = 1,536 steps, HAC lag 23): amazon/chronos-3-small + CQR slashed CRPS by -84.3% vs seasonal-naive (4.8193 -> 0.7566, DM=-11.57, p=4.58e-11) and -66.8% vs ets-damped (2.2763 -> 0.7566) on daily load, and by -50.3% vs seasonal-naive (267.67 -> 133.12, DM=-2.80, p=0.00677) and -55.1% vs ets-damped (296.26 -> 133.12) on ERCOT while calibrating 80% coverage from 87.4% to 80.7%.",
+      "model": "amazon/chronos-3-small & amazon/chronos-3-tiny (chronos-forecasting 3.0.0, Apache-2.0) + nixtla/statsforecast-autoets (2.1.1) + causal CQR",
+      "hardware": "1x NVIDIA Tesla T4 (Colab GPU) + offline SHA-256 customer_forecast_test.py replay",
+      "held_out_trials": 1704,
+      "split_summary": "samples/forecasting/series.csv (24 origins x 7d = 168 steps) + autogluon/chronos_datasets ercot (8 zones x 360h, 64 origins x 24h = 1,536 steps), strict cutoff_ratio=0.7",
+      "efficiency_summary": "Daily CRPS 4.8193 -> 0.7566 (-84.3% vs naive, -66.8% vs ETS), MASE 2.445 -> 0.321, Cov80 83.9%; ERCOT CRPS 267.67 -> 133.12 (-50.3%), MASE 1.366 -> 0.681, Cov80 80.7%",
+      "ecosystem_targets": [
+        "HuggingFace Chronos-3.0.0",
+        "Nixtla StatsForecast 2.1.1",
+        "Causal Split-Conformal CQR",
+        "chainagent-signal/1"
+      ],
+      "arms": [
+        {
+          "label": "classical/seasonal-naive (1 - MASE, sample daily)",
+          "percent": 0.0,
+          "count": "CRPS 4.8193 (MASE 2.4446)",
+          "note": "Sample daily Cov80 50.6% · ERCOT CRPS 267.67 (MASE 1.3664, Cov80 67.5%)",
+          "role": "baseline"
+        },
+        {
+          "label": "classical/ets-damped (1 - MASE, sample daily)",
+          "percent": 12.09,
+          "count": "CRPS 2.2763 (MASE 0.8791)",
+          "note": "Sample Cov80 42.9% · Failed to beat naive on ERCOT (CRPS 296.26, p=0.512)",
+          "role": "reference"
+        },
+        {
+          "label": "amazon/chronos-3-tiny + CQR (Apache-2.0)",
+          "percent": 41.3,
+          "count": "CRPS 1.4290 (MASE 0.5870)",
+          "note": "Sample Cov80 90.5% (p=5.14e-12) · ERCOT CRPS 162.85 (MASE 0.8251, Cov80 77.9%, p=0.0185)",
+          "role": "winner_secondary"
+        },
+        {
+          "label": "amazon/chronos-3-small + CQR (Apache-2.0)",
+          "percent": 67.85,
+          "count": "CRPS 0.7566 (MASE 0.3215)",
+          "note": "Sample Cov80 83.9% (p=4.58e-11) · ERCOT CRPS 133.12 (MASE 0.6810, Cov80 80.7%, p=0.00677)",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Dataset / Arm",
+        "CRPS (lower better)",
+        "WQL / MASE",
+        "80% Coverage",
+        "DM-HLN vs Naive"
+      ],
+      "breakdown_rows": [
+        [
+          "Sample Daily: classical/ets-damped (origin/main)",
+          "2.2763",
+          "0.00912 / 0.8791",
+          "42.9%",
+          "p = 1.23e-9"
+        ],
+        [
+          "Sample Daily: nixtla/statsforecast-autoets + CQR",
+          "1.8704",
+          "0.00749 / 0.5647",
+          "100.0%",
+          "DM = -10.16, p = 5.66e-10"
+        ],
+        [
+          "Sample Daily: amazon/chronos-3-small + CQR",
+          "0.7566",
+          "0.00299 / 0.3215",
+          "83.9%",
+          "DM = -11.57, p = 4.58e-11"
+        ],
+        [
+          "ERCOT 8-Zone Hourly: classical/ets-damped",
+          "296.2605",
+          "0.04112 / 1.4366",
+          "75.3%",
+          "p = 0.512 (Inconclusive)"
+        ],
+        [
+          "ERCOT 8-Zone Hourly: amazon/chronos-3-small + CQR",
+          "133.1219",
+          "0.01705 / 0.6810",
+          "80.7%",
+          "DM = -2.80, p = 0.00677"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "chronos-forecasting==3.0.0 + statsforecast==2.1.1 + causal CQR (t <= cutoff_ts); chronos-3-small sha256:2546dbad6587422d0ad43c1f37200a4e0244a6ae10d57d010652d6bc24c1dad4 (HF 807c03969daa).",
+        "prompt_alignment": "All candidate-predictions.jsonl files verified as_of_ts <= origin_ts with 0 quantile crossings and replayed byte-for-byte offline via customer_forecast_test.py.",
+        "package_name": null,
+        "package_size": "Verified candidate-predictions.jsonl + chainagent-signal/1 receipts",
+        "package_sha256": null
+      },
+      "caveats": [
+        "Arm chart bars display max(0, 1 - MASE) x 100% on the daily series so higher is visually better while exact CRPS, WQL, MASE, Coverage80, and DM-HLN stats for both daily and ERCOT hourly suites appear in counts and the breakdown table.",
+        "Honest negative finding included: nixtla/statsforecast-autotheta on daily (CRPS 7.5012, not_improved) and statsforecast-autoets on hourly ERCOT (CRPS 713.02, not_improved) underperformed seasonal-naive and were rejected."
+      ]
+    },
+    {
+      "id": "campaign-8-smollm2-17b-instruct-smollm2-17b-instruct-ste-w8a8-pack",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "model_climb",
+        "models",
+        "evals"
+      ],
+      "title": "SmolLM2-1.7B-Instruct STE-W8A8 Capacity Pack",
+      "question": "Activation-aware FP8 W8A8 + BF16 shielding + pure-CE STE scalar calibration reduces held-out bits-per-byte under the 2.20 GB byte cap.",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "-0.01003 bits_per_byte",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_10000 95% CI [-0.01261, -0.00760] over 60 held-out items (p=0.0001); proof report digest sha256:974b78359fdc90e949346f8357e246f70e0a3a0a8d63ec50c044fe07b067dd9c.",
+      "model": "smollm2-17b-instruct (parent 11111111)",
+      "hardware": "Colab T4",
+      "held_out_trials": 60,
+      "split_summary": "Disjoint training sources (HuggingFaceFW/fineweb-edu:train-cal-0048) vs pinned evaluation suite pg19-test-fineweb-held-mmlu",
+      "efficiency_summary": "W8A8 FP8 + BF16-shielded bundle (1953.16 MB vs 3422.75 MB BF16, 154 quantized, 64 BF16-shielded, 49 STE-calibrated norms)",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Parent baseline (11111111)",
+          "percent": 0.8331,
+          "count": "8/60",
+          "note": "Pinned parent content hash 515f2f2f25efbc29",
+          "role": "baseline"
+        },
+        {
+          "label": "smollm2-17b-instruct-ste-w8a8-pack",
+          "percent": 0.8231,
+          "count": "52/60",
+          "note": "Verified bundle (1,953,158,366 bytes), proof sha256:974b78359fdc90e9",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Domain",
+        "Baseline (Naive W8A8)",
+        "Candidate (STE-W8A8)",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "literature",
+          "0.96094",
+          "0.94830",
+          "-0.01264"
+        ],
+        [
+          "reasoning",
+          "0.77531",
+          "0.76427",
+          "-0.01104"
+        ],
+        [
+          "web_edu",
+          "0.76309",
+          "0.75669",
+          "-0.00641"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "49 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official pg19-test-fineweb-held-mmlu harness parity verified",
+        "package_name": "smollm2-17b-instruct-ste-w8a8-pack",
+        "package_size": "1953.16 MB",
+        "package_sha256": "250b5904a9ccabd30039615f5e8d83ebad78ba82e06b388e4f0a5469f8917d03"
+      },
+      "caveats": [
+        "Disjoint held-out BPB evaluation on emozilla/pg19-test, fineweb-edu held slice, and cais/mmlu test.",
+        "Arm values record raw mean bits-per-byte (0.8331 -> 0.8231, lower is better) and item win counts (52/60 improved vs 8/60)."
+      ]
+    },
+    {
+      "id": "campaign-8-qwen25-15b-instruct-qwen25-15b-instruct-nullspace-rlvr-a050",
+      "campaign": "Campaign 8",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "model_climb",
+        "models",
+        "evals"
+      ],
+      "title": "Qwen2.5-1.5B-Instruct Null-Space RLVR + Shrinkage Soup",
+      "question": "Null-space projected RLVR + multi-seed shrinkage soup improves GSM8K math accuracy while preserving MMLU retention with 0 frozen violations.",
+      "verdict": "mixed",
+      "verdict_label": "Mixed",
+      "stat_badge": "+1.67 pp",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_4000 95% CI [-4.16667, 7.50000] over 100 held-out items (p=0.754); proof report digest sha256:2004286765eddab5f9ec9080d124dd52b499c5dda3ebe66922982df781f42616.",
+      "model": "qwen25-15b-instruct (parent 11111111)",
+      "hardware": "Colab T4",
+      "held_out_trials": 100,
+      "split_summary": "Disjoint training sources (openai/gsm8k:train, cais/mmlu:dev, allenai/ai2_arc:train) vs pinned evaluation suite gsm8k-test-mmlu-test",
+      "efficiency_summary": "dense-diff artifact (257.95 MB, 16 modified tensors)",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Parent baseline (11111111)",
+          "percent": 65.8333,
+          "count": "67/100",
+          "note": "Pinned parent content hash b710b1664a71fd9e",
+          "role": "baseline"
+        },
+        {
+          "label": "qwen25-15b-instruct-nullspace-rlvr-a050",
+          "percent": 67.5,
+          "count": "69/100",
+          "note": "Verified dense-diff (257,951,096 bytes), proof sha256:2004286765eddab5f",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Domain",
+        "Baseline",
+        "Candidate",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "gsm8k_math",
+          "71.67%",
+          "75.00%",
+          "+3.33 pp"
+        ],
+        [
+          "mmlu_retention",
+          "60.00%",
+          "60.00%",
+          "+0.00 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "16 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official gsm8k-test-mmlu-test harness parity verified",
+        "package_name": "qwen25-15b-instruct-nullspace-rlvr-a050",
+        "package_size": "257.95 MB",
+        "package_sha256": "b0eeca428173402666135d5ed66d4dab37a34975cf80db39e42782c7aa7a2e78"
+      },
+      "caveats": [
+        "Disjoint held-out evaluation on openai/gsm8k test + cais/mmlu test retention."
+      ]
+    },
     {
       "id": "c7-cloak-pi-admission-solpi-z3",
       "campaign": "Campaign 7",

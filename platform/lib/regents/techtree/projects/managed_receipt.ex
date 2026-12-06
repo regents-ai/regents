@@ -19,20 +19,20 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
            "cases" => cases,
            "pass_bar" => bar,
            "repeats" => repeats,
-           "scorer" => "exact",
+           "scorer" => scorer,
            "models" => [%{"weights" => weights}],
            "measured" => counts
-         },
+         } = receipt,
          files
-       ) do
+       )
+       when scorer in ["exact", "local_judge", "everystate-conform", "brier", "crps"] do
     with true <- probability?(bar) and matching_cases?(cases, counts, repeats),
          solved <- Map.values(counts),
          true <- Enum.all?(solved, &count?(&1, repeats)),
          true <- is_binary(weights) and String.match?(weights, ~r/\Asha256:[0-9a-f]{64}\z/),
          true <- present?(files, ["rerun/customer_test.py", "eval/source/pyproject.toml"]),
          true <- eval_controls?(cases, files) do
-      passed = Enum.sum(solved) / (length(cases) * repeats) >= bar
-      verdict == if(passed, do: "pass_bar_met", else: "pass_bar_not_met")
+      eval_verdict_supported?(scorer, verdict, receipt, solved, cases, repeats, bar)
     end
   end
 
@@ -110,20 +110,79 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
              "baseline_score" => baseline,
              "candidate_score" => candidate
            },
-           "signal_contract" => %{"as_of_semantics" => "strict_causal", "split_sha256" => split},
+           "signal_contract" =>
+             %{"as_of_semantics" => "strict_causal", "split_sha256" => split} = signal,
            "split" => %{"split_sha256" => split, "files" => digests}
          },
          files
        )
        when is_number(baseline) and baseline >= 0 and is_number(candidate) and candidate >= 0 and
               is_map(digests) do
-    forecast_data?(files, digests) and
+    forecast_data?(files, digests, signal) and
       present?(files, ["rerun/customer_forecast_test.py", "rerun/evaluate.py"]) and
       probability?(bar) and
       supported?(verdict, (baseline - candidate) / max(baseline, 1.0e-12), bar, p, level)
   end
 
   defp valid?(_, _, _, _), do: false
+
+  defp eval_verdict_supported?("exact", verdict, _receipt, solved, cases, repeats, bar) do
+    passed = Enum.sum(solved) / (length(cases) * repeats) >= bar
+    verdict == if(passed, do: "pass_bar_met", else: "pass_bar_not_met")
+  end
+
+  defp eval_verdict_supported?("local_judge", verdict, receipt, solved, cases, repeats, bar) do
+    rubric = receipt["judge_rubric"]
+    passed = Enum.sum(solved) / (length(cases) * repeats) >= bar
+
+    is_binary(rubric) and String.trim(rubric) != "" and
+      verdict == if(passed, do: "pass_bar_met", else: "pass_bar_not_met")
+  end
+
+  defp eval_verdict_supported?(
+         "everystate-conform",
+         verdict,
+         receipt,
+         solved,
+         cases,
+         repeats,
+         bar
+       ) do
+    passed = Enum.sum(solved) / (length(cases) * repeats) >= bar
+
+    valid_conformance?(receipt["conformance"]) and
+      verdict == if(passed, do: "pass_bar_met", else: "pass_bar_not_met")
+  end
+
+  defp eval_verdict_supported?(scorer, verdict, receipt, _solved, _cases, _repeats, bar)
+       when scorer in ["brier", "crps"] do
+    mean_reward = receipt["mean_reward"]
+    mean_proper_score = Map.get(receipt, "mean_proper_score")
+
+    proper_ok? =
+      is_nil(mean_proper_score) or (is_number(mean_proper_score) and mean_proper_score >= 0.0)
+
+    is_number(mean_reward) and mean_reward >= 0.0 and mean_reward <= 1.0 and proper_ok? and
+      verdict == if(mean_reward >= bar, do: "pass_bar_met", else: "pass_bar_not_met")
+  end
+
+  defp eval_verdict_supported?(_, _, _, _, _, _, _), do: false
+
+  defp valid_conformance?(%{"rule" => "everystate-conform", "conforms" => conforms} = conf)
+       when is_boolean(conforms) do
+    valid_flag? = not Map.has_key?(conf, "valid") or conf["valid"] === conforms
+    valid_flag? and valid_conformance_counts?(conf, conforms)
+  end
+
+  defp valid_conformance?(_), do: false
+
+  defp valid_conformance_counts?(%{"traces_conforming" => c, "traces_checked" => t}, conforms)
+       when is_integer(c) and is_integer(t) and t > 0 and c >= 0 and c <= t,
+       do: conforms == (c == t)
+
+  defp valid_conformance_counts?(conf, _conforms) do
+    not Map.has_key?(conf, "traces_conforming") and not Map.has_key?(conf, "traces_checked")
+  end
 
   defp eval_controls?(cases, files) do
     answers =
@@ -154,14 +213,39 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
 
   defp valid_control?(_, _), do: false
 
-  defp forecast_data?(files, digests) do
-    Enum.all?(["train-series.csv", "held-out.csv"], fn path ->
-      case files["data/" <> path] do
-        nil -> false
-        bytes -> Base.encode16(:crypto.hash(:sha256, bytes), case: :lower) == digests[path]
+  defp forecast_data?(files, digests, signal) do
+    base_ok? =
+      Enum.all?(["train-series.csv", "held-out.csv"], fn path ->
+        digest_matches?(files["data/" <> path], digests[path])
+      end)
+
+    requires_preds? =
+      Map.has_key?(digests, "candidate-predictions.jsonl") or
+        not classical_model?(signal["model"])
+
+    preds_ok? =
+      if requires_preds? do
+        digest_matches?(
+          files["data/candidate-predictions.jsonl"],
+          digests["candidate-predictions.jsonl"]
+        ) and
+          is_binary(signal["weights_sha256"]) and
+          String.match?(signal["weights_sha256"], ~r/\Asha256:[0-9a-f]{64}\z/)
+      else
+        true
       end
-    end)
+
+    base_ok? and preds_ok?
   end
+
+  defp digest_matches?(bytes, expected) when is_binary(bytes) and is_binary(expected) do
+    Base.encode16(:crypto.hash(:sha256, bytes), case: :lower) == expected
+  end
+
+  defp digest_matches?(_, _), do: false
+
+  defp classical_model?("classical/" <> _rest), do: true
+  defp classical_model?(_other), do: false
 
   defp sound_tasks?(tasks, measured, bar) do
     sound = for %{"task" => task, "sound" => true} <- measured, do: task

@@ -29,6 +29,7 @@ defmodule RegentsWeb.Techtree do
       ClimbController,
       ClimbsLive.Show,
       DocsLive,
+      ExperimentsController,
       FactoryOrdersController,
       FormalLive,
       FormalProofsController,

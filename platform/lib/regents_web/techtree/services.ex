@@ -154,7 +154,8 @@ defmodule RegentsWeb.Techtree.Services do
     name: "SkillEvaluator",
     href: "https://github.com/NVIDIA/SkillEvaluator",
     status: :tested,
-    line: "Reviews a Skill as it is written."
+    line:
+      "Reviews a Skill offline for quality, harness compatibility, and PII safety before measurement."
   }
   @autofa %{
     maker: "NVIDIA",
@@ -199,8 +200,8 @@ defmodule RegentsWeb.Techtree.Services do
     maker: "NVIDIA",
     name: "Skill2Env",
     href: "https://github.com/NVlabs/Skill2Env",
-    status: :planned,
-    line: "Generates practice tasks from a Skill."
+    status: :tested,
+    line: "Generates practice tasks from a Skill with 3-stage Execute-and-Repair verification."
   }
   @nemoclaw %{
     maker: "NVIDIA",
@@ -216,6 +217,29 @@ defmodule RegentsWeb.Techtree.Services do
     status: :planned,
     line:
       "Generates practice tasks from a repository, its past fixes and recorded agent sessions."
+  }
+  @chronos %{
+    maker: "Amazon / Hugging Face",
+    name: "Chronos-3",
+    href: "https://github.com/amazon-science/chronos-forecasting",
+    status: :tested,
+    line:
+      "Apache-2.0 zero-shot time-series foundation models paired with causal conformal calibration."
+  }
+  @statsforecast %{
+    maker: "Nixtla",
+    name: "StatsForecast",
+    href: "https://github.com/Nixtla/statsforecast",
+    status: :tested,
+    line:
+      "Apache-2.0 statistical forecasting baselines (AutoETS, AutoARIMA, AutoTheta) for walk-forward comparison."
+  }
+  @trl %{
+    maker: "Hugging Face",
+    name: "TRL",
+    href: "https://github.com/huggingface/trl",
+    status: :tested,
+    line: "Cosine-warmup LoRA SFT and reference distillation for specialist model training."
   }
   @harbor %{
     maker: "Terminal-Bench",
@@ -263,6 +287,9 @@ defmodule RegentsWeb.Techtree.Services do
     @nemoclaw,
     @openshell_prover,
     @repo2rlenv,
+    @chronos,
+    @trl,
+    @statsforecast,
     @harbor,
     @skill_opt,
     @hermes,
@@ -468,10 +495,10 @@ defmodule RegentsWeb.Techtree.Services do
             ]
           ),
           step("Success", nil, ["We agree what an agent should be able to do."]),
-          step("Tasks", :planned, [
+          step("Tasks", :tested, [
             "Tasks come from you, or we generate them: from a Skill with ",
             named(@skill2env),
-            ", or from a repository, its past fixes and recorded agent sessions with ",
+            " (Plan, Synthesize, Execute-and-Repair + AutoFA preflight), or from a repository, its past fixes and recorded agent sessions with ",
             named(@repo2rlenv),
             "."
           ]),
@@ -890,9 +917,9 @@ defmodule RegentsWeb.Techtree.Services do
       line: "Compare forecasts on held-out time series.",
       promise: "Measure how much a forecast improves on your current baseline.",
       gate0:
-        "In Gate 0 we benchmark seasonal naive, StatsForecast AutoARIMA and AutoETS, and zero-shot Apache-2.0 Chronos-2 and IBM TTM checkpoints on the same walk-forward split. We recommend fine-tuning only when the baseline leaves a gap worth the cost.",
+        "In Gate 0 we benchmark seasonal naive, StatsForecast AutoETS/AutoARIMA/AutoTheta, and zero-shot Apache-2.0 Chronos-3 and Chronos-2 checkpoints with strictly causal Split-Conformal Quantile Calibration (CQR) on the same walk-forward split. We recommend fine-tuning only when the baseline leaves a gap worth the cost.",
       receive:
-        "Your report compares CRPS, WQL and MASE at the agreed horizon. The rerun package records forecast origins, uncertainty, and the chainagent-signal/1 contract with its data cutoff, model identity and license.",
+        "Your report compares CRPS, WQL, MASE, and 80% coverage at the agreed horizon. The rerun package records forecast origins, uncertainty, SHA-256 candidate predictions, and the chainagent-signal/1 contract with its data cutoff, model identity and license.",
       call: "Discuss your time series, forecast horizon and baseline."
     }
   end

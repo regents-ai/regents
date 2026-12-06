@@ -528,6 +528,46 @@
       "effect": "read"
     },
     {
+      "command": "experiments list",
+      "description": "List verified Techtree Uplift Factory experiments across all six lanes (models, environments, evals, skills, forecasting, model_climb) with structured condition, diff, result, and rerun comparisons.",
+      "operation_id": "listTechtreeExperiments",
+      "webmcp": "techtree_experiments",
+      "method": "GET",
+      "path": "/api/v1/techtree/experiments",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "lane",
+          "type": "string",
+          "in": "query",
+          "field": "lane",
+          "description": "Filter by uplift lane (models, environments, evals, skills, forecasting, model_climb, or all)."
+        },
+        {
+          "name": "verdict",
+          "type": "string",
+          "in": "query",
+          "field": "verdict",
+          "description": "Filter by experiment verdict (improved, verified, mixed, or all)."
+        },
+        {
+          "name": "track",
+          "type": "string",
+          "in": "query",
+          "field": "track",
+          "description": "Filter by track (core_factory, post_crypto, or all)."
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "in": "query",
+          "field": "q",
+          "description": "Free-text search over title, model, dataset, or verification receipt."
+        }
+      ]
+    },
+    {
       "command": "bootstrap",
       "description": "Read Techtree CLI bootstrap and install metadata for the active release channel.",
       "operation_id": "getTechtreeBootstrap",

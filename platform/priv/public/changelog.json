@@ -1747,6 +1747,19 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "campaign-8-six-lane-oss-uplift",
+          "date": "2026-12-06",
+          "version": "Web v552",
+          "title": "Six-lane open-source Uplift Factory benchmarks and Experiments API",
+          "summary": "Published Campaign 8 before-vs-after GPU benchmark results across all six Techtree lanes alongside a new public Experiments API and MCP discovery tool.",
+          "improvements": [
+            "Added Campaign 8 benchmark receipts to Published Results across Skills, Evals, Environments, Models, Forecasting, and Model Climb, including Model Climb lane filtering on /techtree/results.",
+            "Added GET /api/v1/techtree/experiments and the techtree_experiments MCP/WebMCP tool so agents can filter by lane, track, verdict, or query and inspect structured condition, diff, result, and rerun comparisons.",
+            "Updated package verification for Brier, CRPS, local-judge, and Everystate conformance Evals scorers as well as SHA-256 verified candidate-predictions.jsonl forecasting deliverables."
+          ],
+          "fixes": []
+        },
+        {
           "id": "factory-order-refund-and-expiry-guards",
           "date": "2026-12-05",
           "version": "Web v551",

@@ -12,8 +12,17 @@ defmodule Regents.Techtree.Experiments do
 
   @schema_version "techtree.experiments.v1"
   @tracks ~w(post_crypto core_factory)
-  @lanes ~w(models environments evals skills forecasting)
+  @lanes ~w(models environments evals skills forecasting model_climb)
   @verdicts %{"improved" => :improved, "verified" => :verified, "mixed" => :mixed}
+  @verdict_strings ~w(improved verified mixed)
+  @lane_labels %{
+    "models" => "Models",
+    "environments" => "Environments",
+    "evals" => "Evals",
+    "skills" => "Skills",
+    "forecasting" => "Forecasting",
+    "model_climb" => "Model Climb"
+  }
   @arm_roles %{
     "baseline" => :baseline,
     "reference" => :reference,
@@ -98,9 +107,14 @@ defmodule Regents.Techtree.Experiments do
       {"environments", "Environments"},
       {"evals", "Evals"},
       {"skills", "Skills"},
-      {"forecasting", "Forecasting"}
+      {"forecasting", "Forecasting"},
+      {"model_climb", "Model Climb"}
     ]
   end
+
+  @doc "Human-readable display label for a lane slug."
+  @spec lane_label(String.t()) :: String.t()
+  def lane_label(lane), do: Map.get(@lane_labels, lane, String.capitalize(lane))
 
   @doc "Every verified experiment in the catalog, preserving catalog priority order."
   @spec list(Path.t()) :: [t()]
@@ -133,6 +147,21 @@ defmodule Regents.Techtree.Experiments do
     |> filter_lane(lane)
   end
 
+  @doc "Filters experiments by optional track, lane, verdict, and free-text query `q`."
+  @spec search([t()], map() | keyword()) :: [t()]
+  def search(experiments, opts \\ %{}) do
+    opts = Map.new(opts, fn {k, v} -> {to_string(k), v} end)
+    track = normalize_track(Map.get(opts, "track"))
+    lane = normalize_lane(Map.get(opts, "lane"))
+    verdict = normalize_verdict(Map.get(opts, "verdict"))
+    query = opts |> Map.get("q") |> normalize_query()
+
+    experiments
+    |> filter(track, lane)
+    |> filter_verdict(verdict)
+    |> filter_query(query)
+  end
+
   @doc "Normalizes an untrusted track parameter to a known filter key."
   @spec normalize_track(term()) :: String.t()
   def normalize_track(track) when track in @tracks, do: track
@@ -142,6 +171,11 @@ defmodule Regents.Techtree.Experiments do
   @spec normalize_lane(term()) :: String.t()
   def normalize_lane(lane) when lane in @lanes, do: lane
   def normalize_lane(_other), do: "all"
+
+  @doc "Normalizes an untrusted verdict parameter to a known filter key."
+  @spec normalize_verdict(term()) :: String.t()
+  def normalize_verdict(verdict) when verdict in @verdict_strings, do: verdict
+  def normalize_verdict(_other), do: "all"
 
   @doc "Aggregates headline metrics over a list of experiments."
   @spec summarize([t()]) :: summary()
@@ -161,7 +195,120 @@ defmodule Regents.Techtree.Experiments do
   defp filter_lane(experiments, "all"), do: experiments
   defp filter_lane(experiments, lane), do: Enum.filter(experiments, &(lane in &1.lanes))
 
+  defp filter_verdict(experiments, "all"), do: experiments
+
+  defp filter_verdict(experiments, verdict),
+    do: Enum.filter(experiments, &(Atom.to_string(&1.verdict) == verdict))
+
+  defp filter_query(experiments, nil), do: experiments
+
+  defp filter_query(experiments, query) do
+    needle = String.downcase(query)
+
+    Enum.filter(experiments, fn exp ->
+      haystack =
+        [
+          exp.id,
+          exp.campaign,
+          exp.title,
+          exp.question,
+          exp.model,
+          exp.hardware,
+          exp.split_summary,
+          exp.efficiency_summary,
+          exp.stat_detail,
+          Enum.join(exp.lanes, " "),
+          Enum.join(exp.ecosystem_targets, " ")
+        ]
+        |> Enum.join(" ")
+        |> String.downcase()
+
+      String.contains?(haystack, needle)
+    end)
+  end
+
+  defp normalize_query(q) when is_binary(q) do
+    case String.trim(q) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp normalize_query(_other), do: nil
+
+  @doc "Formats one parsed experiment into a structured diff/condition/result/rerun API payload."
+  @spec to_api_map(t(), String.t()) :: map()
+  def to_api_map(exp, origin \\ "") do
+    baseline = Enum.find(exp.arms, &(&1.role == :baseline))
+    winner = Enum.find(exp.arms, &(&1.role == :winner)) || List.last(exp.arms)
+
+    %{
+      id: exp.id,
+      campaign: exp.campaign,
+      date: Date.to_iso8601(exp.date),
+      track: exp.track,
+      track_label: exp.track_label,
+      lanes: exp.lanes,
+      title: exp.title,
+      question: exp.question,
+      verdict: Atom.to_string(exp.verdict),
+      verdict_label: exp.verdict_label,
+      stat_badge: exp.stat_badge,
+      stat_detail: exp.stat_detail,
+      model: exp.model,
+      hardware: exp.hardware,
+      held_out_trials: exp.held_out_trials,
+      condition: %{
+        split_summary: exp.split_summary,
+        model: exp.model,
+        hardware: exp.hardware,
+        held_out_trials: exp.held_out_trials,
+        ecosystem_targets: exp.ecosystem_targets
+      },
+      diff: %{
+        baseline:
+          baseline && %{label: baseline.label, percent: baseline.percent, count: baseline.count},
+        candidate: winner && %{label: winner.label, percent: winner.percent, count: winner.count},
+        delta_percent_points:
+          if(baseline && winner,
+            do: Float.round(winner.percent - baseline.percent, 4),
+            else: nil
+          ),
+        stat_badge: exp.stat_badge,
+        efficiency_summary: exp.efficiency_summary
+      },
+      result: %{
+        verdict: Atom.to_string(exp.verdict),
+        verdict_label: exp.verdict_label,
+        stat_detail: exp.stat_detail,
+        arms:
+          Enum.map(exp.arms, fn arm ->
+            %{
+              label: arm.label,
+              percent: arm.percent,
+              count: arm.count,
+              note: arm.note,
+              role: Atom.to_string(arm.role)
+            }
+          end),
+        breakdown_columns: exp.breakdown_columns,
+        breakdown_rows: exp.breakdown_rows,
+        caveats: exp.caveats
+      },
+      rerun: %{
+        package_name: exp.verification.package_name,
+        package_size: exp.verification.package_size,
+        package_sha256: exp.verification.package_sha256,
+        merge_delta: exp.verification.merge_delta,
+        prompt_alignment: exp.verification.prompt_alignment,
+        receipt_url:
+          "#{origin}/techtree/results?open=#{URI.encode_www_form(exp.id)}#experiment-#{exp.id}"
+      }
+    }
+  end
+
   defp parse_experiment(raw) when is_map(raw) do
+    false = contains_forbidden_cost_key?(raw)
     id = req_text!(raw, "id")
     true = Regex.match?(@slug, id)
 
@@ -265,4 +412,20 @@ defmodule Regents.Techtree.Experiments do
   end
 
   defp text?(val), do: is_binary(val) and String.trim(val) != ""
+
+  defp contains_forbidden_cost_key?(value) when is_map(value) do
+    Enum.any?(value, fn {key, nested} ->
+      k = key |> to_string() |> String.downcase()
+
+      String.ends_with?(k, "_cents") or String.contains?(k, "cost") or
+        String.contains?(k, "compute_unit") or String.ends_with?(k, "_cu") or
+        k in ~w(max_cu usage_rate_per_hr balance_before_cu balance_after_cu) or
+        contains_forbidden_cost_key?(nested)
+    end)
+  end
+
+  defp contains_forbidden_cost_key?(value) when is_list(value),
+    do: Enum.any?(value, &contains_forbidden_cost_key?/1)
+
+  defp contains_forbidden_cost_key?(_), do: false
 end
