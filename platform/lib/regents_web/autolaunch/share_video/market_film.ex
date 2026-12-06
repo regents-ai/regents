@@ -7,16 +7,19 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
       ease: 1,
       faded: 2,
       flat: 2,
+      initial_layer: 1,
       n: 1,
       pill_svg: 2,
       pill_svg: 3,
       progress: 3,
       stat_rows: 1,
       still_frame_svg: 1,
+      still_pill: 2,
       still_words: 3,
       svg!: 1,
       text!: 3,
-      tip_svg: 5
+      tip_svg: 5,
+      title_layer: 2
     ]
 
   alias RegentsWeb.Autolaunch.ShareCard.Draw
@@ -40,10 +43,8 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
   @low @floor - 40
   @chart_y 110
   @chart_h 680
-  @strip_y 846
   @logo 168
   @words_x 56 + 40 + @logo + 36
-  @pill_h 42
   @line_from 12
   @line_to 210
   @pop 10
@@ -88,14 +89,14 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
 
   defp still(story) do
     {:ok, logo} = Draw.stock_logo(story.ticker, @logo)
-    badge = text!(story.badge, 24, @blue)
-    pill_w = Image.width(badge) + 36
-    initial = if !logo, do: text!(String.first(story.ticker), 76, @field)
+    {badge, pill} = still_pill(story.badge, @blue)
 
     words =
-      still_words(name(story.title), text!("$" <> story.symbol, 34, @muted), initial) ++
-        [{badge, @words_x + 18, @strip_y + 196 + div(@pill_h - Image.height(badge), 2)}] ++
-        legend(story)
+      still_words(
+        title_layer(story.title, [54, 48, 42, 36]),
+        text!("$" <> story.symbol, 34, @muted),
+        !logo && initial_layer(story.ticker)
+      ) ++ badge ++ legend(story)
 
     svg =
       still_frame_svg(%{
@@ -103,20 +104,13 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
         glow: @tangerine,
         logo: logo,
         chain: :base,
-        pill: %{color: @blue, width: pill_w},
-        mark_x: @words_x + pill_w + 12,
+        pill: pill,
+        mark_x: @words_x + pill.width + 12,
         extra_svg: legend_svg(story)
       })
 
     {:ok, still} = Image.copy_memory(flat(svg!(svg), words))
     still
-  end
-
-  defp name(words) do
-    Enum.find_value([54, 48, 42], fn size ->
-      layer = text!(words, size, @platinum)
-      if Image.width(layer) <= 400, do: layer
-    end) || text!(words, 36, @platinum)
   end
 
   defp legend(%{kind: :exposure}) do

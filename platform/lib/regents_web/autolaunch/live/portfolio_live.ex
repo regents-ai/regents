@@ -635,25 +635,17 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <td colspan="4">
           <div class="portfolio__buttons">
             <Regent.Primitives.button
+              :for={{dir, lbl, var} <- [{"buy", "Buy", "primary"}, {"sell", "Sell", "secondary"}]}
               :if={@tradable?}
+              variant={var}
               phx-click="open_trade"
               phx-value-id={@token.id}
-              phx-value-direction="buy"
+              phx-value-direction={dir}
               disabled={!!@opens}
-            >Buy</Regent.Primitives.button>
-            <Regent.Primitives.button
-              :if={@tradable?}
-              variant="secondary"
-              phx-click="open_trade"
-              phx-value-id={@token.id}
-              phx-value-direction="sell"
-              disabled={!!@opens}
-            >Sell</Regent.Primitives.button>
-            <.link navigate={@stake_path} class="rg-button rg-button--secondary">{if @holding.claimable !=
-                                                                                       [],
-                                                                                     do:
-                                                                                       "Stake or claim rewards",
-                                                                                     else: "Stake"}</.link>
+            >{lbl}</Regent.Primitives.button>
+            <.link navigate={@stake_path} class="rg-button rg-button--secondary">
+              {if @holding.claimable != [], do: "Stake or claim rewards", else: "Stake"}
+            </.link>
             <ShareDialog.share_launch
               id={"portfolio-share-#{@id}"}
               auction={@token.auction}
@@ -993,25 +985,27 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     socket
   end
 
-  defp read_covered_calls(s, only) do
-    if s.assigns.account_control.kind != :sign_in and
-         Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
-       do:
-         send_update(
-           RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent,
-           Keyword.merge([id: "portfolio-covered-calls", read: true], only)
-         )
-  end
+  defp read_covered_calls(s, only),
+    do:
+      refresh_child(
+        s,
+        Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
+        RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent,
+        Keyword.merge([id: "portfolio-covered-calls", read: true], only)
+      )
 
-  defp read_exposure(s) do
-    if s.assigns.account_control.kind != :sign_in and
-         Regents.Autolaunch.Exposure.Deployment.enabled?(),
-       do:
-         send_update(RegentsWeb.Autolaunch.ExposurePortfolioComponent,
-           id: "portfolio-exposure",
-           read: true
-         )
-  end
+  defp read_exposure(s),
+    do:
+      refresh_child(
+        s,
+        Regents.Autolaunch.Exposure.Deployment.enabled?(),
+        RegentsWeb.Autolaunch.ExposurePortfolioComponent,
+        id: "portfolio-exposure",
+        read: true
+      )
+
+  defp refresh_child(s, enabled?, mod, opts),
+    do: if(s.assigns.account_control.kind != :sign_in and enabled?, do: send_update(mod, opts))
 
   defp read_earn(socket) do
     actor = human_actor(socket.assigns.access_context)

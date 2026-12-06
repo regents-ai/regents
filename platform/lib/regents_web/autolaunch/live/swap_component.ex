@@ -2,7 +2,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   @moduledoc false
   use RegentsWeb, :live_component
   import RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentChain.Review
   alias Regents.Autolaunch.{StoredImage, SwapActions}
   alias Regents.Limits
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
@@ -215,7 +214,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
                 aria-live="polite"
                 data-empty={!is_binary(estimate(@estimate, :received))}
               >{output(estimate(@estimate, :received))}</output>
-              <.currency symbol={@buy_sym} image={@buy_img} />
+              <.currency_badge symbol={@buy_sym} image={@buy_img} />
             </div>
             <p class="token-swap__leg-foot">
               <span :if={@buy_bal}><TokenDisplay.written value={@buy_bal} unit={@buy_sym} /></span>
@@ -297,22 +296,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   alt=""
 />'
 
-  defp currency(assigns) do
-    ~H"""
-    <span class="token-swap__currency" title={@symbol}>
-      <img
-        :if={@image}
-        src={StoredImage.sized(@image, 96)}
-        width="28"
-        height="28"
-        decoding="async"
-        alt=""
-      />
-      <span>{@symbol}</span>
-    </span>
-    """
-  end
-
   defp output(:unread), do: "No quote right now"
   defp output(amount) when is_binary(amount), do: TokenDisplay.short(amount)
   defp output(nil), do: "0"
@@ -381,31 +364,16 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   end
 
   defp built(s, req, note) do
-    case prepare(s, req) do
-      {:ok, p} ->
-        {steps, s} = OnchainSteps.with_approved(s, approves(s, req), p.steps)
-        review = Review.new(s.assigns.id, s.assigns.signer, p.chain, steps)
-
-        {:ok,
-         s
-         |> assign(prepared: p, request: req, notice: nil, press_note: note)
-         |> OnchainSteps.put_review(review)
-         |> OnchainSteps.refresh_later()}
-
-      {:error, :no_signer} ->
-        {:error,
-         assign(s,
-           notice:
-             OnchainSteps.no_signer(s.assigns, @copy.authentication_required, "this network")
-         )}
-
-      {:error, err} ->
-        {:error, assign(s, notice: OnchainSteps.refusal_copy(err, @copy))}
-    end
+    OnchainSteps.prepare_review(s, &SwapActions.prepare(req, &1, OnchainSteps.opts(s)),
+      approves:
+        {s.assigns.signer, req.launch.chain, req.launch.auction.id, req.direction, req.amount},
+      note: note,
+      extra: [request: req],
+      refresh: true,
+      copy: @copy,
+      auth_copy: @copy.authentication_required
+    )
   end
-
-  defp approves(s, %{launch: l, direction: d, amount: a}),
-    do: {s.assigns.signer, l.chain, l.auction.id, d, a}
 
   defp rebuilt(%{assigns: %{review: r, presses: ps}} = s, note) do
     if OnchainSteps.pending?(ps, r),
@@ -413,16 +381,9 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
       else: elem(built(s, s.assigns.request, note), 1)
   end
 
-  defp prepare(%{assigns: %{signer: nil}}, _), do: {:error, :no_signer}
-  defp prepare(s, req), do: SwapActions.prepare(req, s.assigns.signer, OnchainSteps.opts(s))
-
   defp entered(s, p) do
-    amt = p |> Map.get("amount", s.assigns.amount) |> OnchainSteps.limited()
     prot = p |> Map.get("protection", s.assigns.protection) |> OnchainSteps.limited()
-
-    s
-    |> assign(amount: amt, error: OnchainSteps.decimal_error(amt), notice: nil)
-    |> protected(String.trim(prot))
+    s |> OnchainSteps.entered_amount(p) |> protected(String.trim(prot))
   end
 
   defp protected(s, typed) do
@@ -466,12 +427,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp balanced(s), do: assign(s, balances: nil)
   defp confirmed(s, %{name: "swap"} = e), do: OnchainSteps.read_receipt(s, e)
-
-  defp confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}} = e),
-    do: s |> OnchainSteps.approval_landed(e) |> rebuilt(nil)
-
-  defp confirmed(s, e),
-    do: if(OnchainSteps.asked_again?(s.assigns, e), do: rebuilt(s, nil), else: s)
+  defp confirmed(s, e), do: OnchainSteps.approval_confirmed(s, e, &rebuilt(&1, nil))
 
   defp step_reverted(%{assigns: %{review: %{id: id}}} = s, %{name: n, review: %{id: id}}),
     do: rebuilt(s, rebuilt_copy(n))
@@ -508,11 +464,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
       else: res
   end
 
-  defp closed(s),
-    do:
-      s
-      |> assign(prepared: nil, request: nil, press_note: nil, revision: s.assigns.revision + 1)
-      |> OnchainSteps.put_review(nil)
+  defp closed(s), do: OnchainSteps.close_with_revision(s, request: nil)
 
   defp action(%{read_only?: true}), do: :closed
   defp action(%{authenticated: false}), do: :sign_in
@@ -567,23 +519,11 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   defp held(%{} = bs, side), do: Map.fetch!(bs, side).shown
   defp held(_, _), do: nil
 
-  defp portions(%{} = bs, side) do
-    b = Map.fetch!(bs, side)
-
-    for {l, p} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}],
-        do: {l, SwapActions.portion(b, p)}
-  end
+  defp portions(%{} = bs, side),
+    do: quarter_portions(Map.fetch!(bs, side), &SwapActions.portion/2)
 
   defp portions(_, _), do: []
-  defp steps(%{review: nil}), do: []
-
-  defp steps(%{review: r, prepared: p, presses: ps} = a) do
-    Enum.map(r.steps, fn %{step: n} ->
-      e = OnchainSteps.entry(ps, r, n)
-      st = if OnchainSteps.approved?(a, n), do: :done, else: OnchainSteps.step_state(e)
-      %{name: n, label: step_label(n, p), state: st, entry: e}
-    end)
-  end
+  defp steps(a), do: OnchainSteps.steps_with_approved(a, &step_label/2)
 
   defp reverted(steps),
     do: with(%{name: n} <- Enum.find(steps, &(&1.state == :reverted)), do: reverted_copy(n))

@@ -169,7 +169,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     |> assign_new(:form, fn %{auction: a} -> %{BidForm.blank() | pay_with: bid_currency(a)} end)
     |> assign_base_book()
     |> assign_opening()
-    |> assign_base_usd_rate()
+    |> UsdValue.assign_auction_rate(a)
     |> preset()
   end
 
@@ -450,104 +450,92 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   end
 
   defp rh_settle_attrs(a, bid, early?) do
-    base =
-      a
-      |> Map.take(~w(auction token_symbol current_human_id session_lease)a)
-      |> Map.merge(%{
-        module: BidSettlementComponent,
-        chain: :robinhood,
-        parent_id: a.id,
-        bid: bid,
-        graduated?: a.reading.graduated?,
-        usd_rate: a.rate
-      })
-
-    if early?,
-      do:
-        Map.merge(base, %{
+    extra =
+      if early?,
+        do: %{
           id: "#{a.id}-early-#{bid["bid_id"]}",
           early: true,
           recheck: a.book.result.block,
           launch: a.launch
-        }),
-      else:
-        Map.merge(base, %{
+        },
+        else: %{
           id: "#{a.id}-settle-#{bid["bid_id"]}",
           ended: bidding_over?(a.reading),
           stake_path: a.stake_path
-        })
-  end
+        }
 
-  defp summary(%{chain: :robinhood} = assigns) do
-    ~H"""
-    <dl class="bid-form__summary" aria-label="Your bid" hidden={!@prepared}>
-      <%= if @prepared do %>
-        <% f = @prepared.facts %>
-        <div>
-          <dt>You pay</dt><dd><TokenDisplay.written value={f.usdg_amount} unit="USDG" /></dd>
-        </div>
-        <div>
-          <dt>Bid budget</dt><dd>
-            about <TokenDisplay.tokens amount={f.stock_quote} unit={f.stock_symbol} />
-          </dd>
-        </div>
-        <div>
-          <dt>You get</dt><dd>
-            <span class="ticker">{@token_symbol}</span>
-            at up to <TokenDisplay.price amount={f.max_price} unit={f.stock_symbol} /> each
-          </dd>
-        </div>
-        <div>
-          <dt>Refunds in</dt><dd><span class="ticker">{f.stock_symbol}</span></dd>
-        </div>
-        <div>
-          <dt>Network</dt><dd>{@chain_name}</dd>
-        </div>
-      <% end %>
-    </dl>
-    <p class="bid-form__note" hidden={!@prepared}>
-      <%= if @prepared do %>
-        <strong>Minimum stock received: {@prepared.facts.min_stock_out} <span class="ticker">{@prepared.facts.stock_symbol}</span></strong>.
-        Slippage: {@prepared.facts.slippage_percent}%. Your USDG must buy at least this much
-        stock to fund the bid, or the transaction reverts. Any part the auction does not
-        spend comes back as <span class="ticker">{@prepared.facts.stock_symbol}</span>, not <span class="ticker">USDG</span>.
-      <% end %>
-    </p>
-    <p class="bid-form__note" hidden={!(@prepared && @prepared.facts.max_price_adjusted)}>
-      <%= if @prepared && @prepared.facts.max_price_adjusted do %>
-        The most per token was brought down to the auction's price step below the {@prepared.facts.max_price_entered} you entered.
-      <% end %>
-    </p>
-    """
+    a
+    |> Map.take(~w(auction token_symbol current_human_id session_lease)a)
+    |> Map.merge(%{
+      module: BidSettlementComponent,
+      chain: :robinhood,
+      parent_id: a.id,
+      bid: bid,
+      graduated?: a.reading.graduated?,
+      usd_rate: a.rate
+    })
+    |> Map.merge(extra)
   end
 
   defp summary(assigns) do
+    rh? = assigns.chain == :robinhood
+    f = assigns.prepared && assigns.prepared.facts
+
+    assigns =
+      assign(assigns,
+        rh?: rh?,
+        f: f,
+        cur: f && if(rh?, do: f.stock_symbol, else: f.currency_symbol)
+      )
+
     ~H"""
-    <dl class="bid-form__summary" aria-label="Your bid" hidden={!@prepared}>
-      <%= if @prepared do %>
-        <% f = @prepared.facts %>
+    <dl class="bid-form__summary" aria-label="Your bid" hidden={!@f}>
+      <%= if @f do %>
         <div>
           <dt>You pay</dt>
           <dd>
-            <TokenDisplay.written value={f.pay} unit={f.pay_symbol} />
-            <UsdValue.usd :if={f.pay_symbol == f.currency_symbol} amount={f.pay} rate={@rate} />
+            <TokenDisplay.written
+              value={if @rh?, do: @f.usdg_amount, else: @f.pay}
+              unit={if @rh?, do: "USDG", else: @f.pay_symbol}
+            />
+            <UsdValue.usd
+              :if={!@rh? && @f.pay_symbol == @f.currency_symbol}
+              amount={@f.pay}
+              rate={@rate}
+            />
+          </dd>
+        </div>
+        <div :if={@rh?}>
+          <dt>Bid budget</dt><dd>
+            about <TokenDisplay.tokens amount={@f.stock_quote} unit={@cur} />
           </dd>
         </div>
         <div>
           <dt>You get</dt><dd>
-            <span class="ticker">{f.token_symbol}</span>
-            at up to <TokenDisplay.price amount={f.max_price} unit={f.currency_symbol} /> each
+            <span class="ticker">{if @rh?, do: @token_symbol, else: @f.token_symbol}</span>
+            at up to <TokenDisplay.price amount={@f.max_price} unit={@cur} /> each
           </dd>
+        </div>
+        <div :if={@rh?}>
+          <dt>Refunds in</dt><dd><span class="ticker">{@cur}</span></dd>
         </div>
         <div>
           <dt>Network</dt><dd>{@chain_name}</dd>
         </div>
       <% end %>
     </dl>
-    <p class="bid-form__note" hidden={!(@prepared && @prepared.facts.min_stock_out)}>
-      <%= if @prepared && @prepared.facts.min_stock_out do %>
-        <strong>Minimum stock received: {@prepared.facts.min_stock_out} <span class="ticker">{@prepared.facts.currency_symbol}</span></strong>.
-        Slippage: {@prepared.facts.slippage_percent}%. Your USDC must buy at least this much stock to fund the bid, or the transaction reverts.
+    <p class="bid-form__note" hidden={!(@f && (@rh? || @f.min_stock_out))}>
+      <%= if @f && (@rh? || @f.min_stock_out) do %>
+        <strong>Minimum stock received: {@f.min_stock_out} <span class="ticker">{@cur}</span></strong>.
+        Slippage: {@f.slippage_percent}%. Your {if @rh?, do: "USDG", else: "USDC"} must buy at least this much stock to fund the bid, or the transaction reverts.
+        <%= if @rh? do %>
+          Any part the auction does not spend comes back as <span class="ticker">{@cur}</span>, not <span class="ticker">USDG</span>.
+        <% end %>
+      <% end %>
+    </p>
+    <p :if={@rh?} class="bid-form__note" hidden={!(@f && @f.max_price_adjusted)}>
+      <%= if @f && @f.max_price_adjusted do %>
+        The most per token was brought down to the auction's price step below the {@f.max_price_entered} you entered.
       <% end %>
     </p>
     """
@@ -780,19 +768,18 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     assign(s, x_connection: BidPlaced.x_account(actor), x_enabled: not Regents.read_only?())
   end
 
-  defp inputs(%{chain: :robinhood} = a),
-    do: BidForm.inputs(a.form, a.book, supply(a.supply), usd_rate(a), stock_symbol(a.reading), [])
+  defp form_ctx(%{chain: :robinhood} = a),
+    do: {"USDG", supply(a.supply), usd_rate(a), stock_symbol(a.reading), []}
 
-  defp inputs(%{form: f, auction: a} = as),
+  defp form_ctx(%{form: f, auction: a} = as),
     do:
-      BidForm.inputs(
-        f,
-        as.book,
-        a.token_supply,
-        as.usd_rate.result,
-        a.quote_token_symbol,
-        pay_with(a, as.usdc_bids?)
-      )
+      {f.pay_with, a.token_supply, as.usd_rate.result, a.quote_token_symbol,
+       pay_with(a, as.usdc_bids?)}
+
+  defp inputs(a) do
+    {_, sup, rate, sym, pw} = form_ctx(a)
+    BidForm.inputs(a.form, a.book, sup, rate, sym, pw)
+  end
 
   defp incomplete(%{signer: nil}), do: nil
   defp incomplete(%{chain: c, form: %{amount: ""}}), do: copy(c, :amount_required)
@@ -825,14 +812,10 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp drafted(s), do: s
 
-  defp max_price(%{chain: :robinhood} = a) do
-    {_, fac} = BidForm.fdv_currency("USDG", stock_symbol(a.reading), usd_rate(a))
-    BidForm.max_price(a.form, a.book, supply(a.supply), fac)
-  end
-
-  defp max_price(%{form: f, auction: a} = as) do
-    {_, fac} = BidForm.fdv_currency(f.pay_with, a.quote_token_symbol, as.usd_rate.result)
-    BidForm.max_price(f, as.book, a.token_supply, fac)
+  defp max_price(a) do
+    {pay, sup, rate, sym, _} = form_ctx(a)
+    {_, fac} = BidForm.fdv_currency(pay, sym, rate)
+    BidForm.max_price(a.form, a.book, sup, fac)
   end
 
   defp confirmed(%{assigns: %{chain: :robinhood}} = s, %{name: "usdg_bid", hash: h, review: r}),
@@ -845,11 +828,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp confirmed(s, %{name: n} = e) when n in ["bid", "usdc_bid"],
     do: OnchainSteps.read_receipt(s, e)
 
-  defp confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}} = e),
-    do: s |> OnchainSteps.approval_landed(e) |> rebuilt(nil)
-
-  defp confirmed(s, e),
-    do: if(OnchainSteps.asked_again?(s.assigns, e), do: rebuilt(s, nil), else: s)
+  defp confirmed(s, e), do: OnchainSteps.approval_confirmed(s, e, &rebuilt(&1, nil))
 
   defp step_reverted(%{assigns: %{review: %{id: id}, chain: c}} = s, %{name: n, review: %{id: id}}),
        do: rebuilt(s, reverted_copy(c, n))
@@ -891,14 +870,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp read_wallet(s), do: s
 
-  defp steps(%{review: %{} = r, prepared: p, presses: ps} = a) do
-    Enum.map(r.steps, fn %{step: n} ->
-      st = OnchainSteps.step(ps, r, n, step_label(n, p))
-      if OnchainSteps.approved?(a, n), do: %{st | state: :done}, else: st
-    end)
-  end
-
-  defp steps(_), do: []
+  defp steps(a), do: OnchainSteps.steps_with_approved(a, &step_label/2)
   defp next_step(%{review: %{}}, steps), do: OnchainSteps.next_step(steps)
   defp next_step(%{chain: :robinhood}, _), do: %{name: "usdg_bid", label: "Place bid"}
   defp next_step(_, _), do: %{name: "bid", label: "Place bid"}
@@ -1028,14 +1000,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   end
 
   defp preset(s), do: s
-  defp assign_base_usd_rate(%{assigns: %{auction: %{id: id}, usd_rate_for: id}} = s), do: s
-
-  defp assign_base_usd_rate(%{assigns: %{auction: a}} = s),
-    do:
-      s
-      |> assign(:usd_rate_for, a.id)
-      |> UsdValue.assign_rate(:usd_rate, :base, fn -> {:ok, %{usd_rate: UsdValue.rate(a)}} end)
-
   defp assign_rh_usd_prices(%{assigns: %{usd_prices: _}} = s), do: s
 
   defp assign_rh_usd_prices(s),
@@ -1137,8 +1101,5 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp copy(:base, :chain_unavailable),
     do: OnchainSteps.base_fork_copy(@copy.base.chain_unavailable)
 
-  defp copy(ch, r),
-    do:
-      Map.get(@copy[ch], r) ||
-        OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @shared_copy))
+  defp copy(ch, r), do: Map.get(@copy[ch], r) || OnchainSteps.press_refusal(r, @shared_copy)
 end

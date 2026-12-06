@@ -300,18 +300,14 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           y2: &1.y
         ]
       ) ++
-        if(f.draft_y,
-          do: [
-            [class: "auction-next-film__draft", x1: "0", x2: "600", y1: f.draft_y, y2: f.draft_y]
-          ],
-          else: []
+        for(
+          y <- List.wrap(f.draft_y),
+          do: [class: "auction-next-film__draft", x1: "0", x2: "600", y1: y, y2: y]
         ) ++
         [[class: "auction-next-film__now", x1: f.now_x, x2: f.now_x, y1: "0", y2: "200"]] ++
-        if(f.scrub,
-          do: [
-            [class: "auction-next-film__scrub", x1: f.scrub.x, x2: f.scrub.x, y1: "0", y2: "200"]
-          ],
-          else: []
+        for(
+          s <- List.wrap(f.scrub),
+          do: [class: "auction-next-film__scrub", x1: s.x, x2: s.x, y1: "0", y2: "200"]
         )
 
     assigns = assign(assigns, f: f, ended: ended, lines: lines)
@@ -437,47 +433,27 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         )}. No future price is drawn.
       </p>
       <Regent.Primitives.disclosure id={"#{@id}-table"} summary="Table">
-        <table class="auction-next-table">
-          <caption>Recorded prices, per 1M {@token_symbol}</caption>
-          <thead>
-            <tr>
-              <th
-                :for={h <- ["Block", "Price per 1M", "Sold so far", "Supply released by then"]}
-                scope="col"
-              >
-                {h}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={p <- @points}>
-              <td>{grouped(p.clock_block)}</td>
-              <td><TokenDisplay.price amount={per_million(p.clearing_price)} unit={@symbol} /></td>
-              <td><TokenDisplay.price amount={plain(p.sold)} unit={@symbol} /></td>
-              <td>{share(AuctionSnapshot.released_mps(@snapshot.schedule, p.clock_block))}</td>
-            </tr>
-          </tbody>
-        </table>
-        <table class="auction-next-table">
-          <caption>Release schedule</caption>
-          <thead>
-            <tr>
-              <th
-                :for={h <- ["Blocks", "Share of supply per block", "Share of supply in this stage"]}
-                scope="col"
-              >
-                {h}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={s <- @snapshot.schedule}>
-              <td>{grouped(s.from)} to {grouped(s.to)}</td><td>{share(s.mps)}</td><td>
-                {share(s.mps * (s.to - s.from))}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <.data_table
+          caption={"Recorded prices, per 1M #{@token_symbol}"}
+          headers={["Block", "Price per 1M", "Sold so far", "Supply released by then"]}
+        >
+          <tr :for={p <- @points}>
+            <td>{grouped(p.clock_block)}</td>
+            <td><TokenDisplay.price amount={per_million(p.clearing_price)} unit={@symbol} /></td>
+            <td><TokenDisplay.price amount={plain(p.sold)} unit={@symbol} /></td>
+            <td>{share(AuctionSnapshot.released_mps(@snapshot.schedule, p.clock_block))}</td>
+          </tr>
+        </.data_table>
+        <.data_table
+          caption="Release schedule"
+          headers={["Blocks", "Share of supply per block", "Share of supply in this stage"]}
+        >
+          <tr :for={s <- @snapshot.schedule}>
+            <td>{grouped(s.from)} to {grouped(s.to)}</td><td>{share(s.mps)}</td><td>
+              {share(s.mps * (s.to - s.from))}
+            </td>
+          </tr>
+        </.data_table>
       </Regent.Primitives.disclosure>
     </section>
     """
@@ -757,23 +733,16 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         id={"#{@id}-table"}
         summary="Table"
       >
-        <table class="auction-next-table">
-          <caption>Prices bids are waiting at, lowest first</caption>
-          <thead>
-            <tr>
-              <th :for={h <- ["Price per 1M", "Bidding here", "More bidding needed"]} scope="col">
-                {h}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={r <- @snapshot.ladder.rungs}>
-              <td><TokenDisplay.price amount={per_million(r.price)} unit={@symbol} /></td>
-              <td><TokenDisplay.price amount={r.bidding} unit={@symbol} /></td>
-              <td><TokenDisplay.price amount={r.needed} unit={@symbol} fallback="Reached" /></td>
-            </tr>
-          </tbody>
-        </table>
+        <.data_table
+          caption="Prices bids are waiting at, lowest first"
+          headers={["Price per 1M", "Bidding here", "More bidding needed"]}
+        >
+          <tr :for={r <- @snapshot.ladder.rungs}>
+            <td><TokenDisplay.price amount={per_million(r.price)} unit={@symbol} /></td>
+            <td><TokenDisplay.price amount={r.bidding} unit={@symbol} /></td>
+            <td><TokenDisplay.price amount={r.needed} unit={@symbol} fallback="Reached" /></td>
+          </tr>
+        </.data_table>
         <p :if={@snapshot.ladder.more > 0} class="auction-next-note">
           {grouped(@snapshot.ladder.more)} more {if @snapshot.ladder.more == 1,
             do: "price is",
@@ -781,6 +750,20 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         </p>
       </Regent.Primitives.disclosure>
     </section>
+    """
+  end
+
+  defp data_table(assigns) do
+    ~H"""
+    <table class="auction-next-table">
+      <caption>{@caption}</caption>
+      <thead>
+        <tr>
+          <th :for={h <- @headers} scope="col">{h}</th>
+        </tr>
+      </thead>
+      <tbody>{render_slot(@inner_block)}</tbody>
+    </table>
     """
   end
 
@@ -1303,15 +1286,11 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp chosen_tab(id, choice, count) do
     Enum.reduce(0..(count - 1), %JS{}, fn i, js ->
+      js = JS.set_attribute(js, {"aria-selected", to_string(i == choice)}, to: "##{id}-tab-#{i}")
+
       if i == choice,
-        do:
-          js
-          |> JS.set_attribute({"aria-selected", "true"}, to: "##{id}-tab-#{i}")
-          |> JS.remove_attribute("hidden", to: "##{id}-panel-#{i}"),
-        else:
-          js
-          |> JS.set_attribute({"aria-selected", "false"}, to: "##{id}-tab-#{i}")
-          |> JS.set_attribute({"hidden", ""}, to: "##{id}-panel-#{i}")
+        do: JS.remove_attribute(js, "hidden", to: "##{id}-panel-#{i}"),
+        else: JS.set_attribute(js, {"hidden", ""}, to: "##{id}-panel-#{i}")
     end)
   end
 

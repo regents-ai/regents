@@ -590,14 +590,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       <section class="covered-calls__section" aria-labelledby="covered-calls-contract-title">
         <h2 id="covered-calls-contract-title" class="covered-calls__title">Contract</h2>
         <dl class="covered-calls__facts covered-calls__contract">
-          <dt>Covered calls</dt><dd>
-            <P.address id="covered-calls-contract" address={@market.contract} />
-          </dd>
-          <dt>{@market.symbol}</dt><dd>
-            <P.address id="covered-calls-stock" address={@market.stock} />
-          </dd>
-          <dt>Price feed</dt><dd><P.address id="covered-calls-feed" address={@market.feed} /></dd>
-          <dt>Code</dt><dd>
+          <%= for {lbl, id, addr} <- [{"Covered calls", "contract", @market.contract}, {@market.symbol, "stock", @market.stock}, {"Price feed", "feed", @market.feed}] do %>
+            <dt>{lbl}</dt><dd><P.address id={"covered-calls-#{id}"} address={addr} /></dd>
+          <% end %>
+          <dt>Code</dt>
+          <dd>
             <a
               href={BidPlaced.address_url(:base, @market.contract) <> "#code"}
               target="_blank"
@@ -705,29 +702,26 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   defp tab_specs(_, nil, _), do: [buy_spec: nil, sale_spec: nil, bid_spec: nil, sell_spec: nil]
 
-  defp tab_specs(:buy, _, %{tl: tl, open: open, a: a, ctx: ctx}),
-    do: [
-      buy_spec: tl && buy_spec(tl, open, a.buy, ctx),
-      sale_spec: nil,
-      bid_spec: nil,
-      sell_spec: nil
-    ]
+  defp tab_specs(tab, _, %{tl: tl, tb: tb, open: open, bids: bids, a: a, ctx: ctx}) do
+    base = [buy_spec: nil, sale_spec: nil, bid_spec: nil, sell_spec: nil]
 
-  defp tab_specs(:sell, _, %{tb: tb, bids: bids, a: a, ctx: ctx}),
-    do: [
-      buy_spec: nil,
-      sale_spec: tb && sale_spec(tb, bids, a.sale, a.balance, ctx),
-      bid_spec: nil,
-      sell_spec: write_spec(:sell, a.fields.sell, a.quote, a.balance, ctx)
-    ]
+    Keyword.merge(
+      base,
+      case tab do
+        :buy ->
+          [buy_spec: tl && buy_spec(tl, open, a.buy, ctx)]
 
-  defp tab_specs(:bid, _, %{a: a, ctx: ctx}),
-    do: [
-      buy_spec: nil,
-      sale_spec: nil,
-      bid_spec: write_spec(:bid, a.fields.bid, a.quote, nil, ctx),
-      sell_spec: nil
-    ]
+        :bid ->
+          [bid_spec: write_spec(:bid, a.fields.bid, a.quote, nil, ctx)]
+
+        :sell ->
+          [
+            sale_spec: tb && sale_spec(tb, bids, a.sale, a.balance, ctx),
+            sell_spec: write_spec(:sell, a.fields.sell, a.quote, a.balance, ctx)
+          ]
+      end
+    )
+  end
 
   defp cc_comp(id, kind, ord, ctx, extra \\ %{}),
     do:
@@ -751,84 +745,77 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       |> Map.merge(%{ctx: ctx, sym: ctx.market.symbol, unit: ctx.reading.unit})
       |> Map.merge(attrs)
 
-  defp write_spec(:sell, fs, q, bal, %{reading: r} = ctx) do
+  defp write_spec(mode, fs, q, bal, %{reading: r} = ctx) do
     t = ticket(fs, r, q.value)
-    rec = t.receipt
+    name = Atom.to_string(mode)
+    id = "covered-calls-#{name}"
 
-    spec(ctx, %{
-      kind: :write,
-      mode: :sell,
+    spec(
+      ctx,
+      Map.merge(
+        %{
+          kind: :write,
+          mode: mode,
+          id: id,
+          name: name,
+          t: t,
+          fields: fs,
+          balance: bal,
+          strike: t.strike,
+          follow: "#{id}-form",
+          receipt_tag: :h3,
+          refused: refused(q),
+          expiry: t.expiry
+        },
+        write_mode_spec(mode, id, t, ctx)
+      )
+    )
+  end
+
+  defp write_mode_spec(:sell, id, %{receipt: rec} = t, ctx) do
+    %{
       seller?: true,
-      id: "covered-calls-sell",
-      name: "sell",
-      t: t,
-      fields: fs,
-      balance: bal,
-      strike: t.strike,
       strike_label: nil,
-      follow: "covered-calls-sell-form",
       comp: cc_comp("covered-call-list", :list, t.order, ctx),
-      receipt_tag: :h3,
       tip:
         "If all of it sells. Buyers can buy part, and you can stop selling the rest at any time. 1% of each premium goes to REGENT stakers. Strike payments wait in the contract until you collect them.",
-      refused: refused(q),
       rows: [
-        {:lead, "You receive", "covered-calls-sell-net", F.usd(rec && rec.net_premium),
-         "covered-calls-sell-yield", t.lead},
-        {:row, "Fee", "covered-calls-sell-fee", F.usd(rec && rec.fee), true},
-        {:row, "If exercised", "covered-calls-sell-exercised", F.usd(rec && rec.strike), true}
+        {:lead, "You receive", "#{id}-net", F.usd(rec && rec.net_premium), "#{id}-yield", t.lead},
+        {:row, "Fee", "#{id}-fee", F.usd(rec && rec.fee), true},
+        {:row, "If exercised", "#{id}-exercised", F.usd(rec && rec.strike), true}
       ],
-      expiry: t.expiry,
       note:
-        {"covered-calls-sell-paid",
+        {"#{id}-paid",
          "Paid to your wallet each time a buyer buys. Nothing is paid until someone buys."},
       outcomes: %{
-        prefix: "covered-calls-sell-",
+        prefix: "#{id}-",
         net: rec && rec.net_premium,
         exercised: rec && rec.strike + rec.net_premium,
         amount: t.amount,
         unsold?: true,
         under: nil
       }
-    })
+    }
   end
 
-  defp write_spec(:bid, fs, q, bal, %{market: %{symbol: sym}, reading: %{unit: u} = r} = ctx) do
-    t = ticket(fs, r, q.value)
+  defp write_mode_spec(:bid, id, t, %{market: %{symbol: sym}, reading: %{unit: u}} = ctx) do
     pay = t.order && Terms.usdc_for(t.amount, t.premium, u)
     ex = t.amount && t.strike && Terms.usdc_for(t.amount, t.strike, u)
     be = t.strike && t.premium && t.strike + t.premium
     min_s = Terms.min_sale(t.amount || u, u)
 
-    spec(ctx, %{
-      kind: :write,
-      mode: :bid,
-      id: "covered-calls-bid",
-      name: "bid",
-      t: t,
-      fields: fs,
-      balance: bal,
-      strike: t.strike,
+    %{
       break_even: be,
-      follow: "covered-calls-bid-form",
       comp: cc_comp("covered-call-bid", :bid, t.order, ctx),
-      receipt_tag: :h3,
       tip:
         "The premium waits in the contract until sellers sell into the bid, each sale at least #{F.tokens(min_s, u)} #{sym} or all that is left. Stop the bid at any time, or wait for the expiry, and refund what isn't spent.",
-      refused: refused(q),
-      rows:
-        buyer_rows(
-          "covered-calls-bid",
-          %{pay: pay, ex: ex, amt: t.amount, strike: nil, be: be},
-          ctx
-        ),
-      expiry: t.expiry,
+      rows: buyer_rows(id, %{pay: pay, ex: ex, amt: t.amount, strike: nil, be: be}, ctx),
       note:
-        {"covered-calls-bid-held",
+        {"#{id}-held",
          "Held by the contract until a seller sells to you. Not guaranteed to fill. Stop and refund the rest at any time. Each sale arrives as its own position to exercise."},
       buyer_first: "Approve USDC and place the bid now.",
       outcomes: %{strike: t.strike, break_even: be}
-    })
+    }
   end
 
   defp sale_spec(
@@ -1068,34 +1055,22 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     """
   end
 
-  defp receipt_row(%{r: {:lead, dt, id, val, yid, small}} = assigns) do
-    assigns = assign(assigns, dt: dt, id: id, val: val, yid: yid, small: small)
-    ~H'<div>
-  <dt>{@dt}</dt><dd class="covered-calls__lead">
-    <span id={@id} data-count>{@val}</span><small id={@yid}>{@small}</small>
-  </dd>
-</div>'
-  end
+  defp receipt_row(%{r: r} = assigns) do
+    assigns = assign(assigns, :r, r)
 
-  defp receipt_row(%{r: {:row, dt, id, val, count?}} = assigns) do
-    assigns = assign(assigns, dt: dt, id: id, val: val, count?: count?)
-    ~H'<div>
-  <dt>{@dt}</dt><dd id={@id} data-count={@count?}>{@val}</dd>
-</div>'
-  end
-
-  defp receipt_row(%{r: {:small, dt, id, val, small}} = assigns) do
-    assigns = assign(assigns, dt: dt, id: id, val: val, small: small)
-    ~H'<div>
-  <dt>{@dt}</dt><dd id={@id}>{@val} <small>{@small}</small></dd>
-</div>'
-  end
-
-  defp receipt_row(%{r: {:get, dt, id, val, sub}} = assigns) do
-    assigns = assign(assigns, dt: dt, id: id, val: val, sub: sub)
-    ~H'<div>
-  <dt>{@dt}</dt><dd id={@id}><span data-count>{@val}</span><small :if={@sub}>{@sub}</small></dd>
-</div>'
+    ~H"""
+    <div>
+      <dt>{elem(@r, 1)}</dt>
+      <dd :if={elem(@r, 0) == :lead} class="covered-calls__lead">
+        <span id={elem(@r, 2)} data-count>{elem(@r, 3)}</span><small id={elem(@r, 4)}>{elem(@r, 5)}</small>
+      </dd>
+      <dd :if={elem(@r, 0) == :row} id={elem(@r, 2)} data-count={elem(@r, 4)}>{elem(@r, 3)}</dd>
+      <dd :if={elem(@r, 0) == :small} id={elem(@r, 2)}>{elem(@r, 3)} <small>{elem(@r, 4)}</small></dd>
+      <dd :if={elem(@r, 0) == :get} id={elem(@r, 2)}>
+        <span data-count>{elem(@r, 3)}</span><small :if={elem(@r, 4)}>{elem(@r, 4)}</small>
+      </dd>
+    </div>
+    """
   end
 
   defp balance_max(assigns) do
@@ -1453,21 +1428,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   defp shut(_, _, _), do: nil
 
-  defp stage_words(:listing, id, l, now) do
-    case Terms.stage(l, now) do
-      :open -> nil
-      :stopped -> "Listing #{id} was stopped."
-      :sold -> "Listing #{id} has sold out."
-      _ -> "Listing #{id} has passed its expiry."
-    end
-  end
+  defp stage_words(kind, id, rec, now) do
+    st = if kind == :listing, do: Terms.stage(rec, now), else: Terms.bid_stage(rec, now)
+    noun = if kind == :listing, do: "Listing", else: "Bid"
 
-  defp stage_words(:bid, id, b, now) do
-    case Terms.bid_stage(b, now) do
+    case st do
       :open -> nil
-      :cancelled -> "Bid #{id} was stopped."
+      s when s in [:stopped, :cancelled] -> "#{noun} #{id} was stopped."
+      :sold when kind == :listing -> "Listing #{id} has sold out."
       :sold -> "Bid #{id} has nothing left to sell into."
-      :expired -> "Bid #{id} has passed its expiry."
+      _ -> "#{noun} #{id} has passed its expiry."
     end
   end
 
@@ -1513,28 +1483,24 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     do: if(spot(r), do: "Reference · #{old(now - at)}", else: "Reference")
 
   defp reference(_), do: "Reference"
-  defp old(s) when s >= 2 * 86_400, do: "#{div(s, 86_400)} days old"
-  defp old(s) when s >= 2 * 3_600, do: "#{div(s, 3_600)} hours old"
-  defp old(_), do: "under 2 hours old"
-  defp age(s) when s >= 2 * 86_400, do: "updated #{div(s, 86_400)} days ago"
-  defp age(s) when s >= 2 * 3_600, do: "updated #{div(s, 3_600)} hours ago"
-  defp age(_), do: "updated in the last two hours"
+  defp old(s), do: age_span(s, "old", "under 2 hours old")
+  defp age(s), do: "updated " <> age_span(s, "ago", "in the last two hours")
+  defp age_span(s, suf, _) when s >= 2 * 86_400, do: "#{div(s, 86_400)} days #{suf}"
+  defp age_span(s, suf, _) when s >= 2 * 3_600, do: "#{div(s, 3_600)} hours #{suf}"
+  defp age_span(_, _, short), do: short
 
-  defp live_price("sell", t, r, s),
-    do:
-      r.bids
-      |> Enum.filter(&same_terms?(&1, t))
-      |> Enum.max_by(& &1.premium_per_token, fn -> nil end)
-      |> live_words("Best bid", r, s)
+  defp live_price(side, t, r, s) do
+    {list, pick, label} =
+      if side == "sell",
+        do: {r.bids, &Enum.max_by/3, "Best bid"},
+        else: {r.listings, &Enum.min_by/3, "Lowest ask"}
 
-  defp live_price("bid", t, r, s),
-    do:
-      r.listings
-      |> Enum.filter(&same_terms?(&1, t))
-      |> Enum.min_by(& &1.premium_per_token, fn -> nil end)
-      |> live_words("Lowest ask", r, s)
+    list
+    |> Enum.filter(&(&1.expiry == t.expiry and &1.strike_per_token == t.strike))
+    |> pick.(& &1.premium_per_token, fn -> nil end)
+    |> live_words(label, r, s)
+  end
 
-  defp same_terms?(o, t), do: o.expiry == t.expiry and o.strike_per_token == t.strike
   defp live_words(nil, _, _, _), do: nil
 
   defp live_words(o, n, r, s),

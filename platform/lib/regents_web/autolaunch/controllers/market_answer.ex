@@ -41,13 +41,12 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
         {:ok, stock}
 
       {:error, :stock_not_found} ->
-        {:error,
-         Refusal.new(
-           :not_found,
-           "stock_not_found",
-           "Unknown stock symbol.",
-           "Choose a symbol from GET /api/v1/autolaunch/stocks."
-         )}
+        refuse(
+          :not_found,
+          "stock_not_found",
+          "Unknown stock symbol.",
+          "Choose a symbol from GET /api/v1/autolaunch/stocks."
+        )
     end
   end
 
@@ -63,16 +62,8 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
 
   defp auction_page(params) do
     case read_page(params, "auctions") do
-      {:ok, page} ->
-        {:commit,
-         %{
-           data: Enum.map(page.records, &public_auction(&1, page.robinhood_unavailable)),
-           pagination: page.pagination,
-           robinhood_unavailable: page.robinhood_unavailable
-         }}
-
-      error ->
-        {:ignore, error}
+      {:ok, p} -> {:commit, page_body(p, &public_auction(&1, p.robinhood_unavailable))}
+      error -> {:ignore, error}
     end
   end
 
@@ -80,14 +71,9 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
     rh_unavail = Regents.Autolaunch.ChainHead.stale?("robinhood")
 
     case auction_entry(id) do
-      {:ok, auction} ->
-        {:ok, %{data: public_auction(auction, rh_unavail), robinhood_unavailable: rh_unavail}}
-
-      :not_found ->
-        auction_not_found()
-
-      {:error, error} ->
-        failed("public auction read", error)
+      {:ok, a} -> {:ok, %{data: public_auction(a, rh_unavail), robinhood_unavailable: rh_unavail}}
+      :not_found -> refuse(:not_found, "not_found", "Auction not found.")
+      {:error, error} -> failed("public auction read", error)
     end
   end
 
@@ -115,15 +101,14 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
         {:ok, %{data: quote}}
 
       {:error, :auction_not_found} ->
-        auction_not_found()
+        refuse(:not_found, "not_found", "Auction not found.")
 
       {:error, :estimate_not_offered} ->
-        {:error,
-         Refusal.new(
-           :unprocessable_entity,
-           "estimate_not_offered",
-           "Bid estimates cover Base auctions only. This auction is on Robinhood."
-         )}
+        refuse(
+          :unprocessable_entity,
+          "estimate_not_offered",
+          "Bid estimates cover Base auctions only. This auction is on Robinhood."
+        )
 
       {:error, :invalid_amount} ->
         invalid_decimal("invalid_amount", "amount")
@@ -131,8 +116,8 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
       {:error, :invalid_max_price} ->
         invalid_decimal("invalid_max_price", "max_price")
 
-      {:error, reason} when reason in [:database_unavailable, :price_unreadable] ->
-        failed("bid quote read", reason)
+      {:error, r} when r in [:database_unavailable, :price_unreadable] ->
+        failed("bid quote read", r)
     end
   end
 
@@ -140,15 +125,9 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
 
   def tokens(params) do
     case read_page(params, "tokens") do
-      {:ok, page} ->
+      {:ok, p} ->
         rates = UsdValue.rates()
-
-        {:ok,
-         %{
-           data: Enum.map(page.records, &public_token(&1, rates)),
-           pagination: page.pagination,
-           robinhood_unavailable: page.robinhood_unavailable
-         }}
+        {:ok, page_body(p, &public_token(&1, rates))}
 
       {:error, :invalid_query} ->
         invalid_query()
@@ -169,20 +148,15 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
 
   defp listed_token(uuid) do
     case read_token(uuid) do
-      {:ok, nil} ->
-        {:error, Refusal.new(:not_found, "not_found", "That token is not publicly listed.")}
-
-      {:ok, {token, history}} ->
-        {:ok, %{data: token_detail(token, UsdValue.rates(), history)}}
-
-      {:error, error} ->
-        failed("public token read", error)
+      {:ok, nil} -> refuse(:not_found, "not_found", "That token is not publicly listed.")
+      {:ok, {tok, history}} -> {:ok, %{data: token_detail(tok, UsdValue.rates(), history)}}
+      {:error, error} -> failed("public token read", error)
     end
   end
 
   def treasury(%{"address" => addr} = params) when map_size(params) == 1 do
     case Regents.Autolaunch.current_treasury_security(addr, actor: nil) do
-      {:ok, nil} -> {:error, Refusal.new(:not_found, "not_found", "Treasury report not found.")}
+      {:ok, nil} -> refuse(:not_found, "not_found", "Treasury report not found.")
       {:ok, report} -> {:ok, %{data: TreasurySecurity.public_view(report)}}
       :error -> invalid_treasury()
       {:error, error} -> failed("treasury report read", error)
@@ -192,52 +166,53 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   def treasury(_), do: invalid_treasury()
 
   def invalid_query,
-    do:
-      {:error, Refusal.new(:bad_request, "invalid_request", "The query parameters are invalid.")}
+    do: refuse(:bad_request, "invalid_request", "The query parameters are invalid.")
 
   def invalid_treasury,
-    do: {:error, Refusal.new(:bad_request, "invalid_request", "The treasury address is invalid.")}
+    do: refuse(:bad_request, "invalid_request", "The treasury address is invalid.")
 
   def invalid_decimal(code, field),
     do:
-      {:error,
-       Refusal.new(
-         :unprocessable_entity,
-         code,
-         "#{field} must be a plain decimal string greater than zero, such as \"12.5\"."
-       )}
+      refuse(
+        :unprocessable_entity,
+        code,
+        "#{field} must be a plain decimal string greater than zero, such as \"12.5\"."
+      )
 
-  defp auction_not_found, do: {:error, Refusal.new(:not_found, "not_found", "Auction not found.")}
+  defp refuse(st, code, msg, hint \\ nil), do: {:error, Refusal.new(st, code, msg, hint)}
 
   defp failed(what, error) do
     ReadFailure.log(what, error)
-
-    {:error,
-     Refusal.new(:internal_server_error, "internal_error", "The request could not be completed.")}
+    refuse(:internal_server_error, "internal_error", "The request could not be completed.")
   end
+
+  defp page_body(p, mapper),
+    do: %{
+      data: Enum.map(p.records, mapper),
+      pagination: p.pagination,
+      robinhood_unavailable: p.robinhood_unavailable
+    }
+
+  defp quote_token(a),
+    do: %{
+      address: a.quote_token_address,
+      symbol: a.quote_token_symbol,
+      decimals: a.quote_token_decimals
+    }
 
   defp public_auction(a, rh_unavail) do
     rh? = Lab.chain?(a.chain_id)
 
-    %{
-      id: a.id,
+    Map.take(a, ~w(id chain_id title token_symbol summary featured minimum_reached)a)
+    |> Map.merge(%{
       chain: if(rh?, do: "robinhood", else: "base"),
-      chain_id: a.chain_id,
       address: a.auction_address,
       url: Paths.auction_url(a),
-      title: a.title,
-      token_symbol: a.token_symbol,
-      summary: a.summary,
-      featured: a.featured,
       kind: if(a.kind == :agent, do: "revstake", else: "memestock"),
       state: to_string(a.state),
       opened_at: iso8601(a.opened_at),
       estimated_end_at: iso8601(a.estimated_end_at),
-      quote_token: %{
-        address: a.quote_token_address,
-        symbol: a.quote_token_symbol,
-        decimals: a.quote_token_decimals
-      },
+      quote_token: quote_token(a),
       clearing_price: AuctionFigures.stated(a.current_clearing_price),
       token_allocation: decimal(AuctionFigures.token_allocation(a)),
       bid_volume: decimal(a.bid_volume),
@@ -245,11 +220,10 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
       minimum_raise: decimal(AuctionFigures.minimum(a)),
       currency_raised: decimal(a.currency_raised),
       percent_met: AuctionFigures.percent_met(a),
-      minimum_reached: a.minimum_reached,
       record_updated_at: iso8601(a.updated_at),
       unavailable: unavailable(a, rh? and rh_unavail),
       treasury_security: TreasurySecurity.public_view(loaded_report(a))
-    }
+    })
   end
 
   defp unavailable(a, rh_unreadable?) do
@@ -263,41 +237,30 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
       currency_raised: {a.currency_raised, raised},
       percent_met: {a.currency_raised, raised}
     ]
-    |> Enum.filter(fn {_, {v, _}} -> is_nil(v) end)
+    |> Enum.filter(&is_nil(elem(elem(&1, 1), 0)))
     |> Map.new(fn {k, {_, r}} -> {k, r} end)
   end
 
   defp public_token(t, rates) do
-    rate = UsdValue.auction_rate(rates, t.auction)
     a = t.auction
+    rate = UsdValue.auction_rate(rates, a)
 
-    %{
-      id: t.id,
+    Map.take(t, ~w(id auction_id subject_id name symbol summary top_rank price_updated_at)a)
+    |> Map.merge(%{
       chain: if(Lab.chain?(a.chain_id), do: "robinhood", else: "base"),
       chain_id: a.chain_id,
       address: a.token_address,
       url: Paths.token_url(a),
-      auction_id: t.auction_id,
-      subject_id: t.subject_id,
-      name: t.name,
-      symbol: t.symbol,
-      summary: t.summary,
       graduated_at: DateTime.to_iso8601(t.graduated_at),
-      top_rank: t.top_rank,
-      quote_token: %{
-        address: a.quote_token_address,
-        symbol: a.quote_token_symbol,
-        decimals: a.quote_token_decimals
-      },
+      quote_token: quote_token(a),
       price_quote: AuctionFigures.stated(t.price_quote),
       price_usd: usd(t.price_quote, rate),
-      price_updated_at: t.price_updated_at,
       market_cap: AuctionFigures.stated(t.market_cap),
       market_cap_usd: usd(t.market_cap, rate),
       bid_volume: decimal(a.bid_volume),
       bid_volume_usd: decimal(a.bid_volume_usd),
       treasury_security: TreasurySecurity.public_view(loaded_report(t))
-    }
+    })
   end
 
   defp usd(nil, _), do: nil
@@ -361,8 +324,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   end
 
   defp page_options(params, view) do
-    with true <-
-           Enum.all?(params, fn {k, v} -> k in @page_params[view] and is_binary(v) end),
+    with true <- Enum.all?(params, fn {k, v} -> k in @page_params[view] and is_binary(v) end),
          {:ok, x} <- page_flag(params["x"]),
          {:ok, ens} <- page_flag(params["ens"]),
          {:ok, github} <- page_flag(params["github"]),

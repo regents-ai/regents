@@ -107,7 +107,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       s
       |> assign_new(:market, fn -> market(assigns.position) end)
       |> assign(:stake_path, stake_path(assigns.position.auction))
-      |> assign_usd_rate()
+      |> UsdValue.assign_auction_rate(assigns.position.auction)
 
   defp take_account(s, acct),
     do: OnchainSteps.take_account(s, acct, &(&1 |> followed() |> offer()))
@@ -451,33 +451,32 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     """
   end
 
-  defp summary_fields(%{chain: :robinhood, prepared: p, token_symbol: sym}) do
-    f = p && p.facts
-    tokens = f && (f.tokens_claimed || f.tokens_filled)
-
-    [
-      rh?: true,
-      f: f,
-      refund: f && f.stock_refunded,
-      cur_sym: f && f.stock_symbol,
-      tok_sym: sym,
-      tokens: tokens,
-      show_tokens?: positive?(tokens)
+  defp summary_fields(%{chain: ch, prepared: nil}),
+    do: [
+      rh?: ch == :robinhood,
+      f: nil,
+      refund: nil,
+      cur_sym: nil,
+      tok_sym: nil,
+      tokens: nil,
+      show_tokens?: false
     ]
-  end
 
-  defp summary_fields(%{prepared: p}) do
-    f = p && p.facts
-    tokens = f && (f.tokens_claimed || f.tokens_filled)
+  defp summary_fields(%{chain: ch, prepared: %{facts: f}} = a) do
+    rh? = ch == :robinhood
+    tokens = f.tokens_claimed || f.tokens_filled
+
+    {ref_k, cur_k} =
+      if rh?, do: {:stock_refunded, :stock_symbol}, else: {:currency_refunded, :currency_symbol}
 
     [
-      rh?: false,
+      rh?: rh?,
       f: f,
-      refund: f && f.currency_refunded,
-      cur_sym: f && f.currency_symbol,
-      tok_sym: f && f.token_symbol,
+      refund: Map.get(f, ref_k),
+      cur_sym: Map.get(f, cur_k),
+      tok_sym: if(rh?, do: a.token_symbol, else: f.token_symbol),
       tokens: tokens,
-      show_tokens?: !!tokens
+      show_tokens?: if(rh?, do: positive?(tokens), else: !!tokens)
     ]
   end
 
@@ -638,7 +637,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       carried_note: nil
     )
     |> OnchainSteps.track_review(review, p)
-    |> refresh_later()
+    |> OnchainSteps.refresh_later(@refresh_ms)
   end
 
   defp reviewed(s, key, {:error, err}),
@@ -649,12 +648,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         carried_note: nil
       )
 
-  defp refresh_later(%{assigns: %{review: %{id: id}}} = s) do
-    send_update_after(self(), __MODULE__, [id: s.assigns.id, refresh_review: id], @refresh_ms)
-    s
-  end
-
-  defp refresh_later(s), do: s
   defp held?(%{review: nil}), do: false
 
   defp held?(%{early: true, review: r, presses: p}),
@@ -806,23 +799,26 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   defp label(_, "record", _), do: "Record the new price"
 
-  defp label(:robinhood, "exit", %{facts: %{graduated: false} = f}),
-    do: refund_label(f.stock_refunded, f.stock_symbol)
+  defp label(ch, "exit", %{facts: f}) do
+    {ref, cur} =
+      if ch == :robinhood,
+        do: {f.stock_refunded, f.stock_symbol},
+        else: {f.currency_refunded, f.currency_symbol}
 
-  defp label(:robinhood, "exit", %{facts: f}), do: "Withdraw unspent #{f.stock_symbol}"
+    if f.graduated, do: "Withdraw unspent #{cur}", else: refund_label(ref, cur)
+  end
+
   defp label(:robinhood, "claim", _), do: "Claim tokens to wallet"
-
-  defp label(:base, "exit", %{facts: %{graduated: false} = f}),
-    do: refund_label(f.currency_refunded, f.currency_symbol)
-
-  defp label(:base, "exit", %{facts: f}), do: "Withdraw unspent #{f.currency_symbol}"
   defp label(:base, "claim", %{facts: f}), do: "Claim #{f.token_symbol} to wallet"
 
-  defp returning(:robinhood, %{facts: %{stock_refunded: r, stock_symbol: s}}) when is_binary(r),
-    do: {r, s}
+  defp returning(ch, %{facts: f}) do
+    {r, s} =
+      if ch == :robinhood,
+        do: {f.stock_refunded, f.stock_symbol},
+        else: {f.currency_refunded, f.currency_symbol}
 
-  defp returning(:base, %{facts: %{currency_refunded: r, currency_symbol: s}}) when is_binary(r),
-    do: {r, s}
+    if is_binary(r), do: {r, s}
+  end
 
   defp returning(_, _), do: nil
 
@@ -852,11 +848,12 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp settled_copy(%{"tokens_claimed_units" => t}, tok, _),
     do: "#{TokenDisplay.short(t)} #{tok} tokens were delivered to your wallet."
 
-  defp settled_copy(%{"currency_refunded_units" => r}, _, q),
-    do: "#{TokenDisplay.short(r)} #{q} was returned to your wallet."
-
-  defp settled_copy(%{"stock_refunded_units" => r}, _, q),
-    do: "#{TokenDisplay.short(r)} #{q} was returned to your wallet."
+  defp settled_copy(%{} = s, _, q) do
+    case s["currency_refunded_units"] || s["stock_refunded_units"] do
+      nil -> nil
+      r -> "#{TokenDisplay.short(r)} #{q} was returned to your wallet."
+    end
+  end
 
   defp settled_copy(_, _, _), do: nil
 
@@ -900,18 +897,9 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp settled_bid?(%{"exited_block" => e, "tokens_filled_now" => "0"}), do: e != "0"
   defp settled_bid?(_), do: false
 
-  defp action(%{status: :returnable} = pos, %{state: :failed, quote_token_symbol: s}),
-    do: refund_label(pos.amount, s)
+  defp action(pos, a),
+    do: settle_label(%{pos | auction: a}, "Withdraw unspent #{a.quote_token_symbol}")
 
-  defp action(%{status: :returnable} = pos, a),
-    do:
-      if(spent?(pos),
-        do: "Claim #{a.token_symbol}",
-        else: "Withdraw unspent #{a.quote_token_symbol}"
-      )
-
-  defp action(%{status: :claimable}, %{token_symbol: s}), do: "Claim #{s}"
-  defp action(_, _), do: nil
   defp standing(%{status: :active}, _), do: {"In the auction", "neutral"}
   defp standing(%{status: :returnable}, %{state: :failed}), do: {"Refund ready", "info"}
 
@@ -931,14 +919,16 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   def spent?(_), do: false
 
-  def settle_label(%{status: :returnable, auction: %{state: :failed} = a} = pos),
+  def settle_label(pos, withdraw \\ "Withdraw")
+
+  def settle_label(%{status: :returnable, auction: %{state: :failed} = a} = pos, _),
     do: refund_label(pos.amount, a.quote_token_symbol)
 
-  def settle_label(%{status: :returnable, auction: a} = pos),
-    do: if(spent?(pos), do: "Claim #{a.token_symbol}", else: "Withdraw")
+  def settle_label(%{status: :returnable, auction: a} = pos, withdraw),
+    do: if(spent?(pos), do: "Claim #{a.token_symbol}", else: withdraw)
 
-  def settle_label(%{status: :claimable, auction: a}), do: "Claim #{a.token_symbol}"
-  def settle_label(_), do: nil
+  def settle_label(%{status: :claimable, auction: a}, _), do: "Claim #{a.token_symbol}"
+  def settle_label(_, _), do: nil
   def refund_label(amt, sym), do: "Refund #{TokenDisplay.short(amt)} #{sym}"
 
   defp market(%{auction: %{id: id}}) do
@@ -967,20 +957,8 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp copy(:base, :chain_unavailable),
     do: OnchainSteps.base_fork_copy(@chain_copy.base.chain_unavailable)
 
-  defp copy(ch, r),
-    do:
-      Map.get(@chain_copy[ch], r) ||
-        OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @shared_copy))
+  defp copy(ch, r), do: Map.get(@chain_copy[ch], r) || OnchainSteps.press_refusal(r, @shared_copy)
 
   defp refusal_copy(%{early: true}, :price_history_long), do: @early_history_long
   defp refusal_copy(%{chain: ch}, r), do: copy(ch, r)
-
-  defp assign_usd_rate(%{assigns: %{position: %{auction: %{id: id}}, usd_rate_for: id}} = s),
-    do: s
-
-  defp assign_usd_rate(%{assigns: %{position: %{auction: a}}} = s),
-    do:
-      s
-      |> assign(:usd_rate_for, a.id)
-      |> UsdValue.assign_rate(:usd_rate, :base, fn -> {:ok, %{usd_rate: UsdValue.rate(a)}} end)
 end

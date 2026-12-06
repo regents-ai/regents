@@ -25,14 +25,7 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
               &{&1, File.read!(Path.join([@directory, "snippets", &1 <> ".md"])) |> String.trim()}
             )
 
-  @documents %{
-    "/autolaunch/about" => "about",
-    "/autolaunch/changelog" => "changelog",
-    "/autolaunch/agents" => "agents",
-    "/autolaunch/privacy" => "privacy",
-    "/autolaunch/terms" => "terms"
-  }
-
+  @documents Map.new(~w(about changelog agents privacy terms), &{"/autolaunch/#{&1}", &1})
   @static_pages %{
     "/autolaunch/stock/covered-call" => "covered_calls",
     "/autolaunch/stock/isolated-afters" => "isolated_afters",
@@ -97,8 +90,24 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     :missing_post => {"Post not found", "There is no Autolaunch article at this address."}
   }
 
-  @token_description "A token launched through Autolaunch on Base, to trade and stake."
-  @robinhood_token_description "A token launched through Autolaunch on Robinhood Chain, to trade and stake."
+  @token_desc "A token launched through Autolaunch on Base, to trade and stake."
+  @auction_desc "A token auction on Autolaunch."
+  @market_kinds %{
+    token: {"token", @token_desc},
+    robinhood_token:
+      {"token", "A token launched through Autolaunch on Robinhood Chain, to trade and stake."},
+    auction: {"auction", @auction_desc},
+    robinhood_auction:
+      {"auction",
+       "An Autolaunch auction on Robinhood Chain: its price, its bids and its time left."},
+    stock: {"stock", "Onchain stock launches on Autolaunch."}
+  }
+  @market_states %{
+    auction_not_found: {"Auction not found", @auction_desc},
+    auction_unavailable: {"Auction unavailable", @auction_desc},
+    token_not_found: {"Token not found", @token_desc},
+    token_unavailable: {"Token unavailable", @token_desc}
+  }
 
   @sanitize [
     tags: ~w(h1 h2 h3 p ul ol li strong em a code pre br table thead tbody tr th td span),
@@ -123,14 +132,17 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
   def markdown?(path), do: path in paths()
   def structured_data, do: RegentsWeb.PublicDocuments.structured_data("/autolaunch")
   def skill_guide, do: RegentsWeb.PublicDocuments.skill()
-  def auction_data(_auction, _meta), do: structured_data()
-  def token_data(_token, _meta), do: structured_data()
+  def auction_data(_, _), do: structured_data()
+  def token_data(_, _), do: structured_data()
 
   def document("/autolaunch/agents/" <> slug),
     do: RegentsWeb.Autolaunch.AgentGuides.document("/agents/" <> slug)
 
   def document("/autolaunch/app"), do: %{markdown: render_app()}
-  def document("/autolaunch/how-it-works"), do: %{markdown: render_how_it_works()}
+
+  def document("/autolaunch/how-it-works"),
+    do: %{markdown: render_page("how_it_works", schedule_vars())}
+
   def document("/autolaunch/blog"), do: %{markdown: render_blog_index()}
   def document("/autolaunch/blog/" <> slug), do: blog_post_markdown(slug)
 
@@ -166,20 +178,18 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
   end
 
   def page("/autolaunch/agents/" <> slug) do
-    case RegentsWeb.Autolaunch.AgentGuides.document("/agents/" <> slug) do
-      nil ->
-        raise RegentsWeb.NotFoundError
-
-      _doc ->
-        {title, description} = RegentsWeb.Autolaunch.AgentGuides.page("/agents/" <> slug)
-        [page_title: title, page_description: description]
+    if RegentsWeb.Autolaunch.AgentGuides.document("/agents/" <> slug) do
+      {title, description} = RegentsWeb.Autolaunch.AgentGuides.page("/agents/" <> slug)
+      [page_title: title, page_description: description]
+    else
+      raise RegentsWeb.NotFoundError
     end
   end
 
   def page(path) do
     case @pages do
-      %{^path => {title, description}} -> [page_title: title, page_description: description]
-      _other -> raise RegentsWeb.NotFoundError
+      %{^path => {t, d}} -> [page_title: t, page_description: d]
+      _ -> raise RegentsWeb.NotFoundError
     end
   end
 
@@ -188,13 +198,11 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     chain_name = Catalog.chain_name(chain)
 
     comparison =
-      case stock.sibling do
-        %{chain: other} ->
-          {:ok, sibling_chain} = Catalog.normalize_chain(other)
-          "and compare live cross-chain spreads against #{Catalog.chain_name(sibling_chain)}"
-
-        nil ->
-          "with live multi-venue quotes"
+      with %{chain: other} <- stock.sibling,
+           {:ok, sc} <- Catalog.normalize_chain(other) do
+        "and compare live cross-chain spreads against #{Catalog.chain_name(sc)}"
+      else
+        _ -> "with live multi-venue quotes"
       end
 
     [
@@ -203,62 +211,34 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     ]
   end
 
-  def trade_page(%{"chain" => requested, "sell" => from, "buy" => to}) do
-    with {:ok, chain} <- Catalog.normalize_chain(requested),
-         {:ok, sell} <- Catalog.find_asset(chain, from),
-         {:ok, buy} <- Catalog.find_asset(chain, to),
+  def trade_page(%{"chain" => req, "sell" => from, "buy" => to}) do
+    with {:ok, ch} <- Catalog.normalize_chain(req),
+         {:ok, sell} <- Catalog.find_asset(ch, from),
+         {:ok, buy} <- Catalog.find_asset(ch, to),
          true <- sell != buy do
+      cn = Catalog.chain_name(ch)
+
       [
-        page_title: "Trade #{sell.symbol} for #{buy.symbol} on #{Catalog.chain_name(chain)}",
+        page_title: "Trade #{sell.symbol} for #{buy.symbol} on #{cn}",
         page_description:
-          "Compare live quotes for #{sell.symbol} to #{buy.symbol} on #{Catalog.chain_name(chain)} with Autolaunch."
+          "Compare live quotes for #{sell.symbol} to #{buy.symbol} on #{cn} with Autolaunch."
       ]
     else
       _ -> page("/autolaunch/trade")
     end
   end
 
-  def trade_page(_params), do: page("/autolaunch/trade")
+  def trade_page(_), do: page("/autolaunch/trade")
 
-  def market_page(:token, name, ticker),
-    do: [page_title: "#{market_label(name, ticker)} token", page_description: @token_description]
+  def market_page(kind, name, ticker) do
+    {noun, desc} = Map.fetch!(@market_kinds, kind)
+    [page_title: "#{market_label(name, ticker)} #{noun}", page_description: desc]
+  end
 
-  def market_page(:robinhood_token, name, ticker),
-    do: [
-      page_title: "#{market_label(name, ticker)} token",
-      page_description: @robinhood_token_description
-    ]
-
-  def market_page(:auction, name, ticker),
-    do: [
-      page_title: "#{market_label(name, ticker)} auction",
-      page_description: "A token auction on Autolaunch."
-    ]
-
-  def market_page(:robinhood_auction, name, ticker),
-    do: [
-      page_title: "#{market_label(name, ticker)} auction",
-      page_description:
-        "An Autolaunch auction on Robinhood Chain: its price, its bids and its time left."
-    ]
-
-  def market_page(:stock, name, ticker),
-    do: [
-      page_title: "#{market_label(name, ticker)} stock",
-      page_description: "Onchain stock launches on Autolaunch."
-    ]
-
-  def market_page(:auction_not_found),
-    do: [page_title: "Auction not found", page_description: "A token auction on Autolaunch."]
-
-  def market_page(:auction_unavailable),
-    do: [page_title: "Auction unavailable", page_description: "A token auction on Autolaunch."]
-
-  def market_page(:token_not_found),
-    do: [page_title: "Token not found", page_description: @token_description]
-
-  def market_page(:token_unavailable),
-    do: [page_title: "Token unavailable", page_description: @token_description]
+  def market_page(state) do
+    {title, desc} = Map.fetch!(@market_states, state)
+    [page_title: title, page_description: desc]
+  end
 
   def docs_source, do: interpolate_agent_doc(@sources["docs"])
   def docs_markdown, do: markdown("docs")
@@ -278,80 +258,69 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     |> Phoenix.HTML.raw()
   end
 
-  defp render_page(name, extra \\ []) do
-    origin = RegentsWeb.Endpoint.url()
-    replace(@page_tpls[name], [{"{{origin}}", origin} | extra])
-  end
+  defp render_page(name, extra \\ []),
+    do: replace(@page_tpls[name], [{"{{origin}}", RegentsWeb.Endpoint.url()} | extra])
 
   defp render_app do
-    origin = RegentsWeb.Endpoint.url()
+    o = RegentsWeb.Endpoint.url()
 
     trade =
       if Catalog.enabled?(),
         do:
-          "| Trade and Base ↔ Robinhood spreads | #{origin}/autolaunch/trade | `GET /api/v1/autolaunch/trade/quote`, `GET /api/v1/autolaunch/trade/spreads` |\n",
+          "| Trade and Base ↔ Robinhood spreads | #{o}/autolaunch/trade | `GET /api/v1/autolaunch/trade/quote`, `GET /api/v1/autolaunch/trade/spreads` |\n",
         else: ""
 
     earn =
       if Regents.Autolaunch.Earn.Catalog.enabled?(),
         do:
-          "| Earn vaults (Aave V3, Morpho, Spark, Compound III) | #{origin}/autolaunch/earn | `GET /api/v1/autolaunch/earn/products` |\n",
+          "| Earn vaults (Aave V3, Morpho, Spark, Compound III) | #{o}/autolaunch/earn | `GET /api/v1/autolaunch/earn/products` |\n",
         else: ""
 
     render_page("app", [{"{{trade}}", trade}, {"{{earn}}", earn}])
   end
 
-  defp render_how_it_works, do: render_page("how_it_works", schedule_vars())
-
   defp render_blog_index do
     origin = RegentsWeb.Endpoint.url()
-    posts = format_blog_posts(RegentsWeb.Autolaunch.Blog.all(), origin)
+
+    posts =
+      case RegentsWeb.Autolaunch.Blog.all() do
+        [] -> "- No posts published yet."
+        list -> Enum.map_join(list, "\n", &blog_line(&1, origin))
+      end
+
     render_page("blog_index", [{"{{posts}}", posts}])
   end
 
-  defp format_blog_posts([], _origin), do: "- No posts published yet."
-
-  defp format_blog_posts(list, origin),
-    do: Enum.map_join(list, "\n", &format_blog_post_line(&1, origin))
-
-  defp format_blog_post_line(post, origin) do
-    date = format_blog_date(Map.get(post, :published_at) || Map.get(post, :date))
-    summary = format_blog_summary(Map.get(post, :description))
-    "- #{date}[#{post.title}](#{origin}/autolaunch/blog/#{post.slug}).#{summary}"
+  defp blog_line(p, origin) do
+    date = blog_date(Map.get(p, :published_at) || Map.get(p, :date))
+    d = Map.get(p, :description)
+    sum = if is_binary(d) and d != "", do: " #{d}", else: ""
+    "- #{date}[#{p.title}](#{origin}/autolaunch/blog/#{p.slug}).#{sum}"
   end
 
-  defp format_blog_date(%Date{} = date), do: Date.to_iso8601(date) <> ": "
-  defp format_blog_date(%DateTime{} = dt), do: Date.to_iso8601(DateTime.to_date(dt)) <> ": "
-  defp format_blog_date(_other), do: ""
-  defp format_blog_summary(text) when is_binary(text) and text != "", do: " #{text}"
-  defp format_blog_summary(_other), do: ""
+  defp blog_date(%Date{} = d), do: Date.to_iso8601(d) <> ": "
+  defp blog_date(%DateTime{} = dt), do: Date.to_iso8601(DateTime.to_date(dt)) <> ": "
+  defp blog_date(_), do: ""
 
   defp blog_post_markdown(slug) do
-    origin = RegentsWeb.Endpoint.url()
+    if p = RegentsWeb.Autolaunch.Blog.get(slug) do
+      o = RegentsWeb.Endpoint.url()
+      body = Map.get(p, :markdown) || Map.get(p, :body) || Map.get(p, :description) || ""
 
-    case RegentsWeb.Autolaunch.Blog.get(slug) do
-      nil ->
-        nil
-
-      post ->
-        body =
-          Map.get(post, :markdown) || Map.get(post, :body) || Map.get(post, :description) || ""
-
-        %{
-          markdown:
-            "# #{post.title}\n\n- **Canonical URL:** #{origin}/autolaunch/blog/#{post.slug}\n- **Blog index:** #{origin}/autolaunch/blog\n\n---\n\n#{body}\n"
-        }
+      %{
+        markdown:
+          "# #{p.title}\n\n- **Canonical URL:** #{o}/autolaunch/blog/#{p.slug}\n- **Blog index:** #{o}/autolaunch/blog\n\n---\n\n#{body}\n"
+      }
     end
   end
 
   defp market_label(name, ticker) do
-    name = (name || "") |> to_string() |> String.trim()
-    ticker = (ticker || "") |> to_string() |> String.trim()
+    {n, t} = {String.trim(to_string(name || "")), String.trim(to_string(ticker || ""))}
 
     cond do
-      name == "" -> ticker
-      ticker == "" or String.downcase(name) == String.downcase(ticker) -> name
-      true -> "#{name} (#{ticker})"
+      n == "" -> t
+      t == "" or String.downcase(n) == String.downcase(t) -> n
+      true -> "#{n} (#{t})"
     end
   end
 
@@ -369,103 +338,95 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
 
   defp schedule_vars do
     [
-      {"{{revstake_auction}}", safe_revstake_auction()},
-      {"{{memestock_auction_base}}", safe_memestock_auction(:base)},
-      {"{{memestock_auction_robinhood}}", safe_memestock_auction(:robinhood)},
-      {"{{memestock_release_base}}", safe_memestock_release(:base)},
-      {"{{memestock_release_robinhood}}", safe_memestock_release(:robinhood)}
+      {"{{revstake_auction}}",
+       try_or(
+         fn -> LaunchChain.time_estimate(:base, RevstakeLaunchActions.schedule().length) end,
+         "the fixed Base Revstake auction window"
+       )},
+      {"{{memestock_auction_base}}", memestock_auction(:base)},
+      {"{{memestock_auction_robinhood}}", memestock_auction(:robinhood)},
+      {"{{memestock_release_base}}", try_or(fn -> LaunchActions.release(:base) end, "30 days")},
+      {"{{memestock_release_robinhood}}",
+       try_or(fn -> LaunchActions.release(:robinhood) end, "30 days")}
     ]
   end
 
-  defp safe_revstake_auction do
-    LaunchChain.time_estimate(:base, RevstakeLaunchActions.schedule().length)
-  rescue
-    _ -> "the fixed Base Revstake auction window"
-  end
+  defp memestock_auction(ch),
+    do:
+      try_or(
+        fn -> LaunchChain.time_estimate(ch, LaunchActions.schedule(ch).length) end,
+        "the fixed #{ch} Memestock auction window"
+      )
 
-  defp safe_memestock_auction(chain) do
-    LaunchChain.time_estimate(chain, LaunchActions.schedule(chain).length)
+  defp try_or(fun, fallback) do
+    fun.()
   rescue
-    _ -> "the fixed #{chain} Memestock auction window"
-  end
-
-  defp safe_memestock_release(chain) do
-    LaunchActions.release(chain)
-  rescue
-    _ -> "30 days"
+    _ -> fallback
   end
 
   defp interpolate_agent_doc(source) do
     origin = RegentsWeb.PublicDocuments.url("")
     autolaunch = origin <> "/autolaunch"
-    read_only? = Regents.Autolaunch.Prelaunch.read_only?()
+    ro? = Regents.Autolaunch.Prelaunch.read_only?()
 
     subpages =
-      for sub <- ~w(how-it-works about privacy terms changelog stocks),
-          do: {"{{origin}}/" <> sub, autolaunch <> "/" <> sub}
+      Enum.map(
+        ~w(how-it-works about privacy terms changelog stocks),
+        &{"{{origin}}/#{&1}", "#{autolaunch}/#{&1}"}
+      )
 
-    replacements =
+    empties = Enum.map(~w(bids robinhood_bids launches finish staking), &{"{{agent_#{&1}}}", ""})
+    snips = agent_snippets(ro?)
+
+    replace(
+      source,
       subpages ++
+        empties ++
+        snips ++
         [
           {"{{origin}}", origin},
           {"{{doors}}", @snippets["doors"]},
           {"{{tools}}", @snippets["tools"]},
-          {"{{bidding_tools}}",
-           if(read_only?,
-             do: "While prelaunch read-only mode is active, bidding tools are read-only; ",
-             else: "Agents can quote bids and prepare unsigned bid transactions; "
-           )},
-          {"{{bidding_docs}}",
-           if(read_only?,
-             do:
-               "Prelaunch read-only mode is currently active on this instance; live bidding and launches open at launch.",
-             else:
-               "Bidding, claiming, launching, and staking transactions are signed by a wallet on Base or Robinhood Chain."
-           )},
           {"{{hosted_mcp}}", String.replace(@snippets["hosted_mcp"], "{{origin}}", origin)},
           {"{{claude_connector}}",
            String.replace(@snippets["claude_connector"], "{{origin}}", origin)},
-          {"{{read_only}}",
-           if(read_only?,
-             do: "Prelaunch read-only mode is currently active on this instance.",
-             else: "Private draft saves and signed writes are open."
-           )},
           {"{{launching_draft}}",
-           "Drafts hold your launch configuration until your person reviews and submits the onchain transaction."},
-          {"{{covered_calls}}",
-           optional(
-             Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
-             @snippets["covered_calls"]
-           )},
-          {"{{exposure}}",
-           optional(Regents.Autolaunch.Exposure.Deployment.enabled?(), @snippets["exposure"])},
-          {"{{earn}}", optional(Regents.Autolaunch.Earn.Catalog.enabled?(), @snippets["earn"])},
-          {"{{trade}}", optional(Catalog.enabled?(), @snippets["trade"])},
-          {"{{agent_bids}}", ""},
-          {"{{agent_robinhood_bids}}", ""},
-          {"{{agent_launches}}", ""},
-          {"{{agent_finish}}", ""},
-          {"{{agent_staking}}", ""},
-          {"{{agent_swaps}}",
-           optional(
-             not read_only? and Regents.Autolaunch.AgentSwap.enabled?(),
-             @snippets["agent_swaps"] <> "\n"
-           )},
-          {"{{agent_payments}}",
-           optional(
-             not read_only? and Regents.Autolaunch.AgentPayment.enabled?(),
-             @snippets["agent_payments"] <> "\n"
-           )}
-        ]
-
-    replace(source, replacements)
+           "Drafts hold your launch configuration until your person reviews and submits the onchain transaction."}
+        ] ++ prelaunch_vars(ro?)
+    )
   end
 
-  defp optional(true, text), do: text <> "\n"
-  defp optional(false, _text), do: ""
+  defp agent_snippets(ro?) do
+    [
+      {"covered_calls", Regents.Autolaunch.CoveredCalls.Deployment.enabled?(), "\n"},
+      {"exposure", Regents.Autolaunch.Exposure.Deployment.enabled?(), "\n"},
+      {"earn", Regents.Autolaunch.Earn.Catalog.enabled?(), "\n"},
+      {"trade", Catalog.enabled?(), "\n"},
+      {"agent_swaps", not ro? and Regents.Autolaunch.AgentSwap.enabled?(), "\n\n"},
+      {"agent_payments", not ro? and Regents.Autolaunch.AgentPayment.enabled?(), "\n\n"}
+    ]
+    |> Enum.map(fn {k, on?, nl} -> {"{{#{k}}}", if(on?, do: @snippets[k] <> nl, else: "")} end)
+  end
+
+  defp prelaunch_vars(true),
+    do: [
+      {"{{bidding_tools}}",
+       "While prelaunch read-only mode is active, bidding tools are read-only; "},
+      {"{{bidding_docs}}",
+       "Prelaunch read-only mode is currently active on this instance; live bidding and launches open at launch."},
+      {"{{read_only}}", "Prelaunch read-only mode is currently active on this instance."}
+    ]
+
+  defp prelaunch_vars(false),
+    do: [
+      {"{{bidding_tools}}", "Agents can quote bids and prepare unsigned bid transactions; "},
+      {"{{bidding_docs}}",
+       "Bidding, claiming, launching, and staking transactions are signed by a wallet on Base or Robinhood Chain."},
+      {"{{read_only}}", "Private draft saves and signed writes are open."}
+    ]
 
   defp replace(text, pairs),
-    do: Enum.reduce(pairs, text, fn {mark, words}, acc -> String.replace(acc, mark, words) end)
+    do: Enum.reduce(pairs, text, fn {m, w}, acc -> String.replace(acc, m, w) end)
 
   defp label_cells(%MDEx.Table{nodes: [%MDEx.TableRow{nodes: heads} = head | rows]} = table) do
     labels = Enum.map(heads, &cell_label/1)

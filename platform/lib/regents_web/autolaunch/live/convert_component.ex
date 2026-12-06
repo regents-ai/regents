@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ConvertComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-  alias RegentChain.{Address, Review}
+  alias RegentChain.Address
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{OnchainSteps, TokenDisplay}
@@ -171,32 +171,20 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
       floor: s.assigns.floor
     }
 
-    case if(s.assigns.signer,
-           do: StakeActions.prepare(req, s.assigns.signer, OnchainSteps.opts(s)),
-           else: {:error, :no_signer}
-         ) do
-      {:ok, p} ->
-        review = Review.new(s.assigns.id, s.assigns.signer, p.chain, p.steps)
-
-        s
-        |> assign(prepared: p, notice: nil, press_note: nil, done: nil)
-        |> OnchainSteps.put_review(review)
-
-      {:error, :no_signer} ->
-        assign(s,
-          notice: OnchainSteps.no_signer(s.assigns, @copy.authentication_required, "this network")
-        )
-
-      {:error, err} ->
-        assign(s, notice: OnchainSteps.refusal_copy(err, @copy))
-    end
+    s
+    |> OnchainSteps.prepare_review(&StakeActions.prepare(req, &1, OnchainSteps.opts(s)),
+      extra: [done: nil],
+      copy: @copy,
+      auth_copy: @copy.authentication_required
+    )
+    |> elem(1)
   end
 
-  defp entered(s, p) do
-    amt = p |> Map.get("amount", s.assigns.amount) |> OnchainSteps.limited()
-    floor = Map.get(p, "floor", to_string(s.assigns.floor)) == "true"
-    assign(s, amount: amt, floor: floor, error: OnchainSteps.decimal_error(amt), notice: nil)
-  end
+  defp entered(s, p),
+    do:
+      OnchainSteps.entered_amount(s, p,
+        floor: Map.get(p, "floor", to_string(s.assigns.floor)) == "true"
+      )
 
   defp confirmed(s, e) do
     send(self(), :reload_pool)
@@ -227,11 +215,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     end
   end
 
-  defp closed(s),
-    do:
-      s
-      |> assign(prepared: nil, press_note: nil, revision: s.assigns.revision + 1)
-      |> OnchainSteps.put_review(nil)
+  defp closed(s), do: OnchainSteps.close_with_revision(s)
 
   defp converter?(%{
          authenticated: true,

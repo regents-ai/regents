@@ -8,6 +8,30 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
 
   @approvals ~w(approval permit2_approval stock_approval token_approval usdc_approval usdg_approval)
 
+  def quarter_portions(bal, portion_fn) do
+    for {l, p} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}],
+        do: {l, portion_fn.(bal, p)}
+  end
+
+  attr :symbol, :string, required: true
+  attr :image, :string, default: nil
+
+  def currency_badge(assigns) do
+    ~H"""
+    <span class="token-swap__currency" title={@symbol}>
+      <img
+        :if={@image}
+        src={StoredImage.sized(@image, 96)}
+        width="28"
+        height="28"
+        decoding="async"
+        alt=""
+      />
+      <span>{@symbol}</span>
+    </span>
+    """
+  end
+
   attr :id, :string, required: true
   attr :title, :string, required: true
   attr :dismiss_event, :string, required: true
@@ -95,17 +119,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
           aria-invalid={to_string(@invalid)}
           phx-debounce="300"
         />
-        <span class="token-swap__currency" title={@symbol}>
-          <img
-            :if={@image}
-            src={StoredImage.sized(@image, 96)}
-            width="28"
-            height="28"
-            decoding="async"
-            alt=""
-          />
-          <span>{@symbol}</span>
-        </span>
+        <.currency_badge symbol={@symbol} image={@image} />
       </div>
       <p class="token-swap__leg-foot">{render_slot(@foot)}</p>
     </div>

@@ -350,10 +350,8 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   end
 
   defp bid_aside(%{v: %{chain: :robinhood, rec: r} = v} = assigns) do
-    w = v.w
-
     bid_c =
-      Map.merge(w, %{
+      Map.merge(v.w, %{
         module: BidComponent,
         chain: :robinhood,
         id: v.bid_id,
@@ -370,16 +368,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         observed: v.clock
       })
 
-    fin_c = %{
-      module: RegentsWeb.Autolaunch.FinishAuctionComponent,
-      id: "autolaunch-robinhood-finish",
-      auction: r,
-      observed: v.clock,
-      current_human_id: w.current_human_id,
-      session_lease: w.session_lease
-    }
-
-    assigns = assign(assigns, bid_c: bid_c, fin_c: fin_c)
+    assigns = assign(assigns, bid_c: bid_c, fin_c: finish_c("autolaunch-robinhood-finish", r, v))
 
     ~H"""
     <.live_component {@bid_c} />
@@ -401,15 +390,6 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         book: v.book
       })
 
-    fin_c = %{
-      module: RegentsWeb.Autolaunch.FinishAuctionComponent,
-      id: "autolaunch-finish",
-      auction: r,
-      observed: v.clock,
-      current_human_id: w.current_human_id,
-      session_lease: w.session_lease
-    }
-
     faucet_c = %{
       module: RegentsWeb.Autolaunch.TestFundsComponent,
       id: "autolaunch-test-funds",
@@ -421,7 +401,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       assign(assigns,
         ro?: ro?,
         bid_c: bid_c,
-        fin_c: fin_c,
+        fin_c: finish_c("autolaunch-finish", r, v),
         faucet_c: faucet_c,
         signed?: w.authenticated
       )
@@ -678,11 +658,40 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     """
   end
 
+  defp finish_c(id, r, v),
+    do: %{
+      module: RegentsWeb.Autolaunch.FinishAuctionComponent,
+      id: id,
+      auction: r,
+      observed: v.clock,
+      current_human_id: v.w.current_human_id,
+      session_lease: v.w.session_lease
+    }
+
   defp wallet_ctx(a),
     do: %{
       authenticated: a.account_control.kind == :signed_in,
       current_human_id: current_human_id(a.access_context),
       session_lease: a.session_lease
+    }
+
+  defp base_view(a, act_s, act_e, show_act?),
+    do: %{
+      chain: a.chain,
+      w: wallet_ctx(a),
+      book: a.book,
+      clock: a.clock,
+      addr: nil,
+      ended?: false,
+      lab?: false,
+      my_pos: [],
+      pos_unread?: false,
+      page_status: nil,
+      reads_max: @receipts_read,
+      left_out: 0,
+      show_act?: show_act?,
+      act_s: act_s,
+      act_e: act_e
     }
 
   defp build_view(%{chain: :robinhood} = a) do
@@ -691,11 +700,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     st = snap && snap.stage.stage
     {show_act?, act_s, act_e} = rh_activity(a, l)
 
-    %{
-      chain: :robinhood,
-      w: wallet_ctx(a),
-      book: a.book,
-      clock: a.clock,
+    Map.merge(base_view(a, act_s, act_e, show_act?), %{
       ready?: a.open? && not is_nil(l),
       dom_id: "autolaunch-robinhood-auction",
       pfx: "robinhood-auction-",
@@ -711,20 +716,10 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       snap: snap,
       snap_loading?: !a.snapshot.ok? && a.snapshot.loading,
       snap_failed?: !!a.snapshot.failed,
-      ended?: false,
       show_how?: st in [:created, :open],
       show_ladder?: st == :open,
-      test_chain?: RobinhoodLab.test_chain?(),
-      lab?: false,
-      my_pos: [],
-      pos_unread?: false,
-      page_status: nil,
-      reads_max: @receipts_read,
-      left_out: 0,
-      show_act?: show_act?,
-      act_s: act_s,
-      act_e: act_e
-    }
+      test_chain?: RobinhoodLab.test_chain?()
+    })
   end
 
   defp build_view(a) do
@@ -735,11 +730,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     status = page_status(a.page, :error)
     {show_act?, act_s, act_e} = base_activity(a)
 
-    %{
-      chain: :base,
-      w: wallet_ctx(a),
-      book: a.book,
-      clock: a.clock,
+    Map.merge(base_view(a, act_s, act_e, show_act?), %{
       ready?: status == :ready && not is_nil(rec),
       dom_id: "autolaunch-auction-detail",
       pfx: "auction-",
@@ -749,7 +740,6 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       show_creator?: true,
       conns: page_connections(a.page),
       bid_id: rec && bid_form_id(:base, rec.id),
-      addr: nil,
       ob: ob,
       ob_ret: if(ob && rec && rec.minimum_reached, do: "autolaunch-position-#{ob.id}"),
       snap: a.snapshot,
@@ -763,12 +753,8 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       my_pos: a.my_positions,
       pos_unread?: a.positions_unread,
       page_status: status,
-      reads_max: @receipts_read,
-      left_out: max(length(onchain_bids(a.my_positions)) - @receipts_read, 0),
-      show_act?: show_act?,
-      act_s: act_s,
-      act_e: act_e
-    }
+      left_out: max(length(onchain_bids(a.my_positions)) - @receipts_read, 0)
+    })
   end
 
   defp rh_activity(%{clock: c, history: %{ok?: true, result: r}}, %{start_block: s, end_block: e})
@@ -1124,25 +1110,21 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
         {line(@blocked, @prog, @unread, @launch)}
       </p>
       <p class="bid-notice" role="status" hidden={!@press_note}>{@press_note}</p>
-      <SwapForm.wallet_step
-        id={@id <> "-sender"}
-        next_step={@next}
-        steps={@steps}
-        reverted={reverted(@steps)}
-        signer={@review && @review.signer}
-        chain_name={@chain}
-        mismatch={@mismatch}
-        check_event="check_again"
-        target={@myself}
-      />
+      <SwapForm.wallet_step {OnchainSteps.wallet_step_assigns(assigns, next_step: @next, reverted: reverted(@steps), chain_name: @chain)} />
       <Regent.Primitives.button type="button" class="token-swap__submit" disabled hidden={!@blocked}>Finish auction</Regent.Primitives.button>
     </section>
     """
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", p, s),
-    do: {:noreply, s |> OnchainSteps.take_active(p) |> followed()}
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed check_again),
+      do:
+        OnchainSteps.step_event(ev, p, s,
+          on_active: &followed/1,
+          flow: :finish_auction,
+          network: chain_name(s.assigns)
+        )
 
   def handle_event("prepare_and_send", %{"form" => _}, s) do
     s = read_now(s)
@@ -1151,14 +1133,6 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
       do: {:reply, %{review: s.assigns.review, send: "finish"}, s},
       else: {:reply, %{}, s}
   end
-
-  def handle_event("step_sent", p, s), do: {:noreply, OnchainSteps.sent(s, p)}
-
-  def handle_event("step_failed", p, s),
-    do: {:noreply, OnchainSteps.failed(s, p, :finish_auction, chain_name(s.assigns))}
-
-  def handle_event("check_again", %{"hash" => h}, s) when is_binary(h),
-    do: {:noreply, OnchainSteps.check_again(s, h)}
 
   @impl true
   def handle_async(:launch, {:ok, r}, s), do: {:noreply, took(s, r)}
@@ -1209,16 +1183,11 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   defp blocked(:no_launch), do: "This auction has no launch to finish."
   defp blocked(_), do: nil
-  defp progress(%{state: :sent}, _), do: "Finishing the auction…"
-
-  defp progress(%{state: :stalled}, c),
-    do: "#{c} has not confirmed this yet. Check again, or look in your wallet activity."
-
-  defp progress(%{state: :other}, _),
-    do:
-      "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
-
   defp progress(%{state: :done}, _), do: "Finished. The page shows the result shortly."
+
+  defp progress(%{} = st, c),
+    do: OnchainSteps.step_progress([st], c, fn _ -> "Finishing the auction…" end)
+
   defp progress(_, _), do: nil
   defp line(b, _, _, _) when is_binary(b), do: b
   defp line(nil, p, _, _) when is_binary(p), do: p
@@ -1254,11 +1223,7 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
     a = assigns.position.auction
     st = standing(assigns.position, a, assigns.book)
 
-    w = %{
-      authenticated: assigns.authenticated,
-      current_human_id: assigns.current_human_id,
-      session_lease: assigns.session_lease
-    }
+    w = Map.take(assigns, ~w(authenticated current_human_id session_lease)a)
 
     early_c =
       if st in [:outbid, :sharing],

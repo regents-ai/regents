@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.StakeComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-  alias RegentChain.Review
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, ShareDialog, SwapForm, TokenTrade}
@@ -203,11 +202,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             label="You unstake"
             portions={
               if is_map(@position),
-                do:
-                  for(
-                    {l, p} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}],
-                    do: {l, StakeActions.portion(@position.staked, p)}
-                  ),
+                do: SwapForm.quarter_portions(@position.staked, &StakeActions.portion/2),
                 else: []
             }
             portions_label="Part of your stake"
@@ -339,11 +334,13 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     )
   end
 
-  def handle_event("form-" <> rev, params, s) do
-    if rev == Integer.to_string(s.assigns.revision),
-      do: {:noreply, entered(s, params)},
-      else: {:noreply, s}
-  end
+  def handle_event("form-" <> rev, params, s),
+    do:
+      {:noreply,
+       if(rev == Integer.to_string(s.assigns.revision),
+         do: OnchainSteps.entered_amount(s, params),
+         else: s
+       )}
 
   def handle_event("review", %{"kind" => name} = params, s) do
     case Map.fetch(@kinds[s.assigns.part], name) do
@@ -405,39 +402,16 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   def handle_async({:result, h}, res, s),
     do: {:noreply, resulted(s, h, OnchainSteps.receipt_logs(res))}
 
-  defp reviewed(%{assigns: %{signer: nil}} = s, _, params) do
-    s = entered(s, params)
-
-    assign(s,
-      notice:
-        OnchainSteps.no_signer(
-          s.assigns,
-          OnchainSteps.copy(:authentication_required),
-          "this network"
-        )
-    )
-  end
-
   defp reviewed(s, kind, params) do
-    s = entered(s, params)
+    s = OnchainSteps.entered_amount(s, params)
     req = %{kind: kind, launch: s.assigns.launch, amount: s.assigns.amount}
 
-    case StakeActions.prepare(req, s.assigns.signer, OnchainSteps.opts(s)) do
-      {:ok, p} ->
-        review = Review.new(s.assigns.id, s.assigns.signer, p.chain, p.steps)
-
-        s
-        |> assign(prepared: p, results: %{}, notice: nil, press_note: nil, done: nil)
-        |> OnchainSteps.put_review(review)
-
-      {:error, err} ->
-        assign(s, notice: OnchainSteps.refusal_copy(err, @copy))
-    end
-  end
-
-  defp entered(s, p) do
-    amt = p |> Map.get("amount", s.assigns.amount) |> OnchainSteps.limited()
-    assign(s, amount: amt, error: OnchainSteps.decimal_error(amt), notice: nil)
+    s
+    |> OnchainSteps.prepare_review(&StakeActions.prepare(req, &1, OnchainSteps.opts(s)),
+      extra: [results: %{}, done: nil],
+      copy: @copy
+    )
+    |> elem(1)
   end
 
   defp positioned(%{assigns: %{wallet: w, pool: pool}} = s) when is_binary(w),
@@ -531,11 +505,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     |> closed()
   end
 
-  defp closed(s),
-    do:
-      s
-      |> assign(prepared: nil, results: %{}, press_note: nil, revision: s.assigns.revision + 1)
-      |> OnchainSteps.put_review(nil)
+  defp closed(s), do: OnchainSteps.close_with_revision(s, results: %{})
 
   defp action(%{read_only?: true}), do: :closed
   defp action(%{authenticated: false}), do: :sign_in

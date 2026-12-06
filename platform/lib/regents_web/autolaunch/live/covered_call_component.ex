@@ -234,31 +234,15 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   defp reviewed(s) do
-    case {OnchainSteps.signer(s), request(s.assigns)} do
-      {nil, _} ->
-        assign(s,
-          notice: OnchainSteps.no_signer(s.assigns, "Sign in to use your wallet here.", "Base")
-        )
-
-      {_, {:error, :invalid_amount}} ->
-        assign(s, notice: unreadable(s.assigns.kind))
-
-      {sig, {:ok, req}} ->
-        open_review(s, sig, req)
-    end
-  end
-
-  defp open_review(s, sig, req) do
-    case prepare(s.assigns, req, sig) do
-      {:ok, %{blocked: b} = p} when b in [nil, :approve_first] ->
-        OnchainSteps.start_review(s, sig, p, quote: {req, sig, p})
-
-      {:ok, p} ->
-        assign(s, quote: {req, sig, p}, notice: blocked_words(p.blocked, s.assigns) <> ".")
-
-      {:error, r} ->
-        assign(s, notice: refusal_words(r) || unreadable(s.assigns.kind))
-    end
+    OnchainSteps.open_quoted_review(s,
+      request: &request/1,
+      prepare: &prepare(s.assigns, &1, &2),
+      ok_blocked: [nil, :approve_first],
+      network: "Base",
+      invalid: fn _ -> unreadable(s.assigns.kind) end,
+      blocked: &blocked_words(&1, s.assigns),
+      refused: &(refusal_words(&1) || unreadable(s.assigns.kind))
+    )
   end
 
   defp unreadable(k) when k in [:list, :bid],

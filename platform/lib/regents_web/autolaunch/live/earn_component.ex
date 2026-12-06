@@ -188,42 +188,16 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   defp reviewed(s) do
-    case {OnchainSteps.signer(s), request(s.assigns)} do
-      {nil, _} ->
-        assign(s,
-          notice:
-            OnchainSteps.no_signer(
-              s.assigns,
-              "Sign in to use your wallet here.",
-              Catalog.chain_name(s.assigns.product)
-            )
-        )
+    %{product: prod, decimals: dec, current_human_id: id} = s.assigns
 
-      {_, {:error, e}} ->
-        assign(s,
-          notice:
-            entry_words(e, s.assigns.product, s.assigns.decimals) || "Enter an amount above zero."
-        )
-
-      {sig, {:ok, req}} ->
-        open_review(s, sig, req)
-    end
-  end
-
-  defp open_review(s, sig, req) do
-    case prepare(s.assigns.current_human_id, req, sig) do
-      {:ok, %{blocked: nil} = p} ->
-        OnchainSteps.start_review(s, sig, p, quote: {req, sig, p})
-
-      {:ok, p} ->
-        assign(s,
-          quote: {req, sig, p},
-          notice: blocked_words(p.blocked, s.assigns.product) <> "."
-        )
-
-      {:error, r} ->
-        assign(s, notice: refusal_words(r, s.assigns.product))
-    end
+    OnchainSteps.open_quoted_review(s,
+      request: &request/1,
+      prepare: &prepare(id, &1, &2),
+      network: Catalog.chain_name(prod),
+      invalid: &(entry_words(&1, prod, dec) || "Enter an amount above zero."),
+      blocked: &blocked_words(&1, prod),
+      refused: &refusal_words(&1, prod)
+    )
   end
 
   defp confirmed(s, %{review: %{id: id}, name: n, hash: h}) do

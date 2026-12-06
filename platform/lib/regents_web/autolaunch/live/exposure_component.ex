@@ -62,10 +62,8 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   def update(assigns, s), do: {:ok, s |> assign(assigns) |> OnchainSteps.adopt() |> sync()}
 
   @impl true
-  def handle_event("onchain_active_wallet", p, s) do
-    active = OnchainSteps.active_wallet(p)
-    {:noreply, if(active == s.assigns.active, do: s, else: s |> assign(active: active) |> sync())}
-  end
+  def handle_event("onchain_active_wallet", p, s),
+    do: OnchainSteps.step_event("onchain_active_wallet", p, s, on_active: &sync/1)
 
   def handle_event("change", p, s),
     do: {:noreply, s |> assign(inputs: inputs(s.assigns.kind, p)) |> prepare_form()}
@@ -255,10 +253,8 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   end
 
   defp typed(%{kind: :redeem, inputs: i, series: s}) do
-    case F.parse_tokens(i["pairs"] || "", s.stock.decimals) do
-      nil -> {:error, :invalid_amount}
-      pairs -> {:ok, %{overnight: pairs, session: pairs}}
-    end
+    with {:ok, %{amount: p}} <- parse_leg(i["pairs"], s.stock.decimals, %{}),
+         do: {:ok, %{overnight: p, session: p}}
   end
 
   defp typed(_), do: {:ok, %{}}
@@ -440,17 +436,17 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
        "#{if(f.paid, do: F.tokens(f.paid, s.stock.decimals), else: "—")} #{s.stock.symbol}"}
     ]
 
-  defp fact_rows(:update, %{source: %{round: r}} = f, _),
-    do: [{"Price", "#{kind_word(f.kind)} #{F.moment(f.at)} New York"}, {"Feed round", r}]
+  defp fact_rows(:update, f, _) do
+    base = [
+      {"Price", "#{if(f.kind == :open, do: "Open,", else: "Close,")} #{F.moment(f.at)} New York"}
+    ]
 
-  defp fact_rows(:update, f, _),
-    do: [{"Price", "#{kind_word(f.kind)} #{F.moment(f.at)} New York"}]
+    if match?(%{source: %{round: _}}, f), do: base ++ [{"Feed round", f.source.round}], else: base
+  end
 
   defp fact_rows(:end, f, _), do: [{"Missing price", "#{F.moment(f.at)} New York"}]
   defp expected(nil, _), do: "—"
   defp expected(a, d), do: F.tokens(a, d)
-  defp kind_word(:open), do: "Open,"
-  defp kind_word(:close), do: "Close,"
 
   defp steps(%{kind: k, review: r, presses: ps, prepared: p} = a) do
     Enum.map(step_names(k, p), fn name ->

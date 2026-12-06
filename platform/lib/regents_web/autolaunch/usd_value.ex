@@ -15,6 +15,14 @@ defmodule RegentsWeb.Autolaunch.UsdValue do
       else: assign_async(socket, key, read, reset: true)
   end
 
+  def assign_auction_rate(%{assigns: %{usd_rate_for: id}} = s, %{id: id}), do: s
+
+  def assign_auction_rate(s, %{id: id} = a),
+    do:
+      s
+      |> assign(:usd_rate_for, id)
+      |> assign_rate(:usd_rate, :base, fn -> {:ok, %{usd_rate: rate(a)}} end)
+
   defp test_network?(:base), do: Lab.test_chain?()
   defp test_network?(:robinhood), do: RobinhoodLab.test_chain?()
   def rate(%{kind: :agent}), do: MarketData.regent_price()

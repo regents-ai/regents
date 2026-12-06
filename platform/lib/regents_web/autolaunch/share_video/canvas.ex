@@ -162,6 +162,27 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Canvas do
     do:
       ~s|<rect x="#{@words_x}" y="#{y}" width="#{width}" height="#{@pill_h}" rx="#{div(@pill_h, 2)}" fill="none" stroke="#{color}" stroke-width="2"/>|
 
+  def still_pill(nil, _), do: {[], nil}
+
+  def still_pill(words, color) do
+    badge = text!(words, 24, color)
+
+    {[{badge, @words_x + 18, @strip_y + 196 + div(@pill_h - Image.height(badge), 2)}],
+     %{color: color, width: Image.width(badge) + 36}}
+  end
+
+  def title_layer("", _), do: nil
+
+  def title_layer(words, sizes) do
+    {:ok, layer} = Draw.sized(words, "#e5e3d2", 400, sizes)
+    layer
+  end
+
+  def initial_layer(symbol) do
+    with l when is_binary(l) <- symbol |> Draw.plain() |> String.first(),
+         do: text!(String.upcase(l), 76, @field)
+  end
+
   def still_words(name, ticker, initial) do
     site = text!("autolaunch.sh", 52, @field)
 

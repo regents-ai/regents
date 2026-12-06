@@ -152,6 +152,7 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   end
 
   def press_copy, do: @press_copy
+  def press_refusal(r, overrides \\ %{}), do: copy(r, Map.merge(@press_copy, overrides))
   def reviewed_for_signer(%{assigns: %{review: %{signer: sig}}} = s, sig, _), do: s
   def reviewed_for_signer(%{assigns: %{review: nil}} = s, _, _), do: s
   def reviewed_for_signer(s, _, close), do: close.(s)
@@ -194,6 +195,84 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
       s
       |> assign([reviewed: nil, landed: MapSet.new(), press_note: nil] ++ extra)
       |> put_review(nil)
+
+  def close_with_revision(s, extra \\ []),
+    do:
+      s
+      |> assign([prepared: nil, press_note: nil, revision: s.assigns.revision + 1] ++ extra)
+      |> put_review(nil)
+
+  def entered_amount(s, p, extra \\ []) do
+    amt = p |> Map.get("amount", s.assigns.amount) |> limited()
+    assign(s, [amount: amt, error: decimal_error(amt), notice: nil] ++ extra)
+  end
+
+  def prepare_review(%{assigns: %{signer: nil}} = s, _, o) do
+    auth = Keyword.get(o, :auth_copy, copy(:authentication_required))
+
+    {:error,
+     assign(s, notice: no_signer(s.assigns, auth, Keyword.get(o, :network, "this network")))}
+  end
+
+  def prepare_review(%{assigns: %{signer: sig}} = s, prep_fn, o) do
+    case prep_fn.(sig) do
+      {:ok, p} ->
+        {steps, s} = if a = o[:approves], do: with_approved(s, a, p.steps), else: {p.steps, s}
+        r = Review.new(s.assigns.id, sig, p.chain, steps)
+        s = assign(s, [notice: nil, press_note: o[:note]] ++ Keyword.get(o, :extra, []))
+
+        s =
+          if o[:track], do: track_review(s, r, p), else: s |> assign(prepared: p) |> put_review(r)
+
+        {:ok, if(o[:refresh], do: refresh_later(s), else: s)}
+
+      {:error, err} ->
+        msg =
+          if f = o[:error_copy], do: f.(err), else: refusal_copy(err, Keyword.get(o, :copy, %{}))
+
+        {:error, assign(s, notice: msg)}
+    end
+  end
+
+  def open_quoted_review(s, o) do
+    case {signer(s), o[:request].(s.assigns)} do
+      {nil, _} ->
+        assign(s, notice: no_signer(s.assigns, "Sign in to use your wallet here.", o[:network]))
+
+      {_, {:error, e}} ->
+        assign(s, notice: o[:invalid].(e))
+
+      {sig, {:ok, req}} ->
+        finish_quoted_review(s, sig, req, o)
+    end
+  end
+
+  defp finish_quoted_review(s, sig, req, o) do
+    case o[:prepare].(req, sig) do
+      {:ok, %{blocked: b} = p} ->
+        if b in Keyword.get(o, :ok_blocked, [nil]),
+          do: start_review(s, sig, p, quote: {req, sig, p}),
+          else: assign(s, quote: {req, sig, p}, notice: o[:blocked].(b) <> ".")
+
+      {:error, r} ->
+        assign(s, notice: o[:refused].(r))
+    end
+  end
+
+  def steps_with_approved(%{review: %{} = r, prepared: p, presses: ps} = a, label_fn) do
+    Enum.map(r.steps, fn %{step: n} ->
+      st = step(ps, r, n, label_fn.(n, p))
+      if approved?(a, n), do: %{st | state: :done}, else: st
+    end)
+  end
+
+  def steps_with_approved(_, _), do: []
+
+  def approval_confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}} = e, rebuild),
+    do: s |> approval_landed(e) |> rebuild.()
+
+  def approval_confirmed(s, e, rebuild),
+    do: if(asked_again?(s.assigns, e), do: rebuild.(s), else: s)
 
   def land_step(s, review_id, name, steps_fn, finished_fn) do
     case s.assigns.review do
@@ -466,12 +545,14 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   def pending?(presses, %{steps: steps} = r),
     do: Enum.any?(steps, &((e = entry(presses, r, &1.step)) != nil and Presses.reading?(e)))
 
-  def refresh_later(%{assigns: %{review: %{id: id}, myself: myself}} = s) do
-    send_update_after(self(), myself, %{refresh_review: id}, @stale_ms)
+  def refresh_later(s, ms \\ @stale_ms)
+
+  def refresh_later(%{assigns: %{review: %{id: id}, myself: myself}} = s, ms) do
+    send_update_after(self(), myself, %{refresh_review: id}, ms)
     s
   end
 
-  def refresh_later(s), do: s
+  def refresh_later(s, _), do: s
 
   def check_again(s, hash) do
     case Presses.check_again(s.assigns.presses, hash) do

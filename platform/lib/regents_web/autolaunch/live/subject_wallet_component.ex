@@ -2,17 +2,12 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   @moduledoc false
   use RegentsWeb, :live_component
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
-  alias RegentChain.Review
   alias Regents.Autolaunch.{Lab, SubjectWalletActions}
   alias Regents.Limits
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{OnchainSteps, TokenDisplay}
 
-  @assets [
-    %{id: "usdc", key: :usdc},
-    %{id: "regent", key: :regent},
-    %{id: "subject", key: :subject}
-  ]
+  @assets [{"usdc", :usdc}, {"regent", :regent}, {"subject", :subject}]
   @copy %{
     wallet_read_limited: "Balances could not be read just now. Try again in a minute.",
     chain_unavailable: "Base could not be read just now. Try again in a moment.",
@@ -88,8 +83,8 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
               />
             </dd>
           </div>
-          <div :for={asset <- @assets}>
-            <dt>{asset_label(asset.key, @symbol)}</dt><dd>{@state.balances[asset.key]}</dd>
+          <div :for={{_, key} <- @assets}>
+            <dt>{asset_label(key, @symbol)}</dt><dd>{@state.balances[key]}</dd>
           </div>
         </dl>
 
@@ -105,8 +100,8 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
           <div class="subject-wallet-field rg-field">
             <label for={"#{@id}-asset"}>Asset</label>
             <select id={"#{@id}-asset"} name="asset">
-              <option :for={asset <- @assets} value={asset.id} selected={asset.id == @asset}>
-                {asset_label(asset.key, @symbol)}
+              <option :for={{id, key} <- @assets} value={id} selected={id == @asset}>
+                {asset_label(key, @symbol)}
               </option>
             </select>
           </div>
@@ -361,25 +356,16 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp reader(%{current_human_id: id}) when is_integer(id), do: {:human, id}
   defp reader(%{client_key: k}), do: {:client, k}
 
-  defp review(%{assigns: %{signer: nil}} = s, _, _),
-    do:
-      assign(s,
-        notice:
-          OnchainSteps.no_signer(s.assigns, OnchainSteps.copy(:authentication_required), nil)
-      )
-
-  defp review(%{assigns: %{signer: sig}} = s, k, p) do
-    case SubjectWalletActions.prepare(s.assigns.auction_id, sig, k, p, OnchainSteps.opts(s)) do
-      {:ok, prep} ->
-        review = Review.new(s.assigns.id, sig, prep.chain, prep.steps)
-
-        s
-        |> assign(routed: nil, notice: nil, press_note: nil)
-        |> OnchainSteps.track_review(review, prep)
-
-      {:error, err} ->
-        assign(s, notice: copy(OnchainSteps.refusal(err)))
-    end
+  defp review(s, k, p) do
+    s
+    |> OnchainSteps.prepare_review(
+      &SubjectWalletActions.prepare(s.assigns.auction_id, &1, k, p, OnchainSteps.opts(s)),
+      track: true,
+      extra: [routed: nil],
+      network: nil,
+      error_copy: &copy(OnchainSteps.refusal(&1))
+    )
+    |> elem(1)
   end
 
   defp withdrawn(s), do: s |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
@@ -448,8 +434,8 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     "Of this #{sh.(g)}, #{sh.(s)} goes to the protocol. As things stand right now, the remaining #{sh.(n)} divides into #{sh.(st)} for everyone staking #{sym} and #{sh.(tr)} for its treasury. If staking changes before this goes through, those last two amounts change with it."
   end
 
-  defp asset_key(id), do: Enum.find_value(@assets, &(&1.id == id && &1.key))
-  defp asset_id(k), do: Enum.find_value(@assets, &(&1.key == k && &1.id))
+  defp asset_key(id), do: Enum.find_value(@assets, fn {i, k} -> i == id && k end)
+  defp asset_id(k), do: Enum.find_value(@assets, fn {i, key} -> key == k && i end)
   defp asset_label(:subject, sym), do: sym
   defp asset_label(:usdc, _), do: "USDC"
   defp asset_label(:regent, _), do: "REGENT"
@@ -468,5 +454,5 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
        when r in ~w(receiver_splitter_mismatch receiver_subject_mismatch receiver_usdc_mismatch receiver_regent_mismatch receiver_treasury_mismatch)a,
        do: "This payment address does not belong to this token."
 
-  defp copy(r), do: OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @copy))
+  defp copy(r), do: OnchainSteps.press_refusal(r, @copy)
 end

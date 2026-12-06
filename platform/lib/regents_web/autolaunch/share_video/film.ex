@@ -8,16 +8,19 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
       faded: 2,
       fit!: 4,
       flat: 2,
+      initial_layer: 1,
       n: 1,
       pill_svg: 2,
       progress: 3,
       stat_rows: 1,
       step_value: 2,
       still_frame_svg: 1,
+      still_pill: 2,
       still_words: 3,
       svg!: 1,
       text!: 3,
-      tip_svg: 5
+      tip_svg: 5,
+      title_layer: 2
     ]
 
   alias RegentsWeb.Autolaunch.ShareCard.Draw
@@ -209,9 +212,9 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
 
     base_words =
       still_words(
-        name(Draw.plain(auction.title)),
+        title_layer(Draw.plain(auction.title), [54, 48, 42]),
         fit!(story.ticker, 34, @muted, @words_w),
-        !logo && initial(auction.token_symbol)
+        !logo && initial_layer(auction.token_symbol)
       )
 
     for {kind, pill_words, pill_color} <- [
@@ -237,27 +240,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
       {:ok, still} = Image.copy_memory(flat(svg!(svg), base_words ++ badge))
       {kind, still}
     end
-  end
-
-  defp still_pill(nil, _), do: {[], nil}
-
-  defp still_pill(words, color) do
-    badge = text!(words, 24, color)
-
-    {[{badge, @words_x + 18, @pill_y + div(@pill_h - Image.height(badge), 2)}],
-     %{color: color, width: Image.width(badge) + 36}}
-  end
-
-  defp name(""), do: nil
-
-  defp name(words) do
-    {:ok, layer} = Draw.sized(words, @platinum, 400, [54, 48, 42])
-    layer
-  end
-
-  defp initial(symbol) do
-    with letter when is_binary(letter) <- symbol |> Draw.plain() |> String.first(),
-         do: text!(String.upcase(letter), 76, @field)
   end
 
   defp frame(film, index) do

@@ -740,7 +740,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   defp explorer_chain(:robinhood_stocks, false), do: :robinhood
   defp explorer_chain(_, false), do: :base
   defp address_chain(nil), do: "test"
-  defp address_chain(c) when c in [:base, :robinhood], do: Atom.to_string(c)
+  defp address_chain(c), do: Atom.to_string(c)
 
   defp steps(%{review: %{} = r, presses: ps}),
     do: Enum.map(r.steps, &OnchainSteps.step(ps, r, &1.step, "Create the launch"))
@@ -824,10 +824,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         :launch_snapshot_incomplete
       )
 
-  defp copy(k, r),
-    do:
-      Map.get(@copy[k], r) ||
-        OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @shared_copy))
+  defp copy(k, r), do: Map.get(@copy[k], r) || OnchainSteps.press_refusal(r, @shared_copy)
 
   defp custody_label(p), do: Map.fetch!(@custodies, p)
   defp lifecycle(s), do: Map.get(@lifecycles, s, s)
