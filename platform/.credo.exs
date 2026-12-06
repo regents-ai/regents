@@ -184,6 +184,18 @@
           {CredoAsh.Check.Warning.UnfilteredUpsertPubSub, []},
           {CredoAsh.Check.Warning.UnsafeLiveViewFormErrors, []},
           {CredoAsh.Check.Warning.UnsafeLiveViewHead, []},
+          {CredoAsh.Check.Warning.WebAuthorizeFalse, []},
+          {CredoAsh.Check.Warning.WebDirectAshCall,
+           [
+             files: %{
+               excluded: [
+                 # Intentional in-memory Ash.DataLayer.Simple form demonstration on the showcase page.
+                 "lib/regents_web/live/showcase_live.ex",
+                 # Existing single queued-position count in Autolaunch share-video flow (tracked for Autolaunch domain interface move).
+                 "lib/regents_web/autolaunch/share_video.ex"
+               ]
+             }
+           ]},
           {CredoAsh.Check.Design.WildcardAccept, []}
         ],
         disabled: [

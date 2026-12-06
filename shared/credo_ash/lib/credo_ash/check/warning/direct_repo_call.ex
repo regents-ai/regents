@@ -21,6 +21,11 @@ defmodule CredoAsh.Check.Warning.DirectRepoCall do
       Raw SQL (`Repo.query/2`, used for advisory locks and the like) touches no
       resource and is not flagged.
 
+      Quarantined `*.ReadModel` modules (`read_model.ex` / `*_read_model.ex`) may
+      issue read-only `Repo` calls (`all`, `one`, `get`, `get_by`, `preload`,
+      `aggregate`) for cross-table SQL projections without per-call comments;
+      writes (`insert*`, `update*`, `delete*`) are still flagged even there.
+
       Sometimes the bypass is the point — an idempotent insert leaning on a
       unique index, or a teardown deleting rows for a resource with no destroy
       action. Say so in a comment above the call and the finding clears; what
@@ -28,13 +33,18 @@ defmodule CredoAsh.Check.Warning.DirectRepoCall do
       """
     ]
 
-  @calls [
+  @read_calls [
     :all,
     :one,
     :get,
     :get!,
     :get_by,
     :get_by!,
+    :preload,
+    :aggregate
+  ]
+
+  @write_calls [
     :insert,
     :insert!,
     :update,
@@ -43,25 +53,27 @@ defmodule CredoAsh.Check.Warning.DirectRepoCall do
     :delete!,
     :insert_all,
     :update_all,
-    :delete_all,
-    :preload,
-    :aggregate
+    :delete_all
   ]
+
+  @calls @read_calls ++ @write_calls
 
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
+    read_model? = read_model_file?(source_file)
 
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, {issue_meta, source_file}))
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, {issue_meta, source_file, read_model?}))
   end
 
   defp traverse(
          {{:., _, [{:__aliases__, _, parts}, fun]}, meta, _args} = ast,
          issues,
-         {issue_meta, source_file}
+         {issue_meta, source_file, read_model?}
        )
        when fun in @calls do
     if List.last(parts) == :Repo and
+         not (read_model? and fun in @read_calls) and
          not CredoAsh.Justification.justified?(source_file, meta[:line]) do
       {ast, issues ++ [issue_for(issue_meta, meta[:line], fun)]}
     else
@@ -70,6 +82,24 @@ defmodule CredoAsh.Check.Warning.DirectRepoCall do
   end
 
   defp traverse(ast, issues, _context), do: {ast, issues}
+
+  defp read_model_file?(%SourceFile{filename: filename} = source_file) do
+    (is_binary(filename) and Regex.match?(~r{(^|/)(?:.*_)?read_model\.ex$}, filename)) or
+      read_model_module?(Credo.Code.ast(source_file))
+  end
+
+  defp read_model_module?(ast) do
+    {_ast, found?} =
+      Macro.prewalk(ast, false, fn
+        {:defmodule, _, [{:__aliases__, _, parts}, _]} = node, acc ->
+          {node, acc or List.last(parts) == :ReadModel}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found?
+  end
 
   defp issue_for(issue_meta, line_no, fun) do
     format_issue(issue_meta,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added web-layer boundary checks `Warning.WebAuthorizeFalse` (`CRA1014`) and
+  `Warning.WebDirectAshCall` (`CRA1015`), and formalized read-only `Repo`
+  exemption for quarantined `*.ReadModel` modules in `Warning.DirectRepoCall`.
 - Added six concurrency and LiveView safety checks: `Warning.UpsertNoOpMissingCondition`,
   `Warning.NonAtomicStateTransition`, `Warning.ResourceLevelRequirePairing`,
   `Warning.UnfilteredUpsertPubSub`, `Warning.UnsafeLiveViewFormErrors`, and

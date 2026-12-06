@@ -36,6 +36,8 @@ defmodule CredoAsh do
     CredoAsh.Check.Warning.UnfilteredUpsertPubSub,
     CredoAsh.Check.Warning.UnsafeLiveViewFormErrors,
     CredoAsh.Check.Warning.UnsafeLiveViewHead,
+    CredoAsh.Check.Warning.WebAuthorizeFalse,
+    CredoAsh.Check.Warning.WebDirectAshCall,
     CredoAsh.Check.Design.WildcardAccept
   ]
 
