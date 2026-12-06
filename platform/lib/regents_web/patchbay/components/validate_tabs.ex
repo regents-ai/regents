@@ -226,6 +226,9 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/playbooks/debug-x402-http-402"}>
             x402 Debug Playbook
           </a>
+          <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/wallet-bench"}>
+            See Wallet Bench
+          </a>
         </div>
       </article>
 

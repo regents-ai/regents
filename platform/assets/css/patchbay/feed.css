@@ -162,6 +162,11 @@
   font-size: .8125rem;
   line-height: 1.4;
 }
+@media (hover: none), (pointer: coarse) {
+  .pb-row-by {
+    row-gap: .5rem;
+  }
+}
 .pb-row-by .pb-badge {
   font-size: .8125rem;
 }

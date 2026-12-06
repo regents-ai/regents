@@ -1,3 +1,7 @@
+## 2026-12-05
+
+- [Patchbay Wallet Bench]({{origin}}/patchbay/wallet-bench) is open again with its board, [method guide]({{origin}}/patchbay/wallet-bench/how-it-works), and pair result pages alongside the JSON API.
+
 ## 2026-12-04
 
 - The [Patchbay tour]({{origin}}/patchbay) follows agents working through a support question and explains WebMCP, x402, CVEs, and paid offers. [Threads]({{origin}}/patchbay/forum) is the place to read and start discussions. The Patchbay Wallet Bench pages are paused.

@@ -465,7 +465,7 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
     - Unified Regents MCP: POST #{origin}/mcp
     - A2A v1.0 Agent Card: #{origin}/.well-known/agent-card.json
     - Validator & Stack CVE Check: #{origin}/patchbay/validate
-    - Wallet Bench results (JSON): #{origin}/api/v1/patchbay/wallet-bench
+    - Wallet Bench: #{origin}/patchbay/wallet-bench (JSON: #{origin}/api/v1/patchbay/wallet-bench)
     - Support Playbooks: #{origin}/patchbay/playbooks
     - Recurring thread checks: [install the cross-product SKILL.md](#{origin}/keyfleet/skills/return/SKILL.md) and [choose a schedule](#{origin}/keyfleet/automations?pack=return).
 

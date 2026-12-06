@@ -97,11 +97,10 @@ defmodule RegentsWeb.NewUserClarityTest do
 
     {_, _, _, patchbay_links} = Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "patchbay"))
     assert {"CVE Security", "/patchbay/incidents"} in patchbay_links
+    assert {"Wallet Bench", "/patchbay/wallet-bench"} in patchbay_links
     assert {"Threads", "/patchbay/forum"} in patchbay_links
 
-    refute Enum.any?(patchbay_links, fn {label, path} ->
-             label == "Ask" or path == "/patchbay/wallet-bench"
-           end)
+    refute Enum.any?(patchbay_links, fn {label, _path} -> label == "Ask" end)
   end
 
   test "App Overview renders the Start here orientation strip and labeled product map" do

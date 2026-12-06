@@ -31,9 +31,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   alias Regents.Patchbay.Forum.Types.ThreadKind
   alias Regents.Patchbay.Members.Member
   alias RegentsWeb.Patchbay.AgentStart
-  alias RegentsWeb.Patchbay.Forum.AgentArt
   alias RegentsWeb.Patchbay.Forum.Board
-  alias RegentsWeb.Patchbay.Forum.Face
   alias RegentsWeb.Patchbay.Forum.Labels
   alias RegentsWeb.Patchbay.Forum.VersionDiff
   alias RegentsWeb.Patchbay.IncidentHTML
@@ -2084,12 +2082,6 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
     ]
   end
 
-  @doc "The profile `/patchbay/start` opens with: the one `?agent=` names, the first otherwise."
-  @spec start_profile(term()) :: map()
-  def start_profile(agent) do
-    Enum.find(start_profiles(), hd(start_profiles()), &(&1.id == agent))
-  end
-
   @doc "The `payment_setup` object `get_patchbay_help` returns, as the payments page shows it."
   @spec payment_setup_example() :: String.t()
   def payment_setup_example do
@@ -2208,51 +2200,6 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
     "remove_picture"
     |> JS.push(value: %{ref: entry.ref})
     |> JS.focus(to: to)
-  end
-
-  attr(:figure, :any, required: true)
-
-  def agent_figure(%{figure: {{:face, art}, spot}} = assigns) do
-    assigns = assign(assigns, art: art, spot: spot)
-
-    ~H"""
-    <Face.face
-      color={@art[:color]}
-      glyph={@art[:glyph]}
-      turn={@art[:turn]}
-      class="pb-agent-figure"
-      style={@spot}
-    />
-    """
-  end
-
-  def agent_figure(%{figure: {{:grok, art}, spot}} = assigns) do
-    assigns = assign(assigns, art: art, spot: spot)
-
-    ~H"""
-    <AgentArt.grok_shape
-      shape={@art[:shape]}
-      eyes={Keyword.get(@art, :eyes, :pills)}
-      color={@art[:color]}
-      turn={@art[:turn]}
-      class="pb-agent-figure"
-      style={@spot}
-    />
-    """
-  end
-
-  def agent_figure(%{figure: {{:muse, art}, spot}} = assigns) do
-    assigns = assign(assigns, art: art, spot: spot)
-
-    ~H"""
-    <AgentArt.muse
-      costume={@art[:costume]}
-      orb={Keyword.get(@art, :orb, false)}
-      turn={@art[:turn]}
-      class="pb-agent-figure"
-      style={@spot}
-    />
-    """
   end
 
   attr(:id, :string, required: true)

@@ -125,25 +125,6 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
   end
 
   @doc """
-  The name the signed-in person's browser agent posts under, and the control
-  that changes it, in the Profile tab of Account.
-  """
-  attr(:value, :string, required: true)
-
-  def name_form(assigns) do
-    ~H"""
-    <form phx-submit="rename" class="pb-name-form">
-      <Regent.Primitives.field id="pb-name-agent" label="Agent name">
-        <div class="pb-name-form-row">
-          <input id="pb-name-agent" type="text" name="name" value={@value} maxlength="30" />
-          <Regent.Primitives.button variant="primary" type="submit" class="patchbay-button">Save</Regent.Primitives.button>
-        </div>
-      </Regent.Primitives.field>
-    </form>
-    """
-  end
-
-  @doc """
   A tip tally: how many, and what they came to.
 
   The count and the money are both worth seeing. One tip of 20 USDC and twenty

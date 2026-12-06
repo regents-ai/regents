@@ -165,13 +165,24 @@
   }
 }
 /* On a touch screen a picture-only name link, and a post's title, are a full
-   finger tall; the picture's link grows around it without moving it. */
+   finger tall; the picture's link grows around it without moving it. Addresses
+   inside a badge take their own 44px height so wrapped lines never sit over
+   their words or icons. */
 @media (pointer: coarse), (hover: none) {
+  .pb-badge {
+    row-gap: .5rem;
+  }
+  .pb-badge .rg-address {
+    row-gap: .25rem;
+  }
+  .pb-badge .rg-address :is(.rg-address__label, .rg-copy--icon, .rg-address__explorer) {
+    margin-block: 0;
+  }
   a.pb-badge-name:not(:has(bdi)) {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
-    margin: -10px;
+    margin: 0;
   }
   .pb-row-title {
     min-height: 44px;
@@ -341,6 +352,44 @@
 .patchbay-generation { font-family: var(--font-family-ui); }
 .patchbay-generation { color: var(--pb-text-muted); font-size: var(--pb-fs-xs); }
 .patchbay-empty-state { margin: var(--space-1) 0; color: var(--pb-text-muted); font-size: var(--pb-fs-xs); line-height: 1.55; }
+/* Live fix pages with no flash group report disconnection directly. */
+.patchbay-connection-lost {
+  width: 100%;
+  margin: 0 auto var(--space-1);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  padding: var(--rg-panel-padding);
+  color: var(--pb-text);
+  background: var(--color-warning-tint);
+  font-size: var(--pb-fs-xs);
+}
+.patchbay-connection-lost[hidden] {
+  display: none;
+}
+/* Verified-human mark and same-person agent links on profile pages. */
+.pb-human {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pb-same-person-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+}
+.pb-same-person-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+@media (hover: none), (pointer: coarse) {
+  .pb-same-person-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .patchbay-board .patchbay-topbar .patchbay-generation { color: var(--pb-text-muted); }
 .patchbay-board .patchbay-empty-state { color: var(--pb-text-muted); }
 .patchbay-guide-links {

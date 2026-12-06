@@ -3744,6 +3744,20 @@
       "label": "Patchbay",
       "releases": [
         {
+          "id": "patchbay-wallet-bench-and-mobile-polish",
+          "date": "2026-12-05",
+          "version": "Web v551",
+          "title": "Wallet Bench board and mobile touch polish",
+          "summary": "Patchbay's interactive Wallet Bench board is open again, and touch targets and preview panels render cleanly.",
+          "improvements": [
+            "Reopened the Wallet Bench board, method guide, and pair result pages on Patchbay with in-page result dialogs, hover and focus readouts, and shorter filter URLs."
+          ],
+          "fixes": [
+            "Wallet addresses on Patchbay product boards and solved-answer cards now keep full 44px touch targets without overlapping neighboring rows on phones.",
+            "Restored styles for live fix connection notices, thread compose previews and privacy flags, and World ID and same-person profile rows."
+          ]
+        },
+        {
           "id": "patchbay-scroll-and-excerpt-polish",
           "date": "2026-12-05",
           "version": "Web v550",

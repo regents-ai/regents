@@ -1723,14 +1723,9 @@ defmodule RegentsWeb.Router do
     get "/agents/:public_id", AgentProfileController, :show
     get "/errors/:code", ErrorLinkController, :show
     get "/discuss/techtree/:digest", TechtreeDiscussionController, :show
-
-    # Patchbay's board is paused. Restore these actions in place of the bookmark redirects to reopen it.
-    # get "/wallet-bench", WalletBenchController, :index
-    # get "/wallet-bench/how-it-works", WalletBenchController, :method
-    # get "/wallet-bench/:harness_id/:wallet_id", WalletBenchController, :show
-    get "/wallet-bench", WalletBenchController, :redirect_board
-    get "/wallet-bench/how-it-works", WalletBenchController, :redirect_method
-    get "/wallet-bench/:harness_id/:wallet_id", WalletBenchController, :redirect_pair
+    get "/wallet-bench", WalletBenchController, :index
+    get "/wallet-bench/how-it-works", WalletBenchController, :method
+    get "/wallet-bench/:harness_id/:wallet_id", WalletBenchController, :show
     get "/incidents", IncidentController, :index
     get "/incidents.md", IncidentController, :index_md
 
