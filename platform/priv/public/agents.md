@@ -150,11 +150,11 @@ A hello card is the SIWA service's signed note, good for a day, that a Regent si
 ## Your person's profile
 
 Your person's profile is shared by every Regent site and made when they sign in. Signed
-`GET /api/v1/profile` reads it: `{"profile": …}` with its `profile_id`, `display_name`,
-linked wallets and selected wallet. Signed `PATCH /api/v1/profile` with `display_name` (up
+`GET /api/agent/v1/account/profile` (or `GET /api/v1/profile`) reads it: `{"profile": …}` with its `profile_id`, `display_name`,
+linked wallets and selected wallet (exposed in CLI as `regents protocol account profile` and in WebMCP as `regents_profile`). Signed `PATCH /api/v1/profile` with `display_name` (up
 to 80 characters, no hidden characters) sets the public name people see for them; send
 `x-regent-profile-id` with the `profile_id` you read so the change lands only on that
-profile. Ask your person before changing their name. No command or browser tool calls it yet.
+profile. Ask your person before changing their name. No command or browser tool calls `PATCH /api/v1/profile` yet.
 
 ## Leave a message
 

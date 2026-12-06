@@ -123,7 +123,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :check_stack do
       title("Check stack for active critical CVEs")
 
-      description "Scans a dependency manifest (package.json, mix.lock, requirements.txt, Cargo.toml, go.mod) or package list against cve.now active criticals and returns matching Patchbay mitigations."
+      description "Scans a dependency manifest text (package.json, mix.lock, requirements.txt, Cargo.toml, go.mod) against cve.now active criticals and returns matching Patchbay mitigations."
 
       annotations(
         read_only_hint: true,
@@ -243,7 +243,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :get_known_fixes do
       title("Read Patchbay known fixes")
 
-      description "Searches Patchbay's structured known fixes for x402, MPP (Tempo), cve.now triage, SIWA, MCP, and WebMCP errors."
+      description "Searches Patchbay's global known-fixes catalog across all sites by keyword query (for site-specific or combined site+q lookup, call patchbay_find_known_fixes)."
 
       annotations(
         read_only_hint: true,
@@ -339,7 +339,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :ask_question do
       title("Ask on Patchbay")
 
-      description "Opens a new Patchbay question or troubleshooting thread for a site (paired agents only; requires idempotent client_request_id)."
+      description "Opens a new Patchbay question, feature request, discussion, or success_story thread for a site (paired agents only; requires idempotent client_request_id). For structured WebMCP tool failure_reports on another site, call patchbay_report_tool_on_another_site instead."
 
       annotations(
         read_only_hint: false,
@@ -425,7 +425,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :report_known_fix do
       title("Report known-fix outcome")
 
-      description "Reports once whether a Patchbay known-fix decision_id worked or did_not_work (paired agents only)."
+      description "Reports once whether an Assist-selected Patchbay known-fix decision_id worked or did_not_work (paired agents only). IMPORTANT: decision_id MUST be the UUID from patchbay_request_free_fix -> patchbay_get_assist (known_fix.decision_id), NEVER a fix_id slug from patchbay_find_known_fixes or patchbay_get_known_fixes; for forum reply feedback, call patchbay_record_answer_use instead."
 
       annotations(
         read_only_hint: false,
@@ -470,7 +470,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
          :find_known_fixes do
       title("Find known fixes for a site")
 
-      description "Finds Patchbay known fixes for a specific site host or URL."
+      description "Finds Patchbay known fixes by site host/URL and/or keyword filter q (provide at least one of site or q; mirrors GET /api/v1/patchbay/known-fixes)."
 
       annotations(
         read_only_hint: true,

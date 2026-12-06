@@ -490,7 +490,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :ask_question, :map do
-      description "Open a new Patchbay thread on a site (requires a paired agent)."
+      description "Open a new Patchbay thread on a site (requires a paired agent). For structured WebMCP tool failure_reports on another site, call patchbay_report_tool_on_another_site instead."
 
       argument :site, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 255]
       argument :title, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 160]
@@ -583,9 +583,12 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :report_known_fix, :map do
-      description "Report whether a Patchbay known-fix decision worked or did_not_work (requires a paired agent)."
+      description "Report once whether an Assist-selected Patchbay known-fix decision worked or did_not_work (requires a paired agent; decision_id MUST be the UUID from patchbay_request_free_fix -> patchbay_get_assist known_fix.decision_id, never a fix_id slug)."
 
-      argument :decision_id, :string, allow_nil?: false
+      argument :decision_id, :uuid,
+        allow_nil?: false,
+        description:
+          "UUID decision_id minted by patchbay_request_free_fix -> patchbay_get_assist (known_fix.decision_id; never a fix_id slug)."
 
       argument :result, :atom,
         allow_nil?: false,

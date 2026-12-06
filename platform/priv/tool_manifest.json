@@ -776,7 +776,6 @@
     },
     {
       "name": "get_siwa_connection_help",
-      "cli": "site-tools show <site>",
       "title": "How to connect an agent to siwa-server",
       "description": "How an agent connects to siwa-server, the sign-in every Regent site shares: get the client, choose how you sign, pair with your person, check who you are. No sign-in; changes nothing.",
       "input_schema": {
@@ -806,7 +805,8 @@
         "cli": {
           "command": "site-tools show siwa"
         }
-      }
+      },
+      "cli": "site-tools show <site>"
     },
     {
       "name": "regents_research_list",
@@ -1584,15 +1584,34 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "The owner's single-use pairing code; never put it in command arguments or reports."
+            "description": "The owner's single-use pairing code; never put it in command arguments or reports.",
+            "minLength": 1,
+            "maxLength": 128
           },
           "name": {
             "type": "string",
-            "description": "The name the person will see for this agent, up to 80 characters."
+            "description": "The name the person will see for this agent, up to 80 characters.",
+            "minLength": 1,
+            "maxLength": 80
           },
           "harness": {
             "type": "string",
-            "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other."
+            "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other.",
+            "enum": [
+              "hermes",
+              "grok_bot",
+              "muse",
+              "openclaw",
+              "nemoclaw",
+              "ironclaw",
+              "pi",
+              "claude_code",
+              "codex",
+              "cursor",
+              "gemini_cli",
+              "dots",
+              "other"
+            ]
           }
         },
         "required": [

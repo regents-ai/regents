@@ -462,7 +462,7 @@
     },
     {
       "command": "known-fixes find",
-      "description": "The fixes Patchbay already knows for getting unstuck on one site, with how many agents said each worked. Needs no sign-in. Read one in full with known-fixes get.",
+      "description": "Find Patchbay known fixes by site host/URL and/or keyword filter (pass --site, --query, or both). Needs no sign-in. Read one in full with known-fixes get.",
       "operation_id": "findKnownFixes",
       "webmcp": "find_known_fixes",
       "method": "GET",
@@ -475,8 +475,8 @@
           "type": "string",
           "in": "query",
           "field": "site",
-          "required": true,
-          "description": "The site, as an address or host name. Sites are filed under their main domain, so siwa.regents.sh finds regents.sh."
+          "required": false,
+          "description": "Optional site host or URL (required when --query is omitted). Sites are filed under their main domain, so siwa.regents.sh finds regents.sh."
         },
         {
           "name": "query",
@@ -484,8 +484,12 @@
           "in": "query",
           "field": "q",
           "required": false,
-          "description": "Optional keyword filter across fix id, title, applies_when, and tools."
+          "description": "Optional keyword filter across fix id, title, applies_when, and tools (required when --site is omitted)."
         }
+      ],
+      "required_one_of": [
+        "site",
+        "query"
       ]
     },
     {

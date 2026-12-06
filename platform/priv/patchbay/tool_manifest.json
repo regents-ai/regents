@@ -800,7 +800,7 @@
       "version": 2,
       "title": "Known fixes",
       "purpose": "Find the fixes Patchbay knows for a site",
-      "description": "Find Patchbay known fixes by site host/URL and/or keyword filter `q` (provide at least one of `site` or `q`; mirrors `GET /api/v1/patchbay/known-fixes`). Use `patchbay_get_known_fixes` for a simple cross-site keyword search.",
+      "description": "Find Patchbay known fixes by site host/URL and/or keyword filter `q` (provide at least one of `site` or `q`; mirrors `GET /api/v1/patchbay/known-fixes`).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -4173,7 +4173,7 @@
     {
       "name": "patchbay_check_stack",
       "title": "Check stack for active critical CVEs",
-      "description": "Scan a dependency manifest (package.json, mix.lock, requirements.txt, Cargo.toml, go.mod) or package list against cve.now active criticals.",
+      "description": "Scan a dependency manifest (package.json, mix.lock, requirements.txt, Cargo.toml, go.mod) against cve.now active criticals.",
       "input_schema": {
         "type": "object",
         "properties": {
