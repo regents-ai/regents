@@ -113,7 +113,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
 
   def update(assigns, socket) do
     socket = assign(socket, assigns)
@@ -125,245 +125,222 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do: {:noreply, socket |> OnchainSteps.take_active(params) |> sync()}
-
-  def handle_event("refresh_funds", _params, socket),
-    do: {:noreply, socket |> update(:balance_reads, &(&1 + 1)) |> sync()}
-
-  def handle_event("change", params, socket),
-    do:
-      {:noreply,
-       socket |> assign(inputs: Map.take(params, ["amount"]), typed: true, notice: nil) |> sync()}
-
-  def handle_event("review", params, socket) do
-    socket =
-      if socket.assigns.kind in @typed and is_map_key(params, "amount"),
-        do: assign(socket, inputs: Map.take(params, ["amount"]), typed: true),
-        else: socket
-
-    {:noreply, reviewed(socket)}
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed check_again close_review) do
+    OnchainSteps.step_event(ev, p, s,
+      on_active: &sync/1,
+      clear_notice: true,
+      flow: :covered_calls,
+      network: "Base"
+    )
   end
 
-  def handle_event("step_sent", params, socket),
-    do: {:noreply, socket |> OnchainSteps.sent(params) |> assign(notice: nil)}
+  def handle_event("refresh_funds", _, s),
+    do: {:noreply, s |> update(:balance_reads, &(&1 + 1)) |> sync()}
 
-  def handle_event("step_failed", params, socket),
-    do: {:noreply, OnchainSteps.failed(socket, params, :covered_calls, "Base")}
+  def handle_event("change", p, s),
+    do:
+      {:noreply, s |> assign(inputs: Map.take(p, ["amount"]), typed: true, notice: nil) |> sync()}
 
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
-    do: {:noreply, OnchainSteps.check_again(socket, hash)}
+  def handle_event("review", p, s) do
+    s =
+      if s.assigns.kind in @typed and is_map_key(p, "amount"),
+        do: assign(s, inputs: Map.take(p, ["amount"]), typed: true),
+        else: s
 
-  def handle_event("close_review", _params, socket),
-    do: {:noreply, OnchainSteps.close_review(socket, notice: nil)}
+    {:noreply, reviewed(s)}
+  end
 
   @impl true
-  def handle_async(:quote, {:ok, {req, signer, result}}, socket) do
-    if {:ok, req} == request(socket.assigns) and signer == OnchainSteps.signer(socket) do
-      case result do
-        {:ok, prepared} ->
-          {:noreply, assign(socket, quote: {req, signer, prepared}, refusal: nil)}
-
-        {:error, reason} ->
-          {:noreply, assign(socket, quote: nil, refusal: reason)}
+  def handle_async(:quote, {:ok, {req, sig, res}}, s) do
+    if {:ok, req} == request(s.assigns) and sig == OnchainSteps.signer(s) do
+      case res do
+        {:ok, p} -> {:noreply, assign(s, quote: {req, sig, p}, refusal: nil)}
+        {:error, r} -> {:noreply, assign(s, quote: nil, refusal: r)}
       end
     else
-      {:noreply, socket}
+      {:noreply, s}
     end
   end
 
-  def handle_async(:quote, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, quote: nil, refusal: :chain_unavailable)}
+  def handle_async(:quote, {:exit, _}, s),
+    do: {:noreply, assign(s, quote: nil, refusal: :chain_unavailable)}
 
-  def handle_async({:onchain_step, hash}, result, socket),
-    do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
+  def handle_async({:onchain_step, h}, res, s),
+    do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
 
-  def handle_async(:balance, {:ok, {key, balance}}, socket) do
-    if key == socket.assigns.balance_for,
-      do: send(self(), {:covered_call_wallet, socket.assigns.symbol, balance})
+  def handle_async(:balance, {:ok, {key, bal}}, s) do
+    if key == s.assigns.balance_for,
+      do: send(self(), {:covered_call_wallet, s.assigns.symbol, bal})
 
-    {:noreply, socket}
+    {:noreply, s}
   end
 
-  def handle_async(:balance, {:exit, _reason}, socket), do: {:noreply, socket}
+  def handle_async(:balance, {:exit, _}, s), do: {:noreply, s}
 
-  defp sync(socket) do
-    signer = OnchainSteps.signer(socket)
-    socket = OnchainSteps.reviewed_for_signer(socket, signer, &OnchainSteps.close_review/1)
+  defp sync(s) do
+    sig = OnchainSteps.signer(s)
+    s = OnchainSteps.reviewed_for_signer(s, sig, &OnchainSteps.close_review/1)
 
-    case {signer, request(socket.assigns)} do
-      {signer, {:ok, req}} when is_binary(signer) ->
-        assigns = Map.take(socket.assigns, [:symbol, :kind, :current_human_id])
+    case {sig, request(s.assigns)} do
+      {sig, {:ok, req}} when is_binary(sig) ->
+        a = Map.take(s.assigns, [:symbol, :kind, :current_human_id])
 
-        socket
+        s
         |> assign(refusal: nil)
-        |> start_async(:quote, fn -> {req, signer, prepare(assigns, req, signer)} end)
+        |> start_async(:quote, fn -> {req, sig, prepare(a, req, sig)} end)
 
-      {_signer, req} ->
-        assign(socket, quote: nil, refusal: if(match?({:error, _}, req), do: elem(req, 1)))
+      {_, req} ->
+        assign(s, quote: nil, refusal: if(match?({:error, _}, req), do: elem(req, 1)))
     end
     |> OnchainSteps.assign_mismatch()
     |> read_balance()
   end
 
-  defp read_balance(%{assigns: %{kind: kind} = assigns} = socket) when kind in @tickets do
-    wallet = OnchainSteps.linked_wallet(assigns)
-    key = {wallet, assigns.balance_reads}
-    %{symbol: symbol, current_human_id: id} = assigns
+  defp read_balance(%{assigns: %{kind: k} = a} = s) when k in @tickets do
+    w = OnchainSteps.linked_wallet(a)
+    key = {w, a.balance_reads}
 
-    if key == assigns.balance_for do
-      socket
-    else
-      socket
-      |> assign(balance_for: key)
-      |> cancel_async(:balance)
-      |> start_async(:balance, fn -> {key, balance(symbol, id, wallet)} end)
-    end
+    if key == a.balance_for,
+      do: s,
+      else:
+        s
+        |> assign(balance_for: key)
+        |> cancel_async(:balance)
+        |> start_async(:balance, fn -> {key, balance(a.symbol, a.current_human_id, w)} end)
   end
 
-  defp read_balance(socket), do: socket
-  defp balance(_symbol, _id, nil), do: nil
+  defp read_balance(s), do: s
+  defp balance(_, _, nil), do: nil
 
-  defp balance(symbol, id, wallet) do
-    case CoveredCalls.read_covered_call_positions(symbol, %{wallet: wallet},
+  defp balance(sym, id, w) do
+    case CoveredCalls.read_covered_call_positions(sym, %{wallet: w},
            actor: %Human{human_account_id: id}
          ) do
-      {:ok, positions} -> %{balance: positions.balance, exercise_by: exercise_by(positions)}
-      {:error, _error} -> nil
+      {:ok, pos} -> %{balance: pos.balance, exercise_by: exercise_by(pos)}
+      _ -> nil
     end
   end
 
-  defp exercise_by(%{holdings: holdings, now: now}) do
+  defp exercise_by(%{holdings: hs, now: now}) do
     for(
-      %{listing: %{expiry: expiry}, held: held} <- holdings,
-      held > 0,
-      closes = expiry + Terms.exercise_window(),
-      now < closes and expiry - now <= @soon,
-      do: closes
+      %{listing: %{expiry: e}, held: h} <- hs,
+      h > 0,
+      c = e + Terms.exercise_window(),
+      now < c and e - now <= @soon,
+      do: c
     )
     |> Enum.min(fn -> nil end)
   end
 
-  defp reviewed(socket) do
-    case {OnchainSteps.signer(socket), request(socket.assigns)} do
+  defp reviewed(s) do
+    case {OnchainSteps.signer(s), request(s.assigns)} do
       {nil, _} ->
-        assign(socket,
-          notice:
-            OnchainSteps.no_signer(socket.assigns, "Sign in to use your wallet here.", "Base")
+        assign(s,
+          notice: OnchainSteps.no_signer(s.assigns, "Sign in to use your wallet here.", "Base")
         )
 
       {_, {:error, :invalid_amount}} ->
-        assign(socket, notice: unreadable(socket.assigns.kind))
+        assign(s, notice: unreadable(s.assigns.kind))
 
-      {signer, {:ok, req}} ->
-        open_review(socket, signer, req)
+      {sig, {:ok, req}} ->
+        open_review(s, sig, req)
     end
   end
 
-  defp open_review(socket, signer, req) do
-    case prepare(socket.assigns, req, signer) do
-      {:ok, %{blocked: b} = prepared} when b in [nil, :approve_first] ->
-        OnchainSteps.start_review(socket, signer, prepared, quote: {req, signer, prepared})
+  defp open_review(s, sig, req) do
+    case prepare(s.assigns, req, sig) do
+      {:ok, %{blocked: b} = p} when b in [nil, :approve_first] ->
+        OnchainSteps.start_review(s, sig, p, quote: {req, sig, p})
 
-      {:ok, prepared} ->
-        assign(socket,
-          quote: {req, signer, prepared},
-          notice: blocked_words(prepared.blocked, socket.assigns) <> "."
-        )
+      {:ok, p} ->
+        assign(s, quote: {req, sig, p}, notice: blocked_words(p.blocked, s.assigns) <> ".")
 
-      {:error, reason} ->
-        assign(socket, notice: refusal_words(reason) || unreadable(socket.assigns.kind))
+      {:error, r} ->
+        assign(s, notice: refusal_words(r) || unreadable(s.assigns.kind))
     end
   end
 
-  defp unreadable(kind) when kind in [:list, :bid],
+  defp unreadable(k) when k in [:list, :bid],
     do: "Enter an amount above zero and prices to the cent, with a dot for decimals (1.50)."
 
-  defp unreadable(_kind), do: "Enter an amount above zero, with a dot for decimals (1.5)."
+  defp unreadable(_), do: "Enter an amount above zero, with a dot for decimals (1.5)."
 
-  defp confirmed(socket, %{review: %{id: id, signer: signer}, name: name}) do
-    Book.expire(socket.assigns.symbol)
-    socket = update(socket, :balance_reads, &(&1 + 1))
-
-    send(self(), {
-      :covered_calls_changed,
-      socket.assigns.symbol,
-      %{
-        listing_id: socket.assigns.listing[:id],
-        seller: socket.assigns.listing[:seller],
-        bid_id: socket.assigns.bid[:id],
-        bidder: socket.assigns.bid[:bidder],
-        wallet: signer
-      }
-    })
-
-    socket |> OnchainSteps.land_step(id, name, &steps/1, &finished/1) |> sync()
-  end
-
-  defp step_reverted(socket, entry) do
-    note = reverted_copy(socket.assigns.kind)
-
-    OnchainSteps.rebuild_reverted(socket, entry, note, fn s ->
-      s |> OnchainSteps.close_review() |> reviewed() |> OnchainSteps.rebuilt(note)
-    end)
-  end
-
-  defp finished(socket) do
-    %{kind: kind, reviewed: prepared} = socket.assigns
+  defp confirmed(s, %{review: %{id: id, signer: sig}, name: n}) do
+    Book.expire(s.assigns.symbol)
+    s = update(s, :balance_reads, &(&1 + 1))
 
     send(
       self(),
-      {:covered_call_done, %{kind: kind, lines: done_lines(kind, prepared.facts, socket.assigns)}}
+      {:covered_calls_changed, s.assigns.symbol,
+       %{
+         listing_id: s.assigns.listing[:id],
+         seller: s.assigns.listing[:seller],
+         bid_id: s.assigns.bid[:id],
+         bidder: s.assigns.bid[:bidder],
+         wallet: sig
+       }}
     )
 
-    OnchainSteps.close_review(socket, cleared(kind, socket.assigns))
+    s |> OnchainSteps.land_step(id, n, &steps/1, &finished/1) |> sync()
   end
 
-  defp prepare(assigns, req, signer) do
-    actor = %Human{human_account_id: assigns.current_human_id}
+  defp step_reverted(s, e) do
+    note = reverted_copy(s.assigns.kind)
 
-    case CoveredCalls.prepare_covered_call_steps(
-           assigns.symbol,
-           assigns.kind,
-           Map.put(req, :signer, signer),
-           actor: actor
+    OnchainSteps.rebuild_reverted(
+      s,
+      e,
+      note,
+      &(&1 |> OnchainSteps.close_review() |> reviewed() |> OnchainSteps.rebuilt(note))
+    )
+  end
+
+  defp finished(%{assigns: %{kind: k, reviewed: p}} = s) do
+    send(self(), {:covered_call_done, %{kind: k, lines: done_lines(k, p.facts, s.assigns)}})
+    OnchainSteps.close_review(s, cleared(k, s.assigns))
+  end
+
+  defp prepare(a, req, sig) do
+    case CoveredCalls.prepare_covered_call_steps(a.symbol, a.kind, Map.put(req, :signer, sig),
+           actor: %Human{human_account_id: a.current_human_id}
          ) do
-      {:ok, prepared} -> {:ok, prepared}
-      {:error, error} -> {:error, CoveredCalls.reason(error)}
+      {:ok, p} -> {:ok, p}
+      {:error, err} -> {:error, CoveredCalls.reason(err)}
     end
   end
 
-  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &sync/1)
-  defp request(%{kind: kind, order: nil}) when kind in @tickets, do: {:error, :invalid_amount}
-  defp request(%{kind: kind, order: order}) when kind in @tickets, do: {:ok, order}
+  defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &sync/1)
+  defp request(%{kind: k, order: nil}) when k in @tickets, do: {:error, :invalid_amount}
+  defp request(%{kind: k, order: o}) when k in @tickets, do: {:ok, o}
 
-  defp request(%{kind: kind, inputs: inputs, unit: unit} = assigns) when kind in @typed do
-    case F.parse_tokens(inputs["amount"], unit) do
+  defp request(%{kind: k, inputs: i, unit: u} = a) when k in @typed do
+    case F.parse_tokens(i["amount"], u) do
       nil -> {:error, :invalid_amount}
-      amount -> {:ok, Map.put(subject(assigns), :amount, amount)}
+      amt -> {:ok, Map.put(subject(a), :amount, amt)}
     end
   end
 
-  defp request(assigns), do: {:ok, subject(assigns)}
-  defp subject(%{bid: nil, listing: listing}), do: %{listing_id: listing.id}
-  defp subject(%{bid: bid}), do: %{bid_id: bid.id}
+  defp request(a), do: {:ok, subject(a)}
+  defp subject(%{bid: nil, listing: l}), do: %{listing_id: l.id}
+  defp subject(%{bid: b}), do: %{bid_id: b.id}
 
-  defp defaults(%{kind: :exercise, listing: listing, unit: unit, holding: held}),
-    do: %{"amount" => F.tokens(held || listing.filled, unit)}
+  defp defaults(%{kind: :exercise, listing: l, unit: u, holding: h}),
+    do: %{"amount" => F.tokens(h || l.filled, u)}
 
-  defp defaults(_assigns), do: %{}
-  defp cleared(kind, _assigns) when kind in @tickets, do: []
-  defp cleared(_kind, assigns), do: [inputs: defaults(assigns), typed: false]
+  defp defaults(_), do: %{}
+  defp cleared(k, _) when k in @tickets, do: []
+  defp cleared(_, a), do: [inputs: defaults(a), typed: false]
 
   @impl true
   def render(assigns) do
-    prepared = OnchainSteps.current_quote(assigns, request(assigns))
+    prep = OnchainSteps.current_quote(assigns, request(assigns))
     steps = steps(assigns)
 
     assigns =
       assign(assigns,
-        prepared: prepared,
-        blocked: prepared && blocked_words(prepared.blocked, assigns),
+        prepared: prep,
+        blocked: prep && blocked_words(prep.blocked, assigns),
         refused: refusal_words(assigns.refusal),
         steps: steps,
         next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
@@ -407,57 +384,27 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
           <.action :if={@kind not in [:exercise, :raise_bid]} {action_assigns(assigns)} type="button" />
         </div>
 
-        <StakeComponent.stake_review
-          id={"#{@id}-review-panel"}
-          open={!!@review}
-          title={@reviewed && title(@kind)}
-          facts={review_facts(assigns)}
-          steps={@steps}
-          next_step={@next_step}
-          notice={@press_note}
-          target={@myself}
-          signer={@review && @review.signer}
-          chain_name={@review && @review.chain.name}
-          mismatch={@mismatch}
-        />
+        <StakeComponent.stake_review {OnchainSteps.review_assigns(assigns, title: @reviewed && title(@kind), facts: review_facts(assigns))} />
       </div>
 
-      <p class="covered-call-panel__problem" role="status" data-onchain-lost>
-        <span>Connection lost. Nothing was sent.</span>
-      </p>
+      <SwapForm.lost_note class="covered-call-panel__problem" />
     </section>
     """
   end
 
   defp review_facts(%{reviewed: nil}), do: []
 
-  defp review_facts(%{id: id, kind: kind, reviewed: reviewed} = assigns),
+  defp review_facts(%{id: id, kind: k, reviewed: r} = a),
     do: [
-      ["Stock", review_stock(%{id: "#{id}-review-stock", stock: reviewed.market})]
-      | facts(kind, reviewed.facts, assigns)
+      ["Stock", review_stock(%{id: "#{id}-review-stock", stock: r.market})] | facts(k, r.facts, a)
     ]
 
-  defp action_assigns(assigns) do
-    Map.take(
-      assigns,
-      ~w(id variant kind symbol unit prepared blocked refused notice review linked mismatch myself)a
-    )
-  end
-
-  attr :id, :string, required: true
-  attr :type, :string, required: true
-  attr :kind, :atom, required: true
-  attr :symbol, :string, required: true
-  attr :unit, :integer, required: true
-  attr :prepared, :map, default: nil
-  attr :blocked, :string, default: nil
-  attr :refused, :string, default: nil
-  attr :notice, :string, default: nil
-  attr :review, :map, default: nil
-  attr :linked, :any, required: true
-  attr :mismatch, :any, default: nil
-  attr :variant, :string, default: "primary"
-  attr :myself, :any, required: true
+  defp action_assigns(a),
+    do:
+      Map.take(
+        a,
+        ~w(id variant kind symbol unit prepared blocked refused notice review linked mismatch myself)a
+      )
 
   defp action(assigns) do
     ~H"""
@@ -470,25 +417,17 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       </div>
     </dl>
     <p :if={@refused} class="covered-call-panel__problem" role="alert">{@refused}</p>
-    <P.button
+    <SwapForm.glint_button
       :if={@linked != nil}
       id={"#{@id}-review"}
       type={@type}
       variant={@variant}
-      class="token-swap__submit"
       phx-click={@type == "button" && "review"}
       phx-target={@type == "button" && @myself}
       disabled={@blocked != nil}
       aria-describedby={@blocked && "#{@id}-why"}
-      data-press="motion"
-      phx-mounted={JS.ignore_attributes("style")}
-    ><span class="site-glint" aria-hidden="true"></span>{action_label(@kind, @symbol)}</P.button>
-    <P.button
-      :if={@linked == nil}
-      type="button"
-      class="token-swap__submit"
-      data-account-target="sign-in"
-    >Sign in</P.button>
+    >{action_label(@kind, @symbol)}</SwapForm.glint_button>
+    <SwapForm.sign_in_button :if={@linked == nil} />
     <p :if={@blocked || reason_line?(@kind)} id={"#{@id}-why"} class="covered-call-panel__reason">
       {@blocked}
     </p>
@@ -541,24 +480,22 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     """
   end
 
-  defp review_stock(assigns) do
-    ~H"""
-    {@stock.symbol}, {@stock.issuer}, {@stock.chain}, <P.address id={@id} address={@stock.stock} />
-    """
-  end
+  defp review_stock(assigns),
+    do:
+      ~H"{@stock.symbol}, {@stock.issuer}, {@stock.chain}, <P.address id={@id} address={@stock.stock} />"
 
   defp facts(:list, f, %{unit: u, symbol: s}) do
-    premium = F.total(f.amount, f.premium_per_token, u)
-    fee = Terms.fee(premium)
+    prem = F.total(f.amount, f.premium_per_token, u)
+    fee = Terms.fee(prem)
 
     [
       ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
       ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
       ["Opens", F.expiry(f.expiry)],
       ["Closes", F.window_closes(f.expiry)],
-      ["Premium", "#{F.usd(premium)} if all sell"],
+      ["Premium", "#{F.usd(prem)} if all sell"],
       ["Fee", F.usd(fee)],
-      ["You receive", "#{F.usd(premium - fee)} if all sell, paid as each buyer buys"],
+      ["You receive", "#{F.usd(prem - fee)} if all sell, paid as each buyer buys"],
       ["If exercised", F.usd(F.total(f.amount, f.strike_per_token, u))],
       ["Locked", "Once sold, until #{F.window_closes(f.expiry)}"]
     ]
@@ -616,14 +553,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   defp facts(:cancel_bid, f, %{unit: u, symbol: s}),
     do: [["Unsold", "#{F.tokens(f.unsold, u)} #{s}"], ["Freed", F.usd(f.released)]]
 
-  defp facts(:refund_bid, f, _a), do: [["You receive", F.usd(f.amount)]]
-  defp facts(kind, %{amount: 0}, _a) when kind in [:claim, :collect_strike], do: []
-  defp facts(:cancel, %{unsold: 0}, _a), do: []
+  defp facts(:refund_bid, f, _), do: [["You receive", F.usd(f.amount)]]
+  defp facts(k, %{amount: 0}, _) when k in [:claim, :collect_strike], do: []
+  defp facts(:cancel, %{unsold: 0}, _), do: []
 
   defp facts(:claim, f, %{unit: u, symbol: s}),
     do: [["You receive", "#{F.tokens(f.amount, u)} #{s}"]]
 
-  defp facts(:collect_strike, f, _a), do: [["You receive", F.usd(f.amount)]]
+  defp facts(:collect_strike, f, _), do: [["You receive", F.usd(f.amount)]]
   defp facts(:cancel, f, %{unit: u, symbol: s}), do: [["Unsold", "#{F.tokens(f.unsold, u)} #{s}"]]
 
   defp done_lines(k, f, %{unit: u, symbol: s}) when k in [:list, :bid],
@@ -638,7 +575,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     do: ["#{F.tokens(f.amount, u)} #{s} for #{F.usd_due(f.strike)}, ready to collect"]
 
   defp done_lines(:claim, f, %{unit: u, symbol: s}), do: ["#{F.tokens(f.amount, u)} #{s}"]
-  defp done_lines(k, f, _a) when k in [:collect_strike, :refund_bid], do: [F.usd(f.amount)]
+  defp done_lines(k, f, _) when k in [:collect_strike, :refund_bid], do: [F.usd(f.amount)]
 
   defp done_lines(:cancel, f, %{unit: u, symbol: s}),
     do: ["#{F.tokens(f.unsold, u)} #{s} unsold, ready to collect"]
@@ -649,18 +586,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   defp done_lines(:raise_bid, f, %{unit: u, symbol: s}),
     do: ["#{F.tokens(f.amount, u)} #{s} more for #{F.usd_due(f.escrow)}"]
 
-  defp done_lines(:cancel_bid, f, _a), do: ["#{F.usd(f.released)} ready to refund"]
+  defp done_lines(:cancel_bid, f, _), do: ["#{F.usd(f.released)} ready to refund"]
 
-  defp steps(assigns),
-    do: OnchainSteps.tracked_steps(assigns, @approvals, &step_label(&1, assigns))
-
-  defp reason_line?(kind), do: kind in @tickets or kind in @typed
-  defp action_label(:claim, symbol), do: "Collect #{symbol}"
-  defp action_label(kind, _symbol), do: Map.fetch!(@action_labels, kind)
-  defp step_label("stock_approval", %{symbol: symbol}), do: "Approve #{symbol}"
-  defp step_label(name, _assigns), do: Map.fetch!(@step_labels, name)
-  defp done_title(kind), do: Map.fetch!(@done_titles, kind)
-  defp title(kind), do: Map.fetch!(@titles, kind)
+  defp steps(a), do: OnchainSteps.tracked_steps(a, @approvals, &step_label(&1, a))
+  defp reason_line?(k), do: k in @tickets or k in @typed
+  defp action_label(:claim, s), do: "Collect #{s}"
+  defp action_label(k, _), do: Map.fetch!(@action_labels, k)
+  defp step_label("stock_approval", %{symbol: s}), do: "Approve #{s}"
+  defp step_label(n, _), do: Map.fetch!(@step_labels, n)
+  defp done_title(k), do: Map.fetch!(@done_titles, k)
+  defp title(k), do: Map.fetch!(@titles, k)
 
   defp reverted_copy(:fill),
     do: "The purchase did not go through and nothing moved. Someone may have bought these first."
@@ -669,17 +604,17 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     do:
       "The sale did not go through and nothing moved. Someone may have sold into this bid first."
 
-  defp reverted_copy(_kind), do: "That did not go through and nothing moved."
-  defp blocked_words(b, _a) when b in [nil, :approve_first], do: nil
+  defp reverted_copy(_), do: "That did not go through and nothing moved."
+  defp blocked_words(b, _) when b in [nil, :approve_first], do: nil
   defp blocked_words(:not_enough_stock, %{symbol: s}), do: "Not enough #{s} in this wallet"
   defp blocked_words(:exercise_not_open, %{listing: l}), do: "Opens #{F.expiry(l.expiry)}"
 
   defp blocked_words(:below_minimum_sale, %{bid: b, unit: u, symbol: s}),
     do: "Minimum sale #{F.tokens(Terms.least_sale(b), u)} #{s}"
 
-  defp blocked_words(reason, _a), do: Map.fetch!(@blocked_copy, reason)
-  defp refusal_words(reason) when reason in [nil, :invalid_amount], do: nil
+  defp blocked_words(r, _), do: Map.fetch!(@blocked_copy, r)
+  defp refusal_words(r) when r in [nil, :invalid_amount], do: nil
 
-  defp refusal_words(reason),
-    do: Map.get(@refusal_copy, reason, "We couldn't reach Base just now. Try again in a moment.")
+  defp refusal_words(r),
+    do: Map.get(@refusal_copy, r, "We couldn't reach Base just now. Try again in a moment.")
 end

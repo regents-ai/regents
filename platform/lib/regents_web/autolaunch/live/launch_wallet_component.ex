@@ -1,18 +1,23 @@
 defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-  alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft}
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
+  alias Phoenix.LiveView.JS
+  alias RegentChain.Review
+  alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft, LaunchedDrafts, LaunchReviews}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
-  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
-  alias RegentsWeb.Autolaunch.{LaunchSteps, OnchainSteps, Paths, TokenDisplay}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreateForm, MarketCard, SwapForm}
+  alias RegentsWeb.Autolaunch.{OnchainSteps, Paths, TokenDisplay}
   alias RegentsWeb.Live.Session
+
+  @reverted "That launch did not go through, so nothing was created. Only the network fee was spent. Press again."
+  @rebuilt "That launch did not go through, so nothing was created. Only the network fee was spent. The review now matches the network as it is: press again."
+  @refreshed "Something in this launch changed since you opened the review, so it now shows the launch as it is. Check it again before you press."
 
   @shared_copy %{
     authentication_required: "Sign in to launch from your wallet.",
-    wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
-    invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     launches_paused: "New launches are paused right now.",
     launch_draft_not_found: "This draft is no longer available.",
     launch_draft_unavailable: "This draft could not be read just now."
@@ -76,26 +81,31 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> LaunchSteps.init()
-     |> assign(
-       kind: :revstake,
-       authenticated: true,
-       launches_paused?: false,
-       launches: [],
-       listed_for: nil,
-       local_lab?: false,
-       treasury_report: nil
-     )}
+    OnchainSteps.mount(socket, &take_account/2,
+      signer: nil,
+      mismatch: nil,
+      prepared: nil,
+      reviews: %{},
+      launched: nil,
+      notice: nil,
+      listings: nil,
+      kind: :revstake,
+      authenticated: true,
+      launches_paused?: false,
+      launches: [],
+      listed_for: nil,
+      local_lab?: false,
+      treasury_report: nil
+    )
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, s), do: {:ok, OnchainSteps.recheck(s, hash)}
+  def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
 
-  def update(%{refresh_review: id}, s),
-    do: {:ok, LaunchSteps.refreshed(s, id, current(s), &prepare(s, &1))}
+  def update(%{refresh_review: id}, %{assigns: %{review: %{id: id}}} = s),
+    do: {:ok, rechecked(s, @refreshed)}
+
+  def update(%{refresh_review: _}, s), do: {:ok, s}
 
   def update(assigns, socket) do
     kind = Map.get(assigns, :kind, socket.assigns.kind)
@@ -110,17 +120,39 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
      |> assign(assigns)
      |> assign(kind: kind, local_lab?: local_lab?, treasury_report: report)
      |> OnchainSteps.adopt()
-     |> LaunchSteps.followed()
-     |> LaunchSteps.relisted(socket.assigns.listings)
+     |> followed()
+     |> relisted(socket.assigns.listings)
      |> maybe_listed()}
   end
 
   defp take_account(s, acct),
-    do: OnchainSteps.take_account(s, acct, &(&1 |> LaunchSteps.followed() |> maybe_listed()))
+    do: OnchainSteps.take_account(s, acct, &(&1 |> followed() |> maybe_listed()))
+
+  defp followed(s) do
+    %{linked: l, active: a, presses: ps, review: r} = s.assigns
+    sig = OnchainSteps.signer(l, a)
+    s = assign(s, signer: sig, mismatch: OnchainSteps.mismatch_note(l, a))
+    if r && sig && r.signer != sig && not OnchainSteps.started?(ps, r), do: withdrawn(s), else: s
+  end
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :chain, explorer_chain(assigns.kind, assigns.local_lab?))
+    chain = explorer_chain(assigns.kind, assigns.local_lab?)
+    steps = steps(assigns)
+    chain_name = assigns.review && assigns.review.chain.name
+    prog = OnchainSteps.step_progress(steps, chain_name, fn _ -> "Creating the launch…" end)
+
+    assigns =
+      assign(assigns,
+        chain: chain,
+        addr_chain: address_chain(chain),
+        steps: steps,
+        next_step: OnchainSteps.next_step(steps),
+        editable?: editable?(steps),
+        chain_name: chain_name,
+        progress: prog,
+        reverted: if(Enum.any?(steps, &(&1.state == :reverted)), do: @reverted)
+      )
 
     ~H"""
     <section
@@ -130,12 +162,39 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
       hidden={!@review}
     >
       <.portal id={"#{@id}-side"} target={@side} class="launch-wallet">
-        <LaunchSteps.launched_panel
+        <div
+          :if={@launched}
           id={"#{@id}-launched"}
-          launched={@launched}
-          chain={@chain}
-          target={@myself}
-        />
+          class="bid-placed launch-placed"
+          role="status"
+          tabindex="-1"
+          phx-mounted={JS.focus()}
+        >
+          <p class="bid-placed__news">
+            Your token <span class="ticker">{@launched.symbol}</span> is launched.
+          </p>
+          <p :if={!@chain} class="bid-form__note">
+            This was on a test network. Test assets have no real value.
+          </p>
+          <p>
+            <Regent.Primitives.address
+              id={"#{@id}-launched-hash"}
+              address={@launched.hash}
+              kind="tx"
+              chain={@addr_chain}
+            />
+          </p>
+          <p>{explore_copy(@launched)}</p>
+          <div class="bid-placed__actions">
+            <.link :if={@launched.path} navigate={@launched.path} class="rg-button rg-button--primary"><span class="rg-button__label">Open the auction</span></.link>
+            <Regent.Primitives.button
+              type="button"
+              phx-click="clear_launch"
+              phx-target={@myself}
+              variant="secondary"
+            >Launch another</Regent.Primitives.button>
+          </div>
+        </div>
         <p class="launch-wallet-notice" role="status" hidden={!@notice}>{@notice}</p>
 
         <section
@@ -149,7 +208,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
             <Regent.Primitives.address
               id={"#{@id}-treasury-address"}
               address={@draft.treasury}
-              chain={LaunchSteps.address_chain(@chain)}
+              chain={@addr_chain}
             />
           </p>
           <p :if={verified?(@treasury_report)} data-treasury-verification-state="verified">
@@ -167,19 +226,38 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         </section>
 
         <p :if={@kind == :revstake && !@authenticated} class="launch-wallet-empty">
-          <Regent.Primitives.button type="button" data-account-target="sign-in">Sign in to launch</Regent.Primitives.button>
+          <SwapForm.sign_in_button class="" label="Sign in to launch" />
         </p>
 
-        <LaunchSteps.review_button
-          id={@id}
+        <div
+          id={"#{@id}-open"}
+          class="launch-wallet-open"
           hidden={(@kind == :revstake && !@authenticated) || !!@launched}
-          review={@review}
-          presses={@presses}
-          signer={@signer}
-          mismatch={@mismatch}
-          disabled={@kind != :robinhood_stocks && @launches_paused?}
-          target={@myself}
-        />
+          phx-hook=".FormPlace"
+          data-review={!!@review}
+        >
+          <p class="launch-wallet-from" hidden={!@signer || !!@review}>
+            Launching from
+            <Regent.Primitives.address
+              :if={@signer}
+              id={"#{@id}-launcher"}
+              address={@signer}
+              variant="compact"
+            />
+          </p>
+          <p class="onchain-note" role="status" hidden={!@mismatch || !!@review}>{@mismatch}</p>
+          <Regent.Primitives.button
+            class="launch-wallet-primary"
+            type="button"
+            phx-click={if @review, do: "cancel_review", else: "review_launch"}
+            phx-target={@myself}
+            variant={if @review, do: "secondary", else: "primary"}
+            disabled={!@review && @kind != :robinhood_stocks && @launches_paused?}
+            hidden={!!@review && !@editable?}
+          >
+            {if @review, do: "Continue Editing", else: "Review launch"}
+          </Regent.Primitives.button>
+        </div>
 
         <section
           :if={@kind == :robinhood_stocks && @launches != []}
@@ -188,75 +266,163 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         >
           <h4>Your Robinhood launches</h4>
           <ul role="list">
-            <li :for={launch <- @launches}>
-              Launch #{launch["launch_id"]} · {lifecycle(launch["lifecycle"])} ·
-              <.link :if={launch["page"]} navigate={launch["page"]}>Auction</.link>
-              <span :if={!launch["page"]}>Auction</span>
+            <li :for={l <- @launches}>
+              Launch #{l["launch_id"]} · {lifecycle(l["lifecycle"])} ·
+              <.link :if={l["page"]} navigate={l["page"]}>Auction</.link>
+              <span :if={!l["page"]}>Auction</span>
               <Regent.Primitives.address
-                id={"#{@id}-launch-#{launch["launch_id"]}"}
-                address={launch["auction"]}
-                chain={LaunchSteps.address_chain(@chain)}
+                id={"#{@id}-launch-#{l["launch_id"]}"}
+                address={l["auction"]}
+                chain={@addr_chain}
               />
             </li>
           </ul>
         </section>
       </.portal>
 
-      <LaunchSteps.review_panel
-        id={@id}
-        review={@review}
-        prepared={@prepared}
-        presses={@presses}
-        chain={@chain}
-        network={
-          if(@kind == :robinhood_stocks && @review,
-            do: "#{@review.chain.name} · chain #{@review.chain.chain_id}"
-          )
-        }
-        mismatch={@mismatch}
-        press_note={@press_note}
-        target={@myself}
+      <section
+        id={"#{@id}-review"}
+        class="launch-wallet-review"
+        aria-label="Launch review"
+        hidden={!@review}
       >
-        <:rows><.kind_rows kind={@kind} id={@id} prepared={@prepared} chain={@chain} /></:rows>
-        <dl :if={@kind == :revstake} class="launch-wallet-terms">
-          <div>
-            <dt>Supply</dt><dd>{allocation_display(@prepared.facts["terms"])}</dd>
-          </div>
-          <div>
-            <dt>Pool fee</dt><dd>{pool_fee(@prepared.facts["terms"])}</dd>
-          </div>
-          <div>
-            <dt>Network fee</dt><dd>Shown in your wallet before confirmation.</dd>
-          </div>
-        </dl>
-        <Regent.Primitives.disclosure
-          :if={@kind == :robinhood_stocks}
-          id={"#{@id}-terms"}
-          summary="Fixed terms"
-          class="launch-wallet-details"
-        >
+        <%= if @review do %>
+          <h4>Review this launch</h4>
           <dl>
-            <div :for={[label, value] <- @prepared.facts["terms"]}>
-              <dt>{label}</dt><dd>{value}</dd>
+            <div>
+              <dt>Token</dt><dd>{@prepared.facts["name"]} · {@prepared.facts["symbol"]}</dd>
+            </div>
+            <.token_rows facts={@prepared.facts} />
+            <.kind_rows kind={@kind} id={@id} prepared={@prepared} addr_chain={@addr_chain} />
+            <div>
+              <dt>Wallet</dt><dd>
+                <Regent.Primitives.address
+                  id={"#{@id}-signer"}
+                  address={@review.signer}
+                  chain={@addr_chain}
+                />
+              </dd>
+            </div>
+            <div>
+              <dt>Network</dt><dd>
+                {if(@kind == :robinhood_stocks,
+                  do: "#{@review.chain.name} · chain #{@review.chain.chain_id}",
+                  else: @review.chain.name
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Transactions</dt><dd>One transaction</dd>
             </div>
           </dl>
-        </Regent.Primitives.disclosure>
-        <Regent.Primitives.disclosure
-          id={"#{@id}-exact-values"}
-          summary="Exact values"
-          class="launch-wallet-details"
-        >
-          <p :if={@kind == :revstake}>
-            Every launch uses these same terms. Bidding, claiming, and pool opening follow fixed block delays.
-          </p>
-          <dl>
-            <div :for={{label, value} <- exact_values(@kind, @prepared.facts, @review)}>
-              <dt>{label}</dt><dd class="launch-wallet-mono">{value}</dd>
+          <p class="launch-wallet-risk">{@prepared.facts["risk"]}</p>
+          <dl :if={@kind == :revstake} class="launch-wallet-terms">
+            <div>
+              <dt>Supply</dt><dd>{allocation_display(@prepared.facts["terms"])}</dd>
+            </div>
+            <div>
+              <dt>Pool fee</dt><dd>{pool_fee(@prepared.facts["terms"])}</dd>
+            </div>
+            <div>
+              <dt>Network fee</dt><dd>Shown in your wallet before confirmation.</dd>
             </div>
           </dl>
-        </Regent.Primitives.disclosure>
-      </LaunchSteps.review_panel>
+          <Regent.Primitives.disclosure
+            :if={@kind == :robinhood_stocks}
+            id={"#{@id}-terms"}
+            summary="Fixed terms"
+            class="launch-wallet-details"
+          >
+            <dl>
+              <div :for={[label, value] <- @prepared.facts["terms"]}>
+                <dt>{label}</dt><dd>{value}</dd>
+              </div>
+            </dl>
+          </Regent.Primitives.disclosure>
+          <Regent.Primitives.disclosure
+            id={"#{@id}-exact-values"}
+            summary="Exact values"
+            class="launch-wallet-details"
+          >
+            <p :if={@kind == :revstake}>
+              Every launch uses these same terms. Bidding, claiming, and pool opening follow fixed block delays.
+            </p>
+            <dl>
+              <div :for={{label, value} <- exact_values(@kind, @prepared.facts, @review)}>
+                <dt>{label}</dt><dd class="launch-wallet-mono">{value}</dd>
+              </div>
+            </dl>
+          </Regent.Primitives.disclosure>
+        <% end %>
+        <ol class="launch-wallet-steps" role="list" aria-label="Launch progress">
+          <li :for={step <- @steps} data-step={step.name}>
+            <span>{step.label}</span>
+            <.step_state state={OnchainSteps.chip(step)} />
+            <span class="launch-wallet-hash" hidden={!step.entry}>
+              <Regent.Primitives.address
+                :if={step.entry}
+                id={"#{@id}-progress-#{step.name}-hash"}
+                address={step.entry.hash}
+                kind="tx"
+                chain={@addr_chain}
+              />
+            </span>
+          </li>
+        </ol>
+        <p class="launch-wallet-settled" role="status" aria-live="polite" hidden={!@progress}>
+          {@progress}
+        </p>
+        <p class="launch-wallet-notice" role="status" hidden={!@press_note}>{@press_note}</p>
+        <SwapForm.wallet_step {OnchainSteps.wallet_step_assigns(assigns, id: "#{@id}-progress-sender", next_step: @next_step, reverted: @reverted)} />
+      </section>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".FormPlace">
+        export default {
+          mounted() { this.open = this.el.hasAttribute("data-review") },
+          updated() {
+            const open = this.el.hasAttribute("data-review")
+            if (open === this.open) return
+            this.open = open
+            if (this.el.hidden) return
+            const place = this.el.closest(".create-page__layout").querySelector(".create-page__main")
+            const {top} = place.getBoundingClientRect()
+            const margin = parseFloat(getComputedStyle(place).scrollMarginBlockStart)
+            if (top < margin || top > window.innerHeight) place.scrollIntoView({block: "start"})
+          }
+        }
+      </script>
     </section>
+    """
+  end
+
+  defp token_rows(assigns) do
+    f = assigns.facts
+    links = Enum.reject([f["telegram"], f["discord"] | f["links"] || []], &(&1 in [nil, ""]))
+
+    assigns =
+      assign(assigns,
+        website: MarketCard.web_link(f["website"]),
+        agent_set: CreateForm.agent_set_labels(f["agent_set_fields"]),
+        links: links
+      )
+
+    ~H"""
+    <div :if={@agent_set != []} class="launch-wallet-agent-set">
+      <dt>Set by your agent</dt><dd>
+        {Enum.join(@agent_set, ", ")}. Check each one below before you sign.
+      </dd>
+    </div>
+    <div>
+      <dt>Description</dt><dd class="launch-wallet-text">{@facts["description"]}</dd>
+    </div>
+    <div>
+      <dt>Website</dt><dd :if={@website}>{@website.label}</dd><dd :if={!@website}>None given</dd>
+    </div>
+    <div :if={@links != []}>
+      <dt>Community links</dt><dd :for={link <- @links} class="launch-wallet-text">{link}</dd>
+    </div>
+    <div>
+      <dt>Picture</dt><dd><img class="launch-wallet-picture" src={@facts["image"]} alt="" /></dd>
+    </div>
     """
   end
 
@@ -269,13 +435,12 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
       <dt>Launch fee</dt><dd>None</dd>
     </div>
     <div>
-      <dt>Treasury</dt>
-      <dd>
+      <dt>Treasury</dt><dd>
         <Regent.Primitives.address
           id={"#{@id}-review-treasury"}
           address={@prepared.facts["treasury"]}
           variant="full"
-          chain={LaunchSteps.address_chain(@chain)}
+          chain={@addr_chain}
         />
       </dd>
     </div>
@@ -286,14 +451,9 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   end
 
   defp kind_rows(assigns) do
-    stock_chain = if assigns.kind == :robinhood_stocks, do: :robinhood, else: :base
-
-    rows =
-      if assigns.kind == :robinhood_stocks,
-        do: assigns.prepared.review,
-        else: base_stock_rows(assigns.prepared.facts)
-
-    assigns = assign(assigns, stock_chain: stock_chain, rows: rows)
+    rh? = assigns.kind == :robinhood_stocks
+    rows = if rh?, do: assigns.prepared.review, else: base_stock_rows(assigns.prepared.facts)
+    assigns = assign(assigns, stock_chain: if(rh?, do: :robinhood, else: :base), rows: rows)
 
     ~H"""
     <div>
@@ -304,7 +464,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
           id={"#{@id}-stock"}
           address={@prepared.facts["stock"]}
           variant="full"
-          chain={LaunchSteps.address_chain(@chain)}
+          chain={@addr_chain}
         />
       </dd>
     </div>
@@ -336,71 +496,47 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", p, s),
-    do: {:noreply, s |> LaunchSteps.activated(p) |> maybe_listed()}
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed check_again) do
+    {flow, net} = flow_network(s.assigns.kind)
 
-  def handle_event("review_launch", _, s), do: {:noreply, LaunchSteps.review(s, &prepare(s, &1))}
-  def handle_event("step_sent", p, s), do: {:noreply, OnchainSteps.sent(s, p)}
-
-  def handle_event("step_failed", params, socket) do
-    {flow, net} =
-      case socket.assigns.kind do
-        :revstake ->
-          {:launch, Lab.network_name(Lab.chain_id())}
-
-        :base_stocks ->
-          {:stocks_launch, Lab.network_name(Lab.chain_id())}
-
-        :robinhood_stocks ->
-          {:robinhood_launch, RobinhoodLab.network_name(RobinhoodLab.chain_id())}
-      end
-
-    {:noreply, OnchainSteps.failed(socket, params, flow, net)}
+    OnchainSteps.step_event(ev, p, s,
+      on_active: &(&1 |> followed() |> maybe_listed()),
+      flow: flow,
+      network: net
+    )
   end
 
-  def handle_event("check_again", %{"hash" => h}, s) when is_binary(h),
-    do: {:noreply, OnchainSteps.check_again(s, h)}
+  def handle_event("review_launch", _, %{assigns: %{signer: nil}} = s),
+    do:
+      {:noreply,
+       assign(s,
+         notice: OnchainSteps.no_signer(s.assigns, "Sign in to launch from your wallet.", nil)
+       )}
 
-  def handle_event("cancel_review", _, s), do: {:noreply, LaunchSteps.withdrawn(s)}
+  def handle_event("review_launch", _, %{assigns: %{signer: sig}} = s) do
+    case prepare(s, sig) do
+      {:ok, p} -> {:noreply, reviewed(s, p)}
+      {:error, msg} -> {:noreply, assign(s, notice: msg)}
+    end
+  end
+
+  def handle_event("cancel_review", _, s), do: {:noreply, withdrawn(s)}
 
   def handle_event("clear_launch", _, s),
-    do: {:noreply, s |> assign(launched: nil) |> LaunchSteps.withdrawn()}
+    do: {:noreply, s |> assign(launched: nil) |> withdrawn()}
 
-  def handle_event(
-        "verify_treasury",
-        hashes,
-        %{assigns: %{kind: :revstake, local_lab?: false}} = s
-      ),
-      do: {:noreply, verify_treasury(hashes, s)}
+  def handle_event("verify_treasury", h, %{assigns: %{kind: :revstake, local_lab?: false}} = s),
+    do: {:noreply, verify_treasury(h, s)}
 
   def handle_event("verify_treasury", _, s), do: {:noreply, s}
 
   @impl true
-  def handle_async({:onchain_step, hash}, result, socket) do
-    on_confirmed =
-      case socket.assigns.kind do
-        :revstake ->
-          &LaunchSteps.launched(&1, &2, :revstake, LaunchSteps.base_page(:launch))
+  def handle_async({:onchain_step, h}, res, s),
+    do: {:noreply, OnchainSteps.checked(s, h, res, &launched/2, &reverted/2)}
 
-        :base_stocks ->
-          &LaunchSteps.launched(&1, &2, :memestock, LaunchSteps.base_page(:stocks_launch))
-
-        :robinhood_stocks ->
-          fn s, e -> LaunchSteps.launched(s, e, :memestock, &rh_launch_page/2) end
-      end
-
-    {:noreply,
-     OnchainSteps.checked(
-       socket,
-       hash,
-       result,
-       on_confirmed,
-       &LaunchSteps.reverted(&1, &2, current(socket), fn signer -> prepare(socket, signer) end)
-     )}
-  end
-
-  def handle_async({:launch_page, hash}, answer, socket) do
-    s = LaunchSteps.found(socket, hash, answer)
+  def handle_async({:launch_page, h}, ans, s) do
+    s = found(s, h, ans)
 
     {:noreply,
      if(s.assigns.kind == :robinhood_stocks,
@@ -409,8 +545,8 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
      )}
   end
 
-  def handle_async(:launches, {:ok, {wallet, {:ok, %{launches: ls}}}}, s) do
-    if wallet == shown_wallet(s.assigns),
+  def handle_async(:launches, {:ok, {w, {:ok, %{launches: ls}}}}, s) do
+    if w == OnchainSteps.shown_wallet(s.assigns),
       do:
         {:noreply,
          assign(s,
@@ -422,19 +558,122 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
 
   def handle_async(:launches, _, s), do: {:noreply, s}
 
-  defp prepare(socket, signer) do
-    {id, opts} = {socket.assigns.draft.id, OnchainSteps.opts(socket)}
+  defp flow_network(:revstake), do: {:launch, Lab.network_name(Lab.chain_id())}
+  defp flow_network(:base_stocks), do: {:stocks_launch, Lab.network_name(Lab.chain_id())}
 
-    result =
-      case socket.assigns.kind do
-        :revstake -> LaunchActions.prepare(id, signer, opts)
-        :base_stocks -> StocksLaunchActions.prepare(id, signer, opts)
-        :robinhood_stocks -> RobinhoodLaunchActions.prepare(id, signer, opts)
+  defp flow_network(:robinhood_stocks),
+    do: {:robinhood_launch, RobinhoodLab.network_name(RobinhoodLab.chain_id())}
+
+  defp reviewed(s, p) do
+    review = Review.new(s.assigns.id, p.signer, p.chain, p.steps)
+    send(self(), {:launch_review, :open})
+
+    s
+    |> assign(notice: nil, press_note: nil, launched: nil)
+    |> OnchainSteps.track_review(review, p)
+    |> OnchainSteps.refresh_later()
+  end
+
+  defp rechecked(%{assigns: %{review: r, presses: ps, prepared: p}} = s, note) do
+    cond do
+      OnchainSteps.pending?(ps, r) -> OnchainSteps.refresh_later(s)
+      current(s).(p) == :changed -> rebuild_review(s, prepare(s, r.signer), note)
+      true -> OnchainSteps.refresh_later(s)
+    end
+  end
+
+  defp rebuild_review(s, {:ok, p}, note), do: s |> reviewed(p) |> assign(press_note: note)
+
+  defp rebuild_review(s, {:error, msg}, _),
+    do: s |> assign(press_note: msg) |> OnchainSteps.refresh_later()
+
+  defp reverted(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}}),
+    do: rechecked(s, @rebuilt)
+
+  defp reverted(s, _), do: s
+  defp withdrawn(s), do: off_page(s, :closed)
+
+  defp off_page(s, news) do
+    send(self(), {:launch_review, news})
+    s |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
+  end
+
+  defp launched(s, %{review: %{id: id}} = e) do
+    case Map.get(s.assigns.reviews, id) do
+      nil ->
+        s
+
+      p ->
+        {draft_kind, find} = launch_finder(s.assigns.kind)
+
+        LaunchedDrafts.clear(
+          draft_kind,
+          s.assigns.current_human_id,
+          p.facts["name"],
+          p.facts["symbol"]
+        )
+
+        s
+        |> assign(
+          launched: %{
+            hash: e.hash,
+            symbol: p.facts["symbol"],
+            prepared: p,
+            find: find,
+            path: nil,
+            finding?: true
+          }
+        )
+        |> off_page(:launched)
+        |> find_page()
+    end
+  end
+
+  defp launch_finder(:revstake), do: {:revstake, base_page(:launch)}
+  defp launch_finder(:base_stocks), do: {:memestock, base_page(:stocks_launch)}
+  defp launch_finder(:robinhood_stocks), do: {:memestock, &rh_launch_page/2}
+
+  defp found(%{assigns: %{launched: %{hash: h} = l}} = s, h, ans) do
+    path = match?({:ok, {:ok, _}}, ans) && elem(elem(ans, 1), 1)
+    assign(s, launched: %{l | path: path || nil, finding?: false})
+  end
+
+  defp found(s, _, _), do: s
+  defp relisted(%{assigns: %{listings: seen}} = s, seen), do: s
+  defp relisted(%{assigns: %{launched: %{path: nil}}} = s, _), do: find_page(s)
+  defp relisted(s, _), do: s
+
+  defp find_page(%{assigns: %{launched: %{hash: h, prepared: p, find: f}}} = s),
+    do: start_async(s, {:launch_page, h}, fn -> f.(p, h) end)
+
+  defp base_page(kind) do
+    fn %{action_id: aid, chain: %{chain_id: cid}}, h ->
+      with {:listed, _, res} <- LaunchReviews.confirm(kind, aid, h),
+           {:ok, %{} = a} <-
+             Regents.Autolaunch.get_auction_by_chain_address(cid, res["auction"],
+               actor: %Regents.Account.Actors.System{},
+               load: [:path_tail]
+             ) do
+        {:ok, Paths.auction(a)}
+      else
+        _ -> :not_yet
+      end
+    end
+  end
+
+  defp prepare(s, sig) do
+    {id, opts} = {s.assigns.draft.id, OnchainSteps.opts(s)}
+
+    res =
+      case s.assigns.kind do
+        :revstake -> LaunchActions.prepare(id, sig, opts)
+        :base_stocks -> StocksLaunchActions.prepare(id, sig, opts)
+        :robinhood_stocks -> RobinhoodLaunchActions.prepare(id, sig, opts)
       end
 
-    case result do
-      {:ok, prepared} -> {:ok, prepared}
-      {:error, error} -> {:error, copy(socket.assigns.kind, OnchainSteps.refusal(error))}
+    case res do
+      {:ok, p} -> {:ok, p}
+      {:error, err} -> {:error, copy(s.assigns.kind, OnchainSteps.refusal(err))}
     end
   end
 
@@ -444,35 +683,33 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   defp current(%{assigns: %{kind: :base_stocks}}), do: &StocksLaunchActions.current/1
   defp current(%{assigns: %{kind: :robinhood_stocks}}), do: &RobinhoodLaunchActions.current/1
 
-  defp rh_launch_page(prepared, hash) do
-    with {:ok, %{outcome: :confirmed, result: r}} <-
-           RobinhoodLaunchActions.confirmed(prepared, hash),
+  defp rh_launch_page(p, h) do
+    with {:ok, %{outcome: :confirmed, result: r}} <- RobinhoodLaunchActions.confirmed(p, h),
          page when is_binary(page) <- Paths.robinhood_auction_page(r["auction"]),
          do: {:ok, page},
          else: (_ -> :not_yet)
   end
 
-  defp maybe_listed(%{assigns: %{kind: :robinhood_stocks}} = socket) do
-    wallet = shown_wallet(socket.assigns)
+  defp maybe_listed(%{assigns: %{kind: :robinhood_stocks}} = s) do
+    w = OnchainSteps.shown_wallet(s.assigns)
 
-    if is_nil(wallet) or wallet == socket.assigns.listed_for do
-      socket
+    if is_nil(w) or w == s.assigns.listed_for do
+      s
     else
-      opts = OnchainSteps.opts(socket)
+      opts = OnchainSteps.opts(s)
 
-      socket
-      |> assign(listed_for: wallet)
-      |> start_async(:launches, fn -> {wallet, RobinhoodLaunchActions.launches(wallet, opts)} end)
+      s
+      |> assign(listed_for: w)
+      |> start_async(:launches, fn -> {w, RobinhoodLaunchActions.launches(w, opts)} end)
     end
   end
 
   defp maybe_listed(s), do: s
-  defp shown_wallet(%{linked: l, signed_in: o, active: a}), do: OnchainSteps.shown_wallet(l, o, a)
   defp current_report(d), do: if(!Lab.test_chain?(), do: production_report(d))
 
   defp production_report(%{treasury: t}) when is_binary(t) do
     case Regents.Autolaunch.current_treasury_security(t, actor: nil) do
-      {:ok, report} -> report
+      {:ok, r} -> r
       _ -> nil
     end
   end
@@ -480,31 +717,43 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   defp production_report(_), do: nil
   defp verified?(r), do: match?(%{verification_state: :verified}, r)
 
-  defp verify_treasury(hashes, socket) do
+  defp verify_treasury(hashes, s) do
     res =
-      Session.fresh(socket.assigns.session_lease, fn _ ->
+      Session.fresh(s.assigns.session_lease, fn _ ->
         Regents.Autolaunch.observe_treasury_security(
-          socket.assigns.draft.treasury,
-          Map.take(hashes, ["usdc", "regent", "outbound"]),
-          actor: OnchainSteps.actor(socket)
+          s.assigns.draft.treasury,
+          Map.take(hashes, ~w(usdc regent outbound)),
+          actor: OnchainSteps.actor(s)
         )
       end)
 
     case res do
-      {:ok, report} ->
-        assign(socket,
-          treasury_report: report,
-          notice: copy(:revstake, :treasury_observation_recorded)
-        )
+      {:ok, r} ->
+        assign(s, treasury_report: r, notice: copy(:revstake, :treasury_observation_recorded))
 
-      {:error, error} ->
-        assign(socket, notice: copy(:revstake, OnchainSteps.refusal(error)))
+      {:error, err} ->
+        assign(s, notice: copy(:revstake, OnchainSteps.refusal(err)))
     end
   end
 
   defp explorer_chain(_, true), do: nil
   defp explorer_chain(:robinhood_stocks, false), do: :robinhood
   defp explorer_chain(_, false), do: :base
+  defp address_chain(nil), do: "test"
+  defp address_chain(c) when c in [:base, :robinhood], do: Atom.to_string(c)
+
+  defp steps(%{review: %{} = r, presses: ps}),
+    do: Enum.map(r.steps, &OnchainSteps.step(ps, r, &1.step, "Create the launch"))
+
+  defp steps(_), do: []
+  defp editable?([]), do: false
+  defp editable?(steps), do: not Enum.any?(steps, &(&1.state in [:sent, :stalled, :done]))
+  defp explore_copy(%{path: p}) when is_binary(p), do: "It's on Explore now."
+  defp explore_copy(%{finding?: true}), do: "Adding it to Explore…"
+  defp explore_copy(_), do: "It appears on Explore within a minute."
+
+  defp digest(%{steps: [%{data: data}]}),
+    do: :crypto.hash(:sha256, data) |> Base.encode16(case: :lower)
 
   defp allocation_display(t),
     do:
@@ -523,18 +772,16 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   defp number(t, k), do: t |> Map.fetch!(k) |> String.to_integer()
 
   defp exact_values(:revstake, f, r) do
-    terms = f["terms"]
-
     [
       {"Factory", f["factory"]},
       {"Strategy", f["strategy"]},
       {"Treasury", f["treasury"]},
       {"Reviewed block", "#{f["block_number"]} · #{f["block_hash"]}"},
-      {"Calldata digest", LaunchSteps.digest(r)}
+      {"Calldata digest", digest(r)}
     ] ++
       Enum.map(
         LaunchActions.terms(),
-        &{&1 |> String.replace("_", " ") |> String.capitalize(), Map.fetch!(terms, &1)}
+        &{&1 |> String.replace("_", " ") |> String.capitalize(), Map.fetch!(f["terms"], &1)}
       )
   end
 
@@ -563,12 +810,12 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         {"Bidding opens (blocks after creation)", f["start_lead_blocks"]},
         {"Auction length (blocks)", f["auction_duration_blocks"]},
         {"Reviewed block", "#{f["block_number"]} · #{f["block_hash"]}"},
-        {"Calldata digest", LaunchSteps.digest(r)}
+        {"Calldata digest", digest(r)}
       ]
   end
 
-  defp copy(kind, :chain_unavailable) when kind in [:revstake, :base_stocks],
-    do: OnchainSteps.base_fork_copy(@copy[kind][:chain_unavailable])
+  defp copy(k, :chain_unavailable) when k in [:revstake, :base_stocks],
+    do: OnchainSteps.base_fork_copy(@copy[k][:chain_unavailable])
 
   defp copy(:revstake, :launch_snapshot_incomplete),
     do:
@@ -577,8 +824,10 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
         :launch_snapshot_incomplete
       )
 
-  defp copy(kind, reason),
-    do: Map.get(@copy[kind], reason) || OnchainSteps.copy(reason, @shared_copy)
+  defp copy(k, r),
+    do:
+      Map.get(@copy[k], r) ||
+        OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @shared_copy))
 
   defp custody_label(p), do: Map.fetch!(@custodies, p)
   defp lifecycle(s), do: Map.get(@lifecycles, s, s)

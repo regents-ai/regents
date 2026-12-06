@@ -61,10 +61,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
-
-  def update(%{recheck_onchain_calls: calls_id}, socket),
-    do: {:ok, OnchainCalls.recheck(socket, calls_id)}
+  def update(%{recheck_onchain_step: hash}, s), do: {:ok, OnchainSteps.recheck(s, hash)}
+  def update(%{recheck_onchain_calls: cid}, s), do: {:ok, OnchainCalls.recheck(s, cid)}
 
   def update(assigns, socket) do
     mode = socket.assigns[:mode]
@@ -95,39 +93,36 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     {:ok, followed(socket)}
   end
 
-  defp scoped(%{assigns: a} = socket) do
+  defp scoped(%{assigns: a} = s) do
     scope = {a.launch.chain, a.launch.auction.id, a.current_human_id, a.session_lease}
 
-    if a.scope == scope do
-      socket
-    else
-      socket
-      |> assign(
-        scope: scope,
-        amount: "",
-        error: nil,
-        position: nil,
-        read_for: nil,
-        notice: nil,
-        done: nil
-      )
-      |> closed()
-    end
+    if a.scope == scope,
+      do: s,
+      else:
+        s
+        |> assign(
+          scope: scope,
+          amount: "",
+          error: nil,
+          position: nil,
+          read_for: nil,
+          notice: nil,
+          done: nil
+        )
+        |> closed()
   end
 
-  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
+  defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &followed/1)
 
-  defp followed(socket) do
-    socket =
-      OnchainSteps.follow_wallet(socket, &closed/1, fn s, w ->
-        s |> assign(wallet: w) |> positioned_as(nil)
-      end)
+  defp followed(s) do
+    s =
+      OnchainSteps.follow_wallet(s, &closed/1, &(&1 |> assign(wallet: &2) |> positioned_as(nil)))
 
-    read_for = {socket.assigns.pool.block, socket.assigns.wallet, socket.assigns.balances_read}
+    read_for = {s.assigns.pool.block, s.assigns.wallet, s.assigns.balances_read}
 
-    if socket.assigns.read_for == read_for,
-      do: socket,
-      else: socket |> assign(read_for: read_for) |> positioned()
+    if s.assigns.read_for == read_for,
+      do: s,
+      else: s |> assign(read_for: read_for) |> positioned()
   end
 
   @impl true
@@ -164,18 +159,15 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             <p class="token-swap__leg-foot">{stake_foot(@position)}</p>
           </div>
 
-          <Regent.Primitives.button
+          <SwapForm.glint_button
             :if={action(assigns) == :act}
             type="button"
-            class="token-swap__submit"
             phx-click="review"
             phx-value-kind="stake"
             phx-target={@myself}
             disabled={nothing_to_stake?(@position)}
-            data-press="motion"
             data-stake-button
-            phx-mounted={JS.ignore_attributes("style")}
-          ><span class="site-glint" aria-hidden="true"></span>Stake {@pool.token.symbol}</Regent.Primitives.button>
+          >Stake {@pool.token.symbol}</SwapForm.glint_button>
           <p
             :if={@fee_asset}
             id={@id <> "-fee-note"}
@@ -251,13 +243,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             </p>
           </div>
 
-          <Regent.Primitives.button
-            :if={action(assigns) == :act}
-            type="submit"
-            class="token-swap__submit"
-            data-press="motion"
-            phx-mounted={JS.ignore_attributes("style")}
-          ><span class="site-glint" aria-hidden="true"></span>Unstake {@pool.token.symbol}</Regent.Primitives.button>
+          <SwapForm.glint_button :if={action(assigns) == :act} type="submit">Unstake {@pool.token.symbol}</SwapForm.glint_button>
           <.idle_button action={action(assigns)} />
           <SwapForm.refusal_line
             id={"#{@id}-unstake-refusal"}
@@ -292,30 +278,26 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
               rows={@rows}
               note={unless is_map(@position), do: missing(@position, @authenticated)}
             />
-            <Regent.Primitives.button
+            <SwapForm.glint_button
               :if={action(assigns) == :act}
               id={@id <> "-claim"}
               type="button"
-              class="token-swap__submit"
               phx-click="review"
               phx-value-kind="claim"
               phx-target={@myself}
-              data-press="motion"
-              phx-mounted={JS.ignore_attributes("style")}
-            ><span class="site-glint" aria-hidden="true"></span>Claim rewards</Regent.Primitives.button>
+            >Claim rewards</SwapForm.glint_button>
             <.idle_button action={action(assigns)} />
 
             <div :if={action(assigns) == :act} class="token-claim__more">
               <span class="token-claim__settle">
-                <Regent.Primitives.button
+                <SwapForm.glint_button
+                  class=""
                   type="button"
                   variant="secondary"
                   phx-click="review"
                   phx-value-kind="settle"
                   phx-target={@myself}
-                  data-press="motion"
-                  phx-mounted={JS.ignore_attributes("style")}
-                ><span class="site-glint" aria-hidden="true"></span>Settle contract</Regent.Primitives.button>
+                >Settle contract</SwapForm.glint_button>
                 <Regent.Primitives.tip id={@id <> "-settle-tip"} label="About settling the contract">
                   Moves the trading fees waiting in the pool into the staking contract, where they become rewards for everyone staked. Anyone can do this.
                 </Regent.Primitives.tip>
@@ -345,299 +327,242 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     """
   end
 
-  attr :action, :atom, required: true
+  defp idle_button(%{action: :sign_in} = assigns), do: ~H"<SwapForm.sign_in_button />"
 
-  defp idle_button(%{action: :sign_in} = assigns) do
-    ~H"""
-    <Regent.Primitives.button type="button" class="token-swap__submit" data-account-target="sign-in">Sign in</Regent.Primitives.button>
-    """
-  end
-
-  defp idle_button(%{action: :closed} = assigns) do
-    ~H"""
-    <Regent.Primitives.button
-      type="button"
-      variant="secondary"
-      class="token-swap__submit token-swap__submit--idle"
-      disabled
-    >
-      Staking opens after launch
-    </Regent.Primitives.button>
-    """
-  end
+  defp idle_button(%{action: :closed} = assigns),
+    do: ~H'<SwapForm.idle_button label="Staking opens after launch" />'
 
   defp idle_button(assigns), do: ~H""
 
-  defp review_assigns(assigns) do
-    steps = steps(assigns)
+  defp review_assigns(a) do
+    steps = steps(a)
 
-    %{
-      id: "#{assigns.id}-review",
-      open: !!assigns.review,
-      title: assigns.review && Map.fetch!(@titles, assigns.prepared.kind),
-      facts: (assigns.review && assigns.prepared.facts) || [],
+    OnchainSteps.review_assigns(a,
+      id: "#{a.id}-review",
+      title: a.review && Map.fetch!(@titles, a.prepared.kind),
+      facts: (a.review && a.prepared.facts) || [],
       steps: steps,
-      next_step: next_step(assigns, steps),
-      notice: assigns.press_note,
-      target: assigns.myself,
-      signer: assigns.review && assigns.review.signer,
-      chain_name: assigns.review && assigns.review.chain.name,
-      mismatch: assigns.mismatch,
-      bundle: OnchainCalls.offered?(assigns)
-    }
+      next_step: next_step(a, steps),
+      bundle: OnchainCalls.offered?(a)
+    )
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed()}
-
-  def handle_event("form-" <> rev, params, socket) do
-    if rev == Integer.to_string(socket.assigns.revision),
-      do: {:noreply, entered(socket, params)},
-      else: {:noreply, socket}
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed close_review) do
+    OnchainSteps.step_event(ev, p, s,
+      on_active: &followed/1,
+      clear_notice: true,
+      flow: :stake,
+      on_close: &(&1 |> assign(notice: nil) |> closed())
+    )
   end
 
-  def handle_event("review", %{"kind" => name} = params, socket) do
-    case Map.fetch(@kinds[socket.assigns.part], name) do
-      {:ok, kind} -> {:noreply, reviewed(socket, kind, params)}
-      :error -> {:noreply, socket}
+  def handle_event("form-" <> rev, params, s) do
+    if rev == Integer.to_string(s.assigns.revision),
+      do: {:noreply, entered(s, params)},
+      else: {:noreply, s}
+  end
+
+  def handle_event("review", %{"kind" => name} = params, s) do
+    case Map.fetch(@kinds[s.assigns.part], name) do
+      {:ok, kind} -> {:noreply, reviewed(s, kind, params)}
+      :error -> {:noreply, s}
     end
   end
 
-  def handle_event("step_sent", params, socket),
-    do: {:noreply, socket |> OnchainSteps.sent(params) |> assign(notice: nil)}
+  def handle_event("onchain_atomic", p, s), do: {:noreply, OnchainCalls.atomic(s, p)}
 
-  def handle_event("onchain_atomic", params, socket),
-    do: {:noreply, OnchainCalls.atomic(socket, params)}
+  def handle_event("calls_sent", p, s),
+    do: {:noreply, s |> OnchainCalls.sent(p, claim_proof(s.assigns)) |> assign(notice: nil)}
 
-  def handle_event("calls_sent", params, socket),
-    do:
-      {:noreply,
-       socket |> OnchainCalls.sent(params, claim_proof(socket.assigns)) |> assign(notice: nil)}
+  def handle_event("calls_landed", p, s), do: {:noreply, OnchainCalls.landed(s, p)}
 
-  def handle_event("calls_landed", params, socket),
-    do: {:noreply, OnchainCalls.landed(socket, params)}
-
-  def handle_event("calls_failed", params, socket) do
+  def handle_event("calls_failed", p, s) do
     RegentsWeb.Telemetry.wallet_failed(:stake, "calls_failed")
 
     {:noreply,
-     socket
-     |> OnchainCalls.failed(params)
+     s
+     |> OnchainCalls.failed(p)
      |> assign(press_note: "Your wallet didn't send these, so nothing moved. Press again.")}
   end
 
-  def handle_event("calls_unconfirmed", params, socket) do
-    chain = if socket.assigns.review, do: socket.assigns.review.chain.name, else: "The network"
+  def handle_event("calls_unconfirmed", p, s) do
+    chain = if s.assigns.review, do: s.assigns.review.chain.name, else: "The network"
 
     {:noreply,
-     socket
-     |> OnchainCalls.unconfirmed(params)
+     s
+     |> OnchainCalls.unconfirmed(p)
      |> assign(
        press_note:
          "#{chain} has not confirmed this yet. Look in your wallet activity, then press Refresh balances."
      )}
   end
 
-  def handle_event("step_failed", params, socket),
-    do: {:noreply, OnchainSteps.failed(socket, params, :stake, "this network")}
-
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash) do
-    if OnchainCalls.follows?(socket.assigns.batches, hash),
-      do: {:noreply, OnchainCalls.check_again(socket, hash)},
-      else: {:noreply, OnchainSteps.check_again(socket, hash)}
+  def handle_event("check_again", %{"hash" => h}, s) when is_binary(h) do
+    if OnchainCalls.follows?(s.assigns.batches, h),
+      do: {:noreply, OnchainCalls.check_again(s, h)},
+      else: {:noreply, OnchainSteps.check_again(s, h)}
   end
 
-  def handle_event("close_review", _params, socket),
-    do: {:noreply, socket |> assign(notice: nil) |> closed()}
-
-  def handle_event("dismiss_done", _params, socket), do: {:noreply, assign(socket, done: nil)}
-  def handle_event(_other, _params, socket), do: {:noreply, socket}
+  def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
+  def handle_event(_, _, s), do: {:noreply, s}
 
   @impl true
-  def handle_async(:position, {:ok, {wallet, read}}, %{assigns: %{wallet: wallet}} = socket) do
-    case {read, socket.assigns.position} do
-      {{:ok, pos}, _} -> {:noreply, positioned_as(socket, pos)}
-      {{:error, _}, %{}} -> {:noreply, socket}
-      {{:error, _}, _} -> {:noreply, positioned_as(socket, :unread)}
-    end
-  end
+  def handle_async(:position, res, s),
+    do: {:noreply, OnchainSteps.handle_wallet_read(res, s, :position, put: &positioned_as/2)}
 
-  def handle_async(:position, {:ok, _}, socket), do: {:noreply, socket}
+  def handle_async({:onchain_step, h}, res, s),
+    do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
 
-  def handle_async(:position, {:exit, _}, socket),
-    do:
-      {:noreply,
-       if(is_map(socket.assigns.position), do: socket, else: positioned_as(socket, :unread))}
+  def handle_async({:onchain_calls, cid}, res, s),
+    do: {:noreply, OnchainCalls.checked(s, cid, res, &batch_confirmed/2, &step_reverted/2)}
 
-  def handle_async({:onchain_step, hash}, result, socket),
-    do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
+  def handle_async({:batch_result, cid}, res, s),
+    do: {:noreply, batch_resulted(s, cid, OnchainSteps.receipt_logs(res))}
 
-  def handle_async({:onchain_calls, calls_id}, result, socket),
-    do:
-      {:noreply,
-       OnchainCalls.checked(socket, calls_id, result, &batch_confirmed/2, &step_reverted/2)}
+  def handle_async({:result, h}, res, s),
+    do: {:noreply, resulted(s, h, OnchainSteps.receipt_logs(res))}
 
-  def handle_async({:batch_result, calls_id}, result, socket),
-    do: {:noreply, batch_resulted(socket, calls_id, OnchainSteps.receipt_logs(result))}
+  defp reviewed(%{assigns: %{signer: nil}} = s, _, params) do
+    s = entered(s, params)
 
-  def handle_async({:result, hash}, result, socket),
-    do: {:noreply, resulted(socket, hash, OnchainSteps.receipt_logs(result))}
-
-  defp reviewed(%{assigns: %{signer: nil}} = socket, _kind, params) do
-    socket = entered(socket, params)
-
-    assign(socket,
+    assign(s,
       notice:
         OnchainSteps.no_signer(
-          socket.assigns,
+          s.assigns,
           OnchainSteps.copy(:authentication_required),
           "this network"
         )
     )
   end
 
-  defp reviewed(socket, kind, params) do
-    socket = entered(socket, params)
-    request = %{kind: kind, launch: socket.assigns.launch, amount: socket.assigns.amount}
+  defp reviewed(s, kind, params) do
+    s = entered(s, params)
+    req = %{kind: kind, launch: s.assigns.launch, amount: s.assigns.amount}
 
-    case StakeActions.prepare(request, socket.assigns.signer, OnchainSteps.opts(socket)) do
-      {:ok, prepared} ->
-        review =
-          Review.new(socket.assigns.id, socket.assigns.signer, prepared.chain, prepared.steps)
+    case StakeActions.prepare(req, s.assigns.signer, OnchainSteps.opts(s)) do
+      {:ok, p} ->
+        review = Review.new(s.assigns.id, s.assigns.signer, p.chain, p.steps)
 
-        socket
-        |> assign(prepared: prepared, results: %{}, notice: nil, press_note: nil, done: nil)
+        s
+        |> assign(prepared: p, results: %{}, notice: nil, press_note: nil, done: nil)
         |> OnchainSteps.put_review(review)
 
-      {:error, error} ->
-        assign(socket, notice: OnchainSteps.refusal_copy(error, @copy))
+      {:error, err} ->
+        assign(s, notice: OnchainSteps.refusal_copy(err, @copy))
     end
   end
 
-  defp entered(socket, params) do
-    amount = params |> Map.get("amount", socket.assigns.amount) |> OnchainSteps.limited()
-    assign(socket, amount: amount, error: OnchainSteps.decimal_error(amount), notice: nil)
+  defp entered(s, p) do
+    amt = p |> Map.get("amount", s.assigns.amount) |> OnchainSteps.limited()
+    assign(s, amount: amt, error: OnchainSteps.decimal_error(amt), notice: nil)
   end
 
-  defp positioned(%{assigns: %{wallet: w, pool: pool}} = socket) when is_binary(w),
-    do: start_async(socket, :position, fn -> {w, StakeActions.position(pool, w)} end)
+  defp positioned(%{assigns: %{wallet: w, pool: pool}} = s) when is_binary(w),
+    do: start_async(s, :position, fn -> {w, StakeActions.position(pool, w)} end)
 
-  defp positioned(socket), do: positioned_as(socket, nil)
+  defp positioned(s), do: positioned_as(s, nil)
 
-  defp positioned_as(socket, position) do
-    socket = assign(socket, position: position)
-    staked? = match?(%{staked: %{atomic: atomic}} when atomic > 0, position)
+  defp positioned_as(s, pos) do
+    s = assign(s, position: pos)
+    staked? = match?(%{staked: %{atomic: a}} when a > 0, pos)
 
-    if socket.assigns.part == :stake and socket.assigns.told != staked? do
+    if s.assigns.part == :stake and s.assigns.told != staked? do
       send(self(), {:staked, staked?})
-      assign(socket, told: staked?)
+      assign(s, told: staked?)
     else
-      socket
+      s
     end
   end
 
-  defp confirmed(socket, %{hash: hash, name: name} = entry) do
-    socket = socket |> assign(read_for: nil) |> followed()
-
-    if name == "token_approval",
-      do: resulted(socket, hash, []),
-      else: OnchainSteps.read_receipt(socket, entry)
+  defp confirmed(s, %{hash: h, name: n} = e) do
+    s = s |> assign(read_for: nil) |> followed()
+    if n == "token_approval", do: resulted(s, h, []), else: OnchainSteps.read_receipt(s, e)
   end
 
-  defp step_reverted(%{assigns: %{prepared: %{kind: kind}}} = socket, entry) do
-    note = reverted_copy(kind)
+  defp step_reverted(%{assigns: %{prepared: %{kind: k}}} = s, e) do
+    note = reverted_copy(k)
 
-    OnchainSteps.rebuild_reverted(socket, entry, note, fn s ->
-      s |> closed() |> reviewed(kind, %{}) |> OnchainSteps.rebuilt(note)
-    end)
+    OnchainSteps.rebuild_reverted(
+      s,
+      e,
+      note,
+      &(&1 |> closed() |> reviewed(k, %{}) |> OnchainSteps.rebuilt(note))
+    )
   end
 
-  defp step_reverted(socket, _), do: socket
+  defp step_reverted(s, _), do: s
 
-  defp batch_confirmed(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}} = entry),
-    do:
-      start_async(socket, {:batch_result, entry.id}, fn ->
-        Client.receipt(entry.review.chain, entry.hash)
-      end)
+  defp batch_confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}} = e),
+    do: start_async(s, {:batch_result, e.id}, fn -> Client.receipt(e.review.chain, e.hash) end)
 
-  defp batch_confirmed(socket, _) do
+  defp batch_confirmed(s, _) do
     send(self(), :refresh_balances)
-    socket
+    s
   end
 
-  defp batch_resulted(
-         %{assigns: %{review: %{} = review, prepared: prepared}} = socket,
-         calls_id,
-         logs
-       ) do
-    case OnchainCalls.newest(socket.assigns.batches, review) do
-      %{id: ^calls_id, outcome: outcome} ->
-        names = Enum.map(review.steps, & &1.step)
-        results = Map.new(Enum.zip(names, batch_results(prepared.context, names, logs)))
-        socket |> assign(results: unpaid(results, outcome)) |> finished()
+  defp batch_resulted(%{assigns: %{review: %{} = r, prepared: p}} = s, cid, logs) do
+    case OnchainCalls.newest(s.assigns.batches, r) do
+      %{id: ^cid, outcome: out} ->
+        names = Enum.map(r.steps, & &1.step)
+        res = Map.new(Enum.zip(names, batch_results(p.context, names, logs)))
+        s |> assign(results: unpaid(res, out)) |> finished()
 
       _ ->
-        socket
+        s
     end
   end
 
-  defp batch_resulted(socket, _, _), do: socket
-
-  defp unpaid(results, :nothing),
-    do: Map.put(results, "claim", %{"kind" => "claim", "paid" => false})
-
-  defp unpaid(results, :confirmed), do: results
+  defp batch_resulted(s, _, _), do: s
+  defp unpaid(res, :nothing), do: Map.put(res, "claim", %{"kind" => "claim", "paid" => false})
+  defp unpaid(res, :confirmed), do: res
 
   defp claim_proof(%{prepared: %{context: c}}),
     do: %{emitter: c.splitter, event: c.venue.abi.claimed_signature()}
 
   defp claim_proof(_), do: nil
   defp batch_results(_, names, nil), do: Enum.map(names, fn _ -> nil end)
-  defp batch_results(context, names, logs), do: StakeActions.results(context, names, logs)
+  defp batch_results(ctx, names, logs), do: StakeActions.results(ctx, names, logs)
 
-  defp resulted(%{assigns: %{review: %{} = review, prepared: prepared}} = socket, hash, logs) do
-    case OnchainSteps.find_press(socket.assigns.presses, hash) do
-      %{review: %{id: id}, name: name} when id == review.id ->
-        result = if logs, do: StakeActions.result(prepared.context, name, logs)
-        results = Map.put(socket.assigns.results, name, result)
-        socket = assign(socket, results: results)
-
-        if Enum.all?(review.steps, &Map.has_key?(results, &1.step)),
-          do: finished(socket),
-          else: socket
+  defp resulted(%{assigns: %{review: %{} = r, prepared: p}} = s, h, logs) do
+    case OnchainSteps.find_press(s.assigns.presses, h) do
+      %{review: %{id: id}, name: n} when id == r.id ->
+        res = Map.put(s.assigns.results, n, if(logs, do: StakeActions.result(p.context, n, logs)))
+        s = assign(s, results: res)
+        if Enum.all?(r.steps, &Map.has_key?(res, &1.step)), do: finished(s), else: s
 
       _ ->
-        socket
+        s
     end
   end
 
-  defp resulted(socket, _, _), do: socket
+  defp resulted(s, _, _), do: s
 
-  defp finished(%{assigns: %{review: review, prepared: prepared, results: results}} = socket) do
+  defp finished(%{assigns: %{review: r, prepared: p, results: res}} = s) do
     send(self(), :refresh_balances)
 
     kind =
-      if match?({:claim, %{"paid" => false}}, {prepared.kind, results["claim"]}),
+      if match?({:claim, %{"paid" => false}}, {p.kind, res["claim"]}),
         do: :nothing_claimed,
-        else: prepared.kind
+        else: p.kind
 
-    if kind == :claim, do: send(self(), {:claimed, socket.assigns.id <> "-claim"})
+    if kind == :claim, do: send(self(), {:claimed, s.assigns.id <> "-claim"})
 
-    socket
+    s
     |> assign(
       amount: "",
       notice: nil,
-      done: %{kind: kind, results: Enum.map(review.steps, &results[&1.step])}
+      done: %{kind: kind, results: Enum.map(r.steps, &res[&1.step])}
     )
     |> closed()
   end
 
-  defp closed(socket) do
-    socket
-    |> assign(prepared: nil, results: %{}, press_note: nil, revision: socket.assigns.revision + 1)
-    |> OnchainSteps.put_review(nil)
-  end
+  defp closed(s),
+    do:
+      s
+      |> assign(prepared: nil, results: %{}, press_note: nil, revision: s.assigns.revision + 1)
+      |> OnchainSteps.put_review(nil)
 
   defp action(%{read_only?: true}), do: :closed
   defp action(%{authenticated: false}), do: :sign_in
@@ -654,45 +579,43 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp missing(_, true), do: TokenTrade.wallet_note()
   defp missing(_, _), do: "Sign in to see your rewards."
 
-  defp claim_rows(pool, position) do
-    for {key, label, symbol} <- [
+  defp claim_rows(pool, pos) do
+    for {k, label, sym} <- [
           {:token, "Token rewards", pool.token.symbol},
           {:stock, "Trading fees", pool.currency.symbol},
           {:dollar, "Revenue", pool.fees.splitter.dollar.symbol}
         ],
-        key in TokenDetails.paid_assets(pool) or
-          match?(%{claimable: %{^key => %{atomic: a}}} when a > 0, position) do
+        k in TokenDetails.paid_assets(pool) or
+          match?(%{claimable: %{^k => %{atomic: a}}} when a > 0, pos) do
       %{
         label: label,
-        symbol: symbol,
-        amount: if(is_map(position), do: Map.fetch!(position.claimable, key).shown)
+        symbol: sym,
+        amount: if(is_map(pos), do: Map.fetch!(pos.claimable, k).shown)
       }
     end
   end
 
   defp steps(%{review: nil}), do: []
 
-  defp steps(%{review: review, prepared: prepared, presses: presses} = assigns) do
-    batched? = OnchainCalls.offered?(assigns)
-    batch = OnchainCalls.newest(assigns.batches, review)
+  defp steps(%{review: r, prepared: p, presses: ps} = a) do
+    batched? = OnchainCalls.offered?(a)
+    batch = OnchainCalls.newest(a.batches, r)
 
-    Enum.map(review.steps, fn %{step: name} ->
+    Enum.map(r.steps, fn %{step: n} ->
       label =
-        if name == "token_approval",
-          do: "Approve #{prepared.context.token_symbol}",
-          else: Map.fetch!(@step_labels, name)
+        if n == "token_approval",
+          do: "Approve #{p.context.token_symbol}",
+          else: Map.fetch!(@step_labels, n)
 
       if batched?,
-        do: %{name: name, label: label, state: OnchainCalls.state(batch), entry: batch},
-        else: OnchainSteps.step(presses, review, name, label)
+        do: %{name: n, label: label, state: OnchainCalls.state(batch), entry: batch},
+        else: OnchainSteps.step(ps, r, n, label)
     end)
   end
 
-  defp next_step(assigns, steps),
+  defp next_step(a, steps),
     do:
-      OnchainSteps.next_step(
-        if(OnchainCalls.offered?(assigns), do: Enum.take(steps, -1), else: steps)
-      )
+      OnchainSteps.next_step(if(OnchainCalls.offered?(a), do: Enum.take(steps, -1), else: steps))
 
   defp reverted_copy(:stake), do: "The stake did not go through and nothing moved."
 
@@ -777,7 +700,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         chain_name={@chain_name}
         mismatch={@mismatch}
         bundle={@bundle}
-        check_event="check_again"
         target={@target}
       />
       <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice} />
@@ -815,27 +737,23 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     """
   end
 
-  defp share(%{share_url: url, share_image: image, pool: pool, launch: launch, wallet: wallet})
-       when is_binary(url) and is_binary(image) and is_binary(wallet) do
-    chain = if launch.chain == :robinhood, do: "Robinhood", else: "Base"
-
+  defp share(%{share_url: u, share_image: i, pool: p, launch: l, wallet: w})
+       when is_binary(u) and is_binary(i) and is_binary(w) do
     %{
-      message: "I just staked $#{pool.token.symbol} on Autolaunch (#{chain}). #{url}",
-      image: image,
-      video: ShareVideo.wallet_url(launch.auction, wallet, DateTime.utc_now()),
-      video_name: "#{pool.token.symbol}-autolaunch.mp4"
+      message:
+        "I just staked $#{p.token.symbol} on Autolaunch (#{if l.chain == :robinhood, do: "Robinhood", else: "Base"}). #{u}",
+      image: i,
+      video: ShareVideo.wallet_url(l.auction, w, DateTime.utc_now()),
+      video_name: "#{p.token.symbol}-autolaunch.mp4"
     }
   end
 
   defp share(_), do: nil
-  defp done_title(kind), do: Map.fetch!(@done_titles, kind)
+  defp done_title(k), do: Map.fetch!(@done_titles, k)
+  defp done_lines(%{results: rs}), do: for(%{} = r <- rs, r["paid"] != false, do: done_line(r))
 
-  defp done_lines(%{results: results}),
-    do: for(%{} = result <- results, result["paid"] != false, do: done_line(result))
-
-  defp done_line(%{"kind" => kind, "amount_units" => amount, "token_symbol" => symbol})
-       when kind in ["stake", "unstake"],
-       do: "#{amount} #{symbol}"
+  defp done_line(%{"kind" => k, "amount_units" => a, "token_symbol" => s})
+       when k in ["stake", "unstake"], do: "#{a} #{s}"
 
   defp done_line(%{"kind" => "claim"} = r),
     do:

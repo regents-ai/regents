@@ -10,13 +10,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
   alias RegentsWeb.Autolaunch.CoveredCallComponent
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
 
-  @chain_unreadable [
-    :chain_unavailable,
-    :invalid_chain_response,
-    :invalid_block_header,
-    :wrong_chain
-  ]
-  @parts [:sold, :premium, :for_sale, :unsold, :locked, :exercised, :held, :lapsed, :to_collect]
+  @chain_unreadable ~w(chain_unavailable invalid_chain_response invalid_block_header wrong_chain)a
+  @parts ~w(sold premium for_sale unsold locked exercised held lapsed to_collect)a
   @after_expiry [:exercise, :closed]
   @no_holding %{held: 0, claimable: 0}
   @bid_statuses %{
@@ -39,57 +34,56 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
        )}
 
   @impl true
-  def update(%{read: true, pressed: press}, socket),
-    do: {:ok, if(mine?(socket.assigns.positions.result, press), do: read(socket), else: socket)}
+  def update(%{read: true, pressed: press}, s),
+    do: {:ok, if(mine?(s.assigns.positions.result, press), do: read(s), else: s)}
 
-  def update(%{read: true}, socket), do: {:ok, read(socket)}
-  def update(%{done: done}, socket), do: {:ok, assign(socket, done: done)}
+  def update(%{read: true}, s), do: {:ok, read(s)}
+  def update(%{done: done}, s), do: {:ok, assign(s, done: done)}
 
-  def update(assigns, socket) do
-    socket = assign(socket, assigns)
+  def update(assigns, s) do
+    s = assign(s, assigns)
 
-    if socket.assigns.read_for == socket.assigns.current_human_id,
-      do: {:ok, socket},
-      else: {:ok, socket |> assign(read_for: socket.assigns.current_human_id) |> read()}
+    if s.assigns.read_for == s.assigns.current_human_id,
+      do: {:ok, s},
+      else: {:ok, s |> assign(read_for: s.assigns.current_human_id) |> read()}
   end
 
   @impl true
-  def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, done: nil)}
+  def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
 
   @impl true
-  def handle_async(:positions, {:ok, markets}, socket) do
-    before = Map.new(socket.assigns.positions.result || [])
+  def handle_async(:positions, {:ok, markets}, s) do
+    before = Map.new(s.assigns.positions.result || [])
 
     {kept, unread} =
       Enum.map_reduce(markets, [], fn
-        {sym, {:error, r}} = failed, unread ->
+        {sym, {:error, r}} = failed, acc ->
           case {r in @chain_unreadable, before[sym]} do
-            {true, {:ok, _} = last} -> {{sym, last}, [sym | unread]}
-            _ -> {failed, unread}
+            {true, {:ok, _} = last} -> {{sym, last}, [sym | acc]}
+            _ -> {failed, acc}
           end
 
-        read, unread ->
-          {read, unread}
+        read, acc ->
+          {read, acc}
       end)
 
     {:noreply,
-     socket
-     |> assign(positions: AsyncResult.ok(socket.assigns.positions, kept), unread: unread)
+     s
+     |> assign(positions: AsyncResult.ok(s.assigns.positions, kept), unread: unread)
      |> read_when_due(kept)}
   end
 
-  def handle_async(:positions, {:exit, reason}, socket),
-    do:
-      {:noreply, assign(socket, positions: AsyncResult.failed(socket.assigns.positions, reason))}
+  def handle_async(:positions, {:exit, r}, s),
+    do: {:noreply, assign(s, positions: AsyncResult.failed(s.assigns.positions, r))}
 
-  defp read(socket) do
-    actor = %Human{human_account_id: socket.assigns.current_human_id}
+  defp read(s) do
+    actor = %Human{human_account_id: s.assigns.current_human_id}
 
-    socket
+    s
     |> cancel_async(:positions)
     |> start_async(:positions, fn ->
-      {:ok, %{markets: markets}} = Deployment.current()
-      Enum.map(markets, &read_market(&1, actor))
+      {:ok, %{markets: ms}} = Deployment.current()
+      Enum.map(ms, &read_market(&1, actor))
     end)
   end
 
@@ -107,17 +101,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
     end)
   end
 
-  defp changes(%{sold: sold, holdings: holdings, bids: bids}) do
-    for(
-      %{expiry: e} <- sold ++ Enum.map(holdings, & &1.listing),
-      at <- [e, e + Terms.exercise_window()],
-      do: at
-    ) ++
-      Enum.map(bids, & &1.expiry)
-  end
+  defp changes(%{sold: sold, holdings: hs, bids: bids}),
+    do:
+      for(
+        %{expiry: e} <- sold ++ Enum.map(hs, & &1.listing),
+        at <- [e, e + Terms.exercise_window()],
+        do: at
+      ) ++ Enum.map(bids, & &1.expiry)
 
-  defp read_when_due(socket, markets) do
-    if socket.assigns.due, do: Process.cancel_timer(socket.assigns.due)
+  defp read_when_due(s, markets) do
+    if s.assigns.due, do: Process.cancel_timer(s.assigns.due)
 
     wait =
       markets
@@ -127,15 +120,13 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
       end)
       |> Enum.min(fn -> nil end)
 
-    assign(socket,
-      due: wait && Process.send_after(self(), :covered_calls_due, (wait + 5) * 1_000)
-    )
+    assign(s, due: wait && Process.send_after(self(), :covered_calls_due, (wait + 5) * 1_000))
   end
 
-  defp read_market(market, actor) do
-    case CoveredCalls.read_covered_call_positions(market.symbol, actor: actor) do
-      {:ok, pos} -> {market.symbol, {:ok, pos}}
-      {:error, err} -> {market.symbol, {:error, CoveredCalls.reason(err)}}
+  defp read_market(m, actor) do
+    case CoveredCalls.read_covered_call_positions(m.symbol, actor: actor) do
+      {:ok, pos} -> {m.symbol, {:ok, pos}}
+      {:error, err} -> {m.symbol, {:error, CoveredCalls.reason(err)}}
     end
   end
 
@@ -185,12 +176,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
   end
 
   defp market(%{read: {:ok, pos}} = assigns) do
-    holdings = Map.new(pos.holdings, &{&1.listing_id, &1})
+    hs = Map.new(pos.holdings, &{&1.listing_id, &1})
 
     rows =
       (Enum.map(pos.sold, &{:sold, &1}) ++
          for(%{listing: l} <- pos.holdings, l.seller != pos.wallet, do: {:held, l}))
-      |> Enum.map(fn {side, l} -> row(side, l, holdings[l.id], pos.unit, pos.now) end)
+      |> Enum.map(fn {side, l} -> row(side, l, hs[l.id], pos.unit, pos.now) end)
       |> Enum.concat(Enum.map(pos.bids, &bid_row(&1, pos.unit, pos.now)))
       |> Enum.sort_by(fn
         %{stage: :exercise, on: %{holding: h}, expiry: e} when is_integer(h) and h > 0 ->
@@ -254,9 +245,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
                   phx-hook="AutolaunchCountdown"
                   data-closes={row.expiry + Terms.exercise_window()}
                   data-now={@now}
-                >
-                  {F.closes_in(row.expiry + Terms.exercise_window() - @now)}
-                </strong>
+                >{F.closes_in(row.expiry + Terms.exercise_window() - @now)}</strong>
                 <span><CoveredCallComponent.local_time
                   id={"#{@id}-#{row.key}-closes-at"}
                   at={row.expiry + Terms.exercise_window()}
@@ -302,25 +291,25 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
     """
   end
 
-  defp row(side, l, holding, unit, now) do
-    stage = Terms.stage(l, now)
+  defp row(side, l, h, unit, now) do
+    st = Terms.stage(l, now)
 
     %{
       key: "#{side}-#{l.id}",
       id: l.id,
-      on: %{listing: l, holding: holding && holding.held},
+      on: %{listing: l, holding: h && h.held},
       side: if(side == :sold, do: "Seller", else: "Buyer"),
       strike: l.strike_per_token,
       expiry: l.expiry,
-      stage: stage,
-      window: window(l.expiry, stage, now),
-      status: status(side, stage),
-      parts: parts(side, stage, l, holding, unit)
+      stage: st,
+      window: window(l.expiry, st, now),
+      status: status(side, st),
+      parts: parts(side, st, l, h, unit)
     }
   end
 
   defp bid_row(bid, unit, now) do
-    stage = Terms.bid_stage(bid, now)
+    st = Terms.bid_stage(bid, now)
 
     %{
       key: "bid-#{bid.id}",
@@ -329,51 +318,53 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
       side: "Bidder",
       strike: bid.strike_per_token,
       expiry: bid.expiry,
-      stage: stage,
-      window: window(bid.expiry, stage, now),
-      status: Map.fetch!(@bid_statuses, stage),
-      parts: bid_parts(bid, stage, unit)
+      stage: st,
+      window: window(bid.expiry, st, now),
+      status: Map.fetch!(@bid_statuses, st),
+      parts: bid_parts(bid, st, unit)
     }
   end
 
-  defp window(expiry, _, now) when now < expiry, do: :ahead
+  defp window(e, _, now) when now < e, do: :ahead
   defp window(_, :exercise, _), do: :open
   defp window(_, _, _), do: :past
 
-  defp bid_parts(bid, stage, unit) do
-    [
-      bid.amount > 0 &&
-        %{
-          name: :sold,
-          label: "Filled",
-          figure: if(stage == :sold, do: bid.filled, else: {bid.filled, bid.amount}),
-          step: if(stage == :open, do: :raise_bid)
-        },
-      stage == :open &&
-        %{
-          name: :escrow,
-          label: "Unspent",
-          figure: {:usd, Terms.escrow_left(bid, unit)},
-          step: :cancel_bid
-        },
-      bid.refundable > 0 &&
-        %{name: :refund, label: "Refund", figure: {:usd, bid.refundable}, step: :refund_bid}
-    ]
-    |> Enum.filter(& &1)
+  defp bid_parts(b, st, u) do
+    Enum.filter(
+      [
+        b.amount > 0 &&
+          %{
+            name: :sold,
+            label: "Filled",
+            figure: if(st == :sold, do: b.filled, else: {b.filled, b.amount}),
+            step: if(st == :open, do: :raise_bid)
+          },
+        st == :open &&
+          %{
+            name: :escrow,
+            label: "Unspent",
+            figure: {:usd, Terms.escrow_left(b, u)},
+            step: :cancel_bid
+          },
+        b.refundable > 0 &&
+          %{name: :refund, label: "Refund", figure: {:usd, b.refundable}, step: :refund_bid}
+      ],
+      & &1
+    )
   end
 
-  defp parts(side, stage, l, holding, unit) do
-    %{held: held, claimable: claimable} = holding || @no_holding
+  defp parts(side, st, l, h, unit) do
+    %{held: held, claimable: claimable} = h || @no_holding
 
     facts = %{
       side: side,
-      stage: stage,
+      stage: st,
       listing: l,
       unit: unit,
       held: held,
       unsold: if(side == :sold and not l.stock_returned, do: Terms.available(l), else: 0),
       locked:
-        if(side == :sold and stage != :closed and not l.stock_returned,
+        if(side == :sold and st != :closed and not l.stock_returned,
           do: l.filled - l.exercised,
           else: 0
         ),
@@ -449,10 +440,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
   end
 
   defp returned(_), do: nil
-  defp figure({:usd, micro}, _, _), do: F.usd(micro)
-  defp figure({:about_usd, micro}, _, _), do: "≈ " <> F.usd(micro)
+  defp figure({:usd, m}, _, _), do: F.usd(m)
+  defp figure({:about_usd, m}, _, _), do: "≈ " <> F.usd(m)
   defp figure({part, whole}, u, s), do: "#{F.tokens(part, u)} of #{F.tokens(whole, u)} #{s}"
-  defp figure(amount, u, s), do: "#{F.tokens(amount, u)} #{s}"
+  defp figure(amt, u, s), do: "#{F.tokens(amt, u)} #{s}"
   defp status(:held, s) when s in [:open, :sold], do: %{label: "Held", tone: "info"}
   defp status(_, :open), do: %{label: "Open", tone: "info"}
   defp status(_, :sold), do: %{label: "Sold out", tone: "neutral"}

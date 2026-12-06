@@ -19,19 +19,20 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
       "The stock's Chainlink price is not answering right now. Turn off the 95% floor to sell with no minimum, or try again later."
   }
   @reverted "The conversion did not go through and nothing moved. Only the network fee was spent."
-  @impl true
-  def mount(socket) do
-    OnchainSteps.mount(socket, &take_account/2,
-      scope: nil,
-      wallet: nil,
-      signer: nil,
-      mismatch: nil,
-      revision: 0
-    )
-  end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def mount(socket),
+    do:
+      OnchainSteps.mount(socket, &take_account/2,
+        scope: nil,
+        wallet: nil,
+        signer: nil,
+        mismatch: nil,
+        revision: 0
+      )
+
+  @impl true
+  def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
 
   def update(assigns, socket) do
     socket =
@@ -49,23 +50,22 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     {:ok, followed(socket)}
   end
 
-  defp scoped(%{assigns: %{launch: %{chain: chain, auction: %{id: id}}}} = socket) do
-    if socket.assigns.scope == {chain, id},
-      do: socket,
+  defp scoped(%{assigns: %{launch: %{chain: ch, auction: %{id: id}}}} = s) do
+    if s.assigns.scope == {ch, id},
+      do: s,
       else:
-        socket
-        |> assign(scope: {chain, id}, amount: "", floor: true, error: nil, notice: nil, done: nil)
+        s
+        |> assign(scope: {ch, id}, amount: "", floor: true, error: nil, notice: nil, done: nil)
         |> closed()
   end
 
-  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
-
-  defp followed(socket),
-    do: OnchainSteps.follow_wallet(socket, &closed/1, &assign(&1, wallet: &2))
+  defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &followed/1)
+  defp followed(s), do: OnchainSteps.follow_wallet(s, &closed/1, &assign(&1, wallet: &2))
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :steps, steps(assigns))
+    steps = steps(assigns)
+    assigns = assign(assigns, steps: steps, next_step: OnchainSteps.next_step(steps))
 
     ~H"""
     <section
@@ -151,150 +151,116 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
           <SwapForm.refusal_line id={"#{@id}-refusal"} text={@error || (is_nil(@review) && @notice)} />
         </form>
 
-        <StakeComponent.stake_review
-          id={"#{@id}-review"}
-          open={!!@review}
-          title="Converting REGENT's share"
-          facts={(@review && @prepared.facts) || []}
-          steps={@steps}
-          next_step={OnchainSteps.next_step(@steps)}
-          notice={@press_note}
-          target={@myself}
-          signer={@review && @review.signer}
-          chain_name={@review && @review.chain.name}
-          mismatch={@mismatch}
-        />
+        <StakeComponent.stake_review {OnchainSteps.review_assigns(assigns, id: "#{@id}-review", title: "Converting REGENT's share", facts: (@review && @prepared.facts) || [])} />
       </div>
     </section>
     """
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed()}
-
-  def handle_event("form-" <> revision, params, socket) do
-    if revision == Integer.to_string(socket.assigns.revision),
-      do: {:noreply, entered(socket, params)},
-      else: {:noreply, socket}
-  end
-
-  def handle_event("review", params, socket),
-    do: {:noreply, socket |> entered(params) |> reviewed()}
-
-  def handle_event("step_sent", params, socket),
-    do: {:noreply, socket |> OnchainSteps.sent(params) |> assign(notice: nil)}
-
-  def handle_event("step_failed", params, socket),
-    do: {:noreply, OnchainSteps.failed(socket, params, :convert, "this network")}
-
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
-    do: {:noreply, OnchainSteps.check_again(socket, hash)}
-
-  def handle_event("close_review", _params, socket),
-    do: {:noreply, socket |> assign(notice: nil) |> closed()}
-
-  def handle_event("dismiss_done", _params, socket), do: {:noreply, assign(socket, done: nil)}
-  def handle_event(_other, _params, socket), do: {:noreply, socket}
-
-  @impl true
-  def handle_async({:onchain_step, hash}, result, socket),
-    do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
-
-  def handle_async({:result, hash}, result, socket) do
-    case socket.assigns.review do
-      %{id: id} -> {:noreply, finished(socket, id, hash, OnchainSteps.receipt_logs(result))}
-      nil -> {:noreply, socket}
-    end
-  end
-
-  defp reviewed(socket) do
-    request = %{
-      kind: :convert,
-      launch: socket.assigns.launch,
-      amount: socket.assigns.amount,
-      floor: socket.assigns.floor
-    }
-
-    case prepare(socket, request) do
-      {:ok, prepared} ->
-        review =
-          Review.new(socket.assigns.id, socket.assigns.signer, prepared.chain, prepared.steps)
-
-        socket
-        |> assign(prepared: prepared, notice: nil, press_note: nil, done: nil)
-        |> OnchainSteps.put_review(review)
-
-      {:error, :no_signer} ->
-        assign(socket,
-          notice:
-            OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, "this network")
-        )
-
-      {:error, error} ->
-        assign(socket, notice: OnchainSteps.refusal_copy(error, @copy))
-    end
-  end
-
-  defp prepare(%{assigns: %{signer: nil}}, _), do: {:error, :no_signer}
-
-  defp prepare(socket, request),
-    do: StakeActions.prepare(request, socket.assigns.signer, OnchainSteps.opts(socket))
-
-  defp entered(socket, params) do
-    amount = params |> Map.get("amount", socket.assigns.amount) |> OnchainSteps.limited()
-    floor = Map.get(params, "floor", to_string(socket.assigns.floor)) == "true"
-
-    assign(socket,
-      amount: amount,
-      floor: floor,
-      error: OnchainSteps.decimal_error(amount),
-      notice: nil
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed check_again close_review) do
+    OnchainSteps.step_event(ev, p, s,
+      on_active: &followed/1,
+      clear_notice: true,
+      flow: :convert,
+      on_close: &(&1 |> assign(notice: nil) |> closed())
     )
   end
 
-  defp confirmed(socket, entry) do
-    send(self(), :reload_pool)
-    OnchainSteps.read_receipt(socket, entry)
+  def handle_event("form-" <> rev, p, s),
+    do: {:noreply, if(rev == Integer.to_string(s.assigns.revision), do: entered(s, p), else: s)}
+
+  def handle_event("review", p, s), do: {:noreply, s |> entered(p) |> reviewed()}
+  def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
+  def handle_event(_, _, s), do: {:noreply, s}
+
+  @impl true
+  def handle_async({:onchain_step, h}, res, s),
+    do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
+
+  def handle_async({:result, h}, res, %{assigns: %{review: %{id: id}}} = s),
+    do: {:noreply, finished(s, id, h, OnchainSteps.receipt_logs(res))}
+
+  def handle_async({:result, _}, _, s), do: {:noreply, s}
+
+  defp reviewed(s) do
+    req = %{
+      kind: :convert,
+      launch: s.assigns.launch,
+      amount: s.assigns.amount,
+      floor: s.assigns.floor
+    }
+
+    case if(s.assigns.signer,
+           do: StakeActions.prepare(req, s.assigns.signer, OnchainSteps.opts(s)),
+           else: {:error, :no_signer}
+         ) do
+      {:ok, p} ->
+        review = Review.new(s.assigns.id, s.assigns.signer, p.chain, p.steps)
+
+        s
+        |> assign(prepared: p, notice: nil, press_note: nil, done: nil)
+        |> OnchainSteps.put_review(review)
+
+      {:error, :no_signer} ->
+        assign(s,
+          notice: OnchainSteps.no_signer(s.assigns, @copy.authentication_required, "this network")
+        )
+
+      {:error, err} ->
+        assign(s, notice: OnchainSteps.refusal_copy(err, @copy))
+    end
   end
 
-  defp step_reverted(socket, entry) do
-    OnchainSteps.rebuild_reverted(socket, entry, @reverted, fn s ->
+  defp entered(s, p) do
+    amt = p |> Map.get("amount", s.assigns.amount) |> OnchainSteps.limited()
+    floor = Map.get(p, "floor", to_string(s.assigns.floor)) == "true"
+    assign(s, amount: amt, floor: floor, error: OnchainSteps.decimal_error(amt), notice: nil)
+  end
+
+  defp confirmed(s, e) do
+    send(self(), :reload_pool)
+    OnchainSteps.read_receipt(s, e)
+  end
+
+  defp step_reverted(s, e) do
+    OnchainSteps.rebuild_reverted(s, e, @reverted, fn s ->
       send(self(), :reload_pool)
       s |> closed() |> reviewed() |> OnchainSteps.rebuilt(@reverted)
     end)
   end
 
-  defp finished(socket, id, hash, logs) do
-    case OnchainSteps.find_press(socket.assigns.presses, hash) do
-      %{review: %{id: ^id}, name: name} ->
-        done = if logs, do: StakeActions.result(socket.assigns.prepared.context, name, logs)
-        socket |> assign(amount: "", notice: nil, done: done || %{}) |> closed()
+  defp finished(s, id, h, logs) do
+    case OnchainSteps.find_press(s.assigns.presses, h) do
+      %{review: %{id: ^id}, name: n} ->
+        done = if logs, do: StakeActions.result(s.assigns.prepared.context, n, logs)
+        s |> assign(amount: "", notice: nil, done: done || %{}) |> closed()
 
       _ ->
-        socket
+        s
     end
   end
 
-  defp closed(socket) do
-    socket
-    |> assign(prepared: nil, press_note: nil, revision: socket.assigns.revision + 1)
-    |> OnchainSteps.put_review(nil)
-  end
+  defp closed(s),
+    do:
+      s
+      |> assign(prepared: nil, press_note: nil, revision: s.assigns.revision + 1)
+      |> OnchainSteps.put_review(nil)
 
   defp converter?(%{
          authenticated: true,
-         wallet: wallet,
+         wallet: w,
          pool: %{kind: :stocks, fees: %{regent: %{converter: c}}}
        })
-       when is_binary(wallet),
-       do: Regents.Autolaunch.Prelaunch.read_only?() == false and Address.equal?(wallet, c)
+       when is_binary(w),
+       do: not Regents.Autolaunch.Prelaunch.read_only?() and Address.equal?(w, c)
 
   defp converter?(_), do: false
   defp steps(%{review: nil}), do: []
 
-  defp steps(%{review: review, presses: presses}),
-    do: Enum.map(review.steps, &OnchainSteps.step(presses, review, &1.step, "Confirm conversion"))
+  defp steps(%{review: r, presses: ps}),
+    do: Enum.map(r.steps, &OnchainSteps.step(ps, r, &1.step, "Confirm conversion"))
 
   defp sold_copy(d),
     do:

@@ -15,8 +15,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   @shared_copy %{
     authentication_required: "Sign in to settle this bid.",
-    wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
-    invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     not_your_bid: "This bid is not held by a wallet on your account.",
     bid_not_found: "The auction has no record of this bid.",
     auction_not_started: "Bidding has not started on this auction.",
@@ -53,6 +51,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   @early_history_long "This auction's price history is long, and only part of it could be read just now. Reload the page to read on."
   @early_recheck_seconds 30
   @refresh_ms 8 * 60_000
+
   @impl true
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,
@@ -74,27 +73,23 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
 
-  def update(%{refresh_review: id}, socket) do
-    case socket.assigns.review do
-      %{id: ^id} = r ->
-        {:ok,
-         if(OnchainSteps.started?(socket.assigns.presses, r),
-           do: socket,
-           else: socket |> withdrawn() |> assign(checked_at: nil) |> offer()
-         )}
+  def update(%{refresh_review: id}, %{assigns: %{review: %{id: id} = r}} = s),
+    do:
+      {:ok,
+       if(OnchainSteps.started?(s.assigns.presses, r),
+         do: s,
+         else: s |> withdrawn() |> assign(checked_at: nil) |> offer()
+       )}
 
-      _ ->
-        {:ok, socket}
-    end
-  end
+  def update(%{refresh_review: _}, s), do: {:ok, s}
 
-  def update(assigns, socket) do
-    chain = Map.get(assigns, :chain, socket.assigns.chain)
+  def update(assigns, s) do
+    chain = Map.get(assigns, :chain, s.assigns.chain)
 
     {:ok,
-     socket
+     s
      |> assign(assigns)
      |> assign(chain: chain)
      |> assign_new(:early, fn -> false end)
@@ -107,31 +102,29 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp init_chain_assigns(s, :robinhood, _),
     do: s |> assign_new(:ended, fn -> false end) |> assign_new(:stake_path, fn -> nil end)
 
-  defp init_chain_assigns(s, :base, assigns) do
-    s
-    |> assign_new(:market, fn -> market(assigns.position) end)
-    |> assign(:stake_path, stake_path(assigns.position.auction))
-    |> assign_usd_rate()
-  end
+  defp init_chain_assigns(s, :base, assigns),
+    do:
+      s
+      |> assign_new(:market, fn -> market(assigns.position) end)
+      |> assign(:stake_path, stake_path(assigns.position.auction))
+      |> assign_usd_rate()
 
-  defp take_account(s, account),
-    do: OnchainSteps.take_account(s, account, &(&1 |> followed() |> offer()))
+  defp take_account(s, acct),
+    do: OnchainSteps.take_account(s, acct, &(&1 |> followed() |> offer()))
 
-  defp followed(socket) do
-    signer = OnchainSteps.signer(socket)
-    socket = OnchainSteps.assign_mismatch(socket)
+  defp followed(s) do
+    sig = OnchainSteps.signer(s)
+    s = OnchainSteps.assign_mismatch(s)
 
-    if signer == socket.assigns.signer,
-      do: socket,
+    if sig == s.assigns.signer,
+      do: s,
       else:
-        socket
-        |> assign(signer: signer, checked_at: nil)
-        |> OnchainSteps.reviewed_for_signer(signer, &withdrawn/1)
+        s
+        |> assign(signer: sig, checked_at: nil)
+        |> OnchainSteps.reviewed_for_signer(sig, &withdrawn/1)
   end
 
-  defp withdrawn(socket),
-    do: socket |> assign(prepared_for: nil) |> OnchainSteps.track_review(nil, nil)
-
+  defp withdrawn(s), do: s |> assign(prepared_for: nil) |> OnchainSteps.track_review(nil, nil)
   defp offer(%{assigns: %{early: true}} = s), do: early_check(s)
   defp offer(s), do: prepare_when_ready(s)
 
@@ -196,16 +189,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         </p>
         <.paid_to id={@id <> "-paid-to"} owner={@paid_to} chain={Atom.to_string(@chain)} />
         <p class="bid-notice" role="status" hidden={!@press_note}>{@press_note}</p>
-        <SwapForm.wallet_step
-          id={@id <> "-sender"}
-          next_step={@next_step}
-          steps={@steps}
-          signer={@review && @review.signer}
-          chain_name={@review && @review.chain.name}
-          mismatch={@mismatch}
-          check_event="check_again"
-          target={@myself}
-        />
+        <SwapForm.wallet_step {OnchainSteps.wallet_step_assigns(assigns, next_step: @next_step)} />
       </div>
     </div>
     """
@@ -214,7 +198,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   def render(%{chain: :robinhood} = assigns) do
     steps = steps(assigns)
     key = settle_key(assigns)
-    stock_sym = rh_stock_sym(assigns)
 
     assigns =
       assign(assigns,
@@ -223,7 +206,13 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         open: !!(key || assigns.review),
         paid_to: payee(assigns),
         progress:
-          progress_copy(:robinhood, steps, assigns.settled, assigns.token_symbol, stock_sym),
+          progress_copy(
+            :robinhood,
+            steps,
+            assigns.settled,
+            assigns.token_symbol,
+            rh_stock_sym(assigns)
+          ),
         tickers: rh_tickers(assigns.prepared, assigns.token_symbol),
         claimed: match?(%{"tokens_claimed_units" => _}, assigns.settled),
         returned: !assigns.graduated? and settled_bid?(assigns.bid)
@@ -238,9 +227,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         :if={@stake_path && (@claimed || (@graduated? && settled_bid?(@bid)))}
         navigate={@stake_path}
         class="rg-button rg-button--secondary"
-      >
-        Memestock {@token_symbol}
-      </.link>
+      >Memestock {@token_symbol}</.link>
       <section
         id={"#{@id}-review"}
         class="bid-review"
@@ -256,20 +243,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
           owner={@bid["owner"]}
           chain_info={@review && @review.chain}
         />
-        <.review_footer
-          id={@id}
-          steps={@steps}
-          next_step={@next_step}
-          tickers={@tickers}
-          notice={@notice}
-          progress={@progress}
-          paid_to={@paid_to}
-          chain_str="robinhood"
-          press_note={@press_note}
-          review={@review}
-          mismatch={@mismatch}
-          target={@myself}
-        />
+        <.review_footer {footer_assigns(assigns, "robinhood")} />
       </section>
     </div>
     """
@@ -277,17 +251,17 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   def render(assigns) do
     auction = assigns.position.auction
-    action = action(assigns.position, auction)
+    act = action(assigns.position, auction)
     steps = steps(assigns)
 
     assigns =
       assign(assigns,
         auction: auction,
-        action: action,
+        action: act,
         standing: standing(assigns.position, auction),
         rate: assigns.usd_rate.result,
         steps: steps,
-        next_step: next_step(assigns, steps, action),
+        next_step: next_step(assigns, steps, act),
         paid_to: payee(assigns),
         claimed: base_claimed(assigns.settled, assigns.position),
         progress:
@@ -311,27 +285,28 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       </header>
       <dl class="bid-settlement__facts">
         <div>
-          <dt>Your bid</dt>
-          <dd>
-            <TokenDisplay.price amount={@position.amount} unit={@auction.quote_token_symbol} />
-            <UsdValue.usd amount={@position.amount} rate={@rate} />
+          <dt>Your bid</dt><dd>
+            <TokenDisplay.price amount={@position.amount} unit={@auction.quote_token_symbol} /><UsdValue.usd
+              amount={@position.amount}
+              rate={@rate}
+            />
           </dd>
         </div>
         <div>
-          <dt>Max price</dt>
-          <dd>
-            <TokenDisplay.price amount={@position.max_price} unit={@auction.quote_token_symbol} />
-            <UsdValue.usd amount={@position.max_price} rate={@rate} per="per token" />
+          <dt>Max price</dt><dd>
+            <TokenDisplay.price amount={@position.max_price} unit={@auction.quote_token_symbol} /><UsdValue.usd
+              amount={@position.max_price}
+              rate={@rate}
+              per="per token"
+            />
           </dd>
         </div>
         <div :if={@position.currency_refunded}>
-          <dt>Returned</dt>
-          <dd>
+          <dt>Returned</dt><dd>
             <TokenDisplay.price
               amount={@position.currency_refunded}
               unit={@auction.quote_token_symbol}
-            />
-            <UsdValue.usd amount={@position.currency_refunded} rate={@rate} />
+            /><UsdValue.usd amount={@position.currency_refunded} rate={@rate} />
           </dd>
         </div>
         <div :if={positive?(@position.tokens_filled)}>
@@ -345,8 +320,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
           </dd>
         </div>
         <div>
-          <dt>Wallet</dt>
-          <dd>
+          <dt>Wallet</dt><dd>
             <Regent.Primitives.address
               id={"#{@id}-owner"}
               address={@position.owner_address}
@@ -371,9 +345,12 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         <span class="ticker">{@auction.quote_token_symbol}</span>
         to the wallet above.
       </p>
-      <.link :if={@stake_path && @claimed} navigate={@stake_path} class="rg-button rg-button--primary">
-        {if @auction.kind == :agent, do: "Revstake", else: "Memestock"} {@auction.token_symbol}
-      </.link>
+      <.link :if={@stake_path && @claimed} navigate={@stake_path} class="rg-button rg-button--primary">{if @auction.kind ==
+                                                                                                             :agent,
+                                                                                                           do:
+                                                                                                             "Revstake",
+                                                                                                           else:
+                                                                                                             "Memestock"} {@auction.token_symbol}</.link>
       <p :if={@action && !@authenticated} class="bid-empty">Sign in to settle this bid.</p>
       <section
         id={"#{@id}-review"}
@@ -390,24 +367,19 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
           owner={@position.owner_address}
           chain_info={@review && @review.chain}
         />
-        <.review_footer
-          id={@id}
-          steps={@steps}
-          next_step={@next_step}
-          tickers={@tickers}
-          notice={@notice}
-          progress={@progress}
-          paid_to={@paid_to}
-          chain_str="base"
-          press_note={@press_note}
-          review={@review}
-          mismatch={@mismatch}
-          target={@myself}
-        />
+        <.review_footer {footer_assigns(assigns, "base")} />
       </section>
     </article>
     """
   end
+
+  defp footer_assigns(a, chain_str),
+    do:
+      a
+      |> Map.take(
+        ~w(id steps next_step tickers notice progress paid_to press_note review mismatch)a
+      )
+      |> Map.merge(%{chain_str: chain_str, myself: a.myself})
 
   defp review_footer(assigns) do
     ~H"""
@@ -423,25 +395,14 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     </p>
     <.paid_to id={@id <> "-paid-to"} owner={@paid_to} chain={@chain_str} />
     <p class="bid-notice" role="status" hidden={!@press_note}>{@press_note}</p>
-    <SwapForm.wallet_step
-      id={@id <> "-sender"}
-      next_step={@next_step}
-      steps={@steps}
-      signer={@review && @review.signer}
-      chain_name={@review && @review.chain.name}
-      mismatch={@mismatch}
-      check_event="check_again"
-      target={@target}
-    />
+    <SwapForm.wallet_step {OnchainSteps.wallet_step_assigns(assigns, next_step: @next_step)} />
     <Regent.Primitives.button
       type="button"
       phx-click="clear_settlement"
-      phx-target={@target}
+      phx-target={@myself}
       variant="secondary"
       hidden={!OnchainSteps.finished?(@steps)}
-    >
-      Done
-    </Regent.Primitives.button>
+    >Done</Regent.Primitives.button>
     """
   end
 
@@ -458,25 +419,27 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     <dl class="bid-settlement__facts" aria-label="What you get" hidden={!@f}>
       <%= if @f do %>
         <div :if={@refund}>
-          <dt>You get back</dt>
-          <dd>
-            <TokenDisplay.price amount={@refund} unit={@cur_sym} />
-            <UsdValue.usd amount={@refund} rate={@rate} />
+          <dt>You get back</dt><dd>
+            <TokenDisplay.price amount={@refund} unit={@cur_sym} /><UsdValue.usd
+              amount={@refund}
+              rate={@rate}
+            />
           </dd>
         </div>
         <div :if={@show_tokens?}>
           <dt>You get</dt><dd><TokenDisplay.tokens amount={@tokens} unit={@tok_sym} /></dd>
         </div>
         <div :if={@rh?}>
-          <dt>Final price</dt>
-          <dd>
-            <TokenDisplay.price amount={@f.final_price} unit={@cur_sym} />
-            <UsdValue.usd amount={@f.final_price} rate={@rate} per="per token" />
+          <dt>Final price</dt><dd>
+            <TokenDisplay.price amount={@f.final_price} unit={@cur_sym} /><UsdValue.usd
+              amount={@f.final_price}
+              rate={@rate}
+              per="per token"
+            />
           </dd>
         </div>
         <div>
-          <dt>Receiving wallet</dt>
-          <dd>
+          <dt>Receiving wallet</dt><dd>
             <Regent.Primitives.address id={"#{@id}-owner"} address={@owner} variant="compact" />
           </dd>
         </div>
@@ -534,129 +497,124 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed() |> offer()}
-
-  def handle_event("prepare_and_send", %{"form" => _}, socket) do
-    case prepared_now(socket) do
-      {:ok, %{assigns: %{review: %{steps: [%{step: first} | _]} = review}} = socket} ->
-        {:reply, %{review: review, send: first}, socket}
-
-      {:error, socket} ->
-        {:reply, %{}, socket}
-    end
-  end
-
-  def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
-
-  def handle_event("step_failed", params, socket) do
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed check_again) do
     {flow, net} =
-      if socket.assigns.chain == :robinhood,
+      if s.assigns.chain == :robinhood,
         do: {:robinhood_bid_settlement, RobinhoodLab.network_name(RobinhoodLab.chain_id())},
         else: {:bid_settlement, "Base"}
 
-    {:noreply, OnchainSteps.failed(socket, params, flow, net)}
+    OnchainSteps.step_event(ev, p, s,
+      on_active: &(&1 |> followed() |> offer()),
+      flow: flow,
+      network: net
+    )
   end
 
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
-    do: {:noreply, OnchainSteps.check_again(socket, hash)}
+  def handle_event("prepare_and_send", %{"form" => _}, s) do
+    case prepared_now(s) do
+      {:ok, %{assigns: %{review: %{steps: [%{step: first} | _]} = r}} = s} ->
+        {:reply, %{review: r, send: first}, s}
 
-  def handle_event("clear_settlement", _, socket) do
-    socket = socket |> assign(settled: nil, notice: nil) |> withdrawn()
-    socket = if socket.assigns.chain == :base, do: refreshed(socket), else: socket
-    {:noreply, offer(socket)}
-  end
-
-  @impl true
-  def handle_async(:prepare, {:ok, {key, result}}, socket) do
-    socket = assign(socket, preparing: nil)
-
-    if key == settle_key(socket.assigns),
-      do: {:noreply, reviewed(socket, key, result)},
-      else: {:noreply, prepare_when_ready(socket)}
-  end
-
-  def handle_async(:prepare, {:exit, _}, socket),
-    do: {:noreply, assign(socket, preparing: nil, notice: OnchainSteps.copy(:unavailable))}
-
-  def handle_async(:early, {:ok, {signer, {status, prepared}}}, socket) do
-    socket = assign(socket, checking: false, checked_at: System.monotonic_time(:second))
-
-    cond do
-      signer != socket.assigns.signer ->
-        {:noreply, socket |> assign(checked_at: nil) |> early_check()}
-
-      status == :refused ->
-        {:noreply,
-         assign(socket,
-           status: :refused,
-           notice: refusal_copy(socket.assigns, OnchainSteps.refusal(prepared)),
-           carried_note: nil
-         )}
-
-      held?(socket.assigns) ->
-        {:noreply, assign(socket, status: status)}
-
-      true ->
-        {:noreply,
-         socket |> assign(status: status, notice: nil) |> offered({status, signer}, prepared)}
+      {:error, s} ->
+        {:reply, %{}, s}
     end
   end
 
-  def handle_async(:early, {:exit, _}, socket),
+  def handle_event("clear_settlement", _, s) do
+    s = s |> assign(settled: nil, notice: nil) |> withdrawn()
+    s = if s.assigns.chain == :base, do: refreshed(s), else: s
+    {:noreply, offer(s)}
+  end
+
+  @impl true
+  def handle_async(:prepare, {:ok, {key, res}}, s) do
+    s = assign(s, preparing: nil)
+
+    if key == settle_key(s.assigns),
+      do: {:noreply, reviewed(s, key, res)},
+      else: {:noreply, prepare_when_ready(s)}
+  end
+
+  def handle_async(:prepare, {:exit, _}, s),
+    do: {:noreply, assign(s, preparing: nil, notice: OnchainSteps.copy(:unavailable))}
+
+  def handle_async(:early, {:ok, {sig, {st, prep}}}, s) do
+    s = assign(s, checking: false, checked_at: System.monotonic_time(:second))
+
+    cond do
+      sig != s.assigns.signer ->
+        {:noreply, s |> assign(checked_at: nil) |> early_check()}
+
+      st == :refused ->
+        {:noreply,
+         assign(s,
+           status: :refused,
+           notice: refusal_copy(s.assigns, OnchainSteps.refusal(prep)),
+           carried_note: nil
+         )}
+
+      held?(s.assigns) ->
+        {:noreply, assign(s, status: st)}
+
+      true ->
+        {:noreply, s |> assign(status: st, notice: nil) |> offered({st, sig}, prep)}
+    end
+  end
+
+  def handle_async(:early, {:exit, _}, s),
     do:
       {:noreply,
-       assign(socket,
+       assign(s,
          status: :refused,
          checking: false,
          checked_at: System.monotonic_time(:second),
          notice: OnchainSteps.copy(:unavailable)
        )}
 
-  def handle_async({:onchain_step, hash}, result, socket),
-    do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
+  def handle_async({:onchain_step, h}, res, s),
+    do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
 
-  def handle_async({:result, hash}, result, socket),
-    do: {:noreply, settled(socket, hash, OnchainSteps.receipt_logs(result))}
+  def handle_async({:result, h}, res, s),
+    do: {:noreply, settled(s, h, OnchainSteps.receipt_logs(res))}
 
-  defp prepare_when_ready(%{assigns: a} = socket) do
+  defp prepare_when_ready(%{assigns: a} = s) do
     key = settle_key(a)
 
     cond do
-      is_nil(key) or a.preparing or held?(a) -> socket
-      a.prepared_for in [key, {:refused, key}] -> socket
-      true -> start_prepare(socket, key)
+      is_nil(key) or a.preparing or held?(a) -> s
+      a.prepared_for in [key, {:refused, key}] -> s
+      true -> start_prepare(s, key)
     end
   end
 
-  defp prepared_now(%{assigns: %{review: %{}}} = socket), do: {:ok, socket}
+  defp prepared_now(%{assigns: %{review: %{}}} = s), do: {:ok, s}
 
-  defp prepared_now(socket) do
-    case settle_key(socket.assigns) do
+  defp prepared_now(s) do
+    case settle_key(s.assigns) do
       nil ->
-        {:error, socket}
+        {:error, s}
 
       key ->
-        result = call_prepare(socket.assigns, key, OnchainSteps.opts(socket))
-        socket = reviewed(socket, key, result)
-        if match?({:ok, _}, result), do: {:ok, socket}, else: {:error, socket}
+        res = call_prepare(s.assigns, key, OnchainSteps.opts(s))
+        s = reviewed(s, key, res)
+        if match?({:ok, _}, res), do: {:ok, s}, else: {:error, s}
     end
   end
 
-  defp start_prepare(socket, key) do
-    assigns = socket.assigns
-    opts = OnchainSteps.opts(socket)
+  defp start_prepare(s, key) do
+    {a, opts} = {s.assigns, OnchainSteps.opts(s)}
 
-    socket
+    s
     |> assign(preparing: key)
-    |> start_async(:prepare, fn -> {key, call_prepare(assigns, key, opts)} end)
+    |> start_async(:prepare, fn -> {key, call_prepare(a, key, opts)} end)
   end
 
-  defp call_prepare(%{chain: :robinhood} = a, {signer, _, _, _}, opts),
-    do: StockBidSettlementActions.prepare(rh_request(a), signer, opts)
+  defp call_prepare(%{chain: :robinhood} = a, {sig, _, _, _}, opts),
+    do: StockBidSettlementActions.prepare(rh_request(a), sig, opts)
 
-  defp call_prepare(_, {signer, pos_id, _}, opts),
-    do: BidSettlementActions.prepare(pos_id, signer, opts)
+  defp call_prepare(_, {sig, pos_id, _}, opts),
+    do: BidSettlementActions.prepare(pos_id, sig, opts)
 
   defp settle_key(%{chain: :robinhood, early: false, ended: true, signer: s, bid: b})
        when is_binary(s),
@@ -669,40 +627,34 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp settle_key(_), do: nil
   defp rh_request(%{auction: a, bid: %{"bid_id" => id}}), do: %{auction: a, bid_id: id}
 
-  defp reviewed(socket, key, {:ok, prepared}) do
-    review = Review.new(socket.assigns.id, elem(key, 0), prepared.chain, prepared.steps)
+  defp reviewed(s, key, {:ok, p}) do
+    review = Review.new(s.assigns.id, elem(key, 0), p.chain, p.steps)
 
-    socket
+    s
     |> assign(
       prepared_for: key,
       notice: nil,
-      press_note: socket.assigns.carried_note,
+      press_note: s.assigns.carried_note,
       carried_note: nil
     )
-    |> OnchainSteps.track_review(review, prepared)
+    |> OnchainSteps.track_review(review, p)
     |> refresh_later()
   end
 
-  defp reviewed(socket, key, {:error, err}),
+  defp reviewed(s, key, {:error, err}),
     do:
-      assign(socket,
+      assign(s,
         prepared_for: {:refused, key},
-        notice: refusal_copy(socket.assigns, OnchainSteps.refusal(err)),
+        notice: refusal_copy(s.assigns, OnchainSteps.refusal(err)),
         carried_note: nil
       )
 
-  defp refresh_later(%{assigns: %{review: %{id: id}}} = socket) do
-    send_update_after(
-      self(),
-      __MODULE__,
-      [id: socket.assigns.id, refresh_review: id],
-      @refresh_ms
-    )
-
-    socket
+  defp refresh_later(%{assigns: %{review: %{id: id}}} = s) do
+    send_update_after(self(), __MODULE__, [id: s.assigns.id, refresh_review: id], @refresh_ms)
+    s
   end
 
-  defp refresh_later(socket), do: socket
+  defp refresh_later(s), do: s
   defp held?(%{review: nil}), do: false
 
   defp held?(%{early: true, review: r, presses: p}),
@@ -712,12 +664,9 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp recording?(%{steps: [%{step: "record"}]}), do: true
   defp recording?(_), do: false
 
-  defp early_check(%{assigns: a} = socket) do
+  defp early_check(%{assigns: a} = s) do
     blocked? = if a.chain == :robinhood, do: a.linked in [nil, :unread], else: !a.authenticated
-
-    if blocked? or a.checking or held?(a) or !early_due?(a),
-      do: socket,
-      else: start_early(socket)
+    if blocked? or a.checking or held?(a) or !early_due?(a), do: s, else: start_early(s)
   end
 
   defp early_due?(%{checked_at: nil}), do: true
@@ -725,10 +674,10 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp early_due?(%{checked_at: at}),
     do: System.monotonic_time(:second) - at >= @early_recheck_seconds
 
-  defp start_early(%{assigns: a} = socket) do
-    {signer, offered, opts} = {a.signer, if(a.review, do: :record), OnchainSteps.opts(socket)}
+  defp start_early(%{assigns: a} = s) do
+    {sig, off, opts} = {a.signer, if(a.review, do: :record), OnchainSteps.opts(s)}
 
-    {mod, arg, prep_arg} =
+    {mod, arg, parg} =
       if a.chain == :robinhood do
         req = Map.put(rh_request(a), :owner, a.bid["owner"])
         {StockBidSettlementActions, req, req}
@@ -736,20 +685,18 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         {BidSettlementActions, a.position, a.position.id}
       end
 
-    socket
+    s
     |> assign(checking: true)
-    |> start_async(:early, fn ->
-      {signer, early_offer(mod, arg, prep_arg, signer, offered, opts)}
-    end)
+    |> start_async(:early, fn -> {sig, early_offer(mod, arg, parg, sig, off, opts)} end)
   end
 
-  defp early_offer(mod, arg, prep_arg, signer, offered, opts) do
+  defp early_offer(mod, arg, parg, sig, off, opts) do
     case mod.return_status(arg) do
-      {:ok, s} when s in [:now, :record] and is_binary(signer) and s != offered ->
-        {s, mod.prepare(prep_arg, signer, opts)}
+      {:ok, st} when st in [:now, :record] and is_binary(sig) and st != off ->
+        {st, mod.prepare(parg, sig, opts)}
 
-      {:ok, s} ->
-        {s, nil}
+      {:ok, st} ->
+        {st, nil}
 
       {:error, err} ->
         {:refused, err}
@@ -758,52 +705,54 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   defp offered(s, _, nil), do: assign(s, carried_note: nil)
 
-  defp offered(%{assigns: %{chain: :robinhood}} = s, {st, signer}, res),
-    do: reviewed(s, {signer, s.assigns.bid["bid_id"], st, nil}, res)
+  defp offered(%{assigns: %{chain: :robinhood}} = s, {st, sig}, res),
+    do: reviewed(s, {sig, s.assigns.bid["bid_id"], st, nil}, res)
 
-  defp offered(s, {st, signer}, res), do: reviewed(s, {signer, s.assigns.position.id, st}, res)
+  defp offered(s, {st, sig}, res), do: reviewed(s, {sig, s.assigns.position.id, st}, res)
 
   defp confirmed(s, %{name: "record"}),
     do: s |> assign(recorded: true, checked_at: nil) |> withdrawn() |> early_check()
 
-  defp confirmed(s, entry), do: OnchainSteps.read_receipt(s, entry)
+  defp confirmed(s, e), do: OnchainSteps.read_receipt(s, e)
 
-  defp step_reverted(socket, %{name: name} = entry) do
+  defp step_reverted(s, %{name: n} = e) do
     sym =
-      if socket.assigns.chain == :robinhood,
-        do: socket.assigns.token_symbol,
-        else: socket.assigns.position.auction.token_symbol
+      if s.assigns.chain == :robinhood,
+        do: s.assigns.token_symbol,
+        else: s.assigns.position.auction.token_symbol
 
-    note = reverted_copy(name, sym)
+    note = reverted_copy(n, sym)
 
-    OnchainSteps.rebuild_reverted(socket, entry, note, fn s ->
-      s
-      |> assign(carried_note: OnchainSteps.rebuilt_words(note), checked_at: nil)
-      |> withdrawn()
-      |> offer()
-    end)
+    OnchainSteps.rebuild_reverted(
+      s,
+      e,
+      note,
+      &(&1
+        |> assign(carried_note: OnchainSteps.rebuilt_words(note), checked_at: nil)
+        |> withdrawn()
+        |> offer())
+    )
   end
 
-  defp settled(socket, hash, logs) do
-    with %{name: name, review: %{id: id}} <-
-           OnchainSteps.find_press(socket.assigns.presses, hash),
-         %{context: ctx} <- Map.get(socket.assigns.reviews, id) do
-      apply_settled(socket, ctx, name, logs)
+  defp settled(s, h, logs) do
+    with %{name: n, review: %{id: id}} <- OnchainSteps.find_press(s.assigns.presses, h),
+         %{context: ctx} <- Map.get(s.assigns.reviews, id) do
+      apply_settled(s, ctx, n, logs)
     else
-      _ -> socket
+      _ -> s
     end
   end
 
-  defp apply_settled(%{assigns: %{chain: :robinhood}} = s, ctx, name, logs) do
-    res = logs && StockBidSettlementActions.result(ctx, name, logs)
+  defp apply_settled(%{assigns: %{chain: :robinhood}} = s, ctx, n, logs) do
+    res = logs && StockBidSettlementActions.result(ctx, n, logs)
     send_update(BidComponent, id: s.assigns.parent_id, refresh_bids: true)
-    assign(s, settled: res && Map.put(res, "step", name))
+    assign(s, settled: res && Map.put(res, "step", n))
   end
 
-  defp apply_settled(s, ctx, name, logs) do
-    res = logs && BidSettlementActions.result(ctx, name, logs)
-    if res, do: LabProjection.project_settlement(ctx, name, res)
-    s |> assign(settled: res && Map.put(res, "step", name)) |> refreshed()
+  defp apply_settled(s, ctx, n, logs) do
+    res = logs && BidSettlementActions.result(ctx, n, logs)
+    if res, do: LabProjection.project_settlement(ctx, n, res)
+    s |> assign(settled: res && Map.put(res, "step", n)) |> refreshed()
   end
 
   defp refreshed(s) do
@@ -823,8 +772,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
          graduated?: false,
          prepared: %{facts: %{stock_refunded: r, stock_symbol: s}}
        })
-       when is_binary(r),
-       do: refund_label(r, s)
+       when is_binary(r), do: refund_label(r, s)
 
   defp rh_offer_label(%{graduated?: false}), do: "Refund your stock"
 
@@ -838,21 +786,21 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp early_next(%{review: %{}}, steps),
     do:
       with(
-        %{} = step <- OnchainSteps.next_step(steps),
-        do: %{step | label: "Get my unspent money back"}
+        %{} = st <- OnchainSteps.next_step(steps),
+        do: %{st | label: "Get my unspent money back"}
       )
 
   defp early_next(_, _), do: nil
 
-  defp record_state(steps, recorded),
-    do: step_chip(steps, "record", if(recorded, do: "Confirmed", else: "Waiting"))
+  defp record_state(steps, rec),
+    do: step_chip(steps, "record", if(rec, do: "Confirmed", else: "Waiting"))
 
   defp return_state(steps), do: step_chip(steps, "exit", "Next")
 
-  defp step_chip(steps, name, fallback) do
+  defp step_chip(steps, name, fb) do
     case Enum.find(steps, &(&1.name == name)) do
-      nil -> fallback
-      step -> OnchainSteps.chip(step, OnchainSteps.next_step(steps))
+      nil -> fb
+      st -> OnchainSteps.chip(st, OnchainSteps.next_step(steps))
     end
   end
 
@@ -878,23 +826,17 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   defp returning(_, _), do: nil
 
-  defp progress_copy(chain, steps, settled, tok_sym, quote_sym) do
-    net = if chain == :robinhood, do: "Robinhood Chain", else: "Base"
-
+  defp progress_copy(ch, steps, settled, tok, q) do
     OnchainSteps.step_progress(
       steps,
-      net,
-      &if(&1.name == "claim",
-        do: "Claiming your #{tok_sym}…",
-        else: "Sending your #{quote_sym} back…"
-      ),
-      fn -> settled_copy(settled, tok_sym, quote_sym) end
+      if(ch == :robinhood, do: "Robinhood Chain", else: "Base"),
+      &if(&1.name == "claim", do: "Claiming your #{tok}…", else: "Sending your #{q} back…"),
+      fn -> settled_copy(settled, tok, q) end
     )
   end
 
-  defp early_progress(chain, steps, settled) do
-    {net, thing} =
-      if chain == :robinhood, do: {"Robinhood Chain", "stock"}, else: {"Base", "money"}
+  defp early_progress(ch, steps, settled) do
+    {net, thing} = if ch == :robinhood, do: {"Robinhood Chain", "stock"}, else: {"Base", "money"}
 
     OnchainSteps.step_progress(
       steps,
@@ -928,25 +870,29 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     do: "That did not go through, so nothing came back. Only the network fee was spent."
 
   defp payee(%{chain: :robinhood, signer: s, bid: %{"owner" => o}}) when is_binary(s),
-    do: if(Address.equal?(s, o), do: nil, else: o)
+    do: unless(Address.equal?(s, o), do: o)
 
   defp payee(%{signer: s, position: %{owner_address: o}}) when is_binary(s),
-    do: if(Address.equal?(s, o), do: nil, else: o)
+    do: unless(Address.equal?(s, o), do: o)
 
   defp payee(_), do: nil
 
-  defp line({:minimum, raised}, a) do
-    missing = String.to_integer(a.required_currency_raised) - raised
-    {:minimum, Rpc.format_units(max(missing, 0), a.quote_token_decimals)}
-  end
+  defp line({:minimum, raised}, a),
+    do:
+      {:minimum,
+       Rpc.format_units(
+         max(String.to_integer(a.required_currency_raised) - raised, 0),
+         a.quote_token_decimals
+       )}
 
   defp line(s, _) when s in [:now, :record, :buying], do: s
   defp line(_, _), do: nil
 
-  defp stake_path(%{state: :graduated, id: id} = a) do
-    if match?({:ok, %{}}, Regents.Autolaunch.get_public_token_by_auction(id)),
-      do: Paths.token_stake(a)
-  end
+  defp stake_path(%{state: :graduated, id: id} = a),
+    do:
+      if(match?({:ok, %{}}, Regents.Autolaunch.get_public_token_by_auction(id)),
+        do: Paths.token_stake(a)
+      )
 
   defp stake_path(_), do: nil
   defp base_claimed(%{"tokens_claimed_units" => t}, _), do: t
@@ -993,11 +939,11 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   def settle_label(%{status: :claimable, auction: a}), do: "Claim #{a.token_symbol}"
   def settle_label(_), do: nil
-  def refund_label(amount, symbol), do: "Refund #{TokenDisplay.short(amount)} #{symbol}"
+  def refund_label(amt, sym), do: "Refund #{TokenDisplay.short(amt)} #{sym}"
 
   defp market(%{auction: %{id: id}}) do
     case Regents.Autolaunch.get_auction_reading(id, actor: nil) do
-      {:ok, %{market: market}} -> market
+      {:ok, %{market: m}} -> m
       {:ok, nil} -> nil
     end
   end
@@ -1021,11 +967,13 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp copy(:base, :chain_unavailable),
     do: OnchainSteps.base_fork_copy(@chain_copy.base.chain_unavailable)
 
-  defp copy(chain, reason),
-    do: Map.get(@chain_copy[chain], reason) || OnchainSteps.copy(reason, @shared_copy)
+  defp copy(ch, r),
+    do:
+      Map.get(@chain_copy[ch], r) ||
+        OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @shared_copy))
 
   defp refusal_copy(%{early: true}, :price_history_long), do: @early_history_long
-  defp refusal_copy(%{chain: chain}, reason), do: copy(chain, reason)
+  defp refusal_copy(%{chain: ch}, r), do: copy(ch, r)
 
   defp assign_usd_rate(%{assigns: %{position: %{auction: %{id: id}}, usd_rate_for: id}} = s),
     do: s

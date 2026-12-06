@@ -24,8 +24,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   @shared_copy %{
     authentication_required: "Sign in to bid from your wallet.",
-    wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
-    invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     invalid_slippage:
       "Enter a slippage percentage from 0 to 99.99, with at most two decimal places."
   }
@@ -77,7 +75,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
       stock_not_listed: "This auction's stock is not one this site lists."
     }
   }
-
   @told [:auction_currency_changed]
 
   def ended_copy(auction, force? \\ false)
@@ -128,56 +125,53 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
-  def update(%{refresh_bids: true}, socket), do: {:ok, read_wallet(socket)}
-  def update(%{use_price: price}, socket), do: {:ok, at_price(socket, price)}
-  def update(%{refresh_x: true}, socket), do: {:ok, load_x(socket)}
+  def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
+  def update(%{refresh_bids: true}, s), do: {:ok, read_wallet(s)}
+  def update(%{use_price: price}, s), do: {:ok, at_price(s, price)}
+  def update(%{refresh_x: true}, s), do: {:ok, load_x(s)}
 
-  def update(%{refresh_review: id}, socket) do
-    if match?(%{id: ^id}, socket.assigns.review),
-      do: {:ok, rebuilt(socket, nil)},
-      else: {:ok, socket}
-  end
+  def update(%{refresh_review: id}, %{assigns: %{review: %{id: id}}} = s),
+    do: {:ok, rebuilt(s, nil)}
+
+  def update(%{refresh_review: _}, s), do: {:ok, s}
 
   def update(assigns, socket) do
     chain = Map.get(assigns, :chain, socket.assigns.chain)
     seen = socket.assigns[:observed]
 
-    socket =
-      socket
-      |> assign(assigns)
-      |> assign(chain: chain)
-      |> OnchainSteps.defaults(
-        heading: "New bid",
-        authenticated: false,
-        page: nil,
-        current_human_id: nil,
-        session_lease: nil,
-        draft_marker: false,
-        outbid_banner: false
-      )
-      |> init_chain(chain, assigns)
-      |> OnchainSteps.adopt()
-      |> followed()
-      |> rh_opening(seen)
-      |> prepare_when_ready()
-      |> told_outbid()
-
-    {:ok, socket}
+    {:ok,
+     socket
+     |> assign(assigns)
+     |> assign(chain: chain)
+     |> OnchainSteps.defaults(
+       heading: "New bid",
+       authenticated: false,
+       page: nil,
+       current_human_id: nil,
+       session_lease: nil,
+       draft_marker: false,
+       outbid_banner: false
+     )
+     |> init_chain(chain, assigns)
+     |> OnchainSteps.adopt()
+     |> followed()
+     |> rh_opening(seen)
+     |> prepare_when_ready()
+     |> told_outbid()}
   end
 
-  defp init_chain(socket, :robinhood, _assigns) do
-    socket
-    |> assign_new(:form, fn -> %{BidForm.blank() | pay_with: "USDG"} end)
-    |> assign_rh_book_and_supply()
-    |> assign_rh_usd_prices()
-  end
+  defp init_chain(s, :robinhood, _),
+    do:
+      s
+      |> assign_new(:form, fn -> %{BidForm.blank() | pay_with: "USDG"} end)
+      |> assign_rh_book_and_supply()
+      |> assign_rh_usd_prices()
 
-  defp init_chain(socket, :base, assigns) do
-    auction = assigns[:auction] || socket.assigns[:auction]
+  defp init_chain(s, :base, assigns) do
+    a = assigns[:auction] || s.assigns[:auction]
 
-    socket
-    |> assign(:usdc_bids?, usdc_bids?(auction))
+    s
+    |> assign(:usdc_bids?, usdc_bids?(a))
     |> assign_new(:form, fn %{auction: a} -> %{BidForm.blank() | pay_with: bid_currency(a)} end)
     |> assign_base_book()
     |> assign_opening()
@@ -185,20 +179,22 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     |> preset()
   end
 
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &(&1 |> followed() |> prepare_when_ready()))
+  defp take_account(s, acct),
+    do: OnchainSteps.take_account(s, acct, &(&1 |> followed() |> prepare_when_ready()))
 
-  defp followed(socket),
+  defp followed(s),
     do:
-      OnchainSteps.follow_wallet(socket, &withdrawn/1, fn s, w ->
-        s |> assign(wallet: w, balances: nil, reading: nil) |> read_wallet()
-      end)
+      OnchainSteps.follow_wallet(
+        s,
+        &withdrawn/1,
+        &(&1 |> assign(wallet: &2, balances: nil, reading: nil) |> read_wallet())
+      )
 
-  defp withdrawn(socket),
+  defp withdrawn(s),
     do:
-      socket
+      s
       |> assign(prepared_for: nil)
-      |> OnchainSteps.track_review(nil, nil, socket.assigns.chain == :base)
+      |> OnchainSteps.track_review(nil, nil, s.assigns.chain == :base)
 
   @impl true
   def render(assigns) do
@@ -206,8 +202,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     steps = steps(assigns)
     next_step = next_step(assigns, steps)
     rate = usd_rate(assigns)
-    pending = pending_hash(steps)
-    progress = progress_copy(assigns.chain, steps, assigns.prepared)
 
     assigns =
       assign(assigns,
@@ -215,8 +209,8 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
         rate: rate,
         steps: steps,
         next_step: next_step,
-        progress: progress,
-        pending_hash: pending,
+        progress: progress_copy(assigns.chain, steps, assigns.prepared),
+        pending_hash: pending_hash(steps),
         shown_prepared: if(assigns.prepared_for == bid_key(assigns), do: assigns.prepared),
         blocked: blocked(assigns),
         rows: if(rh?, do: rh_rows(assigns), else: []),
@@ -241,12 +235,10 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             supply may be worth while your bid keeps buying.
           </p>
           <p :if={@rh?}>
-            Bid with <span class="ticker">USDG</span>. It is converted into the auction's stock inside the bid, and any
-            unspent part comes straight back.
+            Bid with <span class="ticker">USDG</span>. It is converted into the auction's stock inside the bid, and any unspent part comes straight back.
           </p>
           <p :if={@rh?}>
-            Your max budget is the most you'll spend. Your max FDV is the most the whole token
-            supply may be worth while your bid keeps buying.
+            Your max budget is the most you'll spend. Your max FDV is the most the whole token supply may be worth while your bid keeps buying.
           </p>
           <p>Your wallet confirms every step.</p>
         </:help>
@@ -264,9 +256,10 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
         {@notice}
       </p>
       <p :if={!@authenticated} class="bid-empty">
-        <Regent.Primitives.button type="button" data-account-target="sign-in">
-          {if @ended, do: "Sign in to see your bids", else: "Sign in to bid"}
-        </Regent.Primitives.button>
+        <SwapForm.sign_in_button
+          class=""
+          label={if @ended, do: "Sign in to see your bids", else: "Sign in to bid"}
+        />
       </p>
       <div class="bid-body" hidden={!(@authenticated && @wallet)}>
         <p :if={@rh? && @ended && @reading && @reading.bids == []} class="bid-empty">
@@ -294,9 +287,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             phx-click="clear_bid"
             phx-target={@myself}
             variant="secondary"
-          >
-            Place another bid
-          </Regent.Primitives.button>
+          >Place another bid</Regent.Primitives.button>
         </section>
         <p :if={@rh?} class="bid-form__note" hidden={!(@new_bid && !@ended && !@placed)}>
           This places a new bid with new money. Your first bid stays as it is.
@@ -368,16 +359,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             </Regent.Primitives.button>
             <SwapForm.wallet_step
               :if={!@opens_at}
-              id={@id <> "-sender"}
-              next_step={@next_step}
-              steps={@steps}
-              reverted={reverted(@chain, @steps)}
-              signer={@review && @review.signer}
-              chain_name={@review && @review.chain.name}
-              mismatch={@mismatch}
-              blocked={@blocked}
-              check_event="check_again"
-              target={@myself}
+              {OnchainSteps.wallet_step_assigns(assigns, next_step: @next_step, reverted: reverted(@chain, @steps), blocked: @blocked)}
             />
           </div>
         </div>
@@ -444,9 +426,11 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             >
               {Book.standing_label(standing)}
             </Regent.Primitives.status>
-            <span :if={is_nil(standing)}>
-              · {bid_state(bid, (@book.ok? && @book.result) || nil, @reading)}
-            </span>
+            <span :if={is_nil(standing)}>· {bid_state(
+              bid,
+              (@book.ok? && @book.result) || nil,
+              @reading
+            )}</span>
           </p>
           <Book.outbid_status
             :if={standing == :outbid}
@@ -475,17 +459,13 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             type="button"
             phx-click={JS.push("raise_bid", value: %{bid_id: bid["bid_id"]}, target: @target)}
             variant="secondary"
-          >
-            Raise my bid to keep buying
-          </Regent.Primitives.button>
+          >Raise my bid to keep buying</Regent.Primitives.button>
           <Regent.Primitives.button
             :if={standing in [:in, :sharing]}
             type="button"
             phx-click={JS.push("add_to_bid", value: %{bid_id: bid["bid_id"]}, target: @target)}
             variant="secondary"
-          >
-            Add to this bid
-          </Regent.Primitives.button>
+          >Add to this bid</Regent.Primitives.button>
           <.live_component
             :if={is_nil(standing)}
             module={BidSettlementComponent}
@@ -512,34 +492,23 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     ~H"""
     <dl class="bid-form__summary" aria-label="Your bid" hidden={!@prepared}>
       <%= if @prepared do %>
+        <% f = @prepared.facts %>
         <div>
-          <dt>You pay</dt><dd>
-            <TokenDisplay.written value={@prepared.facts.usdg_amount} unit="USDG" />
+          <dt>You pay</dt><dd><TokenDisplay.written value={f.usdg_amount} unit="USDG" /></dd>
+        </div>
+        <div>
+          <dt>Bid budget</dt><dd>
+            about <TokenDisplay.tokens amount={f.stock_quote} unit={f.stock_symbol} />
           </dd>
         </div>
         <div>
-          <dt>Bid budget</dt>
-          <dd>
-            about
-            <TokenDisplay.tokens
-              amount={@prepared.facts.stock_quote}
-              unit={@prepared.facts.stock_symbol}
-            />
-          </dd>
-        </div>
-        <div>
-          <dt>You get</dt>
-          <dd>
+          <dt>You get</dt><dd>
             <span class="ticker">{@token_symbol}</span>
-            at up to
-            <TokenDisplay.price
-              amount={@prepared.facts.max_price}
-              unit={@prepared.facts.stock_symbol}
-            /> each
+            at up to <TokenDisplay.price amount={f.max_price} unit={f.stock_symbol} /> each
           </dd>
         </div>
         <div>
-          <dt>Refunds in</dt><dd><span class="ticker">{@prepared.facts.stock_symbol}</span></dd>
+          <dt>Refunds in</dt><dd><span class="ticker">{f.stock_symbol}</span></dd>
         </div>
         <div>
           <dt>Network</dt><dd>{@chain_name}</dd>
@@ -566,26 +535,18 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     ~H"""
     <dl class="bid-form__summary" aria-label="Your bid" hidden={!@prepared}>
       <%= if @prepared do %>
+        <% f = @prepared.facts %>
         <div>
           <dt>You pay</dt>
           <dd>
-            <TokenDisplay.written value={@prepared.facts.pay} unit={@prepared.facts.pay_symbol} />
-            <UsdValue.usd
-              :if={@prepared.facts.pay_symbol == @prepared.facts.currency_symbol}
-              amount={@prepared.facts.pay}
-              rate={@rate}
-            />
+            <TokenDisplay.written value={f.pay} unit={f.pay_symbol} />
+            <UsdValue.usd :if={f.pay_symbol == f.currency_symbol} amount={f.pay} rate={@rate} />
           </dd>
         </div>
         <div>
-          <dt>You get</dt>
-          <dd>
-            <span class="ticker">{@prepared.facts.token_symbol}</span>
-            at up to
-            <TokenDisplay.price
-              amount={@prepared.facts.max_price}
-              unit={@prepared.facts.currency_symbol}
-            /> each
+          <dt>You get</dt><dd>
+            <span class="ticker">{f.token_symbol}</span>
+            at up to <TokenDisplay.price amount={f.max_price} unit={f.currency_symbol} /> each
           </dd>
         </div>
         <div>
@@ -596,293 +557,251 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     <p class="bid-form__note" hidden={!(@prepared && @prepared.facts.min_stock_out)}>
       <%= if @prepared && @prepared.facts.min_stock_out do %>
         <strong>Minimum stock received: {@prepared.facts.min_stock_out} <span class="ticker">{@prepared.facts.currency_symbol}</span></strong>.
-        Slippage: {@prepared.facts.slippage_percent}%. Your USDC must buy at least this much
-        stock to fund the bid, or the transaction reverts.
+        Slippage: {@prepared.facts.slippage_percent}%. Your USDC must buy at least this much stock to fund the bid, or the transaction reverts.
       <% end %>
     </p>
     """
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do:
-      {:noreply, socket |> OnchainSteps.take_active(params) |> followed() |> prepare_when_ready()}
-
-  def handle_event("bid_form_changed", params, socket) do
-    form = BidForm.values(params, socket.assigns.form, max_price(socket.assigns))
-    {:noreply, socket |> assign(form: form, notice: nil) |> drafted() |> prepare_when_ready()}
-  end
-
-  def handle_event("prepare_and_send", %{"form" => inputs}, socket) when is_map(inputs) do
-    socket = assign(socket, form: pressed_form(socket.assigns, inputs), notice: nil)
-
-    case prepared_now(socket) do
-      {:ok, %{assigns: %{review: %{} = review} = assigns} = socket} ->
-        {:reply, to_send(assigns, review), socket}
-
-      {:error, socket} ->
-        {:reply, %{}, socket}
-    end
-  end
-
-  def handle_event("use_price", %{"price" => price}, socket),
-    do: {:noreply, at_price(socket, price)}
-
-  def handle_event("raise_bid", %{"bid_id" => bid_id}, socket) do
-    amount = socket.assigns |> own_bid(bid_id) |> usdg_worth(usd_rate(socket.assigns))
-    {:noreply, new_bid_entered(socket, %{%{BidForm.blank() | pay_with: "USDG"} | amount: amount})}
-  end
-
-  def handle_event("add_to_bid", %{"bid_id" => bid_id}, socket) do
-    limit = socket.assigns |> own_bid(bid_id) |> bid_max_price(socket.assigns.book)
-
-    {:noreply,
-     new_bid_entered(socket, BidForm.at_price(%{BidForm.blank() | pay_with: "USDG"}, limit))}
-  end
-
-  def handle_event("clear_bid", _, socket) do
-    pay = if socket.assigns.chain == :robinhood, do: "USDG", else: socket.assigns.form.pay_with
-
-    socket =
-      socket
-      |> assign(placed: nil, new_bid: false, form: %{BidForm.blank() | pay_with: pay})
-      |> withdrawn()
-
-    {:noreply, if(socket.assigns.chain == :base, do: read_wallet(socket), else: socket)}
-  end
-
-  def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
-
-  def handle_event("step_failed", params, socket) do
+  def handle_event(ev, p, s)
+      when ev in ~w(onchain_active_wallet step_sent step_failed check_again) do
     {flow, net} =
-      if socket.assigns.chain == :robinhood,
+      if s.assigns.chain == :robinhood,
         do: {:robinhood_bid, RobinhoodLab.network_name(RobinhoodLab.chain_id())},
         else: {:bid, "Base"}
 
-    {:noreply, OnchainSteps.failed(socket, params, flow, net)}
+    OnchainSteps.step_event(ev, p, s,
+      on_active: &(&1 |> followed() |> prepare_when_ready()),
+      flow: flow,
+      network: net
+    )
   end
 
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
-    do: {:noreply, OnchainSteps.check_again(socket, hash)}
+  def handle_event("bid_form_changed", p, s) do
+    form = BidForm.values(p, s.assigns.form, max_price(s.assigns))
+    {:noreply, s |> assign(form: form, notice: nil) |> drafted() |> prepare_when_ready()}
+  end
 
-  def handle_event("opening_due", _, socket), do: {:noreply, read_opening(socket)}
-  def handle_event("share_opened", _, socket), do: {:noreply, load_x(socket)}
+  def handle_event("prepare_and_send", %{"form" => inputs}, s) when is_map(inputs) do
+    s = assign(s, form: pressed_form(s.assigns, inputs), notice: nil)
+
+    case prepared_now(s) do
+      {:ok, %{assigns: %{review: %{} = r} = a} = s} -> {:reply, to_send(a, r), s}
+      {:error, s} -> {:reply, %{}, s}
+    end
+  end
+
+  def handle_event("use_price", %{"price" => p}, s), do: {:noreply, at_price(s, p)}
+
+  def handle_event("raise_bid", %{"bid_id" => id}, s) do
+    amt = s.assigns |> own_bid(id) |> usdg_worth(usd_rate(s.assigns))
+    {:noreply, new_bid_entered(s, %{%{BidForm.blank() | pay_with: "USDG"} | amount: amt})}
+  end
+
+  def handle_event("add_to_bid", %{"bid_id" => id}, s) do
+    lim = s.assigns |> own_bid(id) |> bid_max_price(s.assigns.book)
+    {:noreply, new_bid_entered(s, BidForm.at_price(%{BidForm.blank() | pay_with: "USDG"}, lim))}
+  end
+
+  def handle_event("clear_bid", _, s) do
+    pay = if s.assigns.chain == :robinhood, do: "USDG", else: s.assigns.form.pay_with
+
+    s =
+      s
+      |> assign(placed: nil, new_bid: false, form: %{BidForm.blank() | pay_with: pay})
+      |> withdrawn()
+
+    {:noreply, if(s.assigns.chain == :base, do: read_wallet(s), else: s)}
+  end
+
+  def handle_event("opening_due", _, s), do: {:noreply, read_opening(s)}
+  def handle_event("share_opened", _, s), do: {:noreply, load_x(s)}
 
   @impl true
-  def handle_async(:prepare, {:ok, {key, inputs, result}}, socket) do
-    socket = assign(socket, preparing: nil)
+  def handle_async(:prepare, {:ok, {key, inputs, res}}, s) do
+    s = assign(s, preparing: nil)
 
-    if key == bid_key(socket.assigns) and is_nil(socket.assigns.opens_at),
-      do: {:noreply, reviewed(socket, key, inputs, result)},
-      else: {:noreply, prepare_when_ready(socket)}
+    if key == bid_key(s.assigns) and is_nil(s.assigns.opens_at),
+      do: {:noreply, reviewed(s, key, inputs, res)},
+      else: {:noreply, prepare_when_ready(s)}
   end
 
-  def handle_async(:prepare, {:exit, _}, socket),
-    do: {:noreply, assign(socket, preparing: nil, notice: OnchainSteps.copy(:unavailable))}
+  def handle_async(:prepare, {:exit, _}, s),
+    do: {:noreply, assign(s, preparing: nil, notice: OnchainSteps.copy(:unavailable))}
 
-  def handle_async(:opening, {:ok, {:ok, opens_at}}, socket),
+  def handle_async(:opening, {:ok, {:ok, at}}, s),
     do:
       {:noreply,
-       socket
-       |> assign(opens_at: opens_at, prepared_for: nil, notice: nil)
-       |> prepare_when_ready()}
+       s |> assign(opens_at: at, prepared_for: nil, notice: nil) |> prepare_when_ready()}
 
-  def handle_async(:opening, _, socket), do: {:noreply, socket}
+  def handle_async(:opening, _, s), do: {:noreply, s}
 
-  def handle_async(:balance, {:ok, {wallet, read}}, %{assigns: %{wallet: wallet}} = socket) do
-    case {read, socket.assigns.balances} do
-      {{:ok, %{balances: balances}}, _} ->
-        {:noreply, assign(socket, balances: balances)}
+  def handle_async(:balance, res, s) do
+    {:noreply,
+     OnchainSteps.handle_wallet_read(res, s, :balances,
+       unwrap: & &1.balances,
+       on_error: fn s, err ->
+         r = OnchainSteps.refusal(err)
 
-      {{:error, _}, shown} when is_map(shown) ->
-        {:noreply, socket}
-
-      {{:error, error}, _} ->
-        reason = OnchainSteps.refusal(error)
-        notice = if reason in @told, do: copy(:base, reason), else: socket.assigns.notice
-        {:noreply, assign(socket, balances: :unread, notice: notice)}
-    end
+         assign(s,
+           balances: :unread,
+           notice: if(r in @told, do: copy(:base, r), else: s.assigns.notice)
+         )
+       end
+     )}
   end
 
-  def handle_async(:balance, {:ok, _}, socket), do: {:noreply, socket}
-
-  def handle_async(:balance, {:exit, _}, socket),
+  def handle_async(:bids, {:ok, {w, {:ok, rd}}}, %{assigns: %{wallet: w}} = s),
     do:
       {:noreply,
-       if(is_map(socket.assigns.balances), do: socket, else: assign(socket, balances: :unread))}
+       s
+       |> assign(reading: rd, reading_for: w, notice: nil)
+       |> prepare_when_ready()
+       |> told_outbid()}
 
-  def handle_async(:bids, {:ok, {wallet, read}}, %{assigns: %{wallet: wallet}} = socket) do
-    case read do
-      {:ok, reading} ->
-        {:noreply,
-         socket
-         |> assign(reading: reading, reading_for: wallet, notice: nil)
-         |> prepare_when_ready()
-         |> told_outbid()}
+  def handle_async(:bids, {:ok, {w, {:error, err}}}, %{assigns: %{wallet: w}} = s),
+    do: {:noreply, assign(s, notice: copy(:robinhood, OnchainSteps.refusal(err)))}
 
-      {:error, error} ->
-        {:noreply, assign(socket, notice: copy(:robinhood, OnchainSteps.refusal(error)))}
-    end
-  end
+  def handle_async(:bids, {:ok, _}, s), do: {:noreply, s}
 
-  def handle_async(:bids, {:ok, _}, socket), do: {:noreply, socket}
+  def handle_async(:bids, {:exit, _}, s),
+    do: {:noreply, assign(s, notice: copy(:robinhood, :chain_unavailable))}
 
-  def handle_async(:bids, {:exit, _}, socket),
-    do: {:noreply, assign(socket, notice: copy(:robinhood, :chain_unavailable))}
+  def handle_async({:onchain_step, h}, res, s),
+    do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
 
-  def handle_async({:onchain_step, hash}, result, socket),
-    do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
+  def handle_async({:result, h}, res, s),
+    do: {:noreply, placed(s, h, OnchainSteps.receipt_logs(res))}
 
-  def handle_async({:result, hash}, result, socket),
-    do: {:noreply, placed(socket, hash, OnchainSteps.receipt_logs(result))}
-
-  defp prepare_when_ready(%{assigns: a} = socket) do
+  defp prepare_when_ready(%{assigns: a} = s) do
     key = bid_key(a)
 
     cond do
-      is_nil(key) or a.ended or a.placed or a.opens_at or a.preparing -> socket
-      a.prepared_for in [key, {:refused, key}] -> socket
-      true -> start_prepare(socket, key)
+      is_nil(key) or a.ended or a.placed or a.opens_at or a.preparing -> s
+      a.prepared_for in [key, {:refused, key}] -> s
+      true -> start_prepare(s, key)
     end
   end
 
-  defp start_prepare(socket, key) do
-    chain = socket.assigns.chain
-    inputs = inputs(socket.assigns)
-    opts = OnchainSteps.opts(socket)
+  defp start_prepare(s, key) do
+    {ch, ins, opts} = {s.assigns.chain, inputs(s.assigns), OnchainSteps.opts(s)}
 
-    socket
+    s
     |> assign(preparing: key)
-    |> start_async(:prepare, fn -> {key, inputs, call_prepare(chain, key, opts)} end)
+    |> start_async(:prepare, fn -> {key, ins, call_prepare(ch, key, opts)} end)
   end
 
-  defp prepared_now(%{assigns: a} = socket) do
+  defp prepared_now(%{assigns: a} = s) do
     case bid_key(a) do
       nil ->
-        {:error, assign(socket, notice: incomplete(a))}
+        {:error, assign(s, notice: incomplete(a))}
 
       key ->
-        result = call_prepare(a.chain, key, OnchainSteps.opts(socket))
-        socket = reviewed(socket, key, inputs(a), result)
-        if match?({:ok, _}, result), do: {:ok, socket}, else: {:error, socket}
+        res = call_prepare(a.chain, key, OnchainSteps.opts(s))
+        s = reviewed(s, key, inputs(a), res)
+        if match?({:ok, _}, res), do: {:ok, s}, else: {:error, s}
     end
   end
 
-  defp call_prepare(:robinhood, {auction, signer, amount, max_price, slippage}, opts),
+  defp call_prepare(:robinhood, {a, sig, amt, mp, sl}, opts),
     do:
       StockBidActions.prepare(
-        %{
-          auction: auction,
-          usdg_amount: amount,
-          max_price: max_price,
-          slippage_percent: slippage
-        },
-        signer,
+        %{auction: a, usdg_amount: amt, max_price: mp, slippage_percent: sl},
+        sig,
         opts
       )
 
-  defp call_prepare(:base, {id, signer, pay_with, amount, max_price, slippage}, opts),
+  defp call_prepare(:base, {id, sig, pay, amt, mp, sl}, opts),
     do:
       BidActions.prepare(
-        %{
-          auction_id: id,
-          pay_with: pay_with,
-          amount: amount,
-          max_price: max_price,
-          slippage_percent: slippage
-        },
-        signer,
+        %{auction_id: id, pay_with: pay, amount: amt, max_price: mp, slippage_percent: sl},
+        sig,
         opts
       )
 
-  defp reviewed(socket, key, inputs, {:ok, prepared}) do
-    approval_key =
-      case key do
-        {a, s, amt, _, _} -> {a, s, amt}
-        {id, s, pay, amt, _, _} -> {id, s, pay, amt}
-      end
+  defp reviewed(s, key, inputs, {:ok, p}) do
+    app_key =
+      if tuple_size(key) == 5,
+        do: {elem(key, 0), elem(key, 1), elem(key, 2)},
+        else: {elem(key, 0), elem(key, 1), elem(key, 2), elem(key, 3)}
 
-    {steps, socket} = OnchainSteps.with_approved(socket, approval_key, prepared.steps)
-    review = Review.new(socket.assigns.id, socket.assigns.signer, prepared.chain, steps, inputs)
+    {steps, s} = OnchainSteps.with_approved(s, app_key, p.steps)
+    review = Review.new(s.assigns.id, s.assigns.signer, p.chain, steps, inputs)
 
-    socket
+    s
     |> assign(
       prepared_for: key,
       notice: nil,
-      press_note: socket.assigns.carried_note,
+      press_note: s.assigns.carried_note,
       carried_note: nil
     )
-    |> OnchainSteps.track_review(review, prepared, socket.assigns.chain == :base)
+    |> OnchainSteps.track_review(review, p, s.assigns.chain == :base)
     |> OnchainSteps.refresh_later()
   end
 
-  defp reviewed(socket, key, _, {:error, error}),
+  defp reviewed(s, key, _, {:error, err}),
     do:
-      assign(socket,
+      assign(s,
         prepared_for: {:refused, key},
-        notice: copy(socket.assigns.chain, OnchainSteps.refusal(error))
+        notice: copy(s.assigns.chain, OnchainSteps.refusal(err))
       )
 
-  defp to_send(assigns, review) do
-    case OnchainSteps.first_built(assigns, review) do
-      step when step in ["bid", "usdc_bid"] ->
-        if blocked(assigns), do: %{}, else: %{review: review, send: step}
-
-      step ->
-        %{review: review, send: step}
+  defp to_send(a, r) do
+    case OnchainSteps.first_built(a, r) do
+      st when st in ["bid", "usdc_bid"] -> if blocked(a), do: %{}, else: %{review: r, send: st}
+      st -> %{review: r, send: st}
     end
   end
 
-  defp rebuilt(%{assigns: %{review: review, presses: presses}} = socket, note) do
-    if OnchainSteps.pending?(presses, review),
-      do: OnchainSteps.refresh_later(socket),
-      else: socket |> assign(prepared_for: nil, carried_note: note) |> prepare_when_ready()
+  defp rebuilt(%{assigns: %{review: r, presses: ps}} = s, note) do
+    if OnchainSteps.pending?(ps, r),
+      do: OnchainSteps.refresh_later(s),
+      else: s |> assign(prepared_for: nil, carried_note: note) |> prepare_when_ready()
   end
 
-  defp pressed_form(assigns, inputs) do
-    shown = inputs(assigns)
-
+  defp pressed_form(a, ins) do
     base = %{
-      "amount" => OnchainSteps.limited(inputs["amount"]),
+      "amount" => OnchainSteps.limited(ins["amount"]),
       "slippage_percent" =>
-        OnchainSteps.limited(Map.get(inputs, "slippage_percent", assigns.form.slippage_percent)),
-      "basis" => assigns.form.basis,
-      "price" => assigns.form.price,
-      "fdv" => OnchainSteps.limited(inputs["fdv"]),
-      "fdv_shown" => shown["fdv"]
+        OnchainSteps.limited(Map.get(ins, "slippage_percent", a.form.slippage_percent)),
+      "basis" => a.form.basis,
+      "price" => a.form.price,
+      "fdv" => OnchainSteps.limited(ins["fdv"]),
+      "fdv_shown" => inputs(a)["fdv"]
     }
 
     vals =
-      if assigns.chain == :base,
-        do: Map.put(base, "pay_with", inputs["pay_with"] || assigns.form.pay_with),
+      if a.chain == :base,
+        do: Map.put(base, "pay_with", ins["pay_with"] || a.form.pay_with),
         else: base
 
-    BidForm.values(vals, assigns.form, max_price(assigns))
+    BidForm.values(vals, a.form, max_price(a))
   end
 
   defp signatures_left(_, nil), do: 0
 
-  defp signatures_left(steps, %{name: name}),
-    do: steps |> Enum.drop_while(&(&1.name != name)) |> length()
+  defp signatures_left(steps, %{name: n}),
+    do: steps |> Enum.drop_while(&(&1.name != n)) |> length()
 
-  defp load_x(socket) do
-    actor = OnchainSteps.actor(socket)
-    if actor, do: send(self(), {:watch_linked_identities, __MODULE__, socket.assigns.id})
-    assign(socket, x_connection: BidPlaced.x_account(actor), x_enabled: not Regents.read_only?())
+  defp load_x(s) do
+    actor = OnchainSteps.actor(s)
+    if actor, do: send(self(), {:watch_linked_identities, __MODULE__, s.assigns.id})
+    assign(s, x_connection: BidPlaced.x_account(actor), x_enabled: not Regents.read_only?())
   end
 
   defp inputs(%{chain: :robinhood} = a),
     do: BidForm.inputs(a.form, a.book, supply(a.supply), usd_rate(a), stock_symbol(a.reading), [])
 
-  defp inputs(%{form: form, auction: a} = assigns),
+  defp inputs(%{form: f, auction: a} = as),
     do:
       BidForm.inputs(
-        form,
-        assigns.book,
+        f,
+        as.book,
         a.token_supply,
-        assigns.usd_rate.result,
+        as.usd_rate.result,
         a.quote_token_symbol,
-        pay_with(a, assigns.usdc_bids?)
+        pay_with(a, as.usdc_bids?)
       )
 
   defp incomplete(%{signer: nil}), do: nil
@@ -890,13 +809,11 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp incomplete(%{chain: :robinhood}), do: copy(:robinhood, :max_price_required)
   defp incomplete(_), do: copy(:base, :invalid_price)
 
-  defp bid_key(%{chain: chain, signer: signer, form: form, auction: auction} = assigns)
-       when is_binary(signer) do
-    with amount when amount != "" <- form.amount,
-         max_price when is_binary(max_price) <- max_price(assigns) do
-      if chain == :robinhood,
-        do: {auction, signer, amount, max_price, form.slippage_percent},
-        else: {auction.id, signer, form.pay_with, amount, max_price, form.slippage_percent}
+  defp bid_key(%{chain: ch, signer: sig, form: f, auction: a} = as) when is_binary(sig) do
+    with amt when amt != "" <- f.amount, mp when is_binary(mp) <- max_price(as) do
+      if ch == :robinhood,
+        do: {a, sig, amt, mp, f.slippage_percent},
+        else: {a.id, sig, f.pay_with, amt, mp, f.slippage_percent}
     else
       _ -> nil
     end
@@ -904,102 +821,90 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp bid_key(_), do: nil
 
-  defp at_price(socket, price) do
-    form = BidForm.at_price(socket.assigns.form, price)
-    socket |> assign(form: form, notice: nil) |> drafted() |> prepare_when_ready()
+  defp at_price(s, p),
+    do:
+      s
+      |> assign(form: BidForm.at_price(s.assigns.form, p), notice: nil)
+      |> drafted()
+      |> prepare_when_ready()
+
+  defp drafted(%{assigns: %{draft_marker: true}} = s) do
+    send(self(), {:bid_draft_price, max_price(s.assigns)})
+    s
   end
 
-  defp drafted(%{assigns: %{draft_marker: true}} = socket) do
-    send(self(), {:bid_draft_price, max_price(socket.assigns)})
-    socket
-  end
-
-  defp drafted(socket), do: socket
+  defp drafted(s), do: s
 
   defp max_price(%{chain: :robinhood} = a) do
-    {_, factor} = BidForm.fdv_currency("USDG", stock_symbol(a.reading), usd_rate(a))
-    BidForm.max_price(a.form, a.book, supply(a.supply), factor)
+    {_, fac} = BidForm.fdv_currency("USDG", stock_symbol(a.reading), usd_rate(a))
+    BidForm.max_price(a.form, a.book, supply(a.supply), fac)
   end
 
-  defp max_price(%{form: form, auction: a} = assigns) do
-    {_, factor} =
-      BidForm.fdv_currency(form.pay_with, a.quote_token_symbol, assigns.usd_rate.result)
-
-    BidForm.max_price(form, assigns.book, a.token_supply, factor)
+  defp max_price(%{form: f, auction: a} = as) do
+    {_, fac} = BidForm.fdv_currency(f.pay_with, a.quote_token_symbol, as.usd_rate.result)
+    BidForm.max_price(f, as.book, a.token_supply, fac)
   end
 
-  defp confirmed(%{assigns: %{chain: :robinhood}} = socket, %{
-         name: "usdg_bid",
-         hash: hash,
-         review: r
-       }),
-       do:
-         socket
-         |> assign(placed: %{hash: hash, chain_id: r.chain.chain_id}, new_bid: false)
-         |> withdrawn()
-         |> read_wallet()
-
-  defp confirmed(socket, %{name: n} = entry) when n in ["bid", "usdc_bid"],
-    do: OnchainSteps.read_receipt(socket, entry)
-
-  defp confirmed(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}} = entry),
-    do: socket |> OnchainSteps.approval_landed(entry) |> rebuilt(nil)
-
-  defp confirmed(socket, entry),
+  defp confirmed(%{assigns: %{chain: :robinhood}} = s, %{name: "usdg_bid", hash: h, review: r}),
     do:
-      if(OnchainSteps.asked_again?(socket.assigns, entry), do: rebuilt(socket, nil), else: socket)
+      s
+      |> assign(placed: %{hash: h, chain_id: r.chain.chain_id}, new_bid: false)
+      |> withdrawn()
+      |> read_wallet()
 
-  defp step_reverted(%{assigns: %{review: %{id: id}, chain: c}} = socket, %{
-         name: n,
-         review: %{id: id}
-       }),
-       do: rebuilt(socket, reverted_copy(c, n))
+  defp confirmed(s, %{name: n} = e) when n in ["bid", "usdc_bid"],
+    do: OnchainSteps.read_receipt(s, e)
 
-  defp step_reverted(socket, _), do: socket
+  defp confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}} = e),
+    do: s |> OnchainSteps.approval_landed(e) |> rebuilt(nil)
 
-  defp placed(socket, hash, logs) do
-    with %{name: name, review: %{id: id, chain: chain}} <-
-           OnchainSteps.find_press(socket.assigns.presses, hash),
-         %{context: ctx} <- Map.get(socket.assigns.reviews, id) do
-      result = logs && BidActions.result(ctx, name, logs)
-      if result, do: LabProjection.project_bid(ctx, result)
+  defp confirmed(s, e),
+    do: if(OnchainSteps.asked_again?(s.assigns, e), do: rebuilt(s, nil), else: s)
 
-      socket
-      |> assign(placed: %{hash: hash, chain_id: chain.chain_id}, notice: nil)
+  defp step_reverted(%{assigns: %{review: %{id: id}, chain: c}} = s, %{name: n, review: %{id: id}}),
+       do: rebuilt(s, reverted_copy(c, n))
+
+  defp step_reverted(s, _), do: s
+
+  defp placed(s, h, logs) do
+    with %{name: n, review: %{id: id, chain: ch}} <- OnchainSteps.find_press(s.assigns.presses, h),
+         %{context: ctx} <- Map.get(s.assigns.reviews, id) do
+      res = logs && BidActions.result(ctx, n, logs)
+      if res, do: LabProjection.project_bid(ctx, res)
+
+      s
+      |> assign(placed: %{hash: h, chain_id: ch.chain_id}, notice: nil)
       |> withdrawn()
       |> read_wallet()
     else
-      _ -> socket
+      _ -> s
     end
   end
 
-  defp read_wallet(%{assigns: %{chain: :robinhood, wallet: w, auction: a}} = socket)
+  defp read_wallet(%{assigns: %{chain: :robinhood, wallet: w, auction: a}} = s)
        when is_binary(w) do
-    opts = OnchainSteps.opts(socket)
-    start_async(socket, :bids, fn -> {w, StockBidActions.bids(a, w, opts)} end)
+    opts = OnchainSteps.opts(s)
+    start_async(s, :bids, fn -> {w, StockBidActions.bids(a, w, opts)} end)
   end
 
-  defp read_wallet(%{assigns: %{chain: :base, wallet: w, auction: a}} = socket)
-       when is_binary(w) do
-    opts = OnchainSteps.opts(socket)
+  defp read_wallet(%{assigns: %{chain: :base, wallet: w, auction: a}} = s) when is_binary(w) do
+    opts = OnchainSteps.opts(s)
 
-    case Limits.spend(:wallet_read, {:human, socket.assigns.current_human_id}) do
+    case Limits.spend(:wallet_read, {:human, s.assigns.current_human_id}) do
       :ok ->
-        start_async(socket, :balance, fn ->
-          {w, Regents.Autolaunch.bid_position(a.id, w, opts)}
-        end)
+        start_async(s, :balance, fn -> {w, Regents.Autolaunch.bid_position(a.id, w, opts)} end)
 
       :limited ->
-        assign(socket, balances: socket.assigns.balances || :unread)
+        assign(s, balances: s.assigns.balances || :unread)
     end
   end
 
-  defp read_wallet(socket), do: socket
+  defp read_wallet(s), do: s
 
-  defp steps(%{review: %{} = review, prepared: prepared, presses: presses} = assigns) do
-    Enum.map(review.steps, fn %{step: name} ->
-      step = OnchainSteps.step(presses, review, name, step_label(name, prepared))
-      if OnchainSteps.approved?(assigns, name), do: %{step | state: :done}, else: step
+  defp steps(%{review: %{} = r, prepared: p, presses: ps} = a) do
+    Enum.map(r.steps, fn %{step: n} ->
+      st = OnchainSteps.step(ps, r, n, step_label(n, p))
+      if OnchainSteps.approved?(a, n), do: %{st | state: :done}, else: st
     end)
   end
 
@@ -1018,17 +923,15 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp blocked(%{review: %{}, prepared: %{blocked: :bidding_ended}}), do: "Bidding has ended."
   defp blocked(_), do: nil
-
-  defp approval?(n),
-    do: n in ["token_approval", "permit2_approval", "usdc_approval", "usdg_approval"]
-
+  defp approval?(n), do: n in ~w(token_approval permit2_approval usdc_approval usdg_approval)
   defp approval_currency(%{facts: %{pay_symbol: s}}), do: s
   defp approval_currency(_), do: nil
   defp times(2), do: "twice"
   defp times(n), do: "#{n} times"
 
-  defp progress_copy(chain, steps, prepared) do
-    {net, cur} = progress_context(chain, prepared)
+  defp progress_copy(ch, steps, p) do
+    {net, cur} =
+      if ch == :robinhood, do: {"Robinhood Chain", "USDG"}, else: {"Base", approval_currency(p)}
 
     OnchainSteps.step_progress(
       steps,
@@ -1041,12 +944,9 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     )
   end
 
-  defp progress_context(:robinhood, _), do: {"Robinhood Chain", "USDG"}
-  defp progress_context(:base, prepared), do: {"Base", approval_currency(prepared)}
-
   defp pending_hash(steps) do
     Enum.find_value(steps, fn
-      %{state: s, entry: %{hash: h}, name: n} when s in [:sent, :stalled] ->
+      %{state: st, entry: %{hash: h}, name: n} when st in [:sent, :stalled] ->
         if not approval?(n), do: h
 
       _ ->
@@ -1054,22 +954,18 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     end)
   end
 
-  defp reverted(chain, steps) do
-    with %{name: n} <- Enum.find(steps, &(&1.state == :reverted)), do: reverted_copy(chain, n)
-  end
+  defp reverted(ch, steps),
+    do: with(%{name: n} <- Enum.find(steps, &(&1.state == :reverted)), do: reverted_copy(ch, n))
 
-  defp reverted_copy(chain, name) do
-    if approval?(name) do
-      "That approval did not go through. Press again."
-    else
-      net = if chain == :robinhood, do: "Robinhood Chain", else: "Base"
-
-      "That bid did not go through on #{net}, so nothing was bought. Only the network fee was spent. You can send it again."
-    end
+  defp reverted_copy(ch, n) do
+    if approval?(n),
+      do: "That approval did not go through. Press again.",
+      else:
+        "That bid did not go through on #{if ch == :robinhood, do: "Robinhood Chain", else: "Base"}, so nothing was bought. Only the network fee was spent. You can send it again."
   end
 
   defp tickers(:robinhood, _), do: ["USDG"]
-  defp tickers(:base, %{facts: facts}), do: ["USDC", facts.currency_symbol]
+  defp tickers(:base, %{facts: f}), do: ["USDC", f.currency_symbol]
   defp tickers(:base, _), do: ["USDC"]
   defp test_chain?(:robinhood, id), do: RobinhoodLab.test_chain?(id)
   defp test_chain?(:base, id), do: Lab.test_chain?(id)
@@ -1084,9 +980,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp assign_base_book(%{assigns: %{auction: a}} = s),
     do:
-      assign_async(s, :book, fn ->
-        with {:ok, book} <- AuctionBook.base(a), do: {:ok, %{book: book}}
-      end)
+      assign_async(s, :book, fn -> with {:ok, b} <- AuctionBook.base(a), do: {:ok, %{book: b}} end)
 
   defp assign_rh_book_and_supply(%{assigns: %{book: %AsyncResult{}, supply: %AsyncResult{}}} = s),
     do: s
@@ -1094,7 +988,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp assign_rh_book_and_supply(%{assigns: %{auction: a}} = s) do
     s
     |> assign_async(:book, fn ->
-      with {:ok, book} <- AuctionBook.robinhood(a), do: {:ok, %{book: book}}
+      with {:ok, b} <- AuctionBook.robinhood(a), do: {:ok, %{book: b}}
     end)
     |> assign_async(:supply, fn ->
       with {:ok, l} <- Regents.Autolaunch.get_robinhood_auction(a, actor: nil),
@@ -1131,19 +1025,16 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp opens_in(left) do
     s = max(div(left + 999, 1000), 0)
-    clock = "#{pad(div(rem(s, 3600), 60))}:#{pad(rem(s, 60))}"
-    if div(s, 3600) == 0, do: "Opens in #{clock}", else: "Opens in #{div(s, 3600)}:#{clock}"
+    c = "#{pad(div(rem(s, 3600), 60))}:#{pad(rem(s, 60))}"
+    if div(s, 3600) == 0, do: "Opens in #{c}", else: "Opens in #{div(s, 3600)}:#{c}"
   end
 
   defp pad(v), do: v |> Integer.to_string() |> String.pad_leading(2, "0")
 
-  defp preset(%{assigns: %{form: form} = a} = s) when not is_map_key(a, :preset_entered?) do
-    form = if is_binary(a[:preset_amount]), do: %{form | amount: a[:preset_amount]}, else: form
-
-    form =
-      if is_binary(a[:preset_limit]), do: BidForm.at_price(form, a[:preset_limit]), else: form
-
-    assign(s, form: form, preset_entered?: true)
+  defp preset(%{assigns: %{form: f} = a} = s) when not is_map_key(a, :preset_entered?) do
+    f = if is_binary(a[:preset_amount]), do: %{f | amount: a[:preset_amount]}, else: f
+    f = if is_binary(a[:preset_limit]), do: BidForm.at_price(f, a[:preset_limit]), else: f
+    assign(s, form: f, preset_entered?: true)
   end
 
   defp preset(s), do: s
@@ -1163,8 +1054,8 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
         {:ok, %{usd_prices: MarketData.prices(:robinhood)}}
       end)
 
-  defp usd_rate(%{chain: :robinhood, usd_prices: prices, reading: %{stock: %{"symbol" => s}}}),
-    do: UsdValue.stock_rate(prices.result, s)
+  defp usd_rate(%{chain: :robinhood, usd_prices: ps, reading: %{stock: %{"symbol" => s}}}),
+    do: UsdValue.stock_rate(ps.result, s)
 
   defp usd_rate(%{chain: :base, usd_rate: r}), do: r.result
   defp usd_rate(_), do: nil
@@ -1189,30 +1080,30 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp bid_state(%{"exited_block" => b}, _, _), do: "Exited at block #{b}"
   defp bidding_over?(%{clock: c, window: %{"end_block" => e}}), do: c >= e
 
-  defp rh_rows(%{reading: %{bids: bids} = r, book: book, ended: ended}),
-    do: Enum.map(bids, &{&1, open_standing(&1, book, r, ended)})
+  defp rh_rows(%{reading: %{bids: bs} = r, book: b, ended: e}),
+    do: Enum.map(bs, &{&1, open_standing(&1, b, r, e)})
 
   defp rh_rows(_), do: []
 
   defp open_standing(
          %{"exited_block" => "0", "max_price_q96" => p},
-         %AsyncResult{ok?: true, result: book},
+         %AsyncResult{ok?: true, result: b},
          %{clock: c, window: %{"end_block" => e}},
          nil
        )
        when c < e,
-       do: p |> String.to_integer() |> AuctionBook.standing(book)
+       do: p |> String.to_integer() |> AuctionBook.standing(b)
 
   defp open_standing(_, _, _, _), do: nil
 
-  defp new_bid_entered(socket, form),
+  defp new_bid_entered(s, form),
     do:
-      socket
+      s
       |> assign(form: form, new_bid: true, placed: nil, notice: nil)
       |> prepare_when_ready()
-      |> push_event("autolaunch:focus", %{to: "#{socket.assigns.id}-amount"})
+      |> push_event("autolaunch:focus", %{to: "#{s.assigns.id}-amount"})
 
-  defp own_bid(%{reading: %{bids: bids}}, id), do: Enum.find(bids, &(&1["bid_id"] == id))
+  defp own_bid(%{reading: %{bids: bs}}, id), do: Enum.find(bs, &(&1["bid_id"] == id))
   defp own_bid(_, _), do: nil
 
   defp usdg_worth(%{"stock_committed_units" => u}, %Decimal{} = r),
@@ -1238,25 +1129,26 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp bid_max_price(_, _), do: ""
 
-  defp told_outbid(%{assigns: %{chain: :robinhood, outbid_banner: true} = a} = socket) do
+  defp told_outbid(%{assigns: %{chain: :robinhood, outbid_banner: true} = a} = s) do
     outbid =
-      with %{bids: bids} = r <- a.reading,
-           %{"bid_id" => id} <-
-             Enum.find(bids, &(open_standing(&1, a.book, r, a.ended) == :outbid)) do
+      with %{bids: bs} = r <- a.reading,
+           %{"bid_id" => id} <- Enum.find(bs, &(open_standing(&1, a.book, r, a.ended) == :outbid)) do
         %{bid: "#{a.id}-bid-#{id}", graduated?: r.graduated?}
       else
         _ -> nil
       end
 
     if outbid != a.told_outbid, do: send(self(), {:robinhood_outbid, outbid})
-    assign(socket, :told_outbid, outbid)
+    assign(s, :told_outbid, outbid)
   end
 
-  defp told_outbid(socket), do: socket
+  defp told_outbid(s), do: s
 
   defp copy(:base, :chain_unavailable),
     do: OnchainSteps.base_fork_copy(@copy.base.chain_unavailable)
 
-  defp copy(chain, reason),
-    do: Map.get(@copy[chain], reason) || OnchainSteps.copy(reason, @shared_copy)
+  defp copy(ch, r),
+    do:
+      Map.get(@copy[ch], r) ||
+        OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @shared_copy))
 end
