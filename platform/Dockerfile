@@ -50,9 +50,10 @@ COPY platform/rel rel
 COPY platform/assets assets
 COPY platform/contracts contracts
 COPY --from=assets /workspace/platform/node_modules node_modules
-# Cap BEAM schedulers during the build step so parallel compilation across 1,700+
-# decoupled modules stays within Depot remote builder RAM without changing runtime VM defaults.
-RUN LANG=C.UTF-8 ELIXIR_ERL_OPTIONS="+fnu +S 4:4" sh -c 'mix compile && mix assets.deploy && mix release'
+# Cap BEAM schedulers and fullsweep interval during the build step so parallel
+# compilation across 1,780+ decoupled modules stays well within Depot remote
+# builder RAM without changing runtime VM defaults.
+RUN LANG=C.UTF-8 ELIXIR_ERL_OPTIONS="+fnu +S 2:2" ERL_FULLSWEEP_AFTER=20 sh -c 'mix compile && mix assets.deploy && mix release'
 
 # The release carries its own ERTS, so the runtime image needs no Elixir and no
 # Erlang install. It does still need the OpenSSL library the crypto NIF links
