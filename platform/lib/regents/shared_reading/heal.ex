@@ -6,7 +6,10 @@ defmodule Regents.SharedReading.Heal do
   run replaces a failed one.
   """
 
-  use Oban.Worker, queue: :default, max_attempts: 1
+  use Oban.Worker,
+    queue: :default,
+    max_attempts: 1,
+    unique: [period: 60, keys: [:kind], states: [:available, :scheduled, :executing, :retryable]]
 
   alias Regents.ProductActivity
 

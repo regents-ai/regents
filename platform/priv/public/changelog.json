@@ -3503,6 +3503,20 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-13",
+          "date": "2026-12-05",
+          "version": "Internal TestFlight 13",
+          "title": "Dark chapter-based redesign",
+          "summary": "The internal beta moves to a dark chapter-based look with distinct tab color accents and crisp near-white prose.",
+          "improvements": [
+            "Redesigned Chat, Wallet, Agents, and Requests on a dark ground with per-tab color accents, wide Archivo headings, and neutral near-white body prose, code blocks, and text inputs."
+          ],
+          "fixes": [
+            "Adjusted Wallet vertical spacing so Top Up Credit clears the floating tab bar cleanly.",
+            "Combined agent row VoiceOver stops and added address copy-state feedback."
+          ]
+        },
+        {
           "id": "testflight-12",
           "date": "2026-12-04",
           "version": "Internal TestFlight 12",

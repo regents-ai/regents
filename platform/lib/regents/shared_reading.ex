@@ -200,7 +200,8 @@ defmodule Regents.SharedReading do
           "(Regents.Patchbay.WalletBench's resources, read policy authorize_if always()); " <>
           "every visitor sees the same board",
       keys: 400,
-      bytes: 48_000_000
+      bytes: 48_000_000,
+      storage: :persistent_term
     },
     # `Regents.Patchbay.Forum.HiddenSites`'s one key: the listed hosts and domains a
     # check found no tools on.
@@ -209,7 +210,8 @@ defmodule Regents.SharedReading do
         "every visitor: site checks are public (Regents.Patchbay.Forum.SiteCheck's read policy " <>
           "authorize_if always()); every visitor sees the same listing",
       keys: 1,
-      bytes: 2_000_000
+      bytes: 2_000_000,
+      storage: :persistent_term
     },
     # One for each Autolaunch auction deployment (`Regents.Autolaunch.ChainHead`):
     # "base", "stocks" and "robinhood".
@@ -264,8 +266,17 @@ defmodule Regents.SharedReading do
   def peek({kind, id} = key)
       when is_map_key(@kinds, kind) and (is_integer(id) or is_binary(id)) do
     case :ets.lookup(@table, key) do
-      [{^key, entry}] -> {:ok, entry}
-      [] -> :error
+      [{^key, {:persistent_term, at, degraded?}}] ->
+        case :persistent_term.get(pt_key(key), :__missing__) do
+          :__missing__ -> :error
+          reading -> {:ok, %{reading: reading, at: at, degraded?: degraded?}}
+        end
+
+      [{^key, entry}] ->
+        {:ok, entry}
+
+      [] ->
+        :error
     end
   rescue
     ArgumentError -> :error
@@ -372,6 +383,10 @@ defmodule Regents.SharedReading do
 
   @impl true
   def init(nil) do
+    for {{__MODULE__, _key} = key, _value} <- :persistent_term.get() do
+      :persistent_term.erase(key)
+    end
+
     :ets.new(@table, [:named_table, :protected, read_concurrency: true])
     :ets.new(@producers, [:named_table, :public, read_concurrency: true, write_concurrency: true])
     {:ok, nil}
@@ -401,6 +416,7 @@ defmodule Regents.SharedReading do
   def handle_call({:delete, key}, _from, state) do
     if :ets.member(@table, key) do
       :ets.delete(@table, key)
+      if persistent_term_kind?(key), do: :persistent_term.erase(pt_key(key))
       wake(key)
     end
 
@@ -409,17 +425,43 @@ defmodule Regents.SharedReading do
 
   defp held(key) do
     case :ets.lookup(@table, key) do
-      [{^key, entry}] -> entry
-      [] -> nil
+      [{^key, {:persistent_term, at, degraded?}}] ->
+        case :persistent_term.get(pt_key(key), :__missing__) do
+          :__missing__ -> nil
+          reading -> %{reading: reading, at: at, degraded?: degraded?}
+        end
+
+      [{^key, entry}] ->
+        entry
+
+      [] ->
+        nil
     end
   end
 
   # Stored first, so a page woken by it reads the new entry.
+  # Large read-mostly snapshots store only metadata in ETS and keep the blob in
+  # `:persistent_term` (updated only when `reading` actually changes to avoid
+  # unnecessary global GC sweeps on periodic unchanged refreshes).
   defp store(key, held, entry) do
-    :ets.insert(@table, {key, entry})
+    if persistent_term_kind?(key) do
+      if is_nil(held) or held.reading != entry.reading do
+        :persistent_term.put(pt_key(key), entry.reading)
+      end
+
+      :ets.insert(@table, {key, {:persistent_term, entry.at, entry.degraded?}})
+    else
+      :ets.insert(@table, {key, entry})
+    end
+
     if changed?(held, entry), do: wake(key)
     :ok
   end
+
+  defp persistent_term_kind?({kind, _id}),
+    do: Map.get(@kinds[kind], :storage, :ets) == :persistent_term
+
+  defp pt_key(key), do: {__MODULE__, key}
 
   defp changed?(nil, _entry), do: true
 

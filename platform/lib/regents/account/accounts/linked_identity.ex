@@ -120,7 +120,6 @@ defmodule Regents.Account.Accounts.LinkedIdentity do
 
     destroy :remove_verified do
       accept []
-      require_atomic? false
     end
   end
 

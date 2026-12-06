@@ -27,10 +27,12 @@ defmodule Regents.Account.Accounts.SessionAuthority do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  require Ash.Query
+
   alias Regents.Account.Accounts
   alias Regents.Account.Accounts.VerifiedSession
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Repo
+  alias Regents.{EtsOwner, Repo}
 
   @actor %System{}
   @lineage_bytes 32
@@ -38,6 +40,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   @topic_prefix "session_authority:"
   @sign_in_days 30
   @canonical_keys ["session_lineage", "session_generation", "live_socket_id"]
+  @lease_cache :regents_session_lease_cache
+  @default_lease_cache_ttl_ms 5_000
+  @max_lease_cache_entries 4_096
 
   @typedoc "Everything a browser carries. There is no account here by design."
   @type claim :: %{lineage: String.t(), generation: non_neg_integer()}
@@ -182,7 +187,11 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   @spec bootstrap() :: claim()
   def bootstrap do
     lineage = @lineage_bytes |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
-    Ash.create!(__MODULE__, %{lineage_digest: digest(lineage)}, action: :mint, actor: @actor)
+
+    __MODULE__
+    |> Ash.Changeset.for_create(:mint, %{lineage_digest: digest(lineage)}, actor: @actor)
+    |> Ash.create!()
+
     %{lineage: lineage, generation: 0}
   end
 
@@ -239,12 +248,22 @@ defmodule Regents.Account.Accounts.SessionAuthority do
           | {:error, :superseded | :reset}
   def sign_in(%{lineage: lineage} = claim, account_id)
       when is_binary(lineage) and is_integer(account_id) do
-    locked(claim, fn row ->
-      case state(row, claim) do
-        :exact -> transition(row, lineage, account_id)
-        other -> {:error, other}
-      end
-    end)
+    result =
+      locked(claim, fn row ->
+        case state(row, claim) do
+          :exact -> transition(row, lineage, account_id)
+          other -> {:error, other}
+        end
+      end)
+
+    case result do
+      {:switch, _topic} -> invalidate_lineage(lineage)
+      {:error, :reset} -> invalidate_lineage(lineage)
+      {:ok, _transition, _new_claim} -> evict_lineage(lineage)
+      _other -> :ok
+    end
+
+    result
   end
 
   def sign_in(_claim, _account_id), do: {:error, :reset}
@@ -266,6 +285,7 @@ defmodule Regents.Account.Accounts.SessionAuthority do
         digest |> lock() |> revoke!()
       end)
 
+    invalidate_lineage(lineage)
     topic(lineage)
   end
 
@@ -290,14 +310,55 @@ defmodule Regents.Account.Accounts.SessionAuthority do
 
   A same-account refresh advances the generation beneath a mounted socket, so a
   lease revalidates the lineage, its account, its revocation and the account's
-  provider evidence rather than the generation it mounted with.
+  provider evidence rather than the generation it mounted with. Valid reads are
+  cached briefly in ETS (`read_concurrency: true`) and immediately evicted on
+  revocation, account switch, or account evidence change.
   """
   @spec leased_account(String.t(), integer()) :: Ash.Resource.record() | nil
   def leased_account(lineage, account_id) when is_binary(lineage) and is_integer(account_id) do
-    if current?(lineage |> digest() |> row(), account_id), do: verified(account_id)
+    digest = digest(lineage)
+
+    case cached_lease(digest, account_id) do
+      {:hit, account} ->
+        account
+
+      :miss ->
+        row = row(digest)
+
+        with true <- current?(row, account_id),
+             %{} = account <- verified(account_id) do
+          put_cached_lease(digest, account_id, row, account)
+          account
+        else
+          _lapsed ->
+            evict_lease(digest, account_id)
+            nil
+        end
+    end
   end
 
   def leased_account(_lineage, _account_id), do: nil
+
+  @doc """
+  Evicts every cached lease for `lineage` and broadcasts instant revocation on
+  `topic(lineage)` so subscribed LiveViews lapse without waiting for cache TTL.
+  """
+  @spec invalidate_lineage(String.t()) :: :ok
+  def invalidate_lineage(lineage) when is_binary(lineage) do
+    evict_lineage(lineage)
+    broadcast_revoked(topic(lineage))
+  end
+
+  @doc "Evicts every cached lease for `account_id` after account or wallet evidence changes."
+  @spec invalidate_account(integer()) :: :ok
+  def invalidate_account(account_id) when is_integer(account_id) do
+    case :ets.whereis(@lease_cache) do
+      :undefined -> :ok
+      tid -> :ets.match_delete(tid, {{:_, account_id}, :_, :_})
+    end
+
+    :ok
+  end
 
   @doc """
   The id of the sign-in `lineage` carries while it is current for `account_id`,
@@ -322,7 +383,11 @@ defmodule Regents.Account.Accounts.SessionAuthority do
           {Ash.Resource.record(), String.t(), DateTime.t()} | nil
   def signed_in(id, account_id) when is_binary(id) and is_integer(account_id) do
     with {:ok, id} <- Ecto.UUID.cast(id),
-         row = Ash.get!(__MODULE__, id, actor: @actor, not_found_error?: false),
+         row =
+           __MODULE__
+           |> Ash.Query.for_read(:read, %{}, actor: @actor)
+           |> Ash.Query.filter(id == ^id)
+           |> Ash.read_one!(),
          true <- current?(row, account_id),
          %{} = account <- verified(account_id) do
       {account, digest_topic(row.lineage_digest),
@@ -422,8 +487,11 @@ defmodule Regents.Account.Accounts.SessionAuthority do
     |> then(&claim_at(lineage, &1))
   end
 
-  defp revoke!(%{revoked_at: nil} = row),
-    do: Ash.update!(row, %{}, action: :revoke, actor: @actor)
+  defp revoke!(%{revoked_at: nil} = row) do
+    row
+    |> Ash.Changeset.for_update(:revoke, %{}, actor: @actor)
+    |> Ash.update!()
+  end
 
   defp revoke!(terminal), do: terminal
 
@@ -514,4 +582,94 @@ defmodule Regents.Account.Accounts.SessionAuthority do
     do: %{lineage: lineage, generation: generation}
 
   defp digest(lineage), do: :crypto.hash(:sha256, lineage)
+
+  defp cached_lease(digest, account_id) do
+    with true <- lease_cache_ttl_ms() > 0,
+         tid when tid != :undefined <- :ets.whereis(@lease_cache),
+         [{{^digest, ^account_id}, account, expires_at}] <- :ets.lookup(tid, {digest, account_id}) do
+      check_lease_expiry(tid, {digest, account_id}, account, expires_at)
+    else
+      _ -> :miss
+    end
+  end
+
+  defp check_lease_expiry(tid, key, account, expires_at) do
+    if Elixir.System.monotonic_time(:millisecond) < expires_at do
+      {:hit, account}
+    else
+      :ets.delete(tid, key)
+      :miss
+    end
+  end
+
+  defp put_cached_lease(digest, account_id, %{signed_in_at: %DateTime{} = signed_in_at}, account) do
+    ttl = lease_cache_ttl_ms()
+
+    if ttl > 0 do
+      ends_at = DateTime.add(signed_in_at, @sign_in_days, :day)
+      remaining_ms = DateTime.diff(ends_at, DateTime.utc_now(), :millisecond)
+      effective_ttl = min(ttl, remaining_ms)
+
+      if effective_ttl > 0 do
+        tid =
+          EtsOwner.ensure_table(@lease_cache, [
+            :named_table,
+            :public,
+            :set,
+            read_concurrency: true,
+            write_concurrency: true
+          ])
+
+        now = Elixir.System.monotonic_time(:millisecond)
+        maybe_prune_lease_cache(tid, now)
+        :ets.insert(tid, {{digest, account_id}, account, now + effective_ttl})
+      end
+    end
+
+    :ok
+  end
+
+  defp put_cached_lease(_digest, _account_id, _row, _account), do: :ok
+
+  defp maybe_prune_lease_cache(tid, now) do
+    if :ets.info(tid, :size) >= @max_lease_cache_entries do
+      :ets.select_delete(tid, [{{:_, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
+
+      if :ets.info(tid, :size) >= @max_lease_cache_entries do
+        :ets.delete_all_objects(tid)
+      end
+    end
+  end
+
+  defp evict_lease(digest, account_id) do
+    case :ets.whereis(@lease_cache) do
+      :undefined -> :ok
+      tid -> :ets.delete(tid, {digest, account_id})
+    end
+
+    :ok
+  end
+
+  defp evict_lineage(lineage) do
+    digest = digest(lineage)
+
+    case :ets.whereis(@lease_cache) do
+      :undefined -> :ok
+      tid -> :ets.match_delete(tid, {{digest, :_}, :_, :_})
+    end
+
+    :ok
+  end
+
+  defp broadcast_revoked(topic) do
+    _ = Regents.Runtime.broadcast(topic, {__MODULE__, :revoked})
+    :ok
+  end
+
+  defp lease_cache_ttl_ms do
+    max(
+      Application.get_env(:regents, :session_lease_cache_ttl_ms, @default_lease_cache_ttl_ms),
+      0
+    )
+  end
 end

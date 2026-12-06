@@ -47,3 +47,18 @@ defmodule Regents.Account.AccessContext do
 
   defp own_wallet(_account), do: nil
 end
+
+defimpl Ash.Scope.ToOpts, for: Regents.Account.AccessContext do
+  alias Regents.Account.Actors.Human
+
+  def get_actor(%Regents.Account.AccessContext{principal: {:human, account}}),
+    do: {:ok, Human.for_account(account)}
+
+  def get_actor(%Regents.Account.AccessContext{principal: :anonymous}),
+    do: {:ok, nil}
+
+  def get_tenant(_scope), do: :error
+  def get_context(_scope), do: :error
+  def get_tracer(_scope), do: :error
+  def get_authorize?(_scope), do: :error
+end

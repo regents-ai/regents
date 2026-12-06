@@ -144,28 +144,16 @@ defmodule Regents.A2A.Task do
 
     update :transition do
       accept [:state, :status_message, :history, :artifacts, :metadata]
-      require_atomic? false
 
-      validate fn changeset, _context ->
-        if changeset.data.state in @terminal_states do
-          {:error, field: :state, message: "cannot transition a task in a terminal state"}
-        else
-          :ok
-        end
-      end
+      validate {Regents.A2A.Validations.NotTerminalState,
+                message: "cannot transition a task in a terminal state"}
     end
 
     update :cancel do
       accept [:status_message]
-      require_atomic? false
 
-      validate fn changeset, _context ->
-        if changeset.data.state in @terminal_states do
-          {:error, field: :state, message: "task is already in a terminal state"}
-        else
-          :ok
-        end
-      end
+      validate {Regents.A2A.Validations.NotTerminalState,
+                message: "task is already in a terminal state"}
 
       change set_attribute(:state, :canceled)
     end

@@ -8,6 +8,7 @@ defmodule Regents.Account.Accounts.VerifiedSession do
   alias Ash.Error.Changes.InvalidAttribute
   alias Ash.Error.Query.NotFound
   alias Regents.Account.Accounts
+  alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.System
   alias Regents.Account.Ens
 
@@ -35,6 +36,7 @@ defmodule Regents.Account.Accounts.VerifiedSession do
                Accounts.refresh_verified(account, primary, addresses, actor: actor),
              {:ok, conflicts} <-
                reconcile_linked_identities(account, verified.linked_socials, actor) do
+          SessionAuthority.invalidate_account(account.id)
           ensure_profile(verified)
           # Started, never awaited: the chain is slow and sign-in is not.
           Ens.refresh(account)
@@ -266,6 +268,7 @@ defmodule Regents.Account.Accounts.VerifiedSession do
     with {:ok, account} when not is_nil(account) <-
            Accounts.get_by_privy_did(did, actor: actor),
          {:ok, _account} <- Accounts.refresh_verified(account, nil, [], actor: actor) do
+      SessionAuthority.invalidate_account(account.id)
       {:error, :missing_linked_wallet}
     else
       {:ok, nil} -> {:error, :missing_linked_wallet}

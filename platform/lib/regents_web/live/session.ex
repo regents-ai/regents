@@ -6,7 +6,6 @@ defmodule RegentsWeb.Live.Session do
 
   alias Regents.Account.{AccessContext, Ens, Formation}
   alias Regents.Account.Accounts.SessionAuthority
-  alias Regents.Account.Actors.Human
 
   @public_root "/"
 
@@ -136,7 +135,9 @@ defmodule RegentsWeb.Live.Session do
   # asks the page to withdraw the principal here.
   defp hold(socket, lineage, account) do
     lease = %{lineage: lineage, account_id: account.id}
+    topic = SessionAuthority.topic(lineage)
     Phoenix.PubSub.subscribe(Regents.PubSub, Ens.topic(account.id))
+    Phoenix.PubSub.subscribe(Regents.PubSub, topic)
 
     socket
     |> assign_principal(account)
@@ -146,6 +147,12 @@ defmodule RegentsWeb.Live.Session do
       recheck(socket, lease, & &1)
     end)
     |> attach_hook(:session_authority_info, :handle_info, fn
+      %Phoenix.Socket.Broadcast{topic: ^topic, event: "disconnect"}, socket ->
+        {:halt, lapse(socket)}
+
+      {SessionAuthority, :revoked}, socket ->
+        {:halt, lapse(socket)}
+
       {__MODULE__, :component_lease_lapsed}, socket ->
         {_cont_or_halt, socket} = recheck(socket, lease, & &1)
         {:halt, socket}
@@ -227,12 +234,15 @@ defmodule RegentsWeb.Live.Session do
       nil ->
         {:halt,
          socket
-         |> assign_principal(nil)
-         |> Phoenix.Component.assign(session_lease: nil, signed_out_reason: :expired)
+         |> lapse()
          |> lapsed.()}
 
       account ->
-        {:cont, assign_principal(socket, account)}
+        if same_account?(socket, account) do
+          {:cont, socket}
+        else
+          {:cont, assign_principal(socket, account, reload_regent?: false)}
+        end
     end
   end
 
@@ -270,9 +280,20 @@ defmodule RegentsWeb.Live.Session do
   defp local_route(path, ""), do: path
   defp local_route(path, query), do: path <> "?" <> query
 
-  defp assign_principal(socket, account) do
+  defp assign_principal(socket, account, opts \\ []) do
     access_context = access_context(account)
-    regent = load_regent(access_context)
+
+    regent =
+      cond do
+        is_nil(account) ->
+          nil
+
+        Keyword.get(opts, :reload_regent?, true) ->
+          load_regent(access_context)
+
+        true ->
+          Map.get(socket.assigns, :current_regent)
+      end
 
     Phoenix.Component.assign(socket,
       access_context: access_context,
@@ -281,11 +302,19 @@ defmodule RegentsWeb.Live.Session do
     )
   end
 
+  defp same_account?(
+         %{assigns: %{access_context: %AccessContext{principal: {:human, current}}}},
+         account
+       ),
+       do: current == account
+
+  defp same_account?(_socket, _account), do: false
+
   defp access_context(nil), do: AccessContext.anonymous()
   defp access_context(account), do: AccessContext.human(account)
 
-  defp load_regent(%AccessContext{principal: {:human, account}}) do
-    case Formation.get_my_regent(actor: %Human{human_account_id: account.id}) do
+  defp load_regent(%AccessContext{principal: {:human, _account}} = access_context) do
+    case Formation.get_my_regent(scope: access_context) do
       {:ok, regent} -> regent
       _no_regent -> nil
     end

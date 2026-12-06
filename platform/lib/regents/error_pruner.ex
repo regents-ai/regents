@@ -5,7 +5,10 @@ defmodule Regents.ErrorPruner do
   clears resolved errors, so a fault that keeps happening would otherwise grow
   the error tables without end.
   """
-  use Oban.Worker, queue: :default, max_attempts: 3
+  use Oban.Worker,
+    queue: :default,
+    max_attempts: 3,
+    unique: [period: :infinity, states: [:available, :scheduled, :executing, :retryable]]
 
   import Ecto.Query
 

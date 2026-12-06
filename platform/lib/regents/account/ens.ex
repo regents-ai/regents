@@ -27,6 +27,7 @@ defmodule Regents.Account.Ens do
 
   alias AgentEns.Internal.{Contract, RPC}
   alias Regents.Account.Accounts
+  alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.System, as: SystemActor
 
   @supervisor __MODULE__.TaskSupervisor
@@ -65,8 +66,10 @@ defmodule Regents.Account.Ens do
 
   defp start(account_id, wallet, endpoint) do
     Task.Supervisor.start_child(@supervisor, fn ->
-      if store(account_id, wallet, bounded_lookup(String.downcase(wallet), endpoint)) == :changed,
-        do: announce(account_id)
+      if store(account_id, wallet, bounded_lookup(String.downcase(wallet), endpoint)) == :changed do
+        SessionAuthority.invalidate_account(account_id)
+        announce(account_id)
+      end
     end)
 
     :started
