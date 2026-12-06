@@ -1,12 +1,40 @@
 defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   @moduledoc false
   use RegentsWeb, :html
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [link_icon: 1]
-  alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
-  alias Regents.Autolaunch.{LaunchChain, StoredImage}
-  alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}
-  alias RegentsWeb.Autolaunch.Components.MarketCard
+  require Logger
 
+  import Phoenix.LiveView,
+    only: [
+      allow_upload: 3,
+      connected?: 1,
+      consume_uploaded_entry: 3,
+      push_event: 3,
+      send_update: 2,
+      start_async: 3
+    ]
+
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [link_icon: 1]
+  alias Regents.Account.Accounts
+  alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
+  alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}
+
+  alias Regents.Autolaunch.{
+    AgentDrafts,
+    ChainHead,
+    ImageColor,
+    LaunchChain,
+    LaunchLinks,
+    Listings,
+    StoredImage,
+    Ticker
+  }
+
+  alias Regents.SharedReading
+  alias RegentsWeb.Autolaunch.Components.MarketCard
+  alias RegentsWeb.Live.Session
+
+  @link_params ~w(telegram discord other_link_1 other_link_2 other_link_3)
   @proceeds %{
     memestock: [
       {:pool, "Trading pool, locked forever", "All of it",
@@ -21,7 +49,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
        "Every REGENT the pool does not take, as soon as the pool opens. There is no launch fee."}
     ]
   }
-
   @agent_labels %{
     name: "Name",
     symbol: "Ticker",
@@ -43,6 +70,489 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     contract: "A smart contract account",
     eoa: "A private key (EOA)"
   }
+  @missing_labels %{
+    name: "name",
+    symbol: "ticker",
+    description: "description",
+    website: "a full https:// website",
+    telegram: "a t.me Telegram link",
+    discord: "a Discord invite link",
+    other_link_1: "a full https:// link",
+    other_link_2: "a full https:// link",
+    other_link_3: "a full https:// link",
+    image: "image",
+    stock_address: "paired stock",
+    treasury: "treasury"
+  }
+
+  def link_params, do: @link_params
+  def saved_value(src, f), do: Map.get(src, String.to_existing_atom(f)) || ""
+
+  def base_assigns(socket, page_path, stored_params, extra \\ []) do
+    socket
+    |> assign(RegentsWeb.Autolaunch.PublicDocuments.page(page_path))
+    |> assign(
+      [
+        draft_values: Map.new(stored_params, &{&1, ""}),
+        draft_errors: %{},
+        draft_notice: nil,
+        image_notice: nil,
+        image_color: nil,
+        creator_connections: %{},
+        reviewing?: false,
+        launched?: false,
+        listings: 0,
+        ticker_taken?: false,
+        launches_paused?: false,
+        current_human_id: nil,
+        status: :loading
+      ] ++ extra
+    )
+  end
+
+  def subscribe_creator(actor, kind) do
+    Listings.subscribe()
+    AgentDrafts.subscribe(kind, actor.human_account_id)
+    Accounts.subscribe_linked_identities(actor.human_account_id)
+  end
+
+  def handle_common_info({:launch_review, :open}, s, _cfg),
+    do: {:noreply, assign(s, reviewing?: true, draft_notice: nil)}
+
+  def handle_common_info({:launch_review, news}, s, cfg) when news in [:closed, :launched] do
+    s = if news == :launched && cfg[:on_launched], do: cfg.on_launched.(s), else: s
+    s = assign(s, reviewing?: false, launched?: news == :launched)
+
+    case human_actor(s) do
+      nil -> {:noreply, s}
+      actor -> {:noreply, s |> cfg.reload_view.(actor) |> assign_ticker_taken()}
+    end
+  end
+
+  def handle_common_info({:autolaunch_listings_changed, _}, s, _),
+    do: {:noreply, update(s, :listings, &(&1 + 1))}
+
+  def handle_common_info({:creator_connections, :changed}, s, cfg),
+    do: {:noreply, cfg.assign_connections.(s)}
+
+  def handle_common_info({:linked_identities_changed, _, _}, s, cfg),
+    do: {:noreply, refresh_linked_identities(s, cfg.assign_connections)}
+
+  def handle_common_info({:shared_reading, {:chain_head, head}}, s, %{
+        head: head,
+        paused: paused
+      }),
+      do: {:noreply, start_async(s, :launches_paused, paused)}
+
+  def handle_common_info({:agent_draft_saved, kind}, %{assigns: %{reviewing?: true}} = s, %{
+        kind: kind
+      }),
+      do: {:noreply, s}
+
+  def handle_common_info({:agent_draft_saved, kind}, s, %{kind: kind} = cfg),
+    do: apply_agent_draft(s, cfg.reload_draft, cfg.assign_loaded, cfg[:after_agent] || (& &1))
+
+  def merge_typed(s, params, root, keys),
+    do:
+      assign(s,
+        draft_values: Map.merge(s.assigns.draft_values, Map.take(params[root] || %{}, keys))
+      )
+
+  def restore_event(%{assigns: %{status: :error}} = s, _, _), do: {:reply, %{taken: false}, s}
+  def restore_event(s, values, f), do: {:reply, %{taken: true}, f.(s, values)}
+
+  def apply_agent_draft(socket, reload_fn, assign_fn, after_fn \\ & &1) do
+    actor = human_actor(socket)
+    unsaved = Map.take(socket.assigns.draft_values, Map.keys(socket.assigns.draft_errors))
+
+    case reload_fn.(actor) do
+      {:ok, draft} ->
+        s = assign_fn.(socket, draft, actor)
+
+        {:noreply,
+         s
+         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
+         |> assign_ticker_taken()
+         |> after_fn.()}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  def keep_unsaved(socket, blank, params, extra_fn \\ & &1)
+
+  def keep_unsaved(%{assigns: %{current_human_id: nil}} = s, blank, params, extra_fn) do
+    fresh = draft_values(blank, params)
+    vals = Map.reject(s.assigns.draft_values, fn {k, v} -> fresh[k] == v end)
+    push_event(s, "keep_draft", %{values: extra_fn.(vals)})
+  end
+
+  def keep_unsaved(s, _, _, _), do: s
+
+  def attach_image(save_fn, storage, s, actor, bytes, entry),
+    do:
+      save_fn.(
+        s,
+        actor,
+        &storage.store_and_attach(&1, bytes, entry.client_type, entry.client_name, actor)
+      )
+
+  def update_image_color(s, same, same), do: s
+  def update_image_color(s, _, img), do: assign(s, image_color: ImageColor.for_url(img))
+
+  def reload_or_error(get_fn, actor, missing) do
+    case get_fn.(actor) do
+      {:ok, nil} -> {:error, missing}
+      other -> other
+    end
+  end
+
+  def human_actor(%{assigns: %{access_context: %{principal: {:human, %{id: id}}}}})
+      when is_integer(id),
+      do: %Human{human_account_id: id}
+
+  def human_actor(_), do: nil
+
+  def creator_connections(id) do
+    creator = %{creator_human_account_id: id}
+
+    RegentsWeb.Autolaunch.Components.AutolaunchHelpers.connections_for(
+      creator,
+      RegentsWeb.Autolaunch.Components.AutolaunchHelpers.creator_connections_for([creator])
+    )
+  end
+
+  def refresh_linked_identities(%{assigns: %{current_human_id: id}} = s, assign_fn)
+      when is_integer(id) do
+    send_update(RegentsWeb.Autolaunch.CreatorConnectionsComponent,
+      id: "creator-connections",
+      current_human_id: id,
+      session_lease: s.assigns.session_lease
+    )
+
+    assign_fn.(s)
+  end
+
+  def refresh_linked_identities(s, _), do: s
+
+  def assign_ticker_taken(socket),
+    do: assign(socket, ticker_taken?: Ticker.taken?(socket.assigns.draft_values["symbol"]))
+
+  def allow_image_upload(socket, name, progress_fn) do
+    allow_upload(socket, name,
+      accept: ~w(.png .jpg .jpeg .webp),
+      max_entries: 1,
+      max_file_size: 2_097_152,
+      auto_upload: true,
+      progress: progress_fn
+    )
+  end
+
+  def watch_launches_paused(socket, head_name, read_fn) do
+    if connected?(socket) do
+      SharedReading.subscribe(ChainHead.key(head_name))
+      start_async(socket, :launches_paused, read_fn)
+    else
+      socket
+    end
+  end
+
+  def current_or_new_draft(socket, actor, get_fn, create_fn) do
+    case get_fn.(actor) do
+      {:ok, nil} ->
+        Session.transact(socket, fn -> found_or_new_draft(actor, get_fn, create_fn) end)
+
+      read ->
+        read
+    end
+  end
+
+  def found_or_new_draft(actor, get_fn, create_fn) do
+    case get_fn.(actor) do
+      {:ok, nil} -> create_fn.(actor)
+      read -> read
+    end
+  end
+
+  def save_draft(socket, actor, get_fn, create_fn, write_fn),
+    do:
+      Session.transact(socket, fn ->
+        with {:ok, d} <- found_or_new_draft(actor, get_fn, create_fn), do: write_fn.(d)
+      end)
+
+  def draft_values(draft, params) do
+    Map.new(params, fn param ->
+      value = Map.get(draft, String.to_existing_atom(param))
+      {param, if(is_nil(value), do: "", else: to_string(value))}
+    end)
+  end
+
+  def saved_notice(%{assigns: %{current_human_id: nil}}, _), do: nil
+  def saved_notice(_, msg), do: %{tone: :success, message: msg}
+  def unsaved_notice(%{assigns: %{current_human_id: nil}}, _), do: nil
+
+  def unsaved_notice(_, errors) when errors == %{},
+    do: %{
+      tone: :error,
+      message: "That change could not be saved just now. Try again in a moment."
+    }
+
+  def unsaved_notice(_, _),
+    do: %{tone: :error, message: "That change could not be saved. Check the marked field."}
+
+  def field_errors({:error, %Ash.Changeset{errors: errors}}, params),
+    do: field_errors({:error, Ash.Error.to_error_class(errors)}, params)
+
+  def field_errors({:error, %Ash.Error.Invalid{errors: errors}} = failure, params) do
+    marked =
+      for %{field: field} = e <- errors,
+          to_string(field) in params,
+          into: %{},
+          do: {to_string(field), error_message(e)}
+
+    if marked == %{}, do: unmarked(failure), else: marked
+  end
+
+  def field_errors({:error, :sign_in_unread}, _), do: %{}
+  def field_errors(failure, _), do: unmarked(failure)
+
+  defp unmarked(failure) do
+    Logger.warning("launch draft could not be saved: #{inspect(failure)}")
+    %{}
+  end
+
+  defp error_message(%Ash.Error.Changes.Required{}), do: "Fill this in."
+  defp error_message(%{message: msg}), do: msg
+
+  # Phoenix supplies the completed-upload temp path; never user-controlled.
+  # sobelow_skip ["Traversal.FileModule"]
+  def finish_image(entry, socket, attach_fn, on_saved) do
+    with bytes when is_binary(bytes) <-
+           consume_uploaded_entry(socket, entry, fn %{path: path} -> File.read(path) end),
+         %Human{} = actor <- human_actor(socket),
+         {:ok, stored} <- attach_fn.(socket, actor, bytes, entry) do
+      {:noreply, on_saved.(socket, stored, actor)}
+    else
+      {:error, ended} when ended in [:stale_authority, :session_lease_required] ->
+        {:noreply, Session.lapse(socket)}
+
+      err ->
+        {:noreply, assign(socket, image_notice: image_error_copy(err))}
+    end
+  end
+
+  defp image_error_copy({:error, :image_changed}),
+    do:
+      "The saved image changed while this one was uploading. Your newer image was kept; choose again to replace it."
+
+  defp image_error_copy({:error, :too_many_pixels}),
+    do: "That picture is too big. Choose one no larger than 4096 by 4096 pixels."
+
+  defp image_error_copy({:error, :sign_in_unread}),
+    do: "That did not go through. Try again in a moment."
+
+  defp image_error_copy(_),
+    do: "That file is not a complete PNG, JPEG, or WebP image under 2 MB."
+
+  def present(value, placeholder) do
+    case String.trim(value || "") do
+      "" -> placeholder
+      trimmed -> trimmed
+    end
+  end
+
+  def marked(errors, values) do
+    links = Map.new(LaunchLinks.fields(), &{&1, values[Atom.to_string(&1)]})
+    {symbol, website} = {values["symbol"], values["website"]}
+
+    LaunchLinks.problems(links)
+    |> Map.new(fn {field, hint} -> {Atom.to_string(field), hint} end)
+    |> then(
+      &if(symbol in [nil, ""] or Ticker.complete?(symbol),
+        do: &1,
+        else: Map.put(&1, "symbol", Ticker.hint())
+      )
+    )
+    |> then(
+      &if(website in [nil, ""] or LaunchLinks.web_link?(website),
+        do: &1,
+        else: Map.put(&1, "website", LaunchLinks.web_link_hint())
+      )
+    )
+    |> Map.merge(errors)
+  end
+
+  def typed(draft, values, params) do
+    typed = Map.new(params, &{String.to_existing_atom(&1), values[&1]})
+    Map.merge(draft, %{typed | symbol: String.upcase(typed.symbol)})
+  end
+
+  def still_needed(fields) do
+    case Enum.split(Enum.map(fields, &Map.fetch!(@missing_labels, &1)), -1) do
+      {[], [only]} -> only
+      {rest, [last]} -> Enum.join(rest, ", ") <> " and " <> last
+    end
+  end
+
+  def finish_restore(socket, events, sections, values, save_fn, saved_msg) do
+    {socket, unsaved, errors} =
+      Enum.reduce(events, {socket, %{}, %{}}, fn event, acc ->
+        restore_section(acc, event, Map.take(values, Map.fetch!(sections, event)), save_fn)
+      end)
+
+    socket
+    |> assign(
+      draft_values: Map.merge(socket.assigns.draft_values, unsaved),
+      draft_errors: errors,
+      draft_notice:
+        if(unsaved == %{},
+          do: saved_notice(socket, saved_msg),
+          else: unsaved_notice(socket, errors)
+        )
+    )
+    |> assign_ticker_taken()
+  end
+
+  defp restore_section(acc, _, section, _) when map_size(section) == 0, do: acc
+
+  defp restore_section({sock, unsaved, errors}, event, section, save_fn) do
+    case save_fn.(sock, event, section) do
+      {:ok, sock} -> {sock, unsaved, errors}
+      {:error, marked} -> {sock, Map.merge(unsaved, section), Map.merge(errors, marked)}
+    end
+  end
+
+  # --- Shared UI Components ---
+
+  attr :page, :map, required: true
+  attr :field_ctx, :map, required: true
+  attr :card, :map, required: true
+  attr :plan, :map, required: true
+  slot :chain_picker, required: true
+  slot :after_identity
+  slot :after_socials
+  slot :wallet
+  slot :summary_rows, required: true
+  slot :launch_controls, required: true
+  slot :after_launch
+
+  def create_page(assigns) do
+    ~H"""
+    <div class="create-page">
+      <header class="create-page__header">
+        <h1>{@page.heading}</h1>
+        <nav class="launch-kind" aria-label="Launch type">
+          <.link navigate={~p"/autolaunch/create"} aria-current={@page.kind == :memestock && "page"}>Memestock</.link>
+          <.link
+            navigate={~p"/autolaunch/agent-business"}
+            aria-current={@page.kind == :revstake && "page"}
+          >Revstake</.link>
+        </nav>
+      </header>
+      <div :if={@page.status == :error} class="autolaunch-empty" role="alert">
+        <h2>Your draft didn’t open</h2>
+        <p>It could not be read just now. Nothing you saved is lost.</p>
+        <a href={@page.href} class="rg-button rg-button--primary"><span class="rg-button__label">Try again</span></a>
+      </div>
+      <div :if={@page.status != :error} id={@page[:layout_id]} class="create-page__layout">
+        <div class="create-page__main">
+          <section
+            id={@page[:section_id]}
+            class={@page.section_class}
+            data-chain={@page[:data_chain]}
+            aria-label={@page.section_label}
+          >
+            <.agent_set_fields :if={@page.draft} draft={@page.draft} />
+            <form
+              id={@field_ctx.form_id}
+              class="create-page__fields"
+              phx-change={@page.change_event}
+              phx-submit={@page.submit_event}
+            >
+              <div class="create-page__identity">
+                <.image_upload
+                  upload={@page.upload}
+                  image={@field_ctx.values["image"]}
+                  notice={@page.image_notice}
+                />
+                <div class="create-page__stack">
+                  <.draft_field f={@field_ctx} param="name" label="Name" />
+                  <.draft_field
+                    f={@field_ctx}
+                    param="symbol"
+                    label="Ticker"
+                    hint={@page[:symbol_hint]}
+                    warning={@page[:symbol_warning]}
+                  />
+                  {render_slot(@chain_picker)}
+                </div>
+              </div>
+              {render_slot(@after_identity)}
+              <.token_folds
+                f={@field_ctx}
+                fold_prefix={@page.fold_prefix}
+                links_given?={@page.links_given?}
+                description_placeholder={@page[:desc_placeholder]}
+              />
+            </form>
+            <.fold id={"#{@page.fold_prefix}-socials"} icon="user" title="Socials">
+              <.live_component
+                :if={@page.human_id}
+                module={RegentsWeb.Autolaunch.CreatorConnectionsComponent}
+                id="creator-connections"
+                current_human_id={@page.human_id}
+                session_lease={@page.session_lease}
+                bare
+                notify
+              />
+              <ul :if={!@page.human_id} class="connections__list">
+                <.connection
+                  :for={{l, i} <- [{"X", :x}, {"GitHub", :github}, {"ENS", :ens}]}
+                  label={l}
+                  icon={i}
+                >
+                  <:actions>
+                    <Regent.Primitives.button
+                      type="button"
+                      variant="secondary"
+                      data-account-target="sign-in"
+                    >Sign in</Regent.Primitives.button>
+                  </:actions>
+                </.connection>
+              </ul>
+            </.fold>
+            {render_slot(@after_socials)}
+          </section>
+          {render_slot(@wallet)}
+        </div>
+        <aside id="create-preview" class="create-page__side" aria-label="Your launch">
+          <.summary_card card={@card}>{render_slot(@summary_rows)}</.summary_card>
+          <div id={@page.tx_id} class="create-page__launch">
+            {render_slot(@launch_controls)}
+            <p
+              :if={@page.notice}
+              class={"create-page__notice create-page__notice--#{@page.notice.tone}"}
+              role={if @page.notice.tone == :error, do: "alert", else: "status"}
+            >
+              {@page.notice.message}
+            </p>
+          </div>
+          {render_slot(@after_launch)}
+        </aside>
+      </div>
+      <section
+        :if={@page.status != :error}
+        class="create-page__info"
+        aria-labelledby="create-info-title"
+      >
+        <h2 id="create-info-title" class="create-page__info-title">Details</h2>
+        <.launch_plan plan={@plan} />
+      </section>
+      <.draft_carry_over id={@page.carry_id} key={@page.carry_key} signed_in={@page.human_id != nil} />
+    </div>
+    """
+  end
 
   attr :id, :string, required: true
   attr :icon, :string, required: true
@@ -108,8 +618,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     <script :type={Phoenix.LiveView.ColocatedHook} name=".CreateMenu">
       export default {
         mounted() {
-          const container = this.el.closest(".create-menu")
-          const button = document.getElementById(this.el.dataset.button)
+          const container = this.el.closest(".create-menu"), button = document.getElementById(this.el.dataset.button)
           this.close = () => { if (!this.el.hidden) this.js().exec(this.el.dataset.close) }
           this.onPointerDown = e => { if (!this.el.hidden && container && !container.contains(e.target)) this.close() }
           this.onFocusOut = e => { if (!this.el.hidden && container && (!(e.relatedTarget instanceof Node) || !container.contains(e.relatedTarget))) this.close() }
@@ -139,87 +648,158 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     |> JS.focus_first(to: "##{id}-list")
   end
 
-  def signed_out_socials(assigns) do
-    ~H"""
-    <ul class="connections__list">
-      <.connection
-        :for={{label, icon} <- [{"X", :x}, {"GitHub", :github}, {"ENS", :ens}]}
-        label={label}
-        icon={icon}
-      >
-        <:actions>
-          <Regent.Primitives.button type="button" variant="secondary" data-account-target="sign-in">Sign in</Regent.Primitives.button>
-        </:actions>
-      </.connection>
-    </ul>
-    """
-  end
+  attr :f, :map, required: true
+  attr :param, :string, required: true
+  attr :label, :string, required: true
+  attr :kind, :atom, default: :text
+  attr :optional, :boolean, default: false
+  attr :placeholder, :string, default: nil
+  attr :hint, :string, default: nil
+  attr :warning, :string, default: nil
+  slot :inner_block
 
-  attr :id, :string, required: true
-  attr :name, :string, required: true
-  attr :symbol, :string, required: true
-  attr :image, :string, default: nil
-  attr :color, :string, default: nil
-  attr :pair, :string, required: true
-  attr :chain, :atom, required: true, values: [:base, :robinhood]
-  attr :sold, :string, required: true
-  attr :connections, :map, default: %{}
-  attr :terms, :list, required: true
+  def draft_field(assigns) do
+    f = assigns.f
+    {val, err} = {f.values[assigns.param], f.errors[assigns.param]}
+    id = "#{f.form_id}-#{assigns.param}"
 
-  slot :row, required: true do
-    attr :label, :string, required: true
-  end
+    desc =
+      [assigns.hint && "#{id}-hint", assigns.warning && "#{id}-warning", err && "#{id}-error"]
+      |> Enum.filter(&is_binary/1)
+      |> Enum.join(" ")
 
-  def summary_card(assigns) do
     assigns =
       assign(assigns,
-        name: present(assigns.name, "Your token"),
-        symbol: present(String.upcase(assigns.symbol), "TICKER"),
-        creator: List.first(MarketCard.connection_list(assigns.connections))
+        id: id,
+        val: val,
+        err: err,
+        desc: if(desc == "", do: nil, else: desc),
+        common: [
+          id: id,
+          name: "#{f.prefix}[#{assigns.param}]",
+          form: f[:attach?] && f.form_id,
+          placeholder: assigns.placeholder,
+          "aria-invalid": err && "true",
+          "aria-describedby": if(desc == "", do: nil, else: desc),
+          "phx-debounce": "150",
+          "phx-blur": f.blur,
+          "phx-value-field": assigns.param
+        ]
       )
 
     ~H"""
-    <article id={@id} class="create-card rg-panel rg-panel--surface">
+    <div class="rg-field create-field">
+      <label for={@id}>{@label}<span :if={@optional} class="create-field__optional">optional</span></label>
+      <textarea :if={@kind == :long_text} rows="3" {@common}>{@val}</textarea>
+      <input :if={@kind == :text} type="text" value={@val} autocomplete="off" {@common} />
+      {render_slot(@inner_block)}
+      <p :if={@hint} id={"#{@id}-hint"} class="create-page__hint">{@hint}</p>
+      <p :if={@warning} id={"#{@id}-warning"} class="create-page__hint" role="status">{@warning}</p>
+      <p
+        :if={@err}
+        id={"#{@id}-error"}
+        class="autolaunch-draft-error"
+        role="alert"
+        phx-hook={@f[:refusal?] && "MotionRefusal"}
+        data-refused={@f[:refusal?]}
+      >
+        {@err}
+      </p>
+    </div>
+    """
+  end
+
+  defp token_folds(assigns) do
+    ~H"""
+    <div class="create-page__folds">
+      <.fold id={"#{@fold_prefix}-token-about"} icon="file-text" title="Description & website" open>
+        <.draft_field
+          f={@f}
+          param="description"
+          label="Description"
+          kind={:long_text}
+          placeholder={@description_placeholder}
+        />
+        <.draft_field f={@f} param="website" label="Website" optional placeholder="https://" />
+      </.fold>
+      <.fold id={"#{@fold_prefix}-token-links"} icon="link" title="Links" open={@links_given?}>
+        <div class="create-page__pair">
+          <.draft_field
+            :for={
+              {p, l, ph} <- [
+                {"telegram", "Telegram", "https://t.me/yourgroup"},
+                {"discord", "Discord", "https://discord.gg/invite"}
+              ]
+            }
+            f={@f}
+            param={p}
+            label={l}
+            optional
+            placeholder={ph}
+          />
+        </div>
+        <.draft_field
+          :for={p <- ~w(other_link_1 other_link_2 other_link_3)}
+          f={@f}
+          param={p}
+          label="Other link"
+          optional
+          placeholder="https://"
+        />
+      </.fold>
+    </div>
+    """
+  end
+
+  defp summary_card(assigns) do
+    c = assigns.card
+
+    assigns =
+      assign(assigns,
+        c: c,
+        name: present(c.name, "Your token"),
+        symbol: present(String.upcase(c.symbol || ""), "TICKER"),
+        creator: List.first(MarketCard.connection_list(c.connections || %{}))
+      )
+
+    ~H"""
+    <article id={@c.id} class="create-card rg-panel rg-panel--surface">
       <div class="create-card__top">
-        <span class="create-card__tile" style={@color && "--image-color: #{@color}"}>
+        <span class="create-card__tile" style={@c.color && "--image-color: #{@c.color}"}>
           <img
-            :if={@image not in [nil, ""]}
-            src={StoredImage.sized(@image, 160)}
+            :if={@c.image not in [nil, ""]}
+            src={StoredImage.sized(@c.image, 160)}
             alt=""
             width="56"
             height="56"
             decoding="async"
           />
-          <span :if={@image in [nil, ""]} aria-hidden="true">{String.first(@name)}</span>
+          <span :if={@c.image in [nil, ""]} aria-hidden="true">{String.first(@name)}</span>
         </span>
         <div class="create-card__names">
           <strong>{@name}</strong>
-          <span>{@symbol} / {@pair}</span>
+          <span>{@symbol} / {@c.pair}</span>
           <span :if={@creator}>by {@creator.handle}</span>
         </div>
       </div>
       <span class="create-card__chain">
-        <span class={"create-chain create-chain--#{@chain}"} aria-hidden="true"></span>
-        {Regents.Autolaunch.LaunchChain.label(@chain)}
+        <span class={"create-chain create-chain--#{@c.chain}"} aria-hidden="true"></span>
+        {LaunchChain.label(@c.chain)}
       </span>
       <div class="create-card__sold">
-        <span class="create-card__meter" aria-hidden="true"><i style={"width: #{@sold}"}></i></span>
-        <p><span>Auction</span><span>{@sold}</span></p>
+        <span class="create-card__meter" aria-hidden="true"><i style={"width: #{@c.sold}"}></i></span>
+        <p><span>Auction</span><span>{@c.sold}</span></p>
       </div>
-      <dl class="create-card__rows">
-        <div :for={row <- @row}>
-          <dt>{row.label}</dt><dd>{render_slot(row)}</dd>
-        </div>
-      </dl>
+      <dl class="create-card__rows">{render_slot(@inner_block)}</dl>
       <Regent.Primitives.disclosure
-        id={"#{@id}-terms"}
+        id={"#{@c.id}-terms"}
         summary="Every term"
         class="create-card__terms"
         phx-mounted={JS.ignore_attributes(["open"])}
       >
         <dl class="create-card__rows create-card__rows--terms">
-          <div :for={{label, value} <- @terms}>
-            <dt>{label}</dt><dd>{value}</dd>
+          <div :for={{l, v} <- @c.terms}>
+            <dt>{l}</dt><dd>{v}</dd>
           </div>
         </dl>
       </Regent.Primitives.disclosure>
@@ -227,32 +807,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     """
   end
 
-  defp present(value, placeholder) do
-    case String.trim(value || "") do
-      "" -> placeholder
-      v -> v
-    end
-  end
-
-  attr :current, :atom, required: true, values: [:memestock, :revstake]
-
-  def launch_kind_choice(assigns) do
-    ~H"""
-    <nav class="launch-kind" aria-label="Launch type">
-      <.link navigate={~p"/autolaunch/create"} aria-current={@current == :memestock && "page"}>Memestock</.link>
-      <.link navigate={~p"/autolaunch/agent-business"} aria-current={@current == :revstake && "page"}>Revstake</.link>
-    </nav>
-    """
-  end
-
-  def keep_draft(socket, values),
-    do: Phoenix.LiveView.push_event(socket, "keep_draft", %{values: values})
-
-  attr :id, :string, required: true
-  attr :key, :string, required: true
-  attr :signed_in, :boolean, required: true
-
-  def draft_carry_over(assigns) do
+  defp draft_carry_over(assigns) do
     ~H"""
     <div
       id={@id}
@@ -288,11 +843,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     """
   end
 
-  attr :upload, :map, default: nil
-  attr :image, :string, default: ""
-  attr :notice, :string, default: nil
-
-  def image_upload(%{upload: nil} = assigns) do
+  defp image_upload(%{upload: nil} = assigns) do
     ~H"""
     <div class="image-upload">
       <span class="image-upload__label">Token image</span>
@@ -308,13 +859,13 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     """
   end
 
-  def image_upload(assigns) do
-    upload = assigns.upload
+  defp image_upload(assigns) do
+    up = assigns.upload
 
     assigns =
       assign(assigns,
         image: assigns.image || "",
-        errors: upload_errors(upload) ++ Enum.flat_map(upload.entries, &upload_errors(upload, &1))
+        errors: upload_errors(up) ++ Enum.flat_map(up.entries, &upload_errors(up, &1))
       )
 
     ~H"""
@@ -355,9 +906,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   defp upload_error(:too_many_files), do: "Choose one image."
   defp upload_error(_), do: "That image could not be uploaded."
 
-  attr :draft, :map, required: true
-
-  def agent_set_fields(assigns) do
+  defp agent_set_fields(assigns) do
     fields =
       case assigns.draft do
         %{agent_set_fields: fs} when is_list(fs) -> fs
@@ -388,35 +937,19 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def agent_set_labels(fields) when is_list(fields),
     do: fields |> Enum.map(&Map.fetch!(@agent_labels, String.to_existing_atom(&1))) |> Enum.uniq()
 
-  defp agent_field_value(%{field: :treasury, value: v} = assigns) when is_binary(v),
-    do:
-      if(v =~ ~r/\A0x[0-9a-fA-F]{40}\z/, do: agent_address(assigns), else: agent_written(assigns))
-
-  defp agent_field_value(%{field: :stock_address, value: v, draft: %{chain: :base}} = assigns)
-       when is_binary(v),
-       do:
-         if(v =~ ~r/\A0x[0-9a-fA-F]{40}\z/,
-           do: agent_address(assigns),
-           else: agent_written(assigns)
-         )
-
-  defp agent_field_value(assigns), do: agent_written(assigns)
-  defp agent_written(assigns), do: ~H"{agent_shown(@field, @value)}"
-
-  defp agent_address(assigns) do
-    ~H"""
-    <Regent.Primitives.address id={"agent-set-#{@field}"} address={@value} />
-    """
+  defp agent_field_value(%{field: f, value: v, draft: d} = assigns)
+       when is_binary(v) and (f == :treasury or (f == :stock_address and d.chain == :base)) do
+    if v =~ ~r/\A0x[0-9a-fA-F]{40}\z/,
+      do: ~H'<Regent.Primitives.address id={"agent-set-#{@field}"} address={@value} />',
+      else: ~H"{agent_shown(@field, @value)}"
   end
 
+  defp agent_field_value(assigns), do: ~H"{agent_shown(@field, @value)}"
   defp agent_shown(:treasury_path, path), do: Map.fetch!(@treasury_paths, path)
-
-  defp agent_shown(:chain, chain),
-    do: if(chain == :robinhood, do: "Robinhood Chain", else: "Base")
-
-  defp agent_shown(:image, _url), do: "Shown above"
-  defp agent_shown(_, value) when value in [nil, ""], do: "Left empty"
-  defp agent_shown(_, value), do: value
+  defp agent_shown(:chain, c), do: if(c == :robinhood, do: "Robinhood Chain", else: "Base")
+  defp agent_shown(:image, _), do: "Shown above"
+  defp agent_shown(_, v) when v in [nil, ""], do: "Left empty"
+  defp agent_shown(_, v), do: v
 
   attr :id, :string, required: true
   attr :x_identity, :map, default: nil
@@ -507,55 +1040,70 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   defp connected_account(_), do: nil
 
-  attr :id, :string, required: true
-  attr :kind, :atom, required: true, values: [:memestock, :revstake]
-  attr :chain, :atom, default: :base
-  attr :ticker, :string, required: true
-  attr :currency, :string, default: nil
-  attr :minimum, :string, required: true
-  attr :chosen, :list, required: true
+  defp launch_plan(assigns) do
+    p = assigns.plan
+    chain = p[:chain] || :base
 
-  def launch_plan(assigns) do
-    schedule = launch_schedule(assigns.kind, assigns.chain)
-    supply = launch_supply(assigns.kind, assigns.chain)
-    unit = assigns.currency || if(assigns.kind == :memestock, do: "the stock", else: "REGENT")
+    sched =
+      if p.kind == :revstake,
+        do: RevstakeLaunchActions.schedule(),
+        else: LaunchActions.schedule(chain)
+
+    supply = launch_supply(p.kind, chain)
 
     assigns =
       assign(assigns,
+        p: p,
         supply: supply,
-        unit: unit,
-        schedule: schedule,
-        proceeds: @proceeds[assigns.kind],
-        fees: launch_fees(assigns.kind, assigns.chain),
-        milestones: launch_milestones(assigns.chain, schedule),
-        fixed_rows: fixed_rows(assigns.kind, assigns.chain, supply, assigns.minimum, schedule)
+        unit: p[:currency] || if(p.kind == :memestock, do: "the stock", else: "REGENT"),
+        proceeds: @proceeds[p.kind],
+        fees: launch_fees(p.kind, chain),
+        milestones: launch_milestones(chain, sched),
+        fixed_rows: [
+          {"Supply", supply.words},
+          {"Auction · pool · #{if p.kind == :memestock, do: "creator", else: "treasury"}",
+           Enum.map_join(supply.parts, " · ", &"#{&1.share}%")},
+          {"Minimum raise", p.minimum},
+          {"Bidding opens", "#{LaunchChain.time_estimate(chain, sched.opens)} after launch"},
+          {"Auction length", LaunchChain.time_estimate(chain, sched.length)},
+          {"Pool liquidity", "Locked forever"},
+          {"Launch fee", "None"}
+        ]
       )
 
     ~H"""
-    <div id={@id} class="create-next">
-      <section id={"#{@id}-supply"} class="create-next__card" aria-labelledby={"#{@id}-supply-title"}>
-        <h2 id={"#{@id}-supply-title"} class="create-next__title">Supply</h2>
+    <div id={@p.id} class="create-next">
+      <section
+        id={"#{@p.id}-supply"}
+        class="create-next__card"
+        aria-labelledby={"#{@p.id}-supply-title"}
+      >
+        <h2 id={"#{@p.id}-supply-title"} class="create-next__title">Supply</h2>
         <div class="create-next__flow">
           <div class="create-next__source">
-            <span>Minted once</span><strong>{@supply.words}</strong><span>{@ticker}</span>
+            <span>Minted once</span><strong>{@supply.words}</strong><span>{@p.ticker}</span>
           </div>
           <ul class="create-next__parts">
-            <li :for={p <- @supply.parts} class={"create-next__part create-next__part--#{p.key}"}>
-              <span class="create-next__part-head"><span>{p.label}</span><strong>{p.amount}</strong></span>
-              <span class="create-next__part-note">{p.note}</span>
+            <li :for={pt <- @supply.parts} class={"create-next__part create-next__part--#{pt.key}"}>
+              <span class="create-next__part-head"><span>{pt.label}</span><strong>{pt.amount}</strong></span>
+              <span class="create-next__part-note">{pt.note}</span>
             </li>
           </ul>
         </div>
         <div class="create-next__bar" aria-hidden="true">
           <span
-            :for={p <- @supply.parts}
-            class={"create-next__bar-part create-next__part--#{p.key}"}
-            style={"width: #{p.share}%"}
+            :for={pt <- @supply.parts}
+            class={"create-next__bar-part create-next__part--#{pt.key}"}
+            style={"width: #{pt.share}%"}
           ></span>
         </div>
       </section>
-      <section id={"#{@id}-money"} class="create-next__card" aria-labelledby={"#{@id}-money-title"}>
-        <h2 id={"#{@id}-money-title"} class="create-next__title">Proceeds</h2>
+      <section
+        id={"#{@p.id}-money"}
+        class="create-next__card"
+        aria-labelledby={"#{@p.id}-money-title"}
+      >
+        <h2 id={"#{@p.id}-money-title"} class="create-next__title">Proceeds</h2>
         <div class="create-next__flow">
           <div class="create-next__source">
             <span>Everything the auction raises</span><strong>{@unit}</strong>
@@ -570,9 +1118,8 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
             </li>
           </ul>
         </div>
-        <p :if={@kind == :revstake} class="create-next__note">
-          For example, if the auction raises 20,000 REGENT, the pool takes up to 10,000 REGENT and your
-          treasury receives at least 10,000 REGENT.
+        <p :if={@p.kind == :revstake} class="create-next__note">
+          For example, if the auction raises 20,000 REGENT, the pool takes up to 10,000 REGENT and your treasury receives at least 10,000 REGENT.
         </p>
         <h3 class="create-next__subtitle">Trading fees</h3>
         <ul class="create-next__fees">
@@ -585,14 +1132,14 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         </ul>
       </section>
       <section
-        id={"#{@id}-auction"}
+        id={"#{@p.id}-auction"}
         class="create-next__card"
-        aria-labelledby={"#{@id}-auction-title"}
+        aria-labelledby={"#{@p.id}-auction-title"}
       >
-        <h2 id={"#{@id}-auction-title"} class="create-next__title">Auction</h2>
+        <h2 id={"#{@p.id}-auction-title"} class="create-next__title">Auction</h2>
         <dl class="create-next__facts">
           <div>
-            <dt>Minimum raise</dt><dd>{@minimum}</dd>
+            <dt>Minimum raise</dt><dd>{@p.minimum}</dd>
           </div>
           <div>
             <dt>Under minimum</dt><dd>Bids returned, tokens retired</dd>
@@ -603,11 +1150,11 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         </p>
       </section>
       <section
-        id={"#{@id}-timeline"}
+        id={"#{@p.id}-timeline"}
         class="create-next__card"
-        aria-labelledby={"#{@id}-timeline-title"}
+        aria-labelledby={"#{@p.id}-timeline-title"}
       >
-        <h2 id={"#{@id}-timeline-title"} class="create-next__title">Timeline</h2>
+        <h2 id={"#{@p.id}-timeline-title"} class="create-next__title">Timeline</h2>
         <ol class="create-next__timeline">
           <li :for={m <- @milestones} class="create-next__milestone">
             <span class="create-next__when">{m.at}</span>
@@ -616,11 +1163,15 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
           </li>
         </ol>
       </section>
-      <section id={"#{@id}-terms"} class="create-next__card" aria-labelledby={"#{@id}-terms-title"}>
-        <h2 id={"#{@id}-terms-title"} class="create-next__title">Terms</h2>
+      <section
+        id={"#{@p.id}-terms"}
+        class="create-next__card"
+        aria-labelledby={"#{@p.id}-terms-title"}
+      >
+        <h2 id={"#{@p.id}-terms-title"} class="create-next__title">Terms</h2>
         <h3 class="create-next__subtitle">You choose</h3>
         <dl class="create-next__facts">
-          <div :for={{l, v} <- @chosen}>
+          <div :for={{l, v} <- @p.chosen}>
             <dt>{l}</dt><dd>{v}</dd>
           </div>
         </dl>
@@ -633,19 +1184,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       </section>
     </div>
     """
-  end
-
-  defp fixed_rows(kind, chain, supply, minimum, sched) do
-    [
-      {"Supply", supply.words},
-      {"Auction · pool · #{if kind == :memestock, do: "creator", else: "treasury"}",
-       Enum.map_join(supply.parts, " · ", &"#{&1.share}%")},
-      {"Minimum raise", minimum},
-      {"Bidding opens", "#{LaunchChain.time_estimate(chain, sched.opens)} after launch"},
-      {"Auction length", LaunchChain.time_estimate(chain, sched.length)},
-      {"Pool liquidity", "Locked forever"},
-      {"Launch fee", "None"}
-    ]
   end
 
   defp launch_fees(:memestock, chain) do
@@ -691,9 +1229,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     Enum.map(fees, &Map.put(&1, :width, round(&1.percent / largest * 100)))
   end
 
-  defp launch_schedule(:revstake, :base), do: RevstakeLaunchActions.schedule()
-  defp launch_schedule(:memestock, chain), do: LaunchActions.schedule(chain)
-
   defp launch_supply(:memestock, chain),
     do: %{
       words: "1 billion",
@@ -724,7 +1259,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       ]
     }
 
-  defp launch_supply(:revstake, :base),
+  defp launch_supply(:revstake, _),
     do: %{
       words: "100 billion",
       parts: [

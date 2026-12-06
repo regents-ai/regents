@@ -9,21 +9,27 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
   alias RegentsWeb.Autolaunch.OnchainSteps
   alias RegentsWeb.Live.Session
 
-  def mount(socket), do: {:ok, Session.check_component_lease(socket, &take_account/2)}
+  def mount(socket),
+    do: {:ok, Session.check_component_lease(socket, &assign(&1, current_human_id: &2.id))}
 
   def update(assigns, socket) do
     socket = assign_scope(socket, assigns)
     actor = %Human{human_account_id: assigns.current_human_id}
-    x = Regents.Autolaunch.list_my_x_connections(actor: actor)
-    linked = Accounts.list_my_linked_identities(actor: actor)
+
+    {x, linked} =
+      {Regents.Autolaunch.list_my_x_connections(actor: actor),
+       Accounts.list_my_linked_identities(actor: actor)}
+
+    unread? = match?({:error, _}, linked)
+    if unread?, do: Logger.warning("creator connections could not be read: #{inspect([linked])}")
 
     {:ok,
      socket
      |> assign(assigns)
      |> assign(
-       identities: identities_from(linked),
+       identities: linked |> records() |> Map.new(&{&1.provider, &1}),
        x_connections: records(x),
-       unread?: unread?([linked])
+       unread?: unread?
      )
      |> OnchainSteps.defaults(
        notify: false,
@@ -35,22 +41,8 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
      |> assign_ens()}
   end
 
-  defp take_account(socket, account), do: assign(socket, current_human_id: account.id)
-  defp identities(actor), do: identities_from(Accounts.list_my_linked_identities(actor: actor))
-  defp identities_from(linked), do: linked |> records() |> Map.new(&{&1.provider, &1})
-  defp records({:ok, records}), do: records
+  defp records({:ok, rs}), do: rs
   defp records({:error, _}), do: []
-
-  defp unread?(reads) do
-    case Enum.filter(reads, &match?({:error, _}, &1)) do
-      [] ->
-        false
-
-      failed ->
-        Logger.warning("creator connections could not be read: #{inspect(failed)}")
-        true
-    end
-  end
 
   defp assign_scope(socket, assigns) do
     scope = {assigns.current_human_id, assigns.session_lease && assigns.session_lease.lineage}
@@ -58,9 +50,7 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
     if socket.assigns[:scope] == scope,
       do: socket,
       else:
-        socket
-        |> cancel_async(:connect_ens)
-        |> assign(
+        assign(socket,
           scope: scope,
           notice: nil,
           ens_error: nil,
@@ -78,8 +68,10 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
         do: socket.assigns.ens_name,
         else: (id && id.username) || ""
 
-    address = socket.assigns.ens_address || (id && id.metadata["wallet"])
-    assign(socket, ens_name: name, ens_address: address)
+    assign(socket,
+      ens_name: name,
+      ens_address: socket.assigns.ens_address || (id && id.metadata["wallet"])
+    )
   end
 
   def handle_event("connect_ens", %{"name" => name}, socket) when is_binary(name) do
@@ -94,30 +86,6 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
        ens_name: name
      )}
   end
-
-  def handle_async(:connect_ens, {:ok, {:ok, result}}, socket) do
-    if socket.assigns.notify, do: send(self(), {:creator_connections, :changed})
-
-    {:noreply,
-     assign(socket,
-       identities: identities(%Human{human_account_id: socket.assigns.current_human_id}),
-       resolving: false,
-       ens_name: result.name,
-       ens_address: result.address,
-       notice: "ENS connected. This name appears on your auctions and tokens."
-     )}
-  end
-
-  def handle_async(:connect_ens, {:ok, {:error, %Ash.Error.Invalid{errors: errors}}}, socket) do
-    case Enum.find_value(errors, &refusal/1) do
-      nil -> raise Regents.Autolaunch.ReadFailedError
-      refusal -> {:noreply, assign(socket, resolving: false, ens_error: refusal)}
-    end
-  end
-
-  def handle_async(:connect_ens, _, _), do: raise(Regents.Autolaunch.ReadFailedError)
-  defp refusal(%{field: :name, message: msg}) when is_binary(msg), do: msg
-  defp refusal(_), do: nil
 
   def render(assigns) do
     assigns =
@@ -208,9 +176,9 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
                   aria-invalid={@ens_error && "true"}
                   aria-describedby={if @ens_error, do: "#{@id}-ens-errors", else: "#{@id}-ens-hint"}
                 />
-                <Regent.Primitives.button type="submit" variant="secondary" disabled={@resolving}>
-                  {if @resolving, do: "Checking…", else: "Verify"}
-                </Regent.Primitives.button>
+                <Regent.Primitives.button type="submit" variant="secondary" disabled={@resolving}>{if @resolving,
+                  do: "Checking…",
+                  else: "Verify"}</Regent.Primitives.button>
               </div>
               <small :if={!@ens_error} id={"#{@id}-ens-hint"}>Use a name controlled by your signed-in wallet and resolving to it.</small>
               <div id={"#{@id}-ens-errors"} class="rg-field-errors" aria-live="polite">
