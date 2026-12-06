@@ -181,9 +181,42 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
       short_sha = "#{origin}/keyfleet/classic/1/code/general/commits/abc1234"
       assert {:protected_commit, ^short_sha} = WorkspacePage.public_source(short_sha, fleet_id)
 
-      # Protected live notebook editor URL must not become a redirect back to Work
-      live_nb = Regents.Keyfleet.Notebooks.url(fleet_id, "/projects/space-1/notebooks/nb-1234567890abcdef")
+      # Legacy keyfleet.ai host URLs (short SHA, /app/fleets/... legacy path, unpublished full SHA)
+      legacy_short =
+        "https://keyfleet.ai/classic/1/code/fleet_tech_classic-virtual-cell/commits/dc2b0df"
+
+      assert {:protected_commit, ^legacy_short} =
+               WorkspacePage.public_source(legacy_short, fleet_id)
+
+      legacy_app_path =
+        "https://keyfleet.ai/app/fleets/fleet_tech_classic/code/fleet_tech_classic-virtual-cell/commits/3d8149445da0ab84e44e481f9ccfdee943aae779"
+
+      assert {"fleet_tech_classic-virtual-cell", "3d8149445da0ab84e44e481f9ccfdee943aae779"} =
+               WorkspacePage.fleet_commit(legacy_app_path, fleet_id)
+
+      assert {:protected_commit, ^legacy_app_path} =
+               WorkspacePage.public_source(legacy_app_path, fleet_id)
+
+      legacy_full =
+        "https://keyfleet.ai/classic/1/code/fleet_tech_classic-virtual-cell/commits/7a867c34985991e5a7866424d28d04dcd0ed1911"
+
+      assert {"fleet_tech_classic-virtual-cell", "7a867c34985991e5a7866424d28d04dcd0ed1911"} =
+               WorkspacePage.fleet_commit(legacy_full, fleet_id)
+
+      assert {:protected_commit, ^legacy_full} =
+               WorkspacePage.public_source(legacy_full, fleet_id)
+
+      # Protected live notebook editor URL (both configured host and production subdomain)
+      live_nb =
+        Regents.Keyfleet.Notebooks.url(fleet_id, "/projects/space-1/notebooks/nb-1234567890abcdef")
+
       assert {:protected_notebook, ^live_nb} = WorkspacePage.public_source(live_nb, fleet_id)
+
+      prod_subdomain_nb =
+        "https://fleet-tech-classic.notebooks.keyfleet.ai/projects/proj-rzdw0y5vw2xyxxsv/notebooks/nb-dhchehrcqapdctx8"
+
+      assert {:protected_notebook, ^prod_subdomain_nb} =
+               WorkspacePage.public_source(prod_subdomain_nb, fleet_id)
 
       # Saved static notebook result remains a clickable public link
       saved_run =
@@ -193,6 +226,21 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
         )
 
       assert {:notebook_result, ^saved_run} = WorkspacePage.public_source(saved_run, fleet_id)
+
+      # Published room posts for signed-out viewers replace live notebook editor & internal commit links
+      post_html =
+        """
+        [Canonical methods log](#{prod_subdomain_nb}) and [legacy commit](#{legacy_short})
+        plus external [GitHub repo](https://github.com/example/repo).
+        """
+        |> RegentsWeb.Keyfleet.RoomsLive.public_body_html(fleet_id)
+        |> Phoenix.HTML.safe_to_string()
+
+      refute post_html =~ prod_subdomain_nb
+      refute post_html =~ legacy_short
+      assert post_html =~ "Canonical methods log (live notebook editor — Key holders only)"
+      assert post_html =~ "legacy commit (Key holders only)"
+      assert post_html =~ "https://github.com/example/repo"
 
       # Rendering protected artifacts produces clear labels and zero <a> href
       protected_commit_html =

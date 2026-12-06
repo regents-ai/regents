@@ -947,7 +947,20 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     nb_path = String.replace_prefix(uri, Notebooks.url(fleet_id, ""), "")
 
     (nb_path != uri and (Notebooks.notebook?(nb_path) or String.contains?(nb_path, "/notebooks/"))) or
+      notebooks_subdomain_editor_url?(uri) or
       internal_notebook_open_url?(uri)
+  end
+
+  defp notebooks_subdomain_editor_url?(uri) do
+    case URI.parse(uri) do
+      %URI{host: host, path: path} when is_binary(host) and is_binary(path) ->
+        String.ends_with?(host, ".notebooks.keyfleet.ai") and
+          not String.starts_with?(path, "/results/") and
+          (String.contains?(path, "/notebooks/") or Notebooks.notebook?(path))
+
+      _other ->
+        false
+    end
   end
 
   defp public_commit_or_link(uri, fleet_id, project) do
@@ -972,17 +985,19 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   end
 
   defp internal_notebook_open_url?(uri) do
-    base = Endpoint.url()
-    String.starts_with?(uri, base <> "/keyfleet/") and String.contains?(uri, "/notebooks/")
+    internal_keyfleet_host?(uri) and String.contains?(uri, "/notebooks/")
   end
 
   defp internal_code_or_notebook_url?(uri, fleet_id) do
-    base = Endpoint.url()
-
-    String.starts_with?(uri, base <> "/keyfleet/") and
+    internal_keyfleet_host?(uri) and
       (String.contains?(uri, "/code/") or String.contains?(uri, "/commits/") or
          String.contains?(uri, "/notebooks/")) and
       not String.starts_with?(uri, Notebooks.url(fleet_id, "/results/"))
+  end
+
+  defp internal_keyfleet_host?(uri) do
+    String.starts_with?(uri, Endpoint.url() <> "/keyfleet/") or
+      String.starts_with?(uri, "https://keyfleet.ai/")
   end
 
   defp room_choice(room), do: %{slug: room.slug, label: RoomsLive.room_label(room)}
@@ -2393,9 +2408,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   repositories on this site (`commit_url/3`); nil for any other address.
   """
   def fleet_commit(uri, fleet_id) when is_binary(uri) do
-    code = String.replace_prefix(uri, Endpoint.url() <> Fleets.path(fleet_id) <> "/code/", "")
-
-    with true <- code != uri,
+    with code when is_binary(code) <- commit_code_tail(uri, fleet_id),
          [repository, "commits", hash] <- String.split(code, "/"),
          {:ok, ^fleet_id} <- Code.repository_fleet(repository),
          true <- Code.full_hash?(hash) do
@@ -2406,6 +2419,24 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   end
 
   def fleet_commit(_uri, _fleet_id), do: nil
+
+  defp commit_code_tail(uri, fleet_id) do
+    fleet_path = Fleets.path(fleet_id)
+    legacy_path = String.replace_prefix(fleet_path, "/keyfleet", "")
+
+    prefixes = [
+      Endpoint.url() <> fleet_path <> "/code/",
+      "https://keyfleet.ai" <> legacy_path <> "/code/",
+      "https://keyfleet.ai/app/fleets/" <> fleet_id <> "/code/"
+    ]
+
+    Enum.find_value(prefixes, fn prefix ->
+      case String.replace_prefix(uri, prefix, "") do
+        ^uri -> nil
+        tail -> tail
+      end
+    end)
+  end
 
   # Text as written; an address with a scheme allowed for links is a link.
   defp value(value) when is_binary(value) do

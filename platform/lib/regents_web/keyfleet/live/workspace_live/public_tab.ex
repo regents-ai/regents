@@ -136,7 +136,12 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.PublicTab do
             <p :if={post.reply_to_seq} class="rooms-detail">
               Replying to post {post.reply_to_seq}
             </p>
-            <div class="rooms-body">{RoomsLive.body_html(post.body, @board.fleet_id)}</div>
+            <div class="rooms-body">
+              {if(@board.you,
+                do: RoomsLive.body_html(post.body, @board.fleet_id),
+                else: RoomsLive.public_body_html(post.body, @board.fleet_id)
+              )}
+            </div>
             <p class="rooms-detail">
               Post {post.seq} ·
               <RegentsWeb.Keyfleet.Time.local

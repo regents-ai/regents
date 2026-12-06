@@ -446,6 +446,103 @@ defmodule RegentsWeb.Keyfleet.RoomsLive do
       |> MDEx.to_html!(@markdown)
       |> Phoenix.HTML.raw()
 
+  @doc """
+  A published post rendered for signed-out public viewers: same mention links as
+  `body_html/2`, except links to protected live notebook editors or internal
+  commit routes render as labeled plain text instead of bouncing visitors to
+  a 404 or generic Work redirect.
+  """
+  # sobelow_skip ["XSS.Raw"]
+  def public_body_html(body, fleet_id),
+    do:
+      body
+      |> MDEx.parse_document!(@markdown)
+      |> sanitize_public_links()
+      |> link_mentions(fleet_id)
+      |> MDEx.to_html!(@markdown)
+      |> Phoenix.HTML.raw()
+
+  defp sanitize_public_links(%MDEx.Link{url: url, nodes: nodes} = link) do
+    case protected_public_link_text(url, nodes) do
+      nil -> link
+      replacement -> %MDEx.Text{literal: replacement}
+    end
+  end
+
+  defp sanitize_public_links(%{nodes: nodes} = node),
+    do: %{node | nodes: Enum.map(nodes, &sanitize_public_links/1)}
+
+  defp sanitize_public_links(node), do: node
+
+  defp protected_public_link_text(url, nodes) when is_binary(url) do
+    label = link_text_label(nodes)
+
+    cond do
+      public_post_notebook_editor_url?(url) ->
+        format_protected_label(
+          label,
+          url,
+          "Live notebook editor (Key holders only)",
+          "live notebook editor — Key holders only"
+        )
+
+      public_post_internal_code_url?(url) ->
+        format_protected_label(
+          label,
+          url,
+          "Commit (Key holders only)",
+          "Key holders only"
+        )
+
+      true ->
+        nil
+    end
+  end
+
+  defp protected_public_link_text(_url, _nodes), do: nil
+
+  defp link_text_label(nodes) when is_list(nodes) do
+    nodes
+    |> Enum.map_join("", fn
+      %MDEx.Text{literal: text} -> text
+      %MDEx.Code{literal: text} -> text
+      %{nodes: children} -> link_text_label(children)
+      _other -> ""
+    end)
+    |> String.trim()
+  end
+
+  defp link_text_label(_nodes), do: ""
+
+  defp format_protected_label(label, url, bare_label, suffix) do
+    if label == "" or label == url,
+      do: bare_label,
+      else: "#{label} (#{suffix})"
+  end
+
+  defp public_post_notebook_editor_url?(url) do
+    case URI.parse(url) do
+      %URI{host: host, path: path} when is_binary(host) and is_binary(path) ->
+        (String.ends_with?(host, ".notebooks.keyfleet.ai") and
+           not String.starts_with?(path, "/results/") and
+           String.contains?(path, "/notebooks/")) or
+          (internal_post_host?(url) and String.contains?(path, "/notebooks/"))
+
+      _other ->
+        false
+    end
+  end
+
+  defp public_post_internal_code_url?(url) do
+    internal_post_host?(url) and
+      (String.contains?(url, "/commits/") or String.contains?(url, "/code/"))
+  end
+
+  defp internal_post_host?(url) do
+    String.starts_with?(url, RegentsWeb.Endpoint.url() <> "/keyfleet/") or
+      String.starts_with?(url, "https://keyfleet.ai/")
+  end
+
   # Words already in a link, or in an image, stay as they are.
   defp link_mentions(%MDEx.Link{} = link, _fleet_id), do: link
   defp link_mentions(%MDEx.Image{} = image, _fleet_id), do: image
