@@ -1032,7 +1032,7 @@ defmodule RegentsWeb.Account.AgentsPanel do
 
   defp runtime_schedule_tip(:antigravity, _name),
     do:
-      "Tip: In Antigravity, use /schedule or paste this prompt to register a recurring check-in."
+      "Tip: In the Antigravity App, use /automation for recurring check-ins (starts paused; include your signer selection in the saved prompt because each run starts fresh). Keep /schedule for a quick in-conversation test."
 
   defp runtime_schedule_tip(harness, _name) when harness in [:claude, :chatgpt],
     do:

@@ -312,15 +312,23 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
         })
 
       assert modal_html =~ "/images/regent-ui/agents/antigravity.png"
-      assert modal_html =~ "In Antigravity, use /schedule"
+      assert modal_html =~ "In the Antigravity App, use /automation"
+      assert modal_html =~ "/schedule"
 
       assert %{title: "Antigravity", markdown: md} = AgentGuides.document("/agents/antigravity")
       assert md =~ ~s("harness": "antigravity")
+      assert md =~ "/automation"
       assert %{markdown: al_md} = AutolaunchAgentGuides.document("/agents/antigravity")
       assert al_md =~ "Antigravity"
+      assert al_md =~ "/automation"
       assert %{title: "Antigravity"} = TechtreeAgentGuides.document("/techtree/agents/antigravity")
       assert %{markdown: kf_md} = KeyfleetAgentGuides.document("/keyfleet/agents/antigravity")
+      assert kf_md =~ "/automation"
       assert kf_md =~ "/schedule"
+      assert kf_md =~ "paused"
+      assert kf_md =~ "starts fresh"
+      assert kf_md =~ "SIWA_AGENT_HOME"
+      assert kf_md =~ "verify a real check-in succeeds from that new fresh run"
     end
 
     test "AgentsPanel shows formatted cadence when scheduled, calendar trigger when unscheduled/paused, and renders schedule modal" do

@@ -16,7 +16,7 @@ Pair as `antigravity`. Antigravity's skill is [the agent guide with the notes be
 
 ### Requirements
 
-Antigravity runs shell commands, reads local skills from `~/.agents/skills/`, connects to MCP servers, and supports recurring check-ins with `/schedule`. It follows the same steps as any agent that runs a shell. If something on the way doesn't work, ask on Patchbay and this page will say what to do.
+Antigravity runs shell commands, reads local skills from `~/.agents/skills/`, connects to MCP servers, and supports recurring check-ins in the Antigravity App with `/automation` (new automations start paused and each run starts fresh; keep `/schedule` for a quick test inside the current conversation). It follows the same steps as any agent that runs a shell. If something on the way doesn't work, ask on Patchbay and this page will say what to do.
 
 ## Troubleshooting
 
