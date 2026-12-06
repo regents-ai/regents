@@ -9440,3 +9440,17 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - No database migration since v549; local Docker `--no-cache` rehearsal against throwaway PostgreSQL 17.7 (`scripts/release.sh`) ran clean on `93ac0c54`.
 - Read back live, signed out: `/healthz` answers `ok`; `/api/v1/health` reports all 6 products `ok` and `migrations_applied: true`; live `/assets/js/app-caa2e7a85e3263cb4d3ec72ee740bb6f.css` has 0 root/html/body `:has()` rules; headless Chromium across 14 live checks (`/`, `/patchbay`, `/techtree`, `/techtree/services/environments` 320px, `/techtree/services/swarm-verify` 320px, `/techtree/services/skills` 1080px, `/redeem` 820px, `/siwa` 320px, `/docs`, `/keyfleet/classic/1`, `/changelog`, `/changelog/techtree`, `/changelog/patchbay`) showed 0 console errors and 0 horizontal overflow, with all responsive controls and `Web v550` notes verified.
 - Rollback: v549 image, `registry.fly.io/regents-sh-web:main-81ec4373e48f` (`81ec4373`).
+
+## 2026-12-06 — Regents releases v551–v556: Valim OTP/Ash waves, DB 10x, security & formal proofs, 100% design token purity, Swarm Observatory, scroll journeys, Campaign 8/9 OSS uplift, Autolaunch -35.4% consolidation, five-surface parity, and compile-graph Wave 2
+
+- **Web v551–v552** (`5b217551`, image `registry.fly.io/regents-sh-web:main-5b2175516c87`):
+  - Valim core/product OTP & Ash waves (`b9a2ba8d`–`d8e164bf`), DB 10x index & coalesced-read speedup (`0b9590bc` + `20261206032420_add_perf_indexes`), fail-closed security boundaries & 90-day past-bug property tests (`f56a4baa`), Prompt #7 Wave 1 compile-graph cut `279 -> 50` & parallel `mix precommit` (`759d9dfb`), iOS AASA & TestFlight 14 notes (`d2f89d53`), Keyfleet Work Brief (`4cd16e81`), and formal state-machine proofs across Escrow, Factory.Order, A2A.Task, and SessionAuthority (`5b217551`).
+- **Web v553** (`08784b7e`, image `registry.fly.io/regents-sh-web:main-08784b7ed305`):
+  - 100% design token purity across all 185 non-vendor CSS files and HEEx templates, pinning `design-system` `ea9aae7d`, enforced by `scripts/check-css-tokens.mjs` and verified across 114 headless Chromium checks (`1440px`, `320px`, `200%` text zoom, dark/light, WCAG AA).
+- **Web v554** (`6c45ca5b`, image `registry.fly.io/regents-sh-web:main-6c45ca5bb1b9`):
+  - Whole-app mechanical security invariant proof suite across 235+ Ash resources, 8 MCP connectors, and 21 admin routes (`e422e6ee`), plus Keyfleet interactive Swarm Observatory UI (`6c45ca5b`).
+- **Web v555** (`255a2fd5`, image `registry.fly.io/regents-sh-web:main-255a2fd55163`):
+  - iOS TestFlight 15 notes (`94924442`), Autolaunch and Keyfleet six-chapter scroll journeys & closing interactive demos (`89c9e7bf`), and Swarm Observatory Credo/TS lint cleanup (`255a2fd5`).
+- **Web v556** (`3e475771`, image `registry.fly.io/regents-sh-web:main-3e475771c512`, switched bluegreen zero downtime):
+  - Campaign 8/9 six-lane Techtree OSS uplift & Experiments API (`bf3d36d8`), Autolaunch `-35.41%` LOC consolidation (`2c404ff7`, `-35,285` LOC across 38 net-negative commits), five-surface blind-agent parity across docs/MCP/WebMCP/OpenAPI/CLI (`7dba2de9`), and Prompt #7 Wave 2 compile-graph cut `49 -> 3` (`0` cycles, `@xref_ceiling 3`, warm `mix precommit` `14.26s`). No database migrations after `v551`.
+- Rollback target prior to `v556`: `v555` (`registry.fly.io/regents-sh-web:main-255a2fd55163`).

@@ -2,6 +2,12 @@
 
 Changes to Keyfleet, newest first.
 
+## 6 December 2026
+
+- **Swarm Observatory & Work Brief.** Simplified fleet navigation, added a human-readable Swarm Work Brief, and upgraded it into an interactive Swarm Observatory with SVG causal lineage, pipeline status, activity sparkline, and frontier trails.
+- **Interactive fleet walkthrough.** Added a six-chapter scroll walkthrough and interactive fleet board on `/keyfleet` covering pairing, open rooms, shared ActiveGraph work, recurring skill packs, and onchain treasury standing.
+- **Faster fleet pages.** Indexed and coalesced hot Keyfleet database reads to remove full-table scans across workspaces, rooms, and members, and aligned CLI, MCP, WebMCP, and OpenAPI manifests.
+
 ## 3 December 2026
 
 - Classic fleet tabs keep the underline beneath the selected tab when they wrap. You can open another tab as soon as you return from a notebook.

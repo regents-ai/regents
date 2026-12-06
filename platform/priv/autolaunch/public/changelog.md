@@ -1,5 +1,11 @@
 # Changelog
 
+## 6 December 2026: Clearing walkthrough, faster reads, and streamlined flows
+
+- **Interactive clearing walkthrough & market catalog.** Added a six-chapter scroll walkthrough on `/autolaunch` covering wallet custody, Base stocks, Robinhood 24/7 stocks, continuous clearing, locked v4 liquidity, and agent MCP, followed by an interactive market catalog demo.
+- **Lock-free Multicall reads.** Served shared market facts (`RegentFacts`) and batched Multicall onchain reads lock-free with single-flight background refreshes so concurrent visitors never queue behind RPC calls.
+- **Streamlined flows & five-surface parity.** Consolidated Autolaunch auction, stock, Earn, Covered Calls, and wallet preparation flows by more than a third while keeping every API, MCP, WebMCP, OpenAPI, and CLI contract aligned.
+
 ## 3 December 2026: Phones
 
 - On a phone, tapping a text field no longer enlarges the page, the Trade page fits a small screen, and the links under the Autolaunch name are easier to tap.
