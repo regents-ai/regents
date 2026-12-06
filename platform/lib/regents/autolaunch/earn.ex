@@ -51,7 +51,25 @@ defmodule Regents.Autolaunch.Earn do
     tool :prepare_earn, resource_ref(Regents.Autolaunch.Earn.Product), :prepare_answer do
       title("Prepare non-custodial Earn deposit or withdrawal steps")
 
-      description "Prepare unsigned non-custodial wallet steps (with Regents' ERC-8021 Builder Code appended) for a deposit or withdrawal on any Base or Robinhood Chain Earn vault (Aave V3 supply/withdraw, ERC-4626 deposit/withdraw/redeem for Morpho & Spark, or Compound III Comet supply/withdraw). Deposits return an exact ERC-20 approval step (usdc_approval or asset_approval) plus supply; withdrawals return withdraw (using everything: true to redeem/withdraw the entire balance including accrued interest). The site never holds funds; the wallet's own key signs and sends each step. Changes nothing."
+      description "Prepare unsigned non-custodial wallet steps (with Regents' ERC-8021 Builder Code appended) for a deposit or withdrawal on any Base or Robinhood Chain Earn vault (Aave V3 supply/withdraw, ERC-4626 deposit/withdraw/redeem for Morpho, Spark, and Fluid, or Compound III Comet supply/withdraw). Pass from_native_eth: true on Base WETH vaults to prepend WETH.deposit() ahead of approve + supply. The site never holds funds; the wallet's own key signs and sends each step. Changes nothing."
+
+      annotations(@tool_opts)
+    end
+
+    tool :prepare_earn_rebalance,
+         resource_ref(Regents.Autolaunch.Earn.Product),
+         :rebalance_answer do
+      title("Prepare 1-click Earn vault rebalance steps")
+
+      description "Prepare unsigned non-custodial [withdraw, approve, supply] steps (with Regents' ERC-8021 Builder Code appended) to move yield between two Earn vaults of the same asset on the same chain (for example aave-usdc to morpho-gauntlet-usdc on Base). Checks source liquidity and destination capacity live; executes atomically in one click on EIP-5792 smart wallets or step-by-step on EOAs. Changes nothing."
+
+      annotations(@tool_opts)
+    end
+
+    tool :prepare_aave_repay, resource_ref(Regents.Autolaunch.Earn.Product), :aave_repay_answer do
+      title("Prepare unsigned Base Aave V3 debt repayment steps")
+
+      description "Prepare unsigned non-custodial [approve, IPool.repay] steps (with Regents' ERC-8021 Builder Code appended) to repay variable-rate Aave V3 debt on Base (USDC, WETH, cbBTC, EURC, cbETH, wstETH, or weETH) and improve Health Factor. Pass signer as a 0x address when calling anonymously. Changes nothing."
 
       annotations(@tool_opts)
     end
@@ -82,8 +100,12 @@ defmodule Regents.Autolaunch.Earn do
        :can_read_earn_terms?,
        :earn_quote,
        :earn_quote!,
+       :prepare_aave_repay,
+       :prepare_aave_repay!,
        :prepare_earn,
        :prepare_earn!,
+       :prepare_earn_rebalance,
+       :prepare_earn_rebalance!,
        :prepare_earn_steps,
        :prepare_earn_steps!
      ]},
@@ -91,8 +113,12 @@ defmodule Regents.Autolaunch.Earn do
      [
        :can_earn_quote,
        :can_earn_quote?,
+       :can_prepare_aave_repay,
+       :can_prepare_aave_repay?,
        :can_prepare_earn,
        :can_prepare_earn?,
+       :can_prepare_earn_rebalance,
+       :can_prepare_earn_rebalance?,
        :can_prepare_earn_steps,
        :can_prepare_earn_steps?
      ]}

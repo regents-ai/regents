@@ -39,13 +39,25 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   end
 
   def handle_params(params, _, socket) do
+    product_asset =
+      case Enum.find(socket.assigns.products, &(&1.id == params["product"])) do
+        %{asset: asset} -> asset
+        nil -> nil
+      end
+
+    asset_filter =
+      cond do
+        params["asset"] in socket.assigns.assets -> params["asset"]
+        product_asset in socket.assigns.assets -> product_asset
+        true -> "all"
+      end
+
     {:noreply,
      assign(socket,
        kind: if(params["tab"] == "withdraw", do: :withdraw, else: :deposit),
        chain_filter:
          if(List.keymember?(@chains, params["chain"], 0), do: params["chain"], else: "all"),
-       asset_filter:
-         if(params["asset"] in socket.assigns.assets, do: params["asset"], else: "all")
+       asset_filter: asset_filter
      )}
   end
 
@@ -219,7 +231,14 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
         <dt>Rate</dt>
         <dd>
           <strong>{if @terms, do: "#{Answer.yearly_percent(@terms.rate)}%", else: "—"}</strong>
-          <small>Per year · variable · before compounding</small>
+          <small :if={@terms && Map.get(@terms, :reward_rate, 0) > 0}>
+            Base {Answer.yearly_percent(Map.get(@terms, :base_rate, @terms.rate))}% + {Answer.yearly_percent(
+              @terms.reward_rate
+            )}% rewards · variable
+          </small>
+          <small :if={!@terms || Map.get(@terms, :reward_rate, 0) == 0}>
+            Per year · variable · before compounding
+          </small>
         </dd>
       </div>
       <div>

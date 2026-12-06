@@ -8,8 +8,9 @@ defmodule Regents.Autolaunch.Earn.Chain do
   @seconds_per_year 31_536_000
   @max_uint256 2 ** 256 - 1
   @probe_address "0x0000000000000000000000000000000000000001"
-  @morpho_api "https://api.morpho.org/graphql"
-  @morpho_apy_ttl_ms 60_000
+  @morpho_api "https://blue-api.morpho.org/graphql"
+  @merkl_api "https://api.merkl.xyz/v4/opportunities?chainId=8453&items=100"
+  @external_rate_ttl_ms 60_000
 
   def latest(p, lab) do
     opts = Catalog.rpc_opts(p, lab)
@@ -25,6 +26,27 @@ defmodule Regents.Autolaunch.Earn.Chain do
       :compound_v3 -> read_compound_v3(p, lab, w)
     end
   end
+
+  def parse_merkl_opportunities(items) when is_list(items) do
+    Enum.reduce(items, %{}, &accumulate_merkl_item/2)
+  end
+
+  def parse_merkl_opportunities(_), do: %{}
+
+  defp accumulate_merkl_item(%{"identifier" => id, "apr" => apr}, acc)
+       when is_binary(id) and is_number(apr) and apr > 0 do
+    case Regex.run(~r/\A(0x[0-9a-fA-F]{40})/, id) do
+      [_, addr] ->
+        key = String.downcase(addr)
+        ray = trunc(apr / 100.0 * @ray)
+        Map.update(acc, key, ray, &max(&1, ray))
+
+      _ ->
+        acc
+    end
+  end
+
+  defp accumulate_merkl_item(_, acc), do: acc
 
   defp read_aave_v3(p, lab, w) do
     with {:ok, blk, opts} <- latest(p, lab),
@@ -43,7 +65,10 @@ defmodule Regents.Autolaunch.Earn.Chain do
           index: idx
         })
 
-      {:ok, terms(blk, res.a_token, States.status(res), res.rate, sup, avail, res.cap, cap),
+      reward = merkl_reward_ray(p, res.a_token)
+
+      {:ok,
+       terms(blk, res.a_token, States.status(res), {res.rate, reward}, sup, avail, res.cap, cap),
        holding_map(w, held)}
     end
   end
@@ -76,12 +101,14 @@ defmodule Regents.Autolaunch.Earn.Chain do
     }
   end
 
-  defp terms(blk, a_tok, st, rate, sup, avail, cap, capacity),
+  defp terms(blk, a_tok, st, {base_rate, reward_rate}, sup, avail, cap, capacity),
     do: %{
       block: blk,
       a_token: a_tok,
       status: st,
-      rate: rate,
+      base_rate: base_rate,
+      reward_rate: reward_rate,
+      rate: base_rate + reward_rate,
       supplied: sup,
       available: avail,
       cap: cap,
@@ -125,18 +152,10 @@ defmodule Regents.Autolaunch.Earn.Chain do
          :ok <- verify_address(asset_w, p.asset_address),
          {:ok, hold, avail} <- erc4626_holding(p, w, w_words, tot, blk, opts) do
       st = if max_dep == 0 and tot == 0, do: :paused, else: :open
+      {base_rate, reward_rate} = erc4626_rates_ray(p, sh_a, blk, opts)
 
-      {:ok,
-       terms(
-         blk,
-         p.pool,
-         st,
-         erc4626_rate_ray(p, sh_a, blk, opts),
-         tot,
-         avail,
-         0,
-         erc4626_cap(max_dep)
-       ), hold}
+      {:ok, terms(blk, p.pool, st, {base_rate, reward_rate}, tot, avail, 0, erc4626_cap(max_dep)),
+       hold}
     end
   end
 
@@ -158,11 +177,17 @@ defmodule Regents.Autolaunch.Earn.Chain do
   defp erc4626_cap(0), do: :full
   defp erc4626_cap(l), do: {:left, l}
 
-  defp erc4626_rate_ray(p, now_a, blk, opts) do
-    case historical_share_rate_ray(p, now_a, blk, opts) do
-      {:ok, ray} -> ray
-      :unavailable -> morpho_api_rate_ray(p)
-    end
+  defp erc4626_rates_ray(p, now_a, blk, opts) do
+    onchain_base =
+      case historical_share_rate_ray(p, now_a, blk, opts) do
+        {:ok, ray} -> ray
+        :unavailable -> nil
+      end
+
+    {morpho_base, morpho_reward} = morpho_api_rates_ray(p)
+    base_rate = onchain_base || morpho_base
+    reward_rate = max(morpho_reward, merkl_reward_ray(p, p.pool))
+    {base_rate, reward_rate}
   end
 
   defp historical_share_rate_ray(p, now_a, blk, opts) when now_a > 0 do
@@ -189,61 +214,86 @@ defmodule Regents.Autolaunch.Earn.Chain do
 
   defp historical_share_rate_ray(_, _, _, _), do: :unavailable
 
-  defp morpho_api_rate_ray(%{protocol: "Morpho", pool: pool, chain_id: cid}) do
-    key = {:morpho_apy, cid, String.downcase(pool)}
+  defp external_rewards_enabled?,
+    do: Application.get_env(:regents, :earn_external_rewards, true) == true
+
+  defp morpho_api_rates_ray(%{protocol: "Morpho", pool: pool, chain_id: cid}) do
+    if external_rewards_enabled?() do
+      cached_external({:morpho_rates, cid, String.downcase(pool)}, fn ->
+        fetch_morpho_rates_ray(pool, cid)
+      end)
+    else
+      {0, 0}
+    end
+  end
+
+  defp morpho_api_rates_ray(_), do: {0, 0}
+
+  defp fetch_morpho_rates_ray(pool, cid) do
+    q =
+      "query($addr: String!, $chain: Int!) { vaultByAddress(address: $addr, chainId: $chain) { state { apy netApy } } }"
+
+    case Req.post(@morpho_api,
+           json: %{query: q, variables: %{addr: pool, chain: cid}},
+           receive_timeout: 3_000,
+           retry: false
+         ) do
+      {:ok, %{status: 200, body: %{"data" => %{"vaultByAddress" => %{"state" => state}}}}}
+      when is_map(state) ->
+        base = to_ray(state["apy"])
+        net = to_ray(state["netApy"])
+        {base, max(net - base, 0)}
+
+      _ ->
+        {0, 0}
+    end
+  rescue
+    _ -> {0, 0}
+  end
+
+  defp merkl_reward_ray(%{chain_id: 8453, pool: pool}, market_token) do
+    if external_rewards_enabled?() do
+      table = cached_external(:merkl_base_rewards, &fetch_merkl_base_rewards/0)
+
+      max(
+        Map.get(table, String.downcase(pool), 0),
+        Map.get(table, String.downcase(market_token), 0)
+      )
+    else
+      0
+    end
+  end
+
+  defp merkl_reward_ray(_, _), do: 0
+
+  defp fetch_merkl_base_rewards do
+    case Req.get(@merkl_api, receive_timeout: 3_000, retry: false) do
+      {:ok, %{status: 200, body: items}} when is_list(items) ->
+        parse_merkl_opportunities(items)
+
+      _ ->
+        %{}
+    end
+  rescue
+    _ -> %{}
+  end
+
+  defp cached_external(key, fetch_fn) do
     now_ms = System.monotonic_time(:millisecond)
 
     case :persistent_term.get(key, nil) do
-      {ray, exp} when exp > now_ms ->
-        ray
+      {val, exp} when exp > now_ms ->
+        val
 
       _ ->
-        ray = fetch_morpho_apy_ray(pool, cid)
-        :persistent_term.put(key, {ray, now_ms + @morpho_apy_ttl_ms})
-        ray
+        val = fetch_fn.()
+        :persistent_term.put(key, {val, now_ms + @external_rate_ttl_ms})
+        val
     end
   end
 
-  defp morpho_api_rate_ray(_), do: 0
-
-  defp fetch_morpho_apy_ray(pool, cid) do
-    v2 =
-      "query($addr: String!, $chain: Int!) { vaultV2ByAddress(address: $addr, chainId: $chain) { netApy avgNetApy } }"
-
-    v1 =
-      "query($addr: String!, $chain: Int!) { vaultByAddress(address: $addr, chainId: $chain) { state { netApy apy } } }"
-
-    case query_morpho_apy(v2, pool, cid, [
-           ["vaultV2ByAddress", "netApy"],
-           ["vaultV2ByAddress", "avgNetApy"]
-         ]) do
-      ray when ray > 0 ->
-        ray
-
-      _ ->
-        query_morpho_apy(v1, pool, cid, [
-          ["vaultByAddress", "state", "netApy"],
-          ["vaultByAddress", "state", "apy"]
-        ])
-    end
-  end
-
-  defp query_morpho_apy(q, pool, cid, paths) do
-    case Req.post(@morpho_api,
-           json: %{query: q, variables: %{addr: pool, chain: cid}},
-           receive_timeout: 4_000,
-           retry: false
-         ) do
-      {:ok, %{status: 200, body: %{"data" => data}}} when is_map(data) ->
-        apy = Enum.find_value(paths, 0.0, &get_in(data, &1))
-        if is_number(apy) and apy > 0, do: trunc(apy * @ray), else: 0
-
-      _ ->
-        0
-    end
-  rescue
-    _ -> 0
-  end
+  defp to_ray(v) when is_number(v) and v > 0, do: trunc(v * @ray)
+  defp to_ray(_), do: 0
 
   defp read_compound_v3(p, lab, w) do
     base = [
@@ -261,26 +311,18 @@ defmodule Regents.Autolaunch.Earn.Chain do
          :ok <- verify_address(b_tok, p.asset_address),
          {:ok, rps} <-
            Rpc.call_uint(p.pool, Call.encode("getSupplyRate(uint256)", [util]), blk, opts) do
-      st =
-        cond do
-          sp != 0 and wp != 0 -> :paused
-          sp != 0 -> :frozen
-          true -> :open
-        end
+      st = compound_status(sp, wp)
+      base_rate = rps * @seconds_per_year * Integer.pow(10, 9)
+      reward_rate = merkl_reward_ray(p, p.pool)
 
-      {:ok,
-       terms(
-         blk,
-         p.pool,
-         st,
-         rps * @seconds_per_year * Integer.pow(10, 9),
-         sup,
-         avail,
-         0,
-         :uncapped
-       ), holding_map(w, held)}
+      {:ok, terms(blk, p.pool, st, {base_rate, reward_rate}, sup, avail, 0, :uncapped),
+       holding_map(w, held)}
     end
   end
+
+  defp compound_status(sp, wp) when sp != 0 and wp != 0, do: :paused
+  defp compound_status(sp, _wp) when sp != 0, do: :frozen
+  defp compound_status(_sp, _wp), do: :open
 
   defp verify_address(w, exp) do
     if String.downcase(DefiCodec.word_address(w)) == String.downcase(exp),

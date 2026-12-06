@@ -60,6 +60,56 @@ defmodule Regents.Autolaunch.Earn.Answer do
     do: {:ok, p |> previewed() |> Map.merge(%{chain: p.chain, steps: p.steps})}
 
   def prepare({:error, error}), do: refused(error)
+
+  def rebalance({:ok, r}) do
+    {:ok,
+     %{
+       kind: :rebalance,
+       from_product: identity(r.from_product, r.from_terms),
+       to_product: identity(r.to_product, r.to_terms),
+       signer: r.signer,
+       amount: r.units,
+       everything: r.everything,
+       approved: r.approved,
+       blocked: blocked(r.blocked),
+       rates: %{
+         from_yearly_percent: yearly_percent(r.from_terms.rate),
+         to_yearly_percent: yearly_percent(r.to_terms.rate)
+       },
+       chain: r.chain,
+       steps: r.steps,
+       block: DefiCodec.block_summary(r.to_terms.block)
+     }}
+  end
+
+  def rebalance({:error, error}), do: refused(error)
+
+  def aave_repay({:ok, r}) do
+    {:ok,
+     %{
+       kind: :aave_repay,
+       protocol: "Aave V3",
+       pool: r.pool,
+       asset: r.product.asset,
+       asset_address: r.product.asset_address,
+       decimals: r.product.decimals,
+       signer: r.signer,
+       amount: r.units,
+       formatted_amount: r.formatted_amount,
+       approved: r.approved,
+       blocked: blocked(r.blocked),
+       wallet: %{
+         asset_balance: r.wallet_balance,
+         allowance: r.allowance
+       },
+       chain: r.chain,
+       steps: r.steps,
+       block: DefiCodec.block_summary(r.block)
+     }}
+  end
+
+  def aave_repay({:error, error}), do: refused(error)
+
   def blocked(nil), do: nil
   def blocked(reason), do: %{code: reason, message: Map.fetch!(@blocked, reason)}
 
@@ -69,12 +119,20 @@ defmodule Regents.Autolaunch.Earn.Answer do
   end
 
   defp product(%{product: p, terms: t}) do
+    base_rate = Map.get(t, :base_rate, t.rate)
+    reward_rate = Map.get(t, :reward_rate, 0)
+
     p
     |> identity(t)
     |> Map.merge(%{
       decimals: p.decimals,
       status: t.status,
-      rate_now: %{ray: Integer.to_string(t.rate), yearly_percent: yearly_percent(t.rate)},
+      rate_now: %{
+        ray: Integer.to_string(t.rate),
+        yearly_percent: yearly_percent(t.rate),
+        base_yearly_percent: yearly_percent(base_rate),
+        reward_yearly_percent: yearly_percent(reward_rate)
+      },
       supplied: t.supplied,
       available: t.available,
       supply_cap: if(t.cap == 0, do: nil, else: t.cap),

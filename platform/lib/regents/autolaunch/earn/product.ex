@@ -59,6 +59,7 @@ defmodule Regents.Autolaunch.Earn.Product do
       argument :signer, :string
       argument :amount, :integer, constraints: @amount
       argument :everything, :boolean
+      argument :from_native_eth, :boolean
 
       run fn %{arguments: args}, %{actor: actor} ->
         with {:ok, s} <- Signer.public_or_step_wallet(actor, args[:signer]),
@@ -99,6 +100,11 @@ defmodule Regents.Autolaunch.Earn.Product do
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: @kinds], description: @kind
       argument :amount, :union, constraints: @amount_union, description: @units
       argument :everything, :boolean, description: @everything
+
+      argument :from_native_eth, :boolean,
+        description:
+          "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
+
       argument :signer, :string, description: @signer
       run fn i, ctx -> __MODULE__.run_step_answer(i.arguments, ctx, &Answer.quote/1) end
     end
@@ -109,8 +115,68 @@ defmodule Regents.Autolaunch.Earn.Product do
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: @kinds], description: @kind
       argument :amount, :union, constraints: @amount_union, description: @units
       argument :everything, :boolean, description: @everything
+
+      argument :from_native_eth, :boolean,
+        description:
+          "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
+
       argument :signer, :string, description: @signer
       run fn i, ctx -> __MODULE__.run_step_answer(i.arguments, ctx, &Answer.prepare/1) end
+    end
+
+    action :rebalance_answer, :map do
+      description "Prepare 1-click unsigned [withdraw, approve, deposit] steps to move yield between two Earn vaults of the same asset on the same chain."
+
+      argument :from_product, :string,
+        allow_nil?: false,
+        description: "Source Earn product id to withdraw from."
+
+      argument :to_product, :string,
+        allow_nil?: false,
+        description: "Destination Earn product id (same chain and asset) to deposit into."
+
+      argument :amount, :union, constraints: @amount_union, description: @units
+
+      argument :everything, :boolean,
+        description: "true to withdraw and rebalance the entire balance from from_product."
+
+      argument :signer, :string, description: @signer
+
+      run fn %{arguments: args}, %{actor: actor} ->
+        with {:ok, norm} <- __MODULE__.normalize_amount(args),
+             {:ok, s} <- Signer.public_or_step_wallet(actor, norm[:signer]),
+             {:ok, reb} <- Steps.prepare_rebalance(Map.delete(norm, :signer), s) do
+          Answer.rebalance({:ok, Map.put(reb, :signer, s)})
+        else
+          err -> __MODULE__.refused(err)
+        end
+      end
+    end
+
+    action :aave_repay_answer, :map do
+      description "Prepare unsigned [approve, IPool.repay] steps to repay variable-rate Aave V3 debt on Base."
+
+      argument :asset, :string,
+        allow_nil?: false,
+        description:
+          "Base Aave V3 debt asset symbol or address (USDC, WETH, cbBTC, EURC, cbETH, wstETH, weETH)."
+
+      argument :amount, :union,
+        allow_nil?: false,
+        constraints: @amount_union,
+        description: "Amount to repay in the debt asset's smallest units."
+
+      argument :signer, :string, description: @signer
+
+      run fn %{arguments: args}, %{actor: actor} ->
+        with {:ok, norm} <- __MODULE__.normalize_amount(args),
+             {:ok, s} <- Signer.public_or_step_wallet(actor, norm[:signer]),
+             {:ok, rep} <- Steps.prepare_aave_repay(Map.delete(norm, :signer), s) do
+          Answer.aave_repay({:ok, rep})
+        else
+          err -> __MODULE__.refused(err)
+        end
+      end
     end
   end
 
@@ -152,7 +218,14 @@ defmodule Regents.Autolaunch.Earn.Product do
     policy action([:terms, :products_answer]), do: authorize_if(always())
     policy action([:position, :prepare]), do: authorize_if(actor_present())
 
-    policy action([:products_answer, :quote_answer, :positions_answer, :prepare_answer]) do
+    policy action([
+             :products_answer,
+             :quote_answer,
+             :positions_answer,
+             :prepare_answer,
+             :rebalance_answer,
+             :aave_repay_answer
+           ]) do
       forbid_unless {Regents.Autolaunch.Checks.Offered, feature: Regents.Autolaunch.Earn.Catalog}
       forbid_if actor_attribute_equals(:role, :connected_app)
       authorize_if always()
@@ -165,7 +238,7 @@ defmodule Regents.Autolaunch.Earn.Product do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    policy action([:quote_answer, :prepare_answer]) do
+    policy action([:quote_answer, :prepare_answer, :rebalance_answer, :aave_repay_answer]) do
       forbid_if actor_attribute_equals(:pairing, :none)
       forbid_if actor_attribute_equals(:pairing, :person_not_here)
       authorize_if actor_attribute_equals(:role, :agent)
@@ -190,6 +263,16 @@ defmodule Regents.Autolaunch.Earn.Product do
     define :prepare_earn,
       action: :prepare_answer,
       args: [:product, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_earn_rebalance,
+      action: :rebalance_answer,
+      args: [:from_product, :to_product],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_aave_repay,
+      action: :aave_repay_answer,
+      args: [:asset, :amount],
       functions: [:subject, :can, :can?, :action, :action!]
 
     define :read_earn_terms,

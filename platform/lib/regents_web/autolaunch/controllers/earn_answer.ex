@@ -5,12 +5,18 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
 
   @own_refusals %{
     unknown_product: {:not_found, "There is no Earn product with that id."},
+    rebalance_asset_mismatch:
+      {:unprocessable_entity,
+       "Rebalance source and destination must be different vaults with the same asset on the same chain."},
+    native_eth_unsupported:
+      {:unprocessable_entity,
+       "from_native_eth is only supported for deposits into Base WETH vaults."},
     invalid_amount:
       {:unprocessable_entity,
        "Send amount as a whole number of the asset's smallest units above zero, or, to withdraw the whole balance, everything as true and no amount."},
     invalid_request:
       {:unprocessable_entity,
-       "Send only the documented fields: product, kind and signer as text, amount as a whole number, and everything as true or false."},
+       "Send only the documented fields: product, kind and signer as text, amount as a whole number, and everything or from_native_eth as true or false."},
     earn_unavailable: {:service_unavailable, "Earn is not available right now."}
   }
 
@@ -43,6 +49,7 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
   defp valid_field?({k, v}) when k in ["product", "kind", "signer"], do: is_binary(v)
   defp valid_field?({"amount", v}), do: valid_amount_field?(v)
   defp valid_field?({"everything", v}), do: is_boolean(v)
+  defp valid_field?({"from_native_eth", v}), do: is_boolean(v)
   defp valid_field?(_), do: false
 
   defp amount_hint(r) when r in [:invalid_amount, :invalid_request],

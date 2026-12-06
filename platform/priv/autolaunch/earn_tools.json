@@ -70,6 +70,10 @@
             "type": "boolean",
             "description": "true to withdraw the whole balance as it stands when the step lands, interest included. Only for withdraw, and never with an amount."
           },
+          "from_native_eth": {
+            "type": "boolean",
+            "description": "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
+          },
           "signer": {
             "type": "string",
             "description": "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
@@ -162,6 +166,10 @@
           "everything": {
             "type": "boolean",
             "description": "true to withdraw the whole balance as it stands when the step lands, interest included. Only for withdraw, and never with an amount."
+          },
+          "from_native_eth": {
+            "type": "boolean",
+            "description": "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
           },
           "signer": {
             "type": "string",
