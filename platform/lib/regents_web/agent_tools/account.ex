@@ -17,6 +17,7 @@ defmodule RegentsWeb.AgentTools.Account do
   alias Regents.Stake
   alias Regents.Stake.{Facts, SnapshotCache}
   alias RegentsWeb.Account.AgentReadsController
+  alias RegentsWeb.AgentContract
   alias RegentsWeb.AgentTools.{Portfolio, ReturnBrief}
   alias RegentsWeb.AgentTools.Public.Refused
   alias RegentsWeb.Chain.ReadBudget
@@ -155,16 +156,24 @@ defmodule RegentsWeb.AgentTools.Account do
 
             {:ok,
              %{
-               data: %{
-                 agent: %{wallet: actor.wallet_address, registry_listing: actor.registry_url},
-                 audience: Broker.audience(),
-                 authenticated: true,
-                 pairing:
-                   if(pairing, do: %{id: pairing.id, paired_at: pairing.paired_at}, else: nil),
-                 status: status,
-                 allowed: Map.fetch!(Application.fetch_env!(:regent_agents, :allowed), status),
-                 next_step: HTTP.next_step(status)
-               }
+               data:
+                 Map.merge(
+                   %{
+                     agent: %{
+                       wallet: actor.wallet_address,
+                       registry_listing: actor.registry_url
+                     },
+                     audience: Broker.audience(),
+                     authenticated: true,
+                     pairing:
+                       if(pairing, do: %{id: pairing.id, paired_at: pairing.paired_at}, else: nil),
+                     status: status,
+                     allowed:
+                       Map.fetch!(Application.fetch_env!(:regent_agents, :allowed), status),
+                     next_step: HTTP.next_step(status)
+                   },
+                   AgentContract.first_minute(status)
+                 )
              }}
 
           {:error, _} ->

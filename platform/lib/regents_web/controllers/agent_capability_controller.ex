@@ -2,8 +2,8 @@ defmodule RegentsWeb.AgentCapabilityController do
   @moduledoc "HTTP transport for the same Ash actions exposed on hosted MCP."
   use RegentsWeb, :controller
 
+  alias RegentsWeb.{AgentContract, ClientAddress}
   alias RegentsWeb.AgentTools.{Account, Public}
-  alias RegentsWeb.ClientAddress
 
   def action(conn, _options) do
     action = action_name(conn)
@@ -100,6 +100,16 @@ defmodule RegentsWeb.AgentCapabilityController do
   defp status("read_only"), do: 403
   defp status(_code), do: 422
 
-  defp refusal(conn, status, code, message, hint),
-    do: conn |> put_status(status) |> json(%{error: %{code: code, message: message, hint: hint}})
+  defp refusal(conn, status, code, message, hint) do
+    conn
+    |> put_status(status)
+    |> json(%{
+      error: %{
+        code: code,
+        message: message,
+        hint: hint,
+        recovery: AgentContract.recovery_for(code)
+      }
+    })
+  end
 end

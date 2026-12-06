@@ -200,7 +200,7 @@
     {
       "name": "regents_products",
       "title": "List Regents products",
-      "description": "List the products in the Regents family, in the order the site lists them: Keyfleet, Autolaunch, Patchbay, Techtree and Cloak. Each gives its slug, name, summary, website, source on GitHub and its page on regents.sh. The same copy the /keyfleet, /autolaunch, /patchbay, /techtree and /cloak pages show; read one in full with regents_product.",
+      "description": "List all 7 products and capabilities in the Regents family: Keyfleet, Autolaunch, Patchbay, Techtree, Cloak, Chainagent (external-origin), and Regents Defend (local CLI). Each gives its slug, name, summary, website, source on GitHub, page, and execution_location; read one in full with regents_product.",
       "input_schema": {
         "type": "object",
         "properties": {},
@@ -244,7 +244,9 @@
               "autolaunch",
               "techtree",
               "keyfleet",
-              "cloak"
+              "cloak",
+              "chainagent",
+              "defend"
             ]
           }
         },

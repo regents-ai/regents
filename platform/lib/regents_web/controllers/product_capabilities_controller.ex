@@ -9,7 +9,7 @@ defmodule RegentsWeb.ProductCapabilitiesController do
   use RegentsWeb, :controller
 
   alias Regents.SiteTools
-  alias RegentsWeb.PublicResponse
+  alias RegentsWeb.{AgentContract, PublicResponse}
 
   def show(conn, _params) do
     product = conn.private.product
@@ -32,6 +32,7 @@ defmodule RegentsWeb.ProductCapabilitiesController do
             "docs" => "#{origin}/docs/#{product}",
             "cli" => "#{origin}/docs/cli"
           })
+          |> Map.merge(AgentContract.product_contract_metadata(product))
           |> add_product_contract(product, origin)
           |> Map.put("build", Application.fetch_env!(:regents, :build))
           |> Jason.encode!()

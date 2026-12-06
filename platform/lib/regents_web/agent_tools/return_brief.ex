@@ -2,7 +2,7 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
   @moduledoc "A read-only digest of the paired account, including partial product readings."
 
   alias Regents.Products.AccountOverview
-  alias RegentsWeb.AgentTools
+  alias RegentsWeb.{AgentContract, AgentTools}
 
   def read(actor, context) do
     with {:ok, overview} <- section(AccountOverview.read_summary(actor: actor)),
@@ -41,6 +41,7 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
       keyfleet: fleet,
       paired_agents: agents,
       highlights: highlights,
+      watch_plan: AgentContract.watch_plan_for_brief(overview, staking),
       next_actions: actions
     }
   end

@@ -1991,12 +1991,80 @@ paths:
                 $ref: '#/components/schemas/PublicDocument'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /api/v1/agent-contract:
+    get:
+      operationId: getAgentContract
+      summary: Read the shared Regents agent contract
+      description: Single machine-readable contract covering all 7 Regents products, execution_location
+        boundaries, MCP connector transportAccess, MCP vs WebMCP parameter wrapping and cross-transport
+        aliases, evidence levels, error recovery taxonomy, consolidated return-brief watch plan schema,
+        and Techtree upload limits.
+      responses:
+        '200':
+          description: The shared agent contract document
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: A query parameter was sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductError'
+  /api/v1/techtree/upload-preflight:
+    post:
+      operationId: preflightTechtreeUpload
+      summary: Check Techtree archive size, digest format, and transport limits before upload
+      description: Stateless preflight check verifying raw .tar.gz size (<= 5 MiB) and optional SHA-256
+        digest format against MCP inline (~375 KiB raw / 500,000 base64 chars) vs HTTP/CLI (5 MiB raw)
+        limits before encoding a large payload.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - size_bytes
+              properties:
+                size_bytes:
+                  type: integer
+                  minimum: 1
+                transport:
+                  type: string
+                  enum:
+                  - mcp
+                  - http
+                  - cli
+                  - webmcp
+                sha256:
+                  type: string
+                lane:
+                  type: string
+      responses:
+        '200':
+          description: Preflight admission verdict and recommended upload transport
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '422':
+          description: Invalid size_bytes, transport, or sha256 format
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /api/v1/products:
     get:
       operationId: listProducts
       summary: List the Regents products
-      description: Keyfleet, Autolaunch, Patchbay, Techtree and Cloak, in the order the site lists them,
-        with the summary and links their pages on Regents show. Takes no query parameters.
+      description: All 7 Regents family products and capabilities (Keyfleet, Autolaunch, Patchbay, Techtree,
+        Cloak, Chainagent, and Regents Defend), each with summary, links, and execution_location. Takes
+        no query parameters.
       responses:
         '200':
           description: The product directory
@@ -2034,11 +2102,13 @@ paths:
         schema:
           type: string
           enum:
-          - patchbay
-          - autolaunch
-          - techtree
           - keyfleet
+          - autolaunch
+          - patchbay
+          - techtree
           - cloak
+          - chainagent
+          - defend
       responses:
         '200':
           description: The product
@@ -5081,15 +5151,18 @@ components:
       - site
       - page
       - github
+      - execution_location
       properties:
         slug:
           type: string
           enum:
-          - patchbay
-          - autolaunch
-          - techtree
           - keyfleet
+          - autolaunch
+          - patchbay
+          - techtree
           - cloak
+          - chainagent
+          - defend
         name:
           type: string
         summary:
@@ -5108,6 +5181,16 @@ components:
           - 'null'
           format: uri
           description: The product's public source code; null while its code is not public.
+        execution_location:
+          type: string
+          enum:
+          - hosted_service
+          - hosted_and_workspace
+          - hosted_and_local
+          - hosted_external_origin
+          - local_machine
+          - browser
+          description: Where operations for this product execute.
     ProductList:
       type: object
       additionalProperties: false
@@ -5139,15 +5222,28 @@ components:
       - family
       - agent_line
       - start
+      - execution_location
       properties:
         slug:
           type: string
           enum:
-          - patchbay
-          - autolaunch
-          - techtree
           - keyfleet
+          - autolaunch
+          - patchbay
+          - techtree
           - cloak
+          - chainagent
+          - defend
+        execution_location:
+          type: string
+          enum:
+          - hosted_service
+          - hosted_and_workspace
+          - hosted_and_local
+          - hosted_external_origin
+          - local_machine
+          - browser
+          description: Where operations for this product execute.
         name:
           type: string
         domain:

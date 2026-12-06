@@ -34,6 +34,7 @@ defmodule RegentsWeb do
       Account.Identity,
       Account.PairedAgent,
       Account.PrivyPair,
+      AgentContract,
       AgentTools,
       Capabilities,
       ClientAddress,

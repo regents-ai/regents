@@ -31,7 +31,7 @@ defmodule RegentsWeb.Plugs.McpAgent do
   alias RegentAgentAccess.RateLimit
   alias Regents.Account.Actors.{Agent, ConnectedApp}
   alias Regents.RateLimiter
-  alias RegentsWeb.{ClientAddress, McpConnectors, PublicDocuments}
+  alias RegentsWeb.{AgentContract, ClientAddress, McpConnectors, PublicDocuments}
   alias RegentsWeb.Plugs.AgentCaller
 
   @address RateLimit.init(
@@ -325,7 +325,14 @@ defmodule RegentsWeb.Plugs.McpAgent do
 
     conn
     |> put_status(status)
-    |> Phoenix.Controller.json(%{error: %{code: code, message: message, hint: hint}})
+    |> Phoenix.Controller.json(%{
+      error: %{
+        code: code,
+        message: message,
+        hint: hint,
+        recovery: AgentContract.recovery_for(code, connector: spec)
+      }
+    })
     |> halt()
   end
 

@@ -673,6 +673,7 @@ defmodule RegentsWeb.Router do
     get "/pages/:page", RegentsWeb.PublicPagesController, :page
     get "/products", RegentsWeb.ProductsController, :index
     get "/products/:slug", RegentsWeb.ProductsController, :show
+    get "/agent-contract", RegentsWeb.AgentContractController, :show
     get "/site-tools", RegentsWeb.SiteToolsController, :index
     get "/regents/:slug", RegentsWeb.Account.PublicRegentController, :show
     get "/site-tools/:site", RegentsWeb.SiteToolsController, :show
@@ -805,6 +806,7 @@ defmodule RegentsWeb.Router do
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
+    post "/upload-preflight", AccountOrdersController, :upload_preflight
   end
 
   # Permissionless formal proof submission: refused automatically on the

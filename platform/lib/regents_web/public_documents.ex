@@ -1210,6 +1210,7 @@ defmodule RegentsWeb.PublicDocuments do
         "url" => "https://github.com/regents-ai/regents"
       },
       "executionLocation" => "hosted",
+      "agentContractUrl" => url("/api/v1/agent-contract"),
       "transportAccess" => RegentsWeb.McpConnectors.transport_access(:unified),
       "authentication" => %{
         "mode" => "mixed",

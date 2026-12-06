@@ -663,6 +663,7 @@ defmodule RegentsWeb.McpConnectors do
         "url" => "https://github.com/regents-ai/regents"
       },
       "executionLocation" => "hosted",
+      "agentContractUrl" => PublicDocuments.url("/api/v1/agent-contract"),
       "transportAccess" => transport_access(id),
       "authentication" => %{
         "mode" => Atom.to_string(spec.auth_mode),

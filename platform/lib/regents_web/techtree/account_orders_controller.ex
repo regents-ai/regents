@@ -16,6 +16,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Order, PilotInvoice, Runbook}
+  alias RegentsWeb.AgentContract
   alias RegentsWeb.Techtree.{ExactResponse, Outage}
 
   @lanes %{
@@ -53,8 +54,22 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     end
   end
 
+  def upload_preflight(conn, params) do
+    case AgentContract.preflight_techtree_upload(params) do
+      {:ok, result} ->
+        conn
+        |> put_resp_header("access-control-allow-origin", "*")
+        |> put_resp_header("cache-control", "no-store")
+        |> json(result)
+
+      {:error, message, hint} ->
+        ExactResponse.send_error(conn, 422, :invalid_input, message, hint)
+    end
+  end
+
   def create(conn, params) do
-    with {:ok, input} <- build_request_input(params),
+    with :ok <- verify_optional_base64_digest(params),
+         {:ok, input} <- build_request_input(params),
          {:ok, result} <-
            Outage.read(fn -> Factory.request_order(input, actor: conn.assigns.actor) end) do
       case result do
@@ -131,13 +146,17 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   end
 
   def materials(conn, %{"id" => id} = params) do
-    case Outage.read(fn ->
-           Factory.submit_pilot_materials(id, params["material_archive_base64"],
-             actor: conn.assigns.actor
-           )
-         end) do
-      {:ok, {:ok, order}} ->
-        private_json(conn, serialize_order(order))
+    with :ok <- verify_optional_base64_digest(params),
+         {:ok, {:ok, order}} <-
+           Outage.read(fn ->
+             Factory.submit_pilot_materials(id, params["material_archive_base64"],
+               actor: conn.assigns.actor
+             )
+           end) do
+      private_json(conn, serialize_order(order))
+    else
+      {:error, code, message, hint} ->
+        ExactResponse.send_error(conn, 422, code, message, hint)
 
       {:ok, {:error, reason}} ->
         ExactResponse.send_error(
@@ -384,6 +403,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   def submit_skills_promo(params, actor) when is_map(params) do
     with {:ok, request_id} <- parse_request_uuid(params["request_id"]),
          {:ok, bytes} <- decode_promo_archive(params["material_archive_base64"]),
+         :ok <- verify_bytes_digest(bytes, params["material_archive_sha256"]),
          {:ok, result} <-
            Outage.read(fn ->
              Factory.open_skills_promo(
@@ -504,6 +524,50 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   defp decode_promo_archive(_missing) do
     {:error, :materials_missing, "material_archive_base64 is required.",
      "Send base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and cases/."}
+  end
+
+  defp verify_optional_base64_digest(%{"material_archive_sha256" => expected} = params)
+       when is_binary(expected) and expected != "" do
+    case params["material_archive_base64"] do
+      encoded when is_binary(encoded) and encoded != "" ->
+        with {:ok, bytes} <- decode_promo_archive(encoded) do
+          verify_bytes_digest(bytes, expected)
+        end
+
+      _missing ->
+        {:error, :materials_missing,
+         "material_archive_sha256 requires material_archive_base64 to verify.",
+         "Provide both material_archive_base64 and its raw .tar.gz SHA-256 digest."}
+    end
+  end
+
+  defp verify_optional_base64_digest(_params), do: :ok
+
+  defp verify_bytes_digest(_bytes, nil), do: :ok
+  defp verify_bytes_digest(_bytes, ""), do: :ok
+
+  defp verify_bytes_digest(bytes, expected) when is_binary(expected) do
+    clean = expected |> String.trim() |> String.trim_leading("sha256:") |> String.downcase()
+    actual = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+
+    cond do
+      not Regex.match?(~r/\A[0-9a-f]{64}\z/, clean) ->
+        {:error, :invalid_digest, "material_archive_sha256 must be a 64-character hex digest.",
+         "Compute sha256sum of the raw .tar.gz archive before base64 encoding."}
+
+      actual == clean ->
+        :ok
+
+      true ->
+        {:error, :digest_mismatch,
+         "Uploaded archive SHA-256 (#{actual}) does not match material_archive_sha256 (#{clean}).",
+         "Re-verify the raw .tar.gz digest and retry the upload."}
+    end
+  end
+
+  defp verify_bytes_digest(_bytes, _other) do
+    {:error, :invalid_digest, "material_archive_sha256 must be a 64-character hex digest.",
+     "Compute sha256sum of the raw .tar.gz archive before base64 encoding."}
   end
 
   defp parse_adoption_status(raw) when is_binary(raw) do

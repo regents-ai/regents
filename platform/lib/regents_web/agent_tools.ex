@@ -234,7 +234,7 @@ defmodule RegentsWeb.AgentTools do
     tool :regents_products, resource_ref(RegentsWeb.AgentTools.Public), :products do
       title("List Regents products")
 
-      description "List the products in the Regents family: Keyfleet, Autolaunch, Patchbay, Techtree, and Cloak, with summaries, websites, GitHub repos, and pages on regents.sh."
+      description "List all 7 products and capabilities in the Regents family: Keyfleet, Autolaunch, Patchbay, Techtree, Cloak, Chainagent (external-origin), and Regents Defend (local CLI), with summaries, websites, GitHub repos, pages, and execution_location."
 
       annotations(
         read_only_hint: true,
@@ -247,7 +247,7 @@ defmodule RegentsWeb.AgentTools do
     tool :regents_product, resource_ref(RegentsWeb.AgentTools.Public), :product do
       title("Read a product")
 
-      description "Read everything one Regents product's page shows (patchbay, autolaunch, techtree, keyfleet, or cloak)."
+      description "Read everything one Regents product entry shows (keyfleet, autolaunch, patchbay, techtree, cloak, chainagent, or defend), including execution_location."
 
       annotations(
         read_only_hint: true,
