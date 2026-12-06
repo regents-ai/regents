@@ -204,7 +204,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
                   |> MapSet.new()
   @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{@mcp_tool_names |> Enum.sort_by(&(-byte_size(&1))) |> Enum.map_join("|", &Regex.escape/1)})(?![a-z0-9_])/
   @mcp_family_prefix_regex ~r/(?<![a-z0-9_])(rooms_\*|workspace_\*|projects_\*|notebooks_\*|code_\*)/
-  @keyfleet_only_tools MapSet.new(["links_resolve", "walls_message"])
+  @keyfleet_only_tools MapSet.new(["links_resolve", "walls_message", "notebooks_write_file"])
 
   tools do
     for {name, {resource, action, title, kind}} <- @tools do

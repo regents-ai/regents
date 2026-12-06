@@ -486,7 +486,7 @@
           "command": "agents status"
         }
       },
-      "effect": "read"
+      "effect": "write"
     },
     {
       "name": "autolaunch_revstake_draft",

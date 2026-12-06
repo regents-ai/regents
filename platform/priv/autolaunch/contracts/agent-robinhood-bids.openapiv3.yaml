@@ -1,21 +1,17 @@
-# Agent Robinhood bids, added to api-contract.openapiv3.yaml only while the site offers them
-# (AUTOLAUNCH_AGENT_ROBINHOOD_BIDS=true; AutolaunchWeb.PublicDocuments.openapi/0). Off, /openapi.json
-# is api-contract.openapiv3.yaml exactly, or that and agent-bids.openapiv3.yaml while agent bids
-# are on. Every path and component here is new; none replaces one.
 paths:
   /api/agent/v1/autolaunch/robinhood/bids/steps:
     post:
       operationId: autolaunch_robinhood_bid_prepare
       summary: Prepare a Robinhood bid
       description: The wallet steps for one USDG bid on a Robinhood Chain auction, built from the chain
-        at the latest block as the auction page builds them, for one of the person's own wallets
-        (`signer`, or the wallet they signed in with). The site only prepares; the wallet's own key signs
-        and sends each step on Robinhood Chain, the network `chain` names, and each step's data ends with
-        the site's Builder Code. Once bidding has ended by the auction's record or the clock the auction
-        keeps at that block, the answer is 409 bidding_ended with no steps, and before that clock reaches
-        the auction's start block it is 409 auction_not_started with no steps. Send the steps promptly, and
-        prepare them again once ten minutes have passed, as the auction page builds its own again; the
-        bid step is refused fifteen minutes after the block it was built from. Changes nothing.
+        at the latest block as the auction page builds them, for one of the person's own wallets (`signer`,
+        or the wallet they signed in with). The site only prepares; the wallet's own key signs and sends
+        each step on Robinhood Chain, the network `chain` names, and each step's data ends with the site's
+        Builder Code. Once bidding has ended by the auction's record or the clock the auction keeps at
+        that block, the answer is 409 bidding_ended with no steps, and before that clock reaches the auction's
+        start block it is 409 auction_not_started with no steps. Send the steps promptly, and prepare
+        them again once ten minutes have passed, as the auction page builds its own again; the bid step
+        is refused fifteen minutes after the block it was built from. Changes nothing.
       security:
       - SiwaProof: []
       requestBody:
@@ -32,8 +28,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentRobinhoodBidStepsEnvelope'
         '401':
-          description: Fresh request proof required, or the person's account could not be read
-            (authentication_required)
+          description: Fresh request proof required, or the person's account could not be read (authentication_required)
           content:
             application/json:
               schema:
@@ -46,17 +41,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentRobinhoodBidError'
         '404':
-          description: No Robinhood Chain auction taking bids is listed here with that id
-            (auction_not_found)
+          description: No Robinhood Chain auction taking bids is listed here with that id (auction_not_found)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentRobinhoodBidError'
         '409':
-          description: The person's account has no verified wallet to act with (wallet_required),
-            bidding has not started on the auction (auction_not_started) or has ended (bidding_ended), or
-            the auction or the wallet stands so that the auction would refuse the bid now
-            (bid_preparation_unavailable, amount_above_balance, usdg_route_unavailable, stock_not_listed)
+          description: The person's account has no verified wallet to act with (wallet_required), bidding
+            has not started on the auction (auction_not_started) or has ended (bidding_ended), or the
+            auction or the wallet stands so that the auction would refuse the bid now (bid_preparation_unavailable,
+            amount_above_balance, usdg_route_unavailable, stock_not_listed)
           content:
             application/json:
               schema:
@@ -71,9 +65,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentRobinhoodBidError'
         '503':
-          description: Robinhood Chain or the person's account could not be read just now
-            (chain_unavailable, account_unavailable), the site could not prepare it just now
-            (bid_unavailable), or the site is not open yet (prelaunch_read_only)
+          description: Robinhood Chain or the person's account could not be read just now (chain_unavailable,
+            account_unavailable), the site could not prepare it just now (bid_unavailable), or the site
+            is not open yet (prelaunch_read_only)
           content:
             application/json:
               schema:
@@ -82,11 +76,11 @@ paths:
     post:
       operationId: autolaunch_robinhood_bid_settlement_prepare
       summary: Prepare a Robinhood settlement
-      description: The wallet steps that settle one of the person's own bids on a Robinhood Chain
-        auction listed here, built from the chain at the latest block as the bid's row builds them, for
-        one of the person's own wallets (`signer`, or the wallet they signed in with). Only steps the
-        auction would accept now come back - exit then claim, claim alone, or record - and when there are
-        none the answer is a refusal naming the auction's reason. The site only prepares; the wallet's own
+      description: The wallet steps that settle one of the person's own bids on a Robinhood Chain auction
+        listed here, built from the chain at the latest block as the bid's row builds them, for one of
+        the person's own wallets (`signer`, or the wallet they signed in with). Only steps the auction
+        would accept now come back - exit then claim, claim alone, or record - and when there are none
+        the answer is a refusal naming the auction's reason. The site only prepares; the wallet's own
         key signs and sends each step on Robinhood Chain. Changes nothing.
       security:
       - SiwaProof: []
@@ -106,8 +100,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentRobinhoodBidSettlementEnvelope'
         '401':
-          description: Fresh request proof required, or the person's account could not be read
-            (authentication_required)
+          description: Fresh request proof required, or the person's account could not be read (authentication_required)
           content:
             application/json:
               schema:
@@ -136,8 +129,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentRobinhoodBidError'
         '422':
-          description: An unknown field, a field that is not text, or a bid id that is not one
-            (invalid_request)
+          description: An unknown field, a field that is not text, or a bid id that is not one (invalid_request)
           content:
             application/json:
               schema:
@@ -145,8 +137,8 @@ paths:
         '503':
           description: Robinhood Chain, the auction's records or the person's account could not be read
             just now (chain_unavailable, price_history_long, bid_needs_partial_exit_hints_unavailable,
-            account_unavailable), the site could not prepare it just now (bid_unavailable), or the site is
-            not open yet (prelaunch_read_only)
+            account_unavailable), the site could not prepare it just now (bid_unavailable), or the site
+            is not open yet (prelaunch_read_only)
           content:
             application/json:
               schema:
@@ -157,11 +149,11 @@ components:
       name: bid
       in: path
       required: true
-      description: The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on
-        Robinhood Chain - the auction's address and the auction's number for the bid.
+      description: The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on Robinhood
+        Chain - the auction's address and the auction's number for the bid.
       schema:
         type: string
-        pattern: '^0x[0-9a-f]{40}:(0|[1-9][0-9]{0,77})$'
+        pattern: ^0x[0-9a-f]{40}:(0|[1-9][0-9]{0,77})$
   schemas:
     AgentRobinhoodBidRequest:
       type: object
@@ -178,8 +170,8 @@ components:
             auction.
         usdg_amount:
           type: string
-          description: The total to bid in USDG, as a decimal with at most 6 decimal places. The bid
-            converts it into the auction's stock and returns what is left over.
+          description: The total to bid in USDG, as a decimal with at most 6 decimal places. The bid converts
+            it into the auction's stock and returns what is left over.
         max_price:
           type: string
           description: The most to pay per token, as a decimal in the auction's stock. It is lowered to
@@ -190,16 +182,16 @@ components:
             0 to 99.99 with at most two decimal places. 5 when left out.
         signer:
           type: string
-          description: One of the person's own wallet addresses. Leave it out to use the wallet they
-            signed in with.
+          description: One of the person's own wallet addresses. Leave it out to use the wallet they signed
+            in with.
     AgentRobinhoodBidSettlementRequest:
       type: object
       additionalProperties: false
       properties:
         signer:
           type: string
-          description: One of the person's own wallet addresses. Leave it out to use the wallet they
-            signed in with.
+          description: One of the person's own wallet addresses. Leave it out to use the wallet they signed
+            in with.
     AgentRobinhoodBidChain:
       type: object
       required:
@@ -385,16 +377,19 @@ components:
               type: string
               description: The auction's clearing price as the settlement would leave it, in the stock.
             stock_refunded:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: The stock exit returns, as a decimal; null without an exit step.
             tokens_filled:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: The tokens the bid bought, as a decimal; null without an exit step.
             tokens_claimed:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: The tokens claim delivers, as a decimal; null without a claim step.
     AgentRobinhoodBidSettlementEnvelope:
       type: object

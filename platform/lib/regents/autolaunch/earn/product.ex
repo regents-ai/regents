@@ -22,7 +22,7 @@ defmodule Regents.Autolaunch.Earn.Product do
   @kind "deposit or withdraw."
   @units "The amount in the asset's smallest units (USDC/USDG/EURC have 6 decimals, cbBTC has 8, WETH has 18). Leave it out only to withdraw everything."
   @everything "true to withdraw the whole balance as it stands when the step lands, interest included. Only for withdraw, and never with an amount."
-  @signer "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+  @signer "Wallet address (0x and 40 hex digits) to prepare unsigned ERC-8021 calldata for. Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
 
   actions do
     action :terms, :map do
@@ -95,7 +95,7 @@ defmodule Regents.Autolaunch.Earn.Product do
     end
 
     action :quote_answer, :map do
-      description "What a deposit or withdrawal comes to for a wallet of the acting account, without its calls."
+      description "Preview what an Earn deposit or withdrawal comes to for an explicit signer address (zero-auth) or the paired account's wallet, without wallet calls."
       argument :product, :string, allow_nil?: false, description: @product
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: @kinds], description: @kind
       argument :amount, :union, constraints: @amount_union, description: @units
@@ -110,7 +110,7 @@ defmodule Regents.Autolaunch.Earn.Product do
     end
 
     action :prepare_answer, :map do
-      description "The wallet steps for a deposit or withdrawal, for a wallet of the acting account."
+      description "Prepare unsigned ERC-8021 wallet steps for an Earn deposit or withdrawal, for an explicit signer address (zero-auth) or the paired account's wallet."
       argument :product, :string, allow_nil?: false, description: @product
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: @kinds], description: @kind
       argument :amount, :union, constraints: @amount_union, description: @units

@@ -1579,7 +1579,7 @@
       "interfaces": {
         "webmcp": "patchbay_render_repair_card",
         "mcp": "patchbay_get_thread",
-        "http": "GET /api/v1/patchbay/forum/threads/{id}",
+        "http": "GET /api/v1/patchbay/forum/threads/{thread_id}",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/patchbay/commands.json",

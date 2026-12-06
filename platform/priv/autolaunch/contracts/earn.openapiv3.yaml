@@ -1,15 +1,13 @@
-# Earn, added to api-contract.openapiv3.yaml only while the site offers it
-# (AUTOLAUNCH_EARN=true; AutolaunchWeb.PublicDocuments.openapi/0). Off, /openapi.json
-# is api-contract.openapiv3.yaml exactly. Every path and component here is new; none replaces one.
 paths:
   /api/v1/autolaunch/earn/products:
     get:
       operationId: autolaunch_earn_products
       summary: List the Earn products
-      description: Every place this site offers to lend USDC on Base, each read from its market at a
-        recent block and shared for up to ten seconds, with its rate now (a yearly rate before
-        compounding, which changes), what is supplied, what can be withdrawn now, its supply cap and its
-        capacity under it, its status, the block the figures were read at, and its risks. Amounts are in the asset's smallest units (USDC has 6 decimals).
+      description: Every Earn vault Autolaunch offers across Base and Robinhood Chain (Aave V3, Morpho,
+        Spark, Compound III, and Fluid), each read from its market at a recent block and shared for up
+        to ten seconds, with its rate now (a yearly rate before compounding, which changes), what is supplied,
+        what can be withdrawn now, its supply cap and its capacity under it, its status, the block the
+        figures were read at, and its risks. Amounts are in the asset's smallest units (USDC has 6 decimals).
         Needs no account; the page tool autolaunch_earn_products calls it.
       security: []
       responses:
@@ -26,7 +24,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/EarnError'
         '503':
-          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain)
+          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable,
+            invalid_chain_response, invalid_block_header, wrong_chain)
           content:
             application/json:
               schema:
@@ -63,7 +62,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/EarnError'
         '503':
-          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain)
+          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable,
+            invalid_chain_response, invalid_block_header, wrong_chain)
           content:
             application/json:
               schema:
@@ -98,7 +98,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/EarnError'
         '503':
-          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain)
+          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable,
+            invalid_chain_response, invalid_block_header, wrong_chain)
           content:
             application/json:
               schema:
@@ -154,7 +155,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/EarnError'
         '503':
-          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain)
+          description: Earn or the chain could not be read just now (earn_unavailable, chain_unavailable,
+            invalid_chain_response, invalid_block_header, wrong_chain)
           content:
             application/json:
               schema:
@@ -166,8 +168,8 @@ paths:
       description: The wallet steps for a deposit (an exact USDC approval, then supply) or a withdrawal,
         built from the chain at the latest block, for one of the person's own wallets (`signer`, or the
         wallet they signed in with). The site only prepares; the wallet's own key signs and sends each
-        step, and each step's data ends with the site's Builder Code. A step the chain's state makes
-        certain to fail answers 200 with `blocked`, and its steps. Changes nothing.
+        step, and each step's data ends with the site's Builder Code. A step the chain's state makes certain
+        to fail answers 200 with `blocked`, and its steps. Changes nothing.
       security:
       - SiwaProof: []
       requestBody:
@@ -178,8 +180,8 @@ paths:
               $ref: '#/components/schemas/EarnRequest'
       responses:
         '200':
-          description: The steps, whether the allowance already covers a deposit, and any reason they are
-            certain to fail
+          description: The steps, whether the allowance already covers a deposit, and any reason they
+            are certain to fail
           content:
             application/json:
               schema:
@@ -213,12 +215,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/EarnError'
         '503':
-          description: Earn or the chain could not be read just now, or the site is not open yet (earn_unavailable, chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain, prelaunch_read_only)
+          description: Earn or the chain could not be read just now, or the site is not open yet (earn_unavailable,
+            chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain, prelaunch_read_only)
   /api/v1/autolaunch/earn/rebalance/steps:
     post:
       operationId: autolaunch_earn_rebalance
       summary: Prepare 1-click Earn vault rebalance steps
-      description: Prepare unsigned non-custodial [withdraw, approve, supply] steps with Regents' ERC-8021 Builder Code appended to move yield between two Earn vaults of the same asset on the same chain. Stateless and public when signer is passed as a 0x address.
+      description: Prepare unsigned non-custodial [withdraw, approve, supply] steps with Regents' ERC-8021
+        Builder Code appended to move yield between two Earn vaults of the same asset on the same chain.
+        Stateless and public when signer is passed as a 0x address.
       security: []
       requestBody:
         required: true
@@ -242,8 +247,9 @@ paths:
                   - type: integer
                     minimum: 1
                   - type: string
-                    pattern: '^[1-9][0-9]{0,30}$'
-                  description: Smallest units of the asset to rebalance. Omit with everything=true to move the full balance.
+                    pattern: ^[1-9][0-9]{0,30}$
+                  description: Smallest units of the asset to rebalance. Omit with everything=true to
+                    move the full balance.
                 everything:
                   type: boolean
                   description: true to withdraw and rebalance the full source balance.
@@ -275,7 +281,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/EarnError'
         '422':
-          description: Invalid fields, amount, or mismatched chain/asset (invalid_request, invalid_amount, rebalance_asset_mismatch)
+          description: Invalid fields, amount, or mismatched chain/asset (invalid_request, invalid_amount,
+            rebalance_asset_mismatch)
           content:
             application/json:
               schema:
@@ -290,7 +297,9 @@ paths:
     post:
       operationId: autolaunch_aave_repay
       summary: Prepare unsigned Base Aave V3 debt repayment steps
-      description: Prepare unsigned non-custodial [approve, IPool.repay] steps with Regents' ERC-8021 Builder Code appended to repay variable-rate Aave V3 debt on Base. Stateless and public when signer is passed as a 0x address.
+      description: Prepare unsigned non-custodial [approve, IPool.repay] steps with Regents' ERC-8021
+        Builder Code appended to repay variable-rate Aave V3 debt on Base. Stateless and public when signer
+        is passed as a 0x address.
       security: []
       requestBody:
         required: true
@@ -305,13 +314,14 @@ paths:
               properties:
                 asset:
                   type: string
-                  description: Base Aave V3 debt asset symbol or address (USDC, WETH, cbBTC, EURC, cbETH, wstETH, weETH).
+                  description: Base Aave V3 debt asset symbol or address (USDC, WETH, cbBTC, EURC, cbETH,
+                    wstETH, weETH).
                 amount:
                   oneOf:
                   - type: integer
                     minimum: 1
                   - type: string
-                    pattern: '^[1-9][0-9]{0,30}$'
+                    pattern: ^[1-9][0-9]{0,30}$
                   description: Debt amount to repay in the asset's smallest units.
                 signer:
                   type: string
@@ -448,12 +458,14 @@ components:
           available:
             type: integer
           supply_cap:
-            type: integer
-            nullable: true
+            type:
+            - integer
+            - 'null'
             description: Whole tokens; null when the market has none.
           capacity:
-            type: integer
-            nullable: true
+            type:
+            - integer
+            - 'null'
             description: The most one deposit can be before the supply cap, 0 when the market is full;
               null when it has none.
           block:
@@ -535,8 +547,9 @@ components:
           - type: integer
             minimum: 1
           - type: string
-            pattern: '^[1-9][0-9]{0,30}$'
-          description: The asset's smallest units (integer or base-10 digit string for 18-decimal assets like WETH). Leave it out only to withdraw everything.
+            pattern: ^[1-9][0-9]{0,30}$
+          description: The asset's smallest units (integer or base-10 digit string for 18-decimal assets
+            like WETH). Leave it out only to withdraw everything.
         everything:
           type: boolean
           description: Only for withdraw, and never with an amount.
@@ -576,8 +589,9 @@ components:
         approved:
           type: boolean
         blocked:
-          type: object
-          nullable: true
+          type:
+          - object
+          - 'null'
           required:
           - code
           - message
@@ -630,8 +644,9 @@ components:
             available:
               type: integer
             capacity:
-              type: integer
-              nullable: true
+              type:
+              - integer
+              - 'null'
         block:
           $ref: '#/components/schemas/EarnBlock'
     EarnQuoteEnvelope:
@@ -686,6 +701,10 @@ components:
                       - usdc_approval
                       - supply
                       - withdraw
+                      - wrap_eth
+                      - token_approval
+                      - deposit
+                      - redeem
                     to:
                       type: string
                     data:

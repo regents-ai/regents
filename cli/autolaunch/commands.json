@@ -1128,7 +1128,7 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "Signer Base 0x wallet address."
+          "description": "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [
@@ -1169,7 +1169,7 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "Signer Base 0x wallet address."
+          "description": "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [
@@ -2024,7 +2024,7 @@
           "field": "signer",
           "in": "body",
           "type": "address",
-          "description": "Signer Base 0x wallet address."
+          "description": "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [

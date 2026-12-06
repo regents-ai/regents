@@ -112,15 +112,66 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
     end
 
     action :strategy_plan, :map do
-      for f <- [:goal, :amount], do: argument(f, :string, allow_nil?: false)
+      argument :goal, :string,
+        allow_nil?: false,
+        constraints: [
+          match:
+            ~r/\A(optimize_yield|idle_cash_to_tbill_sgov|stock_rotation|best_stock_execution)\z/
+        ],
+        description:
+          "Strategy goal: optimize_yield, idle_cash_to_tbill_sgov, stock_rotation, or best_stock_execution."
 
-      for f <- ~w(chain sell buy symbol asset preference gas_usd current_product)a,
-          do: argument(f, :string)
+      argument :amount, :string,
+        allow_nil?: false,
+        description: "Positive decimal amount to evaluate (e.g. \"1000\" USDC or stock units)."
 
-      for f <- [:vault_apys, :execution_quotes],
-          do: argument(f, :union, constraints: @observation_types)
+      argument :chain, :string,
+        description:
+          "Optional chain filter: base or robinhood (used by optimize_yield, idle_cash_to_tbill_sgov, stock_rotation)."
 
-      for f <- [:current_apy_bps, :slippage_bps], do: argument(f, :integer)
+      argument :sell, :string,
+        description:
+          "Token symbol or address to sell (used by stock_rotation, e.g. NVDA or USDC)."
+
+      argument :buy, :string,
+        description: "Token symbol or address to buy (used by stock_rotation, e.g. AAPL)."
+
+      argument :symbol, :string,
+        description:
+          "Stock ticker symbol to route across Base and Robinhood Chain (used by best_stock_execution, e.g. NVDA)."
+
+      argument :asset, :string,
+        description:
+          "Stablecoin asset symbol (USDC or USDG; used by optimize_yield and idle_cash_to_tbill_sgov)."
+
+      argument :preference, :string,
+        description:
+          "Target instrument preference for idle_cash_to_tbill_sgov (e.g. sgov or tbill)."
+
+      argument :gas_usd, :string,
+        description:
+          "Optional estimated migration gas cost in USD decimal string for optimize_yield breakeven math."
+
+      argument :current_product, :string,
+        description:
+          "Optional current Earn product id (from earn_products) when evaluating yield migration in optimize_yield."
+
+      argument :vault_apys, :union,
+        constraints: @observation_types,
+        description:
+          "Optional caller-supplied vault APY observations in bps (map of product_id => integer bps, or JSON string) for optimize_yield."
+
+      argument :execution_quotes, :union,
+        constraints: @observation_types,
+        description:
+          "Optional caller-supplied execution quotes (map or JSON string) for best_stock_execution."
+
+      argument :current_apy_bps, :integer,
+        description:
+          "Optional current APY in basis points (0..1000000) for optimize_yield comparison."
+
+      argument :slippage_bps, :integer,
+        description: "Optional swap slippage tolerance in basis points (1..1000, default 50)."
 
       run fn i, _ ->
         i.arguments

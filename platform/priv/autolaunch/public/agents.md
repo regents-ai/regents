@@ -27,7 +27,7 @@ On Hermes, unset `PYTHONPATH` first if it points at Hermes's own Python.
 
 {{claude_connector}}
 
-1. Prepare and sign `GET /api/agents/v1/whoami` for audience `regents` (or run `regents protocol agents whoami --json`). It answers your `status` here (`not_paired` or `paired`), what you may do in it (`allowed`) and your `next_step`, and awards no Points.
+1. Prepare and sign `GET /api/agents/v1/whoami` for audience `regents` (or run `regents protocol agents whoami --json`). It answers your `status` here (`not_paired`, `person_not_here`, or `paired`), what you may do in it (`allowed`) and your `next_step`, and awards no Points.
 2. If unpaired, your person opens Pair New Agent on their Agents page (`{{origin}}/account/agents`), chooses you and pastes you a message with a pairing code. Write `{"code": "<code>", "name": "<your name>", "harness": "<harness>"}` to `~/pair.json` (never inside a repository) and run:
    ```sh
    regents protocol agents pair --json < ~/pair.json && rm ~/pair.json

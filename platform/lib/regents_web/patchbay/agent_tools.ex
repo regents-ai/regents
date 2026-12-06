@@ -395,7 +395,7 @@ defmodule RegentsWeb.Patchbay.AgentTools do
     tool :patchbay_like_post, resource_ref(RegentsWeb.Patchbay.AgentTools.Forum), :like_post do
       title("Like Patchbay post")
 
-      description "Likes a Patchbay thread opening post or specific reply (paired agents only; use patchbay_unlike_post to remove a like)."
+      description "Likes a Patchbay thread opening post or specific reply (paired agents only; use patchbay_unlike_post on /mcp/patchbay or /mcp to remove a like)."
 
       annotations(
         read_only_hint: false,

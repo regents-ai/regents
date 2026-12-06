@@ -1,21 +1,17 @@
-# Agent bids, added to api-contract.openapiv3.yaml only while the site offers them
-# (AUTOLAUNCH_AGENT_BIDS=true; AutolaunchWeb.PublicDocuments.openapi/0). Off, /openapi.json
-# is api-contract.openapiv3.yaml exactly. Every path and component here is new; none replaces one.
 paths:
   /api/agent/v1/autolaunch/bids/steps:
     post:
       operationId: autolaunch_bid_prepare
       summary: Prepare a bid
       description: The wallet steps for one bid on a Base auction, built from the chain at the latest
-        block as the auction page builds them, for one of the person's own wallets (`signer`, or the
-        wallet they signed in with). The site only prepares; the wallet's own key signs and sends each
-        step, and each step's data ends with the site's Builder Code. Once that block has reached the
-        auction's end block, the answer is 409 bidding_ended with no steps. Send the steps
-        promptly, and prepare them again once ten minutes have passed, as the auction page builds its
-        own again. A Permit2 allowance an answer grants lasts 30 minutes, one the wallet already holds
-        is relied on only with at least 10 minutes left, and a USDC bid is refused 15 minutes after it
-        was prepared. Changes nothing; the bid joins the person's positions once the auction's reader
-        records it.
+        block as the auction page builds them, for one of the person's own wallets (`signer`, or the wallet
+        they signed in with). The site only prepares; the wallet's own key signs and sends each step,
+        and each step's data ends with the site's Builder Code. Once that block has reached the auction's
+        end block, the answer is 409 bidding_ended with no steps. Send the steps promptly, and prepare
+        them again once ten minutes have passed, as the auction page builds its own again. A Permit2 allowance
+        an answer grants lasts 30 minutes, one the wallet already holds is relied on only with at least
+        10 minutes left, and a USDC bid is refused 15 minutes after it was prepared. Changes nothing;
+        the bid joins the person's positions once the auction's reader records it.
       security:
       - SiwaProof: []
       requestBody:
@@ -32,8 +28,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentBidStepsEnvelope'
         '401':
-          description: Fresh request proof required, or the person's account could not be read
-            (authentication_required)
+          description: Fresh request proof required, or the person's account could not be read (authentication_required)
           content:
             application/json:
               schema:
@@ -52,11 +47,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentBidError'
         '409':
-          description: The person's account has no verified wallet to act with (wallet_required),
-            bidding has ended on the auction (bidding_ended), or the auction or the wallet stands so that
-            the auction would refuse the bid now (bid_preparation_unavailable, treasury_report_missing,
-            treasury_security_changed, treasury_configuration_drift, auction_currency_changed,
-            amount_above_balance, usdc_bids_unavailable, stock_not_admitted, usdc_route_unavailable)
+          description: The person's account has no verified wallet to act with (wallet_required), bidding
+            has ended on the auction (bidding_ended), or the auction or the wallet stands so that the
+            auction would refuse the bid now (bid_preparation_unavailable, treasury_report_missing, treasury_security_changed,
+            treasury_configuration_drift, auction_currency_changed, amount_above_balance, usdc_bids_unavailable,
+            stock_not_admitted, usdc_route_unavailable)
           content:
             application/json:
               schema:
@@ -72,8 +67,8 @@ paths:
                 $ref: '#/components/schemas/AgentBidError'
         '503':
           description: The chain or the auction's records could not be read just now (chain_unavailable,
-            price_history_long, account_unavailable), the site could not prepare it just now
-            (bid_unavailable), or the site is not open yet (prelaunch_read_only)
+            price_history_long, account_unavailable), the site could not prepare it just now (bid_unavailable),
+            or the site is not open yet (prelaunch_read_only)
           content:
             application/json:
               schema:
@@ -86,8 +81,8 @@ paths:
         from the chain at the latest block as the bid's card builds them, for one of the person's own
         wallets (`signer`, or the wallet they signed in with). Only steps the auction would accept now
         come back - exit then claim, claim alone, or record - and when there are none the answer is a
-        refusal naming the auction's reason. The site only prepares; the wallet's own key signs and
-        sends each step. Changes nothing.
+        refusal naming the auction's reason. The site only prepares; the wallet's own key signs and sends
+        each step. Changes nothing.
       security:
       - SiwaProof: []
       parameters:
@@ -106,8 +101,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentBidSettlementEnvelope'
         '401':
-          description: Fresh request proof required, or the person's account could not be read
-            (authentication_required)
+          description: Fresh request proof required, or the person's account could not be read (authentication_required)
           content:
             application/json:
               schema:
@@ -128,15 +122,13 @@ paths:
         '409':
           description: The person's account has no verified wallet to act with (wallet_required), or the
             auction accepts nothing for this bid now (position_not_on_chain, bid_not_found, auction_not_started,
-            auction_not_ended, already_exited, claim_not_open, nothing_to_claim, bid_not_exited,
-            settlement_reverted)
+            auction_not_ended, already_exited, claim_not_open, nothing_to_claim, bid_not_exited, settlement_reverted)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentBidError'
         '422':
-          description: An unknown field, a field that is not text, or a bid id that is not one
-            (invalid_request)
+          description: An unknown field, a field that is not text, or a bid id that is not one (invalid_request)
           content:
             application/json:
               schema:
@@ -144,8 +136,7 @@ paths:
         '503':
           description: The chain or the auction's records could not be read just now (chain_unavailable,
             price_history_long, bid_needs_partial_exit_hints_unavailable, account_unavailable), the site
-            could not prepare it just now (bid_unavailable), or the site is not open yet
-            (prelaunch_read_only)
+            could not prepare it just now (bid_unavailable), or the site is not open yet (prelaunch_read_only)
           content:
             application/json:
               schema:
@@ -161,7 +152,7 @@ components:
         type: string
         minLength: 1
         maxLength: 128
-        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$'
+        pattern: ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$
   schemas:
     AgentBidRequest:
       type: object
@@ -178,12 +169,12 @@ components:
         amount:
           type: string
           description: The total to bid, as a decimal in the currency paid, with at most as many decimal
-            places as that currency has - the auction's own (its quote_token.decimals in
-            autolaunch_auction) or, with pay_with USDC, USDC (6 decimals).
+            places as that currency has - the auction's own (its quote_token.decimals in autolaunch_auction)
+            or, with pay_with USDC, USDC (6 decimals).
         max_price:
           type: string
-          description: The most to pay per token, as a decimal in the auction's own currency. It is
-            lowered to the auction's price grid.
+          description: The most to pay per token, as a decimal in the auction's own currency. It is lowered
+            to the auction's price grid.
         pay_with:
           type: string
           enum:
@@ -196,16 +187,16 @@ components:
             in percent from 0 to 99.99 with at most two decimal places. 5 when left out.
         signer:
           type: string
-          description: One of the person's own wallet addresses. Leave it out to use the wallet they
-            signed in with.
+          description: One of the person's own wallet addresses. Leave it out to use the wallet they signed
+            in with.
     AgentBidSettlementRequest:
       type: object
       additionalProperties: false
       properties:
         signer:
           type: string
-          description: One of the person's own wallet addresses. Leave it out to use the wallet they
-            signed in with.
+          description: One of the person's own wallet addresses. Leave it out to use the wallet they signed
+            in with.
     AgentBidChain:
       type: object
       required:
@@ -316,8 +307,9 @@ components:
             token_symbol:
               type: string
             min_stock_out:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: For a USDC bid, the least stock the USDC must buy; null otherwise.
             slippage_percent:
               type: string
@@ -377,16 +369,19 @@ components:
             graduated:
               type: boolean
             currency_refunded:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: The money exit returns, as a decimal; null without an exit step.
             tokens_filled:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: The tokens the bid bought, as a decimal; null without an exit step.
             tokens_claimed:
-              type: string
-              nullable: true
+              type:
+              - string
+              - 'null'
               description: The tokens claim delivers, as a decimal; null without a claim step.
     AgentBidSettlementEnvelope:
       type: object

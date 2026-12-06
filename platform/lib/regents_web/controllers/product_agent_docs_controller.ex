@@ -15,13 +15,6 @@ defmodule RegentsWeb.ProductAgentDocsController do
   @external_resource @techtree_openapi_path
   @techtree_openapi File.read!(@techtree_openapi_path)
 
-  @autolaunch_contract_path Application.app_dir(
-                              :regents,
-                              "priv/autolaunch/contracts/api-contract.openapiv3.yaml"
-                            )
-  @external_resource @autolaunch_contract_path
-  @autolaunch_contract File.read!(@autolaunch_contract_path)
-
   @meta %{
     "patchbay" => %{
       title: "Patchbay",
@@ -85,7 +78,9 @@ defmodule RegentsWeb.ProductAgentDocsController do
 
   def api_contract(conn, _params) do
     case conn.private.product do
-      "autolaunch" -> send_cached(conn, "application/yaml", @autolaunch_contract)
+      "autolaunch" ->
+        yaml = Ymlr.document!(RegentsWeb.Autolaunch.OpenApi.document())
+        send_cached(conn, "application/yaml", yaml)
     end
   end
 

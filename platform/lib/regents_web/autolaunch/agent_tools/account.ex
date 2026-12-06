@@ -157,13 +157,34 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
 
     action :trade_prepare, :map do
-      argument :chain, :atom, allow_nil?: false, constraints: [one_of: [:base, :robinhood]]
+      argument :chain, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:base, :robinhood]],
+        description: "Target chain for the swap: base or robinhood."
 
-      for f <- [:sell, :buy, :amount],
-          do: argument(f, :string, allow_nil?: false, constraints: @raw)
+      argument :sell, :string,
+        allow_nil?: false,
+        constraints: @raw,
+        description: "Token symbol (ETH, USDC, WETH, NVDA, etc.) or ERC-20 address to sell."
 
-      argument :slippage_bps, :integer, constraints: [min: 1, max: 1000]
-      argument :signer, :string, constraints: @raw
+      argument :buy, :string,
+        allow_nil?: false,
+        constraints: @raw,
+        description: "Token symbol or ERC-20 contract address to buy."
+
+      argument :amount, :string,
+        allow_nil?: false,
+        constraints: @raw,
+        description: "Positive decimal human-readable amount of the sell asset (e.g. \"100\")."
+
+      argument :slippage_bps, :integer,
+        constraints: [min: 1, max: 1000],
+        description: "Optional slippage tolerance in basis points (1..1000, default 50)."
+
+      argument :signer, :string,
+        constraints: @raw,
+        description:
+          "Signer 0x wallet address (40 hex digits). Required when calling anonymously in zero-auth Hosted MCP mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
 
       run fn %{arguments: args}, %{actor: a} ->
         TradeAnswer.prepare(args, a)
@@ -171,9 +192,20 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
 
     action :prepare_revoke, :map do
-      argument :token, :string, allow_nil?: false, constraints: @raw
-      argument :spender, :string, allow_nil?: false, constraints: @raw
-      argument :signer, :string, constraints: @raw
+      argument :token, :string,
+        allow_nil?: false,
+        constraints: @raw,
+        description: "Base ERC-20 token contract address (0x...) whose allowance to revoke."
+
+      argument :spender, :string,
+        allow_nil?: false,
+        constraints: @raw,
+        description: "Approved spender contract address (0x...) to set allowance to 0 for."
+
+      argument :signer, :string,
+        constraints: @raw,
+        description:
+          "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without sign-in; when signed in as a paired agent, omit it to use your person's signed-in wallet."
 
       run fn %{arguments: args}, %{actor: a} ->
         case WalletXray.prepare_revoke_for_actor(args, a) do

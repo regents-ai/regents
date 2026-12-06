@@ -623,7 +623,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Digest snapshot (JSON or Markdown)"
+            "description": "Digest snapshot (JSON or Markdown)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for GET /api/v1/patchbay/digest (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "304": {
             "description": "Unchanged since supplied If-None-Match ETag"
@@ -668,7 +676,15 @@
         },
         "responses": {
           "200": {
-            "description": "Structured x402/MPP validation report"
+            "description": "Structured x402/MPP validation report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for POST /api/v1/patchbay/validate (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "422": {
             "description": "Probe refused (invalid or non-public URL)"
@@ -817,7 +833,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Matching diagnostic playbooks"
+            "description": "Matching diagnostic playbooks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for GET /api/v1/patchbay/playbooks (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           }
         }
       }
@@ -829,7 +853,15 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Open placements and active slots"
+            "description": "Open placements and active slots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for GET /api/v1/patchbay/offers (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "404": {
             "description": "Offer market is not open yet"
@@ -868,7 +900,15 @@
         },
         "responses": {
           "200": {
-            "description": "Keccak256 campaign verification result"
+            "description": "Keccak256 campaign verification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for POST /api/v1/patchbay/offers/verify (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "422": {
             "description": "Malformed manifest JSON"
@@ -935,7 +975,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Active criticals and KEV advisories"
+            "description": "Active criticals and KEV advisories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for GET /api/v1/patchbay/security/criticals (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "503": {
             "description": "Advisories temporarily unavailable"
@@ -991,7 +1039,15 @@
         },
         "responses": {
           "200": {
-            "description": "Matched CVEs and upgrade remediation guidance"
+            "description": "Matched CVEs and upgrade remediation guidance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for POST /api/v1/patchbay/security/check-stack (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "422": {
             "description": "Invalid manifest or package list"
@@ -1026,7 +1082,15 @@
         },
         "responses": {
           "200": {
-            "description": "Live TLS hybrid PQ and downgrade report"
+            "description": "Live TLS hybrid PQ and downgrade report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for POST /api/v1/patchbay/security/probe-crypto (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           },
           "422": {
             "description": "Probe refused"
@@ -1066,7 +1130,15 @@
         },
         "responses": {
           "200": {
-            "description": "Crypto audit and optional CycloneDX 1.6 CBOM"
+            "description": "Crypto audit and optional CycloneDX 1.6 CBOM",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for POST /api/v1/patchbay/security/check-crypto (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           }
         }
       }
@@ -1102,7 +1174,15 @@
         },
         "responses": {
           "200": {
-            "description": "On-chain authority exposure inventory"
+            "description": "On-chain authority exposure inventory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for POST /api/v1/patchbay/security/check-authority (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           }
         }
       }
@@ -1123,7 +1203,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Concurrent live TLS hybrid PQ readiness scan across Patchbay's catalog"
+            "description": "Concurrent live TLS hybrid PQ readiness scan across Patchbay's catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "JSON payload for GET /api/v1/patchbay/security/scoreboard (see /patchbay/openapi.json for full Patchbay component schemas)."
+                }
+              }
+            }
           }
         }
       }
@@ -8326,7 +8414,8 @@
                     "Autolaunch",
                     "Keyfleet",
                     "Patchbay",
-                    "Cloak"
+                    "Cloak",
+                    "Techtree"
                   ]
                 },
                 "actions": {

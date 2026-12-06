@@ -23,6 +23,7 @@ defmodule RegentsWeb.Autolaunch do
       Layouts,
       MarketApiController,
       MarketPageLive,
+      OpenApi,
       PortfolioLive,
       Prelaunch,
       PublicDocuments,

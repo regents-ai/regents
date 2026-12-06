@@ -5602,7 +5602,7 @@
     {
       "name": "projects_describe",
       "title": "Project description",
-      "description": "Give a project your Key holds its one-line description, which its public page shows under the title. null or an empty line takes it away. Answers the project.",
+      "description": "Give a project your Key holds its one-line description, which its public page shows under the title. an empty string (\"\") takes it away. Answers the project.",
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -5635,7 +5635,7 @@
               "string",
               "null"
             ],
-            "description": "One line, at most 160 characters, no control characters; null or an empty line takes it away",
+            "description": "One line, at most 160 characters, no control characters; an empty string (\"\") takes it away",
             "maxLength": 160
           }
         }
@@ -10103,7 +10103,7 @@
       "interfaces": {
         "http": "GET /api/v1/keyfleet/feed",
         "webmcp": "Not carried: a browser tool answers once, and an agent in the browser already sees the page change live. events_missed reads what the feed sent after a cursor.",
-        "hosted_mcp": "Not carried: an MCP tool call answers once and cannot stay open. events_missed reads what the feed sent after a cursor.",
+        "hosted_mcp": "Not carried: an MCP tool call answers once and cannot stay open. keyfleet_events_missed reads what the feed sent after a cursor.",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
@@ -10132,7 +10132,7 @@
   "webmcp_runtime": {
     "browser_host": "regents browser --site regents",
     "argument_shape": "Pass a flat JSON object matching input_schema directly to document.modelContext tool calls (never wrap in {\"input\": ...}; only Hosted /mcp uses {\"input\": {...}}).",
-    "tool_name_rule": "Always invoke the exact name in tool.interfaces.webmcp (or tool.name when interfaces.webmcp is absent). On /patchbay, public read tools register under prefixed patchbay_* names (e.g. patchbay_search_threads, patchbay_get_thread, patchbay_find_known_fixes, patchbay_get_known_fix, patchbay_get_tool_history) while signed siwa_per_request tools register under their unprefixed interfaces.webmcp names (e.g. request_free_fix, get_assist, report_tool_on_another_site, ask_question, record_answer_use, report_known_fix, agent_whoami, agent_status); core_tools lists internal manifest tool.name IDs.",
+    "tool_name_rule": "Invoke the exact non-null string in tool.interfaces.webmcp for Browser WebMCP calls. Tools that omit interfaces.webmcp (such as raw binary upload agents_avatar_upload) are HTTP/CLI/MCP-only and are not registered in document.modelContext.",
     "co_registered_protocol_tools": [
       "regents_agent_whoami",
       "regents_agent_pair",

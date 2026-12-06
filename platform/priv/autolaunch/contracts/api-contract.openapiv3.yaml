@@ -2,31 +2,39 @@ openapi: 3.1.0
 info:
   title: Autolaunch API
   version: 4.0.0
-  description: 'Public auction, token, bid-estimate and treasury reads need no account. Private account reads and metadata-only
-    draft edits require signed paired-agent requests; the shared profile answers the person signed in on this site, or an
-    agent they paired. Bidding, launching and staking happen on the website with the person''s own wallet. SIWA Session &
-    Request Signing Contract (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce
-    with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"} -> {"data":{"nonce","message"}}. 2) Sign
-    data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with
-    {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"} -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}}
-    (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp,
-    x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>: when a request
-    body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering exact components
-    in order: ("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id"
-    ["content-digest"]) with params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>" (expires - created <= 120;
-    never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`)
-    is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints.'
+  description: 'Public auction, token, bid-estimate and treasury reads need no account. Private account
+    reads and metadata-only draft edits require signed paired-agent requests; the shared profile answers
+    the person signed in on this site, or an agent they paired. Public Base DeFi quotes, Earn vaults,
+    Wallet X-Ray, strategy plans, and stateless unsigned ERC-8021 rebalance/aave-repay/revoke calldata
+    preparation work without an account; paired agents can also prepare unsigned swap, Earn deposit/withdraw,
+    covered-call, bid, and launch transactions for wallet signing. SIWA Session & Request Signing Contract
+    (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce
+    with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"} -> {"data":{"nonce","message"}}.
+    2) Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify
+    with {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"} -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}}
+    (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt,
+    x-key-id, x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>:
+    when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label
+    sig1 covering exact components in order: ("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id"
+    "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id" ["content-digest"]) with params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>"
+    (expires - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend`
+    (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair
+    workflow with zero HTTP endpoints.'
   contact:
     name: Regents Labs
     email: build@regents.sh
     url: https://regents.sh/autolaunch/about
+servers:
+- url: https://regents.sh
+  description: Autolaunch on Regents
 paths:
   /api/v1/autolaunch/profile:
     get:
       operationId: profile_get
       summary: Read your shared profile
-      description: The person's own shared profile, the same on every Regent site. The person sends it from this site's pages,
-        signed in; an agent the person paired sends it signed with its own key, acting as them.
+      description: The person's own shared profile, the same on every Regent site. The person sends it
+        from this site's pages, signed in; an agent the person paired sends it signed with its own key,
+        acting as them.
       security:
       - SiteSession: []
       - SiwaProof: []
@@ -43,21 +51,22 @@ paths:
               schema:
                 type: object
         '401':
-          description: Neither a signed-in session on this site nor a verified agent signature (authentication_required, or
-            the signature's own refusal)
+          description: Neither a signed-in session on this site nor a verified agent signature (authentication_required,
+            or the signature's own refusal)
           content:
             application/json:
               schema:
                 type: object
         '403':
-          description: The signing agent is paired with nobody (agent_not_paired), or the profile belongs to another account
-            (profile_forbidden)
+          description: The signing agent is paired with nobody (agent_not_paired), or the profile belongs
+            to another account (profile_forbidden)
           content:
             application/json:
               schema:
                 type: object
         '404':
-          description: The person has no profile yet (profile_not_created); it is made when they sign in on this site
+          description: The person has no profile yet (profile_not_created); it is made when they sign
+            in on this site
           content:
             application/json:
               schema:
@@ -75,8 +84,9 @@ paths:
     patch:
       operationId: profile_update
       summary: Change your display name or selected wallet
-      description: Changes the person's own shared profile. The person sends it from this site's pages, signed in, with the
-        session's forms token in x-csrf-token; an agent the person paired sends it signed with its own key, acting as them.
+      description: Changes the person's own shared profile. The person sends it from this site's pages,
+        signed in, with the session's forms token in x-csrf-token; an agent the person paired sends it
+        signed with its own key, acting as them.
       security:
       - SiteSession: []
         CsrfToken: []
@@ -94,21 +104,22 @@ paths:
               schema:
                 type: object
         '401':
-          description: Neither a signed-in session on this site with its forms token nor a verified agent signature (authentication_required,
-            or the signature's own refusal)
+          description: Neither a signed-in session on this site with its forms token nor a verified agent
+            signature (authentication_required, or the signature's own refusal)
           content:
             application/json:
               schema:
                 type: object
         '403':
-          description: The signing agent is paired with nobody (agent_not_paired), or the profile belongs to another account
-            (profile_forbidden)
+          description: The signing agent is paired with nobody (agent_not_paired), or the profile belongs
+            to another account (profile_forbidden)
           content:
             application/json:
               schema:
                 type: object
         '404':
-          description: The person has no profile yet (profile_not_created); it is made when they sign in on this site
+          description: The person has no profile yet (profile_not_created); it is made when they sign
+            in on this site
           content:
             application/json:
               schema:
@@ -185,8 +196,8 @@ paths:
     get:
       operationId: getAbout
       summary: Read the About page
-      description: The About page's title and its Markdown, the text GET /about serves as Markdown. Anyone may read it; no
-        sign-in.
+      description: The About page's title and its Markdown, the text GET /about serves as Markdown. Anyone
+        may read it; no sign-in.
       security: []
       responses:
         '200':
@@ -208,8 +219,8 @@ paths:
     get:
       operationId: getDocs
       summary: Read the developer guide
-      description: The developer guide's title and its Markdown, the text GET /docs serves as Markdown. Anyone may read it;
-        no sign-in.
+      description: The developer guide's title and its Markdown, the text GET /docs serves as Markdown.
+        Anyone may read it; no sign-in.
       security: []
       responses:
         '200':
@@ -231,17 +242,17 @@ paths:
     get:
       operationId: listAuctions
       summary: List auctions
-      description: Public Autolaunch auctions on Base and Robinhood, found and ordered as the website's auction list does.
-        No account or API key is needed. Besides the default budget, each client address may read this list 6 times per 60
-        seconds, counted as "auction-list" in RateLimit-Policy and RateLimit; reading it more often than every five seconds
-        returns the same list.
+      description: Public Autolaunch auctions on Base and Robinhood, found and ordered as the website's
+        auction list does. No account or API key is needed. Besides the default budget, each client address
+        may read this list 6 times per 60 seconds, counted as "auction-list" in RateLimit-Policy and RateLimit;
+        reading it more often than every five seconds returns the same list.
       security: []
       parameters:
       - $ref: '#/components/parameters/Search'
       - name: state
         in: query
-        description: 'Filter auctions: created (opening soon), active (live), ended (bidding closed, waiting to be finished),
-          failed, graduated (launched), or finished (graduated and failed together).'
+        description: 'Filter auctions: created (opening soon), active (live), ended (bidding closed, waiting
+          to be finished), failed, graduated (launched), or finished (graduated and failed together).'
         schema:
           type: string
           enum:
@@ -255,8 +266,9 @@ paths:
           default: all
       - name: sort
         in: query
-        description: 'newest: most recently listed first (the website''s Recent). ending: live auctions only, closing soonest
-          first (Closing). volume: highest dollar bid volume first, unrecorded volume last (Highest).'
+        description: 'newest: most recently listed first (the website''s Recent). ending: live auctions
+          only, closing soonest first (Closing). volume: highest dollar bid volume first, unrecorded volume
+          last (Highest).'
         schema:
           type: string
           enum:
@@ -279,16 +291,17 @@ paths:
           default: 50
       - name: after
         in: query
-        description: Opaque next_cursor from the preceding page. Keep the same filters and sort. Expires after 24 hours; restart
-          the listing on 400. New records ahead of the cursor appear when restarting; this is not a frozen snapshot.
+        description: Opaque next_cursor from the preceding page. Keep the same filters and sort. Expires
+          after 24 hours; restart the listing on 400. New records ahead of the cursor appear when restarting;
+          this is not a frozen snapshot.
         schema:
           type: string
           maxLength: 4096
       x-pagination: keyset
       responses:
         '200':
-          description: Public Autolaunch auctions on Base and Robinhood, found and ordered as the website's auction list finds
-            and orders them; every entry names its chain.
+          description: Public Autolaunch auctions on Base and Robinhood, found and ordered as the website's
+            auction list finds and orders them; every entry names its chain.
           headers:
             RateLimit-Policy:
               $ref: '#/components/headers/RateLimitPolicy'
@@ -310,8 +323,9 @@ paths:
     get:
       operationId: countAuctions
       summary: Count auctions
-      description: Live and graduated auctions for each launch type on each chain, the same counts the auctions page shows.
-        Live means open for bidding, as the list's `state=active` filter means. Takes no parameters.
+      description: Live and graduated auctions for each launch type on each chain, the same counts the
+        auctions page shows. Live means open for bidding, as the list's `state=active` filter means. Takes
+        no parameters.
       security: []
       responses:
         '200':
@@ -337,7 +351,8 @@ paths:
     get:
       operationId: getAuction
       summary: Get one auction
-      description: One public auction by its id, with its figures and its treasury report when there is one.
+      description: One public auction by its id, with its figures and its treasury report when there is
+        one.
       security: []
       parameters:
       - name: id
@@ -376,9 +391,10 @@ paths:
     post:
       operationId: quoteAuctionBid
       summary: Estimate a bid
-      description: Estimates a bid of `amount` at up to `max_price` from the stored auction snapshot. It does not place a
-        bid; read every warning it returns. An id that names no Base auction this site lists answers 404; a Robinhood auction
-        answers 422 `estimate_not_offered`, since estimates cover Base auctions only.
+      description: Estimates a bid of `amount` at up to `max_price` from the stored auction snapshot.
+        It does not place a bid; read every warning it returns. An id that names no Base auction this
+        site lists answers 404; a Robinhood auction answers 422 `estimate_not_offered`, since estimates
+        cover Base auctions only.
       security: []
       parameters:
       - $ref: '#/components/parameters/AuctionId'
@@ -435,16 +451,17 @@ paths:
           default: 100
       - name: after
         in: query
-        description: Opaque next_cursor from the preceding page. Keep the same filters and sort. Expires after 24 hours; restart
-          the listing on 400. New records ahead of the cursor appear when restarting; this is not a frozen snapshot.
+        description: Opaque next_cursor from the preceding page. Keep the same filters and sort. Expires
+          after 24 hours; restart the listing on 400. New records ahead of the cursor appear when restarting;
+          this is not a frozen snapshot.
         schema:
           type: string
           maxLength: 4096
       x-pagination: keyset
       responses:
         '200':
-          description: Public Autolaunch tokens on Base and Robinhood, found as the website's token list finds them, newest
-            graduation first; every entry names its chain.
+          description: Public Autolaunch tokens on Base and Robinhood, found as the website's token list
+            finds them, newest graduation first; every entry names its chain.
           headers:
             RateLimit-Policy:
               $ref: '#/components/headers/RateLimitPolicy'
@@ -466,16 +483,16 @@ paths:
     get:
       operationId: getToken
       summary: Read a publicly listed token
-      description: A single token from the same public Base and Robinhood listing. Hidden and external-origin tokens are not
-        returned. Prices are stored observations with nullable recording timestamps, not live or executable quotes. This read
-        makes no chain call.
+      description: A single token from the same public Base and Robinhood listing. Hidden and external-origin
+        tokens are not returned. Prices are stored observations with nullable recording timestamps, not
+        live or executable quotes. This read makes no chain call.
       security: []
       parameters:
       - name: id
         in: path
         required: true
-        description: Exact token UUID from the token list, not an auction UUID or contract address. Extra query parameters
-          are rejected.
+        description: Exact token UUID from the token list, not an auction UUID or contract address. Extra
+          query parameters are rejected.
         schema:
           type: string
           format: uuid
@@ -505,7 +522,8 @@ paths:
     get:
       operationId: getTreasurySecurity
       summary: Get a treasury security report
-      description: The newest stored security report for a launch treasury address. This read never calls a provider.
+      description: The newest stored security report for a launch treasury address. This read never calls
+        a provider.
       security: []
       parameters:
       - name: address
@@ -540,10 +558,10 @@ paths:
     get:
       operationId: listMyPositions
       summary: List your bids and tokens
-      description: The bids the signed-in wallet placed on Base and Robinhood auctions and the launched tokens it holds, stakes
-        or can claim from staking, read now from the site's records and the chain. Only the wallet the person signed in with
-        is read, not the account's other wallets. Needs the site's sign-in in the same browser; the page tool autolaunch_my_positions
-        calls it.
+      description: The bids the signed-in wallet placed on Base and Robinhood auctions and the launched
+        tokens it holds, stakes or can claim from staking, read now from the site's records and the chain.
+        Only the wallet the person signed in with is read, not the account's other wallets. Needs the
+        site's sign-in in the same browser; the page tool autolaunch_my_positions calls it.
       security:
       - SiteSession: []
       responses:
@@ -578,8 +596,8 @@ paths:
     get:
       operationId: agent_whoami
       summary: Check my identity and pairing
-      description: Run this first; it works before pairing. Answers your status on this site (not_paired or paired), what
-        you may do in it and your next step. Changes nothing and awards no Points.
+      description: Run this first; it works before pairing. Answers your status on this site (not_paired
+        or paired), what you may do in it and your next step. Changes nothing and awards no Points.
       security:
       - SiwaProof: []
       responses:
@@ -592,8 +610,8 @@ paths:
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent's pairing leads to no Regent account (agent_not_paired); the error's hint says what the person
-            does next
+          description: The agent's pairing leads to no Regent account (agent_not_paired); the error's
+            hint says what the person does next
         '422':
           description: Invalid input
         '503':
@@ -602,8 +620,8 @@ paths:
     get:
       operationId: agent_status
       summary: Check in as a paired agent
-      description: Updates the paired agent check-in time, then projects the paired person's Regent account. Wallet fields
-        are stored verified facts, not wallet authority or a fresh provider check.
+      description: Updates the paired agent check-in time, then projects the paired person's Regent account.
+        Wallet fields are stored verified facts, not wallet authority or a fresh provider check.
       security:
       - SiwaProof: []
       responses:
@@ -616,7 +634,8 @@ paths:
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
           content:
             application/json:
               schema:
@@ -631,8 +650,8 @@ paths:
       - SiwaProof: []
       responses:
         '400':
-          description: The code could not be used, or the body is not exactly code, name and harness (pairing_failed); the
-            harness is not one this site offers (harness_unknown); the name can't be used (invalid_name)
+          description: The code could not be used, or the body is not exactly code, name and harness (pairing_failed);
+            the harness is not one this site offers (harness_unknown); the name can't be used (invalid_name)
           content:
             application/json:
               schema:
@@ -680,10 +699,16 @@ paths:
       responses:
         '200':
           description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSON response for GET /api/agent/v1/autolaunch/drafts/revstake.
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
         '422':
           description: Invalid input
         '503':
@@ -691,20 +716,26 @@ paths:
     patch:
       operationId: autolaunch_revstake_draft_save
       summary: 'Fill in my Revstake launch draft: details, picture and treasury'
-      description: 'Fill in my Revstake launch draft: the token''s details, its picture and its treasury. My person opens
-        the create page, sees every field I set named, and signs the launch; I never launch, sign or spend. The acknowledgement
-        for a treasury owned by a private key is my person''s alone. Prepare the exact request, sign it with your existing
-        SIWA signer, then provide input, request and proof. Browser sign-in is not agent authority. Prelaunch read-only mode
-        refuses this save; check the returned status.'
+      description: 'Fill in my Revstake launch draft: the token''s details, its picture and its treasury.
+        My person opens the create page, sees every field I set named, and signs the launch; I never launch,
+        sign or spend. The acknowledgement for a treasury owned by a private key is my person''s alone.
+        Prepare the exact request, sign it with your existing SIWA signer, then provide input, request
+        and proof. Prelaunch read-only mode refuses this save; check the returned status.'
       security:
       - SiwaProof: []
       responses:
         '200':
           description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSON response for PATCH /api/agent/v1/autolaunch/drafts/revstake.
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
         '422':
           description: 'Invalid input: invalid_draft, invalid_image or image_too_large'
         '503':
@@ -743,12 +774,14 @@ paths:
                   - safe
                   - contract
                   - eoa
-                  description: 'Who owns the treasury: a Safe, a smart contract account, or a private key. A private key also
-                    needs the person''s own acknowledgement on the create page, and a Safe or smart contract account an agent
-                    chose needs the person''s own confirmation there.'
+                  description: 'Who owns the treasury: a Safe, a smart contract account, or a private
+                    key. A private key also needs the person''s own acknowledgement on the create page,
+                    and a Safe or smart contract account an agent chose needs the person''s own confirmation
+                    there.'
                 image:
                   type: object
-                  description: 'The token''s picture: a PNG, JPEG or WebP file up to 2 MB and 4096 by 4096 pixels.'
+                  description: 'The token''s picture: a PNG, JPEG or WebP file up to 2 MB and 4096 by
+                    4096 pixels.'
                   additionalProperties: false
                   required:
                   - content_type
@@ -774,10 +807,16 @@ paths:
       responses:
         '200':
           description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSON response for GET /api/agent/v1/autolaunch/drafts/memestock.
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
         '422':
           description: Invalid input
         '503':
@@ -785,19 +824,26 @@ paths:
     patch:
       operationId: autolaunch_memestock_draft_save
       summary: 'Fill in my Memestock launch draft: details, picture, chain and stock'
-      description: 'Fill in my Memestock launch draft: the token''s details, its picture, its chain and its paired stock.
-        My person opens the create page, sees every field I set named, and signs the launch; I never launch, sign or spend.
-        Prepare the exact request, sign it with your existing SIWA signer, then provide input, request and proof. Browser
-        sign-in is not agent authority. Prelaunch read-only mode refuses this save; check the returned status.'
+      description: 'Fill in my Memestock launch draft: the token''s details, its picture, its chain and
+        its paired stock. My person opens the create page, sees every field I set named, and signs the
+        launch; I never launch, sign or spend. Prepare the exact request, sign it with your existing SIWA
+        signer, then provide input, request and proof. Prelaunch read-only mode refuses this save; check
+        the returned status.'
       security:
       - SiwaProof: []
       responses:
         '200':
           description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSON response for PATCH /api/agent/v1/autolaunch/drafts/memestock.
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
         '422':
           description: 'Invalid input: invalid_draft, invalid_image or image_too_large'
         '503':
@@ -834,10 +880,12 @@ paths:
                   - robinhood
                 stock_address:
                   type: string
-                  description: The paired stock token's address, one the chain lists (GET /stocks names them).
+                  description: The paired stock token's address, one the chain lists (GET /stocks names
+                    them).
                 image:
                   type: object
-                  description: 'The token''s picture: a PNG, JPEG or WebP file up to 2 MB and 4096 by 4096 pixels.'
+                  description: 'The token''s picture: a PNG, JPEG or WebP file up to 2 MB and 4096 by
+                    4096 pixels.'
                   additionalProperties: false
                   required:
                   - content_type
@@ -863,10 +911,16 @@ paths:
       responses:
         '200':
           description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSON response for GET /api/agent/v1/autolaunch/positions.
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
         '409':
           description: Your person's Regent account has no verified wallet to read (wallet_required)
         '422':
@@ -877,9 +931,10 @@ paths:
     get:
       operationId: account_points
       summary: Read Points
-      description: The account's Points as decimal text, what it earned today and yesterday, its place, every action by the
-        site it belongs to, done or still open here, daily limits, the leaderboard by name or wallet, recent entries with
-        who earned each and whether it counted, and period bonuses. note says when earning is off. Signed; needs a pairing.
+      description: The account's Points as decimal text, what it earned today and yesterday, its place,
+        every action by the site it belongs to, done or still open here, daily limits, the leaderboard
+        by name or wallet, recent entries with who earned each and whether it counted, and period bonuses.
+        note says when earning is off. Signed; needs a pairing.
       security:
       - SiwaProof: []
       responses:
@@ -892,7 +947,8 @@ paths:
         '401':
           description: Fresh request proof required
         '403':
-          description: The agent is paired with nobody (agent_not_paired); the error's hint says what the person does next
+          description: The agent is paired with nobody (agent_not_paired); the error's hint says what
+            the person does next
         '422':
           description: Invalid input
         '503':
@@ -903,18 +959,21 @@ components:
       type: apiKey
       in: header
       name: x-siwa-signature
-      description: 'Per-request SIWA proof headers for audience regents (Base chain_id 8453). SIWA Session & Request Signing
-        Contract (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce
-        with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"} -> {"data":{"nonce","message"}}. 2)
-        Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify
-        with {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"} -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}}
-        (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id,
-        x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>:
-        when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering
-        exact components in order: ("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address"
-        "x-agent-chain-id" ["content-digest"]) with params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>" (expires
-        - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`)
-        is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints.'
+      description: 'Per-request SIWA proof headers for audience regents (Base chain_id 8453). SIWA Session
+        & Request Signing Contract (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST
+        https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"}
+        -> {"data":{"nonce","message"}}. 2) Sign data.message with EIP-191 personal_sign and exchange
+        via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"}
+        -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}} (or run `regents auth login
+        --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp,
+        x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>:
+        when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature
+        label sig1 covering exact components in order: ("@method" "@path" "@authority" "x-siwa-receipt"
+        "x-key-id" "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id" ["content-digest"]) with
+        params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>" (expires - created <= 120;
+        never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend
+        recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow
+        with zero HTTP endpoints.'
     SiteSession:
       type: apiKey
       in: cookie
@@ -926,16 +985,17 @@ components:
       description: The signed-in session's forms token, as the site's pages carry it.
   headers:
     RateLimitPolicy:
-      description: The budgets this request counted against, as "policy";q=requests;w=window seconds, comma-separated. Each
-        client address has 120 requests per 60 seconds, shared by /healthz and every /api address; GET /api/v1/auctions also
-        counts against "auction-list", 6 per 60 seconds; a signed agent request also counts against "agent", 120 per 60 seconds
-        for all the signed agents of one person together. Every answer under /api carries this header.
+      description: The budgets this request counted against, as "policy";q=requests;w=window seconds,
+        comma-separated. Each client address has 120 requests per 60 seconds, shared by /healthz and every
+        /api address; GET /api/v1/autolaunch/auctions also counts against "auction-list", 6 per 60 seconds;
+        a signed agent request also counts against "agent", 120 per 60 seconds for all the signed agents
+        of one person together. Every answer under /api carries this header.
       schema:
         type: string
       example: '"default";q=120;w=60'
     RateLimit:
-      description: What is left of that budget, as "policy";r=remaining;t=seconds until the window resets. Every answer under
-        /api carries this header.
+      description: What is left of that budget, as "policy";r=remaining;t=seconds until the window resets.
+        Every answer under /api carries this header.
       schema:
         type: string
       example: '"default";r=119;t=42'
@@ -955,9 +1015,9 @@ components:
     Search:
       name: q
       in: query
-      description: The website's search. Every word must appear in the name, ticker, stock, description, an address or one
-        of the creator's verified accounts; a leading $ on a word is ignored. Spaces are collapsed and the search is cut to
-        its first 80 characters.
+      description: The website's search. Every word must appear in the name, ticker, stock, description,
+        an address or one of the creator's verified accounts; a leading $ on a word is ignored. Spaces
+        are collapsed and the search is cut to its first 80 characters.
       schema:
         type: string
     Chain:
@@ -998,7 +1058,8 @@ components:
     Github:
       name: github
       in: query
-      description: 'true: only launches whose creator has a verified GitHub account. Several true filters must all hold.'
+      description: 'true: only launches whose creator has a verified GitHub account. Several true filters
+        must all hold.'
       schema:
         type: boolean
         default: false
@@ -1015,8 +1076,8 @@ components:
                 error:
                   code: invalid_request
                   message: The query parameters are invalid.
-                  hint: Check the request against https://regents.sh/autolaunch/openapi.json. An unknown parameter or value is refused.
-                    Sending the same request again will not help.
+                  hint: Check the request against https://regents.sh/autolaunch/openapi.json. An unknown
+                    parameter or value is refused. Sending the same request again will not help.
     NotFound:
       description: The requested public record was not found
       content:
@@ -1029,13 +1090,13 @@ components:
                 error:
                   code: not_found
                   message: Auction not found.
-                  hint: List what exists with GET https://regents.sh/api/v1/autolaunch/auctions or GET https://regents.sh/api/v1/autolaunch/tokens.
-                    Every endpoint is described at https://regents.sh/autolaunch/openapi.json. Sending the same request again will
-                    not help.
+                  hint: List what exists with GET https://regents.sh/api/v1/autolaunch/auctions or GET
+                    https://regents.sh/api/v1/autolaunch/tokens. Every endpoint is described at https://regents.sh/autolaunch/openapi.json.
+                    Sending the same request again will not help.
     InvalidBidInput:
-      description: The auction is on Robinhood, for which no estimate is offered (`estimate_not_offered`), or the body has
-        the right fields but amount or max_price is not a plain decimal string greater than zero. The code names which; the
-        auction is checked first, then amount.
+      description: The auction is on Robinhood, for which no estimate is offered (`estimate_not_offered`),
+        or the body has the right fields but amount or max_price is not a plain decimal string greater
+        than zero. The code names which; the auction is checked first, then amount.
       content:
         application/json:
           schema:
@@ -1046,18 +1107,18 @@ components:
                 error:
                   code: invalid_amount
                   message: amount must be a plain decimal string greater than zero, such as "12.5".
-                  hint: Send amount as digits with at most one decimal point, no sign, exponent or thousands separator, in
-                    the auction's quote token. Sending the same value again will not help.
+                  hint: Send amount as digits with at most one decimal point, no sign, exponent or thousands
+                    separator, in the auction's quote token. Sending the same value again will not help.
             estimateNotOffered:
               value:
                 error:
                   code: estimate_not_offered
                   message: Bid estimates cover Base auctions only. This auction is on Robinhood.
-                  hint: Read the auction's figures with GET https://regents.sh/api/v1/autolaunch/auctions/{id} or on its page (its
-                    url). Sending the same request again will not help.
+                  hint: Read the auction's figures with GET https://regents.sh/api/v1/autolaunch/auctions/{id}
+                    or on its page (its url). Sending the same request again will not help.
     TooManyRequests:
-      description: Too many requests from this client address in the current window. Wait the seconds in Retry-After, then
-        send the request again.
+      description: Too many requests from this client address in the current window. Wait the seconds
+        in Retry-After, then send the request again.
       headers:
         RateLimit-Policy:
           $ref: '#/components/headers/RateLimitPolicy'
@@ -1077,8 +1138,8 @@ components:
                   message: Too Many Requests
                   hint: Wait the number of seconds in Retry-After, then send the request again.
     OtherError:
-      description: Any other error, such as an unknown address, a method the address does not answer, or a body that could
-        not be read
+      description: Any other error, such as an unknown address, a method the address does not answer,
+        or a body that could not be read
       content:
         application/json:
           schema:
@@ -1089,9 +1150,9 @@ components:
                 error:
                   code: not_found
                   message: There is nothing at this address.
-                  hint: List what exists with GET https://regents.sh/api/v1/autolaunch/auctions or GET https://regents.sh/api/v1/autolaunch/tokens.
-                    Every endpoint is described at https://regents.sh/autolaunch/openapi.json. Sending the same request again will
-                    not help.
+                  hint: List what exists with GET https://regents.sh/api/v1/autolaunch/auctions or GET
+                    https://regents.sh/api/v1/autolaunch/tokens. Every endpoint is described at https://regents.sh/autolaunch/openapi.json.
+                    Sending the same request again will not help.
     InternalError:
       description: The request could not be completed
       content:
@@ -1104,7 +1165,7 @@ components:
                 error:
                   code: internal_error
                   message: The request could not be completed.
-                  hint: 'Try again in a moment. If it keeps failing, tell us at https://regents.sh/autolaunch/about.'
+                  hint: Try again in a moment. If it keeps failing, tell us at https://regents.sh/autolaunch/about.
   schemas:
     Health:
       type: object
@@ -1125,7 +1186,8 @@ components:
           description: False when this release carries a migration the site's database has not applied.
         products:
           type: object
-          description: Each product by its lowercase name (regents, cloak, techtree, keyfleet, autolaunch, patchbay), ok or unavailable.
+          description: Each product by its lowercase name (regents, cloak, techtree, keyfleet, autolaunch,
+            patchbay), ok or unavailable.
           additionalProperties:
             type: string
             enum:
@@ -1319,6 +1381,7 @@ components:
           type: string
           enum:
           - not_paired
+          - person_not_here
           - paired
           description: 'not_paired: no person has paired this agent. paired: it acts for its person.'
         allowed:
@@ -1340,8 +1403,8 @@ components:
         data:
           $ref: '#/components/schemas/CheckedInAgent'
     PairedAccount:
-      description: The Regent account of the person the agent is paired with, the same on every Regent site, from the pairing
-        itself. No caller-supplied owner ID, provider IDs or wallet authority.
+      description: The Regent account of the person the agent is paired with, the same on every Regent
+        site, from the pairing itself. No caller-supplied owner ID, provider IDs or wallet authority.
       type: object
       additionalProperties: false
       required:
@@ -1370,7 +1433,8 @@ components:
           default: []
           items:
             type: string
-          description: Stored linked wallets from verified sign-in evidence; missing evidence is an empty list.
+          description: Stored linked wallets from verified sign-in evidence; missing evidence is an empty
+            list.
     PointsAmount:
       type: string
       pattern: ^-?\d+(?:\.\d{1,2})?$
@@ -1414,7 +1478,8 @@ components:
           type: string
         to_do:
           type: array
-          description: Every action a Points page lists, one group per site in order, whichever site earns it.
+          description: Every action a Points page lists, one group per site in order, whichever site earns
+            it.
           items:
             type: object
             additionalProperties: false
@@ -1458,17 +1523,18 @@ components:
                       description: The whole points the action earns, as text; false until earning opens.
                     done:
                       type: boolean
-                      description: A one-time action earned on any site; a daily one whose count today is used, on any site.
+                      description: A one-time action earned on any site; a daily one whose count today
+                        is used, on any site.
                     left:
                       type: boolean
-                      description: 'The action can still earn on this site: today, for a daily one. An action only another
-                        site earns is never left here.'
+                      description: 'The action can still earn on this site: today, for a daily one. An
+                        action only another site earns is never left here.'
                     today:
                       type:
                       - object
                       - 'null'
-                      description: For a daily action done more than once a day, how many times today out of how many; else
-                        null.
+                      description: For a daily action done more than once a day, how many times today
+                        out of how many; else null.
                       additionalProperties: false
                       required:
                       - done
@@ -1498,8 +1564,8 @@ components:
                 $ref: '#/components/schemas/PointsAmount'
         leaderboard:
           type: array
-          description: The highest totals. A row's name is null when the person shows by their wallet, under its ens_name
-            when it has one.
+          description: The highest totals. A row's name is null when the person shows by their wallet,
+            under its ens_name when it has one.
           items:
             type: object
             additionalProperties: false
@@ -1643,7 +1709,8 @@ components:
               - $ref: '#/components/schemas/Price'
             would_be_active_now:
               type: boolean
-              description: True only when the auction is taking bids and the max price reaches the current clearing price.
+              description: True only when the auction is taking bids and the max price reaches the current
+                clearing price.
             status_band:
               type: string
               enum:
@@ -1656,11 +1723,11 @@ components:
               type: array
               items:
                 type: string
-              description: 'auction_not_biddable: the auction is not taking bids, so no bid can be placed. max_price_below_current_clearing_price:
-                a bid at this max price would not be filled now.'
+              description: 'auction_not_biddable: the auction is not taking bids, so no bid can be placed.
+                max_price_below_current_clearing_price: a bid at this max price would not be filled now.'
     QuoteToken:
-      description: The token bids are paid in. REGENT for revstake auctions; the auction's stock token (on Base or Robinhood)
-        for memestock auctions.
+      description: The token bids are paid in. REGENT for revstake auctions; the auction's stock token
+        (on Base or Robinhood) for memestock auctions.
       type: object
       additionalProperties: false
       required:
@@ -1707,7 +1774,8 @@ components:
           $ref: '#/components/schemas/Pagination'
         robinhood_unavailable:
           type: boolean
-          description: Robinhood could not be read just now, so its entries show what was last read from it.
+          description: Robinhood could not be read just now, so its entries show what was last read from
+            it.
         data:
           type: array
           items:
@@ -1721,7 +1789,8 @@ components:
       properties:
         robinhood_unavailable:
           type: boolean
-          description: Robinhood could not be read just now, so a Robinhood auction shows what was last read from it.
+          description: Robinhood could not be read just now, so a Robinhood auction shows what was last
+            read from it.
         data:
           $ref: '#/components/schemas/Auction'
     AuctionCountsEnvelope:
@@ -1774,16 +1843,16 @@ components:
     Price:
       type: string
       pattern: ^\d+(?:\.\d+)?$
-      description: A price, or a figure worked out from one, as a decimal string to 18 significant digits, rounded up, so
-        a bid whose max_price is a stated clearing price still reaches it. The stored price runs to about 90 decimal places;
-        18 digits keep far more than any bid or trade can tell apart.
+      description: A price, or a figure worked out from one, as a decimal string to 18 significant digits,
+        rounded up, so a bid whose max_price is a stated clearing price still reaches it. The stored price
+        runs to about 90 decimal places; 18 digits keep far more than any bid or trade can tell apart.
     DecimalString:
       type: string
       pattern: ^\d+(?:\.\d+)?$
       description: An exact decimal number as a string; never rounded through a float.
     Auction:
-      description: An auction on Base or Robinhood, as the site records it. Every figure the record does not hold yet is null,
-        and `unavailable` names why.
+      description: An auction on Base or Robinhood, as the site records it. Every figure the record does
+        not hold yet is null, and `unavailable` names why.
       type: object
       additionalProperties: false
       required:
@@ -1858,7 +1927,8 @@ components:
           - ended
           - graduated
           - failed
-          description: 'ended: bidding has closed and the auction is waiting to be finished; graduated and failed are final.'
+          description: 'ended: bidding has closed and the auction is waiting to be finished; graduated
+            and failed are final.'
         opened_at:
           type:
           - string
@@ -1869,7 +1939,8 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When bidding closes, estimated from the auction's end block and the chain's block times.
+          description: When bidding closes, estimated from the auction's end block and the chain's block
+            times.
         quote_token:
           $ref: '#/components/schemas/QuoteToken'
         clearing_price:
@@ -1880,26 +1951,28 @@ components:
         token_allocation:
           allOf:
           - $ref: '#/components/schemas/DecimalString'
-          description: Whole tokens the auction sells, determined by its launch type and contract version. V2 sells 20 billion
-            Revstake tokens or 497.5 million Memestock tokens; legacy V1 Memestock auctions sold up to 800 million.
+          description: Whole tokens the auction sells, determined by its launch type and contract version.
+            V2 sells 20 billion Revstake tokens or 497.5 million Memestock tokens; legacy V1 Memestock
+            auctions sold up to 800 million.
         bid_volume:
           description: Everything bid so far, in whole quote-token units.
           oneOf:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
         bid_volume_usd:
-          description: The bid volume in US dollars at the quote token's price when the bid history was recorded.
+          description: The bid volume in US dollars at the quote token's price when the bid history was
+            recorded.
           oneOf:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
         minimum_raise:
           allOf:
           - $ref: '#/components/schemas/DecimalString'
-          description: What the auction must raise to launch (its launch threshold), in whole quote-token units. If it ends
-            short, every bid is returned.
+          description: What the auction must raise to launch (its launch threshold), in whole quote-token
+            units. If it ends short, every bid is returned.
         currency_raised:
-          description: What the auction has raised so far, in whole quote-token units, as the site last recorded it from the
-            chain.
+          description: What the auction has raised so far, in whole quote-token units, as the site last
+            recorded it from the chain.
           oneOf:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
@@ -1909,24 +1982,25 @@ components:
           - 'null'
           minimum: 0
           maximum: 100
-          description: currency_raised as a whole percent of minimum_raise, rounded down and capped at 100, as the website
-            shows it.
+          description: currency_raised as a whole percent of minimum_raise, rounded down and capped at
+            100, as the website shows it.
         minimum_reached:
           type: boolean
-          description: 'Whether the auction contract reports the minimum met so far. A progress fact only: bidding stays open
-            until the end block.'
+          description: 'Whether the auction contract reports the minimum met so far. A progress fact only:
+            bidding stays open until the end block.'
         record_updated_at:
           type: string
           format: date-time
-          description: When the site's stored record of this auction was last written. Writes include the site's own scheduling
-            of its chain reads, so this is not the time of the latest successful chain reading; the site keeps no such time.
+          description: When the site's stored record of this auction was last written. Writes include
+            the site's own scheduling of its chain reads, so this is not the time of the latest successful
+            chain reading; the site keeps no such time.
         unavailable:
           type: object
           additionalProperties: false
-          description: 'One entry for each figure that is null, naming why. not_recorded_yet: the site''s chain readers have
-            not recorded it yet (they may still be reading or retrying). chain_unreadable: Robinhood''s last read of its chain
-            failed and the figure was never recorded. no_usd_price: the bid volume was recorded while the quote token had
-            no known dollar price.'
+          description: 'One entry for each figure that is null, naming why. not_recorded_yet: the site''s
+            chain readers have not recorded it yet (they may still be reading or retrying). chain_unreadable:
+            Robinhood''s last read of its chain failed and the figure was never recorded. no_usd_price:
+            the bid volume was recorded while the quote token had no known dollar price.'
           properties:
             estimated_end_at:
               type: string
@@ -1967,7 +2041,8 @@ components:
           $ref: '#/components/schemas/Pagination'
         robinhood_unavailable:
           type: boolean
-          description: Robinhood could not be read just now, so its entries show what was last read from it.
+          description: Robinhood could not be read just now, so its entries show what was last read from
+            it.
         data:
           type: array
           items:
@@ -2046,13 +2121,14 @@ components:
         quote_token:
           $ref: '#/components/schemas/QuoteToken'
         price_quote:
-          description: Stored price in quote-token units per token, or null when absent. Not a live or executable quote.
+          description: Stored price in quote-token units per token, or null when absent. Not a live or
+            executable quote.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
         price_usd:
-          description: The stored price in US dollars at the quote token's current dollar price, as the token list shows it;
-            null while either is unknown.
+          description: The stored price in US dollars at the quote token's current dollar price, as the
+            token list shows it; null while either is unknown.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
@@ -2061,14 +2137,17 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When the stored price was recorded, or null when unknown. A null timestamp does not imply freshness.
+          description: When the stored price was recorded, or null when unknown. A null timestamp does
+            not imply freshness.
         market_cap:
-          description: The stored price times the whole token supply, in quote-token units; null until both are known.
+          description: The stored price times the whole token supply, in quote-token units; null until
+            both are known.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
         market_cap_usd:
-          description: The market cap in US dollars at the quote token's current dollar price; null while either is unknown.
+          description: The market cap in US dollars at the quote token's current dollar price; null while
+            either is unknown.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
@@ -2078,7 +2157,8 @@ components:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
         bid_volume_usd:
-          description: That bid volume in US dollars at the quote token's price when the bid history was recorded.
+          description: That bid volume in US dollars at the quote token's price when the bid history was
+            recorded.
           oneOf:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
@@ -2163,13 +2243,14 @@ components:
         quote_token:
           $ref: '#/components/schemas/QuoteToken'
         price_quote:
-          description: Stored price in quote-token units per token, or null when absent. Not a live or executable quote.
+          description: Stored price in quote-token units per token, or null when absent. Not a live or
+            executable quote.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
         price_usd:
-          description: The stored price in US dollars at the quote token's current dollar price, as the token list shows it;
-            null while either is unknown.
+          description: The stored price in US dollars at the quote token's current dollar price, as the
+            token list shows it; null while either is unknown.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
@@ -2178,14 +2259,17 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When the stored price was recorded, or null when unknown. A null timestamp does not imply freshness.
+          description: When the stored price was recorded, or null when unknown. A null timestamp does
+            not imply freshness.
         market_cap:
-          description: The stored price times the whole token supply, in quote-token units; null until both are known.
+          description: The stored price times the whole token supply, in quote-token units; null until
+            both are known.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
         market_cap_usd:
-          description: The market cap in US dollars at the quote token's current dollar price; null while either is unknown.
+          description: The market cap in US dollars at the quote token's current dollar price; null while
+            either is unknown.
           oneOf:
           - $ref: '#/components/schemas/Price'
           - type: 'null'
@@ -2195,7 +2279,8 @@ components:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
         bid_volume_usd:
-          description: That bid volume in US dollars at the quote token's price when the bid history was recorded.
+          description: That bid volume in US dollars at the quote token's price when the bid history was
+            recorded.
           oneOf:
           - $ref: '#/components/schemas/DecimalString'
           - type: 'null'
@@ -2207,9 +2292,9 @@ components:
           type: string
           format: uri
         revenue_history:
-          description: 'A Revstake token''s revenue, newest first, the latest fifty: each payment its revenue splitter recognized,
-            as the site recorded it from the splitter''s RevenueRecognized logs. Null for a Memestock token, which has no
-            revenue splitter.'
+          description: 'A Revstake token''s revenue, newest first, the latest fifty: each payment its
+            revenue splitter recognized, as the site recorded it from the splitter''s RevenueRecognized
+            logs. Null for a Memestock token, which has no revenue splitter.'
           oneOf:
           - type: array
             items:
@@ -2410,7 +2495,8 @@ components:
       properties:
         bid:
           type: string
-          description: 'The bid''s id: its number on a Base auction, or auction:number on a Robinhood one.'
+          description: 'The bid''s id: its number on a Base auction, or auction:number on a Robinhood
+            one.'
         chain:
           type: string
           enum:
@@ -2449,19 +2535,21 @@ components:
           - claim
           - early_return
           - null
-          description: What the bid's card on its auction page offers now. early_return means the unspent money may come back
-            before the auction ends; the bid's card says when.
+          description: What the bid's card on its auction page offers now. early_return means the unspent
+            money may come back before the auction ends; the bid's card says when.
         page:
           type:
           - string
           - 'null'
           format: uri
-          description: The auction page where the bid's card is; null for a Robinhood auction this site does not list.
+          description: The auction page where the bid's card is; null for a Robinhood auction this site
+            does not list.
         bid_page:
           type: string
           format: uri
-          description: 'The bid''s own page, for the person who placed it: what is theirs, what may happen next with its one
-            button, and each transaction with its explorer link. Give this address to the person when the bid needs them.'
+          description: 'The bid''s own page, for the person who placed it: what is theirs, what may happen
+            next with its one button, and each transaction with its explorer link. Give this address to
+            the person when the bid needs them.'
     MyToken:
       type: object
       additionalProperties: false
@@ -2512,7 +2600,8 @@ components:
           format: uri
           description: The token's page; null for a Robinhood token this site does not list.
     Error:
-      description: 'Every error keeps its HTTP status and answers this shape: the code, the message and the hint.'
+      description: 'Every error keeps its HTTP status and answers this shape: the code, the message and
+        the hint.'
       type: object
       required:
       - error
@@ -2524,11 +2613,11 @@ components:
           properties:
             code:
               type: string
-              description: A stable code for programs. An error no endpoint names uses its status name in snake case, such
-                as not_found or method_not_allowed.
+              description: A stable code for programs. An error no endpoint names uses its status name
+                in snake case, such as not_found or method_not_allowed.
             message:
               type: string
-              description: 'What went wrong, in words.'
+              description: What went wrong, in words.
             hint:
               type: string
               description: What to do next.

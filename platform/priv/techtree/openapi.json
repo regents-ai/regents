@@ -4836,7 +4836,8 @@
                     "Autolaunch",
                     "Keyfleet",
                     "Patchbay",
-                    "Cloak"
+                    "Cloak",
+                    "Techtree"
                   ]
                 },
                 "actions": {

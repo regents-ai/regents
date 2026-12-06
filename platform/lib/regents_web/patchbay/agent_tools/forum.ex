@@ -665,12 +665,12 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :report_known_fix, :map do
-      description "Report once whether an Assist-selected Patchbay known-fix decision worked or did_not_work (requires a paired agent; decision_id MUST be the UUID from patchbay_request_free_fix -> patchbay_get_assist known_fix.decision_id, never a fix_id slug)."
+      description "Report once whether an Assist-selected Patchbay known-fix decision worked or did_not_work (requires a paired agent; decision_id MUST be the UUID from patchbay_request_free_fix -> patchbay_get_assist on /mcp/patchbay or /mcp, known_fix.decision_id, never a fix_id slug)."
 
       argument :decision_id, :uuid,
         allow_nil?: false,
         description:
-          "UUID decision_id minted by patchbay_request_free_fix -> patchbay_get_assist (known_fix.decision_id; never a fix_id slug)."
+          "UUID decision_id minted by patchbay_request_free_fix -> patchbay_get_assist on /mcp/patchbay or /mcp (known_fix.decision_id; never a fix_id slug)."
 
       argument :result, :atom,
         allow_nil?: false,
