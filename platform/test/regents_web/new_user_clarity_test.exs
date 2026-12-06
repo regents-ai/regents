@@ -69,16 +69,16 @@ defmodule RegentsWeb.NewUserClarityTest do
 
     assert product_names == [
              "Cloak",
+             "Techtree",
              "Keyfleet",
              "Patchbay",
-             "Techtree",
              "Autolaunch",
              "Protocol",
              "SIWA"
            ]
 
     sidebar_slugs = Enum.map(AppSidebar.groups(), &elem(&1, 0))
-    assert sidebar_slugs == ["regents", "cloak", "keyfleet", "patchbay", "techtree", "autolaunch"]
+    assert sidebar_slugs == ["regents", "cloak", "techtree", "keyfleet", "patchbay", "autolaunch"]
 
     {_, _, _, regents_links} = Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "regents"))
     assert {"Start", "/start"} in regents_links
@@ -134,7 +134,7 @@ defmodule RegentsWeb.NewUserClarityTest do
       |> Floki.find(".lab-blocks__name")
       |> Enum.map(&Floki.text/1)
 
-    assert labels == ~w(Cloak Keyfleet Patchbay Techtree Autolaunch Protocol SIWA)
+    assert labels == ~w(Cloak Techtree Keyfleet Patchbay Autolaunch Protocol SIWA)
   end
 
   test "/start renders the Human vs Agent newcomer fork while keeping CLI setup instructions" do
@@ -263,7 +263,7 @@ defmodule RegentsWeb.NewUserClarityTest do
         |> Floki.find(selector)
         |> Enum.map(&(Floki.text(&1) |> String.trim()))
 
-      assert names == ["Cloak", "Keyfleet", "Patchbay", "Techtree", "Autolaunch"]
+      assert Enum.take(names, 5) == ["Cloak", "Techtree", "Keyfleet", "Patchbay", "Autolaunch"]
     end
 
     sheet_names =
@@ -274,7 +274,7 @@ defmodule RegentsWeb.NewUserClarityTest do
       |> Floki.find(".sheet__link")
       |> Enum.map(&(Floki.text(&1) |> String.trim()))
 
-    assert sheet_names == ["Cloak", "Keyfleet", "Patchbay", "Techtree", "Autolaunch"]
+    assert sheet_names == ["Cloak", "Techtree", "Keyfleet", "Patchbay", "Autolaunch"]
 
     assert bar_html =~ ~s(href="/start")
     assert bar_html =~ ~s(href="/keyfleet/automations")

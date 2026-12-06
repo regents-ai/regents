@@ -2,14 +2,14 @@
    click-to-reveal center hero area. Scoped to :root[data-marketing]. */
 
 :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"])
-  :is(.hero__label, .hero__title, .hero__sentence, .hero__actions, .hero__scroll) {
+  :is(.hero__label, .hero__title, .hero__sentence, .hero__actions, .hero__note, .hero__scroll) {
   opacity: 0;
 }
 :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__words {
   pointer-events: none;
 }
 :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"])
-  :is(.hero__actions, .hero__scroll) {
+  :is(.hero__actions, .hero__note, .hero__scroll) {
   visibility: hidden;
   pointer-events: none;
 }
@@ -25,6 +25,9 @@
     transform: translateY(8px);
   }
   :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__actions {
+    transform: translateY(6px);
+  }
+  :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__note {
     transform: translateY(6px);
   }
   :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__scroll {
@@ -53,6 +56,11 @@
     transition:
       opacity 400ms var(--ease-out) 460ms,
       transform 400ms var(--ease-out) 460ms;
+  }
+  :root[data-marketing][data-hero="opening"] .hero__note {
+    transition:
+      opacity 380ms var(--ease-out) 490ms,
+      transform 380ms var(--ease-out) 490ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__scroll {
     transition:
@@ -188,6 +196,20 @@
   .hero__actions {
     justify-content: center;
     margin-block-start: 0.25rem;
+  }
+  .hero__note {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .hero__note a {
+    color: var(--color-fg);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .hero__note a:hover {
+    opacity: 0.85;
   }
   .hero .btn {
     --press: 2.5rem;

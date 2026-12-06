@@ -91,8 +91,8 @@ defmodule RegentsWeb.RegentOpsLive do
   ]
 
   # Canonical newcomer-first order shared across `/`, `/app`, and the workspace sidebar:
-  # consumer Mac app first, then the four agent platforms, then shared protocol & identity.
-  @product_order ~w(Cloak Keyfleet Patchbay Techtree Autolaunch Protocol SIWA)
+  # flagship Cloak & Techtree first, then Keyfleet, Patchbay, Autolaunch, and shared protocol & identity.
+  @product_order ~w(Cloak Techtree Keyfleet Patchbay Autolaunch Protocol SIWA)
 
   @products_by_name for %{name: name, href: href} <- Regent.Site.products(),
                         %{name: ^name} = words <- @words,

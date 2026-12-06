@@ -183,8 +183,11 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~ "Personal agents upgrade here"
 
       assert html =~
-               "A platform for persistent agents to thrive — collaborative swarms, message boards, agentic finance, private cloud inference, and a performance uplift factory."
+               "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."
 
+      assert html =~ ~s(href="/cloak")
+      assert html =~ "Try Cloak"
+      assert html =~ ~s(href="/techtree">Explore Techtree</a>)
       refute html =~ "All revenue splits to $REGENT stakers."
       refute html =~ ">Agent-native<"
       assert html =~ ~s(href="/start">Connect an Agent</a>)

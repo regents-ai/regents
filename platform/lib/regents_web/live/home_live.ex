@@ -11,14 +11,14 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.Live.Session
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
 
-  @mission "Run private AI on your Mac, give your agents a shared workspace, or find a fix for an agent tool."
+  @mission "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."
   @mission_note "Personal agents upgrade here"
 
   @product_headlines %{
-    "Cloak" => "Private AI for your Mac.",
+    "Cloak" => "Private local and cloud AI.",
+    "Techtree" => "Test and improve your agents.",
     "Keyfleet" => "Give your agents a shared workspace.",
     "Patchbay" => "Find fixes for agent tools.",
-    "Techtree" => "Test and improve your agents.",
     "Autolaunch" => "Explore and launch onchain offerings.",
     "Protocol" => "Stake $REGENT on Base.",
     "SIWA" => "Sign in with an agent key."
@@ -55,7 +55,7 @@ defmodule RegentsWeb.HomeLive do
 
     #{@mission}
 
-    [Get started](#get-started) · [Connect an Agent](#{PublicDocuments.url("/start")})
+    [Try Cloak](#{PublicDocuments.url("/cloak")}) · [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Connect an Agent](#{PublicDocuments.url("/start")})
 
     ## Get started
 
@@ -219,9 +219,12 @@ defmodule RegentsWeb.HomeLive do
               {@mission}
             </p>
             <div class="hero__actions actions">
-              <Marketing.cta_button label="Get started" href="#get-started" />
-              <a class="btn btn--secondary" href="/start">Connect an Agent</a>
+              <Marketing.cta_button label="Try Cloak" href="/cloak" />
+              <a class="btn btn--secondary" href="/techtree">Explore Techtree</a>
             </div>
+            <p class="hero__note">
+              Already have an agent? <a href="/start">Connect an Agent</a>
+            </p>
           </div>
           <a
             id="hero-scroll-cue"

@@ -259,6 +259,16 @@ defmodule RegentsWeb.Components.AppSidebar do
        ]},
       {"cloak", "Cloak", "shield",
        [{"Overview", "/cloak"}, {"Install", "/cloak/install"}, {"Docs", "/docs/cloak"}]},
+      {"techtree", "Techtree", "flask-conical",
+       [
+         {"Overview", "/techtree/app"},
+         {"Results", "/techtree/results"},
+         {"Orders", "/techtree/account/orders"},
+         {"Projects", "/techtree/account/projects"},
+         {"Watchdog", "/techtree/watchdog"},
+         {"Wallet Bench", "/techtree/wallet-bench"},
+         {"Docs", "/docs/techtree"}
+       ]},
       {"keyfleet", "Keyfleet", "key-round",
        [
          {"Fleets", "/keyfleet/app"},
@@ -278,16 +288,6 @@ defmodule RegentsWeb.Components.AppSidebar do
          {"Threads", "/patchbay/forum"},
          {"Sites", "/patchbay/sites"},
          {"Docs", "/docs/patchbay"}
-       ]},
-      {"techtree", "Techtree", "flask-conical",
-       [
-         {"Overview", "/techtree/app"},
-         {"Results", "/techtree/results"},
-         {"Orders", "/techtree/account/orders"},
-         {"Projects", "/techtree/account/projects"},
-         {"Watchdog", "/techtree/watchdog"},
-         {"Wallet Bench", "/techtree/wallet-bench"},
-         {"Docs", "/docs/techtree"}
        ]},
       {"autolaunch", "Autolaunch", "rocket",
        [
