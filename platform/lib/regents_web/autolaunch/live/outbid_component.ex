@@ -1,20 +1,5 @@
 defmodule RegentsWeb.Autolaunch.OutbidComponent do
-  @moduledoc """
-  One of the signed-in bidder's own bids on a Base auction while bidding is
-  open, and what they can do next.
-
-  A bid still buying can be added to. An outbid bid can be bid again at the
-  current price, and the money it has not spent can come back early once the
-  auction allows it. The auction cannot change a bid, so adding and raising
-  both open the one bid form (`BidComponent`) with the old bid's figures
-  entered, and each places a new bid with new money. Under an outbid bid, or
-  one sharing at the price, `BidSettlementComponent` says when the unspent
-  money can come back and offers the early return.
-
-  Hosts pass the auction's price book when they already read it; anywhere
-  else the component reads it once.
-  """
-
+  @moduledoc false
   use RegentsWeb, :live_component
 
   import RegentsWeb.Autolaunch.Components.AuctionBook, only: [outbid_status: 1, standing_label: 1]
@@ -25,13 +10,8 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
   alias RegentsWeb.Autolaunch.TokenDisplay
 
   @impl true
-  def update(assigns, socket) do
-    {:ok,
-     socket
-     |> assign(assigns)
-     |> assign_new(:open, fn -> nil end)
-     |> assign_book()}
-  end
+  def update(assigns, socket),
+    do: {:ok, socket |> assign(assigns) |> assign_new(:open, fn -> nil end) |> assign_book()}
 
   @impl true
   def render(assigns) do
@@ -59,13 +39,11 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
           {settled_label(@position.status)}
         </Regent.Primitives.status>
       </p>
-
       <p :if={@standing in [:in, :sharing]} class="bid-position__status">
         <Regent.Primitives.status tone={if @standing == :in, do: "success", else: "warning"}>
           {standing_label(@standing)}
         </Regent.Primitives.status>
       </p>
-
       <.outbid_status
         :if={@standing == :outbid}
         price={@book.result.clearing}
@@ -85,26 +63,13 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
       />
 
       <Regent.Primitives.button
-        :if={!@open && @standing == :outbid}
+        :if={!@open && @standing in [:outbid, :in, :sharing]}
         type="button"
         phx-click="open_bid"
-        phx-value-kind="raise"
+        phx-value-kind={if @standing == :outbid, do: "raise", else: "add"}
         phx-target={@myself}
         variant="secondary"
-      >
-        Raise my bid to keep buying
-      </Regent.Primitives.button>
-
-      <Regent.Primitives.button
-        :if={!@open && @standing in [:in, :sharing]}
-        type="button"
-        phx-click="open_bid"
-        phx-value-kind="add"
-        phx-target={@myself}
-        variant="secondary"
-      >
-        Add to this bid
-      </Regent.Primitives.button>
+      >{if @standing == :outbid, do: "Raise my bid to keep buying", else: "Add to this bid"}</Regent.Primitives.button>
 
       <div :if={@open} class="bid-position__new">
         <p class="bid-form__note">
@@ -116,7 +81,7 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
           page={:auction}
           auction={@auction}
           book={@book}
-          heading={heading(@open)}
+          heading={if @open == :raise, do: "Higher bid", else: "Extra bid"}
           preset_amount={if @open == :raise, do: @position.amount}
           preset_limit={if @open == :add, do: @position.max_price}
           authenticated={@authenticated}
@@ -135,23 +100,15 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
   def handle_event("open_bid", %{"kind" => "add"}, socket),
     do: {:noreply, assign(socket, :open, :add)}
 
-  # A bid that has left the auction, or one whose place cannot be read yet.
-  defp standing(%{status: status}, _auction, _book) when status != :active, do: :settled
-  defp standing(_position, _auction, %AsyncResult{ok?: false}), do: :reading
+  defp standing(%{status: s}, _, _) when s != :active, do: :settled
+  defp standing(_, _, %AsyncResult{ok?: false}), do: :reading
 
-  defp standing(position, auction, %AsyncResult{result: book}),
-    do: AuctionBook.bid_standing(position, auction, book)
+  defp standing(pos, auction, %AsyncResult{result: book}),
+    do: AuctionBook.bid_standing(pos, auction, book)
 
-  # A bid that left the auction early with tokens filled waits for the claim,
-  # in the same words as its settlement card.
   defp settled_label(:awaiting_claim), do: "Claim opens soon"
   defp settled_label(status), do: display_status(status)
 
-  defp heading(:raise), do: "Higher bid"
-  defp heading(:add), do: "Extra bid"
-
-  # The auction page hands over the book it already reads; anywhere else the
-  # component reads it itself, once.
   defp assign_book(%{assigns: %{book: %AsyncResult{}}} = socket), do: socket
 
   defp assign_book(%{assigns: %{position: %{auction: auction}}} = socket),

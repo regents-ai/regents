@@ -7,16 +7,16 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   alias Regents.Autolaunch.FinishActions
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.OnchainSteps
-  alias RegentsWeb.Live.Session
 
   @impl true
-  def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> assign(signer: nil, mismatch: nil, launch: nil, unread: false)}
-  end
+  def mount(socket),
+    do:
+      OnchainSteps.mount(socket, &take_account/2,
+        signer: nil,
+        mismatch: nil,
+        launch: nil,
+        unread: false
+      )
 
   @impl true
   def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
@@ -27,17 +27,16 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
     {:ok, if(read_again?(seen, socket.assigns), do: read(socket), else: socket)}
   end
 
-  defp read_again?(:error, _assigns), do: true
+  defp read_again?(:error, _), do: true
   defp read_again?({:ok, seen}, %{observed: seen}), do: false
-  defp read_again?(_seen, %{unread: true}), do: true
-  defp read_again?(_seen, %{launch: launch}), do: match?(%{blocked: :finish_not_open}, launch)
+  defp read_again?(_, %{unread: true}), do: true
+  defp read_again?(_, %{launch: launch}), do: match?(%{blocked: :finish_not_open}, launch)
 
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
   defp followed(socket) do
-    %{linked: linked, active: active} = socket.assigns
-    signer = OnchainSteps.signer(linked, active)
-    socket = assign(socket, mismatch: OnchainSteps.mismatch_note(linked, active))
+    signer = OnchainSteps.signer(socket)
+    socket = OnchainSteps.assign_mismatch(socket)
 
     if signer == socket.assigns.signer,
       do: socket,
@@ -97,7 +96,7 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   def handle_event("onchain_active_wallet", params, socket),
     do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed()}
 
-  def handle_event("prepare_and_send", %{"form" => _no_inputs}, socket) do
+  def handle_event("prepare_and_send", %{"form" => _}, socket) do
     socket = read_now(socket)
 
     case socket.assigns do
@@ -120,9 +119,7 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   @impl true
   def handle_async(:launch, {:ok, read}, socket), do: {:noreply, took(socket, read)}
-
-  def handle_async(:launch, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, unread: true)}
+  def handle_async(:launch, {:exit, _}, socket), do: {:noreply, assign(socket, unread: true)}
 
   def handle_async({:onchain_step, hash}, result, socket),
     do: {:noreply, OnchainSteps.checked(socket, hash, result, &reread/2, &reread/2)}
@@ -137,9 +134,7 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   defp read_now(%{assigns: %{launch: %{blocked: :finish_not_open}}} = socket),
     do: took(socket, FinishActions.read(socket.assigns.auction))
 
-  defp read_now(%{assigns: %{launch: launch}} = socket)
-       when is_map(launch) or launch == :no_launch, do: socket
-
+  defp read_now(%{assigns: %{launch: l}} = socket) when is_map(l) or l == :no_launch, do: socket
   defp read_now(socket), do: took(socket, FinishActions.read(socket.assigns.auction))
 
   defp took(socket, {:ok, launch}),
@@ -156,15 +151,15 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   defp reviewed(socket), do: OnchainSteps.put_review(socket, nil)
 
-  defp step(%{review: %{} = review, presses: presses}),
-    do: OnchainSteps.step(presses, review, "finish", "Finish auction")
+  defp step(%{review: %{} = r, presses: p}),
+    do: OnchainSteps.step(p, r, "finish", "Finish auction")
 
-  defp step(_assigns), do: nil
+  defp step(_), do: nil
 
-  defp next_step(_step, blocked) when is_binary(blocked), do: nil
+  defp next_step(_, blocked) when is_binary(blocked), do: nil
   defp next_step(nil, nil), do: %{name: "finish", label: "Finish auction"}
   defp next_step(%{state: s} = step, nil) when s in [:ready, :reverted, :other], do: step
-  defp next_step(_step, nil), do: nil
+  defp next_step(_, nil), do: nil
 
   defp blocked(%{blocked: :finish_not_open, migration_block: b}),
     do: "Finishing opens at block #{b}."
@@ -187,8 +182,8 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   defp progress(%{state: :done}, _), do: "Finished. The page shows the result shortly."
   defp progress(_, _), do: nil
 
-  defp line(blocked, _, _, _) when is_binary(blocked), do: blocked
-  defp line(nil, progress, _, _) when is_binary(progress), do: progress
+  defp line(b, _, _, _) when is_binary(b), do: b
+  defp line(nil, p, _, _) when is_binary(p), do: p
   defp line(nil, nil, true, _), do: "The auction could not be read just now."
   defp line(nil, nil, false, nil), do: "Reading the auction…"
   defp line(nil, nil, false, _), do: "Ready to finish."

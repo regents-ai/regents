@@ -2,43 +2,34 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   @moduledoc false
   use RegentsWeb, :live_component
 
-  alias RegentChain.{Address, Presses, Review}
+  alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent, TokenDisplay}
-  alias RegentsWeb.Live.Session
 
   @copy %{
     authentication_required: "Sign in to convert from your wallet.",
-    session_unavailable: "Sign in again to continue.",
-    session_lease_required: "Sign in again to continue.",
-    wrong_signer: "Your wallet changed during the review, so nothing was prepared. Review again.",
-    invalid_address: "Open one of your account's wallets in your wallet app, then review again.",
     chain_unavailable: "The fee contract could not be read just now. Try again in a moment.",
     invalid_chain_response: "The fee contract gave an incomplete answer. Try again in a moment.",
-    lab_config_changed: "The network changed while this was prepared. Try again.",
     stake_unavailable: "This launch cannot be read right now.",
-    amount_required: "Enter an amount above zero.",
-    invalid_amount: "Enter an amount above zero.",
-    invalid_decimal: "Enter an amount above zero.",
     amount_not_representable: "That amount has more decimal places than this stock supports.",
-    amount_too_large: "That amount is too large to move at once.",
     not_converter: "Only the wallet chosen to sell REGENT's share can do this.",
     amount_above_share: "Less than that is waiting in REGENT's share.",
     no_route: "This stock has no conversion route yet.",
     price_unavailable:
       "The stock's Chainlink price is not answering right now. Turn off the 95% floor to sell with no minimum, or try again later."
   }
-  @generic "That did not go through. Try again in a moment."
   @reverted "The conversion did not go through and nothing moved. Only the network fee was spent."
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> assign(scope: nil, wallet: nil, signer: nil, mismatch: nil, revision: 0)}
+    OnchainSteps.mount(socket, &take_account/2,
+      scope: nil,
+      wallet: nil,
+      signer: nil,
+      mismatch: nil,
+      revision: 0
+    )
   end
 
   @impl true
@@ -48,10 +39,12 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     socket =
       socket
       |> assign(assigns)
-      |> assign_new(:title, fn -> "REGENT's share" end)
-      |> assign_new(:authenticated, fn -> false end)
-      |> assign_new(:current_human_id, fn -> nil end)
-      |> assign_new(:session_lease, fn -> nil end)
+      |> OnchainSteps.defaults(
+        title: "REGENT's share",
+        authenticated: false,
+        current_human_id: nil,
+        session_lease: nil
+      )
       |> scoped()
       |> OnchainSteps.adopt()
 
@@ -70,16 +63,8 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
   defp followed(socket) do
-    %{linked: linked, active: active, signed_in: signed_in} = socket.assigns
-    signer = OnchainSteps.signer(linked, active)
-
-    socket
-    |> assign(
-      signer: signer,
-      wallet: signer || signed_in,
-      mismatch: OnchainSteps.mismatch_note(linked, active)
-    )
-    |> OnchainSteps.reviewed_for_signer(signer, &closed/1)
+    {signer, socket} = OnchainSteps.follow_signer(socket, &closed/1)
+    assign(socket, wallet: signer || socket.assigns.signed_in)
   end
 
   @impl true
@@ -135,9 +120,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
                       detail: %{value: @pool.fees.regent.accrued}
                     )
                   }
-                >
-                  Max
-                </button>
+                >Max</button>
               </div>
             </div>
             <div class="token-swap__amount-row">
@@ -253,11 +236,11 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
         )
 
       {:error, error} ->
-        assign(socket, notice: Map.get(@copy, OnchainSteps.refusal(error), @generic))
+        assign(socket, notice: OnchainSteps.refusal_copy(error, @copy))
     end
   end
 
-  defp prepare(%{assigns: %{signer: nil}}, _request), do: {:error, :no_signer}
+  defp prepare(%{assigns: %{signer: nil}}, _), do: {:error, :no_signer}
 
   defp prepare(socket, request),
     do: StakeActions.prepare(request, socket.assigns.signer, OnchainSteps.opts(socket))
@@ -280,40 +263,38 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   end
 
   defp step_reverted(socket, entry) do
-    OnchainSteps.rebuild_reverted(socket, entry, @reverted, fn socket ->
+    OnchainSteps.rebuild_reverted(socket, entry, @reverted, fn s ->
       send(self(), :reload_pool)
-      socket |> closed() |> reviewed() |> OnchainSteps.rebuilt(@reverted)
+      s |> closed() |> reviewed() |> OnchainSteps.rebuilt(@reverted)
     end)
   end
 
   defp finished(socket, id, hash, logs) do
-    case Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)) do
+    case OnchainSteps.find_press(socket.assigns.presses, hash) do
       %{review: %{id: ^id}, name: name} ->
         done = if logs, do: StakeActions.result(socket.assigns.prepared.context, name, logs)
         socket |> assign(amount: "", notice: nil, done: done || %{}) |> closed()
 
-      _other_review ->
+      _ ->
         socket
     end
   end
 
-  defp closed(socket),
-    do:
-      socket
-      |> assign(prepared: nil, press_note: nil, revision: socket.assigns.revision + 1)
-      |> OnchainSteps.put_review(nil)
+  defp closed(socket) do
+    socket
+    |> assign(prepared: nil, press_note: nil, revision: socket.assigns.revision + 1)
+    |> OnchainSteps.put_review(nil)
+  end
 
   defp converter?(%{
          authenticated: true,
          wallet: wallet,
-         pool: %{kind: :stocks, fees: %{regent: %{converter: converter}}}
+         pool: %{kind: :stocks, fees: %{regent: %{converter: c}}}
        })
        when is_binary(wallet),
-       do:
-         Regents.Autolaunch.Prelaunch.read_only?() == false and Address.equal?(wallet, converter)
+       do: Regents.Autolaunch.Prelaunch.read_only?() == false and Address.equal?(wallet, c)
 
-  defp converter?(_assigns), do: false
-
+  defp converter?(_), do: false
   defp steps(%{review: nil}), do: []
 
   defp steps(%{review: review, presses: presses}),

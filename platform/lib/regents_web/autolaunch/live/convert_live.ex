@@ -1,14 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ConvertLive do
-  @moduledoc """
-  Every graduated memestock launch on Base and on Robinhood, with REGENT's
-  share of its trading fees waiting in the fee hook: one page from which the
-  wallet the Safe named as converter sells each launch's share in turn.
-
-  Each chain's launches are read on their own, so a slow or failing chain
-  leaves the other on screen. Every visitor sees what is waiting; the convert
-  form on each row appears only for the converter wallet.
-  """
-
+  @moduledoc false
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
@@ -19,9 +10,7 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
   alias RegentsWeb.Autolaunch.Paths
 
-  # Leaves out a token whose auction an operator hid.
   @shown [filter: [auction: [hidden: false]]]
-
   @concurrency 4
   @read_timeout Application.compile_env!(:regents, :convert_read_timeout)
 
@@ -32,18 +21,12 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
        |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/convert"))
        |> load(true)}
 
-  # Refresh reads every launch's fees from both chains: each press spends one
-  # of the viewer's page reads, and past them the rows shown stay. Nothing
-  # here reaches a wallet.
-  def handle_event("reload", _params, socket) do
-    case spend_page_read(socket) do
-      :ok -> {:noreply, load(socket, false)}
-      :limited -> {:noreply, socket}
-    end
+  def handle_event("reload", _, socket) do
+    if spend_page_read(socket) == :ok,
+      do: {:noreply, load(socket, false)},
+      else: {:noreply, socket}
   end
 
-  # A conversion confirmed, so every row is read again. The previous rows stay
-  # on screen while the chains answer, so each row keeps its form and notice.
   def handle_info(:reload_pool, socket), do: {:noreply, load(socket, false)}
 
   def render(assigns) do
@@ -54,12 +37,9 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
           <h1 class="rg-section-bar__label">REGENT Fees</h1>
         </Regent.Structure.section_bar>
         <div>
-          <Regent.Primitives.button phx-click="reload" variant="secondary">
-            Refresh
-          </Regent.Primitives.button>
+          <Regent.Primitives.button phx-click="reload" variant="secondary">Refresh</Regent.Primitives.button>
         </div>
       </header>
-
       <.chain
         id="convert-base"
         title={if Regents.Autolaunch.Lab.test_chain?(), do: "Base test network", else: "Base"}
@@ -85,16 +65,6 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
     </article>
     """
   end
-
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :address_chain, :string, required: true, doc: "the chain addresses open on"
-  attr :rows, Phoenix.LiveView.AsyncResult, required: true
-  attr :pending_names, :list, required: true
-  attr :open?, :boolean, required: true
-  attr :authenticated, :boolean, required: true
-  attr :current_human_id, :any, required: true
-  attr :session_lease, :any, required: true
 
   defp chain(assigns) do
     ~H"""
@@ -139,14 +109,12 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
         <h3 class="autolaunch-convert__name">
           <.link navigate={row.href}>{row.name} · {row.symbol}</.link>
         </h3>
-        <p :if={match?({:ok, _pool}, row.pool)} class="autolaunch-convert__muted">
-          {waiting(row.pool)}
-        </p>
-        <p :if={match?({:error, _reason}, row.pool)} class="autolaunch-convert__muted" role="alert">
+        <p :if={match?({:ok, _}, row.pool)} class="autolaunch-convert__muted">{waiting(row.pool)}</p>
+        <p :if={match?({:error, _}, row.pool)} class="autolaunch-convert__muted" role="alert">
           This launch's fees could not be read just now.
         </p>
         <.live_component
-          :if={match?({:ok, _pool}, row.pool)}
+          :if={match?({:ok, _}, row.pool)}
           module={RegentsWeb.Autolaunch.ConvertComponent}
           id={row.id}
           title={"REGENT's share of #{row.symbol}"}
@@ -162,108 +130,87 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
   end
 
   defp load(socket, reset?) do
-    base = base_tokens()
-    robinhood = robinhood_tokens()
+    base = chain_tokens(:base)
+    rh = chain_tokens(:robinhood)
 
     socket
-    |> assign(base_names: names(base), robinhood_names: names(robinhood))
-    |> assign_async(:base, fn -> with {:ok, tokens} <- base, do: base_rows(tokens) end,
-      reset: reset?
-    )
+    |> assign(base_names: names(base), robinhood_names: names(rh))
+    |> assign_async(
+      :base,
+      fn -> with {:ok, t} <- base, do: {:ok, %{base: chain_rows(:base, t)}} end, reset: reset?)
     |> assign_async(
       :robinhood,
-      fn -> with {:ok, tokens} <- robinhood, do: robinhood_rows(tokens) end,
+      fn -> with {:ok, t} <- rh, do: {:ok, %{robinhood: chain_rows(:robinhood, t)}} end,
       reset: reset?
     )
   end
 
   defp names({:ok, tokens}), do: Enum.map(tokens, &"#{&1.name} · #{&1.symbol}")
-  defp names({:error, _reason}), do: nil
+  defp names({:error, _}), do: nil
 
-  defp base_tokens do
+  defp chain_tokens(:base) do
     if StocksLab.configured?() do
-      with {:ok, tokens} <- Regents.Autolaunch.list_tokens(actor: nil, query: @shown) do
-        {:ok, Enum.filter(tokens, &match?(%{auction: %{kind: :stocks, state: :graduated}}, &1))}
-      end
+      with {:ok, tokens} <- Regents.Autolaunch.list_tokens(actor: nil, query: @shown),
+           do:
+             {:ok,
+              Enum.filter(tokens, &match?(%{auction: %{kind: :stocks, state: :graduated}}, &1))}
     else
       {:ok, []}
     end
   end
 
-  defp base_rows(tokens) do
-    rows =
-      tokens
-      |> read_rows(&Regents.Autolaunch.Pool.read(&1.auction, history?: false), fn token, pool ->
-        %{
-          id: "convert-base-#{token.auction.id}",
-          name: token.name,
-          symbol: token.symbol,
-          href: Paths.token(token.auction),
-          launch: %{chain: :base, auction: token.auction},
-          pool: pool
-        }
-      end)
-
-    {:ok, %{base: rows}}
-  end
-
-  defp robinhood_tokens do
+  defp chain_tokens(:robinhood) do
     if RobinhoodLab.configured?() do
-      with {:ok, tokens} <- Regents.Autolaunch.list_listed_tokens(actor: nil, query: @shown) do
-        {:ok, Enum.filter(tokens, &RobinhoodLab.chain?(&1.auction.chain_id))}
-      end
+      with {:ok, tokens} <- Regents.Autolaunch.list_listed_tokens(actor: nil, query: @shown),
+           do: {:ok, Enum.filter(tokens, &RobinhoodLab.chain?(&1.auction.chain_id))}
     else
       {:ok, []}
     end
   end
 
-  defp robinhood_rows(tokens) do
-    rows =
-      tokens
-      |> read_rows(&RobinhoodPool.read(&1.auction, history?: false), fn token, pool ->
-        %{
-          id: "convert-robinhood-#{token.auction.auction_address}",
-          name: token.name,
-          symbol: token.symbol,
-          href: Paths.token(token.auction),
-          launch: %{chain: :robinhood, auction: token.auction},
-          pool: pool
-        }
-      end)
+  defp chain_rows(chain, tokens) do
+    {reader, key_fn} =
+      if chain == :base,
+        do:
+          {&Regents.Autolaunch.Pool.read(&1.auction, history?: false),
+           &"convert-base-#{&1.auction.id}"},
+        else:
+          {&RobinhoodPool.read(&1.auction, history?: false),
+           &"convert-robinhood-#{&1.auction.auction_address}"}
 
-    {:ok, %{robinhood: rows}}
-  end
-
-  # Each launch's pool is its own read of the chain, and one that takes too
-  # long is that launch's row unread; the rows with the most waiting come
-  # first.
-  defp read_rows(tokens, read, row) do
     tokens
-    |> Task.async_stream(read,
+    |> Task.async_stream(reader,
       max_concurrency: @concurrency,
       timeout: @read_timeout,
       on_timeout: :kill_task
     )
     |> Enum.zip_with(tokens, fn
-      {:ok, pool}, token -> row.(token, pool)
-      {:exit, :timeout}, token -> row.(token, {:error, :timeout})
+      {:ok, pool}, t -> build_row(chain, key_fn.(t), t, pool)
+      {:exit, :timeout}, t -> build_row(chain, key_fn.(t), t, {:error, :timeout})
     end)
     |> Enum.sort_by(&waiting_amount/1, {:desc, Decimal})
   end
 
-  defp waiting_amount(%{pool: {:ok, pool}}), do: Decimal.new(pool.fees.regent.accrued)
-  defp waiting_amount(_unread), do: Decimal.new(-1)
+  defp build_row(chain, id, t, pool),
+    do: %{
+      id: id,
+      name: t.name,
+      symbol: t.symbol,
+      href: Paths.token(t.auction),
+      launch: %{chain: chain, auction: t.auction},
+      pool: pool
+    }
 
-  defp waiting({:ok, pool}),
-    do: "#{pool.fees.regent.accrued} #{pool.currency.symbol} waiting"
+  defp waiting_amount(%{pool: {:ok, p}}), do: Decimal.new(p.fees.regent.accrued)
+  defp waiting_amount(_), do: Decimal.new(-1)
+  defp waiting({:ok, p}), do: "#{p.fees.regent.accrued} #{p.currency.symbol} waiting"
 
-  # Every launch on a chain shares one fee hook, so one wallet converts them all.
   defp converter(rows) when is_list(rows) do
     Enum.find_value(rows, fn
-      %{pool: {:ok, pool}} -> pool.fees.regent.converter
-      _unread -> nil
+      %{pool: {:ok, p}} -> p.fees.regent.converter
+      _ -> nil
     end)
   end
 
-  defp converter(_rows), do: nil
+  defp converter(_), do: nil
 end

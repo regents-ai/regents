@@ -10,8 +10,23 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.{ReadFailedError, ReadFailure}
   alias RegentsWeb.Chain.ReceiptCheck
+  alias RegentsWeb.Live.Session
 
   @stale_ms 10 * 60_000
+  @generic "That did not go through. Try again in a moment."
+  @shared_copy %{
+    authentication_required: "Sign in to use your wallet here.",
+    session_unavailable: "Sign in again to continue.",
+    session_lease_required: "Sign in again to continue.",
+    wrong_signer: "Your wallet changed during the review, so nothing was prepared. Review again.",
+    invalid_address: "Open one of your account's wallets in your wallet app, then review again.",
+    lab_config_changed: "The network changed while this was prepared. Try again.",
+    amount_required: "Enter an amount above zero.",
+    invalid_amount: "Enter an amount above zero.",
+    invalid_decimal: "Enter an amount above zero.",
+    amount_not_representable: "That amount has more decimal places than this token supports.",
+    amount_too_large: "That amount is too large to move at once."
+  }
 
   def init(socket) do
     assign(socket,
@@ -22,6 +37,14 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
       approved: [],
       approves: nil
     )
+  end
+
+  def mount(socket, on_account, extra \\ []) do
+    {:ok, socket |> Session.check_component_lease(on_account) |> init() |> assign(extra)}
+  end
+
+  def defaults(socket, pairs) do
+    Enum.reduce(pairs, socket, fn {key, value}, acc -> assign_new(acc, key, fn -> value end) end)
   end
 
   def adopt(%{assigns: assigns} = socket) do
@@ -76,6 +99,7 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     end
   end
 
+  def signer(%{assigns: %{linked: l, active: a}}), do: signer(l, a)
   def signer(s, _active) when s in [nil, :unread], do: nil
   def signer(_linked, nil), do: nil
 
@@ -84,9 +108,15 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     if active in Enum.map(linked, &String.downcase/1), do: active
   end
 
+  def shown_wallet(%{linked: l, signed_in: own, active: a}), do: shown_wallet(l, own, a)
   def shown_wallet(nil, _own, active), do: active
   def shown_wallet(:unread, own, _active), do: own
   def shown_wallet(linked, own, active), do: signer(linked, active) || own
+
+  def linked_wallet(%{linked: linked, signed_in: own, active: active}) when is_list(linked),
+    do: shown_wallet(linked, own, active)
+
+  def linked_wallet(_assigns), do: nil
 
   def active_wallet(%{"address" => address}) do
     case Address.normalize(address) do
@@ -103,6 +133,21 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     if active == socket.assigns.active,
       do: socket,
       else: assign(socket, active: active, press_note: nil)
+  end
+
+  def assign_mismatch(socket),
+    do: assign(socket, mismatch: mismatch_note(socket.assigns.linked, socket.assigns.active))
+
+  def follow_signer(socket, close) do
+    signer = signer(socket)
+
+    socket =
+      socket
+      |> assign(signer: signer)
+      |> assign_mismatch()
+      |> reviewed_for_signer(signer, close)
+
+    {signer, socket}
   end
 
   def reviewed_for_signer(%{assigns: %{review: %{signer: signer}}} = socket, signer, _close),
@@ -126,6 +171,53 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
 
   defp unavailable(%Ash.Error.Invalid.Unavailable{reason: reason}), do: reason
   defp unavailable(_other), do: nil
+
+  def copy(reason, overrides \\ %{}) do
+    Map.get_lazy(overrides, reason, fn -> Map.get(@shared_copy, reason, @generic) end)
+  end
+
+  def refusal_copy(error, overrides \\ %{}), do: copy(refusal(error), overrides)
+
+  def start_review(socket, signer, prepared, extra \\ []) do
+    openings = socket.assigns.openings + 1
+
+    review =
+      Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, %{
+        "opening" => Integer.to_string(openings)
+      })
+
+    socket
+    |> assign(
+      [reviewed: prepared, landed: MapSet.new(), openings: openings, notice: nil, press_note: nil] ++
+        extra
+    )
+    |> put_review(review)
+  end
+
+  def close_review(socket, extra \\ []) do
+    socket
+    |> assign([reviewed: nil, landed: MapSet.new(), press_note: nil] ++ extra)
+    |> put_review(nil)
+  end
+
+  def land_step(socket, review_id, name, steps_fn, finished_fn) do
+    case socket.assigns.review do
+      %{id: ^review_id} ->
+        socket = assign(socket, landed: MapSet.put(socket.assigns.landed, name))
+
+        if Enum.all?(steps_fn.(socket.assigns), &(&1.state == :done)),
+          do: finished_fn.(socket),
+          else: socket
+
+      _other ->
+        socket
+    end
+  end
+
+  def current_quote(%{quote: {request, signer, prepared}, linked: l, active: a}, {:ok, request}),
+    do: if(signer == signer(l, a), do: prepared)
+
+  def current_quote(_assigns, _request), do: nil
 
   def put_review(socket, review) do
     if review_id(review) == review_id(socket.assigns.review) do
@@ -181,6 +273,15 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     end
   end
 
+  def sent_if_new(socket, params, clear_notice? \\ false) do
+    if followed?(socket.assigns.presses, params["transaction_hash"]) do
+      socket
+    else
+      socket = sent(socket, params)
+      if clear_notice?, do: assign(socket, notice: nil), else: socket
+    end
+  end
+
   def failed(socket, params, flow, network) do
     case Presses.failed(params) do
       {:ok, _name, reason} ->
@@ -192,6 +293,8 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     end
   end
 
+  def find_press(presses, hash), do: Enum.find(Presses.shown(presses), &(&1.hash == hash))
+
   def followed?(presses, hash) when is_binary(hash),
     do: Enum.any?(Presses.shown(presses), &(&1.hash == String.downcase(hash)))
 
@@ -201,6 +304,11 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     do: Enum.any?(Presses.shown(presses), &(&1.hash == hash and Presses.stalled?(&1)))
 
   def stalled?(_presses, _hash), do: false
+
+  def check_if_stalled(socket, %{"hash" => hash}),
+    do: if(stalled?(socket.assigns.presses, hash), do: check_again(socket, hash), else: socket)
+
+  def check_if_stalled(socket, _params), do: socket
 
   def entry(presses, %{id: id}, name),
     do: Enum.find(Presses.shown(presses), &(&1.name == name and match?(%{id: ^id}, &1.review)))

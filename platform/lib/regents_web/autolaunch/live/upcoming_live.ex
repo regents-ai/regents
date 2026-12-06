@@ -1,13 +1,5 @@
 defmodule RegentsWeb.Autolaunch.UpcomingLive do
-  @moduledoc """
-  Stocks on Base and Robinhood, as a short list: each stock token is named with
-  its issuer and chain and links to its own page (`RegentsWeb.Autolaunch.StockLive`)
-  with its addresses, links and dated pool research. The established Available to Pair list is preserved; new research
-  remains in its preview sections and never changes launchpad admission.
-
-  Below the lists, the stock products as the home page's cards: Memestock and
-  covered calls.
-  """
+  @moduledoc false
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.StockIdentity, only: [stock_identity: 1]
@@ -29,12 +21,11 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
   @impl true
   def handle_params(params, _uri, socket) do
     query = UpcomingCatalog.filters(params)
-    filters = Map.merge(%{q: "", chain: "", availability: ""}, query)
     {:ok, %{stocks: stocks, count: count}} = Directory.list_all(query)
 
     {:noreply,
      assign(socket,
-       filters: filters,
+       filters: Map.merge(%{q: "", chain: "", availability: ""}, query),
        query: query,
        groups: Enum.group_by(stocks, &{&1.availability, &1.chain}),
        count: count
@@ -42,15 +33,16 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
   end
 
   @impl true
-  def handle_event("filter", params, socket) do
-    {:noreply, push_patch(socket, to: ~p"/autolaunch/stocks?#{UpcomingCatalog.filters(params)}")}
-  end
+  def handle_event("filter", params, socket),
+    do:
+      {:noreply,
+       push_patch(socket, to: ~p"/autolaunch/stocks?#{UpcomingCatalog.filters(params)}")}
 
   @impl true
   def handle_info(:stock_spreads_updated, socket),
     do: {:noreply, StockLive.assign_spreads(socket)}
 
-  def handle_info(_notification, socket), do: {:noreply, socket}
+  def handle_info(_, socket), do: {:noreply, socket}
 
   @impl true
   def render(assigns) do
@@ -82,9 +74,15 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
           <span>Network</span>
           <span class="rg-select">
             <select name="chain">
-              <option value="" selected={@filters.chain == ""}>All networks</option>
-              <option value="base" selected={@filters.chain == "base"}>Base</option>
-              <option value="robinhood" selected={@filters.chain == "robinhood"}>Robinhood</option>
+              <option
+                :for={
+                  {val, label} <- [{"", "All networks"}, {"base", "Base"}, {"robinhood", "Robinhood"}]
+                }
+                value={val}
+                selected={@filters.chain == val}
+              >
+                {label}
+              </option>
             </select>
           </span>
         </label>
@@ -92,13 +90,19 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
           <span>Availability</span>
           <span class="rg-select">
             <select name="availability">
-              <option value="" selected={@filters.availability == ""}>All stocks</option>
-              <option value="available" selected={@filters.availability == "available"}>
-                Available to Pair
-              </option>
-              <option value="soon" selected={@filters.availability == "soon"}>Soon Available</option>
-              <option value="feed_required" selected={@filters.availability == "feed_required"}>
-                Feed Required
+              <option
+                :for={
+                  {val, label} <- [
+                    {"", "All stocks"},
+                    {"available", "Available to Pair"},
+                    {"soon", "Soon Available"},
+                    {"feed_required", "Feed Required"}
+                  ]
+                }
+                value={val}
+                selected={@filters.availability == val}
+              >
+                {label}
               </option>
             </select>
           </span>
@@ -150,13 +154,6 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
     """
   end
 
-  attr :id, :string, required: true
-  attr :name, :string, required: true
-  attr :chain, :atom, required: true
-  attr :spreads, :map, required: true
-  attr :stocks, :list, required: true
-  attr :query, :map, required: true
-
   defp column(assigns) do
     ~H"""
     <section class={"upcoming-column upcoming-column--#{@chain}"} aria-labelledby={@id}>
@@ -172,9 +169,7 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
             <span class="stock-select__symbol">{stock.symbol}</span>
             <span class="stock-select__name">{stock.name}</span>
             <.stock_identity :if={stock.token_address} chain={@chain} />
-            <span :if={!stock.token_address} class="stock-select__identity">
-              {@name} · Pending verification
-            </span>
+            <span :if={!stock.token_address} class="stock-select__identity">{@name} · Pending verification</span>
           </.link>
           <.link
             :if={stock.tradeable_now}

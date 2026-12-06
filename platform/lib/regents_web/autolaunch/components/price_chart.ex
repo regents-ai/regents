@@ -1,39 +1,17 @@
 defmodule RegentsWeb.Autolaunch.Components.PriceChart do
-  @moduledoc """
-  A graduated token's price since its pool opened, as one line in the colour
-  of its image, under the token's top card, with the low, the high and the
-  number of trades beneath it. The figures come from `Regents.Autolaunch.PriceHistory`;
-  the PriceChart hook draws the line with WebGPU. The caption says in words how
-  far the price has moved, so a browser that cannot draw still reads it.
-
-  A market's history carries two lines, one step per trade and 100 points
-  evenly spread in time, and a "Trades / Time" choice picks which one the
-  canvas draws. The trade line goes to the page as `[step, price]` pairs, so
-  each trade takes the same width. The choice lives in the browser and
-  survives the page's updates; a history whose `times` is nil, such as a
-  series' prices, has no choice.
-
-  `price_line/1` is the covered-call tickets' smaller line, with their strike
-  across it.
-  """
+  @moduledoc false
   use Phoenix.Component
 
   alias RegentsWeb.Autolaunch.TokenDisplay
 
   attr :id, :string, required: true
-  attr :label, :string, required: true, doc: "what the line is, e.g. since when"
+  attr :label, :string, required: true
+  attr :history, :map, required: true
+  attr :unit, :string, required: true
+  attr :color, :string, default: nil
+  attr :count_label, :string, default: "Trades"
 
-  attr :history, :map,
-    required: true,
-    doc:
-      "`points`, `times` (or nil), `low`, `high` and `trades`, as `Regents.Autolaunch.PriceHistory.pool/4` gives them, or nil"
-
-  attr :unit, :string, required: true, doc: "the currency the price is in"
-  attr :color, :string, default: nil, doc: "the image colour, or nil for the plain line"
-  attr :count_label, :string, default: "Trades", doc: "what the history's count counts"
-
-  # One point is a price, not a line.
-  def price_chart(%{history: %{points: [_first, _second | _rest]}} = assigns) do
+  def price_chart(%{history: %{points: [_, _ | _]}} = assigns) do
     ~H"""
     <figure
       id={@id}
@@ -54,29 +32,20 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
           aria-label="Line"
           phx-update="ignore"
         >
-          <label>
-            <input type="radio" name={"#{@id}-scale"} value="points" checked />
-            <span>Trades</span>
-          </label>
-          <label>
-            <input type="radio" name={"#{@id}-scale"} value="times" />
-            <span>Time</span>
-          </label>
+          <label><input type="radio" name={"#{@id}-scale"} value="points" checked /><span>Trades</span></label>
+          <label><input type="radio" name={"#{@id}-scale"} value="times" /><span>Time</span></label>
         </span>
       </figcaption>
       <canvas id={"#{@id}-line"} class="price-chart__line" phx-update="ignore" aria-hidden="true"></canvas>
       <dl class="price-chart__facts">
         <div>
-          <dt>Low</dt>
-          <dd><TokenDisplay.price amount={plain(@history.low)} unit={@unit} /></dd>
+          <dt>Low</dt><dd><TokenDisplay.price amount={plain(@history.low)} unit={@unit} /></dd>
         </div>
         <div>
-          <dt>High</dt>
-          <dd><TokenDisplay.price amount={plain(@history.high)} unit={@unit} /></dd>
+          <dt>High</dt><dd><TokenDisplay.price amount={plain(@history.high)} unit={@unit} /></dd>
         </div>
         <div>
-          <dt>{@count_label}</dt>
-          <dd>{@history.trades}</dd>
+          <dt>{@count_label}</dt><dd>{@history.trades}</dd>
         </div>
       </dl>
     </figure>
@@ -86,28 +55,15 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
   def price_chart(assigns), do: ~H""
 
   attr :id, :string, required: true
+  attr :points, :list, required: true
+  attr :follow, :string, default: nil
 
-  attr :points, :list,
-    required: true,
-    doc: "`[unix seconds, dollars]` pairs, oldest first, or nil while there is no line"
-
-  attr :follow, :string,
-    default: nil,
-    doc: "the Sell form whose strike the first level follows as it is chosen or typed"
-
-  slot :level, required: true, doc: "a price drawn flat across it, its figure at the end" do
-    attr :price, :float, required: true, doc: "in dollars, nil while it is not set"
-    attr :name, :string, doc: "the word before its figure"
-    attr :dotted, :boolean, doc: "drawn dotted and lighter, to tell it from a dashed one"
+  slot :level, required: true do
+    attr :price, :float, required: true
+    attr :name, :string
+    attr :dotted, :boolean
   end
 
-  @doc """
-  A covered-call ticket's small price line: a stock's last 30 days, with prices
-  drawn flat across it and each one's figure at its end (the strike, and on Buy
-  the break-even, each named, the break-even dotted). The PriceLine hook draws
-  it with this module's renderer. Its box keeps its size while there is no
-  line, and a browser that cannot draw keeps the caption.
-  """
   def price_line(assigns) do
     ~H"""
     <figure id={@id} class="price-line">
@@ -131,7 +87,9 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
             class={["price-line__level", level[:dotted] && "price-line__level--dotted"]}
             data-level=""
             hidden
-          ><span><small :if={level[:name]} class="price-line__name">{level.name}</small><span data-figure></span></span></span>
+          >
+            <span><small :if={level[:name]} class="price-line__name">{level.name}</small><span data-figure></span></span>
+          </span>
         </div>
       </div>
       <div :if={!@points} id={"#{@id}-empty"} class="price-line__plot"></div>
@@ -140,17 +98,10 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
   end
 
   attr :id, :string, required: true
-  attr :pool, Phoenix.LiveView.AsyncResult, required: true, doc: "the page's pool read"
-  attr :color, :string, default: nil, doc: "the image colour, or nil for the plain line"
+  attr :pool, Phoenix.LiveView.AsyncResult, required: true
+  attr :color, :string, default: nil
 
-  @doc """
-  A token page's chart panel: its place while the pool is first read, then the
-  line since the pool opened. A read again after a trade keeps the line as it
-  is until the new one arrives. An empty or unavailable history explains why there is no line.
-  """
-  def pool_chart(
-        %{pool: %{ok?: true, result: %{prices: %{points: [_first, _second | _rest]}}}} = assigns
-      ) do
+  def pool_chart(%{pool: %{ok?: true, result: %{prices: %{points: [_, _ | _]}}}} = assigns) do
     ~H"""
     <Regent.Structure.panel class="token-page__chart">
       <.price_chart
@@ -167,7 +118,12 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
   def pool_chart(%{pool: %{ok?: false, loading: loading}} = assigns) when loading != nil do
     ~H"""
     <Regent.Structure.panel class="token-page__chart">
-      <.price_chart_reading />
+      <div class="price-chart" role="status">
+        <span class="visually-hidden">Reading the price</span>
+        <span class="loading-block price-chart__caption-reading" aria-hidden="true"></span>
+        <span class="loading-block price-chart__line" aria-hidden="true"></span>
+        <span class="loading-block price-chart__facts-reading" aria-hidden="true"></span>
+      </div>
     </Regent.Structure.panel>
     """
   end
@@ -188,51 +144,32 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
     """
   end
 
-  # The chart's place while the pool is first read, so the card keeps its height when the line arrives.
-  defp price_chart_reading(assigns) do
-    ~H"""
-    <div class="price-chart" role="status">
-      <span class="visually-hidden">Reading the price</span>
-      <span class="loading-block price-chart__caption-reading" aria-hidden="true"></span>
-      <span class="loading-block price-chart__line" aria-hidden="true"></span>
-      <span class="loading-block price-chart__facts-reading" aria-hidden="true"></span>
-    </div>
-    """
-  end
-
-  @doc "How far a line of `[block or time, price]` points moved from its first price to its last, in words."
   def change(points) do
     case move(points) do
-      {:up, percent} -> "Up #{percent}%"
-      {:down, percent} -> "Down #{percent}%"
+      {:up, pct} -> "Up #{pct}%"
+      {:down, pct} -> "Down #{pct}%"
       :unchanged -> "Unchanged"
     end
   end
 
-  @doc """
-  Which way a line of `[block or time, price]` points moved from its first price to its
-  last, and by how many percent to one decimal place, or `:unchanged`.
-  """
-  def move([[_block, first] | _rest] = points) do
-    [_block, last] = List.last(points)
-    percent = Float.round((last / first - 1) * 100, 1)
+  def move([[_, first] | _] = points) do
+    [_, last] = List.last(points)
+    pct = Float.round((last / first - 1) * 100, 1)
 
     cond do
-      percent > 0 -> {:up, percent}
-      percent < 0 -> {:down, abs(percent)}
+      pct > 0 -> {:up, pct}
+      pct < 0 -> {:down, abs(pct)}
       true -> :unchanged
     end
   end
 
-  # The trade line's prices, one step apart.
-  defp steps(points), do: points |> Enum.with_index(fn [_block, price], step -> [step, price] end)
+  defp steps(points), do: Enum.with_index(points, fn [_, price], step -> [step, price] end)
 
-  # A float price to six significant digits, which drops its binary noise.
   defp plain(price) do
-    decimal = Decimal.from_float(price)
-    %Decimal{coef: coef, exp: exp} = Decimal.normalize(decimal)
+    d = Decimal.from_float(price)
+    %Decimal{coef: coef, exp: exp} = Decimal.normalize(d)
 
-    decimal
+    d
     |> Decimal.round(6 - length(Integer.digits(coef)) - exp)
     |> Decimal.normalize()
     |> Decimal.to_string(:normal)

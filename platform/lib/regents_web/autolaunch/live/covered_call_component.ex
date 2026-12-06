@@ -4,14 +4,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
-  alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Deployment, Terms}
   alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
-  alias RegentsWeb.Live.Session
 
   @tickets [:list, :fill, :bid, :sell_to_bid]
   @typed [:exercise, :raise_bid]
@@ -96,27 +94,23 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> assign(
-       inputs: %{},
-       quote: nil,
-       refusal: nil,
-       reviewed: nil,
-       landed: MapSet.new(),
-       openings: 0,
-       typed: false,
-       notice: nil,
-       listing: nil,
-       bid: nil,
-       holding: nil,
-       order: nil,
-       variant: "primary",
-       balance_for: nil,
-       balance_reads: 0
-     )}
+    OnchainSteps.mount(socket, &take_account/2,
+      inputs: %{},
+      quote: nil,
+      refusal: nil,
+      reviewed: nil,
+      landed: MapSet.new(),
+      openings: 0,
+      typed: false,
+      notice: nil,
+      listing: nil,
+      bid: nil,
+      holding: nil,
+      order: nil,
+      variant: "primary",
+      balance_for: nil,
+      balance_reads: 0
+    )
   end
 
   @impl true
@@ -162,14 +156,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     do: {:noreply, OnchainSteps.check_again(socket, hash)}
 
   def handle_event("close_review", _params, socket),
-    do: {:noreply, socket |> assign(notice: nil) |> closed()}
+    do: {:noreply, OnchainSteps.close_review(socket, notice: nil)}
 
   @impl true
-  def handle_async(:quote, {:ok, {request, signer, result}}, socket) do
-    if {:ok, request} == request(socket.assigns) and signer == signer(socket) do
+  def handle_async(:quote, {:ok, {req, signer, result}}, socket) do
+    if {:ok, req} == request(socket.assigns) and signer == OnchainSteps.signer(socket) do
       case result do
         {:ok, prepared} ->
-          {:noreply, assign(socket, quote: {request, signer, prepared}, refusal: nil)}
+          {:noreply, assign(socket, quote: {req, signer, prepared}, refusal: nil)}
 
         {:error, reason} ->
           {:noreply, assign(socket, quote: nil, refusal: reason)}
@@ -195,30 +189,26 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   def handle_async(:balance, {:exit, _reason}, socket), do: {:noreply, socket}
 
   defp sync(socket) do
-    signer = signer(socket)
-    socket = OnchainSteps.reviewed_for_signer(socket, signer, &closed/1)
+    signer = OnchainSteps.signer(socket)
+    socket = OnchainSteps.reviewed_for_signer(socket, signer, &OnchainSteps.close_review/1)
 
     case {signer, request(socket.assigns)} do
-      {signer, {:ok, request}} when is_binary(signer) ->
+      {signer, {:ok, req}} when is_binary(signer) ->
         assigns = Map.take(socket.assigns, [:symbol, :kind, :current_human_id])
 
         socket
         |> assign(refusal: nil)
-        |> start_async(:quote, fn -> {request, signer, prepare(assigns, request, signer)} end)
+        |> start_async(:quote, fn -> {req, signer, prepare(assigns, req, signer)} end)
 
-      {_signer, request} ->
-        refusal = if match?({:error, _}, request), do: elem(request, 1)
-        assign(socket, quote: nil, refusal: refusal)
+      {_signer, req} ->
+        assign(socket, quote: nil, refusal: if(match?({:error, _}, req), do: elem(req, 1)))
     end
-    |> assign(mismatch: OnchainSteps.mismatch_note(socket.assigns.linked, socket.assigns.active))
+    |> OnchainSteps.assign_mismatch()
     |> read_balance()
   end
 
   defp read_balance(%{assigns: %{kind: kind} = assigns} = socket) when kind in @tickets do
-    wallet =
-      if is_list(assigns.linked),
-        do: OnchainSteps.shown_wallet(assigns.linked, assigns.signed_in, assigns.active)
-
+    wallet = OnchainSteps.linked_wallet(assigns)
     key = {wallet, assigns.balance_reads}
     %{symbol: symbol, current_human_id: id} = assigns
 
@@ -257,40 +247,31 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   defp reviewed(socket) do
-    case {signer(socket), request(socket.assigns)} do
-      {nil, _request} ->
+    case {OnchainSteps.signer(socket), request(socket.assigns)} do
+      {nil, _} ->
         assign(socket,
           notice:
             OnchainSteps.no_signer(socket.assigns, "Sign in to use your wallet here.", "Base")
         )
 
-      {_signer, {:error, :invalid_amount}} ->
+      {_, {:error, :invalid_amount}} ->
         assign(socket, notice: unreadable(socket.assigns.kind))
 
-      {signer, {:ok, request}} ->
-        open_review(socket, signer, request)
+      {signer, {:ok, req}} ->
+        open_review(socket, signer, req)
     end
   end
 
-  defp open_review(socket, signer, request) do
-    case prepare(socket.assigns, request, signer) do
-      {:ok, %{blocked: blocked} = prepared} when blocked in [nil, :approve_first] ->
-        openings = socket.assigns.openings + 1
-
-        review =
-          Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, %{
-            "opening" => Integer.to_string(openings)
-          })
-
-        socket
-        |> assign(reviewed: prepared, landed: MapSet.new(), openings: openings)
-        |> assign(notice: nil, press_note: nil, quote: {request, signer, prepared})
-        |> OnchainSteps.put_review(review)
+  defp open_review(socket, signer, req) do
+    case prepare(socket.assigns, req, signer) do
+      {:ok, %{blocked: b} = prepared} when b in [nil, :approve_first] ->
+        OnchainSteps.start_review(socket, signer, prepared, quote: {req, signer, prepared})
 
       {:ok, prepared} ->
-        socket
-        |> assign(quote: {request, signer, prepared})
-        |> assign(notice: blocked_words(prepared.blocked, socket.assigns) <> ".")
+        assign(socket,
+          quote: {req, signer, prepared},
+          notice: blocked_words(prepared.blocked, socket.assigns) <> "."
+        )
 
       {:error, reason} ->
         assign(socket, notice: refusal_words(reason) || unreadable(socket.assigns.kind))
@@ -306,37 +287,26 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     Book.expire(socket.assigns.symbol)
     socket = update(socket, :balance_reads, &(&1 + 1))
 
-    send(
-      self(),
-      {:covered_calls_changed, socket.assigns.symbol,
-       %{
-         listing_id: socket.assigns.listing[:id],
-         seller: socket.assigns.listing[:seller],
-         bid_id: socket.assigns.bid[:id],
-         bidder: socket.assigns.bid[:bidder],
-         wallet: signer
-       }}
-    )
+    send(self(), {
+      :covered_calls_changed,
+      socket.assigns.symbol,
+      %{
+        listing_id: socket.assigns.listing[:id],
+        seller: socket.assigns.listing[:seller],
+        bid_id: socket.assigns.bid[:id],
+        bidder: socket.assigns.bid[:bidder],
+        wallet: signer
+      }
+    })
 
-    case socket.assigns.review do
-      %{id: ^id} ->
-        socket = assign(socket, landed: MapSet.put(socket.assigns.landed, name))
-
-        if Enum.all?(steps(socket.assigns), &(&1.state == :done)),
-          do: finished(socket),
-          else: socket
-
-      _other_review ->
-        socket
-    end
-    |> sync()
+    socket |> OnchainSteps.land_step(id, name, &steps/1, &finished/1) |> sync()
   end
 
   defp step_reverted(socket, entry) do
     note = reverted_copy(socket.assigns.kind)
 
-    OnchainSteps.rebuild_reverted(socket, entry, note, fn socket ->
-      socket |> closed() |> reviewed() |> OnchainSteps.rebuilt(note)
+    OnchainSteps.rebuild_reverted(socket, entry, note, fn s ->
+      s |> OnchainSteps.close_review() |> reviewed() |> OnchainSteps.rebuilt(note)
     end)
   end
 
@@ -348,28 +318,23 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       {:covered_call_done, %{kind: kind, lines: done_lines(kind, prepared.facts, socket.assigns)}}
     )
 
-    socket |> assign(cleared(kind, socket.assigns)) |> closed()
+    OnchainSteps.close_review(socket, cleared(kind, socket.assigns))
   end
 
-  defp closed(socket),
-    do:
-      socket
-      |> assign(reviewed: nil, landed: MapSet.new(), press_note: nil)
-      |> OnchainSteps.put_review(nil)
-
-  defp prepare(assigns, request, signer) do
+  defp prepare(assigns, req, signer) do
     actor = %Human{human_account_id: assigns.current_human_id}
 
     case CoveredCalls.prepare_covered_call_steps(
            assigns.symbol,
            assigns.kind,
-           Map.put(request, :signer, signer), actor: actor) do
+           Map.put(req, :signer, signer),
+           actor: actor
+         ) do
       {:ok, prepared} -> {:ok, prepared}
       {:error, error} -> {:error, CoveredCalls.reason(error)}
     end
   end
 
-  defp signer(socket), do: OnchainSteps.signer(socket.assigns.linked, socket.assigns.active)
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &sync/1)
 
   defp request(%{kind: kind, order: nil}) when kind in @tickets, do: {:error, :invalid_amount}
@@ -383,7 +348,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   defp request(assigns), do: {:ok, subject(assigns)}
-
   defp subject(%{bid: nil, listing: listing}), do: %{listing_id: listing.id}
   defp subject(%{bid: bid}), do: %{bid_id: bid.id}
 
@@ -391,20 +355,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     do: %{"amount" => F.tokens(held || listing.filled, unit)}
 
   defp defaults(_assigns), do: %{}
-
   defp cleared(kind, _assigns) when kind in @tickets, do: []
   defp cleared(_kind, assigns), do: [inputs: defaults(assigns), typed: false]
 
-  defp current(%{quote: {request, signer, prepared}} = assigns) do
-    if {:ok, request} == request(assigns) and
-         signer == OnchainSteps.signer(assigns.linked, assigns.active), do: prepared
-  end
-
-  defp current(_assigns), do: nil
-
   @impl true
   def render(assigns) do
-    prepared = current(assigns)
+    prepared = OnchainSteps.current_quote(assigns, request(assigns))
     steps = steps(assigns)
 
     assigns =
@@ -458,13 +414,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
           id={"#{@id}-review-panel"}
           open={!!@review}
           title={@reviewed && title(@kind)}
-          facts={
-            (@reviewed &&
-               [
-                 ["Stock", review_stock(%{id: "#{@id}-review-stock", stock: @reviewed.market})]
-                 | facts(@kind, @reviewed.facts, assigns)
-               ]) || []
-          }
+          facts={review_facts(assigns)}
           steps={@steps}
           next_step={@next_step}
           notice={@press_note}
@@ -482,22 +432,19 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     """
   end
 
+  defp review_facts(%{reviewed: nil}), do: []
+
+  defp review_facts(%{id: id, kind: kind, reviewed: reviewed} = assigns),
+    do: [
+      ["Stock", review_stock(%{id: "#{id}-review-stock", stock: reviewed.market})]
+      | facts(kind, reviewed.facts, assigns)
+    ]
+
   defp action_assigns(assigns) do
-    Map.take(assigns, [
-      :id,
-      :variant,
-      :kind,
-      :symbol,
-      :unit,
-      :prepared,
-      :blocked,
-      :refused,
-      :notice,
-      :review,
-      :linked,
-      :mismatch,
-      :myself
-    ])
+    Map.take(
+      assigns,
+      ~w(id variant kind symbol unit prepared blocked refused notice review linked mismatch myself)a
+    )
   end
 
   attr :id, :string, required: true
@@ -538,9 +485,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       aria-describedby={@blocked && "#{@id}-why"}
       data-press="motion"
       phx-mounted={JS.ignore_attributes("style")}
-    >
-      <span class="site-glint" aria-hidden="true"></span>{action_label(@kind, @symbol)}
-    </P.button>
+    ><span class="site-glint" aria-hidden="true"></span>{action_label(@kind, @symbol)}</P.button>
     <P.button
       :if={@linked == nil}
       type="button"
@@ -717,8 +662,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   defp action_label(kind, _symbol), do: Map.fetch!(@action_labels, kind)
   defp step_label("stock_approval", %{symbol: symbol}), do: "Approve #{symbol}"
   defp step_label(name, _assigns), do: Map.fetch!(@step_labels, name)
-  defp title(kind), do: Map.fetch!(@titles, kind)
   defp done_title(kind), do: Map.fetch!(@done_titles, kind)
+  defp title(kind), do: Map.fetch!(@titles, kind)
 
   defp reverted_copy(:fill),
     do: "The purchase did not go through and nothing moved. Someone may have bought these first."
@@ -729,7 +674,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   defp reverted_copy(_kind), do: "That did not go through and nothing moved."
 
-  defp blocked_words(blocked, _a) when blocked in [nil, :approve_first], do: nil
+  defp blocked_words(b, _a) when b in [nil, :approve_first], do: nil
   defp blocked_words(:not_enough_stock, %{symbol: s}), do: "Not enough #{s} in this wallet"
   defp blocked_words(:exercise_not_open, %{listing: l}), do: "Opens #{F.expiry(l.expiry)}"
 
@@ -737,7 +682,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     do: "Minimum sale #{F.tokens(Terms.least_sale(b), u)} #{s}"
 
   defp blocked_words(reason, _a), do: Map.fetch!(@blocked_copy, reason)
-
   defp refusal_words(reason) when reason in [nil, :invalid_amount], do: nil
 
   defp refusal_words(reason),

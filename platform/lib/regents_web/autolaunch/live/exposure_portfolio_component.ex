@@ -1,11 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
-  @moduledoc """
-  The portfolio's Isolated Exposure to After-hours Stocks: for each series the site offers, what
-  the signed-in wallet holds of its two tokens and what they are worth at the
-  series' last price, each read now from the chain
-  (`Regents.Autolaunch.Exposure.exposure_holdings/3`), with a link to the series or
-  its Redeem tab when the position can redeem. Series the wallet holds nothing of are left out.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias Phoenix.LiveView.AsyncResult
@@ -15,8 +9,7 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
 
   @impl true
-  def mount(socket),
-    do: {:ok, assign(socket, holdings: AsyncResult.loading(), read_for: nil)}
+  def mount(socket), do: {:ok, assign(socket, holdings: AsyncResult.loading(), read_for: nil)}
 
   @impl true
   def update(assigns, socket) do
@@ -32,7 +25,7 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
   end
 
   @impl true
-  def handle_event("retry_holdings", _params, socket), do: {:noreply, read(socket)}
+  def handle_event("retry_holdings", _, socket), do: {:noreply, read(socket)}
 
   @impl true
   def handle_async(:holdings, {:ok, read}, socket),
@@ -51,29 +44,25 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
 
   defp read_positions(actor) do
     with {:ok, %{series: all}} <- Deployment.current() do
-      {kept, unread} =
-        Enum.reduce(all, {[], 0}, fn address, counts ->
-          count_holding(Exposure.exposure_holdings(address, %{}, actor: actor), counts)
-        end)
-
+      {kept, unread} = Enum.reduce(all, {[], 0}, &count_holding(&1, actor, &2))
       {:ok, kept, unread, length(all)}
     end
   end
 
-  defp count_holding({:ok, holding}, {kept, unread}) do
-    if held?(holding), do: {[holding | kept], unread}, else: {kept, unread}
+  defp count_holding(addr, actor, {kept, unread}) do
+    case Exposure.exposure_holdings(addr, %{}, actor: actor) do
+      {:ok, h} when h.overnight + h.session > 0 -> {[h | kept], unread}
+      {:ok, _} -> {kept, unread}
+      {:error, _} -> {kept, unread + 1}
+    end
   end
-
-  defp count_holding({:error, _reason}, {kept, unread}), do: {kept, unread + 1}
-
-  defp held?(holding), do: holding.overnight + holding.session > 0
 
   @impl true
   def render(assigns) do
     {positions, unread, total} =
       case assigns.holdings.result do
-        {:ok, positions, unread, total} -> {positions, unread, total}
-        _no_read -> {[], 0, 0}
+        {:ok, p, u, t} -> {p, u, t}
+        _ -> {[], 0, 0}
       end
 
     assigns = assign(assigns, positions: positions, unread: unread, total: total)
@@ -86,11 +75,9 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
         class="portfolio__hint"
       >
         <span role="alert">
-          <%= if @unread > 0 && @unread < @total && !@holdings.failed do %>
-            Some series couldn't be read. Showing the positions that loaded.
-          <% else %>
-            Your After-hours and Market-hours tokens couldn't be read just now.
-          <% end %>
+          {if @unread > 0 && @unread < @total && !@holdings.failed,
+            do: "Some series couldn't be read. Showing the positions that loaded.",
+            else: "Your After-hours and Market-hours tokens couldn't be read just now."}
         </span>
         <button
           type="button"
@@ -118,23 +105,16 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
             </tr>
           </thead>
           <tbody>
-            <tr :for={holding <- @positions} id={"#{@id}-#{holding.series.address}"}>
+            <tr :for={h <- @positions} id={"#{@id}-#{h.series.address}"}>
               <td data-label="Series">
-                {holding.series.stock.symbol} to {F.moment(List.last(holding.series.boundaries))}
+                {h.series.stock.symbol} to {F.moment(List.last(h.series.boundaries))}
               </td>
-              <td data-label="After-hours">
-                {F.tokens(holding.overnight, holding.series.stock.decimals)}
-              </td>
-              <td data-label="Market-hours">
-                {F.tokens(holding.session, holding.series.stock.decimals)}
-              </td>
-              <td data-label="Value">{value(holding)}</td>
+              <td data-label="After-hours">{F.tokens(h.overnight, h.series.stock.decimals)}</td>
+              <td data-label="Market-hours">{F.tokens(h.session, h.series.stock.decimals)}</td>
+              <td data-label="Value">{value(h)}</td>
               <td class="exposure__row-action">
-                <.link
-                  navigate={series_path(holding)}
-                  class="rg-button rg-button--secondary"
-                >
-                  {if redeemable?(holding), do: "Redeem", else: "View series"}
+                <.link navigate={series_path(h)} class="rg-button rg-button--secondary">
+                  {if redeemable?(h), do: "Redeem", else: "View series"}
                 </.link>
               </td>
             </tr>
@@ -147,32 +127,26 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
       >
         <h2>No tokens yet</h2>
         <p>After-hours and Market-hours tokens you mint or buy appear here.</p>
-        <.link navigate={~p"/autolaunch/stock/isolated-afters"} class="rg-button rg-button--secondary">
-          Mint tokens
-        </.link>
+        <.link navigate={~p"/autolaunch/stock/isolated-afters"} class="rg-button rg-button--secondary">Mint tokens</.link>
       </div>
     </section>
     """
   end
 
-  defp redeemable?(%{redeemable: %{overnight: overnight, session: session}}),
-    do: overnight > 0 or session > 0
+  defp redeemable?(%{redeemable: %{overnight: o, session: s}}), do: o > 0 or s > 0
 
-  defp series_path(holding) do
-    query = [series: holding.series.address]
-    query = if redeemable?(holding), do: query ++ [tab: "redeem"], else: query
-    ~p"/autolaunch/stock/isolated-afters?#{query}"
+  defp series_path(h) do
+    q = [series: h.series.address] ++ if(redeemable?(h), do: [tab: "redeem"], else: [])
+    ~p"/autolaunch/stock/isolated-afters?#{q}"
   end
 
-  # Before the first close no price has been applied, so the tokens have no value
-  # yet. After the end they are worth the stock a return pays now.
   defp value(%{series: %{settled: 0}}), do: "—"
 
-  defp value(%{series: %{status: :ended} = series, redeemable: %{paid: paid}}),
-    do: "#{F.tokens(paid, series.stock.decimals)} #{series.stock.symbol}"
+  defp value(%{series: %{status: :ended} = s, redeemable: %{paid: p}}),
+    do: "#{F.tokens(p, s.stock.decimals)} #{s.stock.symbol}"
 
-  defp value(%{series: series} = holding) do
-    unit = Integer.pow(10, series.stock.decimals)
-    F.usd(div(holding.overnight * series.night + holding.session * series.day, unit))
+  defp value(%{series: s} = h) do
+    unit = Integer.pow(10, s.stock.decimals)
+    F.usd(div(h.overnight * s.night + h.session * s.day, unit))
   end
 end

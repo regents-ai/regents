@@ -4,12 +4,11 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
 
   import RegentsWeb.Autolaunch.Components.StepState
 
-  alias RegentChain.{Presses, Review}
+  alias RegentChain.Review
   alias Regents.Autolaunch.{Lab, SubjectWalletActions}
   alias Regents.Limits
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{OnchainSteps, TokenDisplay}
-  alias RegentsWeb.Live.Session
 
   @assets [
     %{id: "usdc", key: :usdc},
@@ -17,38 +16,23 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     %{id: "subject", key: :subject}
   ]
   @copy %{
-    authentication_required: "Sign in to use your wallet here.",
     wallet_read_limited: "Balances could not be read just now. Try again in a minute.",
-    session_unavailable: "Sign in again to continue.",
-    session_lease_required: "Sign in again to continue.",
     wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
     invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     chain_unavailable: "Base could not be read just now. Try again in a moment.",
-    subject_not_found: "Payments are not open on this token yet.",
     subject_unavailable: "This token could not be read just now.",
     subject_not_on_base: "This token is not on Base.",
     review_network_mismatch: "Payments for this token are not open on this site's network.",
-    subject_token_unavailable: "Payments are not open on this token yet.",
     subject_splitter_unavailable: "This token is not sharing revenue yet.",
     subject_treasury_unavailable: "This token has no treasury yet.",
     canonical_receiver_unavailable: "This token has no payment address yet.",
     receiver_not_canonical: "This payment address is not the launch's own. Nothing was prepared.",
-    splitter_subject_mismatch: "This token's revenue split does not match it.",
-    splitter_usdc_mismatch: "This token's revenue split does not match it.",
-    splitter_regent_mismatch: "This token's revenue split does not match it.",
     splitter_treasury_mismatch: "This token's revenue split does not match its treasury.",
-    receiver_splitter_mismatch: "This payment address does not belong to this token.",
-    receiver_subject_mismatch: "This payment address does not belong to this token.",
-    receiver_usdc_mismatch: "This payment address does not belong to this token.",
-    receiver_regent_mismatch: "This payment address does not belong to this token.",
-    receiver_treasury_mismatch: "This payment address does not belong to this token.",
-    subject_wallet_preparation_unavailable: "Payments are not open on this token yet.",
     amount_above_balance: "That is more than this wallet holds.",
     nothing_to_sweep: "There is nothing waiting at the payment address right now.",
     invalid_amount: "Enter an amount using this asset's decimal places.",
     unsupported_asset: "Choose one of the listed assets."
   }
-  @generic "That did not go through. Try again in a moment."
   @chips %{
     ready: "Ready",
     sent: "Sent",
@@ -60,23 +44,19 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> assign(
-       signer: nil,
-       mismatch: nil,
-       prepared: nil,
-       reviews: %{},
-       state: nil,
-       state_for: nil,
-       asset: "usdc",
-       amount: "",
-       notice: nil,
-       routed: nil,
-       assets: @assets
-     )}
+    OnchainSteps.mount(socket, &take_account/2,
+      signer: nil,
+      mismatch: nil,
+      prepared: nil,
+      reviews: %{},
+      state: nil,
+      state_for: nil,
+      asset: "usdc",
+      amount: "",
+      notice: nil,
+      routed: nil,
+      assets: @assets
+    )
   end
 
   @impl true
@@ -163,9 +143,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
                   )
                 }
                 variant="secondary"
-              >
-                Max
-              </Regent.Primitives.button>
+              >Max</Regent.Primitives.button>
             </div>
           </div>
 
@@ -343,16 +321,15 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
     do: {:noreply, OnchainSteps.check_again(socket, hash)}
 
-  def handle_event("cancel_subject_wallet_review", _params, socket),
-    do: {:noreply, withdrawn(socket)}
+  def handle_event("cancel_subject_wallet_review", _, socket), do: {:noreply, withdrawn(socket)}
 
-  def handle_event("clear_subject_wallet_action", _params, socket),
+  def handle_event("clear_subject_wallet_action", _, socket),
     do: {:noreply, socket |> assign(amount: "", routed: nil) |> withdrawn() |> reread()}
 
   @impl true
   def handle_async(:state, {:ok, {wallet, result}}, socket) do
     cond do
-      wallet != shown_wallet(socket.assigns) ->
+      wallet != OnchainSteps.shown_wallet(socket.assigns) ->
         {:noreply, socket}
 
       match?({:ok, _}, result) ->
@@ -364,8 +341,8 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     end
   end
 
-  def handle_async(:state, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, notice: @generic)}
+  def handle_async(:state, {:exit, _}, socket),
+    do: {:noreply, assign(socket, notice: OnchainSteps.copy(:unavailable))}
 
   def handle_async({:onchain_step, hash}, result, socket),
     do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
@@ -377,20 +354,17 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     do: OnchainSteps.take_account(socket, account, &(&1 |> followed() |> read_state()))
 
   defp followed(socket) do
-    %{linked: linked, active: active, presses: presses, review: review} = socket.assigns
-    signer = OnchainSteps.signer(linked, active)
-    socket = assign(socket, signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
+    %{presses: presses, review: review} = socket.assigns
+    signer = OnchainSteps.signer(socket)
+    socket = socket |> assign(signer: signer) |> OnchainSteps.assign_mismatch()
 
     if review && review.signer != signer && not started?(presses, review),
       do: withdrawn(socket),
       else: socket
   end
 
-  defp shown_wallet(%{linked: linked, signed_in: own, active: active}),
-    do: OnchainSteps.shown_wallet(linked, own, active)
-
   defp read_state(socket) do
-    wallet = shown_wallet(socket.assigns)
+    wallet = OnchainSteps.shown_wallet(socket.assigns)
 
     cond do
       is_nil(wallet) -> assign(socket, state: nil, state_for: nil)
@@ -400,10 +374,9 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   end
 
   defp reread(socket) do
-    case shown_wallet(socket.assigns) do
-      nil -> socket
-      wallet -> start_state(socket, wallet)
-    end
+    if wallet = OnchainSteps.shown_wallet(socket.assigns),
+      do: start_state(socket, wallet),
+      else: socket
   end
 
   defp start_state(socket, wallet) do
@@ -428,10 +401,11 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp reader(%{current_human_id: id}) when is_integer(id), do: {:human, id}
   defp reader(%{client_key: key}), do: {:client, key}
 
-  defp review(%{assigns: %{signer: nil}} = socket, _kind, _params),
+  defp review(%{assigns: %{signer: nil}} = socket, _, _),
     do:
       assign(socket,
-        notice: OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, nil)
+        notice:
+          OnchainSteps.no_signer(socket.assigns, OnchainSteps.copy(:authentication_required), nil)
       )
 
   defp review(%{assigns: %{signer: signer}} = socket, kind, params) do
@@ -461,43 +435,38 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   end
 
   defp withdrawn(socket), do: socket |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
-
   defp confirmed(socket, %{name: "action"} = entry), do: OnchainSteps.read_receipt(socket, entry)
-  defp confirmed(socket, _approval), do: socket
+  defp confirmed(socket, _), do: socket
 
   defp step_reverted(%{assigns: %{prepared: %{facts: facts}}} = socket, %{name: name} = entry) do
     note = reverted_copy(name)
     params = %{"asset" => asset_id(facts.asset), "amount" => facts.amount}
 
-    OnchainSteps.rebuild_reverted(socket, entry, note, fn socket ->
-      socket |> withdrawn() |> review(facts.kind, params) |> OnchainSteps.rebuilt(note)
+    OnchainSteps.rebuild_reverted(socket, entry, note, fn s ->
+      s |> withdrawn() |> review(facts.kind, params) |> OnchainSteps.rebuilt(note)
     end)
   end
 
-  defp step_reverted(socket, _closed_review), do: socket
+  defp step_reverted(socket, _), do: socket
 
   defp routed(socket, hash, logs) do
-    with %{review: %{id: id}} <-
-           Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)),
+    with %{review: %{id: id}} <- OnchainSteps.find_press(socket.assigns.presses, hash),
          %{facts: facts} <- Map.get(socket.assigns.reviews, id) do
       socket |> assign(routed: logs && SubjectWalletActions.result(facts, logs)) |> reread()
     else
-      _other -> socket
+      _ -> socket
     end
   end
 
-  defp steps(%{review: %{} = review, prepared: prepared, presses: presses, symbol: symbol}) do
-    Enum.map(review.steps, fn %{step: name} ->
-      OnchainSteps.step(presses, review, name, step_label(name, prepared.facts, symbol))
-    end)
-  end
+  defp steps(%{review: %{} = r, prepared: p, presses: pr, symbol: sym}),
+    do: Enum.map(r.steps, &OnchainSteps.step(pr, r, &1.step, step_label(&1.step, p.facts, sym)))
 
-  defp steps(_assigns), do: []
+  defp steps(_), do: []
 
   defp started?(presses, review),
     do: Enum.any?(review.steps, &OnchainSteps.entry(presses, review, &1.step))
 
-  defp chip(%{state: state}), do: Map.fetch!(@chips, state)
+  defp chip(%{state: s}), do: Map.fetch!(@chips, s)
   defp finished?([]), do: false
   defp finished?(steps), do: Enum.all?(steps, &(&1.state == :done))
   defp cancellable?([]), do: false
@@ -516,7 +485,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
       %{name: "approval"} ->
         "Allowing the spend…"
 
-      %{name: _action} ->
+      %{name: _} ->
         "Paying into the revenue split…"
 
       nil ->
@@ -527,13 +496,13 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp reverted_copy("approval"),
     do: "That approval did not go through. Only the network fee was spent."
 
-  defp reverted_copy(_action),
+  defp reverted_copy(_),
     do: "That did not go through, so nothing moved. Only the network fee was spent."
 
   defp step_label("approval", facts, symbol),
     do: "Allow #{asset_label(facts.asset, symbol)} to be spent"
 
-  defp step_label("action", facts, _symbol), do: title(facts.kind)
+  defp step_label("action", facts, _), do: title(facts.kind)
   defp title(:pay), do: "Pay"
   defp title(:sweep), do: "Route the waiting balance"
 
@@ -549,16 +518,36 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp asset_key(id), do: Enum.find_value(@assets, &(&1.id == id && &1.key))
   defp asset_id(key), do: Enum.find_value(@assets, &(&1.key == key && &1.id))
   defp asset_label(:subject, symbol), do: symbol
-  defp asset_label(:usdc, _symbol), do: "USDC"
-  defp asset_label(:regent, _symbol), do: "REGENT"
+  defp asset_label(:usdc, _), do: "USDC"
+  defp asset_label(:regent, _), do: "REGENT"
 
-  defp form_params(assigns, params),
-    do: %{
-      "asset" => Map.get(params, "asset", assigns.asset),
-      "amount" => Map.get(params, "amount", assigns.amount)
-    }
+  defp form_params(a, p),
+    do: %{"asset" => Map.get(p, "asset", a.asset), "amount" => Map.get(p, "amount", a.amount)}
 
-  defp maximum(asset, %{balances: balances}), do: Map.get(balances, asset_key(asset), "")
-  defp maximum(_asset, _unread), do: ""
-  defp copy(reason), do: Map.get(@copy, reason, @generic)
+  defp maximum(asset, %{balances: b}), do: Map.get(b, asset_key(asset), "")
+  defp maximum(_, _), do: ""
+
+  defp copy(r)
+       when r in [
+              :subject_not_found,
+              :subject_token_unavailable,
+              :subject_wallet_preparation_unavailable
+            ],
+       do: "Payments are not open on this token yet."
+
+  defp copy(r)
+       when r in [:splitter_subject_mismatch, :splitter_usdc_mismatch, :splitter_regent_mismatch],
+       do: "This token's revenue split does not match it."
+
+  defp copy(r)
+       when r in [
+              :receiver_splitter_mismatch,
+              :receiver_subject_mismatch,
+              :receiver_usdc_mismatch,
+              :receiver_regent_mismatch,
+              :receiver_treasury_mismatch
+            ],
+       do: "This payment address does not belong to this token."
+
+  defp copy(reason), do: OnchainSteps.copy(reason, @copy)
 end

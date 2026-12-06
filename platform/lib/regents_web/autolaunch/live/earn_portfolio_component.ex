@@ -1,13 +1,5 @@
 defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
-  @moduledoc """
-  The portfolio's Earn: for each product, what the signed-in wallet has lent
-  in it, read now from the chain at the latest block
-  (`Regents.Autolaunch.Earn.read_earn_position/3`), with a link to /earn: Withdraw for
-  a balance, Deposit for none. A balance of any size, a single smallest unit
-  included, is a balance. The page's Refresh reads it again
-  (`send_update(id: ..., read: true)`), and while it reads the figures before
-  are not shown.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias Phoenix.LiveView.AsyncResult
@@ -37,7 +29,6 @@ defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
   def handle_async(:positions, {:exit, reason}, socket),
     do: {:noreply, assign(socket, positions: AsyncResult.failed(AsyncResult.loading(), reason))}
 
-  # A new read stops the one still running, so asks never stack.
   defp read(socket) do
     actor = %Human{human_account_id: socket.assigns.current_human_id}
 
@@ -46,15 +37,14 @@ defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
     |> cancel_async(:positions)
     |> start_async(:positions, fn ->
       Catalog.available_products()
-      |> Task.async_stream(
-        &{&1, Earn.read_earn_position(&1.id, %{}, actor: actor)},
+      |> Task.async_stream(&{&1, Earn.read_earn_position(&1.id, %{}, actor: actor)},
         max_concurrency: 8,
         timeout: 15_000,
         on_timeout: :kill_task
       )
       |> Enum.flat_map(fn
         {:ok, item} -> [item]
-        {:exit, _reason} -> []
+        {:exit, _} -> []
       end)
     end)
   end
@@ -79,11 +69,7 @@ defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
         class="earn-portfolio__rows"
         aria-busy={to_string(not is_nil(@positions.loading))}
       >
-        <li
-          :for={{product, read} <- @rows}
-          id={"#{@id}-#{product.id}"}
-          class="earn-portfolio__row"
-        >
+        <li :for={{product, read} <- @rows} id={"#{@id}-#{product.id}"} class="earn-portfolio__row">
           <div>
             <strong>{product.asset}</strong>
             <p class="earn-portfolio__muted">{product.market} · {Catalog.chain_name(product)}</p>
@@ -94,10 +80,6 @@ defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
     </section>
     """
   end
-
-  attr :id, :string, required: true
-  attr :product, :map, required: true
-  attr :read, :any, required: true
 
   defp held(%{read: :loading} = assigns) do
     ~H"""
@@ -124,11 +106,9 @@ defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
     """
   end
 
-  defp held(%{read: {:error, _error}} = assigns) do
+  defp held(%{read: {:error, _}} = assigns) do
     ~H"""
-    <p id={"#{@id}-balance"} class="earn-portfolio__muted" role="alert">
-      Couldn't be read just now.
-    </p>
+    <p id={"#{@id}-balance"} class="earn-portfolio__muted" role="alert">Couldn't be read just now.</p>
     """
   end
 end

@@ -2,33 +2,20 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   @moduledoc false
   use RegentsWeb, :live_component
 
-  alias RegentChain.{Presses, Review}
+  alias RegentChain.Review
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.Components.{PortfolioLink, ShareDialog, SwapForm, TokenTrade}
   alias RegentsWeb.Autolaunch.{OnchainCalls, OnchainSteps, ShareVideo, TokenDetails, TokenDisplay}
-  alias RegentsWeb.Live.Session
 
   @copy %{
-    authentication_required: "Sign in to use your wallet here.",
-    session_unavailable: "Sign in again to continue.",
-    session_lease_required: "Sign in again to continue.",
-    wrong_signer: "Your wallet changed during the review, so nothing was prepared. Review again.",
-    invalid_address: "Open one of your account's wallets in your wallet app, then review again.",
     chain_unavailable: "The staking contract could not be read just now. Try again in a moment.",
     invalid_chain_response:
       "The staking contract gave an incomplete answer. Try again in a moment.",
-    lab_config_changed: "The network changed while this was prepared. Try again.",
     stake_unavailable: "Staking is not available for this token yet.",
     nothing_to_stake: "This wallet holds none of this token.",
-    amount_required: "Enter an amount above zero.",
-    invalid_amount: "Enter an amount above zero.",
-    invalid_decimal: "Enter an amount above zero.",
-    amount_not_representable: "That amount has more decimal places than this token supports.",
-    amount_too_large: "That amount is too large to move at once.",
     amount_above_stake: "You have less than that staked."
   }
-  @generic "That did not go through. Try again in a moment."
   @kinds %{
     stake: %{"stake" => :stake, "unstake" => :unstake},
     claim: %{"claim" => :claim, "settle" => :settle, "release" => :release}
@@ -61,12 +48,17 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> OnchainCalls.init()
-     |> assign(scope: nil, wallet: nil, signer: nil, mismatch: nil, revision: 0, told: nil)}
+    {:ok, socket} =
+      OnchainSteps.mount(socket, &take_account/2,
+        scope: nil,
+        wallet: nil,
+        signer: nil,
+        mismatch: nil,
+        revision: 0,
+        told: nil
+      )
+
+    {:ok, OnchainCalls.init(socket)}
   end
 
   @impl true
@@ -81,15 +73,17 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     socket =
       socket
       |> assign(assigns)
-      |> assign_new(:mode, fn -> nil end)
-      |> assign_new(:details, fn -> nil end)
-      |> assign_new(:authenticated, fn -> false end)
-      |> assign_new(:current_human_id, fn -> nil end)
-      |> assign_new(:session_lease, fn -> nil end)
-      |> assign_new(:share_url, fn -> nil end)
-      |> assign_new(:share_image, fn -> nil end)
-      |> assign_new(:balances_read, fn -> 0 end)
-      |> assign_new(:fee_asset, fn -> nil end)
+      |> OnchainSteps.defaults(
+        mode: nil,
+        details: nil,
+        authenticated: false,
+        current_human_id: nil,
+        session_lease: nil,
+        share_url: nil,
+        share_image: nil,
+        balances_read: 0,
+        fee_asset: nil
+      )
       |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
       |> scoped()
       |> OnchainSteps.adopt()
@@ -102,12 +96,10 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     {:ok, followed(socket)}
   end
 
-  defp scoped(%{assigns: assigns} = socket) do
-    scope =
-      {assigns.launch.chain, assigns.launch.auction.id, assigns.current_human_id,
-       assigns.session_lease}
+  defp scoped(%{assigns: a} = socket) do
+    scope = {a.launch.chain, a.launch.auction.id, a.current_human_id, a.session_lease}
 
-    if assigns.scope == scope do
+    if a.scope == scope do
       socket
     else
       socket
@@ -127,14 +119,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
   defp followed(socket) do
-    %{linked: linked, active: active, signed_in: signed_in} = socket.assigns
-    signer = OnchainSteps.signer(linked, active)
-    wallet = signer || signed_in
-
-    socket =
-      socket
-      |> assign(signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
-      |> OnchainSteps.reviewed_for_signer(signer, &closed/1)
+    {signer, socket} = OnchainSteps.follow_signer(socket, &closed/1)
+    wallet = signer || socket.assigns.signed_in
 
     socket =
       if wallet == socket.assigns.wallet,
@@ -176,9 +162,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
                 title={balance(@position) && "#{balance(@position).shown} #{@pool.token.symbol}"}
                 data-empty={!balance(@position)}
                 data-count
-              >
-                {big(balance(@position))}
-              </output>
+              >{big(balance(@position))}</output>
               <span class="token-swap__currency" title={@pool.token.symbol}><span>{@pool.token.symbol}</span></span>
             </div>
             <p class="token-swap__leg-foot">{stake_foot(@position)}</p>
@@ -195,9 +179,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             data-press="motion"
             data-stake-button
             phx-mounted={JS.ignore_attributes("style")}
-          >
-            <span class="site-glint" aria-hidden="true"></span>Stake {@pool.token.symbol}
-          </Regent.Primitives.button>
+          ><span class="site-glint" aria-hidden="true"></span>Stake {@pool.token.symbol}</Regent.Primitives.button>
           <p
             :if={@fee_asset}
             id={@id <> "-fee-note"}
@@ -238,17 +220,15 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
                 aria-label="Part of your stake"
               >
                 <button
-                  :for={{label, percent} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}]}
+                  :for={{label, pct} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}]}
                   type="button"
                   phx-click={
                     JS.dispatch("autolaunch:fill",
                       to: "##{@id}-amount",
-                      detail: %{value: StakeActions.portion(@position.staked, percent)}
+                      detail: %{value: StakeActions.portion(@position.staked, pct)}
                     )
                   }
-                >
-                  {label}
-                </button>
+                >{label}</button>
               </div>
             </div>
             <div class="token-swap__amount-row">
@@ -281,9 +261,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             class="token-swap__submit"
             data-press="motion"
             phx-mounted={JS.ignore_attributes("style")}
-          >
-            <span class="site-glint" aria-hidden="true"></span>Unstake {@pool.token.symbol}
-          </Regent.Primitives.button>
+          ><span class="site-glint" aria-hidden="true"></span>Unstake {@pool.token.symbol}</Regent.Primitives.button>
           <.idle_button action={action(assigns)} />
           <SwapForm.refusal_line
             id={"#{@id}-unstake-refusal"}
@@ -318,7 +296,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
               rows={@rows}
               note={unless is_map(@position), do: missing(@position, @authenticated)}
             />
-
             <Regent.Primitives.button
               :if={action(assigns) == :act}
               id={@id <> "-claim"}
@@ -329,9 +306,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
               phx-target={@myself}
               data-press="motion"
               phx-mounted={JS.ignore_attributes("style")}
-            >
-              <span class="site-glint" aria-hidden="true"></span>Claim rewards
-            </Regent.Primitives.button>
+            ><span class="site-glint" aria-hidden="true"></span>Claim rewards</Regent.Primitives.button>
             <.idle_button action={action(assigns)} />
 
             <div :if={action(assigns) == :act} class="token-claim__more">
@@ -344,9 +319,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
                   phx-target={@myself}
                   data-press="motion"
                   phx-mounted={JS.ignore_attributes("style")}
-                >
-                  <span class="site-glint" aria-hidden="true"></span>Settle contract
-                </Regent.Primitives.button>
+                ><span class="site-glint" aria-hidden="true"></span>Settle contract</Regent.Primitives.button>
                 <Regent.Primitives.tip id={@id <> "-settle-tip"} label="About settling the contract">
                   Moves the trading fees waiting in the pool into the staking contract, where they become rewards for everyone staked. Anyone can do this.
                 </Regent.Primitives.tip>
@@ -358,9 +331,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
                 phx-click="review"
                 phx-value-kind="release"
                 phx-target={@myself}
-              >
-                Release creator tokens
-              </Regent.Primitives.button>
+              >Release creator tokens</Regent.Primitives.button>
             </div>
             <SwapForm.refusal_line id={"#{@id}-refusal"} text={is_nil(@review) && @notice} />
           </div>
@@ -424,8 +395,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   def handle_event("onchain_active_wallet", params, socket),
     do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed()}
 
-  def handle_event("form-" <> revision, params, socket) do
-    if revision == Integer.to_string(socket.assigns.revision),
+  def handle_event("form-" <> rev, params, socket) do
+    if rev == Integer.to_string(socket.assigns.revision),
       do: {:noreply, entered(socket, params)},
       else: {:noreply, socket}
   end
@@ -461,15 +432,14 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   end
 
   def handle_event("calls_unconfirmed", params, socket) do
-    chain_name =
-      if socket.assigns.review, do: socket.assigns.review.chain.name, else: "The network"
+    chain = if socket.assigns.review, do: socket.assigns.review.chain.name, else: "The network"
 
     {:noreply,
      socket
      |> OnchainCalls.unconfirmed(params)
      |> assign(
        press_note:
-         "#{chain_name} has not confirmed this yet. Look in your wallet activity, then press Refresh balances."
+         "#{chain} has not confirmed this yet. Look in your wallet activity, then press Refresh balances."
      )}
   end
 
@@ -491,15 +461,15 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   @impl true
   def handle_async(:position, {:ok, {wallet, read}}, %{assigns: %{wallet: wallet}} = socket) do
     case {read, socket.assigns.position} do
-      {{:ok, position}, _shown} -> {:noreply, positioned_as(socket, position)}
-      {{:error, _reason}, %{} = _last_read} -> {:noreply, socket}
-      {{:error, _reason}, _none} -> {:noreply, positioned_as(socket, :unread)}
+      {{:ok, pos}, _} -> {:noreply, positioned_as(socket, pos)}
+      {{:error, _}, %{}} -> {:noreply, socket}
+      {{:error, _}, _} -> {:noreply, positioned_as(socket, :unread)}
     end
   end
 
-  def handle_async(:position, {:ok, _other_wallet}, socket), do: {:noreply, socket}
+  def handle_async(:position, {:ok, _}, socket), do: {:noreply, socket}
 
-  def handle_async(:position, {:exit, _reason}, socket),
+  def handle_async(:position, {:exit, _}, socket),
     do:
       {:noreply,
        if(is_map(socket.assigns.position), do: socket, else: positioned_as(socket, :unread))}
@@ -523,7 +493,11 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
     assign(socket,
       notice:
-        OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, "this network")
+        OnchainSteps.no_signer(
+          socket.assigns,
+          OnchainSteps.copy(:authentication_required),
+          "this network"
+        )
     )
   end
 
@@ -541,7 +515,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         |> OnchainSteps.put_review(review)
 
       {:error, error} ->
-        assign(socket, notice: Map.get(@copy, OnchainSteps.refusal(error), @generic))
+        assign(socket, notice: OnchainSteps.refusal_copy(error, @copy))
     end
   end
 
@@ -550,8 +524,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     assign(socket, amount: amount, error: OnchainSteps.decimal_error(amount), notice: nil)
   end
 
-  defp positioned(%{assigns: %{wallet: wallet, pool: pool}} = socket) when is_binary(wallet),
-    do: start_async(socket, :position, fn -> {wallet, StakeActions.position(pool, wallet)} end)
+  defp positioned(%{assigns: %{wallet: w, pool: pool}} = socket) when is_binary(w),
+    do: start_async(socket, :position, fn -> {w, StakeActions.position(pool, w)} end)
 
   defp positioned(socket), do: positioned_as(socket, nil)
 
@@ -578,12 +552,12 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp step_reverted(%{assigns: %{prepared: %{kind: kind}}} = socket, entry) do
     note = reverted_copy(kind)
 
-    OnchainSteps.rebuild_reverted(socket, entry, note, fn socket ->
-      socket |> closed() |> reviewed(kind, %{}) |> OnchainSteps.rebuilt(note)
+    OnchainSteps.rebuild_reverted(socket, entry, note, fn s ->
+      s |> closed() |> reviewed(kind, %{}) |> OnchainSteps.rebuilt(note)
     end)
   end
 
-  defp step_reverted(socket, _closed_review), do: socket
+  defp step_reverted(socket, _), do: socket
 
   defp batch_confirmed(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}} = entry),
     do:
@@ -591,7 +565,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         Client.receipt(entry.review.chain, entry.hash)
       end)
 
-  defp batch_confirmed(socket, _earlier_review) do
+  defp batch_confirmed(socket, _) do
     send(self(), :refresh_balances)
     socket
   end
@@ -607,28 +581,28 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         results = Map.new(Enum.zip(names, batch_results(prepared.context, names, logs)))
         socket |> assign(results: unpaid(results, outcome)) |> finished()
 
-      _other ->
+      _ ->
         socket
     end
   end
 
-  defp batch_resulted(socket, _calls_id, _logs), do: socket
+  defp batch_resulted(socket, _, _), do: socket
 
   defp unpaid(results, :nothing),
     do: Map.put(results, "claim", %{"kind" => "claim", "paid" => false})
 
   defp unpaid(results, :confirmed), do: results
 
-  defp claim_proof(%{prepared: %{context: context}}),
-    do: %{emitter: context.splitter, event: context.venue.abi.claimed_signature()}
+  defp claim_proof(%{prepared: %{context: c}}),
+    do: %{emitter: c.splitter, event: c.venue.abi.claimed_signature()}
 
-  defp claim_proof(_assigns), do: nil
+  defp claim_proof(_), do: nil
 
-  defp batch_results(_context, names, nil), do: Enum.map(names, fn _name -> nil end)
+  defp batch_results(_, names, nil), do: Enum.map(names, fn _ -> nil end)
   defp batch_results(context, names, logs), do: StakeActions.results(context, names, logs)
 
   defp resulted(%{assigns: %{review: %{} = review, prepared: prepared}} = socket, hash, logs) do
-    case Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)) do
+    case OnchainSteps.find_press(socket.assigns.presses, hash) do
       %{review: %{id: id}, name: name} when id == review.id ->
         result = if logs, do: StakeActions.result(prepared.context, name, logs)
         results = Map.put(socket.assigns.results, name, result)
@@ -638,12 +612,12 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
           do: finished(socket),
           else: socket
 
-      _other_review ->
+      _ ->
         socket
     end
   end
 
-  defp resulted(socket, _hash, _logs), do: socket
+  defp resulted(socket, _, _), do: socket
 
   defp finished(%{assigns: %{review: review, prepared: prepared, results: results}} = socket) do
     send(self(), :refresh_balances)
@@ -672,19 +646,18 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp action(%{read_only?: true}), do: :closed
   defp action(%{authenticated: false}), do: :sign_in
-  defp action(_assigns), do: :act
-
-  defp balance(%{balance: balance}), do: balance
-  defp balance(_unread), do: nil
+  defp action(_), do: :act
+  defp balance(%{balance: b}), do: b
+  defp balance(_), do: nil
   defp big(nil), do: "0"
-  defp big(%{shown: shown}), do: TokenDisplay.short(shown)
+  defp big(%{shown: s}), do: TokenDisplay.short(s)
   defp stake_foot(:unread), do: "Your balance can't be read right now"
-  defp stake_foot(_position), do: "All of it, in one step"
+  defp stake_foot(_), do: "All of it, in one step"
   defp nothing_to_stake?(%{balance: %{atomic: 0}}), do: true
-  defp nothing_to_stake?(_position), do: false
-  defp missing(:unread, _authenticated), do: "Your rewards can't be read right now."
-  defp missing(_no_wallet, true), do: TokenTrade.wallet_note()
-  defp missing(_signed_out, _authenticated), do: "Sign in to see your rewards."
+  defp nothing_to_stake?(_), do: false
+  defp missing(:unread, _), do: "Your rewards can't be read right now."
+  defp missing(_, true), do: TokenTrade.wallet_note()
+  defp missing(_, _), do: "Sign in to see your rewards."
 
   defp claim_rows(pool, position) do
     for {key, label, symbol} <- [
@@ -732,7 +705,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     do:
       "That did not go through and nothing moved. Staking and leaving in the same block is not allowed, so wait a moment."
 
-  defp reverted_copy(_other), do: "That did not go through and nothing moved."
+  defp reverted_copy(_), do: "That did not go through and nothing moved."
 
   attr :id, :string, required: true
   attr :open, :boolean, required: true
@@ -812,7 +785,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         check_event="check_again"
         target={@target}
       />
-
       <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice} />
     </section>
     """
@@ -860,8 +832,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     }
   end
 
-  defp share(_assigns), do: nil
-
+  defp share(_), do: nil
   defp done_title(kind), do: Map.fetch!(@done_titles, kind)
 
   defp done_lines(%{results: results}),
