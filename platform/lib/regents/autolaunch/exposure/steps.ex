@@ -9,7 +9,6 @@ defmodule Regents.Autolaunch.Exposure.Steps do
   @swap_window 20 * 60
   @swap "swapExactTokensForTokens(uint256,uint256,(address,address,bool,address)[],address,uint256)"
   @max_staleness 84 * 3_600
-  @type prepared :: map()
 
   def kinds, do: @kinds
 

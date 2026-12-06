@@ -3,14 +3,8 @@ defmodule RegentsWeb.Autolaunch.MarketPageLive do
   use RegentsWeb, :live_view
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
-  alias RegentsWeb.Autolaunch.{
-    AuctionLive,
-    HomeMarket,
-    Paths,
-    PublicDocuments,
-    ShareCard,
-    TokenLive
-  }
+  alias RegentsWeb.Autolaunch.{AuctionLive, HomeMarket, Paths, PublicDocuments, ShareCard}
+  alias RegentsWeb.Autolaunch.TokenLive
 
   alias RegentsWeb.NotFoundError
 

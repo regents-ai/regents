@@ -3,8 +3,6 @@ defmodule Regents.Autolaunch.Earn.Steps do
   alias Regents.Autolaunch.Chain.{Client, DefiCodec}
   alias Regents.Autolaunch.Earn.{Catalog, Chain, States}
 
-  @type prepared :: map()
-
   def prepare(%{product: id, kind: kind} = request, signer) do
     with {:ok, product} <- Catalog.product(id),
          {:ok, asked} <- asked(kind, request),

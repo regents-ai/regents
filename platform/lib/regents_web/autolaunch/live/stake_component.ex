@@ -198,50 +198,31 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
           inert={!is_nil(@review)}
         >
           <input type="hidden" name="kind" value="unstake" />
-          <div class="token-swap__leg">
-            <div class="token-swap__leg-head">
-              <label for={@id <> "-amount"}>You unstake</label>
-              <div
-                :if={is_map(@position)}
-                class="token-swap__portions"
-                role="group"
-                aria-label="Part of your stake"
-              >
-                <button
-                  :for={{label, pct} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}]}
-                  type="button"
-                  phx-click={
-                    JS.dispatch("autolaunch:fill",
-                      to: "##{@id}-amount",
-                      detail: %{value: StakeActions.portion(@position.staked, pct)}
-                    )
-                  }
-                >{label}</button>
-              </div>
-            </div>
-            <div class="token-swap__amount-row">
-              <input
-                id={@id <> "-amount"}
-                name="amount"
-                type="text"
-                value={@amount}
-                inputmode="decimal"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="0"
-                aria-label={"Amount of #{@pool.token.symbol} to unstake"}
-                aria-invalid={to_string(!is_nil(@error))}
-                phx-debounce="300"
-              />
-              <span class="token-swap__currency" title={@pool.token.symbol}><span>{@pool.token.symbol}</span></span>
-            </div>
-            <p class="token-swap__leg-foot">
+          <SwapForm.amount_leg
+            id={@id <> "-amount"}
+            label="You unstake"
+            portions={
+              if is_map(@position),
+                do:
+                  for(
+                    {l, p} <- [{"25%", 25}, {"50%", 50}, {"75%", 75}, {"Max", 100}],
+                    do: {l, StakeActions.portion(@position.staked, p)}
+                  ),
+                else: []
+            }
+            portions_label="Part of your stake"
+            amount={@amount}
+            symbol={@pool.token.symbol}
+            aria_label={"Amount of #{@pool.token.symbol} to unstake"}
+            invalid={!is_nil(@error)}
+          >
+            <:foot>
               <span :if={is_map(@position)}><TokenDisplay.tokens
                 amount={@position.staked.shown}
                 unit={@pool.token.symbol}
               /> staked</span>
-            </p>
-          </div>
+            </:foot>
+          </SwapForm.amount_leg>
 
           <SwapForm.glint_button :if={action(assigns) == :act} type="submit">Unstake {@pool.token.symbol}</SwapForm.glint_button>
           <.idle_button action={action(assigns)} />
@@ -251,7 +232,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
           />
         </form>
 
-        <.stake_review {review_assigns(assigns)} />
+        <SwapForm.review_panel {review_assigns(assigns)} />
       </div>
     </div>
     """
@@ -314,7 +295,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             <SwapForm.refusal_line id={"#{@id}-refusal"} text={is_nil(@review) && @notice} />
           </div>
 
-          <.stake_review {review_assigns(assigns)} />
+          <SwapForm.review_panel {review_assigns(assigns)} />
         </div>
       </section>
 
@@ -481,16 +462,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     if n == "token_approval", do: resulted(s, h, []), else: OnchainSteps.read_receipt(s, e)
   end
 
-  defp step_reverted(%{assigns: %{prepared: %{kind: k}}} = s, e) do
-    note = reverted_copy(k)
-
-    OnchainSteps.rebuild_reverted(
-      s,
-      e,
-      note,
-      &(&1 |> closed() |> reviewed(k, %{}) |> OnchainSteps.rebuilt(note))
-    )
-  end
+  defp step_reverted(%{assigns: %{prepared: %{kind: k}}} = s, e),
+    do: OnchainSteps.reverted_rebuild(s, e, reverted_copy(k), &closed/1, &reviewed(&1, k, %{}))
 
   defp step_reverted(s, _), do: s
 
@@ -626,88 +599,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp reverted_copy(_), do: "That did not go through and nothing moved."
 
   attr :id, :string, required: true
-  attr :open, :boolean, required: true
-  attr :title, :string, default: nil
-  attr :facts, :list, default: []
-  attr :steps, :list, required: true
-  attr :next_step, :map, default: nil
-  attr :notice, :string, default: nil
-  attr :target, :any, default: nil
-  attr :signer, :string, default: nil
-  attr :chain_name, :string, default: nil
-  attr :mismatch, :string, default: nil
-  attr :bundle, :boolean, default: false
-
-  def stake_review(assigns) do
-    ~H"""
-    <section
-      id={@id}
-      class="token-swap__review"
-      aria-labelledby={@id <> "-title"}
-      tabindex="-1"
-      hidden={!@open}
-    >
-      <header :if={@open} class="token-swap__review-head" phx-mounted={JS.focus(to: "#" <> @id)}>
-        <h3 id={@id <> "-title"}>{@title}</h3>
-        <Regent.Primitives.button
-          type="button"
-          variant="quiet"
-          phx-click="close_review"
-          phx-target={@target}
-          aria-label="Close"
-          title="Close"
-        >
-          <Regent.Icons.icon name="x" class="close-icon" />
-        </Regent.Primitives.button>
-      </header>
-
-      <dl class="token-swap__review-facts">
-        <div :for={[label, value] <- @facts}>
-          <dt>{label}</dt><dd>{value}</dd>
-        </div>
-      </dl>
-
-      <p class="token-swap__review-rule"><span>Continue in your wallet</span></p>
-      <p class="token-swap__review-from" hidden={!@bundle}>
-        Your wallet sends these together, in one go.
-      </p>
-
-      <ol class="token-swap__steps" role="list">
-        <li
-          :for={{step, index} <- Enum.with_index(@steps, 1)}
-          id={"#{@id}-#{step.name}"}
-          phx-hook="MotionStep"
-          data-step={step.name}
-          data-state={step.state}
-          data-current={@next_step && (@bundle || @next_step.name == step.name)}
-        >
-          <SwapForm.step_mark id={"#{@id}-#{step.name}-tick"} done={step.state == :done} />
-          <span>{step.label}</span>
-          <span class="token-swap__step-note">{SwapForm.step_note(
-            step,
-            index,
-            length(@steps),
-            !@bundle && @next_step
-          )}</span>
-        </li>
-      </ol>
-
-      <SwapForm.wallet_step
-        id={@id <> "-sender"}
-        next_step={@next_step}
-        steps={@steps}
-        signer={@signer}
-        chain_name={@chain_name}
-        mismatch={@mismatch}
-        bundle={@bundle}
-        target={@target}
-      />
-      <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice} />
-    </section>
-    """
-  end
-
-  attr :id, :string, required: true
   attr :done, :map, required: true
   attr :share, :map, default: nil
   attr :dismiss_event, :string, required: true
@@ -720,8 +611,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
       title={done_title(@done.kind)}
       dismiss_event={@dismiss_event}
       target={@target}
+      lines={done_lines(@done)}
     >
-      <p :for={line <- done_lines(@done)}>{line}</p>
       <div class="toast-actions">
         <ShareDialog.share_dialog
           :if={@done.kind == :stake && @share}

@@ -2,6 +2,9 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   @moduledoc false
   use Phoenix.Component
   alias Phoenix.LiveView.JS
+  alias Regents.Autolaunch.StoredImage
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
+  alias RegentsWeb.Autolaunch.TokenDisplay
 
   @approvals ~w(approval permit2_approval stock_approval token_approval usdc_approval usdg_approval)
 
@@ -9,7 +12,9 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   attr :title, :string, required: true
   attr :dismiss_event, :string, required: true
   attr :target, :any, default: nil
-  slot :inner_block, required: true
+  attr :lines, :list, default: []
+  attr :portfolio, :boolean, default: false
+  slot :inner_block
 
   def toast(assigns) do
     ~H"""
@@ -20,7 +25,12 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       phx-hook="Toast"
       data-variant={RegentsWeb.Motion.standard("toast")}
     >
-      <div><strong>{@title}</strong>{render_slot(@inner_block)}</div>
+      <div>
+        <strong>{@title}</strong>
+        <p :for={line <- @lines}>{line}</p>
+        {render_slot(@inner_block)}
+        <AutolaunchHelpers.portfolio_link :if={@portfolio} />
+      </div>
       <Regent.Primitives.button
         type="button"
         variant="quiet"
@@ -32,6 +42,73 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
         <Regent.Icons.icon name="x" class="dismiss-icon" />
       </Regent.Primitives.button>
     </aside>
+    """
+  end
+
+  attr :rest, :global,
+    include:
+      ~w(id name type value maxlength placeholder aria-label aria-invalid aria-describedby phx-debounce data-onchain-input)
+
+  def decimal_input(assigns) do
+    ~H"""
+    <input inputmode="decimal" autocomplete="off" spellcheck="false" {@rest} />
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :portions, :list, default: []
+  attr :portions_label, :string, default: nil
+  attr :amount, :string, required: true
+  attr :symbol, :string, required: true
+  attr :image, :string, default: nil
+  attr :aria_label, :string, required: true
+  attr :invalid, :boolean, default: false
+  slot :foot
+
+  def amount_leg(assigns) do
+    ~H"""
+    <div class="token-swap__leg">
+      <div class="token-swap__leg-head">
+        <label for={@id}>{@label}</label>
+        <div
+          :if={@portions != []}
+          class="token-swap__portions"
+          role="group"
+          aria-label={@portions_label}
+        >
+          <button
+            :for={{lbl, val} <- @portions}
+            type="button"
+            phx-click={JS.dispatch("autolaunch:fill", to: "##{@id}", detail: %{value: val})}
+          >{lbl}</button>
+        </div>
+      </div>
+      <div class="token-swap__amount-row">
+        <.decimal_input
+          id={@id}
+          name="amount"
+          type="text"
+          value={@amount}
+          placeholder="0"
+          aria-label={@aria_label}
+          aria-invalid={to_string(@invalid)}
+          phx-debounce="300"
+        />
+        <span class="token-swap__currency" title={@symbol}>
+          <img
+            :if={@image}
+            src={StoredImage.sized(@image, 96)}
+            width="28"
+            height="28"
+            decoding="async"
+            alt=""
+          />
+          <span>{@symbol}</span>
+        </span>
+      </div>
+      <p class="token-swap__leg-foot">{render_slot(@foot)}</p>
+    </div>
     """
   end
 
@@ -221,6 +298,92 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       :if={@done}
       id={@id}
     /></span>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :open, :boolean, required: true
+  attr :title, :string, default: nil
+  attr :facts, :list, default: []
+  attr :steps, :list, required: true
+  attr :next_step, :map, default: nil
+  attr :notice, :string, default: nil
+  attr :target, :any, default: nil
+  attr :signer, :string, default: nil
+  attr :chain_name, :string, default: nil
+  attr :mismatch, :string, default: nil
+  attr :bundle, :boolean, default: false
+  attr :reverted, :string, default: nil
+  attr :tickers, :list, default: nil
+  attr :focus, :boolean, default: true
+  slot :body
+
+  def review_panel(assigns) do
+    ws =
+      assigns
+      |> Map.take(~w(next_step steps reverted signer chain_name mismatch bundle target)a)
+      |> Map.put(:id, assigns.id <> "-sender")
+
+    assigns = assign(assigns, :ws, ws)
+
+    ~H"""
+    <section
+      id={@id}
+      class="token-swap__review"
+      aria-labelledby={@id <> "-title"}
+      tabindex={@focus && "-1"}
+      hidden={!@open}
+    >
+      <header
+        :if={!@focus || @open}
+        class="token-swap__review-head"
+        phx-mounted={@focus && JS.focus(to: "#" <> @id)}
+      >
+        <h3 id={@id <> "-title"}>{@title}</h3>
+        <Regent.Primitives.button
+          type="button"
+          variant="quiet"
+          phx-click="close_review"
+          phx-target={@target}
+          aria-label="Close"
+          title="Close"
+        >
+          <Regent.Icons.icon name="x" class="close-icon" />
+        </Regent.Primitives.button>
+      </header>
+      {render_slot(@body)}
+      <dl :if={@body == []} class="token-swap__review-facts">
+        <div :for={[label, value] <- @facts}>
+          <dt>{label}</dt><dd>{value}</dd>
+        </div>
+      </dl>
+      <p class="token-swap__review-rule"><span>Continue in your wallet</span></p>
+      <p :if={@focus} class="token-swap__review-from" hidden={!@bundle}>
+        Your wallet sends these together, in one go.
+      </p>
+      <ol class="token-swap__steps" role="list">
+        <li
+          :for={{step, i} <- Enum.with_index(@steps, 1)}
+          id={"#{@id}-#{step.name}"}
+          phx-hook="MotionStep"
+          data-step={step.name}
+          data-state={step.state}
+          data-current={@next_step && (@bundle || @next_step.name == step.name)}
+        >
+          <.step_mark id={"#{@id}-#{step.name}-tick"} done={step.state == :done} />
+          <span :if={@tickers}><TokenDisplay.marked text={step.label} tickers={@tickers} /></span>
+          <span :if={!@tickers}>{step.label}</span>
+          <span class="token-swap__step-note">{step_note(
+            step,
+            i,
+            length(@steps),
+            !@bundle && @next_step
+          )}</span>
+        </li>
+      </ol>
+      <.wallet_step {@ws} />
+      <.refusal_line id={"#{@id}-notice"} text={@notice} />
+    </section>
     """
   end
 end

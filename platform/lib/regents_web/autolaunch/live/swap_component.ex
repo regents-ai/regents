@@ -160,14 +160,11 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
               <div class="token-swap__slippage">
                 <label for={@form_id <> "-protection"}>Max slippage</label>
                 <span class="token-swap__slippage-field">
-                  <input
+                  <.decimal_input
                     id={@form_id <> "-protection"}
                     name="protection"
                     type="text"
                     value={@protection}
-                    inputmode="decimal"
-                    autocomplete="off"
-                    spellcheck="false"
                     aria-invalid={to_string(!is_nil(@protection_error))}
                     aria-describedby={if @protection_error, do: @form_id <> "-protection-error"}
                     phx-debounce="blur"
@@ -179,45 +176,22 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
             </div>
           </header>
 
-          <div class="token-swap__leg">
-            <div class="token-swap__leg-head">
-              <label for={@form_id <> "-amount"}>Sell</label>
-              <div
-                :if={@portions != []}
-                class="token-swap__portions"
-                role="group"
-                aria-label="Sell part of your balance"
-              >
-                <button
-                  :for={{label, amt} <- @portions}
-                  type="button"
-                  phx-click={
-                    JS.dispatch("autolaunch:fill", to: "##{@form_id}-amount", detail: %{value: amt})
-                  }
-                >{label}</button>
-              </div>
-            </div>
-            <div class="token-swap__amount-row">
-              <input
-                id={@form_id <> "-amount"}
-                name="amount"
-                type="text"
-                value={@amount}
-                inputmode="decimal"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="0"
-                aria-label={"Amount of #{@sell_sym} to sell"}
-                aria-invalid={to_string(!is_nil(@error || if(is_nil(@review), do: @notice)))}
-                phx-debounce="300"
-              />
-              <.currency symbol={@sell_sym} image={@sell_img} />
-            </div>
-            <p class="token-swap__leg-foot">
+          <.amount_leg
+            id={@form_id <> "-amount"}
+            label="Sell"
+            portions={@portions}
+            portions_label="Sell part of your balance"
+            amount={@amount}
+            symbol={@sell_sym}
+            image={@sell_img}
+            aria_label={"Amount of #{@sell_sym} to sell"}
+            invalid={!is_nil(@error || if(is_nil(@review), do: @notice))}
+          >
+            <:foot>
               <span :if={@sell_bal}><TokenDisplay.written value={@sell_bal} unit={@sell_sym} /></span>
               <span :if={@balances == :unread}>Your balance can't be read right now</span>
-            </p>
-          </div>
+            </:foot>
+          </.amount_leg>
 
           <div class="token-swap__direction">
             <Regent.Primitives.button
@@ -263,100 +237,47 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
           </p>
         </form>
 
-        <section
-          id={"#{@id}-review"}
-          class="token-swap__review"
-          aria-labelledby={"#{@id}-review-title"}
-          hidden={!@review}
-        >
-          <header class="token-swap__review-head">
-            <h3 id={"#{@id}-review-title"}>You’re swapping</h3>
-            <Regent.Primitives.button
-              type="button"
-              variant="quiet"
-              phx-click="close_review"
-              phx-target={@myself}
-              aria-label="Close"
-              title="Close"
-            >
-              <Regent.Icons.icon name="x" class="close-icon" />
-            </Regent.Primitives.button>
-          </header>
-
-          <%= if @review do %>
-            <% rf = @prepared.facts %>
-            <div class="token-swap__review-side">
-              <p>
-                <span class="token-swap__review-label">You pay</span><TokenDisplay.written
-                  value={rf.pay}
-                  unit={rf.sell_symbol}
-                />
-              </p>
-              <img
-                :if={@sell_img}
-                src={StoredImage.sized(@sell_img, 96)}
-                width="36"
-                height="36"
-                decoding="async"
-                alt=""
-              />
-            </div>
-            <Regent.Icons.icon name="arrow-down" class="token-swap__review-arrow" />
-            <div class="token-swap__review-side">
-              <p>
-                <span class="token-swap__review-label">You get about</span><TokenDisplay.tokens
-                  amount={rf.receive}
-                  unit={rf.buy_symbol}
-                />
-              </p>
-              <img
-                :if={@buy_img}
-                src={StoredImage.sized(@buy_img, 96)}
-                width="36"
-                height="36"
-                decoding="async"
-                alt=""
-              />
-            </div>
-            <dl class="token-swap__review-facts">
-              <div>
-                <dt>Max slippage</dt><dd><span class="figure__value">{rf.protection}%</span></dd>
+        <.review_panel {OnchainSteps.review_assigns(assigns, id: "#{@id}-review", title: "You’re swapping", reverted: reverted(@steps), tickers: @prepared && [@prepared.facts.sell_symbol, @prepared.facts.buy_symbol], focus: false)}>
+          <:body>
+            <%= if @review do %>
+              <% rf = @prepared.facts %>
+              <div class="token-swap__review-side">
+                <p>
+                  <span class="token-swap__review-label">You pay</span><TokenDisplay.written
+                    value={rf.pay}
+                    unit={rf.sell_symbol}
+                  />
+                </p>
+                <.side_img image={@sell_img} />
               </div>
-              <div>
-                <dt>Receive at least</dt><dd>
-                  <TokenDisplay.tokens amount={rf.minimum} unit={rf.buy_symbol} />
-                </dd>
+              <Regent.Icons.icon name="arrow-down" class="token-swap__review-arrow" />
+              <div class="token-swap__review-side">
+                <p>
+                  <span class="token-swap__review-label">You get about</span><TokenDisplay.tokens
+                    amount={rf.receive}
+                    unit={rf.buy_symbol}
+                  />
+                </p>
+                <.side_img image={@buy_img} />
               </div>
-              <div>
-                <dt>Already in the quote</dt><dd class="token-swap__review-fees">
-                  <span :for={fee <- rf.fees}>{fee}</span>
-                </dd>
-              </div>
-            </dl>
-          <% end %>
-
-          <p class="token-swap__review-rule"><span>Continue in your wallet</span></p>
-          <ol class="token-swap__steps" role="list">
-            <li
-              :for={{step, idx} <- Enum.with_index(@steps, 1)}
-              id={"#{@id}-review-#{step.name}"}
-              phx-hook="MotionStep"
-              data-step={step.name}
-              data-state={step.state}
-              data-current={@next_step && @next_step.name == step.name}
-            >
-              <.step_mark id={"#{@id}-review-#{step.name}-tick"} done={step.state == :done} />
-              <span><TokenDisplay.marked
-                text={step.label}
-                tickers={[@prepared.facts.sell_symbol, @prepared.facts.buy_symbol]}
-              /></span>
-              <span class="token-swap__step-note">{step_note(step, idx, length(@steps), @next_step)}</span>
-            </li>
-          </ol>
-
-          <.wallet_step {OnchainSteps.wallet_step_assigns(assigns, id: "#{@id}-review-sender", steps: @steps, next_step: @next_step, reverted: reverted(@steps))} />
-          <.refusal_line id={"#{@id}-review-notice"} text={@press_note} />
-        </section>
+              <dl class="token-swap__review-facts">
+                <div>
+                  <dt>Max slippage</dt><dd><span class="figure__value">{rf.protection}%</span></dd>
+                </div>
+                <div>
+                  <dt>Receive at least</dt><dd>
+                    <TokenDisplay.tokens amount={rf.minimum} unit={rf.buy_symbol} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Already in the quote</dt><dd class="token-swap__review-fees">
+                    <span :for={fee <- rf.fees}>{fee}</span>
+                  </dd>
+                </div>
+              </dl>
+            <% end %>
+          </:body>
+        </.review_panel>
       </div>
 
       <p :if={!@currency} class="token-swap__rate" role="status">
@@ -365,6 +286,16 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
     </div>
     """
   end
+
+  defp side_img(assigns),
+    do: ~H'<img
+  :if={@image}
+  src={StoredImage.sized(@image, 96)}
+  width="36"
+  height="36"
+  decoding="async"
+  alt=""
+/>'
 
   defp currency(assigns) do
     ~H"""

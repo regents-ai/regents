@@ -14,8 +14,6 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   @most 600
   @concurrency 8
   @read_timeout 20_000
-  @type point :: {at :: non_neg_integer(), answer :: integer()}
-  @type reading :: %{decimals: non_neg_integer(), points: [point()]}
 
   def children do
     case Deployment.current() do

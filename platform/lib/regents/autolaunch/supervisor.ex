@@ -3,18 +3,9 @@ defmodule Regents.Autolaunch.Supervisor do
   use Supervisor
   import Cachex.Spec, only: [expiration: 1, hook: 1]
 
-  alias Regents.Autolaunch.{
-    Chain,
-    ChainHead,
-    CoveredCalls,
-    DexScreener,
-    Earn,
-    LaunchDiscovery,
-    MarketIntelligence,
-    MarketTicker,
-    RegentFacts,
-    Stocks
-  }
+  alias Regents.Autolaunch.{Chain, ChainHead, CoveredCalls, DexScreener, Earn}
+  alias Regents.Autolaunch.{LaunchDiscovery, MarketIntelligence, MarketTicker, RegentFacts}
+  alias Regents.Autolaunch.Stocks
 
   alias Regents.Autolaunch.StoredImage.{Resizer, SizeCache}
 

@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Steps}
   alias RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
+  alias RegentsWeb.Autolaunch.OnchainSteps
 
   @impl true
   def mount(socket),
@@ -141,14 +141,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
 
       s |> closed(s.assigns.landed) |> assign(notice: notice)
     else
-      note = "This step reverted."
-
-      OnchainSteps.rebuild_reverted(
-        s,
-        e,
-        note,
-        &(&1 |> closed() |> open_review() |> OnchainSteps.rebuilt(note))
-      )
+      OnchainSteps.reverted_rebuild(s, e, "This step reverted.", &closed/1, &open_review/1)
     end
   end
 
@@ -242,7 +235,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
           <p :if={@notice && is_nil(@review)} class="token-swap__error" role="alert">{@notice}</p>
         </div>
 
-        <StakeComponent.stake_review {OnchainSteps.review_assigns(assigns, title: @reviewed && "Swap #{@reviewed.quote.sell.symbol} → #{@reviewed.quote.buy.symbol}", facts: (@reviewed && facts(@reviewed)) || [])} />
+        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && "Swap #{@reviewed.quote.sell.symbol} → #{@reviewed.quote.buy.symbol}", facts: (@reviewed && facts(@reviewed)) || [])} />
       </div>
     </section>
     """

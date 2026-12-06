@@ -10,8 +10,6 @@ defmodule Regents.Autolaunch.Earn.Chain do
   @probe_address "0x0000000000000000000000000000000000000001"
   @morpho_api "https://api.morpho.org/graphql"
   @morpho_apy_ttl_ms 60_000
-  @type terms :: map()
-  @type holding :: map()
 
   def latest(p, lab) do
     opts = Catalog.rpc_opts(p, lab)

@@ -7,14 +7,8 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   alias Regents.Autolaunch.{LabAbi, LabRpc, LaunchChain, LaunchLinks}
   alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
 
-  alias Regents.Autolaunch.Stocks.{
-    Amounts,
-    Assets,
-    FeeSchedule,
-    Lab,
-    LaunchDraft,
-    LaunchOperations
-  }
+  alias Regents.Autolaunch.Stocks.{Amounts, Assets, FeeSchedule, Lab, LaunchDraft}
+  alias Regents.Autolaunch.Stocks.LaunchOperations
 
   @new_decimals 18
   @auction_inventory 497_500_000 * Integer.pow(10, 18)

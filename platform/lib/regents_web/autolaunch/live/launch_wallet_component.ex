@@ -317,14 +317,14 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
           </dl>
           <p class="launch-wallet-risk">{@prepared.facts["risk"]}</p>
           <dl :if={@kind == :revstake} class="launch-wallet-terms">
-            <div>
-              <dt>Supply</dt><dd>{allocation_display(@prepared.facts["terms"])}</dd>
-            </div>
-            <div>
-              <dt>Pool fee</dt><dd>{pool_fee(@prepared.facts["terms"])}</dd>
-            </div>
-            <div>
-              <dt>Network fee</dt><dd>Shown in your wallet before confirmation.</dd>
+            <div :for={
+              {dt, dd} <- [
+                {"Supply", allocation_display(@prepared.facts["terms"])},
+                {"Pool fee", pool_fee(@prepared.facts["terms"])},
+                {"Network fee", "Shown in your wallet before confirmation."}
+              ]
+            }>
+              <dt>{dt}</dt><dd>{dd}</dd>
             </div>
           </dl>
           <Regent.Primitives.disclosure

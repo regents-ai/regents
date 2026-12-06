@@ -96,13 +96,8 @@ defmodule Regents.Autolaunch.Auction do
   alias Regents.Autolaunch.Auction.Changes.{ImageColor, JoinMarketState}
   alias Regents.Autolaunch.Auction.Preparations.Visibility
 
-  alias Regents.Autolaunch.{
-    BidActions,
-    Signals,
-    TreasurySecurity,
-    TreasurySecurityReport,
-    XConnection
-  }
+  alias Regents.Autolaunch.{BidActions, Signals, TreasurySecurity, TreasurySecurityReport}
+  alias Regents.Autolaunch.XConnection
 
   alias Regents.Autolaunch.Stocks.Stock
   require Ash.Query

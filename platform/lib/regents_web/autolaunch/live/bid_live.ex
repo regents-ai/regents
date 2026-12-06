@@ -14,14 +14,8 @@ defmodule RegentsWeb.Autolaunch.BidLive do
   alias RegentsWeb.Autolaunch.Components.AuctionBook, as: AuctionBookComponent
   alias RegentsWeb.Autolaunch.Components.BidPlaced
 
-  alias RegentsWeb.Autolaunch.{
-    BidComponent,
-    BidSettlementComponent,
-    LabMarket,
-    LiveListings,
-    Paths,
-    TokenDisplay
-  }
+  alias RegentsWeb.Autolaunch.{BidComponent, BidSettlementComponent, LabMarket, LiveListings}
+  alias RegentsWeb.Autolaunch.{Paths, TokenDisplay}
 
   @robinhood_id ~r/\A(0x[0-9a-f]{40}):(\d{1,78})\z/
 

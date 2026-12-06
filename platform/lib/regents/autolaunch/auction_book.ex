@@ -9,8 +9,6 @@ defmodule Regents.Autolaunch.AuctionBook do
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
 
-  @type standing :: :in | :sharing | :outbid
-
   def base(%{auction_address: address, quote_token_decimals: decimals} = auction)
       when is_binary(address) do
     with {:ok, opts} <- base_opts(auction),

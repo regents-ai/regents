@@ -162,9 +162,6 @@ defmodule Regents.Autolaunch.Trade.Catalog do
                )
                |> Enum.sort_by(& &1.ticker)
 
-  @type chain :: :base | :robinhood
-  @type asset :: map()
-
   def stock_pairs, do: @stock_pairs
   def enabled?, do: Lab.configured?() or RobinhoodLab.configured?()
   def base_routers, do: @base_routers

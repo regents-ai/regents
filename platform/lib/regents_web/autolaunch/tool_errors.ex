@@ -1,26 +1,10 @@
 defmodule RegentsWeb.Autolaunch.ToolErrors do
   @moduledoc false
-  alias Regents.Autolaunch.{
-    AgentBid,
-    AgentFinish,
-    AgentLaunch,
-    AgentPayment,
-    AgentRobinhoodBid,
-    AgentStake,
-    AgentSwap
-  }
+  alias Regents.Autolaunch.{AgentBid, AgentFinish, AgentLaunch, AgentPayment}
+  alias Regents.Autolaunch.{AgentRobinhoodBid, AgentStake, AgentSwap}
 
-  alias RegentsWeb.Autolaunch.{
-    AccountAnswer,
-    AgentAnswer,
-    ApiError,
-    CoveredCallsAnswer,
-    EarnAnswer,
-    ExposureAnswer,
-    MarketAnswer,
-    Refusal,
-    TradeAnswer
-  }
+  alias RegentsWeb.Autolaunch.{AccountAnswer, AgentAnswer, ApiError, CoveredCallsAnswer}
+  alias RegentsWeb.Autolaunch.{EarnAnswer, ExposureAnswer, MarketAnswer, Refusal, TradeAnswer}
 
   alias RegentsWeb.Autolaunch.AgentTools.{Account, Market}
 

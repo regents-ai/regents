@@ -2,16 +2,8 @@ defmodule RegentsWeb.Autolaunch.AgentAnswer do
   @moduledoc false
   import Phoenix.Controller, only: [json: 2]
 
-  alias Regents.Autolaunch.{
-    AgentBid,
-    AgentFinish,
-    AgentLaunch,
-    AgentPayment,
-    AgentRobinhoodBid,
-    AgentStake,
-    AgentSwap,
-    ReadFailure
-  }
+  alias Regents.Autolaunch.{AgentBid, AgentFinish, AgentLaunch, AgentPayment}
+  alias Regents.Autolaunch.{AgentRobinhoodBid, AgentStake, AgentSwap, ReadFailure}
 
   alias RegentsWeb.Autolaunch.ApiError
 

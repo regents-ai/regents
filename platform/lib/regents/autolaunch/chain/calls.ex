@@ -10,9 +10,6 @@ defmodule Regents.Autolaunch.Chain.Calls do
     "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"
   ]
 
-  @type outcome :: :pending | :confirmed | :nothing | :reverted
-  @type proof :: %{emitter: String.t(), event: String.t()}
-
   def outcome(%{chain: chain, signer: signer, steps: steps}, hash, proof, client \\ Client) do
     with {:ok, tx} when is_map(tx) <- client.transaction(chain, hash),
          true <- carries?(tx, chain, signer, steps) || {:error, :not_this_step},

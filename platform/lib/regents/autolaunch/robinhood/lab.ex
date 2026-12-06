@@ -14,17 +14,6 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
   @contract_keys ~w(hook launchpad locker)
   @v1_address_keys ~w(bid_adapter hook launchpad locker)
 
-  @type t :: %{
-          path: String.t(),
-          rpc_url: String.t(),
-          public_rpc_url: String.t(),
-          chain_id: pos_integer(),
-          run_id: String.t(),
-          addresses: %{required(String.t()) => String.t()},
-          abis: %{required(String.t()) => [map()]},
-          v1: map() | nil
-        }
-
   def configured?, do: match?({:ok, _path}, path())
   def test_chain?, do: chain_id() == @test_chain_id
   def test_chain?(chain_id), do: chain_id == @test_chain_id

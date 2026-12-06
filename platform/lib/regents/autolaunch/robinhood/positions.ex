@@ -8,16 +8,6 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
   alias Regents.Autolaunch.Stocks.Amounts
 
   @token_decimals 18
-  @type standing ::
-          AuctionBook.standing()
-          | :ended
-          | :refundable
-          | :graduated
-          | :returned
-          | :filled
-          | :claimable
-          | :claimed
-  @type position :: map()
 
   def read_wallet(w) when is_binary(w) do
     with {:ok, pos} <- if(Lab.configured?(), do: read_positions(w), else: {:ok, []}),

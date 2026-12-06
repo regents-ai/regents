@@ -51,7 +51,6 @@ defmodule Regents.Autolaunch.Pool do
   ]
   @init_ev "Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)"
   @swap_ev "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"
-  @type t :: map()
 
   def fee_totals(pool, token) do
     ch = pool.fees.charged
@@ -1119,7 +1118,6 @@ defmodule Regents.Autolaunch.Robinhood.Pool do
   @moduledoc false
   alias Regents.Autolaunch.Pool
 
-  @type t :: map()
   defdelegate read(auction, read_opts \\ []), to: Pool, as: :read_robinhood
 
   defdelegate read_at(auction, config, block, opts, read_opts \\ []),

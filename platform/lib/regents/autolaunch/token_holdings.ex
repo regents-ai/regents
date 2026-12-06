@@ -9,18 +9,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
   alias Regents.Autolaunch.Stocks.StakeActions
 
   @token_decimals 18
-  @type claimable :: %{amount: String.t(), symbol: String.t()}
-  @type holding :: %{
-          name: String.t(),
-          symbol: String.t(),
-          chain: :base | :robinhood,
-          held: String.t(),
-          staked: String.t(),
-          claimable: [claimable()],
-          unit: String.t(),
-          address: String.t(),
-          token: Token.t() | nil
-        }
 
   def read_wallet(%kind{} = actor, wallet)
       when kind in [Human, Regents.Account.Actors.Agent] and is_binary(wallet) do

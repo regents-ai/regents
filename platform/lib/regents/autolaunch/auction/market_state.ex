@@ -2,7 +2,6 @@ defmodule Regents.Autolaunch.Auction.MarketState do
   @moduledoc false
   alias Regents.Autolaunch.LabAbi
 
-  @type t :: :created | :active | :ended | :graduated | :failed
   @rank %{created: 0, active: 1, ended: 2, graduated: 3, failed: 3}
 
   def observed(lifecycle, clock, start_block, end_block),

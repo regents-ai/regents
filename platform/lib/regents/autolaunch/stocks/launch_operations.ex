@@ -14,8 +14,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     :transaction_missing
   ]
 
-  @type lease :: %{lineage: String.t(), account_id: integer()}
-
   def signed_in_wallet(address, opts, resource \\ LaunchOperation) do
     with {:ok, actor} <- human(opts),
          {:ok, signer} <- normalize(address),

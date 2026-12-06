@@ -4,14 +4,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [minimum_warning: 1]
   alias Phoenix.LiveView.JS
 
-  alias Regents.Autolaunch.{
-    AuctionBook,
-    AuctionFigures,
-    AuctionSnapshot,
-    BidActions,
-    BidPrice,
-    LaunchChain
-  }
+  alias Regents.Autolaunch.{AuctionBook, AuctionFigures, AuctionSnapshot, BidActions}
+  alias Regents.Autolaunch.{BidPrice, LaunchChain}
 
   alias Regents.Autolaunch.Stocks.Amounts
   alias RegentsWeb.Autolaunch.Components.BidPlaced

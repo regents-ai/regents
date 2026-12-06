@@ -7,27 +7,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
 
   @dollar_decimals 6
-  @type stock_amount :: %{symbol: String.t(), amount: String.t()}
-  @type base :: %{
-          block: non_neg_integer(),
-          waiting: [stock_amount()],
-          converted: [stock_amount()],
-          paid_usdc: String.t()
-        }
-  @type robinhood :: %{
-          block: non_neg_integer(),
-          waiting: [stock_amount()],
-          converted: [stock_amount()],
-          collected_usdg: String.t(),
-          held_usdg: String.t(),
-          bridge: :not_set_up | bridge()
-        }
-  @type bridge :: %{
-          sent_usdg: String.t(),
-          base_block: non_neg_integer(),
-          arrived_usdc: String.t(),
-          paid_usdc: String.t()
-        }
 
   def base do
     if StocksLab.configured?() do

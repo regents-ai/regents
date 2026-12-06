@@ -11,7 +11,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
   @strikes 3
   @usdc 1_000_000
   @wad 1_000_000_000_000_000_000
-  @type t :: map()
 
   def samples(story, count) do
     for step <- 0..(count - 1),

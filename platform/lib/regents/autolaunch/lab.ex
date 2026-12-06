@@ -12,17 +12,6 @@ defmodule Regents.Autolaunch.Lab do
   )
   @abi_keys ~w(auction escrow factory hook lp_locker permit2 receiver splitter strategy token)
   @version_keys ~w(factory hook lp_locker strategy)
-  @type version :: :v2 | :v3
-  @type t :: %{
-          path: String.t(),
-          run_id: String.t(),
-          public_rpc_url: String.t(),
-          chain_id: pos_integer(),
-          version: version(),
-          addresses: %{required(String.t()) => String.t()},
-          abis: %{required(String.t()) => [map()]},
-          v2: %{addresses: map(), abis: map()} | nil
-        }
 
   def configured?, do: match?({:ok, _path}, path())
   def test_chain?, do: chain_id() == @test_chain_id

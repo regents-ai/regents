@@ -5,8 +5,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Amount, Answer, Catalog, SharedTerms}
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, SwapForm}
-  alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
+  alias RegentsWeb.Autolaunch.OnchainSteps
 
   @approvals ~w(usdc_approval asset_approval)
   @blocked_copy %{
@@ -77,15 +77,14 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   def handle_event("change", p, s),
     do: {:noreply, s |> typed(p["amount"]) |> assign(notice: nil) |> sync()}
 
-  def handle_event("max", _, %{assigns: %{kind: :deposit, held: %{usdc: u}, decimals: d}} = s),
-    do: {:noreply, s |> assign(text: Amount.text(u, d), max: false) |> sync()}
-
-  def handle_event(
-        "max",
-        _,
-        %{assigns: %{kind: :withdraw, held: %{balance: b}, decimals: d}} = s
-      ),
-      do: {:noreply, s |> assign(text: Amount.text(b, d), max: true) |> sync()}
+  def handle_event("max", _, %{assigns: %{kind: k, held: %{} = h, decimals: d}} = s),
+    do:
+      {:noreply,
+       assign(s,
+         text: Amount.text(if(k == :deposit, do: h.usdc, else: h.balance), d),
+         max: k == :withdraw
+       )
+       |> sync()}
 
   def handle_event("max", _, s), do: {:noreply, s}
 
@@ -232,16 +231,15 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     OnchainSteps.land_step(s, id, n, &steps/1, &finished/1)
   end
 
-  defp step_reverted(s, e) do
-    note = "The step did not go through and nothing moved."
-
-    OnchainSteps.rebuild_reverted(
-      s,
-      e,
-      note,
-      &(&1 |> OnchainSteps.close_review() |> reviewed() |> OnchainSteps.rebuilt(note))
-    )
-  end
+  defp step_reverted(s, e),
+    do:
+      OnchainSteps.reverted_rebuild(
+        s,
+        e,
+        "The step did not go through and nothing moved.",
+        &OnchainSteps.close_review/1,
+        &reviewed/1
+      )
 
   defp finished(%{assigns: %{reviewed: p, decimals: d}} = s) do
     send(self(), {:earn_done, %{kind: p.kind, lines: [done_line(p, d)]}})
@@ -326,16 +324,13 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
             <div class="rg-field">
               <label for={"#{@id}-amount"}>Amount</label>
               <span class="earn-panel__input">
-                <input
+                <SwapForm.decimal_input
                   id={"#{@id}-amount"}
                   name="amount"
                   type="text"
                   value={@text}
-                  inputmode="decimal"
                   maxlength="32"
                   phx-debounce="300"
-                  autocomplete="off"
-                  spellcheck="false"
                   placeholder="0"
                   aria-describedby={"#{@id}-entry"}
                 />
@@ -371,7 +366,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
           </form>
         </div>
 
-        <StakeComponent.stake_review {OnchainSteps.review_assigns(assigns, title: @reviewed && action_label(@reviewed.kind), facts: (@reviewed && facts(@reviewed, @decimals)) || [])} />
+        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && action_label(@reviewed.kind), facts: (@reviewed && facts(@reviewed, @decimals)) || [])} />
       </div>
 
       <SwapForm.lost_note class="earn-panel__problem" />
@@ -389,10 +384,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       id={@id}
       title={if @done.kind == :deposit, do: "Deposited", else: "Withdrawn"}
       dismiss_event={@dismiss}
-    >
-      <p :for={line <- @done.lines}>{line}</p>
-      <AutolaunchHelpers.portfolio_link />
-    </SwapForm.toast>
+      lines={@done.lines}
+      portfolio
+    />
     """
   end
 
@@ -449,16 +443,15 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp refusal_words(:earn_unavailable, _),
     do: "Earn is not available right now. Try again later."
 
-  defp refusal_words(:chain_unavailable, p),
-    do: "We couldn't reach #{Catalog.chain_name(p)} just now. Try again in a moment."
+  defp refusal_words(r, p) do
+    c = Catalog.chain_name(p)
 
-  defp refusal_words(:invalid_chain_response, p),
-    do: "#{Catalog.chain_name(p)} sent an answer we couldn't read. Try again in a moment."
-
-  defp refusal_words(:invalid_block_header, p),
-    do: "#{Catalog.chain_name(p)} sent a block we couldn't read. Try again in a moment."
-
-  defp refusal_words(:wrong_chain, p),
-    do:
-      "Our connection to #{Catalog.chain_name(p)} answered for another network. Try again in a moment."
+    %{
+      chain_unavailable: "We couldn't reach #{c} just now. Try again in a moment.",
+      invalid_chain_response: "#{c} sent an answer we couldn't read. Try again in a moment.",
+      invalid_block_header: "#{c} sent a block we couldn't read. Try again in a moment.",
+      wrong_chain: "Our connection to #{c} answered for another network. Try again in a moment."
+    }
+    |> Map.fetch!(r)
+  end
 end

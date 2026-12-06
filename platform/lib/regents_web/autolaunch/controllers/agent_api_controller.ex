@@ -4,15 +4,8 @@ defmodule RegentsWeb.Autolaunch.AgentApiController do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{CoveredCalls, Earn, Exposure}
 
-  alias RegentsWeb.Autolaunch.{
-    AccountAnswer,
-    AgentAnswer,
-    ApiError,
-    CoveredCallsAnswer,
-    EarnAnswer,
-    ExposureAnswer,
-    TradeAnswer
-  }
+  alias RegentsWeb.Autolaunch.{AccountAnswer, AgentAnswer, ApiError, CoveredCallsAnswer}
+  alias RegentsWeb.Autolaunch.{EarnAnswer, ExposureAnswer, TradeAnswer}
 
   def my_positions(%{assigns: %{current_human_account: nil}} = conn, _),
     do:

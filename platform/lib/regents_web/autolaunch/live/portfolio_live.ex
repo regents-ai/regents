@@ -26,15 +26,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   alias RegentsWeb.Autolaunch.Components.AuctionBook, as: AuctionBookComponent
   alias RegentsWeb.Autolaunch.Components.ShareDialog
 
-  alias RegentsWeb.Autolaunch.{
-    BidComponent,
-    BidSettlementComponent,
-    EarnComponent,
-    LabMarket,
-    Paths,
-    TokenDisplay,
-    UsdValue
-  }
+  alias RegentsWeb.Autolaunch.{BidComponent, BidSettlementComponent, EarnComponent, LabMarket}
+  alias RegentsWeb.Autolaunch.{Paths, TokenDisplay, UsdValue}
 
   alias RegentsWeb.Read
 

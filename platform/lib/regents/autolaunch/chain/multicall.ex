@@ -7,7 +7,6 @@ defmodule Regents.Autolaunch.Chain.Multicall do
   @batch 200
   @concurrency 8
   @timeout 20_000
-  @type read :: {contract :: String.t(), calldata :: String.t()}
 
   def address, do: @address
   def batch, do: @batch

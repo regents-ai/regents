@@ -5,7 +5,6 @@ defmodule Regents.Autolaunch.Trade.Steps do
   alias Regents.Autolaunch.Trade.Quote
 
   @deadline_seconds 600
-  @type prepared :: map()
 
   def prepare_for_actor(request, actor) when is_map(request) do
     with {:ok, signer} <- Signer.step_wallet(actor, request[:signer]),

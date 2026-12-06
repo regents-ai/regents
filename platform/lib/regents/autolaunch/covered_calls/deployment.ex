@@ -7,22 +7,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
   @market_keys ~w(contract feed stock symbol)
   @chain "Base"
 
-  @type market :: %{
-          symbol: String.t(),
-          chain_id: pos_integer(),
-          stock: String.t(),
-          contract: String.t(),
-          feed: String.t()
-        }
-  @type identity :: %{
-          symbol: String.t(),
-          issuer: String.t(),
-          chain: String.t(),
-          chain_id: pos_integer(),
-          stock: String.t(),
-          contract: String.t()
-        }
-
   def enabled?, do: Application.get_env(:regents, :covered_calls, :off) == :on
 
   def current do

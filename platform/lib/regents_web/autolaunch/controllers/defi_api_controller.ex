@@ -4,14 +4,8 @@ defmodule RegentsWeb.Autolaunch.DefiApiController do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{CoveredCalls, Earn, Exposure}
 
-  alias RegentsWeb.Autolaunch.{
-    ApiError,
-    CoveredCallsAnswer,
-    EarnAnswer,
-    ExposureAnswer,
-    Refusal,
-    TradeAnswer
-  }
+  alias RegentsWeb.Autolaunch.{ApiError, CoveredCallsAnswer, EarnAnswer, ExposureAnswer}
+  alias RegentsWeb.Autolaunch.{Refusal, TradeAnswer}
 
   def trade_assets(conn, params) do
     if Map.drop(params, ["chain"]) == %{} do

@@ -7,7 +7,16 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
 
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Limits
-  alias RegentsWeb.Autolaunch.{HomeMarket, UsdValue}
+  alias RegentsWeb.Autolaunch.Components.MarketCard
+  alias RegentsWeb.Autolaunch.{HomeMarket, PublicDocuments, UsdValue}
+
+  def mount_list(socket, path, session, extra \\ []) do
+    {:ok,
+     socket
+     |> assign(PublicDocuments.page(path))
+     |> assign([client_tag: Map.fetch!(session, "client_tag")] ++ extra)
+     |> paged()}
+  end
 
   def admit(socket) do
     if connected?(socket),
@@ -146,6 +155,69 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
            {:ok, creators} <- Regents.Autolaunch.HomeMarket.creators(page.records),
            do: {:ok, Map.put(page, :creators, creators)}
     end)
+  end
+
+  attr :kind, :string, required: true
+  attr :title, :string, required: true
+  attr :s, :map, required: true
+  attr :clear_patch, :string, required: true
+  slot :top
+  slot :header_action
+  slot :unfiltered_empty, required: true
+
+  def list_page(assigns) do
+    ~H"""
+    <div class="autolaunch-page market-list-page" id={"#{@kind}-list"}>
+      {render_slot(@top)}
+      <header class="market-list__header">
+        <h1 id={"#{@kind}-list-title"}>{@title}</h1>
+        {render_slot(@header_action)}
+      </header>
+      <MarketCard.list_tools kind={@kind} options={@s.options} />
+      <section
+        id={"#{@kind}-market"}
+        class="market-list"
+        aria-labelledby={"#{@kind}-list-title"}
+        aria-busy={to_string(@s.loading)}
+      >
+        <p :if={@s.loading} class="visually-hidden" role="status">Loading {@kind}</p>
+        <MarketCard.auction_list
+          :if={@kind == "auctions" and (@s.records != [] or @s.loading)}
+          directory_options={@s.options}
+          creators={@s.creators}
+          records={@s.records}
+          rates={@s.rates}
+          loading={@s.loading}
+        />
+        <MarketCard.token_list
+          :if={@kind == "tokens" and (@s.records != [] or @s.loading)}
+          directory_options={@s.options}
+          creators={@s.creators}
+          records={@s.records}
+          rates={@s.rates}
+          loading={@s.loading}
+        />
+        <.list_feedback
+          noun={@kind}
+          failed={@s.failed}
+          append={@s[:append] || false}
+          loading={@s.loading}
+          has_more={@s.has_more}
+          empty={!@s.loading && !@s.failed && @s.records == []}
+        >
+          <:empty_state>
+            <%= if filtered?(@s.options) do %>
+              <h2>No matching {@kind}</h2>
+              <p>Try a different search, or clear your filters.</p>
+              <.link patch={@clear_patch} class="rg-button rg-button--secondary">Clear filters</.link>
+            <% else %>
+              {render_slot(@unfiltered_empty)}
+            <% end %>
+          </:empty_state>
+        </.list_feedback>
+      </section>
+    </div>
+    """
   end
 
   attr :noun, :string, required: true

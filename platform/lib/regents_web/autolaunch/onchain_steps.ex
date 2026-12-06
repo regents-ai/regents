@@ -224,7 +224,10 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
       signer: a.review && a.review.signer,
       chain_name: a.review && a.review.chain.name,
       mismatch: a.mismatch,
-      bundle: Keyword.get(opts, :bundle, false)
+      bundle: Keyword.get(opts, :bundle, false),
+      reverted: opts[:reverted],
+      tickers: opts[:tickers],
+      focus: Keyword.get(opts, :focus, true)
     }
   end
 
@@ -506,6 +509,9 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   end
 
   def rebuild_reverted(s, _, _, _), do: s
+
+  def reverted_rebuild(s, e, note, close_fn, review_fn),
+    do: rebuild_reverted(s, e, note, &(&1 |> close_fn.() |> review_fn.() |> rebuilt(note)))
 
   def rebuilt_words(note),
     do: note <> " This review now uses the latest figures: press again to send it."

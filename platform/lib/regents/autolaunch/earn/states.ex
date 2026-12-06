@@ -3,21 +3,6 @@ defmodule Regents.Autolaunch.Earn.States do
   @kinds [:deposit, :withdraw]
   @everything 2 ** 256 - 1
   @ray 10 ** 27
-  @type kind :: :deposit | :withdraw
-  @type status :: :open | :frozen | :paused | :inactive
-  @type capacity :: :uncapped | {:left, pos_integer()} | :full
-  @type availability :: :available | {:short, non_neg_integer()}
-  @type readiness :: :needs_approval | :approved
-  @type withdrawal :: {:amount, pos_integer()} | :everything
-  @type position :: :none | {:held, pos_integer()}
-  @type reason ::
-          :market_inactive
-          | :market_paused
-          | :market_frozen
-          | :not_enough_usdc
-          | :over_supply_cap
-          | :over_balance
-          | :not_available_now
 
   def kinds, do: @kinds
   def withdraw_units({:amount, units}), do: units

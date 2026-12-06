@@ -37,12 +37,8 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   alias Regents.Account.Actors.{Human, System}
   alias Regents.Autolaunch.{LaunchChain, LaunchDraft, LaunchLinks}
 
-  alias Regents.Autolaunch.LaunchDraft.Changes.{
-    AgentFields,
-    AssignOwner,
-    AttachOwnedImage,
-    UpcaseTicker
-  }
+  alias Regents.Autolaunch.LaunchDraft.Changes.{AgentFields, AssignOwner, AttachOwnedImage}
+  alias Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
 
   alias Regents.Autolaunch.LaunchDraft.Validations.PartialFields
   alias Regents.Autolaunch.Stocks.{Assets, LaunchDraftImage, LaunchDraftImageStorage}

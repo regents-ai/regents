@@ -5,14 +5,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     domain: RegentsWeb.Autolaunch.AgentTools,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{
-    AgentBid,
-    AgentFinish,
-    AgentLaunch,
-    AgentRobinhoodBid,
-    AgentStake,
-    Exposure
-  }
+  alias Regents.Autolaunch.{AgentBid, AgentFinish, AgentLaunch, AgentRobinhoodBid, AgentStake}
+  alias Regents.Autolaunch.Exposure
 
   alias RegentsWeb.Autolaunch.{AccountAnswer, ApiError, ExposureAnswer, Prelaunch, TradeAnswer}
 

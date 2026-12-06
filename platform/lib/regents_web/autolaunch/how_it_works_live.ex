@@ -41,6 +41,18 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
      ]}
   ]
 
+  @revstake_rows [
+    {"Auction", "20 billion (20%)", "Winning bidders claim what they bought."},
+    {"Liquidity reserve", "Up to 10 billion (10%)",
+     "Paired with up to half the REGENT raised in a permanently locked trading position. The pool opens at the auction's final clearing price."},
+    {"Treasury", "70 billion (70%)",
+     [
+       "Released to the launch's treasury over ",
+       {:b, "365 days from graduation"},
+       ", with the unpaired reserve and auction rounding leftovers. The treasury also receives at least half the REGENT raised."
+     ]}
+  ]
+
   @staking_rows [
     {"Revstake", "2%",
      "The other 98%, in line with the share of supply staked. The rest goes to the token's treasury."},
@@ -58,6 +70,8 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
   ]
 
   def mount(_, _, socket) do
+    release = %{base: LaunchActions.release(:base), robinhood: LaunchActions.release(:robinhood)}
+
     {:ok,
      socket
      |> assign(PublicDocuments.page("/autolaunch/how-it-works"))
@@ -71,6 +85,9 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
        agent_guide: RegentsWeb.PublicDocuments.llms(),
        nav: @nav,
        auction_sections: @auction_sections,
+       revstake_rows: @revstake_rows,
+       memestock_rows: memestock_rows(release),
+       fee_rows: fee_rows(),
        staking_rows: @staking_rows,
        more_details: @more_details,
        auction: %{
@@ -79,10 +96,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
          robinhood:
            LaunchChain.time_estimate(:robinhood, LaunchActions.schedule(:robinhood).length)
        },
-       release: %{
-         base: LaunchActions.release(:base),
-         robinhood: LaunchActions.release(:robinhood)
-       }
+       release: release
      )}
   end
 
@@ -99,9 +113,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
             text={@agent_guide}
             variant="primary"
             class="copy-agent-guide"
-          >
-            Copy to Agent
-          </Regent.Primitives.copy_button>
+          >Copy to Agent</Regent.Primitives.copy_button>
         </div>
         <nav class="market-list__routes" aria-label="On this page">
           <a :for={{href, label} <- @nav} href={href}>{label}</a>
@@ -141,44 +153,11 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
           of float is because launching a revstake is close in concept to a company doing a preseed
           round. Best practice is for the founders to retain most of the equity.
         </p>
-        <table class="fact-table">
-          <thead>
-            <tr>
-              <th scope="col">Allocation</th><th scope="col" class="fact-table__amount">Amount</th><th scope="col">
-                After a successful auction
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Auction</th>
-              <td data-label="Amount" class="fact-table__amount">
-                <strong>20 billion (20%)</strong>
-              </td>
-              <td data-label="After a successful auction">Winning bidders claim what they bought.</td>
-            </tr>
-            <tr>
-              <th scope="row">Liquidity reserve</th>
-              <td data-label="Amount" class="fact-table__amount">
-                <strong>Up to 10 billion (10%)</strong>
-              </td>
-              <td data-label="After a successful auction">
-                Paired with up to half the REGENT raised in a permanently locked trading position.
-                The pool opens at the auction's final clearing price.
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Treasury</th>
-              <td data-label="Amount" class="fact-table__amount">
-                <strong>70 billion (70%)</strong>
-              </td>
-              <td data-label="After a successful auction">
-                Released to the launch's treasury over <strong>365 days from graduation</strong>,
-                with the unpaired reserve and auction rounding leftovers. The treasury also receives at least half the REGENT raised.
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <.fact_table
+          cols={["Allocation", "Amount", "After a successful auction"]}
+          rows={@revstake_rows}
+          amount
+        />
         <p>
           From v2 on, every auction opens at the lowest price it accepts. Its minimum is the whole
           sale at that floor price: about 0.000000001 REGENT, so any auction with a real bid reaches it.
@@ -204,48 +183,11 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
           Chain. 49.75% of the tokens are sold in the auction, 49.75% is reserved for the locked
           trading pool, and 0.5% is released to the token's creator {@release.base} on Base and {@release.robinhood} on Robinhood Chain from graduation. Stakers earn the onchain stock from fees.
         </p>
-        <table class="fact-table">
-          <thead>
-            <tr>
-              <th scope="col">Allocation</th><th scope="col" class="fact-table__amount">Amount</th><th scope="col">
-                After a successful auction
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Auction</th>
-              <td data-label="Amount" class="fact-table__amount">
-                <strong>497.5 million (49.75%)</strong>
-              </td>
-              <td data-label="After a successful auction">Winning bidders claim what they bought.</td>
-            </tr>
-            <tr>
-              <th scope="row">Liquidity reserve</th>
-              <td data-label="Amount" class="fact-table__amount">
-                <strong>497.5 million (49.75%)</strong>
-              </td>
-              <td data-label="After a successful auction">
-                At the auction's final clearing price, the stock raised and the tokens it needs
-                become liquidity at every price. Remaining reserve is locked as liquidity in the token
-                alone, for prices above the opening token price. Both are locked forever; any stock
-                left over from rounding is added to the REGENT stakers' fee.
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Creator</th>
-              <td data-label="Amount" class="fact-table__amount">
-                <strong>5 million (0.5%)</strong>
-              </td>
-              <td data-label="After a successful auction">
-                Released to the token's creator <strong>{@release.base}</strong>
-                on Base and <strong>{@release.robinhood}</strong>
-                on Robinhood Chain from graduation. Anyone can send the release, and it always pays the
-                creator. The creator also earns a share of trading fees.
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <.fact_table
+          cols={["Allocation", "Amount", "After a successful auction"]}
+          rows={@memestock_rows}
+          amount
+        />
         <p>
           From v2 on, every auction opens at the lowest price it accepts. Its minimum is the whole
           sale allocation at that floor, rounded up; the launcher chooses neither. A successful auction
@@ -278,42 +220,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
           to participate. From v2 on, Memestock trades pay a 4.3% trading fee on the stock amount of every trade, before fees, shared by Memestock stakers
           (<strong class="fact-page__hi">{FeeSchedule.lane(:base, :v2, :stakers).rate}</strong>), REGENT stakers (<strong class="fact-page__hi">{FeeSchedule.lane(:base, :v2, :regent).rate}</strong>) and the token's creator (<strong class="fact-page__hi">{FeeSchedule.lane(:base, :v2, :creator).rate}</strong>). The trading pool also charges the standard <strong class="fact-page__hi">{FeeSchedule.lane(:base, :v2, :pool).rate}</strong>, and what the locked liquidity earns from it goes to the token’s staking.
         </p>
-        <table class="fact-table">
-          <thead>
-            <tr>
-              <th scope="col">Launch</th><th scope="col">Fee paid in</th><th scope="col">
-                Where it goes
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Revstake <span class="fact-table__note">Base</span></th>
-              <td data-label="Fee paid in">REGENT or the Revstake token, depending on the trade</td>
-              <td data-label="Where it goes">
-                1% sent directly to REGENT staking when paid in REGENT, or to the Regent Safe
-                when paid in the launch token. 2% goes to the token's staking.
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Memestock <span class="fact-table__note">Base</span></th>
-              <td data-label="Fee paid in">The paired stock, buying or selling</td>
-              <td data-label="Where it goes">
-                {memestock_fees(:base, "swapped to USDC and paid into REGENT staking")}
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Memestock <span class="fact-table__note">Robinhood Chain</span></th>
-              <td data-label="Fee paid in">The paired stock, buying or selling</td>
-              <td data-label="Where it goes">
-                {memestock_fees(
-                  :robinhood,
-                  "swapped to USDG for REGENT staking, held on Robinhood Chain until the transfer to Base is set up"
-                )}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <.fact_table cols={["Launch", "Fee paid in", "Where it goes"]} rows={@fee_rows} />
         <p>
           What each launch's locked liquidity earns goes to the token's staking. When a trade's fee
           is divided, any tiny leftover from rounding goes there too.
@@ -322,22 +229,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
 
       <section class="fact-page__section" aria-labelledby="how-it-works-staking">
         <h2 id="how-it-works-staking">Staking rewards</h2>
-        <table class="fact-table">
-          <thead>
-            <tr>
-              <th scope="col">Launch</th><th scope="col" class="fact-table__amount">Regent</th><th scope="col">
-                Stakers
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={{kind, cut, note} <- @staking_rows}>
-              <th scope="row">{kind}</th>
-              <td data-label="Regent" class="fact-table__amount"><strong>{cut}</strong></td>
-              <td data-label="Stakers">{note}</td>
-            </tr>
-          </tbody>
-        </table>
+        <.fact_table cols={["Launch", "Regent", "Stakers"]} rows={@staking_rows} amount />
       </section>
 
       <section class="fact-page__section" aria-labelledby="how-it-works-regent">
@@ -357,6 +249,88 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
       <RegentsWeb.Components.AgentReturnKit.access product="autolaunch" />
     </div>
     """
+  end
+
+  attr :cols, :list, required: true
+  attr :rows, :list, required: true
+  attr :amount, :boolean, default: false
+
+  defp fact_table(assigns) do
+    [c1, c2, c3] = assigns.cols
+    assigns = assign(assigns, c1: c1, c2: c2, c3: c3)
+
+    ~H"""
+    <table class="fact-table">
+      <thead>
+        <tr>
+          <th scope="col">{@c1}</th>
+          <th scope="col" class={@amount && "fact-table__amount"}>{@c2}</th>
+          <th scope="col">{@c3}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr :for={{head, mid, tail} <- @rows}>
+          <th scope="row">
+            <%= case head do %>
+              <% {title, note} -> %>
+                {title} <span class="fact-table__note">{note}</span>
+              <% title -> %>
+                {title}
+            <% end %>
+          </th>
+          <td data-label={@c2} class={@amount && "fact-table__amount"}>
+            <strong :if={@amount}>{mid}</strong><span :if={!@amount}>{mid}</span>
+          </td>
+          <td data-label={@c3}><.rich value={tail} /></td>
+        </tr>
+      </tbody>
+    </table>
+    """
+  end
+
+  defp rich(%{value: parts} = assigns) when is_list(parts) do
+    ~H"""
+    <%= for part <- @value do %>
+      <%= case part do %>
+        <% {:b, text} -> %>
+          <strong>{text}</strong>
+        <% text -> %>
+          {text}
+      <% end %>
+    <% end %>
+    """
+  end
+
+  defp rich(assigns), do: ~H"{@value}"
+
+  defp memestock_rows(rel) do
+    [
+      {"Auction", "497.5 million (49.75%)", "Winning bidders claim what they bought."},
+      {"Liquidity reserve", "497.5 million (49.75%)",
+       "At the auction's final clearing price, the stock raised and the tokens it needs become liquidity at every price. Remaining reserve is locked as liquidity in the token alone, for prices above the opening token price. Both are locked forever; any stock left over from rounding is added to the REGENT stakers' fee."},
+      {"Creator", "5 million (0.5%)",
+       [
+         "Released to the token's creator ",
+         {:b, rel.base},
+         " on Base and ",
+         {:b, rel.robinhood},
+         " on Robinhood Chain from graduation. Anyone can send the release, and it always pays the creator. The creator also earns a share of trading fees."
+       ]}
+    ]
+  end
+
+  defp fee_rows do
+    [
+      {{"Revstake", "Base"}, "REGENT or the Revstake token, depending on the trade",
+       "1% sent directly to REGENT staking when paid in REGENT, or to the Regent Safe when paid in the launch token. 2% goes to the token's staking."},
+      {{"Memestock", "Base"}, "The paired stock, buying or selling",
+       memestock_fees(:base, "swapped to USDC and paid into REGENT staking")},
+      {{"Memestock", "Robinhood Chain"}, "The paired stock, buying or selling",
+       memestock_fees(
+         :robinhood,
+         "swapped to USDG for REGENT staking, held on Robinhood Chain until the transfer to Base is set up"
+       )}
+    ]
   end
 
   defp memestock_fees(chain, route),

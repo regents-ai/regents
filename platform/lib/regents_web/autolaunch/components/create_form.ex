@@ -19,16 +19,8 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
   alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}
 
-  alias Regents.Autolaunch.{
-    AgentDrafts,
-    ChainHead,
-    ImageColor,
-    LaunchChain,
-    LaunchLinks,
-    Listings,
-    StoredImage,
-    Ticker
-  }
+  alias Regents.Autolaunch.{AgentDrafts, ChainHead, ImageColor, LaunchChain, LaunchLinks}
+  alias Regents.Autolaunch.{Listings, StoredImage, Ticker}
 
   alias Regents.SharedReading
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
@@ -901,35 +893,30 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     """
   end
 
-  defp image_upload(%{upload: nil} = assigns) do
-    ~H"""
-    <div class="image-upload">
-      <span class="image-upload__label">Token image</span>
-      <button type="button" class="image-upload__box" data-account-target="sign-in">
-        <Regent.Icons.icon name="image-plus" class="image-upload__mark" />
-        <span class="image-upload__text">
-          <strong>Sign in to add an image</strong>
-          <span class="image-upload__hint">PNG, JPEG or WebP, up to 2 MB</span>
-          <span class="image-upload__hint">400x400 optimal</span>
-        </span>
-      </button>
-    </div>
-    """
-  end
-
   defp image_upload(assigns) do
     up = assigns.upload
 
     assigns =
       assign(assigns,
         image: assigns.image || "",
-        errors: upload_errors(up) ++ Enum.flat_map(up.entries, &upload_errors(up, &1))
+        errors:
+          if(up,
+            do: upload_errors(up) ++ Enum.flat_map(up.entries, &upload_errors(up, &1)),
+            else: []
+          )
       )
 
     ~H"""
     <div class="image-upload">
       <span class="image-upload__label">Token image</span>
-      <label class="image-upload__box" for={@upload.ref} phx-drop-target={@upload.ref}>
+      <button :if={!@upload} type="button" class="image-upload__box" data-account-target="sign-in">
+        <Regent.Icons.icon name="image-plus" class="image-upload__mark" />
+        <span class="image-upload__text">
+          <strong>Sign in to add an image</strong>
+          <.image_hints />
+        </span>
+      </button>
+      <label :if={@upload} class="image-upload__box" for={@upload.ref} phx-drop-target={@upload.ref}>
         <.live_img_preview
           :for={entry <- @upload.entries}
           entry={entry}
@@ -948,14 +935,20 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         <span class="image-upload__text">
           <strong>{if @image == "", do: "Choose image", else: "Replace image"}</strong>
           <span :for={entry <- @upload.entries}>Uploading · {entry.progress}%</span>
-          <span :if={@upload.entries == []} class="image-upload__hint">PNG, JPEG or WebP, up to 2 MB</span>
-          <span :if={@upload.entries == []} class="image-upload__hint">400x400 optimal</span>
+          <.image_hints :if={@upload.entries == []} />
         </span>
         <.live_file_input upload={@upload} class="visually-hidden" />
       </label>
       <p :for={error <- @errors} class="autolaunch-draft-error" role="alert">{upload_error(error)}</p>
-      <p :if={@notice} class="autolaunch-draft-error" role="alert">{@notice}</p>
+      <p :if={@upload && @notice} class="autolaunch-draft-error" role="alert">{@notice}</p>
     </div>
+    """
+  end
+
+  defp image_hints(assigns) do
+    ~H"""
+    <span class="image-upload__hint">PNG, JPEG or WebP, up to 2 MB</span>
+    <span class="image-upload__hint">400x400 optimal</span>
     """
   end
 
@@ -1026,15 +1019,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     ~H"""
     <div id={@id} class="connections">
       <ul class="connections__list">
-        <.connection
-          id={"#{@id}-x"}
-          label="X"
-          icon={:x}
-          avatar={@x_account && Map.get(@x_account, :avatar_url)}
-          name={@x_account && (@x_account.display_name || "@#{@x_account.username}")}
-          href={@x_account && "https://x.com/#{URI.encode_www_form(@x_account.username)}"}
-          detail={@x_account && "@#{@x_account.username}"}
-        >
+        <.connection id={"#{@id}-x"} label="X" icon={:x} {x_attrs(@x_account)}>
           <:actions>
             <a
               href={~p"/account/connections"}
@@ -1051,16 +1036,23 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
           id={"#{@id}-company"}
           label="Company X"
           icon={:x}
-          avatar={Map.get(@company_x, :avatar_url)}
-          name={@company_x.display_name || "@#{@company_x.username}"}
-          href={"https://x.com/#{URI.encode_www_form(@company_x.username)}"}
-          detail={"@#{@company_x.username}"}
+          {x_attrs(@company_x)}
         />
         {render_slot(@inner_block)}
       </ul>
     </div>
     """
   end
+
+  defp x_attrs(nil), do: %{}
+
+  defp x_attrs(a),
+    do: %{
+      avatar: Map.get(a, :avatar_url),
+      name: a.display_name || "@#{a.username}",
+      href: "https://x.com/#{URI.encode_www_form(a.username)}",
+      detail: "@#{a.username}"
+    }
 
   attr :label, :string, required: true
   attr :icon, :atom, required: true, values: [:x, :github, :ens]
@@ -1141,20 +1133,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     ~H"""
     <div id={@p.id} class="create-next">
       <.plan_card id={@p.id} key="supply" title="Supply">
-        <div class="create-next__flow">
-          <div class="create-next__source">
-            <span>Minted once</span><strong>{@words}</strong><span>{@p.ticker}</span>
-          </div>
-          <ul class="create-next__parts">
-            <li
-              :for={{k, label, amt, _, note} <- @parts}
-              class={"create-next__part create-next__part--#{k}"}
-            >
-              <span class="create-next__part-head"><span>{label}</span><strong>{amt}</strong></span>
-              <span class="create-next__part-note">{note}</span>
-            </li>
-          </ul>
-        </div>
+        <.plan_flow lead="Minted once" value={@words} sub={@p.ticker} parts={@parts} />
         <div class="create-next__bar" aria-hidden="true">
           <span
             :for={{k, _, _, share, _} <- @parts}
@@ -1164,20 +1143,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         </div>
       </.plan_card>
       <.plan_card id={@p.id} key="money" title="Proceeds">
-        <div class="create-next__flow">
-          <div class="create-next__source">
-            <span>Everything the auction raises</span><strong>{@unit}</strong>
-          </div>
-          <ul class="create-next__parts">
-            <li
-              :for={{k, label, amt, note} <- @proceeds}
-              class={"create-next__part create-next__part--#{k}"}
-            >
-              <span class="create-next__part-head"><span>{label}</span><strong>{amt}</strong></span>
-              <span class="create-next__part-note">{note}</span>
-            </li>
-          </ul>
-        </div>
+        <.plan_flow lead="Everything the auction raises" value={@unit} sub={nil} parts={@proceeds} />
         <p :if={@p.kind == :revstake} class="create-next__note">
           For example, if the auction raises 20,000 REGENT, the pool takes up to 10,000 REGENT and your treasury receives at least 10,000 REGENT.
         </p>
@@ -1192,14 +1158,10 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         </ul>
       </.plan_card>
       <.plan_card id={@p.id} key="auction" title="Auction">
-        <dl class="create-next__facts">
-          <div>
-            <dt>Minimum raise</dt><dd>{@p.minimum}</dd>
-          </div>
-          <div>
-            <dt>Under minimum</dt><dd>Bids returned, tokens retired</dd>
-          </div>
-        </dl>
+        <.plan_facts rows={[
+          {"Minimum raise", @p.minimum},
+          {"Under minimum", "Bids returned, tokens retired"}
+        ]} />
         <p class="create-next__note">
           <.link navigate={~p"/autolaunch/how-it-works#how-it-works-auction"} class="standalone-link">How the auction works</.link>
         </p>
@@ -1213,19 +1175,37 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       </.plan_card>
       <.plan_card id={@p.id} key="terms" title="Terms">
         <h3 class="create-next__subtitle">You choose</h3>
-        <dl class="create-next__facts">
-          <div :for={{l, v} <- @p.chosen}>
-            <dt>{l}</dt><dd>{v}</dd>
-          </div>
-        </dl>
+        <.plan_facts rows={@p.chosen} />
         <h3 class="create-next__subtitle">Fixed</h3>
-        <dl class="create-next__facts">
-          <div :for={{l, v} <- @fixed_rows}>
-            <dt>{l}</dt><dd>{v}</dd>
-          </div>
-        </dl>
+        <.plan_facts rows={@fixed_rows} />
       </.plan_card>
     </div>
+    """
+  end
+
+  defp plan_flow(assigns) do
+    ~H"""
+    <div class="create-next__flow">
+      <div class="create-next__source">
+        <span>{@lead}</span><strong>{@value}</strong><span :if={@sub}>{@sub}</span>
+      </div>
+      <ul class="create-next__parts">
+        <li :for={p <- @parts} class={"create-next__part create-next__part--#{elem(p, 0)}"}>
+          <span class="create-next__part-head"><span>{elem(p, 1)}</span><strong>{elem(p, 2)}</strong></span>
+          <span class="create-next__part-note">{elem(p, tuple_size(p) - 1)}</span>
+        </li>
+      </ul>
+    </div>
+    """
+  end
+
+  defp plan_facts(assigns) do
+    ~H"""
+    <dl class="create-next__facts">
+      <div :for={{l, v} <- @rows}>
+        <dt>{l}</dt><dd>{v}</dd>
+      </div>
+    </dl>
     """
   end
 

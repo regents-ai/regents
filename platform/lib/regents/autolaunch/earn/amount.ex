@@ -2,8 +2,6 @@ defmodule Regents.Autolaunch.Earn.Amount do
   @moduledoc false
   @most 1_000_000_000_000_000_000_000_000_000_000
   @most_digits @most |> Integer.to_string() |> byte_size()
-  @type entry :: :empty | {:invalid, reason()} | {:valid, pos_integer()}
-  @type reason :: :not_a_number | :too_precise | :zero | :too_large
 
   def entry(text, decimals) when is_binary(text) or is_nil(text) do
     case String.trim(text || "") do

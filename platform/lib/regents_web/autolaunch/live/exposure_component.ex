@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Exposure
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, SwapForm}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.Autolaunch.OnchainSteps
 
@@ -137,10 +137,13 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
 
   def toast(assigns) do
     ~H"""
-    <SwapForm.toast id={@id} title={done_title(@done.kind)} dismiss_event={@dismiss}>
-      <p :for={line <- @done.lines}>{line}</p>
-      <AutolaunchHelpers.portfolio_link />
-    </SwapForm.toast>
+    <SwapForm.toast
+      id={@id}
+      title={done_title(@done.kind)}
+      dismiss_event={@dismiss}
+      lines={@done.lines}
+      portfolio
+    />
     """
   end
 
@@ -341,12 +344,9 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
         <label :for={{name, label, value, unit} <- @fields} class="exposure-panel__field">
           <span>{label}</span>
           <span class="exposure-panel__input">
-            <input
+            <SwapForm.decimal_input
               name={name}
               value={value}
-              inputmode="decimal"
-              autocomplete="off"
-              spellcheck="false"
               placeholder="0"
               phx-debounce="250"
               data-onchain-input={name}

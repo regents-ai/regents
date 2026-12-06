@@ -24,19 +24,6 @@ defmodule Regents.Autolaunch.Stocks.Lab do
     {"position_manager", "position_manager"}
   ]
 
-  @type version :: :v1 | :v2 | :v3
-  @type t :: %{
-          path: String.t(),
-          public_rpc_url: String.t(),
-          chain_id: pos_integer(),
-          version: :v3,
-          addresses: %{required(String.t()) => String.t()},
-          faucet: %{required(String.t()) => String.t()} | nil,
-          abis: %{required(String.t()) => [map()]},
-          v1: map() | nil,
-          v2: map() | nil
-        }
-
   def configured?, do: match?({:ok, _path}, path())
 
   def current do

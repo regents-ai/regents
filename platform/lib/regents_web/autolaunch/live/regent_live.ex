@@ -51,25 +51,21 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         Public Base mainnet data and links. The test REGENT on this fork is separate and is not bought, staked or redeemed here.
       </p>
       <nav class="regent-links" aria-describedby={if @local_lab?, do: "regent-next-scope"}>
-        <a
+        <.ext
           id="regent-next-buy"
           class="rg-button rg-button--primary"
           href={AutolaunchHelpers.regent_buy()}
-          target="_blank"
-          rel="noopener noreferrer"
         >
           <span class="rg-button__label">Buy REGENT</span>
-        </a>
+        </.ext>
         <.link class="rg-button rg-button--secondary" id="regent-next-stake" navigate="/stake">Stake REGENT</.link>
-        <a
+        <.ext
           id="regent-next-chart"
           class="rg-button rg-button--secondary"
           href={AutolaunchHelpers.regent_chart()}
-          target="_blank"
-          rel="noopener noreferrer"
         >
           View REGENT Chart
-        </a>
+        </.ext>
         <.link class="rg-button rg-button--secondary" id="regent-next-redeem" navigate="/redeem">Redeem</.link>
       </nav>
       <AutolaunchHelpers.placeholder
@@ -91,14 +87,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           base_lane={@base_lane}
           robinhood_lane={@robinhood_lane}
         />
-        <section
-          id="regent-next-yours"
-          class="regent-next-card"
-          aria-labelledby="regent-next-yours-title"
-        >
-          <header class="regent-next-card__head">
-            <h2 id="regent-next-yours-title">Your rewards</h2>
-          </header>
+        <.card id="regent-next-yours" title="Your rewards">
           <p>
             Stake, unstake, claim or compound from your own wallet. Every step needs your signature.
           </p>
@@ -106,25 +95,14 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
             Your USDC and REGENT rewards are not shown here. They are on the staking page.
           </p>
           <.link class="regent-next-link" navigate="/stake">See your rewards on Stake</.link>
-        </section>
+        </.card>
       </div>
       <dl :if={@facts.ok?} id="regent-next-supply" class="regent-figures">
-        <div>
-          <dt>REGENT staked</dt><dd>
-            <TokenDisplay.amount amount={@facts.result.total_staked} unit="REGENT" />
-          </dd>
-        </div>
-        <div>
-          <dt>Circulating REGENT</dt><dd>
-            <TokenDisplay.amount amount={@facts.result.circulating_supply} unit="REGENT" />
-          </dd>
-        </div>
-        <div>
-          <dt>Circulating market cap</dt><dd>{market_cap(@facts.result)}</dd>
-        </div>
-        <div>
-          <dt>Total REGENT</dt><dd>
-            <TokenDisplay.amount amount={@facts.result.total_supply} unit="REGENT" />
+        <div :for={{label, val} <- supply_rows(@facts.result)}>
+          <dt>{label}</dt>
+          <dd>
+            <TokenDisplay.amount :if={is_tuple(val)} amount={elem(val, 1)} unit="REGENT" />
+            <span :if={is_binary(val)}>{val}</span>
           </dd>
         </div>
       </dl>
@@ -139,9 +117,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           <tbody>
             <tr :for={{product, streams} <- @revenue_sources}>
               <th scope="row">{product}</th>
-              <td data-label="Pays in">
-                <span :for={stream <- streams} class="regent-stream">{stream}</span>
-              </td>
+              <td data-label="Pays in"><span :for={s <- streams} class="regent-stream">{s}</span></td>
             </tr>
           </tbody>
         </table>
@@ -169,19 +145,15 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       <table class="fact-table">
         <thead>
           <tr>
-            <th scope="col">Not circulating</th><th scope="col" class="fact-table__amount">Amount</th><th scope="col">
-              When it circulates
-            </th>
+            <th scope="col">Not circulating</th>
+            <th scope="col" class="fact-table__amount">Amount</th>
+            <th scope="col">When it circulates</th>
           </tr>
         </thead>
         <tbody>
           <tr :for={h <- holdings(@facts)}>
             <th scope="row">
-              <a
-                href={"https://basescan.org/address/#{h.address}"}
-                target="_blank"
-                rel="noopener noreferrer"
-              >{h.name}</a>
+              <.ext href={"https://basescan.org/address/#{h.address}"}>{h.name}</.ext>
             </th>
             <td data-label="Amount" class="fact-table__amount">
               <TokenDisplay.amount amount={h.amount} unit="REGENT" />
@@ -191,8 +163,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         </tbody>
       </table>
       <p>
-        Circulating REGENT is the total less these four. Read at Base block {Amounts.grouped(
-          Integer.to_string(@facts.block_number)
+        Circulating REGENT is the total less these four. Read at Base block {grouped(
+          @facts.block_number
         )}.
       </p>
     </section>
@@ -204,66 +176,17 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     <details class="fact-more">
       <summary>Show details</summary>
       <dl class="fact-more__body regent-contracts">
-        <dt>REGENT token</dt>
-        <dd>
-          <a
-            href={"https://basescan.org/token/#{@facts.token_address}"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >{@facts.token_address}</a>
-        </dd>
-        <dt>Staking contract</dt>
-        <dd>
-          <a
-            href={"https://basescan.org/address/#{@facts.staking_address}"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >{@facts.staking_address}</a>
-        </dd>
-        <dt>Updated</dt>
-        <dd>Figures are read from Base every five minutes.</dd>
+        <%= for {label, path, addr} <- [{"REGENT token", "token", @facts.token_address}, {"Staking contract", "address", @facts.staking_address}] do %>
+          <dt>{label}</dt>
+          <dd>
+            <.ext href={"https://basescan.org/#{path}/#{addr}"}>{addr}</.ext>
+          </dd>
+        <% end %>
+        <dt>Updated</dt><dd>Figures are read from Base every five minutes.</dd>
       </dl>
     </details>
     """
   end
-
-  defp holdings(f),
-    do: [
-      %{
-        name: "Clanker vault",
-        address: f.clanker_vault.address,
-        amount: f.clanker_vault.amount,
-        release:
-          "Locked until #{day(f.clanker_vault.locked_until)}, then released gradually until #{day(f.clanker_vault.vested_by)}."
-      },
-      %{
-        name: "Regent treasury",
-        address: f.treasury.address,
-        amount: f.treasury.amount,
-        release: "Held by Regent. No release date."
-      },
-      %{
-        name: "Animata redeemer",
-        address: f.animata_redeemer.address,
-        amount: f.animata_redeemer.amount,
-        release:
-          "As Animata I and II holders redeem: 5 million REGENT per token, over seven days."
-      },
-      %{
-        name: "Staking rewards",
-        address: f.reward_inventory.address,
-        amount: f.reward_inventory.amount,
-        release: "Paid to stakers as REGENT emissions."
-      }
-    ]
-
-  defp day(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y")
-  defp market_cap(%{price_usd: :unavailable}), do: "Unavailable"
-
-  defp market_cap(%{price_usd: p, circulating_supply: c}),
-    do: p |> Decimal.new() |> Decimal.mult(Decimal.new(c)) |> UsdValue.dollars()
-
-  defp percent(bps), do: "#{bps |> Decimal.new() |> Decimal.div(100) |> Decimal.round(2)}%"
 
   defp deposit_allocation(assigns) do
     f = assigns.facts
@@ -271,7 +194,15 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     assigns =
       assign(assigns,
         block: grouped(f.block_number),
-        parts: parts(f.usdc_received_lifetime, f.usdc_credited_lifetime, f.usdc_treasury_lifetime)
+        parts:
+          parts(f.usdc_received_lifetime, f.usdc_credited_lifetime, f.usdc_treasury_lifetime),
+        rows: [
+          {"Received", usdc(f.usdc_received_lifetime), nil, "Every deposit into REGENT staking."},
+          {"Credited to stakers", usdc(f.usdc_credited_lifetime), "regent-next-figures__stakers",
+           "Shared by everyone staked when each deposit arrived."},
+          {"To Regent's treasury", usdc(f.usdc_treasury_lifetime), nil,
+           "Received less what was credited to stakers."}
+        ]
       )
 
     ~H"""
@@ -280,20 +211,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         Every USDC deposit is split when it arrives. Only the stakers' part is staking rewards.
       </p>
       <dl class="regent-next-figures">
-        <div>
-          <dt>Received</dt><dd>{usdc(@facts.usdc_received_lifetime)}</dd>
-          <dd class="regent-next-figures__note">Every deposit into REGENT staking.</dd>
-        </div>
-        <div>
-          <dt>Credited to stakers</dt>
-          <dd class="regent-next-figures__stakers">{usdc(@facts.usdc_credited_lifetime)}</dd>
-          <dd class="regent-next-figures__note">
-            Shared by everyone staked when each deposit arrived.
-          </dd>
-        </div>
-        <div>
-          <dt>To Regent's treasury</dt><dd>{usdc(@facts.usdc_treasury_lifetime)}</dd>
-          <dd class="regent-next-figures__note">Received less what was credited to stakers.</dd>
+        <div :for={{dt, val, cls, note} <- @rows}>
+          <dt>{dt}</dt><dd class={cls}>{val}</dd><dd class="regent-next-figures__note">{note}</dd>
         </div>
       </dl>
       <.split_bar :if={@parts} id="regent-next-allocation" parts={@parts} />
@@ -334,9 +253,13 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <thead>
           <tr>
             <th scope="col">Source</th>
-            <th scope="col" class="regent-next-table__amount">Received</th>
-            <th scope="col" class="regent-next-table__amount">To stakers</th>
-            <th scope="col" class="regent-next-table__amount">To treasury</th>
+            <th
+              :for={h <- ["Received", "To stakers", "To treasury"]}
+              scope="col"
+              class="regent-next-table__amount"
+            >
+              {h}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -353,9 +276,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       </table>
       <.split_bar :if={@parts} id="regent-next-sources" parts={@parts} />
       <p class="regent-next-source">
-        Each deposit's split as the staking contract recorded it, added up from its own records at
-        Base block {@to}. The window is counted in blocks, not clock time. A source is named only
-        from the tag its depositor recorded.
+        Each deposit's split as the staking contract recorded it, added up from its own records at Base block {@to}. The window is counted in blocks, not clock time. A source is named only from the tag its depositor recorded.
       </p>
     </.card>
     """
@@ -363,9 +284,15 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
 
   defp amount_cells(assigns) do
     ~H"""
-    <td data-label="Received" class="regent-next-table__amount">{usdc(@alloc.received)}</td>
-    <td data-label="To stakers" class="regent-next-table__amount">{usdc(@alloc.stakers)}</td>
-    <td data-label="To treasury" class="regent-next-table__amount">{usdc(@alloc.treasury)}</td>
+    <td
+      :for={
+        {lbl, k} <- [{"Received", :received}, {"To stakers", :stakers}, {"To treasury", :treasury}]
+      }
+      data-label={lbl}
+      class="regent-next-table__amount"
+    >
+      {usdc(Map.fetch!(@alloc, k))}
+    </td>
     """
   end
 
@@ -399,113 +326,110 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       <p>
         <TokenDisplay.amount amount={@facts.total_staked} unit="REGENT" /> is staked, of the
         <TokenDisplay.amount amount={@facts.revenue_share_denominator} unit="REGENT" /> the staking
-        contract counts as all REGENT. So the next deposit would go {@staked} to stakers and the
-        rest to Regent's treasury.
+        contract counts as all REGENT. So the next deposit would go {@staked} to stakers and the rest to Regent's treasury.
       </p>
       <.split_bar id="regent-next-split" parts={@parts} />
       <p class="regent-next-source">
-        Worked out from the stake read at Base block {@block}. This is a share of all REGENT, not of
-        circulating REGENT, and it moves whenever anyone stakes or unstakes.
+        Worked out from the stake read at Base block {@block}. This is a share of all REGENT, not of circulating REGENT, and it moves whenever anyone stakes or unstakes.
       </p>
     </.card>
     """
   end
 
   defp memestock_sources(assigns) do
-    assigns =
-      assign(assigns,
-        base_rate: FeeSchedule.lane(:base, :v2, :regent).rate,
-        robinhood_rate: FeeSchedule.lane(:robinhood, :v2, :regent).rate,
-        base_7d: source_received(assigns.facts, :memestock_base),
-        robinhood_7d: source_received(assigns.facts, :robinhood)
-      )
-
     ~H"""
     <.card id="regent-next-memestock" title="Memestock's share, chain by chain">
       <p class="regent-next-lead">
-        Every Memestock trade pays a share of its stock amount for REGENT stakers. Each chain's share
-        moves through its own stages, in its own asset.
+        Every Memestock trade pays a share of its stock amount for REGENT stakers. Each chain's share moves through its own stages, in its own asset.
       </p>
       <div class="regent-next-lanes">
-        <section class="regent-next-lane" aria-labelledby="regent-next-lane-base">
-          <h3 id="regent-next-lane-base">On Base</h3>
-          <ol class="regent-next-stages">
-            <li>
-              <strong>Charged on each trade</strong>
-              <span>{@base_rate} of the stock amount, before fees, waits in the pool as the stock.</span>
-              <.lane_line :let={l} lane={@base_lane}>
-                <.stocks label="Waiting now" amounts={l.waiting} none="Nothing waiting now." />
-              </.lane_line>
-            </li>
-            <li>
-              <strong>Swapped to USDC and paid into REGENT staking</strong>
-              <span>Regent's settling wallet does both in one step.</span>
-              <.lane_line :let={l} lane={@base_lane}>
-                <.stocks
-                  label="Swapped so far"
-                  amounts={l.converted}
-                  none="Nothing swapped yet."
-                  dollars={usdc(l.paid_usdc)}
-                />
-              </.lane_line>
-              <.seven_day amount={@base_7d} />
-            </li>
-          </ol>
-        </section>
-        <section class="regent-next-lane" aria-labelledby="regent-next-lane-robinhood">
-          <h3 id="regent-next-lane-robinhood">On Robinhood Chain</h3>
-          <ol class="regent-next-stages">
-            <li>
-              <strong>Charged on each trade</strong>
-              <span>{@robinhood_rate} of the stock amount, before fees, waits in the pool as the stock.</span>
-              <.lane_line :let={l} lane={@robinhood_lane}>
-                <.stocks label="Waiting now" amounts={l.waiting} none="Nothing waiting now." />
-              </.lane_line>
-            </li>
-            <li>
-              <strong>Swapped to USDG, held on Robinhood Chain</strong>
-              <span>It is held there as USDG until it moves to Base, and is not added to any USDC figure on this page.</span>
-              <.lane_line :let={l} lane={@robinhood_lane}>
-                <.stocks
-                  label="Swapped so far"
-                  amounts={l.converted}
-                  none="Nothing swapped yet."
-                  dollars={"#{dollars(l.collected_usdg)} USDG"}
-                />
-              </.lane_line>
-              <.lane_line :let={l} lane={@robinhood_lane}>
-                Held now: {dollars(l.held_usdg)} USDG.
-              </.lane_line>
-            </li>
-            <li>
-              <strong>Moved to Base</strong>
-              <.lane_line :let={l} lane={@robinhood_lane}>
-                {if l.bridge == :not_set_up,
-                  do: "Not set up yet.",
-                  else:
-                    "Sent so far: #{dollars(l.bridge.sent_usdg)} USDG. Arrived, waiting to be paid in: #{usdc(l.bridge.arrived_usdc)}."}
-              </.lane_line>
-            </li>
-            <li>
-              <strong>Paid into REGENT staking</strong>
-              <.lane_line :let={l} lane={@robinhood_lane}>
-                {if l.bridge == :not_set_up,
-                  do: "Nothing paid in yet.",
-                  else: "Paid in so far: #{usdc(l.bridge.paid_usdc)}."}
-              </.lane_line>
-              <.seven_day amount={@robinhood_7d} />
-            </li>
-          </ol>
-        </section>
+        <.memestock_lane
+          id="base"
+          heading="On Base"
+          chain={:base}
+          lane={@base_lane}
+          seven_day={source_received(@facts, :memestock_base)}
+        />
+        <.memestock_lane
+          id="robinhood"
+          heading="On Robinhood Chain"
+          chain={:robinhood}
+          lane={@robinhood_lane}
+          seven_day={source_received(@facts, :robinhood)}
+        />
       </div>
       <p class="regent-next-source">
-        Rates from the fee schedule every Memestock launch uses. Amounts paid in over seven days
-        read from the staking contract's records at Base block {grouped(@facts.block_number)}. {lane_blocks(
-          @base_lane,
-          @robinhood_lane
-        )}
+        Rates from the fee schedule every Memestock launch uses. Amounts paid in over seven days read from the staking contract's records at Base block {grouped(
+          @facts.block_number
+        )}. {lane_blocks(@base_lane, @robinhood_lane)}
       </p>
     </.card>
+    """
+  end
+
+  defp memestock_lane(assigns) do
+    assigns = assign(assigns, rate: FeeSchedule.lane(assigns.chain, :v2, :regent).rate)
+
+    ~H"""
+    <section class="regent-next-lane" aria-labelledby={"regent-next-lane-#{@id}"}>
+      <h3 id={"regent-next-lane-#{@id}"}>{@heading}</h3>
+      <ol class="regent-next-stages">
+        <li>
+          <strong>Charged on each trade</strong>
+          <span>{@rate} of the stock amount, before fees, waits in the pool as the stock.</span>
+          <.lane_line :let={l} lane={@lane}>
+            <.stocks label="Waiting now" amounts={l.waiting} none="Nothing waiting now." />
+          </.lane_line>
+        </li>
+        <%= if @chain == :base do %>
+          <li>
+            <strong>Swapped to USDC and paid into REGENT staking</strong>
+            <span>Regent's settling wallet does both in one step.</span>
+            <.lane_line :let={l} lane={@lane}>
+              <.stocks
+                label="Swapped so far"
+                amounts={l.converted}
+                none="Nothing swapped yet."
+                dollars={usdc(l.paid_usdc)}
+              />
+            </.lane_line>
+            <.seven_day amount={@seven_day} />
+          </li>
+        <% else %>
+          <li>
+            <strong>Swapped to USDG, held on Robinhood Chain</strong>
+            <span>It is held there as USDG until it moves to Base, and is not added to any USDC figure on this page.</span>
+            <.lane_line :let={l} lane={@lane}>
+              <.stocks
+                label="Swapped so far"
+                amounts={l.converted}
+                none="Nothing swapped yet."
+                dollars={"#{dollars(l.collected_usdg)} USDG"}
+              />
+            </.lane_line>
+            <.lane_line :let={l} lane={@lane}>Held now: {dollars(l.held_usdg)} USDG.</.lane_line>
+          </li>
+          <li>
+            <strong>Moved to Base</strong>
+            <.lane_line :let={l} lane={@lane}>
+              {if l.bridge == :not_set_up,
+                do: "Not set up yet.",
+                else:
+                  "Sent so far: #{dollars(l.bridge.sent_usdg)} USDG. Arrived, waiting to be paid in: #{usdc(l.bridge.arrived_usdc)}."}
+            </.lane_line>
+          </li>
+          <li>
+            <strong>Paid into REGENT staking</strong>
+            <.lane_line :let={l} lane={@lane}>
+              {if l.bridge == :not_set_up,
+                do: "Nothing paid in yet.",
+                else: "Paid in so far: #{usdc(l.bridge.paid_usdc)}."}
+            </.lane_line>
+            <.seven_day amount={@seven_day} />
+          </li>
+        <% end %>
+      </ol>
+    </section>
     """
   end
 
@@ -557,13 +481,13 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       </p>
       <dl class="regent-next-rows">
         <div>
-          <dt>Reward supply left</dt>
-          <dd><TokenDisplay.amount amount={@facts.reward_inventory.amount} unit="REGENT" /></dd>
+          <dt>Reward supply left</dt><dd>
+            <TokenDisplay.amount amount={@facts.reward_inventory.amount} unit="REGENT" />
+          </dd>
         </div>
       </dl>
       <p class="regent-next-source">
-        Read from the staking contract at Base block {grouped(@facts.block_number)}. Emissions are a separate stream
-        from the USDC above and are never added to it.
+        Read from the staking contract at Base block {grouped(@facts.block_number)}. Emissions are a separate stream from the USDC above and are never added to it.
       </p>
     </.card>
     """
@@ -586,6 +510,14 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     """
   end
 
+  attr :href, :string, required: true
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  defp ext(assigns),
+    do:
+      ~H'<a href={@href} target="_blank" rel="noopener noreferrer" {@rest}>{render_slot(@inner_block)}</a>'
+
   defp split_bar(assigns) do
     ~H"""
     <div class="regent-next-split">
@@ -606,6 +538,45 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     """
   end
 
+  defp supply_rows(f),
+    do: [
+      {"REGENT staked", {:tok, f.total_staked}},
+      {"Circulating REGENT", {:tok, f.circulating_supply}},
+      {"Circulating market cap", market_cap(f)},
+      {"Total REGENT", {:tok, f.total_supply}}
+    ]
+
+  defp holdings(f) do
+    [
+      %{
+        name: "Clanker vault",
+        address: f.clanker_vault.address,
+        amount: f.clanker_vault.amount,
+        release:
+          "Locked until #{day(f.clanker_vault.locked_until)}, then released gradually until #{day(f.clanker_vault.vested_by)}."
+      },
+      %{
+        name: "Regent treasury",
+        address: f.treasury.address,
+        amount: f.treasury.amount,
+        release: "Held by Regent. No release date."
+      },
+      %{
+        name: "Animata redeemer",
+        address: f.animata_redeemer.address,
+        amount: f.animata_redeemer.amount,
+        release:
+          "As Animata I and II holders redeem: 5 million REGENT per token, over seven days."
+      },
+      %{
+        name: "Staking rewards",
+        address: f.reward_inventory.address,
+        amount: f.reward_inventory.amount,
+        release: "Paid to stakers as REGENT emissions."
+      }
+    ]
+  end
+
   defp parts(received, stakers, treasury) do
     whole = Decimal.new(received)
 
@@ -621,6 +592,14 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     end
   end
 
+  defp day(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y")
+  defp market_cap(%{price_usd: :unavailable}), do: "Unavailable"
+
+  defp market_cap(%{price_usd: p, circulating_supply: c}),
+    do: p |> Decimal.new() |> Decimal.mult(Decimal.new(c)) |> UsdValue.dollars()
+
+  defp percent(bps), do: "#{bps |> Decimal.new() |> Decimal.div(100) |> Decimal.round(2)}%"
+
   defp source_received(%{deposits_7d: %{sources: sources}}, src),
     do: sources |> Map.new() |> Map.fetch!(src) |> Map.fetch!(:received)
 
@@ -632,11 +611,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
 
   defp share_percent(f),
     do:
-      (f
-       |> Decimal.mult(100)
-       |> Decimal.round(2)
-       |> Decimal.normalize()
-       |> Decimal.to_string(:normal)) <> "%"
+      "#{f |> Decimal.mult(100) |> Decimal.round(2) |> Decimal.normalize() |> Decimal.to_string(:normal)}%"
 
   defp width(s),
     do:

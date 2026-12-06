@@ -2,8 +2,6 @@ defmodule Regents.Autolaunch.Chain.Rpc do
   @moduledoc false
   alias Regents.Chain.Rpc, as: ChainRpc
 
-  @type block :: ChainRpc.block()
-
   def safe_block(opts \\ []), do: ChainRpc.safe_block(normalize_opts(opts))
   def latest_block(opts \\ []), do: ChainRpc.latest_block(normalize_opts(opts))
   def canonical?(block, opts \\ []), do: ChainRpc.canonical?(block, normalize_opts(opts))

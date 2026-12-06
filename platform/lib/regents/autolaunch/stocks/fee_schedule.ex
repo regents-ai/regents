@@ -17,16 +17,6 @@ defmodule Regents.Autolaunch.Stocks.FeeSchedule do
     stakers: {"Token stakers' fee", "the token’s staking, which sends 2% of it to Regent"}
   }
 
-  @type chain :: :base | :robinhood
-  @type version :: :v1 | :v2 | :v3
-  @type lane :: %{
-          key: :pool | :creator | :regent | :stakers,
-          label: String.t(),
-          rate: String.t(),
-          charged_on: :paid | :stock,
-          receiver: String.t()
-        }
-
   def pool_fee(chain, version), do: Map.fetch!(@schedules, {chain, version}).pool_fee
 
   def lanes(chain, version) do

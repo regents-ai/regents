@@ -3,8 +3,6 @@ defmodule Regents.Autolaunch.AuctionStats do
   alias Regents.Autolaunch.{Auction, Lab}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
-  @type counts :: %{live: non_neg_integer(), graduated: non_neg_integer()}
-
   def revstake, do: counts(kind: :agent)
   def memestock, do: counts(kind: :stocks)
 

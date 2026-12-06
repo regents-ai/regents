@@ -10,13 +10,8 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Trade.Catalog
 
-  alias RegentsWeb.Autolaunch.Components.{
-    BidPlaced,
-    LaunchTrust,
-    MarketCard,
-    ShareDialog,
-    TokenTrade
-  }
+  alias RegentsWeb.Autolaunch.Components.{BidPlaced, LaunchTrust, MarketCard, ShareDialog}
+  alias RegentsWeb.Autolaunch.Components.TokenTrade
 
   alias RegentsWeb.Autolaunch.{LabMarket, LiveListings, Paths, ShareCard, SwapComponent, UsdValue}
 

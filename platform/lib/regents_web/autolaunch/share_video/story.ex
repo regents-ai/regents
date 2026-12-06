@@ -8,7 +8,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
   alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
 
   @token_decimals 18
-  @type t :: map()
 
   def token(auction, token, wallet) do
     with {:ok, supply} <- supply(auction),

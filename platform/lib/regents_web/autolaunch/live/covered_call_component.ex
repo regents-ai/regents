@@ -6,9 +6,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Deployment, Terms}
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, SwapForm}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
-  alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
+  alias RegentsWeb.Autolaunch.OnchainSteps
 
   @tickets [:list, :fill, :bid, :sell_to_bid]
   @typed [:exercise, :raise_bid]
@@ -285,16 +285,15 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     s |> OnchainSteps.land_step(id, n, &steps/1, &finished/1) |> sync()
   end
 
-  defp step_reverted(s, e) do
-    note = reverted_copy(s.assigns.kind)
-
-    OnchainSteps.rebuild_reverted(
-      s,
-      e,
-      note,
-      &(&1 |> OnchainSteps.close_review() |> reviewed() |> OnchainSteps.rebuilt(note))
-    )
-  end
+  defp step_reverted(s, e),
+    do:
+      OnchainSteps.reverted_rebuild(
+        s,
+        e,
+        reverted_copy(s.assigns.kind),
+        &OnchainSteps.close_review/1,
+        &reviewed/1
+      )
 
   defp finished(%{assigns: %{kind: k, reviewed: p}} = s) do
     send(self(), {:covered_call_done, %{kind: k, lines: done_lines(k, p.facts, s.assigns)}})
@@ -366,14 +365,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
             <div class="rg-field">
               <label for={"#{@id}-amount"}>Amount</label>
               <span class="covered-call-panel__input">
-                <input
+                <SwapForm.decimal_input
                   id={"#{@id}-amount"}
                   name="amount"
                   type="text"
                   value={@inputs["amount"]}
-                  inputmode="decimal"
-                  autocomplete="off"
-                  spellcheck="false"
                   placeholder="0"
                 />
                 <span aria-hidden="true">{@symbol}</span>
@@ -384,7 +380,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
           <.action :if={@kind not in [:exercise, :raise_bid]} {action_assigns(assigns)} type="button" />
         </div>
 
-        <StakeComponent.stake_review {OnchainSteps.review_assigns(assigns, title: @reviewed && title(@kind), facts: review_facts(assigns))} />
+        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && title(@kind), facts: review_facts(assigns))} />
       </div>
 
       <SwapForm.lost_note class="covered-call-panel__problem" />
@@ -444,10 +440,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   def toast(assigns) do
     ~H"""
-    <SwapForm.toast id={@id} title={done_title(@done.kind)} dismiss_event={@dismiss} target={@target}>
-      <p :for={line <- @done.lines}>{line}</p>
-      <AutolaunchHelpers.portfolio_link :if={@portfolio} />
-    </SwapForm.toast>
+    <SwapForm.toast
+      id={@id}
+      title={done_title(@done.kind)}
+      dismiss_event={@dismiss}
+      target={@target}
+      lines={@done.lines}
+      portfolio={@portfolio}
+    />
     """
   end
 
@@ -489,7 +489,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     fee = Terms.fee(prem)
 
     [
-      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+      ["Calls", tok(f.amount, u, s)],
       ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
       ["Opens", F.expiry(f.expiry)],
       ["Closes", F.window_closes(f.expiry)],
@@ -501,9 +501,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     ]
   end
 
-  defp facts(:fill, f, %{unit: u, symbol: s, listing: l}) do
-    [
-      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+  defp facts(:fill, f, %{unit: u, symbol: s, listing: l}),
+    do: [
+      ["Calls", tok(f.amount, u, s)],
       ["You pay", F.usd_due(f.premium)],
       ["Fee", "None on top"],
       ["To exercise", F.usd_due(f.strike)],
@@ -511,18 +511,17 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       ["Opens", F.expiry(f.expiry)],
       ["Closes", F.window_closes(f.expiry)]
     ]
-  end
 
   defp facts(:exercise, f, %{unit: u, symbol: s}),
     do: [
       ["You pay", F.usd_due(f.strike)],
-      ["To collect", "#{F.tokens(f.amount, u)} #{s}"],
+      ["To collect", tok(f.amount, u, s)],
       ["Window closes", F.window_closes(f.expiry)]
     ]
 
-  defp facts(:bid, f, %{unit: u, symbol: s}) do
-    [
-      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+  defp facts(:bid, f, %{unit: u, symbol: s}),
+    do: [
+      ["Calls", tok(f.amount, u, s)],
       ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
       ["Premium", "#{F.unit_price(f.premium_per_token)} per #{s}"],
       ["You pay", "#{F.usd_due(f.escrow)}, held until a seller sells to you"],
@@ -532,11 +531,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       ["Opens", F.expiry(f.expiry)],
       ["Closes", F.window_closes(f.expiry)]
     ]
-  end
 
-  defp facts(:sell_to_bid, f, %{unit: u, symbol: s}) do
-    [
-      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+  defp facts(:sell_to_bid, f, %{unit: u, symbol: s}),
+    do: [
+      ["Calls", tok(f.amount, u, s)],
       ["Premium", F.usd(f.premium)],
       ["Fee", F.usd(f.fee)],
       ["You receive", "#{F.usd(f.receive)}, paid now"],
@@ -545,46 +543,41 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       ["Closes", F.window_closes(f.expiry)],
       ["Locked", "Once sold, until #{F.window_closes(f.expiry)}"]
     ]
-  end
 
   defp facts(:raise_bid, f, %{unit: u, symbol: s}),
-    do: [["More calls", "#{F.tokens(f.amount, u)} #{s}"], ["You pay", F.usd_due(f.escrow)]]
+    do: [["More calls", tok(f.amount, u, s)], ["You pay", F.usd_due(f.escrow)]]
 
   defp facts(:cancel_bid, f, %{unit: u, symbol: s}),
-    do: [["Unsold", "#{F.tokens(f.unsold, u)} #{s}"], ["Freed", F.usd(f.released)]]
+    do: [["Unsold", tok(f.unsold, u, s)], ["Freed", F.usd(f.released)]]
 
   defp facts(:refund_bid, f, _), do: [["You receive", F.usd(f.amount)]]
   defp facts(k, %{amount: 0}, _) when k in [:claim, :collect_strike], do: []
   defp facts(:cancel, %{unsold: 0}, _), do: []
-
-  defp facts(:claim, f, %{unit: u, symbol: s}),
-    do: [["You receive", "#{F.tokens(f.amount, u)} #{s}"]]
-
+  defp facts(:claim, f, %{unit: u, symbol: s}), do: [["You receive", tok(f.amount, u, s)]]
   defp facts(:collect_strike, f, _), do: [["You receive", F.usd(f.amount)]]
-  defp facts(:cancel, f, %{unit: u, symbol: s}), do: [["Unsold", "#{F.tokens(f.unsold, u)} #{s}"]]
+  defp facts(:cancel, f, %{unit: u, symbol: s}), do: [["Unsold", tok(f.unsold, u, s)]]
+  defp tok(amt, u, s), do: "#{F.tokens(amt, u)} #{s}"
 
   defp done_lines(k, f, %{unit: u, symbol: s}) when k in [:list, :bid],
-    do: [
-      "#{F.tokens(f.amount, u)} #{s} at #{F.unit_price(f.strike_per_token)}, #{F.window(f.expiry)}"
-    ]
+    do: ["#{tok(f.amount, u, s)} at #{F.unit_price(f.strike_per_token)}, #{F.window(f.expiry)}"]
 
   defp done_lines(:fill, f, %{unit: u, symbol: s}),
-    do: ["Calls on #{F.tokens(f.amount, u)} #{s} for #{F.usd_due(f.premium)}"]
+    do: ["Calls on #{tok(f.amount, u, s)} for #{F.usd_due(f.premium)}"]
 
   defp done_lines(:exercise, f, %{unit: u, symbol: s}),
-    do: ["#{F.tokens(f.amount, u)} #{s} for #{F.usd_due(f.strike)}, ready to collect"]
+    do: ["#{tok(f.amount, u, s)} for #{F.usd_due(f.strike)}, ready to collect"]
 
-  defp done_lines(:claim, f, %{unit: u, symbol: s}), do: ["#{F.tokens(f.amount, u)} #{s}"]
+  defp done_lines(:claim, f, %{unit: u, symbol: s}), do: [tok(f.amount, u, s)]
   defp done_lines(k, f, _) when k in [:collect_strike, :refund_bid], do: [F.usd(f.amount)]
 
   defp done_lines(:cancel, f, %{unit: u, symbol: s}),
-    do: ["#{F.tokens(f.unsold, u)} #{s} unsold, ready to collect"]
+    do: ["#{tok(f.unsold, u, s)} unsold, ready to collect"]
 
   defp done_lines(:sell_to_bid, f, %{unit: u, symbol: s}),
-    do: ["Calls on #{F.tokens(f.amount, u)} #{s} for #{F.usd(f.receive)}"]
+    do: ["Calls on #{tok(f.amount, u, s)} for #{F.usd(f.receive)}"]
 
   defp done_lines(:raise_bid, f, %{unit: u, symbol: s}),
-    do: ["#{F.tokens(f.amount, u)} #{s} more for #{F.usd_due(f.escrow)}"]
+    do: ["#{tok(f.amount, u, s)} more for #{F.usd_due(f.escrow)}"]
 
   defp done_lines(:cancel_bid, f, _), do: ["#{F.usd(f.released)} ready to refund"]
 

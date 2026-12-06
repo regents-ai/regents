@@ -5,13 +5,8 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
   alias RegentChain.Address
 
-  alias Regents.Autolaunch.{
-    Lab,
-    LaunchActions,
-    LaunchDraft,
-    LaunchDraftImageStorage,
-    TreasurySecurity
-  }
+  alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft, LaunchDraftImageStorage}
+  alias Regents.Autolaunch.TreasurySecurity
 
   alias RegentsWeb.Autolaunch.Components.{CreateForm, MarketCard}
   alias RegentsWeb.Autolaunch.UsdValue

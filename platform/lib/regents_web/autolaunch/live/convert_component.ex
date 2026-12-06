@@ -4,7 +4,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent, TokenDisplay}
+  alias RegentsWeb.Autolaunch.{OnchainSteps, TokenDisplay}
 
   @copy %{
     authentication_required: "Sign in to convert from your wallet.",
@@ -104,44 +104,23 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
           <p class="token-stake__lead">
             Sell REGENT's share of this launch's trading fees for {@pool.fees.splitter.dollar.symbol} and send it to REGENT's revenue.
           </p>
-          <div class="token-swap__leg">
-            <div class="token-swap__leg-head">
-              <label for={@id <> "-amount"}>Amount to convert</label>
-              <div class="token-swap__portions" role="group" aria-label="Part of REGENT's share">
-                <button
-                  type="button"
-                  phx-click={
-                    JS.dispatch("autolaunch:fill",
-                      to: "##{@id}-amount",
-                      detail: %{value: @pool.fees.regent.accrued}
-                    )
-                  }
-                >Max</button>
-              </div>
-            </div>
-            <div class="token-swap__amount-row">
-              <input
-                id={@id <> "-amount"}
-                name="amount"
-                type="text"
-                value={@amount}
-                inputmode="decimal"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="0"
-                aria-label={"Amount of #{@pool.currency.symbol}"}
-                aria-invalid={to_string(!is_nil(@error))}
-                phx-debounce="300"
-              />
-              <span class="token-swap__currency" title={@pool.currency.symbol}><span>{@pool.currency.symbol}</span></span>
-            </div>
-            <p class="token-swap__leg-foot">
+          <SwapForm.amount_leg
+            id={@id <> "-amount"}
+            label="Amount to convert"
+            portions={[{"Max", @pool.fees.regent.accrued}]}
+            portions_label="Part of REGENT's share"
+            amount={@amount}
+            symbol={@pool.currency.symbol}
+            aria_label={"Amount of #{@pool.currency.symbol}"}
+            invalid={!is_nil(@error)}
+          >
+            <:foot>
               <span><TokenDisplay.tokens
                 amount={@pool.fees.regent.accrued}
                 unit={@pool.currency.symbol}
               /> waiting</span>
-            </p>
-          </div>
+            </:foot>
+          </SwapForm.amount_leg>
           <label class="token-convert__floor">
             <input type="hidden" name="floor" value="false" />
             <input type="checkbox" name="floor" value="true" checked={@floor} />
@@ -151,7 +130,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
           <SwapForm.refusal_line id={"#{@id}-refusal"} text={@error || (is_nil(@review) && @notice)} />
         </form>
 
-        <StakeComponent.stake_review {OnchainSteps.review_assigns(assigns, id: "#{@id}-review", title: "Converting REGENT's share", facts: (@review && @prepared.facts) || [])} />
+        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, id: "#{@id}-review", title: "Converting REGENT's share", facts: (@review && @prepared.facts) || [])} />
       </div>
     </section>
     """
@@ -225,10 +204,16 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   end
 
   defp step_reverted(s, e) do
-    OnchainSteps.rebuild_reverted(s, e, @reverted, fn s ->
-      send(self(), :reload_pool)
-      s |> closed() |> reviewed() |> OnchainSteps.rebuilt(@reverted)
-    end)
+    OnchainSteps.reverted_rebuild(
+      s,
+      e,
+      @reverted,
+      fn s ->
+        send(self(), :reload_pool)
+        closed(s)
+      end,
+      &reviewed/1
+    )
   end
 
   defp finished(s, id, h, logs) do

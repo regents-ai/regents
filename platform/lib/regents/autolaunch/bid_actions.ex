@@ -4,15 +4,8 @@ defmodule Regents.Autolaunch.BidActions do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, StockVenue}
 
-  alias Regents.Autolaunch.{
-    Auction,
-    AuctionFigures,
-    BidPrice,
-    Lab,
-    LabAbi,
-    LabRpc,
-    TreasurySecurity
-  }
+  alias Regents.Autolaunch.{Auction, AuctionFigures, BidPrice, Lab, LabAbi, LabRpc}
+  alias Regents.Autolaunch.TreasurySecurity
 
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab

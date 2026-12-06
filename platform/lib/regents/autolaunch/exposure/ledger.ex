@@ -1,14 +1,6 @@
 defmodule Regents.Autolaunch.Exposure.Ledger do
   @moduledoc false
 
-  @type step :: %{
-          index: non_neg_integer(),
-          price: pos_integer(),
-          night: non_neg_integer(),
-          day: non_neg_integer(),
-          ended: nil | :overnight_depleted | :session_depleted
-        }
-
   def path(prices) do
     prices
     |> Enum.with_index()

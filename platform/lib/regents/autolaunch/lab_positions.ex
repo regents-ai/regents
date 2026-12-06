@@ -9,7 +9,6 @@ defmodule Regents.Autolaunch.LabPositions do
 
   @actor %System{}
   @domain Regents.Autolaunch
-  @type reading :: %{bid_id: String.t(), status: Bid.status(), position: Bid.t()}
 
   def read(abi, positions, auction_address, market, block, opts) do
     if block.number >= market.end_block and positions != [] do

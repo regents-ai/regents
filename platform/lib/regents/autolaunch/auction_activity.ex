@@ -13,16 +13,8 @@ defmodule Regents.Autolaunch.AuctionActivity do
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.Chain.{LogScanner, Rpc}
 
-  alias Regents.Autolaunch.{
-    Auction,
-    AuctionPricePoint,
-    Bid,
-    BidActivity,
-    BidPrice,
-    BidSettlement,
-    LabAbi,
-    LaunchChain
-  }
+  alias Regents.Autolaunch.{Auction, AuctionPricePoint, Bid, BidActivity, BidPrice}
+  alias Regents.Autolaunch.{BidSettlement, LabAbi, LaunchChain}
 
   alias Regents.Chain.Refresh, as: ChainRefresh
   alias Regents.Repo

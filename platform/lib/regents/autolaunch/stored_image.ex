@@ -67,8 +67,6 @@ defmodule Regents.Autolaunch.StoredImage do
   @lanes ["images", "stock-images"]
   @digest ~r/\A[0-9a-f]{64}\z/
   @widths [96, 160, 320, 640]
-  @type key :: {String.t(), String.t(), String.t()}
-  @type width :: 96 | 160 | 320 | 640
 
   def width(name), do: Enum.find_value(@widths, :error, &(name == "#{&1}.webp" && {:ok, &1}))
 

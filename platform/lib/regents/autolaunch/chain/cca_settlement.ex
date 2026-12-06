@@ -23,9 +23,6 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
     "CannotPartiallyExitBidBeforeGraduation()" => :auction_not_ended
   }
 
-  @type venue :: map()
-  @type bid :: map()
-
   def tokens_claimed_signature, do: @tokens_claimed
 
   def bid(v, a, bid_id) do

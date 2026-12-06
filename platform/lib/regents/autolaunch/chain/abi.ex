@@ -47,13 +47,6 @@ defmodule Regents.Autolaunch.Chain.Abi do
 
   def one_event(_logs, _topic, _emitter, _indexed_count, _data_words), do: :error
 
-  def address_word(address) do
-    case Address.normalize(address) do
-      {:ok, "0x" <> hex} -> String.pad_leading(hex, 64, "0")
-      :error -> raise ArgumentError, "wallet address is invalid"
-    end
-  end
-
   defp emitted?(%{"address" => address, "topics" => [topic | _]}, expected, emitter)
        when is_binary(topic),
        do: String.downcase(topic) == expected and Address.equal?(address, emitter)

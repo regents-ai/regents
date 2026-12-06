@@ -3,20 +3,6 @@ defmodule Regents.Autolaunch.Earn.Catalog do
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
-  @type adapter_kind :: :aave_v3 | :erc4626 | :compound_v3
-
-  @type product :: %{
-          required(:id) => String.t(),
-          required(:chain_id) => pos_integer(),
-          required(:protocol) => String.t(),
-          required(:market) => String.t(),
-          required(:asset) => String.t(),
-          required(:decimals) => pos_integer(),
-          required(:pool) => String.t(),
-          required(:asset_address) => String.t(),
-          optional(:kind) => adapter_kind()
-        }
-
   def enabled?, do: Application.get_env(:regents, :earn, :off) == :on
   def kind(product), do: Map.get(product, :kind, :aave_v3)
   def chain_name(%{chain_id: 4663}), do: "Robinhood Chain"

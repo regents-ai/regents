@@ -9,15 +9,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, BidPlaced}
 
-  alias RegentsWeb.Autolaunch.{
-    BidComponent,
-    BidSettlementComponent,
-    HomeMarket,
-    Paths,
-    SwapComponent,
-    TokenDisplay,
-    UsdValue
-  }
+  alias RegentsWeb.Autolaunch.{BidComponent, BidSettlementComponent, HomeMarket, Paths}
+  alias RegentsWeb.Autolaunch.{SwapComponent, TokenDisplay, UsdValue}
 
   require Phoenix.LiveView
 

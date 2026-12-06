@@ -14,13 +14,8 @@ defmodule Regents.Autolaunch.AgentLaunch do
   require Ash.Query
   alias Ash.Error.Changes.InvalidChanges
 
-  alias Regents.Autolaunch.{
-    AgentAction,
-    LaunchActions,
-    LaunchDraft,
-    LaunchOperation,
-    PublicIdentity
-  }
+  alias Regents.Autolaunch.{AgentAction, LaunchActions, LaunchDraft, LaunchOperation}
+  alias Regents.Autolaunch.PublicIdentity
 
   alias Regents.Autolaunch.AgentLaunch.Refused
   alias Regents.Autolaunch.Robinhood.LaunchReview

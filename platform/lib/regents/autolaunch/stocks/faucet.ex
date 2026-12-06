@@ -12,7 +12,6 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
   @receipt_attempts 20
   @receipt_wait_ms 250
   @timeout 8_000
-  @type grant :: %{symbol: String.t(), amount: String.t(), balance: String.t(), hash: String.t()}
 
   def available?, do: not Prelaunch.read_only?() and Lab.test_chain?()
   def stocks, do: Assets.all(:base)

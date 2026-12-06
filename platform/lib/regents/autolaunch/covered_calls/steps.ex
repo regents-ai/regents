@@ -4,7 +4,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   alias Regents.Autolaunch.CoveredCalls.{Chain, Deployment, Terms}
 
   @kinds ~w(list fill cancel exercise claim collect_strike bid raise_bid cancel_bid refund_bid sell_to_bid)a
-  @type prepared :: map()
 
   def kinds, do: @kinds
 

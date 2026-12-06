@@ -11,8 +11,6 @@ defmodule Regents.Autolaunch.Trade.Quote do
   @aerodrome_cl_spacings [1, 10, 50, 100, 200]
   @min_sqrt_ratio_limit 4_295_128_740
   @max_sqrt_ratio_limit 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_341
-  @type venue_quote :: map()
-  @type result :: map()
 
   def quote(params) when is_map(params) do
     with {:ok, ch} <- Catalog.normalize_chain(params[:chain]),

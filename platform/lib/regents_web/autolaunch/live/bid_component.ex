@@ -13,14 +13,8 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   alias RegentsWeb.Autolaunch.Components.AuctionBook, as: Book
   alias RegentsWeb.Autolaunch.Components.{BidForm, BidPlaced, SwapForm}
 
-  alias RegentsWeb.Autolaunch.{
-    BidSettlementComponent,
-    OnchainSteps,
-    Paths,
-    ShareCard,
-    TokenDisplay,
-    UsdValue
-  }
+  alias RegentsWeb.Autolaunch.{BidSettlementComponent, OnchainSteps, Paths, ShareCard}
+  alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
 
   @shared_copy %{
     authentication_required: "Sign in to bid from your wallet.",
@@ -266,22 +260,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
           This wallet placed no bids on this auction.
         </p>
         <section id={"#{@id}-placed"} class="bid-progress" aria-label="Bid placed" hidden={!@placed}>
-          <%= if @placed do %>
-            <BidPlaced.bid_placed
-              id={"#{@id}-placed"}
-              target={@myself}
-              token_symbol={@tok_sym}
-              chain={@chain}
-              hash={@placed.hash}
-              test_chain={test_chain?(@chain, @placed.chain_id)}
-              auction_path={Paths.auction(@launch_rec)}
-              auction_url={Paths.auction_url(@launch_rec)}
-              share_image={ShareCard.auction_image_url(@launch_rec, DateTime.utc_now())}
-              x_connection={@x_connection}
-              x_enabled={@x_enabled}
-              page={@page}
-            />
-          <% end %>
+          <BidPlaced.bid_placed :if={@placed} {placed_attrs(assigns)} />
           <Regent.Primitives.button
             type="button"
             phx-click="clear_bid"
@@ -293,23 +272,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
           This places a new bid with new money. Your first bid stays as it is.
         </p>
         <div class="bid-entry" hidden={!!(@ended || @placed)}>
-          <BidForm.bid_form
-            id={@id}
-            target={@myself}
-            form={@form}
-            amount_unit={if @rh?, do: "USDG", else: @form.pay_with}
-            pay_with={if @rh?, do: [], else: pay_with(@auction, @usdc_bids?)}
-            price_unit={if @rh?, do: stock_symbol(@reading), else: @auction.quote_token_symbol}
-            token_symbol={@tok_sym}
-            book={@book}
-            supply={if @rh?, do: supply(@supply), else: @auction.token_supply}
-            rate={@rate}
-            balance={
-              if @rh?,
-                do: @reading && @reading.usdg_balance,
-                else: is_map(@balances) && @balances[@form.pay_with]
-            }
-          />
+          <BidForm.bid_form {form_attrs(assigns)} />
           <div class="bid-actions">
             <p :if={!@rh?} class="bid-form__note" role="status" hidden={@balances != :unread}>
               Your balance can't be read right now.
@@ -365,18 +328,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
         </div>
         <.rh_bids
           :if={@rh? && @reading && @reading.bids != []}
-          id={@id}
-          rows={@rows}
-          reading={@reading}
-          book={@book}
-          auction={@auction}
-          launch={@launch}
-          token_symbol={@tok_sym}
-          stake_path={@stake_path}
-          rate={@rate}
-          current_human_id={@current_human_id}
-          session_lease={@session_lease}
-          target={@myself}
+          {Map.take(assigns, ~w(id rows reading book auction launch stake_path rate current_human_id session_lease)a) |> Map.merge(%{token_symbol: @tok_sym, target: @myself})}
         />
       </div>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".OpensIn">
@@ -439,20 +391,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
           />
           <.live_component
             :if={standing in [:outbid, :sharing]}
-            module={BidSettlementComponent}
-            chain={:robinhood}
-            id={"#{@id}-early-#{bid["bid_id"]}"}
-            parent_id={@id}
-            early
-            recheck={@book.result.block}
-            auction={@auction}
-            launch={@launch}
-            bid={bid}
-            graduated?={@reading.graduated?}
-            token_symbol={@token_symbol}
-            usd_rate={@rate}
-            current_human_id={@current_human_id}
-            session_lease={@session_lease}
+            {rh_settle_attrs(assigns, bid, true)}
           />
           <Regent.Primitives.button
             :if={standing == :outbid}
@@ -466,26 +405,77 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             phx-click={JS.push("add_to_bid", value: %{bid_id: bid["bid_id"]}, target: @target)}
             variant="secondary"
           >Add to this bid</Regent.Primitives.button>
-          <.live_component
-            :if={is_nil(standing)}
-            module={BidSettlementComponent}
-            chain={:robinhood}
-            id={"#{@id}-settle-#{bid["bid_id"]}"}
-            parent_id={@id}
-            ended={bidding_over?(@reading)}
-            auction={@auction}
-            bid={bid}
-            graduated?={@reading.graduated?}
-            stake_path={@stake_path}
-            token_symbol={@token_symbol}
-            usd_rate={@rate}
-            current_human_id={@current_human_id}
-            session_lease={@session_lease}
-          />
+          <.live_component :if={is_nil(standing)} {rh_settle_attrs(assigns, bid, false)} />
         </li>
       </ul>
     </section>
     """
+  end
+
+  defp placed_attrs(a) do
+    a
+    |> Map.take(~w(chain x_connection x_enabled page)a)
+    |> Map.merge(%{
+      id: "#{a.id}-placed",
+      target: a.myself,
+      token_symbol: a.tok_sym,
+      hash: a.placed.hash,
+      test_chain: test_chain?(a.chain, a.placed.chain_id),
+      auction_path: Paths.auction(a.launch_rec),
+      auction_url: Paths.auction_url(a.launch_rec),
+      share_image: ShareCard.auction_image_url(a.launch_rec, DateTime.utc_now())
+    })
+  end
+
+  defp form_attrs(a) do
+    rh = a.rh?
+
+    %{
+      id: a.id,
+      target: a.myself,
+      form: a.form,
+      amount_unit: if(rh, do: "USDG", else: a.form.pay_with),
+      pay_with: if(rh, do: [], else: pay_with(a.auction, a.usdc_bids?)),
+      price_unit: if(rh, do: stock_symbol(a.reading), else: a.auction.quote_token_symbol),
+      token_symbol: a.tok_sym,
+      book: a.book,
+      supply: if(rh, do: supply(a.supply), else: a.auction.token_supply),
+      rate: a.rate,
+      balance:
+        if(rh,
+          do: a.reading && a.reading.usdg_balance,
+          else: is_map(a.balances) && a.balances[a.form.pay_with]
+        )
+    }
+  end
+
+  defp rh_settle_attrs(a, bid, early?) do
+    base =
+      a
+      |> Map.take(~w(auction token_symbol current_human_id session_lease)a)
+      |> Map.merge(%{
+        module: BidSettlementComponent,
+        chain: :robinhood,
+        parent_id: a.id,
+        bid: bid,
+        graduated?: a.reading.graduated?,
+        usd_rate: a.rate
+      })
+
+    if early?,
+      do:
+        Map.merge(base, %{
+          id: "#{a.id}-early-#{bid["bid_id"]}",
+          early: true,
+          recheck: a.book.result.block,
+          launch: a.launch
+        }),
+      else:
+        Map.merge(base, %{
+          id: "#{a.id}-settle-#{bid["bid_id"]}",
+          ended: bidding_over?(a.reading),
+          stake_path: a.stake_path
+        })
   end
 
   defp summary(%{chain: :robinhood} = assigns) do

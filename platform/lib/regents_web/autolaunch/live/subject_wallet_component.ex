@@ -114,12 +114,10 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
           <div class="subject-wallet-field rg-field">
             <label for={"#{@id}-amount"}>Amount</label>
             <div class="subject-wallet-amount">
-              <input
+              <SwapForm.decimal_input
                 id={"#{@id}-amount"}
                 name="amount"
                 value={@amount}
-                inputmode="decimal"
-                autocomplete="off"
                 placeholder="0.0"
               />
               <Regent.Primitives.button
@@ -388,17 +386,15 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp confirmed(s, %{name: "action"} = e), do: OnchainSteps.read_receipt(s, e)
   defp confirmed(s, _), do: s
 
-  defp step_reverted(%{assigns: %{prepared: %{facts: f}}} = s, %{name: n} = e) do
-    note = reverted_copy(n)
-    p = %{"asset" => asset_id(f.asset), "amount" => f.amount}
-
-    OnchainSteps.rebuild_reverted(
-      s,
-      e,
-      note,
-      &(&1 |> withdrawn() |> review(f.kind, p) |> OnchainSteps.rebuilt(note))
-    )
-  end
+  defp step_reverted(%{assigns: %{prepared: %{facts: f}}} = s, %{name: n} = e),
+    do:
+      OnchainSteps.reverted_rebuild(
+        s,
+        e,
+        reverted_copy(n),
+        &withdrawn/1,
+        &review(&1, f.kind, %{"asset" => asset_id(f.asset), "amount" => f.amount})
+      )
 
   defp step_reverted(s, _), do: s
 
@@ -461,25 +457,15 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp maximum(_, _), do: ""
 
   defp copy(r)
-       when r in [
-              :subject_not_found,
-              :subject_token_unavailable,
-              :subject_wallet_preparation_unavailable
-            ],
+       when r in ~w(subject_not_found subject_token_unavailable subject_wallet_preparation_unavailable)a,
        do: "Payments are not open on this token yet."
 
   defp copy(r)
-       when r in [:splitter_subject_mismatch, :splitter_usdc_mismatch, :splitter_regent_mismatch],
+       when r in ~w(splitter_subject_mismatch splitter_usdc_mismatch splitter_regent_mismatch)a,
        do: "This token's revenue split does not match it."
 
   defp copy(r)
-       when r in [
-              :receiver_splitter_mismatch,
-              :receiver_subject_mismatch,
-              :receiver_usdc_mismatch,
-              :receiver_regent_mismatch,
-              :receiver_treasury_mismatch
-            ],
+       when r in ~w(receiver_splitter_mismatch receiver_subject_mismatch receiver_usdc_mismatch receiver_regent_mismatch receiver_treasury_mismatch)a,
        do: "This payment address does not belong to this token."
 
   defp copy(r), do: OnchainSteps.copy(r, Map.merge(OnchainSteps.press_copy(), @copy))
