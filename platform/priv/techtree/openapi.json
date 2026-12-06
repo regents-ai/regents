@@ -3040,7 +3040,7 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -3048,7 +3048,8 @@
                 "additionalProperties": false
               }
             }
-          }
+          },
+          "description": "Send {} when omitting an optional cancellation reason so Content-Digest signs the exact JSON body."
         },
         "responses": {
           "200": {

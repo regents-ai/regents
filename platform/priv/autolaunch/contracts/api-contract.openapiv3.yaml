@@ -196,8 +196,8 @@ paths:
     get:
       operationId: getAbout
       summary: Read the About page
-      description: The About page's title and its Markdown, the text GET /about serves as Markdown. Anyone
-        may read it; no sign-in.
+      description: The About page's title and its Markdown, the text GET /autolaunch/about serves as Markdown.
+        Anyone may read it; no sign-in.
       security: []
       responses:
         '200':
@@ -219,8 +219,8 @@ paths:
     get:
       operationId: getDocs
       summary: Read the developer guide
-      description: The developer guide's title and its Markdown, the text GET /docs serves as Markdown.
-        Anyone may read it; no sign-in.
+      description: The developer guide's title and its Markdown, the text GET /docs/autolaunch serves
+        as Markdown. Anyone may read it; no sign-in.
       security: []
       responses:
         '200':
@@ -719,8 +719,7 @@ paths:
       description: 'Fill in my Revstake launch draft: the token''s details, its picture and its treasury.
         My person opens the create page, sees every field I set named, and signs the launch; I never launch,
         sign or spend. The acknowledgement for a treasury owned by a private key is my person''s alone.
-        Prepare the exact request, sign it with your existing SIWA signer, then provide input, request
-        and proof. Prelaunch read-only mode refuses this save; check the returned status.'
+        Prelaunch read-only mode refuses this save; check the returned status.'
       security:
       - SiwaProof: []
       responses:
@@ -826,9 +825,8 @@ paths:
       summary: 'Fill in my Memestock launch draft: details, picture, chain and stock'
       description: 'Fill in my Memestock launch draft: the token''s details, its picture, its chain and
         its paired stock. My person opens the create page, sees every field I set named, and signs the
-        launch; I never launch, sign or spend. Prepare the exact request, sign it with your existing SIWA
-        signer, then provide input, request and proof. Prelaunch read-only mode refuses this save; check
-        the returned status.'
+        launch; I never launch, sign or spend. Prelaunch read-only mode refuses this save; check the returned
+        status.'
       security:
       - SiwaProof: []
       responses:
@@ -880,8 +878,8 @@ paths:
                   - robinhood
                 stock_address:
                   type: string
-                  description: The paired stock token's address, one the chain lists (GET /stocks names
-                    them).
+                  description: The paired stock token's address, one the chain lists (GET /api/v1/autolaunch/stocks
+                    names them).
                 image:
                   type: object
                   description: 'The token''s picture: a PNG, JPEG or WebP file up to 2 MB and 4096 by

@@ -112,11 +112,15 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
     end
 
     action :strategy_plan, :map do
-      argument :goal, :string,
+      argument :goal, :atom,
         allow_nil?: false,
         constraints: [
-          match:
-            ~r/\A(optimize_yield|idle_cash_to_tbill_sgov|stock_rotation|best_stock_execution)\z/
+          one_of: [
+            :optimize_yield,
+            :idle_cash_to_tbill_sgov,
+            :stock_rotation,
+            :best_stock_execution
+          ]
         ],
         description:
           "Strategy goal: optimize_yield, idle_cash_to_tbill_sgov, stock_rotation, or best_stock_execution."
@@ -125,7 +129,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
         allow_nil?: false,
         description: "Positive decimal amount to evaluate (e.g. \"1000\" USDC or stock units)."
 
-      argument :chain, :string,
+      argument :chain, :atom,
+        constraints: [one_of: [:base, :robinhood]],
         description:
           "Optional chain filter: base or robinhood (used by optimize_yield, idle_cash_to_tbill_sgov, stock_rotation)."
 
@@ -140,13 +145,15 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
         description:
           "Stock ticker symbol to route across Base and Robinhood Chain (used by best_stock_execution, e.g. NVDA)."
 
-      argument :asset, :string,
+      argument :asset, :atom,
+        constraints: [one_of: [:USDC, :USDG]],
         description:
           "Stablecoin asset symbol (USDC or USDG; used by optimize_yield and idle_cash_to_tbill_sgov)."
 
-      argument :preference, :string,
+      argument :preference, :atom,
+        constraints: [one_of: [:sgov, :steakhouse]],
         description:
-          "Target instrument preference for idle_cash_to_tbill_sgov (e.g. sgov or tbill)."
+          "Target instrument preference for idle_cash_to_tbill_sgov: sgov or steakhouse."
 
       argument :gas_usd, :string,
         description:
@@ -177,6 +184,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
         i.arguments
         |> Map.new(fn
           {k, %Ash.Union{value: v}} -> {k, v}
+          {k, v} when is_atom(v) and not is_nil(v) and not is_boolean(v) -> {k, Atom.to_string(v)}
           kv -> kv
         end)
         |> TradeAnswer.plan()

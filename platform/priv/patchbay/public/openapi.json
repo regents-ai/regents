@@ -5278,7 +5278,7 @@
           }
         },
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -5293,7 +5293,8 @@
                 "additionalProperties": false
               }
             }
-          }
+          },
+          "description": "Send {} to like the opening post, or {\"reply_id\": \"<uuid>\"} for a reply (Content-Digest signs the exact JSON body)."
         },
         "security": [
           {

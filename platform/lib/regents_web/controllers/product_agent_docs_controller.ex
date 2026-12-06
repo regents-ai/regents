@@ -136,7 +136,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     #{Enum.join(meta.cli_examples, "\n")}
     ```
 
-    ## Browser WebMCP tools (#{length(tools)} product tools + shared `regents_*` protocol tools on every `regents.sh` page)
+    ## Browser WebMCP tools (#{length(tools)} available product tools + shared `regents_*` protocol tools on every `regents.sh` page)
 
     Every `#{origin}/#{product}` page registers `regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_return_brief`, and `regents_account_overview` alongside the product tools below (call WebMCP tools with flat `{...}` arguments, without the Hosted MCP `input` wrapper):
 

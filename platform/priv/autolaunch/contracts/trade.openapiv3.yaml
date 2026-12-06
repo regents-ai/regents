@@ -2,9 +2,10 @@ openapi: 3.1.0
 info:
   title: Autolaunch Trade API
   version: 1.0.0
-  description: 'Single-player multi-venue DeFi DEX aggregator on Base (Uniswap V3, Aerodrome Slipstream, Aerodrome V2) and
-    24/7 tokenized stock spot router on Robinhood Chain (USDG <-> 25 stocks/ETFs plus 2-hop stock-to-stock rotations). All
-    prepared steps are non-custodial unsigned transactions with Regents'' ERC-8021 Builder Code appended.
+  description: 'Single-player multi-venue DeFi DEX aggregator on Base (Uniswap V3, Aerodrome Slipstream,
+    Aerodrome V2) and 24/7 tokenized stock spot router on Robinhood Chain (USDG <-> 25 stocks/ETFs plus
+    2-hop stock-to-stock rotations). All prepared steps are non-custodial unsigned transactions with Regents''
+    ERC-8021 Builder Code appended.
 
     '
 paths:
@@ -30,6 +31,7 @@ paths:
             application/json:
               schema:
                 type: object
+      security: []
   /api/v1/autolaunch/trade/quote:
     get:
       operationId: autolaunch_trade_quote
@@ -77,6 +79,7 @@ paths:
             application/json:
               schema:
                 type: object
+      security: []
   /api/agent/v1/autolaunch/trade/steps:
     post:
       operationId: autolaunch_trade_prepare
@@ -131,8 +134,9 @@ paths:
     get:
       operationId: autolaunch_trade_spreads
       summary: Stock spreads
-      description: Compare equal-notional stock buys on Base and Robinhood. Positive basis points mean Base is more expensive.
-        Partial quotes identify unavailable venues. Requote each leg before preparing it.
+      description: Compare equal-notional stock buys on Base and Robinhood. Positive basis points mean
+        Base is more expensive. Partial quotes identify unavailable venues. Requote each leg before preparing
+        it.
       parameters:
       - name: symbols
         in: query
@@ -143,8 +147,8 @@ paths:
       - name: amount
         in: query
         required: false
-        description: Positive decimal amount in units of the sell asset. For a spread scan this is the same USD notional on
-          both venues (default 100).
+        description: Positive decimal amount in units of the sell asset. For a spread scan this is the
+          same USD notional on both venues (default 100).
         schema:
           type: string
       responses:
@@ -219,19 +223,21 @@ paths:
                               type:
                               - object
                               - 'null'
-                              description: Conditional buy and sell tool arguments for independently funded wallets.
+                              description: Conditional buy and sell tool arguments for independently funded
+                                wallets.
                       errors:
                         type: array
                         items:
                           type: object
         '422':
           description: Invalid input.
+      security: []
   /api/v1/autolaunch/strategies/plan:
     get:
       operationId: autolaunch_strategy_plan
       summary: Strategy planner
-      description: Build a conditional, non-custodial plan for yield, treasury parking, stock rotation or execution. Return
-        the comparison, ordered tool calls and wallet safeguards.
+      description: Build a conditional, non-custodial plan for yield, treasury parking, stock rotation
+        or execution. Return the comparison, ordered tool calls and wallet safeguards.
       parameters:
       - name: goal
         in: query
@@ -247,7 +253,8 @@ paths:
       - name: amount
         in: query
         required: true
-        description: Positive decimal amount in sell-asset units for rotation, or stablecoin units for other goals.
+        description: Positive decimal amount in sell-asset units for rotation, or stablecoin units for
+          other goals.
         schema:
           type: string
       - name: chain
@@ -324,14 +331,15 @@ paths:
           type: string
       - name: current_product
         in: query
-        description: Current Earn product ID for an invested balance. Withdrawals and deposits require fresh quotes and confirmed
-          funds in the same asset on the same chain.
+        description: Current Earn product ID for an invested balance. Withdrawals and deposits require
+          fresh quotes and confirmed funds in the same asset on the same chain.
         schema:
           type: string
       - name: execution_quotes
         in: query
-        description: 'Optional JSON observation for best_stock_execution. Use Unix seconds for as_of and each timestamp. Each
-          funded venue gives its symbol, matching amount, minimum shares and gas in USD as decimal strings. Example: {"as_of":1700000000,"base":{"symbol":"NVDAc","amount":"100","min_shares":"0.4","gas_usd":"0.02","timestamp":1699999990,"funded":true}}.'
+        description: 'Optional JSON observation for best_stock_execution. Use Unix seconds for as_of and
+          each timestamp. Each funded venue gives its symbol, matching amount, minimum shares and gas
+          in USD as decimal strings. Example: {"as_of":1700000000,"base":{"symbol":"NVDAc","amount":"100","min_shares":"0.4","gas_usd":"0.02","timestamp":1699999990,"funded":true}}.'
         schema:
           type: string
       responses:
@@ -370,6 +378,7 @@ paths:
                           - webmcp
         '422':
           description: Invalid input.
+      security: []
   /autolaunch/feed.xml:
     get:
       operationId: autolaunch_feed_rss
@@ -381,6 +390,7 @@ paths:
             application/rss+xml:
               schema:
                 type: string
+      security: []
   /api/v1/autolaunch/feed.json:
     get:
       operationId: autolaunch_feed_json
@@ -403,6 +413,10 @@ paths:
                     type: array
                     items:
                       type: object
+                  title:
+                    type: string
+                    description: Human-readable feed title.
+      security: []
   /autolaunch/automations/{slug}:
     get:
       operationId: autolaunch_automation_bundle
@@ -423,33 +437,39 @@ paths:
                 type: string
         '404':
           description: Unknown skill filename.
+      security: []
   /api/v1/autolaunch/wallet/{address}:
     get:
       operationId: autolaunch_wallet_xray
       summary: Scan any Base wallet for spot balances, Earn positions, Aave health factor, and token approvals
       parameters:
-        - name: address
-          in: path
-          required: true
-          description: Base 0x wallet address, .eth ENS name, or .base.eth Basename.
-          schema: {type: string}
-        - name: fresh
-          in: query
-          required: false
-          description: Bypass the 15-second cache and read the latest Base block.
-          schema: {type: boolean}
+      - name: address
+        in: path
+        required: true
+        description: Base 0x wallet address, .eth ENS name, or .base.eth Basename.
+        schema:
+          type: string
+      - name: fresh
+        in: query
+        required: false
+        description: Bypass the 15-second cache and read the latest Base block.
+        schema:
+          type: boolean
       responses:
-        "200":
+        '200':
           description: Base Wallet X-Ray snapshot at one pinned block.
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
+                required:
+                - data
                 properties:
-                  data: {type: object}
-        "422":
+                  data:
+                    type: object
+        '422':
           description: Invalid address or unresolvable ENS/Basename.
+      security: []
   /api/v1/autolaunch/wallet/revoke/steps:
     post:
       operationId: autolaunch_prepare_revoke
@@ -460,38 +480,61 @@ paths:
           application/json:
             schema:
               type: object
-              required: [token, spender]
+              required:
+              - token
+              - spender
               properties:
-                token: {type: string}
-                spender: {type: string}
-                signer: {type: string}
+                token:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{40}$
+                  description: Base ERC-20 token contract address (0x...) whose allowance to revoke.
+                spender:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{40}$
+                  description: Approved spender contract address (0x...) to set allowance to 0 for.
+                signer:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{40}$
+                  description: Signer Base 0x wallet address (required for unauthenticated calls; optional
+                    when signed in).
+              additionalProperties: false
       responses:
-        "200":
-          description: Unsigned non-custodial ERC-20 approve(spender, 0) step with ERC-8021 Builder Code appended.
+        '200':
+          description: Unsigned non-custodial ERC-20 approve(spender, 0) step with ERC-8021 Builder Code
+            appended.
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
+                required:
+                - data
                 properties:
-                  data: {type: object}
-        "422":
+                  data:
+                    type: object
+        '422':
           description: Invalid token or spender address.
+      security: []
+      description: Build one unsigned ERC-20 approve(spender, 0) step on Base with Regents' ERC-8021 Builder
+        Code appended to revoke a stale or unlimited router or lending-pool allowance. Stateless and non-custodial;
+        pass signer (0x wallet address) when calling anonymously without SIWA sign-in.
 components:
   securitySchemes:
     SiwaProof:
       type: apiKey
       in: header
       name: x-siwa-signature
-      description: 'Per-request SIWA proof headers for audience regents (Base chain_id 8453). SIWA Session & Request Signing
-        Contract (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce
-        with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"} -> {"data":{"nonce","message"}}. 2)
-        Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify
-        with {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"} -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}}
-        (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id,
-        x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>:
-        when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering
-        exact components in order: ("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address"
-        "x-agent-chain-id" ["content-digest"]) with params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>" (expires
-        - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`)
-        is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints.'
+      description: 'Per-request SIWA proof headers for audience regents (Base chain_id 8453). SIWA Session
+        & Request Signing Contract (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST
+        https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"}
+        -> {"data":{"nonce","message"}}. 2) Sign data.message with EIP-191 personal_sign and exchange
+        via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"}
+        -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}} (or run `regents auth login
+        --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp,
+        x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>:
+        when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature
+        label sig1 covering exact components in order: ("@method" "@path" "@authority" "x-siwa-receipt"
+        "x-key-id" "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id" ["content-digest"]) with
+        params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>" (expires - created <= 120;
+        never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend
+        recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow
+        with zero HTTP endpoints.'

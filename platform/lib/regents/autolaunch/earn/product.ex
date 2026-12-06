@@ -23,6 +23,8 @@ defmodule Regents.Autolaunch.Earn.Product do
   @units "The amount in the asset's smallest units (USDC/USDG/EURC have 6 decimals, cbBTC has 8, WETH has 18). Leave it out only to withdraw everything."
   @everything "true to withdraw the whole balance as it stands when the step lands, interest included. Only for withdraw, and never with an amount."
   @signer "Wallet address (0x and 40 hex digits) to prepare unsigned ERC-8021 calldata for. Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
+  @quote_signer "Wallet address (0x and 40 hex digits) to preview an Earn quote for (read-only; prepares no wallet calls). Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
+  @rebalance_units "The amount in the asset's smallest units (USDC/USDG/EURC have 6 decimals, cbBTC has 8, WETH has 18). Leave it out only when everything is true to rebalance the full balance."
 
   actions do
     action :terms, :map do
@@ -105,7 +107,7 @@ defmodule Regents.Autolaunch.Earn.Product do
         description:
           "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
 
-      argument :signer, :string, description: @signer
+      argument :signer, :string, description: @quote_signer
       run fn i, ctx -> __MODULE__.run_step_answer(i.arguments, ctx, &Answer.quote/1) end
     end
 
@@ -135,7 +137,7 @@ defmodule Regents.Autolaunch.Earn.Product do
         allow_nil?: false,
         description: "Destination Earn product id (same chain and asset) to deposit into."
 
-      argument :amount, :union, constraints: @amount_union, description: @units
+      argument :amount, :union, constraints: @amount_union, description: @rebalance_units
 
       argument :everything, :boolean,
         description: "true to withdraw and rebalance the entire balance from from_product."

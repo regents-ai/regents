@@ -709,9 +709,7 @@
         "description": "Changes the display name or the selected wallet. The body is JSON with at least one of the two fields and nothing else. The person sends it from this site's pages, signed in, with the page's forms token in x-csrf-token; an agent the person paired sends it signed with its own key, acting as them.",
         "security": [
           {
-            "CookieSession": []
-          },
-          {
+            "CookieSession": [],
             "CsrfToken": []
           },
           {

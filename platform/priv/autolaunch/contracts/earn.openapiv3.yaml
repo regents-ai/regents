@@ -165,11 +165,12 @@ paths:
     post:
       operationId: autolaunch_earn_prepare
       summary: Prepare an Earn step
-      description: The wallet steps for a deposit (an exact USDC approval, then supply) or a withdrawal,
-        built from the chain at the latest block, for one of the person's own wallets (`signer`, or the
-        wallet they signed in with). The site only prepares; the wallet's own key signs and sends each
-        step, and each step's data ends with the site's Builder Code. A step the chain's state makes certain
-        to fail answers 200 with `blocked`, and its steps. Changes nothing.
+      description: The wallet steps for a deposit (optional wrap_eth, token approval, then deposit/supply
+        or withdraw/redeem) or a withdrawal, built from the chain at the latest block, for one of the
+        person's own wallets (`signer`, or the wallet they signed in with). The site only prepares; the
+        wallet's own key signs and sends each step, and each step's data ends with the site's Builder
+        Code. A step the chain's state makes certain to fail answers 200 with `blocked`, and its steps.
+        Changes nothing.
       security:
       - SiwaProof: []
       requestBody:

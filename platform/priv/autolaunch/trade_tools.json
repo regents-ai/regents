@@ -470,7 +470,7 @@
       "authentication": "public",
       "availability": "available",
       "pairing_required": false,
-      "effect": "read",
+      "effect": "prepare",
       "interfaces": {
         "mcp": "autolaunch_prepare_revoke",
         "webmcp": "autolaunch_prepare_revoke",

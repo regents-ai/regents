@@ -988,11 +988,7 @@
       "interfaces": {
         "webmcp": "patchbay_get_webmcp_guide",
         "mcp": "patchbay_get_webmcp_guide",
-        "http": "GET /patchbay/webmcp",
-        "cli": {
-          "release_status": "released",
-          "descriptor": "cli/patchbay/commands.json"
-        }
+        "http": "GET /patchbay/webmcp"
       },
       "webmcp_name": "patchbay_get_webmcp_guide"
     },
