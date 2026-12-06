@@ -5,7 +5,7 @@ defmodule Regents.Autolaunch.LaunchActions do
   alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, LaunchDraft, LaunchLinks, LaunchOperation}
   alias Regents.Autolaunch.{ReadFailure, TreasurySecurity}
-  alias Regents.Autolaunch.Stocks.{Amounts, LaunchOperations}
+  alias Regents.Autolaunch.Stocks.LaunchOperations
 
   @factory_abi Application.app_dir(
                  :regents,
@@ -115,10 +115,8 @@ defmodule Regents.Autolaunch.LaunchActions do
   def schedule(:v3), do: %{opens: 3_000, length: 864_001, claim: 640, pool: 1_280}
   def schedule, do: schedule(Lab.current!().version)
 
-  def opening do
-    p = Amounts.format_cca_price(@floor_price_q96, @decimals, @decimals)
-    %{price: p, fdv: p |> Decimal.new(max_digits: :infinity) |> Decimal.mult(@total_supply)}
-  end
+  def opening,
+    do: LaunchOperations.opening_price(@floor_price_q96, @decimals, @decimals, @total_supply)
 
   defp saved_review(draft, f, signer, snap, rep) do
     c = Lab.current!()
@@ -137,44 +135,28 @@ defmodule Regents.Autolaunch.LaunchActions do
       "chain" => Client.chain(c),
       "signer" => signer,
       "step" => step,
-      "facts" => %{
-        "draft_id" => draft.id,
-        "name" => f.name,
-        "symbol" => f.symbol,
-        "description" => f.description,
-        "website" => f.website,
-        "telegram" => f.telegram,
-        "discord" => f.discord,
-        "links" => f.links,
-        "image" => f.image,
-        "treasury" => f.treasury,
-        "treasury_path" => "#{draft.treasury_path}",
-        "agent_set_fields" => Enum.map(draft.agent_set_fields, &Atom.to_string/1),
-        "treasury_security" => treasury_binding(rep),
-        "required_regent_raised" =>
-          Rpc.format_units(snap.terms.required_regent_raised + 1, @decimals),
-        "regent" => snap.regent,
-        "factory" => snap.factory,
-        "strategy" => snap.strategy,
-        "hook" => snap.hook,
-        "block_number" => snap.block.number,
-        "block_hash" => snap.block.hash,
-        "terms" => Map.new(snap.terms, fn {id, v} -> {"#{id}", "#{v}"} end),
-        "risk" => risk_copy()
-      }
+      "facts" =>
+        LaunchOperations.draft_facts(draft, f)
+        |> Map.merge(%{
+          "treasury" => f.treasury,
+          "treasury_path" => "#{draft.treasury_path}",
+          "treasury_security" => treasury_binding(rep),
+          "required_regent_raised" =>
+            Rpc.format_units(snap.terms.required_regent_raised + 1, @decimals),
+          "regent" => snap.regent,
+          "factory" => snap.factory,
+          "strategy" => snap.strategy,
+          "hook" => snap.hook,
+          "block_number" => snap.block.number,
+          "block_hash" => snap.block.hash,
+          "terms" => Map.new(snap.terms, fn {id, v} -> {"#{id}", "#{v}"} end),
+          "risk" => LaunchOperations.base_risk_copy(", so no REGENT moves")
+        })
     }
     |> stored()
   end
 
   defp stored(v), do: v |> Jason.encode!() |> Jason.decode!()
-
-  defp risk_copy do
-    if Lab.test_chain?(),
-      do:
-        "Your wallet creates this launch on a Base fork with test assets and no mainnet value. There is no launch fee.",
-      else:
-        "Your wallet creates this launch on Base. There is no launch fee, so no REGENT moves. A launch cannot be undone."
-  end
 
   defp owned_draft(id, actor) do
     case Regents.Autolaunch.get_my_launch_draft(id, actor: actor) do

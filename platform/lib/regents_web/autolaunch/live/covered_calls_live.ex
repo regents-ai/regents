@@ -104,12 +104,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     do: {:noreply, push_patch(s, to: ~p"/autolaunch/stock/covered-call?tab=#{m}")}
 
   def handle_info({:covered_calls_changed, sym, press}, s) do
-    Phoenix.PubSub.broadcast(
-      Regents.PubSub,
-      "covered_calls:" <> sym,
-      {:covered_call_pressed, press}
-    )
-
+    CoveredCallComponent.broadcast_changed(sym, press)
     {:noreply, s}
   end
 
@@ -1311,13 +1306,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       style={"--pills: #{length(@pill)}"}
       {@rest}
     >
-      <span
+      <RegentsWeb.Autolaunch.Components.AutolaunchHelpers.tab_ink
         id={"#{@id}-ink"}
         class="covered-calls__pill-ink"
-        data-ink
-        aria-hidden="true"
-        phx-mounted={JS.ignore_attributes(["style"])}
-      ></span>
+      />
       <button
         :for={p <- @pill}
         type="button"

@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
   use RegentsWeb, :controller
   alias RegentAgentAccess.RateLimit
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.{CoveredCalls, Earn, Exposure, ReadFailure}
+  alias Regents.Autolaunch.{CoveredCalls, Earn, Exposure}
 
   alias RegentsWeb.Autolaunch.{
     ApiError,
@@ -33,25 +33,7 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
       else: ApiError.answer(conn, MarketAnswer.invalid_query())
   end
 
-  def auction_counts(conn, params) do
-    with true <- params == %{},
-         {:ok, counts} <- Regents.Autolaunch.auction_counts(actor: nil) do
-      json(conn, %{data: counts})
-    else
-      false ->
-        ApiError.answer(conn, MarketAnswer.invalid_query())
-
-      {:error, error} ->
-        ReadFailure.log("public auction counts read", error)
-
-        ApiError.send(
-          conn,
-          :internal_server_error,
-          "internal_error",
-          "The request could not be completed."
-        )
-    end
-  end
+  def auction_counts(conn, params), do: ApiError.answer(conn, MarketAnswer.auction_counts(params))
 
   def trade_assets(conn, params) do
     if Map.drop(params, ["chain"]) == %{},
@@ -69,21 +51,16 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
   def trade_quote(conn, params), do: TradeAnswer.send(conn, TradeAnswer.quote(params))
 
   def earn_products(conn, params),
-    do:
-      only_keys(conn, params, 0, EarnAnswer, &EarnAnswer.send(&1, Earn.earn_products(actor: nil)))
+    do: only_keys(conn, params, 0, EarnAnswer, [], fn -> Earn.earn_products(actor: nil) end)
 
   def earn_mine(conn, _),
-    do: with_human(conn, EarnAnswer, &EarnAnswer.send(conn, Earn.earn_positions(actor: &1)))
+    do: with_human(conn, EarnAnswer, [], &Earn.earn_positions(actor: &1))
 
   def covered_calls_book(conn, %{"symbol" => sym} = params),
     do:
-      only_keys(
-        conn,
-        params,
-        1,
-        CoveredCallsAnswer,
-        &CoveredCallsAnswer.send(&1, CoveredCalls.covered_call_book(sym, actor: nil))
-      )
+      only_keys(conn, params, 1, CoveredCallsAnswer, [], fn ->
+        CoveredCalls.covered_call_book(sym, actor: nil)
+      end)
 
   def covered_calls_quote(conn, %{"symbol" => sym}) do
     case CoveredCallsAnswer.quote_input(conn.body_params) do
@@ -100,7 +77,8 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
       with_human(
         conn,
         CoveredCallsAnswer,
-        &CoveredCallsAnswer.send(conn, CoveredCalls.covered_call_positions(sym, actor: &1))
+        [],
+        &CoveredCalls.covered_call_positions(sym, actor: &1)
       )
 
   # The file is named by the hash itself, checked to be 32 bytes of hex first.
@@ -119,41 +97,30 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
 
   def exposure_index(conn, params),
     do:
-      only_keys(
-        conn,
-        params,
-        0,
-        ExposureAnswer,
-        &ExposureAnswer.send(&1, Exposure.exposure_series_list(actor: nil), :list)
-      )
+      only_keys(conn, params, 0, ExposureAnswer, [:list], fn ->
+        Exposure.exposure_series_list(actor: nil)
+      end)
 
   def exposure_show(conn, %{"series" => s} = params),
     do:
-      only_keys(
-        conn,
-        params,
-        1,
-        ExposureAnswer,
-        &ExposureAnswer.send(&1, Exposure.exposure_series(s, actor: nil), :series)
-      )
+      only_keys(conn, params, 1, ExposureAnswer, [:series], fn ->
+        Exposure.exposure_series(s, actor: nil)
+      end)
 
   def exposure_mine(conn, %{"series" => s}),
-    do:
-      with_human(
-        conn,
-        ExposureAnswer,
-        &ExposureAnswer.send(conn, Exposure.exposure_holdings(s, actor: &1), :holdings)
-      )
+    do: with_human(conn, ExposureAnswer, [:holdings], &Exposure.exposure_holdings(s, actor: &1))
 
-  defp only_keys(conn, params, count, mod, ok_fn) do
-    if map_size(params) == count, do: ok_fn.(conn), else: mod.refuse(conn, :invalid_request)
+  defp only_keys(conn, params, count, mod, extra, read_fn) do
+    if map_size(params) == count,
+      do: apply(mod, :send, [conn, read_fn.() | extra]),
+      else: mod.refuse(conn, :invalid_request)
   end
 
-  defp with_human(%{assigns: %{current_human_account: nil}} = conn, mod, _),
+  defp with_human(%{assigns: %{current_human_account: nil}} = conn, mod, _, _),
     do: mod.refuse(conn, :authentication_required)
 
-  defp with_human(%{assigns: %{current_human_account: a}}, _, ok_fn),
-    do: ok_fn.(%Human{human_account_id: a.id})
+  defp with_human(%{assigns: %{current_human_account: a}} = conn, mod, extra, read_fn),
+    do: apply(mod, :send, [conn, read_fn.(%Human{human_account_id: a.id}) | extra])
 
   defp limit_list(conn, _opts) do
     RateLimit.call(

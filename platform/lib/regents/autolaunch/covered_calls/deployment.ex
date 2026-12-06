@@ -45,7 +45,8 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
     with {:ok, %{"chain_id" => chain_id, "markets" => markets} = decoded}
          when map_size(decoded) == 2 <- Loader.read_json(path),
          {:ok, chain_id} <- Lab.chain_id(chain_id),
-         {:ok, markets} <- markets(markets) do
+         {:ok, markets} <-
+           Loader.unique_list(markets, &market_entry/1, & &1.symbol, :invalid_markets) do
       {:ok,
        %{
          path: path,
@@ -57,21 +58,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
       {:error, reason} -> {:error, reason}
     end
   end
-
-  defp markets([_ | _] = markets) do
-    parsed = Enum.map(markets, &market_entry/1)
-
-    with false <- :error in parsed,
-         kept = Enum.map(parsed, &elem(&1, 1)),
-         symbols = Enum.map(kept, & &1.symbol),
-         true <- Enum.uniq(symbols) == symbols do
-      {:ok, kept}
-    else
-      _ -> {:error, :invalid_markets}
-    end
-  end
-
-  defp markets(_markets), do: {:error, :invalid_markets}
 
   defp market_entry(%{"symbol" => symbol} = entry) when is_binary(symbol) and symbol != "" do
     with true <- Enum.sort(Map.keys(entry)) == @market_keys,

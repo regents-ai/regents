@@ -43,20 +43,14 @@ defmodule RegentsWeb.Autolaunch.AgentApiController do
         CoveredCalls.covered_call_positions(sym, actor: conn.assigns.actor)
       )
 
-  def covered_calls_prepare(conn, %{"symbol" => sym}) do
-    case CoveredCallsAnswer.prepare_input(conn.body_params) do
-      {:ok, input} ->
-        CoveredCallsAnswer.send(
-          conn,
-          CoveredCalls.prepare_covered_call(sym, conn.body_params["kind"], input,
-            actor: conn.assigns.actor
-          )
-        )
-
-      :error ->
-        CoveredCallsAnswer.refuse(conn, :invalid_request)
-    end
-  end
+  def covered_calls_prepare(conn, %{"symbol" => sym}),
+    do:
+      prepare_domain(
+        conn,
+        CoveredCallsAnswer,
+        [],
+        &CoveredCalls.prepare_covered_call(sym, &1, &2, &3)
+      )
 
   def exposure_holdings(conn, %{"series" => s}),
     do:
@@ -66,21 +60,9 @@ defmodule RegentsWeb.Autolaunch.AgentApiController do
         :holdings
       )
 
-  def exposure_prepare(conn, %{"series" => s}) do
-    case ExposureAnswer.prepare_input(conn.body_params) do
-      {:ok, input} ->
-        ExposureAnswer.send(
-          conn,
-          Exposure.prepare_exposure(s, conn.body_params["kind"], input,
-            actor: conn.assigns.actor
-          ),
-          :prepare
-        )
-
-      :error ->
-        ExposureAnswer.refuse(conn, :invalid_request)
-    end
-  end
+  def exposure_prepare(conn, %{"series" => s}),
+    do:
+      prepare_domain(conn, ExposureAnswer, [:prepare], &Exposure.prepare_exposure(s, &1, &2, &3))
 
   def bid_prepare(conn, _), do: run(conn, :bid, :prepare, nil, &Regents.Autolaunch.prepare_bid/2)
 
@@ -114,6 +96,17 @@ defmodule RegentsWeb.Autolaunch.AgentApiController do
 
   def payment_prepare(conn, %{"token_id" => id}),
     do: run(conn, :payment, :prepare, {"token_id", id}, &Regents.Autolaunch.prepare_payment/2)
+
+  defp prepare_domain(conn, mod, extra, fun) do
+    case mod.prepare_input(conn.body_params) do
+      {:ok, input} ->
+        res = fun.(conn.body_params["kind"], input, actor: conn.assigns.actor)
+        apply(mod, :send, [conn, res | extra])
+
+      :error ->
+        mod.refuse(conn, :invalid_request)
+    end
+  end
 
   defp run_earn(conn, op) do
     case EarnAnswer.input(conn.body_params) do

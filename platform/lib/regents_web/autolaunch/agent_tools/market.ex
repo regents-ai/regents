@@ -6,7 +6,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
     authorizers: [Ash.Policy.Authorizer]
 
   alias Regents.Autolaunch.{Automations, Exposure, Opportunities}
-  alias RegentsWeb.Autolaunch.{ApiError, ExposureAnswer, MarketAnswer, Refusal, TradeAnswer}
+  alias RegentsWeb.Autolaunch.{ApiError, ExposureAnswer, MarketAnswer, TradeAnswer}
 
   @text [allow_empty?: true, trim?: false]
   @raw [trim?: false]
@@ -45,30 +45,16 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
 
       argument :sort, :atom, constraints: [one_of: [:newest, :ending, :volume]]
       argument :limit, :integer
-      run fn i, _ -> i.arguments |> MarketAnswer.params() |> MarketAnswer.auctions() end
+      run fn i, _ -> market(i, &MarketAnswer.auctions/1) end
     end
 
     action :auction_answer, :map do
       argument :id, :string, allow_nil?: false, constraints: @raw
-      run fn i, _ -> i.arguments |> MarketAnswer.params() |> MarketAnswer.auction() end
+      run fn i, _ -> market(i, &MarketAnswer.auction/1) end
     end
 
-    action :counts_answer, :map do
-      run fn _, _ ->
-        case Regents.Autolaunch.auction_counts(actor: nil) do
-          {:ok, counts} ->
-            {:ok, counts}
-
-          {:error, _} ->
-            {:error,
-             Refusal.new(
-               :internal_server_error,
-               "internal_error",
-               "The request could not be completed."
-             )}
-        end
-      end
-    end
+    action :counts_answer, :map,
+      do: run(fn _, _ -> MarketAnswer.auction_counts(%{}) |> ApiError.data() end)
 
     action :bid_quote_answer, :map do
       argument :id, :string, allow_nil?: false, constraints: @raw
@@ -76,9 +62,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       for f <- [:amount, :max_price],
           do: argument(f, :string, allow_nil?: false, constraints: @text)
 
-      run fn i, _ ->
-        i.arguments |> MarketAnswer.params() |> MarketAnswer.bid_quote() |> ApiError.data()
-      end
+      run fn i, _ -> market(i, &MarketAnswer.bid_quote/1, true) end
     end
 
     action :tokens_answer, :map do
@@ -87,23 +71,17 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       argument :kind, :atom, constraints: @kinds
       for f <- [:x, :ens, :github], do: argument(f, :boolean)
       argument :limit, :integer
-      run fn i, _ -> i.arguments |> MarketAnswer.params() |> MarketAnswer.tokens() end
+      run fn i, _ -> market(i, &MarketAnswer.tokens/1) end
     end
 
     action :token_answer, :map do
       argument :id, :string, allow_nil?: false, constraints: @raw
-
-      run fn i, _ ->
-        i.arguments |> MarketAnswer.params() |> MarketAnswer.token() |> ApiError.data()
-      end
+      run fn i, _ -> market(i, &MarketAnswer.token/1, true) end
     end
 
     action :treasury_answer, :map do
       argument :address, :string, allow_nil?: false, constraints: @raw
-
-      run fn i, _ ->
-        i.arguments |> MarketAnswer.params() |> MarketAnswer.treasury() |> ApiError.data()
-      end
+      run fn i, _ -> market(i, &MarketAnswer.treasury/1, true) end
     end
 
     action :after_hour_stocks_list, :map,
@@ -163,6 +141,11 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
       argument :slippage_bps, :integer, constraints: [min: 1, max: 1000]
       run fn %{arguments: args}, _ -> TradeAnswer.quote(args) end
     end
+  end
+
+  defp market(i, fun, unwrap? \\ false) do
+    res = i.arguments |> MarketAnswer.params() |> fun.()
+    if unwrap?, do: ApiError.data(res), else: res
   end
 
   policies do

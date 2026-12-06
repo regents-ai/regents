@@ -85,12 +85,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     do: {:noreply, request_reads(s)}
 
   def handle_info({:covered_calls_changed, sym, press}, s) do
-    Phoenix.PubSub.broadcast(
-      Regents.PubSub,
-      "covered_calls:" <> sym,
-      {:covered_call_pressed, press}
-    )
-
+    RegentsWeb.Autolaunch.CoveredCallComponent.broadcast_changed(sym, press)
     {:noreply, s}
   end
 

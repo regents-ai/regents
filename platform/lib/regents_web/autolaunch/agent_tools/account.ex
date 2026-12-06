@@ -14,6 +14,16 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
   @raw [trim?: false]
   @uint256_max 2 ** 256 - 1
   @draft_fields ~w(name symbol description website telegram discord other_link_1 other_link_2 other_link_3)a
+  @prepare_steps %{
+    bid: {&Regents.Autolaunch.prepare_bid/2, AgentBid.Refused},
+    bid_settlement: {&Regents.Autolaunch.prepare_bid_settlement/2, AgentBid.Refused},
+    robinhood_bid: {&Regents.Autolaunch.prepare_robinhood_bid/2, AgentRobinhoodBid.Refused},
+    robinhood_bid_settlement:
+      {&Regents.Autolaunch.prepare_robinhood_bid_settlement/2, AgentRobinhoodBid.Refused},
+    launch: {&Regents.Autolaunch.prepare_launch/2, AgentLaunch.Refused},
+    finish: {&Regents.Autolaunch.prepare_finish/2, AgentFinish.Refused},
+    stake: {&Regents.Autolaunch.prepare_stake/2, AgentStake.Refused}
+  }
 
   actions do
     action :revstake_draft, :map do
@@ -71,17 +81,16 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: a} ->
-        if Regents.Autolaunch.Prelaunch.read_only?(),
-          do: {:error, Prelaunch.refusal()},
-          else:
-            args.series
-            |> Exposure.prepare_exposure(
-              args.kind,
-              args |> Map.drop([:series, :kind]) |> drop_nils(),
-              actor: a
-            )
-            |> ExposureAnswer.answer(:prepare)
-            |> ApiError.data()
+        when_open(fn ->
+          args.series
+          |> Exposure.prepare_exposure(
+            args.kind,
+            args |> Map.drop([:series, :kind]) |> drop_nils(),
+            actor: a
+          )
+          |> ExposureAnswer.answer(:prepare)
+          |> ApiError.data()
+        end)
       end
     end
 
@@ -94,19 +103,13 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :pay_with, :atom, constraints: [one_of: [:USDC]]
       argument :slippage_percent, :string, constraints: @text
       argument :signer, :string, constraints: @raw
-
-      run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(&Regents.Autolaunch.prepare_bid/2, args, a, AgentBid.Refused)
-      end
+      run fn %{arguments: args}, %{actor: a} -> prepare_step(:bid, args, a) end
     end
 
     action :bid_settlement_prepare, :map do
       argument :bid, :string, allow_nil?: false, constraints: @raw
       argument :signer, :string, constraints: @raw
-
-      run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(&Regents.Autolaunch.prepare_bid_settlement/2, args, a, AgentBid.Refused)
-      end
+      run fn %{arguments: args}, %{actor: a} -> prepare_step(:bid_settlement, args, a) end
     end
 
     action :robinhood_bid_prepare, :map do
@@ -117,15 +120,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
 
       argument :slippage_percent, :string, constraints: @text
       argument :signer, :string, constraints: @raw
-
-      run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(
-          &Regents.Autolaunch.prepare_robinhood_bid/2,
-          args,
-          a,
-          AgentRobinhoodBid.Refused
-        )
-      end
+      run fn %{arguments: args}, %{actor: a} -> prepare_step(:robinhood_bid, args, a) end
     end
 
     action :robinhood_bid_settlement_prepare, :map do
@@ -133,31 +128,20 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(
-          &Regents.Autolaunch.prepare_robinhood_bid_settlement/2,
-          args,
-          a,
-          AgentRobinhoodBid.Refused
-        )
+        prepare_step(:robinhood_bid_settlement, args, a)
       end
     end
 
     action :launch_prepare, :map do
       argument :draft, :uuid, allow_nil?: false
       argument :signer, :string, constraints: @raw
-
-      run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(&Regents.Autolaunch.prepare_launch/2, args, a, AgentLaunch.Refused)
-      end
+      run fn %{arguments: args}, %{actor: a} -> prepare_step(:launch, args, a) end
     end
 
     action :finish_prepare, :map do
       argument :auction_id, :uuid, allow_nil?: false
       argument :signer, :string, constraints: @raw
-
-      run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(&Regents.Autolaunch.prepare_finish/2, args, a, AgentFinish.Refused)
-      end
+      run fn %{arguments: args}, %{actor: a} -> prepare_step(:finish, args, a) end
     end
 
     action :stake_prepare, :map do
@@ -165,10 +149,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: [:stake, :unstake, :claim]]
       argument :amount, :string, constraints: @text
       argument :signer, :string, constraints: @raw
-
-      run fn %{arguments: args}, %{actor: a} ->
-        prepare_step(&Regents.Autolaunch.prepare_stake/2, args, a, AgentStake.Refused)
-      end
+      run fn %{arguments: args}, %{actor: a} -> prepare_step(:stake, args, a) end
     end
 
     action :trade_prepare, :map do
@@ -181,26 +162,30 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: a} ->
-        if Regents.Autolaunch.Prelaunch.read_only?(),
-          do: {:error, Prelaunch.refusal()},
-          else: TradeAnswer.prepare(args, a)
+        when_open(fn -> TradeAnswer.prepare(args, a) end)
       end
     end
   end
 
-  def save(kind, arguments, actor) do
-    if Regents.Autolaunch.Prelaunch.read_only?(),
-      do: {:error, Prelaunch.refusal()},
-      else:
+  def save(kind, arguments, actor),
+    do:
+      when_open(fn ->
         kind
         |> AccountAnswer.save_draft(AccountAnswer.draft_params(arguments), actor)
         |> ApiError.data()
-  end
+      end)
 
-  defp prepare_step(fun, args, actor, refused_mod) do
-    if Regents.Autolaunch.Prelaunch.read_only?() do
-      {:error, Prelaunch.refusal()}
-    else
+  defp when_open(fun),
+    do:
+      if(Regents.Autolaunch.Prelaunch.read_only?(),
+        do: {:error, Prelaunch.refusal()},
+        else: fun.()
+      )
+
+  defp prepare_step(kind, args, actor) do
+    {fun, refused_mod} = Map.fetch!(@prepare_steps, kind)
+
+    when_open(fn ->
       case fun.(drop_nils(args), actor: actor) do
         {:ok, answer} ->
           {:ok, answer}
@@ -214,7 +199,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
         {:error, other} ->
           {:error, other}
       end
-    end
+    end)
   end
 
   defp drop_nils(map), do: Map.reject(map, fn {_, v} -> is_nil(v) end)

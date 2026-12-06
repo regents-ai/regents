@@ -344,18 +344,10 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       @stored_params,
       Map.fetch!(@actions, event),
       values,
-      &assign_sketch/2,
-      fn actor ->
-        with {:ok, _} <-
-               CreateForm.save_draft(
-                 socket,
-                 actor,
-                 :revstake,
-                 &autosave_draft(event, &1, values, actor)
-               ),
-             {:ok, reloaded} <- CreateForm.reload_draft(:revstake, actor),
-             do: {:ok, assign_loaded_draft(socket, reloaded, actor)}
-      end
+      &autosave_draft(event, &1, values, &2),
+      sketch: &assign_sketch/2,
+      saved: &assign_loaded_draft/3,
+      reload?: true
     )
   end
 

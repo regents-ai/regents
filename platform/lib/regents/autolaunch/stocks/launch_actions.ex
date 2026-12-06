@@ -96,10 +96,8 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     s
   end
 
-  def opening(dec) do
-    p = Amounts.format_cca_price(@floor_price_q96, dec, @new_decimals)
-    %{price: p, fdv: p |> Decimal.new(max_digits: :infinity) |> Decimal.mult(@total_supply)}
-  end
+  def opening(dec),
+    do: LaunchOperations.opening_price(@floor_price_q96, dec, @new_decimals, @total_supply)
 
   def required_stock_raised, do: div(@auction_inventory * @floor_price_q96 + @q96 - 1, @q96)
   def minimum_raise, do: required_stock_raised() + 1
@@ -269,19 +267,10 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
        }}
 
   def base_facts(ch, draft, f, ex, sched, snap, risk) do
-    %{
-      "draft_id" => draft.id,
-      "name" => f.name,
-      "symbol" => f.symbol,
-      "description" => f.description,
-      "website" => f.website,
-      "telegram" => f.telegram,
-      "discord" => f.discord,
-      "links" => f.links,
-      "image" => f.image,
+    LaunchOperations.draft_facts(draft, f)
+    |> Map.merge(%{
       "stock" => f.stock,
       "stock_symbol" => f.stock_symbol,
-      "agent_set_fields" => Enum.map(draft.agent_set_fields, &Atom.to_string/1),
       "stock_decimals" => "#{ex.stock_decimals}",
       "start_lead_blocks" => "#{sched.opens}",
       "auction_duration_blocks" => "#{sched.length}",
@@ -294,7 +283,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
       "block_hash" => snap.block.hash,
       "terms" => Enum.map(terms(ch, f.symbol), fn {l, v} -> [l, v] end),
       "risk" => risk
-    }
+    })
   end
 
   def owned_draft(draft_id, actor, chain) do
@@ -308,7 +297,14 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   defp saved_review(draft, f, ex, signer, snap, c) do
     facts =
       :base
-      |> base_facts(draft, f, ex, schedule(:base, c.version), snap, risk_copy())
+      |> base_facts(
+        draft,
+        f,
+        ex,
+        schedule(:base, c.version),
+        snap,
+        LaunchOperations.base_risk_copy()
+      )
       |> Map.merge(%{
         "minimum_raise_units" => Rpc.format_units(minimum_raise(), ex.stock_decimals),
         "floor_price_executable" =>
@@ -331,14 +327,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
       LabAbi.encode(Lab.abi!(c, :launchpad), LabAbi.sig(:st_launch), [
         [f.name, f.symbol, f.description, f.website, f.image, f.stock]
       ])
-
-  defp risk_copy do
-    if Regents.Autolaunch.Lab.test_chain?(),
-      do:
-        "Your wallet creates this launch on a Base fork with test assets and no mainnet value. There is no launch fee.",
-      else:
-        "Your wallet creates this launch on Base. There is no launch fee. A launch cannot be undone."
-  end
 
   def launchable(d) do
     with true <-

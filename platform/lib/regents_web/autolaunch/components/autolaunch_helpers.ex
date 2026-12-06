@@ -504,4 +504,26 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
 
   defp stock_explorer(:robinhood),
     do: if(RobinhoodLab.test_chain?(), do: "test", else: "robinhood")
+
+  attr :id, :string, required: true
+  attr :class, :string, required: true
+
+  def tab_ink(assigns),
+    do: ~H'<span
+  id={@id}
+  class={@class}
+  data-ink
+  aria-hidden="true"
+  phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style"])}
+></span>'
+
+  attr :label, :string, required: true
+
+  def connections_link(assigns),
+    do: ~H'<a
+  href={~p"/account/connections"}
+  target="_blank"
+  rel="noopener noreferrer"
+  class="rg-button rg-button--secondary"
+><span class="rg-button__label">{@label}</span></a>'
 end

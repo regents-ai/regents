@@ -89,14 +89,7 @@ defmodule RegentsWeb.Autolaunch.Components.BidPlaced do
               <p :if={@x_account}>Connected as @{@x_account.username}</p>
               <div :if={!@x_account}>
                 <p>Connect your X account to share from it.</p>
-                <a
-                  href={~p"/account/connections"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="rg-button rg-button--secondary"
-                >
-                  <span class="rg-button__label">Connect X</span>
-                </a>
+                <RegentsWeb.Autolaunch.Components.AutolaunchHelpers.connections_link label="Connect X" />
               </div>
             </div>
           </:account>

@@ -607,81 +607,48 @@ defmodule RegentsWeb.Router do
     get "/articles/covers/:slug", BlogCoverController, :show
     get "/agents/:wallet/picture", Account.AgentPictureController, :show
     get "/agents/:agent/skill.md", PublicPagesController, :agent_skill
-    get "/autolaunch/images/:id/:digest", Autolaunch.PublicPagesController, :image_launch
-    get "/autolaunch/images/:id/:digest/:size", Autolaunch.PublicPagesController, :image_launch
-    get "/autolaunch/stock-images/:id/:digest", Autolaunch.PublicPagesController, :image_stock
 
-    get "/autolaunch/stock-images/:id/:digest/:size",
-        Autolaunch.PublicPagesController,
-        :image_stock
+    scope "/autolaunch", Autolaunch do
+      get "/images/:id/:digest", PublicPagesController, :image_launch
+      get "/images/:id/:digest/:size", PublicPagesController, :image_launch
+      get "/stock-images/:id/:digest", PublicPagesController, :image_stock
+      get "/stock-images/:id/:digest/:size", PublicPagesController, :image_stock
+      get "/auctions/:symbol/:tail/share.png", ShareCardController, :auction
+      get "/auctions/:symbol/:tail/share.mp4", ShareCardController, :auction_video
+      get "/tokens/:symbol/:tail/share.png", ShareCardController, :token
+      get "/tokens/:symbol/:tail/share.mp4", ShareCardController, :token_video
+      get "/tokens/:symbol/:tail/wallets/:wallet/share.mp4", ShareCardController, :wallet_video
 
-    get "/autolaunch/auctions/:symbol/:tail/share.png", Autolaunch.ShareCardController, :auction
+      get "/auctions/:symbol/:tail/wallets/:wallet/share.mp4",
+          ShareCardController,
+          :auction_wallet_video
 
-    get "/autolaunch/auctions/:symbol/:tail/share.mp4",
-        Autolaunch.ShareCardController,
-        :auction_video
+      get "/stock/isolated-afters/terms/:hash", MarketApiController, :exposure_terms
+      get "/stock/isolated-afters/:series/share.png", ShareCardController, :exposure
+      get "/stock/isolated-afters/:series/share.mp4", ShareCardController, :exposure_video
 
-    get "/autolaunch/tokens/:symbol/:tail/share.png", Autolaunch.ShareCardController, :token
+      get "/stock/isolated-afters/:series/wallets/:wallet/share.mp4",
+          ShareCardController,
+          :exposure_wallet_video
 
-    get "/autolaunch/tokens/:symbol/:tail/share.mp4",
-        Autolaunch.ShareCardController,
-        :token_video
+      get "/stock/covered-call/:symbol/share.png", ShareCardController, :covered_calls
+      get "/stock/covered-call/:symbol/share.mp4", ShareCardController, :covered_calls_video
 
-    get "/autolaunch/tokens/:symbol/:tail/wallets/:wallet/share.mp4",
-        Autolaunch.ShareCardController,
-        :wallet_video
+      get "/stock/covered-call/:symbol/wallets/:wallet/share.mp4",
+          ShareCardController,
+          :covered_calls_wallet_video
 
-    get "/autolaunch/auctions/:symbol/:tail/wallets/:wallet/share.mp4",
-        Autolaunch.ShareCardController,
-        :auction_wallet_video
+      get "/auctions/:auction_id/share.png", PublicPagesController, :old_base_auction_image
 
-    get "/autolaunch/stock/isolated-afters/terms/:hash",
-        Autolaunch.MarketApiController,
-        :exposure_terms
+      get "/robinhood/auctions/:auction/share.png",
+          PublicPagesController,
+          :old_robinhood_auction_image
 
-    get "/autolaunch/stock/isolated-afters/:series/share.png",
-        Autolaunch.ShareCardController,
-        :exposure
-
-    get "/autolaunch/stock/isolated-afters/:series/share.mp4",
-        Autolaunch.ShareCardController,
-        :exposure_video
-
-    get "/autolaunch/stock/isolated-afters/:series/wallets/:wallet/share.mp4",
-        Autolaunch.ShareCardController,
-        :exposure_wallet_video
-
-    get "/autolaunch/stock/covered-call/:symbol/share.png",
-        Autolaunch.ShareCardController,
-        :covered_calls
-
-    get "/autolaunch/stock/covered-call/:symbol/share.mp4",
-        Autolaunch.ShareCardController,
-        :covered_calls_video
-
-    get "/autolaunch/stock/covered-call/:symbol/wallets/:wallet/share.mp4",
-        Autolaunch.ShareCardController,
-        :covered_calls_wallet_video
-
-    get "/autolaunch/auctions/:auction_id/share.png",
-        Autolaunch.PublicPagesController,
-        :old_base_auction_image
-
-    get "/autolaunch/robinhood/auctions/:auction/share.png",
-        Autolaunch.PublicPagesController,
-        :old_robinhood_auction_image
-
-    get "/autolaunch/auctions/:auction_id", Autolaunch.PublicPagesController, :old_base_auction
-
-    get "/autolaunch/robinhood/auctions/:auction",
-        Autolaunch.PublicPagesController,
-        :old_robinhood_auction
-
-    get "/autolaunch/tokens/:token_id", Autolaunch.PublicPagesController, :old_base_token
-
-    get "/autolaunch/robinhood/tokens/:token",
-        Autolaunch.PublicPagesController,
-        :old_robinhood_token
+      get "/auctions/:auction_id", PublicPagesController, :old_base_auction
+      get "/robinhood/auctions/:auction", PublicPagesController, :old_robinhood_auction
+      get "/tokens/:token_id", PublicPagesController, :old_base_token
+      get "/robinhood/tokens/:token", PublicPagesController, :old_robinhood_token
+    end
 
     get "/keyfleet/share/:file", Keyfleet.ShareCardController, :show
     get "/keyfleet/share/projects/:fleet_id/:file", Keyfleet.ShareCardController, :project
@@ -1666,7 +1633,7 @@ defmodule RegentsWeb.Router do
 
     # The home page's tab title has no " · Autolaunch" ending, so a page
     # reached from it is loaded fresh, as on autolaunch.sh: its own session.
-    live_session :autolaunch_home,
+    @autolaunch_live_session [
       session: {RegentsWeb.Live.Session, :render_context, []},
       layout: {RegentsWeb.Autolaunch.Layouts, :app},
       on_mount: [
@@ -1675,20 +1642,14 @@ defmodule RegentsWeb.Router do
         {RegentsWeb.Live.Session, :load_human},
         {RegentsWeb.Layouts, :page},
         {RegentsWeb.Autolaunch.Layouts, :account}
-      ] do
+      ]
+    ]
+
+    live_session :autolaunch_home, @autolaunch_live_session do
       live "/app", HomeLive, :show
     end
 
-    live_session :autolaunch,
-      session: {RegentsWeb.Live.Session, :render_context, []},
-      layout: {RegentsWeb.Autolaunch.Layouts, :app},
-      on_mount: [
-        RegentsWeb.Live.LaunchGateHook,
-        RegentsWeb.Autolaunch.Prelaunch,
-        {RegentsWeb.Live.Session, :load_human},
-        {RegentsWeb.Layouts, :page},
-        {RegentsWeb.Autolaunch.Layouts, :account}
-      ] do
+    live_session :autolaunch, @autolaunch_live_session do
       live "/create", StocksCreateLive, :create
       live "/agent-business", CreateLive, :create
       live "/how-it-works", HowItWorksLive, :show

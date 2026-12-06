@@ -68,43 +68,25 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
             placeholder="Name, ticker or address"
           />
         </label>
-        <label>
-          <span>Network</span>
-          <span class="rg-select">
-            <select name="chain">
-              <option
-                :for={
-                  {val, label} <- [{"", "All networks"}, {"base", "Base"}, {"robinhood", "Robinhood"}]
-                }
-                value={val}
-                selected={@filters.chain == val}
-              >
-                {label}
-              </option>
-            </select>
-          </span>
-        </label>
-        <label>
-          <span>Availability</span>
-          <span class="rg-select">
-            <select name="availability">
-              <option
-                :for={
-                  {val, label} <- [
-                    {"", "All stocks"},
-                    {"available", "Available to Pair"},
-                    {"soon", "Soon Available"},
-                    {"feed_required", "Feed Required"}
-                  ]
-                }
-                value={val}
-                selected={@filters.availability == val}
-              >
-                {label}
-              </option>
-            </select>
-          </span>
-        </label>
+        <.filter_select
+          :for={
+            {label, name, opts} <- [
+              {"Network", "chain",
+               [{"", "All networks"}, {"base", "Base"}, {"robinhood", "Robinhood"}]},
+              {"Availability", "availability",
+               [
+                 {"", "All stocks"},
+                 {"available", "Available to Pair"},
+                 {"soon", "Soon Available"},
+                 {"feed_required", "Feed Required"}
+               ]}
+            ]
+          }
+          label={label}
+          name={name}
+          opts={opts}
+          value={@filters[String.to_existing_atom(name)]}
+        />
         <noscript><button class="rg-button" type="submit">Search</button></noscript>
         <.link
           inert={@filters.q == "" and @filters.chain == "" and @filters.availability == ""}
@@ -149,6 +131,19 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
         only={~w(memestock calls)}
       />
     </div>
+    """
+  end
+
+  defp filter_select(assigns) do
+    ~H"""
+    <label>
+      <span>{@label}</span>
+      <span class="rg-select">
+        <select name={@name}>
+          <option :for={{val, text} <- @opts} value={val} selected={@value == val}>{text}</option>
+        </select>
+      </span>
+    </label>
     """
   end
 

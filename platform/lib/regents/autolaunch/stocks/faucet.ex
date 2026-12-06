@@ -16,57 +16,54 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
   def available?, do: not Prelaunch.read_only?() and Lab.test_chain?()
   def stocks, do: Assets.all(:base)
 
-  def regent(w) do
-    with :ok <- admitted(),
-         {:ok, w} <- address(w),
-         {:ok, c} <- lab(Lab, "The fork is not available"),
-         do:
-           grant(
-             Lab.address!(c, :governance_safe),
-             Lab.address!(c, :regent),
-             "transfer(address,uint256)",
-             w,
-             "REGENT",
-             @regent_amount,
-             18
-           )
-  end
+  def regent(w),
+    do:
+      with_wallet(w, Lab, "The fork is not available", fn w, c ->
+        grant(
+          Lab.address!(c, :governance_safe),
+          Lab.address!(c, :regent),
+          "transfer(address,uint256)",
+          w,
+          "REGENT",
+          @regent_amount,
+          18
+        )
+      end)
 
-  def stock(w, addr) do
-    with :ok <- admitted(),
-         {:ok, w} <- address(w),
-         {:ok, c} <- lab(StocksLab, "Stock test funds are not available"),
-         {:ok, a} <- lab(Lab, "The fork is not available"),
-         {:ok, stk} <- lab_stock(addr),
-         {:ok, amt} <- stock_amount(c, stk),
-         do:
-           grant(
-             Lab.address!(a, :governance_safe),
-             stk.address,
-             "mint(address,uint256)",
-             w,
-             stk.symbol,
-             amt,
-             stk.decimals
-           )
-  end
+  def stock(w, addr),
+    do:
+      with_wallet(w, StocksLab, "Stock test funds are not available", fn w, c ->
+        with {:ok, a} <- lab(Lab, "The fork is not available"),
+             {:ok, stk} <- lab_stock(addr),
+             {:ok, amt} <- stock_amount(c, stk),
+             do:
+               grant(
+                 Lab.address!(a, :governance_safe),
+                 stk.address,
+                 "mint(address,uint256)",
+                 w,
+                 stk.symbol,
+                 amt,
+                 stk.decimals
+               )
+      end)
 
-  def usdc(w) do
-    with :ok <- admitted(),
-         {:ok, w} <- address(w),
-         {:ok, c} <- lab(StocksLab, "Stock test funds are not available") do
-      amt = String.to_integer(c.faucet["usdc_amount"])
+  def usdc(w),
+    do:
+      with_wallet(w, StocksLab, "Stock test funds are not available", fn w, c ->
+        grant(
+          c.faucet["usdc_holder"],
+          StocksLab.address!(c, :usdc),
+          "transfer(address,uint256)",
+          w,
+          "USDC",
+          String.to_integer(c.faucet["usdc_amount"]),
+          6
+        )
+      end)
 
-      grant(
-        c.faucet["usdc_holder"],
-        StocksLab.address!(c, :usdc),
-        "transfer(address,uint256)",
-        w,
-        "USDC",
-        amt,
-        6
-      )
-    end
+  defp with_wallet(w, mod, msg, fun) do
+    with :ok <- admitted(), {:ok, w} <- address(w), {:ok, c} <- lab(mod, msg), do: fun.(w, c)
   end
 
   defp lab_stock(addr) do

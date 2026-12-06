@@ -507,87 +507,61 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     """
   end
 
-  defp details(%{v: %{chain: :robinhood, rec: r}} = assigns) do
-    assigns = assign(assigns, :r, r)
+  defp details(%{v: %{chain: ch, rec: r}} = assigns) do
+    rh? = ch == :robinhood
+
+    assigns =
+      assign(assigns,
+        r: r,
+        rh?: rh?,
+        addr_chain:
+          if(if(rh?, do: RobinhoodLab.test_chain?(), else: Lab.test_chain?()),
+            do: "test",
+            else: Atom.to_string(ch)
+          )
+      )
 
     ~H"""
-    <.details_window id="robinhood-auction-details">
-      <dl class="autolaunch-live-market" aria-label="Auction facts">
-        <div>
-          <dt>Bids are paid in</dt><dd>
-            <span class="ticker">USDG</span>, converted into
-            <span class="ticker">{@r.quote_token_symbol}</span>
-            inside each bid
-          </dd>
-        </div>
-        <div :if={@reading}>
-          <dt>{raised_label(@r)}</dt>
-          <dd>
-            <RegentsWeb.Autolaunch.TokenDisplay.price
-              amount={@reading.market.currency_raised}
-              unit={@r.quote_token_symbol}
-            />
-            <UsdValue.usd amount={@reading.market.currency_raised} rate={@v.rate} />
-          </dd>
-        </div>
-        <div>
-          <dt>Auction address</dt>
-          <dd>
-            <Regent.Primitives.address
-              id="robinhood-auction-address"
-              address={@r.auction_address}
-              chain={if RobinhoodLab.test_chain?(), do: "test", else: "robinhood"}
-            />
-          </dd>
-        </div>
-      </dl>
-    </.details_window>
-    """
-  end
-
-  defp details(%{v: %{rec: r}} = assigns) do
-    assigns = assign(assigns, :r, r)
-
-    ~H"""
-    <.details_window id="auction-details">
+    <.details_window id={if @rh?, do: "robinhood-auction-details", else: "auction-details"}>
       <.exact_price
+        :if={!@rh?}
         id="auction-exact-price"
         summary="Exact clearing price"
         amount={@r.current_clearing_price}
         unit={@r.quote_token_symbol}
       />
-      <dl class="autolaunch-live-market" aria-label="Auction terms">
+      <dl
+        class="autolaunch-live-market"
+        aria-label={if @rh?, do: "Auction facts", else: "Auction terms"}
+      >
         <div>
           <dt>Bids are paid in</dt>
-          <dd>
+          <dd :if={@rh?}>
+            <span class="ticker">USDG</span>, converted into
+            <span class="ticker">{@r.quote_token_symbol}</span>
+            inside each bid
+          </dd>
+          <dd :if={!@rh?}>
             <span class="ticker">{@r.quote_token_symbol}</span><span :if={@r.quote_token_decimals}> · {@r.quote_token_decimals} decimal places</span>
           </dd>
         </div>
-        <div :if={@r.quote_token_address}>
-          <dt>Currency address</dt>
+        <.raised_row :if={@rh? && @reading} r={@r} reading={@reading} rate={@v.rate} rh? />
+        <div :if={@rh? || @r.quote_token_address}>
+          <dt>{if @rh?, do: "Auction address", else: "Currency address"}</dt>
           <dd>
             <Regent.Primitives.address
-              id="auction-currency-address"
-              address={@r.quote_token_address}
-              chain={if Lab.test_chain?(), do: "test", else: "base"}
+              id={if @rh?, do: "robinhood-auction-address", else: "auction-currency-address"}
+              address={if @rh?, do: @r.auction_address, else: @r.quote_token_address}
+              chain={@addr_chain}
             />
           </dd>
         </div>
       </dl>
-      <dl :if={@reading} class="autolaunch-live-market" aria-label="Latest reading">
+      <dl :if={!@rh? && @reading} class="autolaunch-live-market" aria-label="Latest reading">
         <div>
           <dt>Read at block</dt><dd>{@reading.read_block}</dd>
         </div>
-        <div>
-          <dt>{raised_label(@r)}</dt>
-          <dd>
-            <RegentsWeb.Autolaunch.TokenDisplay.price
-              amount={@reading.market.currency_raised}
-              fallback="—"
-            />
-            <UsdValue.usd amount={@reading.market.currency_raised} rate={@v.rate} />
-          </dd>
-        </div>
+        <.raised_row r={@r} reading={@reading} rate={@v.rate} rh?={false} />
         <div>
           <dt>Tokens remaining</dt>
           <dd>
@@ -602,7 +576,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         </div>
       </dl>
       <Regent.Primitives.disclosure
-        :if={@reading}
+        :if={!@rh? && @reading}
         id="auction-exact-market-amounts"
         summary="Exact market amounts"
       >
@@ -618,6 +592,22 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         </dl>
       </Regent.Primitives.disclosure>
     </.details_window>
+    """
+  end
+
+  defp raised_row(assigns) do
+    ~H"""
+    <div>
+      <dt>{raised_label(@r)}</dt>
+      <dd>
+        <RegentsWeb.Autolaunch.TokenDisplay.price
+          amount={@reading.market.currency_raised}
+          unit={if @rh?, do: @r.quote_token_symbol}
+          fallback={if !@rh?, do: "—"}
+        />
+        <UsdValue.usd amount={@reading.market.currency_raised} rate={@rate} />
+      </dd>
+    </div>
     """
   end
 

@@ -46,11 +46,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
       else: :error
   end
 
-  def prepare_input(%{"kind" => kind} = body) when is_binary(kind) do
-    if Enum.all?(body, &prepare_field?/1), do: {:ok, Map.delete(body, "kind")}, else: :error
-  end
-
-  def prepare_input(_), do: :error
+  def prepare_input(body), do: ApiError.prepare_input(body, &prepare_field?/1)
 
   defp amount_hint(r) when r in [:invalid_amount, :invalid_request],
     do: "Use raw stock units for size and micro-USDC (6 decimals) for strike and premium."

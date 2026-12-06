@@ -48,13 +48,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
           <div :if={paired_stock?(@auction)}>
             <dt>Paired stock</dt>
             <dd>
-              {@auction.quote_token_symbol}
-              <AutolaunchHelpers.stock_identity
-                id="launch-trust-stock"
-                chain={chain(@auction)}
-                address={@auction.quote_token_address}
-                explorer={@address_chain}
-              />
+              <.paired_stock id="launch-trust-stock" auction={@auction} chain={@address_chain} />
             </dd>
           </div>
         </dl>
@@ -126,15 +120,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
           </li>
           <li :if={paired_stock?(@auction)}>
             <span class="token-facts__label">Paired stock</span>
-            <span>
-              {@auction.quote_token_symbol}
-              <AutolaunchHelpers.stock_identity
-                id="token-facts-stock"
-                chain={chain(@auction)}
-                address={@auction.quote_token_address}
-                explorer={@address_chain}
-              />
-            </span>
+            <span><.paired_stock id="token-facts-stock" auction={@auction} chain={@address_chain} /></span>
           </li>
           <li :if={@show_pool?}>
             <span class="token-facts__label">Pool</span>
@@ -212,6 +198,18 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
         Reading the creator's connected accounts…
       </p>
     </section>
+    """
+  end
+
+  defp paired_stock(assigns) do
+    ~H"""
+    {@auction.quote_token_symbol}
+    <AutolaunchHelpers.stock_identity
+      id={@id}
+      chain={chain(@auction)}
+      address={@auction.quote_token_address}
+      explorer={@chain}
+    />
     """
   end
 

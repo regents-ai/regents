@@ -122,14 +122,9 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
           href={@github && "https://github.com/#{URI.encode_www_form(@github.username)}"}
         >
           <:actions>
-            <a
-              href={~p"/account/connections"}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="rg-button rg-button--secondary"
-            >
-              <span class="rg-button__label">{if @github, do: "Manage", else: "Connect"}</span>
-            </a>
+            <RegentsWeb.Autolaunch.Components.AutolaunchHelpers.connections_link label={
+              if @github, do: "Manage", else: "Connect"
+            } />
           </:actions>
         </.connection>
         <.connection

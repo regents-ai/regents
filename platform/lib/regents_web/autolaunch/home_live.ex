@@ -3,17 +3,16 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [chain_icon: 1, link_icon: 1]
+    only: [chain_icon: 1, link_icon: 1, tab_ink: 1]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
     only: [
-      auction_list: 1,
       auction_status: 1,
       backed_card: 1,
       connections_for: 2,
       explore_card: 1,
       figure_rate: 2,
-      token_list: 1
+      market_list: 1
     ]
 
   import RegentsWeb.Components.ValueCards
@@ -528,68 +527,51 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
             rate={figure_rate(@rates, if(@records_kind == :auction, do: rec, else: rec.auction))}
           />
         </div>
-        <.auction_list
-          :if={
-            @market_options.display == "list" && @kind == :auction &&
-              (@records != [] || @market_loading)
-          }
+        <.market_list
+          :if={@market_options.display == "list" && (@records != [] || @market_loading)}
+          kind={@kind}
           creators={@creators}
-          records={if @records_kind == :auction, do: @records, else: []}
+          records={if @records_kind == @kind, do: @records, else: []}
           rates={@rates}
           loading={@market_loading}
         />
-        <.token_list
-          :if={
-            @market_options.display == "list" && @kind == :token &&
-              (@records != [] || @market_loading)
-          }
-          creators={@creators}
-          records={if @records_kind == :token, do: @records, else: []}
-          rates={@rates}
+        <LiveListings.list_feedback
+          noun="launches"
+          failed={@market_failed}
+          append={@market_append}
           loading={@market_loading}
-        />
-        <Regent.Primitives.notice :if={@market_failed} tone="error" class="home-market__error">
-          <p>
-            {if @market_append,
-              do: "More launches could not be loaded. The ones shown are still here.",
-              else: "Launches can't be shown right now."}
-          </p>
-          <Regent.Primitives.button phx-click="retry" variant="secondary">Try again</Regent.Primitives.button>
-        </Regent.Primitives.notice>
-        <div
-          :if={!@market_loading && !@market_failed && @records == []}
-          class="home-empty"
-          role="status"
+          has_more={@has_more}
+          empty={!@market_loading && !@market_failed && @records == []}
+          error_class="home-market__error"
+          empty_class="home-empty"
+          more_class="home-load-more"
+          retry_label="Try again"
+          empty_error="Launches can't be shown right now."
         >
-          <%= cond do %>
-            <% @filtered? -> %>
-              <h2>Nothing matches</h2>
-              <p>Try another name, ticker, address or creator, or clear the filters.</p>
-              <.link
-                patch={HomeMarket.path(@market_options, @unfiltered)}
-                class="rg-button rg-button--secondary"
-              >Clear filters</.link>
-            <% @tab in [:live, :finished, :tokens] -> %>
-              <% {title, line, routes} = empty_copy(@tab) %>
-              <h2>{title}</h2><p>{line}</p>
-              <div class="home-empty__routes">
+          <:empty_state>
+            <%= cond do %>
+              <% @filtered? -> %>
+                <h2>Nothing matches</h2>
+                <p>Try another name, ticker, address or creator, or clear the filters.</p>
                 <.link
-                  :for={{t, l} <- routes}
-                  patch={HomeMarket.path(@market_options, tab_options(t))}
+                  patch={HomeMarket.path(@market_options, @unfiltered)}
                   class="rg-button rg-button--secondary"
-                >{l}</.link>
-              </div>
-            <% true -> %>
-              <h2>No launches yet</h2><p>Be the first: a token you launch opens here for bids.</p><.launch_button />
-          <% end %>
-        </div>
-        <div :if={@has_more && !@market_failed} class="home-load-more">
-          <Regent.Primitives.button
-            phx-click="load-more"
-            disabled={@market_loading}
-            variant="secondary"
-          >{if @market_loading, do: "Loading…", else: "Load more"}</Regent.Primitives.button>
-        </div>
+                >Clear filters</.link>
+              <% @tab in [:live, :finished, :tokens] -> %>
+                <% {title, line, routes} = empty_copy(@tab) %>
+                <h2>{title}</h2><p>{line}</p>
+                <div class="home-empty__routes">
+                  <.link
+                    :for={{t, l} <- routes}
+                    patch={HomeMarket.path(@market_options, tab_options(t))}
+                    class="rg-button rg-button--secondary"
+                  >{l}</.link>
+                </div>
+              <% true -> %>
+                <h2>No launches yet</h2><p>Be the first: a token you launch opens here for bids.</p><.launch_button />
+            <% end %>
+          </:empty_state>
+        </LiveListings.list_feedback>
         <p
           :if={!@market_loading && !@market_failed && @records != []}
           class="home-result-count"
@@ -619,13 +601,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       data-active={@active}
       data-variant={RegentsWeb.Motion.standard("tabs")}
     >
-      <span
-        id={"#{@id}-ink"}
-        class="home-switch__ink"
-        data-ink
-        aria-hidden="true"
-        phx-mounted={JS.ignore_attributes(["style"])}
-      ></span>
+      <.tab_ink id={"#{@id}-ink"} class="home-switch__ink" />
       <.link
         :for={{k, l, patch} <- @items}
         patch={patch}

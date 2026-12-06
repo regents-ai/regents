@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ExposureAnswer do
   @moduledoc false
   alias Regents.Autolaunch.Exposure
-  alias RegentsWeb.Autolaunch.{ApiError, Refusal}
+  alias RegentsWeb.Autolaunch.ApiError
 
   @integer_fields ~w(amount overnight session)
 
@@ -61,26 +61,19 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
   def answer({:ok, result}, shape), do: {:ok, %{data: present(shape, result)}}
   def answer({:error, error}, _shape), do: {:error, refusal(reason(error))}
 
-  def refusal(reason) do
-    {status, message} = Map.fetch!(@refusals, reason)
+  def refusal(reason), do: ApiError.refusal_map(@refusals, reason, &amount_hint/1)
 
-    hint =
-      if reason in [:invalid_amount, :invalid_request],
-        do:
-          "Use micro-USDC (6 decimals) for a buy amount, raw leg units for sell and redeem, and raw stock units for mint."
+  defp amount_hint(r) when r in [:invalid_amount, :invalid_request],
+    do:
+      "Use micro-USDC (6 decimals) for a buy amount, raw leg units for sell and redeem, and raw stock units for mint."
 
-    Refusal.new(status, Atom.to_string(reason), message, hint)
+  defp amount_hint(_), do: nil
+
+  def prepare_input(body) do
+    with {:ok, rest} <- ApiError.prepare_input(body, &prepare_field?/1),
+         do: {:ok, Map.new(rest, fn {k, v} -> {String.to_existing_atom(k), v} end)}
   end
 
-  def prepare_input(%{"kind" => kind} = body) when is_binary(kind) do
-    if Enum.all?(body, &prepare_field?/1),
-      do:
-        {:ok,
-         body |> Map.delete("kind") |> Map.new(fn {k, v} -> {String.to_existing_atom(k), v} end)},
-      else: :error
-  end
-
-  def prepare_input(_), do: :error
   defp prepare_field?({k, v}) when k in ["kind", "signer"], do: is_binary(v)
   defp prepare_field?({"leg", v}), do: v in ["overnight", "session"]
   defp prepare_field?({k, v}) when k in @integer_fields, do: is_integer(v)

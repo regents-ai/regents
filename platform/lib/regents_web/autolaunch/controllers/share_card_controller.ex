@@ -30,28 +30,22 @@ defmodule RegentsWeb.Autolaunch.ShareCardController do
   def auction_wallet_video(conn, %{"symbol" => s, "tail" => t, "wallet" => w}),
     do: send_auction_video(conn, s, t, own_wallet!(conn, w))
 
-  def covered_calls(conn, %{"symbol" => s}),
-    do:
-      send_card(
-        conn,
-        ShareCard.market_png(:covered_calls, market!(:covered_calls, s), DateTime.utc_now())
-      )
+  def covered_calls(conn, %{"symbol" => s}), do: send_market_card(conn, :covered_calls, s)
 
   def covered_calls_video(conn, %{"symbol" => s}),
-    do: send_market_video(conn, :covered_calls, market!(:covered_calls, s), nil)
+    do: send_market_video(conn, :covered_calls, s, nil)
 
   def covered_calls_wallet_video(conn, %{"symbol" => s, "wallet" => w}),
-    do: send_market_video(conn, :covered_calls, market!(:covered_calls, s), own_wallet!(conn, w))
+    do: send_market_video(conn, :covered_calls, s, own_wallet!(conn, w))
 
-  def exposure(conn, %{"series" => s}),
-    do:
-      send_card(conn, ShareCard.market_png(:exposure, market!(:exposure, s), DateTime.utc_now()))
-
-  def exposure_video(conn, %{"series" => s}),
-    do: send_market_video(conn, :exposure, market!(:exposure, s), nil)
+  def exposure(conn, %{"series" => s}), do: send_market_card(conn, :exposure, s)
+  def exposure_video(conn, %{"series" => s}), do: send_market_video(conn, :exposure, s, nil)
 
   def exposure_wallet_video(conn, %{"series" => s, "wallet" => w}),
-    do: send_market_video(conn, :exposure, market!(:exposure, s), own_wallet!(conn, w))
+    do: send_market_video(conn, :exposure, s, own_wallet!(conn, w))
+
+  defp send_market_card(conn, kind, subject),
+    do: send_card(conn, ShareCard.market_png(kind, market!(kind, subject), DateTime.utc_now()))
 
   defp send_token_video(conn, s, t, owner) do
     {reach, wallet, id} = owner_parts(owner)
@@ -88,7 +82,7 @@ defmodule RegentsWeb.Autolaunch.ShareCardController do
     send_video(
       conn,
       reach,
-      ShareVideo.fetch_market(kind, subject, wallet, id, DateTime.utc_now())
+      ShareVideo.fetch_market(kind, market!(kind, subject), wallet, id, DateTime.utc_now())
     )
   end
 

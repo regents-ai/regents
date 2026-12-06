@@ -370,6 +370,9 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
+  def market_list(%{kind: k} = a) when k in [:auction, "auctions"], do: auction_list(a)
+  def market_list(a), do: token_list(a)
+
   attr :directory_options, :map, default: %{}
   attr :records, :list, required: true
   attr :rates, :any, required: true

@@ -4,7 +4,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.StoredImage
-  alias RegentsWeb.Autolaunch.Components.{LaunchTrust, MarketCard, PriceChart}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, LaunchTrust, MarketCard, PriceChart}
   alias RegentsWeb.Autolaunch.TokenDisplay
   alias RegentsWeb.Motion
 
@@ -33,13 +33,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
       data-variant={RegentsWeb.Motion.standard("tabs")}
     >
       <div class="token-trade__tabs" role="tablist" aria-label="Trade">
-        <span
-          id={"#{@id}-ink"}
-          class="token-trade__ink"
-          data-ink
-          aria-hidden="true"
-          phx-mounted={JS.ignore_attributes(["style"])}
-        ></span>
+        <AutolaunchHelpers.tab_ink id={"#{@id}-ink"} class="token-trade__ink" />
         <button
           :for={tab <- tabs(@swap, true)}
           type="button"

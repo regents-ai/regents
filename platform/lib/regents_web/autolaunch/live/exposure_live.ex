@@ -260,13 +260,10 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
           data-variant={RegentsWeb.Motion.standard("tabs")}
         >
           <div class="token-trade__tabs" role="tablist" aria-label="Trade">
-            <span
+            <RegentsWeb.Autolaunch.Components.AutolaunchHelpers.tab_ink
               id="exposure-act-ink"
               class="token-trade__ink"
-              data-ink
-              aria-hidden="true"
-              phx-mounted={JS.ignore_attributes(["style"])}
-            ></span>
+            />
             <button
               :for={{t, v, l} <- @tab_list}
               type="button"

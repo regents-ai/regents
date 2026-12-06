@@ -195,21 +195,22 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       else: {:noreply, save_fn.()}
   end
 
-  def persist_draft(socket, kind, stored_params, action, values, assign_sketch, actor_fn) do
-    res =
-      case human_actor(socket) do
-        nil ->
-          with {:ok, s} <- sketch_draft(kind, socket.assigns.sketch, action, values),
-               do: {:ok, assign_sketch.(socket, s)}
-
-        actor ->
-          actor_fn.(actor)
-      end
-
-    case res do
+  def persist_draft(socket, kind, stored_params, action, values, write_fn, opts) do
+    case do_persist_draft(human_actor(socket), socket, kind, action, values, write_fn, opts) do
       {:ok, saved} -> {:ok, saved}
       err -> {:error, field_errors(err, stored_params)}
     end
+  end
+
+  defp do_persist_draft(nil, socket, kind, action, values, _write_fn, opts) do
+    with {:ok, s} <- sketch_draft(kind, socket.assigns.sketch, action, values),
+         do: {:ok, opts[:sketch].(socket, s)}
+  end
+
+  defp do_persist_draft(actor, socket, kind, _action, _values, write_fn, opts) do
+    with {:ok, saved} <- save_draft(socket, actor, kind, &write_fn.(&1, actor)),
+         {:ok, loaded} <- if(opts[:reload?], do: reload_draft(kind, actor), else: {:ok, saved}),
+         do: {:ok, opts[:saved].(socket, loaded, actor)}
   end
 
   def apply_autosave(socket, values, res, opts) do
@@ -1089,14 +1090,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       <ul class="connections__list">
         <.connection id={"#{@id}-x"} label="X" icon={:x} {x_attrs(@x_account)}>
           <:actions>
-            <a
-              href={~p"/account/connections"}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="rg-button rg-button--secondary"
-            >
-              <span class="rg-button__label">{if @x_account, do: "Manage", else: "Connect"}</span>
-            </a>
+            <AutolaunchHelpers.connections_link label={if @x_account, do: "Manage", else: "Connect"} />
           </:actions>
         </.connection>
         <.connection

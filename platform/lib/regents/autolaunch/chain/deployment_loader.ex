@@ -80,6 +80,21 @@ defmodule Regents.Autolaunch.Chain.DeploymentLoader do
     })
   end
 
+  def unique_list([_ | _] = items, parse, key_fn, err) do
+    parsed = Enum.map(items, parse)
+
+    with false <- :error in parsed,
+         kept = Enum.map(parsed, &elem(&1, 1)),
+         keys = Enum.map(kept, key_fn),
+         true <- Enum.uniq(keys) == keys do
+      {:ok, kept}
+    else
+      _ -> {:error, err}
+    end
+  end
+
+  def unique_list(_, _, _, err), do: {:error, err}
+
   def valid_address?(value), do: match?({:ok, _address}, Address.normalize(value))
   def unwrap!({:ok, config}, _label), do: config
   def unwrap!({:error, reason}, label), do: raise("#{label}: #{reason}")

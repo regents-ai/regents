@@ -35,15 +35,8 @@ defmodule Regents.Autolaunch.Earn.Amount do
 
   defp bounded(units) when units > @most, do: {:invalid, :too_large}
   defp bounded(units) when units <= @most, do: {:valid, units}
-  def text(units, 0) when is_integer(units) and units >= 0, do: Integer.to_string(units)
 
-  def text(units, decimals) when is_integer(units) and units >= 0 and decimals > 0 do
-    digits = units |> Integer.to_string() |> String.pad_leading(decimals + 1, "0")
-    {whole, fraction} = String.split_at(digits, -decimals)
-
-    case String.trim_trailing(fraction, "0") do
-      "" -> whole
-      fraction -> whole <> "." <> fraction
-    end
-  end
+  def text(units, decimals)
+      when is_integer(units) and units >= 0 and is_integer(decimals) and decimals >= 0,
+      do: Regents.Autolaunch.Chain.Rpc.format_units(units, decimals)
 end

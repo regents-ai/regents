@@ -37,6 +37,33 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
 
   def action_id, do: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
 
+  def draft_facts(draft, f),
+    do: %{
+      "draft_id" => draft.id,
+      "name" => f.name,
+      "symbol" => f.symbol,
+      "description" => f.description,
+      "website" => f.website,
+      "telegram" => f.telegram,
+      "discord" => f.discord,
+      "links" => f.links,
+      "image" => f.image,
+      "agent_set_fields" => Enum.map(draft.agent_set_fields, &Atom.to_string/1)
+    }
+
+  def opening_price(floor_q96, quote_dec, token_dec, supply) do
+    p = Regents.Autolaunch.Stocks.Amounts.format_cca_price(floor_q96, quote_dec, token_dec)
+    %{price: p, fdv: p |> Decimal.new(max_digits: :infinity) |> Decimal.mult(supply)}
+  end
+
+  def base_risk_copy(extra \\ "") do
+    if Regents.Autolaunch.Lab.test_chain?(),
+      do:
+        "Your wallet creates this launch on a Base fork with test assets and no mainnet value. There is no launch fee.",
+      else:
+        "Your wallet creates this launch on Base. There is no launch fee#{extra}. A launch cannot be undone."
+  end
+
   def open(lease, draft_id, signer, rev, resource \\ LaunchOperation) do
     transact(
       lease,

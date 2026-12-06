@@ -39,7 +39,8 @@ defmodule Regents.Autolaunch.Exposure.Deployment do
          {:ok, usdc} <- address(decoded["usdc"]),
          {:ok, pool_factory} <- address(decoded["pool_factory"]),
          {:ok, router} <- address(decoded["router"]),
-         {:ok, series} <- series_list(decoded["series"]) do
+         {:ok, series} <-
+           Loader.unique_list(decoded["series"], &Address.normalize/1, & &1, :invalid_series) do
       {:ok,
        %{
          path: path,
@@ -51,20 +52,6 @@ defmodule Regents.Autolaunch.Exposure.Deployment do
        }}
     end
   end
-
-  defp series_list([_ | _] = entries) do
-    parsed = Enum.map(entries, &Address.normalize/1)
-
-    with false <- :error in parsed,
-         series = Enum.map(parsed, &elem(&1, 1)),
-         true <- Enum.uniq(series) == series do
-      {:ok, series}
-    else
-      _ -> {:error, :invalid_series}
-    end
-  end
-
-  defp series_list(_entries), do: {:error, :invalid_series}
 
   defp address(value) do
     case Address.normalize(value) do

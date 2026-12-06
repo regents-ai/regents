@@ -67,6 +67,15 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
     end
   end
 
+  def auction_counts(params) when params == %{} do
+    case Regents.Autolaunch.auction_counts(actor: nil) do
+      {:ok, counts} -> {:ok, %{data: counts}}
+      {:error, error} -> failed("public auction counts read", error)
+    end
+  end
+
+  def auction_counts(_), do: invalid_query()
+
   def auction(%{"id" => id} = params) when map_size(params) == 1 do
     rh_unavail = Regents.Autolaunch.ChainHead.stale?("robinhood")
 

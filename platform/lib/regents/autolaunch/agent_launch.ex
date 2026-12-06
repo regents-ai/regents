@@ -128,7 +128,7 @@ defmodule Regents.Autolaunch.AgentLaunch do
              op_mod,
              :agent_prepare,
              %{
-               action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
+               action_id: Regents.Autolaunch.Stocks.LaunchOperations.action_id(),
                launch_draft_id: draft.id,
                review: rev,
                signer: signer,

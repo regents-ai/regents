@@ -91,6 +91,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     wrong_signer: "Use one of your account's own wallets."
   }
 
+  def broadcast_changed(sym, press) do
+    Phoenix.PubSub.broadcast(
+      Regents.PubSub,
+      "covered_calls:" <> sym,
+      {:covered_call_pressed, press}
+    )
+  end
+
   @impl true
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,

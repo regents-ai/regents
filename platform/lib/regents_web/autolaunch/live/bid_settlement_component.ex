@@ -789,11 +789,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp label(_, "record", _), do: "Record the new price"
 
   defp label(ch, "exit", %{facts: f}) do
-    {ref, cur} =
-      if ch == :robinhood,
-        do: {f.stock_refunded, f.stock_symbol},
-        else: {f.currency_refunded, f.currency_symbol}
-
+    {ref, cur} = refund_pair(ch, f)
     if f.graduated, do: "Withdraw unspent #{cur}", else: refund_label(ref, cur)
   end
 
@@ -801,15 +797,13 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp label(:base, "claim", %{facts: f}), do: "Claim #{f.token_symbol} to wallet"
 
   defp returning(ch, %{facts: f}) do
-    {r, s} =
-      if ch == :robinhood,
-        do: {f.stock_refunded, f.stock_symbol},
-        else: {f.currency_refunded, f.currency_symbol}
-
+    {r, s} = refund_pair(ch, f)
     if is_binary(r), do: {r, s}
   end
 
   defp returning(_, _), do: nil
+  defp refund_pair(:robinhood, f), do: {f.stock_refunded, f.stock_symbol}
+  defp refund_pair(_, f), do: {f.currency_refunded, f.currency_symbol}
 
   defp progress_copy(ch, steps, settled, tok, q) do
     OnchainSteps.step_progress(

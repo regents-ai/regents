@@ -181,16 +181,9 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
         aria-busy={to_string(@s.loading)}
       >
         <p :if={@s.loading} class="visually-hidden" role="status">Loading {@kind}</p>
-        <MarketCard.auction_list
-          :if={@kind == "auctions" and (@s.records != [] or @s.loading)}
-          directory_options={@s.options}
-          creators={@s.creators}
-          records={@s.records}
-          rates={@s.rates}
-          loading={@s.loading}
-        />
-        <MarketCard.token_list
-          :if={@kind == "tokens" and (@s.records != [] or @s.loading)}
+        <MarketCard.market_list
+          :if={@s.records != [] or @s.loading}
+          kind={@kind}
           directory_options={@s.options}
           creators={@s.creators}
           records={@s.records}
@@ -226,22 +219,25 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
   attr :loading, :boolean, required: true
   attr :has_more, :boolean, required: true
   attr :empty, :boolean, required: true
+  attr :error_class, :string, default: nil
+  attr :empty_class, :string, default: "market-list__empty"
+  attr :more_class, :string, default: "market-list__more"
+  attr :retry_label, :string, default: "Retry"
+  attr :empty_error, :string, default: nil
   slot :empty_state, required: true
 
   def list_feedback(assigns) do
     ~H"""
-    <Regent.Primitives.notice :if={@failed} tone="error">
+    <Regent.Primitives.notice :if={@failed} tone="error" class={@error_class}>
       <p>
         {if @append,
           do: "More #{@noun} could not be loaded. The ones shown are still here.",
-          else: "#{String.capitalize(@noun)} are unavailable right now."}
+          else: @empty_error || "#{String.capitalize(@noun)} are unavailable right now."}
       </p>
-      <Regent.Primitives.button phx-click="retry" variant="secondary">Retry</Regent.Primitives.button>
+      <Regent.Primitives.button phx-click="retry" variant="secondary">{@retry_label}</Regent.Primitives.button>
     </Regent.Primitives.notice>
-    <div :if={@empty} class="market-list__empty" role="status">
-      {render_slot(@empty_state)}
-    </div>
-    <div :if={@has_more && !@failed} class="market-list__more">
+    <div :if={@empty} class={@empty_class} role="status">{render_slot(@empty_state)}</div>
+    <div :if={@has_more && !@failed} class={@more_class}>
       <Regent.Primitives.button phx-click="load-more" disabled={@loading} variant="secondary">
         {if @loading, do: "Loading…", else: "Load more"}
       </Regent.Primitives.button>

@@ -53,15 +53,23 @@ defmodule RegentsWeb.Autolaunch.ApiError do
   def send_map(conn, {:error, error}, refusals, reason_fn, hint_fn),
     do: refuse_map(conn, refusals, reason_fn.(error), hint_fn)
 
-  def refuse_map(conn, refusals, reason, hint_fn \\ fn _ -> nil end) do
+  def refuse_map(conn, refusals, reason, hint_fn \\ fn _ -> nil end),
+    do: answer(conn, {:error, refusal_map(refusals, reason, hint_fn)})
+
+  def refusal_map(refusals, reason, hint_fn \\ fn _ -> nil end) do
     {status, message} = Map.fetch!(refusals, reason)
-    send(conn, status, Atom.to_string(reason), message, hint_fn.(reason))
+    Refusal.new(status, Atom.to_string(reason), message, hint_fn.(reason))
   end
 
   def body_map(refusals, reason, hint_fn \\ fn _ -> nil end) do
     {_, message} = Map.fetch!(refusals, reason)
     body(Atom.to_string(reason), message, hint_fn.(reason))
   end
+
+  def prepare_input(%{"kind" => kind} = body, check) when is_binary(kind),
+    do: if(Enum.all?(body, check), do: {:ok, Map.delete(body, "kind")}, else: :error)
+
+  def prepare_input(_, _), do: :error
 
   defp hint("invalid_request"),
     do:

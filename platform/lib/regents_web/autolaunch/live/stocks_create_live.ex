@@ -469,12 +469,9 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
       @stored_params,
       action,
       values,
-      &assign_sketch/2,
-      fn actor ->
-        with {:ok, saved} <-
-               CreateForm.save_draft(socket, actor, :memestock, &save_fn.(&1, actor)),
-             do: {:ok, assign_draft(socket, saved)}
-      end
+      save_fn,
+      sketch: &assign_sketch/2,
+      saved: fn s, saved, _ -> assign_draft(s, saved) end
     )
   end
 
