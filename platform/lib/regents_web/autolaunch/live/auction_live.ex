@@ -28,7 +28,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.MarketData
   alias RegentsWeb.Autolaunch.{BidComponent, LabMarket, LiveListings, Paths, UsdValue}
-  alias RegentsWeb.Autolaunch.Components.{CreatorLabel, ShareLaunch}
+  alias RegentsWeb.Autolaunch.Components.{MarketCard, ShareDialog}
 
   @receipts_read 10
 
@@ -244,8 +244,8 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
             {@rec.title}<span :if={@chain == :robinhood && !same_name?(@rec.title, @rec.token_symbol)}> · {@rec.token_symbol}</span>
           </h1>
         </Regent.Structure.section_bar>
-        <CreatorLabel.creator :if={@show_creator?} auction={@rec} connections={@connections} />
-        <ShareLaunch.share_launch id="share-launch" auction={@rec} account_control={@account_control} />
+        <MarketCard.creator :if={@show_creator?} auction={@rec} connections={@connections} />
+        <ShareDialog.share_launch id="share-launch" auction={@rec} account_control={@account_control} />
         <p :if={@chain == :robinhood}>{rh_network_copy(RobinhoodLab.test_chain?())}</p>
       </header>
       <.finished_auction
@@ -263,7 +263,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         This auction could not be read again just now, so it shows what was last read.
       </p>
       <section class="auction-next-overview" aria-label="Where this auction is">
-        <RegentsWeb.Autolaunch.Components.Loading.placeholder
+        <.placeholder
           :if={@snap_loading?}
           shape={:figures}
           label="Reading the auction from the chain"
@@ -709,7 +709,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     assigns = assign(assigns, rh?: rh?, not_found?: not_found?, error?: error?)
 
     ~H"""
-    <RegentsWeb.Autolaunch.Components.Loading.placeholder
+    <.placeholder
       :if={!@rh? && @page_status == :loading}
       label="Reading the auction"
     />

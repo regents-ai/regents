@@ -62,10 +62,8 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
 
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
-  defp followed(socket) do
-    {signer, socket} = OnchainSteps.follow_signer(socket, &closed/1)
-    assign(socket, wallet: signer || socket.assigns.signed_in)
-  end
+  defp followed(socket),
+    do: OnchainSteps.follow_wallet(socket, &closed/1, &assign(&1, wallet: &2))
 
   @impl true
   def render(assigns) do

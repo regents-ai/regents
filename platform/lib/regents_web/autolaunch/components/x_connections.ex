@@ -9,7 +9,7 @@ defmodule RegentsWeb.Autolaunch.Components.XConnections do
   use Phoenix.Component
   use RegentsWeb, :verified_routes
 
-  import RegentsWeb.Autolaunch.Components.LinkIcon
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [link_icon: 1]
 
   attr :id, :string, required: true
   attr :x_identity, :map, default: nil, doc: "the account's verified `:x` LinkedIdentity, if any"

@@ -8,7 +8,7 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Chain.Client
-  alias Regents.Autolaunch.{ReadFailedError, ReadFailure}
+  alias Regents.Autolaunch.{Lab, ReadFailedError, ReadFailure}
   alias RegentsWeb.Chain.ReceiptCheck
   alias RegentsWeb.Live.Session
 
@@ -150,6 +150,26 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     {signer, socket}
   end
 
+  def follow_wallet(socket, close, on_change) do
+    {signer, socket} = follow_signer(socket, close)
+    wallet = signer || socket.assigns.signed_in
+    if wallet == socket.assigns.wallet, do: socket, else: on_change.(socket, wallet)
+  end
+
+  def base_fork_copy(default, reason \\ :chain_unavailable) do
+    if Lab.test_chain?() do
+      case reason do
+        :launch_snapshot_incomplete ->
+          "The Base fork returned an incomplete answer. Check that it is still running."
+
+        _ ->
+          "The Base fork could not be read just now. Check that it is still running."
+      end
+    else
+      default
+    end
+  end
+
   def reviewed_for_signer(%{assigns: %{review: %{signer: signer}}} = socket, signer, _close),
     do: socket
 
@@ -232,6 +252,26 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
       |> assign(review: review, presses: presses)
       |> then(&if review, do: &1, else: assign(&1, approved: [], approves: nil))
       |> push_event("onchain-steps:review", %{component_id: socket.assigns.id, review: review})
+    end
+  end
+
+  def track_review(socket, review, prepared, track? \\ true) do
+    socket = socket |> assign(prepared: prepared) |> put_review(review)
+
+    if track? do
+      followed =
+        for %{review: %{id: id}} <- Presses.shown(socket.assigns.presses),
+            into: MapSet.new(),
+            do: id
+
+      reviews =
+        socket.assigns.reviews
+        |> Map.filter(fn {id, _} -> MapSet.member?(followed, id) end)
+        |> then(&if(review, do: Map.put(&1, review.id, prepared), else: &1))
+
+      assign(socket, reviews: reviews)
+    else
+      socket
     end
   end
 
@@ -329,6 +369,37 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
 
   def next_step(steps) when is_list(steps),
     do: Enum.find(steps, &(&1.state in [:ready, :reverted, :other]))
+
+  def started?(presses, review),
+    do: Enum.any?(review.steps, &entry(presses, review, &1.step))
+
+  def finished?([]), do: false
+  def finished?(steps), do: Enum.all?(steps, &(&1.state == :done))
+
+  def chip(step, next \\ :any)
+  def chip(%{state: :ready}, :any), do: "Ready"
+  def chip(%{state: :ready, name: n}, %{name: n}), do: "Ready"
+  def chip(%{state: :ready}, _), do: "Waiting"
+  def chip(%{state: s}, _) when s in [:sent, :stalled], do: "Sent"
+  def chip(%{state: :done}, _), do: "Confirmed"
+  def chip(%{state: :reverted}, _), do: "Reverted"
+  def chip(%{state: :other}, _), do: "Unresolved"
+
+  def step_progress(steps, chain_name, on_active, on_idle \\ fn -> nil end) do
+    case steps |> Enum.filter(&(&1.state in [:sent, :stalled, :other])) |> List.last() do
+      %{state: :other} ->
+        "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
+
+      %{state: :stalled} ->
+        "#{chain_name} has not confirmed this yet. Check again, or look in your wallet activity."
+
+      %{} = step ->
+        on_active.(step)
+
+      nil ->
+        on_idle.()
+    end
+  end
 
   def tracked_steps(%{review: nil}, _approvals, _label_fn), do: []
 

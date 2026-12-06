@@ -2,6 +2,10 @@ defmodule RegentsWeb.Autolaunch.Components.ShareDialog do
   @moduledoc false
   use Phoenix.Component
 
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
+  alias RegentsWeb.Autolaunch.{Paths, ShareCard, ShareVideo}
+  alias RegentsWeb.Autolaunch.ShareCard.Draw
+
   attr :id, :string, required: true
   attr :message, :string, required: true
   attr :image, :string, required: true
@@ -169,4 +173,101 @@ defmodule RegentsWeb.Autolaunch.Components.ShareDialog do
   end
 
   defp intent(message), do: "https://x.com/intent/post?" <> URI.encode_query(%{text: message})
+
+  attr :id, :string, required: true
+  attr :auction, :map, required: true
+  attr :account_control, :map, required: true
+
+  def share_launch(assigns) do
+    {now, a} = {DateTime.utc_now(), assigns.auction}
+    {symbol, chain} = {Draw.plain(a.token_symbol), Draw.chain_name(Draw.chain(a))}
+
+    assigns =
+      assign(assigns,
+        message: launch_message(a, symbol, chain),
+        image:
+          if(a.state == :graduated,
+            do: ShareCard.token_image_url(a, now),
+            else: ShareCard.auction_image_url(a, now)
+          ),
+        video: ShareVideo.url(a, wallet(assigns.account_control), now),
+        video_name: "#{symbol}-autolaunch.mp4"
+      )
+
+    ~H"""
+    <.share_dialog
+      id={@id}
+      label="Share"
+      message={@message}
+      image={@image}
+      video={@video}
+      video_name={@video_name}
+    />
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :kind, :atom, required: true, values: [:covered_calls, :exposure]
+  attr :subject, :string, required: true
+  attr :account_control, :map, required: true
+
+  def share_market(assigns) do
+    {now, kind, subject} = {DateTime.utc_now(), assigns.kind, assigns.subject}
+    w = wallet(assigns.account_control)
+
+    assigns =
+      assign(assigns,
+        message: market_message(kind, subject),
+        image: ShareCard.market_image_url(kind, subject, now),
+        video: ShareVideo.market_url(kind, subject, nil, now),
+        video_mine: w && ShareVideo.market_url(kind, subject, w, now),
+        mine_label: if(kind == :covered_calls, do: "My calls", else: "My holdings"),
+        video_name:
+          if(kind == :covered_calls,
+            do: "#{subject}-covered-calls-autolaunch.mp4",
+            else: "after-hours-autolaunch.mp4"
+          )
+      )
+
+    ~H"""
+    <.share_dialog
+      id={@id}
+      label="Share"
+      message={@message}
+      image={@image}
+      video={@video}
+      video_mine={@video_mine}
+      mine_label={@mine_label}
+      video_name={@video_name}
+    />
+    """
+  end
+
+  defp wallet(%{kind: :signed_in, wallet_address: w}) when is_binary(w), do: w
+  defp wallet(_), do: nil
+
+  defp launch_message(%{state: :graduated} = a, s, c),
+    do: "$#{s} on Autolaunch (#{c}). #{Paths.token_url(a)}"
+
+  defp launch_message(%{state: :failed} = a, s, c),
+    do: "$#{s}'s auction on Autolaunch (#{c}) did not graduate. #{Paths.auction_url(a)}"
+
+  defp launch_message(%{state: :ended} = a, s, c),
+    do: "$#{s}'s auction on Autolaunch (#{c}) has ended. #{Paths.auction_url(a)}"
+
+  defp launch_message(%{state: :created} = a, s, c),
+    do: "$#{s}'s auction opens soon on Autolaunch (#{c}). #{Paths.auction_url(a)}"
+
+  defp launch_message(a, s, c),
+    do: "$#{s} is in its auction on Autolaunch (#{c}). #{Paths.auction_url(a)}"
+
+  defp market_message(:covered_calls, symbol) do
+    meta = ShareCard.market_meta(:covered_calls, symbol)
+    "#{meta.title}: #{AutolaunchHelpers.stock_sentence(:base, symbol)}. #{meta.url}"
+  end
+
+  defp market_message(:exposure, series) do
+    meta = ShareCard.market_meta(:exposure, series)
+    "#{meta.title} (Base). #{meta.url}"
+  end
 end

@@ -2,7 +2,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   @moduledoc false
   use Phoenix.Component
 
-  import RegentsWeb.Autolaunch.Components.MinimumWarning
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [minimum_warning: 1]
 
   alias Phoenix.LiveView.JS
 

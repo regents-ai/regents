@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.LaunchActions
-  alias RegentsWeb.Autolaunch.Components.{MarketCard, StockIdentity}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
 
   attr :auction, :map, required: true
   attr :connections, :map, default: nil
@@ -50,7 +50,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
             <dt>Paired stock</dt>
             <dd>
               {@auction.quote_token_symbol}
-              <StockIdentity.stock_identity
+              <AutolaunchHelpers.stock_identity
                 id="launch-trust-stock"
                 chain={chain(@auction)}
                 address={@auction.quote_token_address}
@@ -129,7 +129,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
             <span class="token-facts__label">Paired stock</span>
             <span>
               {@auction.quote_token_symbol}
-              <StockIdentity.stock_identity
+              <AutolaunchHelpers.stock_identity
                 id="token-facts-stock"
                 chain={chain(@auction)}
                 address={@auction.quote_token_address}

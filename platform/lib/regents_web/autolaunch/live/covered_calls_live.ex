@@ -9,7 +9,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Chain, Deployment, PriceLine, Quote, Terms}
   alias Regents.SharedReading
-  alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareMarket}
+  alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareDialog}
   alias RegentsWeb.Autolaunch.CoveredCallComponent
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.{NotFoundError, Read}
@@ -478,7 +478,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           </p>
         </div>
         <div class="covered-calls__header-actions">
-          <ShareMarket.share_market
+          <ShareDialog.share_market
             id="covered-calls-share"
             kind={:covered_calls}
             subject={@market.symbol}

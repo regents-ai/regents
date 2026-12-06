@@ -7,7 +7,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Deployment, Terms}
-  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, SwapForm}
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
 
@@ -510,7 +510,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     ~H"""
     <SwapForm.toast id={@id} title={done_title(@done.kind)} dismiss_event={@dismiss} target={@target}>
       <p :for={line <- @done.lines}>{line}</p>
-      <PortfolioLink.portfolio_link :if={@portfolio} />
+      <AutolaunchHelpers.portfolio_link :if={@portfolio} />
     </SwapForm.toast>
     """
   end

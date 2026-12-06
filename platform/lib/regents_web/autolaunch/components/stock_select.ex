@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
   alias Phoenix.LiveView.JS
   alias RegentChain.Address
   alias Regents.Autolaunch.Stocks.Assets
-  alias RegentsWeb.Autolaunch.Components.StockIdentity
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Autolaunch.UsdValue
 
   @logo_dir Application.app_dir(:regents, "priv/static/images/autolaunch/stocks")
@@ -84,7 +84,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
         <% end %>
         <Regent.Icons.icon name="chevron-down" class="stock-select__chevron" />
       </button>
-      <StockIdentity.stock_identity
+      <AutolaunchHelpers.stock_identity
         :if={@selected}
         id={"#{@id}-chosen"}
         class="stock-select__chosen"
@@ -151,7 +151,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
                 </span>
                 <span :if={s.volume} class="stock-card__volume">{volume_line(s.volume)}</span>
               </label>
-              <StockIdentity.stock_identity
+              <AutolaunchHelpers.stock_identity
                 id={"#{@id}-identity-#{String.downcase(s.address)}"}
                 class="stock-card__identity"
                 chain={@chain}

@@ -7,7 +7,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Amount, Answer, Catalog, SharedTerms}
-  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, SwapForm}
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
 
   @approvals ~w(usdc_approval asset_approval)
@@ -434,7 +434,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       dismiss_event={@dismiss}
     >
       <p :for={line <- @done.lines}>{line}</p>
-      <PortfolioLink.portfolio_link />
+      <AutolaunchHelpers.portfolio_link />
     </SwapForm.toast>
     """
   end

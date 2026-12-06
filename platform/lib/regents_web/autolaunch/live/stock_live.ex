@@ -2,7 +2,7 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   @moduledoc false
   use RegentsWeb, :live_view
 
-  import RegentsWeb.Autolaunch.Components.StockIdentity, only: [stock_identity: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [stock_identity: 1]
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
 
   alias Regents.Autolaunch.Stocks.{Directory, UpcomingCatalog}

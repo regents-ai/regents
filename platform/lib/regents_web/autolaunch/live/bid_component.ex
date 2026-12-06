@@ -3,10 +3,10 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   use RegentsWeb, :live_component
 
-  import RegentsWeb.Autolaunch.Components.TokenLinks, only: [regent_market_links: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [regent_market_links: 1]
 
   alias Phoenix.LiveView.{AsyncResult, JS}
-  alias RegentChain.{Presses, Review}
+  alias RegentChain.Review
   alias Regents.Autolaunch.{AuctionBook, BidActions, BidPrice, Lab, LabProjection}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.StockBidActions
@@ -25,12 +25,8 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     UsdValue
   }
 
-  alias RegentsWeb.Live.Session
-
   @shared_copy %{
     authentication_required: "Sign in to bid from your wallet.",
-    session_unavailable: "Sign in again to continue.",
-    session_lease_required: "Sign in again to continue.",
     wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
     invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     invalid_slippage:
@@ -85,7 +81,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     }
   }
 
-  @generic "That did not go through. Try again in a moment."
   @told [:auction_currency_changed]
 
   def ended_copy(auction, force? \\ false)
@@ -111,32 +106,28 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> assign(
-       chain: :base,
-       wallet: nil,
-       signer: nil,
-       mismatch: nil,
-       balances: nil,
-       reading: nil,
-       reading_for: nil,
-       prepared: nil,
-       prepared_for: nil,
-       preparing: nil,
-       reviews: %{},
-       notice: nil,
-       opens_at: nil,
-       carried_note: nil,
-       placed: nil,
-       new_bid: false,
-       told_outbid: nil,
-       ended: nil,
-       x_connection: nil,
-       x_enabled: false
-     )}
+    OnchainSteps.mount(socket, &take_account/2,
+      chain: :base,
+      wallet: nil,
+      signer: nil,
+      mismatch: nil,
+      balances: nil,
+      reading: nil,
+      reading_for: nil,
+      prepared: nil,
+      prepared_for: nil,
+      preparing: nil,
+      reviews: %{},
+      notice: nil,
+      opens_at: nil,
+      carried_note: nil,
+      placed: nil,
+      new_bid: false,
+      told_outbid: nil,
+      ended: nil,
+      x_connection: nil,
+      x_enabled: false
+    )
   end
 
   @impl true
@@ -159,13 +150,15 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
       socket
       |> assign(assigns)
       |> assign(chain: chain)
-      |> assign_new(:heading, fn -> "New bid" end)
-      |> assign_new(:authenticated, fn -> false end)
-      |> assign_new(:page, fn -> nil end)
-      |> assign_new(:current_human_id, fn -> nil end)
-      |> assign_new(:session_lease, fn -> nil end)
-      |> assign_new(:draft_marker, fn -> false end)
-      |> assign_new(:outbid_banner, fn -> false end)
+      |> OnchainSteps.defaults(
+        heading: "New bid",
+        authenticated: false,
+        page: nil,
+        current_human_id: nil,
+        session_lease: nil,
+        draft_marker: false,
+        outbid_banner: false
+      )
       |> init_chain(chain, assigns)
       |> OnchainSteps.adopt()
       |> followed()
@@ -198,27 +191,17 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp take_account(socket, account),
     do: OnchainSteps.take_account(socket, account, &(&1 |> followed() |> prepare_when_ready()))
 
-  defp followed(socket) do
-    %{linked: linked, active: active, signed_in: signed_in} = socket.assigns
-    signer = OnchainSteps.signer(linked, active)
-    wallet = signer || signed_in
-
-    socket =
-      socket
-      |> assign(signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
-      |> reviewed_for_signer(signer)
-
-    if wallet == socket.assigns.wallet,
-      do: socket,
-      else: socket |> assign(wallet: wallet, balances: nil, reading: nil) |> read_wallet()
-  end
-
-  defp reviewed_for_signer(%{assigns: %{review: %{signer: s}}} = socket, s), do: socket
-  defp reviewed_for_signer(%{assigns: %{review: nil}} = socket, _), do: socket
-  defp reviewed_for_signer(socket, _), do: withdrawn(socket)
+  defp followed(socket),
+    do:
+      OnchainSteps.follow_wallet(socket, &withdrawn/1, fn s, w ->
+        s |> assign(wallet: w, balances: nil, reading: nil) |> read_wallet()
+      end)
 
   defp withdrawn(socket),
-    do: socket |> assign(prepared: nil, prepared_for: nil) |> put_review(nil, nil)
+    do:
+      socket
+      |> assign(prepared_for: nil)
+      |> OnchainSteps.track_review(nil, nil, socket.assigns.chain == :base)
 
   @impl true
   def render(assigns) do
@@ -698,7 +681,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   end
 
   def handle_async(:prepare, {:exit, _}, socket),
-    do: {:noreply, assign(socket, preparing: nil, notice: @generic)}
+    do: {:noreply, assign(socket, preparing: nil, notice: OnchainSteps.copy(:unavailable))}
 
   def handle_async(:opening, {:ok, {:ok, opens_at}}, socket),
     do:
@@ -832,7 +815,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
       press_note: socket.assigns.carried_note,
       carried_note: nil
     )
-    |> put_review(review, prepared)
+    |> OnchainSteps.track_review(review, prepared, socket.assigns.chain == :base)
     |> OnchainSteps.refresh_later()
   end
 
@@ -853,26 +836,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     end
   end
 
-  defp put_review(socket, review, prepared) do
-    socket = socket |> assign(prepared: prepared) |> OnchainSteps.put_review(review)
-
-    if socket.assigns.chain == :base do
-      followed =
-        for %{review: %{id: id}} <- Presses.shown(socket.assigns.presses),
-            into: MapSet.new(),
-            do: id
-
-      reviews =
-        socket.assigns.reviews
-        |> Map.filter(fn {id, _} -> MapSet.member?(followed, id) end)
-        |> then(&if(review, do: Map.put(&1, review.id, prepared), else: &1))
-
-      assign(socket, reviews: reviews)
-    else
-      socket
-    end
-  end
-
   defp rebuilt(%{assigns: %{review: review, presses: presses}} = socket, note) do
     if OnchainSteps.pending?(presses, review),
       do: OnchainSteps.refresh_later(socket),
@@ -883,12 +846,12 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     shown = inputs(assigns)
 
     base = %{
-      "amount" => text(inputs["amount"]),
+      "amount" => OnchainSteps.limited(inputs["amount"]),
       "slippage_percent" =>
-        text(Map.get(inputs, "slippage_percent", assigns.form.slippage_percent)),
+        OnchainSteps.limited(Map.get(inputs, "slippage_percent", assigns.form.slippage_percent)),
       "basis" => assigns.form.basis,
       "price" => assigns.form.price,
-      "fdv" => text(inputs["fdv"]),
+      "fdv" => OnchainSteps.limited(inputs["fdv"]),
       "fdv_shown" => shown["fdv"]
     }
 
@@ -899,9 +862,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
     BidForm.values(vals, assigns.form, max_price(assigns))
   end
-
-  defp text(v) when is_binary(v), do: String.slice(v, 0, 256)
-  defp text(_), do: ""
 
   defp signatures_left(_, nil), do: 0
 
@@ -1002,7 +962,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp placed(socket, hash, logs) do
     with %{name: name, review: %{id: id, chain: chain}} <-
-           Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)),
+           OnchainSteps.find_press(socket.assigns.presses, hash),
          %{context: ctx} <- Map.get(socket.assigns.reviews, id) do
       result = logs && BidActions.result(ctx, name, logs)
       if result, do: LabProjection.project_bid(ctx, result)
@@ -1048,8 +1008,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp steps(_), do: []
 
-  defp next_step(%{review: %{}}, steps),
-    do: Enum.find(steps, &(&1.state in [:ready, :reverted, :other]))
+  defp next_step(%{review: %{}}, steps), do: OnchainSteps.next_step(steps)
 
   defp next_step(%{chain: :robinhood}, _), do: %{name: "usdg_bid", label: "Place bid"}
   defp next_step(_, _), do: %{name: "bid", label: "Place bid"}
@@ -1076,24 +1035,16 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp progress_copy(chain, steps, prepared) do
     {net, cur} = progress_context(chain, prepared)
-    sent = Enum.filter(steps, &(&1.state in [:sent, :stalled, :other]))
 
-    case {List.last(sent), steps} do
-      {%{state: :other}, _} ->
-        "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
-
-      {%{state: :stalled}, _} ->
-        "#{net} has not confirmed this yet. Check again, or look in your wallet activity."
-
-      {%{name: n}, _} ->
-        if approval?(n), do: "Approving #{cur}…", else: "Confirming your bid…"
-
-      {nil, [%{state: :done} | _] = ss} ->
-        if Enum.any?(ss, &(&1.state == :ready)), do: "#{cur} approved. Now place your bid."
-
-      _ ->
-        nil
-    end
+    OnchainSteps.step_progress(
+      steps,
+      net,
+      &if(approval?(&1.name), do: "Approving #{cur}…", else: "Confirming your bid…"),
+      fn ->
+        if match?([%{state: :done} | _], steps) and Enum.any?(steps, &(&1.state == :ready)),
+          do: "#{cur} approved. Now place your bid."
+      end
+    )
   end
 
   defp progress_context(:robinhood, _), do: {"Robinhood Chain", "USDG"}
@@ -1314,12 +1265,9 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp told_outbid(socket), do: socket
 
-  defp copy(:base, :chain_unavailable) do
-    if Lab.test_chain?(),
-      do: "The Base fork could not be read just now. Check that it is still running.",
-      else: @copy.base.chain_unavailable
-  end
+  defp copy(:base, :chain_unavailable),
+    do: OnchainSteps.base_fork_copy(@copy.base.chain_unavailable)
 
   defp copy(chain, reason),
-    do: Map.get(@copy[chain], reason) || Map.get(@shared_copy, reason, @generic)
+    do: Map.get(@copy[chain], reason) || OnchainSteps.copy(reason, @shared_copy)
 end

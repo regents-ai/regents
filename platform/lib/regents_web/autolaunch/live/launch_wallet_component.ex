@@ -7,15 +7,12 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
-  alias RegentsWeb.Autolaunch.Components.StockIdentity
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Autolaunch.{LaunchSteps, OnchainSteps, Paths, TokenDisplay}
   alias RegentsWeb.Live.Session
 
   @shared_copy %{
     authentication_required: "Sign in to launch from your wallet.",
-    session_unavailable: "Sign in again to continue.",
-    session_lease_required: "Sign in again to continue.",
-    sign_in_unread: "That did not go through. Try again in a moment.",
     wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
     invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     launches_paused: "New launches are paused right now.",
@@ -67,7 +64,6 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     }
   }
 
-  @generic "That did not go through. Try again in a moment."
   @lifecycles %{
     "active" => "Active",
     "graduated" => "Graduated",
@@ -305,7 +301,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     <div>
       <dt>Auction currency</dt>
       <dd>
-        {@prepared.facts["stock_symbol"]} · {StockIdentity.words(@stock_chain)}
+        {@prepared.facts["stock_symbol"]} · {AutolaunchHelpers.stock_words(@stock_chain)}
         <Regent.Primitives.address
           id={"#{@id}-stock"}
           address={@prepared.facts["stock"]}
@@ -573,20 +569,18 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
       ]
   end
 
-  defp copy(kind, :chain_unavailable) when kind in [:revstake, :base_stocks] do
-    if Lab.test_chain?(),
-      do: "The Base fork could not be read just now. Check that it is still running.",
-      else: @copy[kind][:chain_unavailable]
-  end
+  defp copy(kind, :chain_unavailable) when kind in [:revstake, :base_stocks],
+    do: OnchainSteps.base_fork_copy(@copy[kind][:chain_unavailable])
 
-  defp copy(:revstake, :launch_snapshot_incomplete) do
-    if Lab.test_chain?(),
-      do: "The Base fork returned an incomplete answer. Check that it is still running.",
-      else: @copy[:revstake][:launch_snapshot_incomplete]
-  end
+  defp copy(:revstake, :launch_snapshot_incomplete),
+    do:
+      OnchainSteps.base_fork_copy(
+        @copy[:revstake][:launch_snapshot_incomplete],
+        :launch_snapshot_incomplete
+      )
 
   defp copy(kind, reason),
-    do: Map.get(@copy[kind], reason) || Map.get(@shared_copy, reason, @generic)
+    do: Map.get(@copy[kind], reason) || OnchainSteps.copy(reason, @shared_copy)
 
   defp custody_label(p), do: Map.fetch!(@custodies, p)
   defp lifecycle(s), do: Map.get(@lifecycles, s, s)

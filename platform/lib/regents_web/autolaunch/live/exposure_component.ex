@@ -6,7 +6,7 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Exposure
-  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, SwapForm}
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.Autolaunch.OnchainSteps
 
@@ -105,7 +105,8 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
         "step_failed",
         %{"reason" => "step_unknown"},
         %{assigns: %{unsent: true}} = socket
-      ), do: {:noreply, socket}
+      ),
+      do: {:noreply, socket}
 
   def handle_event("step_failed", params, socket),
     do: {:noreply, OnchainSteps.failed(socket, params, :exposure, "Base")}
@@ -162,7 +163,7 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     ~H"""
     <SwapForm.toast id={@id} title={done_title(@done.kind)} dismiss_event={@dismiss}>
       <p :for={line <- @done.lines}>{line}</p>
-      <PortfolioLink.portfolio_link />
+      <AutolaunchHelpers.portfolio_link />
     </SwapForm.toast>
     """
   end
@@ -250,7 +251,9 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     case Exposure.prepare_exposure(
            assigns.series.address,
            assigns.kind,
-           Map.put(req, :signer, signer), actor: actor) do
+           Map.put(req, :signer, signer),
+           actor: actor
+         ) do
       {:ok, prepared} -> {:ok, prepared}
       {:error, error} -> {:error, Exposure.reason(error)}
     end

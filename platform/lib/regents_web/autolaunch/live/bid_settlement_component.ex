@@ -3,22 +3,19 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   use RegentsWeb, :live_component
 
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [display_time: 1]
-  import RegentsWeb.Autolaunch.Components.StepState
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [display_time: 1, step_state: 1]
 
-  alias RegentChain.{Address, Presses, Review}
-  alias Regents.Autolaunch.{BidActions, BidSettlementActions, Lab, LabProjection}
+  alias RegentChain.{Address, Review}
+  alias Regents.Autolaunch.{BidActions, BidSettlementActions, LabProjection}
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.StockBidSettlementActions
   alias RegentsWeb.Autolaunch.{BidComponent, OnchainSteps, Paths, TokenDisplay, UsdValue}
   alias RegentsWeb.Autolaunch.Components.{AuctionBook, SwapForm}
-  alias RegentsWeb.Live.Session
 
   @shared_copy %{
     authentication_required: "Sign in to settle this bid.",
-    session_unavailable: "Sign in again to continue.",
-    session_lease_required: "Sign in again to continue.",
     wrong_signer: "Your wallet changed during the press, so nothing was sent. Press again.",
     invalid_address: "Open one of your account's wallets in your wallet app, then press again.",
     not_your_bid: "This bid is not held by a wallet on your account.",
@@ -55,32 +52,27 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   }
 
   @early_history_long "This auction's price history is long, and only part of it could be read just now. Reload the page to read on."
-  @generic "That did not go through. Try again in a moment."
   @early_recheck_seconds 30
   @refresh_ms 8 * 60_000
 
   @impl true
   def mount(socket) do
-    {:ok,
-     socket
-     |> Session.check_component_lease(&take_account/2)
-     |> OnchainSteps.init()
-     |> assign(
-       chain: :base,
-       signer: nil,
-       mismatch: nil,
-       prepared: nil,
-       prepared_for: nil,
-       preparing: nil,
-       reviews: %{},
-       notice: nil,
-       settled: nil,
-       status: nil,
-       checking: false,
-       checked_at: nil,
-       recorded: false,
-       carried_note: nil
-     )}
+    OnchainSteps.mount(socket, &take_account/2,
+      chain: :base,
+      signer: nil,
+      mismatch: nil,
+      prepared: nil,
+      prepared_for: nil,
+      preparing: nil,
+      reviews: %{},
+      notice: nil,
+      settled: nil,
+      status: nil,
+      checking: false,
+      checked_at: nil,
+      recorded: false,
+      carried_note: nil
+    )
   end
 
   @impl true
@@ -90,7 +82,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     case socket.assigns.review do
       %{id: ^id} = r ->
         {:ok,
-         if(started?(socket.assigns.presses, r),
+         if(OnchainSteps.started?(socket.assigns.presses, r),
            do: socket,
            else: socket |> withdrawn() |> assign(checked_at: nil) |> offer()
          )}
@@ -128,19 +120,20 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     do: OnchainSteps.take_account(s, account, &(&1 |> followed() |> offer()))
 
   defp followed(socket) do
-    %{linked: linked, active: active} = socket.assigns
-    signer = OnchainSteps.signer(linked, active)
-    socket = assign(socket, mismatch: OnchainSteps.mismatch_note(linked, active))
+    signer = OnchainSteps.signer(socket)
+    socket = OnchainSteps.assign_mismatch(socket)
 
     if signer == socket.assigns.signer,
       do: socket,
-      else: socket |> assign(signer: signer, checked_at: nil) |> reviewed_for_signer(signer)
+      else:
+        socket
+        |> assign(signer: signer, checked_at: nil)
+        |> OnchainSteps.reviewed_for_signer(signer, &withdrawn/1)
   end
 
-  defp reviewed_for_signer(%{assigns: %{review: %{signer: s}}} = socket, s), do: socket
-  defp reviewed_for_signer(%{assigns: %{review: nil}} = socket, _), do: socket
-  defp reviewed_for_signer(socket, _), do: withdrawn(socket)
-  defp withdrawn(socket), do: socket |> assign(prepared_for: nil) |> put_review(nil, nil)
+  defp withdrawn(socket),
+    do: socket |> assign(prepared_for: nil) |> OnchainSteps.track_review(nil, nil)
+
   defp offer(%{assigns: %{early: true}} = s), do: early_check(s)
   defp offer(s), do: prepare_when_ready(s)
 
@@ -423,7 +416,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     <ol class="bid-steps" role="list" aria-label="Settlement progress" hidden={@steps == []}>
       <li :for={step <- @steps} data-step={step.name}>
         <span><TokenDisplay.marked text={step.label} tickers={@tickers} /></span>
-        <.step_state state={chip(step, @next_step)} />
+        <.step_state state={OnchainSteps.chip(step, @next_step)} />
       </li>
     </ol>
     <p class="bid-notice" role="status" hidden={!@notice}>{@notice}</p>
@@ -447,7 +440,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       phx-click="clear_settlement"
       phx-target={@target}
       variant="secondary"
-      hidden={!finished?(@steps)}
+      hidden={!OnchainSteps.finished?(@steps)}
     >
       Done
     </Regent.Primitives.button>
@@ -586,7 +579,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   def handle_async(:prepare, {:exit, _}, socket),
-    do: {:noreply, assign(socket, preparing: nil, notice: @generic)}
+    do: {:noreply, assign(socket, preparing: nil, notice: OnchainSteps.copy(:unavailable))}
 
   def handle_async(:early, {:ok, {signer, {status, prepared}}}, socket) do
     socket = assign(socket, checking: false, checked_at: System.monotonic_time(:second))
@@ -619,7 +612,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
          status: :refused,
          checking: false,
          checked_at: System.monotonic_time(:second),
-         notice: @generic
+         notice: OnchainSteps.copy(:unavailable)
        )}
 
   def handle_async({:onchain_step, hash}, result, socket),
@@ -688,7 +681,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       press_note: socket.assigns.carried_note,
       carried_note: nil
     )
-    |> put_review(review, prepared)
+    |> OnchainSteps.track_review(review, prepared)
     |> refresh_later()
   end
 
@@ -699,22 +692,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         notice: refusal_copy(socket.assigns, OnchainSteps.refusal(err)),
         carried_note: nil
       )
-
-  defp put_review(socket, review, prepared) do
-    socket = socket |> assign(prepared: prepared) |> OnchainSteps.put_review(review)
-
-    followed =
-      for %{review: %{id: id}} <- Presses.shown(socket.assigns.presses),
-          into: MapSet.new(),
-          do: id
-
-    reviews =
-      socket.assigns.reviews
-      |> Map.filter(fn {id, _} -> MapSet.member?(followed, id) end)
-      |> then(&if(review, do: Map.put(&1, review.id, prepared), else: &1))
-
-    assign(socket, reviews: reviews)
-  end
 
   defp refresh_later(%{assigns: %{review: %{id: id}}} = socket) do
     send_update_after(
@@ -730,11 +707,11 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp refresh_later(socket), do: socket
 
   defp held?(%{review: nil}), do: false
-  defp held?(%{early: true, review: r, presses: p}), do: started?(p, r) or not recording?(r)
-  defp held?(%{review: r, presses: p}), do: started?(p, r)
 
-  defp started?(presses, review),
-    do: Enum.any?(review.steps, &OnchainSteps.entry(presses, review, &1.step))
+  defp held?(%{early: true, review: r, presses: p}),
+    do: OnchainSteps.started?(p, r) or not recording?(r)
+
+  defp held?(%{review: r, presses: p}), do: OnchainSteps.started?(p, r)
 
   defp recording?(%{steps: [%{step: "record"}]}), do: true
   defp recording?(_), do: false
@@ -813,7 +790,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   defp settled(socket, hash, logs) do
     with %{name: name, review: %{id: id}} <-
-           Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)),
+           OnchainSteps.find_press(socket.assigns.presses, hash),
          %{context: ctx} <- Map.get(socket.assigns.reviews, id) do
       apply_settled(socket, ctx, name, logs)
     else
@@ -842,8 +819,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     do: Enum.map(r.steps, &OnchainSteps.step(ps, r, &1.step, label(c, &1.step, p)))
 
   defp steps(_), do: []
-  defp reviewed_next(steps), do: Enum.find(steps, &(&1.state in [:ready, :reverted, :other]))
-  defp next_step(%{review: %{}}, steps, _), do: reviewed_next(steps)
+  defp next_step(%{review: %{}}, steps, _), do: OnchainSteps.next_step(steps)
   defp next_step(_, _, nil), do: nil
   defp next_step(_, _, label), do: %{name: "settle", label: label}
 
@@ -864,18 +840,13 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp rh_stock_sym(_), do: "your stock"
 
   defp early_next(%{review: %{}}, steps),
-    do: with(%{} = step <- reviewed_next(steps), do: %{step | label: "Get my unspent money back"})
+    do:
+      with(
+        %{} = step <- OnchainSteps.next_step(steps),
+        do: %{step | label: "Get my unspent money back"}
+      )
 
   defp early_next(_, _), do: nil
-  defp finished?([]), do: false
-  defp finished?(steps), do: Enum.all?(steps, &(&1.state == :done))
-
-  defp chip(%{state: :ready, name: n}, %{name: n}), do: "Ready"
-  defp chip(%{state: :ready}, _), do: "Waiting"
-  defp chip(%{state: s}, _) when s in [:sent, :stalled], do: "Sent"
-  defp chip(%{state: :done}, _), do: "Confirmed"
-  defp chip(%{state: :reverted}, _), do: "Reverted"
-  defp chip(%{state: :other}, _), do: "Unresolved"
 
   defp record_state(steps, recorded),
     do: step_chip(steps, "record", if(recorded, do: "Confirmed", else: "Waiting"))
@@ -885,7 +856,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp step_chip(steps, name, fallback) do
     case Enum.find(steps, &(&1.name == name)) do
       nil -> fallback
-      step -> chip(step, reviewed_next(steps))
+      step -> OnchainSteps.chip(step, OnchainSteps.next_step(steps))
     end
   end
 
@@ -914,44 +885,30 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp progress_copy(chain, steps, settled, tok_sym, quote_sym) do
     net = if chain == :robinhood, do: "Robinhood Chain", else: "Base"
 
-    case Enum.filter(steps, &(&1.state in [:sent, :stalled, :other])) |> List.last() do
-      %{state: :other} ->
-        "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
-
-      %{state: :stalled} ->
-        "#{net} has not confirmed this yet. Check again, or look in your wallet activity."
-
-      %{name: "claim"} ->
-        "Claiming your #{tok_sym}…"
-
-      %{name: _} ->
-        "Sending your #{quote_sym} back…"
-
-      nil ->
-        settled_copy(settled, tok_sym, quote_sym)
-    end
+    OnchainSteps.step_progress(
+      steps,
+      net,
+      &if(&1.name == "claim",
+        do: "Claiming your #{tok_sym}…",
+        else: "Sending your #{quote_sym} back…"
+      ),
+      fn -> settled_copy(settled, tok_sym, quote_sym) end
+    )
   end
 
   defp early_progress(chain, steps, settled) do
     {net, thing} =
       if chain == :robinhood, do: {"Robinhood Chain", "stock"}, else: {"Base", "money"}
 
-    case Enum.filter(steps, &(&1.state in [:sent, :stalled, :other])) |> List.last() do
-      %{state: :other} ->
-        "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
-
-      %{state: :stalled} ->
-        "#{net} has not confirmed this yet. Check again, or look in your wallet activity."
-
-      %{name: "record"} ->
-        "Recording the new price…"
-
-      %{name: _} ->
-        "Sending your #{thing} back…"
-
-      nil ->
-        settled && "Your unspent #{thing} is back in your wallet."
-    end
+    OnchainSteps.step_progress(
+      steps,
+      net,
+      &if(&1.name == "record",
+        do: "Recording the new price…",
+        else: "Sending your #{thing} back…"
+      ),
+      fn -> settled && "Your unspent #{thing} is back in your wallet." end
+    )
   end
 
   defp settled_copy(%{"tokens_claimed_units" => t}, tok, _),
@@ -1067,14 +1024,11 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp rh_tickers(%{facts: %{stock_symbol: s}}, sym), do: [s, sym]
   defp rh_tickers(_, sym), do: [sym]
 
-  defp copy(:base, :chain_unavailable) do
-    if Lab.test_chain?(),
-      do: "The Base fork could not be read just now. Check that it is still running.",
-      else: @chain_copy.base.chain_unavailable
-  end
+  defp copy(:base, :chain_unavailable),
+    do: OnchainSteps.base_fork_copy(@chain_copy.base.chain_unavailable)
 
   defp copy(chain, reason),
-    do: Map.get(@chain_copy[chain], reason) || Map.get(@shared_copy, reason, @generic)
+    do: Map.get(@chain_copy[chain], reason) || OnchainSteps.copy(reason, @shared_copy)
 
   defp refusal_copy(%{early: true}, :price_history_long), do: @early_history_long
   defp refusal_copy(%{chain: chain}, reason), do: copy(chain, reason)

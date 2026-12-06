@@ -2,7 +2,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   @moduledoc false
   use RegentsWeb, :live_component
 
-  import RegentsWeb.Autolaunch.Components.StepState
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
 
   alias RegentChain.Review
   alias Regents.Autolaunch.{Lab, SubjectWalletActions}
@@ -32,14 +32,6 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     nothing_to_sweep: "There is nothing waiting at the payment address right now.",
     invalid_amount: "Enter an amount using this asset's decimal places.",
     unsupported_asset: "Choose one of the listed assets."
-  }
-  @chips %{
-    ready: "Ready",
-    sent: "Sent",
-    stalled: "Sent",
-    done: "Confirmed",
-    reverted: "Reverted",
-    other: "Unresolved"
   }
 
   @impl true
@@ -228,7 +220,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
           <ol class="subject-wallet-steps" role="list" aria-label="Payment progress">
             <li :for={step <- @steps} data-step={step.name}>
               <span><TokenDisplay.marked text={step.label} tickers={[@symbol, "USDC", "REGENT"]} /></span>
-              <.step_state state={chip(step)} />
+              <.step_state state={OnchainSteps.chip(step)} />
               <span hidden={!step.entry}>
                 <Regent.Primitives.address
                   :if={step.entry}
@@ -278,7 +270,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
             phx-click="clear_subject_wallet_action"
             phx-target={@myself}
             variant="secondary"
-            hidden={!finished?(@steps)}
+            hidden={!OnchainSteps.finished?(@steps)}
           >
             Make another payment
           </Regent.Primitives.button>
@@ -358,7 +350,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     signer = OnchainSteps.signer(socket)
     socket = socket |> assign(signer: signer) |> OnchainSteps.assign_mismatch()
 
-    if review && review.signer != signer && not started?(presses, review),
+    if review && review.signer != signer && not OnchainSteps.started?(presses, review),
       do: withdrawn(socket),
       else: socket
   end
@@ -420,14 +412,8 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
         review = Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps)
 
         socket
-        |> assign(
-          prepared: prepared,
-          routed: nil,
-          notice: nil,
-          press_note: nil,
-          reviews: Map.put(socket.assigns.reviews, review.id, prepared)
-        )
-        |> OnchainSteps.put_review(review)
+        |> assign(routed: nil, notice: nil, press_note: nil)
+        |> OnchainSteps.track_review(review, prepared)
 
       {:error, error} ->
         assign(socket, notice: copy(OnchainSteps.refusal(error)))
@@ -462,36 +448,22 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     do: Enum.map(r.steps, &OnchainSteps.step(pr, r, &1.step, step_label(&1.step, p.facts, sym)))
 
   defp steps(_), do: []
-
-  defp started?(presses, review),
-    do: Enum.any?(review.steps, &OnchainSteps.entry(presses, review, &1.step))
-
-  defp chip(%{state: s}), do: Map.fetch!(@chips, s)
-  defp finished?([]), do: false
-  defp finished?(steps), do: Enum.all?(steps, &(&1.state == :done))
   defp cancellable?([]), do: false
 
   defp cancellable?(steps),
-    do: not finished?(steps) and not Enum.any?(steps, &(&1.state in [:sent, :stalled]))
+    do:
+      not OnchainSteps.finished?(steps) and not Enum.any?(steps, &(&1.state in [:sent, :stalled]))
 
-  defp progress_copy(steps, review) do
-    case steps |> Enum.filter(&(&1.state in [:sent, :stalled, :other])) |> List.last() do
-      %{state: :other} ->
-        "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
-
-      %{state: :stalled} ->
-        "#{review.chain.name} has not confirmed this yet. Check again, or look in your wallet activity."
-
-      %{name: "approval"} ->
-        "Allowing the spend…"
-
-      %{name: _} ->
-        "Paying into the revenue split…"
-
-      nil ->
-        nil
-    end
-  end
+  defp progress_copy(steps, review),
+    do:
+      OnchainSteps.step_progress(
+        steps,
+        review && review.chain.name,
+        &if(&1.name == "approval",
+          do: "Allowing the spend…",
+          else: "Paying into the revenue split…"
+        )
+      )
 
   defp reverted_copy("approval"),
     do: "That approval did not go through. Only the network fee was spent."

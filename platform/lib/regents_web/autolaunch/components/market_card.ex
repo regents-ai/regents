@@ -2,12 +2,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   @moduledoc false
   use Phoenix.Component
 
-  import RegentsWeb.Autolaunch.Components.LinkIcon
-  import RegentsWeb.Autolaunch.Components.MinimumWarning
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [chain_chip: 1, chain_icon: 1, link_icon: 1, minimum_warning: 1]
 
   alias Regents.Autolaunch.{AuctionFigures, StoredImage, Token}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, BidPlaced, ChainIcon, CreatorLabel}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, BidPlaced}
   alias RegentsWeb.Autolaunch.{HomeMarket, Paths, SwapComponent, TokenDisplay, UsdValue}
   require Phoenix.LiveView
 
@@ -263,7 +263,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       </div>
       <p class="home-coin__pair">
         <span class="home-coin__ticker" title={@pair}>{@view.symbol}<span :if={@view.metric.unit}> /<wbr /> {@view.metric.unit}</span></span>
-        <ChainIcon.chain_chip
+        <.chain_chip
           chain={@view.chain}
           label={if @view.chain == "Robinhood", do: "RH", else: "Base"}
         />
@@ -580,46 +580,6 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
-  attr :kind, :atom, required: true, values: [:auction, :token]
-  attr :record, :map, required: true
-  attr :rates, :any, required: true
-
-  def search_result(%{kind: kind, record: record} = assigns) do
-    view = view(kind, record, %{})
-    rate = figure_rate(assigns.rates, if(kind == :auction, do: record, else: record.auction))
-
-    assigns =
-      assign(assigns,
-        view: view,
-        rate: rate,
-        figures: if(kind == :auction, do: figures(record, rate)),
-        market_cap: if(kind == :token, do: money(record.market_cap, rate, view.metric.unit))
-      )
-
-    ~H"""
-    <.link navigate={@view.path} class="search-result" data-search-result>
-      <span class="market-list__token">
-        <.list_token_contents
-          name={@view.name}
-          symbol={@view.symbol}
-          unit={nil}
-          image={@view.image}
-          chain={@view.chain}
-        />
-      </span>
-      <span :if={@kind == :auction} class="search-result__figures">
-        <strong>{@figures.fdv}</strong>
-        <.outcome_figure :if={@figures.outcome} figures={@figures} />
-        <small :if={!@figures.outcome}>{@figures.status}</small>
-      </span>
-      <span :if={@kind == :token} class="search-result__figures">
-        <strong><.price_figure amount={@record.price_quote} unit={@view.metric.unit} rate={@rate} /></strong>
-        <small :if={@market_cap}>{@market_cap} market cap</small>
-      </span>
-    </.link>
-    """
-  end
-
   attr :name, :string, required: true
   attr :symbol, :string, required: true
   attr :unit, :string, default: nil
@@ -652,7 +612,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         height="40"
       />
       <span :if={!present?(@image)} aria-hidden="true">{String.first(@name || "?")}</span>
-      <ChainIcon.chain_icon
+      <.chain_icon
         chain={if @chain == "Robinhood", do: :robinhood, else: :base}
         class="market-list__chain"
       />
@@ -914,7 +874,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           <.token_pair symbol={@view.symbol} unit={@view.metric.unit} />
         </p>
         <div class="market-identity__meta">
-          <ChainIcon.chain_chip chain={@view.chain} label={@view.chain} />
+          <.chain_chip chain={@view.chain} label={@view.chain} />
           <Regent.Primitives.status
             tone={state_tone(@shown_status)}
             class={if @shown_status == "Graduated", do: "market-graduated"}
@@ -995,7 +955,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
               unit={@view.metric.unit}
             /></span>
           </p>
-          <CreatorLabel.creator
+          <.creator
             auction={@auction}
             connections={@connections}
             class="auction-finished__creator"
@@ -1152,7 +1112,44 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     }
   end
 
-  defp creator_text(a, conns), do: with(%{text: t} <- CreatorLabel.name(a, conns), do: t)
+  def creator_name(auction, connections) do
+    case connection_list(connections) do
+      [a | _] ->
+        %{text: a.handle, url: a.url, title: "#{a.label} #{a.handle}, ownership checked"}
+
+      [] ->
+        creator_wallet(auction)
+    end
+  end
+
+  defp creator_wallet(%{creator_address: addr, chain_id: cid}) when is_binary(addr) do
+    chain = if RobinhoodLab.chain?(cid), do: :robinhood, else: :base
+
+    %{
+      text: RegentFormat.short_address(addr),
+      url: BidPlaced.address_url(chain, addr),
+      title: addr
+    }
+  end
+
+  defp creator_wallet(_), do: nil
+
+  attr :auction, :map, required: true
+  attr :connections, :map, default: nil
+  attr :class, :string, default: nil
+
+  def creator(assigns) do
+    assigns = assign(assigns, :name, creator_name(assigns.auction, assigns.connections))
+
+    ~H"""
+    <p :if={@name} class={["creator-label", @class]}>
+      by
+      <a href={@name.url} title={@name.title} target="_blank" rel="noopener noreferrer">{@name.text}</a>
+    </p>
+    """
+  end
+
+  defp creator_text(a, conns), do: with(%{text: t} <- creator_name(a, conns), do: t)
   def connections_for(record, creators), do: AutolaunchHelpers.connections_for(record, creators)
   def state_label(state), do: Map.fetch!(@state_labels, state)
   defp state_tone(status), do: Map.get(@state_tones, status, "neutral")

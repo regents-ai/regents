@@ -88,14 +88,11 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
-  defp followed(socket) do
-    {signer, socket} = OnchainSteps.follow_signer(socket, &closed/1)
-    wallet = signer || socket.assigns.signed_in
-
-    if wallet == socket.assigns.wallet,
-      do: socket,
-      else: socket |> assign(wallet: wallet, balances: nil) |> balanced()
-  end
+  defp followed(socket),
+    do:
+      OnchainSteps.follow_wallet(socket, &closed/1, fn s, w ->
+        s |> assign(wallet: w, balances: nil) |> balanced()
+      end)
 
   @impl true
   def render(assigns) do

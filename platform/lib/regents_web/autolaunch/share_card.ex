@@ -6,7 +6,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
 
   import RegentsWeb.Autolaunch.ShareCard.Draw
 
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreatorLabel}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
   alias RegentsWeb.Autolaunch.{Paths, PublicDocuments}
   alias RegentsWeb.Autolaunch.ShareCard.{Cache, MarketPictures}
   alias RegentsWeb.Autolaunch.ShareVideo.MarketStory
@@ -264,7 +264,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
         AutolaunchHelpers.creator_connections_for([auction])
       )
 
-    with %{text: text} <- CreatorLabel.name(auction, conns), do: plain(text)
+    with %{text: text} <- MarketCard.creator_name(auction, conns), do: plain(text)
   end
 
   defp line(points, current) do

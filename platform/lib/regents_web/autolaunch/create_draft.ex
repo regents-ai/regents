@@ -19,7 +19,7 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{ChainHead, ImageColor, Ticker}
   alias Regents.SharedReading
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, DraftCarryOver}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreateForm}
   alias RegentsWeb.Live.Session
 
   @link_params ~w(telegram discord other_link_1 other_link_2 other_link_3)
@@ -69,7 +69,7 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
   def keep_unsaved(%{assigns: %{current_human_id: nil}} = s, blank, params, extra_fn) do
     fresh = draft_values(blank, params)
     vals = Map.reject(s.assigns.draft_values, fn {k, v} -> fresh[k] == v end)
-    DraftCarryOver.keep_draft(s, extra_fn.(vals))
+    CreateForm.keep_draft(s, extra_fn.(vals))
   end
 
   def keep_unsaved(s, _, _, _), do: s

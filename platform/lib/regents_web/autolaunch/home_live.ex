@@ -2,8 +2,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   @moduledoc false
   use RegentsWeb, :live_view
 
-  import RegentsWeb.Autolaunch.Components.ChainIcon
-  import RegentsWeb.Autolaunch.Components.LinkIcon
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [chain_icon: 1, link_icon: 1]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
     only: [

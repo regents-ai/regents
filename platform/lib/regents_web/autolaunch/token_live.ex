@@ -6,7 +6,6 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   import RegentsWeb.Autolaunch.Components.LaunchTrust
   import RegentsWeb.Autolaunch.Components.PriceChart
-  import RegentsWeb.Autolaunch.Components.RevenueHistory
   import RegentsWeb.Autolaunch.Components.TokenFigures
   import RegentsWeb.Autolaunch.Components.TokenHeading
   import RegentsWeb.Autolaunch.Components.TokenTrade
@@ -17,11 +16,10 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   alias Regents.Autolaunch.Trade.Catalog
 
   alias RegentsWeb.Autolaunch.Components.{
-    ChainIcon,
-    CreatorLabel,
+    BidPlaced,
     LaunchTrust,
-    ShareLaunch,
-    SiteButtons,
+    MarketCard,
+    ShareDialog,
     TokenTrade
   }
 
@@ -135,14 +133,14 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
           own_chart={own_chart(@pool, @chart_id)}
         >
           <:tags>
-            <ChainIcon.chain_chip chain={@chain_label} label={@chain_label} />
+            <.chain_chip chain={@chain_label} label={@chain_label} />
             <Regent.Primitives.status>
               {LaunchTrust.launch_type(@view.auction)}
             </Regent.Primitives.status>
-            <CreatorLabel.creator auction={@view.auction} connections={@view.connections} />
+            <MarketCard.creator auction={@view.auction} connections={@view.connections} />
           </:tags>
           <:actions>
-            <ShareLaunch.share_launch
+            <ShareDialog.share_launch
               id="share-launch"
               auction={@view.auction}
               account_control={@account_control}
@@ -179,7 +177,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             pool={@pool}
           />
         </div>
-        <SiteButtons.stage id="token-side" class="token-page__side" swirl>
+        <.site_stage id="token-side" class="token-page__side" swirl>
           <.trade_widget id="trade" tab={@trade} swap={@swap?} staked={@staked?}>
             <:pane :if={@swap?} tab={:swap}>
               <.live_component
@@ -260,7 +258,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             current_human_id={current_human_id(@access_context)}
             session_lease={@session_lease}
           />
-        </SiteButtons.stage>
+        </.site_stage>
         <div class="token-page__details">
           <.revenue_history :if={@chain == :base && @view.auction.kind == :agent} revenue={@revenue} />
           <.token_facts auction={@view.auction} connections={@view.connections} pool={@pool} />
@@ -421,7 +419,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
 
     ~H"""
     <div :if={!@rh? && @page_status == :loading} class="token-page__reading">
-      <RegentsWeb.Autolaunch.Components.Loading.placeholder label="Reading the token" />
+      <.placeholder label="Reading the token" />
     </div>
     <section :if={@not_found?} id={@dom_id} class="autolaunch-page autolaunch-empty">
       <Regent.Structure.section_bar>
@@ -564,5 +562,42 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       {:ok, _} -> {:error, :not_graduated}
       {:error, r} -> {:error, r}
     end
+  end
+
+  defp revenue_history(assigns) do
+    ~H"""
+    <section class="revenue-history" aria-labelledby="revenue-history-title">
+      <h2 id="revenue-history-title">Revenue history</h2>
+      <p :if={@revenue.loading} class="revenue-history__note" role="status">Reading revenue…</p>
+      <p :if={@revenue.failed} class="revenue-history__note" role="status">
+        Revenue can't be shown right now.
+      </p>
+      <p :if={@revenue.ok? && @revenue.result == []} class="revenue-history__note">
+        No revenue has reached this token's stakers yet.
+      </p>
+      <ol
+        :if={@revenue.ok? && @revenue.result != []}
+        id="revenue-history-rows"
+        class="revenue-history__rows"
+        phx-hook="MotionCascade"
+        data-variant={RegentsWeb.Motion.standard("grid")}
+      >
+        <li :for={row <- @revenue.result}>
+          <strong>{RegentFormat.amount(row.amount)} <span>{row.asset_symbol}</span></strong>
+          <time datetime={DateTime.to_iso8601(row.occurred_at)}>{Calendar.strftime(
+            row.occurred_at,
+            "%-d %b %Y"
+          )}</time>
+          <a
+            href={BidPlaced.transaction_url(:base, row.transaction_hash)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Transaction <span aria-hidden="true">↗</span>
+          </a>
+        </li>
+      </ol>
+    </section>
+    """
   end
 end

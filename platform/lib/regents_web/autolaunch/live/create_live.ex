@@ -6,11 +6,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.CreateNext
 
-  import RegentsWeb.Autolaunch.Components.DraftCarryOver, only: [draft_carry_over: 1]
-
-  import RegentsWeb.Autolaunch.Components.ImagePicker
-  import RegentsWeb.Autolaunch.Components.LaunchKindChoice
-
   import RegentsWeb.Autolaunch.CreateDraft,
     only: [draft_error_state: 1, draft_field: 1, draft_notice: 1, socials_fold: 1, token_folds: 1]
 
@@ -229,7 +224,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
             class="create-page__form rg-panel rg-panel--surface"
             aria-label="Your Revstake token"
           >
-            <RegentsWeb.Autolaunch.Components.AgentSetFields.agent_set_fields
+            <.agent_set_fields
               :if={@active_draft}
               draft={@active_draft}
             />

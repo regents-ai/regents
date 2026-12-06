@@ -230,7 +230,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             on version 1. Version 2 of the contract is being built.
           </p>
         </div>
-        <RegentsWeb.Autolaunch.Components.ShareMarket.share_market
+        <RegentsWeb.Autolaunch.Components.ShareDialog.share_market
           :if={@address}
           id="exposure-share"
           kind={:exposure}

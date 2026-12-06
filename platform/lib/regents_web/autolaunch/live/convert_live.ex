@@ -137,7 +137,9 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
     |> assign(base_names: names(base), robinhood_names: names(rh))
     |> assign_async(
       :base,
-      fn -> with {:ok, t} <- base, do: {:ok, %{base: chain_rows(:base, t)}} end, reset: reset?)
+      fn -> with {:ok, t} <- base, do: {:ok, %{base: chain_rows(:base, t)}} end,
+      reset: reset?
+    )
     |> assign_async(
       :robinhood,
       fn -> with {:ok, t} <- rh, do: {:ok, %{robinhood: chain_rows(:robinhood, t)}} end,

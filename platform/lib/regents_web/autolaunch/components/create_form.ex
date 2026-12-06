@@ -7,6 +7,28 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   alias Regents.Autolaunch.StoredImage
   alias RegentsWeb.Autolaunch.Components.MarketCard
 
+  @agent_labels %{
+    name: "Name",
+    symbol: "Ticker",
+    description: "Description",
+    website: "Website",
+    telegram: "Telegram",
+    discord: "Discord",
+    other_link_1: "Link",
+    other_link_2: "Link",
+    other_link_3: "Link",
+    image: "Picture",
+    treasury: "Treasury address",
+    treasury_path: "Treasury owner",
+    chain: "Chain",
+    stock_address: "Paired stock"
+  }
+  @treasury_paths %{
+    safe: "A Safe",
+    contract: "A smart contract account",
+    eoa: "A private key (EOA)"
+  }
+
   attr :id, :string, required: true
   attr :icon, :string, required: true
   attr :title, :string, required: true
@@ -196,4 +218,189 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       v -> v
     end
   end
+
+  attr :current, :atom, required: true, values: [:memestock, :revstake]
+
+  def launch_kind_choice(assigns) do
+    ~H"""
+    <nav class="launch-kind" aria-label="Launch type">
+      <.link navigate={~p"/autolaunch/create"} aria-current={@current == :memestock && "page"}>Memestock</.link>
+      <.link navigate={~p"/autolaunch/agent-business"} aria-current={@current == :revstake && "page"}>Revstake</.link>
+    </nav>
+    """
+  end
+
+  def keep_draft(socket, values),
+    do: Phoenix.LiveView.push_event(socket, "keep_draft", %{values: values})
+
+  attr :id, :string, required: true
+  attr :key, :string, required: true
+  attr :signed_in, :boolean, required: true
+
+  def draft_carry_over(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      hidden
+      phx-hook=".DraftCarryOver"
+      data-key={@key}
+      data-signed-in={to_string(@signed_in)}
+    >
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".DraftCarryOver">
+      export default {
+        mounted() {
+          const key = this.el.dataset.key, signedIn = this.el.dataset.signedIn === "true"
+          let values = null
+          try { values = JSON.parse(sessionStorage.getItem(key) ?? "null") } catch { values = null }
+          if (!signedIn) {
+            this.handleEvent("keep_draft", ({values}) => {
+              try {
+                if (Object.keys(values).length === 0) sessionStorage.removeItem(key)
+                else sessionStorage.setItem(key, JSON.stringify(values))
+              } catch {}
+            })
+          }
+          if (values && typeof values === "object" && Object.keys(values).length > 0) {
+            this.pushEvent("restore_draft", {values}, ({taken}) => {
+              if (!signedIn || !taken) return
+              try { sessionStorage.removeItem(key) } catch {}
+            })
+          }
+        }
+      }
+    </script>
+    """
+  end
+
+  attr :upload, :map, default: nil
+  attr :image, :string, default: ""
+  attr :notice, :string, default: nil
+
+  def image_upload(%{upload: nil} = assigns) do
+    ~H"""
+    <div class="image-upload">
+      <span class="image-upload__label">Token image</span>
+      <button type="button" class="image-upload__box" data-account-target="sign-in">
+        <Regent.Icons.icon name="image-plus" class="image-upload__mark" />
+        <span class="image-upload__text">
+          <strong>Sign in to add an image</strong>
+          <span class="image-upload__hint">PNG, JPEG or WebP, up to 2 MB</span>
+          <span class="image-upload__hint">400x400 optimal</span>
+        </span>
+      </button>
+    </div>
+    """
+  end
+
+  def image_upload(assigns) do
+    upload = assigns.upload
+
+    assigns =
+      assign(assigns,
+        image: assigns.image || "",
+        errors: upload_errors(upload) ++ Enum.flat_map(upload.entries, &upload_errors(upload, &1))
+      )
+
+    ~H"""
+    <div class="image-upload">
+      <span class="image-upload__label">Token image</span>
+      <label class="image-upload__box" for={@upload.ref} phx-drop-target={@upload.ref}>
+        <.live_img_preview
+          :for={entry <- @upload.entries}
+          entry={entry}
+          class="image-upload__preview"
+        />
+        <img
+          :if={@upload.entries == [] && @image != ""}
+          src={StoredImage.sized(@image, 320)}
+          alt="Saved token image"
+          width="160"
+          height="160"
+          decoding="async"
+          class="image-upload__preview"
+        />
+        <Regent.Icons.icon name="image-plus" class="image-upload__mark" />
+        <span class="image-upload__text">
+          <strong>{if @image == "", do: "Choose image", else: "Replace image"}</strong>
+          <span :for={entry <- @upload.entries}>Uploading · {entry.progress}%</span>
+          <span :if={@upload.entries == []} class="image-upload__hint">PNG, JPEG or WebP, up to 2 MB</span>
+          <span :if={@upload.entries == []} class="image-upload__hint">400x400 optimal</span>
+        </span>
+        <.live_file_input upload={@upload} class="visually-hidden" />
+      </label>
+      <p :for={error <- @errors} class="autolaunch-draft-error" role="alert">{upload_error(error)}</p>
+      <p :if={@notice} class="autolaunch-draft-error" role="alert">{@notice}</p>
+    </div>
+    """
+  end
+
+  defp upload_error(:too_large), do: "Choose an image no larger than 2 MB."
+  defp upload_error(:not_accepted), do: "Choose a PNG, JPEG, or WebP image."
+  defp upload_error(:too_many_files), do: "Choose one image."
+  defp upload_error(_), do: "That image could not be uploaded."
+
+  attr :draft, :map, required: true
+
+  def agent_set_fields(assigns) do
+    fields =
+      case assigns.draft do
+        %{agent_set_fields: fs} when is_list(fs) -> fs
+        _ -> []
+      end
+
+    assigns = assign(assigns, fields: fields, labels: @agent_labels)
+
+    ~H"""
+    <section
+      :if={@fields != []}
+      id="agent-set-fields"
+      class="agent-set"
+      aria-labelledby="agent-set-title"
+    >
+      <h3 id="agent-set-title">Your agent filled these in</h3>
+      <p>Check each one before you launch. Change any of them above and it is yours.</p>
+      <dl>
+        <div :for={field <- @fields}>
+          <dt>{Map.fetch!(@labels, field)}</dt>
+          <dd><.agent_field_value field={field} value={Map.get(@draft, field)} draft={@draft} /></dd>
+        </div>
+      </dl>
+    </section>
+    """
+  end
+
+  def agent_set_labels(fields) when is_list(fields),
+    do: fields |> Enum.map(&Map.fetch!(@agent_labels, String.to_existing_atom(&1))) |> Enum.uniq()
+
+  defp agent_field_value(%{field: :treasury, value: v} = assigns) when is_binary(v),
+    do:
+      if(v =~ ~r/\A0x[0-9a-fA-F]{40}\z/, do: agent_address(assigns), else: agent_written(assigns))
+
+  defp agent_field_value(%{field: :stock_address, value: v, draft: %{chain: :base}} = assigns)
+       when is_binary(v),
+       do:
+         if(v =~ ~r/\A0x[0-9a-fA-F]{40}\z/,
+           do: agent_address(assigns),
+           else: agent_written(assigns)
+         )
+
+  defp agent_field_value(assigns), do: agent_written(assigns)
+
+  defp agent_written(assigns), do: ~H"{agent_shown(@field, @value)}"
+
+  defp agent_address(assigns) do
+    ~H"""
+    <Regent.Primitives.address id={"agent-set-#{@field}"} address={@value} />
+    """
+  end
+
+  defp agent_shown(:treasury_path, path), do: Map.fetch!(@treasury_paths, path)
+
+  defp agent_shown(:chain, chain),
+    do: if(chain == :robinhood, do: "Robinhood Chain", else: "Base")
+
+  defp agent_shown(:image, _url), do: "Shown above"
+  defp agent_shown(_, value) when value in [nil, ""], do: "Left empty"
+  defp agent_shown(_, value), do: value
 end

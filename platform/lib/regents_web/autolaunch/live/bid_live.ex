@@ -106,7 +106,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
         >Sign in</Regent.Primitives.button>
       </section>
       <%= if @account_control.kind != :sign_in do %>
-        <RegentsWeb.Autolaunch.Components.Loading.placeholder
+        <RegentsWeb.Autolaunch.Components.AutolaunchHelpers.placeholder
           :if={@bid.loading && is_nil(@bid.result)}
           label="Reading your bid"
         />

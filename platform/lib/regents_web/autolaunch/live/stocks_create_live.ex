@@ -5,11 +5,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.CreateNext
-
-  import RegentsWeb.Autolaunch.Components.DraftCarryOver, only: [draft_carry_over: 1]
-
-  import RegentsWeb.Autolaunch.Components.ImagePicker
-  import RegentsWeb.Autolaunch.Components.LaunchKindChoice
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_select: 1]
 
   import RegentsWeb.Autolaunch.CreateDraft,
@@ -20,7 +15,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{AgentDrafts, LaunchChain, Listings, ReadFailure, Stocks}
   alias Regents.Autolaunch.Stocks.{Assets, LaunchActions, LaunchDraft, LaunchDraftImageStorage}
-  alias RegentsWeb.Autolaunch.Components.{MarketCard, StockIdentity, StockSelect}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard, StockSelect}
   alias RegentsWeb.Autolaunch.{CreateDraft, DraftMarks, UsdValue}
   alias RegentsWeb.Live.Session
 
@@ -223,7 +218,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
             data-chain={@launch_chain}
             aria-label="Your memestock"
           >
-            <RegentsWeb.Autolaunch.Components.AgentSetFields.agent_set_fields
+            <.agent_set_fields
               :if={@draft}
               draft={@draft}
             />
@@ -435,7 +430,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
             <:row label="Paired stock">
               <span :if={@stock}>
                 {@stock.symbol}
-                <StockIdentity.stock_identity
+                <AutolaunchHelpers.stock_identity
                   id="memestock-summary-stock"
                   chain={@launch_chain}
                   address={@stock.address}
@@ -500,7 +495,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
             {"Chain", LaunchChain.label(@launch_chain)},
             {"Paired stock",
              if(@stock,
-               do: "#{@stock.symbol} · #{StockIdentity.words(@launch_chain)}",
+               do: "#{@stock.symbol} · #{AutolaunchHelpers.stock_words(@launch_chain)}",
                else: "Choose a stock"
              )}
           ]}

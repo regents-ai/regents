@@ -4,12 +4,12 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
   use Phoenix.Component
 
   import Phoenix.LiveView, only: [start_async: 3]
-  import RegentsWeb.Autolaunch.Components.StepState
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
 
   alias Phoenix.LiveView.JS
   alias RegentChain.Review
   alias Regents.Autolaunch.{LaunchedDrafts, LaunchReviews}
-  alias RegentsWeb.Autolaunch.Components.{AgentSetFields, MarketCard, SwapForm}
+  alias RegentsWeb.Autolaunch.Components.{CreateForm, MarketCard, SwapForm}
   alias RegentsWeb.Autolaunch.{OnchainSteps, Paths}
 
   @reverted "That launch did not go through, so nothing was created. Only the network fee was spent. Press again."
@@ -35,54 +35,34 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     signer = OnchainSteps.signer(linked, active)
     socket = assign(socket, signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
 
-    cond do
-      is_nil(review) or is_nil(signer) -> socket
-      review.signer == signer or started?(presses, review) -> socket
-      true -> withdrawn(socket)
+    if review && signer && review.signer != signer && not OnchainSteps.started?(presses, review),
+      do: withdrawn(socket),
+      else: socket
+  end
+
+  def activated(socket, params),
+    do: socket |> OnchainSteps.take_active(params) |> followed()
+
+  def review(%{assigns: %{signer: nil}} = socket, _prepare),
+    do:
+      assign(socket,
+        notice: OnchainSteps.no_signer(socket.assigns, "Sign in to launch from your wallet.", nil)
+      )
+
+  def review(%{assigns: %{signer: signer}} = socket, prepare) do
+    case prepare.(signer) do
+      {:ok, p} -> reviewed(socket, p)
+      {:error, msg} -> assign(socket, notice: msg)
     end
   end
-
-  def activated(socket, params) do
-    active = OnchainSteps.active_wallet(params)
-
-    if active == socket.assigns.active,
-      do: socket,
-      else: socket |> assign(active: active, press_note: nil) |> followed()
-  end
-
-  def review(socket, prepare) do
-    %{linked: linked, active: active, signer: signer} = socket.assigns
-
-    cond do
-      is_nil(linked) ->
-        assign(socket, notice: "Sign in to launch from your wallet.")
-
-      is_nil(signer) ->
-        assign(socket,
-          notice: OnchainSteps.failure_note("wallet_unavailable", linked, active, nil)
-        )
-
-      true ->
-        apply_prepare(socket, prepare.(signer))
-    end
-  end
-
-  defp apply_prepare(s, {:ok, p}), do: reviewed(s, p)
-  defp apply_prepare(s, {:error, msg}), do: assign(s, notice: msg)
 
   defp reviewed(socket, prepared) do
     review = Review.new(socket.assigns.id, prepared.signer, prepared.chain, prepared.steps)
     send(self(), {:launch_review, :open})
 
     socket
-    |> assign(
-      prepared: prepared,
-      notice: nil,
-      press_note: nil,
-      launched: nil,
-      reviews: Map.put(socket.assigns.reviews, review.id, prepared)
-    )
-    |> OnchainSteps.put_review(review)
+    |> assign(notice: nil, press_note: nil, launched: nil)
+    |> OnchainSteps.track_review(review, prepared)
     |> OnchainSteps.refresh_later()
   end
 
@@ -184,7 +164,6 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     do: Enum.map(r.steps, &OnchainSteps.step(ps, r, &1.step, "Create the launch"))
 
   defp steps(_), do: []
-  defp started?(ps, r), do: Enum.any?(r.steps, &OnchainSteps.entry(ps, r, &1.step))
 
   attr :id, :string, required: true
   attr :hidden, :boolean, required: true
@@ -315,7 +294,7 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     assigns =
       assign(assigns,
         website: MarketCard.web_link(assigns.facts["website"]),
-        agent_set: AgentSetFields.labels(assigns.facts["agent_set_fields"]),
+        agent_set: CreateForm.agent_set_labels(assigns.facts["agent_set_fields"]),
         links:
           Enum.reject(
             [assigns.facts["telegram"], assigns.facts["discord"] | assigns.facts["links"] || []],
@@ -357,7 +336,7 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
   defp progress(assigns) do
     assigns =
       assign(assigns,
-        next_step: Enum.find(assigns.steps, &(&1.state in [:ready, :reverted, :other])),
+        next_step: OnchainSteps.next_step(assigns.steps),
         chain_name: assigns.review && assigns.review.chain.name
       )
 
@@ -365,7 +344,7 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
     <ol class="launch-wallet-steps" role="list" aria-label="Launch progress">
       <li :for={step <- @steps} data-step={step.name}>
         <span>{step.label}</span>
-        <.step_state state={chip(step)} />
+        <.step_state state={OnchainSteps.chip(step)} />
         <span class="launch-wallet-hash" hidden={!step.entry}>
           <Regent.Primitives.address
             :if={step.entry}
@@ -450,31 +429,11 @@ defmodule RegentsWeb.Autolaunch.LaunchSteps do
   defp explore_copy(%{path: p}) when is_binary(p), do: "It's on Explore now."
   defp explore_copy(%{finding?: true}), do: "Adding it to Explore…"
   defp explore_copy(_), do: "It appears on Explore within a minute."
-
-  defp chip(%{state: :ready}), do: "Ready"
-  defp chip(%{state: s}) when s in [:sent, :stalled], do: "Sent"
-  defp chip(%{state: :done}), do: "Confirmed"
-  defp chip(%{state: :reverted}), do: "Reverted"
-  defp chip(%{state: :other}), do: "Unresolved"
-
   defp editable?([]), do: false
   defp editable?(steps), do: not Enum.any?(steps, &(&1.state in [:sent, :stalled, :done]))
 
-  defp progress_copy(steps, chain_name) do
-    case Enum.find(steps, &(&1.state in [:sent, :stalled, :other])) do
-      %{state: :other} ->
-        "That transaction is not the one this page prepared, so it can't be followed here. Check it in your wallet activity."
-
-      %{state: :stalled} ->
-        "#{chain_name} has not confirmed this yet. Check again, or look in your wallet activity."
-
-      %{state: :sent} ->
-        "Creating the launch…"
-
-      nil ->
-        nil
-    end
-  end
+  defp progress_copy(steps, chain_name),
+    do: OnchainSteps.step_progress(steps, chain_name, fn _ -> "Creating the launch…" end)
 
   defp reverted_copy(steps), do: if(Enum.any?(steps, &(&1.state == :reverted)), do: @reverted)
 end

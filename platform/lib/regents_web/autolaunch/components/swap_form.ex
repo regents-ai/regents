@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
 
   alias Phoenix.LiveView.JS
   alias Regents.Autolaunch.StoredImage
-  alias RegentsWeb.Autolaunch.Components.PortfolioLink
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Autolaunch.TokenDisplay
 
   @approvals ~w(approval permit2_approval stock_approval token_approval usdc_approval usdg_approval)
@@ -349,7 +349,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       </p>
       <div class="toast-actions">
         <.link :if={@stake_href} navigate={@stake_href} class="rg-button rg-button--secondary">Stake your tokens</.link>
-        <PortfolioLink.portfolio_link :if={@portfolio} />
+        <AutolaunchHelpers.portfolio_link :if={@portfolio} />
       </div>
     </.toast>
     """

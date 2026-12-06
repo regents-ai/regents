@@ -17,7 +17,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Positions, as: RobinhoodPositions
   alias RegentsWeb.Autolaunch.Components.AuctionBook, as: AuctionBookComponent
-  alias RegentsWeb.Autolaunch.Components.ShareLaunch
+  alias RegentsWeb.Autolaunch.Components.ShareDialog
 
   alias RegentsWeb.Autolaunch.{
     BidComponent,
@@ -535,7 +535,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               disabled={!!@opens}
             >Bid more</Regent.Primitives.button>
             <.link navigate={Paths.bid(@position.bid_id)} class="rg-button rg-button--quiet">Details</.link>
-            <ShareLaunch.share_launch
+            <ShareDialog.share_launch
               id={"portfolio-share-#{@position.id}"}
               auction={@auction}
               account_control={@account_control}
@@ -620,7 +620,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               navigate={Paths.bid(String.downcase("#{@position.auction}:#{@position.bid_id}"))}
               class="rg-button rg-button--quiet"
             >Details</.link>
-            <ShareLaunch.share_launch
+            <ShareDialog.share_launch
               :if={@listing}
               id={"portfolio-share-#{@position.auction}-#{@position.bid_id}"}
               auction={@listing}
@@ -697,7 +697,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                                                                                      do:
                                                                                        "Stake or claim rewards",
                                                                                      else: "Stake"}</.link>
-            <ShareLaunch.share_launch
+            <ShareDialog.share_launch
               id={"portfolio-share-#{@id}"}
               auction={@token.auction}
               account_control={@account_control}

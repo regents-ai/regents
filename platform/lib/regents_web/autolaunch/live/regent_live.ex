@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
 
   alias Regents.Autolaunch.{Lab, MemestockLanes, RegentFacts}
   alias Regents.Autolaunch.Stocks.Amounts
-  alias RegentsWeb.Autolaunch.Components.{RegentNext, TokenLinks}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, RegentNext}
   alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
 
   @revenue_sources [
@@ -46,7 +46,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <a
           id="regent-next-buy"
           class="rg-button rg-button--primary"
-          href={TokenLinks.buy()}
+          href={AutolaunchHelpers.regent_buy()}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -56,7 +56,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <a
           id="regent-next-chart"
           class="rg-button rg-button--secondary"
-          href={TokenLinks.chart()}
+          href={AutolaunchHelpers.regent_chart()}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -64,7 +64,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         </a>
         <.link class="rg-button rg-button--secondary" id="regent-next-redeem" navigate="/redeem">Redeem</.link>
       </nav>
-      <RegentsWeb.Autolaunch.Components.Loading.placeholder
+      <AutolaunchHelpers.placeholder
         :if={@facts.loading}
         id="regent-next-loading"
         shape={:figures}

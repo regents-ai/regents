@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   alias RegentChain.Review
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.Stocks.StakeActions
-  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, ShareDialog, SwapForm, TokenTrade}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, ShareDialog, SwapForm, TokenTrade}
   alias RegentsWeb.Autolaunch.{OnchainCalls, OnchainSteps, ShareVideo, TokenDetails, TokenDisplay}
 
   @copy %{
@@ -119,15 +119,12 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
   defp followed(socket) do
-    {signer, socket} = OnchainSteps.follow_signer(socket, &closed/1)
-    wallet = signer || socket.assigns.signed_in
-
     socket =
-      if wallet == socket.assigns.wallet,
-        do: socket,
-        else: socket |> assign(wallet: wallet) |> positioned_as(nil)
+      OnchainSteps.follow_wallet(socket, &closed/1, fn s, w ->
+        s |> assign(wallet: w) |> positioned_as(nil)
+      end)
 
-    read_for = {socket.assigns.pool.block, wallet, socket.assigns.balances_read}
+    read_for = {socket.assigns.pool.block, socket.assigns.wallet, socket.assigns.balances_read}
 
     if socket.assigns.read_for == read_for,
       do: socket,
@@ -814,7 +811,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
           video={@share.video}
           video_name={@share.video_name}
         />
-        <PortfolioLink.portfolio_link :if={@done.kind != :nothing_claimed} />
+        <AutolaunchHelpers.portfolio_link :if={@done.kind != :nothing_claimed} />
       </div>
     </SwapForm.toast>
     """
