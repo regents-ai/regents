@@ -3624,6 +3624,23 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-17",
+          "date": "2026-12-06",
+          "version": "Internal TestFlight 17",
+          "title": "App Switcher Privacy Curtain, Face ID App Lock, Quick Actions, and ⌘K Command Palette",
+          "summary": "Regents adds App Switcher balance shielding and optional Face ID App Lock, live offline posture with a cellular guard for 9.45 GB Inkling downloads, Home Screen Quick Actions, a ⌘K command palette, and full Privacy Manifests across the app and extensions.",
+          "improvements": [
+            "Added an App Switcher Privacy Curtain whenever Balance Privacy Shield or Face ID App Lock is enabled, plus an opt-in Lock Regents with Face ID toggle in Settings with a 30-second background grace window.",
+            "Added live NWPathMonitor offline detection with an Offline · On-Device Ready pill and one-tap Use Inkling switching on cloud threads, alongside a cellular and Low Data Mode confirmation guard before downloading 9.45 GB Inkling weights.",
+            "Added Home Screen 3D-Touch Quick Actions (New Private Chat, Send Base USDC, Agent Requests with live count, and Find Mac Screenshots) and a Spotlight-style ⌘K Quick Actions command palette with keyboard shortcuts (⌘1–4, ⌘N, ⌘K, ⌘,, ⌘⇧H).",
+            "Added a 120Hz Reduce-Motion-safe settlement shimmer burst across Base USDC transfers, agent approvals, and Venice x402 top-ups, plus a native ShareLink button in Receive USDC."
+          ],
+          "fixes": [
+            "Embedded validated PrivacyInfo.xcprivacy manifests with App Group UserDefaults (1C8F.1) declarations across the main app, WidgetKit extension, and Share Extension.",
+            "Shared WidgetKit, Share Extension, and native policy logic in RegentsCore with 37/37 unit tests and verified AX3 Dynamic Type layout across Quick Actions and App Lock screens."
+          ]
+        },
+        {
           "id": "testflight-16",
           "date": "2026-12-06",
           "version": "Internal TestFlight 16",
