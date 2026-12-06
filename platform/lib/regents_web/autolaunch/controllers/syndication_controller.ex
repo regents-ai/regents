@@ -1,35 +1,28 @@
 defmodule RegentsWeb.Autolaunch.SyndicationController do
-  @moduledoc "JSON Feed and RSS views of the same public auctions, markets, vaults and skills."
+  @moduledoc false
   use RegentsWeb, :controller
 
   alias Regents.Autolaunch.{Automations, Earn, MarketIntelligence, Trade}
   alias RegentsWeb.Autolaunch.MarketAnswer
   alias RegentsWeb.PublicResponse
 
-  # Stock, Earn vault and automation entries are a committed catalog, not live
-  # observations. They carry the day that catalog shipped (the multi-venue
-  # Trade router, multi-protocol Earn aggregator and automations playbooks all
-  # landed on 30 November 2026) so every item has an honest, stable date and
-  # never looks fresher on each 30-second poll. Live spreads, yields, calls and
-  # auctions carry their own observation times and so sort ahead of these.
   @catalog_published_at "2026-11-30T00:00:00Z"
 
-  @doc false
   def catalog_published_at, do: @catalog_published_at
 
   def bundle(conn, %{"slug" => filename}) do
     case Automations.bundle(filename) do
-      {:ok, markdown} ->
+      {:ok, md} ->
         conn
         |> put_resp_header("content-disposition", ~s(attachment; filename="SKILL.md"))
-        |> PublicResponse.send_cached("text/markdown", markdown)
+        |> PublicResponse.send_cached("text/markdown", md)
 
       :error ->
         send_resp(conn, 404, "Unknown automation")
     end
   end
 
-  def feed_json(conn, _params) do
+  def feed_json(conn, _) do
     origin = RegentsWeb.Endpoint.url()
 
     feed = %{
@@ -43,7 +36,7 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
     send_feed(conn, "application/feed+json", Jason.encode!(feed))
   end
 
-  def feed_xml(conn, _params) do
+  def feed_xml(conn, _) do
     origin = RegentsWeb.Endpoint.url()
     feed_items = items(origin)
     entries = Enum.map_join(feed_items, &rss_item/1)
@@ -70,8 +63,6 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
   defp items(origin) do
     {:ok, %{automations: skills}} = Automations.list()
 
-    # The public market cache is supervised on serving nodes. Offline readers
-    # can still supply observations through the dedicated intelligence cache.
     fallback =
       if Regents.Runtime.process_started?(Regents.Autolaunch.Supervisor), do: MarketAnswer.cache()
 
@@ -79,22 +70,21 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
 
     (MarketIntelligence.feed_items(origin, snapshot) ++
        auction_items(origin) ++
-       stock_items(origin, @catalog_published_at) ++
-       vault_items(origin, @catalog_published_at) ++
-       Enum.map(skills, fn skill ->
-         item(
-           origin <> skill.bundle_url,
-           skill.title,
-           skill.instructions,
+       stock_items(origin) ++
+       vault_items(origin) ++
+       Enum.map(
+         skills,
+         &item(
+           origin <> &1.bundle_url,
+           &1.title,
+           &1.instructions,
            "Automation",
            @catalog_published_at
          )
-       end))
-    # A live reading without an observation time cannot say when it was true.
+       ))
     |> Enum.filter(&MarketIntelligence.rfc2822(&1[:date_published]))
   end
 
-  # The channel last changed when its newest item did.
   defp last_build_date(items) do
     items
     |> Enum.map(&parse_date(&1.date_published))
@@ -102,21 +92,21 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
     |> Enum.max(DateTime, fn -> parse_date(@catalog_published_at) end)
   end
 
-  defp parse_date(value) when is_binary(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, parsed, _offset} -> parsed
-      _invalid -> nil
+  defp parse_date(v) when is_binary(v) do
+    case DateTime.from_iso8601(v) do
+      {:ok, parsed, _} -> parsed
+      _ -> nil
     end
   end
 
-  defp parse_date(_value), do: nil
+  defp parse_date(_), do: nil
 
   defp auction_items(origin) do
     case recent_auctions() do
       {:ok, %{data: auctions}} ->
         Enum.map(auctions, &auction_item(origin, &1))
 
-      _unavailable ->
+      _ ->
         [
           item(
             origin <> "/autolaunch/auctions",
@@ -140,48 +130,37 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
       end
     end
   catch
-    :exit, _restarting -> nil
+    :exit, _ -> nil
   end
 
   defp read_recent_auctions(params) do
-    supervisor = Regents.Autolaunch.TaskSupervisor
+    sup = Regents.Autolaunch.TaskSupervisor
 
-    if Regents.Runtime.repo_started?() && Regents.Runtime.process_started?(supervisor) do
-      task = Task.Supervisor.async_nolink(supervisor, fn -> MarketAnswer.auctions(params) end)
+    if Regents.Runtime.repo_started?() && Regents.Runtime.process_started?(sup) do
+      task = Task.Supervisor.async_nolink(sup, fn -> MarketAnswer.auctions(params) end)
 
       case Task.yield(task, 150) || Task.shutdown(task, :brutal_kill) do
         {:ok, result} -> result
-        _unavailable -> nil
+        _ -> nil
       end
     end
   end
 
-  # An auction is dated by when it opened; one not open yet by when its record
-  # last changed (it is created then, and only the chain readers touch it).
-  defp auction_item(origin, auction) do
+  defp auction_item(origin, a) do
     published_at =
-      [auction[:opened_at], auction[:record_updated_at]]
-      |> Enum.find_value(@catalog_published_at, &parse_date/1)
-      |> then(fn
-        %DateTime{} = date -> DateTime.to_iso8601(date)
-        fallback -> fallback
-      end)
+      case Enum.find_value([a[:opened_at], a[:record_updated_at]], &parse_date/1) do
+        %DateTime{} = dt -> DateTime.to_iso8601(dt)
+        nil -> @catalog_published_at
+      end
 
-    item(
-      origin <>
-        "/api/v1/autolaunch/auctions/" <> URI.encode(auction.id, &URI.char_unreserved?/1),
-      auction.title,
-      "#{auction.chain} · #{auction.state} · #{auction.token_symbol}",
-      "Auction",
-      published_at
-    )
+    url = origin <> "/api/v1/autolaunch/auctions/" <> URI.encode(a.id, &URI.char_unreserved?/1)
+    item(url, a.title, "#{a.chain} · #{a.state} · #{a.token_symbol}", "Auction", published_at)
   end
 
-  defp stock_items(origin, published_at) do
-    [:base, :robinhood]
-    |> Enum.flat_map(&Trade.Catalog.assets/1)
-    |> Enum.filter(&(&1.category == "stock"))
-    |> Enum.map(fn asset ->
+  defp stock_items(origin) do
+    for chain <- [:base, :robinhood],
+        asset <- Trade.Catalog.assets(chain),
+        asset.category == "stock" do
       currency = if asset.chain == :base, do: "USDC", else: "USDG"
 
       url =
@@ -194,24 +173,24 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
         asset.symbol,
         "#{asset.name} on #{Trade.Catalog.chain_name(asset.chain)}. Read the current 100 #{currency} quote.",
         "Stock",
-        published_at
+        @catalog_published_at
       )
-    end)
+    end
   end
 
-  defp vault_items(origin, published_at) do
-    Enum.map(Earn.Catalog.products(), fn product ->
-      url = origin <> "/api/v1/autolaunch/earn/products"
+  defp vault_items(origin) do
+    url = origin <> "/api/v1/autolaunch/earn/products"
 
+    Enum.map(Earn.Catalog.products(), fn p ->
       %{
         item(
           url,
-          product.market,
-          "#{product.protocol} · #{product.asset} · #{Earn.Catalog.chain_name(product)}",
+          p.market,
+          "#{p.protocol} · #{p.asset} · #{Earn.Catalog.chain_name(p)}",
           "Earn",
-          published_at
+          @catalog_published_at
         )
-        | id: url <> "#" <> URI.encode(product.id)
+        | id: url <> "#" <> URI.encode(p.id)
       }
     end)
   end
@@ -226,24 +205,20 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
       date_published: date_published
     }
 
-  defp rss_item(item) do
-    pub_date = "<pubDate>#{xml(MarketIntelligence.rfc2822(item.date_published))}</pubDate>"
-    categories = Enum.map_join(item.tags, &("<category>" <> xml(&1) <> "</category>"))
+  defp rss_item(i) do
+    pub = "<pubDate>#{xml(MarketIntelligence.rfc2822(i.date_published))}</pubDate>"
+    cats = Enum.map_join(i.tags, &("<category>" <> xml(&1) <> "</category>"))
 
-    """
-    <item><guid isPermaLink="false">#{xml(item.id)}</guid><link>#{xml(item.url)}</link>
-    <title>#{xml(item.title)}</title><description>#{xml(item.content_text)}</description>
-    #{pub_date}#{categories}</item>
-    """
+    "<item><guid isPermaLink=\"false\">#{xml(i.id)}</guid><link>#{xml(i.url)}</link>\n<title>#{xml(i.title)}</title><description>#{xml(i.content_text)}</description>\n#{pub}#{cats}</item>\n"
   end
 
-  defp xml(value) do
-    value
-    |> String.replace(
-      ~r/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u,
-      ""
-    )
-    |> Phoenix.HTML.html_escape()
-    |> Phoenix.HTML.safe_to_string()
-  end
+  defp xml(v),
+    do:
+      v
+      |> String.replace(
+        ~r/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u,
+        ""
+      )
+      |> Phoenix.HTML.html_escape()
+      |> Phoenix.HTML.safe_to_string()
 end

@@ -1,15 +1,17 @@
 defmodule RegentsWeb.Autolaunch.BlogController do
+  @moduledoc false
   use RegentsWeb, :controller
+
   alias RegentsWeb.Autolaunch.{Blog, PublicDocuments}
   alias RegentsWeb.Live.Session
 
-  def index(conn, _params) do
-    render(
-      conn,
-      :index,
-      [posts: Blog.all()] ++ frame(conn) ++ PublicDocuments.page("/autolaunch/blog")
-    )
-  end
+  def index(conn, _),
+    do:
+      render(
+        conn,
+        :index,
+        [posts: Blog.all()] ++ frame(conn) ++ PublicDocuments.page("/autolaunch/blog")
+      )
 
   def show(conn, %{"slug" => slug}) do
     case Blog.get(slug) do
@@ -22,20 +24,33 @@ defmodule RegentsWeb.Autolaunch.BlogController do
         render(
           conn,
           :show,
-          frame(conn) ++
-            [
-              page_title: post.title,
-              page_description: post.description,
-              post: post
-            ]
+          frame(conn) ++ [page_title: post.title, page_description: post.description, post: post]
         )
     end
   end
 
-  defp frame(conn) do
-    [
+  defp frame(conn),
+    do: [
       current_path: conn.request_path,
       account_control: conn |> get_session() |> Session.account_control()
     ]
+end
+
+defmodule RegentsWeb.Autolaunch.BlogHTML do
+  @moduledoc false
+  use RegentsWeb, :html
+
+  def index(assigns), do: page(Map.put(assigns, :view, :index))
+  def show(assigns), do: page(Map.put(assigns, :view, :show))
+  def not_found(assigns), do: page(Map.put(assigns, :view, :not_found))
+
+  defp page(assigns) do
+    ~H"""
+    <div id="blog-content">
+      <Regent.Blog.gallery :if={@view == :index} posts={@posts} name="Blog" path="/autolaunch/blog" />
+      <Regent.Blog.article :if={@view == :show} post={@post} name="Blog" path="/autolaunch/blog" />
+      <Regent.Blog.not_found :if={@view == :not_found} name="Blog" path="/autolaunch/blog" />
+    </div>
+    """
   end
 end

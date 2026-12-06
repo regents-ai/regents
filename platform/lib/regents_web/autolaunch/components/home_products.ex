@@ -1,57 +1,32 @@
 defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
-  @moduledoc """
-  The home page's products, at the top of the page: covered calls, Memestock
-  launches, Revstake launches and Earn. Each card is one link, dark in both themes: a
-  tall moving panel of small coloured glyphs drawn on the GPU (`HomeCells` in
-  `assets/js/hooks/home_cells.ts`), a pattern and a colour gradient for each
-  product; then the product's name in its colour beside its place in the row
-  (a card alone has no place), one line saying what it is for, a sentence under
-  it, and what the link does. A still frame of the same panel
-  (`priv/static/images/home/`, drawn by `npm run stills:home`) is the picture
-  until the panel has drawn, and stays it without WebGPU.
-
-  A product switched off on this site (covered calls, Earn) has no card, so
-  no card links to a page that answers not found. Before launches open, the two
-  launch cards keep their place, not a link, and say so where the action would be.
-
-
-  `/stocks` shows the stock products' cards, Memestock and covered calls, with `only`.
-  """
-
+  @moduledoc false
   use Phoenix.Component
 
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
   alias Regents.Autolaunch.MarketIntelligence
 
-  @doc """
-  The highest cached annual rate accepting deposits. Earn reports annualized rates
-  across protocols, with no uniform compounding basis for an APY conversion.
-  A cold cache never triggers a chain read.
-  """
   def cached_earn_leader do
-    if Catalog.enabled?() do
-      cached_shared_earn_leader() || cached_intelligence_earn_leader()
-    end
+    if Catalog.enabled?(), do: cached_shared_earn_leader() || cached_intelligence_earn_leader()
   end
 
   defp cached_shared_earn_leader do
     cache = SharedTerms.cache()
 
     if Regents.Runtime.process_started?(cache) do
-      rates =
-        for product <- Catalog.available_products(),
-            {:ok, generation} <- [Cachex.get(cache, {:landed, product.id})],
-            key = {product.id, generation || 0},
-            now = System.monotonic_time(:millisecond),
-            {:ok, ttl} <- [Cachex.ttl(cache, key)],
-            is_integer(ttl) and ttl > 0,
-            {:ok, %{status: :open, rate: rate, capacity: capacity, block: block}} <-
-              [Cachex.get(cache, key)],
-            is_integer(rate) and rate >= 0 and capacity != :full do
-          %{protocol: product.protocol, rate: rate, block: block.number, expires_at: now + ttl}
-        end
-
-      Enum.max_by(rates, & &1.rate, fn -> nil end)
+      for(
+        p <- Catalog.available_products(),
+        {:ok, gen} <- [Cachex.get(cache, {:landed, p.id})],
+        key = {p.id, gen || 0},
+        now = System.monotonic_time(:millisecond),
+        {:ok, ttl} <- [Cachex.ttl(cache, key)],
+        is_integer(ttl) and ttl > 0,
+        {:ok, %{status: :open, rate: rate, capacity: cap, block: block}} <- [
+          Cachex.get(cache, key)
+        ],
+        is_integer(rate) and rate >= 0 and cap != :full,
+        do: %{protocol: p.protocol, rate: rate, block: block.number, expires_at: now + ttl}
+      )
+      |> Enum.max_by(& &1.rate, fn -> nil end)
     end
   end
 
@@ -61,17 +36,16 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     ttl = intelligence_ttl_ms()
 
     if ttl > 0 do
-      expires_at = System.monotonic_time(:millisecond) + ttl
+      exp = System.monotonic_time(:millisecond) + ttl
 
-      rates =
-        for %{id: id, protocol: protocol, rate_now: %{ray: ray}} <- leaders,
-            MapSet.member?(allowed, id),
-            {rate, ""} <- [Integer.parse(to_string(ray))],
-            rate >= 0 do
-          %{protocol: protocol, rate: rate, block: nil, expires_at: expires_at}
-        end
-
-      Enum.max_by(rates, & &1.rate, fn -> nil end)
+      for(
+        %{id: id, protocol: proto, rate_now: %{ray: ray}} <- leaders,
+        MapSet.member?(allowed, id),
+        {rate, ""} <- [Integer.parse(to_string(ray))],
+        rate >= 0,
+        do: %{protocol: proto, rate: rate, block: nil, expires_at: exp}
+      )
+      |> Enum.max_by(& &1.rate, fn -> nil end)
     end
   end
 
@@ -88,7 +62,6 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
 
   attr :earn_leader, :map, default: nil
 
-  @doc "Direct entry points for a visitor comparing markets before choosing a position."
   def market_links(assigns) do
     ~H"""
     <section class="home-next" aria-labelledby="home-opportunities">
@@ -99,11 +72,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           <span
             :if={@earn_leader}
             class="home-earn-rate"
-            title={
-              if @earn_leader.block,
-                do: "Highest cached rate accepting deposits · Block #{@earn_leader.block}",
-                else: "Highest cached rate accepting deposits"
-            }
+            title={"Highest cached rate accepting deposits" <> if(@earn_leader.block, do: " · Block #{@earn_leader.block}", else: "")}
           >Best Earn rate {Answer.yearly_percent(@earn_leader.rate)}%/yr · {@earn_leader.protocol}</span>
           <span :if={!@earn_leader}>Compare Earn rates</span>
         </.link>
@@ -123,7 +92,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   end
 
   attr :launches_open, :boolean, required: true
-  attr :only, :list, default: ~w(calls memestock revstake earn), doc: "product ids, in order"
+  attr :only, :list, default: ~w(calls memestock revstake earn)
 
   def product_cards(assigns) do
     assigns = assign(assigns, :products, products(assigns.only))
@@ -154,9 +123,6 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     """
   end
 
-  attr :product, :map, required: true
-  attr :action, :string, required: true
-
   defp face(assigns) do
     ~H"""
     <div class="home-product__art" aria-hidden="true">
@@ -174,9 +140,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     <div class="home-product__words">
       <div class="home-product__meta">
         <h2 class="home-product__title">{@product.title}</h2>
-        <span :if={@product.place} class="home-product__place" aria-hidden="true">
-          {@product.place}
-        </span>
+        <span :if={@product.place} class="home-product__place" aria-hidden="true">{@product.place}</span>
       </div>
       <p class="home-product__headline">{@product.headline}</p>
       <p class="home-product__line">{@product.line}</p>
@@ -187,22 +151,16 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     """
   end
 
-  # Each card's place in its row, as "01 / 03" (a card alone in its row has none),
-  # and the shape its panel takes there: square in a row of three, broad otherwise.
-  defp placed(products) do
-    count = length(products)
+  defp placed(list) do
+    count = length(list)
     shape = if count > 2, do: "square", else: "broad"
 
-    for {product, number} <- Enum.with_index(products, 1) do
-      product
-      |> Map.put(:place, count > 1 && "#{two(number)} / #{two(count)}")
-      |> Map.put(:shape, shape)
-    end
+    for {p, n} <- Enum.with_index(list, 1),
+        do: Map.merge(p, %{place: count > 1 && "#{two(n)} / #{two(count)}", shape: shape})
   end
 
-  defp two(number), do: number |> Integer.to_string() |> String.pad_leading(2, "0")
+  defp two(n), do: n |> Integer.to_string() |> String.pad_leading(2, "0")
 
-  # `pattern` names the product's moving panel (`assets/js/home_cells/panels.ts`) and its still frames.
   defp products(only) do
     [
       Regents.Autolaunch.CoveredCalls.Deployment.enabled?() &&
@@ -236,7 +194,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
         path: "/autolaunch/agent-business",
         launch: true
       },
-      Regents.Autolaunch.Earn.Catalog.enabled?() &&
+      Catalog.enabled?() &&
         %{
           id: "earn",
           pattern: "rise",

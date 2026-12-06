@@ -1,8 +1,5 @@
 defmodule RegentsWeb.Autolaunch.StreamController do
-  @moduledoc """
-  Streams this node's cached markets and subsequent updates. Every connection starts
-  with a filtered snapshot, including reconnects with any Last-Event-ID.
-  """
+  @moduledoc false
   use RegentsWeb, :controller
 
   alias Regents.Autolaunch.MarketIntelligence
@@ -17,12 +14,12 @@ defmodule RegentsWeb.Autolaunch.StreamController do
     "covered_calls" => {:covered_calls, "covered_call"}
   }
 
-  def child_spec(_opts), do: Registry.child_spec(keys: :unique, name: @streams)
+  def child_spec(_), do: Registry.child_spec(keys: :unique, name: @streams)
 
   def show(conn, params) do
     case filters(params) do
-      {:ok, filters} ->
-        admit(conn, filters)
+      {:ok, f} ->
+        admit(conn, f)
 
       :error ->
         ApiError.send(
@@ -52,31 +49,30 @@ defmodule RegentsWeb.Autolaunch.StreamController do
          once: once == "true"
        }}
     else
-      _invalid -> :error
+      _ -> :error
     end
   end
 
-  defp admit(conn, filters) do
+  defp admit(conn, f) do
     {:ok, _} = Registry.register(@streams, self(), nil)
 
     try do
-      if Registry.count(@streams) > setting(:max_open, 64) do
-        ApiError.send(
-          conn,
-          503,
-          "stream_full",
-          "All market streams are in use.",
-          "Reconnect shortly."
-        )
-      else
-        stream(conn, filters)
-      end
+      if Registry.count(@streams) > setting(:max_open, 64),
+        do:
+          ApiError.send(
+            conn,
+            503,
+            "stream_full",
+            "All market streams are in use.",
+            "Reconnect shortly."
+          ),
+        else: stream(conn, f)
     after
       Registry.unregister(@streams, self())
     end
   end
 
-  defp stream(conn, filters) do
+  defp stream(conn, f) do
     topic = Refresher.topic()
     :ok = Phoenix.PubSub.subscribe(Regents.PubSub, topic)
 
@@ -91,10 +87,10 @@ defmodule RegentsWeb.Autolaunch.StreamController do
         |> put_resp_header("x-accel-buffering", "no")
         |> send_chunked(200)
 
-      case chunk(conn, frame(id, "snapshot", select_snapshot(initial, filters))) do
-        {:ok, conn} when filters.once -> conn
-        {:ok, conn} -> listen(conn, filters, id)
-        {:error, _closed} -> conn
+      case chunk(conn, frame(id, "snapshot", select_snapshot(initial, f))) do
+        {:ok, conn} when f.once -> conn
+        {:ok, conn} -> listen(conn, f, id)
+        {:error, _} -> conn
       end
     after
       Phoenix.PubSub.unsubscribe(Regents.PubSub, topic)
@@ -102,54 +98,52 @@ defmodule RegentsWeb.Autolaunch.StreamController do
     end
   end
 
-  defp listen(conn, filters, id) do
+  defp listen(conn, f, id) do
     {:ok, timer} = :timer.send_interval(setting(:keep_alive_ms, 15_000), :autolaunch_keep_alive)
 
     try do
-      loop(conn, filters, id)
+      loop(conn, f, id)
     after
       :timer.cancel(timer)
     end
   end
 
-  defp loop(conn, filters, last_id) do
+  defp loop(conn, f, last_id) do
     receive do
       {:autolaunch_stream, %{id: id, kind: kind, data: data}} when id > last_id ->
-        case select_event(kind, data, filters) do
-          nil -> loop(conn, filters, last_id)
-          data -> continue(conn, frame(id, kind, data), filters, id)
+        case select_event(kind, data, f) do
+          nil -> loop(conn, f, last_id)
+          row -> continue(conn, frame(id, kind, row), f, id)
         end
 
-      {:autolaunch_stream, _older} ->
-        loop(conn, filters, last_id)
+      {:autolaunch_stream, _} ->
+        loop(conn, f, last_id)
 
       :autolaunch_keep_alive ->
-        continue(conn, ": keep-alive\n\n", filters, last_id)
+        continue(conn, ": keep-alive\n\n", f, last_id)
     end
   end
 
-  defp continue(conn, bytes, filters, id) do
+  defp continue(conn, bytes, f, id) do
     case chunk(conn, bytes) do
-      {:ok, conn} -> loop(conn, filters, id)
-      {:error, _closed} -> conn
+      {:ok, conn} -> loop(conn, f, id)
+      {:error, _} -> conn
     end
   end
 
-  defp select_event("snapshot", snapshot, filters), do: select_snapshot(snapshot, filters)
+  defp select_event("snapshot", snap, f), do: select_snapshot(snap, f)
 
-  defp select_event(kind, row, filters) do
-    if List.keymember?(filters.markets, kind, 1) and matches?(kind, row, filters.minimum), do: row
-  end
+  defp select_event(kind, row, f),
+    do: if(List.keymember?(f.markets, kind, 1) and matches?(kind, row, f.minimum), do: row)
 
-  defp select_snapshot(snapshot, filters) do
-    Enum.reduce(filters.markets, Map.take(snapshot, [:observed_at]), fn {key, kind}, result ->
-      rows = Enum.filter(Map.get(snapshot, key, []), &matches?(kind, &1, filters.minimum))
-      Map.put(result, key, rows)
+  defp select_snapshot(snap, f) do
+    Enum.reduce(f.markets, Map.take(snap, [:observed_at]), fn {k, kind}, acc ->
+      Map.put(acc, k, Enum.filter(Map.get(snap, k, []), &matches?(kind, &1, f.minimum)))
     end)
   end
 
-  defp matches?("spread", row, minimum), do: abs(row.spread_bps) >= minimum
-  defp matches?(_kind, _row, _minimum), do: true
+  defp matches?("spread", row, min), do: abs(row.spread_bps) >= min
+  defp matches?(_, _, _), do: true
 
   defp frame(id, kind, data),
     do: [
@@ -164,13 +158,13 @@ defmodule RegentsWeb.Autolaunch.StreamController do
 
   defp flush do
     receive do
-      {:autolaunch_stream, _event} -> flush()
+      {:autolaunch_stream, _} -> flush()
       :autolaunch_keep_alive -> flush()
     after
       0 -> :ok
     end
   end
 
-  defp setting(key, default),
-    do: :regents |> Application.get_env(__MODULE__, []) |> Keyword.get(key, default)
+  defp setting(k, default),
+    do: :regents |> Application.get_env(__MODULE__, []) |> Keyword.get(k, default)
 end

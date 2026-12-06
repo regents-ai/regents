@@ -55,11 +55,12 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
       else: %{launch: %{chain: :base, auction: a}, currency: SwapComponent.entry_symbol(a)}
   end
 
-  def tradable?(%{auction: a}, rh_swap?) do
-    if RobinhoodLab.chain?(a.chain_id),
-      do: rh_swap?,
-      else: not is_nil(SwapComponent.entry_symbol(a))
-  end
+  def tradable?(%{auction: a}, rh_swap?),
+    do:
+      if(RobinhoodLab.chain?(a.chain_id),
+        do: rh_swap?,
+        else: not is_nil(SwapComponent.entry_symbol(a))
+      )
 
   attr :id, :string, required: true
   attr :auction, :map, required: true
@@ -148,12 +149,6 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
     """
   end
 
-  attr :id, :string, required: true
-  attr :record_id, :any, required: true
-  attr :close_label, :string, required: true
-  slot :title, required: true
-  slot :inner_block, required: true
-
   defp window(assigns) do
     ~H"""
     <dialog
@@ -173,10 +168,6 @@ defmodule RegentsWeb.Autolaunch.Components.SwapModal do
     </dialog>
     """
   end
-
-  attr :id, :string, required: true
-  attr :auction, :map, required: true
-  slot :inner_block, required: true
 
   defp auction_title(assigns) do
     ~H"""

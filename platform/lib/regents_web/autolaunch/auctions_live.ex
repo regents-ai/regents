@@ -1,29 +1,15 @@
 defmodule RegentsWeb.Autolaunch.AuctionsLive do
-  @moduledoc """
-  The auctions list, at `/autolaunch/auctions`: every auction as a table row
-  with its FDV at the current price, bid volume and status, filtered by
-  chain, status, search and the creator's verified connections, a page at a
-  time (`RegentsWeb.Autolaunch.LiveListings`), under the Revstake and
-  Memestock auction counts. The options live in the address
-  (`RegentsWeb.Autolaunch.HomeMarket`).
-
-  The counts and the dollar prices are read once, in the background, with
-  the page's first listing and under its one spend of the address's list
-  reads; when the allowance is spent the counts are unavailable and every
-  figure is in its own currency.
-
-  Still to come, each with its own part: the notices about reading the
-  chains, the list rereading itself while the page is open, and the Claim and
-  Refund presses on a finished auction the signed-in wallet bid in.
-  """
+  @moduledoc false
   use RegentsWeb, :live_view
 
-  import RegentsWeb.Autolaunch.Components.MarketCard, only: [auction_list: 1, list_tools: 1]
   import RegentsWeb.Autolaunch.Components.AuctionStats
+  import RegentsWeb.Autolaunch.Components.MarketCard, only: [auction_list: 1, list_tools: 1]
+  import RegentsWeb.Autolaunch.LiveListings, only: [list_feedback: 1]
 
   alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, PublicDocuments}
 
   @all %{state: "all", sort: "newest", x: false, ens: false, github: false}
+  @filter_keys ~w(chain state x ens github)
 
   def mount(_params, session, socket) do
     {:ok,
@@ -37,58 +23,23 @@ defmodule RegentsWeb.Autolaunch.AuctionsLive do
     options = params |> Map.put("view", "auctions") |> HomeMarket.options()
 
     {:noreply,
-     socket
-     |> LiveListings.filtered(options,
+     LiveListings.filtered(socket, options,
        revstake_stats: &Regents.Autolaunch.AuctionStats.revstake/0,
        memestock_stats: &Regents.Autolaunch.AuctionStats.memestock/0
      )}
   end
 
-  def handle_event("filter", params, socket) do
-    changes =
-      params
-      |> Map.take(~w(chain state x ens github))
-      |> Map.new(fn {key, value} -> {String.to_existing_atom(key), value} end)
-
-    {:noreply, patch(socket, changes)}
-  end
-
-  def handle_event("load-more", _params, %{assigns: %{loading: false, has_more: true}} = socket),
-    do: {:noreply, LiveListings.load(socket, true)}
-
-  def handle_event("load-more", _params, socket), do: {:noreply, socket}
-
-  # Retry reads only what failed: a press with nothing failed, or while the
-  # read is under way, starts none.
-  def handle_event("retry", _params, %{assigns: %{failed: true, loading: false}} = socket),
-    do: {:noreply, LiveListings.load(socket, socket.assigns.append)}
-
-  def handle_event("retry", _params, socket), do: {:noreply, socket}
-
-  # An event no control on this page sends changes nothing.
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
-
-  defp patch(socket, changes),
-    do: push_patch(socket, to: list_path(socket.assigns.options, changes))
+  def handle_event(ev, params, socket),
+    do: LiveListings.handle_list_event(ev, params, socket, "/autolaunch/auctions", @filter_keys)
 
   defp list_path(options, changes), do: HomeMarket.path(options, changes, "/autolaunch/auctions")
-
-  defp verified?(options), do: options.x or options.ens or options.github
-
-  # A search, a chain or a verified-creator choice narrows the list; a status
-  # alone only picks which auctions to look at.
-  defp searched?(options), do: options.q != "" or options.chain != "all" or verified?(options)
-
   defp empty_title("all"), do: "No auctions yet"
   defp empty_title("active"), do: "No live auctions"
-  defp empty_title(_state), do: "No auctions with this status"
-
+  defp empty_title(_), do: "No auctions with this status"
   defp empty_line("all"), do: "Auctions appear here once someone launches a token."
   defp empty_line("active"), do: "New auctions show here while bidding is open."
-  defp empty_line(_state), do: "Try another status, or see every auction."
+  defp empty_line(_), do: "Try another status, or see every auction."
 
-  # With nothing live, the way on is what already happened: graduated auctions
-  # and launched tokens.
   defp empty_routes(%{state: "active"} = options, _all),
     do: [
       {list_path(options, %{state: "graduated"}), "See graduated auctions"},
@@ -114,9 +65,7 @@ defmodule RegentsWeb.Autolaunch.AuctionsLive do
           class="rg-button rg-button--primary"
         ><span class="rg-button__label">Launch auction</span></.link>
       </header>
-
       <.list_tools kind="auctions" options={@options} />
-
       <section
         id="auctions-market"
         class="market-list"
@@ -124,7 +73,6 @@ defmodule RegentsWeb.Autolaunch.AuctionsLive do
         aria-busy={to_string(@loading)}
       >
         <p :if={@loading} class="visually-hidden" role="status">Loading auctions</p>
-
         <.auction_list
           :if={@records != [] or @loading}
           directory_options={@options}
@@ -133,52 +81,47 @@ defmodule RegentsWeb.Autolaunch.AuctionsLive do
           rates={@rates}
           loading={@loading}
         />
-
-        <Regent.Primitives.notice :if={@failed} tone="error">
-          <p>
-            {if @append,
-              do: "More auctions could not be loaded. The ones shown are still here.",
-              else: "Auctions are unavailable right now."}
-          </p>
-          <Regent.Primitives.button phx-click="retry" variant="secondary">Retry</Regent.Primitives.button>
-        </Regent.Primitives.notice>
-
-        <div :if={!@loading && !@failed && @records == []} class="market-list__empty" role="status">
-          <%= if searched?(@options) do %>
-            <h2>No matching auctions</h2>
-            <p>Try a different search, or clear your filters.</p>
-            <.link
-              patch={list_path(@options, Map.merge(@all, %{q: "", chain: "all"}))}
-              class="rg-button rg-button--secondary"
-            >Clear filters</.link>
-          <% else %>
-            <h2>{empty_title(@options.state)}</h2>
-            <p>{empty_line(@options.state)}</p>
-            <div :if={@options.state != "all"} class="market-list__routes">
+        <.list_feedback
+          noun="auctions"
+          failed={@failed}
+          append={assigns[:append] || false}
+          loading={@loading}
+          has_more={@has_more}
+          empty={!@loading && !@failed && @records == []}
+        >
+          <:empty_state>
+            <%= if LiveListings.filtered?(@options) do %>
+              <h2>No matching auctions</h2>
+              <p>Try a different search, or clear your filters.</p>
               <.link
-                :for={{path, label} <- empty_routes(@options, @all)}
-                navigate={path}
+                patch={list_path(@options, Map.merge(@all, %{q: "", chain: "all"}))}
                 class="rg-button rg-button--secondary"
-              >{label}</.link>
-            </div>
-            <.link
-              :if={@options.state in ["active", "all"] && !Regents.Autolaunch.Prelaunch.read_only?()}
-              navigate="/autolaunch/create"
-              class="rg-button rg-button--secondary"
-            >Launch auction</.link>
-            <.link
-              :if={@options.state in ["active", "all"] && Regents.Autolaunch.Prelaunch.read_only?()}
-              navigate={~p"/autolaunch/how-it-works"}
-              class="rg-button rg-button--secondary"
-            >How it works</.link>
-          <% end %>
-        </div>
-
-        <div :if={@has_more && !@failed} class="market-list__more">
-          <Regent.Primitives.button phx-click="load-more" disabled={@loading} variant="secondary">
-            {if @loading, do: "Loading…", else: "Load more"}
-          </Regent.Primitives.button>
-        </div>
+              >Clear filters</.link>
+            <% else %>
+              <h2>{empty_title(@options.state)}</h2>
+              <p>{empty_line(@options.state)}</p>
+              <div :if={@options.state != "all"} class="market-list__routes">
+                <.link
+                  :for={{path, label} <- empty_routes(@options, @all)}
+                  navigate={path}
+                  class="rg-button rg-button--secondary"
+                >{label}</.link>
+              </div>
+              <.link
+                :if={
+                  @options.state in ["active", "all"] && !Regents.Autolaunch.Prelaunch.read_only?()
+                }
+                navigate="/autolaunch/create"
+                class="rg-button rg-button--secondary"
+              >Launch auction</.link>
+              <.link
+                :if={@options.state in ["active", "all"] && Regents.Autolaunch.Prelaunch.read_only?()}
+                navigate={~p"/autolaunch/how-it-works"}
+                class="rg-button rg-button--secondary"
+              >How it works</.link>
+            <% end %>
+          </:empty_state>
+        </.list_feedback>
       </section>
     </div>
     """

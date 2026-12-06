@@ -1,7 +1,5 @@
 defmodule RegentsWeb.Autolaunch.TradeAnswer do
-  @moduledoc """
-  Shared HTTP and hosted MCP response/refusal adapter for Autolaunch Trade.
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.Trade.{Answer, Spreads, Strategy}
   alias RegentsWeb.Autolaunch.{ApiError, Refusal}
@@ -9,28 +7,13 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
   @quote_keys ~w(chain sell buy amount slippage_bps)
   @prepare_keys ~w(chain sell buy amount slippage_bps signer)
 
-  @doc "Lists supported chains and tradeable assets."
-  def assets(chain_filter \\ "all") do
-    wrap(Answer.assets(chain_filter))
-  end
+  def assets(chain_filter \\ "all"), do: wrap(Answer.assets(chain_filter))
 
-  @doc "Quotes a live swap across Base DEXs or Robinhood 24/7 stock routes."
-  def quote(params) when is_map(params) do
-    case parse_params(params, @quote_keys) do
-      {:ok, parsed} -> wrap(Answer.quote(parsed))
-      :error -> refusal(:invalid_request)
-    end
-  end
+  def quote(params) when is_map(params), do: run(params, @quote_keys, &Answer.quote/1)
 
-  @doc "Prepares unsigned ERC-8021 swap steps for `actor`'s verified wallet."
-  def prepare(params, actor) when is_map(params) do
-    case parse_params(params, @prepare_keys) do
-      {:ok, parsed} -> wrap(Answer.prepare_for_actor(parsed, actor))
-      :error -> refusal(:invalid_request)
-    end
-  end
+  def prepare(params, actor) when is_map(params),
+    do: run(params, @prepare_keys, &Answer.prepare_for_actor(&1, actor))
 
-  @doc "Sends a JSON answer or canonical API refusal on a Phoenix `conn`."
   def send(conn, {:ok, data}), do: ApiError.answer(conn, {:ok, %{data: data}})
   def send(conn, {:error, %Refusal{}} = error), do: ApiError.answer(conn, error)
 
@@ -41,77 +24,78 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
       end)
 
     if Enum.all?(params, fn {_, v} -> is_binary(v) end),
-      do: research_answer(Spreads.scan(params)),
+      do: research(Spreads.scan(params)),
       else: invalid_request()
   end
 
-  def spreads(_params), do: invalid_request()
+  def spreads(_), do: invalid_request()
 
-  def plan(params) when is_map(params) do
-    if Enum.all?(params, &valid_plan_param?/1),
-      do: research_answer(Strategy.plan(params)),
-      else: invalid_request()
+  def plan(params) when is_map(params),
+    do:
+      if(Enum.all?(params, &valid_plan_param?/1),
+        do: research(Strategy.plan(params)),
+        else: invalid_request()
+      )
+
+  def plan(_), do: invalid_request()
+
+  def invalid_request, do: research({:error, :invalid_request})
+
+  defp run(params, keys, fun) do
+    case parse_params(params, keys) do
+      {:ok, parsed} -> wrap(fun.(parsed))
+      :error -> refusal(:invalid_request)
+    end
   end
 
-  def plan(_params), do: invalid_request()
+  defp valid_plan_param?({_, nil}), do: true
 
-  # The planner validates names and goal-specific fields even when optional values are nil.
-  defp valid_plan_param?({_key, nil}), do: true
+  defp valid_plan_param?({k, v})
+       when k in [:vault_apys, "vault_apys", :execution_quotes, "execution_quotes"],
+       do: is_map(v) or is_binary(v)
 
-  defp valid_plan_param?({key, value})
-       when key in [:vault_apys, "vault_apys", :execution_quotes, "execution_quotes"],
-       do: is_map(value) or is_binary(value)
-
-  defp valid_plan_param?({key, value})
-       when key in [
+  defp valid_plan_param?({k, v})
+       when k in [
               :chain,
               "chain",
               :current_apy_bps,
               "current_apy_bps",
               :slippage_bps,
               "slippage_bps"
-            ],
-       do: is_binary(value) or is_integer(value)
+            ], do: is_binary(v) or is_integer(v)
 
-  defp valid_plan_param?({_key, value}), do: is_binary(value)
+  defp valid_plan_param?({_, v}), do: is_binary(v)
 
-  def invalid_request, do: research_answer({:error, :invalid_request})
+  defp research({:ok, data}), do: {:ok, data}
 
-  defp research_answer({:ok, data}), do: {:ok, data}
-
-  defp research_answer({:error, reason}) do
+  defp research({:error, reason}) do
     name = Atom.to_string(reason)
-    message = name |> String.replace("_", " ") |> String.capitalize()
-    {:error, Refusal.new(:unprocessable_entity, name, message <> ".")}
+
+    {:error,
+     Refusal.new(
+       :unprocessable_entity,
+       name,
+       (name |> String.replace("_", " ") |> String.capitalize()) <> "."
+     )}
   end
 
   defp wrap({:ok, data}), do: {:ok, data}
   defp wrap({:error, reason}) when is_atom(reason), do: refusal(reason)
 
   defp refusal(reason) do
-    {status, message} = Answer.refusal(reason)
-    {:error, Refusal.new(status, Atom.to_string(reason), message)}
+    {status, msg} = Answer.refusal(reason)
+    {:error, Refusal.new(status, Atom.to_string(reason), msg)}
   end
 
-  defp parse_params(params, allowed_keys) do
-    string_map =
-      Map.new(params, fn
-        {k, v} when is_atom(k) -> {Atom.to_string(k), v}
-        {k, v} -> {k, v}
-      end)
+  defp parse_params(params, allowed) do
+    cleaned =
+      params
+      |> Map.new(fn {k, v} -> {if(is_atom(k), do: Atom.to_string(k), else: k), v} end)
+      |> Map.reject(fn {_, v} -> is_nil(v) end)
 
-    cleaned = Map.reject(string_map, fn {_k, v} -> is_nil(v) end)
-
-    if Enum.all?(Map.keys(cleaned), &(&1 in allowed_keys)) and valid_types?(cleaned) do
+    if Enum.all?(Map.keys(cleaned), &(&1 in allowed)) and valid_types?(cleaned) do
       {:ok,
-       %{
-         chain: cleaned["chain"],
-         sell: cleaned["sell"],
-         buy: cleaned["buy"],
-         amount: cleaned["amount"],
-         slippage_bps: cleaned["slippage_bps"],
-         signer: cleaned["signer"]
-       }}
+       Map.new(~w(chain sell buy amount slippage_bps signer)a, &{&1, cleaned[Atom.to_string(&1)]})}
     else
       :error
     end
@@ -120,12 +104,9 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
   defp valid_types?(map) do
     Enum.all?(map, fn
       {"chain", v} -> is_binary(v) or is_atom(v) or is_integer(v)
-      {"sell", v} -> is_binary(v)
-      {"buy", v} -> is_binary(v)
-      {"amount", v} -> is_binary(v)
       {"slippage_bps", v} -> is_integer(v) or is_binary(v)
-      {"signer", v} -> is_binary(v)
-      _other -> false
+      {k, v} when k in ~w(sell buy amount signer) -> is_binary(v)
+      _ -> false
     end)
   end
 end

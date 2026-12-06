@@ -6,8 +6,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.CreateNext
 
-  import RegentsWeb.Autolaunch.Components.DraftCarryOver,
-    only: [draft_carry_over: 1, keep_draft: 2]
+  import RegentsWeb.Autolaunch.Components.DraftCarryOver, only: [draft_carry_over: 1]
 
   import RegentsWeb.Autolaunch.Components.ImagePicker
   import RegentsWeb.Autolaunch.Components.LaunchKindChoice
@@ -20,7 +19,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
   alias Regents.Autolaunch.{
     AgentDrafts,
-    ImageColor,
     Lab,
     LaunchActions,
     LaunchDraft,
@@ -140,23 +138,24 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   end
 
   def handle_event("type_launch_token_details", params, s),
-    do: {:noreply, typed_values(s, params)}
+    do: {:noreply, CreateDraft.merge_typed(s, params, "launch_draft", @typed_params)}
 
   def handle_event("type_launch_treasury", params, s),
-    do: {:noreply, s |> typed_values(params) |> check_treasury()}
+    do:
+      {:noreply,
+       s |> CreateDraft.merge_typed(params, "launch_draft", @typed_params) |> check_treasury()}
 
   def handle_event("autosave_launch_field", %{"field" => f, "value" => v}, socket)
       when is_map_key(@typed_fields, f) and is_binary(v) do
-    if v == saved_value(socket, f) and not is_map_key(socket.assigns.draft_errors, f),
+    src = List.first(socket.assigns.launch_drafts) || socket.assigns.sketch
+
+    if v == CreateDraft.saved_value(src, f) and not is_map_key(socket.assigns.draft_errors, f),
       do: {:noreply, socket},
       else: {:noreply, autosaved(socket, Map.fetch!(@typed_fields, f), %{f => v})}
   end
 
-  def handle_event("restore_draft", %{"values" => values}, socket) when is_map(values) do
-    if socket.assigns.status == :error,
-      do: {:reply, %{taken: false}, socket},
-      else: {:reply, %{taken: true}, restore(socket, values)}
-  end
+  def handle_event("restore_draft", %{"values" => values}, socket) when is_map(values),
+    do: CreateDraft.restore_event(socket, values, &restore/2)
 
   def handle_event("confirm_agent_treasury", %{"treasury" => t, "confirmed" => "true"}, socket)
       when is_binary(t) do
@@ -425,17 +424,12 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     do: {:noreply, assign(s, reviewing?: true, draft_notice: nil)}
 
   def handle_info({:launch_review, news}, socket) when news in [:closed, :launched] do
-    socket = assign(socket, reviewing?: false, launched?: news == :launched)
-
     socket =
       if news == :launched,
         do: assign(socket, connections_waived: false, no_connections_typed: ""),
         else: socket
 
-    case CreateDraft.human_actor(socket) do
-      nil -> {:noreply, socket}
-      actor -> {:noreply, socket |> load_create(actor) |> CreateDraft.assign_ticker_taken()}
-    end
+    CreateDraft.handle_launch_review(socket, news, &load_create/2)
   end
 
   def handle_info({:autolaunch_listings_changed, _}, s),
@@ -452,24 +446,14 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   def handle_info({:agent_draft_saved, "revstake"}, %{assigns: %{reviewing?: true}} = s),
     do: {:noreply, s}
 
-  def handle_info({:agent_draft_saved, "revstake"}, socket) do
-    actor = CreateDraft.human_actor(socket)
-    unsaved = Map.take(socket.assigns.draft_values, Map.keys(socket.assigns.draft_errors))
-
-    case reload_draft(actor) do
-      {:ok, draft} ->
-        s = assign_loaded_draft(socket, draft, actor)
-
-        {:noreply,
-         s
-         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
-         |> CreateDraft.assign_ticker_taken()
-         |> check_treasury()}
-
-      {:error, _} ->
-        {:noreply, socket}
-    end
-  end
+  def handle_info({:agent_draft_saved, "revstake"}, socket),
+    do:
+      CreateDraft.apply_agent_draft(
+        socket,
+        &reload_draft/1,
+        &assign_loaded_draft/3,
+        &check_treasury/1
+      )
 
   def handle_async(:treasury_check, res, s),
     do: {:noreply, assign(s, treasury_check: checked(s.assigns.treasury_check, res))}
@@ -478,23 +462,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     do: {:noreply, assign(s, launches_paused?: paused)}
 
   def handle_async(:launches_paused, _, s), do: {:noreply, s}
-
-  defp typed_values(s, params),
-    do:
-      assign(s,
-        draft_values:
-          Map.merge(
-            s.assigns.draft_values,
-            Map.take(params["launch_draft"] || %{}, @typed_params)
-          )
-      )
-
-  defp saved_value(s, field),
-    do:
-      Map.get(
-        List.first(s.assigns.launch_drafts) || s.assigns.sketch,
-        String.to_existing_atom(field)
-      ) || ""
 
   defp autosaved(socket, event, values) do
     refused = Map.drop(socket.assigns.draft_errors, Map.keys(values))
@@ -562,12 +529,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     |> check_treasury()
   end
 
-  defp keep(%{assigns: %{current_human_id: nil}} = s) do
-    fresh = CreateDraft.draft_values(%LaunchDraft{}, @stored_params)
-    keep_draft(s, Map.reject(s.assigns.draft_values, fn {k, v} -> fresh[k] == v end))
-  end
-
-  defp keep(s), do: s
+  defp keep(s), do: CreateDraft.keep_unsaved(s, %LaunchDraft{}, @stored_params)
 
   defp assign_sketch(s, sketch),
     do:
@@ -618,13 +580,11 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       |> assign_draft_values(CreateDraft.draft_values(draft, @stored_params))
       |> assign(launch_drafts: [draft], current_human_id: actor.human_account_id, status: :ready)
 
-  defp assign_draft_values(
-         %{assigns: %{draft_values: %{"image" => img}}} = s,
-         %{"image" => img} = v
-       ), do: assign(s, draft_values: v)
-
   defp assign_draft_values(s, %{"image" => img} = v),
-    do: assign(s, draft_values: v, image_color: ImageColor.for_url(img))
+    do:
+      s
+      |> CreateDraft.update_image_color(s.assigns.draft_values["image"], img)
+      |> assign(draft_values: v)
 
   defp check_treasury(socket) do
     case {safe_address(socket.assigns.draft_values), socket.assigns.treasury_check} do
@@ -664,18 +624,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     do: CreateDraft.save_draft(s, a, &get_draft/1, &create_draft/1, write)
 
   defp attach_image(s, actor, bytes, entry),
-    do:
-      save_draft(
-        s,
-        actor,
-        &LaunchDraftImageStorage.store_and_attach(
-          &1,
-          bytes,
-          entry.client_type,
-          entry.client_name,
-          actor
-        )
-      )
+    do: CreateDraft.attach_image(&save_draft/3, LaunchDraftImageStorage, s, actor, bytes, entry)
 
   defp confirm_treasury(actor, t),
     do:
@@ -684,12 +633,8 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
         do: Regents.Autolaunch.confirm_launch_agent_treasury(d, t, actor: actor)
       )
 
-  defp reload_draft(actor) do
-    case get_draft(actor) do
-      {:ok, nil} -> {:error, :image_unavailable}
-      other -> other
-    end
-  end
+  defp reload_draft(actor),
+    do: CreateDraft.reload_or_error(&get_draft/1, actor, :image_unavailable)
 
   defp assign_connections(%{assigns: %{current_human_id: id}} = s),
     do:

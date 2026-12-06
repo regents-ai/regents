@@ -1,10 +1,5 @@
 defmodule RegentsWeb.Autolaunch.Components.CreateForm do
-  @moduledoc """
-  The parts both Create pages are built from: a fold (a titled row with an
-  icon that opens to its fields), a menu (a button that opens a short list of
-  choices), the Socials rows shown before sign-in, and the summary card that
-  stays beside the form with the launch button under it.
-  """
+  @moduledoc false
   use RegentsWeb, :html
 
   import RegentsWeb.Autolaunch.Components.XConnections, only: [connection: 1]
@@ -13,20 +8,14 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   alias RegentsWeb.Autolaunch.Components.MarketCard
 
   attr :id, :string, required: true
-  attr :icon, :string, required: true, doc: "the Lucide name"
+  attr :icon, :string, required: true
   attr :title, :string, required: true
-  attr :open, :boolean, default: false, doc: "open when the page first draws it"
+  attr :open, :boolean, default: false
   slot :inner_block, required: true
 
-  @doc "A titled row that opens to its fields. It stays as the person leaves it through page updates."
   def fold(assigns) do
     ~H"""
-    <details
-      id={@id}
-      class="create-fold"
-      open={@open}
-      phx-mounted={JS.ignore_attributes(["open"])}
-    >
+    <details id={@id} class="create-fold" open={@open} phx-mounted={JS.ignore_attributes(["open"])}>
       <summary class="create-fold__head">
         <span class="create-fold__icon"><Regent.Icons.icon name={@icon} /></span>
         <span class="create-fold__title">{@title}</span>
@@ -39,18 +28,9 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   attr :id, :string, required: true
   attr :label, :string, required: true
-  slot :current, required: true, doc: "the chosen option, on the button"
+  slot :current, required: true
+  slot :inner_block, required: true
 
-  slot :inner_block,
-    required: true,
-    doc: "the options: buttons that close the menu themselves, or radio labels"
-
-  @doc """
-  A labelled button that opens a short list of choices under it. A press
-  outside the menu, or Escape, closes it. A radio option picked with the
-  pointer, or with Enter, closes it too; arrow keys move the choice and leave
-  it open.
-  """
   def menu(assigns) do
     ~H"""
     <div
@@ -89,51 +69,27 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       </div>
     </div>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".CreateMenu">
-      // A radio option picked with the pointer closes the menu; arrow keys
-      // move the choice without closing it, and Enter on one closes it and
-      // returns to the button instead of sending the form.
       export default {
         mounted() {
           const container = this.el.closest(".create-menu")
           const button = document.getElementById(this.el.dataset.button)
-          this.close = () => {
-            if (!this.el.hidden) this.js().exec(this.el.dataset.close)
-          }
-          this.onPointerDown = event => {
-            if (!this.el.hidden && container && !container.contains(event.target)) {
-              this.close()
-            }
-          }
-          this.onFocusOut = event => {
-            const next = event.relatedTarget
-            if (!this.el.hidden && container && (!(next instanceof Node) || !container.contains(next))) {
-              this.close()
-            }
-          }
+          this.close = () => { if (!this.el.hidden) this.js().exec(this.el.dataset.close) }
+          this.onPointerDown = e => { if (!this.el.hidden && container && !container.contains(e.target)) this.close() }
+          this.onFocusOut = e => { if (!this.el.hidden && container && (!(e.relatedTarget instanceof Node) || !container.contains(e.relatedTarget))) this.close() }
           document.addEventListener("pointerdown", this.onPointerDown, true)
           container?.addEventListener("focusout", this.onFocusOut)
-          this.el.addEventListener("click", event => {
-            if (event.detail > 0 && event.target.closest("label")) this.close()
-          })
-          this.el.addEventListener("keydown", event => {
-            if (event.key === "Enter" && event.target.type === "radio") {
-              event.preventDefault()
-              this.close()
-              button?.focus()
-            }
-          })
+          this.el.addEventListener("click", e => { if (e.detail > 0 && e.target.closest("label")) this.close() })
+          this.el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.type === "radio") { e.preventDefault(); this.close(); button?.focus() } })
         },
         destroyed() {
           document.removeEventListener("pointerdown", this.onPointerDown, true)
-          const container = this.el.closest(".create-menu")
-          container?.removeEventListener("focusout", this.onFocusOut)
+          this.el.closest(".create-menu")?.removeEventListener("focusout", this.onFocusOut)
         }
       }
     </script>
     """
   end
 
-  @doc "Closes the menu `id`, for an option's own press."
   def close_menu(js \\ %JS{}, id) do
     js
     |> JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
@@ -146,7 +102,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     |> JS.focus_first(to: "##{id}-list")
   end
 
-  @doc "X, GitHub and ENS as the Socials rows show them, each asking for sign-in."
   def signed_out_socials(assigns) do
     ~H"""
     <ul class="connections__list">
@@ -156,9 +111,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         icon={icon}
       >
         <:actions>
-          <Regent.Primitives.button type="button" variant="secondary" data-account-target="sign-in">
-            Sign in
-          </Regent.Primitives.button>
+          <Regent.Primitives.button type="button" variant="secondary" data-account-target="sign-in">Sign in</Regent.Primitives.button>
         </:actions>
       </.connection>
     </ul>
@@ -169,22 +122,17 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   attr :name, :string, required: true
   attr :symbol, :string, required: true
   attr :image, :string, default: nil
-  attr :color, :string, default: nil, doc: "the image's colour, which tints the picture's tile"
-  attr :pair, :string, required: true, doc: "what the token trades against"
+  attr :color, :string, default: nil
+  attr :pair, :string, required: true
   attr :chain, :atom, required: true, values: [:base, :robinhood]
-  attr :sold, :string, required: true, doc: "the share of the supply sold at auction"
-  attr :connections, :map, default: %{}, doc: "the creator's connected accounts"
-  attr :terms, :list, required: true, doc: "every term, as label and value pairs"
+  attr :sold, :string, required: true
+  attr :connections, :map, default: %{}
+  attr :terms, :list, required: true
 
-  slot :row, required: true, doc: "a figure, under its label" do
+  slot :row, required: true do
     attr :label, :string, required: true
   end
 
-  @doc """
-  The launch at a glance beside the form: its picture, name and pair, its
-  chain, the share sold at auction, its figures at the starting price, and
-  every term under one fold.
-  """
   def summary_card(assigns) do
     assigns =
       assign(assigns,
@@ -223,8 +171,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       </div>
       <dl class="create-card__rows">
         <div :for={row <- @row}>
-          <dt>{row.label}</dt>
-          <dd>{render_slot(row)}</dd>
+          <dt>{row.label}</dt><dd>{render_slot(row)}</dd>
         </div>
       </dl>
       <Regent.Primitives.disclosure
@@ -235,8 +182,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       >
         <dl class="create-card__rows create-card__rows--terms">
           <div :for={{label, value} <- @terms}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dt>{label}</dt><dd>{value}</dd>
           </div>
         </dl>
       </Regent.Primitives.disclosure>
@@ -247,7 +193,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   defp present(value, placeholder) do
     case String.trim(value || "") do
       "" -> placeholder
-      value -> value
+      v -> v
     end
   end
 end

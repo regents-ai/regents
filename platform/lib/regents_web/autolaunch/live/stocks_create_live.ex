@@ -6,8 +6,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.CreateNext
 
-  import RegentsWeb.Autolaunch.Components.DraftCarryOver,
-    only: [draft_carry_over: 1, keep_draft: 2]
+  import RegentsWeb.Autolaunch.Components.DraftCarryOver, only: [draft_carry_over: 1]
 
   import RegentsWeb.Autolaunch.Components.ImagePicker
   import RegentsWeb.Autolaunch.Components.LaunchKindChoice
@@ -19,7 +18,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   alias RegentChain.Address
   alias Regents.Account.Accounts
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.{AgentDrafts, ImageColor, LaunchChain, Listings, ReadFailure, Stocks}
+  alias Regents.Autolaunch.{AgentDrafts, LaunchChain, Listings, ReadFailure, Stocks}
   alias Regents.Autolaunch.Stocks.{Assets, LaunchActions, LaunchDraft, LaunchDraftImageStorage}
   alias RegentsWeb.Autolaunch.Components.{MarketCard, StockIdentity, StockSelect}
   alias RegentsWeb.Autolaunch.{CreateDraft, DraftMarks, UsdValue}
@@ -110,21 +109,14 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   end
 
   def handle_event("type_stocks_token_details", params, s),
-    do:
-      {:noreply,
-       assign(s,
-         draft_values:
-           Map.merge(
-             s.assigns.draft_values,
-             Map.take(params["stock_draft"] || %{}, @token_detail_params)
-           )
-       )}
+    do: {:noreply, CreateDraft.merge_typed(s, params, "stock_draft", @token_detail_params)}
 
   def handle_event("autosave_stocks_field", %{"field" => f, "value" => v}, socket)
       when f in @token_detail_params and is_binary(v) do
-    if v == saved_value(socket, f) and not is_map_key(socket.assigns.draft_errors, f),
-      do: {:noreply, socket},
-      else: {:noreply, autosaved(socket, "autosave_stocks_token_details", %{f => v})}
+    if v == CreateDraft.saved_value(socket.assigns.draft || socket.assigns.sketch, f) and
+         not is_map_key(socket.assigns.draft_errors, f),
+       do: {:noreply, socket},
+       else: {:noreply, autosaved(socket, "autosave_stocks_token_details", %{f => v})}
   end
 
   def handle_event("use_linked_stock", _, %{assigns: %{suggested_stock: stock}} = s)
@@ -149,25 +141,16 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     end
   end
 
-  def handle_event("restore_draft", %{"values" => values}, socket) when is_map(values) do
-    if socket.assigns.status == :error,
-      do: {:reply, %{taken: false}, socket},
-      else: {:reply, %{taken: true}, restore(socket, values)}
-  end
+  def handle_event("restore_draft", %{"values" => values}, socket) when is_map(values),
+    do: CreateDraft.restore_event(socket, values, &restore/2)
 
   def handle_event(_, _, s), do: {:noreply, s}
 
   def handle_info({:launch_review, :open}, s),
     do: {:noreply, assign(s, reviewing?: true, draft_notice: nil)}
 
-  def handle_info({:launch_review, news}, socket) when news in [:closed, :launched] do
-    socket = assign(socket, reviewing?: false, launched?: news == :launched)
-
-    case CreateDraft.human_actor(socket) do
-      nil -> {:noreply, socket}
-      actor -> {:noreply, socket |> load_draft(actor) |> CreateDraft.assign_ticker_taken()}
-    end
-  end
+  def handle_info({:launch_review, news}, socket) when news in [:closed, :launched],
+    do: CreateDraft.handle_launch_review(socket, news, &load_draft/2)
 
   def handle_info({:autolaunch_listings_changed, _}, s),
     do: {:noreply, update(s, :listings, &(&1 + 1))}
@@ -183,22 +166,13 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   def handle_info({:agent_draft_saved, "memestock"}, %{assigns: %{reviewing?: true}} = s),
     do: {:noreply, s}
 
-  def handle_info({:agent_draft_saved, "memestock"}, socket) do
-    unsaved = Map.take(socket.assigns.draft_values, Map.keys(socket.assigns.draft_errors))
-
-    case saved_draft(CreateDraft.human_actor(socket)) do
-      {:ok, draft} ->
-        s = assign_draft(socket, draft)
-
-        {:noreply,
-         s
-         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
-         |> CreateDraft.assign_ticker_taken()}
-
-      {:error, _} ->
-        {:noreply, socket}
-    end
-  end
+  def handle_info({:agent_draft_saved, "memestock"}, socket),
+    do:
+      CreateDraft.apply_agent_draft(
+        socket,
+        fn actor -> CreateDraft.reload_or_error(&get_draft/1, actor, :draft_missing) end,
+        fn s, d, _ -> assign_draft(s, d) end
+      )
 
   def handle_async(:market, {:ok, m}, s),
     do: {:noreply, assign(s, market: m, market_loading?: false)}
@@ -692,19 +666,13 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     end
   end
 
-  defp keep(%{assigns: %{current_human_id: nil}} = s) do
-    fresh = CreateDraft.draft_values(%LaunchDraft{}, @stored_params)
-    vals = Map.reject(s.assigns.draft_values, fn {k, v} -> fresh[k] == v end)
-
-    vals =
+  defp keep(s) do
+    CreateDraft.keep_unsaved(s, %LaunchDraft{}, @stored_params, fn vals ->
       if s.assigns.launch_chain != :base or Map.has_key?(vals, "stock_address"),
         do: Map.put(vals, "chain", s.assigns.launch_chain),
         else: vals
-
-    keep_draft(s, vals)
+    end)
   end
-
-  defp keep(s), do: s
 
   defp assign_sketch(s, sk),
     do:
@@ -852,8 +820,10 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   end
 
   defp assign_draft(s, d) do
+    prev = s.assigns[:draft] && s.assigns.draft.image
+
     s
-    |> assign_image_color(d.image)
+    |> CreateDraft.update_image_color(prev, d.image)
     |> assign(
       draft: d,
       draft_values: CreateDraft.draft_values(d, @stored_params),
@@ -863,9 +833,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     |> assign_stocks()
   end
 
-  defp assign_image_color(%{assigns: %{draft: %{image: img}}} = s, img), do: s
-  defp assign_image_color(s, img), do: assign(s, image_color: ImageColor.for_url(img))
-
   defp get_draft(a), do: Regents.Autolaunch.get_my_stocks_launch_draft(actor: a)
   defp create_draft(a), do: Regents.Autolaunch.create_stocks_launch_draft(%{}, actor: a)
 
@@ -873,28 +840,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     do: CreateDraft.save_draft(s, a, &get_draft/1, &create_draft/1, write)
 
   defp attach_image(s, actor, bytes, entry),
-    do:
-      save_draft(
-        s,
-        actor,
-        &LaunchDraftImageStorage.store_and_attach(
-          &1,
-          bytes,
-          entry.client_type,
-          entry.client_name,
-          actor
-        )
-      )
-
-  defp saved_draft(actor) do
-    case get_draft(actor) do
-      {:ok, nil} -> {:error, :draft_missing}
-      read -> read
-    end
-  end
-
-  defp saved_value(s, f),
-    do: Map.get(s.assigns.draft || s.assigns.sketch, String.to_existing_atom(f)) || ""
+    do: CreateDraft.attach_image(&save_draft/3, LaunchDraftImageStorage, s, actor, bytes, entry)
 
   defp stock_for(:unread, _), do: nil
   defp stock_for(_, addr) when addr in [nil, ""], do: nil

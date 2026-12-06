@@ -17,14 +17,80 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
   import RegentsWeb.Autolaunch.Components.CreateForm, only: [fold: 1, signed_out_socials: 1]
 
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.{ChainHead, Ticker}
+  alias Regents.Autolaunch.{ChainHead, ImageColor, Ticker}
   alias Regents.SharedReading
-  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, DraftCarryOver}
   alias RegentsWeb.Live.Session
 
   @link_params ~w(telegram discord other_link_1 other_link_2 other_link_3)
 
   def link_params, do: @link_params
+  def saved_value(src, f), do: Map.get(src, String.to_existing_atom(f)) || ""
+
+  def merge_typed(s, params, root, keys),
+    do:
+      assign(s,
+        draft_values: Map.merge(s.assigns.draft_values, Map.take(params[root] || %{}, keys))
+      )
+
+  def restore_event(%{assigns: %{status: :error}} = s, _, _), do: {:reply, %{taken: false}, s}
+  def restore_event(s, values, f), do: {:reply, %{taken: true}, f.(s, values)}
+
+  def handle_launch_review(socket, news, reload_fn) do
+    socket = assign(socket, reviewing?: false, launched?: news == :launched)
+
+    case human_actor(socket) do
+      nil -> {:noreply, socket}
+      actor -> {:noreply, socket |> reload_fn.(actor) |> assign_ticker_taken()}
+    end
+  end
+
+  def apply_agent_draft(socket, reload_fn, assign_fn, after_fn \\ & &1) do
+    actor = human_actor(socket)
+    unsaved = Map.take(socket.assigns.draft_values, Map.keys(socket.assigns.draft_errors))
+
+    case reload_fn.(actor) do
+      {:ok, draft} ->
+        s = assign_fn.(socket, draft, actor)
+
+        {:noreply,
+         s
+         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
+         |> assign_ticker_taken()
+         |> after_fn.()}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  def keep_unsaved(socket, blank, params, extra_fn \\ & &1)
+
+  def keep_unsaved(%{assigns: %{current_human_id: nil}} = s, blank, params, extra_fn) do
+    fresh = draft_values(blank, params)
+    vals = Map.reject(s.assigns.draft_values, fn {k, v} -> fresh[k] == v end)
+    DraftCarryOver.keep_draft(s, extra_fn.(vals))
+  end
+
+  def keep_unsaved(s, _, _, _), do: s
+
+  def attach_image(save_fn, storage, s, actor, bytes, entry),
+    do:
+      save_fn.(
+        s,
+        actor,
+        &storage.store_and_attach(&1, bytes, entry.client_type, entry.client_name, actor)
+      )
+
+  def update_image_color(s, same, same), do: s
+  def update_image_color(s, _, img), do: assign(s, image_color: ImageColor.for_url(img))
+
+  def reload_or_error(get_fn, actor, missing) do
+    case get_fn.(actor) do
+      {:ok, nil} -> {:error, missing}
+      other -> other
+    end
+  end
 
   def human_actor(%{assigns: %{access_context: %{principal: {:human, %{id: id}}}}})
       when is_integer(id),

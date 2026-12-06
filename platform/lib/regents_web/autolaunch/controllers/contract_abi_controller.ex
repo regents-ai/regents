@@ -1,18 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ContractAbiController do
-  @moduledoc """
-  Publishes committed Autolaunch contract ABI JSON files from `priv/autolaunch/abi/`
-  at `/autolaunch/contracts/abi` (JSON index) and `/autolaunch/contracts/abi/:name`
-  (individual ABI document). Every served filename is strictly allowlisted at compile
-  time from the committed directory.
-
-  Each index entry also lists the contracts that use the ABI, read from the
-  reviewed chain manifest (`priv/autolaunch/contracts/chain-contracts.yaml`):
-  the contract's name, how its address is found (`target`), the fixed address
-  when the manifest pins one, and the manifest entry's deployment status. An
-  ABI that is read from a per-launch address (an auction, a splitter) names
-  that `target` instead of an address.
-  """
-
+  @moduledoc false
   use RegentsWeb, :controller
 
   alias RegentsWeb.PublicResponse
@@ -29,12 +16,10 @@ defmodule RegentsWeb.Autolaunch.ContractAbiController do
           {filename,
            %{filename: filename, name: Path.basename(file, ".json"), body: body, sha256: sha256}}
         end)
-
   @filenames @abis |> Map.keys() |> Enum.sort()
 
   @manifest_path Application.app_dir(:regents, "priv/autolaunch/contracts/chain-contracts.yaml")
   @external_resource @manifest_path
-
   @contracts @manifest_path
              |> YamlElixir.read_from_file!()
              |> Map.fetch!("contracts")
@@ -43,39 +28,38 @@ defmodule RegentsWeb.Autolaunch.ContractAbiController do
                  entry["deployment_status"] ||
                    get_in(entry, ["autolaunch_consumer_freeze", "deployment_status"])
 
-               for evidence <- entry["reviewed_action_evidence"] || [],
-                   path = evidence["abi_path"],
+               for ev <- entry["reviewed_action_evidence"] || [],
+                   path = ev["abi_path"],
                    is_binary(path) do
                  {Path.basename(path),
                   %{
-                    contract_id: evidence["contract_id"],
-                    contract_name: evidence["contract_name"],
+                    contract_id: ev["contract_id"],
+                    contract_name: ev["contract_name"],
                     chain: entry["chain_target"],
-                    target: evidence["target"],
-                    address: evidence["address"],
+                    target: ev["target"],
+                    address: ev["address"],
                     deployment_status: status
                   }
-                  |> Map.reject(fn {_key, value} -> is_nil(value) end)}
+                  |> Map.reject(fn {_, v} -> is_nil(v) end)}
                end
              end)
              |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
-  @doc "Lists all committed Autolaunch ABI filenames."
   def filenames, do: @filenames
 
-  def index(conn, _params) do
+  def index(conn, _) do
     origin = RegentsWeb.Endpoint.url()
 
     entries =
-      Enum.map(@filenames, fn filename ->
-        entry = Map.fetch!(@abis, filename)
+      Enum.map(@filenames, fn f ->
+        e = Map.fetch!(@abis, f)
 
         %{
-          name: entry.name,
-          filename: entry.filename,
-          url: "#{origin}/autolaunch/contracts/abi/#{entry.filename}",
-          sha256: entry.sha256,
-          contracts: Map.get(@contracts, filename, [])
+          name: e.name,
+          filename: e.filename,
+          url: "#{origin}/autolaunch/contracts/abi/#{e.filename}",
+          sha256: e.sha256,
+          contracts: Map.get(@contracts, f, [])
         }
       end)
 
@@ -92,8 +76,8 @@ defmodule RegentsWeb.Autolaunch.ContractAbiController do
     |> PublicResponse.send_cached("application/json", body, nil)
   end
 
-  def show(conn, %{"name" => raw_name}) do
-    filename = if String.ends_with?(raw_name, ".json"), do: raw_name, else: raw_name <> ".json"
+  def show(conn, %{"name" => raw}) do
+    filename = if String.ends_with?(raw, ".json"), do: raw, else: raw <> ".json"
 
     case Map.get(@abis, filename) do
       %{body: body} ->

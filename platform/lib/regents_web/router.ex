@@ -631,7 +631,9 @@ defmodule RegentsWeb.Router do
         Autolaunch.ShareCardController,
         :auction_wallet_video
 
-    get "/autolaunch/stock/isolated-afters/terms/:hash", Autolaunch.ExposureController, :terms
+    get "/autolaunch/stock/isolated-afters/terms/:hash",
+        Autolaunch.DefiApiController,
+        :exposure_terms
 
     get "/autolaunch/stock/isolated-afters/:series/share.png",
         Autolaunch.ShareCardController,
@@ -1539,78 +1541,78 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:api, :autolaunch_prelaunch]
 
-    get "/auctions", AuctionController, :index
-    get "/auction-counts", AuctionController, :counts
-    get "/auctions/:id", AuctionController, :show
-    post "/auctions/:id/bid-quote", AuctionController, :bid_quote
-    get "/tokens", TokenController, :index
-    get "/tokens/:id", TokenController, :show
-    get "/treasury-security/:address", TreasuryController, :show
-    get "/after-hour-stocks", ExposureController, :index
-    get "/after-hour-stocks/:series", ExposureController, :show
-    get "/earn/products", EarnController, :products
+    get "/auctions", MarketApiController, :auctions
+    get "/auction-counts", MarketApiController, :auction_counts
+    get "/auctions/:id", MarketApiController, :auction
+    post "/auctions/:id/bid-quote", MarketApiController, :bid_quote
+    get "/tokens", MarketApiController, :tokens
+    get "/tokens/:id", MarketApiController, :token
+    get "/treasury-security/:address", MarketApiController, :treasury
+    get "/after-hour-stocks", DefiApiController, :exposure_index
+    get "/after-hour-stocks/:series", DefiApiController, :exposure_show
+    get "/earn/products", DefiApiController, :earn_products
     get "/stocks", DiscoveryController, :stocks
     get "/stocks/:symbol", DiscoveryController, :stock
     get "/opportunities", DiscoveryController, :opportunities
     get "/automations", DiscoveryController, :automations
-    get "/trade/spreads", TradeController, :spreads
-    get "/strategies/plan", TradeController, :plan
-    get "/trade/assets", TradeController, :assets
-    get "/trade/quote", TradeController, :quote
-    get "/covered-calls/:symbol", CoveredCallsController, :book
-    post "/covered-calls/:symbol/quote", CoveredCallsController, :quote
+    get "/trade/spreads", DefiApiController, :trade_spreads
+    get "/strategies/plan", DefiApiController, :trade_plan
+    get "/trade/assets", DefiApiController, :trade_assets
+    get "/trade/quote", DefiApiController, :trade_quote
+    get "/covered-calls/:symbol", DefiApiController, :covered_calls_book
+    post "/covered-calls/:symbol/quote", DefiApiController, :covered_calls_quote
   end
 
   scope "/api/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:api, :read_only, :human_api]
 
-    get "/me/positions", MyPositionsController, :show
-    get "/me/covered-calls/:symbol", CoveredCallsController, :mine
-    get "/me/after-hour-stocks/:series", ExposureController, :mine
-    get "/me/earn", EarnController, :mine
+    get "/me/positions", AgentApiController, :my_positions
+    get "/me/covered-calls/:symbol", DefiApiController, :covered_calls_mine
+    get "/me/after-hour-stocks/:series", DefiApiController, :exposure_mine
+    get "/me/earn", DefiApiController, :earn_mine
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:api, :autolaunch_prelaunch, :paired_agent]
 
-    get "/drafts/:kind", AgentAccountController, :draft
-    patch "/drafts/:kind", AgentAccountController, :save_draft
-    get "/positions", AgentAccountController, :positions
-    get "/covered-calls/:symbol/positions", CoveredCallsAgentController, :positions
-    post "/covered-calls/:symbol/steps", CoveredCallsAgentController, :prepare
-    get "/after-hour-stocks/:series/holdings", ExposureAgentController, :holdings
-    post "/after-hour-stocks/:series/steps", ExposureAgentController, :prepare
-    post "/earn/quote", EarnAgentController, :quote
-    get "/earn/positions", EarnAgentController, :positions
-    post "/earn/steps", EarnAgentController, :prepare
-    post "/trade/steps", TradeAgentController, :prepare
-    post "/bids/steps", AgentActionsController, :bid_prepare
-    post "/bids/:bid/steps", AgentActionsController, :bid_settle
-    post "/robinhood/bids/steps", AgentActionsController, :robinhood_bid_prepare
-    post "/robinhood/bids/:bid/steps", AgentActionsController, :robinhood_bid_settle
-    post "/launches/:draft/steps", AgentActionsController, :launch_prepare
+    get "/drafts/:kind", AgentApiController, :draft
+    patch "/drafts/:kind", AgentApiController, :save_draft
+    get "/positions", AgentApiController, :positions
+    get "/covered-calls/:symbol/positions", AgentApiController, :covered_calls_positions
+    post "/covered-calls/:symbol/steps", AgentApiController, :covered_calls_prepare
+    get "/after-hour-stocks/:series/holdings", AgentApiController, :exposure_holdings
+    post "/after-hour-stocks/:series/steps", AgentApiController, :exposure_prepare
+    post "/earn/quote", AgentApiController, :earn_quote
+    get "/earn/positions", AgentApiController, :earn_positions
+    post "/earn/steps", AgentApiController, :earn_prepare
+    post "/trade/steps", AgentApiController, :trade_prepare
+    post "/bids/steps", AgentApiController, :bid_prepare
+    post "/bids/:bid/steps", AgentApiController, :bid_settle
+    post "/robinhood/bids/steps", AgentApiController, :robinhood_bid_prepare
+    post "/robinhood/bids/:bid/steps", AgentApiController, :robinhood_bid_settle
+    post "/launches/:draft/steps", AgentApiController, :launch_prepare
   end
 
   # Like their MCP tools, these answer only while the site switches them on
   # (AUTOLAUNCH_AGENT_FINISH / AUTOLAUNCH_AGENT_STAKING); off, they are not found.
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_finish, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/auctions/:auction_id/finish/steps", AgentActionsController, :finish_prepare
+    post "/auctions/:auction_id/finish/steps", AgentApiController, :finish_prepare
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_staking, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/tokens/:token_id/stake/steps", AgentActionsController, :stake_prepare
+    post "/tokens/:token_id/stake/steps", AgentApiController, :stake_prepare
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_swaps, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/tokens/:token_id/swap/steps", AgentActionsController, :swap_prepare
+    post "/tokens/:token_id/swap/steps", AgentApiController, :swap_prepare
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:autolaunch_agent_payments, :api, :autolaunch_prelaunch, :paired_agent]
-    post "/tokens/:token_id/payment/steps", AgentActionsController, :payment_prepare
+    post "/tokens/:token_id/payment/steps", AgentApiController, :payment_prepare
   end
 
   scope "/autolaunch", RegentsWeb.Autolaunch do

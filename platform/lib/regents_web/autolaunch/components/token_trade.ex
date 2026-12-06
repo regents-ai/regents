@@ -1,36 +1,25 @@
 defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
-  @moduledoc """
-  The trade widget of a token page, on Base and Robinhood alike: a sliding
-  selector of Swap, Stake and, for a wallet that has a stake, Unstake, over
-  one view at a time. Each view takes its own height, and the widget eases
-  between them (`TradeViews`). The page owns the choice (`tab`) and the views;
-  `tabs/2` and `pick/2` keep both pages choosing the same way. A small button
-  at the end of the selector asks the page to read the wallet's figures again
-  (`refresh_balances`).
-  """
+  @moduledoc false
   use Phoenix.Component
 
-  @doc """
-  The views the widget offers: Swap where the token can be swapped here,
-  Stake always, and Unstake only for a wallet the chain says has a stake.
-  """
-  def tabs(swap?, staked?) do
-    Enum.filter([:swap, :stake, :unstake], fn
-      :swap -> swap?
-      :stake -> true
-      :unstake -> staked?
-    end)
-  end
+  alias Phoenix.LiveView.JS
 
-  @doc "The view named by `name` when the widget offers it, else the first one it offers."
+  def tabs(swap?, staked?),
+    do:
+      Enum.filter([:swap, :stake, :unstake], fn
+        :swap -> swap?
+        :stake -> true
+        :unstake -> staked?
+      end)
+
   def pick(name, tabs), do: Enum.find(tabs, hd(tabs), &(Atom.to_string(&1) == name))
 
   attr :id, :string, required: true
-  attr :tab, :atom, required: true, doc: "the view showing"
-  attr :swap, :boolean, required: true, doc: "whether the token can be swapped here"
-  attr :staked, :boolean, required: true, doc: "whether the wallet has a stake"
+  attr :tab, :atom, required: true
+  attr :swap, :boolean, required: true
+  attr :staked, :boolean, required: true
 
-  slot :pane, required: true, doc: "one view; the Stake view also shows Unstake" do
+  slot :pane, required: true do
     attr :tab, :atom, required: true
   end
 
@@ -44,15 +33,13 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
       data-active={@tab}
       data-variant={RegentsWeb.Motion.standard("tabs")}
     >
-      <%!-- Unstake stays in the page while it is not offered, so the selector's
-           motion knows every tab from the start and its ink is never redrawn. --%>
       <div class="token-trade__tabs" role="tablist" aria-label="Trade">
         <span
           id={"#{@id}-ink"}
           class="token-trade__ink"
           data-ink
           aria-hidden="true"
-          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style"])}
+          phx-mounted={JS.ignore_attributes(["style"])}
         ></span>
         <button
           :for={tab <- tabs(@swap, true)}
@@ -65,23 +52,18 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
           aria-controls={"#{@id}-panel"}
           phx-click="trade"
           phx-value-tab={tab}
-        >
-          {label(tab)}
-        </button>
+        >{label(tab)}</button>
       </div>
       <Regent.Primitives.button
         type="button"
         variant="quiet"
         class="token-trade__refresh"
         phx-click={
-          Phoenix.LiveView.JS.push("refresh_balances")
-          |> Phoenix.LiveView.JS.transition("token-trade__refresh--turn", time: 600)
+          JS.push("refresh_balances") |> JS.transition("token-trade__refresh--turn", time: 600)
         }
         aria-label="Refresh balances"
         title="Refresh balances"
-      >
-        <Regent.Icons.icon name="rotate-cw" />
-      </Regent.Primitives.button>
+      ><Regent.Icons.icon name="rotate-cw" /></Regent.Primitives.button>
       <div
         id={"#{@id}-panel"}
         class="token-trade__panes"
@@ -92,7 +74,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
           id={"#{@id}-views"}
           class="token-trade__views"
           phx-hook="TradeViews"
-          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style", "data-resizing"])}
+          phx-mounted={JS.ignore_attributes(["style", "data-resizing"])}
           data-active={@tab}
         >
           <div
@@ -109,12 +91,8 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
     """
   end
 
-  attr :pool, :map, required: true, doc: "the page's pool read, while it is not ready"
+  attr :pool, :map, required: true
 
-  @doc """
-  Where the Stake view would be while the pool is being read, before the
-  token has a pool, or when the chain could not be read.
-  """
   def pool_status(assigns) do
     ~H"""
     <p :if={@pool.loading} class="token-trade__status" role="status">Reading the pool…</p>
@@ -123,9 +101,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
     </p>
     <div :if={unreadable?(@pool)} class="token-trade__status" role="alert">
       <p>The pool could not be read just now.</p>
-      <Regent.Primitives.button phx-click="reload_pool" variant="secondary">
-        Read again
-      </Regent.Primitives.button>
+      <Regent.Primitives.button phx-click="reload_pool" variant="secondary">Read again</Regent.Primitives.button>
     </div>
     """
   end
@@ -149,16 +125,10 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
         <span :if={row.amount} class="token-claim__amount">
           <RegentsWeb.Autolaunch.TokenDisplay.tokens amount={row.amount} unit={row.symbol} />
         </span>
-        <span :if={!row.amount} class="token-claim__amount token-claim__amount--missing">
-          {row.symbol}
-        </span>
+        <span :if={!row.amount} class="token-claim__amount token-claim__amount--missing">{row.symbol}</span>
       </li>
     </ul>
-    <p
-      :if={@note}
-      class="token-claim__note"
-      data-reserve={@wallet_note && wallet_note()}
-    >
+    <p :if={@note} class="token-claim__note" data-reserve={@wallet_note && wallet_note()}>
       <span>{@note}</span>
     </p>
     """
@@ -192,13 +162,13 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
 
   def claim_reading(assigns) do
     rows =
-      for {key, label, symbol} <- [
+      for {k, l, s} <- [
             {:token, "Token rewards", assigns.symbol},
             {:stock, "Trading fees", assigns.currency},
             {:dollar, "Revenue", "—"}
           ],
-          key in RegentsWeb.Autolaunch.TokenDetails.paid_assets(assigns.auction),
-          do: %{label: label, symbol: symbol, amount: nil}
+          k in RegentsWeb.Autolaunch.TokenDetails.paid_assets(assigns.auction),
+          do: %{label: l, symbol: s, amount: nil}
 
     assigns =
       assign(assigns,
@@ -227,9 +197,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
           {if @pool.loading, do: "Claim rewards", else: "Read again"}
         </Regent.Primitives.button>
         <div :if={@actions? && @pool.loading} class="token-claim__more" inert>
-          <Regent.Primitives.button type="button" variant="secondary" disabled>
-            Settle contract
-          </Regent.Primitives.button>
+          <Regent.Primitives.button type="button" variant="secondary" disabled>Settle contract</Regent.Primitives.button>
         </div>
       </section>
       <.claim_copy id="token-claim-pending-copy" />
@@ -240,11 +208,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
   defp label(:swap), do: "Swap"
   defp label(:stake), do: "Stake"
   defp label(:unstake), do: "Unstake"
-
   defp showing?(:stake, tab), do: tab in [:stake, :unstake]
   defp showing?(pane, tab), do: pane == tab
-
-  defp unreadable?(%{failed: nil}), do: false
-  defp unreadable?(%{failed: {:error, :not_graduated}}), do: false
-  defp unreadable?(_failed), do: true
+  defp unreadable?(%{failed: f}), do: f not in [nil, {:error, :not_graduated}]
 end
