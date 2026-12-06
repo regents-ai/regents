@@ -207,16 +207,17 @@ defmodule RegentsWeb.Techtree.Services do
     maker: "NVIDIA",
     name: "NemoClaw",
     href: "https://github.com/NVIDIA/NemoClaw",
-    status: :planned,
-    line: "Runs agents inside OpenShell, under the rules you set."
+    status: :tested,
+    line:
+      "Ships an OpenShell / NemoClaw sandbox policy and launcher alongside served specialist models."
   }
   @repo2rlenv %{
     maker: "Hugging Face",
     name: "Repo2RLEnv",
     href: "https://github.com/huggingface/Repo2RLEnv",
-    status: :planned,
+    status: :tested,
     line:
-      "Generates practice tasks from a repository, its past fixes and recorded agent sessions."
+      "Mines deterministic bug-fix commits from git history and verifies tasks in .git-stripped Harbor sandboxes."
   }
   @chronos %{
     maker: "Amazon / Hugging Face",
@@ -621,7 +622,7 @@ defmodule RegentsWeb.Techtree.Services do
             named(@verifiers),
             ", including the cost per successful task."
           ]),
-          step("Handover", :planned, [
+          step("Handover", :tested, [
             "You get the trained model, its training recipe, and a test package you can rerun, with help putting the model into service. When agents need to run under rules you set, we run them inside OpenShell with ",
             named(@nemoclaw),
             "."
@@ -924,12 +925,23 @@ defmodule RegentsWeb.Techtree.Services do
     }
   end
 
+  @doc "Model Climb pilot lane metadata."
+  def model_climb do
+    %{
+      id: :model_climb,
+      name: "Model Climb",
+      icon: "trending-up",
+      line: "Verify a climbed model artifact against a pinned parent baseline."
+    }
+  end
+
   @doc "The services offered beside the Agent Uplift Ladder."
   @spec others() :: [security() | swarm_verify() | forecasting()]
   def others, do: [security(), swarm_verify(), forecasting()]
 
   @doc "A ladder or specialist service by its id."
-  @spec fetch!(atom()) :: service() | security() | swarm_verify() | forecasting()
+  @spec fetch!(atom()) :: service() | security() | swarm_verify() | forecasting() | map()
+  def fetch!(:model_climb), do: model_climb()
   def fetch!(id), do: (all() ++ others()) |> Map.new(&{&1.id, &1}) |> Map.fetch!(id)
 
   @doc """
@@ -952,6 +964,7 @@ defmodule RegentsWeb.Techtree.Services do
   def path(:environments), do: ~p"/techtree/services/environments"
   def path(:models), do: ~p"/techtree/services/models"
   def path(:forecasting), do: ~p"/techtree/services/forecasting"
+  def path(:model_climb), do: ~p"/techtree/services/models"
   def path(:security), do: ~p"/techtree/services/security"
   def path(:swarm_verify), do: ~p"/techtree/services/swarm-verify"
 

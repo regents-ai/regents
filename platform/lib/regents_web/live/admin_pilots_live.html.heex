@@ -32,16 +32,180 @@
           <dd>{figure}</dd>
         </div>
       </dl>
+      <section
+        id="pilot-dod-scoreboard"
+        aria-labelledby="pilot-dod-heading"
+        class="pilot-desk__section"
+      >
+        <h2 id="pilot-dod-heading">Commercial Pilot DoD (5 / 3 / 1)</h2>
+        <div class="pilot-desk__scoreboard">
+          <div class="pilot-desk__score-card">
+            <div class="pilot-desk__score-head">
+              <strong>Paid Pilots</strong>
+              <span>{@dod.paid_pilots} / {@dod.paid_target}</span>
+            </div>
+            <div
+              class="pilot-desk__progress"
+              role="progressbar"
+              aria-label="Paid Pilots progress"
+              aria-valuenow={@dod.paid_pilots}
+              aria-valuemin="0"
+              aria-valuemax={@dod.paid_target}
+            >
+              <span
+                class="pilot-desk__progress-fill"
+                style={"inline-size: #{progress_pct(@dod.paid_pilots, @dod.paid_target)}%"}
+              ></span>
+            </div>
+          </div>
+          <div class="pilot-desk__score-card">
+            <div class="pilot-desk__score-head">
+              <strong>Independently Adopted</strong>
+              <span>{@dod.adopted_pilots} / {@dod.adopted_target}</span>
+            </div>
+            <div
+              class="pilot-desk__progress"
+              role="progressbar"
+              aria-label="Independently Adopted progress"
+              aria-valuenow={@dod.adopted_pilots}
+              aria-valuemin="0"
+              aria-valuemax={@dod.adopted_target}
+            >
+              <span
+                class="pilot-desk__progress-fill"
+                style={"inline-size: #{progress_pct(@dod.adopted_pilots, @dod.adopted_target)}%"}
+              ></span>
+            </div>
+          </div>
+          <div class="pilot-desk__score-card">
+            <div class="pilot-desk__score-head">
+              <strong>Repeat Paid Teams</strong>
+              <span>{@dod.repeat_paid_teams} / {@dod.repeat_target}</span>
+            </div>
+            <div
+              class="pilot-desk__progress"
+              role="progressbar"
+              aria-label="Repeat Paid Teams progress"
+              aria-valuenow={@dod.repeat_paid_teams}
+              aria-valuemin="0"
+              aria-valuemax={@dod.repeat_target}
+            >
+              <span
+                class="pilot-desk__progress-fill"
+                style={"inline-size: #{progress_pct(@dod.repeat_paid_teams, @dod.repeat_target)}%"}
+              ></span>
+            </div>
+          </div>
+          <div class="pilot-desk__score-card">
+            <div class="pilot-desk__score-head">
+              <strong>Negative-Result Diagnostics Paid</strong>
+              <span>{@dod.negative_diagnostics_paid}</span>
+            </div>
+            <p class="pilot-desk__meta">
+              Paid diagnostics retained when baseline saturated or candidate missed bar.
+            </p>
+          </div>
+        </div>
+      </section>
       <section aria-labelledby="active-pilots" class="pilot-desk__section">
         <h2 id="active-pilots">Pilot orders</h2>
         <p :if={@orders == []}>No pilot orders yet.</p>
         <ul :if={@orders != []} class="pilot-desk__list">
           <li :for={order <- @orders}>
             <.link navigate={~p"/admin/techtree/pilots/#{order.id}"}>{order.title}</.link>
-            <span><span :if={Order.skills_promo?(order)}>Skills promo · </span>{order_status(
-              order
-            )}{if order.paid_at && !order.payment_approved_at,
-              do: " · Payment needs review"}</span>
+            <span>
+              <span :if={Order.skills_promo?(order)}>Skills promo · </span>{state_name(order.lane)} · {order_status(
+                order
+              )}{if order.paid_at && !order.payment_approved_at,
+                do: " · Payment needs review"}{if Order.closed?(order) && order.paid_at,
+                do: " · Contribution " <> money(contribution_per_job(order).contribution_cents)}
+            </span>
+          </li>
+        </ul>
+      </section>
+      <section
+        id="pilot-outreach"
+        aria-labelledby="pilot-outreach-heading"
+        class="pilot-desk__section"
+      >
+        <h2 id="pilot-outreach-heading">Qualified outreach ledger</h2>
+        <form
+          id="pilot-outreach-form"
+          phx-submit="log_outreach"
+          method="post"
+          class="pilot-desk__outreach-form"
+        >
+          <label>
+            Company
+            <input name="outreach[company]" maxlength="200" placeholder="Acme AI" required />
+          </label>
+          <label>
+            Lane
+            <select name="outreach[lane]">
+              <option :for={lane <- pilot_lanes()} value={lane}>{state_name(lane)}</option>
+            </select>
+          </label>
+          <label>
+            Stage
+            <select name="outreach[stage]">
+              <option :for={stage <- outreach_stages()} value={stage}>{state_name(stage)}</option>
+            </select>
+          </label>
+          <label>
+            Contact <input name="outreach[contact_name]" maxlength="200" placeholder="Alex" />
+          </label>
+          <label>
+            Email
+            <input
+              name="outreach[contact_email]"
+              type="email"
+              maxlength="320"
+              placeholder="alex@acme.ai"
+            />
+          </label>
+          <label>
+            Agent setup
+            <input
+              name="outreach[agent_setup]"
+              maxlength="500"
+              placeholder="Claude Code + Sonnet"
+            />
+          </label>
+          <label>
+            Notes
+            <input name="outreach[notes]" maxlength="4000" placeholder="PR triage bottleneck" />
+          </label>
+          <button class="rg-button rg-button--secondary" type="submit">Log outreach</button>
+        </form>
+        <p :if={@outreach == []}>No qualified outreach logged yet.</p>
+        <ul :if={@outreach != []} id="pilot-outreach-list" class="pilot-desk__list">
+          <li :for={row <- @outreach} id={"outreach-#{row.id}"}>
+            <span>
+              <strong>{row.company}</strong> · {state_name(row.lane)}
+              <span :if={row.contact_name}> · {row.contact_name}</span>
+              <span :if={row.agent_setup}> · {row.agent_setup}</span>
+              <span :if={row.notes}><br /><small class="pilot-desk__meta">{row.notes}</small></span>
+            </span>
+            <form
+              id={"outreach-stage-#{row.id}"}
+              phx-change="update_outreach_stage"
+              phx-submit="update_outreach_stage"
+              class="pilot-desk__inline-stage"
+            >
+              <input type="hidden" name="outreach_id" value={row.id} />
+              <label>
+                <span class="sr-only">Stage for {row.company}</span>
+                <select name="stage" aria-label={"Stage for #{row.company}"}>
+                  <option
+                    :for={stage <- outreach_stages()}
+                    value={stage}
+                    selected={stage == row.stage}
+                  >
+                    {state_name(stage)}
+                  </option>
+                </select>
+              </label>
+            </form>
           </li>
         </ul>
       </section>
@@ -631,7 +795,30 @@
           </p>
         </section>
         <section aria-labelledby="pilot-handling-heading" class="pilot-desk__section">
-          <h2 id="pilot-handling-heading">Handling</h2>
+          <h2 id="pilot-handling-heading">Handling &amp; Contribution</h2>
+          <dl
+            :if={Order.closed?(@order)}
+            id="pilot-contribution"
+            class="pilot-desk__facts"
+          >
+            <% contrib = contribution_per_job(@order) %>
+            <div>
+              <dt>Net receipts</dt>
+              <dd>{money(contrib.net_receipts_cents)}</dd>
+            </div>
+            <div>
+              <dt>Accounted compute</dt>
+              <dd>{money(contrib.accounted_compute_cents)}</dd>
+            </div>
+            <div>
+              <dt>Handling ($150/hr · $2.50/min)</dt>
+              <dd>{money(contrib.handling_cost_cents)}</dd>
+            </div>
+            <div>
+              <dt>Founder contribution</dt>
+              <dd>{money(contrib.contribution_cents)}</dd>
+            </div>
+          </dl>
           <p :if={@order.handling_minutes}>{minutes(@order.handling_minutes)} recorded.</p>
           <form
             id="pilot-handling"

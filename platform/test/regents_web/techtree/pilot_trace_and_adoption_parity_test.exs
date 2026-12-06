@@ -322,6 +322,8 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
                setup: "Claude Code + Sonnet",
                owner: "Platform team",
                target: "+15 pp on held-out cases",
+               failure_cost: nil,
+               blocker: nil,
                status: nil,
                return_trigger: nil,
                reported_at: nil
@@ -674,32 +676,80 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
       assert Jason.decode!(bad_status.resp_body)["error"]["code"] == "invalid_adoption_status"
     end
 
-    test "Manifest.parse allows optional ADOPTION.md in Skills packages only" do
+    test "Manifest.parse allows optional ADOPTION.md across all 6 uplift-package/2 lanes" do
       sha = String.duplicate("a", 64)
 
-      skills_manifest =
-        Jason.encode!(%{
-          "schema" => "uplift-package/2",
-          "line" => "skills",
-          "title" => "Adoption Card Check",
-          "job_id" => @order_id,
-          "created_at" => "2026-12-05T21:00:00Z",
-          "success" => "Verify ADOPTION.md",
-          "verdict" => "improved",
-          "files" => [
-            %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
-            %{"path" => "original/SKILL.md", "sha256" => sha, "size_bytes" => 32},
-            %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
-            %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
-            %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
-          ]
-        })
+      lane_files = %{
+        "skills" => [
+          %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+          %{"path" => "SKILL.md.patch", "sha256" => sha, "size_bytes" => 80},
+          %{"path" => "original/SKILL.md", "sha256" => sha, "size_bytes" => 32},
+          %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
+        ],
+        "evals" => [
+          %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+          %{"path" => "SKILL.md.patch", "sha256" => sha, "size_bytes" => 80},
+          %{"path" => "eval/suite-0.1.0-py3-none-any.whl", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
+        ],
+        "environments" => [
+          %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+          %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "tasks/t1/task.toml", "sha256" => sha, "size_bytes" => 64}
+        ],
+        "models" => [
+          %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+          %{"path" => "adapter/adapter_config.json", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "adapter/adapter_model.safetensors", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "cases/held-out/c1.json", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "plan/rl.toml", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
+        ],
+        "forecasting" => [
+          %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+          %{"path" => "data/held-out.csv", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
+        ],
+        "model_climb" => [
+          %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+          %{"path" => "proof.model-climb.v1alpha1.json", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+          %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
+        ]
+      }
 
-      assert {:ok, _} = Regents.Techtree.Projects.Manifest.parse(skills_manifest)
+      verdict_for = fn
+        "evals" -> "pass_bar_met"
+        "environments" -> "completed"
+        _ -> "improved"
+      end
 
-      models_manifest = String.replace(skills_manifest, ~s("line":"skills"), ~s("line":"models"))
-      assert {:error, msg} = Regents.Techtree.Projects.Manifest.parse(models_manifest)
-      assert msg =~ "ADOPTION.md"
+      for {line, files} <- lane_files do
+        manifest =
+          Jason.encode!(%{
+            "schema" => "uplift-package/2",
+            "line" => line,
+            "title" => "Adoption Card Check",
+            "job_id" => @order_id,
+            "created_at" => "2026-12-05T21:00:00Z",
+            "success" => "Verify ADOPTION.md",
+            "verdict" => verdict_for.(line),
+            "files" => files
+          })
+
+        assert {:ok, _} = Regents.Techtree.Projects.Manifest.parse(manifest)
+      end
     end
   end
 

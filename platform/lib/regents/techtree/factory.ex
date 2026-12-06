@@ -18,6 +18,7 @@ defmodule Regents.Techtree.Factory do
 
   resources do
     register_resource(Regents.Techtree.Factory.Order)
+    register_resource(Regents.Techtree.Factory.Outreach)
   end
 
   @doc "The card promotion's terms, as each of its orders records them."
@@ -916,5 +917,44 @@ defmodule Regents.Techtree.Factory do
        :query_to_admin_pilot_by_key
      ]},
     {3..5, [:can_admin_pilot_by_key, :can_admin_pilot_by_key?]}
+  ])
+
+  delegate_interface(Regents.Techtree.Factory.Outreach, [
+    {0..1,
+     [
+       :form_to_create_pilot_outreach,
+       :form_to_get_pilot_outreach,
+       :form_to_list_pilot_outreach
+     ]},
+    {0..2,
+     [
+       :changeset_to_create_pilot_outreach,
+       :create_pilot_outreach,
+       :create_pilot_outreach!,
+       :list_pilot_outreach,
+       :list_pilot_outreach!,
+       :query_to_list_pilot_outreach
+     ]},
+    {1..2, [:form_to_update_pilot_outreach]},
+    {1..3,
+     [
+       :can_create_pilot_outreach,
+       :can_create_pilot_outreach?,
+       :can_list_pilot_outreach,
+       :can_list_pilot_outreach?,
+       :changeset_to_update_pilot_outreach,
+       :get_pilot_outreach,
+       :get_pilot_outreach!,
+       :query_to_get_pilot_outreach,
+       :update_pilot_outreach,
+       :update_pilot_outreach!
+     ]},
+    {2..4,
+     [
+       :can_get_pilot_outreach,
+       :can_get_pilot_outreach?,
+       :can_update_pilot_outreach,
+       :can_update_pilot_outreach?
+     ]}
   ])
 end

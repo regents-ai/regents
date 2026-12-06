@@ -4,9 +4,12 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   alias Regent.Primitives
   alias Regents.Techtree.{Enquiries, Factory}
-  alias Regents.Techtree.Factory.Order
+  alias Regents.Techtree.Factory.{Offer, Order, Outreach}
 
-  @lanes [:skills, :evals, :environments, :models, :forecasting]
+  @lanes [:skills, :evals, :environments, :models, :forecasting, :model_climb]
+  @outreach_stages [:contacted, :replied, :committed, :pilot_opened, :declined]
+  # $150/hr = $2.50/min = 250 cents/min internal founder handling benchmark.
+  @handling_cents_per_minute 250
 
   @impl true
   def mount(_params, _session, socket) do
@@ -17,6 +20,7 @@ defmodule RegentsWeb.AdminPilotsLive do
      |> assign(
        page_title: "Pilot desk",
        lane: :skills,
+       lanes: @lanes,
        model_tier: "standard",
        page_description: "Review orders, payments and factory results for Techtree pilots.",
        request_id: Ecto.UUID.generate(),
@@ -24,6 +28,8 @@ defmodule RegentsWeb.AdminPilotsLive do
        receipt_order_id: nil,
        attempt_notes: [],
        selected_enquiry: nil,
+       outreach: [],
+       dod: dod_scoreboard([]),
        order: nil
      )
      |> allow_upload(:materials, accept: [".gz"], max_entries: 1, max_file_size: 5_242_880)}
@@ -33,32 +39,43 @@ defmodule RegentsWeb.AdminPilotsLive do
   def handle_params(%{"id" => id}, _uri, socket), do: {:noreply, load_order(socket, id)}
 
   def handle_params(params, _uri, socket) do
+    {:noreply, load_desk(socket, params)}
+  end
+
+  defp load_desk(socket, params \\ %{}) do
     admin = socket.assigns.admin
 
-    case {Factory.list_admin_pilots(actor: admin),
+    case {Factory.list_admin_pilots(actor: admin), Factory.list_pilot_outreach(actor: admin),
           Enquiries.list_enquiries(
             query: [filter: [service: [in: @lanes]]],
             actor: admin,
             page: [limit: 50]
           )} do
-      {{:ok, orders}, {:ok, page}} ->
+      {{:ok, orders}, {:ok, outreach}, {:ok, page}} ->
         enquiry = Enum.find(page.results, &(&1.id == params["enquiry"]))
 
-        {:noreply,
-         assign(socket,
-           order: nil,
-           orders: orders,
-           figures: figures(orders),
-           enquiries: page.results,
-           lane: if(enquiry, do: enquiry.service, else: :skills),
-           selected_enquiry: enquiry
-         )}
+        assign(socket,
+          order: nil,
+          orders: orders,
+          outreach: outreach,
+          figures: figures(orders, outreach),
+          dod: dod_scoreboard(orders),
+          enquiries: page.results,
+          lane: if(enquiry, do: enquiry.service, else: socket.assigns[:lane] || :skills),
+          selected_enquiry: enquiry
+        )
 
       _ ->
-        {:noreply,
-         socket
-         |> assign(orders: [], figures: [], enquiries: [], order: nil)
-         |> note(:error, "The pilot desk could not be loaded. Refresh to try again.")}
+        socket
+        |> assign(
+          orders: [],
+          outreach: [],
+          figures: [],
+          dod: dod_scoreboard([]),
+          enquiries: [],
+          order: nil
+        )
+        |> note(:error, "The pilot desk could not be loaded. Refresh to try again.")
     end
   end
 
@@ -83,6 +100,48 @@ defmodule RegentsWeb.AdminPilotsLive do
     lane = Enum.find(@lanes, socket.assigns.lane, &(to_string(&1) == attrs["lane"]))
     tier = if attrs["model_tier"] == "moe", do: "moe", else: "standard"
     {:noreply, assign(socket, lane: lane, model_tier: tier)}
+  end
+
+  def handle_event("log_outreach", %{"outreach" => raw}, socket) do
+    attrs =
+      raw
+      |> Enum.reject(fn {_k, v} -> v in [nil, ""] end)
+      |> Map.new(fn
+        {"lane", v} ->
+          {"lane", Enum.find(@lanes, :skills, &(to_string(&1) == v))}
+
+        {"stage", v} ->
+          {"stage", Enum.find(@outreach_stages, :contacted, &(to_string(&1) == v))}
+
+        {k, v} when is_binary(v) ->
+          {k, String.trim(v)}
+
+        pair ->
+          pair
+      end)
+
+    case Factory.create_pilot_outreach(attrs, actor: socket.assigns.admin) do
+      {:ok, _created} ->
+        {:noreply, socket |> load_desk() |> note(:info, "Outreach logged.")}
+
+      {:error, error} ->
+        {:noreply, failure(socket, error)}
+    end
+  end
+
+  def handle_event("update_outreach_stage", %{"outreach_id" => id, "stage" => raw_stage}, socket) do
+    admin = socket.assigns.admin
+    stage = Enum.find(@outreach_stages, &(to_string(&1) == raw_stage))
+
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         true <- not is_nil(stage),
+         {:ok, %Outreach{} = entry} <- Factory.get_pilot_outreach(uuid, actor: admin),
+         {:ok, _updated} <- Factory.update_pilot_outreach(entry, %{stage: stage}, actor: admin) do
+      {:noreply, socket |> load_desk() |> note(:info, "Outreach stage updated.")}
+    else
+      _ ->
+        {:noreply, note(socket, :error, "Could not update outreach stage.")}
+    end
   end
 
   def handle_event("adopt", %{"pilot" => attrs}, socket) do
@@ -367,22 +426,168 @@ defmodule RegentsWeb.AdminPilotsLive do
     end
   end
 
-  # The desk's five figures, from the pilot orders it has loaded.
-  defp figures(orders) do
-    minutes = for %{handling_minutes: minutes} when is_integer(minutes) <- orders, do: minutes
+  # Desk summary figures separating Qualified Outreach (573(d)) from Orders Requested,
+  # plus Founder Contribution-per-Job across delivered/closed paid jobs.
+  @doc false
+  def figures(orders, outreach \\ []) do
+    minutes = for %{handling_minutes: m} when is_integer(m) <- orders, do: m
 
-    paying =
-      for %{paid_at: %DateTime{}, human_account_id: id} when is_integer(id) <- orders, do: id
+    closed_paid_contributions =
+      for order <- orders,
+          Order.closed?(order) and not is_nil(order.paid_at),
+          do: contribution_per_job(order).contribution_cents
+
+    avg_contrib =
+      if closed_paid_contributions == [],
+        do: "—",
+        else:
+          money(round(Enum.sum(closed_paid_contributions) / length(closed_paid_contributions)))
 
     [
-      {"Requests", length(orders)},
+      {"Qualified Outreach", length(outreach)},
+      {"Orders Requested", length(orders)},
       {"Delivered", Enum.count(orders, &(&1.state == :delivered))},
       {"Adopted", Enum.count(orders, &(&1.adoption_status in [:revised, :test]))},
-      {"Repeat",
-       paying |> Enum.frequencies() |> Enum.count(fn {_account, paid} -> paid >= 2 end)},
-      {"Minutes", if(minutes == [], do: "—", else: round(Enum.sum(minutes) / length(minutes)))}
+      {"Minutes", if(minutes == [], do: "—", else: round(Enum.sum(minutes) / length(minutes)))},
+      {"Avg Contribution", avg_contrib}
     ]
   end
+
+  @doc """
+  Computes the 5/3/1 commercial pilot Definition-of-Done scoreboard:
+  - `paid_pilots` (`X / 5`): paid pilots not cancelled/failed with full refund
+  - `adopted_pilots` (`Y / 3`): delivered orders independently reported as adopted (`:revised` or `:test`)
+  - `repeat_paid_teams` (`Z / 1`): distinct customer teams/accounts with >= 2 paid pilots
+  - `negative_diagnostics_paid`: delivered paid pilots that settled on a negative/diagnostic verdict with positive net receipts
+  """
+  @spec dod_scoreboard([Order.t()]) :: map()
+  def dod_scoreboard(orders) when is_list(orders) do
+    paid = Enum.filter(orders, &paid_pilot?/1)
+
+    adopted =
+      Enum.count(orders, fn o ->
+        o.state == :delivered and o.adoption_status in [:revised, :test]
+      end)
+
+    repeat_teams =
+      paid
+      |> Enum.map(&team_key/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.frequencies()
+      |> Enum.count(fn {_team, count} -> count >= 2 end)
+
+    negative_paid = Enum.count(orders, &negative_diagnostic_paid?/1)
+
+    %{
+      paid_pilots: length(paid),
+      paid_target: 5,
+      adopted_pilots: adopted,
+      adopted_target: 3,
+      repeat_paid_teams: repeat_teams,
+      repeat_target: 1,
+      negative_diagnostics_paid: negative_paid
+    }
+  end
+
+  @doc """
+  Computes Founder Contribution-per-Job at the $150/hr ($2.50/min = 250 cents/min)
+  internal handling benchmark:
+  `net_receipts_cents - accounted_compute_cents - round(handling_minutes * 250)`.
+  """
+  @spec contribution_per_job(Order.t()) :: %{
+          net_receipts_cents: integer(),
+          accounted_compute_cents: integer(),
+          handling_minutes: non_neg_integer(),
+          handling_cost_cents: non_neg_integer(),
+          contribution_cents: integer()
+        }
+  def contribution_per_job(%Order{} = order) do
+    receipts = net_receipts_cents(order)
+    compute = accounted_compute_cents(order)
+
+    mins =
+      if is_integer(order.handling_minutes) and order.handling_minutes > 0,
+        do: order.handling_minutes,
+        else: 0
+
+    handling_cents = round(mins * @handling_cents_per_minute)
+
+    %{
+      net_receipts_cents: receipts,
+      accounted_compute_cents: compute,
+      handling_minutes: mins,
+      handling_cost_cents: handling_cents,
+      contribution_cents: receipts - compute - handling_cents
+    }
+  end
+
+  defp paid_pilot?(%Order{} = order) do
+    not is_nil(order.paid_at) and order.state not in [:cancelled, :failed] and
+      order.amount_due_cents != 0
+  end
+
+  defp team_key(%Order{} = order) do
+    company =
+      case order.customer_company do
+        c when is_binary(c) -> String.trim(String.downcase(c))
+        _ -> ""
+      end
+
+    cond do
+      company != "" -> {:company, company}
+      is_integer(order.human_account_id) -> {:account, order.human_account_id}
+      is_binary(order.id) -> {:order, order.id}
+      true -> nil
+    end
+  end
+
+  defp negative_diagnostic_paid?(%Order{} = order) do
+    receipts = net_receipts_cents(order)
+    verdict = staged_verdict_atom(order.staged_verdict)
+
+    order.state == :delivered and not is_nil(order.paid_at) and receipts > 0 and
+      ((not is_nil(verdict) and not Offer.accepted?(order.lane, verdict)) or
+         (is_integer(order.accepted_max_cents) and receipts < order.accepted_max_cents))
+  end
+
+  defp staged_verdict_atom(v) when v in ["improved", :improved], do: :improved
+  defp staged_verdict_atom(v) when v in ["inconclusive", :inconclusive], do: :inconclusive
+  defp staged_verdict_atom(v) when v in ["not_improved", :not_improved], do: :not_improved
+  defp staged_verdict_atom(v) when v in ["pass_bar_met", :pass_bar_met], do: :pass_bar_met
+
+  defp staged_verdict_atom(v) when v in ["pass_bar_not_met", :pass_bar_not_met],
+    do: :pass_bar_not_met
+
+  defp staged_verdict_atom(v) when v in ["completed", :completed], do: :completed
+
+  defp staged_verdict_atom(v) when v in ["insufficient_tasks", :insufficient_tasks],
+    do: :insufficient_tasks
+
+  defp staged_verdict_atom(_), do: nil
+
+  defp net_receipts_cents(%Order{paid_at: nil}), do: 0
+
+  defp net_receipts_cents(%Order{amount_due_cents: due}) when is_integer(due), do: max(due, 0)
+
+  defp net_receipts_cents(%Order{accepted_max_cents: max_c, refund_cents: ref})
+       when is_integer(max_c),
+       do: max(max_c - (ref || 0), 0)
+
+  defp net_receipts_cents(%Order{quote_amount: micros, refund_cents: ref})
+       when is_integer(micros),
+       do: max(Order.quote_cents(micros) - (ref || 0), 0)
+
+  defp net_receipts_cents(_), do: 0
+
+  defp accounted_compute_cents(%Order{failure_accounting: %{"accounted_cents" => n}})
+       when is_number(n) and n >= 0,
+       do: round(n)
+
+  defp accounted_compute_cents(_), do: 0
+
+  defp outreach_stages, do: @outreach_stages
+  defp pilot_lanes, do: @lanes
+  defp progress_pct(value, target) when target > 0, do: min(round(value * 100 / target), 100)
 
   # The customer's adoption plan, then how it went once they report it.
   defp adoption_answers(order) do
@@ -390,7 +595,9 @@ defmodule RegentsWeb.AdminPilotsLive do
       {"Workflow", order.adoption_workflow},
       {"Setup", order.adoption_setup},
       {"Owner", order.adoption_owner},
-      {"Target", order.adoption_target}
+      {"Target", order.adoption_target},
+      {"Failure cost today", order.adoption_failure_cost},
+      {"Deployment blocker", order.adoption_blocker}
     ]
 
     if order.adoption_reported_at,
@@ -581,6 +788,8 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   defp money(nil), do: "Pending"
 
+  defp money(cents) when is_integer(cents) and cents < 0, do: "-" <> money(-cents)
+
   defp money(cents) when is_integer(cents),
     do:
       "$" <>
@@ -611,6 +820,7 @@ defmodule RegentsWeb.AdminPilotsLive do
         order.state in [:requested, :checking, :quoted, :intake, :awaiting_payment, :paid]
 
   defp state_name(:review), do: "Ready for review"
+  defp state_name(:model_climb), do: "Model Climb"
 
   defp state_name(state),
     do: state |> to_string() |> String.replace("_", " ") |> String.capitalize()

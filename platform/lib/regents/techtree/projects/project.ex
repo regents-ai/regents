@@ -85,7 +85,9 @@ defmodule Regents.Techtree.Projects.Project do
 
       argument :expected_line, :atom,
         allow_nil?: true,
-        constraints: [one_of: [:skills, :evals, :environments, :models, :forecasting]]
+        constraints: [
+          one_of: [:skills, :evals, :environments, :models, :forecasting, :model_climb]
+        ]
 
       argument :verified_package, :struct,
         allow_nil?: true,
@@ -139,7 +141,9 @@ defmodule Regents.Techtree.Projects.Project do
     attribute :line, :atom,
       allow_nil?: false,
       public?: true,
-      constraints: [one_of: [:skills, :evals, :environments, :models, :forecasting]]
+      constraints: [
+        one_of: [:skills, :evals, :environments, :models, :forecasting, :model_climb]
+      ]
 
     attribute :verdict, :atom,
       allow_nil?: false,

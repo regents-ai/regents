@@ -123,7 +123,8 @@ config :regents, :policy_adapters, %{
   patchbay_allowance: Regents.Patchbay.Assist.Allowance,
   patchbay_oauth_actor: Regents.Patchbay.OAuth.Actor,
   patchbay_principal: Regents.Patchbay.Forum.Principal,
-  repo: Regents.Repo
+  repo: Regents.Repo,
+  site: Regents
 }
 
 config :mime, :types, %{"application/yaml" => ["yaml"]}

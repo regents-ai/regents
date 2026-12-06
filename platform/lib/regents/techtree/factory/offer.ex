@@ -6,7 +6,8 @@ defmodule Regents.Techtree.Factory.Offer do
     evals: {"evals-pilot-v3", 39_900, 3_000},
     environments: {"environments-pilot-v3", 89_900, 7_500},
     models: {"models-pilot-v3", 149_000, 6_000},
-    forecasting: {"forecasting-pilot-v3", 179_000, 5_000}
+    forecasting: {"forecasting-pilot-v3", 179_000, 5_000},
+    model_climb: {"model-climb-pilot-v1", 249_000, 25_000}
   }
   @intake %{
     skills:
@@ -18,10 +19,12 @@ defmodule Regents.Techtree.Factory.Offer do
     models:
       "Upload description.md and at least 30 distinct cases/<id>.json files, each with exactly prompt and answer text. Allow up to 8,000 characters per prompt and 2,000 per single-line answer, without surrounding whitespace.",
     forecasting:
-      "Upload description.md and series.csv with ISO timestamps and finite numeric targets. Include at least 60 rows per series in strictly increasing time order. You may include series_id. Exclude future information."
+      "Upload description.md and series.csv with ISO timestamps and finite numeric targets. Include at least 60 rows per series in strictly increasing time order. You may include series_id. Exclude future information.",
+    model_climb:
+      "Upload description.md and at least three distinct cases/<id>.json benchmark tasks, each with prompt and answer text (no surrounding whitespace on the answer), plus the pinned parent baseline reference in description.md."
   }
 
-  def lanes, do: [:skills, :evals, :environments, :models, :forecasting]
+  def lanes, do: [:skills, :evals, :environments, :models, :forecasting, :model_climb]
   def ids, do: Enum.map(@offers, fn {_lane, {id, _, _}} -> id end)
 
   def details(lane, tier) when is_binary(lane) do
@@ -100,6 +103,10 @@ defmodule Regents.Techtree.Factory.Offer do
     do:
       "Acceptance requires a verified improvement over the agreed forecast baseline on held-out data using the agreed proper score."
 
+  defp acceptance(:model_climb),
+    do:
+      "Acceptance requires a cryptographically signed Model Climb proof showing a verified held-out improvement over the pinned parent baseline."
+
   def terms(lane, price, fee) do
     "The prepaid maximum is #{money(price)} USDC, including compute, retries and transaction fees. " <>
       acceptance(lane) <>
@@ -114,6 +121,7 @@ defmodule Regents.Techtree.Factory.Offer do
   def accepted?(:skills, verdict), do: verdict == :improved
   def accepted?(:models, verdict), do: verdict == :improved
   def accepted?(:forecasting, verdict), do: verdict == :improved
+  def accepted?(:model_climb, verdict), do: verdict == :improved
   def accepted?(:evals, verdict), do: verdict in [:pass_bar_met, :pass_bar_not_met]
   def accepted?(:environments, verdict), do: verdict == :completed
 end

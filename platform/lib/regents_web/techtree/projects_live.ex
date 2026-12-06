@@ -358,7 +358,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       gate0={@rerun_test["gate0"]}
     />
     <.serve_panel
-      :if={@project.line == :models and @serve_files != []}
+      :if={@project.line in [:models, :model_climb] and @serve_files != []}
       files={@serve_files}
       project_id={@project.id}
       prompt_mode={@prompt_mode}
@@ -1176,6 +1176,12 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   defp serve_file_note("serve/check_prompt_mode.py"),
     do: "smoke test verifying Prompt Alignment Law"
 
+  defp serve_file_note("serve/openshell_policy.yaml"),
+    do: "OpenShell sandbox policy shipped with served specialist"
+
+  defp serve_file_note("serve/nemoclaw_run.sh"),
+    do: "NemoClaw sandboxed serving launcher"
+
   defp serve_file_note(_path), do: nil
 
   defp format_usd(value) when is_number(value) and value > 0 and value < 1,
@@ -1322,6 +1328,15 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   defp verdict_line(:forecasting, :not_improved),
     do: "The forecast fell short of the agreed improvement bar."
 
+  defp verdict_line(:model_climb, :improved),
+    do: "The climbed model artifact beat the pinned parent baseline under its signed proof."
+
+  defp verdict_line(:model_climb, :inconclusive),
+    do: "The climb proof did not establish a clear difference over the parent baseline."
+
+  defp verdict_line(:model_climb, :not_improved),
+    do: "The climbed model artifact fell short of the parent baseline release gate."
+
   defp package_contents(:forecasting),
     do: "The forecast report, data, and instructions to rerun the walk-forward comparison."
 
@@ -1337,6 +1352,10 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp package_contents(:models),
     do: "The report, trained adapter, recipe, held-out test, and any bundled serving scripts."
+
+  defp package_contents(:model_climb),
+    do:
+      "The report, signed Model Climb proof, benchmark rerun instructions, and any bundled artifact or serving files."
 
   # The share of attempts solved, as a percentage of the bar's length.
   defp share(%{"solved" => solved, "attempts" => attempts}), do: solved * 100 / attempts

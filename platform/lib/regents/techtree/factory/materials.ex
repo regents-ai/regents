@@ -56,6 +56,7 @@ defmodule Regents.Techtree.Factory.Materials do
 
   defp min_cases(:evals), do: 10
   defp min_cases(:models), do: 30
+  defp min_cases(:model_climb), do: 3
 
   defp prompt(lane, bytes) do
     with {:ok, %{"prompt" => prompt, "answer" => answer} = obj} <- Jason.decode(bytes),
@@ -68,6 +69,7 @@ defmodule Regents.Techtree.Factory.Materials do
   end
 
   defp fits?(:evals, _, _), do: true
+  defp fits?(:model_climb, _, _), do: true
 
   defp fits?(:models, prompt, answer),
     do:

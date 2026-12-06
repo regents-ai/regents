@@ -90,6 +90,8 @@ defmodule Regents.Techtree.Projects.Package do
            check_order(files["rerun/order.json"], opts[:expected_order_id], manifest["job_id"]),
          :ok <- listed(manifest["files"], Map.delete(files, "manifest.json")),
          {:ok, report} <- report(files["report.md"]),
+         {:ok, adoption_md} <- optional_utf8(files["ADOPTION.md"], "ADOPTION.md"),
+         {:ok, skill_patch} <- optional_utf8(files["SKILL.md.patch"], "SKILL.md.patch"),
          {:ok, rerun_test} <- rerun_test(manifest, files),
          :ok <- check_receipt(line, rerun_test),
          :ok <- check_managed(line, manifest, rerun_test, files, opts),
@@ -102,7 +104,9 @@ defmodule Regents.Techtree.Projects.Package do
          sha256: actual_sha,
          size: byte_size(bytes),
          bytes: bytes,
-         line: line
+         line: line,
+         adoption_md: adoption_md,
+         skill_patch: skill_patch
        }}
     end
   end
@@ -119,7 +123,15 @@ defmodule Regents.Techtree.Projects.Package do
     do: {:error, "The material archive is over 5 MB."}
 
   def check_intake_archive(bytes, mode)
-      when mode in [:intake, :skills_pilot, :evals, :environments, :models, :forecasting] do
+      when mode in [
+             :intake,
+             :skills_pilot,
+             :evals,
+             :environments,
+             :models,
+             :forecasting,
+             :model_climb
+           ] do
     read_mode = if mode == :intake, do: :intake, else: :skills_pilot
 
     with {:ok, tar} <- gunzip(bytes, @max_intake_unpacked),
@@ -635,6 +647,15 @@ defmodule Regents.Techtree.Projects.Package do
     if String.valid?(bytes), do: {:ok, bytes}, else: {:error, "report.md isn't UTF-8 text."}
   end
 
+  defp optional_utf8(nil, _name), do: {:ok, nil}
+
+  defp optional_utf8(bytes, name) when byte_size(bytes) > @max_report,
+    do: {:error, "#{name} is over 1 MB."}
+
+  defp optional_utf8(bytes, name) do
+    if String.valid?(bytes), do: {:ok, bytes}, else: {:error, "#{name} isn't UTF-8 text."}
+  end
+
   defp check_order(_bytes, nil, _job), do: :ok
 
   defp check_order(bytes, order, job) do
@@ -645,6 +666,15 @@ defmodule Regents.Techtree.Projects.Package do
     else
       _ -> {:error, "The package belongs to a different order or has no matching order receipt."}
     end
+  end
+
+  defp check_managed(:model_climb, manifest, receipt, files, _opts) do
+    Regents.Techtree.Projects.ManagedReceipt.check(
+      :model_climb,
+      manifest["verdict"],
+      receipt,
+      files
+    )
   end
 
   defp check_managed(line, manifest, receipt, files, opts) do
@@ -684,6 +714,11 @@ defmodule Regents.Techtree.Projects.Package do
 
   defp check_receipt(:skills, _),
     do: {:error, "Continuous Skills packages must use Brier or CRPS scoring."}
+
+  defp check_receipt(:model_climb, %{"kind" => "model_climb"}), do: :ok
+
+  defp check_receipt(:model_climb, _),
+    do: {:error, "Model Climb rerun/test.json must have kind model_climb."}
 
   defp check_receipt(_, _), do: :ok
 
@@ -765,6 +800,8 @@ defmodule Regents.Techtree.Projects.Package do
 
   defp rerun_test(_manifest, _files), do: {:ok, nil}
   # A duplicate license or enclosing contract has no unambiguous commercial terms.
-  defp decode_receipt(bytes, "forecasting"), do: Manifest.decode_unique(bytes, "rerun/test.json")
+  defp decode_receipt(bytes, line) when line in ["forecasting", "model_climb"],
+    do: Manifest.decode_unique(bytes, "rerun/test.json")
+
   defp decode_receipt(bytes, _line), do: Jason.decode(bytes)
 end

@@ -2,8 +2,11 @@
 
 ## Website (2026-12-06)
 
-- **Pilot adoption.** Adoption plans and post-delivery adoption reports now cover Evals, Environments, Models and Forecasting pilot orders alongside Skills, across the order page, delivered project page, pilot desk and paired-agent tools.
-- **Agent handoff.** Paired agents can read released pilot traces via `techtree_orders_trace` and inspect `ADOPTION.md`, archive file paths and deployment recommendations directly from `techtree_account_project` and `techtree_account_project_package`.
+- **Six-lane pilot orders & Model Climb proofs.** Uplift Factory orders, invoices, adoption plans, delivered project pages and paired-agent tools now cover all six lanes (`skills`, `evals`, `environments`, `models`, `forecasting` and `model_climb` at $2,490 USDC), verifying signed `proof.model-climb.v1alpha1.json` bundles on delivery.
+- **Six-lane adoption cards, patches & OpenShell handover.** Every delivered project across all six lanes renders a structured adoption card and accepts root `ADOPTION.md`. Skills and Evals archives accept `SKILL.md.patch`, `rerun/check.sh` and `rerun/requalify.py` (with `skill_patch` exposed to paired agents), Models packages verify optional `serve/openshell_policy.yaml` and `serve/nemoclaw_run.sh` sandbox bundles, and pre-run adoption plans accept optional failure-cost and deployment-blocker notes.
+- **Tested service tools.** `Repo2RLEnv` (deterministic git-history bug-fix commit mining with `.git`-stripped Harbor soundness checks), `NemoClaw` (OpenShell sandbox policy and launcher shipped with served specialists) and the Models `Handover` step are now marked `Tested`.
+- **Pilot adoption.** Adoption plans and post-delivery adoption reports now cover Evals, Environments, Models, Forecasting and Model Climb pilot orders alongside Skills, across the order page, delivered project page, pilot desk and paired-agent tools.
+- **Agent handoff.** Paired agents can read released pilot traces via `techtree_orders_trace` and inspect `ADOPTION.md`, `SKILL.md.patch`, archive file paths and deployment recommendations directly from `techtree_account_project` and `techtree_account_project_package`.
 - **Public Skill comparisons & Campaign 8–9 experiments.** Published three `Improved` held-out Skill comparisons (`React Best Practices`, `Supabase Postgres Best Practices`, and `Vercel Composition Patterns` on Nemotron-3-Nano-4B), Campaign 8 before-vs-after GPU benchmark receipts across all six lanes (`skills`, `evals`, `environments`, `models`, `forecasting`, `model_climb`), Campaign 9 lane receipts, and `GET /api/v1/techtree/experiments` (`techtree_experiments`) across HTTP, MCP, WebMCP, OpenAPI and CLI.
 
 ## Website (2026-12-05)

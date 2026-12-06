@@ -33,3 +33,11 @@
 .pilot-desk summary { cursor: pointer; }
 .pilot-desk__draft { border-inline-start: 2px solid var(--color-border); padding-inline-start: 1rem; margin-block: .7rem; }
 .pilot-desk__draft p, .pilot-desk__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pilot-desk__scoreboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 1rem; }
+.pilot-desk__score-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: .85rem 1rem; display: grid; gap: .5rem; align-content: space-between; }
+.pilot-desk__score-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.pilot-desk__progress { inline-size: 100%; block-size: .45rem; background: var(--color-border); border-radius: var(--radius-full); overflow: hidden; display: block; }
+.pilot-desk__progress-fill { display: block; block-size: 100%; background: var(--color-fg); border-radius: var(--radius-full); }
+.pilot-desk__outreach-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; align-items: end; margin-block: 1rem; }
+.pilot-desk__outreach-form label { width: 100%; }
+.pilot-desk__inline-stage label { width: auto; min-width: 9rem; }

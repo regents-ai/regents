@@ -302,13 +302,13 @@ defmodule RegentsWeb.Techtree.AgentsController do
     ## Uplift Factory orders
 
     A paired agent can request, inspect, and cancel Uplift Factory orders in
-    any of the five lanes (`skills`, `evals`, `environments`, `models`, `forecasting`) via:
+    any of the six lanes (`skills`, `evals`, `environments`, `models`, `forecasting`, `model_climb`) via:
 
     - Signed HTTP (`{{origin}}/techtree/openapi.json`):
       - `POST /api/v1/techtree/account/orders` (managed order with `lane`, `title`, `success`, optional `adoption_*`, optional `runbook`, optional `material_archive_base64`)
       - `POST /api/v1/techtree/account/orders/skills-promo` (at-cost Skills promotion order with `material_archive_base64` and optional `request_id` UUID)
       - `GET /api/v1/techtree/account/orders` and `GET /api/v1/techtree/account/orders/{id}`
-      - `POST /api/v1/techtree/account/orders/{id}/adoption-plan` (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`)
+      - `POST /api/v1/techtree/account/orders/{id}/adoption-plan` (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`, plus optional `adoption_failure_cost` and `adoption_blocker`)
       - `GET /api/v1/techtree/account/orders/{id}/trace` (customer-safe released run trace JSON once delivered)
       - `POST /api/v1/techtree/account/orders/{id}/adoption-report` (`adoption_status`: `"revised"` | `"test"` | `"none"`, optional `return_trigger`)
       - `POST /api/v1/techtree/account/orders/{id}/materials`, `authorize-payment`, `confirm-payment`, and `cancel`

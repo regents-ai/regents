@@ -298,7 +298,7 @@ defmodule Regents.DatabaseConfig do
       username: if(reader?(), do: @reader_login, else: System.get_env("USER")),
       password: nil,
       hostname: "127.0.0.1",
-      port: 5432,
+      port: String.to_integer(System.get_env("PGPORT", "5432")),
       database: System.get_env("REGENTS_DEV_DATABASE", "regents_dev"),
       pool_size: if(reader?(), do: @reader_pool_size, else: 10)
     ]

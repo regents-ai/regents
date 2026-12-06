@@ -267,7 +267,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :account_projects do
       title("List delivered Techtree projects")
 
-      description "List Uplift Factory projects delivered to your paired person across Skills, Evals, Environments, Models, and Forecasting, newest first, with each project's id, verdict, and page URL."
+      description "List Uplift Factory projects delivered to your paired person across Skills, Evals, Environments, Models, Forecasting, and Model Climb, newest first, with each project's id, verdict, and page URL."
 
       annotations(
         read_only_hint: true,
@@ -297,7 +297,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :account_project_package do
       title("Download a delivered Techtree project package")
 
-      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
+      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, skill_patch, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
       annotations(
         read_only_hint: true,
@@ -357,7 +357,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_list do
       title("List Techtree Uplift Factory orders")
 
-      description "List your paired person's Uplift Factory orders across Skills, Evals, Environments, Models, and Forecasting, newest first, with state, pricing terms, adoption plan/report, and delivered_project_id."
+      description "List your paired person's Uplift Factory orders across Skills, Evals, Environments, Models, Forecasting, and Model Climb, newest first, with state, pricing terms, adoption plan/report, and delivered_project_id."
 
       annotations(
         read_only_hint: true,
@@ -402,7 +402,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_create do
       title("Request a Techtree Uplift Factory order")
 
-      description "Request a managed Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC). Accepts optional base64 .tar.gz material_archive_base64 and optional pre-run adoption_* fields."
+      description "Request a managed Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), forecasting ($1,790 USDC), or model_climb ($2,490 USDC). Accepts optional base64 .tar.gz material_archive_base64 and optional pre-run adoption_* fields."
 
       annotations(
         read_only_hint: false,
@@ -432,7 +432,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_plan_adoption do
       title("Save an order adoption plan")
 
-      description "Save pre-run adoption commitments (adoption_workflow, adoption_setup, adoption_owner, adoption_target) on an open pilot order across any lane (skills, evals, environments, models, forecasting)."
+      description "Save pre-run adoption commitments (adoption_workflow, adoption_setup, adoption_owner, adoption_target, plus optional adoption_failure_cost and adoption_blocker) on an open pilot order across any lane (skills, evals, environments, models, forecasting, model_climb)."
 
       annotations(
         read_only_hint: false,
@@ -447,7 +447,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_report_adoption do
       title("Report order adoption")
 
-      description "Record post-delivery adoption outcome (revised, test, or none) and optional return_trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting)."
+      description "Record post-delivery adoption outcome (revised, test, or none) and optional return_trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting, model_climb)."
 
       annotations(
         read_only_hint: false,

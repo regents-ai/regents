@@ -3,7 +3,7 @@ defmodule Regents.Techtree.Factory.Order do
   One Uplift Factory job order in `techtree_app.job_orders`.
 
   A customer (signed-in human or paired SIWA agent) requests work in one of the
-  five lanes (`:skills`, `:evals`, `:environments`, `:models`, `:forecasting`) with a bounded
+  six lanes (`:skills`, `:evals`, `:environments`, `:models`, `:forecasting`, `:model_climb`) with a bounded
   material archive (`<= 5 MiB` `.tar.gz`) and optional `Runbook` policy.
 
   The founder opens or adopts an intake, dispatches its frozen invoice, reviews
@@ -27,24 +27,13 @@ defmodule Regents.Techtree.Factory.Order do
   alias Regents.Techtree.Factory.{Runbook, SkillsPromo}
   alias Regents.Techtree.Projects.Project
 
-  defmodule Founder do
-    @moduledoc false
-    use Ash.Policy.SimpleCheck
-
-    @impl true
-    def describe(_), do: "the configured pilot founder"
-    @impl true
-    def match?(%Regents.Account.Actors.Admin{} = admin, _, _), do: Regents.pilot_founder?(admin)
-    def match?(_, _, _), do: false
-  end
-
   @pilot "skills-pilot-v2"
   @managed "skills-pilot-v3"
   @skills_promo "skills-pilot-card-v1"
-  @managed_offers ~w(skills-pilot-v3 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3)
+  @managed_offers ~w(skills-pilot-v3 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
   @base_pilots [@pilot | @managed_offers]
   @pilots [@skills_promo | @base_pilots]
-  @lanes [:skills, :evals, :environments, :models, :forecasting]
+  @lanes [:skills, :evals, :environments, :models, :forecasting, :model_climb]
   @legacy_states [
     :requested,
     :checking,
@@ -87,6 +76,11 @@ defmodule Regents.Techtree.Factory.Order do
     ],
     forecasting: [
       revised: "Using the delivered forecaster",
+      test: "Using the test only",
+      none: "Not using it"
+    ],
+    model_climb: [
+      revised: "Using the climbed model artifact",
       test: "Using the test only",
       none: "Not using it"
     ]
@@ -142,6 +136,8 @@ defmodule Regents.Techtree.Factory.Order do
     :adoption_setup,
     :adoption_owner,
     :adoption_target,
+    :adoption_failure_cost,
+    :adoption_blocker,
     :adoption_status,
     :return_trigger,
     :adoption_reported_at,
@@ -240,6 +236,8 @@ defmodule Regents.Techtree.Factory.Order do
         :adoption_setup,
         :adoption_owner,
         :adoption_target,
+        :adoption_failure_cost,
+        :adoption_blocker,
         :runbook
       ]
 
@@ -433,7 +431,15 @@ defmodule Regents.Techtree.Factory.Order do
     end
 
     update :plan_adoption do
-      accept [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
+      accept [
+        :adoption_workflow,
+        :adoption_setup,
+        :adoption_owner,
+        :adoption_target,
+        :adoption_failure_cost,
+        :adoption_blocker
+      ]
+
       require_attributes [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
       require_atomic? false
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
@@ -1062,7 +1068,7 @@ defmodule Regents.Techtree.Factory.Order do
     attribute :lane, :atom,
       allow_nil?: false,
       public?: true,
-      constraints: [one_of: [:skills, :evals, :environments, :models, :forecasting]]
+      constraints: [one_of: @lanes]
 
     attribute :title, :string, allow_nil?: false, public?: true, constraints: [max_length: 200]
     attribute :success, :string, allow_nil?: false, public?: true, constraints: [max_length: 2000]
@@ -1124,6 +1130,8 @@ defmodule Regents.Techtree.Factory.Order do
     attribute :adoption_setup, :string, public?: true, constraints: [max_length: 500]
     attribute :adoption_owner, :string, public?: true, constraints: [max_length: 200]
     attribute :adoption_target, :string, public?: true, constraints: [max_length: 500]
+    attribute :adoption_failure_cost, :string, public?: true, constraints: [max_length: 500]
+    attribute :adoption_blocker, :string, public?: true, constraints: [max_length: 500]
 
     attribute :adoption_status, :atom,
       public?: true,
@@ -1246,6 +1254,9 @@ defmodule Regents.Techtree.Factory.Order do
   def pilot_intake, do: lane_terms(:skills).intake
   def pilot_intake(order), do: lane_terms(order.lane, Map.get(order, :model_tier)).intake
 
+  @doc "All supported Uplift Factory lanes."
+  def lanes, do: @lanes
+
   @doc "Maps plural Techtree lane atoms to singular `OrderBridge` kind strings."
   @spec bridge_kind(atom()) :: String.t()
   def bridge_kind(:skills), do: "skill"
@@ -1253,6 +1264,7 @@ defmodule Regents.Techtree.Factory.Order do
   def bridge_kind(:environments), do: "environment"
   def bridge_kind(:forecasting), do: "forecasting"
   def bridge_kind(:models), do: "model"
+  def bridge_kind(:model_climb), do: "model_climb"
 
   @doc "Converts USDC millionths (`quote_amount`) to positive integer cents for `OrderBridge`."
   @spec quote_cents(integer() | nil) :: pos_integer()

@@ -27,7 +27,9 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     "environment" => :environments,
     "forecasting" => :forecasting,
     "models" => :models,
-    "model" => :models
+    "model" => :models,
+    "model_climb" => :model_climb,
+    "model-climb" => :model_climb
   }
 
   def index(conn, _params) do
@@ -68,7 +70,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
             422,
             :order_invalid,
             validation_message(error, "Order fields or materials failed validation."),
-            "Check lane (skills|evals|environments|models|forecasting), title, success, runbook, and material_archive_base64 (<= 5 MiB .tar.gz)."
+            "Check lane (skills|evals|environments|models|forecasting|model_climb), title, success, runbook, and material_archive_base64 (<= 5 MiB .tar.gz)."
           )
       end
     else
@@ -363,6 +365,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
         setup: order.adoption_setup,
         owner: order.adoption_owner,
         target: order.adoption_target,
+        failure_cost: order.adoption_failure_cost,
+        blocker: order.adoption_blocker,
         status: order.adoption_status,
         return_trigger: order.return_trigger,
         reported_at: order.adoption_reported_at
@@ -401,12 +405,15 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   @doc false
   def save_adoption_plan(id, params, actor) when is_map(params) do
-    attrs = %{
-      adoption_workflow: params["adoption_workflow"],
-      adoption_setup: params["adoption_setup"],
-      adoption_owner: params["adoption_owner"],
-      adoption_target: params["adoption_target"]
-    }
+    attrs =
+      %{
+        adoption_workflow: params["adoption_workflow"],
+        adoption_setup: params["adoption_setup"],
+        adoption_owner: params["adoption_owner"],
+        adoption_target: params["adoption_target"]
+      }
+      |> maybe_put(:adoption_failure_cost, params["adoption_failure_cost"])
+      |> maybe_put(:adoption_blocker, params["adoption_blocker"])
 
     with {:ok, uuid} <- cast_uuid(id),
          {:ok, %Order{} = order} <-
@@ -540,6 +547,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
         |> maybe_put(:adoption_setup, params["adoption_setup"])
         |> maybe_put(:adoption_owner, params["adoption_owner"])
         |> maybe_put(:adoption_target, params["adoption_target"])
+        |> maybe_put(:adoption_failure_cost, params["adoption_failure_cost"])
+        |> maybe_put(:adoption_blocker, params["adoption_blocker"])
         |> maybe_put(:material_archive_base64, params["material_archive_base64"])
         |> maybe_put(:runbook, runbook)
 
@@ -551,8 +560,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     case Map.get(@lanes, to_string(raw || "")) do
       nil ->
         {:error, :invalid_lane,
-         "lane must be one of skills, evals, environments, models, or forecasting.",
-         "Pass lane: \"skills\" | \"evals\" | \"environments\" | \"models\" | \"forecasting\"."}
+         "lane must be one of skills, evals, environments, models, forecasting, or model_climb.",
+         "Pass lane: \"skills\" | \"evals\" | \"environments\" | \"models\" | \"forecasting\" | \"model_climb\"."}
 
       lane ->
         {:ok, lane}

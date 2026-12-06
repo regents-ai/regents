@@ -97,6 +97,8 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
       selection: manifest["selection"],
       setup: manifest["setup"],
       adoption: adoption_rows,
+      adoption_md: manifest["adoption_md"],
+      skill_patch: manifest["skill_patch"],
       deployment_recommendation: deployment_recommendation(project, adoption_rows),
       rerun_test: rerun_test,
       scoring: if(is_map(rerun_test), do: rerun_test["scoring"]),
@@ -135,9 +137,21 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
     end
   end
 
+  defp deployment_recommendation(%{line: :model_climb, verdict: :improved}, _rows),
+    do:
+      "Verified uplift under signed Model Climb proof; review report_md and proof.model-climb.v1alpha1.json before promoting."
+
   defp deployment_recommendation(%{verdict: :improved}, _rows),
     do:
       "Verified improvement on held-out evaluation; review report_md and rerun_test before deploying."
+
+  defp deployment_recommendation(%{line: :evals, verdict: verdict}, _rows)
+       when verdict in [:pass_bar_met, :pass_bar_not_met],
+       do:
+         "Evaluation suite verified (#{verdict}); install eval/ and rerun/customer_test.py into your release gate."
+
+  defp deployment_recommendation(%{line: :environments, verdict: :completed}, _rows),
+    do: "Environment soundness verified; load tasks/ into your Harbor or RL runner."
 
   defp deployment_recommendation(%{verdict: verdict}, _rows),
     do:

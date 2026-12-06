@@ -1,20 +1,14 @@
 defmodule RegentsWeb.Techtree.AdoptionCard do
   @moduledoc """
-  A delivered Skills project's adoption card: seven short rows that tell the
-  customer which version of their Skill to use, the model it was tested with, how
-  to install it, what changed, its tradeoffs, how to roll it back and how to
-  check it. The project's page (`RegentsWeb.Techtree.ProjectsLive`) and the
-  paired agent's answer for the project
-  (`RegentsWeb.Techtree.AgentAccountController.whole/1`) give the same rows.
+  A delivered Techtree project's adoption card across all six Uplift Factory
+  lanes (`:skills`, `:evals`, `:environments`, `:models`, `:forecasting`, and
+  `:model_climb`): short rows that tell the customer which artifact or version
+  to use, what it was tested against, how to install it, what changed, its
+  tradeoffs, how to roll it back, and how to re-check it.
 
-  The card recommends the revised Skill when the project improved and the
-  selected candidate is a revision. Every other Skills project keeps the
-  original: one that did not improve, one with no clear difference, and a
-  baseline diagnostic, whose package holds no comparison. The rows follow from
-  the project's verdict and its manifest, checked when the team delivered it
-  (`Regents.Techtree.Projects.Manifest`). Compatibility is a row only when the
-  manifest records the setup the test ran on, so a baseline diagnostic's card
-  has six.
+  The project's page (`RegentsWeb.Techtree.ProjectsLive`) and the paired agent's
+  answer (`RegentsWeb.Techtree.AgentAccountController.whole/1`) give the exact
+  same rows, derived strictly from the project's verified verdict and manifest.
   """
 
   # A difference this unlikely to come from chance alone is beyond chance.
@@ -26,14 +20,32 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
   @type row :: %{term: String.t(), text: String.t()}
 
   @doc """
-  The adoption card's rows, in order, for a delivered Skills project, and `nil`
-  for a project of any other service.
+  The adoption card's rows, in order, for a delivered project in any of the six
+  Uplift Factory lanes, and `nil` for unknown shapes.
   """
   @spec rows(map()) :: [row()] | nil
-  def rows(%{line: :skills, manifest: manifest} = project) do
-    for {term, text} <- card(choice(project), manifest["setup"]),
-        text,
-        do: %{term: term, text: text}
+  def rows(%{line: :skills, manifest: manifest} = project) when is_map(manifest) do
+    to_rows(skills_card(skills_choice(project), manifest["setup"], manifest))
+  end
+
+  def rows(%{line: :evals, verdict: verdict, manifest: manifest}) when is_map(manifest) do
+    to_rows(evals_card(verdict, manifest))
+  end
+
+  def rows(%{line: :environments, verdict: verdict, manifest: manifest}) when is_map(manifest) do
+    to_rows(environments_card(verdict, manifest))
+  end
+
+  def rows(%{line: :models, verdict: verdict, manifest: manifest}) when is_map(manifest) do
+    to_rows(models_card(verdict, manifest))
+  end
+
+  def rows(%{line: :forecasting, verdict: verdict, manifest: manifest}) when is_map(manifest) do
+    to_rows(forecasting_card(verdict, manifest))
+  end
+
+  def rows(%{line: :model_climb, verdict: verdict, manifest: manifest}) when is_map(manifest) do
+    to_rows(model_climb_card(verdict, manifest))
   end
 
   def rows(_project), do: nil
@@ -46,16 +58,29 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
   def beyond_chance?(p_value) when is_number(p_value), do: p_value < @beyond_chance
   def beyond_chance?(nil), do: false
 
-  defp choice(%{
+  defp to_rows(entries) do
+    for {term, text} <- entries,
+        is_binary(text) and text != "",
+        do: %{term: term, text: text}
+  end
+
+  defp skills_choice(%{
          verdict: :improved,
          manifest: %{"summary" => %{"selected" => %{"candidate" => candidate}} = summary}
        })
        when candidate != "original",
        do: {:revised, summary}
 
-  defp choice(_project), do: :original
+  defp skills_choice(%{
+         verdict: :improved,
+         manifest: %{"schema" => "uplift-package/2"} = manifest
+       }) do
+    if has_file_prefix?(manifest, "selected/"), do: :revised_continuous, else: :original
+  end
 
-  defp card({:revised, %{"regressions" => regressions, "p_value" => p_value}}, setup) do
+  defp skills_choice(_project), do: :original
+
+  defp skills_card({:revised, %{"regressions" => regressions, "p_value" => p_value}}, setup, _m) do
     [
       {"Version", "Use the revised Skill. It is in selected/ in the download."},
       {"Compatibility", compatibility(setup)},
@@ -67,7 +92,26 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
     ]
   end
 
-  defp card(:original, setup) do
+  defp skills_card(:revised_continuous, setup, manifest) do
+    p_value = get_in(manifest, ["rerun_test", "scoring", "p_value"])
+
+    install =
+      if has_file?(manifest, "SKILL.md.patch"),
+        do: "Apply SKILL.md.patch or replace your SKILL.md with the copy in selected/.",
+        else: "Replace your SKILL.md with the copy in selected/."
+
+    [
+      {"Version", "Use the revised Skill. It is in selected/ in the download."},
+      {"Compatibility", compatibility(setup)},
+      {"Install", install},
+      {"Changes", "Compare original/ and selected/ in the download to see each edit."},
+      {"Tradeoffs", "Scored on held-out continuous tasks." <> chance(p_value)},
+      {"Rollback", "Put back the copy in original/."},
+      {"Check", @check}
+    ]
+  end
+
+  defp skills_card(:original, setup, _manifest) do
     [
       {"Version", "Keep your original Skill."},
       {"Compatibility", compatibility(setup)},
@@ -79,11 +123,204 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
     ]
   end
 
+  defp evals_card(verdict, manifest) do
+    rerun = manifest["rerun_test"] || %{}
+    scorer = rerun["scorer"]
+    case_count = if is_list(rerun["cases"]), do: length(rerun["cases"])
+
+    compat =
+      cond do
+        is_binary(scorer) and is_integer(case_count) ->
+          "Scored with #{scorer} across #{case_count} held-out cases."
+
+        is_binary(scorer) ->
+          "Scored with #{scorer}."
+
+        true ->
+          compatibility(manifest["setup"])
+      end
+
+    tradeoff =
+      if verdict == :pass_bar_met,
+        do: "Baseline met the agreed pass bar on the verified controls.",
+        else: "Suite is verified and ready to gate changes; the baseline missed the pass bar."
+
+    [
+      {"Version", "Use the delivered evaluation suite in eval/."},
+      {"Compatibility", compat},
+      {"Install", "Install the wheel in eval/ and wire rerun/customer_test.py into your check."},
+      {"Changes", "Adds verified evaluation cases and negative controls in eval/."},
+      {"Tradeoffs", tradeoff},
+      {"Rollback", "Keep your prior gate alongside eval/ until thresholds settle."},
+      {"Check", @check}
+    ]
+  end
+
+  defp environments_card(:completed, manifest) do
+    rerun = manifest["rerun_test"] || %{}
+    tasks = rerun["tasks"]
+    bar = rerun["sound_bar"]
+
+    compat =
+      if is_number(bar),
+        do: "Oracle passes and no-op fails at sound bar #{round(bar * 100)}%.",
+        else: compatibility(manifest["setup"])
+
+    changes =
+      if is_list(tasks),
+        do: "Adds #{length(tasks)} soundness-verified Harbor task(s) under tasks/.",
+        else: "Adds soundness-verified Harbor tasks under tasks/."
+
+    [
+      {"Version", "Use the delivered environment and verified tasks in tasks/."},
+      {"Compatibility", compat},
+      {"Install", "Load the task directories under tasks/ into your Harbor or RL runner."},
+      {"Changes", changes},
+      {"Tradeoffs", "Verified against oracle and no-op; monitor reward hacking during training."},
+      {"Rollback", "Disable individual task folders under tasks/ if a task drifts."},
+      {"Check", "Run rerun/soundness.py or the command in rerun/README.md to repeat the test."}
+    ]
+  end
+
+  defp environments_card(_diagnostic, manifest) do
+    [
+      {"Version", "Do not train on this environment yet; review the diagnostic report."},
+      {"Compatibility", compatibility(manifest["setup"])},
+      {"Install", "Nothing to deploy; inspect rerun/diagnostic-tasks/ and report.md."},
+      {"Changes", "None ready for training."},
+      {"Tradeoffs", "Too few tasks separated the known solution from a no-op."},
+      {"Rollback", "Nothing to undo."},
+      {"Check", @check}
+    ]
+  end
+
+  defp models_card(:improved, manifest) do
+    rerun = manifest["rerun_test"] || %{}
+    compat = models_compatibility(rerun, manifest["setup"])
+    p_value = get_in(rerun, ["held_out_result", "p_value"])
+
+    install =
+      if has_file?(manifest, "serve/nemoclaw_run.sh"),
+        do:
+          "Serve adapter/ via serve/nemoclaw_run.sh (with serve/openshell_policy.yaml) or merge via serve/merge_lora.py.",
+        else: "Merge adapter/ with serve/merge_lora.py or serve directly via serve/vllm.sh."
+
+    [
+      {"Version", "Use the trained specialist adapter in adapter/."},
+      {"Compatibility", compat},
+      {"Install", install},
+      {"Changes", "Trained LoRA adapter in adapter/ with recipe in plan/ and held-out cases."},
+      {"Tradeoffs", "Keep inference prompt mode aligned." <> chance(p_value)},
+      {"Rollback", "Route traffic back to the unadapted base checkpoint."},
+      {"Check", "Run serve/check_prompt_mode.py and rerun/customer_test.py to repeat the test."}
+    ]
+  end
+
+  defp models_card(_not_improved, manifest) do
+    rerun = manifest["rerun_test"] || %{}
+
+    [
+      {"Version", "Keep your unadapted base model."},
+      {"Compatibility", models_compatibility(rerun, manifest["setup"])},
+      {"Install", "Nothing to deploy."},
+      {"Changes", "None."},
+      {"Tradeoffs", "Held-out benchmark did not establish an improvement over the base model."},
+      {"Rollback", "Nothing to undo."},
+      {"Check", @check}
+    ]
+  end
+
+  defp forecasting_card(:improved, manifest) do
+    rerun = manifest["rerun_test"] || %{}
+    p_value = get_in(rerun, ["scoring", "p_value"])
+
+    [
+      {"Version", "Use the delivered forecaster in model/ and serve/."},
+      {"Compatibility", "Strict-causal walk-forward split scored with CRPS."},
+      {"Install", "Deploy the forecaster artifact and pipeline from model/ and serve/."},
+      {"Changes", "Beats the baseline on held-out walk-forward CRPS (see data/ and report.md)."},
+      {"Tradeoffs", "Re-evaluate if feed cadence or schema shifts." <> chance(p_value)},
+      {"Rollback", "Switch your pipeline back to the baseline forecaster."},
+      {"Check", "Run rerun/evaluate.py or the command in rerun/README.md to repeat the test."}
+    ]
+  end
+
+  defp forecasting_card(_not_improved, _manifest) do
+    [
+      {"Version", "Keep your existing baseline forecaster."},
+      {"Compatibility", "Strict-causal walk-forward split scored with CRPS."},
+      {"Install", "Nothing to deploy."},
+      {"Changes", "None."},
+      {"Tradeoffs",
+       "Walk-forward evaluation did not beat the baseline past the improvement bar."},
+      {"Rollback", "Nothing to undo."},
+      {"Check", @check}
+    ]
+  end
+
+  defp model_climb_card(:improved, _manifest) do
+    [
+      {"Version", "Use the climbed model artifact verified by proof.model-climb.v1alpha1.json."},
+      {"Compatibility",
+       "Verified against the pinned parent baseline under signed Ed25519 proof."},
+      {"Install",
+       "Promote the climbed artifact in artifact/ or adapter/ after checking serve/ and proof.model-climb.v1alpha1.json."},
+      {"Changes",
+       "Climbed checkpoint and signed ModelUpliftReport outperforming the parent baseline."},
+      {"Tradeoffs", "Review report.md limitations and paired regressions before full cutover."},
+      {"Rollback", "Revert serving traffic to the pinned parent model artifact."},
+      {"Check",
+       "Run regents techtree proof verify on proof.model-climb.v1alpha1.json and rerun/README.md."}
+    ]
+  end
+
+  defp model_climb_card(_not_improved, _manifest) do
+    [
+      {"Version", "Keep the pinned parent model artifact."},
+      {"Compatibility", "Checked against the pinned parent baseline under signed Ed25519 proof."},
+      {"Install", "Nothing to promote."},
+      {"Changes", "None."},
+      {"Tradeoffs", "The climb attempt did not pass the release gate over the parent baseline."},
+      {"Rollback", "Nothing to undo."},
+      {"Check",
+       "Run regents techtree proof verify on proof.model-climb.v1alpha1.json and rerun/README.md."}
+    ]
+  end
+
+  defp models_compatibility(rerun, setup) do
+    revision = get_in(rerun, ["source_weights", "revision"])
+    mode = rerun["inference_prompt_mode"]
+
+    cond do
+      is_binary(revision) and is_binary(mode) ->
+        "Pinned to base revision #{String.slice(revision, 0, 12)} (prompt mode: #{mode})."
+
+      is_binary(revision) ->
+        "Pinned to base revision #{String.slice(revision, 0, 12)}."
+
+      true ->
+        compatibility(setup)
+    end
+  end
+
+  defp has_file?(manifest, target) do
+    Enum.any?(manifest["files"] || [], &(is_map(&1) and &1["path"] == target))
+  end
+
+  defp has_file_prefix?(manifest, prefix) do
+    Enum.any?(
+      manifest["files"] || [],
+      &(is_map(&1) and is_binary(&1["path"]) and String.starts_with?(&1["path"], prefix))
+    )
+  end
+
   # A baseline diagnostic records no setup.
   defp compatibility(nil), do: nil
 
   defp compatibility(%{"model" => model}),
     do: "Tested with #{model}. Test again before using another model."
+
+  defp compatibility(_), do: nil
 
   defp worse(0), do: "No test case got worse."
   defp worse(1), do: "1 test case got worse. See Cases."

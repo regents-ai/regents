@@ -71,7 +71,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :account_project_package, :map do
-      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
+      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, skill_patch, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
       argument :id, :string,
         allow_nil?: false,
@@ -108,7 +108,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
               _ -> %{}
             end
 
-          {file_paths, adoption_md, text_files} = inspect_package_archive(bytes)
+          {file_paths, adoption_md, skill_patch, text_files} = inspect_package_archive(bytes)
 
           base = %{
             id: project.id,
@@ -123,7 +123,8 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
             verdict: Map.get(whole, :verdict),
             deployment_recommendation: Map.get(whole, :deployment_recommendation),
             adoption: Map.get(whole, :adoption),
-            adoption_md: adoption_md,
+            adoption_md: adoption_md || Map.get(whole, :adoption_md),
+            skill_patch: skill_patch || Map.get(whole, :skill_patch),
             text_files: text_files,
             file_paths: file_paths
           }
@@ -332,12 +333,15 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_create, :map do
-      description "Request a managed Techtree Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC). Note: /mcp caps total JSON payloads at 512 KiB (<= 500,000 base64 chars / ~370 KiB raw archive); for larger <= 5 MiB intake archives use POST /api/v1/techtree/account/orders or `regents techtree orders create --materials <dir-or-tar.gz>`."
+      description "Request a managed Techtree Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), forecasting ($1,790 USDC), or model_climb ($2,490 USDC). Note: /mcp caps total JSON payloads at 512 KiB (<= 500,000 base64 chars / ~370 KiB raw archive); for larger <= 5 MiB intake archives use POST /api/v1/techtree/account/orders or `regents techtree orders create --materials <dir-or-tar.gz>`."
 
       argument :lane, :atom,
         allow_nil?: false,
-        constraints: [one_of: [:skills, :evals, :environments, :models, :forecasting]],
-        description: "Exact Techtree lane: skills, evals, environments, models, or forecasting."
+        constraints: [
+          one_of: [:skills, :evals, :environments, :models, :forecasting, :model_climb]
+        ],
+        description:
+          "Exact Techtree lane: skills, evals, environments, models, forecasting, or model_climb."
 
       argument :title, :string,
         allow_nil?: false,
@@ -377,6 +381,18 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         allow_nil?: true,
         constraints: [min_length: 1, max_length: 500],
         description: "Optional pre-run adoption plan: measurable bar needed before adopting."
+
+      argument :adoption_failure_cost, :string,
+        allow_nil?: true,
+        constraints: [max_length: 500],
+        description:
+          "Optional pre-run adoption plan: what failure costs today (retries, review time, bad actions, latency, or spend)."
+
+      argument :adoption_blocker, :string,
+        allow_nil?: true,
+        constraints: [max_length: 500],
+        description:
+          "Optional pre-run adoption plan: what could still prevent deployment if the target bar is met (approval, diff format, agent harness, security review)."
 
       argument :runbook, :map,
         allow_nil?: true,
@@ -439,7 +455,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_plan_adoption, :map do
-      description "Save pre-run adoption commitments (workflow, setup, owner, target) on an open pilot order across any lane (skills, evals, environments, models, forecasting)."
+      description "Save pre-run adoption commitments (workflow, setup, owner, target, plus optional failure_cost and blocker) on an open pilot order across any lane (skills, evals, environments, models, forecasting, model_climb)."
 
       argument :id, :uuid,
         allow_nil?: false,
@@ -465,12 +481,26 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         constraints: [min_length: 1, max_length: 500],
         description: "Measurable bar needed before adopting the result."
 
+      argument :adoption_failure_cost, :string,
+        allow_nil?: true,
+        constraints: [max_length: 500],
+        description:
+          "Optional: what failure costs today (retries, review time, bad actions, latency, or spend)."
+
+      argument :adoption_blocker, :string,
+        allow_nil?: true,
+        constraints: [max_length: 500],
+        description:
+          "Optional: what could still prevent deployment if the target bar is met (approval, diff format, agent harness, security review)."
+
       run fn %{arguments: args}, context ->
         params = %{
           "adoption_workflow" => args.adoption_workflow,
           "adoption_setup" => args.adoption_setup,
           "adoption_owner" => args.adoption_owner,
-          "adoption_target" => args.adoption_target
+          "adoption_target" => args.adoption_target,
+          "adoption_failure_cost" => args[:adoption_failure_cost],
+          "adoption_blocker" => args[:adoption_blocker]
         }
 
         case AccountOrdersController.save_adoption_plan(args.id, params, context.actor) do
@@ -494,7 +524,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_report_adoption, :map do
-      description "Record post-delivery adoption status (revised, test, or none) and optional next-job trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting)."
+      description "Record post-delivery adoption status (revised, test, or none) and optional next-job trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting, model_climb)."
 
       argument :id, :uuid,
         allow_nil?: false,
@@ -799,7 +829,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         refused(
           "order_invalid",
           Factory.format_error(error, "Order fields or materials failed validation."),
-          "Check lane (skills|evals|environments|models|forecasting), title, success, runbook, and material_archive_base64 (pack the local folder into real base64 .tar.gz bytes first, or omit material_archive_base64 on orders_create)."
+          "Check lane (skills|evals|environments|models|forecasting|model_climb), title, success, runbook, and material_archive_base64 (pack the local folder into real base64 .tar.gz bytes first, or omit material_archive_base64 on orders_create)."
         )
 
       :database_down ->
@@ -809,10 +839,15 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
 
   @key_package_text_suffixes [
     "ADOPTION.md",
+    "SKILL.md.patch",
     "selected/SKILL.md",
     "original/SKILL.md",
     "report.md",
-    "rerun/README.md"
+    "rerun/README.md",
+    "rerun/check.sh",
+    "rerun/requalify.py",
+    "serve/openshell_policy.yaml",
+    "serve/nemoclaw_run.sh"
   ]
 
   defp inspect_package_archive(bytes) when is_binary(bytes) do
@@ -822,18 +857,20 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
           Enum.map(entries, fn {name, bin} -> {List.to_string(name), IO.iodata_to_binary(bin)} end)
 
         paths = Enum.map(files, &elem(&1, 0)) |> Enum.sort()
-        adoption_md = find_adoption_markdown(files)
+        adoption_md = find_suffix_text(files, "ADOPTION.md")
+        skill_patch = find_suffix_text(files, "SKILL.md.patch")
         text_files = extract_key_text_files(files)
-        {paths, adoption_md, text_files}
+        {paths, adoption_md, skill_patch, text_files}
 
       _ ->
-        {[], nil, %{}}
+        {[], nil, nil, %{}}
     end
   end
 
-  defp find_adoption_markdown(files) do
+  defp find_suffix_text(files, suffix) do
     Enum.find_value(files, fn {path, content} ->
-      if path == "ADOPTION.md" or String.ends_with?(path, "/ADOPTION.md"), do: content
+      if (path == suffix or String.ends_with?(path, "/" <> suffix)) and String.valid?(content),
+        do: content
     end)
   end
 

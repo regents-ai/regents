@@ -25,9 +25,10 @@ defmodule Regents.Techtree.Projects.Project.UnpackPackage do
     case resolve_verified(verified_arg, bytes_arg, expected_sha, expected_line) do
       {:ok, %Verified{} = unpacked} ->
         stored_manifest =
-          if is_map(unpacked.rerun_test),
-            do: Map.put(unpacked.manifest, "rerun_test", unpacked.rerun_test),
-            else: unpacked.manifest
+          unpacked.manifest
+          |> maybe_put("rerun_test", unpacked.rerun_test)
+          |> maybe_put("adoption_md", unpacked.adoption_md)
+          |> maybe_put("skill_patch", unpacked.skill_patch)
 
         changeset
         |> Ash.Changeset.force_change_attribute(:title, unpacked.manifest["title"])
@@ -64,4 +65,7 @@ defmodule Regents.Techtree.Projects.Project.UnpackPackage do
 
   defp resolve_verified(_verified, _bytes, _expected_sha, _expected_line),
     do: {:error, "The package must be binary."}
+
+  defp maybe_put(map, _key, nil), do: map
+  defp maybe_put(map, key, value), do: Map.put(map, key, value)
 end

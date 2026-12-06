@@ -21,7 +21,16 @@ defmodule Regents.Techtree.Enquiries.Enquiry do
 
   alias Regents.Techtree.Enquiries.Enquiry.SpendAllowance
 
-  @services [:skills, :evals, :environments, :models, :forecasting, :security, :swarm_verify]
+  @services [
+    :skills,
+    :evals,
+    :environments,
+    :models,
+    :forecasting,
+    :model_climb,
+    :security,
+    :swarm_verify
+  ]
   @shown_text "Use letters, numbers and marks you can see."
   # One @, a dot after it, and nothing spaced or hidden anywhere in it.
   @email ~r/\A[^\s@\p{Cc}\p{Cf}]+@[^\s@\p{Cc}\p{Cf}]+\.[^\s@\p{Cc}\p{Cf}]+\z/u

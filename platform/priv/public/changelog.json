@@ -1762,6 +1762,19 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "six-lane-model-climb-and-tested-handover",
+          "date": "2026-12-06",
+          "version": "Web v558",
+          "title": "Six-lane Model Climb orders, all-lane adoption cards, and Tested handover tools",
+          "summary": "Uplift Factory orders and delivered adoption cards now span all six lanes including Model Climb, paired agents receive SKILL.md.patch and OpenShell serving configs, and Repo2RLEnv, NemoClaw, and Models Handover are verified as Tested.",
+          "improvements": [
+            "Extended Uplift Factory orders, invoices, pre-run adoption plans (including optional failure-cost and deployment-blocker fields), and post-delivery adoption reports to the sixth Model Climb lane ($2,490 USDC) with signed proof.model-climb.v1alpha1.json verification.",
+            "Delivered projects across all six lanes (Skills, Evals, Environments, Models, Forecasting, and Model Climb) now render structured adoption cards and accept root ADOPTION.md, while paired agents also receive skill_patch (SKILL.md.patch) and OpenShell / NemoClaw serving scripts.",
+            "Marked Repo2RLEnv, NemoClaw, and the Models Handover step as Tested on Techtree service pages."
+          ],
+          "fixes": []
+        },
+        {
           "id": "pilot-adoption-and-agent-handoff",
           "date": "2026-12-06",
           "version": "Web v553",

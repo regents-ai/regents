@@ -5,7 +5,7 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
   """
 
   def check(line, verdict, receipt, files) do
-    if valid?(line, verdict, receipt, files),
+    if not contains_cost_key?(receipt) and valid?(line, verdict, receipt, files),
       do: :ok,
       else:
         {:error, "The measured #{line} result and rerun files must support the stated verdict."}
@@ -74,7 +74,7 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
              "level" => level,
              "training_bar" => bar
            }
-         },
+         } = receipt,
          files
        ) do
     with true <- mode in ["no_skill", "with_skill"] and pinned?(revision),
@@ -91,6 +91,7 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
              "serve/merge_lora.py",
              "serve/vllm.sh"
            ]),
+         true <- openshell_valid?(Map.get(receipt, "openshell"), files),
          true <- Enum.all?(cases, &present?(files, ["cases/held-out/#{&1}.json"])) do
       gain = Enum.sum(for {_, row} <- scores, do: row["after"] - row["before"])
       supported?(verdict, gain / (length(cases) * repeats), bar, p, level)
@@ -122,6 +123,24 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
       present?(files, ["rerun/customer_forecast_test.py", "rerun/evaluate.py"]) and
       probability?(bar) and
       supported?(verdict, (baseline - candidate) / max(baseline, 1.0e-12), bar, p, level)
+  end
+
+  defp valid?(:model_climb, verdict, %{"kind" => "model_climb"} = receipt, files) do
+    with {:ok, proof_bytes} <- model_climb_proof_bytes(receipt, files),
+         {:ok, %{} = doc} <-
+           Regents.Techtree.Projects.Manifest.decode_unique(
+             proof_bytes,
+             "proof.model-climb.v1alpha1.json"
+           ),
+         false <- contains_cost_key?(doc),
+         {:ok, verified} <- Regents.Techtree.ModelClimb.Proof.verify(doc),
+         true <- optional_match?(receipt["report_digest"], verified.report_digest),
+         true <- optional_match?(receipt["signer_key_id"], verified.signer_key_id),
+         true <- optional_digest_match?(receipt["proof_sha256"], proof_bytes) do
+      model_climb_verdict_supported?(verdict, verified.results)
+    else
+      _ -> false
+    end
   end
 
   defp valid?(_, _, _, _), do: false
@@ -297,4 +316,121 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
     do: is_binary(revision) and String.match?(revision, ~r/\A[0-9a-f]{40}\z/)
 
   defp present?(files, paths), do: Enum.all?(paths, &(is_binary(files[&1]) and files[&1] != ""))
+
+  defp openshell_valid?(nil, files) do
+    Enum.all?(["serve/openshell_policy.yaml", "serve/nemoclaw_run.sh"], fn path ->
+      case files[path] do
+        nil -> true
+        bytes -> is_binary(bytes) and bytes != "" and String.valid?(bytes)
+      end
+    end)
+  end
+
+  defp openshell_valid?(%{} = openshell, files) do
+    policy_path = Map.get(openshell, "policy_path", "serve/openshell_policy.yaml")
+
+    launcher_path =
+      Map.get(
+        openshell,
+        "launcher_path",
+        Map.get(openshell, "runner_path", "serve/nemoclaw_run.sh")
+      )
+
+    policy_path == "serve/openshell_policy.yaml" and
+      launcher_path == "serve/nemoclaw_run.sh" and
+      present?(files, [policy_path, launcher_path]) and
+      String.valid?(files[policy_path]) and
+      String.valid?(files[launcher_path]) and
+      optional_digest_match?(openshell["policy_sha256"], files[policy_path]) and
+      optional_digest_match?(openshell["launcher_sha256"], files[launcher_path])
+  end
+
+  defp openshell_valid?(_other, _files), do: false
+
+  @model_climb_proof_paths [
+    "proof.model-climb.v1alpha1.json",
+    "proof/proof.model-climb.v1alpha1.json",
+    "rerun/proof.model-climb.v1alpha1.json"
+  ]
+
+  defp model_climb_proof_bytes(%{"proof_path" => path}, files)
+       when path in @model_climb_proof_paths do
+    case files[path] do
+      bytes when is_binary(bytes) and bytes != "" -> {:ok, bytes}
+      _ -> :error
+    end
+  end
+
+  defp model_climb_proof_bytes(%{"proof_path" => _invalid}, _files), do: :error
+
+  defp model_climb_proof_bytes(_receipt, files) do
+    case Enum.find_value(@model_climb_proof_paths, &files[&1]) do
+      bytes when is_binary(bytes) and bytes != "" -> {:ok, bytes}
+      _ -> :error
+    end
+  end
+
+  defp model_climb_verdict_supported?(verdict, %{
+         "execution" => "succeeded",
+         "integrity" => "verified",
+         "comparison" => "valid",
+         "outcome" => outcome,
+         "release_gate" => gate
+       }) do
+    expected =
+      cond do
+        outcome == "uplift" and gate == "pass" -> "improved"
+        outcome == "inconclusive" or gate == "insufficient_evidence" -> "inconclusive"
+        outcome in ["tie", "regression"] -> "not_improved"
+        true -> nil
+      end
+
+    verdict == expected
+  end
+
+  defp model_climb_verdict_supported?(_, _), do: false
+
+  defp optional_match?(nil, _expected), do: true
+  defp optional_match?(actual, expected), do: actual == expected
+
+  defp optional_digest_match?(nil, _bytes), do: true
+  defp optional_digest_match?("sha256:" <> hex, bytes), do: digest_matches?(bytes, hex)
+  defp optional_digest_match?(hex, bytes), do: digest_matches?(bytes, hex)
+
+  @forbidden_cost_keys ~w(
+    cost_cents
+    cap_cents
+    reserved_cents
+    accounted_cents
+    max_cents_per_hour
+    compute_units
+    compute_units_used
+    cu_spent
+    handling_minutes
+    balance_before_cu
+    balance_after_cu
+    usage_rate
+    usage_rate_per_hr
+    max_cu
+    colab
+  )
+
+  defp contains_cost_key?(value) when is_map(value) do
+    Enum.any?(value, fn {key, nested} ->
+      k = key |> to_string() |> String.downcase()
+
+      k in @forbidden_cost_keys or
+        String.ends_with?(k, "_cents") or
+        String.starts_with?(k, "cogs_") or
+        String.contains?(k, "cost") or
+        String.starts_with?(k, "compute_unit") or
+        String.ends_with?(k, "_cu") or
+        contains_cost_key?(nested)
+    end)
+  end
+
+  defp contains_cost_key?(value) when is_list(value),
+    do: Enum.any?(value, &contains_cost_key?/1)
+
+  defp contains_cost_key?(_), do: false
 end

@@ -963,7 +963,7 @@
     {
       "name": "techtree_orders_create",
       "title": "Request a Techtree Uplift Factory order",
-      "description": "Request a managed pilot order across skills ($149 USDC max), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC).",
+      "description": "Request a managed pilot order across skills ($149 USDC max), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), forecasting ($1,790 USDC), or model_climb ($2,490 USDC).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -974,7 +974,8 @@
               "evals",
               "environments",
               "models",
-              "forecasting"
+              "forecasting",
+              "model_climb"
             ],
             "description": "Uplift Factory service lane."
           },
@@ -1030,6 +1031,16 @@
             "minLength": 1,
             "maxLength": 500,
             "description": "Optional pre-run adoption plan: measurable bar needed before adopting."
+          },
+          "adoption_failure_cost": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional pre-run adoption plan: what failure costs today (retries, review time, bad actions, latency, or spend)."
+          },
+          "adoption_blocker": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional pre-run adoption plan: what could still prevent deployment if the target bar is met (approval, diff format, agent harness, security review)."
           },
           "runbook": {
             "type": "object",
@@ -1171,7 +1182,7 @@
     {
       "name": "techtree_orders_plan_adoption",
       "title": "Save an order adoption plan",
-      "description": "Save pre-run adoption commitments (workflow, setup, owner, and target result) on an open pilot order across any lane (skills, evals, environments, models, forecasting).",
+      "description": "Save pre-run adoption commitments (workflow, setup, owner, target, plus optional failure_cost and blocker) on an open pilot order across any lane (skills, evals, environments, models, forecasting, model_climb).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1203,6 +1214,16 @@
             "minLength": 1,
             "maxLength": 500,
             "description": "Measurable result needed before adopting the deliverable."
+          },
+          "adoption_failure_cost": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional: what failure costs today (retries, review time, bad actions, latency, or spend)."
+          },
+          "adoption_blocker": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional: what could still prevent deployment if the target bar is met (approval, diff format, agent harness, security review)."
           }
         },
         "required": [
@@ -1246,7 +1267,7 @@
     {
       "name": "techtree_orders_report_adoption",
       "title": "Report order adoption",
-      "description": "Record post-delivery adoption status and optional next-job trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting).",
+      "description": "Record post-delivery adoption status and optional next-job trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting, model_climb).",
       "input_schema": {
         "type": "object",
         "properties": {

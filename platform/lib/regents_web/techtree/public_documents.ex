@@ -124,6 +124,7 @@ defmodule RegentsWeb.Techtree.PublicDocuments do
     | [Environments](/techtree/services/environments#contact) | #{Services.factory_price(:environments)} |
     | [Models](/techtree/services/models#contact) | #{Services.factory_price(:models)} standard or #{Services.factory_price(:models, "moe")} for the large MoE tier |
     | [Forecasting](/techtree/services/forecasting#contact) | #{Services.factory_price(:forecasting)} |
+    | [Model Climb](/techtree/services/models#contact) | #{Services.factory_price(:model_climb)} |
 
     #{BookCall.markdown("mailto:build@regents.sh")}
     """
@@ -186,7 +187,7 @@ defmodule RegentsWeb.Techtree.PublicDocuments do
 
     - `POST #{origin}/api/v1/techtree/publications`: publish or withdraw a signed Result bundle
     - `GET #{origin}/api/v1/techtree/account/projects`: list, inspect (`rerun_test`, `scoring`, `signal_contract`, `adoption`, `files`, Prompt Alignment), and download verified delivered projects
-    - `GET/POST #{origin}/api/v1/techtree/account/orders`: request, inspect, and cancel Uplift Factory orders across all five lanes (`skills`, `evals`, `environments`, `models`, `forecasting`)
+    - `GET/POST #{origin}/api/v1/techtree/account/orders`: request, inspect, and cancel Uplift Factory orders across all six lanes (`skills`, `evals`, `environments`, `models`, `forecasting`, `model_climb`)
     - `POST/GET #{origin}/api/v1/techtree/model-climb/reports`: submit and read private Model Climb proofs
     """
   end

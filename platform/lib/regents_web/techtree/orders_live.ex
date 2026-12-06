@@ -28,63 +28,91 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
 
-  # The adoption plan's fields: name, label, hint and longest answer per lane.
+  # The adoption plan's fields: name, label, hint, longest answer, and required? per lane.
   defp plan_fields(:skills) do
     [
-      {:adoption_workflow, "Workflow", "The recurring work this Skill does for your team.", 500},
-      {:adoption_setup, "Setup", "Agent, model, and way the Skill loads.", 500},
-      {:adoption_owner, "Owner", "The person who will install the result.", 200},
-      {:adoption_target, "Target", "The result that would make you adopt it.", 500}
-    ]
+      {:adoption_workflow, "Workflow", "The recurring work this Skill does for your team.", 500,
+       true},
+      {:adoption_setup, "Setup", "Agent, model, and way the Skill loads.", 500, true},
+      {:adoption_owner, "Owner", "The person who will install the result.", 200, true},
+      {:adoption_target, "Target", "The result that would make you adopt it.", 500, true}
+    ] ++ optional_plan_fields()
   end
 
   defp plan_fields(:evals) do
     [
       {:adoption_workflow, "Workflow", "The release check or gate this evaluation suite guards.",
-       500},
-      {:adoption_setup, "Setup", "CI runner, harness, and model under test.", 500},
-      {:adoption_owner, "Owner", "The person or team running the suite.", 200},
+       500, true},
+      {:adoption_setup, "Setup", "CI runner, harness, and model under test.", 500, true},
+      {:adoption_owner, "Owner", "The person or team running the suite.", 200, true},
       {:adoption_target, "Target", "The agreement or coverage bar needed before adopting it.",
-       500}
-    ]
+       500, true}
+    ] ++ optional_plan_fields()
   end
 
   defp plan_fields(:environments) do
     [
       {:adoption_workflow, "Workflow", "The training or evaluation loop using this environment.",
-       500},
-      {:adoption_setup, "Setup", "Container runtime, trainer, and agent harness.", 500},
-      {:adoption_owner, "Owner", "The person or team operating the environment.", 200},
-      {:adoption_target, "Target", "The verifier reliability bar needed before adopting it.", 500}
-    ]
+       500, true},
+      {:adoption_setup, "Setup", "Container runtime, trainer, and agent harness.", 500, true},
+      {:adoption_owner, "Owner", "The person or team operating the environment.", 200, true},
+      {:adoption_target, "Target", "The verifier reliability bar needed before adopting it.", 500,
+       true}
+    ] ++ optional_plan_fields()
   end
 
   defp plan_fields(:models) do
     [
-      {:adoption_workflow, "Workflow", "The production task or route this model serves.", 500},
-      {:adoption_setup, "Setup", "Serving engine, hardware, and base checkpoint.", 500},
-      {:adoption_owner, "Owner", "The person or team deploying the checkpoint.", 200},
+      {:adoption_workflow, "Workflow", "The production task or route this model serves.", 500,
+       true},
+      {:adoption_setup, "Setup", "Serving engine, hardware, and base checkpoint.", 500, true},
+      {:adoption_owner, "Owner", "The person or team deploying the checkpoint.", 200, true},
       {:adoption_target, "Target",
-       "The held-out score and latency bar needed before adopting it.", 500}
-    ]
+       "The held-out score and latency bar needed before adopting it.", 500, true}
+    ] ++ optional_plan_fields()
   end
 
   defp plan_fields(:forecasting) do
     [
       {:adoption_workflow, "Workflow",
-       "The recurring decision or market this forecaster informs.", 500},
-      {:adoption_setup, "Setup", "Data feed, cadence, and execution pipeline.", 500},
-      {:adoption_owner, "Owner", "The person or team operating the forecaster.", 200},
-      {:adoption_target, "Target", "The calibration or Brier bar needed before adopting it.", 500}
-    ]
+       "The recurring decision or market this forecaster informs.", 500, true},
+      {:adoption_setup, "Setup", "Data feed, cadence, and execution pipeline.", 500, true},
+      {:adoption_owner, "Owner", "The person or team operating the forecaster.", 200, true},
+      {:adoption_target, "Target", "The calibration or Brier bar needed before adopting it.", 500,
+       true}
+    ] ++ optional_plan_fields()
+  end
+
+  defp plan_fields(:model_climb) do
+    [
+      {:adoption_workflow, "Workflow",
+       "The production route or benchmark this climbed model serves.", 500, true},
+      {:adoption_setup, "Setup", "Serving engine, hardware, and pinned parent checkpoint.", 500,
+       true},
+      {:adoption_owner, "Owner", "The person or team promoting the climbed artifact.", 200, true},
+      {:adoption_target, "Target", "The held-out release-gate lift needed before adopting it.",
+       500, true}
+    ] ++ optional_plan_fields()
   end
 
   defp plan_fields(_other) do
     [
-      {:adoption_workflow, "Workflow", "The recurring work this deliverable supports.", 500},
-      {:adoption_setup, "Setup", "Runtime, harness, and model setup.", 500},
-      {:adoption_owner, "Owner", "The person or team installing the result.", 200},
-      {:adoption_target, "Target", "The measured result needed before adopting it.", 500}
+      {:adoption_workflow, "Workflow", "The recurring work this deliverable supports.", 500,
+       true},
+      {:adoption_setup, "Setup", "Runtime, harness, and model setup.", 500, true},
+      {:adoption_owner, "Owner", "The person or team installing the result.", 200, true},
+      {:adoption_target, "Target", "The measured result needed before adopting it.", 500, true}
+    ] ++ optional_plan_fields()
+  end
+
+  defp optional_plan_fields do
+    [
+      {:adoption_failure_cost, "Failure cost today (optional)",
+       "What does failure cost today? (retries, review time, bad actions, latency, or spend)",
+       500, false},
+      {:adoption_blocker, "Deployment blocker (optional)",
+       "If we meet the target bar, what could still prevent deployment? (approval, diff format, agent harness, security review)",
+       500, false}
     ]
   end
 
@@ -415,7 +443,14 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   defp form_fields(:plan_form),
-    do: [:adoption_workflow, :adoption_setup, :adoption_owner, :adoption_target]
+    do: [
+      :adoption_workflow,
+      :adoption_setup,
+      :adoption_owner,
+      :adoption_target,
+      :adoption_failure_cost,
+      :adoption_blocker
+    ]
 
   defp form_fields(:report_form), do: [:adoption_status, :return_trigger]
 
@@ -804,7 +839,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       >
         <Primitives.field
           :let={field}
-          :for={{name, label, hint, max} <- @plan_fields}
+          :for={{name, label, hint, max, required?} <- @plan_fields}
           id={@plan_form[name].id}
           label={label}
           errors={FormErrors.messages(@plan_form[name])}
@@ -814,7 +849,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
             name={@plan_form[name].name}
             value={@plan_form[name].value}
             maxlength={max}
-            aria-required="true"
+            aria-required={if required?, do: "true"}
             phx-debounce="blur"
             aria-invalid={field.aria_invalid}
             aria-describedby={field.described_by}
@@ -824,9 +859,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <Primitives.button type="submit" variant="secondary">Save</Primitives.button>
       </.form>
       <dl :if={@plan_saved?}>
-        <div :for={{name, label, _hint, _max} <- @plan_fields}>
-          <dt>{label}</dt>
-          <dd class="project-goal">{Map.fetch!(@order, name)}</dd>
+        <div
+          :for={{name, label, _hint, _max, required?} <- @plan_fields}
+          :if={required? or (is_binary(Map.get(@order, name)) and Map.get(@order, name) != "")}
+        >
+          <dt>{String.replace_suffix(label, " (optional)", "")}</dt>
+          <dd class="project-goal">{Map.get(@order, name)}</dd>
         </div>
       </dl>
       <.form

@@ -39,5 +39,13 @@
       "all_linear_lora": "Adapting the linear projections may reduce validation loss.",
       "attention_lora": "Adapting the attention projections may reduce validation loss."
     }
+  },
+  "model_climb": {
+    "test": "Evaluate the climbed candidate against the pinned parent baseline on benchmark cases.",
+    "metric": "delta_points",
+    "families": {
+      "climb_step": "Targeted post-training climb step may improve held-out score over the parent baseline.",
+      "adapter_merge": "Adapter merge weighting may preserve parent capabilities while lifting target tasks."
+    }
   }
 }

@@ -30,14 +30,27 @@ defmodule Regents.Techtree.Projects.Manifest do
     "skills" => @folders,
     "evals" => ["eval/", "rerun/"],
     "environments" => ["tasks/", "rerun/"],
-    "models" => ["adapter/", "plan/", "cases/held-out/", "rerun/", "serve/"]
+    "models" => ["adapter/", "plan/", "cases/held-out/", "rerun/", "serve/"],
+    "model_climb" => [
+      "adapter/",
+      "artifact/",
+      "cases/",
+      "data/",
+      "eval/",
+      "model/",
+      "plan/",
+      "proof/",
+      "rerun/",
+      "serve/"
+    ]
   }
   @service_verdicts %{
     "forecasting" => ["improved", "inconclusive", "not_improved"],
     "skills" => ["improved", "inconclusive", "not_improved"],
     "evals" => ["pass_bar_met", "pass_bar_not_met"],
     "environments" => ["completed", "insufficient_tasks"],
-    "models" => ["improved", "inconclusive", "not_improved"]
+    "models" => ["improved", "inconclusive", "not_improved"],
+    "model_climb" => ["improved", "inconclusive", "not_improved"]
   }
   @model_adapter_files ~w(adapter/adapter_config.json adapter/adapter_model.safetensors)
 
@@ -151,12 +164,14 @@ defmodule Regents.Techtree.Projects.Manifest do
   defp shape(_), do: @shape
 
   @doc "A checked manifest's service line, as a project keeps it."
-  @spec line(map()) :: :skills | :evals | :environments | :models | :forecasting
+  @spec line(map()) ::
+          :skills | :evals | :environments | :models | :forecasting | :model_climb
   def line(%{"line" => "skills"}), do: :skills
   def line(%{"line" => "evals"}), do: :evals
   def line(%{"line" => "environments"}), do: :environments
   def line(%{"line" => "forecasting"}), do: :forecasting
   def line(%{"line" => "models"}), do: :models
+  def line(%{"line" => "model_climb"}), do: :model_climb
 
   @doc "A checked manifest's verdict, as a project keeps it."
   @spec verdict(map()) ::
@@ -416,7 +431,9 @@ defmodule Regents.Techtree.Projects.Manifest do
   defp ordered?(_), do: true
 
   defp in_layout?(_line, "report.md"), do: true
-  defp in_layout?("skills", "ADOPTION.md"), do: true
+  defp in_layout?(_line, "ADOPTION.md"), do: true
+  defp in_layout?(line, "SKILL.md.patch") when line in ["skills", "evals"], do: true
+  defp in_layout?("model_climb", "proof.model-climb.v1alpha1.json"), do: true
 
   for {line, folders} <- @service_folders, folder <- folders do
     defp in_layout?(unquote(line), unquote(folder) <> _rest), do: true
@@ -451,6 +468,21 @@ defmodule Regents.Techtree.Projects.Manifest do
         {:error,
          "In manifest.json, files must list plan/rl.toml or both plan/sft.toml and plan/dataset/train.jsonl."}
       end
+    end
+  end
+
+  defp service_files("model_climb", _verdict, paths) do
+    if Enum.any?(
+         [
+           "proof.model-climb.v1alpha1.json",
+           "proof/proof.model-climb.v1alpha1.json",
+           "rerun/proof.model-climb.v1alpha1.json"
+         ],
+         &(&1 in paths)
+       ) do
+      :ok
+    else
+      {:error, "In manifest.json, files must list proof.model-climb.v1alpha1.json."}
     end
   end
 

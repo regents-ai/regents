@@ -183,6 +183,11 @@ defmodule Regents.Techtree.Factory.PilotAttemptNotes do
   defp metric?("forecasting", score, row),
     do: keys?(row, ~w(crps wql mase coverage_80 origins)) and score == -row["crps"]
 
+  defp metric?("model_climb", score, row),
+    do:
+      keys?(row, ~w(candidate_score parent_score delta_points benchmark_cases)) and
+        score == row["delta_points"]
+
   defp metric?(_, _, _), do: false
 
   defp unique_attempts?(rows) do

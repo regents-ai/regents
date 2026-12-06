@@ -248,8 +248,8 @@ reads it yet. A page that comes to show one says only "paired with a person on
   for the site's admins. Protected (production data); after R1.
 - **R16. Saved errors are page-only.** `/admin/errors` is for the site's admins in a
   browser. An admin agent needs the same read. Protected (production data); after R1.
-- **R17. Closed 5 Dec 2026 (extended across all pilot lanes 6 Dec 2026).** Paired SIWA agents start Skills promotion orders, read released traces, and save or
-  report adoption across all five managed pilot lanes (`skills`, `evals`, `environments`, `models`, `forecasting`) on the same `Regents.Techtree.Factory` actions as the browser
+- **R17. Closed 5 Dec 2026 (extended across all six pilot lanes 6 Dec 2026).** Paired SIWA agents start Skills promotion orders, read released traces, and save or
+  report adoption across all six managed pilot lanes (`skills`, `evals`, `environments`, `models`, `forecasting`, `model_climb`) — including optional `adoption_failure_cost` and `adoption_blocker` fields plus `ADOPTION.md` and `skill_patch` (`SKILL.md.patch`) inspection — on the same `Regents.Techtree.Factory` actions as the browser
   (`open_skills_promo`, `get_released_trace`, `plan_adoption`, `report_adoption`) via
   `POST /api/v1/techtree/account/orders/skills-promo`,
   `GET /api/v1/techtree/account/orders/{id}/trace`,

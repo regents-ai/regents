@@ -1,6 +1,6 @@
 # Running factory orders
 
-Sean manages Skills, Evals, Environments, Models, and Forecasting orders in the [pilot desk](/admin/techtree/pilots). Only the signed-in founder can approve, start, release, or record a refund there. The desk uses the existing admin allowlist plus the single founder identity configured with `TECHTREE_PILOT_FOUNDER_PRIVY_ID`.
+Sean manages Skills, Evals, Environments, Models, Forecasting, and Model Climb orders in the [pilot desk](/admin/techtree/pilots). Only the signed-in founder can approve, start, release, log outreach, or record a refund there. The desk uses the existing admin allowlist plus the single founder identity configured with `TECHTREE_PILOT_FOUNDER_PRIVY_ID`.
 
 Customers can select **Improve a Skill** on [Techtree](/techtree) or in the Cloak menu. Both open the [Skills service page](/techtree/services/skills), where a signed-in customer uploads a Skill to start the [card promotion](#skills-card-promotion). For the other services, use **Prepare order** beside an enquiry in the pilot desk to carry its contact details and goal into the private order.
 
@@ -26,14 +26,14 @@ If the customer cancels after a quote, deactivate the Stripe link. A payment tha
 
 ## Adoption
 
-The riskiest outcome is a customer who likes the result and never uses it. Every managed pilot order (`skills`, `evals`, `environments`, `models`, and `forecasting`) collects the answers that show whether it was used.
+The riskiest outcome is a customer who likes the result and never uses it. Every managed pilot order (`skills`, `evals`, `environments`, `models`, `forecasting`, and `model_climb`) collects the answers that show whether it was used.
 
-- **Before the work.** The customer’s order page asks for the Workflow the deliverable serves, their Setup (agent, harness, runtime, and model), the Owner who will install the result, and the Target that would make them adopt it. Read these in the desk’s **Adoption** block before choosing cases and settings. A missing Owner is the main warning sign.
-- **With the result.** Every delivered Skills project page carries an adoption card: version choice, tested model compatibility, installation step, changes, tradeoffs, rollback and the check to rerun. Agents read the same card and `ADOPTION.md` from the project and package answers, and all delivered pilot project pages link straight to **Report adoption** on the delivering order.
+- **Before the work.** The customer’s order page asks for the Workflow the deliverable serves, their Setup (agent, harness, runtime, and model), the Owner who will install the result, and the Target that would make them adopt it — plus two optional intake fields: what failure costs today (`adoption_failure_cost`) and what could still block deployment if the target bar is met (`adoption_blocker`). Read these in the desk’s **Adoption** block before choosing cases and settings. A missing Owner is the main warning sign.
+- **With the result.** Every delivered project page across all six lanes carries an adoption card: version or artifact choice, tested setup compatibility, installation step, changes, tradeoffs, rollback and the check to rerun. Agents read the same card, `ADOPTION.md`, and any `SKILL.md.patch` (`skill_patch`) from the project and package answers, and all delivered pilot project pages link straight to **Report adoption** on the delivering order.
 - **After delivery.** The order page asks for a Status (using the delivered result, using the test only, or not using it) and **Next job**: the event that would bring them back, such as a model change or a new failure. Ask for these in the delivery message; the project page links to them.
-- **Handling.** Under **Handling** on any order, record your total minutes: intake, setup, review, packaging and support. Only the founder sees this.
+- **Handling & Contribution-per-Job.** Under **Handling & Contribution** on any order, record your total minutes: intake, setup, review, packaging and support. Closed orders and the desk summary compute Founder Contribution-per-Job (net receipts minus accounted compute minus handling time at `$150/hr` = `$2.50/min`). Only the founder sees this.
 
-The desk’s list opens with five figures over the orders it holds: Requests, Delivered, Adopted (status is revised or test), Repeat (accounts with two or more paid orders) and Minutes (average handling per order that has it).
+The desk separates **Qualified Outreach** (`Regents.Techtree.Factory.Outreach`, with a 5-second inline logger and stage dropdown across `contacted`, `replied`, `committed`, `pilot_opened`, and `declined`) from **Orders Requested** (`Regents.Techtree.Factory.Order`), and tracks the **5 / 3 / 1 Commercial Pilot DoD Scoreboard** (`Paid Pilots: X / 5`, `Independently Adopted: Y / 3`, `Repeat Paid Teams: Z / 1`, and `Negative-Result Diagnostics Paid`).
 
 ## Factory prices and compute ceilings
 
@@ -45,6 +45,7 @@ The desk’s list opens with five figures over the orders it holds: Requests, De
 | Models, standard | $1,490 | $60 |
 | Models, large MoE | $2,990 | $250 |
 | Forecasting | $1,790 | $50 |
+| Model Climb | $2,490 | $250 |
 
 Before sending a non-Skills invoice, enter the amount retained for a valid diagnostic. The price, diagnostic fee and resulting refund are fixed for that order. Evals purchases a working evaluation suite and its results. An environment requires the agreed number of verified tasks. Model and Forecasting improvement is decided on held-out data.
 

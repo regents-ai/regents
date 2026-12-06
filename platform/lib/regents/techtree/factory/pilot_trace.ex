@@ -19,7 +19,8 @@ defmodule Regents.Techtree.Factory.PilotTrace do
     evals: ~w(accepted_controls submitted_cases autofa_clean),
     environments: ~w(sound_tasks proposed_tasks repair_rounds autofa_clean),
     forecasting: ~w(crps wql mase coverage_80 origins),
-    models: ~w(nll base_nll validation_cases training_cases)
+    models: ~w(nll base_nll validation_cases training_cases),
+    model_climb: ~w(candidate_score parent_score delta_points benchmark_cases)
   }
   @budget ~w(cap_cents reserved_cents accounted_cents stop_reason)
   @budget_optional ~w(session_seconds max_cents_per_hour max_lifetime_seconds)
