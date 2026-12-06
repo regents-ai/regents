@@ -94,21 +94,17 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp rail(:failed),
     do:
-      Enum.map(Enum.take(@steps, 3), fn {k, l} -> {k, l, :done} end) ++
+      Enum.map(Enum.take(@steps, 3), &{elem(&1, 0), elem(&1, 1), :done}) ++
         [{:failed, "Minimum not reached", :failed}]
 
   defp rail(stage) do
     cur = Enum.find_index(@steps, &(elem(&1, 0) == stage))
-
-    Enum.with_index(@steps, fn {k, l}, i ->
-      {k, l,
-       cond do
-         i < cur -> :done
-         i == cur -> :current
-         true -> :next
-       end}
-    end)
+    Enum.with_index(@steps, fn {k, l}, i -> {k, l, step_state(i, cur)} end)
   end
+
+  defp step_state(i, c) when i < c, do: :done
+  defp step_state(c, c), do: :current
+  defp step_state(_, _), do: :next
 
   defp mark(:done, _), do: "✓"
   defp mark(:failed, _), do: "!"
@@ -989,21 +985,18 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp standing_text(s, e), do: Map.fetch!(@standings, {s, e})
 
-  defp state_note(%{state: :sharing}),
-    do:
-      "This bid's maximum is the price now, so it shares what higher bids leave. Its exact split is settled when it is withdrawn."
-
-  defp state_note(%{state: :stopped}),
-    do:
-      "This bid's maximum is below the price now, so it has stopped buying. How much of it was used is settled when it is withdrawn."
-
-  defp state_note(%{state: :refund}),
-    do:
-      "The auction ended below its minimum, so this bid bought no tokens. All of it comes back when it is withdrawn."
-
   defp state_note(%{state: :withdrawn, exited_block: b}),
     do: "This bid was withdrawn at block #{grouped(b)}."
 
+  @state_notes %{
+    sharing:
+      "This bid's maximum is the price now, so it shares what higher bids leave. Its exact split is settled when it is withdrawn.",
+    stopped:
+      "This bid's maximum is below the price now, so it has stopped buying. How much of it was used is settled when it is withdrawn.",
+    refund:
+      "The auction ended below its minimum, so this bid bought no tokens. All of it comes back when it is withdrawn."
+  }
+  defp state_note(%{state: s}), do: @state_notes[s]
   defp state_note(_), do: nil
 
   defp claiming(:open, b),

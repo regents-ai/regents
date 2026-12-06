@@ -90,12 +90,11 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
   defp present(:list, list), do: Enum.map(list, &present(:series, &1))
 
   defp present(:series, s) do
-    %{
-      address: s.address,
-      block: s.block,
-      now: s.now,
-      read_at: s.read_at,
-      stock: s.stock,
+    s
+    |> Map.take(
+      ~w(address block now read_at stock oracle feed terms_hash status end_reason price deposit_cap held max_report_delay)a
+    )
+    |> Map.merge(%{
       after_hours:
         Map.merge(s.overnight, %{
           ledger: s.night,
@@ -104,19 +103,10 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
         }),
       market_hours:
         Map.merge(s.session, %{ledger: s.day, supply: s.supply.session, pool: s.pools.session}),
-      oracle: s.oracle,
-      feed: s.feed,
       feed_phase: s.phase,
-      terms_hash: s.terms_hash,
       terms_url:
         RegentsWeb.Endpoint.url() <> "/autolaunch/stock/isolated-afters/terms/" <> s.terms_hash,
-      status: s.status,
-      end_reason: s.end_reason,
-      price: s.price,
-      deposit_cap: s.deposit_cap,
       deposited: s.accounted,
-      held: s.held,
-      max_report_delay: s.max_report_delay,
       schedule:
         Enum.with_index(
           s.boundaries,
@@ -124,7 +114,7 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
         ),
       prints: Enum.map(s.prints, &print/1),
       next: next(s.next)
-    }
+    })
   end
 
   defp present(:holdings, h) do
@@ -146,26 +136,18 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
   end
 
   defp present(:prepare, p),
-    do: %{
-      kind: p.kind,
-      signer: p.signer,
-      chain: p.chain,
-      steps: p.steps,
-      approved: p.approved,
-      blocked: blocked(p.blocked),
-      facts: p.facts
-    }
+    do:
+      p
+      |> Map.take(~w(kind signer chain steps approved facts)a)
+      |> Map.put(:blocked, blocked(p.blocked))
 
   defp next(nil), do: nil
 
   defp next(n),
-    do: %{
-      index: n.index,
-      at: n.at,
-      kind: if(n.open?, do: :open, else: :close),
-      recordable_at: n.recordable_at,
-      deadline: n.deadline
-    }
+    do:
+      n
+      |> Map.take(~w(index at recordable_at deadline)a)
+      |> Map.put(:kind, if(n.open?, do: :open, else: :close))
 
   defp print(p),
     do: %{

@@ -124,39 +124,23 @@ defmodule RegentsWeb.Autolaunch.ShareCardController do
 
   defp linked?(_, _), do: false
 
-  # sobelow_skip ["XSS.ContentType", "XSS.SendResp"]
-  defp send_video(conn, reach, {:ok, mp4}),
-    do:
-      conn
-      |> put_resp_header("cache-control", "#{reach}, max-age=900")
-      |> put_resp_content_type("video/mp4", nil)
-      |> send_resp(200, mp4)
+  defp send_video(conn, reach, {:ok, mp4}), do: send_media(conn, reach, "video/mp4", mp4)
 
   defp send_video(conn, _, {:waiting, ahead}),
-    do:
-      conn
-      |> put_resp_header("cache-control", "no-store")
-      |> put_resp_header("retry-after", "2")
-      |> put_status(:accepted)
-      |> json(%{ahead: ahead})
+    do: conn |> put_resp_header("retry-after", "2") |> no_store_json(:accepted, %{ahead: ahead})
 
   defp send_video(_, _, {:error, :connection_lost}), do: raise(UnavailableError)
 
   defp send_video(conn, _, {:error, :daily_limit}),
-    do:
-      conn
-      |> put_resp_header("cache-control", "no-store")
-      |> put_status(:too_many_requests)
-      |> json(%{message: "Error making video, try tomorrow"})
+    do: no_store_json(conn, :too_many_requests, %{message: "Error making video, try tomorrow"})
 
   defp send_video(conn, _, {:error, reason}) do
     {status, message} = failed(reason)
-
-    conn
-    |> put_resp_header("cache-control", "no-store")
-    |> put_status(status)
-    |> json(%{error: reason, message: message})
+    no_store_json(conn, status, %{error: reason, message: message})
   end
+
+  defp no_store_json(conn, status, body),
+    do: conn |> put_resp_header("cache-control", "no-store") |> put_status(status) |> json(body)
 
   defp failed(:render_failed),
     do: {:internal_server_error, "Your video couldn't be made. Try again in a moment."}
@@ -169,13 +153,14 @@ defmodule RegentsWeb.Autolaunch.ShareCardController do
       {:internal_server_error,
        "Your video couldn't be asked for just now. Try again in a moment."}
 
+  defp send_card(conn, {:ok, png}), do: send_media(conn, "public", "image/png", png)
+  defp send_card(_, {:error, _}), do: raise(UnavailableError)
+
   # sobelow_skip ["XSS.ContentType", "XSS.SendResp"]
-  defp send_card(conn, {:ok, png}),
+  defp send_media(conn, reach, type, bytes),
     do:
       conn
-      |> put_resp_header("cache-control", "public, max-age=900")
-      |> put_resp_content_type("image/png", nil)
-      |> send_resp(200, png)
-
-  defp send_card(_, {:error, _}), do: raise(UnavailableError)
+      |> put_resp_header("cache-control", "#{reach}, max-age=900")
+      |> put_resp_content_type(type, nil)
+      |> send_resp(200, bytes)
 end

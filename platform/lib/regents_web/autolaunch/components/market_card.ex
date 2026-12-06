@@ -253,7 +253,16 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       bar: time_bar(rec, f),
       raise?: rec.kind == :agent,
       mcap: nil,
-      btn: explore_btn(ev, v.bid, v.record_id, "Bid on #{v.name}", "Bid")
+      btn:
+        action_btn(
+          ev,
+          v.bid,
+          v.record_id,
+          "Bid on #{v.name}",
+          "Bid",
+          "primary",
+          "home-coin__action"
+        )
     ]
   end
 
@@ -264,21 +273,25 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       bar: nil,
       raise?: false,
       mcap: money(rec.market_cap, rate, v.metric.unit) || "No price yet",
-      btn: explore_btn(ev, v.buy, v.record_id, "Buy #{v.name}", "Buy")
+      btn:
+        action_btn(ev, v.buy, v.record_id, "Buy #{v.name}", "Buy", "primary", "home-coin__action")
     ]
 
-  defp explore_btn(ev, %{unavailable: u}, id, label, word) when is_binary(ev),
-    do: %{
-      event: ev,
-      id: id,
-      unavail: u,
-      label: label,
-      word: word,
-      class: "home-coin__action",
-      variant: "primary"
-    }
+  defp action_btn(ev, action, id, label, word, variant, class \\ nil)
 
-  defp explore_btn(_, _, _, _, _), do: nil
+  defp action_btn(ev, %{unavailable: u}, id, label, word, variant, class)
+       when is_binary(ev),
+       do: %{
+         event: ev,
+         id: id,
+         unavail: u,
+         label: label,
+         word: word,
+         variant: variant,
+         class: class
+       }
+
+  defp action_btn(_, _, _, _, _, _, _), do: nil
 
   defp time_bar(%{state: :created}, f), do: %{progress: 0, opens_at: nil, label: f.status}
 
@@ -443,30 +456,16 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     do: "#{tip(f)} There is no dollar price for #{u} right now, so it is shown in #{u}."
 
   defp auction_row(%{r: %{v: v} = r, ev: ev} = assigns) do
-    btn =
-      if ev && v.bid,
-        do: %{
-          variant: "secondary",
-          event: ev,
-          id: v.record_id,
-          unavail: v.bid.unavailable,
-          label: "Bid on #{v.name}",
-          word: "Bid"
-        }
-
-    assigns = assign(assigns, v: v, f: r.f, btn: btn)
+    assigns =
+      assign(assigns,
+        v: v,
+        f: r.f,
+        btn: action_btn(ev, v.bid, v.record_id, "Bid on #{v.name}", "Bid", "secondary")
+      )
 
     ~H"""
     <tr class="market-list__row">
-      <.list_token
-        name={@v.name}
-        symbol={@v.symbol}
-        unit={@v.metric.unit}
-        image={@v.image}
-        chain={@v.chain}
-        path={@r.path}
-        detail={byline(@v)}
-      />
+      <.list_token {list_token_attrs(@v, @r.path)} />
       <td class="market-list__quick">
         <.link
           :if={@v.token_path}
@@ -531,25 +530,21 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       Enum.map(assigns.records, fn t ->
         rate = figure_rate(assigns.rates, t.auction)
         v = view(:token, t, connections_for(t, assigns.creators))
-        mcap = money(t.market_cap, rate, v.metric.unit) || "No price yet"
-
-        btn =
-          if assigns.trade_event && v.buy,
-            do: %{
-              variant: "secondary",
-              event: assigns.trade_event,
-              id: v.record_id,
-              unavail: v.buy.unavailable,
-              label: "Buy #{v.name}",
-              word: "Buy"
-            }
 
         %{
           v: v,
           price: t.price_quote,
           rate: rate,
-          mcap: mcap,
-          btn: btn,
+          mcap: money(t.market_cap, rate, v.metric.unit) || "No price yet",
+          btn:
+            action_btn(
+              assigns.trade_event,
+              v.buy,
+              v.record_id,
+              "Buy #{v.name}",
+              "Buy",
+              "secondary"
+            ),
           path: HomeMarket.path(assigns.directory_options, %{}, v.path)
         }
       end)
@@ -568,15 +563,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         </thead>
         <tbody>
           <tr :for={r <- @rows} class="market-list__row">
-            <.list_token
-              name={r.v.name}
-              symbol={r.v.symbol}
-              unit={r.v.metric.unit}
-              image={r.v.image}
-              chain={r.v.chain}
-              path={r.path}
-              detail={byline(r.v)}
-            />
+            <.list_token {list_token_attrs(r.v, r.path)} />
             <td><.price_figure amount={r.price} unit={r.v.metric.unit} rate={r.rate} /></td>
             <td>{r.mcap}</td>
             <td :if={@trade_event} class="market-list__action">
@@ -660,21 +647,36 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   def figure_rate(%{ok?: true, result: rates}, auction), do: UsdValue.auction_rate(rates, auction)
   def figure_rate(_, _), do: nil
 
-  defp figures(a, rate) do
-    %{
-      fdv: money(a.fdv, rate, a.quote_token_symbol) || "No price yet",
-      volume: volume(a),
-      unpriced: if(is_nil(rate), do: a.quote_token_symbol),
-      short_from: AuctionFigures.minimum_warning_from(a),
+  defp list_token_attrs(v, path),
+    do: %{
+      name: v.name,
+      symbol: v.symbol,
+      unit: v.metric.unit,
+      image: v.image,
+      chain: v.chain,
+      path: path,
+      detail: byline(v)
+    }
+
+  defp figures(a, rate),
+    do:
+      Map.merge(status_map(a.id, a), %{
+        fdv: money(a.fdv, rate, a.quote_token_symbol) || "No price yet",
+        volume: volume(a),
+        unpriced: if(is_nil(rate), do: a.quote_token_symbol),
+        short_from: AuctionFigures.minimum_warning_from(a)
+      })
+
+  defp status_map(id, a),
+    do: %{
+      id: id,
       progress: time_progress(a),
       opens_at: live_field(a, :opened_at),
       ends_at: live_field(a, :estimated_end_at),
       status: figure_status(a),
       outcome: outcome(a),
-      state: a.state,
-      id: a.id
+      state: a.state
     }
-  end
 
   defp volume(a),
     do:
@@ -742,18 +744,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   def auction_status(assigns) do
     a = assigns.auction
-
-    f = %{
-      id: assigns.id,
-      progress: time_progress(a),
-      opens_at: live_field(a, :opened_at),
-      ends_at: live_field(a, :estimated_end_at),
-      status: figure_status(a),
-      outcome: outcome(a),
-      state: a.state
-    }
-
-    assigns = assign(assigns, f: f, chain: chain_name(a.chain_id))
+    assigns = assign(assigns, f: status_map(assigns.id, a), chain: chain_name(a.chain_id))
     ~H"<.status_figure f={@f} chain={@chain} />"
   end
 
@@ -1187,19 +1178,15 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     rh? = RobinhoodLab.chain?(a.chain_id)
     p = Token.presentation(assigns.token)
 
-    comp = %{
-      module: SwapComponent,
-      id: assigns.id <> "-input",
-      launch: %{chain: if(rh?, do: :robinhood, else: :base), auction: a},
-      symbol: p.symbol,
-      image: p.image,
-      currency: if(rh?, do: a.quote_token_symbol, else: SwapComponent.entry_symbol(a)),
-      start_direction: assigns.direction,
-      authenticated: assigns.authenticated,
-      current_human_id: assigns.current_human_id,
-      session_lease: assigns.session_lease,
-      portfolio: assigns.portfolio
-    }
+    comp =
+      modal_comp(SwapComponent, assigns,
+        launch: %{chain: if(rh?, do: :robinhood, else: :base), auction: a},
+        symbol: p.symbol,
+        image: p.image,
+        currency: if(rh?, do: a.quote_token_symbol, else: SwapComponent.entry_symbol(a)),
+        start_direction: assigns.direction,
+        portfolio: assigns.portfolio
+      )
 
     assigns = assign(assigns, p: p, comp: comp)
 
@@ -1234,15 +1221,15 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :page, :atom, default: nil, values: [nil, :portfolio]
 
   def bid_modal(assigns) do
-    comp = modal_comp(BidComponent, assigns, auction: assigns.auction, page: assigns.page)
-    assigns = assign(assigns, :comp, comp)
+    assigns =
+      assign(assigns,
+        comp: modal_comp(BidComponent, assigns, auction: assigns.auction, page: assigns.page),
+        record_id: assigns.auction.id,
+        close_label: "Close bid form",
+        verb: "Bid on"
+      )
 
-    ~H"""
-    <.modal_window id={@id} record_id={@auction.id} close_label="Close bid form">
-      <:title><.modal_title id={@id <> "-title"} auction={@auction} verb="Bid on" /></:title>
-      <.live_component {@comp} />
-    </.modal_window>
-    """
+    auction_modal(assigns)
   end
 
   attr :id, :string, required: true
@@ -1258,27 +1245,25 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   def robinhood_bid_modal(assigns) do
     a = assigns.auction
 
-    comp =
-      modal_comp(BidComponent, assigns,
-        chain: :robinhood,
-        auction: a.auction_address,
-        launch: a,
-        ended: assigns.ended,
-        stake_path: assigns.stake_path,
-        token_symbol: a.token_symbol,
-        page: assigns.page,
-        observed: assigns.observed
+    assigns =
+      assign(assigns,
+        comp:
+          modal_comp(BidComponent, assigns,
+            chain: :robinhood,
+            auction: a.auction_address,
+            launch: a,
+            ended: assigns.ended,
+            stake_path: assigns.stake_path,
+            token_symbol: a.token_symbol,
+            page: assigns.page,
+            observed: assigns.observed
+          ),
+        record_id: a.id,
+        close_label: "Close bid form",
+        verb: if(assigns.ended, do: "Your bids on", else: "Bid on")
       )
 
-    assigns =
-      assign(assigns, comp: comp, verb: if(assigns.ended, do: "Your bids on", else: "Bid on"))
-
-    ~H"""
-    <.modal_window id={@id} record_id={@auction.id} close_label="Close bid form">
-      <:title><.modal_title id={@id <> "-title"} auction={@auction} verb={@verb} /></:title>
-      <.live_component {@comp} />
-    </.modal_window>
-    """
+    auction_modal(assigns)
   end
 
   attr :id, :string, required: true
@@ -1288,14 +1273,22 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :session_lease, :map, default: nil
 
   def settlement_modal(assigns) do
-    comp = modal_comp(BidSettlementComponent, assigns, position: assigns.position)
-    assigns = assign(assigns, :comp, comp)
+    assigns =
+      assign(assigns,
+        comp: modal_comp(BidSettlementComponent, assigns, position: assigns.position),
+        auction: assigns.position.auction,
+        record_id: assigns.position.id,
+        close_label: "Close",
+        verb: "Your bid on"
+      )
 
+    auction_modal(assigns)
+  end
+
+  defp auction_modal(assigns) do
     ~H"""
-    <.modal_window id={@id} record_id={@position.id} close_label="Close">
-      <:title>
-        <.modal_title id={@id <> "-title"} auction={@position.auction} verb="Your bid on" />
-      </:title>
+    <.modal_window id={@id} record_id={@record_id} close_label={@close_label}>
+      <:title><.modal_title id={@id <> "-title"} auction={@auction} verb={@verb} /></:title>
       <.live_component {@comp} />
     </.modal_window>
     """

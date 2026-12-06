@@ -6,7 +6,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Stocks.Directory
   alias Regents.RateLimiter
-  alias RegentsWeb.Autolaunch.Components.BidPlaced
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, BidPlaced}
   alias RegentsWeb.Autolaunch.{HomeMarket, Paths, Refusal, UsdValue}
 
   @cache :autolaunch_public_auctions
@@ -222,7 +222,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
       percent_met: AuctionFigures.percent_met(a),
       record_updated_at: iso8601(a.updated_at),
       unavailable: unavailable(a, rh? and rh_unavail),
-      treasury_security: TreasurySecurity.public_view(loaded_report(a))
+      treasury_security: TreasurySecurity.public_view(AutolaunchHelpers.report(a))
     })
   end
 
@@ -259,7 +259,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
       market_cap_usd: usd(t.market_cap, rate),
       bid_volume: decimal(a.bid_volume),
       bid_volume_usd: decimal(a.bid_volume_usd),
-      treasury_security: TreasurySecurity.public_view(loaded_report(t))
+      treasury_security: TreasurySecurity.public_view(AutolaunchHelpers.report(t))
     })
   end
 
@@ -304,9 +304,6 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   defp decimal(%Decimal{} = v), do: Decimal.to_string(v, :normal)
   defp iso8601(nil), do: nil
   defp iso8601(v), do: DateTime.to_iso8601(v)
-  defp loaded_report(%{treasury_security_report: %Ash.NotLoaded{}}), do: nil
-  defp loaded_report(%{treasury_security_report: r}), do: r
-  defp loaded_report(_), do: nil
 
   defp read_page(params, view) do
     with {:ok, options, limit} <- page_options(params, view),

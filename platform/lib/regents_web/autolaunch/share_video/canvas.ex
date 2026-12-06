@@ -109,9 +109,19 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Canvas do
   end
 
   def box_text(box, words),
-    do:
-      {words, round(box.x + (box.w - Image.width(words)) / 2),
-       round(box.y + (box.h - Image.height(words)) / 2)}
+    do: centered(words, box.x + box.w / 2, box.y + box.h / 2)
+
+  def centered(words, cx, cy),
+    do: {words, round(cx - Image.width(words) / 2), round(cy - Image.height(words) / 2)}
+
+  def chart_svg(grads, body) do
+    defs =
+      Enum.map_join(grads, "\n", fn {id, col, top_op, bot_op} ->
+        ~s|<linearGradient id="#{id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{col}" stop-opacity="#{top_op}"/><stop offset="1" stop-color="#{col}" stop-opacity="#{bot_op}"/></linearGradient>|
+      end)
+
+    ~s|<svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="680" viewBox="0 110 #{@width} 680"><defs>#{defs}</defs>#{body}</svg>|
+  end
 
   def still_frame_svg(opts) do
     %{top: top, glow: glow, logo: logo, chain: chain, mark_x: mark_x} = opts
@@ -282,34 +292,10 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Canvas do
   end
 
   defp ffmpeg(bin, path),
-    do: [
-      bin,
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-f",
-      "rawvideo",
-      "-pix_fmt",
-      "rgb24",
-      "-s",
-      "#{@width}x#{@height}",
-      "-r",
-      "#{@fps}",
-      "-i",
-      "pipe:0",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-crf",
-      "21",
-      "-pix_fmt",
-      "yuv420p",
-      "-movflags",
-      "+faststart",
-      "-threads",
-      "1",
-      "-y",
-      path
-    ]
+    do:
+      [
+        bin
+        | ~w(-hide_banner -loglevel error -f rawvideo -pix_fmt rgb24 -s #{@width}x#{@height} -r #{@fps} -i pipe:0 -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -movflags +faststart -threads 1 -y)
+      ] ++
+        [path]
 end

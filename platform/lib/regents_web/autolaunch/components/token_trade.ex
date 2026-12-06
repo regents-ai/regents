@@ -9,12 +9,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
   alias RegentsWeb.Motion
 
   def tabs(swap?, staked?),
-    do:
-      Enum.filter([:swap, :stake, :unstake], fn
-        :swap -> swap?
-        :stake -> true
-        :unstake -> staked?
-      end)
+    do: if(swap?, do: [:swap], else: []) ++ [:stake] ++ if(staked?, do: [:unstake], else: [])
 
   def pick(name, tabs), do: Enum.find(tabs, List.first(tabs), &(Atom.to_string(&1) == name))
 
@@ -209,9 +204,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
     """
   end
 
-  defp label(:swap), do: "Swap"
-  defp label(:stake), do: "Stake"
-  defp label(:unstake), do: "Unstake"
+  defp label(tab), do: tab |> Atom.to_string() |> String.capitalize()
   defp showing?(:stake, tab), do: tab in [:stake, :unstake]
   defp showing?(pane, tab), do: pane == tab
   defp unreadable?(%{failed: f}), do: f not in [nil, {:error, :not_graduated}]
@@ -369,37 +362,29 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
 
   def market_stats(assigns) do
     rate = dollar_rate(assigns.rate)
+    supply = assigns.auction.token_supply && RegentFormat.amount(assigns.auction.token_supply)
 
     assigns =
-      assign(assigns,
-        market_cap: MarketCard.money(assigns.market_cap, rate, assigns.unit),
-        change: change(assigns.pool),
-        trades: trades(assigns.pool),
-        supply: assigns.auction.token_supply && RegentFormat.amount(assigns.auction.token_supply),
-        launch_type: LaunchTrust.launch_type(assigns.auction)
-      )
+      assign(assigns, :rows, [
+        {"Market cap", MarketCard.money(assigns.market_cap, rate, assigns.unit) || "No price yet",
+         "rg-figure"},
+        {"Price in #{assigns.unit}", :price, "rg-figure"},
+        {"Change", change(assigns.pool), "rg-figure"},
+        {"Total supply", supply || "Not read yet", "rg-figure"},
+        {"Trades", trades(assigns.pool), "rg-figure"},
+        {"Launch type", LaunchTrust.launch_type(assigns.auction), nil}
+      ])
 
     ~H"""
     <section class="token-market" aria-labelledby={"#{@id}-title"}>
       <h2 id={"#{@id}-title"} class="token-page__title">Market</h2>
       <dl id={@id} class="token-market__stats">
-        <div>
-          <dt>Market cap</dt><dd class="rg-figure">{@market_cap || "No price yet"}</dd>
-        </div>
-        <div>
-          <dt>Price in {@unit}</dt><dd class="rg-figure"><TokenDisplay.price amount={@price} /></dd>
-        </div>
-        <div>
-          <dt>Change</dt><dd class="rg-figure">{@change}</dd>
-        </div>
-        <div>
-          <dt>Total supply</dt><dd class="rg-figure">{@supply || "Not read yet"}</dd>
-        </div>
-        <div>
-          <dt>Trades</dt><dd class="rg-figure">{@trades}</dd>
-        </div>
-        <div>
-          <dt>Launch type</dt><dd>{@launch_type}</dd>
+        <div :for={{dt, val, cls} <- @rows}>
+          <dt>{dt}</dt>
+          <dd class={cls}>
+            <TokenDisplay.price :if={val == :price} amount={@price} />
+            <span :if={val != :price}>{val}</span>
+          </dd>
         </div>
       </dl>
     </section>

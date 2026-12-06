@@ -17,7 +17,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     assigns =
       assign(assigns,
         address_chain: address_chain(a),
-        contracts: contracts(a, nil),
+        contracts: contracts(a),
         split: split(a),
         supply: if(match?(%Decimal{}, a.token_supply), do: RegentFormat.amount(a.token_supply)),
         liquidity: liquidity_state(a.state)
@@ -89,7 +89,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     assigns =
       assign(assigns,
         address_chain: address_chain(a),
-        contracts: contracts(a, nil),
+        contracts: contracts(a),
         lockers: lockers(pool),
         pool_id: pool && pool.pool_id,
         show_pool?: a.state == :graduated && !!(read.loading || read.failed || read.ok?),
@@ -285,14 +285,13 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
     end)
   end
 
-  defp contracts(a, pool) do
-    rows = [
+  defp contracts(a) do
+    [
       {"Token", a.token_address},
       {"Auction", a.auction_address},
       {"Treasury", if(a.kind == :agent, do: a.treasury_address)}
     ]
-
-    Enum.filter(rows, &is_binary(elem(&1, 1))) ++ lockers(pool)
+    |> Enum.filter(&is_binary(elem(&1, 1)))
   end
 
   defp lockers(pool),

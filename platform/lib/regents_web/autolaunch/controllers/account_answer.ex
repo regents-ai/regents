@@ -23,20 +23,18 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
         {:ok, %{data: AgentDrafts.present(draft), kind: kind}}
 
       {:error, :invalid_image} ->
-        {:error,
-         Refusal.new(
-           :unprocessable_entity,
-           "invalid_image",
-           "Send the picture as a PNG, JPEG or WebP file, base64 in image.data with its image.content_type."
-         )}
+        refuse(
+          :unprocessable_entity,
+          "invalid_image",
+          "Send the picture as a PNG, JPEG or WebP file, base64 in image.data with its image.content_type."
+        )
 
       {:error, :image_too_large} ->
-        {:error,
-         Refusal.new(
-           :unprocessable_entity,
-           "image_too_large",
-           "The picture is larger than 2 MB, or more than 4096 by 4096 pixels."
-         )}
+        refuse(
+          :unprocessable_entity,
+          "image_too_large",
+          "The picture is larger than 2 MB, or more than 4096 by 4096 pixels."
+        )
 
       {:error, _} ->
         invalid_draft()
@@ -45,12 +43,11 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
 
   def invalid_draft,
     do:
-      {:error,
-       Refusal.new(
-         :unprocessable_entity,
-         "invalid_draft",
-         "The draft was not saved. Send only the draft's own fields, each as text, and check your current pairing."
-       )}
+      refuse(
+        :unprocessable_entity,
+        "invalid_draft",
+        "The draft was not saved. Send only the draft's own fields, each as text, and check your current pairing."
+      )
 
   def draft_params(args),
     do:
@@ -64,12 +61,11 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
         if VerifiedSession.current?(account),
           do: wallet_positions(actor, account),
           else:
-            {:error,
-             Refusal.new(
-               :conflict,
-               "wallet_required",
-               "Your person's Regent account has no verified wallet to read."
-             )}
+            refuse(
+              :conflict,
+              "wallet_required",
+              "Your person's Regent account has no verified wallet to read."
+            )
 
       {:ok, nil} ->
         account_unavailable()
@@ -88,14 +84,15 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
         read_wallet_positions(actor, wallet)
 
       :error ->
-        {:error,
-         Refusal.new(
-           :conflict,
-           "wallet_required",
-           "Your Regent account has no verified wallet to read."
-         )}
+        refuse(
+          :conflict,
+          "wallet_required",
+          "Your Regent account has no verified wallet to read."
+        )
     end
   end
+
+  defp refuse(st, code, msg), do: {:error, Refusal.new(st, code, msg)}
 
   defp read_wallet_positions(actor, wallet) do
     reads = [
@@ -119,12 +116,11 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
     [base_s, rh_s, hold_s] = Enum.map([base_res, rh_res, holdings_res], &unpack/1)
 
     if base_s == :unavailable and rh_s == :unavailable and hold_s == :unavailable do
-      {:error,
-       Refusal.new(
-         :service_unavailable,
-         "chain_unavailable",
-         "Your bids and tokens could not be read just now."
-       )}
+      refuse(
+        :service_unavailable,
+        "chain_unavailable",
+        "Your bids and tokens could not be read just now."
+      )
     else
       base = ok_list(base_s)
       books = if base == [], do: %{}, else: books(base)
@@ -157,12 +153,11 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
 
   defp account_unavailable,
     do:
-      {:error,
-       Refusal.new(
-         :service_unavailable,
-         "account_unavailable",
-         "Account data is unavailable; nothing was changed."
-       )}
+      refuse(
+        :service_unavailable,
+        "account_unavailable",
+        "Account data is unavailable; nothing was changed."
+      )
 
   defp read_bids(%Agent{} = actor, wallet),
     do: Regents.Autolaunch.list_agent_wallet_bid_positions(wallet, actor: actor)

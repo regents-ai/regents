@@ -1,28 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @moduledoc false
-  import RegentsWeb.Autolaunch.ShareVideo.Canvas,
-    only: [
-      box_text: 2,
-      decimal: 1,
-      ease: 1,
-      faded: 2,
-      fit!: 4,
-      flat: 2,
-      initial_layer: 1,
-      n: 1,
-      pill_svg: 2,
-      progress: 3,
-      stat_rows: 1,
-      step_value: 2,
-      still_frame_svg: 1,
-      still_pill: 2,
-      still_words: 3,
-      svg!: 1,
-      text!: 3,
-      tip_svg: 5,
-      title_layer: 2
-    ]
-
+  import RegentsWeb.Autolaunch.ShareVideo.Canvas, except: [render: 1]
   alias RegentsWeb.Autolaunch.ShareCard.Draw
   alias RegentsWeb.Autolaunch.ShareVideo.Canvas
   alias RegentsWeb.Autolaunch.TokenDisplay
@@ -47,7 +25,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @high @top + 70
   @low @floor - 40
   @chart_y 110
-  @chart_h 680
   @auction_share 0.32
   @samples 180
   @strip_y 846
@@ -258,25 +235,29 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
 
     tag_box = tag_box(tip_x, tip_y, tag, taken)
 
-    svg = """
-    <svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="#{@chart_h}" viewBox="0 #{@chart_y} #{@width} #{@chart_h}">
-      <defs>
-        <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{@blue}" stop-opacity="0.16"/><stop offset="1" stop-color="#{@blue}" stop-opacity="0.02"/></linearGradient>
-        <linearGradient id="tangerine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{@tangerine}" stop-opacity="0.26"/><stop offset="1" stop-color="#{@tangerine}" stop-opacity="0.02"/></linearGradient>
-        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{@gold}" stop-opacity="0.30"/><stop offset="1" stop-color="#{@gold}" stop-opacity="0.04"/></linearGradient>
-      </defs>
-      #{staircase_svg(film, tip)}
-      #{graduation_svg(film, index, graduated?)}
-      #{trading_svg(film, tip)}
-      #{earnings_svg(film, tip, staked?)}
-      #{stake_svg(film, index, staked?)}
-      #{marks_svg(film, index)}
-      #{notes_svg(film, index)}
-      #{tip_svg(tip_x, tip_y, tag_color, @field, index)}
-      #{pill_svg(tag_box, tag_color)}
-      #{if earned_box, do: pill_svg(earned_box, @gold), else: ""}
-    </svg>
-    """
+    svg =
+      chart_svg(
+        [
+          {"blue", @blue, "0.16", "0.02"},
+          {"tangerine", @tangerine, "0.26", "0.02"},
+          {"gold", @gold, "0.30", "0.04"}
+        ],
+        Enum.join(
+          [
+            staircase_svg(film, tip),
+            graduation_svg(film, index, graduated?),
+            trading_svg(film, tip),
+            earnings_svg(film, tip, staked?),
+            stake_svg(film, index, staked?),
+            marks_svg(film, index),
+            notes_svg(film, index),
+            tip_svg(tip_x, tip_y, tag_color, @field, index),
+            pill_svg(tag_box, tag_color),
+            if(earned_box, do: pill_svg(earned_box, @gold), else: "")
+          ],
+          "\n"
+        )
+      )
 
     layers =
       [{svg!(svg), 0, @chart_y} | top_row(film, staked?, graduated?)] ++
@@ -417,14 +398,8 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   defp graduation_svg(_, _, _), do: ""
 
   defp graduated_layers(%{auction?: true} = film, index, true)
-       when index >= @auction_to + div(@pop, 2) do
-    words = film.words.graduated
-
-    [
-      {words, round(x(film, film.graduated_at)) - div(Image.width(words), 2),
-       @top + 9 - div(Image.height(words), 2)}
-    ]
-  end
+       when index >= @auction_to + div(@pop, 2),
+       do: [centered(film.words.graduated, x(film, film.graduated_at), @top + 9)]
 
   defp graduated_layers(_, _, _), do: []
   defp trading_svg(film, tip) when tip <= film.graduated_at, do: ""
@@ -518,10 +493,8 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   defp mark_layers(film, index) do
     letters =
       for m <- film.marks,
-          index - m.frame >= div(@pop, 2) and not covered?(m, film.marks, index) do
-        {m.letter, round(m.x) - div(Image.width(m.letter), 2),
-         round(m.y) - div(Image.height(m.letter), 2)}
-      end
+          index - m.frame >= div(@pop, 2) and not covered?(m, film.marks, index),
+          do: centered(m.letter, m.x, m.y)
 
     notes =
       for m <- film.marks,

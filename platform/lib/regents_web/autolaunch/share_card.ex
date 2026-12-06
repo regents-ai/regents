@@ -339,29 +339,22 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
          {:ok, creator} <- creator_words(words.creator, layout) do
       {badge, _} = words.badge
 
-      ([
-         {words.site, {site_x(), @mark_y + div(@mark_h - Image.height(words.site), 2)}},
-         {ticker, {@words_x, top + @ticker_top}},
-         {badge, {@logo_x + 18, top + @chain_top + div(@pill_h - Image.height(badge), 2)}}
-       ] ++
-         if(name, do: [{name, {@words_x, top + @name_top}}], else: []) ++
-         if(creator,
-           do: [
-             {creator,
-              {@words_right - Image.width(creator),
-               top + @chain_top + div(@pill_h - Image.height(creator), 2)}}
-           ],
-           else: []
-         ) ++
-         if(!logo and match?(%Image{}, words.initial),
-           do: [
-             {words.initial,
-              {@logo_x + div(@logo - Image.width(words.initial), 2),
-               top + @logo_top + div(@logo - Image.height(words.initial), 2)}}
-           ],
-           else: []
-         ) ++
-         stats_at(words.stats, top))
+      [
+        {words.site, {site_x(), @mark_y + div(@mark_h - Image.height(words.site), 2)}},
+        {ticker, {@words_x, top + @ticker_top}},
+        {badge, {@logo_x + 18, top + @chain_top + div(@pill_h - Image.height(badge), 2)}},
+        name && {name, {@words_x, top + @name_top}},
+        creator &&
+          {creator,
+           {@words_right - Image.width(creator),
+            top + @chain_top + div(@pill_h - Image.height(creator), 2)}},
+        !logo && match?(%Image{}, words.initial) &&
+          {words.initial,
+           {@logo_x + div(@logo - Image.width(words.initial), 2),
+            top + @logo_top + div(@logo - Image.height(words.initial), 2)}}
+      ]
+      |> Enum.filter(& &1)
+      |> Kernel.++(stats_at(words.stats, top))
       |> composite(canvas)
     end
   end

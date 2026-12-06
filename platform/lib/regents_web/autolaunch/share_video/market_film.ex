@@ -1,27 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
   @moduledoc false
-  import RegentsWeb.Autolaunch.ShareVideo.Canvas,
-    only: [
-      box_text: 2,
-      decimal: 1,
-      ease: 1,
-      faded: 2,
-      flat: 2,
-      initial_layer: 1,
-      n: 1,
-      pill_svg: 2,
-      pill_svg: 3,
-      progress: 3,
-      stat_rows: 1,
-      still_frame_svg: 1,
-      still_pill: 2,
-      still_words: 3,
-      svg!: 1,
-      text!: 3,
-      tip_svg: 5,
-      title_layer: 2
-    ]
-
+  import RegentsWeb.Autolaunch.ShareVideo.Canvas, except: [render: 1]
   alias RegentsWeb.Autolaunch.ShareCard.Draw
   alias RegentsWeb.Autolaunch.ShareVideo.{Canvas, MarketStory}
   alias RegentsWeb.Autolaunch.UsdValue
@@ -42,7 +21,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
   @high @top + 40
   @low @floor - 40
   @chart_y 110
-  @chart_h 680
   @logo 168
   @words_x 56 + 40 + @logo + 36
   @line_from 12
@@ -141,22 +119,21 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
     tip_color = color_at(story, tip)
     boxes = level_boxes(film, index)
 
-    svg = """
-    <svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="#{@chart_h}" viewBox="0 #{@chart_y} #{@width} #{@chart_h}">
-      <defs>
-        <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#{@tangerine}" stop-opacity="0.22"/>
-          <stop offset="1" stop-color="#{@tangerine}" stop-opacity="0.02"/>
-        </linearGradient>
-      </defs>
-      #{levels_svg(film, index)}
-      #{line_svg(film, tip)}
-      #{dots_svg(film, tip, index)}
-      #{tip_svg(tip_x, tip_y, tip_color, @field, index)}
-      #{pill_svg(tag_box, tip_color)}
-      #{Enum.map_join(boxes, "\n", fn {box, _, op} -> pill_svg(box, @blue, op) end)}
-    </svg>
-    """
+    svg =
+      chart_svg(
+        [{"under", @tangerine, "0.22", "0.02"}],
+        Enum.join(
+          [
+            levels_svg(film, index),
+            line_svg(film, tip),
+            dots_svg(film, tip, index),
+            tip_svg(tip_x, tip_y, tip_color, @field, index),
+            pill_svg(tag_box, tip_color),
+            Enum.map_join(boxes, "\n", fn {box, _, op} -> pill_svg(box, @blue, op) end)
+          ],
+          "\n"
+        )
+      )
 
     layers =
       [{svg!(svg), 0, @chart_y} | film.phase] ++
