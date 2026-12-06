@@ -196,6 +196,12 @@ li:is([data-trail="workspace"], [data-trail="code"], [data-trail="notebooks"]) .
   font-size: 0.875rem;
 }
 
+.worldline-filter__status {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+}
+
 @media (max-width: 30rem) {
   .worldline-filter {
     grid-template-columns: minmax(0, 1fr) auto;

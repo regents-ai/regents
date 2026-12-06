@@ -118,6 +118,31 @@ const CORE_TOOL_NAMES = new Set<string>(
   (coreManifest.tools as Array<{name: string}>).map(entry => entry.name),
 )
 
+const PUBLIC_CORE_TOOL_COUNT = (
+  coreManifest.tools as Array<{authentication?: string; requires?: string}>
+).filter(entry => entry.authentication === "public" && (!entry.requires || entry.requires === "none")).length
+
+function hasHostSigner(): boolean {
+  return typeof (globalThis as {regentsSign?: unknown}).regentsSign === "function"
+}
+
+export function labelSignedDescription(entry: Pick<ManifestTool, "requires" | "authentication" | "description">): string {
+  const description = entry.description ?? ""
+  if (description.startsWith("[Requires ")) return description
+  switch (entry.requires) {
+    case "siwa_and_pairing_and_product_rights":
+      return `[Requires SIWA + pairing + fleet Key] ${description}`
+    case "siwa_and_pairing":
+      return `[Requires SIWA + pairing] ${description}`
+    case "siwa":
+      return `[Requires SIWA signer] ${description}`
+    default:
+      return entry.authentication === "siwa_per_request"
+        ? `[Requires SIWA + pairing] ${description}`
+        : description
+  }
+}
+
 const SITE_FAULTS = new Set([
   "invalid_operation",
   "invalid_path",
@@ -934,10 +959,11 @@ const KEYFLEET_CORE_PUBLIC = new Set([
   "keyfleet_influencer_quote",
 ])
 
-type KeyfleetScope = "workspace" | "governance" | "trading" | "influencer" | "personal" | "hall"
+type KeyfleetScope = "workspace" | "worldline" | "governance" | "trading" | "influencer" | "personal" | "hall"
 
 export function keyfleetRouteScope(pathname: string): KeyfleetScope {
-  if (/\/(workspace|atlas|worldline)(\/|$)/.test(pathname)) return "workspace"
+  if (/\/worldline(\/|$)/.test(pathname)) return "worldline"
+  if (/\/(workspace|atlas)(\/|$)/.test(pathname)) return "workspace"
   if (/\/(proposals|treasury|polls)(\/|$)/.test(pathname)) return "governance"
   if (/\/(trading|seasons)(\/|$)/.test(pathname)) return "trading"
   if (/\/influencer(\/|$)/.test(pathname)) return "influencer"
@@ -948,6 +974,15 @@ export function keyfleetRouteScope(pathname: string): KeyfleetScope {
 function allowKeyfleetSigned(scope: KeyfleetScope, name: string): boolean {
   if (name === "account_whoami" || name === "personal_fleets_list") return true
   switch (scope) {
+    case "worldline":
+      return (
+        name === "workspace_board" ||
+        name === "workspace_get" ||
+        name === "workspace_changes" ||
+        name === "publications_list" ||
+        name === "rooms_list" ||
+        name === "rooms_read"
+      )
     case "workspace":
       return (
         name.startsWith("workspace_") ||
@@ -1011,12 +1046,16 @@ export function selectProductTools<T extends {name: string}, S extends {operatio
   pathname: string,
   publicSpecs: T[],
   signedSpecs: S[],
+  signedIn: boolean = hasHostSigner(),
 ): {publicSpecs: T[]; signedSpecs: S[]} {
   if (product !== "keyfleet") return {publicSpecs, signedSpecs}
   const scope = keyfleetRouteScope(pathname)
   const scopedPublic = publicSpecs.filter(
     spec => KEYFLEET_CORE_PUBLIC.has(spec.name) || allowKeyfleetSigned(scope, spec.name),
   )
+  // Signed-out browsers (no window.regentsSign host signer) keep a lean,
+  // public read-only Keyfleet catalog with no member writes or task edits.
+  if (!signedIn) return {publicSpecs: scopedPublic, signedSpecs: []}
   const scopedSigned = signedSpecs.filter(item => allowKeyfleetSigned(scope, item.operation.name))
   return {publicSpecs: scopedPublic, signedSpecs: scopedSigned}
 }
@@ -1029,6 +1068,7 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
   const context = (documentRoot as Document & {modelContext: ModelContext}).modelContext
   let group: AbortController | undefined
   let activeScope: string | undefined
+  let activeSignedIn: boolean | undefined
 
   const currentScope = () => {
     const pathname =
@@ -1036,9 +1076,17 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
     return product === "keyfleet" ? keyfleetRouteScope(pathname) : product
   }
 
+  const coreToolCount = (signedIn: boolean) => {
+    const raw = documentRoot.documentElement.dataset.webmcpCoreCount
+    const parsed = raw ? Number(raw) : NaN
+    if (Number.isInteger(parsed) && parsed >= 0) return parsed
+    return signedIn ? CORE_TOOL_NAMES.size : PUBLIC_CORE_TOOL_COUNT
+  }
+
   const start = () => {
     const scope = currentScope()
-    if (group && activeScope === scope) return
+    const signedIn = hasHostSigner()
+    if (group && activeScope === scope && activeSignedIn === signedIn) return
     if (group) {
       group.abort()
       group = undefined
@@ -1046,6 +1094,7 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
     const current = new AbortController()
     group = current
     activeScope = scope
+    activeSignedIn = signedIn
     reportRegistration(documentRoot, "Checking browser tools…")
 
     void (async () => {
@@ -1075,6 +1124,7 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
         pathname,
         rawPublicSpecs,
         rawSignedSpecs,
+        signedIn,
       )
 
       const makeTransport = () =>
@@ -1107,7 +1157,7 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
       const signedToolDefs: Tool[] = signedSpecs.map(({entry, operation}) => ({
         name: operation.name,
         title: entry.title ?? operation.name,
-        description: entry.description ?? "",
+        description: labelSignedDescription(entry),
         inputSchema: {
           type: "object",
           properties: (entry.input_schema?.properties ?? {}) as Schema["properties"],
@@ -1185,7 +1235,7 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
       if (current.signal.aborted) return
       const count = results.filter(result => result.status === "fulfilled").length
       const failed = results.length - count
-      const totalRouteTools = CORE_TOOL_NAMES.size + count
+      const totalRouteTools = coreToolCount(signedIn) + count
       documentRoot.documentElement.dataset.webmcpRouteCount = String(totalRouteTools)
       documentRoot.documentElement.dataset.webmcpProductCount = String(count)
       documentRoot.documentElement.dataset.webmcpScope = scope
@@ -1193,6 +1243,14 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
       reportRegistration(documentRoot,
         `${count} product tools registered in this browser.${failed ? ` ${failed} failed to register.` : ""}`)
     })()
+  }
+
+  const resyncCount = () => {
+    const productCount = Number(documentRoot.documentElement.dataset.webmcpProductCount)
+    if (!Number.isInteger(productCount)) return
+    const totalRouteTools = coreToolCount(activeSignedIn ?? hasHostSigner()) + productCount
+    documentRoot.documentElement.dataset.webmcpRouteCount = String(totalRouteTools)
+    syncRouteToolCountUI(documentRoot, totalRouteTools)
   }
 
   const syncRouteToolCountUI = (root: Document, total: number) => {
@@ -1208,10 +1266,12 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
     if (dialogTitle) dialogTitle.textContent = `Agents see ${label}`
   }
 
+  documentRoot.addEventListener?.("regents:core-tools", resyncCount)
   window.addEventListener("pagehide", () => {
     group?.abort()
     group = undefined
     activeScope = undefined
+    activeSignedIn = undefined
   })
   window.addEventListener("pageshow", start)
   window.addEventListener("popstate", start)

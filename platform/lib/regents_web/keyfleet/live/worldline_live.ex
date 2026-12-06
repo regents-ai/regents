@@ -94,6 +94,7 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
   defp words(nil), do: nil
   defp words({:key, key}), do: Integer.to_string(key)
   defp words({:wallet, wallet}), do: wallet
+  defp words({:text, text}), do: text
 
   @doc "The id of an event's line in the list."
   def dom_id(%{id: id}), do: "worldline-" <> String.replace(id, ":", "-")
@@ -114,7 +115,8 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
       show: show,
       state: :read,
       cursor: nil,
-      empty?: false,
+      empty?: wrong?,
+      shown_count: if(wrong?, do: 0, else: nil),
       heard: [],
       by: by,
       asked: params["by"],
@@ -163,6 +165,7 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
   defp typed(nil), do: ""
   defp typed({:key, key}), do: "Key #{key}"
   defp typed({:wallet, wallet}), do: wallet
+  defp typed({:text, text}), do: text
 
   # Words that name nothing, from the address or the field, as far as the
   # field keeps them.
@@ -170,11 +173,20 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
 
   defp read_newest(socket, %{fleet_id: fleet_id, show: show} = worldline, read_as) do
     case PageRead.run("worldline", fn ->
-           WorldlinePage.page(fleet_id, nil, [limit: limit(show), by: worldline.by] ++ read_as)
+           WorldlinePage.page(
+             fleet_id,
+             nil,
+             [limit: limit(show, worldline.by), by: worldline.by] ++ read_as
+           )
          end) do
       {:ok, %{events: events, cursor: cursor}} ->
         socket
-        |> assign(:worldline, %{worldline | cursor: cursor, empty?: events == []})
+        |> assign(:worldline, %{
+          worldline
+          | cursor: cursor,
+            empty?: events == [],
+            shown_count: length(events)
+        })
         |> show_newest(show, events, cursor)
 
       {:error, _failure} ->
@@ -182,8 +194,11 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
     end
   end
 
-  defp limit(:picture), do: @picture_read
-  defp limit(:list), do: @list_read
+  # When filtered, Picture and List read the exact same window so both views
+  # display the identical filtered event set and match count.
+  defp limit(_show, by) when not is_nil(by), do: @picture_read
+  defp limit(:picture, nil), do: @picture_read
+  defp limit(:list, nil), do: @list_read
 
   # The picture takes the time it was read by, so it draws now where the
   # events have it, whatever the reader's own clock says.
@@ -213,11 +228,12 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
       WorldlinePage.page(
         worldline.fleet_id,
         cursor,
-        [limit: limit(worldline.show), by: worldline.by] ++
+        [limit: limit(worldline.show, worldline.by), by: worldline.by] ++
           ShellLive.reads_as(socket, worldline.fleet_id)
       )
 
-    socket = assign(socket, :worldline, %{worldline | cursor: next})
+    shown_count = (Map.get(worldline, :shown_count) || 0) + length(events)
+    socket = assign(socket, :worldline, %{worldline | cursor: next, shown_count: shown_count})
 
     case worldline.show do
       :picture -> {:reply, %{events: Enum.map(events, &payload/1), older: next != nil}, socket}
@@ -227,8 +243,9 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
 
   def handle_event("worldline_older", _params, socket), do: {:noreply, socket}
 
-  # The filter's words: a Key or a wallet goes into the address, which reads
-  # the Worldline again; anything else is answered beside the field.
+  # The filter's words: a Key, wallet, or text query goes into the URL, which
+  # reads both List and Picture again; overly long input clears results and
+  # answers beside the field.
   def handle_event(
         "worldline_filter",
         %{"by" => words},
@@ -239,7 +256,20 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
         {:noreply, push_patch(socket, to: worldline_path(worldline.fleet_id, worldline.show, by))}
 
       :error ->
-        {:noreply, assign(socket, :worldline, %{worldline | typed: unread(words), wrong?: true})}
+        cleared = %{
+          worldline
+          | by: nil,
+            cursor: nil,
+            empty?: true,
+            shown_count: 0,
+            typed: unread(words),
+            wrong?: true
+        }
+
+        {:noreply,
+         socket
+         |> assign(:worldline, cleared)
+         |> show_newest(worldline.show, [], nil)}
     end
   end
 
@@ -274,6 +304,13 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
   @doc "The newest events of the sources heard, added to what is on show."
   def handle_info(
         :refresh_worldline,
+        %{assigns: %{worldline: %{wrong?: true} = worldline}} = socket
+      ) do
+    {:noreply, assign(socket, :worldline, %{worldline | heard: []})}
+  end
+
+  def handle_info(
+        :refresh_worldline,
         %{assigns: %{worldline: %{heard: [_ | _] = heard} = worldline}} = socket
       ) do
     %{events: events} =
@@ -284,11 +321,18 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
           ShellLive.reads_as(socket, worldline.fleet_id)
       )
 
+    shown_count =
+      case Map.get(worldline, :shown_count) do
+        n when is_integer(n) -> n + length(events)
+        _ -> nil
+      end
+
     socket =
       assign(socket, :worldline, %{
         worldline
         | heard: [],
-          empty?: worldline.empty? and events == []
+          empty?: worldline.empty? and events == [],
+          shown_count: shown_count
       })
 
     case worldline.show do
@@ -394,7 +438,11 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
             :let={field}
             id="worldline-filter-by"
             label="Filter"
-            errors={if @worldline.wrong?, do: ["Enter a Key number or a 0x address."], else: []}
+            errors={
+              if @worldline.wrong?,
+                do: ["Filter is too long (100 characters max)."],
+                else: []
+            }
           >
             <input
               id={field.id}
@@ -402,7 +450,7 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
               type="search"
               maxlength={BoxLimit.maxlength(WorldlinePage.longest_filter())}
               value={@worldline.typed}
-              placeholder="Key 19 or 0x…"
+              placeholder="Key 19, 0x…, or text (e.g. Daily split)"
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
@@ -429,6 +477,20 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
           </.link>
         </form>
 
+        <p
+          :if={
+            @worldline.state == :read and
+              (@worldline.by != nil or @worldline.wrong?) and
+              is_integer(Map.get(@worldline, :shown_count))
+          }
+          id="worldline-filter-status"
+          class="worldline-filter__status"
+          role="status"
+          aria-live="polite"
+        >
+          {filter_status(@worldline)}
+        </p>
+
         <Regent.Primitives.empty_state
           :if={@worldline.state == :unreadable}
           id="worldline-unreadable"
@@ -446,8 +508,8 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
           id="worldline-empty"
           class="kf-empty"
           title={
-            if @worldline.by,
-              do: "Nothing matches this filter yet.",
+            if @worldline.by != nil or @worldline.wrong?,
+              do: "No matching events.",
               else: "Nothing has happened in this fleet yet."
           }
         />
@@ -518,7 +580,7 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
       <span class="worldline-stage__head" aria-hidden="true"></span>
       <p class="worldline-stage__still">
         Your browser can’t draw this picture.
-        <.link patch={worldline_path(@worldline.fleet_id, :list)}>List</.link>
+        <.link patch={worldline_path(@worldline.fleet_id, :list, @worldline.by)}>List</.link>
         has every event.
       </p>
       <span class="worldline-news" data-worldline-news aria-hidden="true"></span>
@@ -587,6 +649,16 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
       </p>
     </Regent.Primitives.disclosure>
     """
+  end
+
+  defp filter_status(%{shown_count: 0}), do: "No matching events"
+
+  defp filter_status(%{shown_count: 1, cursor: cursor}) do
+    if cursor, do: "1+ matching event", else: "1 matching event"
+  end
+
+  defp filter_status(%{shown_count: count, cursor: cursor}) when is_integer(count) do
+    if cursor, do: "#{count}+ matching events", else: "#{count} matching events"
   end
 
   defp to(%{live?: true, path: path}), do: %{patch: path}

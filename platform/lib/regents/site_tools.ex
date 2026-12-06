@@ -117,8 +117,34 @@ defmodule Regents.SiteTools do
   def browser_tools(tools) do
     for %{"interfaces" => %{"webmcp" => name}} = tool <- tools,
         is_binary(name) and tool["availability"] in [nil, "available"],
-        do: %{name: name, title: tool["title"], description: tool["description"]}
+        do: %{
+          name: name,
+          title: tool["title"],
+          description:
+            label_requirement(tool["description"], tool["requires"], tool["authentication"])
+        }
   end
+
+  defp label_requirement(description, requires, auth) when is_binary(description) do
+    prefix = requirement_prefix(requires, auth)
+
+    cond do
+      prefix == "" -> description
+      String.starts_with?(description, "[Requires ") -> description
+      true -> prefix <> description
+    end
+  end
+
+  defp label_requirement(description, _requires, _auth), do: description
+
+  defp requirement_prefix("siwa_and_pairing_and_product_rights", _auth),
+    do: "[Requires SIWA + pairing + fleet Key] "
+
+  defp requirement_prefix("siwa_and_pairing", _auth), do: "[Requires SIWA + pairing] "
+  defp requirement_prefix("siwa", _auth), do: "[Requires SIWA signer] "
+  defp requirement_prefix("wallet", _auth), do: "[Requires owner wallet approval] "
+  defp requirement_prefix(_requires, "siwa_per_request"), do: "[Requires SIWA + pairing] "
+  defp requirement_prefix(_requires, _auth), do: ""
 
   @doc "Every product's tools as `tools/1` answers them, in the order of `sites/0`."
   @spec every_site() :: [{String.t(), {:ok, [tool()]} | {:error, :unreachable}}]

@@ -408,6 +408,15 @@ test("Keyfleet registers and executes public and signed tools from its capabilit
     requests.push({url, ...options})
     return Response.json({received: true})
   })
+  const signedSigner = async request => {
+    signed.push(request)
+    return {headers: Object.fromEntries(
+      keyfleetManifest.proof_headers
+        .filter(h => h !== "content-digest" || request.body !== undefined)
+        .map(h => [h, "test-proof"]),
+    )}
+  }
+  globalThis.regentsSign = signedSigner
   const registered = Promise.withResolvers()
   const document = Object.assign(new EventTarget(), {
     documentElement: {dataset: {product: "keyfleet"}},
@@ -449,17 +458,17 @@ test("Keyfleet registers and executes public and signed tools from its capabilit
     assert.equal(requests.at(-1).body, undefined)
   }
 
+  // Signed tools are labeled up front with their pairing requirement
+  assert.match(tools.get("personal_fleets_list").description, /^\[Requires SIWA \+ pairing\] /)
+  assert.match(tools.get("trading_takes_open").description, /^\[Requires SIWA \+ pairing \+ fleet Key\] /)
+
+  // If the signer disappears mid-session, calling a signed tool refuses cleanly
+  delete globalThis.regentsSign
   const denied = await tools.get("personal_fleets_list").execute({})
   assert.equal(denied.error.code, "agent_auth_required")
   assert.equal(requests.length, 5)
-  globalThis.regentsSign = async request => {
-    signed.push(request)
-    return {headers: Object.fromEntries(
-      keyfleetManifest.proof_headers
-        .filter(h => h !== "content-digest" || request.body !== undefined)
-        .map(h => [h, "test-proof"]),
-    )}
-  }
+
+  globalThis.regentsSign = signedSigner
   const agent = "/api/v1/keyfleet/agent"
   for (const [name, input, method, path, body] of [
     ["personal_fleets_list", {}, "GET", agent + "/personal-fleets", undefined],
@@ -528,16 +537,40 @@ test("WebMCP readiness requires a callable registration interface", async () => 
   assert.equal(supportsWebMcp({modelContext: {registerTool() {}}}), true)
 })
 
-test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps cleanly across navigation", async t => {
+test("Keyfleet scopes WebMCP tools per route, keeps signed-out catalogs small, and labels pairing up front", async t => {
   const {installProductWebMcpTools, keyfleetRouteScope} = await import("./product_webmcp.ts")
+  const {installPublicTools} = await import("./public_tools.ts")
   assert.equal(keyfleetRouteScope("/keyfleet/classic/1/workspace"), "workspace")
+  assert.equal(keyfleetRouteScope("/keyfleet/classic/1/worldline"), "worldline")
   assert.equal(keyfleetRouteScope("/keyfleet/classic/1/proposals"), "governance")
   assert.equal(keyfleetRouteScope("/keyfleet/classic/1"), "hall")
 
   // Synthesize a 154-tool Keyfleet capability manifest like production
   const syntheticTools = [
+    {
+      name: "workspace_board",
+      title: "Board",
+      description: "Read the workspace board.",
+      requires: "siwa_and_pairing_and_product_rights",
+      authentication: "siwa_per_request",
+      effect: "read",
+      request: {method: "GET", path: "/api/v1/keyfleet/agent/workspace/board"},
+      input_schema: {type: "object", properties: {}, required: []},
+    },
+    {
+      name: "workspace_edit",
+      title: "Edit task",
+      description: "Edit a task.",
+      requires: "siwa_and_pairing_and_product_rights",
+      authentication: "siwa_per_request",
+      effect: "write",
+      request: {method: "POST", path: "/api/v1/keyfleet/agent/workspace/edit"},
+      input_schema: {type: "object", properties: {}, required: []},
+    },
     ...Array.from({length: 25}, (_, i) => ({
       name: `workspace_op_${i}`,
+      description: `Workspace op ${i}`,
+      requires: "siwa_and_pairing_and_product_rights",
       authentication: "siwa_per_request",
       effect: i % 2 === 0 ? "read" : "write",
       request: {method: "GET", path: `/api/v1/keyfleet/agent/workspace/${i}`},
@@ -545,6 +578,8 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
     })),
     ...Array.from({length: 40}, (_, i) => ({
       name: `trading_op_${i}`,
+      description: `Trading op ${i}`,
+      requires: "siwa_and_pairing",
       authentication: "siwa_per_request",
       effect: "read",
       request: {method: "GET", path: `/api/v1/keyfleet/agent/trading/${i}`},
@@ -552,6 +587,8 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
     })),
     ...Array.from({length: 40}, (_, i) => ({
       name: `proposals_op_${i}`,
+      description: `Proposals op ${i}`,
+      requires: "siwa_and_pairing_and_product_rights",
       authentication: "siwa_per_request",
       effect: "read",
       request: {method: "GET", path: `/api/v1/keyfleet/agent/proposals/${i}`},
@@ -559,6 +596,8 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
     })),
     ...Array.from({length: 35}, (_, i) => ({
       name: `influencer_op_${i}`,
+      description: `Influencer op ${i}`,
+      requires: "siwa_and_pairing",
       authentication: "siwa_per_request",
       effect: "read",
       request: {method: "GET", path: `/api/v1/keyfleet/agent/influencer/${i}`},
@@ -569,13 +608,17 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
   const origin = "https://regents.sh"
   const events = new EventTarget()
   const windowBefore = globalThis.window
+  const signerBefore = globalThis.regentsSign
+  delete globalThis.regentsSign
   globalThis.window = Object.assign(events, {
-    location: new URL(`${origin}/keyfleet/classic/1/workspace`),
+    location: new URL(`${origin}/keyfleet/classic/1/worldline?show=list`),
   })
   t.after(() => {
     events.dispatchEvent(new Event("pagehide"))
     if (windowBefore === undefined) delete globalThis.window
     else globalThis.window = windowBefore
+    if (signerBefore === undefined) delete globalThis.regentsSign
+    else globalThis.regentsSign = signerBefore
   })
 
   t.mock.method(globalThis, "fetch", async url => {
@@ -646,24 +689,25 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
       doc.addEventListener("regents:product-tools", onEvt)
     })
 
+  // 1) Signed-out on Timeline (/worldline): small public catalog only — NO staking prep, NO task edits!
   let done = waitReg()
+  installPublicTools(doc)
   installProductWebMcpTools(doc)
   await done
 
-  // Workspace stays well under 80 tools (instead of 154+), keeps public fleet reads + keyfleet_docs + keyfleet_fleet_publications + workspace tools
-  assert.ok(active.size < 60, `expected <60 workspace tools, got ${active.size}`)
+  assert.equal(active.has("regents_stake_prepare_steps"), false)
+  assert.equal(active.has("workspace_edit"), false)
+  assert.equal(active.has("workspace_op_0"), false)
   assert.equal(active.has("keyfleet_fleets_list"), true)
   assert.equal(active.has("keyfleet_fleet_publications"), true)
   assert.equal(active.has("keyfleet_docs"), true)
   assert.equal(active.has("keyfleet_about"), true)
-  assert.equal(active.has("workspace_op_0"), true)
-  assert.equal(active.has("trading_op_0"), false)
-  assert.equal(active.has("proposals_op_0"), false)
-  const workRouteCount = Number(doc.documentElement.dataset.webmcpRouteCount)
-  assert.ok(workRouteCount > active.size && workRouteCount < 154)
-  assert.equal(countSpan.textContent, `${workRouteCount} WebMCP Tools`)
-  assert.equal(footerButton.attrs.get("aria-label"), `Agents see ${workRouteCount} WebMCP Tools`)
-  assert.equal(dialogTitle.textContent, `Agents see ${workRouteCount} WebMCP Tools`)
+  const signedOutTotal = Number(doc.documentElement.dataset.webmcpRouteCount)
+  assert.equal(signedOutTotal, active.size)
+  assert.ok(signedOutTotal <= 45, `expected small signed-out catalog <=45, got ${signedOutTotal}`)
+  assert.equal(countSpan.textContent, `${signedOutTotal} WebMCP Tools`)
+  assert.equal(footerButton.attrs.get("aria-label"), `Agents see ${signedOutTotal} WebMCP Tools`)
+  assert.equal(dialogTitle.textContent, `Agents see ${signedOutTotal} WebMCP Tools`)
 
   // Public fleet reads (including public outputs index) execute cleanly unsigned
   const res = await active.get("keyfleet_fleets_list").execute({})
@@ -674,7 +718,31 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
   })
   assert.equal(pubRes.ok, true)
 
-  // Two in-app navigations swap scopes cleanly with zero stale handles or duplicates, keeping keyfleet_docs & keyfleet_fleet_publications & updating footer count
+  // 2) Signed-in on Timeline (/worldline): read-focused signed tools labeled up front, STILL no task edits!
+  globalThis.regentsSign = async () => ({headers: {}})
+  done = waitReg()
+  events.dispatchEvent(new Event("phx:page-loading-stop"))
+  await done
+  assert.equal(active.has("regents_stake_prepare_steps"), true)
+  assert.match(active.get("regents_stake_prepare_steps").description, /^\[Requires SIWA \+ pairing\] /)
+  assert.equal(active.has("workspace_board"), true)
+  assert.match(active.get("workspace_board").description, /^\[Requires SIWA \+ pairing \+ fleet Key\] /)
+  assert.equal(active.has("workspace_edit"), false)
+
+  // 3) Signed-in navigation to Workspace: workspace ops active and clearly labeled
+  done = waitReg()
+  globalThis.window.location = new URL(`${origin}/keyfleet/classic/1/workspace`)
+  events.dispatchEvent(new Event("phx:page-loading-stop"))
+  await done
+  assert.equal(active.has("workspace_op_0"), true)
+  assert.equal(active.has("workspace_edit"), true)
+  assert.equal(active.has("trading_op_0"), false)
+  assert.equal(active.has("proposals_op_0"), false)
+  const workRouteCount = Number(doc.documentElement.dataset.webmcpRouteCount)
+  assert.ok(workRouteCount > signedOutTotal && workRouteCount < 154)
+  assert.equal(countSpan.textContent, `${workRouteCount} WebMCP Tools`)
+
+  // 4) Navigation to Governance swaps scopes cleanly with zero stale handles or duplicates
   const staleWorkspaceTool = active.get("workspace_op_0")
   done = waitReg()
   globalThis.window.location = new URL(`${origin}/keyfleet/classic/1/proposals`)

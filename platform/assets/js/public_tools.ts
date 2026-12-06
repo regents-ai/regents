@@ -4,8 +4,8 @@
 // its input; the agent's browser host signs the exact request (window.regentsSign),
 // so no key, signature or receipt passes through the page.
 import manifest from "../../priv/tool_manifest.json" with {type: "json"}
-import {Refused, signedTools, type SignedOperation} from "../vendor/regent_agent_access/signed_tools"
-import {report, visitId} from "./visit_log"
+import {Refused, signedTools, type SignedOperation} from "../vendor/regent_agent_access/signed_tools.ts"
+import {report, visitId} from "./visit_log.ts"
 
 type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
 type Input = Record<string, string>
@@ -238,11 +238,24 @@ async function read(entry: Entry, input: unknown, signal: AbortSignal): Promise<
   }
 }
 
+function hasHostSigner(): boolean {
+  return typeof (globalThis as {regentsSign?: unknown}).regentsSign === "function"
+}
+
+export function labelCoreDescription(entry: Pick<Entry, "requires" | "authentication" | "description">): string {
+  const description = entry.description ?? ""
+  if (description.startsWith("[Requires ")) return description
+  if (entry.requires === "siwa_and_pairing") return `[Requires SIWA + pairing] ${description}`
+  if (entry.requires === "siwa") return `[Requires SIWA signer] ${description}`
+  if (entry.authentication === "siwa_per_request") return `[Requires SIWA + pairing] ${description}`
+  return description
+}
+
 function tool(entry: Entry, lifetime: AbortSignal): Tool {
   return {
     name: entry.name,
     title: entry.title,
-    description: entry.description,
+    description: labelCoreDescription(entry),
     inputSchema: entry.input_schema,
     annotations: entry.annotations,
     execute: async (input, client) => {
@@ -273,17 +286,32 @@ function tool(entry: Entry, lifetime: AbortSignal): Tool {
 
 // One group: registered together on pageshow and withdrawn together on
 // pagehide, or all at once when any one of them cannot be registered.
+// Signed-out browsers (no window.regentsSign host signer) receive only the
+// public read catalog so staking preparation and paired-account writes are not
+// advertised to visitors who cannot sign them.
 export function installPublicTools(documentRoot: Document = document): void {
   if (!("modelContext" in documentRoot)) return
   const context = (documentRoot as Document & {modelContext: ModelContext}).modelContext
   const status = (value: string) => { documentRoot.documentElement.dataset.webmcpStatus = value }
-  const entries = manifest.tools as unknown as Entry[]
+  const allEntries = manifest.tools as unknown as Entry[]
   let group: AbortController | undefined
+  let registeredSigned: boolean | undefined
 
   const start = () => {
-    if (group) return
+    const signedIn = hasHostSigner()
+    if (group && registeredSigned === signedIn) return
+    if (group) {
+      group.abort()
+      group = undefined
+    }
+    const entries = signedIn
+      ? allEntries
+      : allEntries.filter(entry => entry.authentication === "public" && entry.requires === "none")
     const current = new AbortController()
     group = current
+    registeredSigned = signedIn
+    documentRoot.documentElement.dataset.webmcpCoreCount = String(entries.length)
+    documentRoot.dispatchEvent?.(new Event("regents:core-tools"))
     status("registering")
     void Promise.all(entries.map(entry =>
       Promise.resolve().then(() => context.registerTool(tool(entry, current.signal), {signal: current.signal}))))
@@ -291,6 +319,7 @@ export function installPublicTools(documentRoot: Document = document): void {
       .catch(() => {
         if (group !== current) return
         group = undefined
+        registeredSigned = undefined
         current.abort()
         status("failed")
       })
@@ -299,8 +328,10 @@ export function installPublicTools(documentRoot: Document = document): void {
   window.addEventListener("pagehide", () => {
     group?.abort()
     group = undefined
+    registeredSigned = undefined
     status("stopped")
   })
   window.addEventListener("pageshow", start)
+  window.addEventListener("phx:page-loading-stop", start)
   start()
 }

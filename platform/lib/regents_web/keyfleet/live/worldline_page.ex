@@ -125,7 +125,7 @@ defmodule RegentsWeb.Keyfleet.WorldlinePage do
           | :treasury
           | :projects
   @type cursor :: %{optional(source()) => term()}
-  @type by :: nil | {:key, pos_integer()} | {:wallet, String.t()}
+  @type by :: nil | {:key, pos_integer()} | {:wallet, String.t()} | {:text, String.t()}
   @type event :: %{
           id: String.t(),
           at: DateTime.t(),
@@ -166,14 +166,19 @@ defmodule RegentsWeb.Keyfleet.WorldlinePage do
   # The treasury's records told: the daily split run, and rewards claimed.
   @treasury_kinds [:daily_split_run, :claimed]
 
+  # Bounded underlying scan rounds for free-text queries so high-volume
+  # non-matching sources (e.g. presence pings) do not starve older matches.
+  @text_scan_rounds 12
+  @text_scan_min_limit 50
+
   @doc """
   A page of the fleet's worldline, oldest first: `%{events: events, cursor: cursor}`.
 
   `cursor` is nil for the newest page, or the cursor a page answered to read
   the one before it. Options: `:limit`, how many of each source's events are
   read at most (1 to 100), `:only`, the sources read on the newest page (all
-  the reader reads by default), `:by`, whose events are kept (`by/1`;
-  everyone's when nil), and `:actor` and `:context`, who reads it
+  the reader reads by default), `:by`, whose events or text matches are kept
+  (`by/1`; everyone's when nil), and `:actor` and `:context`, who reads it
   (`Regents.Keyfleet.Access.context/3`).
   """
   @spec page(String.t(), cursor() | nil, keyword()) :: %{
@@ -185,7 +190,17 @@ defmodule RegentsWeb.Keyfleet.WorldlinePage do
     true = limit in 1..100
     read_as = Keyword.take(opts, [:actor, :context])
     only = Keyword.get(opts, :only, Keyword.keys(@sources))
-    done_by = done_by(fleet_id, opts[:by])
+
+    case opts[:by] do
+      {:text, query} ->
+        text_page(fleet_id, cursor, limit, only, text_tokens(query), read_as)
+
+      by ->
+        raw_page(fleet_id, cursor, limit, only, done_by(fleet_id, by), read_as)
+    end
+  end
+
+  defp raw_page(fleet_id, cursor, limit, only, done_by, read_as) do
     positions = cursor || start(Enum.filter(sources(fleet_id, read_as), &(&1 in only)))
 
     reads =
@@ -195,28 +210,94 @@ defmodule RegentsWeb.Keyfleet.WorldlinePage do
 
     floor = floor(reads, limit)
 
-    {kept, cursor} =
-      Enum.reduce(reads, {[], %{}}, fn {source, entries}, {kept, cursor} ->
+    {kept, next_cursor} =
+      Enum.reduce(reads, {[], %{}}, fn {source, entries}, {kept, next_cursor} ->
         taken = Enum.take_while(entries, &(floor == nil or not DateTime.before?(&1.at, floor)))
 
         if length(entries) < limit and length(taken) == length(entries),
-          do: {taken ++ kept, cursor},
+          do: {taken ++ kept, next_cursor},
           else:
-            {taken ++ kept, Map.put(cursor, source, carry_on(taken, entries, positions[source]))}
+            {taken ++ kept,
+             Map.put(next_cursor, source, carry_on(taken, entries, positions[source]))}
       end)
 
     %{
       events: kept |> name(fleet_id, read_as) |> Enum.sort_by(&{stamp(&1.at), &1.id}),
-      cursor: if(cursor == %{}, do: nil, else: cursor)
+      cursor: if(next_cursor == %{}, do: nil, else: next_cursor)
     }
   end
 
+  defp text_page(fleet_id, cursor, limit, only, tokens, read_as) do
+    ctx = %{
+      fleet_id: fleet_id,
+      limit: limit,
+      scan_limit: min(max(limit, @text_scan_min_limit), 100),
+      only: only,
+      tokens: tokens,
+      read_as: read_as
+    }
+
+    do_text_page(ctx, cursor, [], 0)
+  end
+
+  defp do_text_page(ctx, cursor, acc, round) do
+    %{events: batch, cursor: next_cursor} =
+      raw_page(ctx.fleet_id, cursor, ctx.scan_limit, ctx.only, %{}, ctx.read_as)
+
+    matched = Enum.filter(batch, &matches_tokens?(&1, ctx.tokens))
+    acc = matched ++ acc
+
+    cond do
+      is_nil(next_cursor) ->
+        %{events: Enum.sort_by(acc, &{stamp(&1.at), &1.id}), cursor: nil}
+
+      length(acc) >= ctx.limit or round + 1 >= @text_scan_rounds ->
+        %{events: Enum.sort_by(acc, &{stamp(&1.at), &1.id}), cursor: next_cursor}
+
+      true ->
+        do_text_page(ctx, next_cursor, acc, round + 1)
+    end
+  end
+
   @doc """
-  Whose events a filter's words ask for: a Key by its number ("19", "Key 19",
-  "#19" or "Key 1,234"), as `{:key, 19}`, or a wallet (0x and 40 hexadecimal
-  digits, in any case), as `{:wallet, wallet}` in lower case. Blank asks for
-  everyone's, as nil; anything else is `:error`, and so are words longer
-  than `longest_filter/0`.
+  Whether an event matches a free-text filter query (case-insensitive, all
+  whitespace-separated words must appear in the event's kind label, title,
+  trail, or Key label).
+  """
+  @spec matches_text?(map(), String.t()) :: boolean()
+  def matches_text?(event, query) when is_map(event) and is_binary(query) do
+    matches_tokens?(event, text_tokens(query))
+  end
+
+  defp text_tokens(query) do
+    query |> String.downcase() |> String.split(~r/\s+/, trim: true)
+  end
+
+  defp matches_tokens?(_event, []), do: true
+
+  defp matches_tokens?(event, tokens) do
+    key_terms =
+      case event[:key] do
+        n when is_integer(n) -> ["key #{n}", "key #{Rules.grouped(n)}", "##{n}"]
+        _ -> []
+      end
+
+    haystack =
+      ([event[:what], event[:title], event[:trail]] ++ key_terms)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(" ")
+      |> String.downcase()
+
+    Enum.all?(tokens, &String.contains?(haystack, &1))
+  end
+
+  @doc """
+  What a filter's words ask for: a Key by its number ("19", "Key 19",
+  "#19" or "Key 1,234"), as `{:key, 19}`; a wallet (0x and 40 hexadecimal
+  digits, in any case), as `{:wallet, wallet}` in lower case; or any other
+  non-empty text query up to `longest_filter/0` characters, as `{:text, query}`.
+  Blank asks for everyone's, as nil; words longer than `longest_filter/0`
+  return `:error`.
   """
   @spec by(String.t()) :: {:ok, by()} | :error
   def by(words) do
@@ -229,7 +310,7 @@ defmodule RegentsWeb.Keyfleet.WorldlinePage do
       words == "" -> {:ok, nil}
       Regex.match?(~r/\A0x[0-9a-f]{40}\z/i, words) -> {:ok, {:wallet, String.downcase(words)}}
       key -> {:ok, {:key, key |> List.last() |> String.to_integer()}}
-      true -> :error
+      true -> {:ok, {:text, words}}
     end
   end
 

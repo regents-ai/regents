@@ -364,4 +364,100 @@ defmodule RegentsWeb.AuditWave2RegressionTest do
       assert sanitized =~ "https://github.com/regents-ai/regents"
     end
   end
+
+  describe "Keyfleet Timeline filter & WebMCP pairing labels" do
+    test "WorldlinePage.by/1 parses keys, wallets, free-text queries, and rejects >100 chars" do
+      alias RegentsWeb.Keyfleet.WorldlinePage
+
+      assert {:ok, nil} = WorldlinePage.by("")
+      assert {:ok, nil} = WorldlinePage.by("   ")
+      assert {:ok, {:key, 19}} = WorldlinePage.by("Key 19")
+      assert {:ok, {:key, 19}} = WorldlinePage.by("19")
+
+      wallet = "0x" <> String.duplicate("aB", 20)
+      assert {:ok, {:wallet, String.downcase(wallet)}} == WorldlinePage.by(wallet)
+
+      assert {:ok, {:text, "Daily split"}} = WorldlinePage.by("  Daily split  ")
+      assert {:ok, {:text, "zzzz-nonsense-999"}} = WorldlinePage.by("zzzz-nonsense-999")
+      assert :error = WorldlinePage.by(String.duplicate("x", 101))
+    end
+
+    test "WorldlinePage.matches_text?/2 matches event kind/title/key and rejects non-matching presence entries" do
+      alias RegentsWeb.Keyfleet.WorldlinePage
+
+      daily_split = %{
+        what: "Split",
+        title: "Daily split released",
+        trail: "line",
+        key: nil
+      }
+
+      presence = %{
+        what: "Present",
+        title: "Key 3 marked present",
+        trail: "line",
+        key: 3
+      }
+
+      assert WorldlinePage.matches_text?(daily_split, "Daily split")
+      refute WorldlinePage.matches_text?(presence, "Daily split")
+      refute WorldlinePage.matches_text?(daily_split, "nonsense-query-xyz")
+      refute WorldlinePage.matches_text?(presence, "nonsense-query-xyz")
+      assert WorldlinePage.matches_text?(presence, "Key 3 present")
+    end
+
+    test "WorldlineLive preserves text filter in URLs across Picture/List and renders match count or empty state" do
+      alias RegentsWeb.Keyfleet.WorldlineLive
+
+      assert WorldlineLive.worldline_path("fleet_tech_classic", :list, {:text, "Daily split"}) ==
+               "/keyfleet/classic/1/worldline?show=list&by=Daily+split"
+
+      assert WorldlineLive.worldline_path("fleet_tech_classic", :picture, {:text, "Daily split"}) ==
+               "/keyfleet/classic/1/worldline?by=Daily+split"
+
+      base = %{
+        fleet_id: "fleet_tech_classic",
+        show: :list,
+        state: :read,
+        cursor: nil,
+        empty?: false,
+        shown_count: 2,
+        heard: [],
+        by: {:text, "Daily split"},
+        asked: "Daily split",
+        typed: "Daily split",
+        wrong?: false,
+        legend: []
+      }
+
+      matched_html = render_component(&WorldlineLive.page/1, %{worldline: base, events: []})
+      assert matched_html =~ ~s(id="worldline-filter-status")
+      assert matched_html =~ "2 matching events"
+      assert matched_html =~ "/keyfleet/classic/1/worldline?by=Daily+split"
+      assert matched_html =~ "/keyfleet/classic/1/worldline?show=list&amp;by=Daily+split"
+
+      empty_html =
+        render_component(&WorldlineLive.page/1, %{
+          worldline: %{base | empty?: true, shown_count: 0, by: {:text, "nonsense"}, asked: "nonsense", typed: "nonsense"},
+          events: []
+        })
+
+      assert empty_html =~ "No matching events"
+      assert empty_html =~ ~s(id="worldline-empty")
+    end
+
+    test "SiteTools.browser_tools/1 labels pairing requirements up front on signed tools" do
+      {:ok, regents_tools} = Regents.SiteTools.tools("regents")
+      by_name = Map.new(regents_tools, &{&1.name, &1})
+
+      refute String.starts_with?(by_name["regents_health"].description, "[Requires ")
+      assert String.starts_with?(by_name["regents_stake_prepare_steps"].description, "[Requires SIWA + pairing] ")
+      assert String.starts_with?(by_name["regents_agent_whoami"].description, "[Requires SIWA signer] ")
+
+      {:ok, kf_tools} = Regents.SiteTools.tools("keyfleet")
+      kf_by_name = Map.new(kf_tools, &{&1.name, &1})
+      refute String.starts_with?(kf_by_name["keyfleet_fleet_publications"].description, "[Requires ")
+      assert String.starts_with?(kf_by_name["workspace_edit"].description, "[Requires SIWA + pairing + fleet Key] ")
+    end
+  end
 end
