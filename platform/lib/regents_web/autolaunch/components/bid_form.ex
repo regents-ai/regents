@@ -1,28 +1,5 @@
 defmodule RegentsWeb.Autolaunch.Components.BidForm do
-  @moduledoc """
-  The one bid form, used by every bid panel, laid out as three boxes: the max
-  budget, the max FDV (the most the whole token supply may be worth while the
-  bid keeps buying) and what the bid can expect to receive.
-
-  The max FDV comes from one of three places, named by `basis`: a stop on the
-  slider, each a fixed FDV from 10 thousand to 100 million ("stop"); a total
-  value typed into the box ("fdv"); or a price per token entered from elsewhere
-  on the page, such as "Use this price" ("price"). The slider offers only the
-  stops above the price to beat now, and needs the token supply and the FDV
-  currency's rate; without them the box is the way to set the max FDV. The browser sends the slider
-  and the box beside what they last showed, so the one that differs is the one
-  the bidder moved.
-
-  The FDV is shown in the currency paid, so a dollar budget shows a dollar FDV
-  at the dollar price of the auction's currency. On a test network, whose coins
-  carry no dollar value, it stays in the auction's own currency.
-
-  The host component owns `bid_form_changed`, sent with the form's fields as
-  they change (`values/3` reads them), and puts its wallet button after the
-  form: a wallet button is never inside a form. A balance offered fills the
-  budget in the browser at the press, so a press straight after it carries
-  that budget however long the server takes.
-  """
+  @moduledoc false
   use Phoenix.Component
 
   alias Phoenix.LiveView.{AsyncResult, JS}
@@ -30,7 +7,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
   alias Regents.Autolaunch.Stocks.Amounts
   alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
 
-  # Each slider stop is a fixed FDV, in the currency the max FDV is shown in.
   @stops Enum.map(
            ~w(10000 25000 50000 100000 250000 500000 1000000 2500000 5000000 10000000 25000000 50000000 100000000),
            &Decimal.new/1
@@ -42,10 +18,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
   @price_digits 12
   @one Decimal.new(1)
 
-  @doc """
-  An empty form, its max FDV on the slider's first stop above the price to
-  beat: `stop` is nil until the bidder picks one.
-  """
   def blank,
     do: %{
       amount: "",
@@ -57,14 +29,8 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
       slippage_percent: Regents.Autolaunch.BidSlippage.default()
     }
 
-  @doc "The form with its max FDV set by a price per token entered from elsewhere on the page."
   def at_price(form, price), do: %{form | basis: "price", price: price}
 
-  @doc """
-  The form's fields as the browser sent them. `max_price` is the bid's most per
-  token before this change: a typed FDV is kept as that price when the
-  currency switches, so switching never changes the bid's limit.
-  """
   def values(params, form, max_price) do
     typed = %{
       form
@@ -82,95 +48,74 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
       else: typed
   end
 
-  defp basis(params) do
+  defp basis(p) do
     cond do
-      params["stop"] != params["stop_shown"] -> "stop"
-      trimmed(params, "fdv") != trimmed(params, "fdv_shown") -> "fdv"
-      params["basis"] in @bases -> params["basis"]
+      p["stop"] != p["stop_shown"] -> "stop"
+      trimmed(p, "fdv") != trimmed(p, "fdv_shown") -> "fdv"
+      p["basis"] in @bases -> p["basis"]
       true -> "stop"
     end
   end
 
-  defp stop(value, current) when is_binary(value) do
-    case Integer.parse(value) do
-      {stop, ""} when stop in 0..@last_stop -> stop
-      _other -> current
+  defp stop(v, cur) when is_binary(v) do
+    case Integer.parse(v) do
+      {s, ""} when s in 0..@last_stop -> s
+      _ -> cur
     end
   end
 
-  defp stop(_value, current), do: current
+  defp stop(_, cur), do: cur
+  defp trimmed(p, k), do: p |> Map.get(k, "") |> String.trim()
 
-  defp trimmed(params, key), do: params |> Map.get(key, "") |> String.trim()
+  def fdv_currency(u, u, _), do: {u, @one}
+  def fdv_currency(_, u, :test_network), do: {u, @one}
+  def fdv_currency(paid, _, rate), do: {paid, rate}
 
-  @doc """
-  The currency the max FDV is shown in, and what one unit of the auction's own
-  currency is worth in it: nil while that dollar price is unknown.
-  """
-  def fdv_currency(unit, unit, _rate), do: {unit, @one}
-  def fdv_currency(_paid, unit, :test_network), do: {unit, @one}
-  def fdv_currency(paid, _unit, rate), do: {paid, rate}
-
-  @doc """
-  The most the bid pays per token, as a plain decimal, or nil while it cannot
-  be worked out: no price read yet, no token supply or dollar price for a
-  typed FDV, or a figure that is not a number above zero. `factor` is the
-  second half of `fdv_currency/3`.
-  """
   def max_price(
-        %{basis: "stop", stop: stop},
+        %{basis: "stop", stop: s},
         %AsyncResult{ok?: true, result: %{price_to_beat: beat}},
-        %Decimal{} = supply,
-        %Decimal{} = factor
+        %Decimal{} = sup,
+        %Decimal{} = fac
       )
       when is_binary(beat) do
-    case stop || first_stop(beat, supply, factor) do
-      nil -> nil
-      stop -> stop_price(stop, supply, factor)
-    end
-  end
-
-  def max_price(%{basis: "price", price: price}, _book, _supply, _factor) do
-    if positive?(price), do: price
-  end
-
-  def max_price(%{basis: "fdv", fdv: fdv}, _book, %Decimal{} = supply, %Decimal{} = factor) do
-    fdv = String.replace(fdv, ",", "")
-
-    if positive?(fdv) and Decimal.gt?(supply, 0) and Decimal.gt?(factor, 0) do
+    with idx when is_integer(idx) <- s || first_stop(beat, sup, fac) do
       Decimal.Context.with(%Decimal.Context{precision: @price_digits}, fn ->
-        fdv |> decimal() |> Decimal.div(Decimal.mult(supply, factor)) |> plain()
+        @stops |> Enum.at(idx) |> Decimal.div(Decimal.mult(sup, fac)) |> plain()
       end)
     end
   end
 
-  def max_price(_form, _book, _supply, _factor), do: nil
+  def max_price(%{basis: "price", price: p}, _, _, _), do: if(positive?(p), do: p)
 
-  @doc """
-  The fields a bid's review is built from, as the form shows them: the budget,
-  the max FDV and, where there is a choice, the currency paid. The page
-  compares them with the review before a press sends it. `pay_with` lists the
-  currencies to switch between, as for `bid_form/1`.
-  """
+  def max_price(%{basis: "fdv", fdv: fdv}, _, %Decimal{} = sup, %Decimal{} = fac) do
+    fdv = String.replace(fdv, ",", "")
+
+    if positive?(fdv) and Decimal.gt?(sup, 0) and Decimal.gt?(fac, 0) do
+      Decimal.Context.with(%Decimal.Context{precision: @price_digits}, fn ->
+        fdv |> decimal() |> Decimal.div(Decimal.mult(sup, fac)) |> plain()
+      end)
+    end
+  end
+
+  def max_price(_, _, _, _), do: nil
+
   def inputs(form, book, supply, rate, price_unit, pay_with) do
-    {_unit, factor} = fdv_currency(form.pay_with, price_unit, rate)
-    max_price = max_price(form, book, supply, factor)
-    fields = %{"amount" => form.amount, "fdv" => shown_fdv(form, max_price, supply, factor)}
+    {_, fac} = fdv_currency(form.pay_with, price_unit, rate)
+    mp = max_price(form, book, supply, fac)
+    fields = %{"amount" => form.amount, "fdv" => shown_fdv(form, mp, supply, fac)}
 
     fields =
       if converts?(form.pay_with, price_unit),
         do: Map.put(fields, "slippage_percent", form.slippage_percent),
         else: fields
 
-    if match?([_, _ | _], pay_with),
-      do: Map.put(fields, "pay_with", form.pay_with),
-      else: fields
+    if match?([_, _ | _], pay_with), do: Map.put(fields, "pay_with", form.pay_with), else: fields
   end
 
-  attr :id, :string, required: true, doc: "the bid panel's id"
+  attr :id, :string, required: true
   attr :title, :string, required: true
-  slot :help, doc: "how bidding works, behind the ? beside the title"
+  slot :help
 
-  @doc "The bid panel's title, with how bidding works behind a ? beside it."
   def title(assigns) do
     ~H"""
     <header class="bid-title">
@@ -188,33 +133,24 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
     """
   end
 
-  attr :id, :string, required: true, doc: "the bid panel's id; fields are named after it"
+  attr :id, :string, required: true
   attr :target, :any, required: true
   attr :form, :map, required: true
-  attr :amount_unit, :string, required: true, doc: "the currency the budget is paid in"
-
-  attr :pay_with, :list,
-    default: [],
-    doc: "currencies to switch between, shown when more than one"
-
-  attr :price_unit, :string, required: true, doc: "the currency prices are in"
+  attr :amount_unit, :string, required: true
+  attr :pay_with, :list, default: []
+  attr :price_unit, :string, required: true
   attr :token_symbol, :string, required: true
   attr :book, AsyncResult, required: true
-  attr :supply, :any, default: nil, doc: "the token's total supply as a Decimal, or nil"
-
-  attr :rate, :any,
-    default: nil,
-    doc: "the USD price of one unit of the price currency, nil while unknown, or :test_network"
-
-  attr :balance, :string, default: nil, doc: "the wallet's balance of the budget currency"
+  attr :supply, :any, default: nil
+  attr :rate, :any, default: nil
+  attr :balance, :string, default: nil
 
   def bid_form(assigns) do
     %{form: form, book: book, supply: supply, rate: rate} = assigns
-    {fdv_unit, factor} = fdv_currency(assigns.amount_unit, assigns.price_unit, rate)
-    max_price = max_price(form, book, supply, factor)
-    %{ready: ready} = stops = stops(book, form, max_price, supply, factor)
+    {fdv_unit, fac} = fdv_currency(assigns.amount_unit, assigns.price_unit, rate)
+    mp = max_price(form, book, supply, fac)
+    %{ready: ready} = stops = stops(book, form, mp, supply, fac)
     budget_rate = budget_rate(assigns.amount_unit, rate)
-    outlook = outlook(ready, max_price, form, assigns)
 
     assigns =
       assigns
@@ -223,14 +159,19 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
         dollars?: fdv_unit in @dollars,
         fdv_unit: fdv_unit,
         last_stop: @last_stop,
-        labels: stop_prices(supply, fdv_unit),
+        labels:
+          if(match?(%Decimal{}, supply),
+            do: Enum.map(@stops, &(&1 |> Decimal.div(supply) |> price_text(fdv_unit))),
+            else: []
+          ),
         stop_fdvs: Enum.map(@stops, &figure/1),
-        price_label: max_price && factor && price_text(times(max_price, factor), fdv_unit),
-        fdv: shown_fdv(form, max_price, supply, factor),
-        fdv_in_price_unit: max_price && supply && times(max_price, supply),
+        price_label: mp && fac && price_text(times(mp, fac), fdv_unit),
+        fdv: shown_fdv(form, mp, supply, fac),
+        fdv_in_price_unit: mp && supply && times(mp, supply),
         budget_rate: budget_rate,
         budget_usd?: form.amount != "" and budget_rate != :test_network,
-        outlook: outlook,
+        outlook:
+          if(ready && mp, do: AuctionBook.outlook(budget(form.amount, assigns), mp, ready)),
         slippage: slippage(assigns.amount_unit, assigns.pay_with, assigns.price_unit)
       )
 
@@ -246,7 +187,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
     >
       <input type="hidden" name="basis" value={@form.basis} />
       <input type="hidden" name="price" value={@form.price} />
-
       <div class="bid-box">
         <div class="bid-box__row">
           <div class="bid-box__main">
@@ -266,15 +206,14 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
           <div class="bid-box__side">
             <fieldset :if={length(@pay_with) > 1} class="bid-switch">
               <legend class="visually-hidden">Pay with</legend>
-              <label :for={currency <- @pay_with}>
+              <label :for={c <- @pay_with}>
                 <input
                   type="radio"
                   name="pay_with"
-                  value={currency}
+                  value={c}
                   data-onchain-input="pay_with"
-                  checked={@form.pay_with == currency}
-                />
-                <span>{currency}</span>
+                  checked={@form.pay_with == c}
+                /><span>{c}</span>
               </label>
             </fieldset>
             <span class="bid-chip">{@amount_unit}</span>
@@ -289,12 +228,9 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
             phx-click={
               JS.dispatch("autolaunch:fill", to: "##{@id}-amount", detail: %{value: @balance})
             }
-          >
-            Balance {@balance}
-          </button>
+          >Balance {@balance}</button>
         </div>
       </div>
-
       <div class="bid-box">
         <label class="bid-box__label" for={"#{@id}-max-fdv"}>Max FDV</label>
         <div class="bid-box__fdv">
@@ -311,29 +247,22 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
             placeholder="0"
             aria-describedby={"#{@id}-fdv-unit"}
           />
-          <span id={"#{@id}-fdv-unit"} class={["bid-box__unit", @dollars? && "visually-hidden"]}>
-            {@fdv_unit}
-          </span>
+          <span id={"#{@id}-fdv-unit"} class={["bid-box__unit", @dollars? && "visually-hidden"]}>{@fdv_unit}</span>
         </div>
         <input type="hidden" name="fdv_shown" value={@fdv} />
         <p class="bid-box__sub">
-          <span :if={@fdv_in_price_unit && @fdv_unit != @price_unit}>
-            ≈ <TokenDisplay.amount amount={@fdv_in_price_unit} unit={@price_unit} />
-          </span>
+          <span :if={@fdv_in_price_unit && @fdv_unit != @price_unit}>≈
+          <TokenDisplay.amount amount={@fdv_in_price_unit} unit={@price_unit} /></span>
           <UsdValue.usd
             :if={@fdv_in_price_unit && @fdv_unit == @price_unit && @rate != :test_network}
             amount={@fdv_in_price_unit}
             rate={@rate}
           />
         </p>
-
         <div :if={@first_stop} class="bid-slider" style={"--at: #{@at}"}>
-          <output class="bid-slider__tip" for={"#{@id}-stop"}>
-            {@price_label && "Price: #{@price_label}"}
-          </output>
-          <span class="bid-slider__dots" aria-hidden="true">
-            <i :for={_stop <- @first_stop..@last_stop}></i>
-          </span>
+          <output class="bid-slider__tip" for={"#{@id}-stop"}>{@price_label &&
+            "Price: #{@price_label}"}</output>
+          <span class="bid-slider__dots" aria-hidden="true"><i :for={_ <- @first_stop..@last_stop}></i></span>
           <input
             id={"#{@id}-stop"}
             type="range"
@@ -350,7 +279,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
           />
           <input type="hidden" name="stop_shown" value={@stop} />
         </div>
-
         <p :if={@book.loading} class="bid-box__note">Reading the current price…</p>
         <p :if={@book.failed} class="bid-box__note">
           The current price could not be read just now. Type a max FDV instead.
@@ -359,12 +287,10 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
           Bids have reached the highest price this auction takes.
         </p>
       </div>
-
       <div class="bid-box bid-box--receive" role="status">
         <span class="bid-box__label">Receive</span>
         <.expected outlook={@outlook} amount={@form.amount} token={@token_symbol} />
       </div>
-
       <div
         :if={@slippage}
         class={["bid-box", @slippage == :room && "bid-box--unused"]}
@@ -389,20 +315,16 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
       </div>
     </form>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".MaxFdv">
-      // While the slider is dragged, its price and the FDV it sets follow it at
-      // once; the server answers with the same figures when the drag settles.
       export default {
         mounted() {
           this.el.addEventListener("input", (event) => {
             const slider = event.target
             if (!(slider instanceof HTMLInputElement) || slider.name !== "stop") return
-
             const stop = Number(slider.value)
             const labels = JSON.parse(slider.dataset.labels || "[]")
             const fdvs = JSON.parse(slider.dataset.fdvs || "[]")
             const tip = slider.parentElement.querySelector(".bid-slider__tip")
             const fdv = this.el.elements.namedItem("fdv")
-
             const span = Number(slider.max) - Number(slider.min) || 1
             slider.parentElement.style.setProperty("--at", String((stop - Number(slider.min)) / span))
             if (tip && labels[stop]) tip.textContent = labels[stop]
@@ -414,31 +336,16 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
     """
   end
 
-  defp outlook(ready, max_price, _form, _assigns) when ready in [nil, false] or is_nil(max_price),
-    do: nil
-
-  defp outlook(ready, max_price, form, assigns),
-    do: AuctionBook.outlook(budget(form.amount, assigns), max_price, ready)
-
-  # Slippage is asked for while the budget is a dollar currency the auction
-  # does not price in. Where another currency to switch to would ask for it,
-  # its box keeps its room, unseen and inert, after the rows in use, so a
-  # switch never changes the form's height; it then sends nothing.
-  defp slippage(amount_unit, pay_with, price_unit) do
+  defp slippage(u, pay_with, pu) do
     cond do
-      converts?(amount_unit, price_unit) -> :shown
-      Enum.any?(pay_with, &converts?(&1, price_unit)) -> :room
+      converts?(u, pu) -> :shown
+      Enum.any?(pay_with, &converts?(&1, pu)) -> :room
       true -> nil
     end
   end
 
-  defp converts?(unit, price_unit), do: unit in @dollars and unit != price_unit
+  defp converts?(u, pu), do: u in @dollars and u != pu
 
-  attr :outlook, :map, default: nil
-  attr :amount, :string, required: true
-  attr :token, :string, required: true
-
-  # What the budget can expect at the max FDV, against the price to beat now.
   defp expected(%{outlook: %{reaches?: true, about: about}} = assigns) when is_binary(about) do
     ~H"""
     <p class="bid-box__figure">
@@ -471,27 +378,22 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
     """
   end
 
-  # The budget in the auction's own currency, which the book counts tokens in.
-  defp budget(amount, %{amount_unit: unit, price_unit: unit}), do: amount
+  defp budget(amt, %{amount_unit: u, price_unit: u}), do: amt
 
-  defp budget(amount, %{rate: %Decimal{} = rate}) do
-    if positive?(amount), do: amount |> decimal() |> Decimal.div(rate) |> plain(), else: ""
-  end
+  defp budget(amt, %{rate: %Decimal{} = r}),
+    do: if(positive?(amt), do: amt |> decimal() |> Decimal.div(r) |> plain(), else: "")
 
-  defp budget(_amount, _assigns), do: ""
+  defp budget(_, _), do: ""
 
-  # A dollar budget is its own dollar value, except on a test network.
-  defp budget_rate(_unit, :test_network), do: :test_network
-  defp budget_rate(unit, _rate) when unit in @dollars, do: @one
-  defp budget_rate(_unit, rate), do: rate
+  defp budget_rate(_, :test_network), do: :test_network
+  defp budget_rate(u, _) when u in @dollars, do: @one
+  defp budget_rate(_, rate), do: rate
 
-  # The book's price to beat, the first stop a bid can take above it, the stop
-  # on show and where that sits along the slider; nil until the book is read.
-  defp stops(book, form, max_price, supply, factor) do
+  defp stops(book, form, mp, sup, fac) do
     ready = book.ok? && book.result
     beat = ready && ready.price_to_beat
-    first = beat && first_stop(beat, supply, factor)
-    stop = first && max(shown_stop(form, max_price, supply, factor) || first, first)
+    first = beat && first_stop(beat, sup, fac)
+    stop = first && max(shown_stop(form, mp, sup, fac) || first, first)
 
     %{
       ready: ready,
@@ -502,73 +404,42 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
     }
   end
 
-  # The stop on show: the one chosen, or the highest at or under a limit set
-  # another way; nil leaves the slider on its first stop.
-  defp shown_stop(%{basis: "stop", stop: stop}, _max_price, _supply, _factor), do: stop
+  defp shown_stop(%{basis: "stop", stop: s}, _, _, _), do: s
 
-  defp shown_stop(_form, max_price, %Decimal{} = supply, %Decimal{} = factor)
-       when is_binary(max_price) do
-    fdv = max_price |> times(supply) |> times(factor)
-    Enum.count(@stops, &(not Decimal.gt?(&1, fdv))) - 1
+  defp shown_stop(_, mp, %Decimal{} = sup, %Decimal{} = fac) when is_binary(mp),
+    do: Enum.count(@stops, &(not Decimal.gt?(&1, mp |> times(sup) |> times(fac)))) - 1
+
+  defp shown_stop(_, _, _, _), do: nil
+
+  defp first_stop(beat, %Decimal{} = sup, %Decimal{} = fac) when is_binary(beat) do
+    if Decimal.gt?(sup, 0) and Decimal.gt?(fac, 0),
+      do: Enum.find_index(@stops, &(not Decimal.lt?(&1, beat |> times(sup) |> times(fac))))
   end
 
-  defp shown_stop(_form, _max_price, _supply, _factor), do: nil
+  defp first_stop(_, _, _), do: nil
 
-  # The first stop whose price per token reaches the price to beat, or nil when
-  # none does or the supply or rate is unknown.
-  defp first_stop(beat, %Decimal{} = supply, %Decimal{} = factor) when is_binary(beat) do
-    if Decimal.gt?(supply, 0) and Decimal.gt?(factor, 0) do
-      fdv = beat |> times(supply) |> times(factor)
-      Enum.find_index(@stops, &(not Decimal.lt?(&1, fdv)))
-    end
-  end
+  defp shown_fdv(%{basis: "fdv", fdv: fdv}, _, _, _), do: fdv
 
-  defp first_stop(_beat, _supply, _factor), do: nil
+  defp shown_fdv(_, mp, %Decimal{} = sup, %Decimal{} = fac) when is_binary(mp),
+    do: mp |> times(sup) |> times(fac) |> figure()
 
-  defp stop_price(stop, supply, factor) do
-    Decimal.Context.with(%Decimal.Context{precision: @price_digits}, fn ->
-      @stops |> Enum.at(stop) |> Decimal.div(Decimal.mult(supply, factor)) |> plain()
-    end)
-  end
+  defp shown_fdv(_, _, _, _), do: ""
 
-  defp shown_fdv(%{basis: "fdv", fdv: fdv}, _max_price, _supply, _factor), do: fdv
+  defp price_text(v, u),
+    do: if(u in @dollars, do: "$" <> TokenDisplay.short(v), else: "#{TokenDisplay.short(v)} #{u}")
 
-  defp shown_fdv(_form, max_price, %Decimal{} = supply, %Decimal{} = factor)
-       when is_binary(max_price),
-       do: max_price |> times(supply) |> times(factor) |> figure()
-
-  defp shown_fdv(_form, _max_price, _supply, _factor), do: ""
-
-  # Each stop's price per token, in the currency the max FDV is shown in.
-  defp stop_prices(%Decimal{} = supply, unit),
-    do: Enum.map(@stops, &(&1 |> Decimal.div(supply) |> price_text(unit)))
-
-  defp stop_prices(_supply, _unit), do: []
-
-  defp price_text(value, unit) do
-    short = TokenDisplay.short(value)
-    if unit in @dollars, do: "$" <> short, else: "#{short} #{unit}"
-  end
-
-  # The max FDV field's text when the price or a stop set it: whole and grouped
-  # from a thousand up, cents from one up, and exact below that.
-  defp figure(value) do
+  defp figure(v) do
     cond do
-      Decimal.gte?(value, 1000) -> value |> Decimal.round(0) |> grouped()
-      Decimal.gte?(value, 1) -> value |> Decimal.round(2) |> Decimal.normalize() |> grouped()
-      true -> plain(value)
+      Decimal.gte?(v, 1000) -> v |> Decimal.round(0) |> grouped()
+      Decimal.gte?(v, 1) -> v |> Decimal.round(2) |> Decimal.normalize() |> grouped()
+      true -> plain(v)
     end
   end
 
-  defp grouped(value), do: value |> Decimal.to_string(:normal) |> Amounts.grouped()
-
-  defp times(value, by), do: value |> decimal() |> Decimal.mult(by)
-
-  defp positive?(typed),
-    do: String.match?(typed, @plain) and Decimal.gt?(decimal(typed), 0)
-
-  defp decimal(%Decimal{} = value), do: value
-  defp decimal(typed), do: Decimal.new(typed, max_digits: :infinity)
-
-  defp plain(decimal), do: Decimal.to_string(decimal, :normal)
+  defp grouped(v), do: v |> Decimal.to_string(:normal) |> Amounts.grouped()
+  defp times(v, by), do: v |> decimal() |> Decimal.mult(by)
+  defp positive?(t), do: String.match?(t, @plain) and Decimal.gt?(decimal(t), 0)
+  defp decimal(%Decimal{} = v), do: v
+  defp decimal(t), do: Decimal.new(t, max_digits: :infinity)
+  defp plain(d), do: Decimal.to_string(d, :normal)
 end

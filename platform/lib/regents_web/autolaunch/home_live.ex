@@ -1,83 +1,53 @@
 defmodule RegentsWeb.Autolaunch.HomeLive do
-  @moduledoc """
-  Autolaunch's home, at `/autolaunch`: the auctions or the launched tokens, as
-  a list or a gallery, with the list's switch, Filter and the token types, a
-  page at a time. The options live in the address
-  (`RegentsWeb.Autolaunch.HomeMarket`), so a choice changes the list without
-  a full load and back and forward restore it.
-
-  Opening the page is one of its address's reads of the site, as any page is.
-  Each listing the open page then reads (its first, a changed option, a
-  search, Load more) spends one of that address's `:autolaunch_list_reads`
-  (`RegentsWeb.Autolaunch.LiveListings.admit/1`, the list pages' rule too);
-  past the allowance the page says the launches can't be
-  shown, with Try again. Load more keeps every row it has read in the page's
-  memory, to be changed before either list holds 1,000 rows: see SOURCE.json.
-
-  Below the list, whatever it shows: Coming next (up to three auctions taking
-  bids, the soonest to close first, then those opening soon), Bid volume (up
-  to six launches with the most put in by bidders) and Principles (what
-  Autolaunch holds to, as value cards). The two rows are read once, with the
-  page's first listing and under its one spend of the allowance. Each row is
-  what its read answered, rows or none; when its read fails, or the allowance
-  is spent, the row is not known and is left out.
-
-  Prices, FDVs and market caps are in dollars where the price of their
-  currency is known (`Regents.Autolaunch.UsdRates`), otherwise in that
-  currency. The prices are read once, in the background, with the open
-  page's first listing and under the same spend; until they arrive, and when
-  the allowance is spent, every figure is in its own currency.
-
-  Still to come, each with its own part: the product cards above the lists,
-  the Calls list, the notices about reading the chains, the lists and rows
-  rereading themselves while the page is open, and every wallet press (Bid,
-  Buy, Claim and Refund).
-  """
+  @moduledoc false
   use RegentsWeb, :live_view
+
+  import RegentsWeb.Autolaunch.Components.ChainIcon
+  import RegentsWeb.Autolaunch.Components.LinkIcon
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
     only: [
       auction_list: 1,
-      token_list: 1,
-      explore_card: 1,
-      backed_card: 1,
       auction_status: 1,
+      backed_card: 1,
       connections_for: 2,
-      figure_rate: 2
+      explore_card: 1,
+      figure_rate: 2,
+      token_list: 1
     ]
 
   import RegentsWeb.Components.ValueCards
 
-  import RegentsWeb.Autolaunch.Components.ChainIcon
-  import RegentsWeb.Autolaunch.Components.LinkIcon
-  alias Phoenix.LiveView.AsyncResult
+  alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regents.Autolaunch.{Lab, UsdRates}
   alias RegentsWeb.Autolaunch.Components.HomeProducts
-  alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, PublicDocuments}
+  alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, Paths, PublicDocuments}
 
-  # What the list shows: auctions or launched tokens. Tokens choose a type
-  # below it.
   @lists [auctions: "Auctions", tokens: "Tokens"]
   @earn_leader_refresh_ms :timer.minutes(1)
-  @token_kinds [
-    {"all", "All"},
-    {"memestock", "Memestock"},
-    {"revstake", "Revstake"}
-  ]
-
-  # An auction's status in the filter menu. Each is a set of list options.
+  @token_kinds [{"all", "All"}, {"memestock", "Memestock"}, {"revstake", "Revstake"}]
+  @auction_kinds [{"all", "All"}, {"revstake", "Revstake"}, {"memestock", "Memestock"}]
   @statuses [new: "All", live: "Live", finished: "Finished"]
-
   @unfiltered %{q: "", chain: "all", kind: "all", x: false, ens: false, github: false}
-
   @no_connection %{x: false, ens: false, github: false}
+  @empty_copy %{
+    live:
+      {"Nothing is live right now.", "New auctions show here while bidding is open.",
+       [finished: "See finished auctions", tokens: "See tokens"]},
+    finished:
+      {"No auction has finished yet.", "Auctions show here once their bidding closes.",
+       [new: "See every launch"]},
+    tokens:
+      {"No tokens have launched yet.", "Tokens appear here once their auction launches.",
+       [new: "See every launch"]}
+  }
 
   def mount(_params, session, socket) do
     {:ok,
      socket
      |> assign(PublicDocuments.page("/autolaunch/app"))
-     |> assign(:structured_data, PublicDocuments.structured_data())
      |> assign(
+       structured_data: PublicDocuments.structured_data(),
        client_tag: Map.fetch!(session, "client_tag"),
        market_options: nil,
        records: [],
@@ -97,136 +67,95 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
        values: values(),
        lists: @lists,
        token_kinds: @token_kinds,
+       auction_kinds: @auction_kinds,
        statuses: @statuses,
        unfiltered: @unfiltered,
        no_connection: @no_connection
      )
-     |> read_earn_leader()}
+     |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)}
   end
 
   def handle_params(params, _uri, socket) do
-    options = HomeMarket.options(params)
+    opts = HomeMarket.options(params)
 
     {:noreply,
      socket
      |> assign(
-       market_options: options,
-       list: list(params),
-       token_kind: options.kind,
-       kind: kind(options),
-       tab: tab(options),
-       filtered?: filtered?(options),
-       filter_active?: filter_active?(options),
-       connections: Map.take(options, [:x, :ens, :github])
+       market_options: opts,
+       list: if(params["view"] == "tokens", do: :tokens, else: :auctions),
+       token_kind: opts.kind,
+       kind: if(opts.view == "tokens", do: :token, else: :auction),
+       tab: tab(opts),
+       filtered?:
+         opts.q != "" or opts.chain != "all" or opts.kind != "all" or opts.x or opts.ens or
+           opts.github,
+       filter_active?: filter_active?(opts),
+       connections: Map.take(opts, [:x, :ens, :github])
      )
      |> show_market()}
   end
 
-  # The list the address names.
-  defp list(%{"view" => "tokens"}), do: :tokens
-  defp list(_params), do: :auctions
-
-  # The "Principles" row at the foot of the page: what Autolaunch holds to, one
-  # card each, drawn by the panels in assets/js/value_cards/panels/autolaunch/.
   defp values do
-    [
-      %{
-        id: "autolaunch/clearing",
-        name: "Fair price",
-        headline: "One price for every bidder.",
-        line: "Bids above the clearing price all pay that price, not their own limit.",
-        tint: "#ff5b19",
-        action: "Read rules",
-        href: ~p"/autolaunch/how-it-works#how-it-works-auction"
-      },
-      %{
-        id: "autolaunch/vault",
-        name: "Locked liquidity",
-        headline: "Liquidity no one can pull.",
-        line: "It sits in a contract that can only collect trading fees.",
-        tint: "#4fd3ec",
-        action: "See fees",
-        href: ~p"/autolaunch/how-it-works#how-it-works-fees"
-      },
-      # The stocks and portfolio pages keep their addresses under /autolaunch,
-      # written out until they come (they answer 404 until then).
-      %{
-        id: "autolaunch/address",
-        name: "Stock tokens",
-        headline: "Every stock named exactly.",
-        line: "Each stock shows its issuer and chain, and its exact address before you sign.",
-        tint: "#00c805",
-        action: "See stocks",
-        href: "/autolaunch/stocks"
-      },
-      %{
-        id: "autolaunch/signature",
-        name: "Your wallet",
-        headline: "Your wallet signs everything.",
-        line: "Autolaunch never holds your keys or your money.",
-        tint: "#e5e3d2",
-        action: "See portfolio",
-        href: "/autolaunch/portfolio"
-      },
-      %{
-        id: "autolaunch/handoff",
-        name: "Agents",
-        headline: "Agents prepare, you sign.",
-        line: "A paired agent can fill in your launch for you to check and sign.",
-        tint: "#f5c16c",
-        action: "Pair agent",
-        href: ~p"/account/agents"
-      },
-      %{
-        id: "autolaunch/blocks",
-        name: "Onchain",
-        headline: "Figures from the chain.",
-        line: "Auction prices, bids and amounts raised come from the auction contracts.",
-        tint: "#aecacd",
-        action: "See auctions",
-        href: ~p"/autolaunch/auctions"
-      }
-    ]
+    for {id, name, headline, line, tint, action, href} <- [
+          {"autolaunch/clearing", "Fair price", "One price for every bidder.",
+           "Bids above the clearing price all pay that price, not their own limit.", "#ff5b19",
+           "Read rules", ~p"/autolaunch/how-it-works#how-it-works-auction"},
+          {"autolaunch/vault", "Locked liquidity", "Liquidity no one can pull.",
+           "It sits in a contract that can only collect trading fees.", "#4fd3ec", "See fees",
+           ~p"/autolaunch/how-it-works#how-it-works-fees"},
+          {"autolaunch/address", "Stock tokens", "Every stock named exactly.",
+           "Each stock shows its issuer and chain, and its exact address before you sign.",
+           "#00c805", "See stocks", "/autolaunch/stocks"},
+          {"autolaunch/signature", "Your wallet", "Your wallet signs everything.",
+           "Autolaunch never holds your keys or your money.", "#e5e3d2", "See portfolio",
+           "/autolaunch/portfolio"},
+          {"autolaunch/handoff", "Agents", "Agents prepare, you sign.",
+           "A paired agent can fill in your launch for you to check and sign.", "#f5c16c",
+           "Pair agent", ~p"/account/agents"},
+          {"autolaunch/blocks", "Onchain", "Figures from the chain.",
+           "Auction prices, bids and amounts raised come from the auction contracts.", "#aecacd",
+           "See auctions", ~p"/autolaunch/auctions"}
+        ],
+        do: %{
+          id: id,
+          name: name,
+          headline: headline,
+          line: line,
+          tint: tint,
+          action: action,
+          href: href
+        }
   end
 
-  # The "Bid volume" row: up to six launches with the most put in by bidders,
-  # whatever the list below shows. Launches nobody has bid on stay out of it.
   defp read_backed do
     with {:ok, auctions} <- Regents.Autolaunch.HomeMarket.auctions(%{sort: "volume"}, 6),
-         do: {:ok, Enum.filter(auctions, &raised?/1)}
+         do:
+           {:ok,
+            Enum.filter(
+              auctions,
+              &(match?(%Decimal{}, &1.bid_volume_usd) and Decimal.gt?(&1.bid_volume_usd, 0))
+            )}
   end
 
-  # "Coming next": up to three auctions taking bids, the soonest to close
-  # first, then those opening soon. Not known unless both reads answer.
   defp read_coming do
-    with {:ok, live} <- read_auctions(%{state: "active", sort: "ending"}),
-         {:ok, opening} <- read_auctions(%{state: "created"}),
+    with {:ok, live} <-
+           Regents.Autolaunch.HomeMarket.auctions(%{state: "active", sort: "ending"}, 3),
+         {:ok, opening} <- Regents.Autolaunch.HomeMarket.auctions(%{state: "created"}, 3),
          do: {:ok, Enum.take(live ++ opening, 3)}
   end
 
-  defp read_auctions(arguments), do: Regents.Autolaunch.HomeMarket.auctions(arguments, 3)
-
-  defp raised?(%{bid_volume_usd: %Decimal{} = volume}), do: Decimal.gt?(volume, 0)
-  defp raised?(_auction), do: false
-
-  # A row as its read answered it: its auctions, none at all, or not known.
   defp row({:ok, auctions}), do: auctions
-  defp row({:error, _reason}), do: :unknown
-
-  # The dollar prices, read in the background (`Regents.Autolaunch.UsdRates`).
-  defp read_rates(socket),
-    do: assign_async(socket, :rates, fn -> {:ok, %{rates: UsdRates.rates()}} end)
-
-  defp read_earn_leader(socket),
-    do: start_async(socket, :earn_leader, &HomeProducts.cached_earn_leader/0)
+  defp row({:error, _}), do: :unknown
 
   def handle_info(:expire_earn_leader, socket),
-    do: {:noreply, socket |> assign(:earn_leader, nil) |> read_earn_leader()}
+    do:
+      {:noreply,
+       socket
+       |> assign(:earn_leader, nil)
+       |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)}
 
-  def handle_info(_notification, socket), do: {:noreply, socket}
+  def handle_info(_, socket), do: {:noreply, socket}
 
-  # The auctions or tokens the options name, read unless they are the ones
-  # already shown.
   defp show_market(%{assigns: %{listed: nil}} = socket), do: first_market(socket)
 
   defp show_market(socket) do
@@ -236,118 +165,77 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
        else: load_market(socket, false)
   end
 
-  def handle_event(
-        "load-more",
-        _params,
-        %{assigns: %{market_loading: false, has_more: true}} = socket
-      ),
-      do: {:noreply, load_market(socket, true)}
+  def handle_event("load-more", _, %{assigns: %{market_loading: false, has_more: true}} = s),
+    do: {:noreply, load_market(s, true)}
 
-  def handle_event("load-more", _params, socket), do: {:noreply, socket}
+  def handle_event("retry", _, %{assigns: %{market_failed: true, market_loading: false}} = s),
+    do: {:noreply, load_market(s, s.assigns.market_append)}
 
-  # "Try again" reads only what failed: a press with nothing failed, or while
-  # the read is under way, starts none.
-  def handle_event(
-        "retry",
-        _params,
-        %{assigns: %{market_failed: true, market_loading: false}} = socket
-      ),
-      do: {:noreply, load_market(socket, socket.assigns.market_append)}
+  def handle_event(_, _, s), do: {:noreply, s}
 
-  def handle_event("retry", _params, socket), do: {:noreply, socket}
+  def handle_async(:home_market, _, %{assigns: %{market_loading: false}} = s), do: {:noreply, s}
+  def handle_async(:home_market, {:ok, {:ok, page}}, s), do: {:noreply, put_market(s, page)}
+  def handle_async(:home_market, _, s), do: {:noreply, market_failed(s)}
 
-  # An event no control on this page sends changes nothing.
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
-
-  # A listing counts only while the page is waiting for one. A change the
-  # allowance refused since the read began has already answered for the list
-  # the page now names, so that read's late answer is dropped.
-  def handle_async(:home_market, _answer, %{assigns: %{market_loading: false}} = socket),
-    do: {:noreply, socket}
-
-  def handle_async(:home_market, {:ok, {:ok, page}}, socket),
-    do: {:noreply, put_market(socket, page)}
-
-  def handle_async(:home_market, _failure, socket), do: {:noreply, market_failed(socket)}
-
-  def handle_async(:earn_leader, {:ok, %{expires_at: deadline} = leader}, socket)
-      when is_integer(deadline) do
-    if deadline > System.monotonic_time(:millisecond) do
-      Process.send_after(self(), :expire_earn_leader, deadline, abs: true)
-      {:noreply, assign(socket, :earn_leader, leader)}
+  def handle_async(:earn_leader, {:ok, %{expires_at: d} = leader}, s) when is_integer(d) do
+    if d > System.monotonic_time(:millisecond) do
+      Process.send_after(self(), :expire_earn_leader, d, abs: true)
+      {:noreply, assign(s, :earn_leader, leader)}
     else
-      {:noreply, assign(socket, :earn_leader, nil)}
+      {:noreply, assign(s, :earn_leader, nil)}
     end
   end
 
-  def handle_async(:earn_leader, {:ok, %{expires_at: nil} = leader}, socket) do
+  def handle_async(:earn_leader, {:ok, %{expires_at: nil} = leader}, s) do
     Process.send_after(self(), :expire_earn_leader, @earn_leader_refresh_ms)
-    {:noreply, assign(socket, :earn_leader, leader)}
+    {:noreply, assign(s, :earn_leader, leader)}
   end
 
-  def handle_async(:earn_leader, _empty_or_failed, socket),
-    do: {:noreply, assign(socket, :earn_leader, nil)}
+  def handle_async(:earn_leader, _, s), do: {:noreply, assign(s, :earn_leader, nil)}
 
-  # The cards already shown stay until the new listing arrives and replaces
-  # them, so changing a setting never blanks the gallery.
   defp load_market(socket, append?) do
-    options = socket.assigns.market_options
+    opts = socket.assigns.market_options
     cursor = if append?, do: socket.assigns.next_cursor
-    socket = assign(socket, listed: options, market_append: append?)
+    socket = assign(socket, listed: opts, market_append: append?)
 
-    case LiveListings.admit(socket) do
-      :ok ->
+    if LiveListings.admit(socket) == :ok,
+      do:
         socket
         |> assign(market_loading: true, market_failed: false)
-        |> start_async(:home_market, fn -> LiveListings.read(options, cursor) end)
-
-      :limited ->
-        market_failed(socket)
-    end
+        |> start_async(:home_market, fn -> LiveListings.read(opts, cursor) end),
+      else: market_failed(socket)
   end
 
-  # The page's first listing is read before it is shown, so the coins are in
-  # the page as it arrives, for readers that run no scripts too. Later
-  # listings load beside the ones already shown. The rows beside the list and
-  # the dollar prices are read with it, once, under the same spend of the
-  # allowance; the prices only on the live connection.
   defp first_market(socket) do
     socket = assign(socket, market_append: false, listed: socket.assigns.market_options)
 
-    case LiveListings.admit(socket) do
-      :ok ->
+    if LiveListings.admit(socket) == :ok do
+      socket =
         socket
         |> assign(backed: row(read_backed()), coming: row(read_coming()))
-        |> read_rates()
-        |> read_first()
+        |> assign_async(:rates, fn -> {:ok, %{rates: UsdRates.rates()}} end)
 
-      :limited ->
-        market_failed(socket)
+      case LiveListings.read(socket.assigns.market_options, nil) do
+        {:ok, page} -> put_market(socket, page)
+        _ -> market_failed(socket)
+      end
+    else
+      market_failed(socket)
     end
   end
 
-  defp read_first(socket) do
-    case LiveListings.read(socket.assigns.market_options, nil) do
-      {:ok, page} -> put_market(socket, page)
-      _failure -> market_failed(socket)
-    end
-  end
+  defp put_market(s, page) do
+    append? = s.assigns.market_append
 
-  defp put_market(socket, page) do
-    records =
-      if socket.assigns.market_append,
-        do: Enum.uniq_by(socket.assigns.records ++ page.records, & &1.id),
-        else: page.records
-
-    creators =
-      if socket.assigns.market_append,
-        do: Map.merge(socket.assigns.creators, page.creators),
-        else: page.creators
-
-    assign(socket,
-      records: records,
-      records_kind: kind(socket.assigns.listed),
-      creators: creators,
+    assign(s,
+      records:
+        if(append?,
+          do: Enum.uniq_by(s.assigns.records ++ page.records, & &1.id),
+          else: page.records
+        ),
+      records_kind: if(s.assigns.listed.view == "tokens", do: :token, else: :auction),
+      creators:
+        if(append?, do: Map.merge(s.assigns.creators, page.creators), else: page.creators),
       next_cursor: page.next_cursor,
       has_more: page.has_more,
       market_loading: false,
@@ -355,31 +243,25 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     )
   end
 
-  # A failed "Load more" keeps what is shown; a failed new listing clears the
-  # previous one, which no longer matches what was asked for.
-  defp market_failed(%{assigns: %{market_append: true}} = socket),
-    do: assign(socket, market_loading: false, market_failed: true)
+  defp market_failed(%{assigns: %{market_append: true}} = s),
+    do: assign(s, market_loading: false, market_failed: true)
 
-  defp market_failed(socket) do
-    assign(socket,
-      records: [],
-      creators: %{},
-      next_cursor: nil,
-      has_more: false,
-      market_loading: false,
-      market_failed: true
-    )
-  end
-
-  defp kind(%{view: "tokens"}), do: :token
-  defp kind(_options), do: :auction
+  defp market_failed(s),
+    do:
+      assign(s,
+        records: [],
+        creators: %{},
+        next_cursor: nil,
+        has_more: false,
+        market_loading: false,
+        market_failed: true
+      )
 
   attr :patch, :string, required: true
   attr :selected, :boolean, required: true
-  attr :label, :string, default: nil, doc: "the option's name when it shows only a logo"
+  attr :label, :string, default: nil
   slot :inner_block, required: true
 
-  # One choice in the filter menu: a tick marks the chosen one in its group.
   defp filter_option(assigns) do
     ~H"""
     <.link
@@ -389,8 +271,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       aria-label={@label}
       title={@label}
     >
-      <Regent.Icons.icon name="check" class="home-filter__check" />
-      {render_slot(@inner_block)}
+      <Regent.Icons.icon name="check" class="home-filter__check" />{render_slot(@inner_block)}
     </.link>
     """
   end
@@ -399,30 +280,18 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   defp tab(%{state: "all"}), do: :new
   defp tab(%{state: "active"}), do: :live
   defp tab(%{state: "finished"}), do: :finished
-  defp tab(_options), do: nil
+  defp tab(_), do: nil
 
   defp tab_options(:new), do: %{view: "auctions", state: "all", sort: "newest"}
   defp tab_options(:live), do: %{view: "auctions", state: "active", sort: "ending"}
   defp tab_options(:finished), do: %{view: "auctions", state: "finished", sort: "newest"}
   defp tab_options(:tokens), do: %{view: "tokens"}
 
-  defp filtered?(options),
-    do:
-      options.q != "" or options.chain != "all" or options.kind != "all" or options.x or
-        options.ens or options.github
+  defp filter_active?(%{view: "tokens"} = o), do: o.chain != "all" or o.x or o.ens or o.github
 
-  # Whether the filter menu narrows the list: tokens choose their type beside
-  # it, not in it.
-  defp filter_active?(%{view: "tokens"} = options),
-    do: options.chain != "all" or options.x or options.ens or options.github
+  defp filter_active?(o),
+    do: o.chain != "all" or o.kind != "all" or o.state != "all" or o.x or o.ens or o.github
 
-  defp filter_active?(options),
-    do:
-      options.chain != "all" or options.kind != "all" or options.state != "all" or options.x or
-        options.ens or options.github
-
-  # The way in to launching. Before launches open it stays in place, switched
-  # off, with the reason beside it.
   defp launch_button(assigns) do
     ~H"""
     <.link
@@ -437,15 +306,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     """
   end
 
-  attr :coming, :any, required: true, doc: "the auctions, or `:unknown` when the read failed"
-
-  attr :tokens_path, :string,
-    required: true,
-    doc: "the URL switching the explore list to live tokens"
-
-  # What a visitor can join next: the auctions taking bids or opening soon.
-  # While there are none, one quiet line says so; the list below keeps the
-  # past ones. When the read did not answer, the row is left out.
   defp coming_next(%{coming: :unknown} = assigns), do: ~H""
 
   defp coming_next(assigns) do
@@ -453,11 +313,10 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     <section class="home-next" aria-labelledby="home-next-title">
       <h2 id="home-next-title">Coming next</h2>
       <ol :if={@coming != []} id="home-next-auctions" class="home-next__row">
-        <li :for={auction <- @coming} id={"home-next-card-#{auction.id}"}>
-          <.link navigate={RegentsWeb.Autolaunch.Paths.auction(auction)} class="home-next__card">
-            <strong>{auction.title}</strong>
-            <small>{auction.token_symbol}</small>
-            <.auction_status id={"home-next-#{auction.id}"} auction={auction} />
+        <li :for={a <- @coming} id={"home-next-card-#{a.id}"}>
+          <.link navigate={Paths.auction(a)} class="home-next__card">
+            <strong>{a.title}</strong><small>{a.token_symbol}</small>
+            <.auction_status id={"home-next-#{a.id}"} auction={a} />
           </.link>
         </li>
       </ol>
@@ -479,29 +338,18 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     """
   end
 
-  attr :backed, :any, required: true, doc: "the auctions, or `:unknown` when the read failed"
-
-  # The "Bid volume" row, shown only once someone has bid on a launch.
   defp bid_volume(%{backed: [_ | _]} = assigns) do
     ~H"""
     <section class="home-backed" aria-labelledby="home-backed-title">
       <h2 id="home-backed-title">Bid volume</h2>
       <ol class="home-backed__row">
-        <li :for={{auction, rank} <- Enum.with_index(@backed, 1)}>
-          <.backed_card auction={auction} rank={rank} />
-        </li>
+        <li :for={{a, r} <- Enum.with_index(@backed, 1)}><.backed_card auction={a} rank={r} /></li>
       </ol>
     </section>
     """
   end
 
   defp bid_volume(assigns), do: ~H""
-
-  # The gallery's first picture loads first unless Bid volume draws its own
-  # first picture.
-  defp lead?(0, [_ | _]), do: false
-  defp lead?(0, _backed), do: true
-  defp lead?(_index, _backed), do: false
 
   def render(assigns) do
     ~H"""
@@ -520,7 +368,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           <a href="/autolaunch/how-it-works" class="rg-button rg-button--quiet">How it works</a>
         </div>
       </header>
-
       <HomeProducts.market_links earn_leader={@earn_leader} />
       <div class="home-toolbar">
         <nav
@@ -536,38 +383,32 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
             class="home-switch__ink"
             data-ink
             aria-hidden="true"
-            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style"])}
+            phx-mounted={JS.ignore_attributes(["style"])}
           ></span>
           <.link
-            :for={{list, label} <- @lists}
-            patch={list_path(@market_options, list)}
-            data-tab={list}
-            aria-current={if @list == list, do: "page"}
+            :for={{l, label} <- @lists}
+            patch={list_path(@market_options, l)}
+            data-tab={l}
+            aria-current={if @list == l, do: "page"}
           >{label}</.link>
         </nav>
-        <span :if={@local_lab} class="home-network">
-          {Lab.label()} · test assets
-        </span>
-        <%!-- Always in the page, so its coming and going never moves Filter, which has the
-             keyboard after Clear search. --%>
+        <span :if={@local_lab} class="home-network">{Lab.label()} · test assets</span>
         <p class="home-search-context" hidden={@market_options.q == ""}>
           <span>Results for “{@market_options.q}”</span>
           <button
             type="button"
             phx-click={
               [to: "#home-filters summary"]
-              |> Phoenix.LiveView.JS.focus()
-              |> Phoenix.LiveView.JS.patch(HomeMarket.path(@market_options, %{q: ""}))
+              |> JS.focus()
+              |> JS.patch(HomeMarket.path(@market_options, %{q: ""}))
             }
-          >
-            Clear search
-          </button>
+          >Clear search</button>
         </p>
         <details
           id="home-filters"
           class="home-filter"
           phx-hook=".FilterMenu"
-          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          phx-mounted={JS.ignore_attributes(["open"])}
         >
           <summary>
             Filter<span
@@ -579,7 +420,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           <div
             class="home-filter__panel"
             data-panel="menu"
-            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style"])}
+            phx-mounted={JS.ignore_attributes(["style"])}
           >
             <div class="home-filter__group" role="group" aria-label="Network">
               <span class="home-filter__label" aria-hidden="true">Network</span>
@@ -591,11 +432,11 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
                   All
                 </.filter_option>
                 <.filter_option
-                  :for={chain <- [:base, :robinhood]}
-                  patch={HomeMarket.path(@market_options, %{chain: Atom.to_string(chain)})}
-                  selected={@market_options.chain == Atom.to_string(chain)}
+                  :for={c <- [:base, :robinhood]}
+                  patch={HomeMarket.path(@market_options, %{chain: Atom.to_string(c)})}
+                  selected={@market_options.chain == Atom.to_string(c)}
                 >
-                  <.chain_icon chain={chain} />
+                  <.chain_icon chain={c} />
                 </.filter_option>
               </div>
             </div>
@@ -603,11 +444,11 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
               <span class="home-filter__label" aria-hidden="true">Status</span>
               <div class="home-filter__row">
                 <.filter_option
-                  :for={{status, label} <- @statuses}
-                  patch={HomeMarket.path(@market_options, tab_options(status))}
-                  selected={@tab == status}
+                  :for={{st, l} <- @statuses}
+                  patch={HomeMarket.path(@market_options, tab_options(st))}
+                  selected={@tab == st}
                 >
-                  {label}
+                  {l}
                 </.filter_option>
               </div>
             </div>
@@ -615,17 +456,11 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
               <span class="home-filter__label" aria-hidden="true">Type</span>
               <div class="home-filter__row">
                 <.filter_option
-                  :for={
-                    {value, label} <- [
-                      {"all", "All"},
-                      {"revstake", "Revstake"},
-                      {"memestock", "Memestock"}
-                    ]
-                  }
-                  patch={HomeMarket.path(@market_options, %{kind: value})}
-                  selected={@market_options.kind == value}
+                  :for={{v, l} <- @auction_kinds}
+                  patch={HomeMarket.path(@market_options, %{kind: v})}
+                  selected={@market_options.kind == v}
                 >
-                  {label}
+                  {l}
                 </.filter_option>
               </div>
             </div>
@@ -639,12 +474,12 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
                   Any
                 </.filter_option>
                 <.filter_option
-                  :for={{key, label} <- [x: "X", ens: "ENS", github: "GitHub"]}
-                  patch={HomeMarket.path(@market_options, %{@no_connection | key => true})}
-                  selected={@connections == %{@no_connection | key => true}}
-                  label={label}
+                  :for={{k, l} <- [x: "X", ens: "ENS", github: "GitHub"]}
+                  patch={HomeMarket.path(@market_options, %{@no_connection | k => true})}
+                  selected={@connections == %{@no_connection | k => true}}
+                  label={l}
                 >
-                  <.link_icon kind={key} />
+                  <.link_icon kind={k} />
                 </.filter_option>
               </div>
             </div>
@@ -653,9 +488,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         <script :type={Phoenix.LiveView.ColocatedHook} name=".FilterMenu">
           export default {
             mounted() {
-              this.outside = (event) => {
-                if (this.el.open && !this.el.contains(event.target)) this.el.open = false
-              }
+              this.outside = (event) => { if (this.el.open && !this.el.contains(event.target)) this.el.open = false }
               this.escape = (event) => {
                 if (event.key !== "Escape" || !this.el.open) return
                 this.el.open = false
@@ -672,24 +505,16 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         </script>
         <nav class="home-display" aria-label="Display">
           <.link
-            patch={HomeMarket.path(@market_options, %{display: "list"})}
-            aria-current={if @market_options.display == "list", do: "page"}
-            aria-label="List"
-            title="List"
+            :for={{d, label, icon} <- [{"list", "List", "list"}, {"grid", "Grid", "layout-grid"}]}
+            patch={HomeMarket.path(@market_options, %{display: d})}
+            aria-current={if @market_options.display == d, do: "page"}
+            aria-label={label}
+            title={label}
           >
-            <Regent.Icons.icon name="list" />
-          </.link>
-          <.link
-            patch={HomeMarket.path(@market_options, %{display: "grid"})}
-            aria-current={if @market_options.display == "grid", do: "page"}
-            aria-label="Grid"
-            title="Grid"
-          >
-            <Regent.Icons.icon name="layout-grid" />
+            <Regent.Icons.icon name={icon} />
           </.link>
         </nav>
       </div>
-
       <nav
         :if={@list == :tokens}
         id="home-kinds"
@@ -704,16 +529,15 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           class="home-switch__ink"
           data-ink
           aria-hidden="true"
-          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style"])}
+          phx-mounted={JS.ignore_attributes(["style"])}
         ></span>
         <.link
-          :for={{kind, label} <- @token_kinds}
-          patch={kind_path(@market_options, kind)}
-          data-tab={kind}
-          aria-current={if @token_kind == kind, do: "page"}
-        >{label}</.link>
+          :for={{k, l} <- @token_kinds}
+          patch={HomeMarket.path(@market_options, %{view: "tokens", kind: k})}
+          data-tab={k}
+          aria-current={if @token_kind == k, do: "page"}
+        >{l}</.link>
       </nav>
-
       <section
         id="home-market"
         class="home-market"
@@ -725,13 +549,12 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           class="home-coin-grid home-skeletons"
           aria-hidden="true"
         >
-          <div :for={index <- 1..12} id={"home-skeleton-#{index}"} class="home-skeleton">
+          <div :for={i <- 1..12} id={"home-skeleton-#{i}"} class="home-skeleton">
             <div class="loading-block home-skeleton__image"></div><div class="loading-block home-skeleton__line">
             </div><div class="loading-block home-skeleton__line home-skeleton__line--short"></div>
           </div>
         </div>
         <p :if={@market_loading} class="visually-hidden" role="status">Loading launches</p>
-
         <div
           :if={@records != [] && @market_options.display == "grid"}
           id="home-coin-grid"
@@ -740,14 +563,12 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           data-variant={RegentsWeb.Motion.standard("grid")}
         >
           <.explore_card
-            :for={{record, index} <- Enum.with_index(@records)}
+            :for={{rec, i} <- Enum.with_index(@records)}
             kind={@records_kind}
-            record={record}
-            lead={lead?(index, @backed)}
-            creator_connections={connections_for(record, @creators)}
-            rate={
-              figure_rate(@rates, if(@records_kind == :auction, do: record, else: record.auction))
-            }
+            record={rec}
+            lead={i == 0 and not match?([_ | _], @backed)}
+            creator_connections={connections_for(rec, @creators)}
+            rate={figure_rate(@rates, if(@records_kind == :auction, do: rec, else: rec.auction))}
           />
         </div>
         <.auction_list
@@ -770,7 +591,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           rates={@rates}
           loading={@market_loading}
         />
-
         <Regent.Primitives.notice :if={@market_failed} tone="error" class="home-market__error">
           <p>
             {if @market_append,
@@ -793,19 +613,17 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
                 class="rg-button rg-button--secondary"
               >Clear filters</.link>
             <% @tab in [:live, :finished, :tokens] -> %>
-              <h2>{empty_title(@tab)}</h2>
-              <p>{empty_line(@tab)}</p>
+              <% {title, line, routes} = empty_copy(@tab) %>
+              <h2>{title}</h2><p>{line}</p>
               <div class="home-empty__routes">
                 <.link
-                  :for={{tab, label} <- empty_routes(@tab)}
-                  patch={HomeMarket.path(@market_options, tab_options(tab))}
+                  :for={{t, l} <- routes}
+                  patch={HomeMarket.path(@market_options, tab_options(t))}
                   class="rg-button rg-button--secondary"
-                >{label}</.link>
+                >{l}</.link>
               </div>
             <% true -> %>
-              <h2>No launches yet</h2>
-              <p>Be the first: a token you launch opens here for bids.</p>
-              <.launch_button />
+              <h2>No launches yet</h2><p>Be the first: a token you launch opens here for bids.</p><.launch_button />
           <% end %>
         </div>
         <div :if={@has_more && !@market_failed} class="home-load-more">
@@ -824,11 +642,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
             do: " · All results loaded"}
         </p>
       </section>
-
       <.coming_next coming={@coming} tokens_path={list_path(@market_options, :tokens)} />
-
       <.bid_volume backed={@backed} />
-
       <section class="home-values" aria-labelledby="home-values-title">
         <h2 id="home-values-title">Principles</h2>
         <.value_cards id="cards-row" label="Principles" cards={@values} />
@@ -837,27 +652,10 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     """
   end
 
-  # A list keeps the filters that apply to it; its type starts again at All.
-  defp list_path(options, list),
-    do: HomeMarket.path(options, %{view: to_string(list), kind: "all"})
-
-  defp kind_path(options, kind), do: HomeMarket.path(options, %{view: "tokens", kind: kind})
-
-  defp empty_title(:live), do: "Nothing is live right now."
-  defp empty_title(:finished), do: "No auction has finished yet."
-  defp empty_title(:tokens), do: "No tokens have launched yet."
-
-  defp empty_line(:live), do: "New auctions show here while bidding is open."
-  defp empty_line(:finished), do: "Auctions show here once their bidding closes."
-  defp empty_line(:tokens), do: "Tokens appear here once their auction launches."
-
-  # With nothing live, the way on is what already happened: finished auctions
-  # and launched tokens.
-  defp empty_routes(:live), do: [finished: "See finished auctions", tokens: "See tokens"]
-  defp empty_routes(_tab), do: [new: "See every launch"]
-
+  defp list_path(opts, list), do: HomeMarket.path(opts, %{view: to_string(list), kind: "all"})
+  defp empty_copy(tab), do: Map.fetch!(@empty_copy, tab)
   defp count_label(1, :token), do: "1 token"
-  defp count_label(count, :token), do: "#{count} tokens"
-  defp count_label(1, _kind), do: "1 auction"
-  defp count_label(count, _kind), do: "#{count} auctions"
+  defp count_label(n, :token), do: "#{n} tokens"
+  defp count_label(1, _), do: "1 auction"
+  defp count_label(n, _), do: "#{n} auctions"
 end

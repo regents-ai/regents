@@ -1,32 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ShareCard do
-  @moduledoc """
-  The picture and page details a shared auction, token, covered-calls or
-  Isolated Exposure to After-hours Stocks link shows on X and other sites.
+  @moduledoc false
 
-  The picture is a dark panel inside a tangerine border, with the Autolaunch
-  mark and autolaunch.sh along its top and one strip on its left: the token's
-  round logo, its name, its ticker line ($TOKEN / STOCK, or $TOKEN for a
-  launch paired with no stock token), a pill with the time left in the auction
-  or where it stands, its chain and who launched it (`CreatorLabel`), and its
-  two figures on rows of their own. An
-  auction also draws its clearing price so far as a line under them, and a
-  faint Autolaunch mark fills the right. Every word and the line sit in the
-  left part of the picture that X's phone view keeps, clear of the corner
-  where X lays the site's name. A figure the site does not know yet is left
-  out, never shown as zero.
-
-  A covered-call market's or an Isolated Exposure to After-hours Stocks series' picture takes the
-  same strip with the stock's mark, the product's name, where it stands, its
-  two figures and the stock's price as a line, read from the chain
-  (`RegentsWeb.Autolaunch.ShareVideo.MarketStory`).
-
-  Crawlers read the page without signing in or running scripts, so both the
-  picture and the page details come from the stored records or the chain. Names and
-  tickers are the creator's own words, so they are drawn as plain text,
-  without the symbols the picture's fonts cannot draw, and cut short to fit.
-  """
   use Phoenix.Component
-
   use RegentsWeb, :verified_routes
 
   import RegentsWeb.Autolaunch.ShareCard.Draw
@@ -39,18 +14,10 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
 
   @width 1200
   @height 630
-
-  # X's phone view keeps only the left 660 or so of the picture's 1200 and
-  # lays the site's own name over its bottom-left corner (x up to 180, y from
-  # 554), so every word sits left of @words_right and above that corner.
   @border 20
-
-  # The top row: the Autolaunch mark and the site's name.
   @mark_x 56
   @mark_y 48
   @mark_h 32
-
-  # The strip, and what sits inside it, from its top.
   @strip_x 48
   @strip_w 584
   @inset 40
@@ -66,14 +33,12 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   @row_h 62
   @line_gap 20
   @line_h 56
-
-  # The strip sits in the panel between the top row and the panel's foot.
   @body_top 104
   @body_bottom @height - @border - 16
-
-  # The large Autolaunch mark on the right of the wide view.
   @art_h 260
   @art_x 700
+  @chain_mark_h 28
+  @pill_h 42
 
   @field "#111110"
   @strip "#1c1c1a"
@@ -84,18 +49,10 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   @powder "#aecacd"
   @blue "#8fc3ff"
 
-  # The Autolaunch mark: its squares on a 178 x 106 grid.
   @mark_box {31, 46, 178, 106}
   @mark_squares [{31, 46}, {103, 46}, {175, 46}] ++
                   for(y <- [82, 118], x <- [31, 67, 103, 139, 175], do: {x, y})
 
-  @chain_mark_h 28
-  @pill_h 42
-
-  @doc """
-  The page details for an auction's page: its title, words, address and
-  picture, its record in the public API and the structured data about it.
-  """
   @spec meta(struct()) :: map()
   def meta(auction) do
     %{
@@ -110,34 +67,28 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     |> then(&Map.put(&1, :structured_data, PublicDocuments.auction_data(auction, &1)))
   end
 
-  @doc """
-  The page details for the covered calls page (`:covered_calls`, by the
-  market's symbol) or an Isolated Exposure to After-hours Stocks series (`:exposure`, by its
-  address): the page's own title and words, its address and the market's
-  picture.
-  """
   @spec market_meta(:covered_calls | :exposure, String.t()) :: map()
   def market_meta(kind, subject) do
-    [page_title: title, page_description: description] = PublicDocuments.page(page_path(kind))
+    path =
+      if kind == :covered_calls,
+        do: "/autolaunch/stock/covered-call",
+        else: "/autolaunch/stock/isolated-afters"
+
+    [page_title: title, page_description: description] = PublicDocuments.page(path)
 
     %{
       title: "#{title} on Autolaunch",
       description: description,
-      url: page_url(kind, subject),
+      url:
+        if(kind == :covered_calls,
+          do: url(~p"/autolaunch/stock/covered-call"),
+          else: url(~p"/autolaunch/stock/isolated-afters?#{[series: subject]}")
+        ),
       image: market_image_url(kind, subject, DateTime.utc_now()),
       image_alt: "#{title} on Autolaunch: the stock's price and where the market stands"
     }
   end
 
-  defp page_path(:covered_calls), do: "/autolaunch/stock/covered-call"
-  defp page_path(:exposure), do: "/autolaunch/stock/isolated-afters"
-
-  defp page_url(:covered_calls, _symbol), do: url(~p"/autolaunch/stock/covered-call")
-
-  defp page_url(:exposure, series),
-    do: url(~p"/autolaunch/stock/isolated-afters?#{[series: series]}")
-
-  @doc "The page details for How Autolaunch works."
   @spec how_it_works_meta() :: map()
   def how_it_works_meta do
     %{
@@ -151,7 +102,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     }
   end
 
-  @doc "The page details for the page of the token an auction launched, as `meta/1` gives them."
   @spec token_meta(struct(), struct()) :: map()
   def token_meta(auction, token) do
     %{
@@ -166,38 +116,23 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     |> then(&Map.put(&1, :structured_data, PublicDocuments.token_data(auction, &1)))
   end
 
-  @doc """
-  Where an auction's picture is served, as its figures stand at `now`. The
-  address moves on every fifteen minutes while the auction can still change,
-  so a site that keeps pictures by address fetches the new figures, and stays
-  put once the auction has finished.
-  """
   @spec auction_image_url(struct(), DateTime.t()) :: String.t()
-  def auction_image_url(auction, now),
-    do: Paths.auction_image_url(auction, auction_version(auction, now))
+  def auction_image_url(a, now), do: Paths.auction_image_url(a, auction_version(a, now))
 
-  @doc "Where a token's picture is served; its price keeps moving, so its address does too."
   @spec token_image_url(struct(), DateTime.t()) :: String.t()
-  def token_image_url(auction, now), do: Paths.token_image_url(auction, bucket(now))
+  def token_image_url(a, now), do: Paths.token_image_url(a, bucket(now))
 
-  defp auction_version(%{state: state}, _now) when state in [:graduated, :failed],
-    do: Atom.to_string(state)
+  @spec market_image_url(:covered_calls | :exposure, String.t(), DateTime.t()) :: String.t()
+  def market_image_url(kind, subject, now), do: Paths.market_image_url(kind, subject, bucket(now))
 
-  defp auction_version(_auction, now), do: bucket(now)
+  defp auction_version(%{state: s}, _) when s in [:graduated, :failed], do: Atom.to_string(s)
+  defp auction_version(_, now), do: bucket(now)
 
-  defp bucket(now), do: now |> DateTime.to_unix() |> div(900) |> Integer.to_string()
-
-  attr :share, :map, default: nil, doc: "a page's details, or nil for the site's own"
-  attr :title, :string, required: true, doc: "the page's full browser title"
+  attr :share, :map, default: nil
+  attr :title, :string, required: true
   attr :description, :string, required: true
-  attr :path, :string, required: true, doc: "the address the page is known by, without its query"
+  attr :path, :string, required: true
 
-  @doc """
-  The page's description, canonical address, share card and structured data,
-  through the shared Regent metadata head. An auction's or a token's page also
-  names its record in the public API, and its structured data describes that
-  auction or token rather than the site.
-  """
   def head(assigns) do
     share = assigns.share || site_meta(assigns)
 
@@ -233,190 +168,144 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     """
   end
 
-  defp site_meta(assigns) do
+  defp site_meta(a) do
     %{
-      title: assigns.title,
-      description: assigns.description,
-      url: PublicDocuments.url(assigns.path),
+      title: a.title,
+      description: a.description,
+      url: PublicDocuments.url(a.path),
       image: url(~p"/images/autolaunch/og-image.png"),
       image_alt:
         "Autolaunch: onchain stocks for agents. DeFi for agents, with Revstake and Memestock."
     }
   end
 
-  @doc """
-  An auction's picture as PNG bytes, with its figures as read at `now`: its
-  FDV, the time left or where it stands, and its clearing price so far. The
-  picture is drawn once per version of its address and kept (`Cache`).
-  """
   @spec auction_png(struct(), DateTime.t()) :: {:ok, binary()} | {:error, term()}
-  def auction_png(auction, now),
-    do:
-      Cache.fetch({:auction, auction.id}, auction_version(auction, now), fn ->
-        draw_auction(auction, now)
-      end)
+  def auction_png(auction, now) do
+    Cache.fetch({:auction, auction.id}, auction_version(auction, now), fn ->
+      rate = rate(auction)
 
-  defp draw_auction(auction, now) do
-    rate = rate(auction)
+      clearing =
+        if is_binary(auction.current_clearing_price),
+          do: Decimal.new(auction.current_clearing_price, max_digits: :infinity)
 
-    with {:ok, points} <- Regents.Autolaunch.auction_price_points(auction.id, actor: nil),
-         {:ok, face} <- launch(auction) do
-      draw(face, %{
-        badge: {countdown(auction, now), @blue},
-        stats: [
-          {"FDV", money(auction.fdv, rate, auction), @platinum},
-          {"Price", money(clearing(auction), rate, auction), @platinum}
-        ],
-        creator: creator(auction),
-        line: line(points, auction.current_clearing_price)
-      })
-    end
+      with {:ok, points} <- Regents.Autolaunch.auction_price_points(auction.id, actor: nil),
+           {:ok, face} <- launch(auction) do
+        draw(face, %{
+          badge: {countdown(auction, now), @blue},
+          stats: [
+            {"FDV", money(auction.fdv, rate, auction), @platinum},
+            {"Price", money(clearing, rate, auction), @platinum}
+          ],
+          creator: creator(auction),
+          line: line(points, auction.current_clearing_price)
+        })
+      end
+    end)
   end
 
-  @doc """
-  The picture of the token an auction launched, as PNG bytes: its FDV at its
-  last price and that price per token. `token` carries `market_cap`, which
-  is the FDV: the price times the whole supply.
-  """
   @spec token_png(struct(), struct(), DateTime.t()) :: {:ok, binary()} | {:error, term()}
-  def token_png(auction, token, now),
-    do: Cache.fetch({:token, auction.id}, bucket(now), fn -> draw_token(auction, token) end)
+  def token_png(auction, token, now) do
+    Cache.fetch({:token, auction.id}, bucket(now), fn ->
+      rate = rate(auction)
+      price = token.price_quote && Decimal.new(token.price_quote, max_digits: :infinity)
 
-  # While bidding is open the pill counts down to the end; after that it
-  # names where the auction stands.
-  defp countdown(auction, now) do
-    case standing(auction, now) do
-      {"Time left", left, _color} -> "Ends in " <> left
-      {_label, standing, _color} -> standing
-    end
+      with {:ok, face} <- launch(auction) do
+        draw(face, %{
+          badge: {"Graduated", @powder},
+          stats: [
+            {"FDV", money(token.market_cap, rate, auction), @platinum},
+            {"Price", money(price, rate, auction), @platinum}
+          ],
+          creator: creator(auction),
+          line: nil
+        })
+      end
+    end)
   end
 
-  defp clearing(%{current_clearing_price: price}) when is_binary(price),
-    do: Decimal.new(price, max_digits: :infinity)
-
-  defp clearing(_auction), do: nil
-
-  defp draw_token(auction, token) do
-    rate = rate(auction)
-    price = token.price_quote && Decimal.new(token.price_quote, max_digits: :infinity)
-
-    with {:ok, face} <- launch(auction) do
-      draw(face, %{
-        badge: {"Graduated", @powder},
-        stats: [
-          {"FDV", money(token.market_cap, rate, auction), @platinum},
-          {"Price", money(price, rate, auction), @platinum}
-        ],
-        creator: creator(auction),
-        line: nil
-      })
-    end
-  end
-
-  @doc """
-  Where a covered-call market's (`:covered_calls`, by symbol) or an
-  Isolated Exposure to After-hours Stocks series' (`:exposure`, by address) picture is served;
-  its price keeps moving, so its address does too.
-  """
-  @spec market_image_url(:covered_calls | :exposure, String.t(), DateTime.t()) :: String.t()
-  def market_image_url(kind, subject, now), do: Paths.market_image_url(kind, subject, bucket(now))
-
-  @doc """
-  A covered-call market's or an Isolated Exposure to After-hours Stocks series' picture as PNG
-  bytes, from its story (`RegentsWeb.Autolaunch.ShareVideo.MarketStory`): the stock's
-  mark, the product's name, where it stands, its two figures and the stock's
-  price as a line under them.
-  """
   @spec market_png(:covered_calls | :exposure, String.t(), DateTime.t()) ::
           {:ok, binary()} | {:error, term()}
-  def market_png(kind, subject, now),
-    do:
-      MarketPictures.fetch({kind, subject}, bucket(now), fn ->
-        with {:ok, story} <- MarketStory.read(kind, subject, nil),
-             {:ok, logo} <- stock_logo(story.ticker, @logo) do
-          draw(
-            %{
-              chain: :base,
-              color: @tangerine,
-              logo: logo,
-              # A product's name is the site's own, so it steps down further
-              # before it is cut.
-              name: story.title,
-              name_sizes: [52, 46, 40, 34, 30],
-              ticker: "$" <> story.symbol,
-              symbol: story.ticker
-            },
-            %{
-              badge: {story.badge, @blue},
-              stats: Enum.map(story.figures, fn {label, value} -> {label, value, @platinum} end),
-              creator: nil,
-              line: MarketStory.samples(story, 80)
-            }
-          )
-        end
-      end)
+  def market_png(kind, subject, now) do
+    MarketPictures.fetch({kind, subject}, bucket(now), fn ->
+      with {:ok, story} <- MarketStory.read(kind, subject, nil),
+           {:ok, logo} <- stock_logo(story.ticker, @logo) do
+        draw(
+          %{
+            chain: :base,
+            color: @tangerine,
+            logo: logo,
+            name: story.title,
+            name_sizes: [52, 46, 40, 34, 30],
+            ticker: "$" <> story.symbol,
+            symbol: story.ticker
+          },
+          %{
+            badge: {story.badge, @blue},
+            stats: Enum.map(story.figures, fn {l, v} -> {l, v, @platinum} end),
+            creator: nil,
+            line: MarketStory.samples(story, 80)
+          }
+        )
+      end
+    end)
+  end
 
-  # Who launched it, as every list and page names them (`CreatorLabel`).
+  defp countdown(auction, now) do
+    case standing(auction, now) do
+      {"Time left", left, _} -> "Ends in " <> left
+      {_, s, _} -> s
+    end
+  end
+
   defp creator(auction) do
-    connections =
+    conns =
       AutolaunchHelpers.connections_for(
         auction,
         AutolaunchHelpers.creator_connections_for([auction])
       )
 
-    case CreatorLabel.name(auction, connections) do
-      %{text: text} -> plain(text)
-      nil -> nil
-    end
+    with %{text: text} <- CreatorLabel.name(auction, conns), do: plain(text)
   end
 
-  # The clearing price at every recorded change, then as it stands now; no
-  # line until the price has at least two points.
   defp line(points, current) do
     prices = Enum.map(points, &Decimal.to_float(&1.clearing_price))
 
-    case if(current, do: prices ++ [price(current)], else: prices) do
-      [_first, _second | _rest] = prices -> prices
-      _fewer -> nil
+    cur =
+      if current,
+        do: [current |> Decimal.new(max_digits: :infinity) |> Decimal.to_float()],
+        else: []
+
+    case prices ++ cur do
+      [_, _ | _] = list -> list
+      _ -> nil
     end
   end
 
-  defp price(price), do: price |> Decimal.new(max_digits: :infinity) |> Decimal.to_float()
-
-  # What a launch's picture shows of it: its chain, colour, logo, name and the
-  # sizes it steps down through, ticker line and the symbol its initial comes
-  # from.
-  defp launch(auction) do
-    with {:ok, logo} <- logo(auction, @logo),
-         do:
-           {:ok,
-            %{
-              chain: chain(auction),
-              color: color(auction.image_color),
-              logo: logo,
-              name: plain(auction.title),
-              name_sizes: [52, 46, 40],
-              ticker: ticker(auction),
-              symbol: auction.token_symbol
-            }}
+  defp launch(a) do
+    with {:ok, logo} <- logo(a, @logo) do
+      {:ok,
+       %{
+         chain: chain(a),
+         color: color(a.image_color),
+         logo: logo,
+         name: plain(a.title),
+         name_sizes: [52, 46, 40],
+         ticker: ticker(a),
+         symbol: a.token_symbol
+       }}
+    end
   end
 
-  defp draw(face, card) do
-    %{chain: chain, color: color, logo: logo} = face
-
+  defp draw(%{chain: chain, color: color, logo: logo} = face, card) do
     with {:ok, words} <- words(face, card),
          layout = layout(words, card.line, chain),
-         {:ok, {canvas, _flags}} <-
-           Operation.svgload_buffer(svg(chain, color, logo, card, layout)),
-         {:ok, picture} <- place(canvas, words, layout, logo) do
-      Image.write_to_buffer(picture, ".png")
-    end
+         {:ok, {canvas, _}} <- Operation.svgload_buffer(svg(chain, color, logo, card, layout)),
+         {:ok, picture} <- place(canvas, words, layout, logo),
+         do: Image.write_to_buffer(picture, ".png")
   end
 
-  # Every line of words drawn once, so the strip can be laid out around their
-  # widths.
   defp words(face, card) do
-    stats = Enum.reject(card.stats, fn {_label, value, _color} -> is_nil(value) end)
+    stats = Enum.reject(card.stats, &is_nil(elem(&1, 1)))
     {badge, badge_color} = card.badge
 
     with {:ok, site} <- layer("autolaunch.sh", 30, @muted),
@@ -437,15 +326,15 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     end
   end
 
-  # Each figure sits on its own row, its label on the left and the figure on
-  # the right; a long figure steps down in size until it fits beside its label.
-  # A figure is never cut short: past its last step it is drawn at the size
-  # that fits.
   defp stat_layers(stats) do
     Enum.reduce_while(Enum.reverse(stats), {:ok, []}, fn {label, value, color}, {:ok, done} ->
       with {:ok, label} <- layer(label, 28, @muted),
-           max = @words_right - @logo_x - Image.width(label) - 24,
-           {:ok, value} <- figure(value, color, max, [40, 36, 32]) do
+           {:ok, value} <-
+             figure_ok(value, color, @words_right - @logo_x - Image.width(label) - 24, [
+               40,
+               36,
+               32
+             ]) do
         {:cont, {:ok, [{label, value} | done]}}
       else
         error -> {:halt, error}
@@ -453,12 +342,10 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     end)
   end
 
-  # Where the strip goes: tall enough for the figures and, for an auction, the
-  # price line under them, and centred in the panel under the top row.
   defp layout(words, line, chain) do
     stats_bottom = @stats_top + length(words.stats) * @row_h
-    strip_h = if line, do: stats_bottom + @line_gap + @line_h + 28, else: stats_bottom + 24
-    {badge, _color} = words.badge
+    strip_h = stats_bottom + if(line, do: @line_gap + @line_h + 28, else: 24)
+    {badge, _} = words.badge
 
     %{
       top: @body_top + div(@body_bottom - @body_top - strip_h, 2),
@@ -470,25 +357,42 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     }
   end
 
-  # The name and the ticker share the room right of the logo.
   defp place(canvas, words, layout, logo) do
     top = layout.top
+    max_w = @words_right - @words_x
 
-    with {:ok, name} <- name(words.name, words.name_sizes, @words_right - @words_x),
-         {:ok, ticker} <-
-           sized(words.ticker, @muted, @words_right - @words_x, [34, 30, 28]),
+    with {:ok, name} <-
+           if(words.name == "",
+             do: {:ok, nil},
+             else: sized(words.name, @platinum, max_w, words.name_sizes)
+           ),
+         {:ok, ticker} <- sized(words.ticker, @muted, max_w, [34, 30, 28]),
          {:ok, creator} <- creator_words(words.creator, layout) do
-      {badge, _color} = words.badge
+      {badge, _} = words.badge
 
-      [
-        {words.site, {site_x(), @mark_y + div(@mark_h - Image.height(words.site), 2)}},
-        {ticker, {@words_x, top + @ticker_top}},
-        {badge, {badge_x(), top + @chain_top + div(@pill_h - Image.height(badge), 2)}}
-      ]
-      |> Kernel.++(name_at(name, top))
-      |> Kernel.++(creator_at(creator, top))
-      |> Kernel.++(initial_at(logo, words.initial, top))
-      |> Kernel.++(stats_at(words.stats, top))
+      ([
+         {words.site, {site_x(), @mark_y + div(@mark_h - Image.height(words.site), 2)}},
+         {ticker, {@words_x, top + @ticker_top}},
+         {badge, {@logo_x + 18, top + @chain_top + div(@pill_h - Image.height(badge), 2)}}
+       ] ++
+         if(name, do: [{name, {@words_x, top + @name_top}}], else: []) ++
+         if(creator,
+           do: [
+             {creator,
+              {@words_right - Image.width(creator),
+               top + @chain_top + div(@pill_h - Image.height(creator), 2)}}
+           ],
+           else: []
+         ) ++
+         if(!logo and match?(%Image{}, words.initial),
+           do: [
+             {words.initial,
+              {@logo_x + div(@logo - Image.width(words.initial), 2),
+               top + @logo_top + div(@logo - Image.height(words.initial), 2)}}
+           ],
+           else: []
+         ) ++
+         stats_at(words.stats, top))
       |> composite(canvas)
     end
   end
@@ -496,197 +400,104 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   defp stats_at(stats, top) do
     stats
     |> Enum.with_index()
-    |> Enum.flat_map(fn {{label, value}, index} ->
-      middle = top + @stats_top + index * @row_h + div(@row_h, 2)
+    |> Enum.flat_map(fn {{label, value}, i} ->
+      mid = top + @stats_top + i * @row_h + div(@row_h, 2)
 
       [
-        {label, {@logo_x, middle - div(Image.height(label), 2)}},
-        {value, {@words_right - Image.width(value), middle - div(Image.height(value), 2)}}
+        {label, {@logo_x, mid - div(Image.height(label), 2)}},
+        {value, {@words_right - Image.width(value), mid - div(Image.height(value), 2)}}
       ]
     end)
   end
 
-  # A name with nothing the fonts can draw is left out; the ticker still names
-  # the token.
-  defp name("", _sizes, _max), do: {:ok, nil}
-  defp name(words, sizes, max), do: sized(words, @platinum, max, sizes)
+  defp creator_words(nil, _), do: {:ok, nil}
 
-  # The words step down in size until they fit, and are cut short at the
-  # smallest.
-  defp figure(value, color, max, [size | smaller]) do
-    with {:ok, layer} <- layer(value, size, color) do
-      cond do
-        Image.width(layer) <= max -> {:ok, layer}
-        smaller != [] -> figure(value, color, max, smaller)
-        true -> figure(value, color, max, [div(size * max, Image.width(layer))])
-      end
-    end
-  end
-
-  defp sized(words, color, max, [size]), do: fit(words, size, color, max)
-
-  defp sized(words, color, max, [size | smaller]) do
-    with {:ok, layer} <- layer(words, size, color) do
-      if Image.width(layer) <= max,
-        do: {:ok, layer},
-        else: sized(words, color, max, smaller)
-    end
-  end
-
-  # Who launched it ends the chain's row, in the room right of the badge and
-  # the chain's mark.
-  defp creator_words(nil, _layout), do: {:ok, nil}
-
-  defp creator_words(creator, layout) do
-    left = badge_x() + layout.badge_w + 6 + layout.chain_w + 20
-    sized("by " <> creator, @muted, @words_right - left, [28, 26, 24])
-  end
-
-  defp creator_at(nil, _top), do: []
-
-  defp creator_at(creator, top),
-    do: [
-      {creator,
-       {@words_right - Image.width(creator),
-        top + @chain_top + div(@pill_h - Image.height(creator), 2)}}
-    ]
-
-  defp name_at(nil, _top), do: []
-  defp name_at(name, top), do: [{name, {@words_x, top + @name_top}}]
-
-  # The ticker's first letter stands in the logo's place when there is no
-  # logo; the SVG draws the logo itself when there is one.
-  defp initial_at(nil, %Image{} = initial, top),
-    do: [
-      {initial,
-       {@logo_x + div(@logo - Image.width(initial), 2),
-        top + @logo_top + div(@logo - Image.height(initial), 2)}}
-    ]
-
-  defp initial_at(_logo, _initial, _top), do: []
+  defp creator_words(creator, l),
+    do:
+      sized(
+        "by " <> creator,
+        @muted,
+        @words_right - (@logo_x + 18 + l.badge_w + 6 + l.chain_w + 20),
+        [28, 26, 24]
+      )
 
   defp composite(parts, canvas) do
-    Enum.reduce_while(parts, {:ok, canvas}, fn {layer, {x, y}}, {:ok, picture} ->
-      case Operation.composite2(picture, layer, :VIPS_BLEND_MODE_OVER, x: x, y: y) do
-        {:ok, picture} -> {:cont, {:ok, picture}}
+    Enum.reduce_while(parts, {:ok, canvas}, fn {layer, {x, y}}, {:ok, pic} ->
+      case Operation.composite2(pic, layer, :VIPS_BLEND_MODE_OVER, x: x, y: y) do
+        {:ok, pic} -> {:cont, {:ok, pic}}
         error -> {:halt, error}
       end
     end)
   end
 
-  # The chain's mark and the badge sit on one row under the ticker, from the
-  # logo's left edge.
-  defp badge_x, do: @logo_x + 18
-
-  # The site's name follows the mark along the top row.
-  defp site_x, do: @mark_x + mark_w(@mark_h) + 20
+  defp site_x do
+    {_, _, w, h} = @mark_box
+    @mark_x + round(@mark_h * w / h) + 20
+  end
 
   defp svg(chain, color, logo, card, layout) do
-    {_badge, badge_color} = card.badge
+    {_, badge_color} = card.badge
     top = layout.top
     chain_y = top + @chain_top
+    {cx, cy} = {@logo_x + div(@logo, 2), top + @logo_top + div(@logo, 2)}
 
     """
     <svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="#{@height}">
       <defs>
-        <radialGradient id="glow" cx="#{(@logo_x + div(@logo, 2)) / @width}" cy="#{(top + @logo_top + div(@logo, 2)) / @height}" r="0.6">
-          <stop offset="0" stop-color="#{color}" stop-opacity="0.14"/>
-          <stop offset="1" stop-color="#{color}" stop-opacity="0"/>
+        <radialGradient id="glow" cx="#{cx / @width}" cy="#{cy / @height}" r="0.6">
+          <stop offset="0" stop-color="#{color}" stop-opacity="0.14"/><stop offset="1" stop-color="#{color}" stop-opacity="0"/>
         </radialGradient>
         <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#{@tangerine}" stop-opacity="0.28"/>
-          <stop offset="1" stop-color="#{@tangerine}" stop-opacity="0"/>
+          <stop offset="0" stop-color="#{@tangerine}" stop-opacity="0.28"/><stop offset="1" stop-color="#{@tangerine}" stop-opacity="0"/>
         </linearGradient>
-        <clipPath id="round"><circle cx="#{@logo_x + div(@logo, 2)}" cy="#{top + @logo_top + div(@logo, 2)}" r="#{div(@logo, 2)}"/></clipPath>
+        <clipPath id="round"><circle cx="#{cx}" cy="#{cy}" r="#{div(@logo, 2)}"/></clipPath>
       </defs>
       <rect width="#{@width}" height="#{@height}" fill="#{@tangerine}"/>
       <rect x="#{@border}" y="#{@border}" width="#{@width - 2 * @border}" height="#{@height - 2 * @border}" rx="36" fill="#{@field}"/>
       <rect x="#{@border}" y="#{@border}" width="#{@width - 2 * @border}" height="#{@height - 2 * @border}" rx="36" fill="url(#glow)"/>
       #{mark_svg(@mark_x, @mark_y, @mark_h, 1)}
       #{mark_svg(@art_x, div(@height - @art_h, 2), @art_h, 0.12)}
-      <rect x="#{@strip_x}" y="#{top}" width="#{@strip_w}" height="#{layout.strip_h}" rx="40"
-        fill="#{@strip}" stroke="#{@edge}" stroke-width="2"/>
-      #{logo_svg(logo, color, top + @logo_top)}
-      #{badge_svg(badge_color, layout.badge_w, chain_y)}
-      <image x="#{badge_x() + layout.badge_w + 6}" y="#{chain_y + div(@pill_h - @chain_mark_h, 2)}" width="#{mark_width(chain, @chain_mark_h)}"
-        height="#{@chain_mark_h}" href="data:image/svg+xml;base64,#{Base.encode64(chain_mark(chain))}"/>
-      #{rules_svg(layout.rows, top)}
+      <rect x="#{@strip_x}" y="#{top}" width="#{@strip_w}" height="#{layout.strip_h}" rx="40" fill="#{@strip}" stroke="#{@edge}" stroke-width="2"/>
+      #{if logo, do: ~s|<image x="#{@logo_x}" y="#{top + @logo_top}" width="#{@logo}" height="#{@logo}" clip-path="url(#round)" href="data:image/png;base64,#{Base.encode64(logo)}"/>|, else: ~s|<circle cx="#{cx}" cy="#{cy}" r="#{div(@logo, 2)}" fill="#{color}"/>|}
+      <rect x="#{@logo_x}" y="#{chain_y}" width="#{layout.badge_w}" height="#{@pill_h}" rx="#{div(@pill_h, 2)}" fill="none" stroke="#{badge_color}" stroke-width="2"/>
+      <image x="#{@logo_x + 18 + layout.badge_w + 6}" y="#{chain_y + div(@pill_h - @chain_mark_h, 2)}" width="#{mark_width(chain, @chain_mark_h)}" height="#{@chain_mark_h}" href="data:image/svg+xml;base64,#{Base.encode64(chain_mark(chain))}"/>
+      #{Enum.map_join(0..(layout.rows - 1)//1, &~s|<rect x="#{@logo_x}" y="#{top + @stats_top + &1 * @row_h}" width="#{@words_right - @logo_x}" height="2" fill="#{@edge}"/>|)}
       #{line_svg(card.line, top + layout.line_top)}
     </svg>
     """
   end
 
-  # The Autolaunch mark `height` tall with its top left at `x`, `y`.
   defp mark_svg(x, y, height, opacity) do
-    {left, top, _width, box_h} = @mark_box
-    scale = height / box_h
+    {left, top, _, box_h} = @mark_box
 
-    squares =
+    sq =
       Enum.map_join(@mark_squares, fn {sx, sy} ->
         ~s|<rect x="#{sx}" y="#{sy}" width="34" height="34"/>|
       end)
 
-    ~s|<g fill="#{@tangerine}" fill-opacity="#{opacity}" transform="translate(#{x} #{y}) scale(#{scale}) translate(#{-left} #{-top})">#{squares}</g>|
+    ~s|<g fill="#{@tangerine}" fill-opacity="#{opacity}" transform="translate(#{x} #{y}) scale(#{height / box_h}) translate(#{-left} #{-top})">#{sq}</g>|
   end
 
-  defp mark_w(height) do
-    {_left, _top, width, box_h} = @mark_box
-    round(height * width / box_h)
-  end
+  defp line_svg(nil, _), do: ""
 
-  # A thin rule above each figure's row.
-  defp rules_svg(rows, top) do
-    Enum.map_join(0..(rows - 1)//1, fn index ->
-      y = top + @stats_top + index * @row_h
-
-      ~s|<rect x="#{@logo_x}" y="#{y}" width="#{@words_right - @logo_x}" height="2" fill="#{@edge}"/>|
-    end)
-  end
-
-  defp logo_svg(nil, color, y),
-    do:
-      ~s|<circle cx="#{@logo_x + div(@logo, 2)}" cy="#{y + div(@logo, 2)}" r="#{div(@logo, 2)}" fill="#{color}"/>|
-
-  defp logo_svg(png, _color, y),
-    do:
-      ~s|<image x="#{@logo_x}" y="#{y}" width="#{@logo}" height="#{@logo}" clip-path="url(#round)" href="data:image/png;base64,#{Base.encode64(png)}"/>|
-
-  defp badge_svg(color, width, y),
-    do:
-      ~s|<rect x="#{badge_x() - 18}" y="#{y}" width="#{width}" height="#{@pill_h}" rx="#{div(@pill_h, 2)}" fill="none" stroke="#{color}" stroke-width="2"/>|
-
-  defp line_svg(nil, _top), do: ""
-
-  # The clearing price across the strip under the figures, shaded down to the
-  # line's foot.
   defp line_svg(prices, top) do
     {low, high} = Enum.min_max(prices)
-    bottom = top + @line_h
-    left = @logo_x
-    width = @words_right - @logo_x
+    {bottom, left, width} = {top + @line_h, @logo_x, @words_right - @logo_x}
     step = width / (length(prices) - 1)
 
-    points =
+    path =
       prices
       |> Enum.with_index()
-      |> Enum.map(fn {price, index} ->
-        y =
-          if high == low,
-            do: top + @line_h / 2,
-            else: top + @line_h * (high - price) / (high - low)
+      |> Enum.map_join(" ", fn {p, i} ->
+        py =
+          if high == low, do: top + @line_h / 2, else: top + @line_h * (high - p) / (high - low)
 
-        {left + index * step, y}
-      end)
-
-    path =
-      Enum.map_join(points, " ", fn {px, py} ->
-        "#{Float.round(px * 1.0, 1)},#{Float.round(py * 1.0, 1)}"
+        "#{Float.round((left + i * step) * 1.0, 1)},#{Float.round(py * 1.0, 1)}"
       end)
 
     """
     <polygon points="#{left},#{bottom} #{path} #{left + width},#{bottom}" fill="url(#under)"/>
-    <polyline points="#{path}" fill="none" stroke="#{@tangerine}" stroke-width="4"
-      stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="#{path}" fill="none" stroke="#{@tangerine}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     """
   end
 

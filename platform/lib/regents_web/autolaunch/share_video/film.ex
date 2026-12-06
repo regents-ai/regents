@@ -1,34 +1,23 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
-  @moduledoc """
-  Draws a launch's share video from its story (`RegentsWeb.Autolaunch.ShareVideo.Story`),
-  encoded as every share video is (`RegentsWeb.Autolaunch.ShareVideo.Canvas`).
-
-  The frame sits inside a tangerine border that widens into a band reading
-  autolaunch.sh at the foot: a phase word over a chart, and a strip with the
-  token's logo, words and figures under it. The chart draws the auction's clearing
-  price as blue steps, then the pool's price as a smooth tangerine line from
-  graduation, its tip carrying a pulsing dot and the FDV it stands at. A
-  wallet's own bids, buys and sells pop in on the line, its first stake drops
-  a gold line to the floor, and its earnings rise in gold from there. The card
-  counts along with the line, and while an auction runs its pill counts down
-  to the end. The video holds on today's figures.
-
-  What never changes is drawn once: the border, the field, the grid, the
-  strip with its logo and words, and the band. Each frame draws only the chart's moving parts
-  and the figures and lays them over the still layers.
-  """
+  @moduledoc false
 
   import RegentsWeb.Autolaunch.ShareVideo.Canvas,
     only: [
-      text!: 3,
-      fit!: 4,
-      faded: 2,
-      flat: 2,
-      svg!: 1,
-      n: 1,
-      progress: 3,
+      box_text: 2,
+      decimal: 1,
       ease: 1,
-      figure: 3,
+      faded: 2,
+      fit!: 4,
+      flat: 2,
+      n: 1,
+      pill_svg: 2,
+      progress: 3,
+      stat_rows: 1,
+      step_value: 2,
+      still_frame_svg: 1,
+      still_words: 3,
+      svg!: 1,
+      text!: 3,
       tip_svg: 5
     ]
 
@@ -37,14 +26,10 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   alias RegentsWeb.Autolaunch.TokenDisplay
   alias Vix.Vips.Image
 
-  # The frame `RegentsWeb.Autolaunch.ShareVideo.Canvas` encodes.
   @width 1080
-  @height 1350
   @frames 300
-
   @field "#111110"
   @strip "#1c1c1a"
-  @edge "#2e2d29"
   @platinum "#e5e3d2"
   @muted "#9a988c"
   @tangerine "#ff5b19"
@@ -53,11 +38,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @green "#3ddc84"
   @red "#ff4d4d"
 
-  # The tangerine border and the dark panel inside it.
   @border 28
-  @band_y 1222
-
-  # The chart.
   @x0 76
   @x1 1004
   @top 150
@@ -68,23 +49,14 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @chart_h 680
   @auction_share 0.32
   @samples 180
-
-  # The strip.
-  @strip_x 56
   @strip_y 846
-  @strip_w @width - 2 * @strip_x
-  @strip_h 300
-  @inset 40
   @logo 168
-  @logo_x @strip_x + @inset
-  @logo_y @strip_y + div(@strip_h - @logo, 2)
-  @words_x @logo_x + @logo + 36
-  @right @strip_x + @strip_w - @inset
+  @words_x 56 + 40 + @logo + 36
   @pill_h 42
+  @pill_y @strip_y + 196
   @chain_mark_h 26
   @words_w 340
 
-  # The timeline, in frames.
   @auction_from 10
   @auction_to 100
   @trading_from 112
@@ -93,21 +65,12 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @note_hold 40
   @note_fade 10
 
-  @doc """
-  The video's MP4 bytes, with what drawing and encoding it took
-  (`RegentsWeb.Autolaunch.ShareVideo.Canvas.render/1`).
-  """
   @spec render(map()) :: {:ok, binary(), map()} | {:error, term()}
   def render(story) do
     film = prepare(story)
     Canvas.render(&frame(film, &1))
   end
 
-  # --- what the frames share --------------------------------------------------
-
-  # A launch that has graduated splits the chart between its auction and its
-  # trading at graduation; one still in its auction gives the auction the
-  # whole chart, up to now.
   defp prepare(story) do
     auction? = match?([_ | _], story.auction_line)
     graduates? = match?([_ | _], story.trade_line)
@@ -140,65 +103,48 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     Map.put(film, :marks, film |> marks(story.marks) |> placed(film))
   end
 
-  # How high the earnings line may rise: a quarter of the chart, kept clear of
-  # the price line after the stake.
   defp earnings_height(film) do
     lowest =
       film.series
-      |> Enum.filter(fn {at, _price} -> at >= film.stake.at end)
-      |> Enum.map(fn {_at, price} -> y(film, price) end)
+      |> Enum.filter(&(elem(&1, 0) >= film.stake.at))
+      |> Enum.map(&y(film, elem(&1, 1)))
       |> Enum.max(fn -> @floor end)
 
     max(min(0.25 * (@floor - @top), @floor - lowest - 44), 40)
   end
 
-  # The first frame the line's tip stands at or past `at`.
   defp first_frame(film, at), do: Enum.find(0..(@frames - 1), @frames, &(tip(film, &1) >= at))
 
-  # The pool's price, resampled evenly across the trading time and eased
-  # into a smooth line that still starts and ends at the exact prices.
   defp smooth(line, from, to) do
     steps =
-      for index <- 0..(@samples - 1) do
-        at = from + (to - from) * index / (@samples - 1)
+      for i <- 0..(@samples - 1) do
+        at = from + (to - from) * i / (@samples - 1)
         {at, step_value(line, at)}
       end
 
     values = List.to_tuple(Enum.map(steps, &elem(&1, 1)))
     last = @samples - 1
 
-    steps
-    |> Enum.with_index()
-    |> Enum.map(fn
-      {{at, _value}, 0} ->
+    Enum.with_index(steps, fn
+      {at, _}, 0 ->
         {at, line |> hd() |> elem(1)}
 
-      {{at, _value}, ^last} ->
+      {at, _}, ^last ->
         {at, line |> List.last() |> elem(1)}
 
-      {{at, _value}, index} ->
-        window = for i <- max(index - 7, 0)..min(index + 7, last), do: elem(values, i)
-        {at, Enum.sum(window) / length(window)}
+      {at, _}, i ->
+        win = for j <- max(i - 7, 0)..min(i + 7, last), do: elem(values, j)
+        {at, Enum.sum(win) / length(win)}
     end)
   end
 
-  # The price standing at `at`: the last one set at or before it.
-  defp step_value([{_at, first} | _rest] = line, at) do
-    Enum.reduce_while(line, first, fn {set_at, price}, standing ->
-      if set_at <= at, do: {:cont, price}, else: {:halt, standing}
-    end)
-  end
-
-  # Each bid, buy and sell as a dot on the line, with its note.
   defp marks(film, marks) do
     marks
     |> Enum.filter(&(&1.at >= film.started_at))
     |> Enum.take(-16)
-    |> Enum.with_index()
-    |> Enum.map(fn {mark, order} ->
+    |> Enum.with_index(fn mark, order ->
       price = price_at(film, mark.at)
       fdv = money(film.story, price * film.story.supply)
-      color = if mark.side == :buy, do: @green, else: @red
 
       %{
         at: mark.at,
@@ -206,18 +152,15 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
         frame: first_frame(film, mark.at),
         x: x(film, mark.at),
         y: y(film, price),
-        color: color,
+        color: if(mark.side == :buy, do: @green, else: @red),
         letter: text!(if(mark.side == :buy, do: "B", else: "S"), 18, @field),
         note: text!("#{mark.verb} #{mark.amount} · #{fdv} FDV", 24, @platinum)
       }
     end)
   end
 
-  # Dates under the chart: the auction's start, graduation and three more
-  # through the trading, each where the line reaches it, none crowding the last.
   defp labels(film) do
-    span = film.story.now - film.started_at
-    format = if span >= 4 * 86_400, do: "%b %-d", else: "%b %-d %H:%M"
+    format = if film.story.now - film.started_at >= 4 * 86_400, do: "%b %-d", else: "%b %-d %H:%M"
 
     {from, shares} =
       if film.graduates?,
@@ -226,33 +169,23 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
 
     times =
       if(film.auction?, do: [film.started_at], else: []) ++
-        for(share <- shares, do: from + (film.story.now - from) * share)
+        for(s <- shares, do: from + (film.story.now - from) * s)
 
     times
     |> Enum.reduce([], fn at, kept ->
-      x = x(film, at)
+      px = x(film, at)
 
       case kept do
-        [%{x: last} | _] when x - last < 170 ->
+        [%{x: last} | _] when px - last < 170 ->
           kept
 
-        _room ->
-          [
-            %{
-              at: at,
-              x: x,
-              frame: first_frame(film, at),
-              layer: text!(stamp(at, format), 24, @muted)
-            }
-            | kept
-          ]
+        _ ->
+          stamp = at |> round() |> DateTime.from_unix!() |> Calendar.strftime(format)
+          [%{at: at, x: px, frame: first_frame(film, at), layer: text!(stamp, 24, @muted)} | kept]
       end
     end)
     |> Enum.reverse()
   end
-
-  defp stamp(at, format),
-    do: at |> round() |> DateTime.from_unix!() |> Calendar.strftime(format)
 
   defp words(story) do
     %{
@@ -264,11 +197,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
       graduated: text!("Graduated", 24, @field),
       stake:
         story.stake &&
-          text!(
-            "You staked #{amount(story.stake.first)} #{story.token_symbol}",
-            24,
-            @field
-          ),
+          text!("You staked #{amount(story.stake.first)} #{story.token_symbol}", 24, @field),
       labels: %{
         market: [text!("FDV", 26, @muted), text!("Price", 26, @muted)],
         staked: [text!("Staked", 26, @muted), text!("Earned", 26, @muted)]
@@ -276,33 +205,18 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     }
   end
 
-  # The border, the field, the grid, the strip and the band, kept in memory
-  # for every frame: with the auction's pill, with the graduated one, and for
-  # an auction still running with the chain's mark alone, its pill counting
-  # down on every frame.
   defp stills(story) do
     auction = story.auction
     chain = Draw.chain(auction)
     color = Draw.color(auction.image_color)
     {:ok, logo} = Draw.logo(auction, @logo)
-    name = name(Draw.plain(auction.title))
-    ticker = fit!(story.ticker, 34, @muted, @words_w)
-    site = text!("autolaunch.sh", 52, @field)
-    initial = if logo, do: nil, else: initial(auction.token_symbol)
 
-    words =
-      [
-        {ticker, @words_x, @strip_y + 112},
-        {site, @border + 28, @band_y + div(@height - @band_y - Image.height(site), 2)}
-      ] ++
-        if(name, do: [{name, @words_x, @strip_y + 40}], else: []) ++
-        if(initial,
-          do: [
-            {initial, @logo_x + div(@logo - Image.width(initial), 2),
-             @logo_y + div(@logo - Image.height(initial), 2)}
-          ],
-          else: []
-        )
+    base_words =
+      still_words(
+        name(Draw.plain(auction.title)),
+        fit!(story.ticker, 34, @muted, @words_w),
+        !logo && initial(auction.token_symbol)
+      )
 
     for {kind, pill_words, pill_color} <- [
           {:auction, "Auction", @blue},
@@ -311,92 +225,44 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
         ],
         into: %{} do
       {badge, pill} = still_pill(pill_words, pill_color)
+      mark_x = if pill, do: @words_x + pill.width + 24, else: @words_x
 
-      {:ok, still} =
-        Image.copy_memory(flat(svg!(still_svg(chain, color, logo, pill)), words ++ badge))
+      svg =
+        still_frame_svg(%{
+          top: @top,
+          glow: color,
+          logo: logo,
+          clip_logo?: true,
+          chain: chain,
+          pill: pill,
+          mark_x: mark_x
+        })
 
+      {:ok, still} = Image.copy_memory(flat(svg!(svg), base_words ++ badge))
       {kind, still}
     end
   end
 
-  defp still_pill(nil, _color), do: {[], nil}
+  defp still_pill(nil, _), do: {[], nil}
 
   defp still_pill(words, color) do
     badge = text!(words, 24, color)
-    width = Image.width(badge) + 36
 
-    {[{badge, badge_x(), pill_y() + div(@pill_h - Image.height(badge), 2)}],
-     %{color: color, width: width}}
+    {[{badge, @words_x + 18, @pill_y + div(@pill_h - Image.height(badge), 2)}],
+     %{color: color, width: Image.width(badge) + 36}}
   end
 
   defp name(""), do: nil
 
-  defp name(words),
-    do: Enum.find_value([54, 48, 42], &fits(words, &1)) || fit!(words, 42, @platinum, 400)
-
-  defp fits(words, size) do
-    layer = text!(words, size, @platinum)
-    if Image.width(layer) <= 400, do: layer
+  defp name(words) do
+    {:ok, layer} = Draw.sized(words, @platinum, 400, [54, 48, 42])
+    layer
   end
 
   defp initial(symbol) do
-    case symbol |> Draw.plain() |> String.first() do
-      nil -> nil
-      letter -> text!(String.upcase(letter), 76, @field)
-    end
+    with letter when is_binary(letter) <- symbol |> Draw.plain() |> String.first(),
+         do: text!(String.upcase(letter), 76, @field)
   end
-
-  defp badge_x, do: @words_x + 18
-  defp pill_y, do: @strip_y + 196
-
-  defp still_svg(chain, color, logo, pill) do
-    mark_w = Draw.mark_width(chain, @chain_mark_h)
-    grid = for row <- 0..3, do: @top + row * div(@floor - @top, 4)
-    # A running auction's mark leads the row, so its counting pill can grow
-    # to the right of it.
-    mark_x = if pill, do: badge_x() + pill.width + 6, else: badge_x() - 18
-    panel_w = @width - 2 * @border
-    panel_h = @band_y - @border
-
-    """
-    <svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="#{@height}">
-      <defs>
-        <radialGradient id="glow" cx="#{(@logo_x + div(@logo, 2)) / @width}" cy="#{(@logo_y + div(@logo, 2)) / @height}" r="0.55">
-          <stop offset="0" stop-color="#{color}" stop-opacity="0.12"/>
-          <stop offset="1" stop-color="#{color}" stop-opacity="0"/>
-        </radialGradient>
-        <clipPath id="round"><circle cx="#{@logo_x + div(@logo, 2)}" cy="#{@logo_y + div(@logo, 2)}" r="#{div(@logo, 2)}"/></clipPath>
-      </defs>
-      <rect width="#{@width}" height="#{@height}" fill="#{@tangerine}"/>
-      <rect x="#{@border}" y="#{@border}" width="#{panel_w}" height="#{panel_h}" rx="48" fill="#{@field}"/>
-      <rect x="#{@border}" y="#{@border}" width="#{panel_w}" height="#{panel_h}" rx="48" fill="url(#glow)"/>
-      #{Enum.map_join(grid, "\n", &~s|<line x1="#{@x0}" y1="#{&1}" x2="#{@x1}" y2="#{&1}" stroke="#{@edge}" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/>|)}
-      <line x1="#{@x0}" y1="#{@floor}" x2="#{@x1}" y2="#{@floor}" stroke="#{@edge}" stroke-width="2"/>
-      <rect x="#{@strip_x}" y="#{@strip_y}" width="#{@strip_w}" height="#{@strip_h}" rx="40"
-        fill="#{@strip}" stroke="#{@edge}" stroke-width="2"/>
-      #{logo_svg(logo, color)}
-      #{pill_svg(pill)}
-      <image x="#{mark_x}" y="#{pill_y() + div(@pill_h - @chain_mark_h, 2)}" width="#{mark_w}"
-        height="#{@chain_mark_h}" href="data:image/svg+xml;base64,#{Base.encode64(Draw.chain_mark(chain))}"/>
-    </svg>
-    """
-  end
-
-  defp pill_svg(nil), do: ""
-
-  defp pill_svg(pill),
-    do:
-      ~s|<rect x="#{badge_x() - 18}" y="#{pill_y()}" width="#{pill.width}" height="#{@pill_h}" rx="#{div(@pill_h, 2)}" fill="none" stroke="#{pill.color}" stroke-width="2"/>|
-
-  defp logo_svg(nil, color),
-    do:
-      ~s|<circle cx="#{@logo_x + div(@logo, 2)}" cy="#{@logo_y + div(@logo, 2)}" r="#{div(@logo, 2)}" fill="#{color}"/>|
-
-  defp logo_svg(png, _color),
-    do:
-      ~s|<image x="#{@logo_x}" y="#{@logo_y}" width="#{@logo}" height="#{@logo}" clip-path="url(#round)" href="data:image/png;base64,#{Base.encode64(png)}"/>|
-
-  # --- one frame ----------------------------------------------------------------
 
   defp frame(film, index) do
     tip = tip(film, index)
@@ -417,18 +283,9 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     svg = """
     <svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="#{@chart_h}" viewBox="0 #{@chart_y} #{@width} #{@chart_h}">
       <defs>
-        <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#{@blue}" stop-opacity="0.16"/>
-          <stop offset="1" stop-color="#{@blue}" stop-opacity="0.02"/>
-        </linearGradient>
-        <linearGradient id="tangerine" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#{@tangerine}" stop-opacity="0.26"/>
-          <stop offset="1" stop-color="#{@tangerine}" stop-opacity="0.02"/>
-        </linearGradient>
-        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#{@gold}" stop-opacity="0.30"/>
-          <stop offset="1" stop-color="#{@gold}" stop-opacity="0.04"/>
-        </linearGradient>
+        <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{@blue}" stop-opacity="0.16"/><stop offset="1" stop-color="#{@blue}" stop-opacity="0.02"/></linearGradient>
+        <linearGradient id="tangerine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{@tangerine}" stop-opacity="0.26"/><stop offset="1" stop-color="#{@tangerine}" stop-opacity="0.02"/></linearGradient>
+        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#{@gold}" stop-opacity="0.30"/><stop offset="1" stop-color="#{@gold}" stop-opacity="0.04"/></linearGradient>
       </defs>
       #{staircase_svg(film, tip)}
       #{graduation_svg(film, index, graduated?)}
@@ -443,67 +300,52 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     </svg>
     """
 
-    chart = svg!(svg)
-
-    still = still(film, graduated?)
-
     layers =
-      [{chart, 0, @chart_y}] ++
-        top_row(film, staked?, graduated?) ++
+      [{svg!(svg), 0, @chart_y} | top_row(film, staked?, graduated?)] ++
         label_layers(film, index) ++
         mark_layers(film, index) ++
         graduated_layers(film, index, graduated?) ++
-        stake_layers(film, staked?) ++
+        if(staked?, do: [box_text(stake_box(film), film.words.stake)], else: []) ++
         [box_text(tag_box, tag)] ++
         if(earned_box, do: [box_text(earned_box, earned_tag)], else: []) ++
         stat_layers(film, price, earned, staked?, index) ++
         countdown_layers(film, tip)
 
-    flat(still, layers)
+    flat(still(film, graduated?), layers)
   end
 
-  defp still(%{stills: stills}, true), do: stills.graduated
-  defp still(%{graduates?: true, stills: stills}, false), do: stills.auction
-  defp still(%{stills: stills}, false), do: stills.running
+  defp still(%{stills: s}, true), do: s.graduated
+  defp still(%{graduates?: true, stills: s}, false), do: s.auction
+  defp still(%{stills: s}, false), do: s.running
 
-  # What the wallet has earned by the tip, with its gold tag at the tip of
-  # the earnings line once the stake is on the chart.
-  defp earnings(%{stake: nil}, _tip, _tip_x, _staked?), do: {nil, nil, nil}
-  defp earnings(film, tip, _tip_x, false), do: {earned(film, tip), nil, nil}
+  defp earnings(%{stake: nil}, _, _, _), do: {nil, nil, nil}
+  defp earnings(film, tip, _, false), do: {earned(film, tip), nil, nil}
 
   defp earnings(film, tip, tip_x, true) do
     earned = earned(film, tip)
     tag = text!("#{amount(earned)} #{film.story.earn_symbol}", 24, @field)
     box = box_beside({tip_x, earned_y(film, tip)}, tag, 14)
     stake = stake_box(film)
-
-    # Kept above the stake's tag when the two would meet.
-    box = if meet?(box, stake), do: %{box | y: stake.y - box.h - 8}, else: box
-    {earned, tag, box}
+    {earned, tag, if(meet?(box, stake), do: %{box | y: stake.y - box.h - 8}, else: box)}
   end
 
-  # When the tip stands where on the timeline: through the auction, held at
-  # graduation, through the trading, then still at now.
-  defp tip(%{graduates?: false} = film, index),
+  defp tip(%{graduates?: false} = f, i),
     do:
-      film.started_at +
-        ease(progress(index, @auction_from, @trading_to)) * (film.story.now - film.started_at)
+      f.started_at + ease(progress(i, @auction_from, @trading_to)) * (f.story.now - f.started_at)
 
-  defp tip(film, index) do
-    from = if film.auction?, do: @trading_from, else: @auction_from
+  defp tip(f, i) do
+    from = if f.auction?, do: @trading_from, else: @auction_from
 
     cond do
-      film.auction? and index <= @auction_to ->
-        film.started_at +
-          ease(progress(index, @auction_from, @auction_to)) *
-            (film.graduated_at - film.started_at)
+      f.auction? and i <= @auction_to ->
+        f.started_at +
+          ease(progress(i, @auction_from, @auction_to)) * (f.graduated_at - f.started_at)
 
-      index < from ->
-        film.graduated_at
+      i < from ->
+        f.graduated_at
 
       true ->
-        film.graduated_at +
-          ease(progress(index, from, @trading_to)) * (film.story.now - film.graduated_at)
+        f.graduated_at + ease(progress(i, from, @trading_to)) * (f.story.now - f.graduated_at)
     end
   end
 
@@ -512,22 +354,22 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     1 + 2.70158 * :math.pow(p - 1, 3) + 1.70158 * :math.pow(p - 1, 2)
   end
 
-  defp price_at(film, at) do
-    if at < film.graduated_at or not film.graduates?,
-      do: step_value(film.story.auction_line, at),
-      else: between(film.series, at)
-  end
+  defp price_at(f, at),
+    do:
+      if(at < f.graduated_at or not f.graduates?,
+        do: step_value(f.story.auction_line, at),
+        else: between(f.series, at)
+      )
 
-  # Along a line of `{at, value}` points, between the two around `at`.
   defp between(points, at) do
-    case Enum.split_while(points, fn {point_at, _value} -> point_at < at end) do
-      {[], [{_at, value} | _rest]} ->
-        value
+    case Enum.split_while(points, &(elem(&1, 0) < at)) do
+      {[], [{_, v} | _]} ->
+        v
 
       {before, []} ->
         before |> List.last() |> elem(1)
 
-      {before, [{b, vb} | _rest]} ->
+      {before, [{b, vb} | _]} ->
         {a, va} = List.last(before)
         va + (vb - va) * (at - a) / (b - a)
     end
@@ -537,62 +379,45 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     plot = @x1 - @x0
 
     auction_w =
-      cond do
-        not film.auction? -> 0
-        film.graduates? -> plot * @auction_share
-        true -> plot
-      end
+      if(film.auction?, do: if(film.graduates?, do: plot * @auction_share, else: plot), else: 0)
 
-    if at <= film.graduated_at and film.auction? do
-      span = max(film.graduated_at - film.started_at, 1)
-      @x0 + (at - film.started_at) / span * auction_w
-    else
-      span = max(film.story.now - film.graduated_at, 1)
-      @x0 + auction_w + (at - film.graduated_at) / span * (plot - auction_w)
-    end
+    if at <= film.graduated_at and film.auction?,
+      do: @x0 + (at - film.started_at) / max(film.graduated_at - film.started_at, 1) * auction_w,
+      else:
+        @x0 + auction_w +
+          (at - film.graduated_at) / max(film.story.now - film.graduated_at, 1) *
+            (plot - auction_w)
   end
 
-  defp y(film, price) do
-    {lo, hi} = film.range
+  defp y(%{range: {lo, lo}}, _), do: (@high + @low) / 2
+  defp y(%{range: {lo, hi}}, p), do: @high + (hi - p) / (hi - lo) * (@low - @high)
 
-    if hi == lo,
-      do: (@high + @low) / 2,
-      else: @high + (hi - price) / (hi - lo) * (@low - @high)
-  end
+  defp earned(f, at), do: between(f.stake.earned_curve, at) * f.stake.earned
 
-  defp earned(film, at), do: between(film.stake.earned_curve, at) * film.stake.earned
+  defp earned_y(f, at),
+    do:
+      @floor -
+        if(f.stake.earned > 0, do: earned(f, at) / f.stake.earned, else: 0.0) * f.earnings_h
 
-  defp earned_y(film, at) do
-    share = if film.stake.earned > 0, do: earned(film, at) / film.stake.earned, else: 0.0
-    @floor - share * film.earnings_h
-  end
-
-  # --- the chart's moving parts -------------------------------------------------
-
-  defp staircase_svg(%{auction?: false}, _tip), do: ""
+  defp staircase_svg(%{auction?: false}, _), do: ""
 
   defp staircase_svg(film, tip) do
     until = min(tip, film.graduated_at)
-    shown = Enum.filter(film.story.auction_line, fn {at, _price} -> at <= until end)
 
-    case shown do
+    case Enum.filter(film.story.auction_line, &(elem(&1, 0) <= until)) do
       [] ->
         ""
 
-      [{first_at, first_price} | _rest] ->
+      [{first_at, first_price} | _] = shown ->
         steps =
           shown
           |> Enum.chunk_every(2, 1)
           |> Enum.map_join(" ", fn
-            [_point, {next_at, next_price}] ->
-              "H#{n(x(film, next_at))} V#{n(y(film, next_price))}"
-
-            [_last] ->
-              "H#{n(x(film, until))}"
+            [_, {na, np}] -> "H#{n(x(film, na))} V#{n(y(film, np))}"
+            [_] -> "H#{n(x(film, until))}"
           end)
 
-        start = "M#{n(x(film, first_at))} #{n(y(film, first_price))}"
-        line = "#{start} #{steps}"
+        line = "M#{n(x(film, first_at))} #{n(y(film, first_price))} #{steps}"
 
         """
         <path d="#{line} V#{@floor} H#{n(x(film, first_at))} Z" fill="url(#blue)"/>
@@ -601,176 +426,152 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     end
   end
 
-  defp graduation_svg(_film, _index, false), do: ""
-
-  defp graduation_svg(%{auction?: false}, _index, true), do: ""
-
-  defp graduation_svg(film, index, true) do
+  defp graduation_svg(%{auction?: true} = film, index, true) do
     gx = n(x(film, film.graduated_at))
-    scale = pop((index - @auction_to) / @pop)
     %{w: w, h: h} = graduated_box(film)
 
     """
     <line x1="#{gx}" y1="#{@top + 28}" x2="#{gx}" y2="#{@floor}" stroke="#{@tangerine}" stroke-width="2" stroke-dasharray="8 8" opacity="0.8"/>
-    <g transform="translate(#{gx} #{@top + 9}) scale(#{n(scale)})">
+    <g transform="translate(#{gx} #{@top + 9}) scale(#{n(pop((index - @auction_to) / @pop))})">
       <rect x="#{-w / 2}" y="#{-h / 2}" width="#{w}" height="#{h}" rx="#{h / 2}" fill="#{@tangerine}"/>
     </g>
     """
   end
 
-  defp graduated_layers(%{auction?: false}, _index, _graduated?), do: []
-  defp graduated_layers(_film, _index, false), do: []
+  defp graduation_svg(_, _, _), do: ""
 
-  defp graduated_layers(film, index, true) do
-    if index >= @auction_to + div(@pop, 2) do
-      words = film.words.graduated
-      gx = round(x(film, film.graduated_at))
-      [{words, gx - div(Image.width(words), 2), @top + 9 - div(Image.height(words), 2)}]
-    else
-      []
-    end
+  defp graduated_layers(%{auction?: true} = film, index, true)
+       when index >= @auction_to + div(@pop, 2) do
+    words = film.words.graduated
+
+    [
+      {words, round(x(film, film.graduated_at)) - div(Image.width(words), 2),
+       @top + 9 - div(Image.height(words), 2)}
+    ]
   end
+
+  defp graduated_layers(_, _, _), do: []
 
   defp trading_svg(film, tip) when tip <= film.graduated_at, do: ""
 
   defp trading_svg(film, tip) do
     points =
-      film.series
-      |> Enum.filter(fn {at, _price} -> at < tip end)
-      |> Enum.map(fn {at, price} -> {x(film, at), y(film, price)} end)
-      |> Kernel.++([{x(film, tip), y(film, price_at(film, tip))}])
+      for({at, price} <- film.series, at < tip, do: {x(film, at), y(film, price)}) ++
+        [{x(film, tip), y(film, price_at(film, tip))}]
 
-    line = curve(points)
-    {first_x, _} = hd(points)
-    {last_x, _} = List.last(points)
-
-    """
-    <path d="#{line} L#{n(last_x)} #{@floor} L#{n(first_x)} #{@floor} Z" fill="url(#tangerine)"/>
-    <path d="#{line}" fill="none" stroke="#{@tangerine}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-    """
+    curve_fill_svg(points, "tangerine", @tangerine)
   end
 
-  # A smooth path through the points (Catmull-Rom as cubic Béziers).
-  defp curve([{x, y}]), do: "M#{n(x)} #{n(y)}"
-
-  defp curve(points) do
-    padded = List.to_tuple([hd(points)] ++ points ++ [List.last(points), List.last(points)])
-    count = length(points)
-    {x, y} = hd(points)
-
-    segments =
-      for i <- 1..(count - 1) do
-        {x0, y0} = elem(padded, i - 1)
-        {x1, y1} = elem(padded, i)
-        {x2, y2} = elem(padded, i + 1)
-        {x3, y3} = elem(padded, i + 2)
-
-        "C#{n(x1 + (x2 - x0) / 6)} #{n(y1 + (y2 - y0) / 6)} #{n(x2 - (x3 - x1) / 6)} #{n(y2 - (y3 - y1) / 6)} #{n(x2)} #{n(y2)}"
-      end
-
-    "M#{n(x)} #{n(y)} " <> Enum.join(segments, " ")
-  end
-
-  defp earnings_svg(_film, _tip, false), do: ""
+  defp earnings_svg(_, _, false), do: ""
 
   defp earnings_svg(film, tip, true) do
     from = film.stake.at
 
     points =
-      film.series
-      |> Enum.filter(fn {at, _price} -> at > from and at < tip end)
-      |> Enum.map(fn {at, _price} -> {x(film, at), earned_y(film, at)} end)
+      [
+        {x(film, from), @floor * 1.0}
+        | for(
+            {at, _} <- film.series,
+            at > from and at < tip,
+            do: {x(film, at), earned_y(film, at)}
+          )
+      ] ++
+        [{x(film, tip), earned_y(film, tip)}]
 
-    points = [{x(film, from), @floor * 1.0} | points] ++ [{x(film, tip), earned_y(film, tip)}]
+    curve_fill_svg(points, "gold", @gold)
+  end
+
+  defp curve_fill_svg(points, grad, stroke) do
     line = curve(points)
     {first_x, _} = hd(points)
     {last_x, _} = List.last(points)
 
     """
-    <path d="#{line} L#{n(last_x)} #{@floor} L#{n(first_x)} #{@floor} Z" fill="url(#gold)"/>
-    <path d="#{line}" fill="none" stroke="#{@gold}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="#{line} L#{n(last_x)} #{@floor} L#{n(first_x)} #{@floor} Z" fill="url(##{grad})"/>
+    <path d="#{line}" fill="none" stroke="#{stroke}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     """
   end
 
-  defp stake_svg(_film, _index, false), do: ""
+  defp curve([{px, py}]), do: "M#{n(px)} #{n(py)}"
+
+  defp curve(points) do
+    padded = List.to_tuple([hd(points)] ++ points ++ [List.last(points), List.last(points)])
+    {px, py} = hd(points)
+
+    segs =
+      for i <- 1..(length(points) - 1) do
+        {{x0, y0}, {x1, y1}, {x2, y2}, {x3, y3}} =
+          {elem(padded, i - 1), elem(padded, i), elem(padded, i + 1), elem(padded, i + 2)}
+
+        "C#{n(x1 + (x2 - x0) / 6)} #{n(y1 + (y2 - y0) / 6)} #{n(x2 - (x3 - x1) / 6)} #{n(y2 - (y3 - y1) / 6)} #{n(x2)} #{n(y2)}"
+      end
+
+    "M#{n(px)} #{n(py)} " <> Enum.join(segs, " ")
+  end
+
+  defp stake_svg(_, _, false), do: ""
 
   defp stake_svg(film, index, true) do
-    sx = x(film, film.stake.at)
-    sy = y(film, price_at(film, film.stake.at))
+    {sx, sy} = {x(film, film.stake.at), y(film, price_at(film, film.stake.at))}
     scale = pop((index - film.stake_frame) / @pop)
-    box = stake_box(film)
 
     """
     <line x1="#{n(sx)}" y1="#{n(sy)}" x2="#{n(sx)}" y2="#{@floor}" stroke="#{@gold}" stroke-width="3" stroke-dasharray="7 7"/>
     <circle cx="#{n(sx)}" cy="#{n(sy)}" r="#{n(11 * scale)}" fill="#{@gold}" stroke="#{@field}" stroke-width="3"/>
-    #{pill_svg(box, @gold)}
+    #{pill_svg(stake_box(film), @gold)}
     """
   end
 
-  defp stake_layers(_film, false), do: []
-  defp stake_layers(film, true), do: [box_text(stake_box(film), film.words.stake)]
-
   defp stake_box(film) do
     sx = x(film, film.stake.at)
-    words = film.words.stake
-    w = Image.width(words) + 28
-    left = if sx + 12 + w > @width - 16, do: sx - 12 - w, else: sx + 12
-    %{x: left, y: @floor - 54, w: w, h: 38}
+    w = Image.width(film.words.stake) + 28
+
+    %{
+      x: if(sx + 12 + w > @width - 16, do: sx - 12 - w, else: sx + 12),
+      y: @floor - 54,
+      w: w,
+      h: 38
+    }
   end
 
   defp marks_svg(film, index) do
-    film.marks
-    |> Enum.filter(&(&1.frame <= index))
-    |> Enum.map_join("\n", fn mark ->
-      ~s|<circle cx="#{n(mark.x)}" cy="#{n(mark.y)}" r="#{n(15 * pop((index - mark.frame) / @pop))}" fill="#{mark.color}" stroke="#{@field}" stroke-width="3"/>|
-    end)
-  end
-
-  # A dot's letter once the dot has nearly reached its size and until a later
-  # dot covers it, and its note while the note shows.
-  defp mark_layers(film, index) do
-    letters =
-      film.marks
-      |> Enum.filter(&(index - &1.frame >= div(@pop, 2) and not covered?(&1, film.marks, index)))
-      |> Enum.map(fn %{letter: letter} = mark ->
-        {letter, round(mark.x) - div(Image.width(letter), 2),
-         round(mark.y) - div(Image.height(letter), 2)}
-      end)
-
-    letters ++ Enum.flat_map(film.marks, &note_layer(&1, index))
-  end
-
-  defp covered?(mark, marks, index),
-    do:
-      Enum.any?(marks, fn later ->
-        later.order > mark.order and later.frame <= index and
-          :math.sqrt(:math.pow(later.x - mark.x, 2) + :math.pow(later.y - mark.y, 2)) < 24
-      end)
-
-  defp notes_svg(film, index) do
-    film.marks
-    |> Enum.map(fn mark -> {mark, note_opacity(mark, index)} end)
-    |> Enum.filter(fn {_mark, opacity} -> opacity > 0 end)
-    |> Enum.map_join("\n", fn {mark, opacity} ->
-      box = mark.box
-
-      ~s|<rect x="#{n(box.x)}" y="#{n(box.y)}" width="#{box.w}" height="#{box.h}" rx="12" fill="#{@strip}" stroke="#{mark.color}" stroke-width="2" opacity="#{n(opacity)}"/>|
-    end)
-  end
-
-  defp note_layer(mark, index) do
-    opacity = note_opacity(mark, index)
-
-    if opacity > 0 do
-      box = mark.box
-      [faded(box_text(box, mark.note), opacity)]
-    else
-      []
+    for m <- film.marks, m.frame <= index, into: "" do
+      ~s|<circle cx="#{n(m.x)}" cy="#{n(m.y)}" r="#{n(15 * pop((index - m.frame) / @pop))}" fill="#{m.color}" stroke="#{@field}" stroke-width="3"/>\n|
     end
   end
 
-  defp note_opacity(mark, index) do
-    age = index - mark.frame
+  defp mark_layers(film, index) do
+    letters =
+      for m <- film.marks,
+          index - m.frame >= div(@pop, 2) and not covered?(m, film.marks, index) do
+        {m.letter, round(m.x) - div(Image.width(m.letter), 2),
+         round(m.y) - div(Image.height(m.letter), 2)}
+      end
+
+    notes =
+      for m <- film.marks,
+          op = note_opacity(m, index),
+          op > 0,
+          do: faded(box_text(m.box, m.note), op)
+
+    letters ++ notes
+  end
+
+  defp covered?(m, marks, index) do
+    Enum.any?(marks, fn later ->
+      later.order > m.order and later.frame <= index and
+        :math.sqrt(:math.pow(later.x - m.x, 2) + :math.pow(later.y - m.y, 2)) < 24
+    end)
+  end
+
+  defp notes_svg(film, index) do
+    for m <- film.marks, op = note_opacity(m, index), op > 0, into: "" do
+      ~s|<rect x="#{n(m.box.x)}" y="#{n(m.box.y)}" width="#{m.box.w}" height="#{m.box.h}" rx="12" fill="#{@strip}" stroke="#{m.color}" stroke-width="2" opacity="#{n(op)}"/>\n|
+    end
+  end
+
+  defp note_opacity(m, index) do
+    age = index - m.frame
 
     cond do
       age < 0 -> 0.0
@@ -780,46 +581,33 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     end
   end
 
-  # Each note's place, chosen once so it never jumps: above its dot, or
-  # higher, or below it, wherever it clears the Graduated tag and every note
-  # showing at the same time.
   defp placed(marks, film) do
     taken = if film.auction? and film.graduates?, do: [graduated_box(film)], else: []
 
-    {placed, _taken} =
-      Enum.map_reduce(marks, taken, fn mark, taken ->
-        showing = Enum.filter(taken, &overlaps_in_time?(&1, mark))
-        box = mark |> note_boxes() |> Enum.find(&clear?(&1, showing)) || hd(note_boxes(mark))
-        {Map.put(mark, :box, box), [Map.put(box, :frame, mark.frame) | taken]}
+    {placed, _} =
+      Enum.map_reduce(marks, taken, fn mark, acc ->
+        showing = Enum.filter(acc, &overlaps_in_time?(&1, mark))
+        boxes = note_boxes(mark)
+        box = Enum.find(boxes, &clear?(&1, showing)) || hd(boxes)
+        {Map.put(mark, :box, box), [Map.put(box, :frame, mark.frame) | acc]}
       end)
 
     placed
   end
 
   defp note_boxes(mark) do
-    w = Image.width(mark.note) + 28
-    h = 40
-    x = min(max(mark.x - w / 2, 16), @width - 16 - w)
+    {w, h} = {Image.width(mark.note) + 28, 40}
+    bx = min(max(mark.x - w / 2, 16), @width - 16 - w)
 
     above =
-      for y <-
-            Stream.iterate(mark.y - 30 - h, &(&1 - h - 6))
-            |> Enum.take_while(&(&1 >= @chart_y + 4)),
-          do: y
+      Stream.iterate(mark.y - 30 - h, &(&1 - h - 6)) |> Enum.take_while(&(&1 >= @chart_y + 4))
 
-    below =
-      for y <-
-            Stream.iterate(mark.y + 26, &(&1 + h + 6)) |> Enum.take_while(&(&1 + h <= @floor - 4)),
-          do: y
-
-    Enum.map(above ++ below, &%{x: x, y: &1, w: w, h: h})
+    below = Stream.iterate(mark.y + 26, &(&1 + h + 6)) |> Enum.take_while(&(&1 + h <= @floor - 4))
+    Enum.map(above ++ below, &%{x: bx, y: &1, w: w, h: h})
   end
 
-  defp overlaps_in_time?(%{frame: frame}, mark),
-    do: abs(frame - mark.frame) < @pop + @note_hold + @note_fade
-
-  defp overlaps_in_time?(_always_there, _mark), do: true
-
+  defp overlaps_in_time?(%{frame: f}, m), do: abs(f - m.frame) < @pop + @note_hold + @note_fade
+  defp overlaps_in_time?(_, _), do: true
   defp clear?(box, taken), do: not Enum.any?(taken, &meet?(box, &1))
 
   defp meet?(a, b),
@@ -831,15 +619,12 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     %{x: x(film, film.graduated_at) - w / 2, y: @top + 9 - 19, w: w, h: 38}
   end
 
-  # The tip's tag: above and right of the dot if it fits there, otherwise
-  # at the first other corner clear of the notes showing.
-  defp tag_box(x, y, tag, notes) do
-    w = Image.width(tag) + 28
-    h = 40
+  defp tag_box(px, py, tag, notes) do
+    {w, h} = {Image.width(tag) + 28, 40}
 
     boxes =
-      for top <- [y - 26 - h, y + 18],
-          left <- [x + 18, x - 18 - w],
+      for top <- [py - 26 - h, py + 18],
+          left <- [px + 18, px - 18 - w],
           left >= 16 and left + w <= @width - 16 and top >= @chart_y + 4 and top + h <= @floor,
           do: %{x: left, y: top, w: w, h: h}
 
@@ -847,25 +632,18 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   end
 
   defp showing_notes(film, index),
-    do: for(mark <- film.marks, note_opacity(mark, index) > 0, do: mark.box)
+    do: for(m <- film.marks, note_opacity(m, index) > 0, do: m.box)
 
-  defp box_beside({x, y}, words, gap) do
+  defp box_beside({px, py}, words, gap) do
     w = Image.width(words) + 28
-    h = 38
-    left = if x + gap + w > @width - 16, do: x - gap - w, else: x + gap
-    %{x: left, y: min(y + 8, @floor - h - 6), w: w, h: h}
+
+    %{
+      x: if(px + gap + w > @width - 16, do: px - gap - w, else: px + gap),
+      y: min(py + 8, @floor - 44),
+      w: w,
+      h: 38
+    }
   end
-
-  defp pill_svg(box, color),
-    do:
-      ~s|<rect x="#{n(box.x)}" y="#{n(box.y)}" width="#{box.w}" height="#{box.h}" rx="#{box.h / 2}" fill="#{color}"/>|
-
-  defp box_text(box, words),
-    do:
-      {words, round(box.x + (box.w - Image.width(words)) / 2),
-       round(box.y + (box.h - Image.height(words)) / 2)}
-
-  # --- the words that move ------------------------------------------------------
 
   defp top_row(film, staked?, graduated?) do
     phase =
@@ -878,94 +656,60 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
     [{phase, @border + 36, 60}]
   end
 
-  # Each date slides up into place as the line reaches it.
   defp label_layers(film, index) do
-    film.labels
-    |> Enum.filter(&(&1.frame <= index))
-    |> Enum.map(fn label ->
-      shown = min((index - label.frame + 1) / @pop, 1.0)
-      w = Image.width(label.layer)
-      left = round(min(max(label.x - w / 2, @x0 - 16), @x1 + 16 - w))
-      faded({label.layer, left, @floor + 14 + round(10 * (1 - shown))}, shown)
-    end)
+    for l <- film.labels, l.frame <= index do
+      shown = min((index - l.frame + 1) / @pop, 1.0)
+      w = Image.width(l.layer)
+
+      faded(
+        {l.layer, round(min(max(l.x - w / 2, @x0 - 16), @x1 + 16 - w)),
+         @floor + 14 + round(10 * (1 - shown))},
+        shown
+      )
+    end
   end
 
-  # The card's two figures as the line stands: a stake's own figures in
-  # gold, and otherwise the FDV and the price per token: the clearing price
-  # through an auction, the pool's once trading.
-  defp stat_layers(film, price, earned, staked?, index) do
+  defp stat_layers(film, _price, earned, true, index) do
     story = film.story
+    counted = film.stake.staked * min((index - film.stake_frame) / 18, 1.0)
+    [staked, earned_label] = film.words.labels.staked
 
-    rows =
-      if staked? do
-        counted = film.stake.staked * min((index - film.stake_frame) / 18, 1.0)
-        [staked, earned_label] = film.words.labels.staked
-
-        [
-          {staked, "#{amount(counted)} #{story.token_symbol}", @gold},
-          {earned_label, "#{amount(earned)} #{story.earn_symbol}", @gold}
-        ]
-      else
-        [fdv_label, price_label] = film.words.labels.market
-
-        [
-          {fdv_label, money(story, price * story.supply), @platinum},
-          {price_label, money(story, price), @platinum}
-        ]
-      end
-
-    rows
-    |> Enum.with_index()
-    |> Enum.flat_map(fn {{label, value, color}, row} ->
-      value = figure(value, color, @words_w)
-      top = @strip_y + 40 + row * 124
-
-      [
-        {label, @right - Image.width(label), top},
-        {value, @right - Image.width(value), top + 32}
-      ]
-    end)
+    stat_rows([
+      {staked, "#{amount(counted)} #{story.token_symbol}", @gold},
+      {earned_label, "#{amount(earned)} #{story.earn_symbol}", @gold}
+    ])
   end
 
-  # While an auction runs, its pill counts down to the end as of the line's
-  # tip, beside the chain's mark; once it cannot, it names where the auction
-  # stands.
-  defp countdown_layers(%{graduates?: true}, _tip), do: []
+  defp stat_layers(film, price, _, false, _) do
+    [fdv_label, price_label] = film.words.labels.market
+
+    stat_rows([
+      {fdv_label, money(film.story, price * film.story.supply), @platinum},
+      {price_label, money(film.story, price), @platinum}
+    ])
+  end
+
+  defp countdown_layers(%{graduates?: true}, _), do: []
 
   defp countdown_layers(film, tip) do
     words =
       case Draw.standing(film.story.auction, DateTime.from_unix!(round(tip))) do
-        {"Time left", left, _color} -> "Ends in " <> left
-        {_label, standing, _color} -> standing
+        {"Time left", left, _} -> "Ends in " <> left
+        {_, standing, _} -> standing
       end
 
     badge = text!(words, 24, @blue)
     width = Image.width(badge) + 36
-    x = badge_x() - 18 + film.mark_w + 24
+    bx = @words_x + film.mark_w + 24
 
     pill =
       svg!(
         ~s|<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{@pill_h}"><rect x="1" y="1" width="#{width - 2}" height="#{@pill_h - 2}" rx="#{div(@pill_h, 2) - 1}" fill="none" stroke="#{@blue}" stroke-width="2"/></svg>|
       )
 
-    [{pill, x, pill_y()}, {badge, x + 18, pill_y() + div(@pill_h - Image.height(badge), 2)}]
+    [{pill, bx, @pill_y}, {badge, bx + 18, @pill_y + div(@pill_h - Image.height(badge), 2)}]
   end
 
-  # --- figures ------------------------------------------------------------------
-
-  defp money(story, value),
-    do: Draw.money(decimal(value), story.rate, story.auction)
-
+  defp money(story, value), do: Draw.money(decimal(value), story.rate, story.auction)
   defp amount(value), do: TokenDisplay.short(decimal(value))
-
-  # The film's figures are floats, good to 15 significant digits; past them a
-  # float only carries its own error (0.00000029 * 100,000,000 is
-  # 28.999999999999996), which cutting would show a cent low.
-  defp decimal(value) when value <= 0, do: Decimal.new(0)
-
-  defp decimal(value),
-    do:
-      Decimal.Context.with(%Decimal.Context{precision: 15}, fn ->
-        (value * 1.0) |> Decimal.from_float() |> Decimal.add(0)
-      end)
 end

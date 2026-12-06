@@ -1,30 +1,5 @@
 defmodule RegentsWeb.Autolaunch.PortfolioLive do
-  @moduledoc """
-  The signed-in account's bids and tokens, in the auctions list's format: the
-  Base bids of every wallet the account links, and the tokens and Robinhood
-  bids of the wallet the session signed in with.
-
-  Each bid is a list row: its token, what it put in, its maximum price, where
-  it stands and its auction's time. Under it sit its buttons: the auction's
-  page (the token's once it has launched), withdrawing or claiming when the
-  auction allows it, bidding more while bidding is open, and the bid's own
-  page (`RegentsWeb.Autolaunch.BidLive`); several bids in one auction are one row each. Each token the
-  wallet holds or stakes is a row with its page, Buy, Sell and Stake. Every
-  wallet step happens in the same components the auction and token pages use,
-  opened here in a dialog, or for a Base bid's early return, under its row.
-
-  Where an open Base bid stands comes from its auction's price book, read
-  after the page; under a bid that is outbid or sharing at the price, the
-  early return says when its unspent money can come back, as on the auction
-  page.
-
-  The stored bids, tokens, Robinhood bids, price books, launches and drafts
-  each have their own read outcome: the page says while any is still
-  running, when the last complete set was read, and which part could not be
-  read, keeping that part's previous result marked with its time. One set of
-  reads runs at a time; a reason to read again while one runs reads once more
-  after it.
-  """
+  @moduledoc false
 
   use RegentsWeb, :live_view
 
@@ -32,24 +7,17 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     only: [human_actor: 1, current_human_id: 1, linked_wallets: 1, signed_in_wallet: 1]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
-    only: [
-      assign_figure_rates: 1,
-      auction_status: 1,
-      figure_rate: 2,
-      list_token: 1
-    ]
+    only: [assign_figure_rates: 1, auction_status: 1, figure_rate: 2, list_token: 1]
 
   import RegentsWeb.Autolaunch.Components.SwapModal
 
+  alias Phoenix.LiveView.AsyncResult
   alias Regents.Account.Accounts.SessionAuthority
-  alias Regents.Autolaunch.{AuctionBook, ChainHead}
-  alias Regents.Autolaunch.Earn
+  alias Regents.Autolaunch.{AuctionBook, ChainHead, Earn, StoredImage, Token, TokenHoldings}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Positions, as: RobinhoodPositions
-  alias Regents.Autolaunch.{StoredImage, Token, TokenHoldings}
   alias RegentsWeb.Autolaunch.Components.AuctionBook, as: AuctionBookComponent
   alias RegentsWeb.Autolaunch.Components.ShareLaunch
-  alias RegentsWeb.Read
 
   alias RegentsWeb.Autolaunch.{
     BidSettlementComponent,
@@ -60,7 +28,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     UsdValue
   }
 
-  alias Phoenix.LiveView.AsyncResult
+  alias RegentsWeb.Read
 
   @history [:claimed, :returned]
   @robinhood_history [:returned, :claimed]
@@ -84,60 +52,43 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
      |> read_earn()}
   end
 
-  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+  def handle_params(_, _, socket), do: {:noreply, socket}
 
-  def handle_event("refresh", _params, socket) do
+  def handle_event("refresh", _, socket) do
     read_covered_calls(socket, [])
     read_exposure(socket)
     {:noreply, socket |> request_reads() |> read_earn()}
   end
 
-  # Each dialog is named by the record its form acts on; the dialog's own
-  # close names the same record.
   def handle_event("open_bid", %{"id" => id}, socket),
     do: {:noreply, assign(socket, :dialog, %{kind: :bid, id: id})}
 
   def handle_event("open_settlement", %{"id" => id}, socket),
     do: {:noreply, assign(socket, :dialog, %{kind: :settle, id: id})}
 
-  def handle_event("open_robinhood", %{"id" => id, "mode" => mode}, socket)
-      when mode in ~w(bid settle),
-      do: {:noreply, assign(socket, :dialog, %{kind: :robinhood, id: id, mode: mode})}
+  def handle_event("open_robinhood", %{"id" => id, "mode" => m}, socket) when m in ~w(bid settle),
+    do: {:noreply, assign(socket, :dialog, %{kind: :robinhood, id: id, mode: m})}
 
-  def handle_event("open_trade", %{"id" => id, "direction" => direction}, socket)
-      when direction in ~w(buy sell),
-      do:
-        {:noreply,
-         assign(socket, :dialog, %{
-           kind: :trade,
-           id: id,
-           direction: String.to_existing_atom(direction)
-         })}
+  def handle_event("open_trade", %{"id" => id, "direction" => d}, socket) when d in ~w(buy sell),
+    do:
+      {:noreply,
+       assign(socket, :dialog, %{kind: :trade, id: id, direction: String.to_existing_atom(d)})}
 
   def handle_event("close_trade", %{"id" => id}, socket) do
-    case socket.assigns.dialog do
-      %{id: ^id} -> {:noreply, assign(socket, :dialog, nil)}
-      _other -> {:noreply, socket}
-    end
+    if match?(%{id: ^id}, socket.assigns.dialog),
+      do: {:noreply, assign(socket, :dialog, nil)},
+      else: {:noreply, socket}
   end
 
-  # A block went by, or one of the wallet's bids was written: positions may
-  # have become returnable or claimable, and a trade may have changed what the
-  # wallets hold. A Robinhood bid dialog follows Robinhood's clock.
-  def handle_info({:shared_reading, {:chain_head, _feed}}, socket),
+  def handle_info({:shared_reading, {:chain_head, _}}, socket),
     do:
       {:noreply,
        socket |> assign(:robinhood_clock, ChainHead.block("robinhood")) |> request_reads()}
 
-  def handle_info({:autolaunch_bid_changed, _bid_id}, socket),
-    do: {:noreply, request_reads(socket)}
+  def handle_info({msg, _}, socket)
+      when msg in [:autolaunch_bid_changed, :bid_settlement_changed],
+      do: {:noreply, request_reads(socket)}
 
-  # A settlement card verified a step, so the stored position changed.
-  def handle_info({:bid_settlement_changed, _position_id}, socket),
-    do: {:noreply, request_reads(socket)}
-
-  # A covered-call press landed here: every open page of that market hears
-  # which listing and wallet, this one included.
   def handle_info({:covered_calls_changed, symbol, press}, socket) do
     Phoenix.PubSub.broadcast(
       Regents.PubSub,
@@ -148,21 +99,16 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     {:noreply, socket}
   end
 
-  # A press from this wallet, or on a listing it sold or holds or a bid it
-  # placed, from any page: its covered calls read again. Other presses change
-  # nothing here.
   def handle_info({:covered_call_pressed, press}, socket) do
     read_covered_calls(socket, pressed: press)
     {:noreply, socket}
   end
 
-  # One of the wallet's listings or bids reached its expiry, or a window closed.
   def handle_info(:covered_calls_due, socket) do
     read_covered_calls(socket, [])
     {:noreply, socket}
   end
 
-  # A covered-call panel's last step landed; its section says what moved.
   def handle_info({:covered_call_done, done}, socket) do
     send_update(RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent,
       id: "portfolio-covered-calls",
@@ -172,15 +118,14 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     {:noreply, socket}
   end
 
-  # A swap confirmed, so the wallets hold something else now.
   def handle_info(:reload_pool, socket), do: {:noreply, request_reads(socket)}
 
-  def handle_async(key, {:ok, {:ok, rows}}, socket)
-      when key in [:token_holdings, :robinhood_positions],
-      do: {:noreply, socket |> read_ok(key, rows) |> read_queued()}
+  def handle_async(k, {:ok, {:ok, rows}}, socket)
+      when k in [:token_holdings, :robinhood_positions],
+      do: {:noreply, socket |> read_ok(k, rows) |> read_queued()}
 
-  def handle_async(key, failed, socket) when key in [:token_holdings, :robinhood_positions],
-    do: {:noreply, socket |> read_failed(key, failed) |> read_queued()}
+  def handle_async(k, failed, socket) when k in [:token_holdings, :robinhood_positions],
+    do: {:noreply, socket |> read_failed(k, failed) |> read_queued()}
 
   def handle_async(:books, {:ok, reads}, socket),
     do:
@@ -200,7 +145,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     positions = assigns.bids.result || []
     {history, current} = Enum.split_with(positions, &(&1.status in @history))
     robinhood = assigns.robinhood_positions.result || []
-    {robinhood_history, robinhood_current} = Enum.split_with(robinhood, &past_robinhood?/1)
+    {rh_history, rh_current} = Enum.split_with(robinhood, &(&1.standing in @robinhood_history))
     robinhood? = RobinhoodLab.configured?()
 
     reads =
@@ -214,11 +159,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         positions: positions,
         history: history,
         current: Enum.sort_by(current, &(&1.status == :active)),
-        robinhood_history: robinhood_history,
-        robinhood_current: Enum.sort_by(robinhood_current, &(robinhood_action(&1) == nil)),
+        robinhood_history: rh_history,
+        robinhood_current: Enum.sort_by(rh_current, &(robinhood_action(&1) == nil)),
         robinhood?: robinhood?,
         holdings: assigns.token_holdings.result || [],
-        opens: opens(),
+        opens: if(Regents.Autolaunch.Prelaunch.read_only?(), do: "soon"),
         signed_in?: assigns.account_control.kind == :signed_in,
         human_id: current_human_id(assigns.access_context)
       )
@@ -246,14 +191,12 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           </p>
         </div>
       </header>
-
       <.summary
         :if={@account_control.kind != :sign_in}
         holdings={@token_holdings}
         rates={@rates}
         earn={@earn_positions}
       />
-
       <section
         :if={@account_control.kind == :sign_in}
         class="rg-panel rg-panel--surface portfolio__sign-in"
@@ -269,12 +212,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         >Sign in</Regent.Primitives.button>
         <.link navigate="/autolaunch/app" class="standalone-link">Keep exploring</.link>
       </section>
-
       <section
         :if={
           @account_control.kind != :sign_in and
-            (@launch_rows != [] or @launch_drafts != [] or @launches_unavailable? or
-               @launches_stale?)
+            (@launch_rows != [] or @launch_drafts != [] or @launches_unavailable? or @launches_stale?)
         }
         id="autolaunch-launches"
         class="portfolio__section"
@@ -292,61 +233,59 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             <caption class="visually-hidden">Your launches</caption>
             <thead>
               <tr>
-                <th scope="col">Launch</th>
-                <th scope="col">Kind</th>
-                <th scope="col">Status</th>
+                <th scope="col">Launch</th><th scope="col">Kind</th><th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr :for={auction <- @launch_rows} class="market-list__row">
+              <tr :for={a <- @launch_rows} class="market-list__row">
                 <.list_token
-                  name={launch_name(auction)}
-                  symbol={launch_symbol(auction)}
-                  unit={present_or_nil(auction.quote_token_symbol)}
-                  image={auction.image}
-                  chain={launch_chain(auction)}
-                  path={launch_path(auction)}
+                  name={
+                    present_or_nil(a.title) || present_or_nil(a.token_symbol) || "Untitled launch"
+                  }
+                  symbol={present_or_nil(a.token_symbol) || ""}
+                  unit={present_or_nil(a.quote_token_symbol)}
+                  image={a.image}
+                  chain={if RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base"}
+                  path={if a.state == :graduated, do: Paths.token(a), else: Paths.auction(a)}
                 />
-                <td>{launch_kind_label(auction.kind)}</td>
-                <td>
-                  <.auction_status id={"portfolio-launch-status-#{auction.id}"} auction={auction} />
-                </td>
+                <td>{launch_kind_label(a.kind)}</td>
+                <td><.auction_status id={"portfolio-launch-status-#{a.id}"} auction={a} /></td>
               </tr>
             </tbody>
           </table>
         </div>
         <div :if={@launch_drafts != []} class="portfolio__drafts">
-          <p class="portfolio__hint">{draft_count_label(@launch_drafts)}</p>
+          <p class="portfolio__hint">
+            {if length(@launch_drafts) == 1,
+              do: "1 saved launch draft",
+              else: "#{length(@launch_drafts)} saved launch drafts"}
+          </p>
           <ul class="portfolio__draft-list">
-            <li :for={draft <- @launch_drafts} class="portfolio__draft-item">
-              <% entry = draft_entry(draft) %>
+            <li :for={d <- @launch_drafts} class="portfolio__draft-item">
+              <% e = draft_entry(d) %>
               <span class="portfolio__draft-meta">
                 <span class="market-list__art portfolio__draft-art">
                   <img
-                    :if={entry.image}
-                    src={StoredImage.sized(entry.image, 96)}
+                    :if={e.image}
+                    src={StoredImage.sized(e.image, 96)}
                     alt=""
                     loading="lazy"
                     decoding="async"
                     width="32"
                     height="32"
                   />
-                  <span :if={!entry.image} aria-hidden="true">{String.first(entry.name)}</span>
+                  <span :if={!e.image} aria-hidden="true">{String.first(e.name)}</span>
                 </span>
                 <span class="portfolio__draft-label">
-                  <strong>{entry.name}</strong>
-                  <small :if={entry.symbol}>{entry.symbol} · {entry.kind}</small>
-                  <small :if={!entry.symbol}>{entry.kind}</small>
+                  <strong>{e.name}</strong>
+                  <small>{if e.symbol, do: "#{e.symbol} · #{e.kind}", else: e.kind}</small>
                 </span>
               </span>
-              <.link navigate={entry.path} class="rg-button rg-button--quiet">
-                Continue creating
-              </.link>
+              <.link navigate={e.path} class="rg-button rg-button--quiet">Continue creating</.link>
             </li>
           </ul>
         </div>
       </section>
-
       <section
         :if={@account_control.kind != :sign_in}
         id="autolaunch-bid-positions"
@@ -365,9 +304,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             <caption class="visually-hidden">Your bids</caption>
             <.bid_head />
             <.base_bid
-              :for={position <- @current}
-              position={position}
-              price={@books.result[position.auction.id]}
+              :for={p <- @current}
+              position={p}
+              price={@books.result[p.auction.id]}
               rates={@rates}
               opens={@opens}
               signed_in?={@signed_in?}
@@ -376,8 +315,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               account_control={@account_control}
             />
             <.robinhood_bid
-              :for={position <- @robinhood_current}
-              position={position}
+              :for={p <- @robinhood_current}
+              position={p}
               rates={@rates}
               opens={@opens}
               account_control={@account_control}
@@ -393,9 +332,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           :if={@robinhood? && (@current != [] || @robinhood_positions.failed)}
           class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
         >
-          <span :if={@current != [] && unread?(true, @robinhood_positions)}>
-            Reading your Robinhood bids…
-          </span>
+          <span :if={@current != [] && unread?(true, @robinhood_positions)}>Reading your Robinhood bids…</span>
           <.read_note
             read={@robinhood_positions}
             read_at={@read_at[:robinhood_positions]}
@@ -409,11 +346,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           }
           class="market-list__scroll market-list__empty"
         >
-          <h2>No open bids</h2>
-          <p>Your bids will appear here.</p>
+          <h2>No open bids</h2><p>Your bids will appear here.</p>
           <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Explore auctions</.link>
         </div>
-
         <Regent.Primitives.disclosure
           :if={@history != [] || @robinhood_history != []}
           id="portfolio-history"
@@ -425,8 +360,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               <caption class="visually-hidden">Past bids</caption>
               <.bid_head />
               <.base_bid
-                :for={position <- @history}
-                position={position}
+                :for={p <- @history}
+                position={p}
                 rates={@rates}
                 opens={@opens}
                 signed_in?={@signed_in?}
@@ -435,8 +370,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 account_control={@account_control}
               />
               <.robinhood_bid
-                :for={position <- @robinhood_history}
-                position={position}
+                :for={p <- @robinhood_history}
+                position={p}
                 rates={@rates}
                 opens={@opens}
                 account_control={@account_control}
@@ -445,7 +380,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           </div>
         </Regent.Primitives.disclosure>
       </section>
-
       <.live_component
         :if={
           @account_control.kind != :sign_in and Regents.Autolaunch.CoveredCalls.Deployment.enabled?()
@@ -455,20 +389,17 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         session_lease={@session_lease}
         current_human_id={@human_id}
       />
-
       <.live_component
         :if={@account_control.kind != :sign_in and Regents.Autolaunch.Exposure.Deployment.enabled?()}
         module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
         id="portfolio-exposure"
         current_human_id={@human_id}
       />
-
       <RegentsWeb.Autolaunch.EarnPortfolioComponent.render
         :if={@account_control.kind != :sign_in and Earn.Catalog.enabled?()}
         id="portfolio-earn"
         positions={@earn_positions}
       />
-
       <section
         :if={@account_control.kind != :sign_in}
         id="autolaunch-held-tokens"
@@ -481,24 +412,20 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           read_at={@read_at[:token_holdings]}
           subject="Your token balances"
         />
-        <div
-          :if={@holdings != [] || unread?(true, @token_holdings)}
-          class="market-list__scroll"
-        >
+        <div :if={@holdings != [] || unread?(true, @token_holdings)} class="market-list__scroll">
           <table class="market-list__table portfolio__table portfolio__table--tokens">
             <caption class="visually-hidden">Your tokens</caption>
             <thead>
               <tr>
-                <th scope="col">Token</th>
-                <th scope="col">Held</th>
-                <th scope="col">Staked</th>
-                <th scope="col">Rewards</th>
+                <th scope="col">Token</th><th scope="col">Held</th><th scope="col">Staked</th><th scope="col">
+                  Rewards
+                </th>
               </tr>
             </thead>
             <.holding
-              :for={holding <- @holdings}
-              id={"portfolio-token-#{holding.chain}-#{holding.address}"}
-              holding={holding}
+              :for={h <- @holdings}
+              id={"portfolio-token-#{h.chain}-#{h.address}"}
+              holding={h}
               robinhood_swap?={@robinhood_swap?}
               opens={@opens}
               account_control={@account_control}
@@ -519,7 +446,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Explore tokens</.link>
         </div>
       </section>
-
       <.dialog
         dialog={@dialog}
         positions={@positions}
@@ -538,56 +464,40 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     ~H"""
     <thead>
       <tr>
-        <th scope="col">Token</th>
-        <th scope="col">Your bid</th>
-        <th scope="col">Max price</th>
-        <th scope="col">Action</th>
-        <th scope="col">Status</th>
+        <th scope="col">Token</th><th scope="col">Your bid</th><th scope="col">Max price</th><th scope="col">
+          Action
+        </th><th scope="col">Status</th>
       </tr>
     </thead>
     """
   end
 
-  attr :position, :map, required: true, doc: "a stored Base bid with its auction and token"
+  attr :position, :map, required: true
   attr :account_control, :map, required: true
-
-  attr :price, :map,
-    default: nil,
-    doc: "its auction's price book read: `%{book: book | nil, fresh?: boolean}`, nil before one"
-
+  attr :price, :map, default: nil
   attr :rates, :any, required: true
   attr :opens, :string, default: nil
   attr :signed_in?, :boolean, required: true
   attr :human_id, :integer, default: nil
   attr :session_lease, :any, required: true
 
-  # One Base bid: its list row, whose name opens its page and whose action
-  # is its settlement once the auction allows one, else where it stands and
-  # Bid more while bidding is open; under a bid that is outbid or sharing at
-  # the price, its early return.
-  defp base_bid(assigns) do
-    %{position: position, price: price} = assigns
-    auction = position.auction
-    live? = auction.state == :active
+  defp base_bid(%{position: pos, price: price} = assigns) do
+    a = pos.auction
+    live? = a.state == :active
     book = price && price.book
-    standing = if(live? && book, do: AuctionBook.bid_standing(position, auction, book))
-    settle = BidSettlementComponent.settle_label(position)
+    standing = if(live? && book, do: AuctionBook.bid_standing(pos, a, book))
+    settle = BidSettlementComponent.settle_label(pos)
 
     assigns =
       assign(assigns,
-        auction: auction,
-        path:
-          if(match?(%Token{}, position.token),
-            do: Paths.token(auction),
-            else: Paths.auction(auction)
-          ),
-        rate: figure_rate(assigns.rates, auction),
+        auction: a,
+        path: if(match?(%Token{}, pos.token), do: Paths.token(a), else: Paths.auction(a)),
+        rate: figure_rate(assigns.rates, a),
         settle: settle,
         live?: live?,
         book: book,
         standing: standing,
-        # A bid with a withdraw or claim shows that button in place of its standing.
-        is: if(!settle, do: base_standing(position, standing, price))
+        is: if(!settle, do: base_standing(pos, standing, price))
       )
 
     ~H"""
@@ -602,8 +512,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           path={@path}
         />
         <td>
-          <TokenDisplay.price amount={@position.amount} unit={@auction.quote_token_symbol} />
-          <small :if={@rate}><UsdValue.usd amount={@position.amount} rate={@rate} /></small>
+          <TokenDisplay.price amount={@position.amount} unit={@auction.quote_token_symbol} /><small :if={
+            @rate
+          }><UsdValue.usd amount={@position.amount} rate={@rate} /></small>
         </td>
         <td>
           <TokenDisplay.price amount={@position.max_price} unit={@auction.quote_token_symbol} />
@@ -614,9 +525,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               :if={@settle}
               phx-click="open_settlement"
               phx-value-id={@position.id}
-            >
-              {@settle}
-            </Regent.Primitives.button>
+            >{@settle}</Regent.Primitives.button>
             <.standing :if={!@settle} is={@is} />
             <Regent.Primitives.button
               :if={@live?}
@@ -624,12 +533,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-click="open_bid"
               phx-value-id={@auction.id}
               disabled={!!@opens}
-            >
-              Bid more
-            </Regent.Primitives.button>
-            <.link navigate={Paths.bid(@position.bid_id)} class="rg-button rg-button--quiet">
-              Details
-            </.link>
+            >Bid more</Regent.Primitives.button>
+            <.link navigate={Paths.bid(@position.bid_id)} class="rg-button rg-button--quiet">Details</.link>
             <ShareLaunch.share_launch
               id={"portfolio-share-#{@position.id}"}
               auction={@auction}
@@ -660,29 +565,15 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  attr :position, :map,
-    required: true,
-    doc: "a Robinhood bid from `Regents.Autolaunch.Robinhood.Positions`"
-
-  attr :account_control, :map, required: true
-
-  attr :rates, :any, required: true
-  attr :opens, :string, default: nil
-
-  # One Robinhood bid: its list row, whose name opens its page and whose
-  # action is what its auction admits. A bid on an auction this site does not
-  # list has no page and no action here; one on a hidden auction keeps its
-  # Withdraw or Claim but has no page and no further bids.
-  defp robinhood_bid(assigns) do
-    %{position: position} = assigns
-    listing = position.listing
+  defp robinhood_bid(%{position: pos} = assigns) do
+    l = pos.listing
 
     assigns =
       assign(assigns,
-        listing: listing,
-        path: Paths.robinhood_bid_page(position),
-        rate: listing && figure_rate(assigns.rates, listing),
-        action: listing && robinhood_action(position)
+        listing: l,
+        path: Paths.robinhood_bid_page(pos),
+        rate: l && figure_rate(assigns.rates, l),
+        action: l && robinhood_action(pos)
       )
 
     ~H"""
@@ -697,8 +588,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           path={@path}
         />
         <td>
-          <TokenDisplay.price amount={@position.committed} unit={@position.stock_symbol} />
-          <small :if={@rate}><UsdValue.usd amount={@position.committed} rate={@rate} /></small>
+          <TokenDisplay.price amount={@position.committed} unit={@position.stock_symbol} /><small :if={
+            @rate
+          }><UsdValue.usd amount={@position.committed} rate={@rate} /></small>
         </td>
         <td><TokenDisplay.price amount={@position.max_price} unit={@position.stock_symbol} /></td>
         <td>
@@ -708,18 +600,14 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-click="open_robinhood"
               phx-value-id={@listing.id}
               phx-value-mode="settle"
-            >
-              {robinhood_settle_label(@action, @position)}
-            </Regent.Primitives.button>
+            >{robinhood_settle_label(@action, @position)}</Regent.Primitives.button>
             <.standing :if={@action not in [:withdraw, :claim]} is={robinhood_standing(@position)} />
             <Regent.Primitives.button
               :if={@action == :early}
               phx-click="open_robinhood"
               phx-value-id={@listing.id}
               phx-value-mode="bid"
-            >
-              Withdraw
-            </Regent.Primitives.button>
+            >Withdraw</Regent.Primitives.button>
             <Regent.Primitives.button
               :if={@listing && @listing.state == :active && !@listing.hidden}
               variant="secondary"
@@ -727,15 +615,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-value-id={@listing.id}
               phx-value-mode="bid"
               disabled={!!@opens}
-            >
-              Bid more
-            </Regent.Primitives.button>
+            >Bid more</Regent.Primitives.button>
             <.link
               navigate={Paths.bid(String.downcase("#{@position.auction}:#{@position.bid_id}"))}
               class="rg-button rg-button--quiet"
-            >
-              Details
-            </.link>
+            >Details</.link>
             <ShareLaunch.share_launch
               :if={@listing}
               id={"portfolio-share-#{@position.auction}-#{@position.bid_id}"}
@@ -757,25 +641,16 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  attr :id, :string, required: true
-  attr :holding, :map, required: true, doc: "a token from `Regents.Autolaunch.TokenHoldings`"
-  attr :account_control, :map, required: true
-  attr :robinhood_swap?, :boolean, required: true
-  attr :opens, :string, default: nil
-
-  # One token the wallets hold or stake: its list row, whose name opens its
-  # page, then Buy and Sell in the swap dialog, and Stake on its page.
-  defp holding(assigns) do
-    %{holding: holding} = assigns
-    token = holding.token
+  defp holding(%{holding: h} = assigns) do
+    t = h.token
 
     assigns =
       assign(assigns,
-        token: token,
-        path: token && Paths.token(token.auction),
-        stake_path: token && Paths.token_stake(token.auction),
-        image: token && Token.presentation(token).image,
-        tradable?: token && tradable?(token, assigns.robinhood_swap?)
+        token: t,
+        path: t && Paths.token(t.auction),
+        stake_path: t && Paths.token_stake(t.auction),
+        image: t && Token.presentation(t).image,
+        tradable?: t && tradable?(t, assigns.robinhood_swap?)
       )
 
     ~H"""
@@ -793,9 +668,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <td><TokenDisplay.amount amount={@holding.staked} unit={@holding.symbol} /></td>
         <td>
           <span :if={@holding.claimable == []}>-</span>
-          <span :for={{reward, index} <- Enum.with_index(@holding.claimable)}>
-            {if index > 0, do: " + "}<TokenDisplay.tokens amount={reward.amount} unit={reward.symbol} />
-          </span>
+          <span :for={{r, i} <- Enum.with_index(@holding.claimable)}>{if i > 0, do: " + "}<TokenDisplay.tokens
+            amount={r.amount}
+            unit={r.symbol}
+          /></span>
         </td>
       </tr>
       <tr :if={@token} class="portfolio__actions">
@@ -807,9 +683,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-value-id={@token.id}
               phx-value-direction="buy"
               disabled={!!@opens}
-            >
-              Buy
-            </Regent.Primitives.button>
+            >Buy</Regent.Primitives.button>
             <Regent.Primitives.button
               :if={@tradable?}
               variant="secondary"
@@ -817,12 +691,12 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               phx-value-id={@token.id}
               phx-value-direction="sell"
               disabled={!!@opens}
-            >
-              Sell
-            </Regent.Primitives.button>
-            <.link navigate={@stake_path} class="rg-button rg-button--secondary">
-              {if @holding.claimable != [], do: "Stake or claim rewards", else: "Stake"}
-            </.link>
+            >Sell</Regent.Primitives.button>
+            <.link navigate={@stake_path} class="rg-button rg-button--secondary">{if @holding.claimable !=
+                                                                                       [],
+                                                                                     do:
+                                                                                       "Stake or claim rewards",
+                                                                                     else: "Stake"}</.link>
             <ShareLaunch.share_launch
               id={"portfolio-share-#{@id}"}
               auction={@token.auction}
@@ -835,17 +709,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  attr :dialog, :map, default: nil
-  attr :positions, :list, required: true
-  attr :robinhood, :list, required: true
-  attr :holdings, :list, required: true
-  attr :observed, :any, required: true, doc: "Robinhood's clock as the page last read it"
-  attr :signed_in?, :boolean, required: true
-  attr :human_id, :integer, default: nil
-  attr :session_lease, :any, required: true
-
-  # The open dialog, for the record it names while that record is still on
-  # the page.
   defp dialog(%{dialog: %{kind: :bid, id: id}} = assigns) do
     assigns =
       assign(
@@ -883,16 +746,15 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   end
 
   defp dialog(%{dialog: %{kind: :robinhood, id: id, mode: mode}} = assigns) do
-    position = Enum.find(assigns.robinhood, &(&1.listing && &1.listing.id == id))
-    listing = position && position.listing
+    pos = Enum.find(assigns.robinhood, &(&1.listing && &1.listing.id == id))
+    l = pos && pos.listing
 
     assigns =
       assign(assigns,
-        listing: listing,
+        listing: l,
         mode: mode,
-        ended:
-          if(listing && mode == "settle", do: RobinhoodStockBidComponent.ended_copy(listing)),
-        stake_path: if(listing && position.token, do: Paths.token_stake(listing))
+        ended: if(l && mode == "settle", do: RobinhoodStockBidComponent.ended_copy(l)),
+        stake_path: if(l && pos.token, do: Paths.token_stake(l))
       )
 
     ~H"""
@@ -911,11 +773,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  defp dialog(%{dialog: %{kind: :trade, id: id, direction: direction}} = assigns) do
+  defp dialog(%{dialog: %{kind: :trade, id: id, direction: dir}} = assigns) do
     assigns =
       assign(assigns,
         token: Enum.find_value(assigns.holdings, &(&1.token && &1.token.id == id && &1.token)),
-        direction: direction
+        direction: dir
       )
 
     ~H"""
@@ -934,96 +796,62 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
   defp dialog(assigns), do: ~H""
 
-  # Until the contracts are deployed no bid or trade opens.
-  defp opens do
-    if Regents.Autolaunch.Prelaunch.read_only?(), do: "soon"
-  end
+  defp robinhood_settle_label(:claim, _), do: "Claim"
 
-  # What a Robinhood bid's auction admits now: its unspent money back once
-  # the auction has settled, its tokens once they can be claimed, or, while
-  # bidding is open, the early return a bid that is not buying may have.
-  defp robinhood_settle_label(:claim, _position), do: "Claim"
+  defp robinhood_settle_label(:withdraw, %{standing: :refundable} = p),
+    do: BidSettlementComponent.refund_label(p.refundable, p.stock_symbol)
 
-  defp robinhood_settle_label(:withdraw, %{standing: :refundable} = position),
-    do: BidSettlementComponent.refund_label(position.refundable, position.stock_symbol)
+  defp robinhood_settle_label(:withdraw, _), do: "Withdraw"
 
-  defp robinhood_settle_label(:withdraw, _position), do: "Withdraw"
-
-  defp robinhood_action(%{standing: standing}) when standing in [:refundable, :graduated],
-    do: :withdraw
-
+  defp robinhood_action(%{standing: s}) when s in [:refundable, :graduated], do: :withdraw
   defp robinhood_action(%{standing: :claimable}), do: :claim
-  defp robinhood_action(%{standing: standing}) when standing in [:sharing, :outbid], do: :early
-  defp robinhood_action(_position), do: nil
+  defp robinhood_action(%{standing: s}) when s in [:sharing, :outbid], do: :early
+  defp robinhood_action(_), do: nil
 
-  defp past_robinhood?(%{standing: standing}), do: standing in @robinhood_history
+  defp base_standing(%{status: :active}, s, %{fresh?: true}) when s != nil, do: book_standing(s)
 
-  # Where a Base bid stands: against its auction's price while bidding is
-  # open and the book has been read (marked when that read is an earlier
-  # one), otherwise from its stored settlement.
-  defp base_standing(%{status: :active}, standing, %{fresh?: true}) when standing != nil,
-    do: book_standing(standing)
-
-  defp base_standing(%{status: :active}, standing, _price) when standing != nil do
-    {words, tone} = book_standing(standing)
-    {words <> " · may be out of date", tone}
+  defp base_standing(%{status: :active}, s, _) when s != nil do
+    {w, tone} = book_standing(s)
+    {w <> " · may be out of date", tone}
   end
 
   defp base_standing(%{status: :active, auction: %{state: :active}}, nil, %{book: nil}),
     do: {"Price unavailable", "neutral"}
 
-  defp base_standing(%{status: :active, auction: %{state: :active}}, nil, _price),
+  defp base_standing(%{status: :active, auction: %{state: :active}}, nil, _),
     do: {"In the auction", "info"}
 
-  defp base_standing(%{status: :active}, nil, _price), do: {"Bidding ended", "neutral"}
-  defp base_standing(%{status: :claimed}, _standing, _price), do: {"Completed", "success"}
+  defp base_standing(%{status: :active}, nil, _), do: {"Bidding ended", "neutral"}
+  defp base_standing(%{status: :awaiting_claim}, _, _), do: {"Tokens claimable soon", "info"}
 
-  defp base_standing(%{status: :awaiting_claim}, _standing, _price),
-    do: {"Tokens claimable soon", "info"}
+  defp base_standing(%{status: s}, _, _) when s in [:claimed, :returned],
+    do: {"Completed", "success"}
 
-  defp base_standing(%{status: :returned}, _standing, _price), do: {"Completed", "success"}
-
-  # Where a Robinhood bid stands, in the auction's own terms.
-  defp robinhood_standing(%{standing: standing}) when standing in [:in, :sharing, :outbid],
-    do: book_standing(standing)
-
+  defp robinhood_standing(%{standing: s}) when s in [:in, :sharing, :outbid], do: book_standing(s)
   defp robinhood_standing(%{standing: :ended}), do: {"Bidding ended", "neutral"}
 
-  defp robinhood_standing(%{standing: :refundable, refundable: amount, stock_symbol: symbol}),
-    do: {"#{amount} #{symbol} to withdraw", "info"}
+  defp robinhood_standing(%{standing: :refundable, refundable: a, stock_symbol: s}),
+    do: {"#{a} #{s} to withdraw", "info"}
 
-  defp robinhood_standing(%{standing: :graduated, stock_symbol: symbol}),
-    do: {"Unspent #{symbol} to withdraw", "info"}
+  defp robinhood_standing(%{standing: :graduated, stock_symbol: s}),
+    do: {"Unspent #{s} to withdraw", "info"}
 
   defp robinhood_standing(%{standing: :filled}), do: {"Tokens claimable soon", "info"}
   defp robinhood_standing(%{standing: :claimable}), do: {"Tokens ready to claim", "info"}
 
-  defp robinhood_standing(%{standing: standing}) when standing in [:returned, :claimed],
+  defp robinhood_standing(%{standing: s}) when s in [:returned, :claimed],
     do: {"Completed", "success"}
 
-  # A live bid against the auction's price: buying reads well, sharing the
-  # price is a warning and outbid needs the bidder's attention.
-  defp book_standing(standing) do
-    {AuctionBookComponent.standing_label(standing),
-     %{in: "success", sharing: "warning", outbid: "error"}[standing]}
-  end
-
-  attr :is, :any, required: true, doc: "a `{words, tone}` standing"
+  defp book_standing(s),
+    do:
+      {AuctionBookComponent.standing_label(s),
+       %{in: "success", sharing: "warning", outbid: "error"}[s]}
 
   defp standing(%{is: {words, tone}} = assigns) do
     assigns = assign(assigns, words: words, tone: tone)
-
-    ~H"""
-    <Regent.Primitives.status tone={@tone}>{@words}</Regent.Primitives.status>
-    """
+    ~H"<Regent.Primitives.status tone={@tone}>{@words}</Regent.Primitives.status>"
   end
 
-  attr :read, AsyncResult, required: true
-  attr :read_at, DateTime, default: nil
-  attr :subject, :string, required: true, doc: "what the read is, as the note's subject"
-
-  # A part of the page that could not be read: unavailable when it never has
-  # been, otherwise kept from its last read with that read's time.
   defp read_note(assigns) do
     ~H"""
     <p :if={@read.failed && is_nil(@read.result)} class="portfolio__hint" role="alert">
@@ -1038,12 +866,12 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  defp read?(read), do: read.ok? and is_nil(read.failed)
+  defp read?(r), do: r.ok? and is_nil(r.failed)
 
   defp assign_portfolio_reads(assigns, reads) do
     launch_reads = Enum.map(@launch_reads, &assigns[&1])
-    launches_unavailable? = Enum.any?(launch_reads, &(&1.state == :error))
-    launches_stale? = Enum.any?(launch_reads, &(&1.state == :stale))
+    unavail? = Enum.any?(launch_reads, &(&1.state == :error))
+    stale? = Enum.any?(launch_reads, &(&1.state == :stale))
 
     complete? =
       Enum.all?(reads, &read?(assigns[&1])) &&
@@ -1051,12 +879,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
     assign(assigns,
       refreshing?: Enum.any?(reads, &assigns[&1].loading),
-      incomplete?:
-        Enum.any?(reads, &assigns[&1].failed) || launches_unavailable? || launches_stale?,
+      incomplete?: Enum.any?(reads, &assigns[&1].failed) || unavail? || stale?,
       launch_rows: assigns.created_auctions.value || [],
       launch_drafts: (assigns.agent_drafts.value || []) ++ (assigns.stocks_draft.value || []),
-      launches_unavailable?: launches_unavailable?,
-      launches_stale?: launches_stale?,
+      launches_unavailable?: unavail?,
+      launches_stale?: stale?,
       updated_at:
         if(complete?,
           do:
@@ -1068,11 +895,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     )
   end
 
-  # A read shown for the first time: its rows are still on their way.
-  defp unread?(shown?, read), do: shown? and read.loading != nil and is_nil(read.result)
+  defp unread?(shown?, r), do: shown? and r.loading != nil and is_nil(r.result)
 
-  # Nothing from a previous account or session outlives it: running reads
-  # stop and every result starts empty.
   defp clear_wallet_state(socket) do
     [[:earn_positions] | @chain_reads]
     |> Enum.reduce(socket, &cancel_async(&2, &1))
@@ -1091,12 +915,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     )
   end
 
-  # The account's bids and tokens, while its session holds. A session that
-  # has lapsed since the page opened shows nothing of it and opens the page
-  # again as the session now stands.
   defp read_holdings(socket) do
-    context = socket.assigns.access_context
-    actor = human_actor(context)
+    ctx = socket.assigns.access_context
+    actor = human_actor(ctx)
 
     cond do
       is_nil(actor) ->
@@ -1108,60 +929,36 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       true ->
         socket
         |> read_launches(actor)
-        |> read_bids(actor, linked_wallets(context))
-        |> read_chain(actor, signed_in_wallet(context))
+        |> read_bids(actor, linked_wallets(ctx))
+        |> read_chain(actor, signed_in_wallet(ctx))
     end
   end
-
-  defp launch_name(auction) do
-    present_or_nil(auction.title) || present_or_nil(auction.token_symbol) || "Untitled launch"
-  end
-
-  defp launch_symbol(auction), do: present_or_nil(auction.token_symbol) || ""
-
-  defp launch_chain(auction) do
-    if RobinhoodLab.chain?(auction.chain_id), do: "Robinhood", else: "Base"
-  end
-
-  defp launch_path(%{state: :graduated} = auction), do: Paths.token(auction)
-  defp launch_path(auction), do: Paths.auction(auction)
 
   defp launch_kind_label(:stocks), do: "Memestock"
   defp launch_kind_label(:agent), do: "Revstake"
-
-  defp launch_kind_label(kind) when is_atom(kind),
-    do: kind |> Atom.to_string() |> String.capitalize()
-
-  defp launch_kind_label(kind) when is_binary(kind), do: String.capitalize(kind)
+  defp launch_kind_label(k) when is_atom(k), do: k |> Atom.to_string() |> String.capitalize()
+  defp launch_kind_label(k) when is_binary(k), do: String.capitalize(k)
   defp launch_kind_label(_), do: "Launch"
 
-  defp draft_count_label([_single]), do: "1 saved launch draft"
-  defp draft_count_label(drafts), do: "#{length(drafts)} saved launch drafts"
-
-  defp draft_entry(draft) do
+  defp draft_entry(d) do
     stocks? =
-      match?(%Regents.Autolaunch.Stocks.LaunchDraft{}, draft) or
-        Map.has_key?(draft, :stock_address)
+      match?(%Regents.Autolaunch.Stocks.LaunchDraft{}, d) or Map.has_key?(d, :stock_address)
 
     kind = if stocks?, do: "Memestock draft", else: "Revstake draft"
-    path = if stocks?, do: "/autolaunch/create", else: "/autolaunch/agent-business"
-    name = present_or_nil(Map.get(draft, :name))
-    symbol = present_or_nil(Map.get(draft, :symbol))
+    {name, sym} = {present_or_nil(Map.get(d, :name)), present_or_nil(Map.get(d, :symbol))}
 
     %{
-      name: name || symbol || "Untitled #{kind}",
-      symbol: if(name && symbol, do: symbol, else: nil),
+      name: name || sym || "Untitled #{kind}",
+      symbol: if(name && sym, do: sym),
       kind: kind,
-      image: present_or_nil(Map.get(draft, :image)),
-      path: path
+      image: present_or_nil(Map.get(d, :image)),
+      path: if(stocks?, do: "/autolaunch/create", else: "/autolaunch/agent-business")
     }
   end
 
-  defp present_or_nil(value) when is_binary(value) do
-    case String.trim(value) do
-      "" -> nil
-      trimmed -> trimmed
-    end
+  defp present_or_nil(v) when is_binary(v) do
+    t = String.trim(v)
+    if t == "", do: nil, else: t
   end
 
   defp present_or_nil(_), do: nil
@@ -1177,38 +974,28 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       Regents.Autolaunch.list_my_launch_drafts(actor: actor)
     end)
     |> Read.now(:stocks_draft, owner, fn ->
-      case Regents.Autolaunch.get_my_stocks_launch_draft(actor: actor) do
-        {:ok, draft} -> {:ok, List.wrap(draft)}
-        {:error, _} = error -> error
-      end
+      with {:ok, d} <- Regents.Autolaunch.get_my_stocks_launch_draft(actor: actor),
+           do: {:ok, List.wrap(d)}
     end)
   end
 
-  # A read of the lease that fails says nothing about it, so only a lease that
-  # reads as ended counts as lapsed.
-  defp lapsed?(%{session_lease: %{lineage: lineage, account_id: account_id}}),
-    do: is_nil(SessionAuthority.leased_account(lineage, account_id))
+  defp lapsed?(%{session_lease: %{lineage: l, account_id: id}}),
+    do: is_nil(SessionAuthority.leased_account(l, id))
 
-  defp lapsed?(_assigns), do: true
+  defp lapsed?(_), do: true
 
-  defp read_bids(socket, _actor, []) do
-    socket |> read_ok(:bids, []) |> read_ok(:books, %{})
-  end
+  defp read_bids(socket, _, []), do: socket |> read_ok(:bids, []) |> read_ok(:books, %{})
 
   defp read_bids(socket, actor, wallets) do
     case Regents.Autolaunch.list_wallet_bid_positions(wallets, actor: actor) do
-      {:ok, positions} -> socket |> read_ok(:bids, positions) |> read_books(positions)
-      {:error, reason} -> read_failed(socket, :bids, reason)
+      {:ok, pos} -> socket |> read_ok(:bids, pos) |> read_books(pos)
+      {:error, r} -> read_failed(socket, :bids, r)
     end
   end
 
-  # The price books of the auctions still taking bids that the open Base bids
-  # are in; each book's read is kept on its own.
   defp read_books(socket, positions) do
     auctions =
-      for %{status: :active, auction: %{state: :active} = auction} <- positions,
-          uniq: true,
-          do: auction
+      for %{status: :active, auction: %{state: :active} = a} <- positions, uniq: true, do: a
 
     cond do
       not connected?(socket) ->
@@ -1224,16 +1011,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     end
   end
 
-  # Wallet balances and Robinhood bids come from the chain, so they arrive
-  # after the page; the first paint shows them as on their way. When an account
-  # has no verified wallet yet, resolve cleanly to empty lists without crashing.
-  defp read_chain(socket, _actor, wallet) when not is_binary(wallet) or wallet == "" do
-    socket
-    |> read_ok(:token_holdings, [])
-    |> read_ok(:robinhood_positions, [])
-  end
+  defp read_chain(socket, _, w) when not is_binary(w) or w == "",
+    do: socket |> read_ok(:token_holdings, []) |> read_ok(:robinhood_positions, [])
 
-  defp read_chain(socket, actor, wallet) do
+  defp read_chain(socket, actor, w) do
     socket =
       socket
       |> assign(:token_holdings, AsyncResult.loading(socket.assigns.token_holdings))
@@ -1242,66 +1023,59 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     if connected?(socket),
       do:
         socket
-        |> start_async(:token_holdings, fn -> TokenHoldings.read_wallet(actor, wallet) end)
-        |> start_async(:robinhood_positions, fn -> RobinhoodPositions.read_wallet(wallet) end),
+        |> start_async(:token_holdings, fn -> TokenHoldings.read_wallet(actor, w) end)
+        |> start_async(:robinhood_positions, fn -> RobinhoodPositions.read_wallet(w) end),
       else: socket
   end
 
-  # While a set of reads runs, another reason to read waits for it and
-  # reads once after it, however many arrive.
-  defp request_reads(socket) do
-    if Enum.any?(@chain_reads, &socket.assigns[&1].loading),
-      do: assign(socket, :queued?, true),
-      else: read_holdings(socket)
-  end
+  defp request_reads(s),
+    do:
+      if(Enum.any?(@chain_reads, &s.assigns[&1].loading),
+        do: assign(s, :queued?, true),
+        else: read_holdings(s)
+      )
 
-  defp read_queued(%{assigns: %{queued?: true}} = socket) do
-    if Enum.any?(@chain_reads, &socket.assigns[&1].loading),
-      do: socket,
-      else: socket |> assign(:queued?, false) |> read_holdings()
-  end
+  defp read_queued(%{assigns: %{queued?: true}} = s),
+    do:
+      if(Enum.any?(@chain_reads, &s.assigns[&1].loading),
+        do: s,
+        else: s |> assign(:queued?, false) |> read_holdings()
+      )
 
-  defp read_queued(socket), do: socket
+  defp read_queued(s), do: s
 
-  defp read_ok(socket, key, value) do
-    socket
-    |> assign(key, AsyncResult.ok(socket.assigns[key], value))
-    |> assign(:read_at, Map.put(socket.assigns.read_at, key, DateTime.utc_now()))
-  end
+  defp read_ok(s, k, v),
+    do:
+      s
+      |> assign(k, AsyncResult.ok(s.assigns[k], v))
+      |> assign(:read_at, Map.put(s.assigns.read_at, k, DateTime.utc_now()))
 
-  defp read_failed(socket, key, reason),
-    do: assign(socket, key, AsyncResult.failed(socket.assigns[key], reason))
+  defp read_failed(s, k, r), do: assign(s, k, AsyncResult.failed(s.assigns[k], r))
 
-  # Each auction's book from this read, or its last one marked as earlier.
-  defp merge_books(previous, reads) do
+  defp merge_books(prev, reads) do
     Map.new(reads, fn
       {id, {:ok, book}} -> {id, %{book: book, fresh?: true}}
-      {id, _failed} -> {id, %{book: previous && get_in(previous, [id, :book]), fresh?: false}}
+      {id, _} -> {id, %{book: prev && get_in(prev, [id, :book]), fresh?: false}}
     end)
   end
 
   defp stale_books(nil), do: nil
+  defp stale_books(books), do: Map.new(books, fn {id, e} -> {id, %{e | fresh?: false}} end)
 
-  defp stale_books(books),
-    do: Map.new(books, fn {id, entry} -> {id, %{entry | fresh?: false}} end)
-
-  # Every covered-call market's presses, from any page, while they are on.
   defp subscribe_covered_calls(socket) do
     with true <- connected?(socket),
-         {:ok, %{markets: markets}} <- Regents.Autolaunch.CoveredCalls.Deployment.current() do
-      Enum.each(
-        markets,
-        &Phoenix.PubSub.subscribe(Regents.PubSub, "covered_calls:" <> &1.symbol)
-      )
-    end
+         {:ok, %{markets: markets}} <- Regents.Autolaunch.CoveredCalls.Deployment.current(),
+         do:
+           Enum.each(
+             markets,
+             &Phoenix.PubSub.subscribe(Regents.PubSub, "covered_calls:" <> &1.symbol)
+           )
 
     socket
   end
 
-  # Only while the page shows its covered calls section; `pressed:` reads only
-  # when that listing is one of the wallet's own.
-  defp read_covered_calls(socket, only) do
-    if socket.assigns.account_control.kind != :sign_in and
+  defp read_covered_calls(s, only) do
+    if s.assigns.account_control.kind != :sign_in and
          Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
        do:
          send_update(
@@ -1310,8 +1084,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
          )
   end
 
-  defp read_exposure(socket) do
-    if socket.assigns.account_control.kind != :sign_in and
+  defp read_exposure(s) do
+    if s.assigns.account_control.kind != :sign_in and
          Regents.Autolaunch.Exposure.Deployment.enabled?(),
        do:
          send_update(RegentsWeb.Autolaunch.ExposurePortfolioComponent,
@@ -1320,7 +1094,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
          )
   end
 
-  # Both the summary and the Earn table use the same signed-in wallet reading.
   defp read_earn(socket) do
     actor = human_actor(socket.assigns.access_context)
 
@@ -1385,43 +1158,38 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     """
   end
 
-  defp priced_holdings(holdings, rates, earn, stablecoins) do
+  defp priced_holdings(holdings, rates, earn, stables) do
     tokens =
-      for %{token: %{price_quote: quote, auction: auction}, held: held, staked: staked} <-
-            holdings.result || [],
-          is_binary(quote),
-          %Decimal{} = rate <- [figure_rate(rates, auction)],
-          {price, ""} <- [Decimal.parse(quote, max_digits: :infinity)],
-          value = Decimal.mult(Decimal.add(held, staked), Decimal.mult(price, rate)),
-          Decimal.gt?(value, 0),
-          do: value
+      for %{token: %{price_quote: q, auction: a}, held: h, staked: st} <- holdings.result || [],
+          is_binary(q),
+          %Decimal{} = rate <- [figure_rate(rates, a)],
+          {price, ""} <- [Decimal.parse(q, max_digits: :infinity)],
+          v = Decimal.mult(Decimal.add(h, st), Decimal.mult(price, rate)),
+          Decimal.gt?(v, 0),
+          do: v
 
-    case tokens ++ stablecoins do
+    case tokens ++ stables do
       [] -> empty_value(holdings, rates, earn)
-      values -> values |> Enum.reduce(&Decimal.add/2) |> UsdValue.dollars()
+      vals -> vals |> Enum.reduce(&Decimal.add/2) |> UsdValue.dollars()
     end
   end
 
   defp stablecoin_values(rows) do
-    balances =
-      for {product, {:ok, %{holding: holding, terms: terms}}} <- rows,
-          dollar_asset?(product),
-          do: {product, holding, terms.block.number}
+    bals =
+      for {p, {:ok, %{holding: h, terms: t}}} <- rows,
+          dollar_asset?(p),
+          do: {p, h, t.block.number}
 
-    deposits =
-      for {product, %{position: {:held, units}}, _block} <- balances,
-          do: Decimal.new(1, units, -product.decimals)
-
-    # Vaults on the same chain read the same wallet cash. Count its newest observation once.
-    wallets =
-      balances
-      |> Enum.sort_by(&elem(&1, 2), :desc)
-      |> Enum.uniq_by(fn {product, _, _} -> {product.chain_id, product.asset} end)
+    deposits = for {p, %{position: {:held, u}}, _} <- bals, do: Decimal.new(1, u, -p.decimals)
 
     cash =
-      for {product, %{usdc: units}, _} <- wallets,
-          units > 0,
-          do: Decimal.new(1, units, -product.decimals)
+      bals
+      |> Enum.sort_by(&elem(&1, 2), :desc)
+      |> Enum.uniq_by(fn {p, _, _} -> {p.chain_id, p.asset} end)
+      |> Enum.flat_map(fn
+        {p, %{usdc: u}, _} when u > 0 -> [Decimal.new(1, u, -p.decimals)]
+        _ -> []
+      end)
 
     {deposits, cash}
   end
@@ -1445,9 +1213,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp no_deposits?(%{ok?: true, result: [_ | _] = rows}),
     do: Enum.all?(rows, &match?({_, {:ok, %{holding: %{position: :none}}}}, &1))
 
-  defp no_deposits?(_earn), do: false
-
+  defp no_deposits?(_), do: false
   defp dollar_asset?(%{asset: "USDC", chain_id: 8453}), do: !Regents.Autolaunch.Lab.test_chain?()
   defp dollar_asset?(%{asset: "USDG", chain_id: 4663}), do: !RobinhoodLab.test_chain?()
-  defp dollar_asset?(_product), do: false
+  defp dollar_asset?(_), do: false
 end

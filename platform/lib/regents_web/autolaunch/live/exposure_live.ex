@@ -1,32 +1,38 @@
 defmodule RegentsWeb.Autolaunch.ExposureLive do
-  @moduledoc """
-  `/stock/isolated-afters`: Isolated Exposure to After-hours Stocks on a Base stock.
-  One series at a time, the newest by default. A series the site offers can
-  be selected by name or through `?series=<address>`: its two tokens with their recorded
-  ledger, stock claim and leverage, panels to split the stock and redeem tokens,
-  the prices it has applied, and, under Series details, its addresses and the
-  panels anyone may use to record and apply prices or end it after a missing
-  one. Every figure is read from the chain (`Regents.Autolaunch.Exposure`); every press
-  goes to the wallet through `RegentsWeb.Autolaunch.ExposureComponent`.
+  @moduledoc false
 
-  With Exposure switched off the address is the site's 404.
-  """
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
   import RegentsWeb.Autolaunch.Components.PriceChart, only: [price_chart: 1]
 
-  alias Phoenix.LiveView.AsyncResult
+  alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias RegentChain.Address
   alias Regents.Autolaunch.Exposure
   alias Regents.Autolaunch.Exposure.{Chain, Deployment}
-  alias RegentsWeb.Autolaunch.ExposureComponent
+  alias RegentsWeb.Autolaunch.{ExposureComponent, ShareCard}
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
-  alias RegentsWeb.Autolaunch.ShareCard
   alias RegentsWeb.NotFoundError
 
   @tabs %{"buy" => :buy, "sell" => :sell, "split" => :mint, "redeem" => :redeem}
+  @tab_list [
+    {:buy, "buy", "Buy"},
+    {:sell, "sell", "Sell"},
+    {:mint, "split", "Split"},
+    {:redeem, "redeem", "Redeem"}
+  ]
+  @leg_list [
+    {:overnight, "after-hours", "After-hours"},
+    {:session, "market-hours", "Market-hours"}
+  ]
+  @stages %{pending: "Upcoming", active: "Live", ended: "Ended"}
+  @end_reasons %{
+    maturity: "term complete",
+    overnight_depleted: "After-hours reached zero",
+    session_depleted: "Market-hours reached zero",
+    missing_print: "a price was not recorded in time"
+  }
 
   def mount(params, _session, socket) do
     with true <- Deployment.enabled?(),
@@ -37,11 +43,19 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
       {:ok,
        socket
        |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/isolated-afters"))
-       |> assign(share: share, catalog: %{}, next_read: nil, done: nil)
-       |> assign(all: config.series, address: nil, reading: AsyncResult.loading())
-       |> assign(tab: nil, leg: nil)}
+       |> assign(
+         share: share,
+         catalog: %{},
+         next_read: nil,
+         done: nil,
+         all: config.series,
+         address: nil,
+         reading: AsyncResult.loading(),
+         tab: nil,
+         leg: nil
+       )}
     else
-      _off -> raise NotFoundError
+      _ -> raise NotFoundError
     end
   end
 
@@ -59,16 +73,15 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
       else: {:noreply, follow(socket, address)}
   end
 
-  defp shown(%{"series" => address}, all), do: Enum.find(all, &Address.equal?(&1, address))
-  defp shown(_params, all), do: List.last(all)
+  defp shown(%{"series" => addr}, all), do: Enum.find(all, &Address.equal?(&1, addr))
+  defp shown(_, all), do: List.last(all)
 
-  # Another series: the page hears its changes instead of the last one's, and reads it.
   defp follow(socket, address) do
     if connected?(socket) do
       if socket.assigns.address,
-        do: Phoenix.PubSub.unsubscribe(Regents.PubSub, topic(socket.assigns.address))
+        do: Phoenix.PubSub.unsubscribe(Regents.PubSub, "exposure:" <> socket.assigns.address)
 
-      if address, do: Phoenix.PubSub.subscribe(Regents.PubSub, topic(address))
+      if address, do: Phoenix.PubSub.subscribe(Regents.PubSub, "exposure:" <> address)
     end
 
     socket
@@ -77,127 +90,110 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     |> read_series()
   end
 
-  def handle_event("refresh", _params, socket), do: {:noreply, read_series(socket)}
+  def handle_event("refresh", _, socket), do: {:noreply, read_series(socket)}
+  def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, done: nil)}
 
-  def handle_event("dismiss_done", _params, socket), do: {:noreply, assign(socket, done: nil)}
-
-  def handle_event("tab", %{"tab" => tab}, %{assigns: %{address: address}} = socket)
-      when is_binary(address) and is_map_key(@tabs, tab) do
-    %{reading: reading, leg: leg, all: all} = socket.assigns
-    {:noreply, push_patch(socket, to: tab_path(reading.result, Map.fetch!(@tabs, tab), leg, all))}
+  def handle_event("tab", %{"tab" => tab}, %{assigns: %{address: addr}} = socket)
+      when is_binary(addr) and is_map_key(@tabs, tab) do
+    %{reading: r, leg: leg, all: all} = socket.assigns
+    {:noreply, push_patch(socket, to: tab_path(r.result, Map.fetch!(@tabs, tab), leg, all))}
   end
 
-  def handle_event("leg", %{"leg" => leg}, %{assigns: %{address: address}} = socket)
-      when is_binary(address) and leg in ["after-hours", "market-hours"] do
-    %{reading: reading, tab: tab, all: all} = socket.assigns
-    leg = if leg == "market-hours", do: :session, else: :overnight
-    tab = tab || default_tab(reading.result)
-    {:noreply, push_patch(socket, to: tab_path(reading.result, tab, leg, all))}
+  def handle_event("leg", %{"leg" => leg}, %{assigns: %{address: addr}} = socket)
+      when is_binary(addr) and leg in ["after-hours", "market-hours"] do
+    %{reading: r, tab: tab, all: all} = socket.assigns
+
+    {:noreply,
+     push_patch(socket,
+       to:
+         tab_path(
+           r.result,
+           tab || default_tab(r.result),
+           if(leg == "market-hours", do: :session, else: :overnight),
+           all
+         )
+     )}
   end
 
-  # A press landed here: every open page of this series reads it again.
-  def handle_info({:exposure_changed, address}, socket) do
-    Phoenix.PubSub.broadcast(Regents.PubSub, topic(address), :read_again)
+  def handle_info({:exposure_changed, addr}, socket) do
+    Phoenix.PubSub.broadcast(Regents.PubSub, "exposure:" <> addr, :read_again)
     {:noreply, socket}
   end
 
   def handle_info(:read_again, socket), do: {:noreply, read_series(socket)}
-
   def handle_info({:exposure_done, done}, socket), do: {:noreply, assign(socket, done: done)}
 
-  def handle_info({:timeout, ref, :read_when_due}, %{assigns: %{next_read: {ref, _at}}} = socket),
+  def handle_info({:timeout, ref, :read_when_due}, %{assigns: %{next_read: {ref, _}}} = socket),
     do: {:noreply, socket |> assign(next_read: nil) |> read_series()}
 
-  def handle_info({:timeout, _older, :read_when_due}, socket), do: {:noreply, socket}
+  def handle_info({:timeout, _, :read_when_due}, socket), do: {:noreply, socket}
 
-  def handle_async(:series, {:ok, {address, {:ok, series}}}, socket) do
-    if address == socket.assigns.address,
-      do:
-        {:noreply,
-         socket
-         |> assign(reading: AsyncResult.ok(socket.assigns.reading, series))
-         |> read_when_due(series)},
-      else: {:noreply, socket}
-  end
+  def handle_async(:series, {:ok, {addr, {:ok, s}}}, %{assigns: %{address: addr}} = socket),
+    do:
+      {:noreply,
+       socket |> assign(reading: AsyncResult.ok(socket.assigns.reading, s)) |> read_when_due(s)}
 
-  def handle_async(:series, {:ok, {address, {:error, error}}}, socket) do
-    if address == socket.assigns.address,
-      do:
-        {:noreply,
-         assign(socket,
-           reading: AsyncResult.failed(socket.assigns.reading, Exposure.reason(error))
-         )},
-      else: {:noreply, socket}
-  end
+  def handle_async(:series, {:ok, {addr, {:error, err}}}, %{assigns: %{address: addr}} = socket),
+    do:
+      {:noreply,
+       assign(socket, reading: AsyncResult.failed(socket.assigns.reading, Exposure.reason(err)))}
 
-  def handle_async(:series, {:exit, _reason}, %{assigns: %{address: nil}} = socket),
+  def handle_async(:series, {:ok, _}, socket), do: {:noreply, socket}
+
+  def handle_async(:series, {:exit, _}, %{assigns: %{address: nil}} = socket),
     do: {:noreply, socket}
 
   def handle_async(:series, {:exit, reason}, socket),
     do: {:noreply, assign(socket, reading: AsyncResult.failed(socket.assigns.reading, reason))}
 
-  # Every series by name for the picker, read again with the shown series; one
-  # not read yet keeps its short address, so no series is ever out of reach.
   def handle_async(:catalog, {:ok, {:ok, all}}, socket),
     do: {:noreply, assign(socket, catalog: Map.new(all, &{&1.address, name(&1)}))}
 
-  def handle_async(:catalog, _unread, socket), do: {:noreply, socket}
+  def handle_async(:catalog, _, socket), do: {:noreply, socket}
 
-  defp read_series(%{assigns: %{address: nil}} = socket), do: socket
+  defp read_series(%{assigns: %{address: nil}} = s), do: s
 
   defp read_series(socket) do
-    address = socket.assigns.address
+    addr = socket.assigns.address
+    socket = start_async(socket, :series, fn -> {addr, Exposure.exposure_series(addr)} end)
 
-    socket
-    |> start_async(:series, fn -> {address, Exposure.exposure_series(address)} end)
-    |> read_catalog()
-  end
-
-  defp read_catalog(%{assigns: %{all: [_, _ | _]}} = socket) do
-    if connected?(socket),
+    if match?([_, _ | _], socket.assigns.all) and connected?(socket),
       do: start_async(socket, :catalog, fn -> Exposure.exposure_series_list() end),
       else: socket
   end
 
-  defp read_catalog(socket), do: socket
-
-  # Keep one read for the next market boundary or reporting deadline. A
-  # refresh that still has that boundary ahead keeps the scheduled time.
-  defp read_when_due(socket, %{now: now, read_at: read_at} = series) do
-    next = series |> due() |> Enum.filter(&(&1 > now)) |> Enum.min(fn -> nil end)
+  defp read_when_due(socket, %{now: now, read_at: read_at} = s) do
+    next = s |> due() |> Enum.filter(&(&1 > now)) |> Enum.min(fn -> nil end)
 
     case {next, socket.assigns.next_read} do
-      {nil, _scheduled} ->
+      {nil, _} ->
         cancel_due_read(socket)
 
-      {at, {_ref, at}} ->
+      {at, {_, at}} ->
         socket
 
-      {at, _scheduled} ->
-        deadline = DateTime.to_unix(read_at, :millisecond) + (at - now) * 1_000 + 2_000
-        wait = max(1_000, deadline - System.os_time(:millisecond))
-        socket = cancel_due_read(socket)
-        assign(socket, next_read: {:erlang.start_timer(wait, self(), :read_when_due), at})
+      {at, _} ->
+        wait =
+          max(
+            1_000,
+            DateTime.to_unix(read_at, :millisecond) + (at - now) * 1_000 + 2_000 -
+              System.os_time(:millisecond)
+          )
+
+        socket
+        |> cancel_due_read()
+        |> assign(next_read: {:erlang.start_timer(wait, self(), :read_when_due), at})
     end
   end
 
-  defp cancel_due_read(socket) do
-    case socket.assigns.next_read do
-      nil ->
-        socket
-
-      {ref, _at} ->
-        Process.cancel_timer(ref)
-        assign(socket, next_read: nil)
-    end
+  defp cancel_due_read(%{assigns: %{next_read: {ref, _}}} = s) do
+    Process.cancel_timer(ref)
+    assign(s, next_read: nil)
   end
 
+  defp cancel_due_read(s), do: s
   defp due(%{status: :ended}), do: []
-
-  defp due(%{next: %{recordable_at: recordable, deadline: deadline}, boundaries: boundaries}),
-    do: [recordable, deadline + 1 | boundaries]
-
-  defp topic(address), do: "exposure:" <> address
+  defp due(%{next: %{recordable_at: r, deadline: d}, boundaries: bs}), do: [r, d + 1 | bs]
 
   def render(assigns) do
     series = assigns.reading.result
@@ -207,7 +203,9 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         series: series,
         human_id: current_human_id(assigns.access_context),
         active: assigns.tab || default_tab(series),
-        leg: assigns.leg || default_leg(series)
+        leg: assigns.leg || default_leg(series),
+        tab_list: @tab_list,
+        leg_list: @leg_list
       )
 
     ~H"""
@@ -247,12 +245,9 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
           label="Read the series again"
         />
       </header>
-
       <p :if={!@address} id="exposure-series-unavailable" class="exposure__muted" role="status">
         This series is unavailable.
-        <.link :if={@all != []} patch={~p"/autolaunch/stock/isolated-afters"}>
-          Open the latest series
-        </.link>
+        <.link :if={@all != []} patch={~p"/autolaunch/stock/isolated-afters"}>Open the latest series</.link>
       </p>
       <p :if={@address && @reading.failed} class="exposure__muted" role="alert">
         The series couldn't be read just now. Try again in a moment.
@@ -276,52 +271,32 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
               class="token-trade__ink"
               data-ink
               aria-hidden="true"
-              phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["style"])}
+              phx-mounted={JS.ignore_attributes(["style"])}
             ></span>
             <button
-              :for={
-                {tab, value, label} <- [
-                  {:buy, "buy", "Buy"},
-                  {:sell, "sell", "Sell"},
-                  {:mint, "split", "Split"},
-                  {:redeem, "redeem", "Redeem"}
-                ]
-              }
+              :for={{t, v, l} <- @tab_list}
               type="button"
               role="tab"
-              id={"exposure-act-tab-#{tab}"}
-              data-tab={tab}
-              aria-selected={to_string(tab == @active)}
+              id={"exposure-act-tab-#{t}"}
+              data-tab={t}
+              aria-selected={to_string(t == @active)}
               aria-controls="exposure-act-panel"
               phx-click="tab"
-              phx-value-tab={value}
-            >
-              {label}
-            </button>
+              phx-value-tab={v}
+            >{l}</button>
           </div>
-          <div
-            id="exposure-act-panel"
-            role="tabpanel"
-            aria-labelledby={"exposure-act-tab-#{@active}"}
-          >
+          <div id="exposure-act-panel" role="tabpanel" aria-labelledby={"exposure-act-tab-#{@active}"}>
             <div :if={@active in [:buy, :sell]} class="exposure__panel">
               <div class="exposure__legs-pick" role="group" aria-label="Token">
                 <button
-                  :for={
-                    {leg, value, label} <- [
-                      {:overnight, "after-hours", "After-hours"},
-                      {:session, "market-hours", "Market-hours"}
-                    ]
-                  }
+                  :for={{lg, v, l} <- @leg_list}
                   type="button"
-                  id={"exposure-leg-#{value}"}
+                  id={"exposure-leg-#{v}"}
                   class="exposure__pick"
-                  aria-pressed={to_string(leg == @leg)}
+                  aria-pressed={to_string(lg == @leg)}
                   phx-click="leg"
-                  phx-value-leg={value}
-                >
-                  {label}
-                </button>
+                  phx-value-leg={v}
+                >{l}</button>
               </div>
               <p class="exposure__muted">{trade_note(@active, @leg, @series)}</p>
               <p :if={!liquid?(@series, @leg)} id="exposure-no-liquidity" class="exposure__opens">
@@ -339,8 +314,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             </div>
             <div :if={@active == :mint} class="exposure__panel">
               <p class="exposure__muted">
-                Deposit {@series.stock.symbol} and receive the same amount of each token. Keep both
-                for the stock's whole move, or sell the one you don't want once it trades.
+                Deposit {@series.stock.symbol} and receive the same amount of each token. Keep both for the stock's whole move, or sell the one you don't want once it trades.
               </p>
               <p :if={@series.status == :pending} id="exposure-opens" class="exposure__opens">
                 Splitting opens after the first price is recorded and applied, no earlier than {F.moment(
@@ -369,22 +343,12 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             </div>
           </div>
         </section>
-
         <section class="exposure__section" aria-labelledby="exposure-tokens-title">
           <h2 id="exposure-tokens-title" class="exposure__title">Tokens</h2>
-          <p
-            :if={@series.settled == 0 and @series.status != :ended}
-            id="exposure-pending"
-            class="exposure__pending"
-          >
-            Allocations are set when the first closing price is applied.
-          </p>
-          <p
-            :if={@series.settled == 0 and @series.status == :ended}
-            id="exposure-pending"
-            class="exposure__pending"
-          >
-            This series ended before its first price, so no tokens were made.
+          <p :if={@series.settled == 0} id="exposure-pending" class="exposure__pending">
+            {if @series.status == :ended,
+              do: "This series ended before its first price, so no tokens were made.",
+              else: "Allocations are set when the first closing price is applied."}
           </p>
           <div
             id="exposure-legs"
@@ -419,17 +383,14 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             id="exposure-example"
             class="exposure__disclosure"
             summary="Example"
-            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+            phx-mounted={JS.ignore_attributes(["open"])}
           >
             <div class="exposure__example">
               <p>
-                Illustrative only. If the stock closes at $100, each token's ledger starts at $50.
-                If the next open is $110, After-hours becomes $60 and Market-hours stays $50: a 20%
-                gain for After-hours from a 10% move in the stock.
+                Illustrative only. If the stock closes at $100, each token's ledger starts at $50. If the next open is $110, After-hours becomes $60 and Market-hours stays $50: a 20% gain for After-hours from a 10% move in the stock.
               </p>
               <p>
-                That multiple changes as prices move, and a price that takes either ledger to zero
-                ends the series early, with the other token receiving all the stock.
+                That multiple changes as prices move, and a price that takes either ledger to zero ends the series early, with the other token receiving all the stock.
               </p>
             </div>
           </P.disclosure>
@@ -443,13 +404,13 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         aria-label="Series"
       >
         <.link
-          :for={address <- Enum.reverse(@all)}
-          id={"exposure-series-#{address}"}
-          patch={~p"/autolaunch/stock/isolated-afters?#{[series: address]}"}
+          :for={a <- Enum.reverse(@all)}
+          id={"exposure-series-#{a}"}
+          patch={~p"/autolaunch/stock/isolated-afters?#{[series: a]}"}
           class="exposure__pick"
-          aria-current={address == @address && "page"}
+          aria-current={a == @address && "page"}
         >
-          {@catalog[address] || short_address(address)}
+          {@catalog[a] || short_address(a)}
         </.link>
       </nav>
 
@@ -457,20 +418,16 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         <section class="exposure__summary" aria-label="Series">
           <dl class="exposure__facts">
             <div>
-              <dt>Stock</dt>
-              <dd>{@series.stock.symbol}</dd>
+              <dt>Stock</dt><dd>{@series.stock.symbol}</dd>
             </div>
             <div>
-              <dt>Term</dt>
-              <dd>{term(@series)}</dd>
+              <dt>Term</dt><dd>{term(@series)}</dd>
             </div>
             <div>
-              <dt>Status</dt>
-              <dd>{status(@series)}</dd>
+              <dt>Status</dt><dd>{status(@series)}</dd>
             </div>
             <div>
-              <dt>Deposited</dt>
-              <dd>
+              <dt>Deposited</dt><dd>
                 {F.tokens(@series.accounted, @series.stock.decimals)} of {F.tokens(
                   @series.deposit_cap,
                   @series.stock.decimals
@@ -478,16 +435,15 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
               </dd>
             </div>
             <div>
-              <dt>{@series.stock.symbol} price</dt>
-              <dd>{if @series.settled > 0, do: F.usd(@series.price), else: "Not set yet"}</dd>
+              <dt>{@series.stock.symbol} price</dt><dd>
+                {if @series.settled > 0, do: F.usd(@series.price), else: "Not set yet"}
+              </dd>
             </div>
             <div :if={@series.next}>
-              <dt>Next price</dt>
-              <dd id="exposure-next">{next_price(@series)}</dd>
+              <dt>Next price</dt><dd id="exposure-next">{next_price(@series)}</dd>
             </div>
           </dl>
         </section>
-
         <section class="exposure__section" aria-labelledby="exposure-prices-title">
           <h2 id="exposure-prices-title" class="exposure__title">Prices</h2>
           <.price_chart
@@ -502,20 +458,17 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
               <caption class="visually-hidden">Prices this series has applied</caption>
               <thead>
                 <tr>
-                  <th scope="col">Time (New York)</th>
-                  <th scope="col">{@series.stock.symbol}</th>
-                  <th scope="col">After-hours</th>
-                  <th scope="col">Market-hours</th>
+                  <th scope="col">Time (New York)</th><th scope="col">{@series.stock.symbol}</th><th scope="col">
+                    After-hours
+                  </th><th scope="col">Market-hours</th>
                 </tr>
               </thead>
               <tbody>
-                <tr :for={print <- @series.prints} id={"exposure-print-#{print.index}"}>
-                  <td data-label="Time">
-                    {if print.open?, do: "Open", else: "Close"}, {F.moment(print.at)}
-                  </td>
-                  <td data-label={@series.stock.symbol}>{F.usd(print.price)}</td>
-                  <td data-label="After-hours">{F.usd(print.night)}</td>
-                  <td data-label="Market-hours">{F.usd(print.day)}</td>
+                <tr :for={p <- @series.prints} id={"exposure-print-#{p.index}"}>
+                  <td data-label="Time">{if p.open?, do: "Open", else: "Close"}, {F.moment(p.at)}</td>
+                  <td data-label={@series.stock.symbol}>{F.usd(p.price)}</td>
+                  <td data-label="After-hours">{F.usd(p.night)}</td>
+                  <td data-label="Market-hours">{F.usd(p.day)}</td>
                 </tr>
                 <tr :if={@series.next} class="exposure__next">
                   <td data-label="Time">
@@ -527,25 +480,20 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             </table>
           </div>
         </section>
-
         <section class="exposure__section" aria-labelledby="exposure-terms-title">
           <h2 id="exposure-terms-title" class="exposure__title">Terms</h2>
           <ul class="exposure__terms">
             <li>
-              Prices are the Coinbase {ticker(@series)} Chainlink feed on Base at 9:30am and 4:00pm New
-              York time, not the exchange's official open and close.
+              Prices are the Coinbase {String.replace_suffix(@series.stock.symbol, "c", "")} Chainlink feed on Base at 9:30am and 4:00pm New York time, not the exchange's official open and close.
             </li>
             <li>
-              If a price takes either token's value to zero or below, the series ends and the other
-              token receives all the {@series.stock.symbol}.
+              If a price takes either token's value to zero or below, the series ends and the other token receives all the {@series.stock.symbol}.
             </li>
             <li>
-              Before the end, one of each redeems for one {@series.stock.symbol}. At the end, each
-              token redeems for its own final share.
+              Before the end, one of each redeems for one {@series.stock.symbol}. At the end, each token redeems for its own final share.
             </li>
             <li>
-              Coinbase controls {@series.stock.symbol}. It can pause it, block an account, or take {@series.stock.symbol} from the series, which reduces every redemption by the same
-              share.
+              Coinbase controls {@series.stock.symbol}. It can pause it, block an account, or take {@series.stock.symbol} from the series, which reduces every redemption by the same share.
             </li>
           </ul>
           <p class="exposure__muted">
@@ -553,38 +501,16 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             · fingerprint on Base <code class="exposure__hash">{short_hash(@series.terms_hash)}</code>
           </p>
         </section>
-
         <P.disclosure
           id="exposure-details"
           class="exposure__disclosure"
           summary="Series details"
-          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          phx-mounted={JS.ignore_attributes(["open"])}
         >
           <div class="exposure__details">
             <dl class="exposure__addresses">
-              <div>
-                <dt>Series</dt>
-                <dd><P.address id="exposure-address-series" address={@series.address} /></dd>
-              </div>
-              <div>
-                <dt>{@series.stock.symbol}</dt>
-                <dd><P.address id="exposure-address-stock" address={@series.stock.address} /></dd>
-              </div>
-              <div>
-                <dt>{@series.overnight.symbol}</dt>
-                <dd>
-                  <P.address id="exposure-address-overnight" address={@series.overnight.address} />
-                </dd>
-              </div>
-              <div>
-                <dt>{@series.session.symbol}</dt>
-                <dd>
-                  <P.address id="exposure-address-session" address={@series.session.address} />
-                </dd>
-              </div>
-              <div>
-                <dt>Price recorder</dt>
-                <dd><P.address id="exposure-address-oracle" address={@series.oracle} /></dd>
+              <div :for={{id, label, addr} <- addresses(@series)}>
+                <dt>{label}</dt><dd><P.address id={"exposure-address-#{id}"} address={addr} /></dd>
               </div>
             </dl>
             <div :if={@series.next} class="exposure__panel">
@@ -595,17 +521,10 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 last recorded values.
               </p>
               <.live_component
+                :for={k <- [:update, :end]}
                 module={ExposureComponent}
-                id={"exposure-update-#{@series.address}"}
-                kind={:update}
-                series={@series}
-                session_lease={@session_lease}
-                current_human_id={@human_id}
-              />
-              <.live_component
-                module={ExposureComponent}
-                id={"exposure-end-#{@series.address}"}
-                kind={:end}
+                id={"exposure-#{k}-#{@series.address}"}
+                kind={k}
                 series={@series}
                 session_lease={@session_lease}
                 current_human_id={@human_id}
@@ -618,15 +537,14 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     """
   end
 
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :window, :string, required: true
-  attr :token, :map, required: true
-  attr :ledger, :integer, required: true
-  attr :series, :map, required: true
-  attr :pool, :map, default: nil
-  attr :leg, :atom, required: true, values: [:overnight, :session]
-  attr :running, :boolean, required: true
+  defp addresses(s),
+    do: [
+      {"series", "Series", s.address},
+      {"stock", s.stock.symbol, s.stock.address},
+      {"overnight", s.overnight.symbol, s.overnight.address},
+      {"session", s.session.symbol, s.session.address},
+      {"oracle", "Price recorder", s.oracle}
+    ]
 
   defp leg(assigns) do
     ~H"""
@@ -655,56 +573,53 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         data-variant={RegentsWeb.Motion.standard("count")}
       >
         <div>
-          <dt>Ledger value</dt>
-          <dd>{F.usd(@ledger)} <small>{ledger_note(@series)}</small></dd>
-        </div>
-        <div>
-          <dt>Stock claim</dt>
-          <dd>{claim(@series, @leg)} <small>{claim_note(@series)}</small></dd>
-        </div>
-        <div>
-          <dt>Leverage</dt>
-          <dd>
-            {leverage(@series, @ledger)}
+          <dt>Ledger value</dt><dd>
+            {F.usd(@ledger)}
+            <small>per token, at the {if @series.status == :ended, do: "final", else: "last"} price</small>
           </dd>
+        </div>
+        <div>
+          <dt>Stock claim</dt><dd>
+            {claim(@series, @leg)}
+            <small>per token, {if @series.status == :ended, do: "final", else: "provisional"}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Leverage</dt><dd>{leverage(@series, @ledger)}</dd>
         </div>
       </dl>
       <p class="exposure__trade-line">
-        <span>{pool_line(@pool)}</span>
+        <span>{if match?(%{usdc_per_token: u} when is_integer(u), @pool),
+          do: "Pool price #{F.usdc(@pool.usdc_per_token)}",
+          else: "Trading opens when liquidity is added."}</span>
         <.link
           :if={@pool && @pool.usdc_per_token}
           href={"https://aerodrome.finance/swap?from=eth&to=#{@token.address}"}
           class="rg-button rg-button--secondary exposure__trade"
           target="_blank"
           rel="noopener"
-        >
-          Trade
-        </.link>
+        >Trade</.link>
       </p>
     </section>
     """
   end
 
-  # Which token carries the stock's moves at the series' last read: After-hours
-  # from a close to the next open, Market-hours from an open to the next close.
-  # Neither before the first close, after the last one, or once the series ended.
   defp running(%{status: :ended}), do: nil
 
-  defp running(%{boundaries: boundaries, now: now}) do
-    case Enum.count(boundaries, &(&1 <= now)) do
+  defp running(%{boundaries: bs, now: now}) do
+    case Enum.count(bs, &(&1 <= now)) do
       0 -> nil
-      passed when passed == length(boundaries) -> nil
-      passed when rem(passed, 2) == 1 -> :overnight
-      _even -> :session
+      n when n == length(bs) -> nil
+      n when rem(n, 2) == 1 -> :overnight
+      _ -> :session
     end
   end
 
-  # The stock's applied prices as a line for the price chart, in dollars.
   defp history(%{prints: prints}) do
-    prices = Enum.map(prints, fn print -> print.price / 1.0e18 end)
+    prices = Enum.map(prints, fn p -> p.price / 1.0e18 end)
 
     %{
-      points: prices |> Enum.with_index() |> Enum.map(fn {price, index} -> [index, price] end),
+      points: Enum.with_index(prices, &[&2, &1]),
       times: nil,
       low: Enum.min(prices, fn -> 0.0 end),
       high: Enum.max(prices, fn -> 0.0 end),
@@ -712,154 +627,97 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     }
   end
 
-  # The ledger is the dollar figure the series has recorded for one token at its
-  # last price. The stock claim is the stock that ledger stands for: provisional
-  # while prices still move it, final once the series has ended, when each token
-  # redeems for it and its dollar value moves with the stock.
-  defp ledger_note(%{status: :ended}), do: "per token, at the final price"
-  defp ledger_note(_series), do: "per token, at the last price"
-
-  # After the end the claim is what redeeming one whole token pays, as the
-  # contract works it out, cut for any stock the issuer took from the series.
-  defp claim(%{status: :ended, stock: stock} = series, leg) do
-    unit = Integer.pow(10, stock.decimals)
-
-    paid =
-      if leg == :overnight, do: Chain.paid(series, unit, 0), else: Chain.paid(series, 0, unit)
-
-    "#{F.tokens(paid, stock.decimals)} #{stock.symbol}"
+  defp claim(%{status: :ended, stock: s} = series, leg) do
+    u = Integer.pow(10, s.decimals)
+    paid = if leg == :overnight, do: Chain.paid(series, u, 0), else: Chain.paid(series, 0, u)
+    "#{F.tokens(paid, s.decimals)} #{s.symbol}"
   end
 
-  defp claim(%{stock: stock, price: price} = series, leg) do
-    unit = Integer.pow(10, stock.decimals)
-    "#{F.tokens(div(ledger(series, leg) * unit, price), stock.decimals)} #{stock.symbol}"
+  defp claim(%{stock: s, price: price} = series, leg) do
+    ledger = if leg == :overnight, do: series.night, else: series.day
+    "#{F.tokens(div(ledger * Integer.pow(10, s.decimals), price), s.decimals)} #{s.symbol}"
   end
-
-  defp claim_note(%{status: :ended}), do: "per token, final"
-  defp claim_note(_series), do: "per token, provisional"
-
-  defp ledger(series, :overnight), do: series.night
-  defp ledger(series, :session), do: series.day
 
   defp leverage(%{status: :ended}, 0), do: "Nothing left"
-  defp leverage(%{status: :ended, stock: stock}, _ledger), do: "Moves with #{stock.symbol}"
+  defp leverage(%{status: :ended, stock: s}, _), do: "Moves with #{s.symbol}"
+  defp leverage(s, ledger), do: "#{F.times(s.price, ledger)} #{s.stock.symbol}'s move"
 
-  defp leverage(series, ledger),
-    do: "#{F.times(series.price, ledger)} #{series.stock.symbol}'s move"
-
-  defp pool_line(%{usdc_per_token: usdc}) when is_integer(usdc), do: "Pool price #{F.usdc(usdc)}"
-  defp pool_line(_no_liquidity), do: "Trading opens when liquidity is added."
-
-  # The next price and where it stands: not yet recordable, due to be recorded
-  # and applied (under Series details), or missed, when the series can be ended.
-  defp next_price(%{next: next, now: now}) do
-    price = "#{if next.open?, do: "Open", else: "Close"}, #{F.moment(next.at)}"
+  defp next_price(%{next: n, now: now}) do
+    p = "#{if n.open?, do: "Open", else: "Close"}, #{F.moment(n.at)}"
 
     cond do
-      now < next.recordable_at ->
-        "#{price}, recordable from #{F.time(next.recordable_at)} New York"
-
-      now <= next.deadline ->
-        "#{price}, due to be recorded and applied"
-
-      true ->
-        "#{price}, missed: the series can be ended"
+      now < n.recordable_at -> "#{p}, recordable from #{F.time(n.recordable_at)} New York"
+      now <= n.deadline -> "#{p}, due to be recorded and applied"
+      true -> "#{p}, missed: the series can be ended"
     end
   end
 
-  defp days(seconds) do
-    case div(seconds, 86_400) do
-      1 -> "a day"
-      count -> "#{count} days"
-    end
-  end
+  defp days(s), do: if(div(s, 86_400) == 1, do: "a day", else: "#{div(s, 86_400)} days")
 
-  defp short_address("0x" <> hex),
-    do: "0x" <> String.slice(hex, 0, 4) <> "…" <> String.slice(hex, -4, 4)
+  defp short_address("0x" <> h),
+    do: "0x" <> String.slice(h, 0, 4) <> "…" <> String.slice(h, -4, 4)
 
-  # A series by its stock, its days and where it stands, as in "AMZNc · 2–6 Nov · Upcoming".
-  defp name(%{stock: stock, boundaries: boundaries, status: status}),
+  defp short_hash("0x" <> h), do: "0x" <> String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
+
+  defp name(%{stock: s, boundaries: [first | _] = bs, status: st}),
+    do: "#{s.symbol} · #{F.days(first, List.last(bs))} · #{@stages[st]}"
+
+  defp term(%{boundaries: [first | _] = bs}),
+    do: "#{F.moment(first)} to #{F.moment(List.last(bs))}"
+
+  defp status(%{status: :pending, next: n}), do: "Opens after the close on #{F.moment(n.at)}"
+
+  defp status(%{status: :active, settled: s, boundaries: bs}),
+    do: "Live, #{s} of #{length(bs)} prices applied"
+
+  defp status(%{status: :ended, end_reason: r}), do: "Ended: " <> @end_reasons[r]
+
+  defp redeem_note(%{status: :ended, stock: s}),
     do:
-      "#{stock.symbol} · #{F.days(List.first(boundaries), List.last(boundaries))} · #{stage(status)}"
+      "The series has ended. Each token redeems for its final share of #{s.symbol}, and what that is worth in dollars moves with #{s.symbol}."
 
-  defp stage(:pending), do: "Upcoming"
-  defp stage(:active), do: "Live"
-  defp stage(:ended), do: "Ended"
-
-  defp term(%{boundaries: [first | _] = boundaries}),
-    do: "#{F.moment(first)} to #{F.moment(List.last(boundaries))}"
-
-  defp status(%{status: :pending, next: next}),
-    do: "Opens after the close on #{F.moment(next.at)}"
-
-  defp status(%{status: :active, settled: settled, boundaries: boundaries}),
-    do: "Live, #{settled} of #{length(boundaries)} prices applied"
-
-  defp status(%{status: :ended, end_reason: reason}), do: "Ended: " <> ended(reason)
-
-  defp ended(:maturity), do: "term complete"
-  defp ended(:overnight_depleted), do: "After-hours reached zero"
-  defp ended(:session_depleted), do: "Market-hours reached zero"
-  defp ended(:missing_print), do: "a price was not recorded in time"
-
-  defp redeem_note(%{status: :ended, stock: stock}),
+  defp redeem_note(%{stock: s}),
     do:
-      "The series has ended. Each token redeems for its final share of #{stock.symbol}, and what that is worth in dollars moves with #{stock.symbol}."
+      "Redeem one of each token for one #{s.symbol}, at any time. After the end, each token redeems on its own for its final share of #{s.symbol}."
 
-  defp redeem_note(%{stock: stock}),
-    do:
-      "Redeem one of each token for one #{stock.symbol}, at any time. After the end, each token redeems on its own for its final share of #{stock.symbol}."
+  defp default_tab(s),
+    do: if(s && (liquid?(s, :overnight) or liquid?(s, :session)), do: :buy, else: :mint)
 
-  # Buy leads once a token can be bought; until then, Split.
-  defp default_tab(series) do
-    if series && (liquid?(series, :overnight) or liquid?(series, :session)),
-      do: :buy,
-      else: :mint
-  end
-
-  # After-hours, unless only Market-hours can be bought now.
   defp default_leg(nil), do: :overnight
 
-  defp default_leg(series) do
-    if not liquid?(series, :overnight) and liquid?(series, :session),
-      do: :session,
-      else: :overnight
-  end
+  defp default_leg(s),
+    do: if(!liquid?(s, :overnight) and liquid?(s, :session), do: :session, else: :overnight)
 
-  defp liquid?(%{pools: pools}, leg),
-    do: match?(%{usdc_per_token: usdc} when is_integer(usdc), pools[leg])
+  defp liquid?(%{pools: p}, leg), do: match?(%{usdc_per_token: u} when is_integer(u), p[leg])
 
-  defp trade_note(:buy, :overnight, series),
+  defp trade_note(:buy, :overnight, s),
     do:
-      "Pay USDC for After-hours, to hold only #{series.stock.symbol}'s moves while the market is closed."
+      "Pay USDC for After-hours, to hold only #{s.stock.symbol}'s moves while the market is closed."
 
-  defp trade_note(:buy, :session, series),
+  defp trade_note(:buy, :session, s),
     do:
-      "Pay USDC for Market-hours, to hold only #{series.stock.symbol}'s moves while the market is open."
+      "Pay USDC for Market-hours, to hold only #{s.stock.symbol}'s moves while the market is open."
 
-  defp trade_note(:sell, _leg, _series),
+  defp trade_note(:sell, _, _),
     do:
       "Sell the token for USDC at its pool's price. After the end you can also redeem it for its share of the stock."
 
-  defp tab_path(series, tab, leg, all) do
-    value = Enum.find_value(@tabs, fn {value, atom} -> atom == tab && value end)
+  defp tab_path(s, tab, leg, all) do
+    val = Enum.find_value(@tabs, fn {v, a} -> a == tab && v end)
 
     query =
-      [
-        series: if(series.address != List.last(all), do: series.address),
-        tab: value,
-        leg:
-          if(tab in [:buy, :sell],
-            do: %{overnight: "after-hours", session: "market-hours"}[leg]
-          )
-      ]
-      |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+      Enum.reject(
+        [
+          series: if(s.address != List.last(all), do: s.address),
+          tab: val,
+          leg:
+            if(tab in [:buy, :sell],
+              do: %{overnight: "after-hours", session: "market-hours"}[leg]
+            )
+        ],
+        &is_nil(elem(&1, 1))
+      )
 
     ~p"/autolaunch/stock/isolated-afters?#{query}"
   end
-
-  defp ticker(series), do: String.replace_suffix(series.stock.symbol, "c", "")
-
-  defp short_hash("0x" <> hex),
-    do: "0x" <> String.slice(hex, 0, 8) <> "…" <> String.slice(hex, -6, 6)
 end
