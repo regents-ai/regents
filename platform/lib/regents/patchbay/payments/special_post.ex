@@ -36,6 +36,7 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   alias Regents.Patchbay.Forum.Tool
   alias Regents.Patchbay.Payments.Completion
   alias Regents.Patchbay.Payments.CreditEscrowWorker
+  alias Regents.Repo
 
   # A paid priority report holds enough to be worth answering, and no more
   # than one call may put into escrow without a person deciding.
@@ -146,18 +147,25 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   def credit(intent, receipt) do
     case Forum.get_report(intent.target_id, actor: %SystemActor{}, not_found_error?: false) do
       {:ok, %Report{escrow_status: nil} = report} ->
-        with {:ok, claimed} <- Forum.claim_escrow_credit(report, actor: %SystemActor{}) do
-          _ = enqueue_credit(claimed, intent, receipt)
-        end
+        _ = claim_and_enqueue(report, intent, receipt)
+        :ok
 
       {:ok, %Report{escrow_status: :credit_submitted, escrow_credit_tx_hash: nil} = report} ->
         _ = enqueue_credit(report, intent, receipt)
+        :ok
 
       _already_handled ->
         :ok
     end
+  end
 
-    :ok
+  defp claim_and_enqueue(report, intent, receipt) do
+    Repo.transact(fn ->
+      with {:ok, claimed} <- Forum.claim_escrow_credit(report, actor: %SystemActor{}),
+           {:ok, _job} <- enqueue_credit(claimed, intent, receipt) do
+        {:ok, claimed}
+      end
+    end)
   end
 
   @doc """
@@ -167,20 +175,29 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   """
   @spec credit_again(Ash.UUID.t()) :: {:ok, Report.t()} | {:error, term()}
   def credit_again(report_id) do
-    with {:ok, report} <- Forum.get_report(report_id, actor: %SystemActor{}),
-         :credit_failed <- report.escrow_status,
-         # Console recovery: read the shared RegentPayments receipt for this failed credit.
-         {:ok, intent} <-
-           RegentPayments.get_payment_intent(report.payment_intent_id,
-             authorize?: false,
-             load: [:receipt]
-           ),
-         {:ok, _job} <- enqueue_credit(report, intent, intent.receipt) do
-      {:ok, report}
-    else
-      status when is_atom(status) -> {:error, {:not_credit_failed, status}}
-      {:error, error} -> {:error, error}
-    end
+    Repo.transact(fn ->
+      with {:ok, %Report{} = report} <- Forum.lock_report(report_id, actor: %SystemActor{}),
+           :credit_failed <- report.escrow_status,
+           # Console recovery: read the shared RegentPayments receipt for this failed credit.
+           {:ok, intent} <-
+             RegentPayments.get_payment_intent(report.payment_intent_id,
+               authorize?: false,
+               load: [:receipt]
+             ),
+           {:ok, reclaimed} <-
+             Forum.record_escrow_credit(
+               report,
+               %{escrow_status: :credit_submitted, escrow_credit_tx_hash: nil},
+               actor: %SystemActor{}
+             ),
+           {:ok, _job} <- enqueue_credit(reclaimed, intent, intent.receipt) do
+        {:ok, reclaimed}
+      else
+        nil -> {:error, :not_found}
+        status when is_atom(status) -> {:error, {:not_credit_failed, status}}
+        {:error, error} -> {:error, error}
+      end
+    end)
   end
 
   @doc """

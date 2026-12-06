@@ -82,7 +82,7 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
 
   defp record_pilot_amount(changeset, order, project) do
     if Order.pilot?(order) do
-      price = final_price(changeset, order, project.verdict)
+      price = min(final_price(changeset, order, project.verdict), order.accepted_max_cents)
 
       changeset
       |> Ash.Changeset.force_change_attribute(:amount_due_cents, price)

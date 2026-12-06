@@ -13,6 +13,7 @@ defmodule Regents.A2A.Supervisor do
   @impl true
   def init(_opts) do
     children = [
+      Regents.A2A.TaskLock,
       {Task.Supervisor, name: Regents.A2A.TaskSupervisor},
       Regents.A2A.TaskReaper
     ]

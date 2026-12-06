@@ -59,7 +59,7 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
 
       nil ->
         Logger.warning("Accepted Patchbay bounty #{report.id} has no retained payout job")
-        Forum.record_escrow_release(report, %{escrow_status: :release_failed}, actor: @system)
+        update_release(report.id, reply_id, :release_failed, :keep)
 
       _job ->
         {:ok, report}

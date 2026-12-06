@@ -21,7 +21,7 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
   use Boundary, top_level?: true, check: [out: false]
   use Mix.Task
 
-  alias Mix.Tasks.Regents.VerifyContracts.{AgentParity, TechtreeInvariants}
+  alias Mix.Tasks.Regents.VerifyContracts.{AgentParity, StateMachineProofs, TechtreeInvariants}
   alias Regents.Account.Actors.Agent
   alias Regents.ProductActivity
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocs
@@ -77,7 +77,8 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
         check_runtime_regressions() ++
         check_cloak_and_surface_contracts() ++
         check_policy_adapters() ++
-        TechtreeInvariants.run()
+        TechtreeInvariants.run() ++
+        StateMachineProofs.run()
 
     case failures do
       [] ->

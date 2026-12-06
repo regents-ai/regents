@@ -369,6 +369,14 @@ defmodule Regents.Techtree.Factory.Order do
       argument :amount_cents, :integer, allow_nil?: false
       validate attribute_equals(:offer, @skills_promo)
       validate absent(:paid_at)
+
+      change filter(
+               expr(
+                 offer == ^@skills_promo and state in [:awaiting_payment, :cancelled] and
+                   is_nil(paid_at)
+               )
+             )
+
       change &SkillsPromo.record_payment/2
     end
 
@@ -378,8 +386,17 @@ defmodule Regents.Techtree.Factory.Order do
       argument :refund_reference, :string, allow_nil?: false
       argument :amount_cents, :integer, allow_nil?: false
       validate attribute_equals(:offer, @skills_promo)
+      validate one_of(:state, [:delivered, :failed, :cancelled])
       validate present(:paid_at)
       validate absent(:refunded_at)
+
+      change filter(
+               expr(
+                 offer == ^@skills_promo and state in [:delivered, :failed, :cancelled] and
+                   not is_nil(paid_at) and is_nil(refunded_at)
+               )
+             )
+
       change &SkillsPromo.record_refund/2
     end
 
@@ -637,6 +654,7 @@ defmodule Regents.Techtree.Factory.Order do
     update :authorize_payment do
       accept [:payment_authorization]
       require_attributes [:payment_authorization]
+      validate present(:offer)
       validate one_of(:offer, @base_pilots)
       validate attribute_equals(:state, :awaiting_payment)
       validate absent(:paid_at)
@@ -670,7 +688,9 @@ defmodule Regents.Techtree.Factory.Order do
     update :mark_paid do
       accept []
 
-      validate compare(:quote_expires_at, greater_than: expr(now())),
+      validate present(:quote_expires_at)
+
+      validate compare(:quote_expires_at, greater_than: &DateTime.utc_now/0),
         message: "quote has expired"
 
       change transition_state(:paid)
@@ -707,6 +727,7 @@ defmodule Regents.Techtree.Factory.Order do
     update :record_pilot_receipt do
       accept [:payment_transaction_hash, :payment_log_index]
       require_attributes [:payment_transaction_hash, :payment_log_index]
+      validate present(:offer)
       validate one_of(:offer, @base_pilots)
       validate absent(:paid_at)
       validate attribute_equals(:state, :awaiting_payment)
@@ -716,6 +737,7 @@ defmodule Regents.Techtree.Factory.Order do
     update :record_cancelled_payment do
       accept [:payment_transaction_hash, :payment_log_index]
       require_attributes [:payment_transaction_hash, :payment_log_index]
+      validate present(:offer)
       validate one_of(:offer, @base_pilots)
       validate attribute_equals(:state, :cancelled)
       validate absent(:paid_at)
@@ -727,15 +749,22 @@ defmodule Regents.Techtree.Factory.Order do
     update :record_pilot_refund do
       accept [:refund_transaction_hash, :refund_log_index]
       require_attributes [:refund_transaction_hash, :refund_log_index]
+      validate present([:offer, :refund_cents, :paid_at])
       validate one_of(:offer, @base_pilots)
+      validate one_of(:state, [:delivered, :failed, :cancelled])
       validate numericality(:refund_cents, greater_than: 0)
-      validate present(:paid_at)
       validate absent(:refunded_at)
       change atomic_update(:refunded_at, expr(now()))
     end
 
     update :expire do
       accept []
+
+      validate present(:quote_expires_at)
+
+      validate compare(:quote_expires_at, less_than_or_equal_to: &DateTime.utc_now/0),
+        message: "quote has not expired yet"
+
       change transition_state(:expired)
       change atomic_update(:expired_at, expr(now()))
     end

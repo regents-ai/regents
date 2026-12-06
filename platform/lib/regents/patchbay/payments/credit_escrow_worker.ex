@@ -26,6 +26,15 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
 
   @max_landing_polls 30
 
+  @settled_or_confirmed [
+    :credited,
+    :refund_failed,
+    :release_submitted,
+    :release_failed,
+    :released,
+    :refunded
+  ]
+
   @doc "Enqueues an idempotent escrow credit job for a paid priority report."
   @spec enqueue(Ash.UUID.t(), String.t() | nil, String.t(), pos_integer()) ::
           {:ok, Oban.Job.t()} | {:error, Ecto.Changeset.t()}
@@ -57,7 +66,7 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
       {:ok, %Report{escrow_credit_tx_hash: hash}} when is_binary(hash) ->
         :ok
 
-      {:ok, %Report{escrow_status: status}} when status in [:credited, :released, :refunded] ->
+      {:ok, %Report{escrow_status: status}} when status in @settled_or_confirmed ->
         :ok
 
       {:ok, %Report{} = report} ->
@@ -71,13 +80,31 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
   defp credit_when_landed(report, tx_hash, payer_address, amount_atomic, attempt) do
     case Escrow.check_landed(tx_hash) do
       :ok ->
-        submit_credit(report, payer_address, amount_atomic)
+        reconcile_or_submit_credit(report, payer_address, amount_atomic)
 
       {:error, :not_landed} when attempt < @max_landing_polls ->
         {:snooze, 1}
 
       {:error, reason} ->
         record_failure(report, reason)
+    end
+  end
+
+  # Observe Base first so a crash/deploy right after broadcasting a credit tx
+  # never broadcasts twice or downgrades a chain-funded bounty to :credit_failed.
+  defp reconcile_or_submit_credit(report, payer_address, amount_atomic) do
+    case Escrow.post(report.id) do
+      {:ok, %{status: status}} when status in [:funded, :released, :refunded] ->
+        :ok
+
+      {:ok, %{status: :none}} ->
+        submit_credit(report, payer_address, amount_atomic)
+
+      {:error, :not_configured} ->
+        record_failure(report, :not_configured)
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -92,11 +119,17 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
   end
 
   defp record_failure(report, reason) do
-    Logger.warning(
-      "Escrow credit for report #{report.id} was not handed to Base: #{inspect(reason)}"
-    )
+    case Escrow.post(report.id) do
+      {:ok, %{status: status}} when status in [:funded, :released, :refunded] ->
+        :ok
 
-    record_credit(report, :credit_failed, nil)
+      _not_funded ->
+        Logger.warning(
+          "Escrow credit for report #{report.id} was not handed to Base: #{inspect(reason)}"
+        )
+
+        record_credit(report, :credit_failed, nil)
+    end
   end
 
   defp record_credit(report, status, tx_hash) do
@@ -105,8 +138,19 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
            %{escrow_status: status, escrow_credit_tx_hash: tx_hash},
            actor: %SystemActor{}
          ) do
-      {:ok, _updated} -> :ok
-      {:error, reason} -> {:error, reason}
+      {:ok, _updated} ->
+        :ok
+
+      {:error, reason} ->
+        settle_or_retry(report.id, reason)
+    end
+  end
+
+  defp settle_or_retry(report_id, reason) do
+    case Forum.get_report(report_id, actor: %SystemActor{}, not_found_error?: false) do
+      {:ok, %Report{escrow_status: current}} when current in @settled_or_confirmed -> :ok
+      {:ok, nil} -> :ok
+      _still_pending -> {:error, reason}
     end
   end
 end

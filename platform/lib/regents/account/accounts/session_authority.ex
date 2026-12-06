@@ -110,6 +110,7 @@ defmodule Regents.Account.Accounts.SessionAuthority do
       accept []
       argument :account_id, :integer, allow_nil?: false
       validate absent([:revoked_at, :human_account_id])
+      validate attribute_equals(:generation, 0)
       change set_attribute(:human_account_id, arg(:account_id))
       change set_attribute(:signed_in_at, &DateTime.utc_now/0)
       change atomic_update(:generation, expr(generation + 1))
@@ -119,7 +120,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
     update :advance do
       accept []
       validate absent(:revoked_at)
-      validate present(:human_account_id)
+      validate present([:human_account_id, :signed_in_at])
+      validate compare(:generation, less_than: @maximum_generation)
+      validate compare(:signed_in_at, greater_than: &__MODULE__.lapse_cutoff/0)
       change atomic_update(:generation, expr(generation + 1))
     end
 
@@ -209,7 +212,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   confers one, and that account is read from the row rather than the cookie.
   """
   @spec exact(claim() | nil) :: {:ok, integer() | nil} | {:error, :superseded | :reset}
-  def exact(%{lineage: lineage} = claim) when is_binary(lineage) do
+  def exact(%{lineage: lineage, generation: generation} = claim)
+      when is_binary(lineage) and is_integer(generation) and generation >= 0 and
+             generation <= @maximum_generation do
     row = lineage |> digest() |> row()
 
     case state(row, claim) do
@@ -229,7 +234,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   invariant breach without the lineage that would identify the browser.
   """
   @spec renew(claim() | nil) :: {:bootstrap | :current, claim()} | {:error, :superseded | :reset}
-  def renew(%{lineage: lineage, generation: generation} = claim) when is_binary(lineage) do
+  def renew(%{lineage: lineage, generation: generation} = claim)
+      when is_binary(lineage) and is_integer(generation) and generation >= 0 and
+             generation <= @maximum_generation do
     case locked(claim, &{state(&1, claim), &1}) do
       {:exact, row} -> {:current, claim_at(lineage, row)}
       {:superseded, _row} -> {:error, :superseded}
@@ -253,8 +260,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
           {:ok, :bind | :refresh, claim()}
           | {:switch, String.t()}
           | {:error, :superseded | :reset}
-  def sign_in(%{lineage: lineage} = claim, account_id)
-      when is_binary(lineage) and is_integer(account_id) do
+  def sign_in(%{lineage: lineage, generation: generation} = claim, account_id)
+      when is_binary(lineage) and is_integer(generation) and generation >= 0 and
+             generation <= @maximum_generation and is_integer(account_id) do
     result =
       locked(claim, fn row ->
         case state(row, claim) do
@@ -263,17 +271,16 @@ defmodule Regents.Account.Accounts.SessionAuthority do
         end
       end)
 
-    case result do
-      {:switch, _topic} -> invalidate_lineage(lineage)
-      {:error, :reset} -> invalidate_lineage(lineage)
-      {:ok, _transition, _new_claim} -> evict_lineage(lineage)
-      _other -> :ok
-    end
-
+    sync_sign_in_cache(result, lineage)
     result
   end
 
   def sign_in(_claim, _account_id), do: {:error, :reset}
+
+  defp sync_sign_in_cache({:switch, _topic}, lineage), do: invalidate_lineage(lineage)
+  defp sync_sign_in_cache({:error, :reset}, lineage), do: invalidate_lineage(lineage)
+  defp sync_sign_in_cache({:ok, _transition, _new_claim}, lineage), do: evict_lineage(lineage)
+  defp sync_sign_in_cache(_other, _lineage), do: :ok
 
   @doc """
   Revokes a lineage terminally and idempotently, keeping the first revocation.
@@ -330,11 +337,12 @@ defmodule Regents.Account.Accounts.SessionAuthority do
         account
 
       :miss ->
+        epoch_before = lease_cache_epoch()
         row = row(digest)
 
         with true <- current?(row, account_id),
              %{} = account <- verified(account_id) do
-          put_cached_lease(digest, account_id, row, account)
+          put_cached_lease(digest, account_id, row, account, epoch_before)
           account
         else
           _lapsed ->
@@ -359,11 +367,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   @doc "Evicts every cached lease for `account_id` after account or wallet evidence changes."
   @spec invalidate_account(integer()) :: :ok
   def invalidate_account(account_id) when is_integer(account_id) do
-    case :ets.whereis(@lease_cache) do
-      :undefined -> :ok
-      tid -> :ets.match_delete(tid, {{:_, account_id}, :_, :_})
-    end
-
+    tid = ensure_lease_cache_table()
+    bump_lease_cache_epoch(tid)
+    :ets.match_delete(tid, {{:_, account_id}, :_, :_})
     :ok
   end
 
@@ -411,8 +417,10 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   def topic(lineage) when is_binary(lineage), do: lineage |> digest() |> digest_topic()
 
   @doc "Runs `callback` inside a transaction while `claim` is still the exact live authority."
-  def transact_exact(%{lineage: lineage} = claim, callback) when is_binary(lineage),
-    do: guarded(lineage, &(state(&1, claim) == :exact), callback)
+  def transact_exact(%{lineage: lineage, generation: generation} = claim, callback)
+      when is_binary(lineage) and is_integer(generation) and generation >= 0 and
+             generation <= @maximum_generation,
+      do: guarded(lineage, &(state(&1, claim) == :exact), callback)
 
   def transact_exact(_claim, _callback), do: {:error, :stale_authority}
 
@@ -446,7 +454,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
 
   # A sign-in bound to the account, neither revoked nor lapsed.
   defp current?(row, account_id),
-    do: match?(%{revoked_at: nil, human_account_id: ^account_id}, row) and not lapsed?(row)
+    do:
+      match?(%{revoked_at: nil, human_account_id: ^account_id, signed_in_at: %DateTime{}}, row) and
+        not lapsed?(row)
 
   # The four states an integrity-valid claim can hold against its row. A claim
   # ahead of its row, or above generation zero without one, is unrecoverable
@@ -467,7 +477,11 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   defp lapsed?(%{signed_in_at: %DateTime{} = signed_in_at}),
     do: DateTime.diff(DateTime.utc_now(), signed_in_at, :day) >= @sign_in_days
 
+  defp lapsed?(%{human_account_id: id}) when not is_nil(id), do: true
   defp lapsed?(_unbound), do: false
+
+  @doc false
+  def lapse_cutoff, do: DateTime.add(DateTime.utc_now(), -@sign_in_days, :day)
 
   # Exhaustion is terminal rather than wrapping: the lineage is revoked and the
   # browser bootstraps a fresh one.
@@ -609,7 +623,13 @@ defmodule Regents.Account.Accounts.SessionAuthority do
     end
   end
 
-  defp put_cached_lease(digest, account_id, %{signed_in_at: %DateTime{} = signed_in_at}, account) do
+  defp put_cached_lease(
+         digest,
+         account_id,
+         %{signed_in_at: %DateTime{} = signed_in_at},
+         account,
+         epoch_before
+       ) do
     ttl = lease_cache_ttl_ms()
 
     if ttl > 0 do
@@ -618,32 +638,65 @@ defmodule Regents.Account.Accounts.SessionAuthority do
       effective_ttl = min(ttl, remaining_ms)
 
       if effective_ttl > 0 do
-        tid =
-          EtsOwner.ensure_table(@lease_cache, [
-            :named_table,
-            :public,
-            :set,
-            read_concurrency: true,
-            write_concurrency: true
-          ])
-
-        now = Elixir.System.monotonic_time(:millisecond)
-        maybe_prune_lease_cache(tid, now)
-        :ets.insert(tid, {{digest, account_id}, account, now + effective_ttl})
+        tid = ensure_lease_cache_table()
+        write_fenced_lease(tid, {digest, account_id}, account, effective_ttl, epoch_before)
       end
     end
 
     :ok
   end
 
-  defp put_cached_lease(_digest, _account_id, _row, _account), do: :ok
+  defp put_cached_lease(_digest, _account_id, _row, _account, _epoch_before), do: :ok
+
+  # Dekker-style epoch fence: a concurrent revoke/invalidate bumps `:cache_epoch`
+  # before deleting from ETS, so a reader that loaded a pre-revocation DB row
+  # cannot resurrect a revoked lease in ETS.
+  defp write_fenced_lease(tid, key, account, effective_ttl, epoch_before) do
+    if lease_cache_epoch(tid) == epoch_before do
+      now = Elixir.System.monotonic_time(:millisecond)
+      maybe_prune_lease_cache(tid, now)
+      :ets.insert(tid, {key, account, now + effective_ttl})
+
+      if lease_cache_epoch(tid) != epoch_before do
+        :ets.delete(tid, key)
+      end
+    end
+  end
+
+  defp ensure_lease_cache_table do
+    EtsOwner.ensure_table(@lease_cache, [
+      :named_table,
+      :public,
+      :set,
+      read_concurrency: true,
+      write_concurrency: true
+    ])
+  end
+
+  defp lease_cache_epoch do
+    case :ets.whereis(@lease_cache) do
+      :undefined -> 0
+      tid -> lease_cache_epoch(tid)
+    end
+  end
+
+  defp lease_cache_epoch(tid) do
+    case :ets.lookup(tid, :cache_epoch) do
+      [{:cache_epoch, epoch}] -> epoch
+      [] -> 0
+    end
+  end
+
+  defp bump_lease_cache_epoch(tid) do
+    :ets.update_counter(tid, :cache_epoch, {2, 1}, {:cache_epoch, 0})
+  end
 
   defp maybe_prune_lease_cache(tid, now) do
     if :ets.info(tid, :size) >= @max_lease_cache_entries do
-      :ets.select_delete(tid, [{{:_, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
+      :ets.select_delete(tid, [{{{:"$2", :"$3"}, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
 
       if :ets.info(tid, :size) >= @max_lease_cache_entries do
-        :ets.delete_all_objects(tid)
+        :ets.match_delete(tid, {{:_, :_}, :_, :_})
       end
     end
   end
@@ -659,12 +712,9 @@ defmodule Regents.Account.Accounts.SessionAuthority do
 
   defp evict_lineage(lineage) do
     digest = digest(lineage)
-
-    case :ets.whereis(@lease_cache) do
-      :undefined -> :ok
-      tid -> :ets.match_delete(tid, {{digest, :_}, :_, :_})
-    end
-
+    tid = ensure_lease_cache_table()
+    bump_lease_cache_epoch(tid)
+    :ets.match_delete(tid, {{digest, :_}, :_, :_})
     :ok
   end
 

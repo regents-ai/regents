@@ -174,9 +174,17 @@ defmodule Regents.A2A.Protocol do
   end
 
   defp finish_sync(task, skill_id, message, caller, history_length) do
-    {:ok, working_task} = transition_working(task, skill_id)
+    case transition_working(task, skill_id) do
+      {:ok, working_task} ->
+        finish_working_sync(working_task, skill_id, message, caller, history_length)
 
-    case complete_execution(working_task, Executor.run(skill_id, message, caller)) do
+      {:error, _already_terminal} ->
+        {:ok, Task.to_a2a_map(reload_or_keep(task), history_length: history_length)}
+    end
+  end
+
+  defp finish_working_sync(working_task, skill_id, message, caller, history_length) do
+    case complete_execution(working_task, run_executor_safely(skill_id, message, caller)) do
       {:ok, done_task, _artifact} ->
         {:ok, Task.to_a2a_map(done_task, history_length: history_length)}
 
@@ -185,13 +193,32 @@ defmodule Regents.A2A.Protocol do
 
       {:failed, failed_task} ->
         {:ok, Task.to_a2a_map(failed_task, history_length: history_length)}
+
+      {:terminal, terminal_task} ->
+        {:ok, Task.to_a2a_map(terminal_task, history_length: history_length)}
     end
   end
 
   defp run_stream(task, skill_id, message, caller, acc, emit_fn) do
     acc = emit_next(emit_fn, status_event(task, :submitted, nil, false), acc)
-    {:ok, working_task} = transition_working(task, skill_id)
 
+    case transition_working(task, skill_id) do
+      {:ok, working_task} ->
+        stream_working(working_task, skill_id, message, caller, acc, emit_fn)
+
+      {:error, _already_terminal} ->
+        terminal = reload_or_keep(task)
+
+        {:ok,
+         emit_next(
+           emit_fn,
+           status_event(terminal, terminal.state, terminal.status_message, true),
+           acc
+         )}
+    end
+  end
+
+  defp stream_working(working_task, skill_id, message, caller, acc, emit_fn) do
     acc =
       emit_next(
         emit_fn,
@@ -199,7 +226,7 @@ defmodule Regents.A2A.Protocol do
         acc
       )
 
-    case complete_execution(working_task, Executor.run(skill_id, message, caller)) do
+    case complete_execution(working_task, run_executor_safely(skill_id, message, caller)) do
       {:ok, done_task, artifact} ->
         acc = emit_next(emit_fn, artifact_event(done_task, artifact), acc)
 
@@ -231,6 +258,16 @@ defmodule Regents.A2A.Protocol do
           )
 
         {:ok, acc}
+
+      {:terminal, terminal_task} ->
+        acc =
+          emit_next(
+            emit_fn,
+            status_event(terminal_task, terminal_task.state, terminal_task.status_message, true),
+            acc
+          )
+
+        {:ok, acc}
     end
   end
 
@@ -249,9 +286,23 @@ defmodule Regents.A2A.Protocol do
 
   defp execute_async(task, skill_id, message, caller) do
     case transition_working(task, skill_id) do
-      {:ok, working} -> complete_execution(working, Executor.run(skill_id, message, caller))
-      {:error, _already_terminal} -> :ok
+      {:ok, working} ->
+        complete_execution(working, run_executor_safely(skill_id, message, caller))
+        :ok
+
+      {:error, _already_terminal} ->
+        :ok
     end
+  end
+
+  defp run_executor_safely(skill_id, message, caller) do
+    Executor.run(skill_id, message, caller)
+  rescue
+    exception ->
+      {:error, "Skill execution failed unexpectedly: #{Exception.message(exception)}"}
+  catch
+    :exit, reason ->
+      {:error, "Skill execution exited unexpectedly: #{inspect(reason)}"}
   end
 
   defp transition_working(task, skill_id) do
@@ -266,45 +317,52 @@ defmodule Regents.A2A.Protocol do
     artifact = build_artifact(outcome)
     reply_msg = agent_text_message(outcome.summary)
 
-    {:ok, done_task} =
-      A2A.transition_task(
-        working_task,
-        %{
-          state: :completed,
-          status_message: reply_msg,
-          history: working_task.history ++ [reply_msg],
-          artifacts: [artifact]
-        },
-        actor: %SystemActor{}
-      )
-
-    {:ok, done_task, artifact}
+    case A2A.transition_task(
+           working_task,
+           %{
+             state: :completed,
+             status_message: reply_msg,
+             history: working_task.history ++ [reply_msg],
+             artifacts: [artifact]
+           },
+           actor: %SystemActor{}
+         ) do
+      {:ok, done_task} -> {:ok, done_task, artifact}
+      {:error, _already_terminal} -> {:terminal, reload_or_keep(working_task)}
+    end
   end
 
   defp complete_execution(working_task, {:auth_required, reason}) do
     msg = agent_text_message(reason)
 
-    {:ok, rejected} =
-      A2A.transition_task(
-        working_task,
-        %{state: :rejected, status_message: msg},
-        actor: %SystemActor{}
-      )
-
-    {:auth_required, rejected, reason}
+    case A2A.transition_task(
+           working_task,
+           %{state: :rejected, status_message: msg},
+           actor: %SystemActor{}
+         ) do
+      {:ok, rejected} -> {:auth_required, rejected, reason}
+      {:error, _already_terminal} -> {:terminal, reload_or_keep(working_task)}
+    end
   end
 
   defp complete_execution(working_task, {:error, reason}) do
     msg = agent_text_message(reason)
 
-    {:ok, failed} =
-      A2A.transition_task(
-        working_task,
-        %{state: :failed, status_message: msg},
-        actor: %SystemActor{}
-      )
+    case A2A.transition_task(
+           working_task,
+           %{state: :failed, status_message: msg},
+           actor: %SystemActor{}
+         ) do
+      {:ok, failed} -> {:failed, failed}
+      {:error, _already_terminal} -> {:terminal, reload_or_keep(working_task)}
+    end
+  end
 
-    {:failed, failed}
+  defp reload_or_keep(task) do
+    case A2A.get_task(task.id, actor: %SystemActor{}) do
+      {:ok, %Task{} = current} -> current
+      _missing -> task
+    end
   end
 
   # -- Parsing & Formatting -------------------------------------------------

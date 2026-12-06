@@ -8,6 +8,7 @@ defmodule Regents.A2A.TaskReaper do
   use GenServer
 
   alias Regents.A2A
+  alias Regents.A2A.TaskLock
   alias Regents.Account.Actors.System, as: SystemActor
 
   @sweep_interval_ms :timer.minutes(5)
@@ -38,15 +39,17 @@ defmodule Regents.A2A.TaskReaper do
           |> Enum.sort_by(&(&1.updated_at || &1.inserted_at), {:desc, DateTime})
           |> Enum.drop(@max_tasks)
 
-        Enum.each(expired ++ overflow, fn task ->
-          _ = A2A.delete_task(task, actor: actor)
-        end)
+        Enum.each(expired ++ overflow, &evict_task(&1, actor))
 
         :ok
 
       {:error, _reason} ->
         :ok
     end
+  end
+
+  defp evict_task(task, actor) do
+    _ = TaskLock.synchronize(fn -> A2A.delete_task(task, actor: actor) end)
   end
 
   @impl true

@@ -18,6 +18,15 @@ defmodule Regents.A2A.Task do
 
   @states [:submitted, :working, :input_required, :completed, :failed, :canceled, :rejected]
   @terminal_states [:completed, :failed, :canceled, :rejected]
+  @transitions %{
+    submitted: [:working, :completed, :failed, :canceled, :rejected],
+    working: [:input_required, :completed, :failed, :canceled, :rejected],
+    input_required: [:working, :completed, :failed, :canceled, :rejected],
+    completed: [],
+    failed: [],
+    canceled: [],
+    rejected: []
+  }
 
   @state_strings %{
     submitted: "TASK_STATE_SUBMITTED",
@@ -103,6 +112,9 @@ defmodule Regents.A2A.Task do
         :artifacts,
         :metadata
       ]
+
+      validate attribute_equals(:state, :submitted),
+        message: "new tasks must start in :submitted state"
     end
 
     read :by_id do
@@ -144,18 +156,46 @@ defmodule Regents.A2A.Task do
 
     update :transition do
       accept [:state, :status_message, :history, :artifacts, :metadata]
+      # Ash.DataLayer.Ets has no row-level lock; linearized_update serializes
+      # read-modify-write against the live ETS row via TaskLock.synchronize/1.
+      require_atomic? false
 
       validate {Regents.A2A.Validations.NotTerminalState,
                 message: "cannot transition a task in a terminal state"}
+
+      validate fn changeset, _context ->
+        next_state = Ash.Changeset.get_attribute(changeset, :state)
+
+        if __MODULE__.valid_transition?(changeset.data.state, next_state) do
+          :ok
+        else
+          {:error,
+           field: :state,
+           message: "cannot transition task from #{changeset.data.state} to #{next_state}"}
+        end
+      end
+
+      change fn changeset, _context ->
+        Ash.Changeset.around_action(changeset, fn cs, callback ->
+          __MODULE__.linearized_update(cs, callback)
+        end)
+      end
     end
 
     update :cancel do
       accept [:status_message]
+      require_atomic? false
 
       validate {Regents.A2A.Validations.NotTerminalState,
                 message: "task is already in a terminal state"}
 
       change set_attribute(:state, :canceled)
+
+      change fn changeset, _context ->
+        Ash.Changeset.around_action(changeset, fn cs, callback ->
+          __MODULE__.linearized_update(cs, callback)
+        end)
+      end
     end
   end
 
@@ -176,6 +216,46 @@ defmodule Regents.A2A.Task do
   @doc "Whether an atom task state is terminal."
   @spec terminal?(atom()) :: boolean()
   def terminal?(state), do: state in @terminal_states
+
+  @doc "Whether transitioning from `from_state` to `to_state` is legal under the A2A lifecycle."
+  @spec valid_transition?(atom(), atom()) :: boolean()
+  def valid_transition?(from_state, to_state) do
+    to_state in Map.get(@transitions, from_state, [])
+  end
+
+  @doc "Returns the complete transition map for formal verification."
+  @spec transitions() :: %{atom() => [atom()]}
+  def transitions, do: @transitions
+
+  @doc false
+  def linearized_update(changeset, callback) do
+    Regents.A2A.TaskLock.synchronize(fn ->
+      case Ash.get(__MODULE__, changeset.data.id,
+             domain: Regents.A2A,
+             actor: %{role: :system},
+             not_found_error?: false
+           ) do
+        {:ok, %__MODULE__{} = live} -> apply_linearized_transition(live, changeset, callback)
+        {:ok, nil} -> {:error, Ash.Error.Changes.StaleRecord.exception(resource: __MODULE__)}
+        {:error, reason} -> {:error, reason}
+      end
+    end)
+  end
+
+  defp apply_linearized_transition(live, changeset, callback) do
+    next_state = Ash.Changeset.get_attribute(changeset, :state)
+
+    if valid_transition?(live.state, next_state) do
+      callback.(%{changeset | data: live})
+    else
+      {:error,
+       Ash.Error.Changes.InvalidAttribute.exception(
+         field: :state,
+         value: next_state,
+         message: "cannot transition task from #{live.state} to #{next_state}"
+       )}
+    end
+  end
 
   @doc "Maps an internal state atom to its A2A v1.0 `TASK_STATE_*` wire string."
   @spec state_string(atom()) :: String.t()

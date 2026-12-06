@@ -5,6 +5,18 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "state-machine-hardening",
+          "date": "2026-12-05",
+          "version": "Web v551",
+          "title": "Safer A2A task cancellation and session checks",
+          "summary": "Canceled A2A tasks stay canceled under concurrent completion, and browser sessions enforce stricter expiration and generation bounds.",
+          "improvements": [],
+          "fixes": [
+            "Serialized A2A task updates and cancellations so an in-flight async run cannot overwrite a canceled or finished task, and unexpected worker errors mark tasks failed instead of leaving them running.",
+            "Tightened browser session bind and refresh checks so expired, revoked, or out-of-range session claims fail closed."
+          ]
+        },
+        {
           "id": "lighter-scrolling-and-layout-fixes",
           "date": "2026-12-05",
           "version": "Web v550",
@@ -1734,6 +1746,17 @@
       "slug": "techtree",
       "label": "Techtree",
       "releases": [
+        {
+          "id": "factory-order-refund-and-expiry-guards",
+          "date": "2026-12-05",
+          "version": "Web v551",
+          "title": "Stricter Factory order quote and refund checks",
+          "summary": "Factory orders enforce stricter quote expiration and refund eligibility rules.",
+          "improvements": [],
+          "fixes": [
+            "Pilot and card-promotion refunds now require a closed order with a positive refund owed, and quoted orders cannot be marked expired before their quote deadline."
+          ]
+        },
         {
           "id": "agent-orders-trace",
           "date": "2026-12-05",
@@ -3785,7 +3808,8 @@
           "fixes": [
             "Wallet addresses on Patchbay product boards and solved-answer cards now keep full 44px touch targets without overlapping neighboring rows on phones.",
             "Restored styles for live fix connection notices, thread compose previews and privacy flags, and World ID and same-person profile rows.",
-            "Paid priority escrow credits now queue in the background without blocking requests, and webhook signing secrets support zero-downtime key rotation."
+            "Paid priority escrow credits now queue in the background without blocking requests, and webhook signing secrets support zero-downtime key rotation.",
+            "Hardened Patchbay bounty escrow transitions so confirmed or settled bounties cannot be rolled back by stale retries, and chain-funded bounties recover cleanly after deploys or RPC timeouts."
           ]
         },
         {
