@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AgentTools.Market do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: RegentsWeb.Autolaunch.AgentTools,

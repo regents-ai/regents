@@ -1,13 +1,12 @@
 defmodule RegentsWeb.Autolaunch.BidLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [human_actor: 1, current_human_id: 1, signed_in_wallet: 1, display_time: 1]
 
-  import RegentsWeb.Autolaunch.Components.MarketCard, only: [auction_status: 1]
-  import RegentsWeb.Autolaunch.Components.SwapModal
+  import RegentsWeb.Autolaunch.Components.MarketCard,
+    only: [auction_status: 1, robinhood_bid_modal: 1, settlement_modal: 1]
 
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Autolaunch.{AuctionBook, ChainHead, StoredImage, Token}
@@ -449,7 +448,6 @@ defmodule RegentsWeb.Autolaunch.BidLive do
   defp read_queued(s), do: s
   defp shown(s, {:ok, b}), do: assign(s, :bid, AsyncResult.ok(s.assigns.bid, b))
   defp shown(s, {:error, r}), do: assign(s, :bid, AsyncResult.failed(s.assigns.bid, r))
-
   defp parse("lab:" <> _ = id), do: {:base, id}
 
   defp parse(id) do
@@ -530,7 +528,6 @@ defmodule RegentsWeb.Autolaunch.BidLive do
   end
 
   defp done(exited?, claimed?), do: for({k, true} <- [exit: exited?, claim: claimed?], do: k)
-
   defp stored(a, b) when is_nil(a) or is_nil(b), do: {:ok, %{placed: nil, settlements: []}}
 
   defp stored(auction_id, bid_id) do

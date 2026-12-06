@@ -1,18 +1,11 @@
 defmodule RegentsWeb.Autolaunch.AuctionLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.AuctionBook
   import RegentsWeb.Autolaunch.Components.AuctionNext
-
-  import RegentsWeb.Autolaunch.Components.AuctionPage,
-    only: [auction_activity: 1, details_window: 1, history_note: 1]
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   import RegentsWeb.Autolaunch.Components.LaunchTrust
   import RegentsWeb.Autolaunch.Components.MarketCard, only: [detail_card: 1, finished_auction: 1]
-
   alias Phoenix.LiveView.AsyncResult
 
   alias Regents.Autolaunch.{
@@ -709,10 +702,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     assigns = assign(assigns, rh?: rh?, not_found?: not_found?, error?: error?)
 
     ~H"""
-    <.placeholder
-      :if={!@rh? && @page_status == :loading}
-      label="Reading the auction"
-    />
+    <.placeholder :if={!@rh? && @page_status == :loading} label="Reading the auction" />
     <section :if={@not_found?} id={@dom_id} class="autolaunch-page autolaunch-empty">
       <Regent.Structure.section_bar>
         <h1 class="rg-section-bar__label">Auction not found</h1>
@@ -827,7 +817,6 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
        do: [show_activity?: true, act_start: s, act_end: e]
 
   defp base_activity_assigns(_), do: [show_activity?: false, act_start: nil, act_end: nil]
-
   defp bid_form_id(:robinhood, a), do: "autolaunch-robinhood-bid-#{a}"
   defp bid_form_id(:base, id), do: "autolaunch-bid-#{id}"
 

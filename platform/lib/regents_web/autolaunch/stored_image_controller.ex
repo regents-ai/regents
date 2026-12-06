@@ -1,21 +1,8 @@
 defmodule RegentsWeb.Autolaunch.StoredImageController do
-  @moduledoc """
-  The launch pictures autolaunch.sh stored (`Regents.Autolaunch.StoredImage`),
-  for anyone: a Revstake draft's at `/autolaunch/images/<id>/<digest>` and a
-  Memestock draft's at `/autolaunch/stock-images/<id>/<digest>`, as stored, and
-  each one's sized copies at `<address>/<width>.webp`. The id and the full
-  digest together name a picture, and its bytes never change under them, so a
-  browser may keep what it got for good. Anything else answers 404.
-
-  Opened on its own, a picture may do nothing, as the site's static files may;
-  the endpoint's headers say the rest (`nosniff` among them).
-  """
+  @moduledoc false
   use RegentsWeb, :controller
-
   alias Regents.Autolaunch.StoredImage
 
-  # The three types a stored picture may have; the bytes are sent as the one
-  # stored, never as what they look like.
   @types ["image/png", "image/jpeg", "image/webp"]
   @alone %{
     "content-security-policy" => "default-src 'none'; frame-ancestors 'none'",
@@ -23,12 +10,7 @@ defmodule RegentsWeb.Autolaunch.StoredImageController do
     "referrer-policy" => "no-referrer"
   }
 
-  # Only the address's own parts name a picture: a query value never stands in
-  # for one of them.
-  @doc "A Revstake draft's picture, or one of its sized copies."
   def launch(conn, _params), do: picture(conn, "images", conn.path_params)
-
-  @doc "A Memestock draft's picture, or one of its sized copies."
   def stock(conn, _params), do: picture(conn, "stock-images", conn.path_params)
 
   defp picture(conn, lane, %{"id" => id, "digest" => digest, "size" => size}) do

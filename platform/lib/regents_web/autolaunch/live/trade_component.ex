@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.TradeComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
   alias Regents.Account.Actors.Human

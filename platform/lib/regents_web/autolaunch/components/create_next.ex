@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.CreateNext do
   @moduledoc false
   use RegentsWeb, :html
-
   alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
   alias Regents.Autolaunch.LaunchChain
   alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}

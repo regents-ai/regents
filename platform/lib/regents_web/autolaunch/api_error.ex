@@ -1,36 +1,20 @@
 defmodule RegentsWeb.Autolaunch.ApiError do
-  @moduledoc """
-  The one error document the public API answers with, from a controller or
-  from an address no controller serves: a stable `code`, the words, and a
-  `hint` saying what to do next. A route sends an answer whole (`answer/2`);
-  its hosted MCP tool gives the answer's `data` (`data/1`).
-  """
-
+  @moduledoc false
   import Plug.Conn, only: [put_status: 2]
   import Phoenix.Controller, only: [json: 2]
-
   alias RegentsWeb.Autolaunch.{PublicDocuments, Refusal}
 
-  @doc "Answers `conn` with `status` and the error document for `code`."
   def send(conn, status, code, message, hint \\ nil),
     do: conn |> put_status(status) |> json(body(code, message, hint))
 
-  @doc "Answers `conn` with an answer's document, or with the refusal it carries."
   def answer(conn, {:ok, body}), do: json(conn, body)
 
   def answer(conn, {:error, %Refusal{status: status, code: code, message: message, hint: hint}}),
     do: send(conn, status, code, message, hint)
 
-  @doc """
-  An answer as its hosted MCP tool gives it: the document's `data`, or the
-  refusal it carries, which the tool gives as its error in this same shape
-  (`RegentsWeb.Autolaunch.ToolErrors`). The auction and token lists', one auction's
-  and Points' tools give their document whole instead.
-  """
   def data({:ok, %{data: data}}), do: {:ok, data}
   def data({:error, %Refusal{}} = refused), do: refused
 
-  @doc "The error document for `code`, with its hint."
   def body(code, message, next_step \\ nil),
     do: %{error: %{code: code, message: message, hint: next_step || hint(code)}}
 

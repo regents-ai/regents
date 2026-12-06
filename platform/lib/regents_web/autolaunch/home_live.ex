@@ -17,7 +17,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     ]
 
   import RegentsWeb.Components.ValueCards
-
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regents.Autolaunch.{Lab, UsdRates}
   alias RegentsWeb.Autolaunch.Components.HomeProducts
@@ -155,7 +154,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
        |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)}
 
   def handle_info(_, socket), do: {:noreply, socket}
-
   defp show_market(%{assigns: %{listed: nil}} = socket), do: first_market(socket)
 
   defp show_market(socket) do
@@ -172,7 +170,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     do: {:noreply, load_market(s, s.assigns.market_append)}
 
   def handle_event(_, _, s), do: {:noreply, s}
-
   def handle_async(:home_market, _, %{assigns: %{market_loading: false}} = s), do: {:noreply, s}
   def handle_async(:home_market, {:ok, {:ok, page}}, s), do: {:noreply, put_market(s, page)}
   def handle_async(:home_market, _, s), do: {:noreply, market_failed(s)}
@@ -281,12 +278,10 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   defp tab(%{state: "active"}), do: :live
   defp tab(%{state: "finished"}), do: :finished
   defp tab(_), do: nil
-
   defp tab_options(:new), do: %{view: "auctions", state: "all", sort: "newest"}
   defp tab_options(:live), do: %{view: "auctions", state: "active", sort: "ending"}
   defp tab_options(:finished), do: %{view: "auctions", state: "finished", sort: "newest"}
   defp tab_options(:tokens), do: %{view: "tokens"}
-
   defp filter_active?(%{view: "tokens"} = o), do: o.chain != "all" or o.x or o.ens or o.github
 
   defp filter_active?(o),

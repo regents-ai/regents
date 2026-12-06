@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.TokenDetails do
   @moduledoc false
-
   alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule}
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, LaunchTrust}
 
@@ -216,7 +215,6 @@ defmodule RegentsWeb.Autolaunch.TokenDetails do
     do: "verified at Base block #{b}"
 
   defp verification(_), do: "not verified"
-
   defp yours(_, nil, _), do: nil
   defp yours(_, _, nil), do: nil
 

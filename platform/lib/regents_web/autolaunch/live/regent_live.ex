@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.RegentLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   alias Regents.Autolaunch.{Lab, MemestockLanes, RegentFacts}
   alias Regents.Autolaunch.Stocks.Amounts
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, RegentNext}

@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   @moduledoc false
-
   use Phoenix.Component
-
   alias Phoenix.LiveView.JS
   alias Regents.Autolaunch.StoredImage
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
@@ -490,7 +488,6 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
     do: if(Enum.all?(steps, &(&1.state == :done)), do: nil, else: List.last(steps))
 
   defp pressable(next_step, _steps), do: next_step
-
   defp moved_on(_steps, _shown, true), do: []
 
   defp moved_on(steps, shown, false),
@@ -501,10 +498,8 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       )
 
   defp approval?(%{name: name}), do: name in @approvals
-
   defp button_label(%{label: label}, nil), do: "#{label} again"
   defp button_label(%{label: label}, _next_step), do: label
-
   def step_note(%{state: :done}, _index, _count, _next), do: "Done"
   def step_note(%{state: :sent}, _index, _count, _next), do: "Waiting for the network"
 

@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ExposureAnswer do
   @moduledoc false
-
   alias Regents.Autolaunch.Exposure
   alias RegentsWeb.Autolaunch.{ApiError, Refusal}
 
@@ -65,7 +64,6 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
 
   def send(conn, result, shape), do: ApiError.answer(conn, answer(result, shape))
   def refuse(conn, reason), do: ApiError.answer(conn, {:error, refusal(reason)})
-
   def answer({:ok, result}, shape), do: {:ok, %{data: present(shape, result)}}
   def answer({:error, error}, _shape), do: {:error, refusal(reason(error))}
 
@@ -89,15 +87,12 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
   end
 
   def prepare_input(_), do: :error
-
   defp prepare_field?({k, v}) when k in ["kind", "signer"], do: is_binary(v)
   defp prepare_field?({"leg", v}), do: v in ["overnight", "session"]
   defp prepare_field?({k, v}) when k in @integer_fields, do: is_integer(v)
   defp prepare_field?(_), do: false
-
   defp reason(%Ash.Error.Invalid{}), do: :invalid_request
   defp reason(error), do: Exposure.reason(error)
-
   defp present(:list, list), do: Enum.map(list, &present(:series, &1))
 
   defp present(:series, s) do

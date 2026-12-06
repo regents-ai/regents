@@ -1,15 +1,10 @@
 defmodule RegentsWeb.Autolaunch.TokenLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   import RegentsWeb.Autolaunch.Components.LaunchTrust
   import RegentsWeb.Autolaunch.Components.PriceChart
-  import RegentsWeb.Autolaunch.Components.TokenFigures
-  import RegentsWeb.Autolaunch.Components.TokenHeading
   import RegentsWeb.Autolaunch.Components.TokenTrade
-
   alias Regents.Autolaunch.{Lab, Pool, PoolFees, TreasurySecurity}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool

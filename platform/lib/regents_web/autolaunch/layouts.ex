@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Layouts do
-  @moduledoc "Autolaunch's shared navigation, page and footer."
-
+  @moduledoc false
   use RegentsWeb, :html
-
   alias Regents.Account.AccessContext.AccountControl
   alias Regents.Account.Accounts
   alias RegentsWeb.Autolaunch.Components.LearnNavigation
@@ -12,9 +10,6 @@ defmodule RegentsWeb.Autolaunch.Layouts do
   attr :account_control, AccountControl, required: true
   attr :inner_content, :any, required: true
 
-  @doc """
-  The skip link, shared navigation, page and footer.
-  """
   def app(assigns) do
     ~H"""
     <a class="shell-skip" href="#shell-content">Skip to content</a>
@@ -37,7 +32,6 @@ defmodule RegentsWeb.Autolaunch.Layouts do
     """
   end
 
-  @doc "Each live page's address and client tag, for links and rate-limited page reads."
   def on_mount(:account, _params, session, socket) do
     {:cont,
      socket
@@ -91,10 +85,8 @@ defmodule RegentsWeb.Autolaunch.Layouts do
     end
   end
 
-  # Autolaunch's own destinations, in autolaunch.sh's order.
   attr :rest, :global
 
-  @doc "The site footer and this product's destinations."
   def product_links(assigns) do
     ~H"""
     <RegentsWeb.Components.SiteFooter.footer product="autolaunch" {@rest}>

@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.CreateDraft do
   @moduledoc false
-
   use Phoenix.Component
-
   require Logger
 
   import Phoenix.LiveView,
@@ -15,7 +13,6 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
     ]
 
   import RegentsWeb.Autolaunch.Components.CreateForm, only: [fold: 1, signed_out_socials: 1]
-
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{ChainHead, ImageColor, Ticker}
   alias Regents.SharedReading

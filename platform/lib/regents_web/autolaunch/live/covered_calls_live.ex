@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   @moduledoc false
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
-
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.CoveredCalls
@@ -393,7 +391,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     do: %{amount: a, strike_per_token: s, premium_per_token: p, expiry: e}
 
   defp build_order(_, _, _, _), do: nil
-
   defp ticket_value(a, %{amount: a, receipt: %{reference_value: v}}) when is_integer(a), do: v
   defp ticket_value(_, _), do: nil
   defp ticket_lead(nil), do: nil
@@ -875,23 +872,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         </section>
 
         <%= if @mode == :sell do %>
-          <ul id="covered-calls-sell-outcomes" class="covered-calls__outcomes" aria-label="Outcomes">
-            <li id="covered-calls-sell-kept">
-              <strong>Not exercised</strong>
-              <span data-count>{F.usd(@t.receipt && @t.receipt.net_premium)}</span>
-              <small>You keep the premium and collect your {yours(@t.amount, @unit, @symbol)} after the window closes</small>
-            </li>
-            <li id="covered-calls-sell-taken">
-              <strong>Exercised</strong>
-              <span data-count>{F.usd(@t.receipt && @t.receipt.strike + @t.receipt.net_premium)}</span>
-              <small>You keep the premium and collect the strike; the {@symbol} goes to the buyer</small>
-            </li>
-            <li id="covered-calls-sell-unsold">
-              <strong>Unsold</strong>
-              <span data-count>{held(@t.amount, @unit, @symbol)}</span>
-              <small>Take it back at any time. Sold calls stay locked until the window closes.</small>
-            </li>
-          </ul>
+          <.seller_outcomes
+            id="covered-calls-sell-outcomes"
+            prefix="covered-calls-sell-"
+            net={@t.receipt && @t.receipt.net_premium}
+            exercised={@t.receipt && @t.receipt.strike + @t.receipt.net_premium}
+            amount={@t.amount}
+            unit={@unit}
+            symbol={@symbol}
+            unsold?
+          />
           <.seller_risks id="covered-calls-sell-risks" symbol={@symbol} expiry={@t.expiry} />
         <% else %>
           <.buyer_outcomes
@@ -906,11 +896,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     """
   end
 
-  defp write_ticket_assigns(:sell, t, unit, symbol, quote) do
-    %{
+  defp write_ticket_assigns(mode, t, unit, symbol, quote) do
+    base = %{
       t: t,
-      name: "sell",
-      panel_id: "covered-calls-sell",
+      name: Atom.to_string(mode),
+      panel_id: "covered-calls-#{mode}",
       symbol: symbol,
       unit: unit,
       refused: refused(quote),
@@ -919,21 +909,18 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       break_even: nil,
       min_sale: nil
     }
-  end
 
-  defp write_ticket_assigns(:bid, t, unit, symbol, quote) do
-    %{
-      t: t,
-      name: "bid",
-      panel_id: "covered-calls-bid",
-      symbol: symbol,
-      unit: unit,
-      refused: refused(quote),
-      pay: t.order && Terms.usdc_for(t.amount, t.premium, unit),
-      exercise: t.amount && t.strike && Terms.usdc_for(t.amount, t.strike, unit),
-      break_even: t.strike && t.premium && t.strike + t.premium,
-      min_sale: Terms.min_sale(t.amount || unit, unit)
-    }
+    if mode == :bid do
+      %{
+        base
+        | pay: t.order && Terms.usdc_for(t.amount, t.premium, unit),
+          exercise: t.amount && t.strike && Terms.usdc_for(t.amount, t.strike, unit),
+          break_even: t.strike && t.premium && t.strike + t.premium,
+          min_sale: Terms.min_sale(t.amount || unit, unit)
+      }
+    else
+      base
+    end
   end
 
   defp fill_ticket(%{mode: mode, offer: offer, reading: reading, typed: typed} = assigns) do
@@ -977,21 +964,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
                 {if @too_many, do: "Only #{@left} available", else: "of #{@left}"}
               </small>
             </div>
-            <span class="covered-calls__input">
-              <input
-                id={"#{@id}-amount"}
-                name="amount"
-                type="text"
-                value={@value}
-                inputmode="decimal"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="0"
-                aria-invalid={@too_many && "true"}
-                aria-describedby={@mode == :buy && "#{@id}-available"}
-              />
-              <span aria-hidden="true">{@symbol}</span>
-            </span>
+            <.amount_input
+              id={"#{@id}-amount"}
+              name="amount"
+              value={@value}
+              unit={@symbol}
+              invalid={@too_many && "true"}
+              described_by={@mode == :buy && "#{@id}-available"}
+            />
           </div>
         </form>
         <.live_component
@@ -1067,18 +1047,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         </section>
 
         <%= if @mode == :sale do %>
-          <ul id={"#{@id}-outcomes"} class="covered-calls__outcomes" aria-label="Outcomes">
-            <li>
-              <strong>Not exercised</strong>
-              <span data-count>{F.usd(@sale && @sale.receive)}</span>
-              <small>You keep the premium and collect your {yours(@amount, @unit, @symbol)} after the window closes</small>
-            </li>
-            <li>
-              <strong>Exercised</strong>
-              <span data-count>{F.usd(@sale && @exercise + @sale.receive)}</span>
-              <small>You keep the premium and collect the strike; the {@symbol} goes to the buyer</small>
-            </li>
-          </ul>
+          <.seller_outcomes
+            id={"#{@id}-outcomes"}
+            net={@sale && @sale.receive}
+            exercised={@sale && @exercise + @sale.receive}
+            amount={@amount}
+            unit={@unit}
+            symbol={@symbol}
+          />
           <.seller_risks id={"#{@id}-risks"} symbol={@symbol} expiry={@offer.expiry} under={@under} />
         <% else %>
           <.buyer_outcomes
@@ -1254,19 +1230,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             symbol={@symbol}
           />
         </div>
-        <span class="covered-calls__input">
-          <input
-            id={"covered-calls-#{@name}-amount"}
-            name="amount"
-            type="text"
-            value={@fields["amount"]}
-            inputmode="decimal"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="0"
-          />
-          <span aria-hidden="true">{@symbol}</span>
-        </span>
+        <.amount_input
+          id={"covered-calls-#{@name}-amount"}
+          name="amount"
+          value={@fields["amount"]}
+          unit={@symbol}
+        />
         <small id={"covered-calls-#{@name}-value"} class="covered-calls__hint covered-calls__value">{amount_hint(
           @t,
           @reading
@@ -1316,20 +1285,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           </:pill>
           <:pill value="custom" event={"#{@name}_strike"} name="strike" strike="custom">Custom</:pill>
         </.pills>
-        <span class="covered-calls__input covered-calls__custom" inert={!@custom?}>
-          <input
-            id={"covered-calls-#{@name}-custom"}
-            name="custom"
-            type="text"
-            value={@fields["custom"]}
-            inputmode="decimal"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="0.00"
-            aria-label="Custom strike"
-          />
-          <span aria-hidden="true">USDC</span>
-        </span>
+        <.amount_input
+          id={"covered-calls-#{@name}-custom"}
+          name="custom"
+          value={@fields["custom"]}
+          unit="USDC"
+          placeholder="0.00"
+          label="Custom strike"
+          class="covered-calls__custom"
+          inert={!@custom?}
+        />
       </fieldset>
 
       <div class="covered-calls__field">
@@ -1350,19 +1315,13 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             Model {F.usd(@t.suggested)}
           </button>
         </div>
-        <span class="covered-calls__input">
-          <input
-            id={"covered-calls-#{@name}-premium"}
-            name="premium"
-            type="text"
-            value={@fields["premium"] || (@t.suggested && F.plain_usd(@t.suggested))}
-            inputmode="decimal"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="0.00"
-          />
-          <span aria-hidden="true">per {@symbol}</span>
-        </span>
+        <.amount_input
+          id={"covered-calls-#{@name}-premium"}
+          name="premium"
+          value={@fields["premium"] || (@t.suggested && F.plain_usd(@t.suggested))}
+          unit={"per #{@symbol}"}
+          placeholder="0.00"
+        />
         <small id={"covered-calls-#{@name}-live"} class="covered-calls__hint covered-calls__live">{live_price(
           @name,
           @t,
@@ -1371,6 +1330,69 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         )}</small>
       </div>
     </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :value, :any, default: nil
+  attr :unit, :string, required: true
+  attr :placeholder, :string, default: "0"
+  attr :label, :string, default: nil
+  attr :invalid, :any, default: nil
+  attr :described_by, :any, default: nil
+  attr :class, :string, default: nil
+  attr :inert, :boolean, default: false
+
+  defp amount_input(assigns) do
+    ~H"""
+    <span class={["covered-calls__input", @class]} inert={@inert}>
+      <input
+        id={@id}
+        name={@name}
+        type="text"
+        value={@value}
+        inputmode="decimal"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder={@placeholder}
+        aria-label={@label}
+        aria-invalid={@invalid}
+        aria-describedby={@described_by}
+      />
+      <span aria-hidden="true">{@unit}</span>
+    </span>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :prefix, :string, default: nil
+  attr :net, :any, default: nil
+  attr :exercised, :any, default: nil
+  attr :amount, :any, default: nil
+  attr :unit, :integer, required: true
+  attr :symbol, :string, required: true
+  attr :unsold?, :boolean, default: false
+
+  defp seller_outcomes(assigns) do
+    ~H"""
+    <ul id={@id} class="covered-calls__outcomes" aria-label="Outcomes">
+      <li id={@prefix && "#{@prefix}kept"}>
+        <strong>Not exercised</strong>
+        <span data-count>{F.usd(@net)}</span>
+        <small>You keep the premium and collect your {yours(@amount, @unit, @symbol)} after the window closes</small>
+      </li>
+      <li id={@prefix && "#{@prefix}taken"}>
+        <strong>Exercised</strong>
+        <span data-count>{F.usd(@exercised)}</span>
+        <small>You keep the premium and collect the strike; the {@symbol} goes to the buyer</small>
+      </li>
+      <li :if={@unsold?} id={@prefix && "#{@prefix}unsold"}>
+        <strong>Unsold</strong>
+        <span data-count>{held(@amount, @unit, @symbol)}</span>
+        <small>Take it back at any time. Sold calls stay locked until the window closes.</small>
+      </li>
+    </ul>
     """
   end
 

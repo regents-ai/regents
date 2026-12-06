@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   @moduledoc false
   use RegentsWeb, :html
-
   alias RegentChain.Address
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{Lab, Token, TreasurySecurity}
@@ -79,17 +78,13 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     do: Map.get(grouped, id, %{})
 
   def connections_for(_, _), do: %{}
-
   def robinhood?(%Token{auction: a}), do: robinhood?(a)
   def robinhood?(%{chain_id: c}), do: RobinhoodLab.chain?(c)
-
   def report(%{treasury_security_report: %Ash.NotLoaded{}}), do: nil
   def report(%{treasury_security_report: r}), do: r
   def report(_), do: nil
-
   def display_status(v), do: v |> display_action() |> String.capitalize()
   def display_action(v), do: v |> display_text() |> String.replace("_", " ")
-
   defp display_text(nil), do: "Not available"
   defp display_text(v) when is_atom(v), do: Atom.to_string(v)
   defp display_text(v) when is_integer(v), do: Integer.to_string(v)
@@ -103,7 +98,6 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
 
   def display_time(%DateTime{} = v), do: Calendar.strftime(v, "%b %-d, %Y at %H:%M UTC")
   def display_time(_), do: "Not available"
-
   def page_record(%{ok?: true, result: %{record: r}}), do: r
   def page_record(_), do: nil
   def page_status(%{ok?: true, result: %{status: s}}, _), do: s
@@ -111,7 +105,6 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   def page_status(_, _), do: :loading
   def page_connections(%{ok?: true, result: %{creator_connections: c}}), do: c
   def page_connections(_), do: %{}
-
   def load_auction_page(%Regents.Autolaunch.Auction{} = a), do: {:ok, %{page: ready_detail(a)}}
   def load_auction_page(id), do: load_detail(id, &Regents.Autolaunch.get_public_auction/1)
 
@@ -149,7 +142,6 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     do: for(w <- ws, {:ok, addr} <- [Address.normalize(w)], uniq: true, do: addr)
 
   def linked_wallets(_), do: []
-
   def current_human_id(%{principal: {:human, %{id: id}}}), do: id
   def current_human_id(_), do: nil
 

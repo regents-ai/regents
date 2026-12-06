@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   @moduledoc false
-
   use RegentsWeb, :live_component
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
@@ -54,7 +53,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   @early_history_long "This auction's price history is long, and only part of it could be read just now. Reload the page to read on."
   @early_recheck_seconds 30
   @refresh_ms 8 * 60_000
-
   @impl true
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,
@@ -705,14 +703,12 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   defp refresh_later(socket), do: socket
-
   defp held?(%{review: nil}), do: false
 
   defp held?(%{early: true, review: r, presses: p}),
     do: OnchainSteps.started?(p, r) or not recording?(r)
 
   defp held?(%{review: r, presses: p}), do: OnchainSteps.started?(p, r)
-
   defp recording?(%{steps: [%{step: "record"}]}), do: true
   defp recording?(_), do: false
 
@@ -970,7 +966,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
 
   defp action(%{status: :claimable}, %{token_symbol: s}), do: "Claim #{s}"
   defp action(_, _), do: nil
-
   defp standing(%{status: :active}, _), do: {"In the auction", "neutral"}
   defp standing(%{status: :returnable}, %{state: :failed}), do: {"Refund ready", "info"}
 
@@ -1017,7 +1012,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     do: ["Your bid was fully spent; nothing to return."]
 
   defp reasons(_, _, _), do: []
-
   defp positive?(v) when is_binary(v) and v != "", do: Decimal.gt?(Decimal.new(v), 0)
   defp positive?(_), do: false
   defp base_tickers(a), do: [a.token_symbol, a.quote_token_symbol]

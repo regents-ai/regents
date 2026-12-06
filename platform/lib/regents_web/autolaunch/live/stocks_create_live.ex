@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.CreateNext
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_select: 1]
@@ -218,10 +216,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
             data-chain={@launch_chain}
             aria-label="Your memestock"
           >
-            <.agent_set_fields
-              :if={@draft}
-              draft={@draft}
-            />
+            <.agent_set_fields :if={@draft} draft={@draft} />
             <form
               id="stocks-token-details"
               class="create-page__fields"

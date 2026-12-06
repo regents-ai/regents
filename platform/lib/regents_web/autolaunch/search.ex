@@ -1,10 +1,8 @@
 defmodule RegentsWeb.Autolaunch.Search do
-  @moduledoc "Public auction and token results for workspace search."
-
+  @moduledoc false
   alias Regents.Autolaunch.{Prelaunch, Token}
   alias RegentsWeb.Autolaunch.{HomeMarket, Paths}
 
-  @doc "Reads a small page of public matches for each market list."
   def matches(query) do
     if Prelaunch.read_only?() do
       {:ok, []}

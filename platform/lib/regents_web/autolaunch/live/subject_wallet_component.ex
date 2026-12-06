@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
-
   alias RegentChain.Review
   alias Regents.Autolaunch.{Lab, SubjectWalletActions}
   alias Regents.Limits

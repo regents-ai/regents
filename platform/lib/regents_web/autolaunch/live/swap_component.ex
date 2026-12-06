@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.SwapComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   import RegentsWeb.Autolaunch.Components.SwapForm
-
   alias RegentChain.Review
   alias Regents.Autolaunch.SwapActions
   alias Regents.Limits
@@ -353,7 +351,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   end
 
   defp balanced(socket), do: assign(socket, balances: nil)
-
   defp confirmed(socket, %{name: "swap"} = entry), do: OnchainSteps.read_receipt(socket, entry)
 
   defp confirmed(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}} = entry),

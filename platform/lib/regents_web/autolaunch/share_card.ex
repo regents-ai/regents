@@ -1,11 +1,8 @@
 defmodule RegentsWeb.Autolaunch.ShareCard do
   @moduledoc false
-
   use Phoenix.Component
   use RegentsWeb, :verified_routes
-
   import RegentsWeb.Autolaunch.ShareCard.Draw
-
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
   alias RegentsWeb.Autolaunch.{Paths, PublicDocuments}
   alias RegentsWeb.Autolaunch.ShareCard.{Cache, MarketPictures}
@@ -39,7 +36,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   @art_x 700
   @chain_mark_h 28
   @pill_h 42
-
   @field "#111110"
   @strip "#1c1c1a"
   @edge "#2e2d29"
@@ -48,12 +44,10 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   @tangerine "#ff5b19"
   @powder "#aecacd"
   @blue "#8fc3ff"
-
   @mark_box {31, 46, 178, 106}
   @mark_squares [{31, 46}, {103, 46}, {175, 46}] ++
                   for(y <- [82, 118], x <- [31, 67, 103, 139, 175], do: {x, y})
 
-  @spec meta(struct()) :: map()
   def meta(auction) do
     %{
       title: "#{auction.title} (#{auction.token_symbol}) auction on Autolaunch",
@@ -67,7 +61,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     |> then(&Map.put(&1, :structured_data, PublicDocuments.auction_data(auction, &1)))
   end
 
-  @spec market_meta(:covered_calls | :exposure, String.t()) :: map()
   def market_meta(kind, subject) do
     path =
       if kind == :covered_calls,
@@ -89,7 +82,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     }
   end
 
-  @spec how_it_works_meta() :: map()
   def how_it_works_meta do
     %{
       title: "How Autolaunch works",
@@ -102,7 +94,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     }
   end
 
-  @spec token_meta(struct(), struct()) :: map()
   def token_meta(auction, token) do
     %{
       title: "#{auction.title} (#{auction.token_symbol}) on Autolaunch",
@@ -116,15 +107,9 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     |> then(&Map.put(&1, :structured_data, PublicDocuments.token_data(auction, &1)))
   end
 
-  @spec auction_image_url(struct(), DateTime.t()) :: String.t()
   def auction_image_url(a, now), do: Paths.auction_image_url(a, auction_version(a, now))
-
-  @spec token_image_url(struct(), DateTime.t()) :: String.t()
   def token_image_url(a, now), do: Paths.token_image_url(a, bucket(now))
-
-  @spec market_image_url(:covered_calls | :exposure, String.t(), DateTime.t()) :: String.t()
   def market_image_url(kind, subject, now), do: Paths.market_image_url(kind, subject, bucket(now))
-
   defp auction_version(%{state: s}, _) when s in [:graduated, :failed], do: Atom.to_string(s)
   defp auction_version(_, now), do: bucket(now)
 
@@ -179,7 +164,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     }
   end
 
-  @spec auction_png(struct(), DateTime.t()) :: {:ok, binary()} | {:error, term()}
   def auction_png(auction, now) do
     Cache.fetch({:auction, auction.id}, auction_version(auction, now), fn ->
       rate = rate(auction)
@@ -203,7 +187,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     end)
   end
 
-  @spec token_png(struct(), struct(), DateTime.t()) :: {:ok, binary()} | {:error, term()}
   def token_png(auction, token, now) do
     Cache.fetch({:token, auction.id}, bucket(now), fn ->
       rate = rate(auction)
@@ -223,8 +206,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     end)
   end
 
-  @spec market_png(:covered_calls | :exposure, String.t(), DateTime.t()) ::
-          {:ok, binary()} | {:error, term()}
   def market_png(kind, subject, now) do
     MarketPictures.fetch({kind, subject}, bucket(now), fn ->
       with {:ok, story} <- MarketStory.read(kind, subject, nil),

@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.PriceChart do
   @moduledoc false
   use Phoenix.Component
-
   alias RegentsWeb.Autolaunch.TokenDisplay
 
   attr :id, :string, required: true

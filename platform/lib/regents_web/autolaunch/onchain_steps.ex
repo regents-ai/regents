@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.OnchainSteps do
   @moduledoc false
-
   import Phoenix.Component, only: [assign: 2, assign_new: 3]
   import Phoenix.LiveView, only: [push_event: 3, send_update_after: 4, start_async: 3]
-
   alias RegentChain.{Address, Presses, Review}
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.Human
@@ -183,12 +181,10 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     do: %Human{human_account_id: id}
 
   def actor(_socket), do: nil
-
   def refusal(%{errors: errors}), do: Enum.find_value(errors, :unavailable, &unavailable/1)
   def refusal(%Ash.Error.Invalid.Unavailable{reason: reason}), do: reason
   def refusal(reason) when is_atom(reason), do: reason
   def refusal(_other), do: :unavailable
-
   defp unavailable(%Ash.Error.Invalid.Unavailable{reason: reason}), do: reason
   defp unavailable(_other), do: nil
 
@@ -496,7 +492,6 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
 
   def receipt_logs({:ok, {:ok, %{"logs" => logs}}}) when is_list(logs), do: logs
   def receipt_logs(_unread), do: nil
-
   def limited(value) when is_binary(value), do: String.slice(value, 0, 256)
   def limited(_value), do: ""
 

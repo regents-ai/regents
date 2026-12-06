@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Phoenix.LiveView.AsyncResult
   alias Regent.Primitives, as: P
   alias RegentChain.Address
@@ -454,7 +453,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
   defp figure({:about_usd, micro}, _, _), do: "≈ " <> F.usd(micro)
   defp figure({part, whole}, u, s), do: "#{F.tokens(part, u)} of #{F.tokens(whole, u)} #{s}"
   defp figure(amount, u, s), do: "#{F.tokens(amount, u)} #{s}"
-
   defp status(:held, s) when s in [:open, :sold], do: %{label: "Held", tone: "info"}
   defp status(_, :open), do: %{label: "Open", tone: "info"}
   defp status(_, :sold), do: %{label: "Sold out", tone: "neutral"}

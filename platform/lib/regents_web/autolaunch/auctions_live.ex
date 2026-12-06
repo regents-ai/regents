@@ -1,10 +1,8 @@
 defmodule RegentsWeb.Autolaunch.AuctionsLive do
   @moduledoc false
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.MarketCard, only: [auction_list: 1, list_tools: 1]
   import RegentsWeb.Autolaunch.LiveListings, only: [list_feedback: 1]
-
   alias Phoenix.LiveView.AsyncResult
   alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, PublicDocuments}
 

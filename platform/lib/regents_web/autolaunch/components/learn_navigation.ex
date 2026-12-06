@@ -1,5 +1,5 @@
 defmodule RegentsWeb.Autolaunch.Components.LearnNavigation do
-  @moduledoc "The same Learn heading and route links on every information page."
+  @moduledoc false
   use RegentsWeb, :html
 
   @pages [

@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.SyndicationController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias Regents.Autolaunch.{Automations, Earn, MarketIntelligence, Trade}
   alias RegentsWeb.Autolaunch.MarketAnswer
   alias RegentsWeb.PublicResponse

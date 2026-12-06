@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ShareCardController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentChain.Address
   alias Regents.Autolaunch.UnavailableError
   alias RegentsWeb.Autolaunch.{Paths, ShareCard, ShareVideo}

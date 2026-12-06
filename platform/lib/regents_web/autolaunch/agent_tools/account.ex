@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AgentTools.Account do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: RegentsWeb.Autolaunch.AgentTools,
@@ -205,7 +204,6 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     end
   end
 
-  @doc false
   def save(kind, arguments, actor) do
     if Regents.Autolaunch.Prelaunch.read_only?(),
       do: {:error, Prelaunch.refusal()},

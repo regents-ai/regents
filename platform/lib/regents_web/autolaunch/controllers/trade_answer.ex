@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.TradeAnswer do
   @moduledoc false
-
   alias Regents.Autolaunch.Trade.{Answer, Spreads, Strategy}
   alias RegentsWeb.Autolaunch.{ApiError, Refusal}
 
@@ -8,7 +7,6 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
   @prepare_keys ~w(chain sell buy amount slippage_bps signer)
 
   def assets(chain_filter \\ "all"), do: wrap(Answer.assets(chain_filter))
-
   def quote(params) when is_map(params), do: run(params, @quote_keys, &Answer.quote/1)
 
   def prepare(params, actor) when is_map(params),
@@ -38,7 +36,6 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
       )
 
   def plan(_), do: invalid_request()
-
   def invalid_request, do: research({:error, :invalid_request})
 
   defp run(params, keys, fun) do
@@ -62,10 +59,10 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
               "current_apy_bps",
               :slippage_bps,
               "slippage_bps"
-            ], do: is_binary(v) or is_integer(v)
+            ],
+       do: is_binary(v) or is_integer(v)
 
   defp valid_plan_param?({_, v}), do: is_binary(v)
-
   defp research({:ok, data}), do: {:ok, data}
 
   defp research({:error, reason}) do

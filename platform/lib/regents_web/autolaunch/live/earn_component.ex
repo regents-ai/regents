@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.EarnComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
   alias Regents.Account.Actors.Human
@@ -488,10 +487,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp entry_words({:invalid, :zero}, _, _), do: "Enter an amount above zero."
   defp entry_words({:invalid, :too_large}, _, _), do: "That amount is too large."
   defp entry_words(_, _, _), do: nil
-
   defp blocked_words(:not_enough_usdc, p), do: "Not enough #{p.asset} on #{Catalog.chain_name(p)}"
   defp blocked_words(reason, _p), do: Map.fetch!(@blocked_copy, reason)
-
   defp refusal_words(:wrong_signer, _), do: "Use one of your account's own wallets."
   defp refusal_words(:authentication_required, _), do: "Sign in again to use your wallet here."
 

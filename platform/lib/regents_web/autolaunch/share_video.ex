@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo do
   @moduledoc false
-
   require Ash.Query
   require Logger
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.{ReadFailure, ShareVideoRequest}
   alias RegentsWeb.Autolaunch.Paths
@@ -12,45 +10,22 @@ defmodule RegentsWeb.Autolaunch.ShareVideo do
   @remake_s 3 * 3600
   @failed_ms 30_000
 
-  @spec url(struct(), String.t() | nil, DateTime.t()) :: String.t()
   def url(%{state: :graduated} = a, nil, now), do: token_url(a, now)
   def url(%{state: :graduated} = a, wallet, now), do: wallet_url(a, wallet, now)
   def url(a, nil, now), do: Paths.auction_video_url(a, Draw.bucket(now))
   def url(a, w, now), do: Paths.auction_wallet_video_url(a, String.downcase(w), Draw.bucket(now))
-
-  @spec token_url(struct(), DateTime.t()) :: String.t()
   def token_url(a, now), do: Paths.token_video_url(a, Draw.bucket(now))
-
-  @spec wallet_url(struct(), String.t(), DateTime.t()) :: String.t()
   def wallet_url(a, w, now), do: Paths.wallet_video_url(a, String.downcase(w), Draw.bucket(now))
 
-  @spec market_url(:covered_calls | :exposure, String.t(), String.t() | nil, DateTime.t()) ::
-          String.t()
   def market_url(kind, subject, wallet, now),
     do: Paths.market_video_url(kind, subject, wallet && String.downcase(wallet), Draw.bucket(now))
 
-  @spec fetch(struct(), :token | :auction, String.t() | nil, integer() | nil, DateTime.t()) ::
-          {:ok, binary()}
-          | {:waiting, non_neg_integer()}
-          | {:error,
-             :daily_limit | :render_failed | :invalid_request | :connection_lost | :failed}
   def fetch(auction, phase, wallet, account, now),
     do:
       guarded(fn ->
         answer(%{kind: phase, id: auction.id, auction_id: auction.id}, wallet, account, now)
       end)
 
-  @spec fetch_market(
-          :covered_calls | :exposure,
-          String.t(),
-          String.t() | nil,
-          integer() | nil,
-          DateTime.t()
-        ) ::
-          {:ok, binary()}
-          | {:waiting, non_neg_integer()}
-          | {:error,
-             :daily_limit | :render_failed | :invalid_request | :connection_lost | :failed}
   def fetch_market(kind, subject, wallet, account, now) when kind in [:covered_calls, :exposure],
     do:
       guarded(fn ->
@@ -95,12 +70,10 @@ defmodule RegentsWeb.Autolaunch.ShareVideo do
     do: failed_lately(r, fn -> kept_or(saved, now, remake) end)
 
   defp own_standing(_, saved, now, remake), do: kept_or(saved, now, remake)
-
   defp standing(%{state: :ready, stored?: true} = r, _), do: video(r)
   defp standing(%{state: :ready}, make), do: make.()
   defp standing(%{state: :queued} = r, _), do: waiting(r)
   defp standing(%{state: :failed} = r, make), do: failed_lately(r, make)
-
   defp kept_or(nil, _, remake), do: remake.()
 
   defp kept_or(saved, now, remake),

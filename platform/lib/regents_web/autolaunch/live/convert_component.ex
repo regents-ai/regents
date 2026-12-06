@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ConvertComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.Components.SwapForm
@@ -20,7 +19,6 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
       "The stock's Chainlink price is not answering right now. Turn off the 95% floor to sell with no minimum, or try again later."
   }
   @reverted "The conversion did not go through and nothing moved. Only the network fee was spent."
-
   @impl true
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,

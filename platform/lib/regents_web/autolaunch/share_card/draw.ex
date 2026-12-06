@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ShareCard.Draw do
   @moduledoc false
-
   alias Regents.Autolaunch.{Lab, StoredImage}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.MarketData
@@ -54,7 +53,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard.Draw do
   end
 
   def standing(a, _), do: {"Status", MarketCard.state_label(a.state), @platinum}
-
   defp duration(s) when s >= 86_400, do: "#{div(s, 86_400)}d #{div(rem(s, 86_400), 3_600)}h"
   defp duration(s) when s >= 3_600, do: "#{div(s, 3_600)}h #{div(rem(s, 3_600), 60)}m"
   defp duration(s), do: "#{max(div(s, 60), 1)}m"

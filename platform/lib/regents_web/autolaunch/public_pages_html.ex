@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.PublicPagesHTML do
-  @moduledoc "An Autolaunch written page: its committed Markdown as HTML."
-
+  @moduledoc false
   use RegentsWeb, :html
-
   alias RegentsWeb.Components.AgentReturnKit
 
   @mcp "https://regents.sh/mcp/autolaunch"

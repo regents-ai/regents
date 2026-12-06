@@ -1,10 +1,8 @@
 defmodule RegentsWeb.Autolaunch.OutbidComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   import RegentsWeb.Autolaunch.Components.AuctionBook, only: [outbid_status: 1, standing_label: 1]
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [display_status: 1]
-
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Autolaunch.AuctionBook
   alias RegentsWeb.Autolaunch.TokenDisplay
@@ -108,7 +106,6 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
 
   defp settled_label(:awaiting_claim), do: "Claim opens soon"
   defp settled_label(status), do: display_status(status)
-
   defp assign_book(%{assigns: %{book: %AsyncResult{}}} = socket), do: socket
 
   defp assign_book(%{assigns: %{position: %{auction: auction}}} = socket),

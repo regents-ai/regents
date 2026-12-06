@@ -1,9 +1,9 @@
 defmodule RegentsWeb.Autolaunch.HomeMarket do
-  @moduledoc """
-  Public discovery and cursor scope for the website's lists and the public JSON API.
-  The reading itself is the core's (`Regents.Autolaunch.HomeMarket`).
-  """
-  alias RegentsWeb.Autolaunch.PublicPage
+  @moduledoc false
+  alias RegentsWeb.Endpoint
+
+  @salt "public-listings-v1"
+  @unshown [:updated_at, :activity_next_block, :activity_last_hash]
 
   def options(params) do
     view = if params["view"] == "tokens", do: "tokens", else: "auctions"
@@ -34,7 +34,6 @@ defmodule RegentsWeb.Autolaunch.HomeMarket do
       |> Map.new(fn {key, value} -> {to_string(key), value} end)
       |> options()
 
-    # /autolaunch/auctions and /autolaunch/tokens name their view in the route itself.
     defaults =
       if base in ["/autolaunch", "/autolaunch/app"],
         do: options(%{}),
@@ -49,32 +48,42 @@ defmodule RegentsWeb.Autolaunch.HomeMarket do
     if query == "", do: base, else: base <> "?" <> query
   end
 
-  # The site's own bookkeeping on an auction: when it last wrote the record and
-  # where its next read of the auction's chain starts, rewritten after every read.
-  # The JSON API reports `updated_at`; the pages show none of them, and leaving
-  # them out means a page's records change, and the page is sent anything, only
-  # when something it shows has moved.
-  @unshown [:updated_at, :activity_next_block, :activity_last_hash]
-
-  @doc "A page of a list as the website shows it."
   def read(options, cursor \\ nil, limit \\ 24), do: page(options, cursor, limit, @unshown)
-
-  @doc "A page of a list with each auction's whole record, for the JSON API."
   def read_records(options, cursor, limit), do: page(options, cursor, limit, [])
 
   defp page(options, cursor, limit, unshown) do
     scope = {:home_market, Map.drop(options, [:display])}
 
-    with {:ok, page_options} <- PublicPage.options(cursor, scope, limit),
+    with {:ok, page_options} <- page_options(cursor, scope, limit),
          {:ok, page, kind} <- Regents.Autolaunch.HomeMarket.read(options, page_options, unshown) do
-      {:ok, Map.merge(PublicPage.metadata(page, scope), %{records: page.results, kind: kind})}
+      {:ok, Map.merge(page_metadata(page, scope), %{records: page.results, kind: kind})}
     end
   end
 
-  @doc """
-  The first `count` records again, a page at a time, so a live reread keeps
-  every page the reader has loaded. At least one page is read.
-  """
+  defp page_options(nil, _scope, limit), do: {:ok, [limit: limit]}
+
+  defp page_options(cursor, scope, limit) when is_binary(cursor) and byte_size(cursor) <= 4096 do
+    case Phoenix.Token.verify(Endpoint, @salt, cursor, max_age: 86_400) do
+      {:ok, {^scope, keyset}} when is_binary(keyset) -> {:ok, [limit: limit, after: keyset]}
+      _ -> {:error, :invalid_query}
+    end
+  end
+
+  defp page_options(_, _, _), do: {:error, :invalid_query}
+
+  defp page_metadata(page, scope) do
+    cursor =
+      if page.more?,
+        do:
+          Phoenix.Token.sign(
+            Endpoint,
+            @salt,
+            {scope, List.last(page.results).__metadata__.keyset}
+          )
+
+    %{has_more: page.more?, next_cursor: cursor}
+  end
+
   def reread(options, count), do: reread(options, count, nil, [])
 
   defp reread(options, count, cursor, records) do

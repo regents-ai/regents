@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.AgentTools do
   @moduledoc false
-
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
-
   alias RegentsWeb.Autolaunch.AgentTools.{Account, Market}
 
   @manifest_files [

@@ -8,7 +8,17 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   alias Regents.Autolaunch.{AuctionFigures, StoredImage, Token}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, BidPlaced}
-  alias RegentsWeb.Autolaunch.{HomeMarket, Paths, SwapComponent, TokenDisplay, UsdValue}
+
+  alias RegentsWeb.Autolaunch.{
+    BidComponent,
+    BidSettlementComponent,
+    HomeMarket,
+    Paths,
+    SwapComponent,
+    TokenDisplay,
+    UsdValue
+  }
+
   require Phoenix.LiveView
 
   @own_sites ["autolaunch.sh", "regents.sh"]
@@ -719,7 +729,6 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   end
 
   defp time_progress(_), do: nil
-
   defp live_field(%{state: :active} = a, key), do: if(match?(%DateTime{}, a[key]), do: a[key])
   defp live_field(_, _), do: nil
 
@@ -729,7 +738,6 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp figure_status(%{state: :graduated} = a), do: ended("Graduated", a)
   defp figure_status(%{state: :failed} = a), do: ended("Minimum not met", a)
   defp figure_status(%{state: s}), do: state_label(s)
-
   defp time_left(s) when s < 60, do: "Ending"
 
   defp time_left(s) do
@@ -740,7 +748,6 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   defp ended(label, %{estimated_end_at: %DateTime{} = e}), do: "#{label} #{ended_ago(e)}"
   defp ended(label, _), do: label
-
   defp outcome(%{state: :graduated}), do: %{fill: 100, label: "Graduated"}
   defp outcome(%{state: :failed}), do: %{fill: nil, label: "Minimum not met"}
   defp outcome(_), do: nil
@@ -1228,7 +1235,187 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   end
 
   def web_link(_), do: nil
-
   defp present?(v), do: is_binary(v) and String.trim(v) != ""
   defp present(v, fallback), do: if(present?(v), do: v, else: fallback)
+
+  attr :id, :string, required: true
+  attr :token, :map, required: true
+  attr :direction, :atom, default: :buy, values: [:buy, :sell]
+  attr :authenticated, :boolean, default: false
+  attr :current_human_id, :integer, default: nil
+  attr :session_lease, :map, default: nil
+  attr :portfolio, :boolean, default: true
+
+  def swap_modal(assigns) do
+    a = assigns.token.auction
+
+    pool =
+      if RobinhoodLab.chain?(a.chain_id),
+        do: %{launch: %{chain: :robinhood, auction: a}, currency: a.quote_token_symbol},
+        else: %{launch: %{chain: :base, auction: a}, currency: SwapComponent.entry_symbol(a)}
+
+    assigns = assign(assigns, presentation: Token.presentation(assigns.token), pool: pool)
+
+    ~H"""
+    <.modal_window id={@id} record_id={@token.id} close_label="Close swap form">
+      <:title>
+        <h2 id={@id <> "-title"}>Trade <span class="ticker">{@presentation.symbol}</span></h2>
+      </:title>
+      <div
+        id={@id <> "-buttons"}
+        phx-hook="SiteButtons"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes("data-input")}
+      >
+        <.live_component
+          module={SwapComponent}
+          id={@id <> "-input"}
+          launch={@pool.launch}
+          symbol={@presentation.symbol}
+          image={@presentation.image}
+          currency={@pool.currency}
+          start_direction={@direction}
+          authenticated={@authenticated}
+          current_human_id={@current_human_id}
+          session_lease={@session_lease}
+          portfolio={@portfolio}
+        />
+      </div>
+    </.modal_window>
+    """
+  end
+
+  def tradable?(%{auction: a}, rh_swap?),
+    do:
+      if(RobinhoodLab.chain?(a.chain_id),
+        do: rh_swap?,
+        else: not is_nil(SwapComponent.entry_symbol(a))
+      )
+
+  attr :id, :string, required: true
+  attr :auction, :map, required: true
+  attr :authenticated, :boolean, default: false
+  attr :current_human_id, :integer, default: nil
+  attr :session_lease, :map, default: nil
+  attr :page, :atom, default: nil, values: [nil, :portfolio]
+
+  def bid_modal(assigns) do
+    ~H"""
+    <.modal_window id={@id} record_id={@auction.id} close_label="Close bid form">
+      <:title>
+        <.modal_auction_title id={@id <> "-title"} auction={@auction}>Bid on</.modal_auction_title>
+      </:title>
+      <.live_component
+        module={BidComponent}
+        id={@id <> "-input"}
+        auction={@auction}
+        page={@page}
+        authenticated={@authenticated}
+        current_human_id={@current_human_id}
+        session_lease={@session_lease}
+      />
+    </.modal_window>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :auction, :map, required: true
+  attr :ended, :string, default: nil
+  attr :stake_path, :string, default: nil
+  attr :authenticated, :boolean, default: false
+  attr :current_human_id, :integer, default: nil
+  attr :session_lease, :map, default: nil
+  attr :page, :atom, default: nil, values: [nil, :portfolio]
+  attr :observed, :integer, required: true
+
+  def robinhood_bid_modal(assigns) do
+    ~H"""
+    <.modal_window id={@id} record_id={@auction.id} close_label="Close bid form">
+      <:title>
+        <.modal_auction_title id={@id <> "-title"} auction={@auction}>
+          {if @ended, do: "Your bids on", else: "Bid on"}
+        </.modal_auction_title>
+      </:title>
+      <.live_component
+        module={BidComponent}
+        chain={:robinhood}
+        id={@id <> "-input"}
+        auction={@auction.auction_address}
+        launch={@auction}
+        ended={@ended}
+        stake_path={@stake_path}
+        token_symbol={@auction.token_symbol}
+        page={@page}
+        observed={@observed}
+        authenticated={@authenticated}
+        current_human_id={@current_human_id}
+        session_lease={@session_lease}
+      />
+    </.modal_window>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :position, :map, required: true
+  attr :authenticated, :boolean, default: false
+  attr :current_human_id, :integer, default: nil
+  attr :session_lease, :map, default: nil
+
+  def settlement_modal(assigns) do
+    ~H"""
+    <.modal_window id={@id} record_id={@position.id} close_label="Close">
+      <:title>
+        <.modal_auction_title id={@id <> "-title"} auction={@position.auction}>
+          Your bid on
+        </.modal_auction_title>
+      </:title>
+      <.live_component
+        module={BidSettlementComponent}
+        id={@id <> "-input"}
+        position={@position}
+        authenticated={@authenticated}
+        current_human_id={@current_human_id}
+        session_lease={@session_lease}
+      />
+    </.modal_window>
+    """
+  end
+
+  defp modal_window(assigns) do
+    ~H"""
+    <dialog
+      id={@id}
+      class="token-swap-modal"
+      phx-hook="AutolaunchSwapDialog"
+      {RegentsWeb.Motion.panel("sheet", ["open"])}
+      data-record-id={@record_id}
+      aria-labelledby={@id <> "-title"}
+      aria-modal="true"
+    >
+      <header class="token-swap-modal__header">
+        {render_slot(@title)}
+        <Regent.Primitives.button variant="quiet" data-close-swap aria-label={@close_label}>Close</Regent.Primitives.button>
+      </header>
+      {render_slot(@inner_block)}
+    </dialog>
+    """
+  end
+
+  defp modal_auction_title(assigns) do
+    ~H"""
+    <div class="token-swap-modal__title">
+      <span class="token-swap-modal__art">
+        <img
+          :if={@auction.image}
+          src={StoredImage.sized(@auction.image, 160)}
+          alt=""
+          decoding="async"
+          width="56"
+          height="56"
+        />
+        <span :if={!@auction.image} aria-hidden="true">{String.first(@auction.title)}</span>
+      </span>
+      <h2 id={@id}>{render_slot(@inner_block)} <span class="token-name">{@auction.title}</span></h2>
+    </div>
+    """
+  end
 end

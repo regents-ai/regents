@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.HowItWorksLive do
   @moduledoc false
   use RegentsWeb, :live_view
-
   alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
   alias Regents.Autolaunch.LaunchChain
   alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}

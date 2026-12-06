@@ -1,20 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ShareCard.MarketPictures do
-  @moduledoc """
-  Coordinates singleflight drawing of covered-call market and Isolated Exposure
-  to After-hours Stocks share pictures (`RegentsWeb.Autolaunch.ShareCard.market_png/3`).
-
-  Cache hits return lock-free straight from `RegentsWeb.Autolaunch.ShareCard.Cache`
-  without touching the GenServer mailbox. Cache misses coalesce per `{key, version}`
-  and execute `draw.()` asynchronously under `Regents.Autolaunch.TaskSupervisor`,
-  replying to all waiting callers via `GenServer.reply/2`. Failures are cached for
-  30 seconds in a bounded, self-pruning map so transient errors neither stampede
-  nor leak memory.
-  """
-
+  @moduledoc false
   use GenServer
-
   require Logger
-
   alias RegentsWeb.Autolaunch.ShareCard.Cache
 
   @failed_ms 30_000
@@ -22,20 +9,13 @@ defmodule RegentsWeb.Autolaunch.ShareCard.MarketPictures do
   @max_failed_entries 500
   @tasks Regents.Autolaunch.TaskSupervisor
 
-  @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
     name = Keyword.get(opts, :name, __MODULE__)
     GenServer.start_link(__MODULE__, opts, name: name)
   end
 
-  @doc "The picture for `key` at `version`, kept or drawn by `draw`, as `Cache.fetch/3` answers."
-  @spec fetch(term(), String.t(), (-> {:ok, binary()} | {:error, term()})) ::
-          {:ok, binary()} | {:error, term()}
   def fetch(key, version, draw), do: fetch(__MODULE__, key, version, draw)
 
-  @doc false
-  @spec fetch(GenServer.server(), term(), String.t(), (-> {:ok, binary()} | {:error, term()})) ::
-          {:ok, binary()} | {:error, term()}
   def fetch(server, key, version, draw) do
     case cache_get(Cache, key, version) do
       {:ok, _png} = hit when server == __MODULE__ ->

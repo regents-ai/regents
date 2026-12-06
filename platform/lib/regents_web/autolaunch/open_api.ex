@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.OpenApi do
-  @moduledoc "The contract for the agent tools and pairing command served by this product."
-
+  @moduledoc false
   alias RegentsWeb.Autolaunch.ToolManifest
 
   @directory Application.app_dir(:regents, "priv/autolaunch/contracts")
@@ -8,8 +7,6 @@ defmodule RegentsWeb.Autolaunch.OpenApi do
   for file <- @files, do: @external_resource(file)
   @specs Enum.map(@files, &YamlElixir.read_from_file!/1)
 
-  # A feature may add a method to an existing path or a schema to an existing
-  # component group. Conflicting definitions must be reconciled at their source.
   merge_sections = fn group ->
     Enum.reduce(@specs, %{}, fn spec, acc ->
       Map.merge(acc, Map.get(spec, group, %{}), fn _section, left, right ->
@@ -29,7 +26,6 @@ defmodule RegentsWeb.Autolaunch.OpenApi do
                ~w(/autolaunch/feed.xml /api/v1/autolaunch/feed.json /api/v1/autolaunch/stream /autolaunch/automations/{slug})
              )
 
-  @doc "Publish supported operations, showing a disabled feature beside its contract."
   def document do
     pairing = %{"route" => "POST /api/agents/v1/pair", "availability" => "available"}
     tools = [pairing | ToolManifest.catalog()["tools"]]

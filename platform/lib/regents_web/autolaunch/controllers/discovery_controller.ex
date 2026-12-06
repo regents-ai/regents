@@ -1,12 +1,10 @@
 defmodule RegentsWeb.Autolaunch.DiscoveryController do
-  @moduledoc "Public stock, opportunity and recurring playbook reads."
+  @moduledoc false
   use RegentsWeb, :controller
-
   alias Regents.Autolaunch.{Automations, Opportunities}
   alias RegentsWeb.Autolaunch.{ApiError, MarketAnswer, OpenApi}
 
   def openapi(conn, _params), do: json(conn, OpenApi.document())
-
   def stocks(conn, params), do: ApiError.answer(conn, MarketAnswer.stocks(params))
 
   def stock(conn, %{"symbol" => symbol} = params) when map_size(params) == 1,

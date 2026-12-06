@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.UnavailableController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentsWeb.Autolaunch.PublicDocuments
   alias RegentsWeb.Live.Session
 

@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.EarnAnswer do
   @moduledoc false
-
   import Phoenix.Controller, only: [json: 2]
-
   alias Regents.Autolaunch.Earn
   alias RegentsWeb.Autolaunch.ApiError
 
@@ -26,11 +24,9 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
     wrong_chain: @chain_unavail
   }
 
-  @doc false
   def valid_amount_field?(v) when is_integer(v), do: true
   def valid_amount_field?(v) when is_binary(v), do: Regex.match?(~r/\A[1-9][0-9]{0,30}\z/, v)
   def valid_amount_field?(_), do: false
-
   def send(conn, {:ok, answer}), do: json(conn, %{data: answer})
   def send(conn, {:error, error}), do: refuse(conn, Earn.reason(error))
 
@@ -51,7 +47,6 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
   end
 
   def input(_), do: :error
-
   defp valid_field?({k, v}) when k in ["product", "kind", "signer"], do: is_binary(v)
   defp valid_field?({"amount", v}), do: valid_amount_field?(v)
   defp valid_field?({"everything", v}), do: is_boolean(v)

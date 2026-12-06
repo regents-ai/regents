@@ -1,21 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Render do
-  @moduledoc """
-  Makes the video an `Regents.Autolaunch.ShareVideoRequest` asks for, stores it in
-  the request and marks the request ready. Once the made videos come to the
-  space the site saves them in (`:share_video_saved_bytes` in the
-  application's config, 5 GB), a new one is still made but not saved: it is
-  handed over once and then let go. A video that cannot be made fails the
-  render as a server fault, so the failure is saved as a crash once the
-  render is not tried again, and the trigger marks the request failed.
-
-  Each video made reports what it took as `[:autolaunch, :share_video,
-  :rendered]`: the milliseconds, the MP4's bytes and the most memory the BEAM
-  held while it ran.
-  """
+  @moduledoc false
   use Ash.Resource.Change
-
   require Ash.Expr
-
   alias Ash.Error.Unknown.UnknownError
   alias Regents.Account.Actors.System
   alias RegentsWeb.Autolaunch.Paths

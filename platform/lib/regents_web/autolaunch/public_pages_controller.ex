@@ -1,14 +1,6 @@
 defmodule RegentsWeb.Autolaunch.PublicPagesController do
-  @moduledoc """
-  Autolaunch's written pages (`RegentsWeb.Autolaunch.PublicDocuments`), each its
-  committed Markdown shown as a page in Autolaunch's frame. A request for a page's
-  Markdown is answered before the router; this shows the same document as HTML.
-  The bar shows the account the session pipeline found, as the site's other pages
-  do (`RegentsWeb.Live.Session`).
-  """
-
+  @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentsWeb.Autolaunch.PublicDocuments
   alias RegentsWeb.Live.Session
 

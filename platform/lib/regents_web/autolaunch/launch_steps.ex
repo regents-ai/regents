@@ -1,11 +1,8 @@
 defmodule RegentsWeb.Autolaunch.LaunchSteps do
   @moduledoc false
-
   use Phoenix.Component
-
   import Phoenix.LiveView, only: [start_async: 3]
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [step_state: 1]
-
   alias Phoenix.LiveView.JS
   alias RegentChain.Review
   alias Regents.Autolaunch.{LaunchedDrafts, LaunchReviews}

@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AgentAnswer do
   @moduledoc false
-
   import Phoenix.Controller, only: [json: 2]
 
   alias Regents.Autolaunch.{
@@ -312,7 +311,6 @@ defmodule RegentsWeb.Autolaunch.AgentAnswer do
   end
 
   def input(_kind, _operation, _body), do: :error
-
   defp extract(:finish, %Ash.Error.Unknown{errors: [%AgentFinish.Refused{} = r]}), do: r
 
   defp extract(kind, %Ash.Error.Unknown{errors: [%{__struct__: mod, reason: r}]}) do

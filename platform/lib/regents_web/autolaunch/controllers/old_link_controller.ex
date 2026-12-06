@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.OldLinkController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentChain.Address
   alias Regents.Autolaunch.ReadFailure
   alias RegentsWeb.Autolaunch.{Paths, ShareCard}

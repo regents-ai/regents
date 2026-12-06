@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Pool, TokenTrades, WalletHistory}
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
@@ -11,7 +10,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
   @token_decimals 18
   @type t :: map()
 
-  @spec token(struct(), struct(), String.t() | nil) :: {:ok, t()} | {:error, term()}
   def token(auction, token, wallet) do
     with {:ok, supply} <- supply(auction),
          {:ok, pool} <- pool(auction),
@@ -48,7 +46,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
     end
   end
 
-  @spec auction(struct(), String.t() | nil) :: {:ok, t()} | {:error, term()}
   def auction(auction, wallet) do
     with {:ok, supply} <- supply(auction),
          {:ok, venue} <- TokenTrades.venue(auction),
@@ -104,7 +101,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
     do: {:ok, v |> Decimal.new(max_digits: :infinity) |> Decimal.to_float()}
 
   defp price(_), do: {:error, :price_unknown}
-
   defp bid_marks(_, _, nil, _), do: []
 
   defp bid_marks(story, bids, wallet, clock) do
@@ -120,7 +116,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
 
   defp supply(%{token_supply: %Decimal{} = s}), do: {:ok, Decimal.to_float(s)}
   defp supply(_), do: {:error, :supply_unknown}
-
   defp pool(a), do: if(Draw.chain(a) == :robinhood, do: RobinhoodPool.read(a), else: Pool.read(a))
 
   defp with_wallet(story, pool, venue, wallet, bids, trades, clock) do

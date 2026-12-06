@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.MarketPageLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
   alias RegentsWeb.Autolaunch.{

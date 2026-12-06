@@ -1,5 +1,5 @@
 defmodule RegentsWeb.Autolaunch.Prelaunch do
-  @moduledoc "Prelaunch HTTP and LiveView admission, before uploads or write-capable mounts. Accounts stay open."
+  @moduledoc false
   @behaviour Plug
   import Plug.Conn
   alias Regents.Autolaunch.Prelaunch
@@ -13,8 +13,6 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     RegentsWeb.Autolaunch.MarketPageLive =>
       ~w(retry retry_history scrub scrub_now price_handle check_bid),
     RegentsWeb.Autolaunch.PortfolioLive => ~w(refresh),
-    # Accounts stay open: the Account page reads its connections again once
-    # the browser has connected or disconnected an X account.
     RegentsWeb.Autolaunch.AccountLive => ~w(refresh_x_connections),
     RegentsWeb.Autolaunch.CoveredCallsLive =>
       ~w(refresh sell sell_expiry sell_strike sell_suggested bid bid_expiry bid_strike bid_suggested buy sale mode dismiss_done),
@@ -30,7 +28,6 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
 
   @impl true
   def call(conn, _opts) do
-    # Router path matching decodes segments; the admission check must do so too.
     path = Enum.map(conn.path_info, &URI.decode/1)
 
     cond do
@@ -41,34 +38,17 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     end
   end
 
-  @doc """
-  Whether a request with `method` to `path`, its decoded segments, is served in
-  read-only mode; the create pages are closed besides. The guides' Agent access
-  table asks it of each action's route (`RegentsWeb.Autolaunch.PublicDocuments`).
-  """
   def open?(method, path), do: method in ["GET", "HEAD"] or public_quote?(method, path)
 
-  @doc """
-  What a request this plug refuses in read-only mode is answered with, in JSON
-  with its hint (`RegentsWeb.Autolaunch.ApiError.body/2`). A launch draft save's hosted
-  MCP tool, which this plug does not reach, answers the same
-  (`Regents.Autolaunch.AgentAccount`).
-  """
   def refusal,
     do:
       RegentsWeb.Autolaunch.Refusal.new(:service_unavailable, "prelaunch_read_only", @opens_soon)
 
-  # These POSTs only calculate a quote: a bid's from stored public data,
-  # while covered calls are on a covered call's suggested premium from the
-  # chain's reference price, and while Earn is on a deposit's or withdrawal's
-  # preview. Off, each address is refused like any other POST.
   defp public_quote?("POST", ["api", "v1", "autolaunch", "auctions", _id, "bid-quote"]), do: true
 
   defp public_quote?("POST", ["api", "v1", "autolaunch", "covered-calls", _symbol, "quote"]),
     do: Regents.Autolaunch.CoveredCalls.Deployment.enabled?()
 
-  # While Earn is on, an agent's preview of a deposit or withdrawal only reads
-  # the chain; its steps wait for the site to open like every other.
   defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "earn", "quote"]),
     do: Regents.Autolaunch.Earn.Catalog.enabled?()
 
@@ -99,8 +79,6 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     |> halt()
   end
 
-  # An old signed LiveView token must not resurrect a create page over the socket.
-  # Write-capable LiveComponents are not mounted at all during prelaunch.
   def on_mount(:default, _params, _session, socket) do
     if Prelaunch.read_only?() and
          socket.view in [RegentsWeb.Autolaunch.StocksCreateLive, RegentsWeb.Autolaunch.CreateLive] do

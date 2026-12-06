@@ -1,29 +1,20 @@
 defmodule RegentsWeb.Autolaunch.ToolManifest do
-  @moduledoc """
-  Autolaunch browser tool definitions. Discovery is always available; feature
-  manifests join the base catalog while the corresponding service is enabled.
-  """
-
+  @moduledoc false
   @path Application.app_dir(:regents, "priv/autolaunch/tool_manifest.json")
   @external_resource @path
   @manifest @path |> File.read!() |> Jason.decode!()
-
   @covered_calls_path Application.app_dir(:regents, "priv/autolaunch/covered_calls_tools.json")
   @external_resource @covered_calls_path
   @covered_calls @covered_calls_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @exposure_path Application.app_dir(:regents, "priv/autolaunch/exposure_tools.json")
   @external_resource @exposure_path
   @exposure @exposure_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @earn_path Application.app_dir(:regents, "priv/autolaunch/earn_tools.json")
   @external_resource @earn_path
   @earn @earn_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @trade_path Application.app_dir(:regents, "priv/autolaunch/trade_tools.json")
   @external_resource @trade_path
   @trade @trade_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @agent_bids_path Application.app_dir(:regents, "priv/autolaunch/agent_bids_tools.json")
   @external_resource @agent_bids_path
   @agent_bids @agent_bids_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
@@ -41,24 +32,19 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
   @agent_launches_path Application.app_dir(:regents, "priv/autolaunch/agent_launches_tools.json")
   @external_resource @agent_launches_path
   @agent_launches @agent_launches_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @agent_finish_path Application.app_dir(:regents, "priv/autolaunch/agent_finish_tools.json")
   @external_resource @agent_finish_path
   @agent_finish @agent_finish_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @agent_stake_path Application.app_dir(:regents, "priv/autolaunch/agent_stake_tools.json")
   @external_resource @agent_stake_path
   @agent_stake @agent_stake_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @agent_swap_path Application.app_dir(:regents, "priv/autolaunch/agent_swap_tools.json")
   @external_resource @agent_swap_path
   @agent_swap @agent_swap_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
-
   @agent_payment_path Application.app_dir(:regents, "priv/autolaunch/agent_payment_tools.json")
   @external_resource @agent_payment_path
   @agent_payment @agent_payment_path |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
 
-  @doc "The features that are on, by name."
   def features do
     [
       {"covered_calls", Regents.Autolaunch.CoveredCalls.Deployment.enabled?()},
@@ -77,7 +63,6 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
     |> Enum.map(&elem(&1, 0))
   end
 
-  @doc "The manifest with the tools offered now: the site's own, exactly, while no feature is on."
   def current do
     case page_tools() do
       [] ->
@@ -88,7 +73,6 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
     end
   end
 
-  @doc "The tools offered now."
   def tools, do: current()["tools"]
 
   @feature_tools [
@@ -105,7 +89,6 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
     {"agent_payments", @agent_payment}
   ]
 
-  @doc "All product tools, including disabled features and their current availability."
   def catalog do
     enabled = MapSet.new(features())
 
@@ -119,7 +102,6 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
     %{@manifest | "tools" => @manifest["tools"] ++ features}
   end
 
-  @doc "The tools the page is handed beside the ones its script already knows: none while every feature is off."
   def page_tools do
     on = MapSet.new(features())
 

@@ -1,16 +1,7 @@
 defmodule RegentsWeb.Autolaunch.DraftMarks do
-  @moduledoc """
-  What both create pages mark beside a field whose text is saved as typed but
-  that a launch cannot use yet: a website or link that is not a link of its
-  kind, or a ticker outside the ticker rule. A field the save itself refused keeps that
-  message instead. And what a draft still needs before its launch review, which
-  follows the form as it is typed (`typed/3`).
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.{LaunchLinks, Ticker}
 
-  @doc "The field messages for the form's current values, by field name."
-  @spec marked(map(), map()) :: %{String.t() => String.t()}
   def marked(errors, values) do
     links = Map.new(LaunchLinks.fields(), &{&1, values[Atom.to_string(&1)]})
     symbol = values["symbol"]
@@ -31,12 +22,6 @@ defmodule RegentsWeb.Autolaunch.DraftMarks do
     |> Map.merge(errors)
   end
 
-  @doc """
-  The saved draft with the `params` fields as the form holds them now, the
-  ticker in capitals as a save writes it, so whether it is ready and what it
-  still needs follow the typing rather than the last save.
-  """
-  @spec typed(struct(), map(), [String.t()]) :: struct()
   def typed(draft, values, params) do
     typed = Map.new(params, &{String.to_existing_atom(&1), values[&1]})
     Map.merge(draft, %{typed | symbol: String.upcase(typed.symbol)})
@@ -57,8 +42,6 @@ defmodule RegentsWeb.Autolaunch.DraftMarks do
     treasury: "treasury"
   }
 
-  @doc "What a draft still needs, as the Still needed line on both Create pages names it."
-  @spec still_needed([atom()]) :: String.t()
   def still_needed(fields) do
     labels = Enum.map(fields, &Map.fetch!(@missing_labels, &1))
 

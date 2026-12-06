@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
   @moduledoc false
-
   import RegentsWeb.Autolaunch.ShareVideo.Canvas,
     only: [
       box_text: 2,
@@ -49,7 +48,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
   @line_to 210
   @pop 10
 
-  @spec render(map()) :: {:ok, binary(), map()} | {:error, term()}
   def render(story) do
     film = prepare(story)
     Canvas.render(&frame(film, &1))

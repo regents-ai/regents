@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.LiveListings do
   @moduledoc false
-
   use Phoenix.Component
 
   import Phoenix.LiveView,

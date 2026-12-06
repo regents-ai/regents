@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.PublicDocuments do
   @moduledoc false
-
   alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
   alias Regents.Autolaunch.LaunchChain
   alias Regents.Autolaunch.Stocks.LaunchActions

@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.CreateLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.CreateNext
 
@@ -224,10 +222,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
             class="create-page__form rg-panel rg-panel--surface"
             aria-label="Your Revstake token"
           >
-            <.agent_set_fields
-              :if={@active_draft}
-              draft={@active_draft}
-            />
+            <.agent_set_fields :if={@active_draft} draft={@active_draft} />
             <form
               id="launch-token-details"
               class="create-page__fields"
@@ -611,7 +606,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp checked(%{address: a, state: :checking} = c, {:ok, {a, ans}}), do: %{c | state: ans}
   defp checked(%{state: :checking} = c, {:exit, _}), do: %{c | state: :unread}
   defp checked(c, _), do: c
-
   defp get_draft(a), do: Regents.Autolaunch.get_my_account_launch_draft(actor: a)
   defp create_draft(a), do: Regents.Autolaunch.create_launch_draft(%{}, actor: a)
 

@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
   @moduledoc false
-
   import Phoenix.Controller, only: [json: 2]
-
   alias Regents.Autolaunch.CoveredCalls
   alias RegentsWeb.Autolaunch.ApiError
 

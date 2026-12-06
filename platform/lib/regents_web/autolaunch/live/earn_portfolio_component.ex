@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Earn

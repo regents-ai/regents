@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.XOAuthController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Autolaunch.XOAuth
   alias RegentsWeb.ContentSecurityPolicy
@@ -51,8 +50,6 @@ defmodule RegentsWeb.Autolaunch.XOAuthController do
     )
   end
 
-  # The refusals every X request shares; any other reason answers with the
-  # request's own `status` and `code`.
   defp refused(conn, reason, _status, _code) when reason in [:invalid_role, :invalid_intent],
     do: error(conn, :unprocessable_entity, Atom.to_string(reason))
 
@@ -60,9 +57,7 @@ defmodule RegentsWeb.Autolaunch.XOAuthController do
     do: error(conn, :conflict, Atom.to_string(reason))
 
   defp refused(conn, _reason, status, code), do: error(conn, status, code)
-
   defp claim(conn), do: conn |> get_session() |> SessionAuthority.claim()
-
   defp no_store(conn), do: put_resp_header(conn, "cache-control", "no-store")
 
   defp error(conn, status, code),
@@ -71,7 +66,6 @@ end
 
 defmodule RegentsWeb.Autolaunch.XOAuthHTML do
   @moduledoc false
-
   use RegentsWeb, :html
 
   def callback(assigns) do

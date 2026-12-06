@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ExposureComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Regent.Primitives, as: P
   alias RegentChain.Review
   alias Regents.Account.Actors.Human
@@ -308,7 +307,6 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   defp inputs(kind, form) when kind in [:buy, :sell, :mint], do: Map.take(form, ~w(amount))
   defp inputs(:redeem, form), do: Map.take(form, ~w(pairs overnight session))
   defp inputs(_, _), do: %{}
-
   defp filled(%{kind: :buy}, h), do: %{"amount" => F.tokens(h.usdc, @usdc_decimals)}
 
   defp filled(%{kind: :sell, leg: leg, series: s}, h),
@@ -486,7 +484,6 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     do: [{"Price", "#{kind_word(f.kind)} #{F.moment(f.at)} New York"}]
 
   defp fact_rows(:end, f, _), do: [{"Missing price", "#{F.moment(f.at)} New York"}]
-
   defp expected(nil, _), do: "—"
   defp expected(amount, decimals), do: F.tokens(amount, decimals)
   defp kind_word(:open), do: "Open,"
@@ -519,7 +516,6 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   defp step_state(%{}, _, _), do: :failed
   defp step_state(_, true, %{approved: true}), do: :done
   defp step_state(_, _, _), do: :ready
-
   defp step_names(:buy, _), do: ~w(usdc_approval buy)
   defp step_names(:sell, _), do: ~w(token_approval sell)
   defp step_names(:mint, _), do: ~w(stock_approval mint)
@@ -527,12 +523,10 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   defp step_names(:end, _), do: ~w(end)
   defp step_names(:update, %{steps: [_ | _] = steps}), do: Enum.map(steps, & &1.step)
   defp step_names(:update, _), do: ~w(record settle)
-
   defp label("token_approval", %{series: s, leg: leg}), do: "Approve #{Map.fetch!(s, leg).symbol}"
   defp label("stock_approval", %{series: s}), do: "Approve #{s.stock.symbol}"
   defp label("mint", %{series: s}), do: "Split #{s.stock.symbol}"
   defp label(name, _), do: Map.fetch!(@step_labels, name)
-
   defp blocked_words(nil, _), do: nil
 
   defp blocked_words(:not_open, %{series: %{next: %{recordable_at: at}}}),
@@ -553,7 +547,6 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     do: "Possible after #{F.moment(next.deadline)} New York"
 
   defp blocked_words(reason, _), do: Map.fetch!(@blocked_copy, reason)
-
   defp refusal_words(reason) when reason in [nil, :invalid_amount, :wrong_signer], do: nil
   defp refusal_words(:comma_amount), do: "Write amounts with a point, as in 0.4."
   defp refusal_words(:unknown_series), do: "This series isn't on this site."

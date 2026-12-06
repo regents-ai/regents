@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.RegentNext do
   @moduledoc false
   use Phoenix.Component
-
   alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule}
   alias RegentsWeb.Autolaunch.TokenDisplay
 
@@ -395,10 +394,8 @@ defmodule RegentsWeb.Autolaunch.Components.RegentNext do
     do: sources |> Map.new() |> Map.fetch!(src) |> Map.fetch!(:received)
 
   defp source_received(_, _), do: nil
-
   defp source_copy({:tag, text}), do: {"Labelled “#{text}”", "Labelled by whoever sent it."}
   defp source_copy(key), do: Map.fetch!(@sources, key)
-
   defp usdc(amount), do: "#{dollars(amount)} USDC"
   defp dollars(amount), do: amount |> Decimal.new() |> RegentFormat.amount()
 

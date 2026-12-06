@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ToolErrors do
   @moduledoc false
-
   alias Regents.Autolaunch.{
     AgentBid,
     AgentFinish,
@@ -78,7 +77,6 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
 
   defp refused(_resource, read) when read in @query_reads, do: text(MarketAnswer.invalid_query())
   defp refused(_resource, _action), do: Jason.encode!(RegentMCPAgents.Tools.refusal())
-
   defp text({:error, refusal}), do: text(refusal)
 
   defp text(%Refusal{code: code, message: message, hint: hint}),

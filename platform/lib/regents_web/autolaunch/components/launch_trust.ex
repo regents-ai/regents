@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
   @moduledoc false
   use Phoenix.Component
-
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.LaunchActions
@@ -270,10 +269,8 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
   defp deposited_status(true), do: "Deposited and locked"
   defp deposited_status(false), do: "Deposited, not all of it locked"
   defp deposited_status(nil), do: "Deposited when the auction launched"
-
   defp named_link("https://" <> label = url), do: %{url: url, label: label}
   defp named_link(_), do: nil
-
   defp accounts(nil), do: nil
 
   defp accounts(conns) do

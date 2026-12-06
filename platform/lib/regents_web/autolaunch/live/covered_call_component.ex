@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
   alias Regents.Account.Actors.Human
@@ -223,7 +222,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   defp read_balance(socket), do: socket
-
   defp balance(_symbol, _id, nil), do: nil
 
   defp balance(symbol, id, wallet) do
@@ -336,7 +334,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &sync/1)
-
   defp request(%{kind: kind, order: nil}) when kind in @tickets, do: {:error, :invalid_amount}
   defp request(%{kind: kind, order: order}) when kind in @tickets, do: {:ok, order}
 
@@ -673,7 +670,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       "The sale did not go through and nothing moved. Someone may have sold into this bid first."
 
   defp reverted_copy(_kind), do: "That did not go through and nothing moved."
-
   defp blocked_words(b, _a) when b in [nil, :approve_first], do: nil
   defp blocked_words(:not_enough_stock, %{symbol: s}), do: "Not enough #{s} in this wallet"
   defp blocked_words(:exercise_not_open, %{listing: l}), do: "Opens #{F.expiry(l.expiry)}"

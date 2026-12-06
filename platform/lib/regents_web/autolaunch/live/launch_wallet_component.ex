@@ -1,8 +1,6 @@
 defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   @moduledoc false
-
   use RegentsWeb, :live_component
-
   alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions

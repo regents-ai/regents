@@ -1,10 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AgentTools.FeatureEnabled do
-  @moduledoc """
-  Policy check holding while a named Autolaunch feature switch is enabled on this
-  site, so hosted MCP (`tools/list` and `tools/call`) hides disabled feature tools
-  just as the HTTP routes and browser manifest do.
-  """
-
+  @moduledoc false
   use Ash.Policy.SimpleCheck
 
   @impl true

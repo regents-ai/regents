@@ -1,11 +1,8 @@
 defmodule RegentsWeb.Autolaunch.ExposureLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
   import RegentsWeb.Autolaunch.Components.PriceChart, only: [price_chart: 1]
-
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias RegentChain.Address
@@ -150,7 +147,6 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     do: {:noreply, assign(socket, catalog: Map.new(all, &{&1.address, name(&1)}))}
 
   def handle_async(:catalog, _, socket), do: {:noreply, socket}
-
   defp read_series(%{assigns: %{address: nil}} = s), do: s
 
   defp read_series(socket) do

@@ -1,10 +1,7 @@
 defmodule RegentsWeb.Autolaunch.BidComponent do
   @moduledoc false
-
   use RegentsWeb, :live_component
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [regent_market_links: 1]
-
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias RegentChain.Review
   alias Regents.Autolaunch.{AuctionBook, BidActions, BidPrice, Lab, LabProjection}
@@ -1007,12 +1004,9 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   end
 
   defp steps(_), do: []
-
   defp next_step(%{review: %{}}, steps), do: OnchainSteps.next_step(steps)
-
   defp next_step(%{chain: :robinhood}, _), do: %{name: "usdg_bid", label: "Place bid"}
   defp next_step(_, _), do: %{name: "bid", label: "Place bid"}
-
   defp step_label("usdg_approval", _), do: "Approve USDG"
   defp step_label("usdc_approval", _), do: "Approve USDC"
   defp step_label("token_approval", p), do: "Approve #{p.facts.currency_symbol}"
@@ -1077,10 +1071,8 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp tickers(:robinhood, _), do: ["USDG"]
   defp tickers(:base, %{facts: facts}), do: ["USDC", facts.currency_symbol]
   defp tickers(:base, _), do: ["USDC"]
-
   defp test_chain?(:robinhood, id), do: RobinhoodLab.test_chain?(id)
   defp test_chain?(:base, id), do: Lab.test_chain?(id)
-
   defp bid_currency(a), do: if(usdc_bids?(a), do: "USDC", else: a.quote_token_symbol)
   defp usdc_bids?(%{kind: :stocks}), do: StocksLab.configured?()
   defp usdc_bids?(_), do: false
@@ -1088,7 +1080,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp pay_with(_, false), do: []
   defp supply(%AsyncResult{ok?: true, result: s}), do: s
   defp supply(_), do: nil
-
   defp assign_base_book(%{assigns: %{book: %AsyncResult{}}} = s), do: s
 
   defp assign_base_book(%{assigns: %{auction: a}} = s),
@@ -1156,7 +1147,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   end
 
   defp preset(s), do: s
-
   defp assign_base_usd_rate(%{assigns: %{auction: %{id: id}, usd_rate_for: id}} = s), do: s
 
   defp assign_base_usd_rate(%{assigns: %{auction: a}} = s),
@@ -1178,7 +1168,6 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
 
   defp usd_rate(%{chain: :base, usd_rate: r}), do: r.result
   defp usd_rate(_), do: nil
-
   defp stock_symbol(%{stock: %{"symbol" => s}}), do: s
   defp stock_symbol(_), do: "the auction's stock"
 

@@ -1,11 +1,8 @@
 defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   require Logger
-
-  import RegentsWeb.Autolaunch.Components.XConnections
-
+  import RegentsWeb.Autolaunch.Components.CreateForm, only: [connection: 1, x_connections: 1]
   alias Phoenix.LiveView.JS
   alias Regents.Account.Accounts
   alias Regents.Account.Actors.Human

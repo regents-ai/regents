@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.StockSelect do
   @moduledoc false
   use Phoenix.Component
-
   alias Phoenix.LiveView.JS
   alias RegentChain.Address
   alias Regents.Autolaunch.Stocks.Assets

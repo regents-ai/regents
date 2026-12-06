@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.MarketApiController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentAgentAccess.RateLimit
   alias Regents.Autolaunch.ReadFailure
   alias RegentsWeb.Autolaunch.{ApiError, MarketAnswer}

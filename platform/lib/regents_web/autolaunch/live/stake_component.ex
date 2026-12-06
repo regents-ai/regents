@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.StakeComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias RegentChain.Review
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.Stocks.StakeActions
@@ -594,7 +593,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     do: %{emitter: c.splitter, event: c.venue.abi.claimed_signature()}
 
   defp claim_proof(_), do: nil
-
   defp batch_results(_, names, nil), do: Enum.map(names, fn _ -> nil end)
   defp batch_results(context, names, logs), do: StakeActions.results(context, names, logs)
 

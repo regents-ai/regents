@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @moduledoc false
-
   import RegentsWeb.Autolaunch.ShareVideo.Canvas,
     only: [
       box_text: 2,
@@ -37,7 +36,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @gold "#f5c84c"
   @green "#3ddc84"
   @red "#ff4d4d"
-
   @border 28
   @x0 76
   @x1 1004
@@ -56,7 +54,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @pill_y @strip_y + 196
   @chain_mark_h 26
   @words_w 340
-
   @auction_from 10
   @auction_to 100
   @trading_from 112
@@ -65,7 +62,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   @note_hold 40
   @note_fade 10
 
-  @spec render(map()) :: {:ok, binary(), map()} | {:error, term()}
   def render(story) do
     film = prepare(story)
     Canvas.render(&frame(film, &1))
@@ -317,7 +313,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   defp still(%{stills: s}, true), do: s.graduated
   defp still(%{graduates?: true, stills: s}, false), do: s.auction
   defp still(%{stills: s}, false), do: s.running
-
   defp earnings(%{stake: nil}, _, _, _), do: {nil, nil, nil}
   defp earnings(film, tip, _, false), do: {earned(film, tip), nil, nil}
 
@@ -391,7 +386,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
 
   defp y(%{range: {lo, lo}}, _), do: (@high + @low) / 2
   defp y(%{range: {lo, hi}}, p), do: @high + (hi - p) / (hi - lo) * (@low - @high)
-
   defp earned(f, at), do: between(f.stake.earned_curve, at) * f.stake.earned
 
   defp earned_y(f, at),
@@ -451,7 +445,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   end
 
   defp graduated_layers(_, _, _), do: []
-
   defp trading_svg(film, tip) when tip <= film.graduated_at, do: ""
 
   defp trading_svg(film, tip) do

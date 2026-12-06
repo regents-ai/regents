@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   @moduledoc false
   use RegentsWeb, :html
-
-  import RegentsWeb.Autolaunch.Components.XConnections, only: [connection: 1]
-
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [link_icon: 1]
   alias Regents.Autolaunch.StoredImage
   alias RegentsWeb.Autolaunch.Components.MarketCard
 
@@ -386,7 +384,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
          )
 
   defp agent_field_value(assigns), do: agent_written(assigns)
-
   defp agent_written(assigns), do: ~H"{agent_shown(@field, @value)}"
 
   defp agent_address(assigns) do
@@ -403,4 +400,93 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   defp agent_shown(:image, _url), do: "Shown above"
   defp agent_shown(_, value) when value in [nil, ""], do: "Left empty"
   defp agent_shown(_, value), do: value
+
+  attr :id, :string, required: true
+  attr :x_identity, :map, default: nil
+  attr :connections, :list, default: []
+  slot :inner_block
+
+  def x_connections(assigns) do
+    by_role = Map.new(assigns.connections, &{&1.role, &1})
+
+    assigns =
+      assign(assigns,
+        x_account: connected_account(assigns.x_identity) || connected_account(by_role[:profile]),
+        company_x: connected_account(by_role[:company])
+      )
+
+    ~H"""
+    <div id={@id} class="connections">
+      <ul class="connections__list">
+        <.connection
+          id={"#{@id}-x"}
+          label="X"
+          icon={:x}
+          avatar={@x_account && Map.get(@x_account, :avatar_url)}
+          name={@x_account && (@x_account.display_name || "@#{@x_account.username}")}
+          href={@x_account && "https://x.com/#{URI.encode_www_form(@x_account.username)}"}
+          detail={@x_account && "@#{@x_account.username}"}
+        >
+          <:actions>
+            <a
+              href={~p"/account/connections"}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rg-button rg-button--secondary"
+            >
+              <span class="rg-button__label">{if @x_account, do: "Manage", else: "Connect"}</span>
+            </a>
+          </:actions>
+        </.connection>
+        <.connection
+          :if={@company_x}
+          id={"#{@id}-company"}
+          label="Company X"
+          icon={:x}
+          avatar={Map.get(@company_x, :avatar_url)}
+          name={@company_x.display_name || "@#{@company_x.username}"}
+          href={"https://x.com/#{URI.encode_www_form(@company_x.username)}"}
+          detail={"@#{@company_x.username}"}
+        />
+        {render_slot(@inner_block)}
+      </ul>
+    </div>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :icon, :atom, required: true, values: [:x, :github, :ens]
+  attr :avatar, :string, default: nil
+  attr :name, :string, default: nil
+  attr :href, :string, default: nil
+  attr :detail, :string, default: nil
+  attr :rest, :global
+  slot :actions
+  slot :below
+
+  def connection(assigns) do
+    ~H"""
+    <li class="connection" {@rest}>
+      <span class="connection__mark">
+        <img :if={@avatar} src={@avatar} alt="" width="40" height="40" referrerpolicy="no-referrer" />
+        <.link_icon :if={!@avatar} kind={@icon} />
+      </span>
+      <span class="connection__text">
+        <strong>{@label}</strong>
+        <a :if={@name && @href} href={@href} target="_blank" rel="noreferrer">{@name}</a>
+        <span :if={@name && !@href}>{@name}</span>
+        <small :if={@name && @detail}>{@detail}</small>
+        <small :if={!@name}>Optional · not connected</small>
+      </span>
+      <span class="connection__actions">{render_slot(@actions)}</span>
+      {render_slot(@below)}
+    </li>
+    """
+  end
+
+  defp connected_account(%{verified_at: %DateTime{}, username: u} = c)
+       when is_binary(u) and u != "",
+       do: c
+
+  defp connected_account(_), do: nil
 end

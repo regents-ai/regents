@@ -1,28 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AgentGuides do
-  @moduledoc """
-  A page for each agent people pair with Autolaunch, at `/agents/SLUG`, and the
-  list of them at `/agents`. Each agent is one committed Markdown file in
-  `priv/public/agents/`, named by its slug: its harness value with `-` for `_`
-  (`grok_bot` is `grok-bot`). Every file has one shape:
-
-    * `# NAME`, then one line on how it pairs, which is also the page's search
-      description and its line on `/agents`;
-    * `## Set up`: what this agent needs beyond the agent guide. The agent guide
-      with this section added is the agent's own skill, at `/agents/SLUG/skill.md`;
-    * `## Questions`, then `## Troubleshooting`, ending with its Patchbay link,
-      `https://patchbay.help/SLUG/troubleshooting`, or Patchbay's page for any
-      agent, `https://patchbay.help/other/troubleshooting`, until Patchbay has one
-      for it (IronClaw).
-
-  The files are ash-template's, with Autolaunch's name and commands. Adding an
-  agent is adding its file. Nothing here reads the database.
-
-  Claude pairs only through the Claude connector, so its page, its skill and its
-  line on `/agents` and in the sitemap exist only while the connector is switched
-  on (`Regents.Autolaunch.OAuth.enabled?/0`), read on each call; switched off,
-  `/agents/claude` is not found like any other unknown agent.
-  """
-
+  @moduledoc false
   alias RegentsWeb.Autolaunch.PublicDocuments
 
   @directory Application.app_dir(:regents, "priv/autolaunch/public/agents")
@@ -40,16 +17,12 @@ defmodule RegentsWeb.Autolaunch.AgentGuides do
              %{name: name, summary: summary, source: source, setup: String.trim(setup)}}
           end)
 
-  # The order the pairing box offers them in.
   @slugs Enum.map(
            RegentAgents.Harness.featured(),
            &(&1 |> to_string() |> String.replace("_", "-"))
          )
 
-  # The agents that pair only through the Claude connector, shown while it is on.
   @connector_only ["claude"]
-
-  # Every agent the pairing box offers has a page, and every page is one it offers.
   @offered @slugs ++ @connector_only
   @unmatched (@offered -- Map.keys(@guides)) ++ (Map.keys(@guides) -- @offered)
   if @unmatched != [],
@@ -58,14 +31,10 @@ defmodule RegentsWeb.Autolaunch.AgentGuides do
         "priv/public/agents and Harness.featured/0 with Claude differ: #{inspect(@unmatched)}"
       )
 
-  # A new agent's file recompiles this module, as an edited one does.
   def __mix_recompile__?,
     do: @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort() != @files
 
-  @doc "The list of agents, then every shown agent's page."
   def paths, do: ["/agents" | Enum.map(shown(), &("/agents/" <> &1))]
-
-  @doc "The page at `path` as Markdown, or nil when it names no agent."
   def document("/agents"), do: %{markdown: fill(index())}
 
   def document("/agents/" <> slug) do
@@ -77,7 +46,6 @@ defmodule RegentsWeb.Autolaunch.AgentGuides do
 
   def document(_path), do: nil
 
-  @doc "The page's title and search description."
   def page("/agents"),
     do: {"Agents", "Each agent's pairing with Autolaunch: its setup, common questions and help."}
 
@@ -86,7 +54,6 @@ defmodule RegentsWeb.Autolaunch.AgentGuides do
     {guide.name, guide.summary}
   end
 
-  @doc "The agent's skill: the agent guide with its Set up section added, or nil."
   def skill(slug) do
     case guide(slug) do
       %{} = guide ->
@@ -97,7 +64,6 @@ defmodule RegentsWeb.Autolaunch.AgentGuides do
     end
   end
 
-  # The agents shown now: Claude only while its connector is on.
   defp shown,
     do: if(false, do: @offered, else: @slugs)
 

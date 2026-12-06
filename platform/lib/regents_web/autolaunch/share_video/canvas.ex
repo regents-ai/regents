@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.Canvas do
   @moduledoc false
-
   alias RegentsWeb.Autolaunch.ShareCard.Draw
   alias Vix.Vips.{Image, Operation}
 
@@ -26,14 +25,11 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Canvas do
   @words_w 340
   @pill_h 42
   @chain_mark_h 26
-
   @field "#111110"
   @strip "#1c1c1a"
   @edge "#2e2d29"
   @tangerine "#ff5b19"
 
-  @spec render((non_neg_integer() -> Vix.Vips.Image.t())) ::
-          {:ok, binary(), map()} | {:error, term()}
   # The path is the site's own temporary file, never named by a request.
   # sobelow_skip ["Traversal.FileModule"]
   def render(frame) do

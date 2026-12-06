@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.BlogController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentsWeb.Autolaunch.{Blog, PublicDocuments}
   alias RegentsWeb.Live.Session
 

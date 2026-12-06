@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.ContractAbiController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias RegentsWeb.PublicResponse
 
   @abi_dir Application.app_dir(:regents, "priv/autolaunch/abi")
@@ -17,7 +16,6 @@ defmodule RegentsWeb.Autolaunch.ContractAbiController do
            %{filename: filename, name: Path.basename(file, ".json"), body: body, sha256: sha256}}
         end)
   @filenames @abis |> Map.keys() |> Enum.sort()
-
   @manifest_path Application.app_dir(:regents, "priv/autolaunch/contracts/chain-contracts.yaml")
   @external_resource @manifest_path
   @contracts @manifest_path

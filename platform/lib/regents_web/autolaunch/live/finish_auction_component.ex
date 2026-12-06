@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias RegentChain.Review
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.FinishActions
@@ -31,7 +30,6 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   defp read_again?({:ok, seen}, %{observed: seen}), do: false
   defp read_again?(_, %{unread: true}), do: true
   defp read_again?(_, %{launch: launch}), do: match?(%{blocked: :finish_not_open}, launch)
-
   defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
   defp followed(socket) do
@@ -155,7 +153,6 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
     do: OnchainSteps.step(p, r, "finish", "Finish auction")
 
   defp step(_), do: nil
-
   defp next_step(_, blocked) when is_binary(blocked), do: nil
   defp next_step(nil, nil), do: %{name: "finish", label: "Finish auction"}
   defp next_step(%{state: s} = step, nil) when s in [:ready, :reverted, :other], do: step
@@ -169,7 +166,6 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   defp blocked(:no_launch), do: "This auction has no launch to finish."
   defp blocked(_), do: nil
-
   defp progress(%{state: :sent}, _), do: "Finishing the auction…"
 
   defp progress(%{state: :stalled}, c),
@@ -181,7 +177,6 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   defp progress(%{state: :done}, _), do: "Finished. The page shows the result shortly."
   defp progress(_, _), do: nil
-
   defp line(b, _, _, _) when is_binary(b), do: b
   defp line(nil, p, _, _) when is_binary(p), do: p
   defp line(nil, nil, true, _), do: "The auction could not be read just now."

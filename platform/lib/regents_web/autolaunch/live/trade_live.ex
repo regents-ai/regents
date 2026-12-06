@@ -1,10 +1,7 @@
 defmodule RegentsWeb.Autolaunch.TradeLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
-
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.{Automations, MarketIntelligence}
@@ -465,7 +462,6 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   defp slippage(_), do: nil
-
   defp dual_ticker(chain, sym), do: with(%{} = p <- dual_pair(chain, sym), do: p.ticker)
 
   defp dual_pair(chain, sym),
@@ -1137,7 +1133,6 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp coin_mark("cbBTC"), do: "₿"
   defp coin_mark("EURC"), do: "€"
   defp coin_mark(s), do: String.first(s)
-
   defp ranked(rows), do: Enum.sort_by(rows, &{-abs(&1.spread_bps), &1.ticker})
 
   defp board_price(text) do
@@ -1158,7 +1153,6 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
          else: (_ -> nil)
   end
 
-  @doc false
   def research(assigns) do
     scan =
       case assigns.scan do

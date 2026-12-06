@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.AgentApiController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{CoveredCalls, Earn, Exposure}
 

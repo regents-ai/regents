@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   @moduledoc false
   use Phoenix.Component
-
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
   alias Regents.Autolaunch.MarketIntelligence
 

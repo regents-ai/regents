@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.AccountAnswer do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Account.Accounts
   alias Regents.Account.Accounts.VerifiedSession
@@ -116,7 +115,6 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
     combine_wallet_positions(base_res, rh_res, holdings_res)
   end
 
-  @doc false
   def combine_wallet_positions(base_res, rh_res, holdings_res) do
     [base_s, rh_s, hold_s] = Enum.map([base_res, rh_res, holdings_res], &unpack/1)
 
@@ -242,7 +240,6 @@ defmodule RegentsWeb.Autolaunch.AccountAnswer do
   defp rh_standing(:filled), do: {"claim_later", nil}
   defp rh_standing(:claimable), do: {"claim_ready", "claim"}
   defp rh_standing(_), do: {"done", nil}
-
   defp live_standing(:in), do: {"buying", nil}
   defp live_standing(:sharing), do: {"sharing_price", "early_return"}
   defp live_standing(:outbid), do: {"outbid", "early_return"}

@@ -1,26 +1,15 @@
 defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
-  @moduledoc """
-  The words for a bidder's own bid against the price now: buying, sharing at
-  the price or outbid; when its unspent money can come back; and the banner
-  at the top of an auction page when one of the bidder's bids is outbid.
-  """
+  @moduledoc false
   use Phoenix.Component
-
   alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
 
-  @doc "A bid's place against the price now, in words."
   def standing_label(:in), do: "Buying"
   def standing_label(:sharing), do: "Sharing at the current price"
   def standing_label(:outbid), do: "Outbid"
 
-  attr :price, :any, required: true, doc: "the price everyone pays now"
-  attr :unit, :string, required: true, doc: "the currency prices are in"
+  attr :price, :any, required: true
+  attr :unit, :string, required: true
 
-  @doc """
-  One of the bidder's own bids after the price passed its maximum: it has
-  stopped buying, keeps what it bought, and can be bid again. When the rest
-  can come back is `return_line/1`'s, read from the auction.
-  """
   def outbid_status(assigns) do
     ~H"""
     <p class="auction-book__outbid">
@@ -32,23 +21,11 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
   end
 
   attr :id, :string, required: true
+  attr :status, :any, required: true
+  attr :unit, :string, required: true
+  attr :usd_rate, :any, required: true
+  attr :ends_at, :any, required: true
 
-  attr :status, :any,
-    required: true,
-    doc:
-      "`:now`, `:record`, `:buying`, or `{:minimum, still_needed}` with the amount as a plain decimal"
-
-  attr :unit, :string, required: true, doc: "the currency the bid is in"
-  attr :usd_rate, :any, required: true, doc: "the USD price of one unit, or nil"
-  attr :ends_at, :any, required: true, doc: "when bidding is expected to end, or nil"
-
-  @doc """
-  The one line under a bidder's own bid saying when its unspent money can come
-  back, from the auction's own answer: now; once the auction reaches its
-  minimum or after it ends; after one more wallet confirmation that records
-  the new price; or, for a bid whose limit equals the price, after it ends.
-  The end time shows in the viewer's own time zone.
-  """
   def return_line(%{status: :now} = assigns) do
     ~H"""
     <p id={@id} class="auction-book__back">Your unspent money can come back now.</p>
@@ -89,8 +66,6 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
     """
   end
 
-  # What is still needed, written as every figure is but rounded up at its last
-  # shown place, so the line never shows less than is missing.
   defp shortfall(missing) do
     exact = Decimal.new(missing, max_digits: :infinity)
     shown = TokenDisplay.short(missing)
@@ -104,9 +79,6 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
   attr :id, :string, required: true
   attr :at, :any, required: true
 
-  # " at <time>", in the viewer's own time zone once the page is live; nothing
-  # while the end time is not known yet. The hook comes first so no space is
-  # left between the time and the sentence's full stop.
   defp ends_at(%{at: nil} = assigns), do: ~H""
 
   defp ends_at(assigns) do
@@ -130,13 +102,9 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
     """
   end
 
-  attr :bid_form, :string, required: true, doc: "the id of the page's bid form"
+  attr :bid_form, :string, required: true
+  attr :return_to, :string, default: nil
 
-  attr :return_to, :string,
-    default: nil,
-    doc: "the id of the outbid bid, once the auction has reached its minimum"
-
-  @doc "The top of an auction page when one of the signed-in bidder's bids is outbid."
   def outbid_banner(assigns) do
     ~H"""
     <section id="auction-outbid" class="auction-outbid-banner" aria-label="You were outbid">
@@ -152,10 +120,6 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
     """
   end
 
-  @doc """
-  The same once bidding has ended with the minimum reached: a bid still in at
-  the final price won its tokens, and an outbid one is returned for the rest.
-  """
   def graduated_bid_status(:in), do: "Won"
   def graduated_bid_status(:outbid), do: "Outbid: return it to get the rest back"
   def graduated_bid_status(standing), do: standing_label(standing)

@@ -1,9 +1,7 @@
 defmodule RegentsWeb.Autolaunch.EarnLive do
   @moduledoc false
   use RegentsWeb, :live_view
-
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
-
   alias Phoenix.LiveView.AsyncResult
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.Earn

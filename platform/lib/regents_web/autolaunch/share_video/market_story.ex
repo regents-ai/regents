@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
   @moduledoc false
-
   alias Regents.Autolaunch.{CoveredCalls, Exposure, PriceFeedHistory}
   alias Regents.Autolaunch.Stocks.Assets
   alias RegentsWeb.Autolaunch.{CoveredCallsFormat, ExposureFormat, PublicDocuments, UsdValue}
@@ -12,20 +11,15 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
   @strikes 3
   @usdc 1_000_000
   @wad 1_000_000_000_000_000_000
-
   @type t :: map()
 
-  @spec samples(t(), pos_integer()) :: [float()]
   def samples(story, count) do
     for step <- 0..(count - 1),
         do: price_at(story.line, story.from + (story.now - story.from) * step / (count - 1))
   end
 
-  @spec price_at([{number(), float()}], number()) :: float()
   def price_at(line, at), do: Canvas.step_value(line, at)
 
-  @spec read(:covered_calls | :exposure, String.t(), String.t() | nil) ::
-          {:ok, t()} | {:error, atom()}
   def read(:covered_calls, symbol, wallet) do
     with {:ok, config} <- CoveredCalls.Deployment.current(),
          {:ok, %{market: market} = book} <- CoveredCalls.Book.read(symbol),

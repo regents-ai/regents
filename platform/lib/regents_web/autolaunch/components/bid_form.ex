@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.BidForm do
   @moduledoc false
   use Phoenix.Component
-
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regents.Autolaunch.AuctionBook
   alias Regents.Autolaunch.Stocks.Amounts
@@ -66,7 +65,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
 
   defp stop(_, cur), do: cur
   defp trimmed(p, k), do: p |> Map.get(k, "") |> String.trim()
-
   def fdv_currency(u, u, _), do: {u, @one}
   def fdv_currency(_, u, :test_network), do: {u, @one}
   def fdv_currency(paid, _, rate), do: {paid, rate}
@@ -384,7 +382,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
     do: if(positive?(amt), do: amt |> decimal() |> Decimal.div(r) |> plain(), else: "")
 
   defp budget(_, _), do: ""
-
   defp budget_rate(_, :test_network), do: :test_network
   defp budget_rate(u, _) when u in @dollars, do: @one
   defp budget_rate(_, rate), do: rate
@@ -417,7 +414,6 @@ defmodule RegentsWeb.Autolaunch.Components.BidForm do
   end
 
   defp first_stop(_, _, _), do: nil
-
   defp shown_fdv(%{basis: "fdv", fdv: fdv}, _, _, _), do: fdv
 
   defp shown_fdv(_, mp, %Decimal{} = sup, %Decimal{} = fac) when is_binary(mp),

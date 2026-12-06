@@ -1,16 +1,18 @@
 defmodule RegentsWeb.Autolaunch.MarketAnswer do
   @moduledoc false
-
   alias RegentAgentAccess.RateLimit
   alias RegentChain.Address
-  alias Regents.Autolaunch.{AuctionFigures, ReadFailure, TreasurySecurity}
+  alias Regents.Autolaunch.{AuctionFigures, ReadFailure, Search, TreasurySecurity}
   alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Stocks.Directory
   alias Regents.RateLimiter
   alias RegentsWeb.Autolaunch.Components.BidPlaced
-  alias RegentsWeb.Autolaunch.{MarketPage, Paths, Refusal, UsdValue}
+  alias RegentsWeb.Autolaunch.{HomeMarket, Paths, Refusal, UsdValue}
 
   @cache :autolaunch_public_auctions
+  @filters ~w(q chain kind x ens github limit after)
+  @page_params %{"auctions" => ~w(state sort) ++ @filters, "tokens" => @filters}
+  @page_limits %{"auctions" => 50, "tokens" => 100}
 
   def cache, do: @cache
 
@@ -60,7 +62,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   end
 
   defp auction_page(params) do
-    case MarketPage.read(params, "auctions") do
+    case read_page(params, "auctions") do
       {:ok, page} ->
         {:commit,
          %{
@@ -137,7 +139,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   def bid_quote(_), do: invalid_query()
 
   def tokens(params) do
-    case MarketPage.read(params, "tokens") do
+    case read_page(params, "tokens") do
       {:ok, page} ->
         rates = UsdValue.rates()
 
@@ -342,4 +344,55 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   defp loaded_report(%{treasury_security_report: %Ash.NotLoaded{}}), do: nil
   defp loaded_report(%{treasury_security_report: r}), do: r
   defp loaded_report(_), do: nil
+
+  defp read_page(params, view) do
+    with {:ok, options, limit} <- page_options(params, view),
+         {:ok, page} <- HomeMarket.read_records(options, params["after"], limit) do
+      {:ok,
+       %{
+         records: page.records,
+         robinhood_unavailable: Regents.Autolaunch.ChainHead.stale?("robinhood"),
+         pagination: %{has_more: page.has_more, next_cursor: page.next_cursor}
+       }}
+    else
+      {:error, %Ash.Error.Invalid{}} -> {:error, :invalid_query}
+      error -> error
+    end
+  end
+
+  defp page_options(params, view) do
+    with true <-
+           Enum.all?(params, fn {k, v} -> k in @page_params[view] and is_binary(v) end),
+         {:ok, x} <- page_flag(params["x"]),
+         {:ok, ens} <- page_flag(params["ens"]),
+         {:ok, github} <- page_flag(params["github"]),
+         {:ok, limit} <- page_limit(params["limit"], @page_limits[view]) do
+      {:ok,
+       %{
+         view: view,
+         q: Search.normalize(params["q"]),
+         state: Map.get(params, "state", "all"),
+         sort: Map.get(params, "sort", "newest"),
+         chain: Map.get(params, "chain", "all"),
+         kind: Map.get(params, "kind", "all"),
+         x: x,
+         ens: ens,
+         github: github
+       }, limit}
+    else
+      _ -> {:error, :invalid_query}
+    end
+  end
+
+  defp page_flag(v) when v in [nil, "false"], do: {:ok, false}
+  defp page_flag("true"), do: {:ok, true}
+  defp page_flag(_), do: :error
+  defp page_limit(nil, max), do: {:ok, max}
+
+  defp page_limit(v, max) do
+    case Integer.parse(v) do
+      {n, ""} -> {:ok, n |> max(1) |> min(max)}
+      _ -> :error
+    end
+  end
 end

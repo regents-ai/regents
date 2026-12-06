@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.Components.ShareDialog do
   @moduledoc false
   use Phoenix.Component
-
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Autolaunch.{Paths, ShareCard, ShareVideo}
   alias RegentsWeb.Autolaunch.ShareCard.Draw

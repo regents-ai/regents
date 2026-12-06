@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.StreamController do
   @moduledoc false
   use RegentsWeb, :controller
-
   alias Regents.Autolaunch.MarketIntelligence
   alias Regents.Autolaunch.MarketIntelligence.Refresher
   alias RegentsWeb.Autolaunch.ApiError

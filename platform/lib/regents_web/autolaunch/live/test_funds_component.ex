@@ -1,7 +1,6 @@
 defmodule RegentsWeb.Autolaunch.TestFundsComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-
   alias Regents.Autolaunch.Stocks.Faucet
   alias RegentsWeb.Autolaunch.OnchainSteps
   alias RegentsWeb.Live.Session

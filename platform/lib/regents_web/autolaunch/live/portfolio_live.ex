@@ -1,15 +1,22 @@
 defmodule RegentsWeb.Autolaunch.PortfolioLive do
   @moduledoc false
-
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [human_actor: 1, current_human_id: 1, linked_wallets: 1, signed_in_wallet: 1]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
-    only: [assign_figure_rates: 1, auction_status: 1, figure_rate: 2, list_token: 1]
-
-  import RegentsWeb.Autolaunch.Components.SwapModal
+    only: [
+      assign_figure_rates: 1,
+      auction_status: 1,
+      bid_modal: 1,
+      figure_rate: 2,
+      list_token: 1,
+      robinhood_bid_modal: 1,
+      settlement_modal: 1,
+      swap_modal: 1,
+      tradable?: 2
+    ]
 
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Account.Accounts.SessionAuthority
@@ -795,19 +802,16 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   end
 
   defp dialog(assigns), do: ~H""
-
   defp robinhood_settle_label(:claim, _), do: "Claim"
 
   defp robinhood_settle_label(:withdraw, %{standing: :refundable} = p),
     do: BidSettlementComponent.refund_label(p.refundable, p.stock_symbol)
 
   defp robinhood_settle_label(:withdraw, _), do: "Withdraw"
-
   defp robinhood_action(%{standing: s}) when s in [:refundable, :graduated], do: :withdraw
   defp robinhood_action(%{standing: :claimable}), do: :claim
   defp robinhood_action(%{standing: s}) when s in [:sharing, :outbid], do: :early
   defp robinhood_action(_), do: nil
-
   defp base_standing(%{status: :active}, s, %{fresh?: true}) when s != nil, do: book_standing(s)
 
   defp base_standing(%{status: :active}, s, _) when s != nil do
@@ -983,7 +987,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     do: is_nil(SessionAuthority.leased_account(l, id))
 
   defp lapsed?(_), do: true
-
   defp read_bids(socket, _, []), do: socket |> read_ok(:bids, []) |> read_ok(:books, %{})
 
   defp read_bids(socket, actor, wallets) do
