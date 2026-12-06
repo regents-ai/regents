@@ -8,6 +8,10 @@ Every `{{origin}}/*` page (`/`, `/techtree`, `/patchbay`, `/keyfleet`, `/autolau
 
 [/capabilities.json]({{origin}}/capabilities.json) lists the same tools as JSON, with the regents-cli release to install as `cli` and the `commit` and `release` this site runs.
 
+## Navigation and handle stability
+
+Docs and `/capabilities.json` publish stable machine tool names (for example `regents_docs_search` or `keyfleet_fleets_list`). Browser hosts may attach ephemeral suffixes to tool handles across navigations or history transitions. Always discover tools from `document.modelContext` at runtime after each navigation, never persist browser-generated handle suffixes across routes, and re-discover then retry if a tool returns `aborted` / `stale_tool_handle` after an in-app transition.
+
 ## Local offline CLI workflows (`regents defend`)
 
 `regents defend` (`regents defend recipes`, `run`, `preview`, `reproduce`) is intentionally a local offline `regents-cli` security-repair workflow so private repository source files never leave your machine; it exposes zero Browser WebMCP, Hosted MCP, or HTTP endpoints. See [CLI guide]({{origin}}/docs/cli).

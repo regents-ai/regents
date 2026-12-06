@@ -111,10 +111,10 @@ defmodule RegentsWeb.PaperProDaily.Discovery do
     with {:ok, filters} <- filters(input),
          {:ok, cursor} <- pagination(after_cursor) do
       if map_size(params(filters)) == 0 do
-        read_page(cursor, nil)
+        read_page(cursor, nil, filters)
       else
         matches = Map.new(explore(filters).results, &{&1.id, &1})
-        read_page(cursor, matches)
+        read_page(cursor, matches, filters)
       end
     end
   rescue
@@ -134,10 +134,22 @@ defmodule RegentsWeb.PaperProDaily.Discovery do
       ids = MapSet.new(results, & &1.id)
       counts = Enum.frequencies_by(results, & &1.topic)
 
+      encoded_filters = params(filters)
+      query = URI.encode_query(encoded_filters)
+
+      share_url =
+        PublicDocuments.url(
+          if(query == "", do: "/paper-pro-daily/map", else: "/paper-pro-daily/map?" <> query)
+        )
+
       {:ok,
        %{
          version: 1,
-         filters: params(filters),
+         timezone: "UTC",
+         date_filter_basis: "regents_posting_date_utc",
+         exported_at: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
+         filters: encoded_filters,
+         share_url: share_url,
          topics:
            Enum.map(graph.clusters, fn topic ->
              topic
@@ -151,10 +163,12 @@ defmodule RegentsWeb.PaperProDaily.Discovery do
                :id,
                :title,
                :date,
+               :regents_posted_date_utc,
                :authors,
                :topic,
                :url,
                :paper_url,
+               :original_paper_url,
                :chatgpt_url,
                :match_excerpt
              ])
@@ -218,14 +232,29 @@ defmodule RegentsWeb.PaperProDaily.Discovery do
     """
   end
 
-  defp read_page(cursor, matches) do
+  defp read_page(cursor, matches, filters) do
     opts = [page: cursor]
     query = if matches, do: [filter: [id: [in: Map.keys(matches)]]], else: []
+    encoded_filters = params(filters)
+    query_str = URI.encode_query(encoded_filters)
+
+    share_url =
+      PublicDocuments.url(
+        if(query_str == "",
+          do: "/paper-pro-daily/map",
+          else: "/paper-pro-daily/map?" <> query_str
+        )
+      )
 
     case PaperProDaily.paper_feed(Keyword.put(opts, :query, query)) do
       {:ok, result} ->
         {:ok,
          %{
+           timezone: "UTC",
+           date_filter_basis: "regents_posting_date_utc",
+           exported_at: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
+           filters: encoded_filters,
+           share_url: share_url,
            papers: Enum.map(result.results, &search_summary(&1, matches)),
            pagination: %{
              has_more: result.more?,

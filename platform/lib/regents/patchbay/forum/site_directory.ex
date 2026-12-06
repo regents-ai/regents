@@ -91,9 +91,13 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
           name: seed["name"],
           category: seed["category"],
           page_url: seed["url"],
+          observed_url: seed["url"],
+          alias_of: if(seed["host"] != seed["domain"], do: seed["domain"]),
+          domain_rollup?: domain_rollup?(seed["host"], seed["domain"]),
           logo_path: Map.get(@logos, seed["domain"]),
           tools: [],
           tool_count: nil,
+          observation_status: :untested,
           forum_posts: 0,
           screenshot_path: nil,
           checked_at: nil
@@ -337,6 +341,9 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
       name: seed["name"],
       category: seed["category"],
       page_url: seed["url"],
+      observed_url: seed["url"],
+      alias_of: if(seed["host"] != domain, do: domain),
+      domain_rollup?: domain_rollup?(seed["host"], domain),
       logo_path: Map.get(@logos, domain)
     }
     |> Map.merge(found(tools, check))
@@ -345,16 +352,25 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
   # A board's row: the tools Patchbay's check found on the site, as its own
   # page counts them.
   defp entry({:board, site} = listing, check) do
+    page_url = "https://" <> site.origin <> "/"
+
     %{
       listing: listing,
       host: site.origin,
       domain: site.origin,
       name: site.display_name || site.origin,
       category: nil,
-      page_url: "https://" <> site.origin <> "/",
+      page_url: page_url,
+      observed_url: page_url,
+      alias_of: nil,
+      domain_rollup?: false,
       logo_path: nil
     }
     |> Map.merge(found(SiteCheck.tools(check), check))
+  end
+
+  defp domain_rollup?(host, domain) do
+    host in [domain, "www." <> domain] and match?([_, _ | _], Map.get(@by_domain, domain, []))
   end
 
   # A row's count is nil, not a number, until a check of the site finishes.
@@ -362,15 +378,19 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
     %{
       tools: tools || [],
       tool_count: tools && length(tools),
+      observation_status: observation_status(tools, check),
       forum_posts: nil,
       screenshot_path: nil,
       checked_at: checked_at(check)
     }
   end
 
-  defp checked_at(%{checked_at: %DateTime{} = at, findings: %{} = findings}),
-    do: if(findings["failed"] == true, do: nil, else: DateTime.to_iso8601(at))
+  defp observation_status(_tools, %{findings: %{"failed" => true}}), do: :failed
+  defp observation_status(nil, _check), do: :untested
+  defp observation_status([], _check), do: :verified_zero
+  defp observation_status([_ | _], _check), do: :observed
 
+  defp checked_at(%{checked_at: %DateTime{} = at}), do: DateTime.to_iso8601(at)
   defp checked_at(_check), do: nil
 
   defp entry_pages(seed), do: Enum.uniq([seed["url"] | seed["pages"]])

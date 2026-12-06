@@ -97,6 +97,26 @@ defmodule RegentsWeb.Keyfleet.PublicPagesController do
     |> send_resp(308, "")
   end
 
+  @doc "Permanent `308` redirect for legacy `keyfleet.ai/.well-known/oauth-protected-resource*` cutover requests."
+  def redirect_oauth_protected_resource(conn, _params) do
+    target = "/.well-known/oauth-protected-resource/mcp/keyfleet"
+    location = if conn.query_string == "", do: target, else: target <> "?" <> conn.query_string
+
+    conn
+    |> put_resp_header("location", location)
+    |> send_resp(308, "")
+  end
+
+  @doc "Permanent `308` redirect for legacy `keyfleet.ai/.well-known/oauth-authorization-server` cutover requests."
+  def redirect_oauth_authorization_server(conn, _params) do
+    target = "/.well-known/oauth-authorization-server"
+    location = if conn.query_string == "", do: target, else: target <> "?" <> conn.query_string
+
+    conn
+    |> put_resp_header("location", location)
+    |> send_resp(308, "")
+  end
+
   defp permanent_redirect(conn, target) do
     location = if conn.query_string == "", do: target, else: target <> "?" <> conn.query_string
 

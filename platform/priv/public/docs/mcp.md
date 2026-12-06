@@ -32,6 +32,8 @@ The [official Regents Docs Agent Plugin](https://github.com/regents-ai/regents/t
 
 Call `regents_docs_search` with a topic, then pass a result path to `regents_docs_read`. The documentation endpoint reads only the published guides in `/docs`.
 
+Always read connector paths verbatim from the discovery catalog (`{{origin}}/mcp/server-card` or `{{origin}}/.well-known/ard.json`) rather than constructing `/mcp/<slug>` paths by convention — in particular, the non-commerce ChatGPT Patchbay connector is mounted at `POST {{origin}}/patchbay/chatgpt/mcp` (and `POST {{origin}}/mcp/patchbay/chatgpt/mcp` returns `308 Permanent Redirect` to it).
+
 Each scoped connector publishes its own RFC 9728 OAuth Protected Resource Metadata at `{{origin}}/.well-known/oauth-protected-resource<endpoint-path>` (for example `{{origin}}/.well-known/oauth-protected-resource/mcp/patchbay` and `{{origin}}/.well-known/oauth-protected-resource/patchbay/chatgpt/mcp`).
 
 ## Authentication

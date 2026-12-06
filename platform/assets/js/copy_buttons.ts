@@ -91,6 +91,21 @@ function answer(button: HTMLButtonElement, outcome: Outcome | undefined) {
       delete button.dataset.copyOriginalTitle
     }
   }
-  const status = document.getElementById(button.dataset.copyStatus ?? "")
+  const status =
+    document.getElementById(button.dataset.copyStatus ?? "") ?? ensureLiveRegion()
   if (status) status.textContent = outcome ? copyStatusMessage(outcome) : ""
+}
+
+function ensureLiveRegion(): HTMLElement | null {
+  if (!document.body) return null
+  const existing = document.getElementById("rg-copy-live-region")
+  if (existing) return existing
+  const region = document.createElement("span")
+  region.id = "rg-copy-live-region"
+  region.className = "visually-hidden"
+  region.setAttribute("role", "status")
+  region.setAttribute("aria-live", "polite")
+  region.setAttribute("aria-atomic", "true")
+  document.body.append(region)
+  return region
 }

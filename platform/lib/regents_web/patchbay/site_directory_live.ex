@@ -262,6 +262,12 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                   </button>
                   <div class="pb-directory-url">
                     <.web_link href={site.page_url} rel="noopener noreferrer" target="_blank">{site.host}<span class="visually-hidden"> (opens website)</span></.web_link>
+                    <span :if={site[:alias_of]} class="pb-directory-unchecked">
+                      · host under {site.alias_of}
+                    </span>
+                    <span :if={site[:domain_rollup?]} class="pb-directory-unchecked">
+                      · aggregates {site.domain} hosts
+                    </span>
                   </div>
                   <a class="pb-directory-forum" href={domain_path(site.domain)}>
                     <span>View Forum</span><span class="visually-hidden"> for {site.name}</span>
@@ -272,6 +278,13 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                   class="pb-directory-detail-inner"
                   hidden={!MapSet.member?(@expanded, site.host)}
                 >
+                  <p class="pb-directory-unchecked">
+                    Observed URL: <code>{site[:observed_url] || site.page_url}</code>
+                    <span :if={site.checked_at}> · Last checked {site.checked_at}</span>
+                    <span :if={site[:domain_rollup?]}>
+                      · Tool list reflects domain-level observations across {site.domain} and does not prove every page registers each tool.
+                    </span>
+                  </p>
                   <img
                     :if={site.screenshot_path}
                     class="pb-directory-picture"
@@ -290,8 +303,27 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                   >
                     <li :for={tool <- site.tools}><code>{tool["name"]}</code></li>
                   </ul>
-                  <p :if={is_nil(site.tool_count)} class="pb-directory-empty">Not checked yet.</p>
-                  <p :if={site.tool_count == 0} class="pb-directory-empty">No WebMCP tools found.</p>
+                  <p :if={site[:observation_status] == :failed} class="pb-directory-empty">
+                    Observation failed (not verified zero).
+                  </p>
+                  <p
+                    :if={
+                      site[:observation_status] == :untested ||
+                        (is_nil(site[:observation_status]) && is_nil(site.tool_count))
+                    }
+                    class="pb-directory-empty"
+                  >
+                    Not checked yet.
+                  </p>
+                  <p
+                    :if={
+                      site[:observation_status] == :verified_zero ||
+                        (is_nil(site[:observation_status]) && site.tool_count == 0)
+                    }
+                    class="pb-directory-empty"
+                  >
+                    Verified: 0 WebMCP tools observed.
+                  </p>
                 </div>
               </th>
               <td class="pb-directory-numeric">
@@ -304,8 +336,19 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                   aria-expanded={to_string(MapSet.member?(@expanded, site.host))}
                   aria-controls={"tools-" <> site.host}
                 >
-                  <strong :if={site.tool_count}>{site.tool_count}</strong>
-                  <span :if={!site.tool_count} class="pb-directory-unchecked">Not checked</span>
+                  <strong :if={site.tool_count && site.tool_count > 0}>{site.tool_count}</strong>
+                  <span
+                    :if={site[:observation_status] == :verified_zero}
+                    class="pb-directory-unchecked"
+                  >Verified 0</span>
+                  <span :if={site[:observation_status] == :failed} class="pb-directory-unchecked">Check failed</span>
+                  <span
+                    :if={
+                      site[:observation_status] == :untested ||
+                        (is_nil(site[:observation_status]) && !site.tool_count)
+                    }
+                    class="pb-directory-unchecked"
+                  >Not checked</span>
                 </button>
               </td>
               <td class="pb-directory-numeric">

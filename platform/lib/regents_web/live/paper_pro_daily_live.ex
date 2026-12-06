@@ -55,7 +55,9 @@ defmodule RegentsWeb.PaperProDailyLive do
       >
         <header class="rg-blog__intro">
           <h1 id="paper-daily-title">Paper Pro Daily</h1>
-          <p>A research paper each day, read with ChatGPT Astra 6 Pro.</p>
+          <p>
+            A research paper each day, read with ChatGPT Astra 6 Pro. Archive dates show Regents posting date (UTC), separate from each paper's original publication date — cite the original paper link as primary source evidence.
+          </p>
           <.view_switch active={:list} />
           <div class="paper-daily__actions">
             <Regent.Primitives.copy_button
@@ -303,7 +305,9 @@ defmodule RegentsWeb.PaperProDailyLive do
         <div>
           <p class="paper-map__collection">Paper Pro Daily</p>
           <h1 id="paper-map-title">Research Map</h1>
-          <p>Find a paper or explore the archive by topic.</p>
+          <p>
+            Filter the archive by topic or Regents posting date (UTC) — active filters persist in this URL for sharing and reproducible API exports.
+          </p>
         </div>
         <.view_switch active={:map} />
       </header>

@@ -349,9 +349,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
           </.link>
         </:actions>
         <p id="results-scope" class="mk-opening__note">
-          Only Climb runs can be published today. A test of your own Skill stays on your
-          computer; <.link navigate={~p"/techtree/examples/tdd"}>the tdd example</.link>
-          shows what one looks like.
+          <strong>Evidence classes on this page:</strong>
+          <span>Public Factory experiments</span>
+          (Techtree-run), <span>Public participant results</span>
+          (signed Climb runs submitted by users), <span>Public Skill comparisons</span>
+          (Techtree demonstrations, unsigned), and <span>Local-only tests</span>
+          (your own Skill tests stay on your machine — only Climb runs can be published by participants today;
+          <.link navigate={~p"/techtree/examples/tdd"}>the tdd example</.link>
+          shows what a local run looks like).
         </p>
       </.opening>
 
@@ -366,6 +371,15 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
       />
 
       <section id="published-results" class="mk-section runs-index" aria-label="Published Results">
+        <header class="mk-section__head">
+          <h2>
+            Participant Climb Results
+            <span class="exp-stat-badge">Public · Participant-submitted</span>
+          </h2>
+          <p>
+            Signed Climb bundles published by external participants and Techtree certification runs. Non-Climb Skill tests remain local-only on the runner's machine.
+          </p>
+        </header>
         <section
           :if={@total > 0}
           class="results-filters"
@@ -669,7 +683,9 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         aria-labelledby="comparisons-title"
       >
         <header class="mk-section__head">
-          <h2 id="comparisons-title">Comparisons</h2>
+          <h2 id="comparisons-title">
+            Comparisons <span class="exp-stat-badge">Public · Techtree demo (unsigned)</span>
+          </h2>
           <p>
             Demonstrations Techtree ran itself on public Skills: the Skill as published against the revision chosen to improve it, on final-test cases kept apart from the improvement, with the same agent and settings. When the test does not establish a difference between the two versions, we report the result as inconclusive. They are not signed; each page offers its report to download.
           </p>
@@ -893,7 +909,9 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
       aria-labelledby="factory-experiments-title"
     >
       <header class="mk-section__head">
-        <h2 id="factory-experiments-title">Factory Experiments</h2>
+        <h2 id="factory-experiments-title">
+          Factory Experiments <span class="exp-stat-badge">Public · Techtree Factory</span>
+        </h2>
         <p>
           Empirical GPU and harness runs executed by Techtree Uplift Factory on disjoint held-out
           splits, reporting exact paired statistical tests, verification receipts, and honest
@@ -1043,6 +1061,13 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             {@experiment.verdict_label}
           </span>
           <span class="exp-stat-badge">{@experiment.stat_badge}</span>
+          <span
+            :if={mismatch = sampling_mismatch_note(@experiment)}
+            class="exp-stat-badge"
+            title={mismatch}
+          >
+            Sampling differs: {mismatch}
+          </span>
         </div>
       </header>
 
@@ -1088,6 +1113,15 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
           <li :for={tag <- @experiment.ecosystem_targets}>{tag}</li>
         </ul>
         <div class="exp-card__actions">
+          <Regent.Primitives.copy_button
+            id={"copy-proof-#{@experiment.id}"}
+            text={experiment_proof_json(@experiment)}
+            variant="secondary"
+            class="exp-copy-btn"
+            aria-label={"Copy proof JSON for #{@experiment.title}"}
+          >
+            Copy proof JSON
+          </Regent.Primitives.copy_button>
           <Regent.Primitives.copy_button
             id={"copy-experiment-#{@experiment.id}"}
             text={receipt_permalink(@experiment.id)}
@@ -1213,5 +1247,68 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
     |> String.reverse()
     |> String.replace(~r/(\d{3})(?=\d)/, "\\1,")
     |> String.reverse()
+  end
+
+  defp sampling_mismatch_note(experiment) do
+    arm_temps =
+      experiment.arms
+      |> Enum.map(& &1.note)
+      |> Enum.filter(&is_binary/1)
+      |> Enum.flat_map(fn note ->
+        Regex.scan(~r/T\s*=\s*\d+(?:\.\d+)?/i, note) |> List.flatten()
+      end)
+      |> Enum.uniq()
+
+    cond do
+      match?([_, _ | _], arm_temps) ->
+        Enum.join(arm_temps, " vs ")
+
+      is_binary(experiment.verification[:prompt_alignment]) and
+          Regex.match?(
+            ~r/T\s*=\s*1\.0.*T\s*=\s*0\.0|T\s*=\s*0\.0.*T\s*=\s*1\.0|different temperature/i,
+            experiment.verification.prompt_alignment
+          ) ->
+        "See protocol (baseline/candidate sampling differs)"
+
+      true ->
+        nil
+    end
+  end
+
+  defp experiment_proof_json(experiment) do
+    Jason.encode!(%{
+      evidence_class: "public_factory",
+      id: experiment.id,
+      campaign: experiment.campaign,
+      title: experiment.title,
+      date: Date.to_iso8601(experiment.date),
+      track: experiment.track,
+      lanes: experiment.lanes,
+      verdict: experiment.verdict,
+      model: experiment.model,
+      split_summary: experiment.split_summary,
+      stat_badge: experiment.stat_badge,
+      stat_detail: experiment.stat_detail,
+      hardware: experiment.hardware,
+      arms:
+        Enum.map(experiment.arms, fn arm ->
+          %{
+            role: arm.role,
+            label: arm.label,
+            percent: arm.percent,
+            count: arm.count,
+            note: arm.note
+          }
+        end),
+      sampling_mismatch: sampling_mismatch_note(experiment),
+      verification: %{
+        merge_delta: experiment.verification.merge_delta,
+        prompt_alignment: experiment.verification.prompt_alignment,
+        package_name: experiment.verification.package_name,
+        package_size: experiment.verification.package_size,
+        package_sha256: experiment.verification.package_sha256
+      },
+      permalink: receipt_permalink(experiment.id)
+    })
   end
 end

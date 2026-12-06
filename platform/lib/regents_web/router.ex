@@ -839,6 +839,10 @@ defmodule RegentsWeb.Router do
         OAuthController,
         :scoped_resource_metadata
 
+    get "/.well-known/oauth-protected-resource/mcp/patchbay/chatgpt/mcp",
+        OAuthController,
+        :redirect_patchbay_chatgpt_metadata
+
     get "/.well-known/oauth-protected-resource/patchbay/chatgpt/mcp",
         OAuthController,
         :scoped_resource_metadata
@@ -863,6 +867,12 @@ defmodule RegentsWeb.Router do
   end
 
   # Product-scoped hosted MCP servers (must be declared before `/mcp` catch-all).
+  scope "/", RegentsWeb do
+    pipe_through [:api, :read_only]
+
+    match :*, "/mcp/patchbay/chatgpt/mcp", OAuthController, :redirect_patchbay_chatgpt_mcp
+  end
+
   scope "/" do
     pipe_through :mcp_patchbay
 
@@ -1234,6 +1244,23 @@ defmodule RegentsWeb.Router do
     get "/openapi.json", PublicPagesController, :openapi
     get "/api-contract.openapiv3.yaml", PublicPagesController, :api_contract
     match :*, "/oauth/*rest", PublicPagesController, :redirect_oauth
+
+    get "/.well-known/oauth-protected-resource",
+        PublicPagesController,
+        :redirect_oauth_protected_resource
+
+    get "/.well-known/oauth-protected-resource/*rest",
+        PublicPagesController,
+        :redirect_oauth_protected_resource
+
+    get "/.well-known/oauth-authorization-server",
+        PublicPagesController,
+        :redirect_oauth_authorization_server
+
+    get "/.well-known/openid-configuration",
+        PublicPagesController,
+        :redirect_oauth_authorization_server
+
     get "/fleets/:fleet_id/rooms", DirectoryController, :rooms
     get "/metadata/collection.json", MetadataController, :collection
     get "/metadata/keys/:token_id", MetadataController, :show

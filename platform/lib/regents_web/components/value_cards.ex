@@ -101,6 +101,12 @@ defmodule RegentsWeb.Components.ValueCards do
       </div>
       <p class="value-card__headline">{@card.headline}</p>
       <p class="value-card__line">{@card.line}</p>
+      <p :if={@card[:access_badge] || @card[:first_safe_action]} class="value-card__access">
+        <span :if={@card[:access_badge]} class="value-card__access-badge">{@card.access_badge}</span>
+        <span :if={@card[:first_safe_action]} class="value-card__safe-action">
+          First safe step: {@card.first_safe_action}
+        </span>
+      </p>
       <p class="value-card__action">
         {@card.action}<span :if={@away} class="visually-hidden">, opens in a new tab</span>
         <Regent.Icons.icon

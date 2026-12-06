@@ -149,7 +149,9 @@ function selectElement(target: HTMLElement): "selected" | "failed" {
 function fallbackHostFor(anchor: HTMLElement | null): HTMLElement | null {
   if (!anchor) return null
   return (
-    anchor.closest<HTMLElement>(".cloak-terminal, .cloak-verify__cmd, .cloak-closing__pill-row, .cloak-dl__verify-actions, .prompt, .pbt-copy-wrap") ??
+    anchor.closest<HTMLElement>(
+      ".cloak-terminal, .cloak-verify__cmd, .cloak-closing__pill-row, .cloak-dl__verify-actions, .prompt, .pbt-copy-wrap, [data-copy-host]",
+    ) ??
     anchor.parentElement
   )
 }

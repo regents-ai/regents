@@ -629,12 +629,20 @@ test("Keyfleet scopes WebMCP tools per route well below browser limits and swaps
   assert.equal(res.ok, true)
 
   // Two in-app navigations swap scopes cleanly with zero stale handles or duplicates
+  const staleWorkspaceTool = active.get("workspace_op_0")
   done = waitReg()
   globalThis.window.location = new URL(`${origin}/keyfleet/classic/1/proposals`)
   events.dispatchEvent(new Event("phx:page-loading-stop"))
   await done
   assert.equal(active.has("proposals_op_0"), true)
   assert.equal(active.has("workspace_op_0"), false)
+
+  // Calling a stale handle after navigation returns a retryable re-discovery hint (#9)
+  const staleResult = await staleWorkspaceTool.execute({})
+  assert.equal(staleResult.ok, false)
+  assert.equal(staleResult.error.code, "aborted")
+  assert.equal(staleResult.error.retryable, true)
+  assert.match(staleResult.error.hint, /Re-discover/i)
 
   done = waitReg()
   globalThis.window.location = new URL(`${origin}/keyfleet/classic/1`)

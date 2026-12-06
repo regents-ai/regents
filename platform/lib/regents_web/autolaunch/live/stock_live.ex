@@ -84,8 +84,24 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         <.link :if={@stock.sibling} navigate={@stock.sibling.url} class="standalone-link">
           View {@stock.sibling.symbol} on {String.capitalize(@stock.sibling.chain)}
         </.link>
+        <Regent.Primitives.copy_button
+          id="stock-copy-evidence"
+          text={stock_evidence_json(@stock, @chain)}
+          variant="secondary"
+        >
+          Copy asset evidence JSON
+        </Regent.Primitives.copy_button>
       </nav>
       <dl class="upcoming-details__facts">
+        <dt>Network &amp; Chain ID</dt>
+        <dd>{Catalog.chain_name(@chain)} · Chain ID {chain_id(@chain)}</dd>
+        <dt>Execution status</dt>
+        <dd>
+          {execution_status_label(@stock)}
+          <span class="upcoming-details__note">
+            (Availability to pair does not guarantee pool depth or executable fill; check live quote &amp; minimum receive before signing.)
+          </span>
+        </dd>
         <dt>Token</dt>
         <dd>
           <.stock_identity
@@ -124,6 +140,38 @@ defmodule RegentsWeb.Autolaunch.StockLive do
 
   def stable(:base), do: "USDC"
   def stable(:robinhood), do: "USDG"
+
+  defp chain_id(:base), do: 8453
+  defp chain_id(:robinhood), do: 4663
+  defp chain_id(_other), do: nil
+
+  defp execution_status_label(stock) do
+    cond do
+      stock.tradeable_now and stock.pools != [] ->
+        "Quoteable onchain (live quote & depth check required)"
+
+      stock.tradeable_now ->
+        "Available to pair (verify live quote & pool depth before trading)"
+
+      true ->
+        stock.status || "Reference listing only (not executable)"
+    end
+  end
+
+  defp stock_evidence_json(stock, chain) do
+    Jason.encode!(%{
+      symbol: stock.symbol,
+      name: stock.name,
+      chain: to_string(chain),
+      chain_id: chain_id(chain),
+      quote_asset: stable(chain),
+      token_address: stock.token_address,
+      feed_address: stock.feed_address,
+      tradeable_now: stock.tradeable_now,
+      pool_count: length(stock.pools || []),
+      status: execution_status_label(stock)
+    })
+  end
 
   def cache_spreads({:ok, %{amount: "100", spreads: [_ | _] = rows}}) do
     if Regents.Runtime.process_started?(@stock_cache) do

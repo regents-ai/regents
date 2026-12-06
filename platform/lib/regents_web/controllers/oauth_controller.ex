@@ -30,6 +30,39 @@ defmodule RegentsWeb.OAuthController do
   def scoped_resource_metadata(conn, _params),
     do: RegentOAuth.Protocol.call(conn, :resource_metadata)
 
+  @doc """
+  Permanent `308` redirect from `/mcp/patchbay/chatgpt/mcp` to the canonical
+  ChatGPT Patchbay MCP endpoint (`/patchbay/chatgpt/mcp`) listed in the
+  discovery catalog (`/.well-known/mcp/server-card.json`).
+  """
+  def redirect_patchbay_chatgpt_mcp(conn, _params) do
+    target = McpConnectors.fetch!(:patchbay_chatgpt).path |> RegentsWeb.PublicDocuments.url()
+
+    conn
+    |> put_resp_header("location", target)
+    |> put_resp_content_type("application/json")
+    |> send_resp(
+      308,
+      Jason.encode!(%{
+        error: "permanent_redirect",
+        canonical_url: target,
+        discovery_catalog: RegentsWeb.PublicDocuments.url("/.well-known/mcp/server-card.json"),
+        message:
+          "Use the canonical Patchbay ChatGPT MCP endpoint from the discovery catalog: #{target}"
+      })
+    )
+  end
+
+  @doc """
+  Permanent `308` redirect from `/.well-known/oauth-protected-resource/mcp/patchbay/chatgpt/mcp`
+  to the canonical ChatGPT Patchbay protected resource metadata path.
+  """
+  def redirect_patchbay_chatgpt_metadata(conn, _params) do
+    conn
+    |> put_resp_header("location", "/.well-known/oauth-protected-resource/patchbay/chatgpt/mcp")
+    |> send_resp(308, "")
+  end
+
   for action <- [:authorize, :approve, :connections, :revoke_connection] do
     def unquote(action)(conn, _params), do: apply(RegentOAuth.Consent, unquote(action), [conn])
   end

@@ -42,6 +42,35 @@ defmodule RegentsWeb.Plugs.CanonicalHost do
     |> halt()
   end
 
+  def call(%Plug.Conn{host: host, request_path: path} = conn, _opts)
+      when host in ["keyfleet.ai", "www.keyfleet.ai"] and
+             (path == "/.well-known/oauth-protected-resource" or
+                binary_part(path, 0, min(byte_size(path), 39)) ==
+                  "/.well-known/oauth-protected-resource/") do
+    conn
+    |> put_resp_header(
+      "location",
+      Endpoint.url() <> "/.well-known/oauth-protected-resource/mcp/keyfleet" <> query_suffix(conn)
+    )
+    |> send_resp(308, "")
+    |> halt()
+  end
+
+  def call(%Plug.Conn{host: host, request_path: path} = conn, _opts)
+      when host in ["keyfleet.ai", "www.keyfleet.ai"] and
+             path in [
+               "/.well-known/oauth-authorization-server",
+               "/.well-known/openid-configuration"
+             ] do
+    conn
+    |> put_resp_header(
+      "location",
+      Endpoint.url() <> "/.well-known/oauth-authorization-server" <> query_suffix(conn)
+    )
+    |> send_resp(308, "")
+    |> halt()
+  end
+
   def call(%Plug.Conn{host: "www." <> host} = conn, _opts) do
     if host == Endpoint.host() do
       conn

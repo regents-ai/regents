@@ -113,7 +113,15 @@ function failure(code: Failure["error"]["code"], message: string): Failure {
 }
 
 const invalidInput = () => failure("invalid_input", "Use the documented fields and values.")
-const cancelled = () => failure("aborted", "The read was cancelled.")
+const cancelled = () => ({
+  ok: false as const,
+  error: {
+    code: "aborted" as const,
+    retryable: true,
+    hint: "This tool handle was invalidated by navigation or cancellation. Re-discover current tools from document.modelContext and retry without persisting browser-generated handle suffixes.",
+    message: "The read was cancelled.",
+  },
+})
 
 // Reasons that mean the tool itself is set up wrongly, not the agent's input.
 const siteFaults = new Set(["invalid_operation", "invalid_path", "invalid_request_header", "unsupported_field_type"])

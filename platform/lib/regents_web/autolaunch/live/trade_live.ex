@@ -935,10 +935,29 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               </div>
               <% ts = DateTime.from_unix!(@quote.result.block.timestamp) %>
               <p class="trade__block">
-                Quoted at block {Integer.to_string(@quote.result.block.number)}, <time datetime={
-                  DateTime.to_iso8601(ts)
-                }>{Calendar.strftime(ts, "%-d %b %Y, %H:%M:%S UTC")}</time>.
+                Quoted at block {Integer.to_string(@quote.result.block.number)} (Chain ID {trade_chain_id(
+                  @chain
+                )}),
+                <time datetime={DateTime.to_iso8601(ts)}>{Calendar.strftime(
+                  ts,
+                  "%-d %b %Y, %H:%M:%S UTC"
+                )}</time>
+                ·
+                Route: {@quote.result.best.label} ·
+                Sell <code>{@quote.result.sell[:address] || @quote.result.sell.symbol}</code>
+                →
+                Buy <code>{@quote.result.buy[:address] || @quote.result.buy.symbol}</code>.
+                Pre-execution quote only — displayed price does not guarantee pool depth or fill.
               </p>
+              <div class="trade__evidence-actions">
+                <P.copy_button
+                  id="trade-copy-evidence"
+                  text={quote_evidence_json(@chain, @quote.result, ts)}
+                  variant="secondary"
+                >
+                  Copy quote evidence JSON
+                </P.copy_button>
+              </div>
             </div>
           </section>
         </div>
@@ -1166,7 +1185,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           No comparable prices available. Scan both chains for current quotes.
         </p>
         <p :if={@rows != []} class="trade__label">
-          Prices per share for a ${@board.amount} buy. Positive spreads mean Base costs more.
+          <strong>{spread_freshness_label(@scan, @rows)}</strong> ·
+          Reference prices per share for a ${@board.amount} buy (not executable depth — scan or open a live quote before trading). Positive spreads mean Base costs more.
         </p>
         <ol class="trade__board" aria-label="Spreads ranked by size">
           <li :for={row <- @rows}>
@@ -1323,5 +1343,53 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       <option :for={{k, l} <- @opts} value={k} selected={@value == k}>{l}</option>
     </select>
     """
+  end
+
+  defp trade_chain_id(:base), do: 8453
+  defp trade_chain_id(:robinhood), do: 4663
+  defp trade_chain_id(_), do: nil
+
+  defp quote_evidence_json(chain, q, ts) do
+    Jason.encode!(%{
+      chain: to_string(chain),
+      chain_id: trade_chain_id(chain),
+      sell_symbol: q.sell.symbol,
+      sell_address: q.sell[:address],
+      buy_symbol: q.buy.symbol,
+      buy_address: q.buy[:address],
+      amount_in: q.formatted_in,
+      estimated_out: q.best.formatted_out,
+      min_out: q.formatted_min_out,
+      route_source: q.best.label,
+      block_number: q.block.number,
+      snapshot_utc: DateTime.to_iso8601(ts),
+      execution_state: "quote_only_not_executed"
+    })
+  end
+
+  defp spread_freshness_label({:ok, _}, rows) do
+    case latest_spread_timestamp(rows) do
+      nil -> "Live onchain scan"
+      ts -> "Live onchain scan · as of #{Calendar.strftime(ts, "%-d %b %Y %H:%M:%S UTC")}"
+    end
+  end
+
+  defp spread_freshness_label(_scan, rows) do
+    case latest_spread_timestamp(rows) do
+      nil -> "Cached reference snapshot (press Scan live spreads for fresh quotes)"
+      ts -> "Cached reference snapshot · as of #{Calendar.strftime(ts, "%-d %b %Y %H:%M:%S UTC")}"
+    end
+  end
+
+  defp latest_spread_timestamp(rows) do
+    rows
+    |> Enum.flat_map(fn row ->
+      [get_in(row, [:base_block, :timestamp]), get_in(row, [:robinhood_block, :timestamp])]
+    end)
+    |> Enum.filter(&is_integer/1)
+    |> case do
+      [] -> nil
+      stamps -> stamps |> Enum.min() |> DateTime.from_unix!()
+    end
   end
 end

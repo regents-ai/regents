@@ -1,0 +1,192 @@
+defmodule RegentsWeb.AuditWave2RegressionTest do
+  use ExUnit.Case, async: true
+
+  import Plug.Conn
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
+  @endpoint RegentsWeb.Endpoint
+
+  alias Regents.Patchbay.Forum.SiteDirectory
+  alias RegentsWeb.PaperProDaily.Reading
+  alias RegentsWeb.Patchbay.ApiError
+  alias RegentsWeb.Patchbay.ForumAPI.Reads
+  alias RegentsWeb.Plugs.CanonicalHost
+  alias RegentsWeb.RegentOpsLive
+
+  describe "#6: Patchbay ChatGPT MCP URL redirects cleanly to canonical discovery endpoint" do
+    test "POST /mcp/patchbay/chatgpt/mcp and its OAuth metadata redirect 308 to canonical paths" do
+      resp =
+        build_conn()
+        |> put_req_header("content-type", "application/json")
+        |> post("/mcp/patchbay/chatgpt/mcp", Jason.encode!(%{jsonrpc: "2.0", method: "initialize"}))
+
+      assert resp.status == 308
+      [location] = get_resp_header(resp, "location")
+      assert String.ends_with?(location, "/patchbay/chatgpt/mcp")
+      body = Jason.decode!(resp.resp_body)
+      assert body["canonical_url"] == location
+      assert String.ends_with?(body["discovery_catalog"], "/.well-known/mcp/server-card.json")
+
+      meta = get(build_conn(), "/.well-known/oauth-protected-resource/mcp/patchbay/chatgpt/mcp")
+      assert meta.status == 308
+      assert get_resp_header(meta, "location") == ["/.well-known/oauth-protected-resource/patchbay/chatgpt/mcp"]
+    end
+  end
+
+  describe "#18: Legacy Keyfleet OAuth discovery redirects to canonical Regents metadata" do
+    test "/keyfleet/.well-known/oauth-* and keyfleet.ai host plug return 308 to canonical paths" do
+      for {path, expected} <- [
+            {"/keyfleet/.well-known/oauth-protected-resource",
+             "/.well-known/oauth-protected-resource/mcp/keyfleet"},
+            {"/keyfleet/.well-known/oauth-protected-resource/mcp",
+             "/.well-known/oauth-protected-resource/mcp/keyfleet"},
+            {"/keyfleet/.well-known/oauth-authorization-server",
+             "/.well-known/oauth-authorization-server"},
+            {"/keyfleet/.well-known/openid-configuration",
+             "/.well-known/oauth-authorization-server"}
+          ] do
+        resp = get(build_conn(), path)
+        assert resp.status == 308
+        assert get_resp_header(resp, "location") == [expected]
+      end
+
+      direct =
+        Plug.Test.conn(:get, "/.well-known/oauth-protected-resource")
+        |> Map.put(:host, "keyfleet.ai")
+        |> CanonicalHost.call([])
+
+      assert direct.halted
+      assert direct.status == 308
+      [loc] = get_resp_header(direct, "location")
+      assert String.ends_with?(loc, "/.well-known/oauth-protected-resource/mcp/keyfleet")
+    end
+  end
+
+  describe "#19: Patchbay Sites surfaces exact observed URL, alias/rollup role, and observation status" do
+    test "search_listed exposes observed_url, alias_of/domain_rollup?, and observation_status" do
+      result = SiteDirectory.search_listed(%{"q" => "openai"})
+      assert result.sites != []
+
+      for site <- result.sites do
+        assert is_binary(site.observed_url)
+        assert site.observation_status == :untested
+        assert Map.has_key?(site, :alias_of)
+        assert Map.has_key?(site, :domain_rollup?)
+      end
+    end
+  end
+
+  describe "#20: Patchbay ApiError classifies failures with explicit retry guidance and request_id" do
+    test "distinguishes retryable vs non-retryable failure classes" do
+      Logger.metadata(request_id: "req-test-12345")
+
+      on_exit(fn -> Logger.metadata(request_id: nil) end)
+
+      malformed = ApiError.body("invalid", "Bad filter", "Fix it")
+      assert malformed.error.category == "malformed_filter"
+      assert malformed.error.retryable == false
+      assert malformed.error.retry_guidance =~ "Do not retry unchanged"
+      assert malformed.error.request_id == "req-test-12345"
+
+      cursor = ApiError.body("invalid_cursor", "Expired", "Restart")
+      assert cursor.error.category == "expired_cursor"
+      assert cursor.error.retryable == false
+
+      auth = ApiError.body("connection_required", "Sign in", "Pair first")
+      assert auth.error.category == "missing_identity"
+      assert auth.error.retryable == false
+
+      busy = ApiError.body("unavailable", "Down", "Wait")
+      assert busy.error.category == "unavailable_upstream"
+      assert busy.error.retryable == true
+      assert busy.error.retry_guidance =~ "Safe to retry unchanged"
+    end
+  end
+
+  describe "#21: Patchbay forum search rejects unknown filter keys loudly" do
+    test "rejects site and site_slug instead of silently returning unscoped results" do
+      assert {:error, {:invalid, [msg]}} = Reads.search(%{"site" => "openai.com"}, :full)
+      assert msg =~ "site"
+      assert msg =~ "origin"
+
+      assert {:error, {:invalid, [msg2]}} = Reads.search(%{"site_slug" => "openai"}, :full)
+      assert msg2 =~ "site_slug"
+      assert msg2 =~ "origin"
+
+      assert {:error, {:invalid, [msg3]}} = Reads.search(%{"bogus_filter" => "1"}, :full)
+      assert msg3 =~ "bogus_filter"
+      assert msg3 =~ "unknown filter key"
+    end
+  end
+
+  describe "#26: iPhone beta docs give a per-device capability answer and download-before-travel warning" do
+    test "/docs/iphone clearly separates App compatible vs Offline Inkling compatible" do
+      markdown = File.read!(Path.expand("../../priv/public/docs/iphone.md", __DIR__))
+      assert markdown =~ "App compatible"
+      assert markdown =~ "Offline Inkling compatible"
+      assert markdown =~ "iOS 18"
+      assert markdown =~ "8 GB"
+      assert markdown =~ "13 GB"
+      assert markdown =~ "does **not** make your iPhone ready for offline chat"
+      assert markdown =~ "download before travel"
+    end
+  end
+
+  describe "#27: Paper Pro Daily exposes UTC posting date, original paper URL, and source-evidence note" do
+    test "Reading.summary/1 includes regents_posted_date_utc, original_paper_url, and source_evidence_note" do
+      paper = %{
+        id: "12345678-1234-1234-1234-1234567890ab",
+        title: "Test Paper",
+        date: ~D[2026-12-06],
+        authors: ["Alice"],
+        arxiv_url: "https://arxiv.org/abs/2612.00001",
+        chatgpt_url: "https://chatgpt.com/share/test",
+        author: "ChatGPT Astra 6 Pro",
+        picture_alt: "Cover",
+        updated_at: ~U[2026-12-06 12:00:00Z]
+      }
+
+      summary = Reading.summary(paper)
+      assert summary.regents_posted_date_utc == ~D[2026-12-06]
+      assert summary.date_timezone == "UTC"
+      assert summary.original_paper_url == "https://arxiv.org/abs/2612.00001"
+      assert summary.source_evidence_note =~ "original_paper_url"
+    end
+  end
+
+  describe "#28: /app puts Start here ahead of the relationship map and adds access badges to every product" do
+    test "every product has an access badge and first safe action, and Start here precedes the map in DOM" do
+      products = RegentOpsLive.products()
+      assert products != []
+
+      for product <- products do
+        assert product.access_badge in ["No account", "Paired", "Owner approves"]
+        assert is_binary(product.first_safe_action) and product.first_safe_action != ""
+      end
+
+      html =
+        render_component(&RegentOpsLive.page/1,
+          status: :ready,
+          staking: nil,
+          notice: nil,
+          account_control: %Regents.Account.AccessContext.AccountControl{
+            kind: :sign_in,
+            label: "Sign in",
+            profile_path: nil
+          },
+          account: nil,
+          reading: false,
+          keyfleet_activation: nil
+        )
+
+      {start_pos, _} = :binary.match(html, "id=\"regent-ops-start-here\"")
+      {map_pos, _} = :binary.match(html, "id=\"regent-ops-map\"")
+      assert start_pos < map_pos
+      assert html =~ "No account"
+      assert html =~ "Paired"
+      assert html =~ "Owner approves"
+      assert html =~ "First safe step:"
+    end
+  end
+end

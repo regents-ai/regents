@@ -1097,7 +1097,15 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
         execute: async (input, client) => {
           const signal = runSignal(current.signal, client)
           if (signal.aborted) {
-            return {ok: false, error: {code: "aborted", message: "The call was cancelled."}}
+            return {
+              ok: false,
+              error: {
+                code: "aborted",
+                retryable: true,
+                hint: "This tool handle was invalidated by navigation or cancellation. Re-discover current tools from document.modelContext and retry without persisting browser-generated handle suffixes.",
+                message: "The call was cancelled.",
+              },
+            }
           }
           try {
             const payload: Record<string, unknown> =
@@ -1122,7 +1130,15 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
           } catch (error) {
             if (error instanceof Refused) return {ok: false, error: error.refusal}
             if (signal.aborted) {
-              return {ok: false, error: {code: "aborted", message: "The call was cancelled."}}
+              return {
+                ok: false,
+                error: {
+                  code: "aborted",
+                  retryable: true,
+                  hint: "This tool handle was invalidated by navigation or cancellation. Re-discover current tools from document.modelContext and retry without persisting browser-generated handle suffixes.",
+                  message: "The call was cancelled.",
+                },
+              }
             }
             if (error instanceof TypeError) {
               report({name: "tool.unsent", where: operation.name, outcome: "unreachable"})

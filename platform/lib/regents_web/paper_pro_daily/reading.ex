@@ -21,8 +21,13 @@ defmodule RegentsWeb.PaperProDaily.Reading do
       id: paper.id,
       title: paper.title,
       date: paper.date,
+      regents_posted_date_utc: paper.date,
+      date_timezone: "UTC",
       authors: paper.authors,
       paper_url: paper.arxiv_url,
+      original_paper_url: paper.arxiv_url,
+      source_evidence_note:
+        "Cite original_paper_url as primary source evidence; Regents daily commentary is generated analysis.",
       chatgpt_url: paper.chatgpt_url,
       chatgpt_model: paper.author,
       cover_url: RegentsWeb.PublicDocuments.url(cover_path(paper)),
