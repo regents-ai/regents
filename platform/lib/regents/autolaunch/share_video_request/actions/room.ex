@@ -1,12 +1,7 @@
 defmodule Regents.Autolaunch.ShareVideoRequest.Actions.Room do
-  @moduledoc """
-  Whether the made videos still held come to less than `bytes`. Sizes are
-  read with `octet_length`, never the videos themselves.
-  """
+  @moduledoc false
   use Ash.Resource.Actions.Implementation
-
   require Ash.Query
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.ShareVideoRequest
 

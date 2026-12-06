@@ -1,6 +1,12 @@
+defmodule Regents.Autolaunch.AgentStake.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
+
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
 defmodule Regents.Autolaunch.AgentStake do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -53,12 +59,10 @@ defmodule Regents.Autolaunch.AgentStake do
 
       validate present(:amount), where: [argument_equals(:kind, :unstake)]
       validate absent(:amount), where: [argument_in(:kind, [:stake, :claim])]
-
       run fn input, %{actor: actor} -> __MODULE__.stake_steps(input.arguments, actor) end
     end
   end
 
-  @doc false
   def stake_steps(%{token_id: id, kind: kind} = args, actor) do
     AgentAction.with_signer(actor, args[:signer], fn _account, signer ->
       with {:ok, token} <- Token.listed(id),

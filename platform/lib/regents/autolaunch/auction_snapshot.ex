@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.AuctionSnapshot do
   @moduledoc false
-
   alias Regents.Autolaunch.{AuctionBook, AuctionStage, BidPrice, LabAbi}
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
   alias Regents.Autolaunch.Robinhood.BlockClock
@@ -44,7 +43,6 @@ defmodule Regents.Autolaunch.AuctionSnapshot do
   end
 
   def page(_, _, _, _, _, _), do: {:error, :no_auction_contract}
-
   def book(snapshot), do: Map.take(snapshot, @book)
 
   def robinhood(addr) when is_binary(addr) do

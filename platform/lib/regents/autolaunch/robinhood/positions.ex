@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.Positions do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.{AuctionBook, LabAbi}
@@ -9,7 +8,6 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
   alias Regents.Autolaunch.Stocks.Amounts
 
   @token_decimals 18
-
   @type standing ::
           AuctionBook.standing()
           | :ended
@@ -22,7 +20,6 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
 
   @type position :: map()
 
-  @spec read_wallet(String.t()) :: {:ok, [position()]} | {:error, :unavailable}
   def read_wallet(wallet) when is_binary(wallet) do
     with {:ok, positions} <- if(Lab.configured?(), do: read_positions(wallet), else: {:ok, []}),
          {:ok, listings} <- listings(positions) do

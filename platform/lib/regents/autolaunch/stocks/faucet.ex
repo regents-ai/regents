@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.Faucet do
   @moduledoc false
-
   alias RegentChain.{Address, Call}
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Lab, Prelaunch}
@@ -13,15 +12,11 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
   @receipt_attempts 20
   @receipt_wait_ms 250
   @timeout 8_000
-
   @type grant :: %{symbol: String.t(), amount: String.t(), balance: String.t(), hash: String.t()}
 
   def available?, do: not Prelaunch.read_only?() and Lab.test_chain?()
-
-  @spec stocks() :: [Regents.Autolaunch.Stocks.Stock.t()]
   def stocks, do: Assets.all(:base)
 
-  @spec regent(String.t()) :: {:ok, grant()} | {:error, String.t()}
   def regent(wallet) do
     with :ok <- admitted(),
          {:ok, wallet} <- address(wallet),
@@ -39,7 +34,6 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
     end
   end
 
-  @spec stock(String.t(), String.t()) :: {:ok, grant()} | {:error, String.t()}
   def stock(wallet, stock_address) do
     with :ok <- admitted(),
          {:ok, wallet} <- address(wallet),
@@ -60,7 +54,6 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
     end
   end
 
-  @spec usdc(String.t()) :: {:ok, grant()} | {:error, String.t()}
   def usdc(wallet) do
     with :ok <- admitted(),
          {:ok, wallet} <- address(wallet),

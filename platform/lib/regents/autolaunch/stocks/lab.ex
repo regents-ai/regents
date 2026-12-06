@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.Lab do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
   alias Regents.Autolaunch.{Lab, LabRpcUrl}
   alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
@@ -92,7 +91,6 @@ defmodule Regents.Autolaunch.Stocks.Lab do
   def address!(config, key), do: Map.fetch!(config.addresses, to_string(key))
   def abi!(config, key), do: Map.fetch!(config.abis, to_string(key))
 
-  @spec contracts(t(), version()) :: {:ok, map()} | {:error, :contracts_missing}
   def contracts(%{version: version} = config, version) do
     {:ok,
      version
@@ -118,7 +116,6 @@ defmodule Regents.Autolaunch.Stocks.Lab do
   end
 
   def contracts(_config, _version), do: {:error, :contracts_missing}
-
   def chain_id, do: Lab.chain_id()
 
   def rpc_opts(config, scope \\ "autolaunch stocks lab"),

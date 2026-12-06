@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.Lab do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
   alias Regents.Autolaunch.{Lab, LabRpcUrl}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -102,7 +101,6 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
   def address!(config, key), do: Map.fetch!(config.addresses, to_string(key))
   def abi!(config, key), do: Map.fetch!(config.abis, to_string(key))
 
-  @spec swap_addresses(t()) :: {:ok, %{router: String.t(), quoter: String.t()}} | :error
   def swap_addresses(%{addresses: %{"swap_router" => router, "quoter" => quoter}}),
     do: {:ok, %{router: router, quoter: quoter}}
 
@@ -137,7 +135,6 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
     do: {:ok, :v1 |> RobinhoodLabAbi.shape() |> Map.merge(v1) |> Map.put(:version, :v1)}
 
   def contracts(_config, :v1), do: {:error, :v1_contracts_missing}
-
   def versions(%{v1: nil}), do: [:v2]
   def versions(_config), do: [:v2, :v1]
 

@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.SwapActions do
   @moduledoc false
-
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [chain: 1, unavailable: 1]
-
   alias RegentChain.{Address, Call, Review}
   alias Regents.Autolaunch.Chain.{Abi, Client, Permit2Abi, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, Pool}
@@ -25,7 +23,6 @@ defmodule Regents.Autolaunch.SwapActions do
   @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
   @pool_key_sig "(address,address,uint24,int24,address)"
 
-  @spec prepare(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(
         %{launch: _, amount: _, direction: direction, protection: protection} = request,
         address,
@@ -39,7 +36,6 @@ defmodule Regents.Autolaunch.SwapActions do
 
   def prepare(_request, _address, _opts), do: unavailable(:invalid_direction)
 
-  @spec review(map(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(
         %{launch: _, amount: _, direction: direction, protection: protection} = request,
         signer
@@ -71,10 +67,8 @@ defmodule Regents.Autolaunch.SwapActions do
     end
   end
 
-  @spec default_protection() :: String.t()
   def default_protection, do: @default_protection
 
-  @spec estimate(map()) :: {:ok, %{received: String.t(), rate: String.t()}} | {:error, term()}
   def estimate(%{launch: launch, direction: direction, amount: amount})
       when direction in [:buy, :sell] do
     with {:ok, pool} <- pool(launch),
@@ -86,7 +80,6 @@ defmodule Regents.Autolaunch.SwapActions do
     end
   end
 
-  @spec balances(map(), String.t()) :: {:ok, map()} | {:error, term()}
   def balances(launch, address) do
     with {:ok, holder} <- LaunchOperations.address(address),
          {:ok, pool} <- pool(launch),
@@ -111,7 +104,6 @@ defmodule Regents.Autolaunch.SwapActions do
     end
   end
 
-  @spec portion(%{atomic: non_neg_integer(), decimals: non_neg_integer()}, 1..100) :: String.t()
   def portion(%{atomic: atomic, decimals: decimals}, percent) when percent in 1..100,
     do: Rpc.format_units(div(atomic * percent, 100), decimals)
 
@@ -135,12 +127,10 @@ defmodule Regents.Autolaunch.SwapActions do
     do: auction |> RobinhoodPool.read(history?: false) |> pooled()
 
   defp pool(_), do: unavailable(:swap_unavailable)
-
   defp pooled({:ok, pool}), do: {:ok, pool}
   defp pooled({:error, reason}) when reason in @transient, do: unavailable(:chain_unavailable)
   defp pooled({:error, :not_graduated}), do: unavailable(:swap_not_open)
   defp pooled({:error, _}), do: unavailable(:swap_unavailable)
-
   defp venue(%{chain: :base, kind: :agent}), do: base_venue(Lab.current(), &LabRpc.opts/1)
 
   defp venue(%{chain: :base, kind: :stocks}),
@@ -197,7 +187,6 @@ defmodule Regents.Autolaunch.SwapActions do
     }
   end
 
-  @spec protection(term()) :: {:ok, 100..1_000} | {:error, term()}
   def protection(value) when is_binary(value) do
     with true <- Regex.match?(~r/\A[0-9]{1,2}(\.[0-9]{0,18})?\z/, value),
          bps when bps in @protection_range <-
@@ -427,7 +416,6 @@ defmodule Regents.Autolaunch.SwapActions do
   defp abi_encode(types, args),
     do: "0x" <> String.slice(Call.encode("f(#{types})", args), 10..-1//1)
 
-  @spec result(map(), String.t(), [map()]) :: map()
   def result(context, signer, logs) do
     "0x" <> signer_hex = signer
     to = "0x" <> String.pad_leading(String.downcase(signer_hex), 64, "0")

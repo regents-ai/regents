@@ -1,18 +1,6 @@
 defmodule Regents.Autolaunch.MarketTicker do
-  @moduledoc """
-  The recent bids and trades the ticker at the foot of every page shows, read
-  once and shared by every page that has it open.
-
-  A saved bid or trade rereads them a second later, so a burst of them costs
-  one read, and a list that differs from the last goes out to every page as
-  `{:market_ticker, entries}`. Entries leave the list an hour after they
-  happened; when the list holds entries, one timer wakes at the oldest entry's
-  expiry, and when the list is empty no periodic reads run. The list holds at
-  most the twenty newest bids and the twenty newest trades of that hour.
-  """
-
+  @moduledoc false
   use GenServer
-
   alias Regents.Autolaunch
   alias Regents.ProductActivity
 
@@ -21,10 +9,8 @@ defmodule Regents.Autolaunch.MarketTicker do
   @entry_ttl_ms :timer.hours(1)
 
   def topic, do: @topic
-
   def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
-  @doc "The current list, newest first; each later one arrives as `{:market_ticker, entries}`."
   def subscribe do
     Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
 
@@ -111,7 +97,6 @@ defmodule Regents.Autolaunch.MarketTicker do
            {:ok, trades} <- Autolaunch.recent_token_trades(actor: nil) do
         entries = entries(bids, trades)
 
-        # Most rereads find the same list; only a new one goes out to the pages.
         if :ets.lookup(__MODULE__, :entries) != [{:entries, entries, true}] do
           :ets.insert(__MODULE__, {:entries, entries, true})
           Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:market_ticker, entries})
@@ -125,8 +110,6 @@ defmodule Regents.Autolaunch.MarketTicker do
     %{state | due: false, expiry_timer: expiry_timer}
   end
 
-  # When the list is empty, nothing can age out; PubSub wakes the ticker when a
-  # new bid or trade lands. Otherwise wake once the oldest entry turns an hour old.
   defp schedule_expiry([]), do: nil
 
   defp schedule_expiry(entries) do
@@ -141,11 +124,9 @@ defmodule Regents.Autolaunch.MarketTicker do
   end
 
   # Bids and trades together, newest first. Base makes several blocks in one
-  # second, so entries that share a second follow the chain's own order.
   defp entries(bids, trades) do
     bids = for %{auction: %{}} = bid <- bids, do: {:bid, bid}
     trades = for %{token: %{auction: %{}}} = trade <- trades, do: {:trade, trade}
-
     Enum.sort_by(bids ++ trades, fn {_, entry} -> position(entry) end, :desc)
   end
 

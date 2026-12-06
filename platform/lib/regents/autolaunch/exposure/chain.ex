@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Exposure.Chain do
   @moduledoc false
-
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Multicall, Rpc}
   alias Regents.Autolaunch.Exposure.Ledger

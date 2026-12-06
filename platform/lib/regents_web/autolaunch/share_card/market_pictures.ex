@@ -89,10 +89,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard.MarketPictures do
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{refs: refs} = state)
       when is_map_key(refs, ref) do
-    if reason != :normal do
-      Logger.warning("share card draw crashed: #{inspect(reason)}")
-    end
-
+    if reason != :normal, do: Logger.warning("share card draw crashed: #{inspect(reason)}")
     {:noreply, complete_flight(state, ref, {:error, :draw_failed})}
   end
 

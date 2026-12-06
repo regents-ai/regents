@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Pool do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Lifecycle, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, PoolPrice, PoolRange, PriceHistory}
@@ -22,7 +21,6 @@ defmodule Regents.Autolaunch.Pool do
   @uniswap_pool_url "https://app.uniswap.org/explore/pools/base/"
   @extsload_selector "0x1e2eaeaf"
   @owner_of_selector "0x6352211e"
-
   @type t :: map()
 
   def read(auction, read_opts \\ [])
@@ -1073,4 +1071,21 @@ defmodule Regents.Autolaunch.Pool do
 
   defp signed(v, bits),
     do: if(v >= Integer.pow(2, bits - 1), do: v - Integer.pow(2, bits), else: v)
+end
+
+defmodule Regents.Autolaunch.Robinhood.Pool do
+  @moduledoc false
+  alias Regents.Autolaunch.Pool
+
+  @type t :: map()
+
+  defdelegate read(auction, read_opts \\ []), to: Pool, as: :read_robinhood
+
+  defdelegate read_at(auction, config, block, opts, read_opts \\ []),
+    to: Pool,
+    as: :read_robinhood_at
+
+  defdelegate swap_source(auction, config, block, opts), to: Pool, as: :robinhood_swap_source
+  defdelegate graduated(config, block, opts), to: Pool, as: :robinhood_graduated
+  defdelegate regent_lane(launch, config, block, opts), to: Pool, as: :robinhood_regent_lane
 end

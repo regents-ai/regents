@@ -1,29 +1,11 @@
 defmodule Regents.Autolaunch.PoolPrice do
-  @moduledoc """
-  The one conversion from a Uniswap v4 `sqrtPriceX96` to a readable pool price.
-
-  A pool prices `currency1` base units per `currency0` base unit as
-  `(sqrtPriceX96 / 2^96)^2`. The pages state the price the other way round when
-  the launch token is `currency1`, and always in whole tokens ("currency per
-  token"), so the two currency orders and the two decimals pairs are handled
-  here once. Whenever the exact value is a finite decimal it is rendered in
-  full; otherwise it is truncated (never rounded up) and marked as such.
-  """
+  @moduledoc false
 
   @q192 Integer.pow(2, 192)
   @uint160_max Integer.pow(2, 160) - 1
   @truncated_fraction_digits 36
-
   @type price :: %{value: String.t(), exact?: boolean()}
 
-  @doc """
-  Currency per one whole launch token for a pool's `sqrtPriceX96`.
-
-  `token_is_currency0?` says which side of the pool the launch token is on;
-  `token_decimals` and `currency_decimals` are the two tokens' own decimals.
-  """
-  @spec currency_per_token(pos_integer(), boolean(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, price()} | {:error, :invalid_sqrt_price}
   def currency_per_token(sqrt_price_x96, token_is_currency0?, token_decimals, currency_decimals)
       when is_integer(sqrt_price_x96) and sqrt_price_x96 in 1..@uint160_max and
              is_boolean(token_is_currency0?) and
@@ -44,7 +26,6 @@ defmodule Regents.Autolaunch.PoolPrice do
   def currency_per_token(_sqrt_price, _order, _token_decimals, _currency_decimals),
     do: {:error, :invalid_sqrt_price}
 
-  # A reduced fraction is a finite decimal exactly when its denominator has no
   # prime factor other than 2 and 5; then the digits are produced without loss.
   defp decimal(numerator, denominator) do
     gcd = Integer.gcd(numerator, denominator)

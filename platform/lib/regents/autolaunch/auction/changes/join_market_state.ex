@@ -1,11 +1,6 @@
 defmodule Regents.Autolaunch.Auction.Changes.JoinMarketState do
-  @moduledoc """
-  Keeps an auction's stored lifecycle state monotonic (`MarketState.join/2`)
-  atomically in SQL so concurrent refreshes never regress a progressed or
-  finished auction state.
-  """
+  @moduledoc false
   use Ash.Resource.Change
-
   alias Regents.Autolaunch.Auction.MarketState
 
   @impl true

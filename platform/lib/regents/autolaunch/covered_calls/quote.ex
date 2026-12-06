@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Quote do
   @moduledoc false
-
   alias Regents.Autolaunch.CoveredCalls.{Book, Deployment, Terms}
 
   @volatility 0.30

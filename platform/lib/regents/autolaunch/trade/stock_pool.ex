@@ -1,25 +1,11 @@
 defmodule Regents.Autolaunch.Trade.StockPool do
-  @moduledoc """
-  Identifies Base stock/USDC pools by the deterministic CREATE2 addresses of
-  Aerodrome's supported Slipstream deployments (MetaDEX Slipstream and
-  Slipstream V3). A matching address verifies the pool identity, factory, and
-  tick spacing. Its depth and price still require a live quote at a current
-  block.
-
-  Deployment sources:
-  - https://github.com/dromos-labs/metadex-slipstream-public
-  - https://github.com/aerodrome-finance/slipstream#deployment-addresses
-  """
-
+  @moduledoc false
   alias RegentChain.Address
 
   @usdc "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
   @usdc_bytes Address.decode(@usdc) |> elem(1)
-
-  # EIP-1167 minimal proxy creation code framing around each deployment's CLPool implementation.
   @clone_prefix "3d602d80600a3d3981f3363d3d373d3d3d363d73"
   @clone_suffix "5af43d82803e903d91602b57fd5bf3"
-
   @meta_factory "0x9cb220581b91b0c83223012fe69688b92ad07a76"
   @meta_factory_bytes Address.decode(@meta_factory) |> elem(1)
   @meta_init_hash (@clone_prefix <> "1642634c8cb1c9f1b84c9a1a08534f8c3f4e89f8" <> @clone_suffix)
@@ -47,7 +33,6 @@ defmodule Regents.Autolaunch.Trade.StockPool do
     }
   ]
 
-  @doc "Match dated positive-liquidity observations to the stock's supported pool addresses."
   def verified(%{"chain_id" => 8453, "decimals" => 8, "token_address" => token, "pools" => pools}) do
     for {:ok, stock} <- [Address.decode(token)],
         %{factory: factory, factory_bytes: factory_bytes, init_hash: init_hash, venue: venue} <-
@@ -69,11 +54,6 @@ defmodule Regents.Autolaunch.Trade.StockPool do
 
   def verified(_row), do: []
 
-  @doc """
-  Computes the deterministic Base Aerodrome MetaDEX Slipstream pool address for
-  `token_a`, `token_b`, and `tick_spacing`.
-  """
-  @spec meta_address(String.t(), String.t(), pos_integer()) :: {:ok, String.t()} | :error
   def meta_address(token_a, token_b, spacing)
       when is_binary(token_a) and is_binary(token_b) and is_integer(spacing) and spacing > 0 do
     with {:ok, bytes_a} <- Address.decode(token_a),

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Quote do
   @moduledoc false
-
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.{Multicall, Rpc}
   alias Regents.Autolaunch.Earn.Amount
@@ -12,7 +11,6 @@ defmodule Regents.Autolaunch.Trade.Quote do
   @aerodrome_cl_spacings [1, 10, 50, 100, 200]
   @min_sqrt_ratio_limit 4_295_128_740
   @max_sqrt_ratio_limit 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_341
-
   @type venue_quote :: map()
   @type result :: map()
 
@@ -59,7 +57,6 @@ defmodule Regents.Autolaunch.Trade.Quote do
   end
 
   defp parse_amount(_, _), do: {:error, :invalid_amount}
-
   defp parse_slippage(nil), do: {:ok, @default_slippage_bps}
   defp parse_slippage(bps) when is_integer(bps) and bps in 1..@max_slippage_bps, do: {:ok, bps}
 

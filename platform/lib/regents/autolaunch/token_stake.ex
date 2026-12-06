@@ -1,18 +1,5 @@
 defmodule Regents.Autolaunch.TokenStake do
-  @moduledoc """
-  Stakes of a launched token in its launch's splitter, one row per `Staked`
-  log, written by `Regents.Autolaunch.TokenTrades` in the same pass and under the same
-  cursor as the token's trades. The staker is the wallet the log names, the
-  one that called `stake`; the amount is in the token's raw units.
-
-  A row is written once and never changed or removed: reading the same log
-  again, or rebuilding the token's trades after the chain changed, keeps the
-  row as first saved, and a stake the chain later took back stays saved.
-  Unstaking is not recorded, and a `Staked` log of nothing is not saved.
-
-  A stake offers Regent Points its award only when it is first saved, so one
-  saved while its rule is not approved is never offered later.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -29,7 +16,6 @@ defmodule Regents.Autolaunch.TokenStake do
   end
 
   actions do
-    # One stake, for the site's own check of it (`Regents.Autolaunch.Points.Stake`).
     read :by_id do
       get? true
       argument :id, :uuid, allow_nil?: false
@@ -60,7 +46,6 @@ defmodule Regents.Autolaunch.TokenStake do
         dynamic?: true,
         description: "Only when this write saved the stake."
 
-      # Writing a stake already saved changes nothing and returns the existing row
       # marked `upsert_skipped`, so `:stake_recorded` is emitted only on insert.
       change after_action(fn changeset, stake, _context ->
                if Ash.Resource.get_metadata(stake, :upsert_skipped) != true and
@@ -91,10 +76,8 @@ defmodule Regents.Autolaunch.TokenStake do
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-    # The launch's splitter, where the token is staked.
     attribute :splitter, :string, allow_nil?: false, constraints: [match: @address]
     attribute :staker, :string, allow_nil?: false, constraints: [match: @address]
-    # Raw token units, exactly as the log carried them.
     attribute :amount, :decimal, allow_nil?: false, constraints: [greater_than: 0]
     attribute :transaction_hash, :string, allow_nil?: false, constraints: [match: @hash]
     attribute :log_index, :integer, allow_nil?: false, constraints: [min: 0]
@@ -105,7 +88,6 @@ defmodule Regents.Autolaunch.TokenStake do
   end
 
   relationships do
-    # Read through the listing rule, so a Robinhood launch's token is found too.
     belongs_to :token, Regents.Autolaunch.Token do
       allow_nil? false
       read_action :listed

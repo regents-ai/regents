@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.AuctionMarket do
   @moduledoc false
-
   use Oban.Worker,
     queue: :autolaunch_chain,
     max_attempts: 20,
@@ -10,7 +9,6 @@ defmodule Regents.Autolaunch.AuctionMarket do
 
   require Ash.Query
   require Logger
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.{Auction, AuctionReading, ChainWatch, LabPositions, LabProjection}
   alias Regents.Autolaunch.Auction.MarketState
@@ -23,7 +21,6 @@ defmodule Regents.Autolaunch.AuctionMarket do
   @unavailable [:chain_unavailable, :invalid_chain_response, :invalid_block_header, :wrong_chain]
   @fresh_s 20 * 60
   @read_at [:block, :clock]
-
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"auction_id" => id}}) do
     if Regents.ProductActivity.active?(:autolaunch) do
@@ -39,7 +36,6 @@ defmodule Regents.Autolaunch.AuctionMarket do
 
   @impl Oban.Worker
   def backoff(%Oban.Job{}), do: 60
-
   def jobs, do: Enum.map(auctions(Auction), &new(%{auction_id: &1.id}))
 
   @impl ChainRefresh
@@ -121,7 +117,6 @@ defmodule Regents.Autolaunch.AuctionMarket do
   defp newer(_, _, true), do: :ok
   defp newer(%{read_block: r}, %{number: n}, false) when n > r, do: :ok
   defp newer(_, _, false), do: :not_newer
-
   defp ladder(%{page: %Page{ladder: l}}, false), do: l
   defp ladder(_, _), do: nil
 
@@ -227,7 +222,6 @@ defmodule Regents.Autolaunch.AuctionMarket do
 
   defp written({:ok, _}), do: :ok
   defp written({:error, e}), do: {:error, e}
-
   defp page_changed?(_, p) when p in [nil, :unread], do: {:ok, false}
   defp page_changed?(nil, _), do: {:ok, true}
 

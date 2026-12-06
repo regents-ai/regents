@@ -1,20 +1,5 @@
 defmodule Regents.Autolaunch.MemestockLanes do
-  @moduledoc """
-  Memestock's REGENT lane on each chain, stage by stage, as the REGENT page
-  shows it: every amount read from the chain at that chain's latest block.
-
-  On Base, every graduated memestock pool's hook holds the lane's stock until
-  Regent's settling wallet swaps it to USDC and pays it into REGENT staking in
-  one step. On Robinhood Chain the swap pays USDG into the protocol revenue
-  inbox; the inbox sends batches over the bridge to its Base receiver, which
-  pays what arrived into REGENT staking. The bridge stages exist only once
-  the inbox names its Base receiver.
-
-  Stock amounts stay per stock and are never added across stocks. Each chain
-  is read on its own: one that does not answer is `:unavailable` and the
-  other stands. Nothing here writes, signs or caches.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
@@ -22,7 +7,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
 
   @dollar_decimals 6
-
   @type stock_amount :: %{symbol: String.t(), amount: String.t()}
   @type base :: %{
           block: non_neg_integer(),
@@ -45,8 +29,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
           paid_usdc: String.t()
         }
 
-  @doc "Base's lane, or nil when this site has no Base memestock deployment."
-  @spec base() :: {:ok, base() | nil} | {:error, atom()}
   def base do
     if StocksLab.configured?() do
       with {:ok, tokens} <- Regents.Autolaunch.list_tokens(actor: nil),
@@ -70,8 +52,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
     end
   end
 
-  @doc "Robinhood Chain's lane, or nil when this site has no Robinhood deployment."
-  @spec robinhood() :: {:ok, robinhood() | nil} | {:error, atom()}
   def robinhood do
     if RobinhoodLab.configured?() do
       with {:ok, config} <- RobinhoodLab.current(),
@@ -97,7 +77,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
     end
   end
 
-  # A row whose auction contract does not exist at this head (a launch from an
   # earlier lab run) has nothing to read; its reading job skips it the same way.
   defp base_lane(auction, config, block, opts) do
     case LabRpc.ensure_contract(auction.auction_address, block, opts) do
@@ -110,8 +89,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
   defp graduated_memestock?(%{auction: %{kind: :stocks, state: :graduated}}), do: true
   defp graduated_memestock?(_token), do: false
 
-  # Each launchpad version's hook names the inbox its lane pays; the first
-  # and second launchpads may name different ones.
   defp inboxes(config, block, opts) do
     with {:ok, addresses} <-
            config
@@ -138,8 +115,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
     end
   end
 
-  # The Base receivers the inboxes send to, read on Base: what arrived and is
-  # waiting to be paid in, and what they have paid into REGENT staking.
   defp bridge(inboxes) do
     case inboxes |> Enum.map(& &1.destination) |> Enum.reject(&(&1 == 0)) |> Enum.uniq() do
       [] -> {:ok, :not_set_up}
@@ -162,7 +137,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
     end
   end
 
-  # A receiver as the inbox names it: an address word, never zero here.
   defp receiver(word, block, opts) do
     address =
       "0x" <> (word |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(40, "0"))
@@ -174,7 +148,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
   end
 
   defp sum(items, field), do: items |> Enum.map(&Map.fetch!(&1, field)) |> Enum.sum()
-
   defp uint(address, signature, block, opts), do: uint(address, signature, [], block, opts)
 
   defp uint(address, signature, arguments, block, opts) do
@@ -186,7 +159,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
     Rpc.call_uint(address, data, block, opts)
   end
 
-  # Each stock's total over every pool that trades against it, largest first.
   defp per_stock(lanes, field) do
     lanes
     |> Enum.group_by(& &1.stock.address)

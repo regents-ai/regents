@@ -1,23 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Sale do
-  @moduledoc """
-  One covered call changing hands on a market's contract, saved by
-  `Regents.Autolaunch.CoveredCalls.Sales` from its log, exactly as the chain gave it:
-
-    * `:filled`: a buyer bought calls from a listing (`Filled`). The buyer is
-      the wallet the log names, the one that called `fill`; the seller is the
-      listing's.
-    * `:sold_to_bid`: a seller sold calls into a standing bid (`SoldToBid`),
-      which opened listing `listing_id` held by the bidder. The seller is the
-      wallet the log names, the one that called `sellToBid`; the buyer is the
-      bid's bidder.
-
-  A listing or bid nobody has bought from or sold into is no sale and is not
-  saved. Amounts are raw units: the stock's for `amount`, USDC's for `premium`
-  (what the buyer paid) and `fee` (the part of it the seller did not get).
-
-  A row is written once and never changed, kept as first saved even when the
-  chain later moves or drops its log: the reader warns and carries on.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch.CoveredCalls,
@@ -52,14 +34,12 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
   end
 
   actions do
-    # One sale, for the site's own check of it (`Regents.Autolaunch.Points.CoveredCall`).
     read :by_id do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(id == ^arg(:id))
     end
 
-    # The sales already saved from one contract that a pass reads again: those
     # in its blocks `from` to `to`, and any in the `transactions` it read.
     read :seen do
       argument :chain_id, :integer, allow_nil?: false
@@ -116,12 +96,10 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-    # The market's covered-calls contract, and the stock its calls are on.
     attribute :contract, :string, allow_nil?: false, constraints: [match: @address]
     attribute :stock, :string, allow_nil?: false, constraints: [match: @address]
     attribute :event, :atom, allow_nil?: false, constraints: [one_of: [:filled, :sold_to_bid]]
     attribute :listing_id, :integer, allow_nil?: false, constraints: [min: 1]
-    # The bid sold into, for `:sold_to_bid` only.
     attribute :bid_id, :integer, constraints: [min: 1]
     attribute :seller, :string, allow_nil?: false, constraints: [match: @address]
     attribute :buyer, :string, allow_nil?: false, constraints: [match: @address]

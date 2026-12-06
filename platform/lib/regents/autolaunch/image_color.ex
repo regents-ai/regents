@@ -1,48 +1,22 @@
 defmodule Regents.Autolaunch.ImageColor do
-  @moduledoc """
-  The one colour a launch image is known by: its strongest hue, found once
-  when the image is stored and kept beside its bytes, so every card can tint
-  itself without reading the image again.
-
-  The image is shrunk to a small square and its opaque pixels grouped by hue,
-  each weighted by how colourful it is, so a small bright area beats a large
-  dull one. The heaviest group's average colour wins. When that colour and its
-  two neighbouring hues are both small and dull, the image is known by a
-  neutral grey: a photo whose strongest colour is a dull patch of skin is grey,
-  while a small vivid logo on black keeps its colour. Either way the lightness is kept in a band that reads against
-  both the light and the dark theme.
-
-  Images are stored at `/images/<id>/<digest>` and `/stock-images/<id>/<digest>`;
-  `for_urls/1` reads the colours of such addresses in one query per table.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.StoredImage
   alias Vix.Vips.{Image, Operation}
 
   @side 64
   @buckets 24
   @min_alpha 128
-  # A pixel this close to grey carries no hue.
   @min_chroma 38
-  # The winning hue and its neighbours keep their colour when they cover this
-  # share of the image, weighted by chroma, or are this vivid on average.
   @min_share 0.06
   @vivid_chroma 80
   @min_lightness 0.42
   @max_lightness 0.62
   @grey_lightness 0.52
 
-  @doc "The image's colour as `#rrggbb`, or why its bytes could not be read."
-  @spec dominant(binary()) :: {:ok, String.t()} | {:error, :invalid_image}
   def dominant(bytes) when is_binary(bytes) do
     with {:ok, pixels} <- pixels(bytes), do: {:ok, pixels |> pick() |> hex()}
   end
 
-  @doc """
-  The colours of stored images, keyed by the address each was asked for.
-  An address that names no stored image of the site is left out.
-  """
-  @spec for_urls([String.t() | nil]) :: %{String.t() => String.t()}
   def for_urls(urls) do
     named =
       for url <- Enum.uniq(urls),
@@ -64,16 +38,12 @@ defmodule Regents.Autolaunch.ImageColor do
         do: {url, colour}
   end
 
-  @doc "The colour of one stored image's address, or nil."
-  @spec for_url(String.t() | nil) :: String.t() | nil
   def for_url(url), do: for_urls([url])[url]
-
   defp stored("images", ids), do: Regents.Autolaunch.launch_draft_image_colors!(ids, actor: nil)
 
   defp stored("stock-images", ids),
     do: Regents.Autolaunch.stock_launch_draft_image_colors!(ids, actor: nil)
 
-  # Every opaque pixel of the shrunk image as `{r, g, b}`, 8 bits each.
   defp pixels(bytes) do
     with {:ok, image} <- Operation.thumbnail_buffer(bytes, @side, height: @side),
          {:ok, image} <- Operation.colourspace(image, :VIPS_INTERPRETATION_sRGB),
@@ -85,7 +55,6 @@ defmodule Regents.Autolaunch.ImageColor do
       _unreadable -> {:error, :invalid_image}
     end
   rescue
-    # libvips is handed a person's upload; one it raises on is still unreadable.
     _error -> {:error, :invalid_image}
   end
 
@@ -122,7 +91,6 @@ defmodule Regents.Autolaunch.ImageColor do
     end
   end
 
-  # How many pixels a hue and its two neighbours hold, and their summed chroma.
   defp window(buckets, bucket) do
     [bucket - 1, bucket, bucket + 1]
     |> Enum.map(&Map.get(buckets, Integer.mod(&1, @buckets), {0, 0, 0, 0, 0}))
@@ -139,7 +107,6 @@ defmodule Regents.Autolaunch.ImageColor do
     rem(trunc(h * @buckets), @buckets)
   end
 
-  # A colourless image is known by a neutral grey at the middle lightness.
   defp grey, do: rgb({0.0, 0.0, @grey_lightness})
 
   defp banded({r, g, b}) do
@@ -164,7 +131,6 @@ defmodule Regents.Autolaunch.ImageColor do
   defp hue({r, g, b}, max, d) when max == r, do: (g - b) / d + if(g < b, do: 6, else: 0)
   defp hue({r, g, b}, max, d) when max == g, do: (b - r) / d + 2
   defp hue({r, g, _b}, _max, d), do: (r - g) / d + 4
-
   defp rgb({_h, s, l}) when s == 0, do: {l, l, l}
 
   defp rgb({h, s, l}) do
@@ -185,6 +151,5 @@ defmodule Regents.Autolaunch.ImageColor do
   end
 
   defp hex({r, g, b}), do: "#" <> Base.encode16(<<byte(r), byte(g), byte(b)>>, case: :lower)
-
   defp byte(unit), do: unit |> Kernel.*(255) |> round() |> max(0) |> min(255)
 end

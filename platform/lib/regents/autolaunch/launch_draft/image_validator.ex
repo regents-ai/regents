@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LaunchDraft.ImageValidator do
   @moduledoc false
-
   import Bitwise
 
   @maximum_bytes 2_097_152
@@ -10,10 +9,8 @@ defmodule Regents.Autolaunch.LaunchDraft.ImageValidator do
   @jpeg_frames [0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF]
   @maximum_pixels 4096 * 4096
 
-  @spec maximum_bytes() :: pos_integer()
   def maximum_bytes, do: @maximum_bytes
 
-  @spec validate(binary(), String.t()) :: {:ok, String.t()} | {:error, atom()}
   def validate(bytes, declared_type)
       when is_binary(bytes) and declared_type in @content_types and
              byte_size(bytes) in 1..@maximum_bytes do
@@ -49,7 +46,6 @@ defmodule Regents.Autolaunch.LaunchDraft.ImageValidator do
     do: webp_pixels(chunks)
 
   defp pixels(_bytes, _declared_type), do: :error
-
   defp jpeg_pixels(<<255, 255, rest::binary>>), do: jpeg_pixels(<<255, rest::binary>>)
 
   defp jpeg_pixels(<<255, marker, _length::16, _precision, height::16, width::16, _::binary>>)
@@ -130,7 +126,6 @@ defmodule Regents.Autolaunch.LaunchDraft.ImageValidator do
        do: declared_size + 8 == byte_size(bytes)
 
   defp structurally_complete?(_bytes, _declared_type), do: false
-
   defp png_chunks_valid?(<<0::32, "IEND", 0xAE, 0x42, 0x60, 0x82>>, true), do: true
 
   defp png_chunks_valid?(<<length::32, type::binary-size(4), rest::binary>>, seen_idat?)

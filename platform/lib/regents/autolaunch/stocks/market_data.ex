@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.Stocks.MarketData do
   @moduledoc false
-
   require Logger
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
@@ -24,7 +22,6 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   @venue_limit 2
 
   def child_spec(_), do: Supervisor.child_spec({Cachex, name: @cache}, id: __MODULE__)
-
   def overview(chain, stock), do: %{prices: prices(chain), venues: venues(chain, stock)}
 
   def prices(chain) do

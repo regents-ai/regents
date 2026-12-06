@@ -1,9 +1,5 @@
 defmodule Regents.Autolaunch.DexScreener do
-  @moduledoc """
-  Whether DexScreener lists the exact public pool. Answers, including unavailable
-  ones, expire after one minute; the API is the source of truth for its listing.
-  """
-
+  @moduledoc false
   @cache :autolaunch_dex_screener
   @api "https://api.dexscreener.com/latest/dex/pairs"
 

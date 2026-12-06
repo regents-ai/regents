@@ -1,22 +1,5 @@
 defmodule Regents.Autolaunch.AuctionFinish do
-  @moduledoc """
-  One launch on a launchpad this site describes, and whether its auction has
-  been finished.
-
-  An auction does not finish itself. Once its migration block has passed,
-  someone has to call `migrate`, which either graduates the launch (pool,
-  locked liquidity, vesting) or fails it (bids become refundable). Anyone may
-  call it, so a site with the finisher switched on does, from its finishing
-  wallet (`config/runtime.exs`).
-
-  Every five minutes `:discover` records the launches created since its last
-  run, and the `:finish` trigger looks at each launch still running: once its migration
-  block has passed it sends `migrate`, and once the chain says the launch
-  graduated or failed the row is not looked at again. Every `migrate` sent is
-  an `AuctionFinish.Transaction`, recorded before it is broadcast, and a launch
-  is sent another only once the chain has settled the last.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -33,9 +16,7 @@ defmodule Regents.Autolaunch.AuctionFinish do
         queue(:autolaunch_auction_finishing)
         scheduler_cron("*/5 * * * *")
         max_attempts(1)
-
         where expr(state == :running)
-
         worker_module_name(Regents.Autolaunch.AuctionFinish.Workers.Finish)
         scheduler_module_name(Regents.Autolaunch.AuctionFinish.Schedulers.Finish)
       end
@@ -54,7 +35,6 @@ defmodule Regents.Autolaunch.AuctionFinish do
     table "auction_finishes"
     schema("autolaunch_app")
     repo(Regents.Repo)
-
     identity_index_names(one_per_launch: "auction_finishes_launch_index")
   end
 
@@ -64,8 +44,6 @@ defmodule Regents.Autolaunch.AuctionFinish do
       pagination keyset?: true, required?: false
     end
 
-    # The launches of one launchpad already recorded, for discovery to find the
-    # ones still missing.
     read :recorded do
       argument :chain_id, :integer, allow_nil?: false
       argument :contract, :string, allow_nil?: false
@@ -82,7 +60,6 @@ defmodule Regents.Autolaunch.AuctionFinish do
     end
 
     # Reads the chain and may send a transaction, so no database transaction
-    # is held open around it.
     update :finish do
       require_atomic? false
       transaction? false
@@ -110,7 +87,6 @@ defmodule Regents.Autolaunch.AuctionFinish do
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
 
     # The contract that numbers the launches: the Revstake factory, or the
-    # Memestock launchpad.
     attribute :contract, :string,
       allow_nil?: false,
       constraints: [min_length: 42, max_length: 42]

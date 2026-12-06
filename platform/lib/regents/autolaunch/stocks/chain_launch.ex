@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.ChainLaunch do
   @moduledoc false
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
@@ -34,7 +33,6 @@ defmodule Regents.Autolaunch.Stocks.ChainLaunch do
   end
 
   def text(_), do: nil
-
   def line(v), do: with(t when is_binary(t) <- text(v), do: String.replace(t, ~r/\s+/u, " "))
 
   def website(v) do

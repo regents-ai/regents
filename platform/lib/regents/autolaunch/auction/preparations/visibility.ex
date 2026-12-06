@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.Auction.Preparations.Visibility do
   @moduledoc false
   use Ash.Resource.Preparation
-
   require Ash.Query
 
   @impl true
@@ -22,7 +21,6 @@ defmodule Regents.Autolaunch.Auction.Preparations.Visibility do
 
   defp shown(q, []), do: Ash.Query.filter(q, not hidden)
   defp shown(q, p), do: Ash.Query.filter(q, exists(^p, not hidden))
-
   defp listed(q, [], nil), do: Ash.Query.filter(q, origin == :site)
 
   defp listed(q, [], base),
@@ -157,7 +155,6 @@ defmodule Regents.Autolaunch.Auction.Preparations.Visibility do
     do: Ash.Query.filter(q, auction.chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
 
   defp filter_chain(q, _, "all"), do: q
-
   defp filter_kind(q, [], "revstake"), do: Ash.Query.filter(q, kind == :agent)
   defp filter_kind(q, [], "memestock"), do: Ash.Query.filter(q, kind == :stocks)
   defp filter_kind(q, [:auction], "revstake"), do: Ash.Query.filter(q, auction.kind == :agent)

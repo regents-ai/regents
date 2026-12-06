@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.BidActions do
   @moduledoc false
-
   alias RegentChain.{Address, Review}
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
@@ -107,13 +106,11 @@ defmodule Regents.Autolaunch.BidActions do
 
   def position(_input, _context), do: {:error, :authentication_required}
 
-  @spec prepare(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(request, address, opts) do
     with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts, Auction),
          do: review(request, signer)
   end
 
-  @spec review(map(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(%{auction_id: auction_id, amount: amount, max_price: max_price} = request, signer) do
     with {:ok, auction} <- auction(auction_id),
          {:ok, max_price_q96} <- refusable(price_q96(max_price, auction.quote_token_decimals)),
@@ -166,7 +163,6 @@ defmodule Regents.Autolaunch.BidActions do
   defp review_bid(bid, {:currency, amount}), do: currency_bid(bid, amount)
   defp review_bid(bid, {:usdc, usdc_amount, bps}), do: usdc_bid(bid, usdc_amount, bps)
 
-  @spec result(map(), String.t(), [map()]) :: map() | nil
   def result(context, "bid", logs) do
     with {:ok, config} <- Lab.current(),
          {:ok, {[bid_id, owner_word], [price, amount]}} <-
@@ -488,7 +484,6 @@ defmodule Regents.Autolaunch.BidActions do
 
   defp verified_production_treasury(_auction), do: unavailable(:treasury_security_changed)
 
-  @spec atomic_amount(term(), non_neg_integer()) :: {:ok, pos_integer()} | {:error, atom()}
   def atomic_amount(value, decimals) when is_binary(value) and is_integer(decimals) do
     value = String.trim(value)
 
@@ -504,7 +499,6 @@ defmodule Regents.Autolaunch.BidActions do
 
   def atomic_amount(_value, _decimals), do: {:error, :invalid_amount}
 
-  @spec price_q96(term(), non_neg_integer()) :: {:ok, pos_integer()} | {:error, atom()}
   def price_q96(value, currency_decimals)
       when is_binary(value) and is_integer(currency_decimals) do
     value = String.trim(value)
@@ -564,7 +558,6 @@ defmodule Regents.Autolaunch.BidActions do
        do: decimal_string(%{decimal | coef: div(coef, 10), exp: exp + 1})
 
   defp decimal_string(decimal), do: Decimal.to_string(decimal, :normal)
-
   defp status_band(false, _, _), do: "inactive"
 
   defp status_band(true, max_price, projected),

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Lab do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
   alias Regents.Autolaunch.{LabAbi, LabRpc, LabRpcUrl}
 
@@ -13,7 +12,6 @@ defmodule Regents.Autolaunch.Lab do
   )
   @abi_keys ~w(auction escrow factory hook lp_locker permit2 receiver splitter strategy token)
   @version_keys ~w(factory hook lp_locker strategy)
-
   @type version :: :v2 | :v3
   @type t :: %{
           path: String.t(),
@@ -120,11 +118,8 @@ defmodule Regents.Autolaunch.Lab do
   defp plain(0, _exp), do: Decimal.new(0)
   defp plain(coef, exp) when rem(coef, 10) == 0, do: plain(div(coef, 10), exp + 1)
   defp plain(coef, exp), do: Decimal.new(1, coef, exp)
-
   def address!(config, key), do: Map.fetch!(config.addresses, to_string(key))
   def abi!(config, key), do: Map.fetch!(config.abis, to_string(key))
-
-  @spec contracts(t(), version()) :: {:ok, t()} | {:error, :contracts_missing}
   def contracts(%{version: version} = config, version), do: {:ok, config}
 
   def contracts(%{v2: %{} = v2} = config, :v2) do
@@ -138,9 +133,7 @@ defmodule Regents.Autolaunch.Lab do
   end
 
   def contracts(_config, _version), do: {:error, :contracts_missing}
-
   def rpc_opts(config, scope \\ "autolaunch local lab"), do: LabRpc.opts(config, scope)
-
   def chain_id(value) when is_integer(value) and value > 0, do: {:ok, value}
   def chain_id(_value), do: {:error, :invalid_chain_id}
 end

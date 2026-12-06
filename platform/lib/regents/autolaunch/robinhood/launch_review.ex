@@ -1,25 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.LaunchReview do
-  @moduledoc """
-  A Robinhood launch this site prepared for one of its accounts, stored when the
-  review is built so the launch is known as the site's even if the creator's
-  browser never reports it back.
-
-  Robinhood discovery (`Regents.Autolaunch.Robinhood.Discovery`) matches each launch it
-  finds to these reviews:
-  one whose wallet launched it with exactly the reviewed name, symbol and
-  stock makes it a site launch, in that review's
-  account, with the Telegram, Discord and other links the review carried; no
-  match makes it a launch seen only on chain. The review a launch is listed
-  from is marked `adopted_at` in the same write as the listing; the mark does
-  not change what `:matching` finds.
-
-  A paired agent's review of the person's draft (`prepared_by: :agent`,
-  `Regents.Autolaunch.AgentLaunch`) is matched only when none of the person's is, so it
-  never takes the place of one the person saw. Each of the agent's
-  preparations of the person on that chain stays good for 24 hours, and at
-  most 20 unused ones are kept (`Regents.Autolaunch.AgentLaunch.Preparations`).
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -51,7 +31,6 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
       ]
     end
 
-    # A paired agent's review of its person's draft (`Regents.Autolaunch.AgentLaunch`),
     # kept for the person the pairing names while the pairing is locked.
     create :agent_record do
       accept [:chain_id, :signer, :name, :symbol, :stock, :telegram, :discord, :links]
@@ -64,27 +43,21 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
               same: [:signer, :name, :symbol, :stock, :telegram, :discord, :links]}
     end
 
-    # An agent's reviews no launch was listed from, newest first
-    # (`Regents.Autolaunch.AgentLaunch.Preparations`).
     read :agent_preparations do
       filter expr(prepared_by == :agent and is_nil(adopted_at))
       prepare build(sort: [inserted_at: :desc, id: :desc])
     end
 
-    # An agent's review past its 24 hours, removed to make room for a new one.
     destroy :trim do
       validate attribute_equals(:prepared_by, :agent)
       validate absent(:adopted_at)
     end
 
-    # Discovery lists a launch from this review (`Regents.Autolaunch.Robinhood.Discovery`).
     update :adopt do
       accept []
       change set_attribute(:adopted_at, &DateTime.utc_now/0)
     end
 
-    # The review that carried out this exact launch: the person's newest, or
-    # with none of theirs, the newest an agent prepared.
     read :matching do
       get? true
       argument :chain_id, :integer, allow_nil?: false
@@ -120,10 +93,7 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
 
   attributes do
     uuid_primary_key :id
-
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-
-    # Addresses are stored lowercase.
     attribute :signer, :string, allow_nil?: false, constraints: [min_length: 42, max_length: 42]
     attribute :human_account_id, :integer, allow_nil?: false
     attribute :name, :string, allow_nil?: false, constraints: [trim?: false]
@@ -137,15 +107,12 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
       default: [],
       constraints: [max_length: 3, items: [max_length: 256]]
 
-    # Set only by `:agent_record`.
     attribute :prepared_by, :atom,
       allow_nil?: false,
       default: :person,
       constraints: [one_of: [:person, :agent]]
 
-    # Set only by `:adopt`; nil until a launch is listed from this review.
     attribute :adopted_at, :utc_datetime_usec
-
     create_timestamp :inserted_at
   end
 end

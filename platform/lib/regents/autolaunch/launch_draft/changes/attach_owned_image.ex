@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDraft.Changes.AttachOwnedImage do
   @moduledoc false
   use Ash.Resource.Change
-
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.LaunchDraftImageStorage
 

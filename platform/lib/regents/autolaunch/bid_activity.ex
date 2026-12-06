@@ -1,9 +1,5 @@
 defmodule Regents.Autolaunch.BidActivity do
-  @moduledoc """
-  Confirmed public bid events, with the wallet that owns each bid. No pending
-  transactions. `clock_block` is the block on the auction's own clock the bid
-  landed in, which is what its start and end blocks count.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -22,7 +18,6 @@ defmodule Regents.Autolaunch.BidActivity do
   end
 
   # Base makes several blocks in one second, so rows that share a second
-  # follow the chain's own order.
   @newest_first [occurred_at: :desc, block_number: :desc, log_index: :desc, id: :asc]
 
   actions do
@@ -38,7 +33,6 @@ defmodule Regents.Autolaunch.BidActivity do
     end
 
     read :projection
-
     destroy :purge
 
     read :for_bid do
@@ -97,7 +91,6 @@ defmodule Regents.Autolaunch.BidActivity do
   attributes do
     uuid_primary_key :id
     attribute :bid_id, :string, allow_nil?: false
-    # The wallet that owns the bid, lowercase.
     attribute :bidder, :string, allow_nil?: false
     attribute :transaction_hash, :string, allow_nil?: false
     attribute :block_hash, :string, allow_nil?: false
@@ -108,7 +101,6 @@ defmodule Regents.Autolaunch.BidActivity do
     attribute :amount, :decimal, allow_nil?: false, constraints: [min: 0]
     attribute :display_amount, :decimal, allow_nil?: false, constraints: [min: 0]
     attribute :display_symbol, :string, allow_nil?: false
-    # The most the bid pays per token, in the auction's currency.
     attribute :max_price, :decimal, allow_nil?: false, constraints: [min: 0]
   end
 
@@ -120,9 +112,6 @@ defmodule Regents.Autolaunch.BidActivity do
   end
 
   calculations do
-    # The bidder's price ceiling for the whole token: the bid's maximum price
-    # times the token's total supply, liquidity share included, in the
-    # auction's currency; nil until the auction's reading job has read the supply.
     calculate :max_fdv, :decimal, expr(max_price * auction.token_supply) do
       public? true
     end

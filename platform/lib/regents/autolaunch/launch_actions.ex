@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LaunchActions do
   @moduledoc false
-
   alias RegentChain.{Address, Review}
   alias Regents.Account.Actors.{Human, System}
   alias Regents.Autolaunch.Chain.{Abi, Client, LaunchAbi, Rpc}
@@ -28,7 +27,6 @@ defmodule Regents.Autolaunch.LaunchActions do
   @decimals 18
   @total_supply 100_000_000_000
 
-  @spec prepare(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(draft_id, address, opts) do
     with {:ok, %{actor: actor, signer: signer, lease: lease}} <-
            LaunchOperations.signed_in_wallet(address, opts, LaunchOperation),
@@ -46,7 +44,6 @@ defmodule Regents.Autolaunch.LaunchActions do
 
   defp unread_logged(answer), do: answer
 
-  @spec review(Ash.Resource.record(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(draft, signer) do
     with {:ok, fields} <- launchable(draft),
          {:ok, snapshot} <- snapshot(signer),
@@ -55,7 +52,6 @@ defmodule Regents.Autolaunch.LaunchActions do
          do: {:ok, saved_review(draft, fields, signer, snapshot, treasury_report)}
   end
 
-  @spec current(map(), keyword()) :: :current | :changed | :unread
   def current(%{signer: signer, facts: facts}, opts) do
     with %Human{} = actor <- Keyword.get(opts, :actor),
          {:ok, draft} <- owned_draft(facts["draft_id"], actor),
@@ -82,22 +78,17 @@ defmodule Regents.Autolaunch.LaunchActions do
     end
   end
 
-  @spec launches_paused() :: {:ok, boolean()} | {:error, atom()}
   def launches_paused do
     with {:ok, %{paused: paused}} <- LabLaunchChainClient.snapshot(%{signer: nil}),
          do: {:ok, paused}
   end
 
   defdelegate reviewed(operation), to: LaunchOperations
-
-  @spec terms() :: [String.t()]
   def terms, do: Enum.map(LaunchAbi.terms(), &Atom.to_string/1)
-
   def schedule(:v2), do: %{opens: 300, length: 86_401, claim: 64, pool: 128}
   def schedule(:v3), do: %{opens: 3_000, length: 864_001, claim: 640, pool: 1_280}
   def schedule, do: schedule(Lab.current!().version)
 
-  @spec opening() :: %{price: String.t(), fdv: Decimal.t()}
   def opening do
     price = Amounts.format_cca_price(@floor_price_q96, @decimals, @decimals)
 
@@ -344,7 +335,6 @@ defmodule Regents.Autolaunch.LaunchActions do
        do: true
 
   defp custody_matches?(_, _), do: false
-
   defp treasury_binding(%{"mode" => "local_lab"} = binding), do: binding
 
   defp treasury_binding(report) do

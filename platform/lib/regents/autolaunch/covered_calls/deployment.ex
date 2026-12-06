@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Deployment do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
   alias Regents.Autolaunch.Lab

@@ -1,10 +1,7 @@
 defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   @moduledoc false
-
   use Ash.Resource.Change
-
   require Logger
-
   alias Ash.Error.Unknown.UnknownError
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.{Multicall, Rpc}
@@ -20,7 +17,6 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   @robinhood_beacon "e10b6f6b275de231345c20d14ab812db62151b00"
   @unfound %{token: nil, pool: nil, venue: nil, liquidity_usd: nil}
   @actor %Regents.Account.Actors.System{}
-
   @impl true
   def change(changeset, _opts, _context) do
     Ash.Changeset.before_action(changeset, fn cs ->

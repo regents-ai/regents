@@ -1,18 +1,5 @@
 defmodule Regents.Autolaunch.TokenHoldings do
-  @moduledoc """
-  What the signed-in wallet holds, stakes and can claim of every graduated
-  token, read from the chain each time it is asked.
-
-  Public facts about public tokens: nothing is stored, and only the wallet the
-  session signed in with is read, never the account's other wallets. Each
-  chain is read at one latest block, so every amount from that chain is from
-  the same moment. Base tokens come from the site's token records; Robinhood
-  tokens come from the Robinhood launchpad itself, since the chain is the only
-  full record of those launches, and carry the site's listed token record when
-  there is one. A token is listed when the wallet holds it, stakes it, or has something to
-  claim from its staking contract.
-  """
-
+  @moduledoc false
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool, Token}
@@ -22,7 +9,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
   alias Regents.Autolaunch.Stocks.StakeActions
 
   @token_decimals 18
-
   @type claimable :: %{amount: String.t(), symbol: String.t()}
   @type holding :: %{
           name: String.t(),
@@ -36,12 +22,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
           token: Token.t() | nil
         }
 
-  @doc """
-  Every token the signed-in wallet holds, stakes or can claim from: Base
-  tokens most recently graduated first, then Robinhood tokens newest launch
-  first. The caller reads the wallet from the verified session.
-  """
-  @spec read_wallet(Human.t(), String.t()) :: {:ok, [holding()]} | {:error, :unavailable}
   def read_wallet(%kind{} = actor, wallet)
       when kind in [Human, Regents.Account.Actors.Agent] and is_binary(wallet) do
     with {:ok, tokens} <- Regents.Autolaunch.list_tokens(actor: actor),
@@ -52,8 +32,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
       _error -> {:error, :unavailable}
     end
   end
-
-  # Base
 
   defp base_holdings(tokens, wallet) do
     if Lab.configured?() do
@@ -101,7 +79,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
             }}
   end
 
-  # A row whose auction contract does not exist at this head (a launch from an
   # earlier lab run) has nothing to read; its reading job skips it the same way.
   defp holding(token, venue, wallet) do
     case LabRpc.ensure_contract(token.auction.auction_address, venue.block, venue.opts) do
@@ -120,8 +97,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
     end
   end
 
-  # Robinhood
-
   defp robinhood_holdings(wallet) do
     if RobinhoodLab.configured?() do
       with {:ok, config} <- RobinhoodLab.current(),
@@ -136,8 +111,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
     end
   end
 
-  # The token names itself: a Robinhood launch has a listed record only when
-  # it was launched through this site.
   defp robinhood_holding(launch, venue, wallet) do
     with {:ok, pool} <-
            RobinhoodPool.read_at(
@@ -155,9 +128,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
     end
   end
 
-  # Shared
-
-  # Every entry in order, leaving out tokens the wallet has nothing in.
   defp collect(items, read) do
     items
     |> Enum.reduce_while({:ok, []}, fn item, {:ok, found} ->
@@ -173,8 +143,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
     end
   end
 
-  # The wallet's position in base units: what it holds, what it staked and
-  # what the staking contract owes it per asset.
   defp position(pool, wallet) do
     with {:ok, position} <- StakeActions.position(pool, wallet, claimed?: false) do
       {:ok,

@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.LabProjection do
   @moduledoc false
-
   require Ash.Query
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.{Auction, Bid, LaunchJob, Subject, Token}
 
@@ -105,7 +103,6 @@ defmodule Regents.Autolaunch.LabProjection do
   end
 
   def project_graduated_token(_), do: :ok
-
   def project_token_price(_, nil), do: {:ok, false}
 
   def project_token_price(auction_id, pq) when is_binary(pq) do
@@ -229,12 +226,10 @@ defmodule Regents.Autolaunch.LabProjection do
   end
 
   defp project_launch_records(err, _, _, _, _), do: err
-
   defp settled_status("claim", _, _), do: :claimed
   defp settled_status("exit", %{"tokens_filled" => "0"}, _), do: :returned
   defp settled_status("exit", _, true), do: :claimable
   defp settled_status("exit", _, false), do: :awaiting_claim
-
   defp present({:ok, nil}, r), do: {:error, r}
   defp present(res, _), do: res
 end

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.StockVenue do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, CcaLists, CcaSettlement, Rpc}
   alias Regents.Autolaunch.{LabAbi, LabRpc}

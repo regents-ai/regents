@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Terms do
   @moduledoc false
-
   @day 86_400
   @week 7 * @day
   @expiry_offset @day + 21 * 3_600

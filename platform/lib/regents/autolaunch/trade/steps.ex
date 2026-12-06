@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Steps do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.{Client, DefiCodec, Rpc}
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Trade.Quote

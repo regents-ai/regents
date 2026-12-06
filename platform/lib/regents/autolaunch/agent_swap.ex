@@ -1,6 +1,12 @@
+defmodule Regents.Autolaunch.AgentSwap.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
+
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
 defmodule Regents.Autolaunch.AgentSwap do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,

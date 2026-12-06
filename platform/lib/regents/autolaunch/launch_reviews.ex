@@ -1,18 +1,5 @@
 defmodule Regents.Autolaunch.LaunchReviews do
-  @moduledoc """
-  Lists a launch the chain shows for the account whose saved review it carried
-  out: a Revstake launch (`:launch`, `Regents.Autolaunch.LaunchOperation`) or a
-  Memestock launch (`:stocks_launch`, `Regents.Autolaunch.Stocks.LaunchOperation`).
-
-  A review carried out a launch when the launch's transaction is its signer's,
-  sent to its step's target with its step's exact calldata, and the launch the
-  receipt records is the one it reviewed. The match projects the launch and
-  marks the review `chain_verified`; doing it twice changes nothing.
-
-  `recover/2` answers for a launch discovered on chain; `confirm/3` for the one
-  a page saw its own press confirm.
-  """
-
+  @moduledoc false
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.{LabLaunchChainClient, LabProjection, LaunchedDrafts, LaunchOperation}
   alias Regents.Autolaunch.Stocks.LabLaunchChainClient, as: StocksLabLaunchChainClient
@@ -23,19 +10,9 @@ defmodule Regents.Autolaunch.LaunchReviews do
 
   # A read that cannot be this review's transaction.
   @not_this_review [:transaction_mismatch, :invalid_confirmation]
-
   @type kind :: :launch | :stocks_launch
   @type answer :: {:listed, integer(), map()} | {:unlisted, atom()} | {:pending, term()}
 
-  @doc """
-  Matches a launch the chain shows to the saved reviews of its launcher on its
-  chain, the person's own before any an agent prepared and newest first within
-  each: `{:listed, account_id, result}` for the review it
-  carried out, with the launch the chain records,
-  `{:unlisted, :no_matching_review}` when none did, or `{:pending, reason}`
-  while the chain cannot answer yet.
-  """
-  @spec recover(kind(), map()) :: answer()
   def recover(kind, %{chain_id: chain_id, launcher: launcher, transaction_hash: hash}) do
     case candidates(kind, chain_id, launcher) do
       {:ok, reviews} -> match(kind, reviews, String.downcase(hash), :no_matching_review)
@@ -43,8 +20,6 @@ defmodule Regents.Autolaunch.LaunchReviews do
     end
   end
 
-  @doc "Lists the launch the saved review `action_id` carried out as `hash`."
-  @spec confirm(kind(), String.t(), String.t()) :: answer()
   def confirm(kind, action_id, hash) do
     case by_action_id(kind, action_id) do
       {:ok, nil} -> {:unlisted, :no_matching_review}
@@ -80,9 +55,7 @@ defmodule Regents.Autolaunch.LaunchReviews do
   end
 
   # Under the review's lock, so a page's confirmation and discovery of the same
-  # launch are one after the other. The account's draft starts over with the
   # listing. The listing's notifications are sent once the transaction has
-  # committed.
   defp adopt(kind, id, result) do
     Ash.transaction(resource(kind), fn ->
       with {:ok, review} <- locked(kind, id),
@@ -109,8 +82,6 @@ defmodule Regents.Autolaunch.LaunchReviews do
   defp locked(:stocks_launch, id),
     do: Regents.Autolaunch.lock_stocks_launch_review(id, actor: @system)
 
-  # A review the chain already verified stays as it was: doing it twice
-  # changes nothing.
   defp verified(:launch, %{state: :prepared} = review, result),
     do: Regents.Autolaunch.verify_launch_review(review, %{result: result}, actor: @system)
 
@@ -124,7 +95,6 @@ defmodule Regents.Autolaunch.LaunchReviews do
 
   defp draft_kind(:launch), do: :revstake
   defp draft_kind(:stocks_launch), do: :memestock
-
   defp project(:launch, review, result), do: LabProjection.project_launch(review, result)
 
   defp project(:stocks_launch, review, result),
@@ -132,7 +102,6 @@ defmodule Regents.Autolaunch.LaunchReviews do
 
   defp resource(:launch), do: LaunchOperation
   defp resource(:stocks_launch), do: StocksLaunchOperation
-
   defp client(:launch), do: LabLaunchChainClient
   defp client(:stocks_launch), do: StocksLabLaunchChainClient
 end

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.FeedVerifier do
-  @moduledoc "Read-only discovery and round checks for Base Memestock admission."
-
+  @moduledoc false
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.Stocks.AdmissionBatch
@@ -14,7 +13,6 @@ defmodule Regents.Autolaunch.Stocks.FeedVerifier do
     "Simulate admitStock(stock, route) from the governance Safe on Base (8453). Review the launchpad, calldata and zero value before signing."
   ]
 
-  @doc "Matches directory entries to feed-missing stocks, in observed pool liquidity order."
   def match_chainlink_feeds(entries) do
     match_entries(entries, AdmissionBatch.candidates().awaiting_feed)
   end
@@ -42,7 +40,6 @@ defmodule Regents.Autolaunch.Stocks.FeedVerifier do
   defp equity?(%{"assetClass" => class}), do: class in ~w(Equity equity Equities equities)
   defp equity?(docs), do: is_nil(docs) or is_map(docs)
 
-  @doc "Checks a Base AggregatorV3 USD round. The injected RPC receives one call selector."
   def verify_feed_round(feed_address, opts \\ []) do
     case Address.normalize(feed_address) do
       {:ok, address} -> read_round(address, opts)
@@ -119,7 +116,6 @@ defmodule Regents.Autolaunch.Stocks.FeedVerifier do
 
   defp valid_round(_payload, _now, _max_age), do: {:error, :malformed_response}
 
-  @doc "Builds a dated readiness checklist. RPC checks and directory matches are opt-in."
   def preflight_report(opts \\ []) do
     candidates = AdmissionBatch.candidates()
     ready = Enum.map(candidates.ready_now, &Map.put(&1, :route_checklist, @checklist))

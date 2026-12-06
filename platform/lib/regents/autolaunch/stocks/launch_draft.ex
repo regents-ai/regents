@@ -1,6 +1,41 @@
+defmodule Regents.Autolaunch.Stocks.LaunchDraft.Changes.CarryStock do
+  @moduledoc false
+  use Ash.Resource.Change
+  alias Regents.Autolaunch.Stocks.Assets
+
+  @impl true
+  def change(changeset, _opts, _context) do
+    Ash.Changeset.force_change_attribute(changeset, :stock_address, carried(changeset))
+  end
+
+  defp carried(%{data: %{chain: from, stock_address: address}}) when is_binary(address) do
+    case Assets.counterpart(from, address) do
+      {:ok, %{address: carried}} -> carried
+      :error -> nil
+    end
+  end
+
+  defp carried(_changeset), do: nil
+end
+
+defmodule Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId do
+  @moduledoc false
+  use Ash.Resource.Change
+  alias Regents.Autolaunch.{LaunchChain, Stocks.Assets}
+
+  @impl true
+  def change(changeset, _opts, _context) do
+    chain = Ash.Changeset.get_attribute(changeset, :chain)
+
+    if chain in LaunchChain.chains(),
+      do:
+        Ash.Changeset.force_change_attribute(changeset, :stock_chain_id, Assets.chain_id(chain)),
+      else: Ash.Changeset.add_error(changeset, field: :chain, message: "is not a launch chain")
+  end
+end
+
 defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,

@@ -1,28 +1,5 @@
 defmodule Regents.Autolaunch.ChainHead do
-  @moduledoc """
-  The newest block of each auction deployment, read once for every open page
-  and held in `Regents.SharedReading` under `key/1`: the block number for
-  Base Revstake (`"base"`) and Base Memestock (`"stocks"`), and the rollup
-  clock the Robinhood contracts keep time by (`"robinhood"`,
-  `Regents.Autolaunch.Robinhood.BlockClock`). It is the clock a page draws time passing
-  by; a key marked degraded says the site could not read that chain on its last
-  attempt. One runs for each configured deployment on each machine that serves
-  pages: every second on a lab, every five minutes on mainnet, and within ten
-  seconds of a person's on-chain press landing on its chain (`refresh/1`, from
-  `Regents.Autolaunch.ChainRefresh`).
-
-  This is ash-template's `AshTemplate.ChainHead`, a supervised reader of an
-  outside clock, one of the two shapes the `elixir-stack` skill lets reread on
-  their own. Nothing here is work that could be lost: it holds no queue and no
-  copy of database rows, never writes the database, and stores only through
-  `SharedReading`; a read that fails is not tried again, because the next one
-  replaces it.
-
-  The first read happens as the reader starts, so the key holds a reading or
-  its degraded mark before the site serves a page. Each later read is scheduled
-  only when the last has finished, so reads never pile up behind a slow node.
-  """
-
+  @moduledoc false
   use GenServer
 
   @behaviour Regents.Chain.Refresh
@@ -39,7 +16,6 @@ defmodule Regents.Autolaunch.ChainHead do
   @lab_every_ms 1_000
   @mainnet_every_ms 300_000
 
-  @doc "One reader for each auction deployment this site describes."
   def children do
     for {feed, every_ms} <- configured() do
       Supervisor.child_spec({__MODULE__, {feed, every_ms}}, id: {__MODULE__, feed})
@@ -55,14 +31,8 @@ defmodule Regents.Autolaunch.ChainHead do
         do: {feed, if(lab?, do: @lab_every_ms, else: @mainnet_every_ms)}
   end
 
-  @doc "Where the newest block of deployment `feed` is held."
   def key(feed) when feed in ["base", "stocks", "robinhood"], do: {:chain_head, feed}
 
-  @doc """
-  The newest block of `feed` and whether its last read failed, or nil while it
-  has never been read.
-  """
-  @spec fetch(String.t()) :: %{block: non_neg_integer() | nil, degraded?: boolean()} | nil
   def fetch(feed) do
     case SharedReading.fetch(key(feed)) do
       {:ok, %{reading: block, degraded?: degraded?}} -> %{block: block, degraded?: degraded?}
@@ -70,18 +40,9 @@ defmodule Regents.Autolaunch.ChainHead do
     end
   end
 
-  @doc """
-  The newest block of `feed` as the site last read it, the clock a page draws
-  time passing by, or nil while it has never been read.
-  """
-  @spec block(String.t()) :: non_neg_integer() | nil
   def block(feed), do: fetch(feed)[:block]
-
-  @doc "Whether the site could not read `feed`'s chain on its last attempt."
-  @spec stale?(String.t()) :: boolean()
   def stale?(feed), do: match?(%{degraded?: true}, fetch(feed))
 
-  @doc "Reads every deployment on chain `chain_id` again soon, on every machine."
   @impl ChainRefresh
   def refresh(chain_id) do
     for {feed, _every_ms} <- configured(),
@@ -94,7 +55,6 @@ defmodule Regents.Autolaunch.ChainHead do
   defp chain_id("base"), do: Lab.chain_id()
   defp chain_id("stocks"), do: Lab.chain_id()
   defp chain_id("robinhood"), do: RobinhoodLab.chain_id()
-
   defp topic(feed), do: "chain_head:#{feed}"
 
   def start_link({feed, every_ms}) when is_binary(feed) and every_ms >= 1_000,
@@ -132,8 +92,6 @@ defmodule Regents.Autolaunch.ChainHead do
 
   def handle_info(:read, head), do: {:noreply, head}
 
-  # A press landed: read again once ten seconds have passed since the last
-  # read began, unless the next read is due sooner.
   def handle_info(:chain_refresh, %{read_at: nil, feed: feed} = head) do
     SharedReading.mark_loaded(key(feed), true)
     {:noreply, read(%{head | active?: true})}

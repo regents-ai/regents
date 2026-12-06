@@ -1,21 +1,6 @@
 defmodule Regents.Autolaunch.AuctionFinish.Discover do
-  @moduledoc """
-  Records every launch the site has not recorded yet, on every configured
-  launchpad, with its auction, migration block and state as the chain has them.
-
-  A launch that cannot be read or recorded is one warning line and is left
-  out: the launches after it, and the other launchpads, are still recorded. A
-  launchpad whose head or count cannot be read is left out the same way. The
-  run then fails naming each one, and the next run reads them again, since it
-  looks for every launch id up to the launchpad's count that has no record.
-
-  This only decides which launches the finisher knows of. What is sent to
-  finish one, and from which wallet, is `Regents.Autolaunch.AuctionFinish.Finish` and
-  `Regents.Autolaunch.AuctionFinish.Sender`.
-  """
-
+  @moduledoc false
   require Logger
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.Rpc
@@ -27,8 +12,6 @@ defmodule Regents.Autolaunch.AuctionFinish.Discover do
     end
   end
 
-  # What `pad` has that could not be recorded this run: launch ids, or the
-  # launchpad itself.
   defp discover(pad) do
     with {:ok, block} <- Rpc.latest_block(pad.opts),
          {:ok, last} <- Launchpads.last_launch_id(pad, block),

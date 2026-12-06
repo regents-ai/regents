@@ -1,5 +1,5 @@
 defmodule Regents.Autolaunch.AuctionReading.Page.Block do
-  @moduledoc "The block a page was read at."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
 
   attributes do
@@ -10,7 +10,7 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Block do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.Blocks do
-  @moduledoc "An auction's key blocks and its totals, in the contract's own units."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
 
   attributes do
@@ -24,7 +24,7 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Blocks do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.Step do
-  @moduledoc "One step of the release schedule: `mps` per block from `from` to `to`."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
 
   attributes do
@@ -35,7 +35,7 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Step do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.Facts do
-  @moduledoc "What an auction's stage settles."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
 
   attributes do
@@ -47,9 +47,8 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Facts do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.Stage do
-  @moduledoc "An auction's stage and what it settles."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
-
   alias Regents.Autolaunch.AuctionReading.Page.Facts
 
   attributes do
@@ -63,7 +62,7 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Stage do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.Rung do
-  @moduledoc "One listed price, the demand bidding there and the demand it needs."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
 
   attributes do
@@ -75,7 +74,7 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Rung do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.LadderState do
-  @moduledoc "The auction's stored state a ladder was read from."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
 
   attributes do
@@ -88,9 +87,8 @@ defmodule Regents.Autolaunch.AuctionReading.Page.LadderState do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page.Ladder do
-  @moduledoc "The price ladder."
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
-
   alias Regents.Autolaunch.AuctionReading.Page.{LadderState, Rung}
 
   attributes do
@@ -104,15 +102,8 @@ defmodule Regents.Autolaunch.AuctionReading.Page.Ladder do
 end
 
 defmodule Regents.Autolaunch.AuctionReading.Page do
-  @moduledoc """
-  Everything a Base auction's own page shows from the chain, at one block:
-  the book, the auction's key blocks and amounts, its release schedule, its
-  price ladder and its stage. Prices and amounts in Q96 are whole numbers, held
-  exactly; the ladder's every price read is one packed binary.
-  """
-
+  @moduledoc false
   use Ash.Resource, data_layer: :embedded
-
   alias __MODULE__.{Block, Blocks, Ladder, Stage, Step}
 
   attributes do

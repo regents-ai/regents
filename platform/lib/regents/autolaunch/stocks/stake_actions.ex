@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.StakeActions do
   @moduledoc false
-
   import Regents.Autolaunch.Stocks.LaunchOperations,
     only: [address: 1, chain: 1, unavailable: 1]
 
@@ -22,7 +21,6 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   @transient [:chain_unavailable, :invalid_chain_response, :transaction_missing]
   @unreadable @transient ++ [:invalid_block_header, :wrong_chain]
 
-  @spec position(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def position(pool, address, opts \\ []) do
     with {:ok, holder} <- address(address),
          {:ok, config} <- lab(venue(pool)),
@@ -35,13 +33,11 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
          do: {:ok, Map.put(holding, :claimed, claimed)}
   end
 
-  @spec prepare(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(request, address, opts) do
     with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts),
          do: review(request, signer)
   end
 
-  @spec review(map(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(%{kind: kind, launch: launch} = request, signer) when kind in @kinds do
     with {:ok, typed} <-
            if(kind == :unstake,
@@ -73,7 +69,6 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   def review(_request, _signer), do: unavailable(:unknown_action)
 
-  @spec portion(%{atomic: non_neg_integer(), decimals: non_neg_integer()}, 1..100) :: String.t()
   def portion(%{atomic: atomic, decimals: decimals}, percent) when percent in 1..100,
     do: Rpc.format_units(div(atomic * percent, 100), decimals)
 
@@ -190,7 +185,6 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   defp amount(:convert, value, _), do: {:ok, value}
   defp amount(_, _, _), do: {:ok, nil}
-
   defp parsed(value, decimals \\ @token_decimals)
 
   defp parsed(value, decimals) when is_binary(value) do
@@ -203,7 +197,6 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   end
 
   defp parsed(_, _), do: unavailable(:amount_required)
-
   defp settle_lane?(%{kind: :stocks} = pool), do: pool.fees.stakers.accrued_atomic > 0
   defp settle_lane?(_), do: false
 
@@ -474,11 +467,9 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp splitter_data(v, config, sig, args),
     do: LabAbi.encode(v.lab.abi!(config, :splitter), sig, args)
 
-  @spec result(map(), String.t(), [map()]) :: map() | nil
   def result(_context, "token_approval", _logs), do: nil
   def result(context, name, logs), do: moved(String.to_existing_atom(name), context, logs)
 
-  @spec results(map(), [String.t()], [map()]) :: [map() | nil]
   def results(context, names, logs) do
     deposits = emitted(logs, context.locker, context.venue.abi.fees_deposited_signature())
     collects = Enum.filter(names, &String.starts_with?(&1, "collect_"))

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.TreasurySecurity do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Account.Actors.{Human, System}
   alias Regents.Autolaunch.{TreasuryChainClient, TreasurySecurityReport}
@@ -178,11 +177,9 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   end
 
   defp verified_safe?(_, _, _, _), do: false
-
   defp evidence_verified?(%{verified: true, historical_fingerprint: fp}, fp), do: true
   defp evidence_verified?(%{"verified" => true, "historical_fingerprint" => fp}, fp), do: true
   defp evidence_verified?(_, _), do: false
-
   defp verification_reason(_, _, _, _, true), do: "verified"
 
   defp verification_reason(:supported_safe, obs, ev, fp, false) do
@@ -391,7 +388,6 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp authorized_actor(%Human{}), do: :ok
   defp authorized_actor(%System{}), do: :ok
   defp authorized_actor(_), do: {:error, :authentication_required}
-
   defp bound_allowed(%{verification_state: :verified}, :verified), do: :ok
   defp bound_allowed(_, :verified), do: {:error, :treasury_not_verified}
   defp bound_allowed(_, :observed), do: :ok
@@ -415,7 +411,6 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp evidence_hash(%{"transaction_hash" => h}), do: h
   defp evidence_hash(%{transaction_hash: h}), do: h
   defp evidence_hash(_), do: nil
-
   defp safe_view(%{safe_singleton: nil}), do: nil
 
   defp safe_view(r) do

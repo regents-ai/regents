@@ -19,7 +19,6 @@ defmodule Regents.Autolaunch.PaymentLink do
     read :by_subject_and_receiver do
       public? false
       get? true
-
       argument :subject_id, :uuid, allow_nil?: false
 
       argument :receiver_address, :string,
@@ -35,7 +34,6 @@ defmodule Regents.Autolaunch.PaymentLink do
     create :record_confirmation do
       public? false
       accept []
-
       argument :subject_id, :uuid, allow_nil?: false
 
       argument :receiver_address, :string,
@@ -49,7 +47,6 @@ defmodule Regents.Autolaunch.PaymentLink do
       change set_attribute(:subject_id, arg(:subject_id))
       change set_attribute(:receiver_address, arg(:receiver_address))
       change set_attribute(:label, arg(:label))
-
       upsert? true
       upsert_identity :unique_receiver_address
       upsert_fields []

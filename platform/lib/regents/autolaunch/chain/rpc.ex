@@ -1,21 +1,13 @@
 defmodule Regents.Autolaunch.Chain.Rpc do
   @moduledoc false
-
   alias Regents.Chain.Rpc, as: ChainRpc
 
   @type block :: ChainRpc.block()
 
-  @spec safe_block(keyword()) :: {:ok, block()} | {:error, atom()}
   def safe_block(opts \\ []), do: ChainRpc.safe_block(normalize_opts(opts))
-
-  @spec latest_block(keyword()) :: {:ok, block()} | {:error, atom()}
   def latest_block(opts \\ []), do: ChainRpc.latest_block(normalize_opts(opts))
-
-  @spec canonical?(block(), keyword()) :: {:ok, boolean()} | {:error, atom()}
   def canonical?(block, opts \\ []), do: ChainRpc.canonical?(block, normalize_opts(opts))
 
-  @spec canonical_outcome(String.t(), String.t(), String.t(), String.t(), block(), keyword()) ::
-          {:ok, :pending | :reverted | {:success, [map()]}} | {:error, atom()}
   def canonical_outcome(hash, signer, to, data, safe_block, opts \\ []) do
     ChainRpc.canonical_outcome(hash, signer, to, data, safe_block, normalize_opts(opts))
   end
@@ -44,20 +36,14 @@ defmodule Regents.Autolaunch.Chain.Rpc do
   def request(method, params, opts \\ []),
     do: ChainRpc.request(method, params, normalize_opts(opts))
 
-  @spec logs(String.t(), list(), non_neg_integer(), non_neg_integer(), keyword()) ::
-          {:ok, [map()]} | {:error, atom()}
   def logs(address, topics, from, to, opts),
     do: ChainRpc.logs(address, topics, from, to, normalize_opts(opts))
 
-  @spec deployment_block(String.t(), non_neg_integer(), keyword()) ::
-          {:ok, non_neg_integer()} | {:error, :history_unavailable}
   def deployment_block(address, head, opts),
     do: ChainRpc.deployment_block(address, head, normalize_opts(opts))
 
   defdelegate valid_hash?(hash), to: ChainRpc
 
-  @doc "Formats a raw integer amount as an exact decimal string with `decimals` places."
-  @spec format_units(integer(), non_neg_integer()) :: String.t()
   def format_units(value, decimals) when is_integer(value) and value < 0,
     do: "-" <> format_units(-value, decimals)
 

@@ -1,14 +1,5 @@
 defmodule Regents.Autolaunch do
-  @moduledoc """
-  Autolaunch's core domain, folded in from autolaunch.sh (`SOURCE.json` beside
-  this module names what came from where).
-
-  Owns Autolaunch's tables in the `autolaunch_app` schema on `Regents.Repo`:
-  launches and their drafts, auctions, bids and their settlements, tokens with
-  their trades, stakes and revenue, stocks and their launches, share videos,
-  and X connections. Covered calls, Exposure, and Earn are sibling domains
-  under `Regents.Autolaunch.*`.
-  """
+  @moduledoc false
   use Boundary,
     top_level?: true,
     deps: [Regents, Regents.Chain, Regents.Stake],
@@ -732,7 +723,6 @@ defmodule Regents.Autolaunch do
     end
   end
 
-  @doc "Counts the caller’s auctions independently of the recent-auctions limit."
   def count_my_auctions!(opts) do
     Regents.Autolaunch.Auction
     |> Ash.Query.for_read(:by_creator, %{}, opts)
@@ -740,7 +730,6 @@ defmodule Regents.Autolaunch do
     |> Ash.count!()
   end
 
-  @doc "Applies and validates an in-memory Revstake draft sketch without persisting."
   def sketch_launch_draft(%Regents.Autolaunch.LaunchDraft{} = draft, action, values)
       when action in [:autosave_token_details, :autosave_treasury] do
     case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
@@ -749,7 +738,6 @@ defmodule Regents.Autolaunch do
     end
   end
 
-  @doc "Applies and validates an in-memory Memestock draft sketch without persisting."
   def sketch_stocks_launch_draft(
         %Regents.Autolaunch.Stocks.LaunchDraft{} = draft,
         action,
@@ -762,17 +750,14 @@ defmodule Regents.Autolaunch do
     end
   end
 
-  @doc "Checks that the auction table answers a bounded read."
   def health do
     with {:ok, _rows} <- sitemap_auctions(query: [limit: 1, select: [:id]]), do: :ok
   end
 
-  @doc "Observes Base and persists one immutable treasury security report."
   def observe_treasury_security(address, evidence, opts \\ []) do
     Regents.Autolaunch.TreasurySecurity.observe(address, evidence, Keyword.get(opts, :actor))
   end
 
-  @doc "Returns the newest stored observation without triggering provider work."
   def current_treasury_security(address, opts \\ []) do
     with {:ok, address} <- RegentChain.Address.normalize(address),
          {:ok, reports} <- list_treasury_security_reports(address, opts) do
@@ -783,13 +768,8 @@ defmodule Regents.Autolaunch do
   def quote_auction_bid(auction_id, amount, max_price, opts \\ []),
     do: Regents.Autolaunch.BidActions.quote(auction_id, amount, max_price, opts)
 
-  @doc "The site's public origin (`https://regents.sh` in prod, `http://localhost:4000` locally)."
   def site_url, do: Application.get_env(:regents, :site_origin, "http://localhost:4000")
 
-  @doc """
-  Reads each deployment description this site was given and keeps it
-  (`Lab.loaded!/2`): Base's, Base Stocks', Robinhood's, Covered Calls' and Exposure's.
-  """
   def load_deployments! do
     for {setting, loader} <- [
           autolaunch_base_deployment: Lab,

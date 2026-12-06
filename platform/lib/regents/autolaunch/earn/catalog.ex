@@ -1,14 +1,5 @@
 defmodule Regents.Autolaunch.Earn.Catalog do
-  @moduledoc """
-  Multi-protocol, multi-chain Earn product catalog from `config :regents,
-  :earn_products` across Base (Aave V3, Morpho ERC-4626, Spark Savings,
-  Compound III Comet) and Robinhood Chain (Morpho ERC-4626 USDG vaults).
-
-  Every market metric is read directly from the chain at the latest block
-  (`Regents.Autolaunch.Earn.Chain`); Autolaunch never holds custody and charges
-  nothing on deposits or withdrawals.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
@@ -26,33 +17,17 @@ defmodule Regents.Autolaunch.Earn.Catalog do
           optional(:kind) => adapter_kind()
         }
 
-  @doc "Whether the site offers Earn."
   def enabled?, do: Application.get_env(:regents, :earn, :off) == :on
-
-  @doc "Adapter kind for a product (`:aave_v3`, `:erc4626`, or `:compound_v3`)."
-  @spec kind(product()) :: adapter_kind()
   def kind(product), do: Map.get(product, :kind, :aave_v3)
-
-  @doc "Human network name for a product's chain."
-  @spec chain_name(product()) :: String.t()
   def chain_name(%{chain_id: 4663}), do: "Robinhood Chain"
   def chain_name(%{chain_id: 8453}), do: "Base"
 
   def chain_name(%{chain_id: id}),
     do: if(RobinhoodLab.test_chain?(id), do: "Robinhood test network", else: "Base")
 
-  @doc "Every product configured in the catalog, in declaration order."
-  @spec products() :: [product()]
   def products, do: Application.fetch_env!(:regents, :earn_products)
+  def available_products, do: Enum.filter(products(), &match?({:ok, _lab}, lab(&1)))
 
-  @doc "Every product whose target chain deployment is currently active on this site."
-  @spec available_products() :: [product()]
-  def available_products do
-    Enum.filter(products(), &match?({:ok, _lab}, lab(&1)))
-  end
-
-  @doc "The product with `id`, matched exactly."
-  @spec product(term()) :: {:ok, product()} | {:error, :unknown_product}
   def product(id) when is_binary(id) do
     case Enum.find(products(), &(&1.id == id)) do
       nil -> {:error, :unknown_product}
@@ -62,11 +37,6 @@ defmodule Regents.Autolaunch.Earn.Catalog do
 
   def product(_id), do: {:error, :unknown_product}
 
-  @doc """
-  The chain deployment `product` is read on (Base or Robinhood Chain), or
-  `:earn_unavailable` when Earn is off or that chain is not configured here.
-  """
-  @spec lab(product()) :: {:ok, map()} | {:error, :earn_unavailable}
   def lab(%{chain_id: 4663} = product) do
     with true <- enabled?(),
          {:ok, %{chain_id: chain_id} = lab} <- RobinhoodLab.current(),
@@ -87,16 +57,9 @@ defmodule Regents.Autolaunch.Earn.Catalog do
     end
   end
 
-  @doc "RPC options for reading `product` against `lab`."
-  @spec rpc_opts(product(), map()) :: keyword()
   def rpc_opts(%{chain_id: 4663}, lab), do: RobinhoodLab.rpc_opts(lab)
   def rpc_opts(_product, lab), do: Lab.rpc_opts(lab, "autolaunch earn")
 
-  @doc """
-  The risks of lending through a product, in plain words, as the page and every
-  agent answer give them.
-  """
-  @spec risks(product()) :: [String.t()]
   def risks(%{protocol: protocol, asset: asset} = product) do
     curator_note =
       if kind(product) == :erc4626 and protocol == "Morpho" do

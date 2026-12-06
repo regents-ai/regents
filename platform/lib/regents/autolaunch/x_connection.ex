@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.XConnection.Changes.AssignOwner do
   @moduledoc false
   use Ash.Resource.Change
-
   alias Regents.Account.Actors.Human
 
   @impl true
@@ -13,7 +12,6 @@ end
 
 defmodule Regents.Autolaunch.XConnection do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,

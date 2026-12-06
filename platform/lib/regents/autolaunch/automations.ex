@@ -1,8 +1,5 @@
 defmodule Regents.Autolaunch.Automations do
-  @moduledoc """
-  Read-only schedules for an agent's own scheduler. Cron times are in UTC.
-  The agent can report a change; each transaction still needs its owner's review and signature.
-  """
+  @moduledoc false
 
   @playbooks [
     %{
@@ -128,10 +125,8 @@ defmodule Regents.Autolaunch.Automations do
     }
   ]
 
-  @doc "Concrete scheduler entries with equivalent CLI, hosted MCP and browser calls."
   def list, do: {:ok, %{timezone: "UTC", automations: Enum.map(@playbooks, &playbook/1)}}
 
-  @doc "Download an allowlisted schedule as a portable SKILL.md."
   def bundle(filename) do
     case Enum.find(@playbooks, &(&1.id <> ".md" == filename)) do
       nil -> :error

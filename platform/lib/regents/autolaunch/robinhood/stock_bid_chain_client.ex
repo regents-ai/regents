@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.BidPrice
   alias Regents.Autolaunch.Chain.{Abi, Rpc, StockVenue}
@@ -8,7 +7,6 @@ defmodule Regents.Autolaunch.Robinhood.StockBidChainClient do
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
 
-  @spec snapshot(map()) :: {:ok, map()} | {:error, atom()}
   def snapshot(%{auction: auction, signer: signer, usdg_amount: usdg_amount, max_price_q96: max}) do
     with {:ok, config} <- Lab.current(),
          opts = Lab.rpc_opts(config),

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.DeploymentLoader do
   @moduledoc false
-
   alias RegentChain.Address
 
   # Founder-supplied startup input; this path never comes from an HTTP request.
@@ -48,7 +47,6 @@ defmodule Regents.Autolaunch.Chain.DeploymentLoader do
   end
 
   def exact_abis(_abis, _keys), do: {:error, :invalid_abis}
-
   def version_section(nil, _opts), do: {:ok, nil}
 
   def version_section(%{"addresses" => addresses, "abis" => abis} = section, opts)
@@ -63,9 +61,7 @@ defmodule Regents.Autolaunch.Chain.DeploymentLoader do
   end
 
   def version_section(_section, %{error: error}), do: {:error, error}
-
   def valid_address?(value), do: match?({:ok, _address}, Address.normalize(value))
-
   def unwrap!({:ok, config}, _label), do: config
   def unwrap!({:error, reason}, label), do: raise("#{label}: #{reason}")
 end

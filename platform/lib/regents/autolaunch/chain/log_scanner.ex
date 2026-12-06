@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.LogScanner do
   @moduledoc false
-
   alias RegentChain.Abi, as: ChainAbi
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc}
@@ -45,7 +44,6 @@ defmodule Regents.Autolaunch.Chain.LogScanner do
   end
 
   def words(_data), do: {:error, :invalid_word}
-
   def topic0(%{"topics" => [topic | _]}) when is_binary(topic), do: String.downcase(topic)
   def topic0(_log), do: nil
 

@@ -1,22 +1,11 @@
 defmodule Regents.Autolaunch.LaunchChain do
-  @moduledoc """
-  The chain a launch draft is prepared for. Base is the live launchpad; Robinhood
-  is the second launchpad, prepared on the same memestock form and launched once its
-  contracts are live.
-  """
-
+  @moduledoc false
   @chains [:base, :robinhood]
 
   def chains, do: @chains
-
   def label(:base), do: "Base"
   def label(:robinhood), do: "Robinhood"
 
-  @doc """
-  How long a number of blocks takes on the chain, in words. Base makes five
-  blocks a second and Robinhood's auctions count ten blocks a second, so this is
-  always an estimate, never a promise.
-  """
   def time_estimate(chain, blocks) when is_integer(blocks) and blocks >= 0 do
     seconds = seconds(chain, blocks)
 
@@ -28,12 +17,7 @@ defmodule Regents.Autolaunch.LaunchChain do
     end
   end
 
-  @doc """
-  How many seconds a number of blocks takes on the chain, by its usual block
-  time. Blocks already past count as negative seconds.
-  """
   def seconds(chain, blocks) when is_integer(blocks), do: blocks * seconds_per_block(chain)
-
   defp seconds_per_block(:base), do: 0.2
   defp seconds_per_block(:robinhood), do: 0.1
 

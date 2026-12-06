@@ -1,15 +1,5 @@
 defmodule Regents.Autolaunch.TokenTrade do
-  @moduledoc """
-  Confirmed trades in a launched token's pool, one row per `Swap` log, written
-  by `Regents.Autolaunch.TokenTrades`. A buy took the token out of the pool and a sell
-  put it in. The currency amount is the pool's other side, in its own
-  currency: REGENT for a Revstake token, the paired stock for a Memestock one.
-
-  The trader is the wallet that sent the swap's transaction, written with the
-  row and never changed by a later write of it, so the reader asks the node
-  only for trades not saved yet. Rows saved before the site recorded traders
-  have none.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -29,7 +19,6 @@ defmodule Regents.Autolaunch.TokenTrade do
   end
 
   # Base makes several blocks in one second, so rows that share a second
-  # follow the chain's own order.
   @newest_first [occurred_at: :desc, block_number: :desc, log_index: :desc, id: :asc]
 
   actions do
@@ -38,7 +27,6 @@ defmodule Regents.Autolaunch.TokenTrade do
       filter expr(occurred_at > ago(1, :hour))
     end
 
-    # Every trade in one token's pool, in chain order.
     read :for_token do
       argument :token_id, :uuid, allow_nil?: false
       filter expr(token_id == ^arg(:token_id))
@@ -46,11 +34,8 @@ defmodule Regents.Autolaunch.TokenTrade do
     end
 
     read :projection
-
     destroy :purge
 
-    # One trade by the pool log it came from, for the site's own check of it
-    # (`Regents.Autolaunch.Points.Trade`).
     read :by_pool_log do
       get? true
       argument :token_id, :uuid, allow_nil?: false
@@ -81,7 +66,6 @@ defmodule Regents.Autolaunch.TokenTrade do
       upsert? true
       upsert_identity :pool_log
 
-      # The trader is written only with the row: a later write keeps it.
       upsert_fields [
         :block_hash,
         :block_number,
@@ -96,8 +80,6 @@ defmodule Regents.Autolaunch.TokenTrade do
         dynamic?: true,
         description: "Only when this write saved the trade."
 
-      # Writing a trade already saved updates its row, which Ash marks with an
-      # `upsert_action` of `:update`.
       change after_action(fn changeset, trade, _context ->
                if Ash.Resource.get_metadata(trade, :upsert_action) == :insert do
                  with :ok <-
@@ -125,12 +107,10 @@ defmodule Regents.Autolaunch.TokenTrade do
     end
   end
 
-  # A new trade reloads the ticker; see `Regents.Autolaunch.TokenTrades.subscribe/0`.
   pub_sub do
     module Phoenix.PubSub
     name Regents.PubSub
     transform fn notification -> {:autolaunch_trade, notification.data.token_id} end
-
     publish :record, "token_trades"
   end
 
@@ -142,7 +122,6 @@ defmodule Regents.Autolaunch.TokenTrade do
     attribute :log_index, :integer, allow_nil?: false
     attribute :occurred_at, :utc_datetime_usec, allow_nil?: false
     attribute :side, :atom, allow_nil?: false, constraints: [one_of: [:buy, :sell]]
-    # The pool's other side: what the buyer paid or the seller received.
     attribute :currency_amount, :decimal, allow_nil?: false, constraints: [greater_than: 0]
     attribute :currency_symbol, :string, allow_nil?: false
     attribute :token_amount, :decimal, allow_nil?: false, constraints: [greater_than: 0]
@@ -151,7 +130,6 @@ defmodule Regents.Autolaunch.TokenTrade do
   end
 
   relationships do
-    # Read through the listing rule, so a Robinhood launch's token is found too.
     belongs_to :token, Regents.Autolaunch.Token do
       allow_nil? false
       read_action :listed

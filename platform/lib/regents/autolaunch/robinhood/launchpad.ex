@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.Launchpad do
   @moduledoc false
-
   alias Regents.Autolaunch.Auction.MarketState
   alias Regents.Autolaunch.{AuctionTerms, LabAbi}
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Lifecycle, Rpc}

@@ -1,6 +1,90 @@
+defmodule Regents.Autolaunch.Auction.Calculations.PathTail do
+  @moduledoc false
+  use Ash.Resource.Calculation
+
+  @shortest 5
+  @longest 40
+  @impl true
+  def load(_query, _opts, _context), do: [:token_symbol, :auction_address]
+
+  @impl true
+  def calculate(auctions, _opts, _context) do
+    symbols = auctions |> Enum.map(&symbol_key/1) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    with {:ok, peers} <- Regents.Autolaunch.list_path_peers(symbols, actor: nil) do
+      {:ok, Enum.map(auctions, &tail(&1, peers))}
+    end
+  end
+
+  defp tail(auction, peers) do
+    address = String.downcase(auction.auction_address)
+    symbol = symbol_key(auction)
+
+    shared =
+      peers
+      |> Enum.filter(&(&1.id != auction.id and symbol_key(&1) == symbol))
+      |> Enum.map(&shared_end(address, String.downcase(&1.auction_address)))
+      |> Enum.max(fn -> 0 end)
+
+    String.slice(address, -min(max(shared + 1, @shortest), @longest)..-1//1)
+  end
+
+  defp symbol_key(%{token_symbol: symbol}) when is_binary(symbol), do: String.downcase(symbol)
+  defp symbol_key(_auction), do: nil
+
+  defp shared_end(left, right) do
+    left
+    |> String.reverse()
+    |> String.to_charlist()
+    |> Enum.zip(right |> String.reverse() |> String.to_charlist())
+    |> Enum.take_while(fn {a, b} -> a == b end)
+    |> length()
+  end
+end
+
+defmodule Regents.Autolaunch.Auction.Calculations.CreatorIdentities do
+  @moduledoc false
+  use Ash.Resource.Calculation
+
+  @impl true
+  def expression(opts, _context), do: answer(opts[:answer], Regents.read_only?())
+  defp answer(:linked, true), do: expr(false)
+  defp answer(:linked, false), do: expr(exists(creator_identities, provider == ^arg(:provider)))
+  defp answer(:names, true), do: expr(type([], {:array, :string}))
+
+  defp answer(:names, false),
+    do: expr(fragment("? || ?", creator_identity_names, creator_identity_display_names))
+
+  defp answer(:links, true), do: expr(%{x: nil, ens: nil, github: nil})
+
+  defp answer(:links, false),
+    do:
+      expr(%{
+        x: first(creator_identities, field: :username, query: [filter: provider == :x]),
+        ens: first(creator_identities, field: :username, query: [filter: provider == :ens]),
+        github: first(creator_identities, field: :username, query: [filter: provider == :github])
+      })
+end
+
+defmodule Regents.Autolaunch.Auction.Calculations.Fdv do
+  @moduledoc false
+  use Ash.Resource.Calculation
+
+  @impl true
+  def load(_query, _opts, _context), do: [:current_clearing_price, :token_supply]
+
+  @impl true
+  def calculate(auctions, _opts, _context), do: Enum.map(auctions, &fdv/1)
+
+  defp fdv(%{current_clearing_price: price, token_supply: %Decimal{} = supply})
+       when is_binary(price),
+       do: price |> Decimal.new(max_digits: :infinity) |> Decimal.mult(supply)
+
+  defp fdv(_auction), do: nil
+end
+
 defmodule Regents.Autolaunch.Auction do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -489,7 +573,6 @@ defmodule Regents.Autolaunch.Auction do
     attribute :launch_id, :integer, public?: true, constraints: [min: 1]
     attribute :start_block, :integer, public?: true, constraints: [min: 0]
     attribute :end_block, :integer, public?: true, constraints: [min: 0]
-
     timestamps()
   end
 

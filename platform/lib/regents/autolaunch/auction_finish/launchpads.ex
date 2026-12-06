@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Client, DefiCodec, Lifecycle, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}

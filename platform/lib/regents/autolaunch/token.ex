@@ -1,6 +1,22 @@
+defmodule Regents.Autolaunch.Token.Calculations.MarketCap do
+  @moduledoc false
+  use Ash.Resource.Calculation
+
+  @impl true
+  def load(_query, _opts, _context), do: [:price_quote, auction: [:token_supply]]
+
+  @impl true
+  def calculate(tokens, _opts, _context), do: Enum.map(tokens, &market_cap/1)
+
+  defp market_cap(%{price_quote: price, auction: %{token_supply: %Decimal{} = supply}})
+       when is_binary(price),
+       do: price |> Decimal.new(max_digits: :infinity) |> Decimal.mult(supply)
+
+  defp market_cap(_token), do: nil
+end
+
 defmodule Regents.Autolaunch.Token do
   @moduledoc false
-
   alias Regents.Autolaunch.Auction.Preparations.Visibility
   alias Regents.Autolaunch.SubjectIdentity
 
@@ -309,7 +325,6 @@ defmodule Regents.Autolaunch.Token do
     identity :unique_auction, [:auction_id]
   end
 
-  @doc false
   def listed(id) do
     case Regents.Autolaunch.get_listed_token(id, actor: nil) do
       {:ok, %__MODULE__{} = token} -> {:ok, token}
@@ -337,7 +352,6 @@ defmodule Regents.Autolaunch.Token do
   defp loaded_auction(_), do: nil
   defp field(nil, _), do: nil
   defp field(m, k), do: Map.get(m, k)
-
   defp first_present(p, f) when is_binary(p), do: if(String.trim(p) == "", do: f, else: p)
   defp first_present(_, f), do: f
 end

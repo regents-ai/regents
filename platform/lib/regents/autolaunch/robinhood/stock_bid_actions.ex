@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   @moduledoc false
-
   import Regents.Autolaunch.Stocks.LaunchOperations,
     only: [address: 2, chain: 1, unavailable: 1]
 
@@ -18,13 +17,11 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   @max_header_seconds 253_402_300_799 - @deadline_seconds
   @bid_record_words 7
 
-  @spec prepare(map(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(request, address, opts) do
     with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts),
          do: review(request, signer)
   end
 
-  @spec review(map(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(
         %{auction: auction, usdg_amount: usdg_amount, max_price: max_price} = request,
         signer
@@ -62,7 +59,6 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
 
   defp blocked(_), do: nil
 
-  @spec bids(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def bids(auction, address, opts) do
     with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts),
          {:ok, config} <- robinhood_lab(),

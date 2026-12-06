@@ -1,12 +1,6 @@
 defmodule Regents.Autolaunch.AgentLaunch.PersonsDraft do
-  @moduledoc """
-  The draft a paired agent's review names (`launch_draft_id`) is one of its
-  person's own: `draft` holds it, read through the agent's own draft read,
-  which names only the drafts of the person the pairing names.
-  """
-
+  @moduledoc false
   use Ash.Resource.Validation
-
   require Ash.Query
 
   @impl true

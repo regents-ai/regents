@@ -1,10 +1,8 @@
 defmodule Regents.Autolaunch.Earn.States do
   @moduledoc false
-
   @kinds [:deposit, :withdraw]
   @everything 2 ** 256 - 1
   @ray 10 ** 27
-
   @type kind :: :deposit | :withdraw
   @type status :: :open | :frozen | :paused | :inactive
   @type capacity :: :uncapped | {:left, pos_integer()} | :full
@@ -22,15 +20,12 @@ defmodule Regents.Autolaunch.Earn.States do
           | :not_available_now
 
   def kinds, do: @kinds
-
   def withdraw_units({:amount, units}), do: units
   def withdraw_units(:everything), do: @everything
-
   def status(%{active: false}), do: :inactive
   def status(%{active: true, paused: true}), do: :paused
   def status(%{active: true, paused: false, frozen: true}), do: :frozen
   def status(%{active: true, paused: false, frozen: false}), do: :open
-
   def allows?(:open, kind) when kind in @kinds, do: true
   def allows?(:frozen, :withdraw), do: true
 
@@ -50,16 +45,12 @@ defmodule Regents.Autolaunch.Earn.States do
 
   defp left(0), do: :full
   defp left(units) when units > 0, do: {:left, units}
-
   def availability(units, liquidity) when units <= liquidity, do: :available
   def availability(units, liquidity) when units > liquidity, do: {:short, liquidity}
-
   def readiness(units, allowance) when allowance >= units, do: :approved
   def readiness(units, allowance) when allowance < units, do: :needs_approval
-
   def withdrawal(:everything), do: :everything
   def withdrawal(units) when is_integer(units) and units > 0, do: {:amount, units}
-
   def position(0), do: :none
   def position(balance) when is_integer(balance) and balance > 0, do: {:held, balance}
 

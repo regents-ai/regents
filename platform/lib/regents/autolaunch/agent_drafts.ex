@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.AgentDrafts do
   @moduledoc false
-
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Autolaunch.{LaunchDraft, LaunchDraftImageStorage}
   alias Regents.Autolaunch.Stocks.LaunchDraft, as: StocksDraft
@@ -98,7 +97,6 @@ defmodule Regents.Autolaunch.AgentDrafts do
   end
 
   defp split(_, _), do: {:error, :invalid_draft}
-
   defp picture(nil), do: {:ok, nil}
 
   defp picture(%{"content_type" => type, "data" => data} = image)
@@ -107,7 +105,6 @@ defmodule Regents.Autolaunch.AgentDrafts do
   end
 
   defp picture(_), do: {:error, :invalid_draft}
-
   defp save_fields(draft, fields, _actor) when map_size(fields) == 0, do: {:ok, draft}
 
   defp save_fields(draft, fields, actor),

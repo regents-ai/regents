@@ -115,9 +115,6 @@ defmodule Regents.Autolaunch.Subject do
       constraints max_length: 128, trim?: true
     end
 
-    # The canonical zero-referral receiver this launch graduated with. Only
-    # 490.8.2/.3 projection may fill it, so it stays null until then and every
-    # payment action refuses while it is absent.
     attribute :canonical_receiver_address, :string do
       public? true
       constraints max_length: 128, trim?: true

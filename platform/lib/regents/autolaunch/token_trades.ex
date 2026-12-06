@@ -8,7 +8,6 @@ defmodule Regents.Autolaunch.TokenTrades do
   @behaviour Regents.Chain.Refresh
   require Ash.Query
   require Logger
-
   alias RegentChain.Address
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.Chain.{LogScanner, Rpc}
@@ -71,7 +70,6 @@ defmodule Regents.Autolaunch.TokenTrades do
 
   @impl Oban.Worker
   def backoff(%Oban.Job{}), do: 60
-
   def jobs, do: Enum.map(listed(), &new(%{token_id: &1.id}))
 
   @impl ChainRefresh
@@ -154,9 +152,6 @@ defmodule Regents.Autolaunch.TokenTrades do
     |> Ash.min(:trades_next_block, actor: @actor)
   end
 
-  @spec decode_swap(map(), boolean()) ::
-          {:ok, %{side: :buy | :sell, token: pos_integer(), currency: pos_integer()} | nil}
-          | {:error, :invalid_swap}
   def decode_swap(%{"data" => "0x" <> data}, token_is_currency0?) do
     case Base.decode16(data, case: :mixed) do
       {:ok, <<a0::signed-256, a1::signed-256, _::binary-size(128)>>} ->
@@ -260,9 +255,6 @@ defmodule Regents.Autolaunch.TokenTrades do
     end
   end
 
-  @spec decode_revenue(map()) ::
-          {:ok, %{asset: String.t(), gross: non_neg_integer(), staker_share: non_neg_integer()}}
-          | {:error, :invalid_revenue}
   def decode_revenue(%{"topics" => [_event, "0x" <> word | _], "data" => "0x" <> data})
       when byte_size(word) == 64 do
     case Base.decode16(data, case: :mixed) do

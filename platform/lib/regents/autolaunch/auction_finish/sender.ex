@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.AuctionFinish.Sender do
   @moduledoc false
-
   require Logger
-
   alias RegentChain.BuilderCode
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Wallet

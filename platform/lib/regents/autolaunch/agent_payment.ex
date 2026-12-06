@@ -1,6 +1,12 @@
+defmodule Regents.Autolaunch.AgentPayment.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
+
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
 defmodule Regents.Autolaunch.AgentPayment do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -73,7 +79,6 @@ defmodule Regents.Autolaunch.AgentPayment do
 
       validate present(:amount), where: [argument_equals(:kind, :pay)]
       validate absent(:amount), where: [argument_equals(:kind, :sweep)]
-
       run fn input, %{actor: actor} -> payment_steps(input.arguments, actor) end
     end
   end
@@ -88,7 +93,6 @@ defmodule Regents.Autolaunch.AgentPayment do
                "amount" => args[:amount]
              }) do
         sym = asset_symbol(asset, token)
-
         %{asset: a, allocation: alloc} = f = reviewed.facts
         shown = &%{amount: SubjectWalletActions.units(&1, a), symbol: sym}
 

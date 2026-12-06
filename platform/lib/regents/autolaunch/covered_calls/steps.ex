@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Steps do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.{Client, DefiCodec}
   alias Regents.Autolaunch.CoveredCalls.{Chain, Deployment, Terms}
 

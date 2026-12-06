@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.TreasuryChainClient do
   @moduledoc false
-
   alias RegentChain.{Abi, Address, Call}
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.TreasurySecurity
@@ -11,13 +10,11 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
                  )
   @external_resource @manifest_path
   @manifest YamlElixir.read_from_file!(@manifest_path)
-
   @rpc_opts [log_scope: "autolaunch treasury"]
   @zero "0x0000000000000000000000000000000000000000"
   @sentinel "0x0000000000000000000000000000000000000001"
   @page_size 100
   @max_module_pages 32
-
   @version_selector Call.selector("VERSION()")
   @owners_selector Call.selector("getOwners()")
   @threshold_selector Call.selector("getThreshold()")
@@ -49,7 +46,6 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
           outbound: String.t() | nil
         }
 
-  @spec observe(String.t(), evidence_hashes()) :: {:ok, map()} | {:error, atom()}
   def observe(address, evidence) do
     with {:ok, block} <- Rpc.safe_block(@rpc_opts),
          {:ok, runtime} <- code(address, block),
@@ -58,14 +54,12 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
     end
   end
 
-  @spec observe_latest(String.t()) :: {:ok, map()} | {:error, atom()}
   def observe_latest(address) do
     with {:ok, block} <- Rpc.latest_block(@rpc_opts),
          {:ok, runtime} <- code(address, block),
          do: classify(address, runtime, block)
   end
 
-  @spec canonical?(non_neg_integer(), String.t()) :: boolean()
   def canonical?(number, hash) when is_integer(number) and number >= 0 do
     if Rpc.valid_hash?(hash),
       do: match?({:ok, true}, Rpc.canonical?(%{number: number, hash: downcase(hash)}, @rpc_opts)),

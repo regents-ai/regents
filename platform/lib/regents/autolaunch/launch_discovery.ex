@@ -1,24 +1,5 @@
 defmodule Regents.Autolaunch.LaunchDiscovery do
-  @moduledoc """
-  One launch the chain shows on a Base launchpad, and whether it is a launch
-  this site's accounts reviewed.
-
-  A launch is listed from chain evidence alone. The creator's browser may never
-  report its hash, and nothing here waits for it: every five minutes, and at
-  once after a press on its chain, `:discover` records each new Revstake
-  factory and Memestock launchpad launch and the transaction that created it
-  (`Regents.Autolaunch.LaunchDiscovery.Discover`).
-
-  Every minute the `:resolve` trigger takes each launch still `pending` and
-  looks for the saved review it carried out (`Regents.Autolaunch.LaunchReviews`): one
-  whose signer is the launch's signer, whose exact target and calldata that
-  transaction sent. A match lists the launch for that review's account. A
-  Memestock launch no review of this site carried out is listed from the chain
-  under the wallet that sent it (`Regents.Autolaunch.Stocks.ChainLaunch`); a Revstake
-  one is `unlisted`. A launch the chain cannot answer for yet stays `pending`,
-  with the reason, until it can. `listed` and `unlisted` are final.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -36,7 +17,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
         scheduler_cron("* * * * *")
         max_attempts(1)
         where expr(state == :pending)
-
         worker_module_name(Regents.Autolaunch.LaunchDiscovery.Workers.Resolve)
         scheduler_module_name(Regents.Autolaunch.LaunchDiscovery.Schedulers.Resolve)
       end
@@ -55,7 +35,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
     table "launch_discoveries"
     schema("autolaunch_app")
     repo(Regents.Repo)
-
     identity_index_names(one_per_launch: "launch_discoveries_launch_index")
   end
 
@@ -65,8 +44,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
       pagination keyset?: true, required?: false
     end
 
-    # The launches of one launchpad already recorded, for discovery to find the
-    # ones still missing.
     read :recorded do
       argument :chain_id, :integer, allow_nil?: false
       argument :contract, :string, allow_nil?: false
@@ -74,8 +51,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
       prepare build(select: [:launch_id])
     end
 
-    # A launch read again finds it already recorded and changes nothing about
-    # it, however far its resolution has got.
     create :record do
       accept [
         :launchpad,
@@ -129,14 +104,12 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
 
     # The contract that numbers the launches: the Revstake factory, or the
-    # Memestock launchpad.
     attribute :contract, :string,
       allow_nil?: false,
       constraints: [min_length: 42, max_length: 42]
 
     attribute :launch_id, :integer, allow_nil?: false, constraints: [min: 1]
 
-    # The wallet that sent the launch, as the launchpad recorded it.
     attribute :launcher, :string,
       allow_nil?: false,
       constraints: [min_length: 42, max_length: 42]
@@ -154,12 +127,8 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
       default: :pending,
       constraints: [one_of: [:pending, :listed, :unlisted]]
 
-    # Set once, from the matched review: the account it was prepared for.
     attribute :creator_human_account_id, :integer
-
-    # Why a launch is still pending or was left unlisted.
     attribute :reason, :string, constraints: [max_length: 120]
-
     timestamps()
   end
 

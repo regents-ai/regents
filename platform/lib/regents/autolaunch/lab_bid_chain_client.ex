@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LabBidChainClient do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.{BidPrice, Lab, LabAbi, LabRpc}
   alias Regents.Autolaunch.Chain.{Abi, Rpc, StockVenue}
@@ -8,7 +7,6 @@ defmodule Regents.Autolaunch.LabBidChainClient do
 
   @type snapshot :: map()
 
-  @spec balances(map()) :: {:ok, map()} | {:error, atom()}
   def balances(%{auction: auction, signer: signer, usdc: usdc?}) do
     with {:ok, held} <- currency_balance(auction, signer),
          {:ok, usdc_balance} <- usdc_balance(usdc?, signer, held.block, held.opts) do
@@ -25,8 +23,6 @@ defmodule Regents.Autolaunch.LabBidChainClient do
     end
   end
 
-  @spec snapshot(%{auction: String.t(), signer: String.t(), max_price_q96: pos_integer()}) ::
-          {:ok, snapshot()} | {:error, atom()}
   def snapshot(%{auction: auction, signer: signer, max_price_q96: max_price}) do
     with {:ok,
           %{

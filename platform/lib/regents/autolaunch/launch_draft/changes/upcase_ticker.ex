@@ -1,5 +1,5 @@
 defmodule Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker do
-  @moduledoc "A ticker typed in small letters is saved in capitals."
+  @moduledoc false
   use Ash.Resource.Change
 
   @impl true

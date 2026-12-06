@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Catalog do
   @moduledoc false
-
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
@@ -35,7 +34,6 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   @stocks_path Application.app_dir(:regents, "priv/autolaunch/stocks/upcoming-2026-11-30.json")
   @external_resource @stocks_path
   @stock_rows @stocks_path |> File.read!() |> Jason.decode!() |> Map.fetch!("stocks")
-
   @routed_stocks for row <- @stock_rows,
                      pools = Regents.Autolaunch.Trade.StockPool.verified(row),
                      pools != [],
@@ -146,10 +144,8 @@ defmodule Regents.Autolaunch.Trade.Catalog do
     do: {:ok, :robinhood}
 
   def normalize_chain(_), do: {:error, :unknown_chain}
-
   def normalize_filter(v) when v in [nil, "", :all, "all"], do: {:ok, :all}
   def normalize_filter(v), do: normalize_chain(v)
-
   def assets(:all), do: Enum.flat_map(active_chains(), &assets/1)
   def assets(:base), do: @base_assets
   def assets(:robinhood), do: @robinhood_assets
@@ -164,13 +160,10 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   end
 
   def find_asset(_, _), do: {:error, :unknown_asset}
-
   def lab(:base), do: unwrap_lab(Lab.current())
   def lab(:robinhood), do: unwrap_lab(RobinhoodLab.current())
-
   defp unwrap_lab({:ok, lab}), do: {:ok, lab}
   defp unwrap_lab({:error, _}), do: {:error, :chain_unavailable}
-
   def rpc_opts(:base, lab), do: Lab.rpc_opts(lab, "autolaunch trade")
   def rpc_opts(:robinhood, lab), do: RobinhoodLab.rpc_opts(lab)
 end

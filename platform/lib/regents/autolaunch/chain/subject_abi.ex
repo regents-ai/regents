@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.SubjectAbi do
   @moduledoc false
-
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.Abi
 
@@ -8,7 +7,6 @@ defmodule Regents.Autolaunch.Chain.SubjectAbi do
   @receiver_abi_path Application.app_dir(:regents, "priv/autolaunch/abi/payment-receiver-v1.json")
   @external_resource @splitter_abi_path
   @external_resource @receiver_abi_path
-
   @decimals %{subject: 18, regent: 18, usdc: 6}
 
   @receiver_actions %{
@@ -44,12 +42,10 @@ defmodule Regents.Autolaunch.Chain.SubjectAbi do
            |> Map.merge(@receiver_reads)
 
   @after_compile __MODULE__
-  @doc false
   # sobelow_skip ["Traversal.FileModule"]
   def __after_compile__(_env, _bytecode) do
     splitter = @splitter_abi_path |> File.read!() |> Jason.decode!()
     receiver = @receiver_abi_path |> File.read!() |> Jason.decode!()
-
     for {_, {sig, _}} <- @splitter_reads, do: Abi.declared!(splitter, "function", sig)
 
     for {_, {sig, _}} <- Map.merge(@receiver_actions, @receiver_reads),

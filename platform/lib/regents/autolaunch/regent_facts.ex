@@ -1,12 +1,10 @@
 defmodule Regents.Autolaunch.RegentFacts do
   @moduledoc false
-
   use GenServer
 
   @behaviour Regents.Chain.Refresh
 
   require Logger
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, LogScanner, Multicall, Rpc}
 
@@ -43,8 +41,6 @@ defmodule Regents.Autolaunch.RegentFacts do
 
   def pool, do: @pool
 
-  @spec read() :: {:ok, map()} | {:error, atom()}
-  @spec read(atom()) :: {:ok, map()} | {:error, atom()}
   def read(server \\ __MODULE__) do
     case lookup_reading(server) do
       {:fresh, reading} ->
@@ -134,7 +130,6 @@ defmodule Regents.Autolaunch.RegentFacts do
     do: if(expires_at <= now(), do: start_refresh(state), else: state)
 
   defp maybe_start_refresh(state), do: start_refresh(state)
-
   defp start_refresh(%{task_ref: ref} = state) when not is_nil(ref), do: state
 
   defp start_refresh(state) do
@@ -349,7 +344,6 @@ defmodule Regents.Autolaunch.RegentFacts do
 
   defp unwrap_ok({:ok, v}), do: v
   defp unwrap_ok(_), do: :unavailable
-
   defp decode_mc(_, :reverted), do: {:error, :chain_unavailable}
   defp decode_mc(:uint, <<v::256>>), do: {:ok, v}
 
@@ -360,7 +354,6 @@ defmodule Regents.Autolaunch.RegentFacts do
     do: {:ok, for(<<w::256 <- b>>, do: w)}
 
   defp decode_mc(_, _), do: {:error, :invalid_chain_response}
-
   defp regent(amount), do: Rpc.format_units(amount, @regent_decimals)
 
   defp staking_selector(id),

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.CcaLists do
   @moduledoc false
-
   @last_block Integer.pow(2, 64) - 1
   @reads 256
 
@@ -13,7 +12,6 @@ defmodule Regents.Autolaunch.Chain.CcaLists do
   end
 
   def tick_hint(_, _, _, _), do: {:error, :bid_preparation_unavailable}
-
   defp ticks(_, current, _, 0), do: {:ok, current}
 
   defp ticks(read_next, current, max_price, left) do
@@ -90,7 +88,6 @@ defmodule Regents.Autolaunch.Chain.CcaLists do
   end
 
   defp follow(_, _, _, _, _, _), do: {:error, :bid_needs_partial_exit_hints_unavailable}
-
   defp kept(nil, _, result), do: result
 
   defp kept(key, block, result),

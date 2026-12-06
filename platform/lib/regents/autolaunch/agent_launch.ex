@@ -1,13 +1,18 @@
+defmodule Regents.Autolaunch.AgentLaunch.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
+
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
 defmodule Regents.Autolaunch.AgentLaunch do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
     authorizers: [Ash.Policy.Authorizer]
 
   require Ash.Query
-
   alias Ash.Error.Changes.InvalidChanges
   alias Regents.Autolaunch.AgentAction
   alias Regents.Autolaunch.AgentLaunch.Refused
@@ -66,7 +71,6 @@ defmodule Regents.Autolaunch.AgentLaunch do
   }
 
   def enabled?, do: AgentAction.enabled?(:agent_launches)
-
   def code(reason) when is_map_key(@codes, reason), do: Map.fetch!(@codes, reason)
 
   def code(%Ash.Error.Forbidden{errors: [_ | _] = errors}),
@@ -98,7 +102,6 @@ defmodule Regents.Autolaunch.AgentLaunch do
     end
   end
 
-  @doc false
   def launch_steps(%{draft: id} = args, actor) do
     AgentAction.with_signer(actor, args[:signer], fn account, signer ->
       with {:ok, draft} <- own_draft(id, actor),

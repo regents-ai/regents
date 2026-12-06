@@ -9,7 +9,6 @@ defmodule Regents.Autolaunch.AuctionActivity do
   import Ecto.Query
   require Ash.Query
   require Logger
-
   alias RegentChain.Address
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.Chain.{LogScanner, Rpc}
@@ -50,7 +49,6 @@ defmodule Regents.Autolaunch.AuctionActivity do
   @adapter_bid "StockBidPlaced(address,address,uint256,uint256,uint128,uint256)"
   @token_decimals 18
   @range 2_000
-
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"auction_id" => id}}) do
     case Ash.get(Auction, id, action: :activity, actor: @actor, not_found_error?: false) do
@@ -62,7 +60,6 @@ defmodule Regents.Autolaunch.AuctionActivity do
 
   @impl Oban.Worker
   def backoff(%Oban.Job{}), do: 60
-
   defp next({:ok, :behind}, _), do: {:snooze, 1}
   defp next({:ok, :caught_up}, %{state: s}) when s in [:graduated, :failed], do: {:snooze, 600}
   defp next({:ok, :caught_up}, _), do: {:snooze, 300}
@@ -77,7 +74,6 @@ defmodule Regents.Autolaunch.AuctionActivity do
 
   defp next({:error, :superseded}, _), do: {:snooze, 1}
   defp next({:error, reason}, _), do: {:error, reason}
-
   def jobs, do: Enum.map(listed(), &new(%{auction_id: &1.id}))
 
   @impl ChainRefresh

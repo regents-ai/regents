@@ -1,6 +1,12 @@
+defmodule Regents.Autolaunch.AgentBid.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
+
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
 defmodule Regents.Autolaunch.AgentBid do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -101,7 +107,6 @@ defmodule Regents.Autolaunch.AgentBid do
           "For a USDC bid, the most the stock bought may fall short of the route's estimate, in percent from 0 to 99.99 with at most two decimal places. 5 when left out."
 
       argument :signer, :string, description: @signer
-
       run fn input, %{actor: actor} -> __MODULE__.bid_steps(input.arguments, actor) end
     end
 
@@ -115,12 +120,10 @@ defmodule Regents.Autolaunch.AgentBid do
           "The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on Base."
 
       argument :signer, :string, description: @signer
-
       run fn input, context -> __MODULE__.settlement_steps(input.arguments, context) end
     end
   end
 
-  @doc false
   def bid_steps(args, actor) do
     AgentAction.with_signer(actor, args[:signer], fn _account, signer ->
       req =
@@ -147,7 +150,6 @@ defmodule Regents.Autolaunch.AgentBid do
     |> AgentAction.refuse(&code/1, Refused, :bid_unavailable, "agent bid")
   end
 
-  @doc false
   def settlement_steps(%{bid: bid} = args, context) do
     AgentAction.with_signer(Map.fetch!(context, :actor), args[:signer], fn _account, signer ->
       with {:ok, pos} <- own_bid(bid, context),

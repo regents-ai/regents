@@ -1,26 +1,5 @@
 defmodule Regents.Autolaunch.Exposure.Series do
-  @moduledoc """
-  The four Exposure operations every surface calls — the page, the HTTP routes
-  and the browser tools — so each answers with the same figures and the same
-  refusals:
-
-    * `:list` — every series the site offers, as each stands now (public)
-    * `:series` — one series with every price it has applied (public)
-    * `:holdings` — what a wallet of the acting account holds of a series
-    * `:prepare` — the wallet steps for one action, for a wallet of the acting account
-
-  The hosted MCP tools run the reads and step preparation as answer actions:
-  the same operation, answered with the `data` of the
-  document its route sends (`RegentsWeb.Autolaunch.ExposureAnswer.answer/2`), only
-  while the site offers Exposure and never for a connected app calling as
-  itself. Holdings and preparation require a paired agent, and preparation
-  also requires that prelaunch read-only mode has ended.
-
-  Nothing is stored: the contracts are the record. The acting account comes
-  from the actor the caller authenticated; a wallet named in the request is
-  only ever one of that account's own.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch.Exposure,
@@ -76,7 +55,6 @@ defmodule Regents.Autolaunch.Exposure.Series do
     end
   end
 
-  @doc false
   def list do
     with {:ok, config} <- Deployment.current(),
          {:ok, block, opts} <- Chain.latest(config.lab),
@@ -90,7 +68,6 @@ defmodule Regents.Autolaunch.Exposure.Series do
          do: read_each(rest, config, block, opts, [read_at(series) | kept])
   end
 
-  @doc false
   def read(address) do
     with {:ok, config} <- Deployment.current(),
          {:ok, address} <- Deployment.series(address),
@@ -99,7 +76,6 @@ defmodule Regents.Autolaunch.Exposure.Series do
          do: {:ok, read_at(series)}
   end
 
-  @doc false
   def holdings(address, wallet) do
     with {:ok, config} <- Deployment.current(),
          {:ok, address} <- Deployment.series(address),
@@ -113,9 +89,6 @@ defmodule Regents.Autolaunch.Exposure.Series do
 
   defp read_at(series), do: Map.put(series, :read_at, DateTime.utc_now())
 
-  # Ash turns a bare `{:error, atom}` into text, so a refusal is handed over as
-  # an error that keeps its atom for `Regents.Autolaunch.Exposure.reason/1`.
-  @doc false
   def refused({:error, reason}) when is_atom(reason),
     do: {:error, Ash.Error.Unknown.UnknownError.exception(error: reason)}
 

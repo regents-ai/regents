@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.AuctionFinish.Wallet do
   @moduledoc false
-
   alias RegentChain.Transaction
 
   @derive {Inspect, only: [:address]}

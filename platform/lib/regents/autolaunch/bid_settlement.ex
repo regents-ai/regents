@@ -1,13 +1,5 @@
 defmodule Regents.Autolaunch.BidSettlement do
-  @moduledoc """
-  Confirmed public withdraws and claims: each auction's own `BidExited` and
-  `TokensClaimed` events, read by the same chain watcher pass as the bids
-  (`Regents.Autolaunch.AuctionActivity`) and replaced with them, whoever sent them.
-  No pending transactions.
-
-  A withdraw states the auction currency that came back and the launch tokens
-  the bid filled; a claim states the tokens it delivered.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -19,8 +11,6 @@ defmodule Regents.Autolaunch.BidSettlement do
     schema("autolaunch_app")
     repo(Regents.Repo)
 
-    # The chain position identity's unique index serves the watcher's range
-    # deletes; this one serves a bid's own page.
     custom_indexes do
       index([:auction_id, :bid_id])
     end
@@ -35,7 +25,6 @@ defmodule Regents.Autolaunch.BidSettlement do
     end
 
     read :projection
-
     destroy :purge
 
     create :record do
@@ -81,7 +70,6 @@ defmodule Regents.Autolaunch.BidSettlement do
 
   attributes do
     uuid_primary_key :id
-    # The auction's own id for the bid.
     attribute :bid_id, :string, allow_nil?: false, public?: true
 
     attribute :kind, :atom do
@@ -90,16 +78,13 @@ defmodule Regents.Autolaunch.BidSettlement do
       constraints one_of: [:exit, :claim]
     end
 
-    # The wallet that owns the bid, lowercase.
     attribute :owner, :string, allow_nil?: false, public?: true
     attribute :transaction_hash, :string, allow_nil?: false, public?: true
     attribute :block_hash, :string, allow_nil?: false
     attribute :block_number, :integer, allow_nil?: false
     attribute :log_index, :integer, allow_nil?: false
     attribute :occurred_at, :utc_datetime_usec, allow_nil?: false, public?: true
-    # A withdraw's currency returned, in the auction's currency; nil on a claim.
     attribute :currency, :decimal, public?: true, constraints: [min: 0]
-    # A withdraw's tokens filled, or a claim's tokens delivered.
     attribute :tokens, :decimal, allow_nil?: false, public?: true, constraints: [min: 0]
   end
 

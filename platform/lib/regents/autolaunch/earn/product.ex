@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Earn.Product do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch.Earn,
@@ -115,7 +114,6 @@ defmodule Regents.Autolaunch.Earn.Product do
     end
   end
 
-  @doc false
   def run_step_answer(%{product: p, kind: k} = args, ctx, format) do
     case normalize_amount(Map.drop(args, [:product, :kind])) do
       {:ok, norm} -> p |> Earn.prepare_earn_steps(k, norm, Ash.Context.to_opts(ctx)) |> format.()
@@ -123,7 +121,6 @@ defmodule Regents.Autolaunch.Earn.Product do
     end
   end
 
-  @doc false
   def normalize_amount(%{amount: %Ash.Union{value: v}} = args),
     do: normalize_amount(%{args | amount: v})
 
@@ -138,12 +135,8 @@ defmodule Regents.Autolaunch.Earn.Product do
     do: if(v >= 1 and v <= @amount_max, do: {:ok, args}, else: {:error, :invalid_amount})
 
   def normalize_amount(args), do: {:ok, args}
-
-  @doc false
   def refused({:error, r}) when is_atom(r), do: {:error, Refused.exception(reason: r)}
   def refused(res), do: res
-
-  @doc false
   def read_concurrently([], _), do: [{:error, Refused.exception(reason: :earn_unavailable)}]
 
   def read_concurrently(products, fun) do

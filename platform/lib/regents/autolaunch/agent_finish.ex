@@ -1,6 +1,15 @@
+defmodule Regents.Autolaunch.AgentFinish.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason, :opens_at], class: :unknown
+
+  def message(%{reason: :finish_not_open, opens_at: opens_at}),
+    do: "finish_not_open: finishing opens at block #{opens_at}"
+
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
 defmodule Regents.Autolaunch.AgentFinish do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -38,7 +47,6 @@ defmodule Regents.Autolaunch.AgentFinish do
     end
   end
 
-  @doc false
   def finish_steps(%{auction_id: id} = args, actor) do
     AgentAction.with_signer(actor, args[:signer], fn _account, signer ->
       with {:ok, auction} <- AgentAction.listed_auction(id),

@@ -1,18 +1,6 @@
 defmodule Regents.Autolaunch.StoredImage.Resizer do
-  @moduledoc """
-  Makes the sized copies of stored images one at a time. A large image can
-  take over a hundred megabytes to decode, so however many copies are asked
-  for at once, only one is being made. Each request carries the moment its
-  caller stops waiting and the read of the stored image; a request whose turn
-  comes after that moment is skipped. At its turn a copy another request in
-  the line has made is answered from `Regents.Autolaunch.StoredImage.SizeCache`,
-  so no copy is made twice; only then is the image read, so the requests
-  waiting hold no image. Each copy made is kept there. A second after its last
-  request the maker hibernates, which lets go of the images it read.
-  """
-
+  @moduledoc false
   use GenServer
-
   alias Regents.Autolaunch.StoredImage.SizeCache
   alias Vix.Vips.Operation
 
@@ -23,18 +11,10 @@ defmodule Regents.Autolaunch.StoredImage.Resizer do
     GenServer.start_link(__MODULE__, nil, name: __MODULE__, hibernate_after: :timer.seconds(1))
   end
 
-  @doc """
-  The copy of `key` at `width`: a WebP square `width` pixels wide cut from the
-  centre of the image `read` answers, never enlarged, keeping only the colour
-  profile; `:error` when `read` finds none or the copy cannot be made within
-  ten seconds.
-  """
-  @spec webp(term(), pos_integer(), (-> {:ok, binary()} | :error)) :: {:ok, binary()} | :error
   def webp(key, width, read) do
     deadline = System.monotonic_time(:millisecond) + @timeout
     GenServer.call(__MODULE__, {:webp, key, width, read, deadline}, @timeout)
   catch
-    # A call that waits past its timeout exits its caller; the copy was not made in time.
     :exit, _reason -> :error
   end
 

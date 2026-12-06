@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Earn.Steps do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.{Client, DefiCodec}
   alias Regents.Autolaunch.Earn.{Catalog, Chain, States}
 

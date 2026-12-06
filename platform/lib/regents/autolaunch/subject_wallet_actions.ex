@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.SubjectWalletActions do
   @moduledoc false
-
   alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.{Auction, BidActions, Lab, Pool, SubjectWalletRpcClient}
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, SubjectAbi}
@@ -21,7 +20,6 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
     :transaction_missing
   ]
 
-  @spec wallet_state(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   def wallet_state(auction_id, address) do
     with {:ok, signer} <- LaunchOperations.address(address, :invalid_address, Auction),
          {:ok, subject} <- launch_split(auction_id),
@@ -41,8 +39,6 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
     end
   end
 
-  @spec prepare(String.t(), String.t(), atom(), map(), keyword()) ::
-          {:ok, map()} | {:error, term()}
   def prepare(auction_id, address, kind, params, opts) when kind in @kinds do
     with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts, Auction),
          do: review(auction_id, signer, kind, params)
@@ -50,7 +46,6 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
 
   def prepare(_auction_id, _address, _kind, _params, _opts), do: unavailable(:unknown_action)
 
-  @spec review(String.t(), String.t(), atom(), map()) :: {:ok, map()} | {:error, term()}
   def review(auction_id, signer, kind, params) when kind in @kinds do
     with {:ok, asset} <- selected_asset(params),
          {:ok, amount} <- typed_amount(kind, params, asset),
@@ -81,13 +76,11 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
 
   def review(_auction_id, _signer, _kind, _params), do: unavailable(:unknown_action)
 
-  @spec units(non_neg_integer() | String.t(), atom()) :: String.t()
   def units(amount, asset) when is_binary(amount),
     do: amount |> String.to_integer() |> units(asset)
 
   def units(amount, asset), do: Rpc.format_units(amount, SubjectAbi.decimals(asset))
 
-  @spec result(map(), [map()]) :: String.t() | nil
   def result(%{kind: kind, amount_atomic: reviewed} = facts, logs) do
     case SubjectAbi.payment_routed(logs, facts.receiver, facts.payment_reference, facts.token) do
       {:ok, %{gross: gross}} when kind == :sweep or gross == reviewed -> units(gross, facts.asset)
@@ -286,7 +279,6 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   defp selected_asset(%{"asset" => "usdc"}), do: {:ok, :usdc}
   defp selected_asset(%{"asset" => "regent"}), do: {:ok, :regent}
   defp selected_asset(_), do: unavailable(:unsupported_asset)
-
   defp typed_amount(:sweep, _, _), do: {:ok, nil}
 
   defp typed_amount(:pay, params, asset) do
@@ -299,6 +291,90 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   defp subject_asset_address(subject, :subject), do: subject.token_address
   defp subject_asset_address(_, :usdc), do: Abi.usdc_address()
   defp subject_asset_address(_, :regent), do: Abi.regent_address()
-
   defp unavailable(reason), do: LaunchOperations.unavailable(reason, Auction)
+end
+
+defmodule Regents.Autolaunch.SubjectWalletRpcClient do
+  @moduledoc false
+  alias Regents.Autolaunch.Chain.{Abi, Rpc, SubjectAbi}
+  alias Regents.Autolaunch.{Lab, LabRpc}
+
+  @assets [:subject, :usdc, :regent]
+
+  def snapshot(request) do
+    with {:ok, config} <- Lab.current(),
+         opts = LabRpc.opts(config, "autolaunch payment card"),
+         {:ok, block} <- Rpc.latest_block(opts),
+         {:ok, splitter} <- splitter(request.splitter, block, opts),
+         {:ok, receiver} <- receiver(request.receiver, splitter, block, opts),
+         {:ok, balances} <- balances(request.signer, splitter, block, opts),
+         {:ok, allowance} <- allowance(request, block, opts) do
+      {:ok, %{splitter: splitter, receiver: receiver, balances: balances, allowance: allowance}}
+    end
+  end
+
+  defp splitter(address, block, opts) do
+    with {:ok, bound} <- addresses(address, [:subject, :usdc, :regent, :treasury], block, opts),
+         {:ok, total_staked} <- uint(address, :total_staked, [], block, opts) do
+      {:ok, Map.put(bound, :total_staked, total_staked)}
+    end
+  end
+
+  defp receiver(nil, _splitter, _block, _opts), do: {:ok, nil}
+
+  defp receiver(address, splitter, block, opts) do
+    with {:ok, bound} <-
+           addresses(
+             address,
+             [:splitter, :subject, :usdc, :regent, :treasury, :beneficiary, :note_editor],
+             block,
+             opts
+           ),
+         {:ok, referral_bps} <- uint(address, :referral_bps, [], block, opts),
+         {:ok, [note]} <-
+           Rpc.call_words(address, SubjectAbi.encode_read(:receiver_note, []), block, 1, opts),
+         {:ok, balances} <- per_asset(splitter, &balance_of(&1, address, block, opts)) do
+      {:ok,
+       Map.merge(bound, %{
+         referral_bps: referral_bps,
+         note:
+           "0x" <>
+             (note |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0")),
+         balances: balances
+       })}
+    end
+  end
+
+  defp balances(signer, splitter, block, opts),
+    do: per_asset(splitter, &balance_of(&1, signer, block, opts))
+
+  defp allowance(%{token: token, spender: spender, signer: signer}, block, opts)
+       when is_binary(token) and is_binary(spender),
+       do: Rpc.call_uint(token, Abi.encode_erc20("allowance", [signer, spender]), block, opts)
+
+  defp allowance(_request, _block, _opts), do: {:ok, 0}
+
+  defp balance_of(token, holder, block, opts),
+    do: Rpc.call_uint(token, Abi.encode_erc20("balance_of", [holder]), block, opts)
+
+  defp uint(address, read, arguments, block, opts),
+    do: Rpc.call_uint(address, SubjectAbi.encode_read(read, arguments), block, opts)
+
+  defp addresses(contract, reads, block, opts) do
+    Enum.reduce_while(reads, {:ok, %{}}, fn read, {:ok, found} ->
+      case Rpc.call_address(contract, SubjectAbi.encode_read(read, []), block, opts) do
+        {:ok, address} -> {:cont, {:ok, Map.put(found, read, String.downcase(address))}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp per_asset(bound, read) do
+    Enum.reduce_while(@assets, {:ok, %{}}, fn asset, {:ok, found} ->
+      case read.(Map.fetch!(bound, asset)) do
+        {:ok, value} -> {:cont, {:ok, Map.put(found, asset, value)}}
+        error -> {:halt, error}
+      end
+    end)
+  end
 end

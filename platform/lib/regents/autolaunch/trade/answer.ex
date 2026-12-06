@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Answer do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.{DefiCodec, Rpc}
   alias Regents.Autolaunch.Trade.{Catalog, Quote, Steps}
 

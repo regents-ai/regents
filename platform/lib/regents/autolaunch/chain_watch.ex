@@ -1,17 +1,5 @@
 defmodule Regents.Autolaunch.ChainWatch do
-  @moduledoc """
-  Every minute (`config :autolaunch, Oban, cron:`), makes sure each chain
-  reading has its job: every auction's market (`Regents.Autolaunch.AuctionMarket`), new
-  Robinhood launches (`Regents.Autolaunch.Robinhood.Discovery`), every listed auction's
-  bids (`Regents.Autolaunch.AuctionActivity`), every listed token's trades
-  (`Regents.Autolaunch.TokenTrades`) and, while covered calls are on, each covered-call
-  market's sales (`Regents.Autolaunch.CoveredCalls.Sales`). A reading job is unique
-  while it is incomplete, so inserting it again leaves a waiting or running one
-  alone; a new auction or token is read within a minute of being listed.
-
-  Each reader brings its jobs forward when a person's on-chain press lands
-  (`Regents.Autolaunch.ChainRefresh`) through `soon/1`.
-  """
+  @moduledoc false
   use Oban.Worker,
     queue: :autolaunch_default,
     max_attempts: 1,
@@ -36,11 +24,5 @@ defmodule Regents.Autolaunch.ChainWatch do
     :ok
   end
 
-  @doc """
-  Makes sure the reading job `changeset` describes exists, and brings it forward
-  to the ten-second gap (`ChainRefresh.gap_s/0`) when it waits longer. A job due
-  sooner, or running, keeps its time, so presses that keep coming never put the
-  read off.
-  """
   defdelegate soon(changeset), to: ChainRefresh
 end

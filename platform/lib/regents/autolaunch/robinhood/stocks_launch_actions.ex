@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
   @moduledoc false
-
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [chain: 1, unavailable: 1]
-
   alias RegentChain.{Address, Review}
   alias Regents.Account.Actors.{Human, System}
   alias Regents.Autolaunch.Chain.{Abi, Client, Lifecycle, Rpc, StockVenue}
@@ -13,7 +11,6 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
 
   @new_decimals 18
 
-  @spec prepare(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(draft_id, address, opts) do
     with {:ok, %{actor: actor, signer: signer}} <-
            LaunchOperations.signed_in_wallet(address, opts),
@@ -23,7 +20,6 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
          do: {:ok, review}
   end
 
-  @spec review(Ash.Resource.record(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(%{chain: :robinhood} = draft, signer) do
     with {:ok, fields} <- LaunchActions.launchable(draft),
          {:ok, config} <- robinhood_lab(),
@@ -32,7 +28,6 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
          do: {:ok, build(draft, fields, executable, signer, snapshot, config)}
   end
 
-  @spec kept(map()) :: map()
   def kept(%{signer: signer, facts: facts}) do
     %{
       chain_id: Lab.chain_id(),
@@ -46,7 +41,6 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
     }
   end
 
-  @spec current(map()) :: :current | :changed | :unread
   def current(%{facts: facts}) do
     case chain(StocksLaunchChainClient.snapshot(%{stock: facts["stock"]})) do
       {:ok, snapshot} -> if LaunchActions.standing?(snapshot, facts), do: :current, else: :changed
@@ -61,11 +55,9 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
         actor: %System{}
       )
 
-  @spec confirmed(map(), String.t()) :: {:ok, map()} | {:error, term()}
   def confirmed(%{signer: signer, steps: [step], facts: facts}, hash),
     do: chain(StocksLaunchChainClient.verify(signer, step, facts, hash))
 
-  @spec launches(String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def launches(address, opts) do
     with {:ok, %{signer: signer}} <- LaunchOperations.signed_in_wallet(address, opts),
          {:ok, config} <- robinhood_lab(),
@@ -233,6 +225,45 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
       {:ok, %{chain: :robinhood} = draft} -> {:ok, draft}
       {:ok, _} -> unavailable(:launch_draft_not_found)
       {:error, _} -> unavailable(:launch_draft_unavailable)
+    end
+  end
+end
+
+defmodule Regents.Autolaunch.Robinhood.StocksLaunchChainClient do
+  @moduledoc false
+  alias Regents.Autolaunch.Chain.{Rpc, StockVenue}
+  alias Regents.Autolaunch.Robinhood.Lab
+  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
+
+  def snapshot(%{stock: stock}) do
+    StockVenue.launch_snapshot(%{
+      lab: Lab,
+      launchpad_key: :stocks_launchpad,
+      hook_key: :stocks_hook,
+      stock: stock,
+      strict?: true
+    })
+  end
+
+  def verify(signer, %{to: to, data: data}, facts, hash) do
+    with {:ok, config} <- Lab.current(),
+         opts <- Lab.rpc_opts(config),
+         {:ok, block} <- Rpc.latest_block(opts),
+         {:ok, outcome} <- Rpc.canonical_outcome(hash, signer, to, data, block, opts) do
+      StockVenue.verify_launch(
+        %{
+          lab: Lab,
+          launchpad_key: :stocks_launchpad,
+          event_sig: RobinhoodLabAbi.stock_launch_created_signature(),
+          shape: fn _ -> RobinhoodLabAbi.shape(:v2) end,
+          record: &RobinhoodLabAbi.record/2,
+          stock_field: :currency
+        },
+        outcome,
+        signer,
+        facts,
+        config
+      )
     end
   end
 end

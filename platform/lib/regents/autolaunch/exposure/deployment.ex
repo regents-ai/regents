@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Exposure.Deployment do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
   alias Regents.Autolaunch.Lab
@@ -31,7 +30,6 @@ defmodule Regents.Autolaunch.Exposure.Deployment do
   end
 
   def series(_address), do: {:error, :unknown_series}
-
   def load!(path), do: Loader.unwrap!(load(path), "Autolaunch Exposure description is invalid")
 
   def load(path) do

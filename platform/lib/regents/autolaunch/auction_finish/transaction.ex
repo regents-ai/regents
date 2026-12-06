@@ -1,18 +1,5 @@
 defmodule Regents.Autolaunch.AuctionFinish.Transaction do
-  @moduledoc """
-  One `migrate` transaction the finishing wallet signed, recorded and committed
-  before it is broadcast.
-
-  The signed bytes are kept, so a transaction the network never saw is sent
-  again exactly as signed rather than replaced. A transaction stays `signed`
-  until the chain settles it: `mined` or `reverted` by its receipt, or
-  `dropped` when its nonce was used by another transaction. While one is
-  `signed`, its launch is never sent another.
-
-  The database holds both rules: one nonce per wallet on a chain, and at most
-  one unsettled transaction per launch.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -82,7 +69,6 @@ defmodule Regents.Autolaunch.AuctionFinish.Transaction do
 
   attributes do
     uuid_primary_key :id
-
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
 
     attribute :signer, :string,

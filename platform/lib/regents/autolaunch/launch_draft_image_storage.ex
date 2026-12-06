@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LaunchDraftImageStorage do
   @moduledoc false
-
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{LaunchDraft, LaunchDraftImage, Stocks}
   alias Regents.Autolaunch.LaunchDraft.ImageValidator
@@ -11,8 +10,6 @@ defmodule Regents.Autolaunch.LaunchDraftImageStorage do
           reused?: boolean()
         }
 
-  @spec store_and_attach(Ash.Resource.record(), binary(), String.t(), String.t(), struct()) ::
-          {:ok, stored()} | {:error, term()}
   def store_and_attach(
         %struct{human_account_id: owner_id} = draft,
         bytes,
@@ -35,7 +32,6 @@ defmodule Regents.Autolaunch.LaunchDraftImageStorage do
   def store_and_attach(_draft, _bytes, _declared_type, _filename, _actor),
     do: {:error, :image_unavailable}
 
-  @spec public_url(Ash.Resource.record()) :: String.t()
   def public_url(%LaunchDraftImage{id: id, digest: digest}),
     do: Regents.Autolaunch.site_url() <> "/autolaunch/images/#{id}/#{digest}"
 
@@ -130,4 +126,14 @@ defmodule Regents.Autolaunch.LaunchDraftImageStorage do
       error -> inspect(error) =~ expected
     end)
   end
+end
+
+defmodule Regents.Autolaunch.Stocks.LaunchDraftImageStorage do
+  @moduledoc false
+  alias Regents.Autolaunch.LaunchDraftImageStorage
+
+  defdelegate store_and_attach(draft, bytes, declared_type, original_filename, actor),
+    to: LaunchDraftImageStorage
+
+  defdelegate public_url(image), to: LaunchDraftImageStorage
 end

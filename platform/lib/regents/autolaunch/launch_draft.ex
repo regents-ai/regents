@@ -1,6 +1,50 @@
+defmodule Regents.Autolaunch.LaunchDraft.Changes.ConfirmAgentTreasury do
+  @moduledoc false
+  use Ash.Resource.Change
+  alias Ash.Error.Changes.InvalidArgument
+  alias RegentChain.Address
+  alias Regents.Autolaunch.LaunchDraft
+
+  @impl true
+  def change(changeset, _opts, context) do
+    shown = Ash.Changeset.get_argument(changeset, :treasury)
+    Ash.Changeset.before_action(changeset, &confirm_shown(&1, shown, context.actor))
+  end
+
+  defp confirm_shown(changeset, shown, actor) do
+    with {:ok, draft} <-
+           Regents.Autolaunch.get_my_launch_draft_for_update(changeset.data.id, actor: actor),
+         true <- LaunchDraft.treasury_confirmation_needed?(draft),
+         true <- Address.equal?(draft.treasury, shown) do
+      Ash.Changeset.force_change_attribute(
+        %{changeset | data: draft},
+        :agent_set_fields,
+        draft.agent_set_fields -- [:treasury, :treasury_path]
+      )
+    else
+      _changed ->
+        Ash.Changeset.add_error(
+          changeset,
+          InvalidArgument.exception(field: :treasury, message: "treasury_changed")
+        )
+    end
+  end
+end
+
+defmodule Regents.Autolaunch.LaunchDraft.Changes.EnsurePartialDefaults do
+  @moduledoc false
+  use Ash.Resource.Change
+
+  @impl true
+  def change(changeset, _opts, _context) do
+    changeset
+    |> Ash.Changeset.change_new_attribute(:name, "")
+    |> Ash.Changeset.change_new_attribute(:symbol, "")
+  end
+end
+
 defmodule Regents.Autolaunch.LaunchDraft do
   @moduledoc false
-
   alias Regents.Autolaunch.{LaunchDraftImage, LaunchDraftImageStorage, LaunchLinks, Ticker}
 
   use Ash.Resource,

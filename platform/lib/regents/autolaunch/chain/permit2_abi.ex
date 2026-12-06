@@ -1,13 +1,11 @@
 defmodule Regents.Autolaunch.Chain.Permit2Abi do
   @moduledoc false
-
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.Abi
 
   @abi_path Application.app_dir(:regents, "priv/autolaunch/abi/permit2.json")
   @external_resource @abi_path
   @abi @abi_path |> File.read!() |> Jason.decode!()
-
   @address "0x000000000022d473030f116ddee9f6b43ac78ba3"
   @approve "approve(address,address,uint160,uint48)"
   @allowance "allowance(address,address,address)"
@@ -15,7 +13,6 @@ defmodule Regents.Autolaunch.Chain.Permit2Abi do
   @uint160_max Integer.pow(2, 160) - 1
 
   @after_compile __MODULE__
-  @doc false
   def __after_compile__(_env, _bytecode) do
     Abi.declared!(@abi, "function", @approve)
     Abi.declared!(@abi, "function", @allowance)

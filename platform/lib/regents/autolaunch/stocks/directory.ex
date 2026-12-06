@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.Directory do
   @moduledoc false
-
   alias Regents.Autolaunch.CoveredCalls.Deployment
   alias Regents.Autolaunch.{Prelaunch, Search}
   alias Regents.Autolaunch.Stocks.{Assets, UpcomingCatalog}
@@ -101,7 +100,6 @@ defmodule Regents.Autolaunch.Stocks.Directory do
   end
 
   defp parse_int(_, _, _, _), do: {:error, :invalid_query}
-
   defp param(params, k, d \\ nil), do: Map.get(params, k, Map.get(params, Atom.to_string(k), d))
   defp filter(v, _, _) when v in [nil, "", "all", :all], do: {:ok, ""}
   defp filter(v, allowed, err) when is_atom(v), do: filter(Atom.to_string(v), allowed, err)

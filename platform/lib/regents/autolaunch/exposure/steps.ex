@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Exposure.Steps do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.{Client, DefiCodec}
   alias Regents.Autolaunch.Exposure.{Chain, Deployment, Ledger}
 
@@ -10,7 +9,6 @@ defmodule Regents.Autolaunch.Exposure.Steps do
   @swap_window 20 * 60
   @swap "swapExactTokensForTokens(uint256,uint256,(address,address,bool,address)[],address,uint256)"
   @max_staleness 84 * 3_600
-
   @type prepared :: map()
 
   def kinds, do: @kinds
@@ -200,7 +198,6 @@ defmodule Regents.Autolaunch.Exposure.Steps do
   defp trade_blocked(:sell, _, %{held: held}, amount) when held < amount, do: :more_than_held
   defp trade_blocked(_, _, %{allowance: allow}, amount) when allow < amount, do: :approve_first
   defp trade_blocked(_, _, _, _), do: nil
-
   defp quote_pool(nil, _amount, _token_in, _block, _opts), do: {:ok, nil}
 
   defp quote_pool(pool, amount, token_in, block, opts),
@@ -208,7 +205,6 @@ defmodule Regents.Autolaunch.Exposure.Steps do
 
   defp leg(leg) when leg in [:overnight, :session], do: {:ok, leg}
   defp leg(_), do: {:error, :leg_required}
-
   defp owed(%{status: :ended} = series, o, s), do: Chain.owed(series, o, s)
   defp owed(series, pairs, pairs), do: Chain.owed(series, pairs, pairs)
   defp owed(_, _, _), do: nil
@@ -269,7 +265,6 @@ defmodule Regents.Autolaunch.Exposure.Steps do
        do: {:ok, o, s}
 
   defp amounts(_), do: {:error, :invalid_amount}
-
   defp positive(v) when is_integer(v) and v > 0, do: {:ok, v}
   defp positive(_), do: {:error, :invalid_amount}
 end

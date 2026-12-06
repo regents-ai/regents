@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.LaunchOperations do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.{Human, System}
@@ -17,10 +16,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
 
   @type lease :: %{lineage: String.t(), account_id: integer()}
 
-  @spec signed_in_wallet(term(), keyword(), module()) ::
-          {:ok,
-           %{actor: Human.t(), account: Ash.Resource.record(), signer: String.t(), lease: lease()}}
-          | {:error, term()}
   def signed_in_wallet(address, opts, resource \\ LaunchOperation) do
     with {:ok, actor} <- human(opts),
          {:ok, signer} <- normalize(address),
@@ -35,8 +30,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  @spec transact(lease(), (Ash.Resource.record() -> {:ok, term()} | {:error, term()})) ::
-          {:ok, term()} | {:error, term()}
   def transact(%{lineage: lineage, account_id: account_id}, callback, resource \\ LaunchOperation) do
     case SessionAuthority.transact_lease(lineage, account_id, callback) do
       {:error, :stale_authority} -> unavailable(:session_unavailable, resource)
@@ -44,7 +37,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  @spec create(Ash.Resource.record(), map()) :: {:ok, Ash.Resource.record()} | {:error, term()}
   def create(account, attributes) do
     LaunchOperation
     |> Ash.Changeset.for_create(
@@ -56,7 +48,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     |> Ash.create()
   end
 
-  @spec signer_matches(Ash.Resource.record(), String.t()) :: :ok | {:error, term()}
   def signer_matches(account, signer, resource \\ LaunchOperation) do
     case linked(account, signer) do
       :ok -> :ok
@@ -64,7 +55,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  @spec reviewed(Ash.Resource.record()) :: map()
   def reviewed(%{action_id: action_id, review: review}) do
     %{"chain" => chain, "signer" => signer, "step" => step, "facts" => facts} = review
 
@@ -85,7 +75,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     }
   end
 
-  @spec address(term(), atom(), module()) :: {:ok, String.t()} | {:error, term()}
   def address(value, reason \\ :invalid_address, resource \\ LaunchOperation) do
     case Address.normalize(value) do
       {:ok, addr} -> {:ok, addr}
@@ -93,7 +82,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  @spec chain({:ok, term()} | {:error, term()}, module()) :: {:ok, term()} | {:error, term()}
   def chain(result, resource \\ LaunchOperation)
   def chain({:ok, value}, _resource), do: {:ok, value}
 
@@ -101,11 +89,9 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     do: unavailable(:chain_unavailable, resource)
 
   def chain({:error, reason}, resource), do: unavailable(reason, resource)
-
   def refusable({:error, reason}, resource), do: unavailable(reason, resource)
   def refusable(result, _resource), do: result
 
-  @spec unavailable(atom(), module()) :: {:error, Ash.Error.Invalid.Unavailable.t()}
   def unavailable(reason, resource \\ LaunchOperation),
     do: {:error, Ash.Error.Invalid.Unavailable.exception(resource: resource, reason: reason)}
 

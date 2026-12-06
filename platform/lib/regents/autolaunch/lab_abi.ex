@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LabAbi do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.Abi
 
@@ -120,7 +119,6 @@ defmodule Regents.Autolaunch.LabAbi do
   }
 
   def distribution_words, do: length(@distribution_fields)
-
   def common_required(:full_auction), do: @required["auction"]
 
   def common_required(:stocks_auction) do
@@ -159,6 +157,80 @@ defmodule Regents.Autolaunch.LabAbi do
 
   def common_required(:erc20), do: @required["token"]
   def common_required(:permit2), do: @required["permit2"]
+
+  def memestock_launchpad_required(launch_params, record_sig, events) do
+    [
+      f: {"launch(#{launch_params})", "nonpayable", ["uint256", "address", "address"]},
+      f: {"launches(uint256)", "view", [record_sig]},
+      f: {"launchIdOfAuction(address)", "view", ["uint256"]},
+      f: {"launchIdOfToken(address)", "view", ["uint256"]},
+      f: {"nextLaunchId()", "view", ["uint256"]},
+      f: {"migrate(uint256)", "nonpayable", []},
+      f: {"launchesPaused()", "view", ["bool"]},
+      f: {"stockAdmission(address)", "view", ["bool", "uint8", "address"]},
+      f: {"creatorReleasable(uint256)", "view", ["uint256"]},
+      f: {"releaseCreatorVesting(uint256)", "nonpayable", ["uint256"]},
+      f: {"hook()", "view", ["address"]},
+      f: {"locker()", "view", ["address"]},
+      f: {"splitterImplementation()", "view", ["address"]}
+    ] ++ events
+  end
+
+  def memestock_hook_required(settle_sig, settled_ev) do
+    [
+      f: {"launchpad()", "view", ["address"]},
+      f: {"accrued(bytes32)", "view", ["uint256", "uint256", "uint256"]},
+      f: {"settled(bytes32)", "view", ["uint256", "uint256", "uint256", "uint256"]},
+      f: {"settleCreatorLane(bytes32)", "nonpayable", ["uint256"]},
+      f: {"settleStakerLane(bytes32)", "nonpayable", ["uint256"]},
+      f: {"executor()", "view", ["address"]},
+      f: {settle_sig, "nonpayable", []},
+      e:
+        {"HookFeeAccrued(bytes32,uint256,uint256,uint256,uint256)",
+         [true, false, false, false, false]},
+      e: {"CreatorLaneSettled(bytes32,address,uint256)", [true, true, false]},
+      e: {settled_ev, [true, false, false]},
+      e: {"StakerLaneSettled(bytes32,address,uint256)", [true, true, false]}
+    ]
+  end
+
+  def memestock_hook_v1_required(settle_sig, settled_ev) do
+    [
+      f: {"accrued(bytes32)", "view", ["uint256", "uint256"]},
+      f: {"settled(bytes32)", "view", ["uint256", "uint256", "uint256"]},
+      f: {"settleStakerLane(bytes32)", "nonpayable", ["uint256"]},
+      f: {"executor()", "view", ["address"]},
+      f: {settle_sig, "nonpayable", []},
+      e: {"HookFeeAccrued(bytes32,uint256,uint256,uint256)", [true, false, false, false]},
+      e: {settled_ev, [true, false, false]},
+      e: {"StakerLaneSettled(bytes32,address,uint256)", [true, true, false]}
+    ]
+  end
+
+  def memestock_shape(:v2, fields, regent_ev),
+    do: %{
+      record_fields: fields,
+      record_words: length(fields),
+      lanes: [:creator, :regent, :stakers],
+      fee_accrued: "HookFeeAccrued(bytes32,uint256,uint256,uint256,uint256)",
+      lane_settled: %{
+        creator: "CreatorLaneSettled(bytes32,address,uint256)",
+        regent: regent_ev,
+        stakers: "StakerLaneSettled(bytes32,address,uint256)"
+      }
+    }
+
+  def memestock_shape(:v1, fields, regent_ev),
+    do: %{
+      record_fields: fields,
+      record_words: length(fields),
+      lanes: [:regent, :stakers],
+      fee_accrued: "HookFeeAccrued(bytes32,uint256,uint256,uint256)",
+      lane_settled: %{regent: regent_ev, stakers: "StakerLaneSettled(bytes32,address,uint256)"}
+    }
+
+  def record(%{record_fields: fields}, words) when length(words) == length(fields),
+    do: fields |> Enum.zip(words) |> Map.new()
 
   def distribution(words) when length(words) == length(@distribution_fields),
     do: @distribution_fields |> Enum.zip(words) |> Map.new()

@@ -1,17 +1,5 @@
 defmodule Regents.Autolaunch.UsdRates do
-  @moduledoc """
-  The dollar prices Autolaunch's figures are shown in, read together: REGENT's
-  and each Base stock's.
-
-  REGENT's is the staking side's stored reading (`Regents.Stake.SnapshotCache`,
-  the `regent_price_usd` and `regent_price_read_at` of `Regents.Stake.Facts`),
-  a price only while it was read within the last fifteen minutes; an older
-  one is no price. A stock's is its Chainlink feed's
-  (`Regents.Autolaunch.Stocks.MarketData`). A test network's coins carry no
-  dollar value, so on one nothing is read and every price stays unknown.
-  Robinhood's stock prices are not here yet, so a Robinhood auction has none.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.{Assets, MarketData}
@@ -25,8 +13,6 @@ defmodule Regents.Autolaunch.UsdRates do
           robinhood: %{String.t() => Decimal.t()}
         }
 
-  @doc "REGENT's price and each chain's stock prices, each unknown on a test network."
-  @spec rates() :: t()
   def rates do
     %{
       regent: if(!Lab.test_chain?(), do: regent(DateTime.utc_now())),
@@ -35,8 +21,6 @@ defmodule Regents.Autolaunch.UsdRates do
     }
   end
 
-  @doc "The USD price of one unit of an auction's currency from `rates/0`; nil while none is known."
-  @spec auction_rate(t(), map()) :: Decimal.t() | nil
   def auction_rate(rates, auction) do
     cond do
       RobinhoodLab.chain?(auction.chain_id) ->

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LabRpc do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Lab, LabAbi}
 
@@ -71,10 +70,6 @@ defmodule Regents.Autolaunch.LabRpc do
     end
   end
 
-  @doc """
-  The outcome of `hash` at the latest block of the chain `opts` reads, when it
-  is `signer`'s transaction to the saved step's target with its exact calldata.
-  """
   def outcome(opts, signer, %{"to" => to, "data" => data}, hash) do
     with {:ok, block} <- Rpc.latest_block(opts),
          do: Rpc.canonical_outcome(hash, signer, to, data, block, opts)
@@ -103,8 +98,6 @@ defmodule Regents.Autolaunch.LabRpc do
     end)
   end
 
-  # The calldata for a deployment contract the site calls by key, encoded with
-  # that contract's ABI.
   defp data(config, contract, signature, arguments),
     do: LabAbi.encode(Lab.abi!(config, abi(contract)), signature, arguments)
 

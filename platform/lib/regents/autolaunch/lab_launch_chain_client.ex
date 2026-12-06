@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.LabLaunchChainClient do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, LaunchAbi}
   alias Regents.Autolaunch.{Lab, LabRpc}
@@ -10,7 +9,6 @@ defmodule Regents.Autolaunch.LabLaunchChainClient do
           optional(:result) => map()
         }
 
-  @spec snapshot(map()) :: {:ok, map()} | {:error, atom()}
   def snapshot(_request) do
     with {:ok, config, block, opts} <- LabRpc.current([:factory, :strategy, :regent]),
          {:ok, paused} <- LabRpc.bool(config, :factory, "launchesPaused()", [], block, opts),
@@ -42,7 +40,6 @@ defmodule Regents.Autolaunch.LabLaunchChainClient do
     end
   end
 
-  @spec verify(map(), String.t()) :: {:ok, outcome()} | {:error, atom()}
   def verify(%{"signer" => signer, "step" => step, "facts" => facts}, hash) do
     with {:ok, config} <- Lab.current(),
          {:ok, outcome} <- LabRpc.outcome(LabRpc.opts(config), signer, step, hash),

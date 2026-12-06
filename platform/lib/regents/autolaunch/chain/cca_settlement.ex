@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.CcaSettlement do
   @moduledoc false
-
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, CcaLists, Rpc}
   alias Regents.Autolaunch.{LabAbi, LabRpc}

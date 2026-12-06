@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
   @moduledoc false
-
   require Logger
-
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.LabAbi

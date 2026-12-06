@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.XOAuth do
   @moduledoc false
-
   alias Assent.Strategy.OAuth2
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.Human
@@ -294,7 +293,6 @@ defmodule Regents.Autolaunch.XOAuth do
 
   defp optional_bounded(nil, _), do: {:ok, nil}
   defp optional_bounded(v, max), do: bounded(v, max)
-
   defp optional_https_url(nil), do: {:ok, nil}
 
   defp optional_https_url(v) when is_binary(v) do
@@ -307,7 +305,6 @@ defmodule Regents.Autolaunch.XOAuth do
   end
 
   defp optional_https_url(_), do: {:error, :invalid_x_identity}
-
   defp role("profile"), do: {:ok, :profile}
   defp role("company"), do: {:ok, :company}
   defp role(_), do: {:error, :invalid_role}
@@ -338,7 +335,6 @@ defmodule Regents.Autolaunch.XOAuth do
   end
 
   defp intent(_), do: {:error, :invalid_intent}
-
   defp valid_seq?(s), do: is_integer(s) and s > 0 and s <= @max_intent_sequence
   defp intent_sequence(%{intent_sequence: s}) when is_integer(s), do: s
   defp intent_sequence(_), do: 0

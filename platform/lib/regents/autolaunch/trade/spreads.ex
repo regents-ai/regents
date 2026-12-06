@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Trade.Spreads do
   @moduledoc false
-
   alias Regents.Autolaunch.Earn.Amount
   alias Regents.Autolaunch.Trade.{Catalog, Quote}
 
@@ -80,7 +79,6 @@ defmodule Regents.Autolaunch.Trade.Spreads do
   defp direction(delta) when delta > 0, do: {"robinhood", "buy_robinhood_sell_base"}
   defp direction(delta) when delta < 0, do: {"base", "buy_base_sell_robinhood"}
   defp direction(0), do: {"parity", "neutral"}
-
   def scan(params), do: scan(params, &Quote.quote/1, Regents.Autolaunch.TaskSupervisor)
 
   def scan(params, read, supervisor) when is_map(params) do
@@ -141,7 +139,6 @@ defmodule Regents.Autolaunch.Trade.Spreads do
   end
 
   defp notional(_), do: {:error, :invalid_amount}
-
   defp select_pairs(nil), do: {:ok, pairs()}
   defp select_pairs(text) when is_binary(text), do: select_pairs(String.split(text, ","))
 
@@ -247,7 +244,6 @@ defmodule Regents.Autolaunch.Trade.Spreads do
 
   defp symbol(pair, :base), do: pair.base_symbol
   defp symbol(pair, :robinhood), do: pair.robinhood_symbol
-
   defp prepare("parity", _, _, _, _), do: nil
 
   defp prepare("base", pair, amount, b, r),

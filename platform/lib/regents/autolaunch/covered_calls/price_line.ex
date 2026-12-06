@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   @moduledoc false
-
   use GenServer
-
   alias Regents.Autolaunch.CoveredCalls.{Chain, Deployment}
   alias Regents.Autolaunch.PriceFeedHistory
   alias Regents.{ProductActivity, SharedReading}
@@ -10,7 +8,6 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   @every_ms 300_000
   @month 30 * 86_400
   @stretch div(@month, 238) + 1
-
   @type reading :: %{decimals: non_neg_integer(), points: [PriceFeedHistory.point()]}
 
   def children do

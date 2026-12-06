@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Answer do
   @moduledoc false
-
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Deployment, Refused, Terms}
 
@@ -83,7 +82,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Answer do
        |> Map.put(:blocked, blocked(p.blocked))}
 
   def prepare({:error, error}), do: refused(error)
-
   defp refused(error), do: {:error, Refused.exception(reason: CoveredCalls.reason(error))}
   defp blocked(nil), do: nil
   defp blocked(reason), do: %{code: reason, message: Map.fetch!(@blocked, reason)}

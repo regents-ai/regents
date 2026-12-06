@@ -1,26 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDiscovery.Count do
-  @moduledoc """
-  How many launches each Base launchpad has made at the latest block, against
-  how many of them the site has recorded (`Regents.Autolaunch.LaunchDiscovery`),
-  read once for every open page and held in `Regents.SharedReading` under
-  `keys/0`. The pages that list launches say they are catching up while a
-  launchpad has made a launch the site has not recorded, or while its count
-  has not been read for more than 420 seconds (`catching_up?/0`): the
-  `chain-events` skill's notice, for discovery by count.
-
-  This is a supervised reader of an outside clock, the shape
-  `Regents.Autolaunch.ChainHead` has and the `elixir-stack` skill allows: it
-  holds no queue, never writes the database, and stores only through
-  `SharedReading`. It reads once it has started, then five minutes after each
-  read, and within ten seconds of a discovery pass recording a new launch
-  (`read_again/0`). A read that fails is tried again a minute later, and marks
-  the count as not read only once the last good one is more than 420 seconds
-  old: one five-minute turn and two retries a minute apart. One runs on each
-  machine that serves pages while launches are open.
-  """
-
+  @moduledoc false
   use GenServer
-
   alias Regents.Autolaunch.LaunchDiscovery.Discover
   alias Regents.Chain.Refresh, as: ChainRefresh
   alias Regents.ProductActivity
@@ -31,14 +11,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
   @late_s 420
   @topic "launch_count"
 
-  @doc "The keys of every launchpad this site discovers launches on."
   def keys, do: Enum.map(Discover.launchpads(), &key(&1.launchpad))
-
-  @doc """
-  Whether a launchpad has made a launch the site has not recorded, or its count
-  has not been read for more than 420 seconds. False before the first read.
-  """
-  @spec catching_up?() :: boolean()
   def catching_up?, do: Enum.any?(keys(), &behind?/1)
 
   defp behind?(key) do
@@ -49,7 +22,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
     end
   end
 
-  @doc "The reader, on a machine that serves pages while launches are open."
   def children do
     if !Regents.Autolaunch.Prelaunch.read_only?() and Discover.launchpads() != [] and
          Application.get_env(:regents, :autolaunch_serving, false),
@@ -57,10 +29,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
        else: []
   end
 
-  @doc "Reads every count again soon, on every machine: a pass recorded a new launch."
-  @spec read_again() :: :ok
   def read_again, do: Phoenix.PubSub.broadcast(Regents.PubSub, @topic, :read_again)
-
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil)
 
   @impl true
@@ -94,11 +63,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
   end
 
   def handle_info(:read, count), do: {:noreply, count}
-
-  # A pass recorded a launch: read again once ten seconds have passed since the
-  # last read began, unless the next read is due sooner.
   def handle_info(:read_again, %{active?: false} = count), do: {:noreply, count}
-
   def handle_info(:read_again, %{read_at: nil} = count), do: {:noreply, read(count)}
 
   def handle_info(:read_again, count) do
@@ -135,7 +100,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
     key = key(pad.launchpad)
 
     # Without the block, which moves on every read, so pages wake only when a
-    # count changes.
     with {:ok, standing} <- Discover.standing(pad),
          :ok <- SharedReading.put(key, Map.take(standing, [:made, :recorded])) do
       true
@@ -153,8 +117,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
     end
   end
 
-  # Where the count of `launchpad` is held.
   defp key(launchpad), do: {:launch_count, Atom.to_string(launchpad)}
-
   defp now, do: System.monotonic_time(:millisecond)
 end

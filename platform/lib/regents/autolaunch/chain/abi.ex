@@ -1,11 +1,9 @@
 defmodule Regents.Autolaunch.Chain.Abi do
   @moduledoc false
-
   alias RegentChain.{Address, Call, Event}
 
   @manifest_path Application.app_dir(:regents, "priv/autolaunch/contracts/chain-contracts.yaml")
   @external_resource @manifest_path
-
   @evidence @manifest_path
             |> YamlElixir.read_from_file!()
             |> get_in(["contracts", Access.at(0), "reviewed_action_evidence"])

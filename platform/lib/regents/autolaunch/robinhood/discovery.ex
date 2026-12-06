@@ -1,28 +1,5 @@
 defmodule Regents.Autolaunch.Robinhood.Discovery do
-  @moduledoc """
-  Keeps every Robinhood launch in the `auctions` table. Each `launches(id)`
-  record the Robinhood launchpad holds becomes an `Auction` row (kind
-  `:stocks`, the Robinhood chain id), written once on the chain-and-address
-  identity with the launch's token, launch id and schedule (start and end
-  blocks in the rollup clock): a row that already exists is never overwritten.
-  This is the only writer that creates Robinhood rows; `Regents.Autolaunch.AuctionMarket`
-  keeps them current from then on.
-
-  A launch made outside the site is a row too, with origin `:chain`; one that
-  matches a review this site stored (`Regents.Autolaunch.Robinhood.LaunchReview`) has
-  origin `:site`, names that review's account as its creator, marks the review
-  as the one it was listed from (`adopted_at`) and starts that account's draft
-  over, all in the listing's one write. Only site launches are listed.
-
-  One job (`Regents.Autolaunch.ChainWatch` makes sure of it) reads the launch ids that
-  have no row yet, at most two hundred a pass, then waits five minutes (a
-  second on a lab); a press that lands on the Robinhood chain brings it
-  forward to ten seconds away (`refresh/1`). A record that cannot be read is
-  one warning line and is read again on the next pass, as is one the auctions
-  table refuses (metadata outside its limits), which never fits. Launch ids are
-  told apart by number only, so on a lab started over the new run's first
-  launches stay unlisted until its ids pass the old run's.
-  """
+  @moduledoc false
   use Oban.Worker,
     queue: :autolaunch_chain,
     max_attempts: 20,
@@ -32,7 +9,6 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
 
   require Ash.Query
   require Logger
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.{Auction, ChainWatch, LabProjection, LaunchedDrafts}
   alias Regents.Autolaunch.Auction.MarketState
@@ -43,7 +19,6 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
   @actor %System{}
   @unavailable [:chain_unavailable, :invalid_chain_response, :invalid_block_header, :wrong_chain]
   @page 200
-
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
     case pass() do
@@ -61,12 +36,8 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
 
   @impl Oban.Worker
   def backoff(%Oban.Job{}), do: 60
-
-  @doc "The discovery job, while this site describes a Robinhood deployment (`Regents.Autolaunch.ChainWatch`)."
   def jobs, do: if(Lab.configured?(), do: [new(%{})], else: [])
 
-  @doc "A press landed on the Robinhood chain: its new launches are read ten seconds from now."
-  # No job runs while the site is read-only before launch (`Regents.Autolaunch.Application`).
   @impl ChainRefresh
   def refresh(chain_id) do
     if Lab.chain?(chain_id) and not Regents.Autolaunch.Prelaunch.read_only?(),
@@ -75,7 +46,6 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
     :ok
   end
 
-  @doc "Lists the launches the launchpad holds that have no row yet."
   def pass do
     with {:ok, head} <- Launchpad.head(),
          {:ok, next} <- Launchpad.next_launch_id(head) do
@@ -108,7 +78,6 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
     end
   end
 
-  # The review this site stored for the launch, when it prepared it.
   defp review(chain_id, launch) do
     Regents.Autolaunch.matching_robinhood_launch_review(
       chain_id,
@@ -120,9 +89,6 @@ defmodule Regents.Autolaunch.Robinhood.Discovery do
     )
   end
 
-  # A launch this site prepared is the site's, in the account the review was
-  # for: the review is marked as the one it was listed from, and its draft
-  # starts over, with its listing. Any other launch was only seen on chain.
   defp project(head, launch, review) do
     with {:ok, auction} <- record(head, launch, origin(review)),
          :ok <- LabProjection.project_graduated_token(auction),

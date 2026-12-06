@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Book do
   @moduledoc false
-
   use GenServer
 
   @behaviour Regents.Chain.Refresh

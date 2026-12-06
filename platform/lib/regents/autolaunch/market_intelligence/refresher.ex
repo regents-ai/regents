@@ -1,9 +1,7 @@
 defmodule Regents.Autolaunch.MarketIntelligence.Refresher do
-  @moduledoc "Warms each serving node's public market caches and announces completed observations."
+  @moduledoc false
   use GenServer
-
   require Logger
-
   alias Regents.Autolaunch.MarketIntelligence
 
   @topic "autolaunch:agent_stream"
@@ -91,7 +89,6 @@ defmodule Regents.Autolaunch.MarketIntelligence.Refresher do
         ttl
       )
 
-      # The stock page and its on-demand scanner share the signed reading.
       put_spread(:autolaunch_stock_market_data, key, {row.spread_bps, row.cheaper_chain, at}, ttl)
     end
 

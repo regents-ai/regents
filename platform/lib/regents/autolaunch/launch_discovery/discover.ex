@@ -1,10 +1,8 @@
 defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   @moduledoc false
-
   @behaviour Regents.Chain.Refresh
 
   require Logger
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, LaunchAbi, Rpc}
@@ -14,7 +12,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
 
   @launchpads [:base_revstake, :base_memestock]
-
   @impl true
   def refresh(chain_id) do
     if not Regents.Autolaunch.Prelaunch.read_only?() and

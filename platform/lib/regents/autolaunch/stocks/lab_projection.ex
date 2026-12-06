@@ -1,26 +1,9 @@
 defmodule Regents.Autolaunch.Stocks.LabProjection do
-  @moduledoc """
-  Projects verified Base Memestock launches into `Auction` rows.
-
-  The row identity is the chain and auction address, exactly as for Agent
-  launches, so the creator's own confirmation and launch discovery recovering
-  the same launch are one row, written once by whichever comes first.
-  """
-
+  @moduledoc false
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.Auction
   @actor %System{}
 
-  @doc """
-  Projects one receipt-verified Stocks launch from its operation, once: when
-  its auction row already exists, a second confirmation changes nothing, so it
-  can never take that auction back to how it started.
-
-  It runs inside the caller's transaction (the creator's page, or launch
-  discovery), so nothing is announced here: it returns the listing
-  notifications of the row it wrote, for the caller to send once that
-  transaction has committed. A launch already stored returns none.
-  """
   def project_launch(%{review: review} = operation, result) when is_map(result) do
     %{"chain" => %{"chain_id" => chain_id}, "signer" => signer, "facts" => facts} = review
 
@@ -30,7 +13,6 @@ defmodule Regents.Autolaunch.Stocks.LabProjection do
       current_clearing_price: "0",
       chain_id: chain_id,
       auction_address: result["auction"],
-      # The receipt was verified against the launchpad new launches go to.
       contracts_version: Regents.Autolaunch.Stocks.Lab.current!().version,
       token_address: result["new_token"],
       origin: :site,
@@ -49,8 +31,6 @@ defmodule Regents.Autolaunch.Stocks.LabProjection do
       quote_token_decimals: String.to_integer(facts["stock_decimals"]),
       required_currency_raised: facts["required_stock_raised"],
       state: :created,
-      # The auction's funds recipient: every raised STOCK goes to the launchpad,
-      # which is the only custody a Stocks launch has.
       treasury_address: facts["launchpad"]
     }
     |> Regents.Autolaunch.record_launch_auction(actor: @actor, return_notifications?: true)

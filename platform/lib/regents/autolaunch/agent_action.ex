@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.AgentAction do
   @moduledoc false
-
   alias Ash.Error.Invalid.Unavailable
   alias Regents.Autolaunch.{Auction, ReadFailure}
   alias Regents.Autolaunch.CoveredCalls.Signer

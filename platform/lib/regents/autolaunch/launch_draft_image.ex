@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDraftImage.Changes.AssignOwner do
   @moduledoc false
   use Ash.Resource.Change
-
   alias Regents.Account.Actors.Human
 
   @impl true
@@ -13,14 +12,7 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.AssignOwner do
 end
 
 defmodule Regents.Autolaunch.LaunchDraftImage do
-  @moduledoc """
-  One immutable image uploaded by a signed-in launch creator.
-
-  Bytes never change or disappear after a URL has been issued. Owner reads are
-  private; the only public read requires both the unguessable UUID and the full
-  SHA-256 digest carried by the content-addressed URL.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -46,7 +38,6 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
       change Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage
     end
 
-    # LaunchDraft loads this relationship by id.
     read :read do
       primary? true
       filter expr(human_account_id == ^actor(:human_account_id))
@@ -95,7 +86,6 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
       prepare build(select: [:id, :digest, :content_type, :byte_size, :bytes])
     end
 
-    # The colours of stored images, for cards that show them; an image's
     # colour is public exactly as its address is.
     read :public_colors do
       argument :ids, {:array, :uuid}, allow_nil?: false
@@ -109,8 +99,6 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
     end
 
-    # A paired agent reads its person's draft with its picture, to review the
-    # launch (`Regents.Autolaunch.AgentLaunch`).
     policy action(:read) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}

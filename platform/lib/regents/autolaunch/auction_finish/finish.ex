@@ -1,19 +1,7 @@
 defmodule Regents.Autolaunch.AuctionFinish.Finish do
-  @moduledoc """
-  Looks at one running launch. A `migrate` it was already sent is settled
-  first, and while the chain has not settled it nothing else happens. Then,
-  before its migration block, nothing happens. After it, a launch the chain
-  already shows as graduated or failed is marked so, and one still running is
-  sent `migrate` from the finishing wallet.
-
-  The chain is read after the settle, so a launch whose `migrate` has just been
-  mined is seen finished rather than sent another.
-  """
-
+  @moduledoc false
   use Ash.Resource.Change
-
   require Logger
-
   alias Regents.Autolaunch.AuctionFinish.{Launchpads, Sender}
   alias Regents.Autolaunch.Chain.Rpc
 
@@ -54,7 +42,6 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
   end
 
   defp act(_pad, _finish, finished), do: {:ok, {:finished, finished}}
-
   defp apply_outcome(changeset, :not_yet), do: changeset
 
   defp apply_outcome(changeset, {:finished, state}),

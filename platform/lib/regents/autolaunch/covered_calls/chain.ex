@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Chain do
   @moduledoc false
-
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Multicall, Rpc}
   alias Regents.Autolaunch.CoveredCalls.Terms
@@ -11,7 +10,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Chain do
     bid: {"bidCount()", "bids(uint256)", 8, :unknown_bid}
   }
   @wad 1_000_000_000_000_000_000
-
   @type listing :: map()
   @type bid :: map()
 

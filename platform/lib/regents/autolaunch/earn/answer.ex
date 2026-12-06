@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Earn.Answer do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.DefiCodec
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Catalog, Refused}
@@ -61,7 +60,6 @@ defmodule Regents.Autolaunch.Earn.Answer do
     do: {:ok, p |> previewed() |> Map.merge(%{chain: p.chain, steps: p.steps})}
 
   def prepare({:error, error}), do: refused(error)
-
   def blocked(nil), do: nil
   def blocked(reason), do: %{code: reason, message: Map.fetch!(@blocked, reason)}
 
@@ -132,9 +130,7 @@ defmodule Regents.Autolaunch.Earn.Answer do
   defp capacity(:uncapped), do: nil
   defp capacity({:left, left}), do: left
   defp capacity(:full), do: 0
-
   defp position_name(:none), do: :none
   defp position_name({:held, _}), do: :held
-
   defp refused(error), do: {:error, Refused.exception(reason: Earn.reason(error))}
 end

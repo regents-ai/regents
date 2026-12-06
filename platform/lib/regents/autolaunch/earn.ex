@@ -1,41 +1,20 @@
-defmodule Regents.Autolaunch.Earn do
-  @moduledoc """
-  Earn: a person or agent lends USDC on Base through a market such as Aave V3,
-  sees its balance grow, and takes it back, all from Regents.Autolaunch. The site only
-  prepares the wallet steps; the wallet's own key signs and sends them, and
-  the market's contracts hold the funds. The products are plain data
-  (`Regents.Autolaunch.Earn.Catalog`); every figure is read from the chain at the
-  latest block (`Regents.Autolaunch.Earn.Chain`), and nothing is stored. See
-  `platform/docs/earn-design.md`.
-  """
+defmodule Regents.Autolaunch.Earn.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
 
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
+defmodule Regents.Autolaunch.Earn do
+  @moduledoc false
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
 
-  @doc """
-  The refusal an operation answered with, as the atom its surfaces turn into
-  words: the reason it named (`Regents.Autolaunch.Earn.Refused`), or `:invalid_request`
-  for input the action itself does not take.
-
-  Those are the only two that reach it. Every operation names its refusal as
-  an atom and raises nothing it keeps. A policy never refuses where this is
-  asked: the page reads the terms, which anyone may, and its panel always
-  calls as a person; the HTTP routes are not there while Earn is off
-  (`RegentsWeb.Autolaunch.Router.admit_earn/2`), every caller of the private ones is
-  the actor its policy admits (the person on their own route, a paired agent
-  on the agent routes), and the steps route is refused before the router in
-  prelaunch read-only mode (`RegentsWeb.Autolaunch.Prelaunch`), both set when the site
-  starts; the hosted MCP tools put their own errors into words.
-  """
   def reason(%Ash.Error.Unknown{errors: [%Regents.Autolaunch.Earn.Refused{reason: reason}]}),
     do: reason
 
   def reason(%Ash.Error.Forbidden{}), do: :earn_unavailable
-
   def reason(%Ash.Error.Invalid{}), do: :invalid_request
 
-  # The hosted MCP tools: the four operations every agent surface runs, each with
-  # its browser tool's title, listed and run only as their policies allow (only
-  # while the site offers Earn, and never by a connected app calling as itself).
   tools do
     tool :earn_products, Regents.Autolaunch.Earn.Product, :products_answer do
       title("Compare live DeFi yield vaults on Base and Robinhood Chain")
@@ -90,8 +69,6 @@ defmodule Regents.Autolaunch.Earn do
     end
   end
 
-  # The four operations every agent surface runs, by the names the hosted MCP
-  # tools carry, then the readings the page draws from.
   resources do
     resource Regents.Autolaunch.Earn.Product do
       define :earn_products, action: :products_answer

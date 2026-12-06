@@ -1,18 +1,5 @@
 defmodule Regents.Autolaunch.AuctionReading do
-  @moduledoc """
-  An auction's last reading of its own contract, one row per auction, written
-  only by its reading job (`Regents.Autolaunch.AuctionMarket`): its figures
-  (`Regents.Autolaunch.AuctionReading.Market`) and, for a Base auction, everything its
-  own page shows (`Regents.Autolaunch.AuctionReading.Page`). `read_block` and
-  `block_hash` name the block it was read at; `degraded` says the last attempt
-  to read it again failed, so it is shown as it was.
-
-  Every field is public on the chain itself, so a page reads the row as a
-  signed-out visitor and each save publishes what changed, named field by
-  field: the figures on `public:auction_market:<auction_id>`, a new page on
-  `public:auction_page:<auction_id>`. `version` is set by the database and a
-  page keeps the newer.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -22,8 +9,6 @@ defmodule Regents.Autolaunch.AuctionReading do
 
   alias Regents.Autolaunch.AuctionReading.{Market, Page}
 
-  # The largest page a row holds: its price ladder lists a hundred prices and
-  # packs every price it read, at most a thousand of 64 bytes each.
   @page_bytes 131_072
 
   postgres do
@@ -45,8 +30,6 @@ defmodule Regents.Autolaunch.AuctionReading do
     end
 
     # A newer reading, or one from the block the chain moved to after leaving
-    # the one before. A page left out stays as it was; `degraded` says the
-    # page could not be read this time.
     update :refresh do
       require_atomic? false
       accept [:read_block, :block_hash, :read_at, :degraded, :market, :page]
@@ -77,7 +60,6 @@ defmodule Regents.Autolaunch.AuctionReading do
     name Regents.PubSub
     prefix "public"
     broadcast_type :broadcast
-
     publish :record, ["auction_market", :auction_id], returns: :map, transform: &market(&1.data)
     publish :refresh, ["auction_market", :auction_id], returns: :map, transform: &market(&1.data)
     publish :degrade, ["auction_market", :auction_id], returns: :map, transform: &market(&1.data)
@@ -93,16 +75,9 @@ defmodule Regents.Autolaunch.AuctionReading do
       filter: &Ash.Changeset.changing_attribute?(&1.changeset, :page)
   end
 
-  @doc "The topic an auction's figures are published on."
   def market_topic(auction_id), do: "public:auction_market:#{auction_id}"
-
-  @doc "The topic an auction's own page is published on."
   def page_topic(auction_id), do: "public:auction_page:#{auction_id}"
 
-  @doc """
-  What a signed-out visitor may see of a reading's figures, named one by one:
-  what the figures topic carries and what a page reads at mount.
-  """
   def market(reading) do
     %{
       auction_id: reading.auction_id,
@@ -114,7 +89,6 @@ defmodule Regents.Autolaunch.AuctionReading do
     }
   end
 
-  @doc "What a signed-out visitor may see of an auction's own page."
   def page(reading),
     do: %{auction_id: reading.auction_id, version: reading.version, page: reading.page}
 
@@ -140,7 +114,6 @@ defmodule Regents.Autolaunch.AuctionReading do
   defmodule PageSize do
     @moduledoc false
     use Ash.Resource.Validation
-
     @impl true
     def validate(changeset, opts, _context) do
       case Ash.Changeset.get_attribute(changeset, :page) do

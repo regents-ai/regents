@@ -1,26 +1,5 @@
 defmodule Regents.Autolaunch.BidReceipt do
-  @moduledoc """
-  One bid as the auction contract holds it now: who owns it, what it put in,
-  and how much of that the auction has used.
-
-  A bid whose maximum is above the clearing price has bought at every block
-  since it was placed, so its use is exact: the auction's own `calculateFill`
-  over the checkpoints from the bid's first block to the one `checkpoint()`
-  would record now. A bid at the clearing price shares what higher bids leave
-  and one below it stopped buying fully at some earlier checkpoint; either
-  split is worked out when the bid is withdrawn, so it is left unstated here
-  rather than guessed.
-
-  Every fill counts only if the auction graduates (`CcaSettlement.graduated/3`
-  on the same block). Until it has, `outcome` is `:open`; once bidding has
-  ended below the minimum it is `:failed`, and the auction returns every bid
-  in full with no tokens, whatever the price did.
-
-  Unspent money is never called withdrawable: it comes back when the bid is
-  withdrawn, which the auction allows only once bidding has ended, or earlier
-  once the price has passed the bid's maximum and the auction has recorded it.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.{AuctionBook, BidPrice, LabAbi}
   alias Regents.Autolaunch.Chain.{Abi, CcaSettlement, Rpc}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
@@ -29,8 +8,6 @@ defmodule Regents.Autolaunch.BidReceipt do
   @q192 Integer.pow(2, 192)
   @mps 10_000_000
 
-  @doc "Bid `bid_id` on a Base auction, read at the latest block."
-  @spec base(map(), non_neg_integer()) :: {:ok, map()} | {:error, atom()}
   def base(%{auction_address: address, quote_token_decimals: decimals} = auction, bid_id)
       when is_binary(address) and is_integer(bid_id) and bid_id >= 0 do
     with {:ok, opts} <- AuctionBook.base_opts(auction),
@@ -38,9 +15,6 @@ defmodule Regents.Autolaunch.BidReceipt do
          do: read(address, decimals, bid_id, block, opts)
   end
 
-  @doc "Bid `bid_id` on the Robinhood auction at `address`, read at the latest block."
-  @spec robinhood(String.t(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, map()} | {:error, atom()}
   def robinhood(address, decimals, bid_id)
       when is_binary(address) and is_integer(bid_id) and bid_id >= 0 do
     with {:ok, config} <- RobinhoodLab.current(),
@@ -83,7 +57,6 @@ defmodule Regents.Autolaunch.BidReceipt do
   defp outcome(true, _ended?), do: :graduated
   defp outcome(false, true), do: :failed
   defp outcome(false, false), do: :open
-
   defp placed(bid_id, next_id) when bid_id < next_id, do: :ok
   defp placed(_bid_id, _next_id), do: {:error, :bid_not_found}
 
@@ -119,14 +92,11 @@ defmodule Regents.Autolaunch.BidReceipt do
     end
   end
 
-  # A withdrawn bid's amounts are the auction's own, from its exit.
   defp use(%{exited_block: exited}, _outcome, _start, _now, _decimals) when is_integer(exited),
     do: %{state: :withdrawn}
 
-  # Ended below the minimum: `exitBid` returns the whole deposit and no tokens.
   defp use(_bid, :failed, _start, _now, _decimals), do: %{state: :refund}
 
-  # Still above the price: `calculateFill` from the bid's first checkpoint to now.
   defp use(%{max_price_q96: max} = bid, _outcome, start, %{clearing: clearing} = now, decimals)
        when max > clearing do
     remaining = @mps - bid.start_mps
@@ -147,7 +117,6 @@ defmodule Regents.Autolaunch.BidReceipt do
     do: %{state: :sharing}
 
   defp use(_bid, _outcome, _start, _now, _decimals), do: %{state: :stopped}
-
   defp ceil_div(a, b), do: div(a + b - 1, b)
 
   defp uint(address, signature, block, opts),

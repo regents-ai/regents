@@ -1,14 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
-  @moduledoc """
-  One immutable image uploaded by a signed-in Stocks launch creator.
-
-  The same provenance model as `Regents.Autolaunch.LaunchDraftImage`, on the Stocks
-  lane's own table: bytes never change or disappear after a URL has been
-  issued, owner reads are private, and the only public read requires both the
-  unguessable UUID and the full SHA-256 digest carried by the
-  content-addressed `/stock-images/...` URL.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -95,7 +86,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
       prepare build(select: [:id, :digest, :content_type, :byte_size, :bytes])
     end
 
-    # The colours of stored images, for cards that show them; an image's
     # colour is public exactly as its address is.
     read :public_colors do
       argument :ids, {:array, :uuid}, allow_nil?: false
@@ -109,8 +99,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
     end
 
-    # A paired agent reads its person's draft with its picture, to review the
-    # launch (`Regents.Autolaunch.AgentLaunch`).
     policy action(:read) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}

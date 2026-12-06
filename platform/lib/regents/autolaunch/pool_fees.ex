@@ -1,24 +1,12 @@
 defmodule Regents.Autolaunch.PoolFees do
-  @moduledoc """
-  What a launched token's pool has charged in trading fees: every fee its
-  hook recorded since graduation, and those from the first block of the last
-  24 hours that the token's trade index knows. Each fee is both lanes, the
-  REGENT share and the stakers' share, summed in the pool's currency and, for
-  a Revstake pool that can take its fee in its own token, in the token.
-  """
+  @moduledoc false
   import Ecto.Query
-
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.TokenTrade
   alias Regents.Repo
 
   @day 86_400
 
-  @doc """
-  The pool's fees all time and over the last day, as plain decimals of its
-  currency and token. The day is `nil` while the token's trades have never
-  been read, since nothing then says which block the day starts at.
-  """
   def totals(pool, token) do
     charged = pool.fees.charged
 

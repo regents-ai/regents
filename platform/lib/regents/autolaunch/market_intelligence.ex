@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.MarketIntelligence do
   @moduledoc false
-
   alias Regents.Autolaunch.{CoveredCalls, Earn, HomeMarket}
   alias Regents.Autolaunch.Trade.Spreads
 
@@ -243,7 +242,6 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   end
 
   defp spread(_, _), do: nil
-
   defp direction("base", t), do: {"base", "cheaper on Base", t <> "c"}
   defp direction("robinhood", t), do: {"robinhood", "cheaper on Robinhood", t}
   defp direction("parity", t), do: {"base", "equal prices", t <> "c"}

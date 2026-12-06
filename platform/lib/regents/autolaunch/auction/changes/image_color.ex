@@ -1,5 +1,5 @@
 defmodule Regents.Autolaunch.Auction.Changes.ImageColor do
-  @moduledoc "Keeps the colour of the auction's image beside its address, for its cards."
+  @moduledoc false
   use Ash.Resource.Change
 
   @impl true

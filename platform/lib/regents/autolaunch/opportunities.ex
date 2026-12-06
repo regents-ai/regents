@@ -1,10 +1,5 @@
 defmodule Regents.Autolaunch.Opportunities do
-  @moduledoc """
-  Discovery of single-player Earn, stock trades, covered calls, exposure
-  series and active auctions. Read a category's live market before acting.
-  The generation time dates this directory, never a price or a yield.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Automations
   alias Regents.Autolaunch.Earn.Catalog, as: EarnCatalog
   alias Regents.Autolaunch.Exposure.Deployment, as: Exposure
@@ -12,7 +7,6 @@ defmodule Regents.Autolaunch.Opportunities do
   alias Regents.Autolaunch.Stocks.Directory
   alias Regents.Autolaunch.Trade.{Catalog, Strategy}
 
-  @doc "Summarize this site's configured markets and the next public read for each."
   def list do
     {:ok, %{stocks: stocks, snapshot_date: date}} = Directory.list_all()
 
@@ -165,7 +159,6 @@ defmodule Regents.Autolaunch.Opportunities do
   defp auctions do
     filter = %{state: "active", sort: "ending"}
     # The public directory also runs without a database. An unknown listing is
-    # distinct from a successful read that found no auctions.
     rows =
       with true <- Regents.Runtime.repo_started?(),
            {:ok, auctions} <- HomeMarket.auctions(filter, 5) do
@@ -197,7 +190,6 @@ defmodule Regents.Autolaunch.Opportunities do
 
   defp availability(item, true), do: item
   defp availability(item, false), do: %{item | status: "disabled"}
-
   defp status(nil), do: "unavailable"
   defp status([]), do: "empty"
   defp status(_entries), do: "available"

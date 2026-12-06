@@ -173,9 +173,6 @@ defmodule Regents.Autolaunch.TreasurySecurityReport do
     attribute :regent_evidence, :map, public?: true
     attribute :outbound_evidence, :map, public?: true
 
-    # No longer written (Sean, 9 Nov, 4 a: a treasury is judged by its current
-    # setup alone). Both fields are dropped by the next release, once no
-    # machine of the release before still reads them.
     attribute :downgrade_state, :atom do
       allow_nil? false
       select_by_default? false

@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.LaunchAbi do
   @moduledoc false
-
   alias Regents.Autolaunch.Chain.Abi
 
   @factory_abi_path Application.app_dir(
@@ -57,12 +56,10 @@ defmodule Regents.Autolaunch.Chain.LaunchAbi do
     raise "the launch terms drifted from the declared strategy reads"
 
   @after_compile __MODULE__
-  @doc false
   # sobelow_skip ["Traversal.FileModule"]
   def __after_compile__(_env, _bytecode) do
     factory = @factory_abi_path |> File.read!() |> Jason.decode!()
     strategy = @strategy_abi_path |> File.read!() |> Jason.decode!()
-
     for {_, {sig, _}} <- @factory_events, do: Abi.declared!(factory, "event", sig)
     for {_, {sig, _}} <- @strategy_functions, do: Abi.declared!(strategy, "function", sig)
   end

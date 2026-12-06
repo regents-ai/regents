@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage do
   @moduledoc false
   use Ash.Resource.Change
-
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.ImageColor
   alias Regents.Autolaunch.LaunchDraft.ImageValidator

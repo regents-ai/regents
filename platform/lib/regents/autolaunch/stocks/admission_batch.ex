@@ -1,10 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.AdmissionBatch do
-  @moduledoc """
-  Reviews dated Base stock and pool observations and builds unsigned Safe imports.
-  A catalog feed address identifies a candidate for route review. It does not
-  establish the current oracle round, route bytecode or onchain admission state.
-  """
-
+  @moduledoc false
   alias RegentChain.Address
   alias Regents.Autolaunch.LabAbi
   alias Regents.Autolaunch.Stocks.FeedVerifier
@@ -26,7 +21,6 @@ defmodule Regents.Autolaunch.Stocks.AdmissionBatch do
   defdelegate verify_feed_round(address, opts \\ []), to: FeedVerifier
   defdelegate preflight_report(opts \\ []), to: FeedVerifier
 
-  @doc "Groups non-admitted Base stocks by recorded feed, ordered by their deepest verified pool."
   def candidates do
     rows =
       for %{"chain" => "base", "section" => section} = stock <- UpcomingCatalog.stocks(),
@@ -67,7 +61,6 @@ defmodule Regents.Autolaunch.Stocks.AdmissionBatch do
     }
   end
 
-  @doc "Builds a Safe Transaction Builder v1 batch in the supplied order. Accepts a :now DateTime."
   def safe_batch(entries, opts \\ [])
   def safe_batch([], _opts), do: {:error, :empty_batch}
 
@@ -92,11 +85,9 @@ defmodule Regents.Autolaunch.Stocks.AdmissionBatch do
   end
 
   def safe_batch(_entries, _opts), do: {:error, :invalid_batch}
-
   defp timestamp([]), do: {:ok, DateTime.utc_now()}
   defp timestamp([{:now, %DateTime{} = now}]), do: {:ok, now}
   defp timestamp(_opts), do: {:error, :invalid_options}
-
   defp transactions([], _seen, acc), do: {:ok, Enum.reverse(acc)}
 
   defp transactions(
@@ -119,7 +110,6 @@ defmodule Regents.Autolaunch.Stocks.AdmissionBatch do
   end
 
   defp transactions(_entries, _seen, _acc), do: {:error, :invalid_entry}
-
   defp normalize_address("0X" <> hex), do: Address.normalize("0x" <> hex)
   defp normalize_address(address), do: Address.normalize(address)
 

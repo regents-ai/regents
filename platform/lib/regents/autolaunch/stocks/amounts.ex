@@ -1,12 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.Amounts do
-  @moduledoc """
-  Exact Stocks unit conversion, independent of asset admission and bid eligibility.
-
-  Decimal inputs are plain nonnegative decimal strings (no exponents, whitespace
-  or floats). CCA prices are currency base units per NEW base unit in Q96, as in
-  the pinned CCA PriceLib. This is not a pool sqrt-price or tick encoder.
-  Raw amounts are shown with `Regents.Autolaunch.Chain.Rpc.format_units/2`.
-  """
+  @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
 
   @uint256_max Integer.pow(2, 256) - 1
@@ -28,7 +21,6 @@ defmodule Regents.Autolaunch.Stocks.Amounts do
 
   def parse_units(_, _), do: {:error, :invalid_decimals}
 
-  @doc "Returns a downward Q96 candidate and exact rounding evidence; not an executable bid."
   def cca_price(value, stock_decimals, new_decimals)
       when is_integer(stock_decimals) and stock_decimals in 0..255 and
              is_integer(new_decimals) and new_decimals in 0..255 do
@@ -53,13 +45,6 @@ defmodule Regents.Autolaunch.Stocks.Amounts do
 
   def cca_price(_, _, _), do: {:error, :invalid_decimals}
 
-  @doc """
-  The exact decimal STOCK-per-NEW a Q96 CCA price names, with no rounding.
-
-  `q96 / 2^96` is currency base units per NEW base unit; multiplying by
-  `10^new_decimals / 10^stock_decimals` gives whole tokens. `1 / 2^96` is
-  `5^96 / 10^96`, so the whole value is a finite decimal.
-  """
   def format_cca_price(q96, stock_decimals, new_decimals)
       when is_integer(q96) and q96 in 0..@uint256_max and
              is_integer(stock_decimals) and stock_decimals in 0..255 and
@@ -70,10 +55,6 @@ defmodule Regents.Autolaunch.Stocks.Amounts do
     )
   end
 
-  @doc """
-  A plain decimal with its whole part grouped in thousands for reading:
-  "100000" reads as "100,000"; digits after the point are kept exactly.
-  """
   def grouped(value) when is_binary(value) do
     case String.split(value, ".", parts: 2) do
       [whole] -> group_thousands(whole)
@@ -90,11 +71,6 @@ defmodule Regents.Autolaunch.Stocks.Amounts do
     |> String.reverse()
   end
 
-  @doc """
-  A plain nonnegative decimal string of at most 512 bytes as its exact ratio,
-  `{:ok, numerator, denominator}`: the one shape `parse_units/2` and
-  `cca_price/3` take, before either applies any decimals.
-  """
   def decimal_ratio(value) when is_binary(value) and byte_size(value) <= @max_input_bytes do
     if Regex.match?(~r/\A(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\z/, value) do
       case String.split(value, ".", parts: 2) do

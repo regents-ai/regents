@@ -1,11 +1,5 @@
 defmodule Regents.Autolaunch.TokenRevenue do
-  @moduledoc """
-  Revenue a Revstake token's splitter recognized, one row per
-  `RevenueRecognized` log, written by `Regents.Autolaunch.TokenTrades` in the same
-  pass and under the same cursor as the token's trades. The amount is the
-  gross the splitter took in, in its own asset (USDC, REGENT or the launch
-  token); the stakers' share is the part that went to stakers.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -23,7 +17,6 @@ defmodule Regents.Autolaunch.TokenRevenue do
   end
 
   actions do
-    # A token's revenue, newest first, at most the latest fifty.
     read :for_token do
       argument :token_id, :uuid, allow_nil?: false
       filter expr(token_id == ^arg(:token_id))
@@ -31,7 +24,6 @@ defmodule Regents.Autolaunch.TokenRevenue do
     end
 
     read :projection
-
     destroy :purge
 
     create :record do
@@ -78,7 +70,6 @@ defmodule Regents.Autolaunch.TokenRevenue do
     attribute :block_number, :integer, allow_nil?: false
     attribute :log_index, :integer, allow_nil?: false
     attribute :occurred_at, :utc_datetime_usec, allow_nil?: false
-    # USDC, REGENT or the launch token's own symbol.
     attribute :asset_symbol, :string, allow_nil?: false
     attribute :amount, :decimal, allow_nil?: false, constraints: [min: 0]
     attribute :staker_share, :decimal, allow_nil?: false, constraints: [min: 0]

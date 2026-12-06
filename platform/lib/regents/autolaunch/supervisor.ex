@@ -1,14 +1,6 @@
 defmodule Regents.Autolaunch.Supervisor do
-  @moduledoc """
-  Autolaunch's place in the site's supervision tree: deployment loading,
-  shared caches (stocks list/price, sized images, DexScreener, CCA lists,
-  Earn terms, public market listings, share card cache/pictures), background
-  readers (`RegentFacts`, `CoveredCalls.Book`, `MarketTicker`,
-  `LaunchDiscovery.Count`), and (when serving and not read-only) chain heads
-  and covered-call price lines.
-  """
+  @moduledoc false
   use Supervisor
-
   import Cachex.Spec, only: [expiration: 1, hook: 1]
 
   alias Regents.Autolaunch.{

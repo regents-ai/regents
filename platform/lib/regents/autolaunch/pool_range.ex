@@ -1,14 +1,5 @@
 defmodule Regents.Autolaunch.PoolRange do
-  @moduledoc """
-  Where one Uniswap v4 position sits and what it holds now: its tick range and
-  liquidity read from the PositionManager, and its two amounts worked out
-  from them at the pool's current price with Uniswap's own integer math
-  (`TickMath.getSqrtPriceAtTick` and `SqrtPriceMath`'s amount deltas,
-  rounded down as a withdrawal would be).
-
-  Nothing here writes, signs or caches.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.LabAbi
 
@@ -38,10 +29,6 @@ defmodule Regents.Autolaunch.PoolRange do
     {0x80000, 0x48A170391F7DC42444E8FA2}
   ]
 
-  @doc "A position's tick range and liquidity, read from the PositionManager."
-  @spec read(String.t(), non_neg_integer(), Rpc.block(), keyword()) ::
-          {:ok, %{lower: integer(), upper: integer(), liquidity: non_neg_integer()}}
-          | {:error, atom()}
   def read(position_manager, token_id, block, opts) do
     id = token_id |> Integer.to_string(16) |> String.pad_leading(64, "0")
 
@@ -59,16 +46,10 @@ defmodule Regents.Autolaunch.PoolRange do
              block,
              opts
            ) do
-      # PositionInfo packs `poolId | tickUpper | tickLower | hasSubscriber`.
       {:ok, %{lower: int24(info, 8), upper: int24(info, 32), liquidity: liquidity}}
     end
   end
 
-  @doc """
-  The two amounts a position holds at `sqrt_price_x96`, as `{amount0, amount1}`
-  in atomic units of the pool's currency0 and currency1.
-  """
-  @spec amounts(map(), pos_integer()) :: {non_neg_integer(), non_neg_integer()}
   def amounts(%{lower: lower, upper: upper, liquidity: liquidity}, sqrt_price_x96) do
     low = sqrt_price_at_tick(lower)
     high = sqrt_price_at_tick(upper)
@@ -76,10 +57,8 @@ defmodule Regents.Autolaunch.PoolRange do
     {amount0(price, high, liquidity), amount1(low, price, liquidity)}
   end
 
-  @doc "Whether the pool's current tick is inside the position's range, where it earns fees."
   def in_range?(%{lower: lower, upper: upper}, tick), do: lower <= tick and tick < upper
 
-  # Uniswap's `TickMath.getSqrtPriceAtTick`, exactly.
   defp sqrt_price_at_tick(tick) when is_integer(tick) and abs(tick) <= @max_tick do
     magnitude = abs(tick)
 
@@ -99,10 +78,8 @@ defmodule Regents.Autolaunch.PoolRange do
     Bitwise.bsr(ratio + Integer.pow(2, 32) - 1, 32)
   end
 
-  # SqrtPriceMath.getAmount0Delta and getAmount1Delta, rounded down.
   defp amount0(low, high, _liquidity) when low >= high, do: 0
   defp amount0(low, high, liquidity), do: div(div(liquidity * @q96 * (high - low), high), low)
-
   defp amount1(low, high, _liquidity) when low >= high, do: 0
   defp amount1(low, high, liquidity), do: div(liquidity * (high - low), @q96)
 

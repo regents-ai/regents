@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDraft.Changes.AssignOwner do
   @moduledoc false
   use Ash.Resource.Change
-
   alias Regents.Account.Actors.Human
 
   @impl true

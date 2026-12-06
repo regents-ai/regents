@@ -1,24 +1,7 @@
 defmodule Regents.Autolaunch.HomeMarket do
-  @moduledoc """
-  The reading behind the website's lists and the public JSON API: one page of
-  auctions or tokens, the connected accounts of their creators, and the few
-  auctions the home page shows beside its list. The
-  options, the addresses and the signed cursors are the web side's
-  (`RegentsWeb.Autolaunch.HomeMarket`).
-  """
+  @moduledoc false
   alias Regents.Autolaunch.{Auction, Token, XConnection}
 
-  @doc """
-  One page of a list. `options` are the list's options as
-  `RegentsWeb.Autolaunch.HomeMarket.options/1` gives them, `page` Ash's page
-  options (`[limit: n]`, or `[limit: n, after: keyset]` for a later page) and
-  `unshown` the auction fields left out. Answers the page and whether it holds
-  auctions or tokens. Every auction, and every token's auction, carries its
-  creator's linked usernames (`creator_links`) for `creators/1`, and every
-  token has its auction.
-  """
-  @spec read(map(), keyword(), [atom()]) ::
-          {:ok, Ash.Page.Keyset.t(), :auction | :token} | {:error, term()}
   def read(options, page, unshown) do
     arguments = %{
       query: options.q,
@@ -50,10 +33,6 @@ defmodule Regents.Autolaunch.HomeMarket do
          do: {:ok, page, kind}
   end
 
-  # A token's auction is read by a second statement. A token whose auction
-  # left the lists between the two is not shown. A page that loses every token
-  # that way has no last record to continue from, so it is an error and the
-  # next read asks again.
   defp shown(%{results: results} = page) do
     case Enum.reject(results, &match?(%Token{auction: nil}, &1)) do
       [] when results != [] -> {:error, :changed_while_read}
@@ -61,13 +40,6 @@ defmodule Regents.Autolaunch.HomeMarket do
     end
   end
 
-  @doc """
-  The first `limit` auctions of the lists in the order `arguments` name (the
-  `state` and `sort` of Auction's `:home_market`), for the rows beside the
-  home page's list: Bid volume and Coming next. Unlike `read/3` it reads no
-  creator's links, no FDV and no cursor, since those rows show none of them.
-  """
-  @spec auctions(map(), pos_integer()) :: {:ok, [Ash.Resource.record()]} | {:error, term()}
   def auctions(arguments, limit) do
     query =
       Ash.Query.for_read(Auction, :home_market, Map.put(arguments, :view, "new"), actor: nil)
@@ -77,18 +49,6 @@ defmodule Regents.Autolaunch.HomeMarket do
 
   @public_link_providers [:x, :ens, :github]
 
-  @doc """
-  The connected accounts of the creators of one page's records (`read/3`'s
-  results), by account id: their verified X profile and company
-  (`XConnection`, as `:profile` and `:company`) and their linked X, ENS and
-  GitHub accounts (as `:x`, `:ens` and `:github`), each with its `username`.
-  Records that already carry loaded `creator_links` use them directly; records
-  without `creator_links` (such as Create page previews or Robinhood pages)
-  batch-read `Regents.Account.Accounts.public_links_for_accounts/1`.
-  The X read asks for one page's creators only, so it is capped at the
-  page's size.
-  """
-  @spec creators([map()]) :: {:ok, %{integer() => map()}} | {:error, term()}
   def creators(records) do
     creators =
       records
@@ -111,7 +71,6 @@ defmodule Regents.Autolaunch.HomeMarket do
     end
   end
 
-  # A page with no signed-up creator asks nothing, as autolaunch.sh's did.
   defp x_connections([]), do: {:ok, []}
 
   defp x_connections(ids) do
@@ -136,7 +95,6 @@ defmodule Regents.Autolaunch.HomeMarket do
     do: String.contains?(message, "ERROR 42P01 (undefined_table)")
 
   defp undefined_table?(_other), do: false
-
   defp creator_record(%Token{auction: auction}), do: auction
   defp creator_record(%Auction{} = auction), do: auction
   defp creator_record(%{creator_human_account_id: _} = record), do: record

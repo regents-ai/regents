@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDraft.Validations.PartialFields do
   @moduledoc false
   use Ash.Resource.Validation
-
   alias Ash.Error.Changes.InvalidAttribute
   alias Regents.Autolaunch.Ticker
 
@@ -23,7 +22,6 @@ defmodule Regents.Autolaunch.LaunchDraft.Validations.PartialFields do
   }
 
   @text_fields Map.keys(@text_limits)
-
   @impl true
   def validate(changeset, opts, _context) do
     limits =
@@ -68,6 +66,5 @@ defmodule Regents.Autolaunch.LaunchDraft.Validations.PartialFields do
     do: "Use #{limit} characters or fewer. An emoji counts as several."
 
   defp too_long(_field, limit), do: "Use #{limit} characters or fewer."
-
   defp error(field, message), do: InvalidAttribute.exception(field: field, message: message)
 end

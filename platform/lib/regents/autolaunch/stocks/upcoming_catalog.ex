@@ -1,11 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.UpcomingCatalog do
-  @moduledoc """
-  The stocks page's established Available to Pair list and dated research for
-  its two preview sections. Research never admits a stock or configures a route.
-  Section membership comes from the catalog: an empty local admission cache
-  cannot remove an established stock or move it into the preview.
-  """
-
+  @moduledoc false
   @source Application.app_dir(:regents, "priv/autolaunch/stocks/upcoming-2026-11-30.json")
   @external_resource @source
   @snapshot @source |> File.read!() |> Jason.decode!()
@@ -15,7 +9,6 @@ defmodule Regents.Autolaunch.Stocks.UpcomingCatalog do
 
   alias Regents.Autolaunch.Search
 
-  @doc "The canonical directory search parameters, without empty or unknown values."
   def filters(params) do
     %{
       q: Search.normalize(params["q"]),
@@ -26,14 +19,9 @@ defmodule Regents.Autolaunch.Stocks.UpcomingCatalog do
   end
 
   defp choice(value, allowed), do: if(value in allowed, do: value, else: "")
-
-  @doc "Date of the published stock and pool research."
   def snapshot_date, do: @snapshot_date
-
-  @doc "The catalog's identities and dated observations."
   def stocks, do: @stocks
 
-  @doc "The established stock list and the two preview groups, without changing admission."
   def chains do
     Enum.map(@chains, fn {chain, name} ->
       grouped =
@@ -52,7 +40,6 @@ defmodule Regents.Autolaunch.Stocks.UpcomingCatalog do
     end)
   end
 
-  @doc "Filters the published directory without changing its groups or their order."
   def search(query, network, availability) do
     terms = query |> String.downcase() |> String.split()
 
@@ -69,7 +56,6 @@ defmodule Regents.Autolaunch.Stocks.UpcomingCatalog do
 
   defp matching(stocks, terms, true), do: Enum.filter(stocks, &matches?(&1, terms))
   defp matching(_stocks, _terms, false), do: []
-
   defp matches?(_stock, []), do: true
 
   defp matches?(stock, terms) do
@@ -83,11 +69,6 @@ defmodule Regents.Autolaunch.Stocks.UpcomingCatalog do
     Enum.all?(terms, fn term -> Enum.any?(fields, &String.contains?(&1, term)) end)
   end
 
-  @doc """
-  One stock by its symbol, in any case, with where it stands and its chain's
-  name and key, as `chains/0` gives them; nil for a symbol the catalog does
-  not hold. Each symbol names one stock: a Base stock token's ends in `c`.
-  """
   def stock(symbol) do
     wanted = String.downcase(symbol)
 

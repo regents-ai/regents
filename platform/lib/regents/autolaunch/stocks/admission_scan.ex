@@ -1,13 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.AdmissionScan do
-  @moduledoc """
-  How far the site has read one stock launchpad's `StockAdmitted` logs: the
-  next block `Regents.Autolaunch.Stocks.Stock.SyncAdmissions` reads from, and the
-  stocks those logs named that it could not read or save yet, which it asks
-  the chain about again on every run. One row per chain, launchpad and
-  deployment run, so a local chain deployed again, which puts the same
-  launchpad address on a new history, is read from its own first block.
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -53,7 +45,6 @@ defmodule Regents.Autolaunch.Stocks.AdmissionScan do
 
   attributes do
     uuid_primary_key :id
-
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
 
     attribute :launchpad, :string,

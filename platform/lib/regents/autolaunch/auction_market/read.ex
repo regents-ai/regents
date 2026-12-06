@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.AuctionMarket.Read do
   @moduledoc false
-
   require Logger
-
   alias Regents.Autolaunch.Auction.MarketState
 
   alias Regents.Autolaunch.{
@@ -130,7 +128,6 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
     do: {:ok, %{venue: v, config: cfg, opts: opts.(cfg)}}
 
   defp venue(_, _, _, _), do: {:error, :chain_unavailable}
-
   defp pool_price(_, _, nil), do: nil
 
   defp pool_price(head, auction, pool) do

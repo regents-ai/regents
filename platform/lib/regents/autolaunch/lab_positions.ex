@@ -1,9 +1,7 @@
 defmodule Regents.Autolaunch.LabPositions do
   @moduledoc false
-
   require Ash.Query
   require Logger
-
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.Bid
   alias Regents.Autolaunch.Chain.{Rpc, StockVenue}
@@ -11,11 +9,8 @@ defmodule Regents.Autolaunch.LabPositions do
 
   @actor %System{}
   @domain Regents.Autolaunch
-
   @type reading :: %{bid_id: String.t(), status: Bid.status(), position: Bid.t()}
 
-  @spec read([map()], [Bid.t()], String.t(), map(), map(), keyword()) ::
-          {:ok, [reading()]} | {:error, term()}
   def read(abi, positions, auction_address, market, block, opts) do
     if block.number >= market.end_block and positions != [] do
       case Rpc.call_uint(auction_address, LabAbi.selector("nextBidId()"), block, opts) do
@@ -68,7 +63,6 @@ defmodule Regents.Autolaunch.LabPositions do
     end)
   end
 
-  @spec positions(String.t()) :: {:ok, [Bid.t()]} | {:error, term()}
   def positions(auction_id) do
     Bid
     # System projection of the fork's own record; no actor.
@@ -81,7 +75,6 @@ defmodule Regents.Autolaunch.LabPositions do
     |> Ash.read(domain: @domain, authorize?: false)
   end
 
-  @spec project([reading()]) :: {:ok, boolean()} | {:error, term()}
   def project(readings) do
     readings
     |> Enum.filter(&Bid.forward?(&1.position.status, &1.status))

@@ -1,26 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.LaunchOperation do
-  @moduledoc """
-  One Memestock launch review this site built for an account, saved so the
-  launch it carries out is known as this site's whether or not the page is
-  still open.
-
-  `review` is fixed once saved: the chain, the signer, the one `launch` step to
-  the Stocks launchpad and the facts the page showed. Nothing about a press is
-  stored. `Regents.Autolaunch.LaunchReviews` matches a launch the chain shows to the
-  review whose step it sent, lists it, and marks the review `chain_verified`.
-
-  A review stays `prepared` until the chain shows its launch, even once its
-  page has let it go: its exact step can still be sent, and the launch is then
-  this site's. An account may hold any number of the reviews its pages save;
-  one never cancels another.
-
-  A paired agent's review of the person's draft (`prepared_by: :agent`,
-  `Regents.Autolaunch.AgentLaunch`) is tried only after every review of the person's
-  when a launch is listed, so it never takes the place of one the person saw.
-  Each of the agent's preparations of a draft stays good for 24 hours, and at
-  most 20 unused ones are kept (`Regents.Autolaunch.AgentLaunch.Preparations`).
-  """
-
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -48,15 +27,12 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
   actions do
     defaults [:read]
 
-    # `Regents.Autolaunch.LaunchReviews`: the review a page's own press names,
     read :by_action_id do
       get? true
       argument :action_id, :string, allow_nil?: false
       filter expr(action_id == ^arg(:action_id))
     end
 
-    # the reviews a launch the chain shows may have come from, the person's
-    # own before any an agent prepared, newest first within each,
     read :for_signer_on_chain do
       argument :signer, :string, allow_nil?: false
       argument :chain_id, :integer, allow_nil?: false
@@ -74,7 +50,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
               )
     end
 
-    # and the one being listed, held until its listing commits.
     read :by_id_for_update do
       get? true
       argument :id, :uuid, allow_nil?: false
@@ -82,7 +57,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
       prepare fn query, _context -> Ash.Query.lock(query, :for_update) end
     end
 
-    # The chain shows the launch this review's step carried out.
     update :verify do
       accept [:result]
       validate attribute_equals(:state, :prepared)
@@ -98,7 +72,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
       change set_attribute(:launch_draft_id, arg(:launch_draft_id))
     end
 
-    # A paired agent's review of its person's draft (`Regents.Autolaunch.AgentLaunch`),
     # kept for the person the pairing names while the pairing is locked.
     create :agent_prepare do
       accept [:action_id, :review, :signer, :step]
@@ -117,14 +90,11 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
               of: [:launch_draft_id], same: [:review]}
     end
 
-    # An agent's reviews the chain has not shown, newest first
-    # (`Regents.Autolaunch.AgentLaunch.Preparations`).
     read :agent_preparations do
       filter expr(prepared_by == :agent and state == :prepared)
       prepare build(sort: [inserted_at: :desc, id: :desc])
     end
 
-    # An agent's review past its 24 hours, removed to make room for a new one.
     destroy :trim do
       validate attribute_equals(:prepared_by, :agent)
       validate attribute_equals(:state, :prepared)
@@ -157,17 +127,12 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
     attribute :step, :atom, allow_nil?: false, constraints: [one_of: @steps]
     attribute :state, :atom, allow_nil?: false, default: :prepared, constraints: [one_of: @states]
 
-    # Set only by `:agent_prepare`.
     attribute :prepared_by, :atom,
       allow_nil?: false,
       default: :person,
       constraints: [one_of: [:person, :agent]]
 
-    # Adopted from the verified `StockLaunchCreated`, never guessed before mining.
     attribute :result, :map, default: %{}
-
-    # Written by nothing; dropped by the next release, once no machine of the
-    # release before this one still reads it.
     attribute :reason, :string, constraints: [max_length: 120], select_by_default?: false
     attribute :terminal_at, :utc_datetime_usec
     timestamps()

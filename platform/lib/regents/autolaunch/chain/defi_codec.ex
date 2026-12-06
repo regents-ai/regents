@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Chain.DefiCodec do
   @moduledoc false
-
   alias RegentChain.{Call, Review}
   alias Regents.Autolaunch.Chain.{Abi, Multicall}
 
@@ -24,7 +23,6 @@ defmodule Regents.Autolaunch.Chain.DefiCodec do
 
   def address(:reverted, rev), do: {:error, rev}
   def address(_other, _rev), do: {:error, :invalid_chain_response}
-
   def optional_address(<<0::256>>, _rev), do: {:ok, nil}
   def optional_address(raw, rev), do: address(raw, rev)
 

@@ -1,28 +1,20 @@
-defmodule Regents.Autolaunch.CoveredCalls do
-  @moduledoc """
-  Covered calls on Base stock tokens: a seller locks stock and lists calls on
-  it; any person or agent buys them for a premium in USDC, or posts a standing
-  bid with its premium escrowed that a seller sells into and is paid at once;
-  during the 24 hours after the Friday expiry a holder may pay the strike for
-  the stock. The contract (`CoveredCallsV2`, `contracts/covered-calls-v2`) is
-  the record every page and agent reads; see `platform/docs/covered-calls-design.md`.
-  The site saves only each call that changed hands (`Sale`, read by
-  `Regents.Autolaunch.CoveredCalls.Sales` with its `Cursor`), for Regent Points.
-  """
+defmodule Regents.Autolaunch.CoveredCalls.Refused do
+  @moduledoc false
+  use Splode.Error, fields: [:reason], class: :unknown
 
+  def message(%{reason: reason}), do: Atom.to_string(reason)
+end
+
+defmodule Regents.Autolaunch.CoveredCalls do
+  @moduledoc false
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
 
-  @doc "The refusal an operation answered with, as the atom its surfaces turn into words."
   def reason(%{errors: [%Regents.Autolaunch.CoveredCalls.Refused{reason: reason} | _]}),
     do: reason
 
   def reason(reason) when is_atom(reason), do: reason
   def reason(_error), do: :chain_unavailable
 
-  # The hosted MCP tools: the four operations every agent surface runs, each with
-  # its browser tool's title, listed and run only as their policies allow (only
-  # while the site offers covered calls, and never by a connected app calling as
-  # itself).
   tools do
     tool :covered_call_book, Regents.Autolaunch.CoveredCalls.Market, :book_answer do
       title("List covered calls on a stock")
@@ -77,8 +69,6 @@ defmodule Regents.Autolaunch.CoveredCalls do
     end
   end
 
-  # The four operations every agent surface runs, by the names the hosted MCP
-  # tools carry, then the readings the page draws from.
   resources do
     resource Regents.Autolaunch.CoveredCalls.Market do
       define :covered_call_book, action: :book_answer, args: [:symbol]

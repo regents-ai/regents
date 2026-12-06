@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Earn.Chain do
   @moduledoc false
-
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.{DefiCodec, Multicall, Rpc}
   alias Regents.Autolaunch.Earn.{Catalog, States}
@@ -11,7 +10,6 @@ defmodule Regents.Autolaunch.Earn.Chain do
   @probe_address "0x0000000000000000000000000000000000000001"
   @morpho_api "https://api.morpho.org/graphql"
   @morpho_apy_ttl_ms 60_000
-
   @type terms :: map()
   @type holding :: map()
 
@@ -93,7 +91,6 @@ defmodule Regents.Autolaunch.Earn.Chain do
   end
 
   defp bits(word, from, count), do: word |> Bitwise.bsr(from) |> Bitwise.band(2 ** count - 1)
-
   defp token_wallet_reads(_market_token, _product, nil), do: []
 
   defp token_wallet_reads(market_token, product, wallet) do

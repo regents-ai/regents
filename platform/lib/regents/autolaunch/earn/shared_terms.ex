@@ -1,8 +1,6 @@
 defmodule Regents.Autolaunch.Earn.SharedTerms do
   @moduledoc false
-
   require Logger
-
   alias Regents.Autolaunch.Earn.Chain
 
   @cache :autolaunch_earn_terms

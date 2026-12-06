@@ -7,7 +7,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
 
   require Ash.Query
   require Logger
-
   alias RegentChain.{Address, Event}
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.Chain.{LogScanner, Rpc}
@@ -52,7 +51,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
 
   @impl Oban.Worker
   def backoff(%Oban.Job{}), do: 60
-
   defp next({:ok, :behind}, _), do: {:snooze, 1}
   defp next({:ok, :caught_up}, _), do: {:snooze, 300}
 
@@ -89,7 +87,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Sales do
   end
 
   defp opened(cursor, _, _, _), do: {:ok, cursor}
-
   defp pass(%{next_block: next}, _, %{number: head}, _) when next > head, do: {:ok, :caught_up}
 
   defp pass(cursor, market, head, opts) do

@@ -1,16 +1,5 @@
 defmodule Regents.Autolaunch.WalletHistory do
-  @moduledoc """
-  One wallet's own moves in a launched token, read from the chain's logs:
-  the transactions that moved the token into or out of the wallet (the
-  token's `Transfer` events with the wallet as the indexed receiver or
-  sender), the wallet's stakes in the launch's splitter (`Staked` events
-  with the wallet as the indexed staker) and what it has claimed from the
-  splitter (`Claimed` events). Revstake and Memestock splitters, first and
-  second launchpad and Robinhood alike, emit the same events.
-
-  Nothing here writes, signs or caches; every figure is the chain's own answer.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.LabAbi
 
@@ -18,12 +7,6 @@ defmodule Regents.Autolaunch.WalletHistory do
   @staked "Staked(address,uint256)"
   @claimed "Claimed(address,address,uint256)"
 
-  @doc """
-  The transactions from `from_block` to `block` in which `token` moved into
-  `wallet` (`received`) and out of it (`sent`), by lowercase hash.
-  """
-  @spec transfers(String.t(), String.t(), non_neg_integer(), Rpc.block(), keyword()) ::
-          {:ok, %{received: MapSet.t(), sent: MapSet.t()}} | {:error, atom()}
   def transfers(token, wallet, from_block, block, opts) do
     topic = LabAbi.topic(@transfer)
 
@@ -34,13 +17,6 @@ defmodule Regents.Autolaunch.WalletHistory do
     end
   end
 
-  @doc """
-  Each stake `wallet` made in `splitter` from `from_block` to `block`, in
-  chain order: the block it landed in and the amount in atomic units.
-  """
-  @spec stakes(String.t(), String.t(), non_neg_integer(), Rpc.block(), keyword()) ::
-          {:ok, [%{block_number: non_neg_integer(), amount: non_neg_integer()}]}
-          | {:error, atom()}
   def stakes(splitter, wallet, from_block, block, opts) do
     topics = [LabAbi.topic(@staked), address_topic(wallet)]
 
@@ -48,12 +24,6 @@ defmodule Regents.Autolaunch.WalletHistory do
          do: decoded(logs)
   end
 
-  @doc """
-  What `account` has claimed from `splitter` from `from_block` to `block`, in
-  atomic units per asset, keyed by the asset's lowercase address.
-  """
-  @spec claimed(String.t(), String.t(), non_neg_integer(), Rpc.block(), keyword()) ::
-          {:ok, %{String.t() => non_neg_integer()}} | {:error, atom()}
   def claimed(splitter, account, from_block, block, opts) do
     topics = [LabAbi.topic(@claimed), address_topic(account)]
 

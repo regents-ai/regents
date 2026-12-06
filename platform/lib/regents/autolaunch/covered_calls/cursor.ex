@@ -1,11 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Cursor do
-  @moduledoc """
-  How far `Regents.Autolaunch.CoveredCalls.Sales` has read one market's covered-calls
-  contract, at the latest block: the first block not read yet, and the head
-  and when it was last seen. It moves only from where its pass found it
-  (`Regents.Autolaunch.CoveredCalls.CursorUnmoved`), in the transaction that saves the
-  sales it read.
-  """
+  @moduledoc false
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch.CoveredCalls,
@@ -24,7 +18,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Cursor do
   actions do
     defaults [:read]
 
-    # A cursor already opened, by another pass, is returned as it is.
     create :open do
       accept [:chain_id, :contract, :next_block]
       upsert? true
@@ -56,11 +49,28 @@ defmodule Regents.Autolaunch.CoveredCalls.Cursor do
     attribute :next_block, :integer, allow_nil?: false, constraints: [min: 0]
     attribute :head_block, :integer, constraints: [min: 0]
     attribute :head_block_hash, :string, constraints: [match: @hash]
-    # When the head was last read.
     attribute :observed_at, :utc_datetime_usec
   end
 
   identities do
     identity :contract, [:chain_id, :contract]
+  end
+end
+
+defmodule Regents.Autolaunch.CoveredCalls.CursorUnmoved do
+  @moduledoc false
+  use Ash.Resource.Validation
+
+  @impl true
+  def atomic(changeset, _opts, _context) do
+    from = Ash.Changeset.get_argument(changeset, :from)
+
+    {:atomic, [:next_block], expr(next_block != ^from),
+     expr(
+       error(Ash.Error.Changes.StaleRecord, %{
+         resource: "covered_call_cursors",
+         filter: %{next_block: ^from}
+       })
+     )}
   end
 end

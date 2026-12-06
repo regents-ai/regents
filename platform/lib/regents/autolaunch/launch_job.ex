@@ -69,9 +69,6 @@ defmodule Regents.Autolaunch.LaunchJob do
       constraints LaunchIdentity.constraints()
     end
 
-    # Never advanced past what launch discovery first wrote, and read by
-    # nothing; these four columns are dropped by the next release, once no
-    # machine of the release before still reads them.
     attribute :status, :string do
       select_by_default? false
       constraints min_length: 1, max_length: 100, trim?: true

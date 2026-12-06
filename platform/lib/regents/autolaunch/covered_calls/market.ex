@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Market do
   @moduledoc false
-
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch.CoveredCalls,
@@ -179,7 +178,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
     end
   end
 
-  @doc false
   def refused({:error, r}) when is_atom(r), do: {:error, Refused.exception(reason: r)}
   def refused(res), do: res
 

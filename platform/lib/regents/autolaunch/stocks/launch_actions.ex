@@ -1,6 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.LaunchActions do
   @moduledoc false
-
   import Regents.Autolaunch.Stocks.LaunchOperations,
     only: [address: 2, chain: 1, unavailable: 1]
 
@@ -90,11 +89,9 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     do: "block by block over #{schedule_copy(chain, blocks)}"
 
   defp vesting_copy(chain, vesting), do: release_words(chain, vesting)
-
   def schedule(chain, version), do: Map.fetch!(@schedules, {chain, version})
   def schedule(:base), do: schedule(:base, Lab.current!().version)
   def schedule(:robinhood), do: schedule(:robinhood, :v2)
-
   def release(chain, version), do: release_words(chain, schedule(chain, version).vesting)
   def release(chain), do: release_words(chain, schedule(chain).vesting)
 
@@ -109,7 +106,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     seconds
   end
 
-  @spec opening(non_neg_integer()) :: %{price: String.t(), fdv: Decimal.t()}
   def opening(stock_decimals) do
     price = Amounts.format_cca_price(@floor_price_q96, stock_decimals, @new_decimals)
 
@@ -122,7 +118,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   def required_stock_raised, do: div(@auction_inventory * @floor_price_q96 + @q96 - 1, @q96)
   def minimum_raise, do: required_stock_raised() + 1
 
-  @spec prepare(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def prepare(draft_id, address, opts) do
     with {:ok, %{actor: actor, signer: signer, lease: lease}} <-
            LaunchOperations.signed_in_wallet(address, opts),
@@ -133,7 +128,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     end
   end
 
-  @spec review(Ash.Resource.record(), String.t()) :: {:ok, map()} | {:error, term()}
   def review(%{chain: :base} = draft, signer) do
     with {:ok, fields} <- launchable(draft),
          {:ok, config} <- stocks_lab(),
@@ -142,7 +136,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
          do: {:ok, saved_review(draft, fields, executable, signer, snapshot, config)}
   end
 
-  @spec current(map()) :: :current | :changed | :unread
   def current(%{facts: facts}) do
     case chain(LabLaunchChainClient.snapshot(%{stock: facts["stock"]})) do
       {:ok, snapshot} -> if standing?(snapshot, facts), do: :current, else: :changed
@@ -156,11 +149,8 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
         Integer.to_string(admission.decimals) == facts["stock_decimals"] and
         admission.route == facts["route"]
 
-  @spec launches_paused() :: {:ok, boolean()} | {:error, atom()}
   def launches_paused, do: LabLaunchChainClient.launches_paused()
-
   defdelegate reviewed(operation), to: LaunchOperations
-
   def executable(%{paused: true}), do: unavailable(:launches_paused)
   def executable(%{admission: %{admitted: false}}), do: unavailable(:stock_not_admitted)
 

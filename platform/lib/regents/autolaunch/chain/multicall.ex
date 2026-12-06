@@ -1,33 +1,17 @@
 defmodule Regents.Autolaunch.Chain.Multicall do
-  @moduledoc """
-  Many contract reads in few requests. Each batch of reads is one `eth_call` of
-  Multicall3's `aggregate3` at the block's own hash, so every answer is from
-  that one block; the batches are sent a few at a time and come back in the
-  order asked.
-
-  Multicall3 is at the same address on Base and on a fork of it. A read the
-  contract refuses comes back as `:reverted`; a batch the node does not answer
-  fails every read, since a list missing some of its answers would be wrong,
-  not short.
-  """
-
+  @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
 
   @address "0xca11bde05977b3631167028862be2a173976ca11"
-  # aggregate3((address target, bool allowFailure, bytes callData)[])
   @selector "0x82ad56cb"
   @batch 200
   @concurrency 8
   @timeout 20_000
-
   @type read :: {contract :: String.t(), calldata :: String.t()}
 
   def address, do: @address
   def batch, do: @batch
 
-  @doc "Each read's returned bytes at `block`, or `:reverted`, in the order asked."
-  @spec read([read()], Rpc.block(), keyword()) ::
-          {:ok, [binary() | :reverted]} | {:error, atom()}
   def read(reads, block, opts) do
     reads
     |> Enum.chunk_every(@batch)
@@ -56,8 +40,6 @@ defmodule Regents.Autolaunch.Chain.Multicall do
     end
   end
 
-  # An array of dynamic tuples: its length, each tuple's offset from the first
-  # offset word, then the tuples.
   defp encode(reads) do
     tuples = Enum.map(reads, &tuple/1)
 
@@ -78,7 +60,6 @@ defmodule Regents.Autolaunch.Chain.Multicall do
       0::size(padding)-unit(8)>>
   end
 
-  # (bool success, bytes returnData)[], laid out as the request's array is.
   defp decode(<<32::256, count::256, body::binary>>, count) when byte_size(body) >= count * 32 do
     answers = for <<offset::256 <- binary_part(body, 0, count * 32)>>, do: answer(body, offset)
     if :error in answers, do: :error, else: answers
