@@ -367,6 +367,8 @@ defmodule Regents.Autolaunch.Trade.StrategyTest do
         "morpho-gauntlet-usdc" => 240,
         "morpho-clearstar-usdc" => 210,
         "morpho-steakhouse-usdc" => 215,
+        "morpho-moonwell-usdc" => 225,
+        "morpho-spark-usdc" => 230,
         "compound-usdc" => 195,
         "spark-susdc" => 270
       }

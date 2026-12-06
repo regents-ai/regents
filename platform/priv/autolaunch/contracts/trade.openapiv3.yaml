@@ -423,6 +423,60 @@ paths:
                 type: string
         '404':
           description: Unknown skill filename.
+  /api/v1/autolaunch/wallet/{address}:
+    get:
+      operationId: autolaunch_wallet_xray
+      summary: Scan any Base wallet for spot balances, Earn positions, Aave health factor, and token approvals
+      parameters:
+        - name: address
+          in: path
+          required: true
+          description: Base 0x wallet address, .eth ENS name, or .base.eth Basename.
+          schema: {type: string}
+        - name: fresh
+          in: query
+          required: false
+          description: Bypass the 15-second cache and read the latest Base block.
+          schema: {type: boolean}
+      responses:
+        "200":
+          description: Base Wallet X-Ray snapshot at one pinned block.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: {type: object}
+        "422":
+          description: Invalid address or unresolvable ENS/Basename.
+  /api/v1/autolaunch/wallet/revoke/steps:
+    post:
+      operationId: autolaunch_prepare_revoke
+      summary: Prepare unsigned Base ERC-20 approval revoke calldata
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, spender]
+              properties:
+                token: {type: string}
+                spender: {type: string}
+                signer: {type: string}
+      responses:
+        "200":
+          description: Unsigned non-custodial ERC-20 approve(spender, 0) step with ERC-8021 Builder Code appended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: {type: object}
+        "422":
+          description: Invalid token or spender address.
 components:
   securitySchemes:
     SiwaProof:
