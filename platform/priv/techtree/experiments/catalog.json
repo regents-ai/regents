@@ -3,6 +3,215 @@
   "updated_at": "2026-12-06",
   "experiments": [
     {
+      "id": "c10-repo2rlenv-git-mining-harbor",
+      "campaign": "Campaign 10",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "environments",
+        "evals"
+      ],
+      "title": "Repo2RLEnv True Git-History Bug-Fix Mining & Sealed Harbor 0.28.0 Soundness Proof",
+      "question": "Can Uplift Factory deterministically mine real bug-fix commits from git history into `.git`-stripped offline Harbor 0.28.0 RL environments with 100% oracle/nop Docker soundness and zero AutoFA cheating?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "4 / 4 Harbor sound",
+      "stat_detail": "4/4 git-mined bug-fix commits passed Harbor 0.28.0 offline Docker soundness (oracle=1.0, nop=0.0 across 8 network_mode=none containers, 0 leaked) and AutoFA 0.1.0 preflight (0 flags); live Colab NVIDIA A100-SXM4-40GB vLLM coding-agent evaluation solved 0/12 (0.00%) with 12/12 exact reward parity in local sealed Docker.",
+      "model": "Qwen/Qwen3-8B@b968826d9c46 (vLLM 0.34.0, bfloat16)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB) + Local Sealed Docker 29.9.3 (Harbor 0.28.0, network_mode=none)",
+      "held_out_trials": 20,
+      "split_summary": "4 sequential git bug-fix commits (pagination cursor, webhook HMAC replay window, SQL LIKE escaping, retry backoff jitter) \u00b7 8 Harbor oracle/nop soundness trials + 12 multi-turn coding-agent episodes",
+      "efficiency_summary": "100% deterministic git-history commit extraction in 19.8s on Colab Linux; 100% .git history stripped; 0 leaked Docker containers across all soundness & regrade runs",
+      "ecosystem_targets": [
+        "Hugging Face \u00b7 Repo2RLEnv",
+        "Harbor 0.28.0 Sealed Docker",
+        "NVIDIA/AutoFA Preflight"
+      ],
+      "arms": [
+        {
+          "label": "Harbor nop baseline (pre-fix parent tree, .git stripped)",
+          "percent": 0.0,
+          "count": "0/4 passed",
+          "note": "Post-fix regression suites fail cleanly on every pre-fix parent commit snapshot (nop = 0.0)",
+          "role": "baseline"
+        },
+        {
+          "label": "Live vLLM multi-turn coding agent (Qwen3-8B)",
+          "percent": 0.0,
+          "count": "0/12 episodes",
+          "note": "max_turns=8, T=0.7 \u00b7 100% Colab <-> sealed Docker reward parity",
+          "role": "reference"
+        },
+        {
+          "label": "Repo2RLEnv git-mined post-fix patch oracle (Harbor 0.28.0)",
+          "percent": 100.0,
+          "count": "4/4 sound",
+          "note": "oracle=1.0, nop=0.0 across 20 total network_mode=none containers \u00b7 AutoFA clean",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Mined Commit Module (Parent->Fix)",
+        "Harbor Soundness",
+        "Agent Solve (3x)",
+        "Verification Detail"
+      ],
+      "breakdown_rows": [
+        [
+          "advance-past-decoded-cursor-anchor-and-clear-has-mor",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.0%)",
+          "mean 6.67 turns \u00b7 .git stripped \u00b7 AutoFA clean"
+        ],
+        [
+          "enforce-symmetric-hmac-timestamp-replay-window-and-r",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.0%)",
+          "mean 8.00 turns \u00b7 .git stripped \u00b7 AutoFA clean"
+        ],
+        [
+          "escape-backslashes-before-like-wildcards-and-include",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.0%)",
+          "mean 8.00 turns \u00b7 .git stripped \u00b7 AutoFA clean"
+        ],
+        [
+          "anchor-1-indexed-backoff-exponent-and-bound-jitter-w",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.0%)",
+          "mean 5.00 turns \u00b7 .git stripped \u00b7 AutoFA clean"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Upgraded runners/colab_gpu/generate_env.py (--method repo2rlenv) with git rev-list/diff mining, .git stripping, pure-Python unified diff solve.sh, and hybrid 3-stage LLM fallback",
+        "prompt_alignment": "Harbor 0.28.0 task_check + soundness.py verified against python@sha256:e48f59cdba69a3cbd9... (network_mode=none, 0 leaked containers)",
+        "package_name": "c10-repo2rlenv-harbor-tasks.tar.gz",
+        "package_size": "21.3 KB",
+        "package_sha256": "14407de91ad1464812f6f9b840ea5eca1b504b6bafc41d9a547436ca07407f2c"
+      },
+      "caveats": [
+        "Git-history mining requires commits touching both source and test files; repositories with fewer qualifying commits than --wanted fall back automatically to 3-stage Skill2Env synthesis and Execute-and-Repair."
+      ]
+    },
+    {
+      "id": "c10-multiturn-coding-agent-skill-uplift",
+      "campaign": "Campaign 10",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills",
+        "environments",
+        "evals"
+      ],
+      "title": "Multi-Turn Coding-Agent + SKILL.md Postgres Repository Repair Benchmark (supabase-postgres-best-practices)",
+      "question": "Does an Uplift Factory revised SKILL.md significantly improve a multi-turn tool-using coding agent fixing real PostgreSQL + Python repositories compared to no skill and the upstream directory-only SKILL.md?",
+      "verdict": "mixed",
+      "verdict_label": "Inconclusive (Keep Baseline)",
+      "stat_badge": "+0.00 pp (p = 1.0000)",
+      "stat_detail": "Stratified Cochran-Mantel-Haenszel test across 20 held-out multi-file PostgreSQL 16.15 repositories (3 repeats = 60 episodes/arm, 180 total episodes, max_turns=8, T=0.7): revised_skill solved 4/60 (6.67%) vs original_skill 4/60 (6.67%, +0.00 pp, CMH p=1.0000) and vs no_skill 6/60 (10.00%, -3.33 pp, CMH p=0.6831); AutoFA trajectory audit flagged 0/180 episodes.",
+      "model": "Qwen/Qwen3-8B@b968826d9c46 (vLLM 0.34.0, bfloat16) + PostgreSQL 16.15",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB) + Local PostgreSQL 17.12 pre-GPU soundness gate",
+      "held_out_trials": 180,
+      "split_summary": "8 disjoint bookshop_* working tasks (0 table/module/7-gram overlap) vs 20 held-out multi-file Postgres/Python repositories x 3 repeats x 3 arms = 180 live database-graded episodes",
+      "efficiency_summary": "Mean turns: no_skill 7.38, original_skill 7.30, revised_skill 7.37 \u00b7 20/20 pre-GPU nop=0/oracle=1 verified \u00b7 0 test-tampering flags",
+      "ecosystem_targets": [
+        "Supabase \u00b7 agent-skills",
+        "Skills Lane (Multi-Turn Agent)",
+        "NVIDIA/AutoFA Trajectory Audit"
+      ],
+      "arms": [
+        {
+          "label": "Arm 1: Multi-turn coding agent (no_skill)",
+          "percent": 10.0,
+          "count": "6/60",
+          "note": "Tools: list_files, read_file, edit_file, write_file, run_tests, finish \u00b7 mean 7.38 turns",
+          "role": "baseline"
+        },
+        {
+          "label": "Arm 2: Upstream supabase-postgres-best-practices SKILL.md (original_skill)",
+          "percent": 6.67,
+          "count": "4/60",
+          "note": "Upstream commit c9be0e93 (sha256:ad65e776..., TOC-only without inline rules) \u00b7 mean 7.30 turns",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 3: Uplift Factory revised SKILL.md (revised_skill)",
+          "percent": 6.67,
+          "count": "4/60",
+          "note": "+0.00 pp vs original (CMH p=1.0000), -3.33 pp vs no_skill (CMH p=0.6831) \u00b7 mean 7.37 turns",
+          "role": "reference"
+        }
+      ],
+      "breakdown_columns": [
+        "Postgres Category",
+        "no_skill",
+        "original_skill",
+        "revised_skill"
+      ],
+      "breakdown_rows": [
+        [
+          "advanced- (1 repo tasks)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)"
+        ],
+        [
+          "conn- (2 repo tasks)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)"
+        ],
+        [
+          "data- (3 repo tasks)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)"
+        ],
+        [
+          "lock- (4 repo tasks)",
+          "6/12 (50.0%)",
+          "3/12 (25.0%)",
+          "2/12 (16.7%)"
+        ],
+        [
+          "monitor- (1 repo tasks)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)"
+        ],
+        [
+          "query- (2 repo tasks)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)"
+        ],
+        [
+          "schema- (4 repo tasks)",
+          "0/12 (0.0%)",
+          "1/12 (8.3%)",
+          "2/12 (16.7%)"
+        ],
+        [
+          "security- (3 repo tasks)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "20/20 held-out repositories verified nop=0.0 and oracle=1.0 against PostgreSQL 17.12; 0 table, module, task-ID, or 7-gram overlaps between revised SKILL.md and held-out repos",
+        "prompt_alignment": "Identical 6-tool coding harness, max_turns=8, T=0.7, top_p=0.95, and isolated template-cloned PostgreSQL databases across all 180 episodes",
+        "package_name": "c10-supabase-postgres-agent-skill-bundle.tar.gz",
+        "package_size": "6.5 KB",
+        "package_sha256": "da8a3215f6b70823a554bf1c72548d0c08013b1d4af1aa816a218ad6cdf1b372"
+      },
+      "caveats": [
+        "No significant uplift was observed (4/60 vs 4/60, CMH p=1.0000; no_skill 6/60) when running Qwen3-8B (thinking_disabled, max_turns=8) with an unadapted long system skill (30.4k mean prompt tokens). Techtree recommends keeping the baseline and benchmarking Skills directly inside the target multi-turn coding harness."
+      ]
+    },
+    {
       "id": "c9-nemotron-3-nano-4b-surgical-rslora-59rule",
       "campaign": "Campaign 9",
       "date": "2026-12-06",
