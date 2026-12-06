@@ -135,11 +135,9 @@ defmodule Regents.Keyfleet.Fleets.Cache do
   end
 
   defp broadcast(message) do
-    if Process.whereis(Regents.PubSub) != nil do
-      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, message)
-    end
+    Regents.Runtime.broadcast(@topic, message)
   end
 
-  defp cache_ready?, do: Process.whereis(@cache) != nil
+  defp cache_ready?, do: Regents.Runtime.process_started?(@cache)
   defp ttl_ms, do: Application.get_env(:regents, :fleets_cache_ttl_ms, @default_ttl_ms)
 end

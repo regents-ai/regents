@@ -81,7 +81,7 @@ defmodule Regents.Keyfleet.AccessCache do
 
   defp maybe_schedule_eviction do
     if :ets.info(@table, :size) > @max_entries do
-      if pid = Process.whereis(__MODULE__), do: send(pid, :trim)
+      if pid = Regents.Runtime.whereis(__MODULE__), do: send(pid, :trim)
     end
   end
 

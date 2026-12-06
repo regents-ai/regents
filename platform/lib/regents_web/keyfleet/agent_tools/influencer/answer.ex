@@ -362,7 +362,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
   end
 
   defp load_influencer_fleets do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       case Fleets.list_influencer_fleets(actor: %SystemActor{}) do
         {:ok, fleets} -> fleets
         _ -> []

@@ -33,7 +33,7 @@ defmodule Regents.BoundedTask do
   @doc "Starts `fun` in an unlinked task for concurrent work; finish with `await/2` or `cancel/1`."
   @spec start((-> any())) :: t()
   def start(fun) when is_function(fun, 0) do
-    case Process.whereis(@supervisor) do
+    case Regents.Runtime.whereis(@supervisor) do
       pid when is_pid(pid) ->
         task = Task.Supervisor.async_nolink(@supervisor, fun)
         %__MODULE__{kind: :supervised, ref: task.ref, task: task}
@@ -97,7 +97,7 @@ defmodule Regents.BoundedTask do
   """
   @spec async_stream(Enumerable.t(), (term() -> term()), keyword()) :: Enumerable.t()
   def async_stream(enumerable, fun, opts \\ []) when is_function(fun, 1) and is_list(opts) do
-    case Process.whereis(@supervisor) do
+    case Regents.Runtime.whereis(@supervisor) do
       pid when is_pid(pid) ->
         Task.Supervisor.async_stream_nolink(@supervisor, enumerable, fun, opts)
 

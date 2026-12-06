@@ -228,7 +228,7 @@ defmodule RegentsWeb.Techtree.FormalLive do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp rate_limited?(socket) do
-    if Process.whereis(Regents.RateLimiter) do
+    if Regents.Runtime.rate_limiter_started?() do
       Limits.spend(
         :techtree_formal_proof_submits,
         socket.assigns[:submit_rate_key] || {:live, "anonymous"}

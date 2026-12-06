@@ -236,7 +236,7 @@ defmodule RegentsWeb.Keyfleet.TreasuryLive do
   end
 
   defp read_present_keys(fleet_id) do
-    if Process.whereis(Regents.Repo) != nil do
+    if Regents.Runtime.repo_started?() do
       case Keys.presence_counts(fleet_id) do
         {:ok, %{present: present}} when is_integer(present) -> present
         _ -> nil

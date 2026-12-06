@@ -541,7 +541,7 @@ defmodule Regents.Keyfleet.Fleets do
     end
   end
 
-  defp repo_ready?, do: Process.whereis(Regents.Repo) != nil
+  defp repo_ready?, do: Regents.Runtime.repo_started?()
 
   defp to_catalog_entry(%Fleet{} = fleet) do
     seed = Map.get(@seed_by_id, fleet.id, %{})

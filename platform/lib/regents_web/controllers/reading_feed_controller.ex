@@ -102,7 +102,7 @@ defmodule RegentsWeb.ReadingFeedController do
   end
 
   defp fetch_articles do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       case Blog.post_feed(page: [limit: @feed_limit]) do
         {:ok, %{results: posts}} -> posts
         _ -> []
@@ -116,7 +116,7 @@ defmodule RegentsWeb.ReadingFeedController do
   end
 
   defp fetch_papers do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       case PaperProDaily.paper_feed(page: [limit: @feed_limit]) do
         {:ok, %{results: papers}} -> papers
         _ -> []

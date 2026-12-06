@@ -72,7 +72,9 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
 
     # The public market cache is supervised on serving nodes. Offline readers
     # can still supply observations through the dedicated intelligence cache.
-    fallback = if Process.whereis(Regents.Autolaunch.Supervisor), do: MarketAnswer.cache()
+    fallback =
+      if Regents.Runtime.process_started?(Regents.Autolaunch.Supervisor), do: MarketAnswer.cache()
+
     snapshot = MarketIntelligence.snapshot(fallback_cache: fallback)
 
     (MarketIntelligence.feed_items(origin, snapshot) ++
@@ -131,7 +133,7 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
     cache = MarketAnswer.cache()
     params = %{"limit" => "20", "sort" => "newest"}
 
-    if Process.whereis(cache) do
+    if Regents.Runtime.process_started?(cache) do
       case Cachex.get(cache, params) do
         {:ok, nil} -> read_recent_auctions(params)
         cached -> cached
@@ -144,7 +146,7 @@ defmodule RegentsWeb.Autolaunch.SyndicationController do
   defp read_recent_auctions(params) do
     supervisor = Regents.Autolaunch.TaskSupervisor
 
-    if Process.whereis(Regents.Repo) && Process.whereis(supervisor) do
+    if Regents.Runtime.repo_started?() && Regents.Runtime.process_started?(supervisor) do
       task = Task.Supervisor.async_nolink(supervisor, fn -> MarketAnswer.auctions(params) end)
 
       case Task.yield(task, 150) || Task.shutdown(task, :brutal_kill) do

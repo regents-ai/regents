@@ -37,7 +37,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   defp cached_shared_earn_leader do
     cache = SharedTerms.cache()
 
-    if Process.whereis(cache) != nil do
+    if Regents.Runtime.process_started?(cache) do
       rates =
         for product <- Catalog.available_products(),
             {:ok, generation} <- [Cachex.get(cache, {:landed, product.id})],
@@ -78,7 +78,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   defp intelligence_ttl_ms do
     cache = :autolaunch_market_intelligence
 
-    with pid when is_pid(pid) <- Process.whereis(cache),
+    with pid when is_pid(pid) <- Regents.Runtime.whereis(cache),
          {:ok, ttl} when is_integer(ttl) and ttl > 0 <- Cachex.ttl(cache, :snapshot) do
       min(ttl, :timer.minutes(5))
     else

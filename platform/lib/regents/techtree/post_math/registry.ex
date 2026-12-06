@@ -263,10 +263,10 @@ defmodule Regents.Techtree.PostMath.Registry do
   defp summary_key(_key), do: :error
 
   defp with_repo(fun) do
-    if Process.whereis(Regents.Repo), do: {:ok, fun.()}, else: :offline
+    if Regents.Runtime.repo_started?(), do: {:ok, fun.()}, else: :offline
   rescue
     error ->
-      if is_nil(Process.whereis(Regents.Repo)) or database_unavailable?(error) do
+      if not Regents.Runtime.repo_started?() or database_unavailable?(error) do
         Logger.warning("Formal proof registry is using its in-memory fallback")
         :offline
       else

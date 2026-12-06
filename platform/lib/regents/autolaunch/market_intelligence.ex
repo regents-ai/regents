@@ -19,11 +19,11 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   supply its existing public feed cache when the dedicated cache is absent.
   """
   def snapshot(opts \\ []) do
-    cache = if Process.whereis(@cache), do: @cache, else: opts[:fallback_cache]
+    cache = if Regents.Runtime.process_started?(@cache), do: @cache, else: opts[:fallback_cache]
     key = if cache == @cache, do: :snapshot, else: @cache
 
     with true <- is_atom(cache) and not is_nil(cache),
-         pid when is_pid(pid) <- Process.whereis(cache) do
+         pid when is_pid(pid) <- Regents.Runtime.whereis(cache) do
       case Cachex.get(cache, key) do
         {:ok, snapshot} when is_map(snapshot) -> snapshot
         {:ok, nil} -> cold_snapshot(cache, key, Keyword.get(opts, :live?, true))
@@ -37,7 +37,8 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   end
 
   defp cold_snapshot(cache, key, true) do
-    if Process.whereis(@tasks) && !Process.whereis(__MODULE__.Refresher) do
+    if Regents.Runtime.process_started?(@tasks) &&
+         not Regents.Runtime.process_started?(__MODULE__.Refresher) do
       task = Task.Supervisor.async_nolink(@tasks, fn -> Cachex.fetch(cache, key, &refresh/0) end)
 
       case Task.yield(task, 150) || Task.shutdown(task, :brutal_kill) do
@@ -141,7 +142,7 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   end
 
   defp read_auctions do
-    with pid when is_pid(pid) <- Process.whereis(Regents.Repo),
+    with true <- Regents.Runtime.repo_started?(),
          {:ok, rows} <- HomeMarket.auctions(%{state: "active", sort: "ending"}, 20) do
       now = DateTime.utc_now(:second)
 

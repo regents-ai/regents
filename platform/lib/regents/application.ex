@@ -30,11 +30,49 @@ defmodule Regents.Application do
     :ok = RegentHttp.ErrorSaving.attach()
     :ok = RegentsWeb.VisitLog.Events.attach()
 
+    # Root supervisor uses `:rest_for_one` so a restart of core infrastructure
+    # (`EtsOwner`, `TaskSupervisor`, `Repo`, `PubSub`, `ProductActivity`, or
+    # `SharedReading`) automatically restarts downstream subscribers and
+    # restores PubSub subscriptions, while independent leaf caches (`SupportSupervisor`)
+    # and folded products (`ProductsSupervisor`) remain fault-isolated inside
+    # their own `:one_for_one` sub-supervisors.
     children =
       [
         RegentsWeb.Telemetry,
         Regents.EtsOwner,
         {Task.Supervisor, name: Regents.TaskSupervisor},
+        database_child(),
+        {Phoenix.PubSub, name: Regents.PubSub},
+        cluster_child(),
+        # After PubSub: tracks which folded products have active route traffic so
+        # background DB/RPC/HTTP readers stay dormant for inactive products.
+        Regents.ProductActivity,
+        # After PubSub: the figures every reader they admit sees alike.
+        Regents.SharedReading,
+        # Fault-isolated leaf caches, task pools, and core shared listeners.
+        support_supervisor(),
+        # Fault-isolated folded product trees; each restarts cleanly if PubSub or
+        # SharedReading above restarts, without affecting sibling products on local crashes.
+        products_supervisor(),
+        # After the repository and all domain supervisors (caches, Finch pools,
+        # Task.Supervisors like Patchbay SiteScan.Tasks): background jobs must
+        # start after their dependencies and drain before them on shutdown.
+        oban_child(),
+        # After Oban: periodic site telemetry measurements (Patchbay operator wallet).
+        site_poller_child(),
+        # Start to serve requests, typically the last entry
+        RegentsWeb.Endpoint,
+        metrics_child()
+      ]
+      |> Enum.reject(&is_nil/1)
+
+    opts = [strategy: :rest_for_one, name: Regents.Supervisor]
+    Supervisor.start_link(children, opts)
+  end
+
+  defp support_supervisor do
+    children =
+      [
         RegentsWeb.PageMissLog,
         {Regents.RateLimiter, []},
         {Cachex, name: Regents.Account.Agents.HostedAddress.cache()},
@@ -54,58 +92,54 @@ defmodule Regents.Application do
         {Task.Supervisor, name: Regents.Account.Agents.Reads},
         # Each product's health read for /api/v1/health, unlinked from the request.
         {Task.Supervisor, name: Regents.Products.Health},
-        database_child(),
-        {Phoenix.PubSub, name: Regents.PubSub},
-        cluster_child(),
-        # After PubSub: tracks which folded products have active route traffic so
-        # background DB/RPC/HTTP readers stay dormant for inactive products.
-        Regents.ProductActivity,
         # After the repository and PubSub: a pairing or the staking figures
         # changed on any Regent site reach the pages showing them.
         shared_changes_child(),
         # After PubSub: a finished ENS lookup announces itself on the topic the
         # signed-in shell listens on.
         Regents.Account.Ens,
-        # After PubSub: the figures every reader they admit sees alike, and the
-        # Points board read once for all of them.
-        Regents.SharedReading,
-        points_board_child(),
-        # After PubSub and SharedReading: Keyfleet's processes that keep what they
-        # are given in memory and write nothing; where pages are served, also the
-        # agents here in each fleet, read once for every open page.
-        {Regents.Keyfleet.Supervisor, serving?: serving?()},
-        # After Keyfleet's own: what each fleet is doing now and its proposal pages,
-        # read once for every open page, only where pages are served.
-        keyfleet_readings_child(),
-        # Autolaunch's part, which reads its deployment files as it starts.
-        {Regents.Autolaunch.Supervisor, serving?: serving?()},
-        autolaunch_web_child(),
-        # Patchbay's caches, Finch pool, payments supervisor and Wallet Bench board.
-        {Regents.Patchbay.Supervisor, serving?: serving?()},
-        patchbay_web_child(),
-        # Techtree's Wallet Bench reading and web-side download registry.
-        Regents.Techtree.Supervisor,
-        techtree_web_child(),
-        # A2A v1.0 task lifecycle reaper (ETS-backed Ash resource).
-        Regents.A2A.Supervisor,
-        # After the repository and all domain supervisors (caches, Finch pools,
-        # Task.Supervisors like Patchbay SiteScan.Tasks): background jobs must
-        # start after their dependencies and drain before them on shutdown.
-        oban_child(),
-        # After Oban: periodic site telemetry measurements (Patchbay operator wallet).
-        site_poller_child(),
-        # Start a worker by calling: Regents.Worker.start_link(arg)
-        # {Regents.Worker, arg},
-        # Start to serve requests, typically the last entry
-        RegentsWeb.Endpoint,
-        metrics_child()
+        # After SharedReading: the Points board read once for all viewers.
+        points_board_child()
       ]
       |> Enum.reject(&is_nil/1)
 
-    # See https://hexdocs.pm/elixir/Supervisor.html
-    # for other strategies and supported options
-    opts = [strategy: :one_for_one, name: Regents.Supervisor]
-    Supervisor.start_link(children, opts)
+    supervisor_spec(Regents.SupportSupervisor, children, :one_for_one)
+  end
+
+  defp products_supervisor do
+    children = [
+      product_group(
+        Regents.Keyfleet.RootSupervisor,
+        [{Regents.Keyfleet.Supervisor, serving?: serving?()}, keyfleet_readings_child()]
+      ),
+      product_group(
+        Regents.Autolaunch.RootSupervisor,
+        [{Regents.Autolaunch.Supervisor, serving?: serving?()}, autolaunch_web_child()]
+      ),
+      product_group(
+        Regents.Patchbay.RootSupervisor,
+        [{Regents.Patchbay.Supervisor, serving?: serving?()}, patchbay_web_child()]
+      ),
+      product_group(
+        Regents.Techtree.RootSupervisor,
+        [Regents.Techtree.Supervisor, techtree_web_child()]
+      ),
+      Regents.A2A.Supervisor
+    ]
+
+    supervisor_spec(Regents.ProductsSupervisor, children, :one_for_one)
+  end
+
+  defp product_group(name, children) do
+    supervisor_spec(name, Enum.reject(children, &is_nil/1), :rest_for_one)
+  end
+
+  defp supervisor_spec(name, children, strategy) do
+    %{
+      id: name,
+      type: :supervisor,
+      start: {Supervisor, :start_link, [children, [strategy: strategy, name: name]]}
+    }
   end
 
   defp database_child do

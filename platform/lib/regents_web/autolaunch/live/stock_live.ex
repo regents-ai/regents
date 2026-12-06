@@ -150,14 +150,12 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   @spread_topic "autolaunch:trade:spreads"
 
   def cache_spreads({:ok, %{amount: "100", spreads: [_ | _] = rows}}) do
-    if Process.whereis(@stock_cache) do
+    if Regents.Runtime.process_started?(@stock_cache) do
       now = System.system_time(:second)
 
       Enum.each(rows, &cache_spread(&1, now))
 
-      if Process.whereis(Regents.PubSub) do
-        Phoenix.PubSub.local_broadcast(Regents.PubSub, @spread_topic, :stock_spreads_updated)
-      end
+      Regents.Runtime.local_broadcast(@spread_topic, :stock_spreads_updated)
     end
 
     :ok
@@ -248,7 +246,7 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   end
 
   defp cached_badge(ticker) do
-    with pid when is_pid(pid) <- Process.whereis(@stock_cache),
+    with pid when is_pid(pid) <- Regents.Runtime.whereis(@stock_cache),
          {:ok, {bps, cheaper, at}} <- Cachex.get(@stock_cache, {:trade_spread, ticker}),
          expires_at = at + @fresh_seconds,
          true <- expires_at > System.system_time(:second) do

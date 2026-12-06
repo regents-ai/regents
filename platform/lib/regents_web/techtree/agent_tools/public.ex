@@ -348,7 +348,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       run fn %{arguments: %{document: doc}}, context ->
         rate_key = {:mcp, Map.get(context, :actor) || :anonymous}
 
-        if Process.whereis(Regents.RateLimiter) and
+        if Regents.Runtime.rate_limiter_started?() and
              Regents.Limits.spend(:techtree_formal_proof_submits, rate_key) == :limited do
           refused(
             "rate_limited",

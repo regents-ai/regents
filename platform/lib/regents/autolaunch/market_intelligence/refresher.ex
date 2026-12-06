@@ -107,7 +107,7 @@ defmodule Regents.Autolaunch.MarketIntelligence.Refresher do
   defp observed_unix(_row), do: nil
 
   defp put_spread(cache, key, reading, ttl) do
-    if Process.whereis(cache) do
+    if Regents.Runtime.process_started?(cache) do
       Cachex.transaction(cache, [key], &keep_latest(&1, key, reading, ttl))
     end
   end

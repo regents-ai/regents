@@ -31,6 +31,7 @@ defmodule Regents do
       ProductActivity,
       RateLimiter,
       Repo,
+      Runtime,
       SharedReading,
       SiteTools,
       Updates,

@@ -53,9 +53,9 @@ defmodule Regents.Keyfleet.Graph.Supervisor do
   @doc false
   def ensure_worker(supervisor, worker, fleet_id) do
     cond do
-      is_nil(Process.whereis(Processes)) -> {:error, :unavailable}
+      not Regents.Runtime.process_started?(Processes) -> {:error, :unavailable}
       Registry.lookup(Processes, {worker, fleet_id}) != [] -> :ok
-      is_nil(Process.whereis(supervisor)) -> {:error, :unavailable}
+      not Regents.Runtime.process_started?(supervisor) -> {:error, :unavailable}
       not Fleets.known?(fleet_id) -> {:error, :unavailable}
       true -> start_worker(supervisor, worker, fleet_id)
     end

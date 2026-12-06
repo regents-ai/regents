@@ -203,7 +203,7 @@ defmodule Regents.ProductActivity do
   end
 
   defp ensure_sweep_running do
-    if pid = Process.whereis(__MODULE__), do: GenServer.cast(pid, :ensure_sweep)
+    if pid = Regents.Runtime.whereis(__MODULE__), do: GenServer.cast(pid, :ensure_sweep)
   end
 
   defp active_at?(product, now, ttl) do

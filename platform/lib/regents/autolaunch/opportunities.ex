@@ -167,7 +167,7 @@ defmodule Regents.Autolaunch.Opportunities do
     # The public directory also runs without a database. An unknown listing is
     # distinct from a successful read that found no auctions.
     rows =
-      with pid when is_pid(pid) <- Process.whereis(Regents.Repo),
+      with true <- Regents.Runtime.repo_started?(),
            {:ok, auctions} <- HomeMarket.auctions(filter, 5) do
         Enum.map(auctions, &Map.take(&1, [:id, :chain_id, :token_symbol, :title]))
       else

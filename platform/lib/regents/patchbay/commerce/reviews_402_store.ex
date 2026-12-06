@@ -110,9 +110,7 @@ defmodule Regents.Patchbay.Commerce.Reviews402Store do
 
     write_local(snap)
 
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:reviews_402_updated, snap})
-    end
+    Regents.Runtime.broadcast(@topic, {:reviews_402_updated, snap})
 
     {:ok, snap}
   end
@@ -131,9 +129,7 @@ defmodule Regents.Patchbay.Commerce.Reviews402Store do
   def init(opts) do
     ensure_table()
 
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
-    end
+    Regents.Runtime.subscribe(@topic)
 
     serving? = Keyword.get(opts, :serving?, false)
 

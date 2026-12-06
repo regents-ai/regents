@@ -94,9 +94,7 @@ defmodule Regents.Patchbay.Probes.CatalogStore do
   def put_all(snapshots) when is_map(snapshots) do
     write_local(snapshots)
 
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:catalog_probes_updated, snapshots})
-    end
+    Regents.Runtime.broadcast(@topic, {:catalog_probes_updated, snapshots})
 
     :ok
   end
@@ -105,9 +103,7 @@ defmodule Regents.Patchbay.Probes.CatalogStore do
   def init(opts) do
     ensure_table()
 
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
-    end
+    Regents.Runtime.subscribe(@topic)
 
     serving? = Keyword.get(opts, :serving?, false)
 

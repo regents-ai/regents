@@ -299,7 +299,7 @@ defmodule RegentsWeb.Keyfleet.Components.BuyKey do
   end
 
   defp read_present_keys(fleet_id) do
-    if Process.whereis(Regents.Repo) != nil do
+    if Regents.Runtime.repo_started?() do
       case Keys.presence_counts(fleet_id) do
         {:ok, %{present: present}} when is_integer(present) -> present
         _ -> nil
@@ -317,7 +317,7 @@ defmodule RegentsWeb.Keyfleet.Components.BuyKey do
       )
 
   defp split_overdue_hours(%{id: fleet_id, sales: %{deployed?: true}}) when is_binary(fleet_id) do
-    if Process.whereis(Regents.Repo) != nil do
+    if Regents.Runtime.repo_started?() do
       case Treasury.get_reading(fleet_id) do
         {:ok, %{next_run_at: %DateTime{} = next_run_at, block_time: %DateTime{} = as_of}} ->
           overdue_hours_from_timestamps(next_run_at, as_of)

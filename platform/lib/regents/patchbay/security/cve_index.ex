@@ -104,9 +104,7 @@ defmodule Regents.Patchbay.Security.CveIndex do
   def init(opts) do
     ensure_table()
 
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.subscribe(Regents.PubSub, CveNow.topic())
-    end
+    Regents.Runtime.subscribe(CveNow.topic())
 
     serving? = Keyword.get(opts, :serving?, false)
     db_enabled? = Keyword.get(opts, :db_enabled?, false)

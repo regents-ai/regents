@@ -431,7 +431,7 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
     {:ok, _} = Application.ensure_all_started(:peep)
 
     sup =
-      case Process.whereis(:regents_prometheus) do
+      case Regents.Runtime.whereis(:regents_prometheus) do
         nil ->
           {:ok, pid} = Supervisor.start_link([Telemetry], strategy: :one_for_one)
           pid
@@ -515,12 +515,12 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
     {:ok, _} = Application.ensure_all_started(:phoenix)
 
     children =
-      if(Process.whereis(Regents.RateLimiter), do: [], else: [Regents.RateLimiter]) ++
-        if(Process.whereis(Regents.PubSub),
+      if(Regents.Runtime.rate_limiter_started?(), do: [], else: [Regents.RateLimiter]) ++
+        if(Regents.Runtime.pubsub_started?(),
           do: [],
           else: [{Phoenix.PubSub, name: Regents.PubSub}]
         ) ++
-        if(Process.whereis(RegentsWeb.Endpoint),
+        if(Regents.Runtime.process_started?(RegentsWeb.Endpoint),
           do: [],
           else: [{RegentsWeb.Endpoint, server: false}]
         )

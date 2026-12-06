@@ -735,7 +735,7 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp article_document(slug) do
-    if valid_article_slug?(slug) and Process.whereis(Regents.Repo) do
+    if valid_article_slug?(slug) and Regents.Runtime.repo_started?() do
       case Regents.Blog.get_post(slug) do
         {:ok, %{} = post} -> %{title: post.title, markdown: article_markdown(post)}
         _ -> nil
@@ -747,7 +747,7 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp paper_document(anchor) do
-    if Regex.match?(~r/\A[0-9a-f]{8}\z/i, anchor) and Process.whereis(Regents.Repo) do
+    if Regex.match?(~r/\A[0-9a-f]{8}\z/i, anchor) and Regents.Runtime.repo_started?() do
       case Regents.PaperProDaily.get_paper_by_anchor(String.downcase(anchor)) do
         {:ok, %{} = paper} ->
           %{title: paper.title, markdown: Reading.single_paper_markdown(paper)}
@@ -798,7 +798,7 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp recent_articles(limit) do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       case Regents.Blog.post_feed(page: [limit: limit]) do
         {:ok, %{results: records}} -> records
         _ -> []
@@ -812,7 +812,7 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp recent_papers(limit) do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       case Regents.PaperProDaily.paper_feed(page: [limit: limit]) do
         {:ok, %{results: records}} -> records
         _ -> []
@@ -1413,7 +1413,7 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp reading_entries do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       published(&Regents.Blog.post_feed/1, &("/articles/" <> &1.slug)) ++
         published(
           &Regents.PaperProDaily.paper_feed/1,

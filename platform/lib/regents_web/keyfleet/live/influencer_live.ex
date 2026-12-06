@@ -220,7 +220,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
   def handle_info(_other, socket), do: {:noreply, socket}
 
   defp load_influencer_fleets do
-    if Process.whereis(Regents.Repo) != nil do
+    if Regents.Runtime.repo_started?() do
       case Fleets.list_influencer_fleets(actor: %SystemActor{}) do
         {:ok, rows} -> rows
         _error -> []
@@ -233,7 +233,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
   defp load_personal_fleets(socket) do
     case ShellLive.human_actor(socket) do
       %Human{} = actor ->
-        if Process.whereis(Regents.Repo) != nil do
+        if Regents.Runtime.repo_started?() do
           Fleets.my_personal_fleets!(actor: actor)
         else
           []

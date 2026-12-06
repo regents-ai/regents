@@ -186,7 +186,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     case ShellLive.human_actor(socket) do
       %Human{} = actor ->
         fleets =
-          if Process.whereis(Regents.Repo) != nil do
+          if Regents.Runtime.repo_started?() do
             actor
             |> then(&Fleets.my_personal_fleets!(actor: &1))
             |> Enum.map(&Map.put(&1, :quotas, Quotas.usage_summary(&1)))
@@ -215,7 +215,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   defp fetch_paired_agents(privy_id) do
-    if Process.whereis(Regents.Repo) != nil do
+    if Regents.Runtime.repo_started?() do
       case RegentAgents.list_my_agents(actor: %RegentAgents.Person{privy_user_id: privy_id}) do
         {:ok, rows} -> rows
         _other -> []

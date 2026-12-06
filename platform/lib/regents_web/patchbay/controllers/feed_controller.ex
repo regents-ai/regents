@@ -69,7 +69,7 @@ defmodule RegentsWeb.Patchbay.FeedController do
   end
 
   defp criticals do
-    if Process.whereis(Regents.Repo) do
+    if Regents.Runtime.repo_started?() do
       Criticals.list(%{}, origin: RegentsWeb.Endpoint.url())
     else
       {:ok, %{source: "cve.now", count: 0, criticals: [], available: false}}
