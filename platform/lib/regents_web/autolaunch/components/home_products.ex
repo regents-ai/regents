@@ -118,7 +118,14 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           <span class="home-command__kicker">Zero-auth MCP server</span>
           <span>Live Base quotes, lending APYs, and unsigned ERC-8021 calldata with no login required.</span>
         </div>
-        <code class="home-command__cmd">claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch</code>
+        <div class="home-command__mcp-cmd">
+          <code class="home-command__cmd">claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch</code>
+          <Regent.Primitives.copy_button
+            id="home-copy-mcp"
+            text="claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch"
+            variant="secondary"
+          >Copy</Regent.Primitives.copy_button>
+        </div>
       </div>
     </section>
     """

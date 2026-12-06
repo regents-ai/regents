@@ -1416,7 +1416,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <div :if={data.spot_balances != []} class="portfolio__section">
           <h3 class="portfolio__subtitle">Spot balances</h3>
           <div class="market-list__scroll">
-            <table class="market-list__table portfolio__table">
+            <table class="market-list__table portfolio__table portfolio__table--xray">
               <thead>
                 <tr>
                   <th scope="col">Asset</th>
@@ -1427,10 +1427,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               </thead>
               <tbody>
                 <tr :for={row <- data.spot_balances} class="market-list__row">
-                  <td>
+                  <th scope="row">
                     <strong>{row.symbol}</strong> <small class="portfolio__hint">{row.name}</small>
-                  </td>
-                  <td class="portfolio__num">{row.balance}</td>
+                  </th>
+                  <td class="portfolio__num" title={row.balance}>{compact_decimal(row.balance)}</td>
                   <td class="portfolio__num">
                     {if row.usd_value, do: "$#{row.usd_value}", else: "—"}
                   </td>
@@ -1473,7 +1473,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             current_human_id={@auth.current_human_id}
           />
           <div class="market-list__scroll">
-            <table class="market-list__table portfolio__table">
+            <table class="market-list__table portfolio__table portfolio__table--xray">
               <thead>
                 <tr>
                   <th scope="col">Protocol</th>
@@ -1484,9 +1484,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               </thead>
               <tbody>
                 <tr :for={pos <- data.earn_positions} class="market-list__row">
-                  <td><strong>{pos.market}</strong></td>
-                  <td class="portfolio__num">
-                    {pos.balance} {pos.asset}
+                  <th scope="row"><strong>{pos.market}</strong></th>
+                  <td class="portfolio__num" title={pos.balance}>
+                    {compact_decimal(pos.balance)} {pos.asset}
                     <small :if={pos.apy_percent} class="portfolio__hint">
                       ({:erlang.float_to_binary(pos.apy_percent, decimals: 2)}% APY)
                     </small>
@@ -1505,7 +1505,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                   </td>
                 </tr>
                 <tr :if={data.borrow_positions.aave_v3.status != "no_debt"} class="market-list__row">
-                  <td><strong>Aave V3 Borrow (Base)</strong></td>
+                  <th scope="row"><strong>Aave V3 Borrow (Base)</strong></th>
                   <td class="portfolio__num">
                     Debt ${data.borrow_positions.aave_v3.debt_usd} · HF {data.borrow_positions.aave_v3.health_factor}
                   </td>
@@ -1521,8 +1521,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                   </td>
                 </tr>
                 <tr :for={cb <- data.borrow_positions.compound_v3} class="market-list__row">
-                  <td><strong>{cb.market} Borrow</strong></td>
-                  <td class="portfolio__num">{cb.debt} {cb.asset}</td>
+                  <th scope="row"><strong>{cb.market} Borrow</strong></th>
+                  <td class="portfolio__num">{compact_decimal(cb.debt)} {cb.asset}</td>
                   <td class="portfolio__num">{if cb.usd_value, do: "$#{cb.usd_value}", else: "—"}</td>
                   <td class="portfolio__action">
                     <.link navigate="/autolaunch/earn" class="rg-button rg-button--secondary">Manage</.link>
@@ -1551,7 +1551,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             current_human_id={@auth.current_human_id}
           />
           <div :if={data.approvals != []} class="market-list__scroll">
-            <table class="market-list__table portfolio__table">
+            <table class="market-list__table portfolio__table portfolio__table--xray">
               <thead>
                 <tr>
                   <th scope="col">Token</th>
@@ -1562,8 +1562,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               </thead>
               <tbody>
                 <tr :for={row <- data.approvals} class="market-list__row">
-                  <td><strong>{row.token_symbol}</strong></td>
-                  <td>{row.spender_label}</td>
+                  <th scope="row"><strong>{row.token_symbol}</strong></th>
+                  <td class="portfolio__spender">{row.spender_label}</td>
                   <td class="portfolio__num">
                     <span class={
                       if row.unlimited?,
@@ -1591,6 +1591,19 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     </section>
     """
   end
+
+  defp compact_decimal(str) when is_binary(str) do
+    case String.split(str, ".", parts: 2) do
+      [whole, frac] when byte_size(frac) > 6 ->
+        trimmed = frac |> String.slice(0, 6) |> String.trim_trailing("0")
+        if trimmed == "", do: whole, else: "#{whole}.#{trimmed}"
+
+      _ ->
+        str
+    end
+  end
+
+  defp compact_decimal(other), do: other
 end
 
 defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do

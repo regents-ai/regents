@@ -177,21 +177,21 @@ defmodule Regents.Autolaunch.Trade.Quote do
   defp fetch_base_swap_quotes(sell, buy, amt_in, blk, opts) do
     one_hop_specs = base_venue_specs(sell, buy, amt_in)
     two_hop_specs = base_two_hop_specs(sell, buy, amt_in)
-    all_specs = one_hop_specs ++ two_hop_specs
 
-    with {:ok, raws} <- Multicall.read(Enum.map(all_specs, & &1.call), blk, opts) do
-      {one_raws, two_raws} = Enum.split(raws, length(one_hop_specs))
-
+    with {:ok, one_pairs} <- batch_read_specs(one_hop_specs, blk, opts) do
       one_hop =
-        one_hop_specs
-        |> Enum.zip(one_raws)
-        |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, buy.decimals) end)
+        Enum.flat_map(one_pairs, fn {s, r} -> decode_venue(s, r, buy.decimals) end)
 
       two_hop =
-        two_hop_specs
-        |> Enum.zip(two_raws)
-        |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, buy.decimals) end)
-        |> best_per_two_hop_group()
+        case batch_read_specs(two_hop_specs, blk, opts) do
+          {:ok, two_pairs} ->
+            two_pairs
+            |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, buy.decimals) end)
+            |> best_per_two_hop_group()
+
+          {:error, _} ->
+            []
+        end
 
       cross = maybe_quote_base_stock_cross_hop(sell, buy, amt_in, blk, opts)
 
@@ -247,14 +247,29 @@ defmodule Regents.Autolaunch.Trade.Quote do
   defp best_base_one_hop(sell, buy, amt_in, blk, opts) do
     specs = base_venue_specs(sell, buy, amt_in)
 
-    with {:ok, raws} <- Multicall.read(Enum.map(specs, & &1.call), blk, opts),
-         entries =
-           specs
-           |> Enum.zip(raws)
-           |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, buy.decimals) end),
+    with {:ok, pairs} <- batch_read_specs(specs, blk, opts),
+         entries = Enum.flat_map(pairs, fn {s, r} -> decode_venue(s, r, buy.decimals) end),
          {:ok, [best | _]} <- rank_quotes(entries) do
       {:ok, best}
     end
+  end
+
+  defp batch_read_specs([], _blk, _opts), do: {:ok, []}
+
+  defp batch_read_specs(specs, blk, opts) do
+    chunks = Enum.chunk_every(specs, 8)
+
+    {pairs, errs} =
+      Enum.reduce(chunks, {[], 0}, fn chunk, {acc, err_count} ->
+        case Multicall.read(Enum.map(chunk, & &1.call), blk, opts) do
+          {:ok, raws} -> {acc ++ Enum.zip(chunk, raws), err_count}
+          {:error, _} -> {acc, err_count + 1}
+        end
+      end)
+
+    if pairs == [] and errs == length(chunks),
+      do: {:error, :chain_unavailable},
+      else: {:ok, pairs}
   end
 
   defp best_per_two_hop_group(entries) do
