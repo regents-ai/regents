@@ -5,7 +5,7 @@ defmodule Regents.Autolaunch.LaunchDraft.Validations.PartialFields do
   alias Ash.Error.Changes.InvalidAttribute
   alias Regents.Autolaunch.Ticker
 
-  @limits %{
+  @text_limits %{
     name: 64,
     symbol: 16,
     description: 512,
@@ -14,36 +14,26 @@ defmodule Regents.Autolaunch.LaunchDraft.Validations.PartialFields do
     discord: 256,
     other_link_1: 256,
     other_link_2: 256,
-    other_link_3: 256,
-    image: 256,
-    treasury: 42,
-    eoa_acknowledgement: 512
+    other_link_3: 256
   }
 
-  # The creator's own words and links. The treasury fields keep their own
-  # rules, and the image is the site's own address for the stored file.
-  @text_fields [
-    :name,
-    :symbol,
-    :description,
-    :website,
-    :telegram,
-    :discord,
-    :other_link_1,
-    :other_link_2,
-    :other_link_3
-  ]
-  @multiline [:description]
+  @extra_limits %{
+    revstake: %{image: 256, treasury: 42, eoa_acknowledgement: 512},
+    stocks: %{stock_address: 42}
+  }
+
+  @text_fields Map.keys(@text_limits)
 
   @impl true
-  def validate(changeset, _opts, _context) do
+  def validate(changeset, opts, _context) do
+    limits =
+      Map.merge(@text_limits, Map.fetch!(@extra_limits, Keyword.get(opts, :lane, :revstake)))
+
     errors =
-      Enum.flat_map(@limits, fn {field, limit} ->
-        if Ash.Changeset.changing_attribute?(changeset, field) do
-          validate_value(field, Ash.Changeset.get_attribute(changeset, field), limit)
-        else
-          []
-        end
+      Enum.flat_map(limits, fn {field, limit} ->
+        if Ash.Changeset.changing_attribute?(changeset, field),
+          do: validate_value(field, Ash.Changeset.get_attribute(changeset, field), limit),
+          else: []
       end)
 
     if errors == [], do: :ok, else: {:error, errors}
@@ -64,10 +54,7 @@ defmodule Regents.Autolaunch.LaunchDraft.Validations.PartialFields do
   defp validate_value(field, _value, _limit),
     do: [error(field, "This text could not be read. Type it again.")]
 
-  # Control characters (a null byte among them, which the draft cannot keep),
-  # and the marks that reverse the direction text reads in. A description may
-  # keep its line breaks and tabs; every other field is one line.
-  defp hidden?(field, value) when field in @multiline,
+  defp hidden?(:description, value),
     do:
       value =~
         ~r/[\x{0}-\x{8}\x{B}\x{C}\x{E}-\x{1F}\x{7F}-\x{9F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u

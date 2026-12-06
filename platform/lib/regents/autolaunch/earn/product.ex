@@ -234,7 +234,7 @@ defmodule Regents.Autolaunch.Earn.Product do
     # for its identity tools alone (`Regents.Autolaunch.Agents.Connection`). Paired, it
     # calls as its agent instead.
     policy action([:products_answer, :quote_answer, :positions_answer, :prepare_answer]) do
-      forbid_unless Regents.Autolaunch.Earn.Checks.Offered
+      forbid_unless {Regents.Autolaunch.Checks.Offered, feature: Regents.Autolaunch.Earn.Catalog}
       forbid_if actor_attribute_equals(:role, :connected_app)
       authorize_if always()
     end

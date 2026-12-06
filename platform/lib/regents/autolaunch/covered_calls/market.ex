@@ -238,7 +238,9 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
     # token is for its identity tools alone (`Regents.Autolaunch.Agents.Connection`).
     # Paired, it calls as its agent instead.
     policy action([:book_answer, :quote, :positions_answer, :prepare_answer]) do
-      forbid_unless Regents.Autolaunch.CoveredCalls.Checks.Offered
+      forbid_unless {Regents.Autolaunch.Checks.Offered,
+                     feature: Regents.Autolaunch.CoveredCalls.Deployment}
+
       forbid_if actor_attribute_equals(:role, :connected_app)
       authorize_if always()
     end

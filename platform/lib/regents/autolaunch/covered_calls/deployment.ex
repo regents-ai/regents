@@ -1,27 +1,8 @@
 defmodule Regents.Autolaunch.CoveredCalls.Deployment do
-  @moduledoc """
-  Whether covered calls are on, and the description of their contracts:
-  `AUTOLAUNCH_BASE_COVERED_CALLS_DEPLOYMENT` names a JSON file with one
-  `CoveredCallsV2` contract per stock.
-
-      {"chain_id": 8453,
-       "markets": [{"symbol": "AMZNc",
-                    "stock": "0xb2…",
-                    "contract": "0x…",
-                    "feed": "0x06A8…"}]}
-
-  Covered calls are on only when `AUTOLAUNCH_COVERED_CALLS=true`, and then the
-  description is required (`config/runtime.exs`). They extend the Base
-  deployment (`Regents.Autolaunch.Lab`): the description must name its chain, and every
-  read and step goes through its RPC doors. Off, the pages answer not found and
-  no tool or route offers them.
-
-  Every stock here is one Coinbase issues on Base (`identity/1`): wherever a
-  transaction names a stock, it is named by its issuer, its chain and its
-  exact address, never by its symbol alone.
-  """
+  @moduledoc false
 
   alias RegentChain.Address
+  alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
   alias Regents.Autolaunch.Lab
 
   @market_keys ~w(contract feed stock symbol)
@@ -34,7 +15,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
           contract: String.t(),
           feed: String.t()
         }
-
   @type identity :: %{
           symbol: String.t(),
           issuer: String.t(),
@@ -44,13 +24,8 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
           contract: String.t()
         }
 
-  @doc "Whether this site offers covered calls."
   def enabled?, do: Application.get_env(:regents, :covered_calls, :off) == :on
 
-  @doc "The markets, each with the Base deployment's chain and doors, or why there are none."
-  @spec current() ::
-          {:ok, %{chain_id: pos_integer(), markets: [market()], lab: map()}}
-          | {:error, atom()}
   def current do
     with true <- enabled?() || {:error, :covered_calls_off},
          path when is_binary(path) <-
@@ -63,8 +38,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
     end
   end
 
-  @doc "The market for `symbol`, matched exactly as the description writes it."
-  @spec market(String.t()) :: {:ok, market()} | {:error, :unknown_market | atom()}
   def market(symbol) when is_binary(symbol) do
     with {:ok, config} <- current() do
       case Enum.find(config.markets, &(&1.symbol == symbol)) do
@@ -76,32 +49,18 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
 
   def market(_symbol), do: {:error, :unknown_market}
 
-  @doc """
-  Which stock a market's calls are on, as every page and agent answer names
-  it: its symbol, who issues it, its chain, and the exact addresses of the
-  stock token and of the market's covered-calls contract.
-  """
-  @spec identity(market()) :: identity()
   def identity(market) do
     market
     |> Map.take([:symbol, :chain_id, :stock, :contract])
     |> Map.merge(%{issuer: Regents.Autolaunch.Stocks.Assets.issuer(:base), chain: @chain})
   end
 
-  def load!(path) do
-    case load(path) do
-      {:ok, config} -> config
-      {:error, reason} -> raise "Autolaunch covered calls description is invalid: #{reason}"
-    end
-  end
+  def load!(path),
+    do: Loader.unwrap!(load(path), "Autolaunch covered calls description is invalid")
 
-  # Founder-supplied startup input; this path never comes from an HTTP request.
-  # sobelow_skip ["Traversal.FileModule"]
-  def load(path) when is_binary(path) do
-    with true <- Path.type(path) == :absolute,
-         {:ok, body} <- File.read(path),
-         {:ok, %{"chain_id" => chain_id, "markets" => markets} = decoded}
-         when map_size(decoded) == 2 <- Jason.decode(body),
+  def load(path) do
+    with {:ok, %{"chain_id" => chain_id, "markets" => markets} = decoded}
+         when map_size(decoded) == 2 <- Loader.read_json(path),
          {:ok, chain_id} <- Lab.chain_id(chain_id),
          {:ok, markets} <- markets(markets) do
       {:ok,
@@ -111,32 +70,21 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
          markets: Enum.map(markets, &Map.put(&1, :chain_id, chain_id))
        }}
     else
-      false -> {:error, :absolute_path_required}
-      {:error, %Jason.DecodeError{}} -> {:error, :invalid_json}
-      {:error, :enoent} -> {:error, :missing_file}
-      {:error, reason} when is_atom(reason) -> {:error, reason}
-      _ -> {:error, :invalid_shape}
+      {:ok, _other} -> {:error, :invalid_shape}
+      {:error, reason} -> {:error, reason}
     end
   end
 
-  def load(_path), do: {:error, :absolute_path_required}
-
   defp markets([_ | _] = markets) do
-    markets
-    |> Enum.reduce_while({:ok, []}, fn entry, {:ok, kept} ->
-      case market_entry(entry) do
-        {:ok, market} -> {:cont, {:ok, [market | kept]}}
-        :error -> {:halt, {:error, :invalid_markets}}
-      end
-    end)
-    |> case do
-      {:ok, kept} ->
-        kept = Enum.reverse(kept)
-        symbols = Enum.map(kept, & &1.symbol)
-        if Enum.uniq(symbols) == symbols, do: {:ok, kept}, else: {:error, :invalid_markets}
+    parsed = Enum.map(markets, &market_entry/1)
 
-      error ->
-        error
+    with false <- :error in parsed,
+         kept = Enum.map(parsed, &elem(&1, 1)),
+         symbols = Enum.map(kept, & &1.symbol),
+         true <- Enum.uniq(symbols) == symbols do
+      {:ok, kept}
+    else
+      _ -> {:error, :invalid_markets}
     end
   end
 

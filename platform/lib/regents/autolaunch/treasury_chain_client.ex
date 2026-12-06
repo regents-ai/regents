@@ -1,15 +1,8 @@
 defmodule Regents.Autolaunch.TreasuryChainClient do
-  @moduledoc """
-  Read-only Base evidence for immutable treasury classification.
+  @moduledoc false
 
-  Every state read is pinned to one EIP-1898 block identity. Transaction and
-  receipt evidence is canonicalized through its own receipt block, then the
-  complete Safe configuration is read again at that historical block.
-  """
-
+  alias RegentChain.{Abi, Address, Call}
   alias Regents.Autolaunch.Chain.Rpc
-
-  alias RegentChain.Address
   alias Regents.Autolaunch.TreasurySecurity
 
   @manifest_path Application.app_dir(
@@ -25,11 +18,12 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   @page_size 100
   @max_module_pages 32
 
-  @version_selector "0xffa1ad74"
-  @owners_selector "0xa0e67e2b"
-  @threshold_selector "0xe75235b8"
-  @modules_selector "0xcc2f8452"
-  @exec_selector "0x6a761202"
+  @version_selector Call.selector("VERSION()")
+  @owners_selector Call.selector("getOwners()")
+  @threshold_selector Call.selector("getThreshold()")
+  @exec_selector Call.selector(
+                   "execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)"
+                 )
   @execution_success "0x442e715f626346e8c54381002da614f62bee8d27386535b2521ec8540898556e"
   @transfer "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
@@ -64,15 +58,18 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
     end
   end
 
-  @doc """
-  The address's code and Safe configuration at the latest Base block, without
-  evidence: what the create form says beside the treasury box.
-  """
   @spec observe_latest(String.t()) :: {:ok, map()} | {:error, atom()}
   def observe_latest(address) do
     with {:ok, block} <- Rpc.latest_block(@rpc_opts),
          {:ok, runtime} <- code(address, block),
          do: classify(address, runtime, block)
+  end
+
+  @spec canonical?(non_neg_integer(), String.t()) :: boolean()
+  def canonical?(number, hash) when is_integer(number) and number >= 0 do
+    if Rpc.valid_hash?(hash),
+      do: match?({:ok, true}, Rpc.canonical?(%{number: number, hash: downcase(hash)}, @rpc_opts)),
+      else: false
   end
 
   defp classify(_address, "0x" = runtime, block), do: {:ok, base(runtime, block)}
@@ -82,9 +79,7 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
        do: {:ok, base(runtime, block)}
 
   defp classify(address, runtime, block) do
-    runtime_hash = keccak(runtime)
-
-    if runtime_hash == @proxy_runtime_hash do
+    if keccak(runtime) == @proxy_runtime_hash do
       with {:ok, config} <- safe_config(address, block),
            do: {:ok, Map.merge(base(runtime, block), config)}
     else
@@ -114,23 +109,21 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp safe_config(address, block) do
     with {:ok, runtime} <- code(address, block),
          true <- keccak(runtime) == @proxy_runtime_hash,
-         {:ok, singleton} <- storage_address(address, "0x0", block),
-         %{version: version, code_keccak256: code_hash} <-
-           Map.get(@singletons, singleton, false),
+         {:ok, singleton} <- storage_address(address, "0x0", block, false),
+         %{version: version, code_keccak256: code_hash} <- Map.get(@singletons, singleton, false),
          {:ok, singleton_code} <- code(singleton, block),
          true <- keccak(singleton_code) == code_hash,
          {:ok, version_raw} <- call(address, @version_selector, block),
          {:ok, ^version} <- decode_string(version_raw),
          {:ok, owners_raw} <- call(address, @owners_selector, block),
          {:ok, owners} <- decode_address_array(owners_raw),
-         true <- owners != [],
-         true <- Enum.all?(owners, &(&1 != @zero)),
+         true <- owners != [] and Enum.all?(owners, &(&1 != @zero)),
          {:ok, threshold_raw} <- call(address, @threshold_selector, block),
          {:ok, threshold} <- decode_uint(threshold_raw),
          true <- threshold > 0 and threshold <= length(owners),
          {:ok, modules} <- modules(address, block),
-         {:ok, guard} <- optional_storage_address(address, @guard_slot, block),
-         {:ok, fallback} <- optional_storage_address(address, @fallback_slot, block),
+         {:ok, guard} <- storage_address(address, @guard_slot, block, true),
+         {:ok, fallback} <- storage_address(address, @fallback_slot, block, true),
          {:ok, fallback_admitted?} <- fallback_admitted?(fallback, block) do
       {:ok,
        %{
@@ -172,7 +165,7 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp token_evidence(_safe, nil, _token, _block, _fingerprint), do: {:ok, nil}
 
   defp token_evidence(safe, hash, token, safe_block, fingerprint) do
-    with {:ok, _transaction, receipt, receipt_block} <- canonical_receipt(hash, safe_block),
+    with {:ok, _tx, receipt, receipt_block} <- canonical_receipt(hash, safe_block),
          {:ok, historical} <- safe_config(safe, receipt_block),
          ^fingerprint <-
            TreasurySecurity.fingerprint(safe, Map.merge(historical, %{block: receipt_block})),
@@ -237,22 +230,19 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp canonical_receipt(hash, safe_block) do
     with true <- Rpc.valid_hash?(hash),
          {:ok, receipt} <- Rpc.request("eth_getTransactionReceipt", [hash], @rpc_opts),
-         {:ok, transaction} <- Rpc.request("eth_getTransactionByHash", [hash], @rpc_opts),
-         true <- is_map(receipt) and is_map(transaction),
+         {:ok, tx} <- Rpc.request("eth_getTransactionByHash", [hash], @rpc_opts),
+         true <- is_map(receipt) and is_map(tx),
          true <- downcase(receipt["transactionHash"]) == downcase(hash),
-         true <- downcase(transaction["hash"]) == downcase(hash),
+         true <- downcase(tx["hash"]) == downcase(hash),
          true <- receipt["status"] == "0x1" and is_list(receipt["logs"]),
          {:ok, number} <- quantity(receipt["blockNumber"]),
          true <- number <= safe_block.number,
-         hash when is_binary(hash) <- receipt["blockHash"],
-         true <- Rpc.valid_hash?(hash),
-         true <- downcase(transaction["blockHash"]) == downcase(hash),
-         {:ok, ^number} <- quantity(transaction["blockNumber"]),
-         {:ok, header} <- Rpc.request("eth_getBlockByNumber", [hex(number), false], @rpc_opts),
-         true <- is_map(header),
-         {:ok, ^number} <- quantity(header["number"]),
-         true <- downcase(header["hash"]) == downcase(hash) do
-      {:ok, transaction, receipt, %{number: number, hash: downcase(hash)}}
+         block_hash when is_binary(block_hash) <- receipt["blockHash"],
+         true <- Rpc.valid_hash?(block_hash),
+         true <- downcase(tx["blockHash"]) == downcase(block_hash),
+         {:ok, ^number} <- quantity(tx["blockNumber"]),
+         {:ok, true} <- Rpc.canonical?(%{number: number, hash: downcase(block_hash)}, @rpc_opts) do
+      {:ok, tx, receipt, %{number: number, hash: downcase(block_hash)}}
     else
       {:error, reason} -> {:error, reason}
       _invalid -> {:error, :treasury_evidence_invalid}
@@ -264,16 +254,16 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp modules(_address, _block, _start, _seen, _modules, @max_module_pages),
     do: {:error, :treasury_module_pagination_incomplete}
 
-  defp modules(address, block, start, seen, modules, pages) do
+  defp modules(address, block, start, seen, acc, pages) do
     if MapSet.member?(seen, start) do
       {:error, :treasury_module_pagination_cycle}
     else
-      data = @modules_selector <> word_address(start) <> word_uint(@page_size)
+      data = Call.encode("getModulesPaginated(address,uint256)", [start, @page_size])
 
       with {:ok, raw} <- call(address, data, block),
            {:ok, page, next} <- decode_modules_page(raw),
            true <- Enum.all?(page, &(&1 != @zero)),
-           combined <- modules ++ page,
+           combined <- acc ++ page,
            true <- length(combined) == length(Enum.uniq(combined)) do
         continue_modules(address, block, next, MapSet.put(seen, start), combined, pages)
       else
@@ -283,8 +273,7 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
     end
   end
 
-  defp continue_modules(_address, _block, @sentinel, _seen, combined, _pages),
-    do: {:ok, combined}
+  defp continue_modules(_address, _block, @sentinel, _seen, combined, _pages), do: {:ok, combined}
 
   defp continue_modules(address, block, next, seen, combined, pages),
     do: modules(address, block, next, seen, combined, pages + 1)
@@ -294,15 +283,20 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
       Enum.filter(logs, fn
         %{"address" => emitter, "topics" => [topic, _from, to], "data" => data} ->
           Address.equal?(emitter, token) and downcase(topic) == @transfer and
-            topic_address(to) == {:ok, safe} and positive_word?(data)
+            decode_word_address(to, false) == {:ok, safe} and
+            match?({:ok, n} when n > 0, decode_uint(data))
 
         _ ->
           false
       end)
 
     case matches do
-      [%{"data" => data} = log] -> {:ok, log, word_value!(data)}
-      _ -> {:error, :treasury_transfer_evidence_invalid}
+      [%{"data" => data} = log] ->
+        {:ok, amount} = decode_uint(data)
+        {:ok, log, amount}
+
+      _ ->
+        {:error, :treasury_transfer_evidence_invalid}
     end
   end
 
@@ -311,7 +305,7 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
       Enum.filter(logs, fn
         %{"address" => emitter, "topics" => [topic, tx_hash], "data" => data} ->
           Address.equal?(emitter, safe) and downcase(topic) == @execution_success and
-            word?(tx_hash) and word?(data)
+            Rpc.valid_hash?(tx_hash) and Rpc.valid_hash?(data)
 
         _ ->
           false
@@ -323,68 +317,82 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
     end
   end
 
-  defp decode_exec(@exec_selector <> body) when rem(byte_size(body), 64) == 0 do
-    with {:ok, target} <- word_address_at(body, 0),
-         {:ok, value} <- word_uint_at(body, 1),
-         {:ok, data_offset} <- word_uint_at(body, 2),
-         {:ok, operation} <- word_uint_at(body, 3),
-         {:ok, data} <- dynamic_bytes(body, data_offset) do
-      {:ok, %{target: target, value: value, data: data, operation: operation}}
+  defp decode_exec(@exec_selector <> body_hex) when rem(byte_size(body_hex), 64) == 0 do
+    with {:ok,
+          <<0::96, target::binary-size(20), value::256, offset::256, operation::256,
+            _rest::binary>> = body} <- Base.decode16(body_hex, case: :mixed),
+         {:ok, target} <- Address.normalize(Address.encode(target)),
+         true <- rem(offset, 32) == 0 and offset + 32 <= byte_size(body),
+         <<size::256>> <- binary_part(body, offset, 32),
+         true <- size <= 131_072 and offset + 32 + size <= byte_size(body),
+         data <- binary_part(body, offset + 32, size) do
+      {:ok,
+       %{
+         target: target,
+         value: value,
+         data: "0x" <> Base.encode16(data, case: :lower),
+         operation: operation
+       }}
+    else
+      _ -> {:error, :treasury_execution_input_invalid}
     end
   end
 
   defp decode_exec(_input), do: {:error, :treasury_execution_input_invalid}
 
-  defp decode_string("0x" <> body) do
-    with {:ok, 32} <- word_uint_at(body, 0),
-         {:ok, size} <- word_uint_at(body, 1),
-         true <- size <= 128,
-         bytes when byte_size(bytes) == size * 2 <- binary_part(body, 128, size * 2),
-         {:ok, decoded} <- Base.decode16(bytes, case: :mixed),
-         true <- String.valid?(decoded) do
+  defp decode_string(raw) do
+    with {:ok, bytes} <- Abi.bytes(raw),
+         {:ok, [decoded]} <- Abi.decode(bytes, [:bytes]),
+         true <- byte_size(decoded) <= 128 and String.valid?(decoded) do
       {:ok, decoded}
     else
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp decode_address_array("0x" <> body) do
-    with {:ok, 32} <- word_uint_at(body, 0),
-         {:ok, count} <- word_uint_at(body, 1),
-         true <- count <= 256,
-         true <- byte_size(body) == (2 + count) * 64 do
-      body
-      |> words(2, count)
-      |> addresses()
+  defp decode_address_array(raw) do
+    with {:ok, bytes} <- Abi.bytes(raw),
+         {:ok, [addresses]} <- Abi.decode(bytes, [{:array, :address}]),
+         true <- Enum.count_until(addresses, 257) <= 256 and Enum.all?(addresses, &(&1 != @zero)) do
+      {:ok, addresses}
     else
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp decode_modules_page("0x" <> body) do
-    with {:ok, 64} <- word_uint_at(body, 0),
-         {:ok, next} <- word_address_at(body, 1),
-         {:ok, count} <- word_uint_at(body, 2),
-         true <- count <= @page_size,
-         true <- byte_size(body) == (3 + count) * 64,
-         {:ok, page} <- body |> words(3, count) |> addresses() do
+  defp decode_modules_page(raw) do
+    with {:ok, bytes} <- Abi.bytes(raw),
+         {:ok, [page, next]} <- Abi.decode(bytes, [{:array, :address}, :address]),
+         true <- length(page) <= @page_size and next != @zero do
       {:ok, page, next}
     else
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp decode_uint("0x" <> body) when byte_size(body) == 64, do: word_uint_at(body, 0)
-  defp decode_uint(_raw), do: {:error, :invalid_chain_response}
-
-  defp storage_address(address, slot, block) do
-    with {:ok, raw} <- request("eth_getStorageAt", [address, slot, block_ref(block)]),
-         do: decode_word_address(raw)
+  defp decode_uint(raw) do
+    with {:ok, bytes} <- Abi.bytes(raw),
+         {:ok, value} <- Abi.word(bytes, {:uint, 256}) do
+      {:ok, value}
+    else
+      _ -> {:error, :invalid_chain_response}
+    end
   end
 
-  defp optional_storage_address(address, slot, block) do
-    with {:ok, raw} <- request("eth_getStorageAt", [address, slot, block_ref(block)]),
-         do: decode_optional_word_address(raw)
+  defp decode_word_address(raw, allow_zero?) do
+    with {:ok, bytes} <- Abi.bytes(raw),
+         {:ok, address} <- Abi.word(bytes, :address),
+         true <- allow_zero? or address != @zero do
+      {:ok, address}
+    else
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp storage_address(address, slot, block, allow_zero?) do
+    with {:ok, raw} <-
+           Rpc.request("eth_getStorageAt", [address, slot, block_ref(block)], @rpc_opts),
+         do: decode_word_address(raw, allow_zero?)
   end
 
   defp fallback_admitted?(@zero, _block), do: {:ok, true}
@@ -397,12 +405,9 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   defp fallback_admitted?(_fallback, _block), do: {:ok, false}
 
   defp code(address, block) do
-    with {:ok, code} when is_binary(code) <-
-           request("eth_getCode", [address, block_ref(block)]),
-         "0x" <> hex <- code,
-         true <- rem(byte_size(hex), 2) == 0,
-         {:ok, _bytes} <- Base.decode16(hex, case: :mixed) do
-      {:ok, downcase(code)}
+    with {:ok, raw} <- Rpc.request("eth_getCode", [address, block_ref(block)], @rpc_opts),
+         {:ok, _bytes} <- Abi.bytes(raw) do
+      {:ok, downcase(raw)}
     else
       {:error, reason} -> {:error, reason}
       _ -> {:error, :invalid_chain_response}
@@ -410,41 +415,12 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
   end
 
   defp call(address, data, block),
-    do: request("eth_call", [%{to: address, data: data}, block_ref(block)])
+    do: Rpc.request("eth_call", [%{to: address, data: data}, block_ref(block)], @rpc_opts)
 
-  @spec canonical?(non_neg_integer(), String.t()) :: boolean()
-  def canonical?(number, hash) do
-    with {:ok, header} when is_map(header) <-
-           request("eth_getBlockByNumber", [hex(number), false]),
-         {:ok, ^number} <- quantity(header["number"]),
-         canonical when is_binary(canonical) <- header["hash"],
-         true <- Rpc.valid_hash?(canonical),
-         true <- Rpc.valid_hash?(hash) do
-      downcase(canonical) == downcase(hash)
-    else
-      _ -> false
-    end
-  end
-
-  defp request(method, params), do: Rpc.request(method, params, @rpc_opts)
   defp block_ref(%{hash: hash}), do: %{blockHash: hash, requireCanonical: true}
 
-  defp decode_word_address("0x" <> word) when byte_size(word) == 64 do
-    if String.slice(word, 0, 24) == String.duplicate("0", 24),
-      do: Address.normalize("0x" <> String.slice(word, 24, 40)),
-      else: {:error, :invalid_chain_response}
-  end
-
-  defp decode_word_address(_word), do: {:error, :invalid_chain_response}
-
-  defp decode_optional_word_address("0x" <> word = raw) when byte_size(word) == 64 do
-    if word == String.duplicate("0", 64), do: {:ok, @zero}, else: decode_word_address(raw)
-  end
-
-  defp decode_optional_word_address(_word), do: {:error, :invalid_chain_response}
-
-  defp log_identity(log, transaction_hash, block) do
-    with true <- downcase(log["transactionHash"]) == downcase(transaction_hash),
+  defp log_identity(log, tx_hash, block) do
+    with true <- downcase(log["transactionHash"]) == downcase(tx_hash),
          true <- downcase(log["blockHash"]) == downcase(block.hash),
          {:ok, number} <- quantity(log["blockNumber"]),
          true <- number == block.number do
@@ -454,95 +430,26 @@ defmodule Regents.Autolaunch.TreasuryChainClient do
     end
   end
 
-  defp words(_body, _start, 0), do: []
+  defp quantity("0x0"), do: {:ok, 0}
 
-  defp words(body, start, count) do
-    for index <- start..(start + count - 1), do: binary_part(body, index * 64, 64)
-  end
-
-  defp addresses(words) do
-    Enum.reduce_while(words, {:ok, []}, fn word, {:ok, values} ->
-      case decode_word_address("0x" <> word) do
-        {:ok, address} -> {:cont, {:ok, values ++ [address]}}
-        _ -> {:halt, {:error, :invalid_chain_response}}
-      end
-    end)
-  end
-
-  defp word_address_at(body, index),
-    do: decode_word_address("0x" <> binary_part(body, index * 64, 64))
-
-  defp word_uint_at(body, index)
-       when is_binary(body) and is_integer(index) and index >= 0 and
-              byte_size(body) >= (index + 1) * 64 do
-    word = binary_part(body, index * 64, 64)
-
-    case Integer.parse(word, 16) do
-      {value, ""} -> {:ok, value}
+  defp quantity("0x" <> <<first, _::binary>> = encoded)
+       when first in ?1..?9 or first in ?a..?f do
+    with {:ok, value} <- Abi.quantity(encoded),
+         true <- encoded == "0x" <> String.downcase(Integer.to_string(value, 16)) do
+      {:ok, value}
+    else
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp word_uint_at(_body, _index), do: {:error, :invalid_chain_response}
-
-  defp dynamic_bytes(body, offset)
-       when is_binary(body) and is_integer(offset) and offset >= 0 and rem(offset, 32) == 0 do
-    index = div(offset, 32)
-
-    with {:ok, size} <- word_uint_at(body, index),
-         true <- size <= 131_072,
-         start = (index + 1) * 64,
-         length = size * 2,
-         true <- start + length <= byte_size(body),
-         bytes = binary_part(body, start, length),
-         {:ok, _decoded} <- Base.decode16(bytes, case: :mixed) do
-      {:ok, "0x" <> downcase(bytes)}
-    else
-      _ -> {:error, :treasury_execution_input_invalid}
-    end
-  end
-
-  defp dynamic_bytes(_body, _offset), do: {:error, :treasury_execution_input_invalid}
-
-  defp word_address(address),
-    do: address |> String.trim_leading("0x") |> String.pad_leading(64, "0")
-
-  defp word_uint(value), do: value |> Integer.to_string(16) |> String.pad_leading(64, "0")
-
-  defp topic_address("0x" <> word), do: decode_word_address("0x" <> word)
-  defp topic_address(_topic), do: {:error, :invalid_chain_response}
-
-  defp word?("0x" <> hex), do: byte_size(hex) == 64 and String.match?(hex, ~r/\A[0-9a-fA-F]+\z/)
-  defp word?(_value), do: false
-  defp positive_word?(value), do: word?(value) and word_value!(value) > 0
-  defp word_value!("0x" <> hex), do: String.to_integer(hex, 16)
-
-  defp quantity("0x0"), do: {:ok, 0}
-
-  defp quantity("0x" <> <<first, _rest::binary>> = encoded)
-       when first in ?1..?9 or first in ?a..?f do
-    "0x" <> hex = encoded
-
-    case Integer.parse(hex, 16) do
-      {value, ""} when value >= 0 ->
-        if encoded == hex(value), do: {:ok, value}, else: {:error, :invalid_chain_response}
-
-      _ ->
-        {:error, :invalid_chain_response}
-    end
-  end
-
   defp quantity(_value), do: {:error, :invalid_chain_response}
-  defp hex(value), do: "0x" <> String.downcase(Integer.to_string(value, 16))
 
-  defp keccak("0x" <> hex) do
-    case Base.decode16(hex, case: :mixed) do
+  defp keccak(raw) do
+    case Abi.bytes(raw) do
       {:ok, bytes} -> "0x" <> Base.encode16(ExKeccak.hash_256(bytes), case: :lower)
       :error -> "invalid"
     end
   end
-
-  defp keccak(_other), do: "invalid"
 
   defp downcase(value) when is_binary(value), do: String.downcase(value)
   defp downcase(_value), do: nil

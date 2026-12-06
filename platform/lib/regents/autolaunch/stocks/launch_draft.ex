@@ -158,7 +158,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       accept @agent_fields
       require_atomic? false
       change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
-      validate Regents.Autolaunch.Stocks.LaunchDraft.Validations.PartialFields
+      validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
       change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
 
       change Regents.Autolaunch.Stocks.LaunchDraft.Changes.CarryStock,
@@ -220,7 +220,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       accept @token_fields
       require_atomic? false
       change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
-      validate Regents.Autolaunch.Stocks.LaunchDraft.Validations.PartialFields
+      validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
 
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
               fields: @token_fields, mark: false}
@@ -230,7 +230,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       accept [:chain | @terms_fields]
       require_atomic? false
       change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
-      validate Regents.Autolaunch.Stocks.LaunchDraft.Validations.PartialFields
+      validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
       validate fn changeset, _context -> validate_stock(changeset, true) end, before_action?: true
 
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
@@ -250,7 +250,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     update :attach_image do
       argument :stock_launch_draft_image_id, :uuid, allow_nil?: false
       require_atomic? false
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.AttachOwnedImage
+      change {Regents.Autolaunch.LaunchDraft.Changes.AttachOwnedImage, lane: :stocks}
 
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
               fields: [:stock_launch_draft_image_id], mark: false}

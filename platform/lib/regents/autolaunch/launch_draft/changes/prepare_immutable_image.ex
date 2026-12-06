@@ -7,13 +7,14 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage do
   alias Regents.Autolaunch.LaunchDraft.ImageValidator
 
   @impl true
-  def change(changeset, _opts, %{actor: %Human{} = actor}) do
+  def change(changeset, opts, %{actor: %Human{} = actor}) do
+    {draft_field, fetch} = lane(Keyword.get(opts, :lane, :revstake))
     bytes = Ash.Changeset.get_attribute(changeset, :bytes)
     content_type = Ash.Changeset.get_attribute(changeset, :content_type)
     original_filename = Ash.Changeset.get_attribute(changeset, :original_filename)
-    draft_id = Ash.Changeset.get_attribute(changeset, :launch_draft_id)
+    draft_id = Ash.Changeset.get_attribute(changeset, draft_field)
 
-    with :ok <- validate_owned_draft(draft_id, actor),
+    with :ok <- validate_owned_draft(fetch, draft_id, actor),
          :ok <- validate_filename(original_filename),
          {:ok, _content_type} <- ImageValidator.validate(bytes, content_type),
          {:ok, color} <- ImageColor.dominant(bytes) do
@@ -26,10 +27,7 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage do
       |> Ash.Changeset.change_attribute(:color, color)
     else
       {:error, :draft_unavailable} ->
-        Ash.Changeset.add_error(changeset,
-          field: :launch_draft_id,
-          message: "draft is unavailable"
-        )
+        Ash.Changeset.add_error(changeset, field: draft_field, message: "draft is unavailable")
 
       {:error, :invalid_filename} ->
         Ash.Changeset.add_error(changeset,
@@ -38,23 +36,22 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage do
         )
 
       {:error, reason} ->
-        changeset
-        |> Ash.Changeset.add_error(
-          field: :bytes,
-          message: Atom.to_string(reason)
-        )
+        Ash.Changeset.add_error(changeset, field: :bytes, message: Atom.to_string(reason))
     end
   end
 
-  def change(changeset, _opts, _context) do
-    Ash.Changeset.add_error(changeset,
-      field: :launch_draft_id,
-      message: "draft is unavailable"
-    )
+  def change(changeset, opts, _context) do
+    {draft_field, _} = lane(Keyword.get(opts, :lane, :revstake))
+    Ash.Changeset.add_error(changeset, field: draft_field, message: "draft is unavailable")
   end
 
-  defp validate_owned_draft(draft_id, actor) do
-    case Regents.Autolaunch.get_my_launch_draft(draft_id, actor: actor) do
+  defp lane(:revstake), do: {:launch_draft_id, &Regents.Autolaunch.get_my_launch_draft/2}
+
+  defp lane(:stocks),
+    do: {:stock_launch_draft_id, &Regents.Autolaunch.get_my_stocks_launch_draft_by_id/2}
+
+  defp validate_owned_draft(fetch, draft_id, actor) do
+    case fetch.(draft_id, actor: actor) do
       {:ok, %{id: ^draft_id}} -> :ok
       _unavailable -> {:error, :draft_unavailable}
     end

@@ -31,7 +31,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
     create :store_for_owner do
       accept [:bytes, :content_type, :original_filename, :stock_launch_draft_id]
       change Regents.Autolaunch.LaunchDraftImage.Changes.AssignOwner
-      change Regents.Autolaunch.Stocks.LaunchDraftImage.Changes.PrepareImmutableImage
+      change {Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage, lane: :stocks}
     end
 
     read :read do
