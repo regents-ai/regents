@@ -36,6 +36,8 @@ defmodule RegentsWeb.Autolaunch do
       ExposureLive,
       HomeLive,
       HowItWorksLive,
+      Journey,
+      Journey.Demo,
       Layouts,
       MarketPageLive,
       MyPositionsController,

@@ -46,6 +46,8 @@ defmodule RegentsWeb.Keyfleet do
       HubJwksController,
       InfluencerController,
       InfluencerLive,
+      Journey,
+      Journey.Demo,
       Layouts,
       MetadataController,
       NotebookOpenController,

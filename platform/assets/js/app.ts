@@ -72,9 +72,11 @@ import {CopyCommandPage, CopyCommandPageView} from "./techtree/page_copy"
 // Keyfleet's pages (`RegentsWeb.Keyfleet`): their frame, with its phone menu and the
 // bar while the next page loads, and the hooks their markup names.
 import {keyfleetHooks, installKeyfleet} from "./keyfleet"
+import {KeyfleetDemo, KeyfleetJourney} from "./keyfleet/journey"
 import {KeyfleetShell} from "./keyfleet/shell_behavior"
 // Autolaunch's pages (`RegentsWeb.Autolaunch`): the phone menu of its frame and its hooks.
 import {autolaunchHooks} from "./autolaunch"
+import {AutolaunchDemo, AutolaunchJourney} from "./autolaunch/journey"
 // Patchbay's pages (`RegentsWeb.Patchbay`): Escape closing an open section, the
 // home page's live list, a post's live thread and its counting times, and the
 // WebMCP guide's status line.
@@ -241,6 +243,10 @@ const hooks = {
   MenuAgents,
   OnchainSteps,
   PaperPicks,
+  AutolaunchDemo,
+  AutolaunchJourney,
+  KeyfleetDemo,
+  KeyfleetJourney,
   PatchbayFileLoader,
   PatchbayDemo,
   PatchbayHero,

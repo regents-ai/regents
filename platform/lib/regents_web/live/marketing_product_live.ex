@@ -8,10 +8,12 @@ defmodule RegentsWeb.MarketingProductLive do
 
   use RegentsWeb, :live_view
 
+  alias RegentsWeb.Autolaunch.Journey, as: AutolaunchJourney
   alias RegentsWeb.Cloak
   alias RegentsWeb.Cloak.CloakLive
   alias RegentsWeb.Components.Marketing
   alias RegentsWeb.Components.PatchbayHero
+  alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
   alias RegentsWeb.PublicDocuments
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
@@ -38,6 +40,8 @@ defmodule RegentsWeb.MarketingProductLive do
       |> assign(PublicDocuments.page(product_path(product)))
       |> maybe_assign_patchbay_journey(product)
       |> maybe_assign_techtree_journey(product)
+      |> maybe_assign_autolaunch_journey(product)
+      |> maybe_assign_keyfleet_journey(product)
       |> maybe_assign_product_structured_data(product, cloak_checksums)
       |> maybe_refresh_cloak_stars(cloak_route?)
       |> maybe_refresh_cloak_release(product)
@@ -56,6 +60,18 @@ defmodule RegentsWeb.MarketingProductLive do
     do: assign(socket, :journey, TechtreeJourney.reading())
 
   defp maybe_assign_techtree_journey(socket, _product), do: socket
+
+  # The catalogs Autolaunch's scroll journey and closing market desk draw.
+  defp maybe_assign_autolaunch_journey(socket, :autolaunch),
+    do: assign(socket, :journey, AutolaunchJourney.reading())
+
+  defp maybe_assign_autolaunch_journey(socket, _product), do: socket
+
+  # The catalogs Keyfleet's scroll journey and closing fleet board draw.
+  defp maybe_assign_keyfleet_journey(socket, :keyfleet),
+    do: assign(socket, :journey, KeyfleetJourney.reading())
+
+  defp maybe_assign_keyfleet_journey(socket, _product), do: socket
 
   # Techtree's product cards, each with its picture in /images/value-cards/techtree.
   defp techtree_cards do
@@ -819,6 +835,8 @@ defmodule RegentsWeb.MarketingProductLive do
             </div>
           </section>
 
+          <KeyfleetJourney.story reading={@journey} />
+
           <section class="section" id="modes" aria-labelledby="modes-title">
             <div class="shead">
               <p class="eyebrow">Personal · Trading · Classic</p>
@@ -1174,6 +1192,8 @@ defmodule RegentsWeb.MarketingProductLive do
             </ul>
           </section>
 
+          <.live_component module={KeyfleetJourney.Demo} id="fleet-demo" reading={@journey} />
+
           <section class="section" id="about" aria-labelledby="about-title">
             <div class="split">
               <h2 class="shead__title" id="about-title">About</h2>
@@ -1342,6 +1362,8 @@ defmodule RegentsWeb.MarketingProductLive do
               </div>
             </div>
           </section>
+
+          <AutolaunchJourney.story reading={@journey} />
 
           <section class="section" id="highlights" aria-labelledby="highlights-title">
             <div class="shead">
@@ -1643,6 +1665,8 @@ defmodule RegentsWeb.MarketingProductLive do
               </li>
             </ul>
           </section>
+
+          <.live_component module={AutolaunchJourney.Demo} id="markets-demo" reading={@journey} />
 
           <section class="section" id="fair-auction" aria-labelledby="fair-auction-title">
             <div class="shead">

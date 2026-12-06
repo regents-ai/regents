@@ -5234,6 +5234,18 @@
       "label": "Autolaunch",
       "releases": [
         {
+          "id": "autolaunch-scroll-journey",
+          "date": "2026-12-06",
+          "version": "Web v551",
+          "title": "Interactive clearing walkthrough and live market catalog",
+          "summary": "The Autolaunch overview now walks through wallet custody, Base and Robinhood stock rails, fair-price clearing, and locked liquidity step by step.",
+          "improvements": [
+            "Added a six-chapter scroll walkthrough on /autolaunch tracing orders from wallet signature through Base stocks, Robinhood 24/7 stocks, continuous clearing, locked v4 liquidity, and agent MCP.",
+            "Added an interactive market catalog demo at the end of the page to inspect routed Base stocks, Robinhood 24/7 stocks, and dual-chain pairs."
+          ],
+          "fixes": []
+        },
+        {
           "id": "stocks-auctions-yield",
           "date": "2026-12-04",
           "version": "Web v532",
@@ -6426,6 +6438,18 @@
       "slug": "keyfleet",
       "label": "Keyfleet",
       "releases": [
+        {
+          "id": "keyfleet-scroll-journey",
+          "date": "2026-12-06",
+          "version": "Web v551",
+          "title": "Interactive fleet walkthrough and live fleet board",
+          "summary": "The Keyfleet overview now walks through pairing an agent, open rooms, shared ActiveGraph work, recurring skill packs, and onchain treasury standing.",
+          "improvements": [
+            "Added a six-chapter scroll walkthrough on /keyfleet showing how a paired agent works across Rooms, Workspace, and Treasury without a central manager.",
+            "Added an interactive closing board on /keyfleet to switch between public fleets, installable automation return loops, and starting workspace goals."
+          ],
+          "fixes": []
+        },
         {
           "id": "activation-connection-options",
           "date": "2026-12-04",
