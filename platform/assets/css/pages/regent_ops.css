@@ -180,6 +180,47 @@
   opacity: 0.85;
 }
 
+/* Product cards on /app mirror the `/` homepage's 4-across rhythm:
+   Row 1 (Cloak, Techtree, Keyfleet, Patchbay) + Row 2 (Autolaunch, Chainagent, Protocol, SIWA). */
+.regent-ops-products-grid .value-cards,
+.regent-ops-ecosystem-grid .value-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.regent-ops-products-grid .value-card__headline,
+.regent-ops-ecosystem-grid .value-card__headline {
+  font-size: 1.25rem;
+}
+
+.regent-ops-ecosystem-grid .value-card__panel {
+  aspect-ratio: 2 / 1;
+}
+
+.regent-ops-ecosystem-grid :is(.value-card__still, .value-card__stage) {
+  inset: 50% 0 auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  translate: 0 -50%;
+}
+
+.regent-ops-ecosystem-grid .value-card__headline {
+  min-height: 0;
+}
+
+@media (max-width: 64rem) {
+  .regent-ops-products-grid .value-cards,
+  .regent-ops-ecosystem-grid .value-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 42rem) {
+  .regent-ops-products-grid .value-cards,
+  .regent-ops-ecosystem-grid .value-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .regent-ops-actions a {
   display: inline-flex;
   align-items: center;

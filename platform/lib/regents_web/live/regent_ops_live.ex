@@ -104,6 +104,21 @@ defmodule RegentsWeb.RegentOpsLive do
                 not is_nil(product),
                 do: product
 
+  # External sibling product card shown on `/app` alongside the on-site products.
+  @chainagent_card %{
+    id: "keyfleet/link",
+    name: "Chainagent",
+    headline: "Trace evidence to strategies.",
+    line:
+      "Follow claims from cited sources to paper strategies on the separate Chainagent site (chainagent.ai).",
+    access_badge: "No account",
+    first_safe_action: "Browse public research",
+    tint: "#4db5ff",
+    action: "Open Chainagent",
+    href: "https://chainagent.ai",
+    post_math: nil
+  }
+
   @doc """
   The products in the product menu's order, each with its words and the page the menu
   opens (`:href`): the Overview's cards and the names in its picture, and the home
@@ -113,6 +128,16 @@ defmodule RegentsWeb.RegentOpsLive do
     Enum.map(@products, fn product ->
       Map.put(product, :post_math, PostMath.for_product(product.name))
     end)
+  end
+
+  @doc """
+  All product cards shown on `/app` (the 7 on-site products plus sibling Chainagent),
+  split cleanly into two 4-card rows matching the `/` homepage grid.
+  """
+  def overview_cards do
+    products = products()
+    {before_protocol, protocol_and_siwa} = Enum.split(products, 5)
+    before_protocol ++ [@chainagent_card | protocol_and_siwa]
   end
 
   # One line for each way an agent on one product uses another, as the products'
@@ -197,8 +222,13 @@ defmodule RegentsWeb.RegentOpsLive do
     url = &RegentsWeb.PublicDocuments.url/1
 
     product_rows =
-      Enum.map_join(@products, "\n", fn product ->
-        "| [#{product.name}](#{url.(product.href)}) | #{product.headline} | #{product.line} |"
+      Enum.map_join(overview_cards(), "\n", fn product ->
+        href =
+          if String.starts_with?(product.href, "https://"),
+            do: product.href,
+            else: url.(product.href)
+
+        "| [#{product.name}](#{href}) | #{product.headline} | #{product.line} |"
       end)
 
     connections =
@@ -261,9 +291,16 @@ defmodule RegentsWeb.RegentOpsLive do
   # is public copy that renders whether or not the staking reading has arrived,
   # and whether or not anyone is signed in.
   def page(assigns) do
+    {primary_cards, ecosystem_cards} = Enum.split(overview_cards(), 4)
+
     assigns =
       assigns
-      |> assign(products: products(), map_links: @map_links)
+      |> assign(
+        products: products(),
+        primary_cards: primary_cards,
+        ecosystem_cards: ecosystem_cards,
+        map_links: @map_links
+      )
       |> assign(
         :wallet_loading,
         assigns.reading ||
@@ -332,7 +369,16 @@ defmodule RegentsWeb.RegentOpsLive do
       <Regent.Structure.section_bar class="rg-support-band">
         <h2 class="rg-section-bar__label">Products</h2>
       </Regent.Structure.section_bar>
-      <ValueCards.value_cards id="overview-products" label="Products" cards={@products} />
+      <div class="regent-ops-products-grid">
+        <ValueCards.value_cards id="overview-products" label="Products" cards={@primary_cards} />
+      </div>
+      <div class="regent-ops-ecosystem-grid">
+        <ValueCards.value_cards
+          id="overview-ecosystem"
+          label="More products and protocol"
+          cards={@ecosystem_cards}
+        />
+      </div>
 
       <Regent.Primitives.disclosure
         id="regent-ops-fit"

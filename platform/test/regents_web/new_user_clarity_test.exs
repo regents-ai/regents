@@ -133,6 +133,15 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert html =~ "Explore Techtree results"
     assert html =~ "Click any labeled product block to open it"
 
+    card_names =
+      html
+      |> Floki.parse_fragment!()
+      |> Floki.find("#overview-products .value-card__name, #overview-ecosystem .value-card__name")
+      |> Enum.map(&(Floki.text(&1) |> String.trim()))
+
+    assert card_names == ~w(Cloak Techtree Keyfleet Patchbay Autolaunch Chainagent Protocol SIWA)
+    assert html =~ ~s(href="https://chainagent.ai")
+
     labels =
       html
       |> Floki.parse_fragment!()
