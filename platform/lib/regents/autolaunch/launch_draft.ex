@@ -1,4 +1,6 @@
 defmodule Regents.Autolaunch.LaunchDraft do
+  @moduledoc false
+
   alias Regents.Autolaunch.{LaunchDraftImage, LaunchDraftImageStorage, LaunchLinks, Ticker}
 
   use Ash.Resource,
@@ -8,51 +10,29 @@ defmodule Regents.Autolaunch.LaunchDraft do
     authorizers: [Ash.Policy.Authorizer]
 
   @account_token_fields [:name, :symbol, :description, :website | LaunchLinks.fields()]
-
-  @treasury_fields [
-    :treasury,
-    :treasury_path,
-    :eoa_acknowledgement
-  ]
-
+  @treasury_fields [:treasury, :treasury_path, :eoa_acknowledgement]
   @draft_fields @account_token_fields ++ @treasury_fields
-
-  # What a paired agent may set: the token's details and where its treasury
-  # goes. Owning a treasury with a private key (the EOA path) also takes the
-  # creator's own acknowledgement, which only the creator can give.
   @agent_fields @account_token_fields ++ [:treasury, :treasury_path]
-
-  @doc "The fields a paired agent may set on a Revstake draft, besides its picture."
-  def agent_fields, do: @agent_fields
-
   @eoa_acknowledgement "This auction will be owned by my EOA private key, and significant harm and token value will happen if it is lost or compromised. I was warned to create a Gnosis Safe or 0xSplits smart account as the owner, and I realize auction bidders and token owners will see that it is EOA-owned and more risky. I accept these problems, and wish to continue with EOA ownership of the token."
-
   @metadata_limits [name: 64, description: 512]
   @address ~r/\A0x[0-9a-fA-F]{40}\z/
   @zero_address "0x" <> String.duplicate("0", 40)
-
-  # The factory requires a website, so a launch without one names this site,
-  # which the site's pages never show as a creator's website.
   @site_website "https://autolaunch.sh"
 
-  @doc "Whether the persisted token metadata stage is ready for launch review."
+  def agent_fields, do: @agent_fields
   def token_details_complete?(draft), do: missing_token_details(draft) == []
 
-  @doc "The token details the launch review still needs, by field."
-  def missing_token_details(draft) do
-    for({field, limit} <- @metadata_limits, not within?(Map.get(draft, field), limit), do: field) ++
+  def missing_token_details(draft, image_ok \\ nil) do
+    img? = if is_function(image_ok, 1), do: image_ok.(draft), else: image_complete?(draft)
+    web = Map.get(draft, :website)
+
+    for({f, lim} <- @metadata_limits, not within?(Map.get(draft, f), lim), do: f) ++
       if(Ticker.complete?(Map.get(draft, :symbol)), do: [], else: [:symbol]) ++
-      if(website_complete?(Map.get(draft, :website)), do: [], else: [:website]) ++
+      if(web in [nil, ""] or LaunchLinks.web_link?(web), do: [], else: [:website]) ++
       Keyword.keys(LaunchLinks.problems(draft)) ++
-      if(image_complete?(draft), do: [], else: [:image])
+      if(img?, do: [], else: [:image])
   end
 
-  # The website is optional; one that is given is a full https:// link, as the
-  # token carries it.
-  defp website_complete?(website) when website in [nil, ""], do: true
-  defp website_complete?(website), do: LaunchLinks.web_link?(website)
-
-  @doc "Whether the persisted treasury stage is ready for launch review."
   def treasury_complete?(draft) do
     path = Map.get(draft, :treasury_path)
 
@@ -60,48 +40,55 @@ defmodule Regents.Autolaunch.LaunchDraft do
       (path != :eoa or Map.get(draft, :eoa_acknowledgement) == @eoa_acknowledgement)
   end
 
-  @doc """
-  Whether the creator still has to confirm a Safe or smart contract account
-  their paired agent chose as the treasury (`:confirm_agent_treasury`) before
-  the launch review is prepared.
-  """
   def treasury_confirmation_needed?(draft) do
     Map.get(draft, :treasury_path) in [:safe, :contract] and
       Enum.any?([:treasury, :treasury_path], &(&1 in Map.get(draft, :agent_set_fields, [])))
   end
 
-  @doc "Whether `treasury` is a whole address a launch can send to."
-  def treasury_address?(treasury),
+  def treasury_address?(t),
+    do: is_binary(t) and Regex.match?(@address, t) and String.downcase(t) != @zero_address
+
+  def onchain_website(%{website: w}) when w in [nil, ""], do: @site_website
+  def onchain_website(%{website: w}), do: w
+
+  def image_complete?(draft),
     do:
-      is_binary(treasury) and Regex.match?(@address, treasury) and
-        String.downcase(treasury) != @zero_address
+      owned_image_complete?(
+        draft,
+        :launch_draft_image_id,
+        :launch_draft_image,
+        :launch_draft_id,
+        LaunchDraftImage,
+        LaunchDraftImageStorage
+      )
 
-  @doc "The website a launch writes into its token: the creator's, or this site's."
-  def onchain_website(%{website: website}) when website in [nil, ""], do: @site_website
-  def onchain_website(%{website: website}), do: website
+  def owned_image_complete?(
+        %{id: did, human_account_id: hid, image: img} = draft,
+        id_k,
+        rel_k,
+        fk,
+        mod,
+        storage
+      )
+      when is_binary(did) and is_integer(hid) and is_binary(img) do
+    case {Map.get(draft, id_k), Map.get(draft, rel_k)} do
+      {iid, %{__struct__: ^mod} = owned} when is_binary(iid) ->
+        valid_owned_image?(owned, iid, hid, Map.get(owned, fk) == did, img, storage)
 
-  defp within?(value, limit),
-    do: is_binary(value) and value != "" and String.valid?(value) and byte_size(value) <= limit
-
-  @doc "Whether this draft carries the only image shape its provenance permits."
-  def image_complete?(%{
-        id: draft_id,
-        human_account_id: human_account_id,
-        launch_draft_image_id: image_id,
-        launch_draft_image: %LaunchDraftImage{} = owned_image,
-        image: image
-      })
-      when is_binary(draft_id) and is_integer(human_account_id) and is_binary(image_id) and
-             is_binary(image) do
-    owned_image.id == image_id and
-      owned_image.human_account_id == human_account_id and
-      owned_image.launch_draft_id == draft_id and
-      owned_image.digest =~ ~r/\A[0-9a-f]{64}\z/ and
-      image == LaunchDraftImageStorage.public_url(owned_image) and
-      byte_size(image) <= 256
+      _ ->
+        false
+    end
   end
 
-  def image_complete?(_draft), do: false
+  def owned_image_complete?(_, _, _, _, _, _), do: false
+
+  defp valid_owned_image?(owned, iid, hid, same_draft?, img, storage) do
+    owned.id == iid and owned.human_account_id == hid and same_draft? and
+      owned.digest =~ ~r/\A[0-9a-f]{64}\z/ and img == storage.public_url(owned) and
+      byte_size(img) <= 256
+  end
+
+  defp within?(v, lim), do: is_binary(v) and v != "" and String.valid?(v) and byte_size(v) <= lim
 
   postgres do
     table "launch_drafts"
@@ -115,10 +102,7 @@ defmodule Regents.Autolaunch.LaunchDraft do
   end
 
   actions do
-    read :agent_read do
-      get? true
-      filter expr(human_account_id == ^actor(:human_account_id))
-    end
+    read :agent_read, get?: true, filter: expr(human_account_id == ^actor(:human_account_id))
 
     create :agent_create do
       accept []
@@ -138,7 +122,6 @@ defmodule Regents.Autolaunch.LaunchDraft do
       change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
       validate Regents.Autolaunch.LaunchDraft.Validations.PartialFields
 
-      # A treasury the agent chose was never acknowledged by the creator.
       change set_attribute(:eoa_acknowledgement, nil),
         where: [any([changing(:treasury), changing(:treasury_path)])]
 
@@ -149,14 +132,10 @@ defmodule Regents.Autolaunch.LaunchDraft do
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
 
-    # The picture an agent sent is stored as the creator's own upload is
-    # (`Regents.Autolaunch.LaunchDraftImageStorage`); this names it as the agent's.
     update :agent_mark_image do
       accept []
       require_atomic? false
-
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields, set: [:image], mark: true}
-
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
@@ -195,9 +174,8 @@ defmodule Regents.Autolaunch.LaunchDraft do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(human_account_id == ^actor(:human_account_id) and id == ^arg(:id))
-
       prepare build(load: [:launch_draft_image])
-      prepare fn query, _context -> Ash.Query.lock(query, :for_update) end
+      prepare fn q, _ -> Ash.Query.lock(q, :for_update) end
     end
 
     update :autosave_token_details do
@@ -235,8 +213,6 @@ defmodule Regents.Autolaunch.LaunchDraft do
               fields: [:launch_draft_image_id], mark: false}
     end
 
-    # `Regents.Autolaunch.LaunchedDrafts`: the account's draft while it still names
-    # the launch just listed, which `:clear` blanks in the same statement.
     read :naming_listed_launch do
       argument :human_account_id, :integer, allow_nil?: false
       argument :name, :string, allow_nil?: false, constraints: [trim?: false]
@@ -248,8 +224,6 @@ defmodule Regents.Autolaunch.LaunchDraft do
              )
     end
 
-    # A listed launch's draft starts over (`Regents.Autolaunch.LaunchedDrafts`), so the
-    # form is blank again.
     update :clear do
       change set_attribute(:name, "")
       change set_attribute(:symbol, "")
@@ -314,26 +288,20 @@ defmodule Regents.Autolaunch.LaunchDraft do
     attribute :last_agent_pairing_id, :uuid
     uuid_primary_key :id
 
-    attribute :name, :string do
-      source :token_name
-      allow_nil? false
-      default ""
-      public? true
-      constraints allow_empty?: true
-    end
+    attribute :name, :string,
+      source: :token_name,
+      allow_nil?: false,
+      default: "",
+      public?: true,
+      constraints: [allow_empty?: true]
 
-    attribute :symbol, :string do
-      allow_nil? false
-      default ""
-      public? true
-      constraints allow_empty?: true
-    end
+    attribute :symbol, :string,
+      allow_nil?: false,
+      default: "",
+      public?: true,
+      constraints: [allow_empty?: true]
 
-    attribute :description, :string do
-      source :summary
-      public? true
-    end
-
+    attribute :description, :string, source: :summary, public?: true
     attribute :website, :string, public?: true
     attribute :telegram, :string, public?: true
     attribute :discord, :string, public?: true
@@ -343,38 +311,31 @@ defmodule Regents.Autolaunch.LaunchDraft do
     attribute :image, :string, public?: true
     attribute :treasury, :string, public?: true
 
-    attribute :treasury_path, :atom do
-      allow_nil? false
-      public? true
-      default :safe
-      constraints one_of: [:safe, :eoa, :contract]
-    end
+    attribute :treasury_path, :atom,
+      allow_nil?: false,
+      public?: true,
+      default: :safe,
+      constraints: [one_of: [:safe, :eoa, :contract]]
 
-    attribute :eoa_acknowledgement, :string do
-      public? true
-      constraints max_length: 512, trim?: false
-    end
+    attribute :eoa_acknowledgement, :string,
+      public?: true,
+      constraints: [max_length: 512, trim?: false]
 
-    # The fields a paired agent set and the creator has not changed since.
-    attribute :agent_set_fields, {:array, :atom} do
-      allow_nil? false
-      public? true
-      default []
-      constraints items: [one_of: @agent_fields ++ [:image]]
-    end
+    attribute :agent_set_fields, {:array, :atom},
+      allow_nil?: false,
+      public?: true,
+      default: [],
+      constraints: [items: [one_of: @agent_fields ++ [:image]]]
 
     timestamps()
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount do
-      allow_nil? false
-      attribute_type :integer
-    end
+    belongs_to :human_account, Regents.Account.Accounts.HumanAccount,
+      allow_nil?: false,
+      attribute_type: :integer
 
-    belongs_to :launch_draft_image, Regents.Autolaunch.LaunchDraftImage do
-      allow_nil? true
-    end
+    belongs_to :launch_draft_image, Regents.Autolaunch.LaunchDraftImage, allow_nil?: true
   end
 
   identities do

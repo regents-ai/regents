@@ -1,11 +1,5 @@
 defmodule Regents.Autolaunch.XOAuth do
-  @moduledoc """
-  Short-lived X Authorization Code + PKCE coordination for a verified session.
-
-  OAuth credentials never leave the callback. The database stores only the
-  temporary state and verifier needed to finish one popup plus the verified
-  public identity returned by X.
-  """
+  @moduledoc false
 
   alias Assent.Strategy.OAuth2
   alias Regents.Account.Accounts.SessionAuthority
@@ -16,16 +10,9 @@ defmodule Regents.Autolaunch.XOAuth do
   @max_intent_sequence 9_007_199_254_740_991
   @scope "tweet.read users.read"
 
-  @type role :: :profile | :company
-
-  @spec enabled?() :: boolean()
-  def enabled?, do: match?({:ok, _client_id}, client_id())
-
-  @spec origin() :: String.t()
+  def enabled?, do: match?({:ok, _}, client_id())
   def origin, do: Regents.Autolaunch.site_url()
 
-  @spec begin(SessionAuthority.claim() | nil, String.t(), map()) ::
-          {:ok, %{url: String.t(), role: role(), generation: String.t()}} | {:error, term()}
   def begin(claim, role, intent_params) do
     with {:ok, role} <- role(role),
          {:ok, intent} <- intent(intent_params),
@@ -39,41 +26,22 @@ defmodule Regents.Autolaunch.XOAuth do
         attempt_state: state,
         attempt_verifier: verifier,
         attempt_generation: generation,
-        attempt_expires_at: DateTime.add(now(), @attempt_ttl, :second),
+        attempt_expires_at: DateTime.add(DateTime.utc_now(), @attempt_ttl, :second),
         intent_sequence: intent.sequence,
         intent_generation: intent.generation
       }
 
-      case SessionAuthority.transact_exact(claim, &persist_attempt(&1, role, attrs)) do
-        {:ok, _connection} -> {:ok, %{url: url, role: role, generation: generation}}
-        {:error, reason} -> {:error, reason}
-      end
+      with {:ok, _} <- SessionAuthority.transact_exact(claim, &persist_attempt(&1, role, attrs)),
+           do: {:ok, %{url: url, role: role, generation: generation}}
     end
   end
 
-  @spec callback(SessionAuthority.claim() | nil, map()) ::
-          {:ok, %{role: role(), generation: String.t()}}
-          | {:error, term()}
-          | {:error, term(), %{role: role(), generation: String.t()}}
   def callback(claim, %{"state" => state} = params) when is_binary(state) do
     with {:ok, generation} <- attempt_generation(claim, state),
          {:ok, attempt} <- preflight(claim, state, generation) do
-      result =
-        with {:ok, config} <- config(),
-             callback_config =
-               Keyword.put(config, :session_params, %{
-                 state: attempt.state,
-                 code_verifier: attempt.verifier
-               }),
-             {:ok, %{user: response}} <- provider_callback(callback_config, params),
-             {:ok, identity} <- identity(response),
-             {:ok, _connection} <- finish(claim, attempt, identity) do
-          {:ok, %{role: attempt.role, generation: attempt.generation}}
-        end
-
-      case result do
-        {:ok, _payload} = success ->
-          success
+      case complete_callback(claim, attempt, params) do
+        {:ok, _} = ok ->
+          ok
 
         {:error, reason} ->
           clear_attempt(claim, attempt)
@@ -82,25 +50,20 @@ defmodule Regents.Autolaunch.XOAuth do
     end
   end
 
-  def callback(_claim, _params), do: {:error, :invalid_callback}
+  def callback(_, _), do: {:error, :invalid_callback}
 
-  @spec disconnect(SessionAuthority.claim() | nil, String.t(), map()) ::
-          {:ok, %{role: role(), generation: String.t()}} | {:error, term()}
   def disconnect(claim, role, intent_params) do
     with {:ok, role} <- role(role),
-         {:ok, intent} <- intent(intent_params) do
-      mutate_intent(claim, role, intent, :disconnect)
-    end
+         {:ok, intent} <- intent(intent_params),
+         do: mutate_intent(claim, role, intent, :disconnect)
   end
 
-  @spec cancel(SessionAuthority.claim() | nil, String.t(), map()) ::
-          {:ok, %{role: role(), generation: String.t()}} | {:error, term()}
   def cancel(claim, role, intent_params) do
     with {:ok, role} <- role(role),
          {:ok, intent} <- intent(intent_params),
-         true <- is_binary(intent.cancel_generation),
-         true <- is_integer(intent.cancel_sequence),
-         true <- intent.cancel_sequence < intent.sequence do
+         true <-
+           is_binary(intent.cancel_generation) and is_integer(intent.cancel_sequence) and
+             intent.cancel_sequence < intent.sequence do
       mutate_intent(claim, role, intent, :cancel)
     else
       false -> {:error, :invalid_intent}
@@ -108,29 +71,39 @@ defmodule Regents.Autolaunch.XOAuth do
     end
   end
 
-  @spec public_for_humans([integer()]) :: {:ok, list()} | {:error, term()}
   def public_for_humans(ids) do
     ids = ids |> Enum.filter(&is_integer/1) |> Enum.uniq()
     if ids == [], do: {:ok, []}, else: Regents.Autolaunch.list_public_x_connections(ids)
   end
 
+  defp complete_callback(claim, attempt, params) do
+    with {:ok, cfg} <- config(),
+         cb_cfg =
+           Keyword.put(cfg, :session_params, %{
+             state: attempt.state,
+             code_verifier: attempt.verifier
+           }),
+         {:ok, %{user: resp}} <- provider_callback(cb_cfg, params),
+         {:ok, id} <- identity(resp),
+         {:ok, _} <- finish(claim, attempt, id) do
+      {:ok, %{role: attempt.role, generation: attempt.generation}}
+    end
+  end
+
   defp persist_attempt(account, role, attrs) do
-    actor = actor(account)
+    actor = %Human{human_account_id: account.id}
 
     case Regents.Autolaunch.get_my_x_connection_for_update(role, actor: actor) do
       {:ok, nil} ->
         Regents.Autolaunch.begin_x_connection_attempt(attrs, actor: actor)
 
-      {:ok, connection} ->
-        if attrs.intent_sequence > intent_sequence(connection) do
-          Regents.Autolaunch.replace_x_connection_attempt(
-            connection,
-            Map.delete(attrs, :role),
-            actor: actor
-          )
-        else
-          {:error, :stale_intent}
-        end
+      {:ok, conn} ->
+        if attrs.intent_sequence > intent_sequence(conn),
+          do:
+            Regents.Autolaunch.replace_x_connection_attempt(conn, Map.delete(attrs, :role),
+              actor: actor
+            ),
+          else: {:error, :stale_intent}
 
       {:error, reason} ->
         {:error, reason}
@@ -138,17 +111,16 @@ defmodule Regents.Autolaunch.XOAuth do
   end
 
   defp mutate_intent(claim, role, intent, action) do
-    case SessionAuthority.transact_exact(
-           claim,
-           &mutate_intent_account(&1, role, intent, action)
-         ) do
-      {:ok, _connection} -> {:ok, %{role: role, generation: intent.generation}}
-      {:error, reason} -> {:error, reason}
-    end
+    with {:ok, _} <-
+           SessionAuthority.transact_exact(
+             claim,
+             &mutate_intent_account(&1, role, intent, action)
+           ),
+         do: {:ok, %{role: role, generation: intent.generation}}
   end
 
   defp mutate_intent_account(account, role, intent, action) do
-    actor = actor(account)
+    actor = %Human{human_account_id: account.id}
 
     case Regents.Autolaunch.get_my_x_connection_for_update(role, actor: actor) do
       {:ok, nil} ->
@@ -157,9 +129,9 @@ defmodule Regents.Autolaunch.XOAuth do
           actor: actor
         )
 
-      {:ok, connection} ->
-        if valid_intent_transition?(connection, intent, action),
-          do: apply_intent_action(connection, intent, action, actor),
+      {:ok, conn} ->
+        if valid_intent_transition?(conn, intent, action),
+          do: apply_intent_action(conn, intent, action, actor),
           else: {:error, :stale_intent}
 
       {:error, reason} ->
@@ -167,34 +139,20 @@ defmodule Regents.Autolaunch.XOAuth do
     end
   end
 
-  defp apply_intent_action(connection, intent, :cancel, actor) do
-    Regents.Autolaunch.cancel_x_connection_attempt(
-      connection,
-      intent.sequence,
-      intent.generation,
-      actor: actor
-    )
-  end
+  defp apply_intent_action(c, i, :cancel, a),
+    do: Regents.Autolaunch.cancel_x_connection_attempt(c, i.sequence, i.generation, actor: a)
 
-  defp apply_intent_action(connection, intent, :disconnect, actor) do
-    Regents.Autolaunch.disconnect_x_connection(
-      connection,
-      intent.sequence,
-      intent.generation,
-      actor: actor
-    )
-  end
+  defp apply_intent_action(c, i, :disconnect, a),
+    do: Regents.Autolaunch.disconnect_x_connection(c, i.sequence, i.generation, actor: a)
 
-  defp valid_intent_transition?(connection, intent, :disconnect),
-    do: intent.sequence > intent_sequence(connection)
+  defp valid_intent_transition?(c, i, :disconnect), do: i.sequence > intent_sequence(c)
 
-  defp valid_intent_transition?(connection, intent, :cancel) do
-    current_sequence = intent_sequence(connection)
+  defp valid_intent_transition?(c, i, :cancel) do
+    cur = intent_sequence(c)
 
-    (current_sequence < intent.cancel_sequence or
-       (current_sequence == intent.cancel_sequence and
-          connection.intent_generation == intent.cancel_generation)) and
-      intent.sequence > current_sequence
+    (cur < i.cancel_sequence or
+       (cur == i.cancel_sequence and c.intent_generation == i.cancel_generation)) and
+      i.sequence > cur
   end
 
   defp preflight(claim, state, generation) do
@@ -206,89 +164,90 @@ defmodule Regents.Autolaunch.XOAuth do
   end
 
   defp preflight_account(account, state, generation) do
-    actor = actor(account)
+    actor = %Human{human_account_id: account.id}
 
-    with {:ok, connections} <- Regents.Autolaunch.list_my_x_connections(actor: actor) do
-      connections
-      |> Enum.find(&state_matches?(&1, state))
-      |> preflight_connection(actor, generation)
-    end
+    with {:ok, conns} <- Regents.Autolaunch.list_my_x_connections(actor: actor),
+         do:
+           conns
+           |> Enum.find(&state_matches?(&1, state))
+           |> preflight_connection(actor, generation)
   end
 
-  defp preflight_connection(%XConnection{} = connection, actor, generation) do
-    attempt = attempt_snapshot(connection)
+  defp preflight_connection(%XConnection{} = conn, actor, gen) do
+    attempt = %{
+      role: conn.role,
+      state: conn.attempt_state,
+      verifier: conn.attempt_verifier,
+      generation: conn.attempt_generation
+    }
 
-    if active?(connection) and connection.attempt_generation == generation,
+    if active?(conn) and conn.attempt_generation == gen,
       do: {:ok, {:active, attempt}},
-      else: expire_attempt(connection, attempt, actor)
+      else: expire_attempt(conn, attempt, actor)
   end
 
-  defp preflight_connection(_missing, _actor, _generation),
-    do: {:error, :invalid_or_expired_attempt}
+  defp preflight_connection(_, _, _), do: {:error, :invalid_or_expired_attempt}
 
-  defp expire_attempt(connection, attempt, actor) do
+  defp expire_attempt(conn, attempt, actor) do
     with {:ok, locked} <-
-           Regents.Autolaunch.get_my_x_connection_for_update(connection.role, actor: actor),
+           Regents.Autolaunch.get_my_x_connection_for_update(conn.role, actor: actor),
          true <- same_attempt?(locked, attempt),
-         {:ok, _cleared} <- Regents.Autolaunch.clear_x_connection_attempt(locked, actor: actor) do
+         {:ok, _} <- Regents.Autolaunch.clear_x_connection_attempt(locked, actor: actor) do
       {:ok, :expired}
     else
-      _stale -> {:ok, :expired}
+      _ -> {:ok, :expired}
     end
   end
 
   defp finish(claim, attempt, identity) do
     SessionAuthority.transact_exact(claim, fn account ->
-      actor = actor(account)
+      actor = %Human{human_account_id: account.id}
 
-      with {:ok, %XConnection{} = connection} <-
+      with {:ok, %XConnection{} = conn} <-
              Regents.Autolaunch.get_my_x_connection_for_update(attempt.role, actor: actor),
-           true <- same_attempt?(connection, attempt),
-           true <- active?(connection) do
+           true <- same_attempt?(conn, attempt) and active?(conn) do
         Regents.Autolaunch.complete_x_connection_attempt(
-          connection,
-          identity
-          |> Map.put(:verified_at, now())
-          |> Map.put(:next_generation, Ash.UUID.generate()),
+          conn,
+          Map.merge(identity, %{
+            verified_at: DateTime.utc_now(),
+            next_generation: Ash.UUID.generate()
+          }),
           actor: actor
         )
       else
-        _stale -> {:error, :stale_attempt}
+        _ -> {:error, :stale_attempt}
       end
     end)
   end
 
   defp clear_attempt(claim, attempt) do
     SessionAuthority.transact_exact(claim, fn account ->
-      actor = actor(account)
+      actor = %Human{human_account_id: account.id}
 
-      with {:ok, %XConnection{} = connection} <-
+      with {:ok, %XConnection{} = conn} <-
              Regents.Autolaunch.get_my_x_connection_for_update(attempt.role, actor: actor),
-           true <- same_attempt?(connection, attempt),
-           {:ok, connection} <-
-             Regents.Autolaunch.clear_x_connection_attempt(connection, actor: actor) do
-        {:ok, connection}
+           true <- same_attempt?(conn, attempt),
+           {:ok, conn} <- Regents.Autolaunch.clear_x_connection_attempt(conn, actor: actor) do
+        {:ok, conn}
       else
-        _stale -> {:ok, nil}
+        _ -> {:ok, nil}
       end
     end)
   end
 
-  # Assent is handed the provider's query as it arrived; an answer it cannot
-  # read is a failed connection, never a crashed callback page.
   defp provider_callback(config, params) do
     OAuth2.callback(config, params)
   rescue
-    _error -> {:error, :provider_failure}
+    _ -> {:error, :provider_failure}
   catch
-    _kind, _reason -> {:error, :provider_failure}
+    _, _ -> {:error, :provider_failure}
   end
 
   defp config do
-    with {:ok, client_id} <- client_id() do
+    with {:ok, cid} <- client_id() do
       {:ok,
        [
-         client_id: client_id,
+         client_id: cid,
          base_url: "https://api.x.com",
          authorize_url: "https://x.com/i/oauth2/authorize",
          token_url: "https://api.x.com/2/oauth2/token",
@@ -302,13 +261,10 @@ defmodule Regents.Autolaunch.XOAuth do
 
   defp client_id do
     case Application.get_env(:regents, :x_oauth_client_id) do
-      client_id when is_binary(client_id) ->
-        case String.trim(client_id) do
-          "" -> {:error, :x_oauth_disabled}
-          client_id -> {:ok, client_id}
-        end
+      cid when is_binary(cid) ->
+        if String.trim(cid) != "", do: {:ok, String.trim(cid)}, else: {:error, :x_oauth_disabled}
 
-      _missing ->
+      _ ->
         {:error, :x_oauth_disabled}
     end
   end
@@ -322,134 +278,102 @@ defmodule Regents.Autolaunch.XOAuth do
          {:ok, display_name} <- optional_bounded(user["name"], 100),
          {:ok, avatar_url} <- optional_https_url(user["profile_image_url"]) do
       {:ok,
-       %{
-         x_user_id: id,
-         username: username,
-         display_name: display_name,
-         avatar_url: avatar_url
-       }}
+       %{x_user_id: id, username: username, display_name: display_name, avatar_url: avatar_url}}
     end
   end
 
-  defp identity(_response), do: {:error, :invalid_x_identity}
+  defp identity(_), do: {:error, :invalid_x_identity}
 
-  defp bounded(value, max) when is_binary(value) do
-    value = String.trim(value)
+  defp bounded(v, max) when is_binary(v) do
+    v = String.trim(v)
 
-    if value != "" and String.valid?(value) and byte_size(value) <= max,
-      do: {:ok, value},
+    if v != "" and String.valid?(v) and byte_size(v) <= max,
+      do: {:ok, v},
       else: {:error, :invalid_x_identity}
   end
 
-  defp optional_bounded(nil, _max), do: {:ok, nil}
-  defp optional_bounded(value, max), do: bounded(value, max)
+  defp optional_bounded(nil, _), do: {:ok, nil}
+  defp optional_bounded(v, max), do: bounded(v, max)
 
   defp optional_https_url(nil), do: {:ok, nil}
 
-  defp optional_https_url(value) when is_binary(value) do
-    with {:ok, value} <- bounded(value, 500),
-         %URI{scheme: "https", host: host, userinfo: nil} when is_binary(host) <- URI.parse(value) do
-      {:ok, value}
+  defp optional_https_url(v) when is_binary(v) do
+    with {:ok, v} <- bounded(v, 500),
+         %URI{scheme: "https", host: host, userinfo: nil} when is_binary(host) <- URI.parse(v) do
+      {:ok, v}
     else
-      _invalid -> {:error, :invalid_x_identity}
+      _ -> {:error, :invalid_x_identity}
     end
   end
 
-  defp optional_https_url(_value), do: {:error, :invalid_x_identity}
+  defp optional_https_url(_), do: {:error, :invalid_x_identity}
 
   defp role("profile"), do: {:ok, :profile}
   defp role("company"), do: {:ok, :company}
-  defp role(_role), do: {:error, :invalid_role}
+  defp role(_), do: {:error, :invalid_role}
 
   defp required_binary(params, key) do
     case Map.get(params, key) do
-      value when is_binary(value) and value != "" -> {:ok, value}
-      _missing -> {:error, :invalid_oauth_attempt}
+      v when is_binary(v) and v != "" -> {:ok, v}
+      _ -> {:error, :invalid_oauth_attempt}
     end
   end
 
   defp intent(params) when is_map(params) do
-    sequence = params["intent_sequence"]
-    generation = params["intent_generation"]
-    cancel_generation = params["cancel_generation"]
-    cancel_sequence = params["cancel_sequence"]
+    seq = params["intent_sequence"]
+    cseq = params["cancel_sequence"]
 
-    with true <- valid_intent_sequence?(sequence),
-         {:ok, generation} <- Ecto.UUID.cast(generation),
-         {:ok, cancel_generation} <- optional_uuid(cancel_generation),
-         true <- is_nil(cancel_sequence) or valid_intent_sequence?(cancel_sequence) do
-      {:ok,
-       %{
-         sequence: sequence,
-         generation: generation,
-         cancel_generation: cancel_generation,
-         cancel_sequence: cancel_sequence
-       }}
+    with true <- valid_seq?(seq),
+         {:ok, gen} <- Ecto.UUID.cast(params["intent_generation"]),
+         {:ok, cgen} <-
+           if(is_nil(params["cancel_generation"]),
+             do: {:ok, nil},
+             else: Ecto.UUID.cast(params["cancel_generation"])
+           ),
+         true <- is_nil(cseq) or valid_seq?(cseq) do
+      {:ok, %{sequence: seq, generation: gen, cancel_generation: cgen, cancel_sequence: cseq}}
     else
-      _invalid -> {:error, :invalid_intent}
+      _ -> {:error, :invalid_intent}
     end
   end
 
-  defp intent(_params), do: {:error, :invalid_intent}
+  defp intent(_), do: {:error, :invalid_intent}
 
-  defp optional_uuid(nil), do: {:ok, nil}
-  defp optional_uuid(value), do: Ecto.UUID.cast(value)
+  defp valid_seq?(s), do: is_integer(s) and s > 0 and s <= @max_intent_sequence
+  defp intent_sequence(%{intent_sequence: s}) when is_integer(s), do: s
+  defp intent_sequence(_), do: 0
 
-  defp valid_intent_sequence?(sequence),
-    do: is_integer(sequence) and sequence > 0 and sequence <= @max_intent_sequence
-
-  defp intent_sequence(%{intent_sequence: sequence}) when is_integer(sequence), do: sequence
-  defp intent_sequence(_connection), do: 0
-
-  defp attempt_generation(%{lineage: lineage, generation: generation}, state)
-       when is_binary(lineage) and is_integer(generation) and generation >= 0 and is_binary(state) do
+  defp attempt_generation(%{lineage: lineage, generation: gen}, state)
+       when is_binary(lineage) and is_integer(gen) and gen >= 0 and is_binary(state) do
     digest =
-      :crypto.hash(
-        :sha256,
-        [
-          "autolaunch:x-oauth-attempt:v1",
-          <<0>>,
-          lineage,
-          <<0>>,
-          Integer.to_string(generation),
-          <<0>>,
-          state
-        ]
-      )
+      :crypto.hash(:sha256, [
+        "autolaunch:x-oauth-attempt:v1",
+        <<0>>,
+        lineage,
+        <<0>>,
+        Integer.to_string(gen),
+        <<0>>,
+        state
+      ])
 
     {:ok, digest |> binary_part(0, 16) |> Ecto.UUID.load!()}
   end
 
-  defp attempt_generation(_claim, _state), do: {:error, :stale_authority}
+  defp attempt_generation(_, _), do: {:error, :stale_authority}
 
-  defp state_matches?(%{attempt_state: expected}, provided)
-       when is_binary(expected) and is_binary(provided) and
-              byte_size(expected) == byte_size(provided),
-       do: Plug.Crypto.secure_compare(expected, provided)
+  defp state_matches?(%{attempt_state: e}, p)
+       when is_binary(e) and is_binary(p) and byte_size(e) == byte_size(p),
+       do: Plug.Crypto.secure_compare(e, p)
 
-  defp state_matches?(_connection, _provided), do: false
+  defp state_matches?(_, _), do: false
 
-  defp active?(%{attempt_expires_at: %DateTime{} = expires_at}),
-    do: DateTime.compare(expires_at, now()) == :gt
+  defp active?(%{attempt_expires_at: %DateTime{} = exp}),
+    do: DateTime.compare(exp, DateTime.utc_now()) == :gt
 
-  defp active?(_connection), do: false
+  defp active?(_), do: false
 
-  defp same_attempt?(connection, attempt) do
-    connection.role == attempt.role and
-      connection.attempt_generation == attempt.generation and
-      connection.attempt_verifier == attempt.verifier and
-      state_matches?(connection, attempt.state)
+  defp same_attempt?(c, a) do
+    c.role == a.role and c.attempt_generation == a.generation and c.attempt_verifier == a.verifier and
+      state_matches?(c, a.state)
   end
-
-  defp attempt_snapshot(connection) do
-    %{
-      role: connection.role,
-      state: connection.attempt_state,
-      verifier: connection.attempt_verifier,
-      generation: connection.attempt_generation
-    }
-  end
-
-  defp actor(account), do: %Human{human_account_id: account.id}
-  defp now, do: DateTime.utc_now()
 end

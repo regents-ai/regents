@@ -36,9 +36,10 @@ defmodule Regents.Autolaunch.Chain.DefiCodec do
   def word_hex(:reverted, rev), do: {:error, rev}
   def word_hex(_other, _rev), do: {:error, :invalid_chain_response}
 
-  def word_address(word),
-    do:
-      "0x" <> (word |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(40, "0"))
+  def hex_pad(word, len \\ 64),
+    do: word |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(len, "0")
+
+  def word_address(word), do: "0x" <> hex_pad(word, 40)
 
   def string(raw, rev \\ :chain_unavailable)
 

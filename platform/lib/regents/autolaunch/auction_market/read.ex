@@ -1,16 +1,5 @@
 defmodule Regents.Autolaunch.AuctionMarket.Read do
-  @moduledoc """
-  One auction's contract as its reading job reads it (`Regents.Autolaunch.AuctionMarket`),
-  all at one block: its state, price, amount raised and terms, its bidders'
-  positions once it has ended, its token's pool price and, on Base, everything
-  its own page shows (`Regents.Autolaunch.AuctionSnapshot.page/6`).
-
-  Each auction reads through its deployment (`venue/1`): a Base Revstake
-  auction through the lab contracts (`Regents.Autolaunch.Lab`), a Base Memestock
-  auction through the launchpad of its own contracts version
-  (`Regents.Autolaunch.Stocks.Lab`), and a Robinhood auction against the rollup clock
-  its contracts keep time by (`Regents.Autolaunch.Robinhood.Launchpad`).
-  """
+  @moduledoc false
 
   require Logger
 
@@ -35,16 +24,13 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
 
   @token_decimals 18
 
-  @doc "The chain and kind of each deployment this site describes."
-  @spec venues() :: [{pos_integer(), :agent | :stocks}]
   def venues do
     for {lab, kind} <- [{Lab, :agent}, {StocksLab, :stocks}, {RobinhoodLab, :stocks}],
-        {:ok, config} <- [lab.current()],
+        {:ok, cfg} <- [lab.current()],
         uniq: true,
-        do: {config.chain_id, kind}
+        do: {cfg.chain_id, kind}
   end
 
-  @doc "The deployment `auction` reads through, while this site describes it."
   def venue(%{chain_id: chain, kind: kind}) do
     cond do
       RobinhoodLab.chain?(chain) ->
@@ -58,18 +44,8 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
     end
   end
 
-  defp venue(venue, {:ok, %{chain_id: chain} = config}, chain, opts),
-    do: {:ok, %{venue: venue, config: config, opts: opts.(config)}}
-
-  defp venue(_venue, _config, _chain, _opts), do: {:error, :chain_unavailable}
-
-  @doc """
-  The newest block of the auction's deployment, with the block its contracts
-  keep time by (`clock`). A Base Revstake head needs the lab's strategy
-  contract live at it.
-  """
   def head(%{venue: :agent}) do
-    with {:ok, _config, block, _opts} <- LabRpc.current([:strategy]),
+    with {:ok, _, block, _} <- LabRpc.current([:strategy]),
          do: {:ok, %{block: block, clock: block.number}}
   end
 
@@ -79,116 +55,103 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
 
   def head(%{venue: :robinhood}), do: Launchpad.head()
 
-  @doc """
-  Everything one pass writes for `auction` at `head`: the figures its row
-  takes, its bidders' positions, its token's pool price, its reading's
-  `market` and, on Base, its `page`, read with the ladder its last reading
-  holds. A Base page that could not be read is `:unread`.
-  """
-  def snapshot(%{venue: venue, config: config, opts: opts}, %{block: block}, auction, ladder)
-      when venue in [:agent, :stocks] do
-    address = auction.auction_address
-    abi = Map.fetch!(config.abis, "auction")
-    {price, decimals} = units(venue, auction)
+  def snapshot(%{venue: v, config: cfg, opts: opts}, %{block: block}, auction, ladder)
+      when v in [:agent, :stocks] do
+    addr = auction.auction_address
+    abi = Map.fetch!(cfg.abis, "auction")
+    {price, dec} = units(v, auction)
 
-    with {:ok, launchpad} <- launchpad(venue, config, auction),
-         :ok <- LabRpc.ensure_contract(address, block, opts),
-         {:ok, figures} <- figures(abi, address, block, opts),
+    with {:ok, pad} <- launchpad(v, cfg, auction),
+         :ok <- LabRpc.ensure_contract(addr, block, opts),
+         {:ok, f} <- figures(abi, addr, block, opts),
          {:ok, terms} <- AuctionTerms.read(auction, price, block, opts),
-         {:ok, lifecycle, price_quote} <- launch(launchpad, config, auction, block, opts),
-         state =
-           MarketState.observed(lifecycle, block.number, figures.start_block, figures.end_block),
-         {:ok, positions} <- positions(abi, auction, figures, block, opts),
-         {:ok, page} <- page(auction, state, config, block, opts, ladder) do
-      raised = Rpc.format_units(figures.raised, decimals)
+         {:ok, lc, pq} <- launch(pad, cfg, auction, block, opts),
+         state = MarketState.observed(lc, block.number, f.start_block, f.end_block),
+         {:ok, pos} <- positions(abi, auction, f, block, opts),
+         {:ok, page} <- page(auction, state, cfg, block, opts, ladder) do
+      raised = Rpc.format_units(f.raised, dec)
 
       {:ok,
        %{
          block: block,
          state: state,
-         current_clearing_price: price.(figures.clearing),
-         minimum_reached: figures.minimum_reached,
+         current_clearing_price: price.(f.clearing),
+         minimum_reached: f.minimum_reached,
          currency_raised: raised,
          terms: terms,
-         positions: positions,
-         price_quote: price_quote,
+         positions: pos,
+         price_quote: pq,
          market: %{
-           start_block: figures.start_block,
-           end_block: figures.end_block,
-           claim_block: figures.claim_block,
+           start_block: f.start_block,
+           end_block: f.end_block,
+           claim_block: f.claim_block,
            currency_raised: raised,
-           remaining_supply: Rpc.format_units(figures.remaining, @token_decimals),
-           price_quote: price_quote
+           remaining_supply: Rpc.format_units(f.remaining, @token_decimals),
+           price_quote: pq
          },
          page: page
        }}
     end
   end
 
-  # Robinhood keeps no page: its auction page reads the chain itself. A pool
-  # price that cannot be read is logged and left out; the auction's own
-  # figures still stand.
-  def snapshot(%{venue: :robinhood}, head, auction, _ladder) do
-    decimals = auction.quote_token_decimals
-    price = &Amounts.format_cca_price(&1, decimals, @token_decimals)
+  def snapshot(%{venue: :robinhood}, head, auction, _) do
+    dec = auction.quote_token_decimals
+    price = &Amounts.format_cca_price(&1, dec, @token_decimals)
 
-    with {:ok, market} <- Launchpad.market(head, auction),
+    with {:ok, m} <- Launchpad.market(head, auction),
          {:ok, terms} <- Launchpad.terms(head, auction, price) do
-      raised = Rpc.format_units(market.currency_raised, decimals)
-      price_quote = pool_price(head, auction, market.pool)
+      raised = Rpc.format_units(m.currency_raised, dec)
+      pq = pool_price(head, auction, m.pool)
 
       {:ok,
        %{
          block: head.block,
-         state:
-           MarketState.observed(
-             market.lifecycle,
-             head.clock,
-             market.start_block,
-             market.end_block
-           ),
-         current_clearing_price: price.(market.clearing_price_q96),
-         minimum_reached: market.minimum_reached,
+         state: MarketState.observed(m.lifecycle, head.clock, m.start_block, m.end_block),
+         current_clearing_price: price.(m.clearing_price_q96),
+         minimum_reached: m.minimum_reached,
          currency_raised: raised,
          terms: terms,
          positions: [],
-         price_quote: price_quote,
+         price_quote: pq,
          market: %{
-           start_block: market.start_block,
-           end_block: market.end_block,
+           start_block: m.start_block,
+           end_block: m.end_block,
            claim_block: nil,
            currency_raised: raised,
            remaining_supply: nil,
-           price_quote: price_quote
+           price_quote: pq
          },
          page: nil
        }}
     end
   end
 
-  defp pool_price(_head, _auction, nil), do: nil
+  defp venue(v, {:ok, %{chain_id: c} = cfg}, c, opts),
+    do: {:ok, %{venue: v, config: cfg, opts: opts.(cfg)}}
+
+  defp venue(_, _, _, _), do: {:error, :chain_unavailable}
+
+  defp pool_price(_, _, nil), do: nil
 
   defp pool_price(head, auction, pool) do
     case Launchpad.price_quote(head, pool, auction.quote_token_decimals) do
-      {:ok, price_quote} ->
-        price_quote
+      {:ok, pq} ->
+        pq
 
-      {:error, reason} ->
-        Logger.warning("Pool price for auction #{auction.id} not read: #{inspect(reason)}")
+      {:error, r} ->
+        Logger.warning("Pool price for auction #{auction.id} not read: #{inspect(r)}")
         nil
     end
   end
 
-  # After the end block, every site position of this auction is read back from
-  # the auction's own `bids(bidId)` so its status follows the contract.
-  defp positions(abi, auction, %{end_block: end_block} = figures, block, opts) do
-    if block.number >= end_block do
+  defp positions(abi, auction, %{end_block: eb} = f, block, opts) do
+    if block.number >= eb do
       with {:ok, rows} <- LabPositions.positions(auction.id) do
         LabPositions.read(
           abi,
           rows,
           auction.auction_address,
-          Map.take(figures, [:end_block, :claim_block]),
+          Map.take(f, [:end_block, :claim_block]),
           block,
           opts
         )
@@ -198,107 +161,92 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
     end
   end
 
-  # A page that cannot be read is one warning line and `:unread`: the
-  # auction's own figures are still written, and its page stays as last read,
-  # marked. A ladder that keeps stopping (more prices than it lists, or a chain
-  # too slow to read them in a pass) shows here without anyone opening its page.
-  defp page(auction, state, config, block, opts, ladder) do
+  defp page(auction, state, cfg, block, opts, ladder) do
     state = MarketState.join(auction.state, state)
-    pool = Pool.read_at(%{auction | state: state}, config, block, opts, history?: false)
+    pool = Pool.read_at(%{auction | state: state}, cfg, block, opts, history?: false)
 
     case AuctionSnapshot.page(auction, state, pool, block, opts, ladder) do
-      {:ok, page} ->
-        if not page.ladder.complete?,
+      {:ok, p} ->
+        if not p.ladder.complete?,
           do: :telemetry.execute([:autolaunch, :auction_page, :ladder_stopped], %{count: 1}, %{})
 
-        {:ok, page}
+        {:ok, p}
 
-      {:error, reason} ->
-        Logger.warning("Page of auction #{auction.id} not read: #{inspect(reason)}")
+      {:error, r} ->
+        Logger.warning("Page of auction #{auction.id} not read: #{inspect(r)}")
         {:ok, :unread}
     end
   end
 
-  # The auction's own schedule and figures, the same contract on either Base
-  # launchpad.
-  defp figures(abi, address, block, opts) do
-    uint = &Rpc.call_uint(address, LabAbi.encode(abi, &1, []), block, opts)
+  defp figures(abi, addr, block, opts) do
+    u = &Rpc.call_uint(addr, LabAbi.encode(abi, &1, []), block, opts)
 
-    with {:ok, start_block} <- uint.("startBlock()"),
-         {:ok, end_block} <- uint.("endBlock()"),
-         {:ok, claim_block} <- uint.("claimBlock()"),
-         {:ok, minimum_reached} <-
-           Rpc.call_bool(address, LabAbi.encode(abi, "isGraduated()", []), block, opts),
-         {:ok, clearing} <- uint.("clearingPrice()"),
-         {:ok, raised} <- uint.("currencyRaised()"),
-         {:ok, remaining} <- uint.("remainingSupply()") do
+    with {:ok, sb} <- u.("startBlock()"),
+         {:ok, eb} <- u.("endBlock()"),
+         {:ok, cb} <- u.("claimBlock()"),
+         {:ok, min_r} <- Rpc.call_bool(addr, LabAbi.encode(abi, "isGraduated()", []), block, opts),
+         {:ok, clr} <- u.("clearingPrice()"),
+         {:ok, rsd} <- u.("currencyRaised()"),
+         {:ok, rem_s} <- u.("remainingSupply()") do
       {:ok,
        %{
-         start_block: start_block,
-         end_block: end_block,
-         claim_block: claim_block,
-         minimum_reached: minimum_reached,
-         clearing: clearing,
-         raised: raised,
-         remaining: remaining
+         start_block: sb,
+         end_block: eb,
+         claim_block: cb,
+         minimum_reached: min_r,
+         clearing: clr,
+         raised: rsd,
+         remaining: rem_s
        }}
     end
   end
 
-  # How a Base auction's prices and amount raised are written: a Revstake
-  # auction raises REGENT; a Memestock one its own quote token.
-  defp units(:agent, _auction), do: {&Lab.format_price/1, @token_decimals}
+  defp units(:agent, _), do: {&Lab.format_price/1, @token_decimals}
 
-  defp units(:stocks, %{quote_token_decimals: decimals}),
-    do: {&Amounts.format_cca_price(&1, decimals, @token_decimals), decimals}
+  defp units(:stocks, %{quote_token_decimals: d}),
+    do: {&Amounts.format_cca_price(&1, d, @token_decimals), d}
 
-  # The contract holding the launch: the Revstake strategy or the Memestock
-  # launchpad, each of the auction's own contracts version.
-  defp launchpad(:agent, config, auction) do
-    with {:ok, contracts} <- Lab.contracts(config, auction.contracts_version),
-         do: {:ok, {:strategy, contracts}}
+  defp launchpad(:agent, cfg, a) do
+    with {:ok, c} <- Lab.contracts(cfg, a.contracts_version), do: {:ok, {:strategy, c}}
   end
 
-  defp launchpad(:stocks, config, auction),
-    do: StocksLab.contracts(config, auction.contracts_version)
+  defp launchpad(:stocks, cfg, a), do: StocksLab.contracts(cfg, a.contracts_version)
 
-  # The launch's lifecycle and its token's pool price.
-  defp launch({:strategy, contracts}, config, auction, block, opts) do
-    with {:ok, distribution} <-
+  defp launch({:strategy, c}, cfg, a, block, opts) do
+    with {:ok, d} <-
            LabRpc.words(
-             contracts,
+             c,
              :strategy,
              "distribution(address)",
-             [auction.auction_address],
+             [a.auction_address],
              LabAbi.distribution_words(),
              block,
              opts
            ),
-         {:ok, price_quote} <- Pool.agent_price_quote(config, distribution, block, opts),
-         do: {:ok, LabAbi.distribution(distribution).lifecycle, price_quote}
+         {:ok, pq} <- Pool.agent_price_quote(cfg, d, block, opts),
+         do: {:ok, LabAbi.distribution(d).lifecycle, pq}
   end
 
-  defp launch(contracts, config, auction, block, opts) do
-    launchpad_abi = contracts.abis["launchpad"]
+  defp launch(c, cfg, a, block, opts) do
+    abi = c.abis["launchpad"]
 
-    with {:ok, launch_id} <-
+    with {:ok, id} <-
            Rpc.call_uint(
-             contracts.launchpad,
-             LabAbi.encode(launchpad_abi, "launchIdOfAuction(address)", [auction.auction_address]),
+             c.launchpad,
+             LabAbi.encode(abi, "launchIdOfAuction(address)", [a.auction_address]),
              block,
              opts
            ),
-         {:ok, words} <-
+         {:ok, w} <-
            Rpc.call_words(
-             contracts.launchpad,
-             LabAbi.encode(launchpad_abi, "launches(uint256)", [launch_id]),
+             c.launchpad,
+             LabAbi.encode(abi, "launches(uint256)", [id]),
              block,
-             contracts.record_words,
+             c.record_words,
              opts
            ),
-         record = StocksLabAbi.record(contracts, words),
-         {:ok, price_quote} <-
-           Pool.stocks_price_quote(config, record, auction.quote_token_decimals, block, opts),
-         do: {:ok, record.lifecycle, price_quote}
+         rec = StocksLabAbi.record(c, w),
+         {:ok, pq} <- Pool.stocks_price_quote(cfg, rec, a.quote_token_decimals, block, opts),
+         do: {:ok, rec.lifecycle, pq}
   end
 end

@@ -1,33 +1,5 @@
 defmodule Regents.Autolaunch.CoveredCalls.Market do
-  @moduledoc """
-  The covered-call operations, so every surface answers with the same
-  figures and the same refusals:
-
-    * `:book` — a market's listings and bids, as its contract holds them (public)
-    * `:offer` — one listing or bid by its id, at the latest block, for a
-      page's link to one the book does not offer (public)
-    * `:quote` — a seller's quote for an expiry: the reference price, the
-      next expiries, three suggested strikes, and what a listing of the
-      chosen strike and premium pays (public)
-    * `:positions` — what a wallet of the acting account sold, holds and bid
-    * `:prepare` — the wallet steps for one action, for a wallet of the acting account
-
-  The page reads `:book`, `:offer`, `:positions` and `:prepare` as they are. Every agent
-  surface (the HTTP routes, which the browser tools call, and the hosted MCP
-  tools) runs `:book_answer`, `:quote`, `:positions_answer` and
-  `:prepare_answer`: the same operation, its answer shaped once
-  (`Regents.Autolaunch.CoveredCalls.Answer`), and only while the site offers covered
-  calls (`Regents.Autolaunch.CoveredCalls.Checks.Offered`), the steps only once the
-  site has left prelaunch read-only mode
-  (`Regents.Autolaunch.LaunchesOpen`). A person's positions go only
-  to them, signed in here (their own route runs `:positions_answer` too), and
-  to the agent paired with them; the steps only to that agent. A refusal is an
-  `Regents.Autolaunch.CoveredCalls.Refused` naming its reason.
-
-  Nothing is stored: the contract is the record. The acting account comes from
-  the actor the caller authenticated; a wallet named in the request is only
-  ever one of that account's own.
-  """
+  @moduledoc false
 
   use Ash.Resource,
     otp_app: :regents,
@@ -37,8 +9,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Answer, Book, Positions, Quote, Refused, Signer, Steps}
 
-  # Bounds a contract call can carry: amounts and prices far beyond any real
-  # one, and an expiry as the contract's uint64.
   @amount [min: 1, max: 2 ** 128 - 1]
   @expiry [min: 0, max: 2 ** 64 - 1]
   @kinds [
@@ -54,15 +24,12 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
     :refund_bid,
     :sell_to_bid
   ]
-
-  # What each input of the hosted tools is, in the browser tools' words
-  # (priv/covered_calls_tools.json).
   @symbol "The stock token's symbol exactly as the site lists it, such as AMZNc."
 
   actions do
     action :book, :map do
       argument :symbol, :string, allow_nil?: false
-      run fn input, _context -> input.arguments.symbol |> Book.read() |> __MODULE__.refused() end
+      run fn i, _ -> i.arguments.symbol |> Book.read() |> __MODULE__.refused() end
     end
 
     action :offer, :map do
@@ -70,8 +37,8 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: [:listing, :bid]]
       argument :id, :integer, allow_nil?: false, constraints: [min: 1]
 
-      run fn %{arguments: %{symbol: symbol, kind: kind, id: id}}, _context ->
-        symbol |> Book.one(kind, id) |> __MODULE__.refused()
+      run fn %{arguments: %{symbol: s, kind: k, id: id}}, _ ->
+        s |> Book.one(k, id) |> __MODULE__.refused()
       end
     end
 
@@ -99,17 +66,18 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
         description:
           "The premium the listing asks, in micro-USDC per whole token. Leave it out for the suggested premium."
 
-      run fn input, _context -> input.arguments |> Quote.read() |> __MODULE__.refused() end
+      run fn i, _ -> i.arguments |> Quote.read() |> __MODULE__.refused() end
     end
 
     action :positions, :map do
       argument :symbol, :string, allow_nil?: false
       argument :wallet, :string
 
-      run fn input, %{actor: actor} ->
-        with {:ok, wallet} <- Signer.wallet(actor, input.arguments[:wallet]) do
-          Positions.read(input.arguments.symbol, wallet)
-        end
+      run fn i, %{actor: actor} ->
+        with(
+          {:ok, w} <- Signer.wallet(actor, i.arguments[:wallet]),
+          do: Positions.read(i.arguments.symbol, w)
+        )
         |> __MODULE__.refused()
       end
     end
@@ -125,15 +93,10 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       argument :premium_per_token, :integer, constraints: @amount
       argument :expiry, :integer, constraints: @expiry
 
-      run fn input, %{actor: actor} ->
-        with {:ok, signer} <- Signer.step_wallet(actor, input.arguments[:signer]) do
-          input.arguments
-          |> Map.drop([:signer])
-          |> Steps.prepare(signer)
-          |> case do
-            {:ok, prepared} -> {:ok, Map.put(prepared, :signer, signer)}
-            error -> error
-          end
+      run fn i, %{actor: actor} ->
+        with {:ok, s} <- Signer.step_wallet(actor, i.arguments[:signer]),
+             {:ok, p} <- i.arguments |> Map.drop([:signer]) |> Steps.prepare(s) do
+          {:ok, Map.put(p, :signer, s)}
         end
         |> __MODULE__.refused()
       end
@@ -143,9 +106,9 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       description "A market's listings and open bids, as its contract holds them at the latest block."
       argument :symbol, :string, allow_nil?: false, description: @symbol
 
-      run fn input, context ->
-        input.arguments.symbol
-        |> CoveredCalls.read_covered_call_book(Ash.Context.to_opts(context))
+      run fn i, ctx ->
+        i.arguments.symbol
+        |> CoveredCalls.read_covered_call_book(Ash.Context.to_opts(ctx))
         |> Answer.book()
       end
     end
@@ -154,9 +117,9 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       description "What the acting account's wallet sold, holds and bid on a market."
       argument :symbol, :string, allow_nil?: false, description: @symbol
 
-      run fn input, context ->
-        input.arguments.symbol
-        |> CoveredCalls.read_covered_call_positions(Ash.Context.to_opts(context))
+      run fn i, ctx ->
+        i.arguments.symbol
+        |> CoveredCalls.read_covered_call_positions(Ash.Context.to_opts(ctx))
         |> Answer.positions()
       end
     end
@@ -204,39 +167,26 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
         description:
           "For list and bid: one of the next four Fridays at 21:00 UTC a quote offers, as Unix seconds; Fridays when the US stock market is shut or closes early are left out."
 
-      run fn %{arguments: %{symbol: symbol, kind: kind} = arguments}, context ->
-        symbol
+      run fn %{arguments: %{symbol: s, kind: k} = args}, ctx ->
+        s
         |> CoveredCalls.prepare_covered_call_steps(
-          kind,
-          Map.drop(arguments, [:symbol, :kind]),
-          Ash.Context.to_opts(context)
+          k,
+          Map.drop(args, [:symbol, :kind]),
+          Ash.Context.to_opts(ctx)
         )
         |> Answer.prepare()
       end
     end
   end
 
-  # Ash turns a bare `{:error, atom}` into text, so a refusal is handed over as
-  # an error that keeps its atom (`Regents.Autolaunch.CoveredCalls.reason/1`).
   @doc false
-  def refused({:error, reason}) when is_atom(reason),
-    do: {:error, Refused.exception(reason: reason)}
-
-  def refused(result), do: result
+  def refused({:error, r}) when is_atom(r), do: {:error, Refused.exception(reason: r)}
+  def refused(res), do: res
 
   policies do
-    policy action([:book, :offer, :quote, :book_answer]) do
-      authorize_if always()
-    end
+    policy action([:book, :offer, :quote, :book_answer]), do: authorize_if(always())
+    policy action([:positions, :prepare]), do: authorize_if(actor_present())
 
-    policy action([:positions, :prepare]) do
-      authorize_if actor_present()
-    end
-
-    # What every agent surface runs, only while the site offers covered calls,
-    # and never by an app connected to a person's account calling as itself: its
-    # token is for its identity tools alone (`Regents.Autolaunch.Agents.Connection`).
-    # Paired, it calls as its agent instead.
     policy action([:book_answer, :quote, :positions_answer, :prepare_answer]) do
       forbid_unless {Regents.Autolaunch.Checks.Offered,
                      feature: Regents.Autolaunch.CoveredCalls.Deployment}
@@ -245,9 +195,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       authorize_if always()
     end
 
-    # A person's own covered calls go to them, signed in here, and to the agent
-    # paired with them; the wallet steps to that agent alone, as their doors say
-    # (`Regents.Autolaunch.AgentAccount` alike).
     policy action(:positions_answer) do
       forbid_if actor_attribute_equals(:pairing, :none)
       forbid_if actor_attribute_equals(:pairing, :person_not_here)
@@ -261,10 +208,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    # Wallet steps wait for the site to leave prelaunch read-only mode, as the
-    # HTTP steps route does (`RegentsWeb.Autolaunch.Prelaunch`).
-    policy action(:prepare_answer) do
-      authorize_if Regents.Autolaunch.LaunchesOpen
-    end
+    policy action(:prepare_answer), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
 end

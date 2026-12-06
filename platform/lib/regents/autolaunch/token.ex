@@ -1,4 +1,7 @@
 defmodule Regents.Autolaunch.Token do
+  @moduledoc false
+
+  alias Regents.Autolaunch.Auction.Preparations.Visibility
   alias Regents.Autolaunch.SubjectIdentity
 
   use Ash.Resource,
@@ -16,7 +19,6 @@ defmodule Regents.Autolaunch.Token do
     schema("autolaunch_app")
     repo(Regents.Repo)
 
-    # The public token lists read their page straight off this in order.
     custom_indexes do
       index(["graduated_at DESC", "id"], name: "tokens_graduated_newest_index")
     end
@@ -25,19 +27,17 @@ defmodule Regents.Autolaunch.Token do
   actions do
     read :read do
       primary? true
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
+      prepare {Visibility, mode: :base_only, path: [:auction]}
     end
 
-    # Every graduated token the public lists carry, on both chains.
     read :listed do
-      prepare Regents.Autolaunch.Token.Preparations.ListedAuction
+      prepare {Visibility, mode: :listed, path: [:auction]}
       prepare build(sort: [graduated_at: :desc, id: :asc], load: [:auction])
     end
 
-    # The token pages the sitemap lists, newest graduation first, bounded.
     read :sitemap do
-      prepare Regents.Autolaunch.Token.Preparations.ListedAuction
-      prepare Regents.Autolaunch.Token.Preparations.ShownAuction
+      prepare {Visibility, mode: :listed, path: [:auction]}
+      prepare {Visibility, mode: :shown, path: [:auction]}
 
       prepare build(
                 sort: [graduated_at: :desc, id: :asc],
@@ -47,7 +47,7 @@ defmodule Regents.Autolaunch.Token do
     end
 
     read :list_public do
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
+      prepare {Visibility, mode: :base_only, path: [:auction]}
 
       prepare build(
                 sort: [graduated_at: :desc, id: :asc],
@@ -67,67 +67,24 @@ defmodule Regents.Autolaunch.Token do
         constraints: [match: ~r/\A(all|revstake|memestock)\z/]
 
       pagination keyset?: true, required?: true, default_limit: 24, max_page_size: 100
-      prepare Regents.Autolaunch.Token.Preparations.ListedAuction
-      prepare Regents.Autolaunch.Token.Preparations.ShownAuction
+      prepare {Visibility, mode: :listed, path: [:auction]}
+      prepare {Visibility, mode: :shown, path: [:auction]}
+      prepare {Visibility, mode: :home_filters, path: [:auction]}
 
-      # A query with a value the list does not know is refused as it stands.
       prepare fn
-        %{valid?: false} = query, _context ->
-          query
+        %{valid?: false} = q, _ ->
+          q
 
-        query, _context ->
-          query =
-            case query.arguments.chain do
-              "base" ->
-                Ash.Query.filter(query, auction.chain_id == ^Regents.Autolaunch.Lab.chain_id())
-
-              "robinhood" ->
-                Ash.Query.filter(
-                  query,
-                  auction.chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id()
-                )
-
-              "all" ->
-                query
-            end
-
-          query =
-            case query.arguments.kind do
-              "revstake" -> Ash.Query.filter(query, auction.kind == :agent)
-              "memestock" -> Ash.Query.filter(query, auction.kind == :stocks)
-              "all" -> query
-            end
-
-          query =
-            if query.arguments.x,
-              do:
-                Ash.Query.filter(
-                  query,
-                  exists(auction.creator_x_connections, not is_nil(verified_at)) or
-                    exists(auction.creator_identities, provider == :x)
-                ),
-              else: query
-
-          query =
-            if query.arguments.ens,
-              do: Ash.Query.filter(query, exists(auction.creator_identities, provider == :ens)),
-              else: query
-
-          query =
-            if query.arguments.github,
-              do:
-                Ash.Query.filter(query, exists(auction.creator_identities, provider == :github)),
-              else: query
-
-          query
+        q, _ ->
+          q
           |> Ash.Query.load([:treasury_security_report, :auction])
-          |> Regents.Autolaunch.Search.rank(query.arguments.query, graduated_at: :desc, id: :asc)
+          |> Regents.Autolaunch.Search.rank(q.arguments.query, graduated_at: :desc, id: :asc)
       end
     end
 
     read :top_public do
       filter expr(not is_nil(top_rank))
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
+      prepare {Visibility, mode: :base_only, path: [:auction]}
 
       prepare build(
                 sort: [top_rank: :asc, id: :asc],
@@ -137,7 +94,7 @@ defmodule Regents.Autolaunch.Token do
     end
 
     read :recently_graduated_public do
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
+      prepare {Visibility, mode: :base_only, path: [:auction]}
 
       prepare build(
                 sort: [graduated_at: :desc, id: :asc],
@@ -146,30 +103,27 @@ defmodule Regents.Autolaunch.Token do
               )
     end
 
-    # A graduated Robinhood launch's token, named on its page by the token's
-    # own address.
     read :robinhood_by_address do
       get? true
       argument :token_address, :string, allow_nil?: false
-      prepare Regents.Autolaunch.Token.Preparations.ListedAuction
+      prepare {Visibility, mode: :listed, path: [:auction]}
       prepare build(load: [:auction])
 
-      prepare fn query, _context ->
+      prepare fn q, _ ->
         Ash.Query.filter(
-          query,
+          q,
           auction.chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id() and
-            auction.token_address == ^query.arguments.token_address
+            auction.token_address == ^q.arguments.token_address
         )
       end
     end
 
-    # One record from the same public listing on either chain.
     read :listed_by_id do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(id == ^arg(:id))
-      prepare Regents.Autolaunch.Token.Preparations.ListedAuction
-      prepare Regents.Autolaunch.Token.Preparations.ShownAuction
+      prepare {Visibility, mode: :listed, path: [:auction]}
+      prepare {Visibility, mode: :shown, path: [:auction]}
       prepare build(load: [:treasury_security_report, :auction])
     end
 
@@ -177,36 +131,29 @@ defmodule Regents.Autolaunch.Token do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(id == ^arg(:id))
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
-      prepare Regents.Autolaunch.Token.Preparations.ShownAuction
+      prepare {Visibility, mode: :base_only, path: [:auction]}
+      prepare {Visibility, mode: :shown, path: [:auction]}
       prepare build(load: [:treasury_security_report, :auction])
     end
 
-    # The projections' own read of an auction's token, beneath every listing
-    # policy: a Robinhood launch made outside the site has a token too.
     read :projection_by_auction do
       get? true
       argument :auction_id, :uuid, allow_nil?: false
       filter expr(auction_id == ^arg(:auction_id))
     end
 
-    # The graduated auction page links to its token's pool from here.
     read :public_by_auction do
       get? true
       argument :auction_id, :uuid, allow_nil?: false
       filter expr(auction_id == ^arg(:auction_id))
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
+      prepare {Visibility, mode: :base_only, path: [:auction]}
     end
 
     read :latest_price_for_subject do
       get? true
-
-      argument :subject_id, :string,
-        allow_nil?: false,
-        constraints: SubjectIdentity.constraints()
-
+      argument :subject_id, :string, allow_nil?: false, constraints: SubjectIdentity.constraints()
       filter expr(subject_id == ^arg(:subject_id) and not is_nil(price_quote))
-      prepare Regents.Autolaunch.Token.Preparations.BaseAuctionOnly
+      prepare {Visibility, mode: :base_only, path: [:auction]}
       prepare build(sort: [price_updated_at: :desc, id: :desc], limit: 1)
     end
 
@@ -224,33 +171,18 @@ defmodule Regents.Autolaunch.Token do
 
       upsert? true
       upsert_identity :unique_auction
-
-      upsert_fields [
-        :subject_id,
-        :name,
-        :symbol,
-        :summary,
-        :graduated_at,
-        :treasury_address
-      ]
+      upsert_fields [:subject_id, :name, :symbol, :summary, :graduated_at, :treasury_address]
 
       emit Regents.Autolaunch.Signals, :token_graduated,
         dynamic?: true,
         description: "Only when this write saved the graduated token."
 
-      # Projecting a graduation already saved updates its row, which Ash marks
-      # with an `upsert_action` of `:update`.
-      change after_action(fn changeset, token, _context ->
+      change after_action(fn cs, token, _ ->
                if Ash.Resource.get_metadata(token, :upsert_action) == :insert do
                  with :ok <-
-                        Ash.Signals.emit(
-                          changeset,
-                          Regents.Autolaunch.Signals,
-                          :token_graduated,
-                          %{
-                            token_id: token.id
-                          }
-                        ),
+                        Ash.Signals.emit(cs, Regents.Autolaunch.Signals, :token_graduated, %{
+                          token_id: token.id
+                        }),
                       do: {:ok, token}
                else
                  {:ok, token}
@@ -265,10 +197,8 @@ defmodule Regents.Autolaunch.Token do
       accept [:price_quote, :price_source, :price_updated_at]
     end
 
-    # The listed tokens whose pool's trades `Regents.Autolaunch.TokenTrades` reads,
-    # each by its own job.
     read :trades do
-      prepare Regents.Autolaunch.Token.Preparations.ListedAuction
+      prepare {Visibility, mode: :listed, path: [:auction]}
       prepare build(load: [:auction])
     end
 
@@ -308,102 +238,57 @@ defmodule Regents.Autolaunch.Token do
     end
   end
 
-  # A new token joins the public lists; see `Regents.Autolaunch.Listings`.
   pub_sub do
     module Phoenix.PubSub
     name Regents.PubSub
-    transform fn notification -> {:autolaunch_listings_changed, notification.data.auction_id} end
-
+    transform fn n -> {:autolaunch_listings_changed, n.data.auction_id} end
     publish_all :create, "listings"
   end
 
   attributes do
     uuid_primary_key :id
 
-    # A token's name and symbol are its auction's, as the chain has them:
-    # whatever an auction row admits, its token admits.
-    attribute :name, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 160, trim?: true
-    end
+    attribute :name, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min_length: 1, max_length: 160, trim?: true]
 
-    attribute :symbol, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 16, trim?: true
-    end
+    attribute :symbol, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min_length: 1, max_length: 16, trim?: true]
 
-    attribute :summary, :string do
-      public? true
-      constraints max_length: 2_000, trim?: true
-    end
-
-    attribute :graduated_at, :utc_datetime_usec do
-      allow_nil? false
-      public? true
-    end
-
-    attribute :top_rank, :integer do
-      public? true
-      constraints min: 1
-    end
-
-    attribute :subject_id, :string do
-      public? true
-      constraints SubjectIdentity.constraints()
-    end
-
-    attribute :price_quote, :string do
-      public? true
-      constraints max_length: 100, trim?: true
-    end
-
-    attribute :price_source, :string do
-      public? true
-      constraints max_length: 100, trim?: true
-    end
-
-    attribute :price_updated_at, :utc_datetime_usec do
-      public? true
-    end
-
-    # Where `Regents.Autolaunch.TokenTrades` reads the pool's trades from next, the
-    # hash of the block before it, and when the next pass is due.
+    attribute :summary, :string, public?: true, constraints: [max_length: 2_000, trim?: true]
+    attribute :graduated_at, :utc_datetime_usec, allow_nil?: false, public?: true
+    attribute :top_rank, :integer, public?: true, constraints: [min: 1]
+    attribute :subject_id, :string, public?: true, constraints: SubjectIdentity.constraints()
+    attribute :price_quote, :string, public?: true, constraints: [max_length: 100, trim?: true]
+    attribute :price_source, :string, public?: true, constraints: [max_length: 100, trim?: true]
+    attribute :price_updated_at, :utc_datetime_usec, public?: true
     attribute :trades_next_block, :integer
     attribute :trades_last_hash, :string
 
-    attribute :treasury_address, :string do
-      public? true
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/
-    end
+    attribute :treasury_address, :string,
+      public?: true,
+      constraints: [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
 
     timestamps()
   end
 
   relationships do
-    # Read through the listing rule, so a Robinhood launch's token reaches its
-    # auction too.
-    belongs_to :auction, Regents.Autolaunch.Auction do
-      read_action :listed
-      allow_nil? false
-      attribute_public? true
-    end
+    belongs_to :auction, Regents.Autolaunch.Auction,
+      read_action: :listed,
+      allow_nil?: false,
+      attribute_public?: true
 
-    belongs_to :treasury_security_report,
-               Regents.Autolaunch.TreasurySecurityReport do
-      attribute_public? true
-    end
+    belongs_to :treasury_security_report, Regents.Autolaunch.TreasurySecurityReport,
+      attribute_public?: true
   end
 
   calculations do
-    # What every token is worth at its current price, in the pool currency's units.
-    calculate :market_cap, :decimal, Regents.Autolaunch.Token.Calculations.MarketCap do
-      public? true
-    end
+    calculate :market_cap, :decimal, Regents.Autolaunch.Token.Calculations.MarketCap,
+      public?: true
 
-    # How closely a search matches this token: its auction's match, or its own
-    # name and ticker; see `Regents.Autolaunch.Search`.
     calculate :search_rank,
               :float,
               expr(
@@ -433,31 +318,26 @@ defmodule Regents.Autolaunch.Token do
     end
   end
 
-  @doc "Returns the one public presentation shared by a graduated token and its auction."
   def presentation(token) do
-    auction = loaded_auction(token)
+    a = loaded_auction(token)
 
     %{
-      name: first_present(field(auction, :title), Map.get(token, :name)),
-      symbol: first_present(field(auction, :token_symbol), Map.get(token, :symbol)),
-      summary: first_present(field(auction, :summary), Map.get(token, :summary)),
-      image: field(auction, :image),
-      image_color: field(auction, :image_color),
-      website: field(auction, :website),
-      auction_address: field(auction, :auction_address)
+      name: first_present(field(a, :title), Map.get(token, :name)),
+      symbol: first_present(field(a, :token_symbol), Map.get(token, :symbol)),
+      summary: first_present(field(a, :summary), Map.get(token, :summary)),
+      image: field(a, :image),
+      image_color: field(a, :image_color),
+      website: field(a, :website),
+      auction_address: field(a, :auction_address)
     }
   end
 
   defp loaded_auction(%{auction: %Ash.NotLoaded{}}), do: nil
-  defp loaded_auction(%{auction: auction}) when is_map(auction), do: auction
-  defp loaded_auction(_token), do: nil
+  defp loaded_auction(%{auction: m}) when is_map(m), do: m
+  defp loaded_auction(_), do: nil
+  defp field(nil, _), do: nil
+  defp field(m, k), do: Map.get(m, k)
 
-  defp field(nil, _key), do: nil
-  defp field(record, key), do: Map.get(record, key)
-
-  defp first_present(primary, fallback) when is_binary(primary) do
-    if String.trim(primary) == "", do: fallback, else: primary
-  end
-
-  defp first_present(_primary, fallback), do: fallback
+  defp first_present(p, f) when is_binary(p), do: if(String.trim(p) == "", do: f, else: p)
+  defp first_present(_, f), do: f
 end

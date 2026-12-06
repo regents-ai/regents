@@ -1,58 +1,12 @@
 defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
-  @moduledoc """
-  Writes what each stock launchpad says of its stocks at the latest block.
+  @moduledoc false
 
-  For each stock launchpad the loaded descriptions name (Base Memestock and
-  Robinhood Memestock, the launchpads new launches go through), in two passes:
-
-  1. Every stock already saved for the chain is asked of the chain again, so
-     a revoked stock leaves the list and a changed route or feed is taken up
-     within one run. This pass is a handful of reads and comes first for every
-     launchpad, so the saved stocks are right seconds after a server starts.
-  2. The launchpad's `StockAdmitted` logs are read from where the last run
-     stopped (`Regents.Autolaunch.Stocks.AdmissionScan`), less 1,000 blocks so a log
-     that a reorganised block moved is read again, in ranges of 2,000 blocks
-     (the range the site's other log readers use on both chains), at most 250
-     ranges a run and none once the run is three minutes old. A launchpad
-     never read before is read from the block its code first appears in.
-     Every stock those logs name that is not saved yet is asked of the chain.
-     The block after the last range read is then saved, with the stocks named
-     but not read yet, so a failed range is read again and an unread stock is
-     asked about again on every run, without reading its logs twice.
-
-  Asking the chain of a stock means, at the latest block: the launchpad's
-  `stockAdmission` for whether it is admitted, its decimals and its route; the
-  route's `feed()`; the token's `name()` and `symbol()`. An answer that
-  differs from the saved row is written. A saved stock this launchpad has
-  never admitted is marked not admitted and keeps its other facts. One stock
-  that cannot be read or saved does not hold back the others or the place in
-  the logs: each is written on its own, and the run fails after them so it is
-  tried again and seen for as long as that stock stays unread. Each
-  launchpad's pass that read its logs and left no stock unread sends the
-  chain readers' `[:autolaunch, :indexer, :lag]` event, so a list that stops
-  being read shows as passes that stop.
-
-  A run is bounded: every chain call gives up after eight seconds, a stock's
-  four reads after a minute, and the log read after three minutes, so a run
-  ends well inside the twenty minutes after which a running job is taken for
-  an orphan. One run at a time across every server: the job is unique while
-  it waits, runs or waits to be tried again (`Regents.Autolaunch.Stocks.Stock`).
-
-  The logs only say which addresses to ask about; no fact in a row comes from
-  a log. Every route a launchpad admits has to name its price feed with
-  `feed()`, the zero address for none (a local chain's practice routes). A
-  route that does not answer fails the run, loudly, rather than being saved as
-  a stock with no price.
-
-  Nothing here signs or sends a transaction.
-  """
+  require Logger
 
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.LabAbi
   alias Regents.Autolaunch.Stocks.Assets
-
-  require Logger
 
   @admitted %{
     base_memestock: "StockAdmitted(address,uint8)",
@@ -67,13 +21,13 @@ defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
 
   def run do
     if Regents.ProductActivity.active?(:autolaunch) do
-      stop_logs_at = System.monotonic_time(:millisecond) + @log_read_ms
+      stop = System.monotonic_time(:millisecond) + @log_read_ms
       pads = Enum.filter(Launchpads.configured(), &is_map_key(@admitted, &1.launchpad))
 
       Enum.find(
-        Enum.map(pads, &refresh_saved/1) ++ Enum.map(pads, &read_admitted(&1, stop_logs_at)),
+        Enum.map(pads, &refresh_saved/1) ++ Enum.map(pads, &read_admitted(&1, stop)),
         :ok,
-        &match?({:error, _reason}, &1)
+        &match?({:error, _}, &1)
       )
     else
       :ok
@@ -83,12 +37,12 @@ defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
   defp refresh_saved(pad) do
     with {:ok, head} <- Rpc.latest_block(pad.opts),
          {:ok, saved} <- saved(pad) do
-      {_unread, recorded} = record(pad, head, saved, Map.keys(saved))
-      recorded
+      {_, res} = record(pad, head, saved, Map.keys(saved))
+      res
     end
   end
 
-  defp read_admitted(pad, stop_logs_at) do
+  defp read_admitted(pad, stop) do
     with {:ok, head} <- Rpc.latest_block(pad.opts),
          {:ok, scan} <-
            Regents.Autolaunch.stock_admission_scan(pad.chain_id, pad.contract, pad.run_id,
@@ -96,75 +50,63 @@ defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
            ),
          {:ok, first} <- first_block(scan, pad, head),
          last = min(first + @range_blocks * @ranges_per_run - 1, head.number),
-         {logged, next_block, read} = logged_stocks(pad, first, last, stop_logs_at),
+         {logged, next_blk, read} = logged_stocks(pad, first, last, stop),
          {:ok, saved} <- saved(pad),
-         named = Enum.reject(MapSet.union(logged, unread(scan)), &is_map_key(saved, &1)),
+         named =
+           Enum.reject(
+             MapSet.union(logged, if(scan, do: MapSet.new(scan.unread), else: MapSet.new())),
+             &is_map_key(saved, &1)
+           ),
          {unread, recorded} = record(pad, head, saved, named),
-         next_block = reached(scan, next_block),
-         {:ok, _scan} <-
+         next_blk = if(scan, do: max(scan.next_block, next_blk), else: next_blk),
+         {:ok, _} <-
            Regents.Autolaunch.advance_stock_admission_scan(
              %{
                chain_id: pad.chain_id,
                launchpad: pad.contract,
                run_id: pad.run_id,
-               next_block: next_block,
+               next_block: next_blk,
                unread: unread
              },
              actor: @actor
            ),
          :ok <- read,
          :ok <- recorded do
-      followed(pad, head, next_block)
+      :telemetry.execute(
+        [:regents, :indexer, :lag],
+        %{blocks: max(head.number + 1 - next_blk, 0)},
+        %{
+          indexer: :stock_admissions,
+          chain_id: pad.chain_id
+        }
+      )
     end
   end
 
-  # A pass that read its logs and left no stock unread says how many blocks
-  # up to the head it has still to read, as the site's other chain readers
-  # do. A pass that failed says nothing, so its silence is what is seen.
-  defp followed(pad, head, next_block) do
-    :telemetry.execute(
-      [:regents, :indexer, :lag],
-      %{blocks: max(head.number + 1 - next_block, 0)},
-      %{indexer: :stock_admissions, chain_id: pad.chain_id}
-    )
-  end
-
-  defp unread(nil), do: MapSet.new()
-  defp unread(scan), do: MapSet.new(scan.unread)
-
-  # The saved place never moves back: a run that read no range keeps it.
-  defp reached(nil, next_block), do: next_block
-  defp reached(scan, next_block), do: max(scan.next_block, next_block)
-
-  # The chain's saved stocks, by address.
   defp saved(pad) do
     with {:ok, stocks} <-
-           Regents.Autolaunch.chain_stocks(Assets.stock_chain_id(pad), actor: @actor) do
-      {:ok, Map.new(stocks, &{&1.address, &1})}
-    end
+           Regents.Autolaunch.chain_stocks(Assets.stock_chain_id(pad), actor: @actor),
+         do: {:ok, Map.new(stocks, &{&1.address, &1})}
   end
 
   defp first_block(nil, pad, head), do: Rpc.deployment_block(pad.contract, head.number, pad.opts)
 
-  defp first_block(scan, _pad, head),
+  defp first_block(scan, _, head),
     do: {:ok, (scan.next_block - @reorg_margin) |> max(0) |> min(head.number)}
 
-  # The stocks the logs name from `first` on, the first block not read, and
-  # the failure that stopped the read short, if one did. The read also stops,
-  # without failing, once the run's time for logs is spent.
-  defp logged_stocks(pad, first, last, stop_logs_at) do
+  defp logged_stocks(pad, first, last, stop) do
     first
     |> Stream.iterate(&(&1 + @range_blocks))
     |> Stream.take_while(&(&1 <= last))
-    |> Enum.reduce_while({MapSet.new(), first, :ok}, fn from, {stocks, _next_block, :ok} ->
+    |> Enum.reduce_while({MapSet.new(), first, :ok}, fn from, {stocks, _, :ok} ->
       to = min(from + @range_blocks - 1, last)
 
-      with true <- System.monotonic_time(:millisecond) < stop_logs_at,
+      with true <- System.monotonic_time(:millisecond) < stop,
            {:ok, found} <- range_stocks(pad, from, to) do
         {:cont, {MapSet.union(stocks, found), to + 1, :ok}}
       else
         false -> {:halt, {stocks, from, :ok}}
-        {:error, reason} -> {:halt, {stocks, from, {:error, reason}}}
+        {:error, r} -> {:halt, {stocks, from, {:error, r}}}
       end
     end)
   end
@@ -172,42 +114,38 @@ defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
   defp range_stocks(pad, from, to) do
     filter = %{
       address: pad.contract,
-      fromBlock: quantity(from),
-      toBlock: quantity(to),
+      fromBlock: "0x" <> String.downcase(Integer.to_string(from, 16)),
+      toBlock: "0x" <> String.downcase(Integer.to_string(to, 16)),
       topics: [Abi.topic0(Map.fetch!(@admitted, pad.launchpad))]
     }
 
     case Rpc.request("eth_getLogs", [filter], pad.opts) do
       {:ok, logs} when is_list(logs) -> named_stocks(logs)
-      {:ok, _answer} -> {:error, :invalid_chain_response}
-      {:error, reason} -> {:error, reason}
+      {:ok, _} -> {:error, :invalid_chain_response}
+      {:error, r} -> {:error, r}
     end
   end
 
   defp named_stocks(logs) do
-    Enum.reduce_while(logs, {:ok, MapSet.new()}, fn log, {:ok, stocks} ->
+    Enum.reduce_while(logs, {:ok, MapSet.new()}, fn log, {:ok, acc} ->
       case named_stock(log) do
-        {:ok, stock} -> {:cont, {:ok, MapSet.put(stocks, stock)}}
+        {:ok, s} -> {:cont, {:ok, MapSet.put(acc, s)}}
         :error -> {:halt, {:error, :invalid_chain_response}}
       end
     end)
   end
 
-  # The stock is the event's first indexed word on both launchpads.
-  defp named_stock(%{"topics" => [_event, "0x" <> word | _indexed]}) when byte_size(word) == 64 do
-    case Integer.parse(word, 16) do
-      {value, ""} -> Abi.word_address(value)
-      _malformed -> :error
+  defp named_stock(%{"topics" => [_, "0x" <> w | _]}) when byte_size(w) == 64 do
+    case Integer.parse(w, 16) do
+      {v, ""} -> Abi.word_address(v)
+      _ -> :error
     end
   end
 
-  defp named_stock(_log), do: :error
+  defp named_stock(_), do: :error
 
-  # Asks the chain of each stock and writes what differs. Answers the stocks
-  # that could not be read or saved and, if there were any, the first failure,
-  # once every other stock has been written.
   defp record(pad, head, saved, stocks) do
-    chain_id = Assets.stock_chain_id(pad)
+    cid = Assets.stock_chain_id(pad)
 
     results =
       stocks
@@ -219,31 +157,26 @@ defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
         zip_input_on_exit: true
       )
       |> Enum.map(fn
-        {:ok, {stock, {:ok, admission}}} ->
-          {stock, write(chain_id, stock, saved[stock], admission)}
-
-        {:ok, {stock, {:error, reason}}} ->
-          {stock, {:error, reason}}
-
-        {:exit, {stock, _reason}} ->
-          {stock, {:error, :chain_unavailable}}
+        {:ok, {s, {:ok, adm}}} -> {s, write(cid, s, saved[s], adm)}
+        {:ok, {s, {:error, r}}} -> {s, {:error, r}}
+        {:exit, {s, _}} -> {s, {:error, :chain_unavailable}}
       end)
 
-    if Enum.any?(results, &match?({_stock, {:ok, 1}}, &1)), do: Assets.changed()
+    if Enum.any?(results, &match?({_, {:ok, 1}}, &1)), do: Assets.changed()
 
-    case for {stock, {:error, reason}} <- results, do: {stock, reason} do
+    case for {s, {:error, r}} <- results, do: {s, r} do
       [] ->
         {[], :ok}
 
-      [{_stock, reason} | _others] = failed ->
+      [{_, r} | _] = failed ->
         unread = Enum.map(failed, &elem(&1, 0))
-        Logger.warning("stocks not read on chain #{chain_id}: #{Enum.join(unread, ", ")}")
-        {unread, {:error, reason}}
+        Logger.warning("stocks not read on chain #{cid}: #{Enum.join(unread, ", ")}")
+        {unread, {:error, r}}
     end
   end
 
   defp admission(pad, stock, head) do
-    with {:ok, [admitted, decimals, route]} <-
+    with {:ok, [adm, dec, route]} <-
            Rpc.call_words(
              pad.contract,
              LabAbi.encode(pad.abi, "stockAdmission(address)", [stock]),
@@ -252,57 +185,42 @@ defmodule Regents.Autolaunch.Stocks.Stock.SyncAdmissions do
              pad.opts
            ) do
       case Abi.word_address(route) do
-        {:ok, route} -> facts(stock, admitted == 1, decimals, route, head, pad.opts)
+        {:ok, rt} -> facts(stock, adm == 1, dec, rt, head, pad.opts)
         :error when route == 0 -> {:ok, :never_admitted}
         :error -> {:error, :invalid_chain_response}
       end
     end
   end
 
-  defp facts(stock, admitted, decimals, route, head, opts) do
-    with {:ok, [feed]} <- Rpc.call_words(route, LabAbi.selector("feed()"), head, 1, opts),
-         {:ok, feed} <- feed(feed),
+  defp facts(stock, adm, dec, route, head, opts) do
+    with {:ok, [f]} <- Rpc.call_words(route, LabAbi.selector("feed()"), head, 1, opts),
+         {:ok, feed} <- feed_address(f),
          {:ok, name} <- Rpc.call_string(stock, LabAbi.selector("name()"), head, opts),
-         {:ok, symbol} <- Rpc.call_string(stock, LabAbi.selector("symbol()"), head, opts) do
-      {:ok,
-       %{
-         symbol: symbol,
-         name: name,
-         decimals: decimals,
-         route: route,
-         feed: feed,
-         admitted: admitted
-       }}
+         {:ok, sym} <- Rpc.call_string(stock, LabAbi.selector("symbol()"), head, opts) do
+      {:ok, %{symbol: sym, name: name, decimals: dec, route: route, feed: feed, admitted: adm}}
     end
   end
 
-  defp feed(0), do: {:ok, nil}
+  defp feed_address(0), do: {:ok, nil}
 
-  defp feed(word) do
-    case Abi.word_address(word) do
-      {:ok, feed} -> {:ok, feed}
-      :error -> {:error, :invalid_chain_response}
-    end
+  defp feed_address(f),
+    do: with(:error <- Abi.word_address(f), do: {:error, :invalid_chain_response})
+
+  defp write(_, _, %{admitted: true} = s, :never_admitted),
+    do: written(Regents.Autolaunch.withdraw_stock_admission(s, actor: @actor))
+
+  defp write(_, _, _, :never_admitted), do: {:ok, 0}
+
+  defp write(cid, stock, saved, f) do
+    if saved && Map.take(saved, @facts) == f,
+      do: {:ok, 0},
+      else:
+        f
+        |> Map.merge(%{chain_id: cid, address: stock})
+        |> Regents.Autolaunch.record_stock_admission(actor: @actor)
+        |> written()
   end
 
-  defp write(_chain_id, _stock, %{admitted: true} = saved, :never_admitted),
-    do: written(Regents.Autolaunch.withdraw_stock_admission(saved, actor: @actor))
-
-  defp write(_chain_id, _stock, _saved, :never_admitted), do: {:ok, 0}
-
-  defp write(chain_id, stock, saved, facts) do
-    if saved && Map.take(saved, @facts) == facts do
-      {:ok, 0}
-    else
-      facts
-      |> Map.merge(%{chain_id: chain_id, address: stock})
-      |> Regents.Autolaunch.record_stock_admission(actor: @actor)
-      |> written()
-    end
-  end
-
-  defp written({:ok, _stock}), do: {:ok, 1}
-  defp written({:error, reason}), do: {:error, reason}
-
-  defp quantity(number), do: "0x" <> String.downcase(Integer.to_string(number, 16))
+  defp written({:ok, _}), do: {:ok, 1}
+  defp written({:error, r}), do: {:error, r}
 end

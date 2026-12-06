@@ -1,13 +1,5 @@
 defmodule Regents.Autolaunch.Stocks.LaunchDraft do
-  @moduledoc """
-  One private Stocks launch draft per human account, independent of the Agent
-  draft. The creator moves it between Base and Robinhood; the token details go
-  with it, and the paired stock is chosen again from the new chain's list.
-
-  Every section autosaves partial text. Completeness is decided here in one
-  place. The creator chooses no price or minimum: every launch opens at the
-  lowest price the auction accepts.
-  """
+  @moduledoc false
 
   use Ash.Resource,
     otp_app: :regents,
@@ -15,104 +7,59 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{LaunchChain, LaunchLinks, Ticker}
+  alias Regents.Autolaunch.{LaunchChain, LaunchDraft, LaunchLinks}
   alias Regents.Autolaunch.Stocks.{Assets, LaunchDraftImage, LaunchDraftImageStorage}
 
-  @link_fields LaunchLinks.fields()
-  @token_fields [:name, :symbol, :description, :website | @link_fields]
+  @token_fields [:name, :symbol, :description, :website | LaunchLinks.fields()]
   @terms_fields [:stock_address]
-
-  # What a paired agent may set: the token's details, the chain and the
-  # paired stock, which must be one the chain lists.
   @agent_fields @token_fields ++ [:chain, :stock_address]
 
-  @doc "The fields a paired agent may set on a Memestock draft, besides its picture."
   def agent_fields, do: @agent_fields
-
-  @metadata_limits [name: 64, description: 512]
-
-  # The launchpads require a website, so a launch without one names this site,
-  # which the site's pages never show as a creator's website.
-  @site_website "https://autolaunch.sh"
-
-  @doc "Whether the public token identity is complete."
   def token_details_complete?(draft), do: missing_token_details(draft) == []
-
-  @doc "The fields a launch still needs, in the order the page shows them."
   def missing(draft), do: missing_token_details(draft) ++ missing_terms(draft)
+  def onchain_website(draft), do: LaunchDraft.onchain_website(draft)
+  def launch_ready?(draft), do: token_details_complete?(draft) and missing_terms(draft) == []
 
   defp missing_token_details(draft) do
-    for({field, limit} <- @metadata_limits, not within?(Map.get(draft, field), limit), do: field) ++
-      if(Ticker.complete?(Map.get(draft, :symbol)), do: [], else: [:symbol]) ++
-      if(website_complete?(Map.get(draft, :website)), do: [], else: [:website]) ++
-      Keyword.keys(LaunchLinks.problems(draft)) ++
-      if(image_complete?(draft), do: [], else: [:image])
+    LaunchDraft.missing_token_details(draft, fn d ->
+      LaunchDraft.owned_image_complete?(
+        d,
+        :stock_launch_draft_image_id,
+        :stock_launch_draft_image,
+        :stock_launch_draft_id,
+        LaunchDraftImage,
+        LaunchDraftImageStorage
+      )
+    end)
   end
 
-  # The website is optional; one that is given is a full https:// link, as the
-  # token carries it.
-  defp website_complete?(website) when website in [nil, ""], do: true
-  defp website_complete?(website), do: LaunchLinks.web_link?(website)
-
-  @doc "The website a launch writes into its token: the creator's, or this site's."
-  def onchain_website(%{website: website}) when website in [nil, ""], do: @site_website
-  def onchain_website(%{website: website}), do: website
-
-  # Whether this draft carries the only image shape its provenance permits.
-  defp image_complete?(%{
-         id: draft_id,
-         human_account_id: human_account_id,
-         stock_launch_draft_image_id: image_id,
-         stock_launch_draft_image: %LaunchDraftImage{} = owned_image,
-         image: image
-       })
-       when is_binary(draft_id) and is_integer(human_account_id) and is_binary(image_id) and
-              is_binary(image) do
-    owned_image.id == image_id and
-      owned_image.human_account_id == human_account_id and
-      owned_image.stock_launch_draft_id == draft_id and
-      owned_image.digest =~ ~r/\A[0-9a-f]{64}\z/ and
-      image == LaunchDraftImageStorage.public_url(owned_image) and
-      byte_size(image) <= 256
-  end
-
-  defp image_complete?(_draft), do: false
-
-  # The paired stock, until one the chain lists is chosen. There is no
-  # schedule, price or minimum to enter: bidding opens a fixed number of
-  # blocks after the launch is created, at the lowest price the auction accepts.
   defp missing_terms(draft) do
     case Assets.fetch_admitted(
            Map.get(draft, :stock_chain_id),
            Map.get(draft, :stock_address) || ""
          ) do
-      {:ok, _stock} -> []
-      _missing -> [:stock_address]
+      {:ok, _} -> []
+      _ -> [:stock_address]
     end
   end
 
-  def launch_ready?(draft), do: token_details_complete?(draft) and missing_terms(draft) == []
+  defp validate_stock(cs, allow_blank?) do
+    addr = Ash.Changeset.get_attribute(cs, :stock_address)
 
-  defp within?(value, limit),
-    do: is_binary(value) and value != "" and String.valid?(value) and byte_size(value) <= limit
-
-  defp validate_stock(changeset, allow_blank?) do
-    address = Ash.Changeset.get_attribute(changeset, :stock_address)
+    changing? =
+      Ash.Changeset.changing_attribute?(cs, :stock_address) or
+        Ash.Changeset.changing_attribute?(cs, :chain)
 
     cond do
-      not (Ash.Changeset.changing_attribute?(changeset, :stock_address) or
-               Ash.Changeset.changing_attribute?(changeset, :chain)) ->
+      not changing? ->
         :ok
 
-      allow_blank? and address in [nil, ""] ->
+      allow_blank? and addr in [nil, ""] ->
         :ok
 
       match?(
-        {:ok, _stock},
-        Assets.fetch_admitted(
-          Assets.chain_id(Ash.Changeset.get_attribute(changeset, :chain)),
-          address
-        )
+        {:ok, _},
+        Assets.fetch_admitted(Assets.chain_id(Ash.Changeset.get_attribute(cs, :chain)), addr)
       ) ->
         :ok
 
@@ -137,10 +84,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   end
 
   actions do
-    read :agent_read do
-      get? true
-      filter expr(human_account_id == ^actor(:human_account_id))
-    end
+    read :agent_read, get?: true, filter: expr(human_account_id == ^actor(:human_account_id))
 
     create :agent_create do
       accept []
@@ -164,7 +108,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       change Regents.Autolaunch.Stocks.LaunchDraft.Changes.CarryStock,
         where: [changing(:chain), negate(changing(:stock_address))]
 
-      validate fn changeset, _context -> validate_stock(changeset, false) end
+      validate fn cs, _ -> validate_stock(cs, false) end
 
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
               fields: @agent_fields, mark: true}
@@ -173,14 +117,10 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
 
-    # The picture an agent sent is stored as the creator's own upload is
-    # (`Regents.Autolaunch.Stocks.LaunchDraftImageStorage`); this names it as the agent's.
     update :agent_mark_image do
       accept []
       require_atomic? false
-
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields, set: [:image], mark: true}
-
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
@@ -213,7 +153,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       argument :id, :uuid, allow_nil?: false
       filter expr(human_account_id == ^actor(:human_account_id) and id == ^arg(:id))
       prepare build(load: [:stock_launch_draft_image])
-      prepare fn query, _context -> Ash.Query.lock(query, :for_update) end
+      prepare fn q, _ -> Ash.Query.lock(q, :for_update) end
     end
 
     update :autosave_token_details do
@@ -231,7 +171,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
       require_atomic? false
       change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
       validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
-      validate fn changeset, _context -> validate_stock(changeset, true) end, before_action?: true
+      validate fn cs, _ -> validate_stock(cs, true) end, before_action?: true
 
       change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
               fields: [:chain | @terms_fields], mark: false}
@@ -256,8 +196,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
               fields: [:stock_launch_draft_image_id], mark: false}
     end
 
-    # `Regents.Autolaunch.LaunchedDrafts`: the account's draft while it still names
-    # the launch just listed, which `:clear` blanks in the same statement.
     read :naming_listed_launch do
       argument :human_account_id, :integer, allow_nil?: false
       argument :name, :string, allow_nil?: false, constraints: [trim?: false]
@@ -269,8 +207,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
              )
     end
 
-    # A listed launch's draft starts over (`Regents.Autolaunch.LaunchedDrafts`), so the
-    # next memestock begins from a blank form on the same chain.
     update :clear do
       change set_attribute(:name, "")
       change set_attribute(:symbol, "")
@@ -331,12 +267,11 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     attribute :last_agent_pairing_id, :uuid
     uuid_primary_key :id
 
-    attribute :chain, :atom do
-      allow_nil? false
-      public? true
-      default :base
-      constraints one_of: LaunchChain.chains()
-    end
+    attribute :chain, :atom,
+      allow_nil?: false,
+      public?: true,
+      default: :base,
+      constraints: [one_of: LaunchChain.chains()]
 
     attribute :name, :string, allow_nil?: false, default: "", constraints: [allow_empty?: true]
     attribute :symbol, :string, allow_nil?: false, default: "", constraints: [allow_empty?: true]
@@ -348,30 +283,25 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     attribute :other_link_2, :string
     attribute :other_link_3, :string
     attribute :image, :string
-
     attribute :stock_address, :string
     attribute :stock_chain_id, :integer, allow_nil?: false
 
-    # The fields a paired agent set and the creator has not changed since.
-    attribute :agent_set_fields, {:array, :atom} do
-      allow_nil? false
-      public? true
-      default []
-      constraints items: [one_of: @agent_fields ++ [:image]]
-    end
+    attribute :agent_set_fields, {:array, :atom},
+      allow_nil?: false,
+      public?: true,
+      default: [],
+      constraints: [items: [one_of: @agent_fields ++ [:image]]]
 
     timestamps()
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount do
-      allow_nil? false
-      attribute_type :integer
-    end
+    belongs_to :human_account, Regents.Account.Accounts.HumanAccount,
+      allow_nil?: false,
+      attribute_type: :integer
 
-    belongs_to :stock_launch_draft_image, Regents.Autolaunch.Stocks.LaunchDraftImage do
-      allow_nil? true
-    end
+    belongs_to :stock_launch_draft_image, Regents.Autolaunch.Stocks.LaunchDraftImage,
+      allow_nil?: true
   end
 
   identities do

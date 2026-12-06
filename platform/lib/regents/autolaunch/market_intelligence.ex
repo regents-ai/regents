@@ -1,9 +1,5 @@
 defmodule Regents.Autolaunch.MarketIntelligence do
-  @moduledoc """
-  Read-only market observations for the public feeds. Both formats share one
-  short-lived snapshot. Cachex coalesces concurrent misses and finishes the read
-  even if a feed request has already returned its directory entries.
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.{CoveredCalls, Earn, HomeMarket}
   alias Regents.Autolaunch.Trade.Spreads
@@ -13,55 +9,25 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   @tasks Regents.Autolaunch.TaskSupervisor
   @empty %{observed_at: nil, spreads: [], earn_leaders: [], auctions: [], covered_calls: []}
 
-  @doc """
-  Returns a cached snapshot, or an empty one while a cold cache warms.
-  Pass `live?: false` for a strictly cache-only read. A serving caller may
-  supply its existing public feed cache when the dedicated cache is absent.
-  """
   def snapshot(opts \\ []) do
     cache = if Regents.Runtime.process_started?(@cache), do: @cache, else: opts[:fallback_cache]
     key = if cache == @cache, do: :snapshot, else: @cache
 
     with true <- is_atom(cache) and not is_nil(cache),
          pid when is_pid(pid) <- Regents.Runtime.whereis(cache) do
-      case Cachex.get(cache, key) do
-        {:ok, snapshot} when is_map(snapshot) -> snapshot
-        {:ok, nil} -> cold_snapshot(cache, key, Keyword.get(opts, :live?, true))
-        _unavailable -> @empty
-      end
+      cached_or_cold(cache, key, Keyword.get(opts, :live?, true))
     else
-      _unavailable -> @empty
+      _ -> @empty
     end
   catch
-    :exit, _restarting -> @empty
+    :exit, _ -> @empty
   end
 
-  defp cold_snapshot(cache, key, true) do
-    if Regents.Runtime.process_started?(@tasks) &&
-         not Regents.Runtime.process_started?(__MODULE__.Refresher) do
-      task = Task.Supervisor.async_nolink(@tasks, fn -> Cachex.fetch(cache, key, &refresh/0) end)
+  def put_snapshot(snapshot, ttl_ms \\ @ttl_ms),
+    do: Cachex.put(@cache, :snapshot, snapshot, expire: ttl_ms)
 
-      case Task.yield(task, 150) || Task.shutdown(task, :brutal_kill) do
-        {:ok, {status, snapshot}} when status in [:ok, :commit] -> snapshot
-        _unavailable -> @empty
-      end
-    else
-      @empty
-    end
-  end
-
-  defp cold_snapshot(_cache, _key, false), do: @empty
-
-  @doc "Stores a completed background reading long enough to cover the next refresh."
-  def put_snapshot(snapshot, ttl_ms \\ @ttl_ms) do
-    Cachex.put(@cache, :snapshot, snapshot, expire: ttl_ms)
-  end
-
-  defp refresh, do: {:commit, read_snapshot(), expire: 30_000}
-
-  @doc "Reads the public markets concurrently, retaining recent observations for failed sources."
   def read_snapshot do
-    previous = snapshot(live?: false)
+    prev = snapshot(live?: false)
 
     sources = [
       spreads: &read_spreads/0,
@@ -70,71 +36,129 @@ defmodule Regents.Autolaunch.MarketIntelligence do
       covered_calls: &read_calls/0
     ]
 
-    # Six individual quote requests can run at once, each with a 25-second timeout.
     @tasks
-    |> Task.Supervisor.async_stream_nolink(sources, fn {_key, read} -> read.() end,
+    |> Task.Supervisor.async_stream_nolink(sources, fn {_, read} -> read.() end,
       timeout: 165_000,
       on_timeout: :kill_task
     )
     |> Enum.zip(sources)
-    |> Map.new(fn {result, {key, _read}} ->
-      {key, readings(result, Map.get(previous, key, []))}
-    end)
+    |> Map.new(fn {res, {k, _}} -> {k, readings(res, Map.get(prev, k, []))} end)
     |> Map.put(:observed_at, DateTime.utc_now(:second))
   end
 
-  defp readings({:ok, rows}, _previous) when is_list(rows), do: rows
-
-  defp readings({:ok, {:partial, rows, key, failed}}, previous) do
-    rows ++ Enum.filter(previous, &(&1[key] in failed and recent?(&1)))
+  def rfc2822(value) do
+    if dt = datetime(value), do: Calendar.strftime(dt, "%a, %d %b %Y %H:%M:%S +0000")
   end
 
-  defp readings(_unavailable, previous), do: Enum.filter(previous, &recent?/1)
+  def feed_items(origin, snapshot)
+      when is_binary(origin) and is_map(snapshot) and not is_struct(snapshot) do
+    spreads =
+      for(r <- rows(snapshot, :spreads), i = spread(origin, r), do: i)
+      |> Enum.sort_by(&{-abs(&1._autolaunch.spread_bps), &1._autolaunch.ticker})
+
+    yields =
+      for(r <- rows(snapshot, :earn_leaders), i = yield_item(origin, r), do: i)
+      |> Enum.sort_by(& &1.id)
+      |> Enum.sort_by(
+        &Decimal.new(&1._autolaunch[:apy_percent] || &1._autolaunch.annual_rate_percent),
+        {:desc, Decimal}
+      )
+      |> Enum.sort_by(&Map.has_key?(&1._autolaunch, :annual_rate_percent), :asc)
+
+    auctions = for r <- rows(snapshot, :auctions), i = auction(origin, r), do: i
+    calls = for r <- rows(snapshot, :covered_calls), i = call(origin, r), do: i
+
+    (spreads ++ yields ++ auctions ++ calls)
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.map(&published(&1, snapshot[:observed_at]))
+  end
+
+  def feed_items(_, _), do: []
+
+  defp cached_or_cold(cache, key, live?) do
+    case Cachex.get(cache, key) do
+      {:ok, s} when is_map(s) -> s
+      {:ok, nil} -> cold_snapshot(cache, key, live?)
+      _ -> @empty
+    end
+  end
+
+  defp cold_snapshot(cache, key, true) do
+    if Regents.Runtime.process_started?(@tasks) and
+         not Regents.Runtime.process_started?(__MODULE__.Refresher),
+       do: fetch_snapshot_async(cache, key),
+       else: @empty
+  end
+
+  defp cold_snapshot(_, _, false), do: @empty
+
+  defp fetch_snapshot_async(cache, key) do
+    task =
+      Task.Supervisor.async_nolink(@tasks, fn ->
+        Cachex.fetch(cache, key, fn -> {:commit, read_snapshot(), expire: 30_000} end)
+      end)
+
+    case Task.yield(task, 150) || Task.shutdown(task, :brutal_kill) do
+      {:ok, {st, snap}} when st in [:ok, :commit] -> snap
+      _ -> @empty
+    end
+  end
+
+  defp readings({:ok, rows}, _) when is_list(rows), do: rows
+
+  defp readings({:ok, {:partial, rows, key, failed}}, prev),
+    do: rows ++ Enum.filter(prev, &(&1[key] in failed and recent?(&1)))
+
+  defp readings(_, prev), do: Enum.filter(prev, &recent?/1)
 
   defp recent?(row) do
-    if at = datetime(row[:observed_at]) do
-      DateTime.diff(DateTime.utc_now(), at, :millisecond) < @ttl_ms
-    end
+    if at = datetime(row[:observed_at]),
+      do: DateTime.diff(DateTime.utc_now(), at, :millisecond) < @ttl_ms
   end
 
   defp read_spreads do
-    with {:ok, %{spreads: rows, errors: errors}} <- Spreads.scan(%{}) do
-      {:partial, Enum.map(rows, &date_spread/1), :ticker, Enum.map(errors, & &1.ticker)}
-    end
-  end
+    with {:ok, %{spreads: rows, errors: errs}} <- Spreads.scan(%{}) do
+      dated =
+        Enum.map(
+          rows,
+          &Map.put(
+            &1,
+            :observed_at,
+            DateTime.from_unix!(min(&1.base_block.timestamp, &1.robinhood_block.timestamp))
+          )
+        )
 
-  defp date_spread(row) do
-    timestamp = min(row.base_block.timestamp, row.robinhood_block.timestamp)
-    Map.put(row, :observed_at, DateTime.from_unix!(timestamp))
+      {:partial, dated, :ticker, Enum.map(errs, & &1.ticker)}
+    end
   end
 
   defp read_earn do
     with true <- Earn.Catalog.enabled?(),
          {:ok, %{products: products}} <- Earn.earn_products(actor: nil) do
-      rows = for %{status: :open} = product <- products, do: earn_row(product)
-      # The Earn answer omits failed products but includes successfully read closed ones.
+      rows = for %{status: :open} = p <- products, do: earn_row(p)
+
       missing =
         Enum.map(Earn.Catalog.available_products(), & &1.id) -- Enum.map(products, & &1.id)
 
       {:partial, rows, :id, missing}
     else
       false -> []
-      _unavailable -> :unavailable
+      _ -> :unavailable
     end
   end
 
-  defp earn_row(product) do
+  defp earn_row(p) do
     row =
-      product
+      p
       |> Map.take([:id, :protocol, :asset, :rate_now, :kind])
-      |> Map.merge(%{chain: product.chain_name, observed_at: product.block.read_at})
+      |> Map.merge(%{chain: p.chain_name, observed_at: p.block.read_at})
 
     case yield_rate(row) do
-      {:apy_percent, percent, _label} ->
-        Map.merge(row, %{apy_percent: percent, apy_basis: "daily_compounding"})
+      {:apy_percent, pct, _} ->
+        Map.merge(row, %{apy_percent: pct, apy_basis: "daily_compounding"})
 
-      {:annual_rate_percent, percent, _label} ->
-        Map.put(row, :annual_rate_percent, percent)
+      {:annual_rate_percent, pct, _} ->
+        Map.put(row, :annual_rate_percent, pct)
 
       nil ->
         row
@@ -151,122 +175,85 @@ defmodule Regents.Autolaunch.MarketIntelligence do
         &(Map.take(&1, [:id, :title, :state, :updated_at]) |> Map.put(:observed_at, now))
       )
     else
-      _unavailable -> :unavailable
+      _ -> :unavailable
     end
   end
 
   defp read_calls do
-    with {:ok, %{markets: [market | _]}} <- CoveredCalls.Deployment.current(),
-         {:ok, book} <- CoveredCalls.covered_call_book(market.symbol, actor: nil) do
-      Enum.map(book.listings, &Map.merge(&1, %{symbol: market.symbol, observed_at: book.read_at}))
+    with {:ok, %{markets: [m | _]}} <- CoveredCalls.Deployment.current(),
+         {:ok, book} <- CoveredCalls.covered_call_book(m.symbol, actor: nil) do
+      Enum.map(book.listings, &Map.merge(&1, %{symbol: m.symbol, observed_at: book.read_at}))
     else
       {:error, :covered_calls_off} -> []
-      _unavailable -> :unavailable
+      _ -> :unavailable
     end
   end
 
-  @doc "Formats a UTC instant for RSS, or returns nil for an invalid or absent date."
-  def rfc2822(value) do
-    if date = datetime(value), do: Calendar.strftime(date, "%a, %d %b %Y %H:%M:%S +0000")
-  end
+  defp datetime(%DateTime{} = dt), do: DateTime.shift_zone!(dt, "Etc/UTC")
 
-  defp datetime(%DateTime{} = date), do: DateTime.shift_zone!(date, "Etc/UTC")
-
-  defp datetime(value) when is_binary(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, date, _offset} -> date
-      _invalid -> nil
+  defp datetime(v) when is_binary(v) do
+    case DateTime.from_iso8601(v) do
+      {:ok, dt, _} -> dt
+      _ -> nil
     end
   end
 
-  defp datetime(_value), do: nil
+  defp datetime(_), do: nil
 
-  @doc "Builds ranked JSON Feed entries from a snapshot, without performing I/O."
-  def feed_items(origin, snapshot)
-      when is_binary(origin) and is_map(snapshot) and not is_struct(snapshot) do
-    spreads = for row <- rows(snapshot, :spreads), item = spread(origin, row), do: item
-    yields = for row <- rows(snapshot, :earn_leaders), item = yield_item(origin, row), do: item
-
-    spreads = Enum.sort_by(spreads, &{-abs(&1._autolaunch.spread_bps), &1._autolaunch.ticker})
-
-    yields =
-      yields
-      |> Enum.sort_by(& &1.id)
-      |> Enum.sort_by(
-        &Decimal.new(&1._autolaunch[:apy_percent] || &1._autolaunch.annual_rate_percent),
-        {:desc, Decimal}
-      )
-      |> Enum.sort_by(&Map.has_key?(&1._autolaunch, :annual_rate_percent), :asc)
-
-    auctions = for row <- rows(snapshot, :auctions), item = auction(origin, row), do: item
-    calls = for row <- rows(snapshot, :covered_calls), item = call(origin, row), do: item
-
-    (spreads ++ yields ++ auctions ++ calls)
-    |> Enum.uniq_by(& &1.id)
-    |> Enum.map(&published(&1, snapshot[:observed_at]))
-  end
-
-  def feed_items(_origin, _snapshot), do: []
-
-  defp rows(snapshot, key) do
-    case Map.get(snapshot, key) do
+  defp rows(snap, k) do
+    case Map.get(snap, k) do
       list when is_list(list) -> Enum.filter(list, &(is_map(&1) and not is_struct(&1)))
-      _other -> []
+      _ -> []
     end
   end
 
   defp spread(
          origin,
          %{
-           ticker: ticker,
+           ticker: t,
            spread_bps: bps,
-           cheaper_chain: cheaper,
-           base_price_usd: base,
+           cheaper_chain: ch,
+           base_price_usd: b,
            robinhood_price_usd: rh
-         } = row
+         } = r
        )
        when is_integer(bps) do
-    with true <- text?(ticker),
-         base when is_binary(base) <- positive_price(base),
+    with true <- text?(t),
+         b when is_binary(b) <- positive_price(b),
          rh when is_binary(rh) <- positive_price(rh),
-         {chain, direction, buy} <- direction(cheaper, ticker) do
-      url = origin <> "/autolaunch/trade?" <> URI.encode_query(chain: chain, buy: buy)
-      title = "#{ticker} Base ↔ Robinhood spread: #{bps} bps (#{direction})"
-
-      details = %{
-        ticker: ticker,
-        spread_bps: bps,
-        cheaper_chain: cheaper,
-        base_price_usd: base,
-        robinhood_price_usd: rh
-      }
-
+         {chain, dir, buy} <- direction(ch, t) do
       entry(
-        url,
-        "spread-" <> ticker,
-        title,
-        "Base: $#{base}. Robinhood: $#{rh}. Equal-notional buy quotes.",
+        origin <> "/autolaunch/trade?" <> URI.encode_query(chain: chain, buy: buy),
+        "spread-" <> t,
+        "#{t} Base ↔ Robinhood spread: #{bps} bps (#{dir})",
+        "Base: $#{b}. Robinhood: $#{rh}. Equal-notional buy quotes.",
         ["Spread", "Stocks"],
-        details,
-        row[:observed_at]
+        %{
+          ticker: t,
+          spread_bps: bps,
+          cheaper_chain: ch,
+          base_price_usd: b,
+          robinhood_price_usd: rh
+        },
+        r[:observed_at]
       )
     else
-      _invalid -> nil
+      _ -> nil
     end
   end
 
-  defp spread(_origin, _row), do: nil
+  defp spread(_, _), do: nil
 
-  defp direction("base", ticker), do: {"base", "cheaper on Base", ticker <> "c"}
-  defp direction("robinhood", ticker), do: {"robinhood", "cheaper on Robinhood", ticker}
-  defp direction("parity", ticker), do: {"base", "equal prices", ticker <> "c"}
+  defp direction("base", t), do: {"base", "cheaper on Base", t <> "c"}
+  defp direction("robinhood", t), do: {"robinhood", "cheaper on Robinhood", t}
+  defp direction("parity", t), do: {"base", "equal prices", t <> "c"}
   defp direction(_, _), do: nil
 
-  defp yield_item(origin, %{id: id, protocol: protocol, asset: asset, chain: chain} = row) do
-    with true <- Enum.all?([id, protocol, asset, chain], &text?/1),
-         {field, percent, label} <- yield_rate(row) do
-      title = "#{protocol} #{asset} on #{chain}: #{percent}% #{label}"
-      details = Map.put(Map.take(row, [:id, :protocol, :asset, :chain]), field, percent)
+  defp yield_item(origin, %{id: id, protocol: p, asset: a, chain: c} = r) do
+    with true <- Enum.all?([id, p, a, c], &text?/1),
+         {field, pct, label} <- yield_rate(r) do
+      title = "#{p} #{a} on #{c}: #{pct}% #{label}"
+      details = Map.put(Map.take(r, [:id, :protocol, :asset, :chain]), field, pct)
 
       entry(
         origin <> "/autolaunch/earn",
@@ -275,90 +262,81 @@ defmodule Regents.Autolaunch.MarketIntelligence do
         title,
         ["Yield", "Earn"],
         details,
-        row[:observed_at]
+        r[:observed_at]
       )
     else
-      _invalid -> nil
+      _ -> nil
     end
   end
 
-  defp yield_item(_origin, _row), do: nil
+  defp yield_item(_, _), do: nil
 
-  defp yield_rate(%{apy_percent: percent} = row) do
-    if value = number_text(percent) do
-      label =
-        if row[:apy_basis] == "daily_compounding",
-          do: "estimated APY (daily compounding)",
-          else: "APY"
-
-      {:apy_percent, value, label}
-    end
+  defp yield_rate(%{apy_percent: pct} = r) do
+    if v = number_text(pct),
+      do:
+        {:apy_percent, v,
+         if(r[:apy_basis] == "daily_compounding",
+           do: "estimated APY (daily compounding)",
+           else: "APY"
+         )}
   end
 
-  # Aave and Compound quote a nominal annual rate in ray units. The estimate
-  # assumes the rate holds and compounds daily, rounded down to a basis point.
-  defp yield_rate(%{kind: kind, rate_now: %{ray: ray}})
-       when kind in ["aave_v3", "compound_v3"] and is_binary(ray) and byte_size(ray) <= 78 do
+  defp yield_rate(%{kind: k, rate_now: %{ray: ray}})
+       when k in ["aave_v3", "compound_v3"] and is_binary(ray) and byte_size(ray) <= 78 do
     case Integer.parse(ray) do
       {rate, ""} when rate >= 0 ->
         basis = 365 * 10 ** 27
         bps = div(10_000 * Integer.pow(basis + rate, 365), Integer.pow(basis, 365)) - 10_000
-        percent = Decimal.new(1, bps, -2) |> Decimal.to_string(:normal)
-        {:apy_percent, percent, "estimated APY (daily compounding)"}
 
-      _invalid ->
+        {:apy_percent, Decimal.new(1, bps, -2) |> Decimal.to_string(:normal),
+         "estimated APY (daily compounding)"}
+
+      _ ->
         nil
     end
   end
 
-  # ERC-4626 combines historical share growth and provider rates. Its public
-  # answer has no compounding convention, so preserve the reported measure.
-  defp yield_rate(%{rate_now: %{yearly_percent: percent}}) do
-    if value = number_text(percent), do: {:annual_rate_percent, value, "reported annual rate"}
+  defp yield_rate(%{rate_now: %{yearly_percent: pct}}) do
+    if v = number_text(pct), do: {:annual_rate_percent, v, "reported annual rate"}
   end
 
-  defp yield_rate(_row), do: nil
+  defp yield_rate(_), do: nil
 
-  defp auction(origin, %{id: id, title: title} = row) do
-    if text?(id) and text?(title) and row[:state] in [nil, :active, "active"] do
-      url = origin <> "/api/v1/autolaunch/auctions/" <> segment(id)
-
+  defp auction(origin, %{id: id, title: title} = r) do
+    if text?(id) and text?(title) and r[:state] in [nil, :active, "active"] do
       entry(
-        url,
+        origin <> "/api/v1/autolaunch/auctions/" <> seg(id),
         "active-auction",
         title,
         "Active auction. Read its current terms and ending time.",
         ["Auction"],
         %{auction_id: id},
-        row[:updated_at] || row[:observed_at]
+        r[:updated_at] || r[:observed_at]
       )
     end
   end
 
-  defp auction(_origin, _row), do: nil
+  defp auction(_, _), do: nil
 
-  defp call(origin, %{id: id, symbol: symbol} = row) when is_integer(id) or is_binary(id) do
-    if text?(symbol) and text?(to_string(id)) do
-      url = origin <> "/api/v1/autolaunch/covered-calls/" <> segment(symbol)
-      title = "#{symbol} covered call · listing #{id}"
-
+  defp call(origin, %{id: id, symbol: sym} = r) when is_integer(id) or is_binary(id) do
+    if text?(sym) and text?(to_string(id)) do
       entry(
-        url,
+        origin <> "/api/v1/autolaunch/covered-calls/" <> seg(sym),
         "listing-#{id}",
-        title,
+        "#{sym} covered call · listing #{id}",
         "Read the current premium, strike and expiry for listing #{id}.",
         ["Covered Call"],
-        %{listing_id: id, symbol: symbol},
-        row[:observed_at]
+        %{listing_id: id, symbol: sym},
+        r[:observed_at]
       )
     end
   end
 
-  defp call(_origin, _row), do: nil
+  defp call(_, _), do: nil
 
   defp entry(url, key, title, content, tags, details, date) do
     %{
-      id: url <> "#" <> segment(key),
+      id: url <> "#" <> seg(key),
       url: url,
       title: title,
       content_text: content,
@@ -368,35 +346,32 @@ defmodule Regents.Autolaunch.MarketIntelligence do
     }
   end
 
-  defp published(item, observed_at) do
-    case datetime(item.date_published) || datetime(observed_at) do
+  defp published(item, obs) do
+    case datetime(item.date_published) || datetime(obs) do
       nil ->
         Map.delete(item, :date_published)
 
-      date ->
-        published_at = DateTime.to_iso8601(date)
-        %{item | date_published: published_at, id: item.id <> "/" <> published_at}
+      dt ->
+        iso = DateTime.to_iso8601(dt)
+        %{item | date_published: iso, id: item.id <> "/" <> iso}
     end
   end
 
-  defp segment(text), do: URI.encode(text, &URI.char_unreserved?/1)
-  defp text?(text) when is_binary(text), do: String.valid?(text) and String.trim(text) != ""
+  defp seg(t), do: URI.encode(t, &URI.char_unreserved?/1)
+  defp text?(t) when is_binary(t), do: String.valid?(t) and String.trim(t) != ""
   defp text?(_), do: false
 
-  defp positive_price(value) do
-    with text when is_binary(text) <- number_text(value),
-         true <- Decimal.gt?(Decimal.new(text), 0) do
-      text
-    else
-      _invalid -> nil
-    end
+  defp positive_price(v) do
+    with t when is_binary(t) <- number_text(v),
+         true <- Decimal.gt?(Decimal.new(t), 0),
+         do: t,
+         else: (_ -> nil)
   end
 
   defp number_text(n) when is_integer(n) or is_float(n), do: number_text(to_string(n))
 
-  defp number_text(n) when is_binary(n) and byte_size(n) <= 128 do
-    if Regex.match?(~r/\A-?[0-9]+(?:\.[0-9]+)?\z/, n), do: n
-  end
+  defp number_text(n) when is_binary(n) and byte_size(n) <= 128,
+    do: if(Regex.match?(~r/\A-?[0-9]+(?:\.[0-9]+)?\z/, n), do: n)
 
   defp number_text(_), do: nil
 end

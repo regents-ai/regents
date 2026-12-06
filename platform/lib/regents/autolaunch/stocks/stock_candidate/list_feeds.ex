@@ -1,78 +1,52 @@
 defmodule Regents.Autolaunch.Stocks.StockCandidate.ListFeeds do
-  @moduledoc """
-  Keeps one candidate row for every stock Chainlink prices on a launch chain
-  that the chain's stock launchpad does not admit.
-
-  For Base and Robinhood, where the loaded descriptions name that chain's
-  stock launchpad, Chainlink's public feed list is read (the list its own
-  site is drawn from) and its stock feeds are picked out by how each issuer's
-  are named: `Coinbase AAPL` or `Coinbase ANT / USD` on Base; `Robinhood AAPL / USD` or
-  `Robinhood DELL-USD` on Robinhood, and there also a feed whose asset is a
-  `Robinhood Token` (`GLD / USD`). A feed whose ticker an admitted stock
-  carries is left out. Each feed left is saved as a row, and a saved row
-  whose ticker is no longer among them is removed.
-
-  A list that cannot be read, or that names no stock feed at all or more
-  than two hundred, or that is larger than four megabytes, fails the run
-  and changes nothing; the job tries again. Each chain's read takes fifteen
-  seconds at most, and one that times out or is refused for the moment is
-  tried twice more, after half a minute and after a minute, before the run
-  fails. Nothing here signs or sends a transaction.
-  """
+  @moduledoc false
 
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Stocks.Assets
 
   @directory "https://reference-data-directory.vercel.app"
-
-  # Each chain's list, and whose stock tokens its launchpad takes.
   @lists %{
     8453 => {"feeds-ethereum-mainnet-base-1.json", :coinbase},
     4663 => {"feeds-robinhood-mainnet.json", :robinhood}
   }
-  # Robinhood's list named 36 stock feeds and Base's 13 on 13 October 2026.
   @most_stock_feeds 200
-  # Base's list was a quarter of a megabyte on that day.
   @most_bytes 4_000_000
   @actor %Regents.Account.Actors.System{}
 
   def run do
-    results =
-      for %{launchpad: launchpad, chain_id: chain_id} <- Launchpads.configured(),
-          launchpad in [:base_memestock, :robinhood_memestock],
-          is_map_key(@lists, chain_id),
-          do: list(chain_id)
-
-    Enum.find(results, :ok, &match?({:error, _reason}, &1))
+    for %{launchpad: lp, chain_id: cid} <- Launchpads.configured(),
+        lp in [:base_memestock, :robinhood_memestock],
+        is_map_key(@lists, cid) do
+      list(cid)
+    end
+    |> Enum.find(:ok, &match?({:error, _}, &1))
   end
 
-  defp list(chain_id) do
-    {file, issuer} = Map.fetch!(@lists, chain_id)
+  defp list(cid) do
+    {file, issuer} = Map.fetch!(@lists, cid)
 
     with {:ok, feeds} <- stock_feeds(file, issuer),
-         {:ok, stocks} <- Regents.Autolaunch.chain_stocks(chain_id, actor: @actor),
-         {:ok, listed} <- Regents.Autolaunch.chain_stock_candidates(chain_id, actor: @actor) do
-      admitted = for %{admitted: true, symbol: symbol} <- stocks, do: Assets.ticker(symbol)
+         {:ok, stocks} <- Regents.Autolaunch.chain_stocks(cid, actor: @actor),
+         {:ok, listed} <- Regents.Autolaunch.chain_stock_candidates(cid, actor: @actor) do
+      admitted = for %{admitted: true, symbol: s} <- stocks, do: Assets.ticker(s)
       wanted = Map.drop(feeds, admitted)
 
       kept =
-        for {ticker, feed} <- wanted do
-          Regents.Autolaunch.list_stock_candidate(
-            %{chain_id: chain_id, ticker: ticker, feed: feed},
-            actor: @actor
-          )
-        end
+        for {t, f} <- wanted,
+            do:
+              Regents.Autolaunch.list_stock_candidate(%{chain_id: cid, ticker: t, feed: f},
+                actor: @actor
+              )
 
       removed =
-        for candidate <- listed, not is_map_key(wanted, candidate.ticker) do
-          Regents.Autolaunch.unlist_stock_candidate(candidate, actor: @actor)
-        end
+        for c <- listed,
+            not is_map_key(wanted, c.ticker),
+            do: Regents.Autolaunch.unlist_stock_candidate(c, actor: @actor)
 
-      Enum.find(kept ++ removed, :ok, &match?({:error, _reason}, &1))
+      Enum.find(kept ++ removed, :ok, &match?({:error, _}, &1))
     end
   end
 
-  # The list's stock feeds, as ticker to feed address.
   defp stock_feeds(file, issuer) do
     case Req.get("#{@directory}/#{file}",
            headers: [accept: "application/json"],
@@ -83,8 +57,6 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ListFeeds do
            retry_delay: &(&1 * 30_000 + 30_000),
            max_retries: 2,
            retry_log_level: false,
-           # Asked for uncompressed and left as it arrives, so the size
-           # counted is the size decoded.
            compressed: false,
            raw: true,
            into: &taken/2
@@ -95,68 +67,57 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ListFeeds do
       {:ok, %{status: 200}} ->
         {:error, :answer_too_large}
 
-      {:ok, %{status: status}} ->
-        {:error, {:status, status}}
+      {:ok, %{status: s}} ->
+        {:error, {:status, s}}
 
-      {:error, exception} ->
-        {:error, Exception.message(exception)}
+      {:error, e} ->
+        {:error, Exception.message(e)}
     end
   end
 
-  # The answer is taken piece by piece and let go of once it is larger than
-  # a feed list could be.
-  defp taken({:data, data}, {request, response}) do
-    response = update_in(response.body, &(&1 <> data))
-
-    if byte_size(response.body) > @most_bytes,
-      do: {:halt, {request, response}},
-      else: {:cont, {request, response}}
+  defp taken({:data, data}, {req, resp}) do
+    resp = update_in(resp.body, &(&1 <> data))
+    if byte_size(resp.body) > @most_bytes, do: {:halt, {req, resp}}, else: {:cont, {req, resp}}
   end
 
   defp decoded(body, issuer) do
     case Jason.decode(body) do
       {:ok, feeds} when is_list(feeds) -> named(feeds, issuer)
-      _other -> {:error, :unexpected_answer}
+      _ -> {:error, :unexpected_answer}
     end
   end
 
-  # Both chains' lists carry feeds of stocks already admitted, so a list with
-  # no stock feed is a broken answer, not a reason to remove every row; and
-  # so is one with more stock feeds than any issuer has stocks.
   defp named(feeds, issuer) do
     found =
-      for %{"name" => name, "proxyAddress" => proxy} = feed <- feeds,
+      for %{"name" => name, "proxyAddress" => proxy} = f <- feeds,
           is_binary(name) and is_binary(proxy),
-          ticker = ticker(issuer, name, feed["assetName"]),
-          address = String.downcase(proxy),
-          address =~ ~r/\A0x[0-9a-f]{40}\z/,
+          t = ticker(issuer, name, f["assetName"]),
+          addr = String.downcase(proxy),
+          addr =~ ~r/\A0x[0-9a-f]{40}\z/,
           into: %{},
-          do: {ticker, address}
+          do: {t, addr}
 
     case map_size(found) do
       0 -> {:error, :no_stock_feed_listed}
-      count when count > @most_stock_feeds -> {:error, :too_many_stock_feeds}
-      _count -> {:ok, found}
+      n when n > @most_stock_feeds -> {:error, :too_many_stock_feeds}
+      _ -> {:ok, found}
     end
   end
 
-  defp ticker(:coinbase, "Coinbase " <> label, _asset),
-    do: plain(label) || priced_in_usd(label)
+  defp ticker(:coinbase, "Coinbase " <> l, _), do: plain(l) || priced_in_usd(l)
+  defp ticker(:robinhood, "Robinhood " <> p, _), do: priced_in_usd(p)
 
-  defp ticker(:robinhood, "Robinhood " <> pair, _asset), do: priced_in_usd(pair)
+  defp ticker(:robinhood, p, a) when is_binary(a),
+    do: if(String.ends_with?(a, "Robinhood Token"), do: priced_in_usd(p))
 
-  defp ticker(:robinhood, pair, asset) when is_binary(asset) do
-    if String.ends_with?(asset, "Robinhood Token"), do: priced_in_usd(pair)
-  end
+  defp ticker(_, _, _), do: nil
 
-  defp ticker(_issuer, _name, _asset), do: nil
-
-  defp priced_in_usd(pair) do
-    case String.split(pair, [" / USD", "-USD"]) do
-      [ticker, ""] -> plain(ticker)
-      _other -> nil
+  defp priced_in_usd(p) do
+    case String.split(p, [" / USD", "-USD"]) do
+      [t, ""] -> plain(t)
+      _ -> nil
     end
   end
 
-  defp plain(ticker), do: if(ticker =~ ~r/\A[A-Z0-9.]{1,12}\z/, do: ticker)
+  defp plain(t), do: if(t =~ ~r/\A[A-Z0-9.]{1,12}\z/, do: t)
 end

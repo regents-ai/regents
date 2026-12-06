@@ -1,4 +1,6 @@
 defmodule Regents.Autolaunch.Auction do
+  @moduledoc false
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -7,6 +9,7 @@ defmodule Regents.Autolaunch.Auction do
     notifiers: [Ash.Notifier.PubSub],
     primary_read_warning?: false
 
+  alias Regents.Autolaunch.Auction.Preparations.Visibility
   alias Regents.Autolaunch.{BidActions, TreasurySecurity}
   require Ash.Query
 
@@ -35,23 +38,18 @@ defmodule Regents.Autolaunch.Auction do
     :treasury_address,
     :chain_id
   ]
-
-  # What a bid-activity pass writes: the scanner's own place in the chain, and
-  # the figures the lists show. A field the pass comes to write goes in one of
-  # the two, so it is either announced or deliberately not.
   @activity_place [:activity_next_block, :activity_last_hash]
   @activity_figures [:bid_volume, :bid_volume_usd, :opened_at, :estimated_end_at]
+  @addr_constraints [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
 
   postgres do
     table "auctions"
     schema("autolaunch_app")
     repo(Regents.Repo)
 
-    # Each public list reads its page straight off one of these in order.
     custom_indexes do
       index([:estimated_end_at, :id], name: "auctions_ending_index")
       index(["bid_volume_usd DESC NULLS LAST", "id"], name: "auctions_bid_volume_index")
-
       index(["inserted_at DESC", "id"], name: "auctions_home_newest_index")
       index([:kind, :state], name: "auctions_kind_state_index")
       index(["lower(token_symbol)"], name: "auctions_lower_token_symbol_index")
@@ -59,36 +57,29 @@ defmodule Regents.Autolaunch.Auction do
   end
 
   actions do
-    # The listed auctions whose bids `Regents.Autolaunch.AuctionActivity` reads, each
-    # by its own job.
     read :activity do
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
+      prepare {Visibility, mode: :listed}
     end
 
     update :refresh_activity do
       atomic_upgrade_with :market
       accept @activity_place ++ @activity_figures
-
-      # Whether the pass saved a bid, a clearing price or a withdraw or claim
-      # the lists do not have yet, or removed the ones they had.
       argument :events_changed, :boolean, allow_nil?: false
     end
 
     read :read do
       primary? true
-      prepare Regents.Autolaunch.Auction.Preparations.BaseOnly
+      prepare {Visibility, mode: :base_only}
     end
 
-    # Every auction the public lists carry, on both chains.
     read :listed do
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
+      prepare {Visibility, mode: :listed}
       prepare build(load: [:path_tail])
     end
 
-    # The auction pages the sitemap lists, newest first, bounded.
     read :sitemap do
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :listed}
+      prepare {Visibility, mode: :shown}
       prepare build(sort: [inserted_at: :desc, id: :asc], limit: 5_000, load: [:path_tail])
     end
 
@@ -114,82 +105,42 @@ defmodule Regents.Autolaunch.Auction do
         constraints: [match: ~r/\A(all|revstake|memestock)\z/]
 
       pagination keyset?: true, required?: true, default_limit: 24, max_page_size: 50
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :listed}
+      prepare {Visibility, mode: :shown}
+      prepare {Visibility, mode: :home_filters}
 
-      # A query with a value the list does not know is refused as it stands.
       prepare fn
-        %{valid?: false} = query, _context ->
-          query
+        %{valid?: false} = q, _ ->
+          q
 
-        query, _context ->
-          states =
-            if query.arguments.view == "active",
+        q, _ ->
+          base =
+            if q.arguments.view == "active",
               do: [:created, :active, :ended],
               else: [:created, :active, :ended, :failed, :graduated]
 
+          st = q.arguments.state
+
           states =
             Enum.filter(
-              states,
-              &(query.arguments.state == "all" or Atom.to_string(&1) == query.arguments.state or
-                  (query.arguments.state == "finished" and &1 in [:graduated, :failed]))
+              base,
+              &(st == "all" or Atom.to_string(&1) == st or
+                  (st == "finished" and &1 in [:graduated, :failed]))
             )
 
-          query =
-            case query.arguments.chain do
-              "base" ->
-                Ash.Query.filter(query, chain_id == ^Regents.Autolaunch.Lab.chain_id())
-
-              "robinhood" ->
-                Ash.Query.filter(query, chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
-
-              "all" ->
-                query
-            end
-
-          query =
-            case query.arguments.kind do
-              "revstake" -> Ash.Query.filter(query, kind == :agent)
-              "memestock" -> Ash.Query.filter(query, kind == :stocks)
-              "all" -> query
-            end
-
-          query =
-            if query.arguments.x,
-              do:
-                Ash.Query.filter(
-                  query,
-                  exists(creator_x_connections, not is_nil(verified_at)) or
-                    exists(creator_identities, provider == :x)
-                ),
-              else: query
-
-          query =
-            if query.arguments.ens,
-              do: Ash.Query.filter(query, exists(creator_identities, provider == :ens)),
-              else: query
-
-          query =
-            if query.arguments.github,
-              do: Ash.Query.filter(query, exists(creator_identities, provider == :github)),
-              else: query
-
           order =
-            case query.arguments.sort do
+            case q.arguments.sort do
               "ending" -> [estimated_end_at: :asc_nils_last, id: :asc]
               "volume" -> [bid_volume_usd: :desc_nils_last, id: :asc]
               "newest" -> [inserted_at: :desc, id: :asc]
             end
 
-          query =
-            if query.arguments.sort == "ending",
-              do: Ash.Query.filter(query, state == :active),
-              else: query
+          q = if q.arguments.sort == "ending", do: Ash.Query.filter(q, state == :active), else: q
 
-          query
+          q
           |> Ash.Query.filter(state in ^states)
           |> Ash.Query.load([:treasury_security_report, :path_tail])
-          |> Regents.Autolaunch.Search.rank(query.arguments.query, order)
+          |> Regents.Autolaunch.Search.rank(q.arguments.query, order)
       end
     end
 
@@ -197,77 +148,62 @@ defmodule Regents.Autolaunch.Auction do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(id == ^arg(:id))
-      prepare Regents.Autolaunch.Auction.Preparations.BaseOnly
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :base_only}
+      prepare {Visibility, mode: :shown}
       prepare build(load: [:treasury_security_report, :path_tail])
     end
 
-    # Any auction the public lists carry, by the id they give it.
     read :listed_by_id do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(id == ^arg(:id))
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :listed}
+      prepare {Visibility, mode: :shown}
       prepare build(load: [:treasury_security_report, :path_tail])
     end
 
-    # The listed auctions a page address names: its ticker, in any case, and
-    # the end of its contract address. More than one match means the address
-    # is too short to name one auction.
     read :by_path do
       argument :symbol, :string, allow_nil?: false, constraints: [max_length: 16]
-
-      argument :tail, :string,
-        allow_nil?: false,
-        constraints: [match: ~r/\A[0-9a-fA-F]{5,40}\z/]
-
+      argument :tail, :string, allow_nil?: false, constraints: [match: ~r/\A[0-9a-fA-F]{5,40}\z/]
       filter expr(string_downcase(token_symbol) == string_downcase(^arg(:symbol)))
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :listed}
+      prepare {Visibility, mode: :shown}
       prepare build(load: [:path_tail], limit: 2)
 
-      prepare fn query, _context ->
-        Ash.Query.filter(query, ilike(auction_address, ^("%" <> query.arguments.tail)))
+      prepare fn q, _ ->
+        Ash.Query.filter(q, ilike(auction_address, ^("%" <> q.arguments.tail)))
       end
     end
 
-    # The listed auctions sharing any of these tickers, ignoring case, which
-    # decide how much of each address its page address needs; see
-    # `Regents.Autolaunch.Auction.Calculations.PathTail`.
     read :path_peers do
       argument :symbols, {:array, :string}, allow_nil?: false
       filter expr(string_downcase(token_symbol) in ^arg(:symbols))
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :listed}
+      prepare {Visibility, mode: :shown}
     end
 
-    # A listed Robinhood auction, which its address names on the site.
     read :robinhood_by_address do
       get? true
       argument :auction_address, :string, allow_nil?: false
       filter expr(auction_address == ^arg(:auction_address))
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
-      prepare Regents.Autolaunch.Auction.Preparations.Shown
+      prepare {Visibility, mode: :listed}
+      prepare {Visibility, mode: :shown}
       prepare build(load: [:path_tail])
 
-      prepare fn query, _context ->
-        Ash.Query.filter(query, chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
+      prepare fn q, _ ->
+        Ash.Query.filter(q, chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
       end
     end
 
-    # A listed Robinhood auction a wallet holds a bid in, hidden or not: the
-    # portfolio reads it from the wallet's own chain positions so the bid can
-    # still be withdrawn or claimed after an operator hides the auction.
     read :robinhood_held_by_address do
       get? true
       argument :auction_address, :string, allow_nil?: false
       filter expr(auction_address == ^arg(:auction_address))
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
+      prepare {Visibility, mode: :listed}
       prepare build(load: [:path_tail])
 
-      prepare fn query, _context ->
-        Ash.Query.filter(query, chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
+      prepare fn q, _ ->
+        Ash.Query.filter(q, chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
       end
     end
 
@@ -278,14 +214,12 @@ defmodule Regents.Autolaunch.Auction do
       filter expr(chain_id == ^arg(:chain_id) and auction_address == ^arg(:auction_address))
     end
 
-    # Every auction the signed-in person (or paired agent's person) launched, newest first.
     read :by_creator do
-      prepare Regents.Autolaunch.Auction.Preparations.Listed
+      prepare {Visibility, mode: :listed}
       filter expr(creator_human_account_id == ^actor(:human_account_id))
       prepare build(sort: [inserted_at: :desc, id: :desc], limit: 25, load: [:path_tail])
     end
 
-    # Every auction, each read by its own reading job (`Regents.Autolaunch.AuctionMarket`).
     read :market
 
     read :lab_by_id_for_update do
@@ -295,13 +229,6 @@ defmodule Regents.Autolaunch.Auction do
       prepare build(lock: :for_update)
     end
 
-    # A launch's auction row, written once by whichever of its writers comes
-    # first (launch discovery, the creator's own confirmation, the Robinhood
-    # feed). A row that already exists is returned exactly as it is, so no
-    # later writer can blank its details or take its state back. The Robinhood
-    # feed also records the launch's facts from its launchpad record. A Base
-    # launch also binds the treasury report its creator reviewed, which every
-    # bid on it is checked against.
     create :record_launch do
       accept @projection_accept ++
                [
@@ -318,25 +245,18 @@ defmodule Regents.Autolaunch.Auction do
       upsert_condition expr(false)
       return_skipped_upsert? true
       change Regents.Autolaunch.Auction.Changes.ImageColor
-      change fn changeset, _context -> TreasurySecurity.associate_report_address(changeset) end
+      change fn cs, _ -> TreasurySecurity.associate_report_address(cs) end
 
       emit Regents.Autolaunch.Signals, :launch_recorded,
         dynamic?: true,
         description: "Only when this write saved the launch."
 
-      # A launch already saved skips the upsert, and the row it returns carries
-      # no `upsert_action` of `:insert`.
-      change after_action(fn changeset, auction, _context ->
+      change after_action(fn cs, auction, _ ->
                if Ash.Resource.get_metadata(auction, :upsert_action) == :insert do
                  with :ok <-
-                        Ash.Signals.emit(
-                          changeset,
-                          Regents.Autolaunch.Signals,
-                          :launch_recorded,
-                          %{
-                            auction_id: auction.id
-                          }
-                        ),
+                        Ash.Signals.emit(cs, Regents.Autolaunch.Signals, :launch_recorded, %{
+                          auction_id: auction.id
+                        }),
                       do: {:ok, auction}
                else
                  {:ok, auction}
@@ -356,9 +276,6 @@ defmodule Regents.Autolaunch.Auction do
       ]
     end
 
-    # A reading of the auction's contract. The state only moves forward and
-    # never leaves graduated or failed (`Regents.Autolaunch.Auction.MarketState.join/2`),
-    # whatever the reading says.
     update :refresh_lab_market do
       atomic_upgrade_with :market
 
@@ -374,11 +291,6 @@ defmodule Regents.Autolaunch.Auction do
       change Regents.Autolaunch.Auction.Changes.JoinMarketState
     end
 
-    # Takes an auction off every public list and page, or puts it back; an
-    # operator's switch for test launches and unlawful or abusive text. Its
-    # bidders' records, activity and portfolio rows go on as before. Either
-    # writes the row through `:market`, which reads auctions on both chains;
-    # the primary read keeps only Base ones.
     update :hide do
       accept []
       atomic_upgrade_with :market
@@ -394,39 +306,25 @@ defmodule Regents.Autolaunch.Auction do
     update :set_treasury_security_report do
       require_atomic? false
       accept [:treasury_security_report_id]
-      change fn changeset, _context -> TreasurySecurity.associate_report_address(changeset) end
+      change fn cs, _ -> TreasurySecurity.associate_report_address(cs) end
     end
 
-    # Live and graduated auctions for each launch type on each chain
-    # (`Regents.Autolaunch.AuctionStats.by_chain/0`): the public HTTP route and the hosted
-    # MCP tool both run this, so both answer the same counts.
     action :counts, :map do
       description "Live and graduated auctions for Revstake on Base and Memestock on Base and Robinhood."
-      run fn _input, _context -> Regents.Autolaunch.AuctionStats.by_chain() end
+      run fn _, _ -> Regents.Autolaunch.AuctionStats.by_chain() end
     end
 
-    # What one of the signed-in account's wallets may spend on an auction.
-    # `BidActions` proves the wallet against the account the mounted lease
-    # locks before anything is read.
     action :bid_position, :map do
       argument :auction_id, :uuid, allow_nil?: false
       argument :expected_signer, :string, allow_nil?: false
-      run fn input, context -> BidActions.position(input, context) end
+      run fn input, ctx -> BidActions.position(input, ctx) end
     end
   end
 
   policies do
-    # Anyone reads the counts, the list, an auction and a bid's estimate, except
-    # an app connected to a person's account calling as itself: its token is for
-    # its identity tools alone (`Regents.Autolaunch.Agents.Connection`). Paired, it
-    # calls as its agent instead.
     policy action([:counts]) do
       forbid_if actor_attribute_equals(:role, :connected_app)
       authorize_if always()
-    end
-
-    policy action([:activity, :refresh_activity]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
 
     policy action([
@@ -445,24 +343,18 @@ defmodule Regents.Autolaunch.Auction do
     end
 
     policy action([
+             :activity,
+             :refresh_activity,
              :record_launch,
              :robinhood_held_by_address,
              :market,
              :lab_by_id_for_update,
-             :refresh_lab_market
+             :refresh_lab_market,
+             :set_bid_terms,
+             :hide,
+             :show,
+             :set_treasury_security_report
            ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
-
-    policy action(:set_bid_terms) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
-
-    policy action([:hide, :show]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
-
-    policy action(:set_treasury_security_report) do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
 
@@ -476,24 +368,18 @@ defmodule Regents.Autolaunch.Auction do
     end
   end
 
-  # What the public lists show changed; see `Regents.Autolaunch.Listings`. The market
-  # feed's price moves are left to its own topic, so only a state or minimum
-  # change from a refresh reaches the lists.
   pub_sub do
     module Phoenix.PubSub
     name Regents.PubSub
-    transform fn notification -> {:autolaunch_listings_changed, notification.data.id} end
+    transform fn n -> {:autolaunch_listings_changed, n.data.id} end
 
     publish_all :create, "listings",
       filter: &(!Ash.Resource.get_metadata(&1.data, :upsert_skipped))
 
-    # A bid-activity pass saves its place after every read. The lists hear of
-    # it only when it changed an event or a figure; a pass that moved nothing
-    # but its place is not their business.
     publish :refresh_activity, "listings",
-      filter: fn %{changeset: %{data: before} = changeset, data: after_refresh} ->
-        Ash.Changeset.get_argument(changeset, :events_changed) or
-          Map.take(before, @activity_figures) != Map.take(after_refresh, @activity_figures)
+      filter: fn %{changeset: %{data: before} = cs, data: after_r} ->
+        Ash.Changeset.get_argument(cs, :events_changed) or
+          Map.take(before, @activity_figures) != Map.take(after_r, @activity_figures)
       end
 
     publish :set_bid_terms, "listings"
@@ -502,9 +388,8 @@ defmodule Regents.Autolaunch.Auction do
     publish :show, "listings"
 
     publish :refresh_lab_market, "listings",
-      filter: fn %{changeset: %{data: before}, data: after_refresh} ->
-        before.state != after_refresh.state or
-          before.minimum_reached != after_refresh.minimum_reached
+      filter: fn %{changeset: %{data: before}, data: after_r} ->
+        before.state != after_r.state or before.minimum_reached != after_r.minimum_reached
       end
   end
 
@@ -516,227 +401,99 @@ defmodule Regents.Autolaunch.Auction do
     attribute :estimated_end_at, :utc_datetime_usec, public?: true
     uuid_primary_key :id
 
-    attribute :title, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 160, trim?: true
-    end
+    attribute :title, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min_length: 1, max_length: 160, trim?: true]
 
-    attribute :summary, :string do
-      public? true
-      constraints max_length: 2_000, trim?: true
-    end
+    attribute :summary, :string, public?: true, constraints: [max_length: 2_000, trim?: true]
+    attribute :token_symbol, :string, public?: true, constraints: [max_length: 16, trim?: true]
+    attribute :website, :string, public?: true, constraints: [max_length: 256, trim?: true]
+    attribute :telegram, :string, public?: true, constraints: [max_length: 256, trim?: true]
+    attribute :discord, :string, public?: true, constraints: [max_length: 256, trim?: true]
 
-    attribute :token_symbol, :string do
-      public? true
-      constraints max_length: 16, trim?: true
-    end
+    attribute :links, {:array, :string},
+      public?: true,
+      allow_nil?: false,
+      default: [],
+      constraints: [max_length: 3, items: [max_length: 256, trim?: true]]
 
-    attribute :website, :string do
-      public? true
-      constraints max_length: 256, trim?: true
-    end
+    attribute :image, :string, public?: true, constraints: [max_length: 256, trim?: true]
 
-    # The creator's Telegram group, Discord invite and up to three other links,
-    # kept by this site: they are not part of the token's onchain metadata.
-    attribute :telegram, :string do
-      public? true
-      constraints max_length: 256, trim?: true
-    end
+    attribute :image_color, :string,
+      public?: true,
+      constraints: [match: ~r/\A#[0-9a-f]{6}\z/, max_length: 7]
 
-    attribute :discord, :string do
-      public? true
-      constraints max_length: 256, trim?: true
-    end
+    attribute :featured, :boolean, allow_nil?: false, public?: true, default: false
+    attribute :hidden, :boolean, allow_nil?: false, default: false
 
-    attribute :links, {:array, :string} do
-      public? true
-      allow_nil? false
-      default []
-      constraints max_length: 3, items: [max_length: 256, trim?: true]
-    end
+    attribute :kind, :atom,
+      allow_nil?: false,
+      public?: true,
+      default: :agent,
+      constraints: [one_of: [:agent, :stocks]]
 
-    attribute :image, :string do
-      public? true
-      constraints max_length: 256, trim?: true
-    end
+    attribute :contracts_version, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:v1, :v2, :v3]]
 
-    # The colour of the image, when the image is one the site stores.
-    attribute :image_color, :string do
-      public? true
-      constraints match: ~r/\A#[0-9a-f]{6}\z/, max_length: 7
-    end
+    attribute :origin, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:site, :chain]]
 
-    attribute :featured, :boolean do
-      allow_nil? false
-      public? true
-      default false
-    end
+    attribute :state, :atom,
+      allow_nil?: false,
+      public?: true,
+      default: :created,
+      constraints: [one_of: [:created, :active, :ended, :graduated, :failed]]
 
-    # Off every public list and page while true; see `:hide`.
-    attribute :hidden, :boolean do
-      allow_nil? false
-      default false
-    end
+    attribute :minimum_reached, :boolean, allow_nil?: false, public?: true, default: false
+    attribute :opened_at, :utc_datetime_usec, public?: true
+    attribute :chain_id, :integer, public?: true, allow_nil?: false, constraints: [min: 1]
 
-    # Which launch mode created this auction. Agent auctions raise REGENT;
-    # Stocks auctions raise the admitted Base stock token named by the quote
-    # token fields.
-    attribute :kind, :atom do
-      allow_nil? false
-      public? true
-      default :agent
-      constraints one_of: [:agent, :stocks]
-    end
+    attribute :auction_address, :string,
+      public?: true,
+      allow_nil?: false,
+      constraints: @addr_constraints
 
-    # The contracts a launch runs on, which are the only ones it reads. The
-    # first four Memestock launches (BITE, JollyB and AGI on Base, RDOG on
-    # Robinhood) are `:v1`, on their original launchpad, hook and locker. A
-    # Base launch is recorded with the version of the contracts that made it:
-    # `:v2` until 12 November 2026, `:v3` since. Robinhood's later launches are
-    # `:v2`. Every writer names the version; there is no default.
-    attribute :contracts_version, :atom do
-      allow_nil? false
-      public? true
-      constraints one_of: [:v1, :v2, :v3]
-    end
+    attribute :quote_token_address, :string, public?: true, constraints: @addr_constraints
 
-    # Where the launch came from: `:site` when this site prepared it (on Base,
-    # a review this site's account carried out; on Robinhood, a review stored
-    # when the site prepared it), `:chain` when it was only seen on chain.
-    # Site launches and every Base Memestock launch are listed
-    # (`Regents.Autolaunch.Auction.Preparations.Listed`).
-    attribute :origin, :atom do
-      allow_nil? false
-      public? true
-      constraints one_of: [:site, :chain]
-    end
+    attribute :quote_token_symbol, :string,
+      public?: true,
+      constraints: [min_length: 1, max_length: 32, trim?: true]
 
-    attribute :state, :atom do
-      allow_nil? false
-      public? true
-      default :created
-      constraints one_of: [:created, :active, :ended, :graduated, :failed]
-    end
+    attribute :quote_token_decimals, :integer, public?: true, constraints: [min: 0, max: 36]
 
-    # The raise has met its minimum. A progress fact only: bidding stays open
-    # until the end block, and only the launch's own finish makes it final.
-    attribute :minimum_reached, :boolean do
-      allow_nil? false
-      public? true
-      default false
-    end
+    attribute :current_clearing_price, :string,
+      public?: true,
+      constraints: [max_length: 100, trim?: true]
 
-    attribute :opened_at, :utc_datetime_usec do
-      public? true
-    end
+    attribute :currency_raised, :decimal, public?: true
+    attribute :floor_price, :string, public?: true, constraints: [max_length: 100, trim?: true]
+    attribute :token_supply, :decimal, public?: true
+    attribute :treasury_address, :string, public?: true, constraints: @addr_constraints
 
-    # One auction contract on one chain is one row; the same address on
-    # another chain is another auction.
-    attribute :chain_id, :integer do
-      public? true
-      allow_nil? false
-      constraints min: 1
-    end
+    attribute :creator_address, :string,
+      public?: true,
+      allow_nil?: false,
+      constraints: [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-f]{40}\z/]
 
-    attribute :auction_address, :string do
-      public? true
-      allow_nil? false
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/
-    end
+    attribute :required_currency_raised, :string,
+      public?: true,
+      allow_nil?: false,
+      constraints: [match: ~r/\A[1-9][0-9]{0,38}\z/]
 
-    attribute :quote_token_address, :string do
-      public? true
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/
-    end
-
-    attribute :quote_token_symbol, :string do
-      public? true
-      constraints min_length: 1, max_length: 32, trim?: true
-    end
-
-    attribute :quote_token_decimals, :integer do
-      public? true
-      constraints min: 0, max: 36
-    end
-
-    attribute :current_clearing_price, :string do
-      public? true
-      constraints max_length: 100, trim?: true
-    end
-
-    # The latest reading of what the auction has raised (`Regents.Autolaunch.AuctionMarket`), in
-    # whole quote-token units.
-    attribute :currency_raised, :decimal do
-      public? true
-    end
-
-    # The lowest price the auction sells at, in quote-token units per token,
-    # and the launch token's total supply in whole tokens. Both are fixed when
-    # the auction is created; its reading job reads them once.
-    attribute :floor_price, :string do
-      public? true
-      constraints max_length: 100, trim?: true
-    end
-
-    attribute :token_supply, :decimal do
-      public? true
-    end
-
-    attribute :treasury_address, :string do
-      public? true
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/
-    end
-
-    # The wallet that launched the auction on chain, in lowercase.
-    attribute :creator_address, :string do
-      public? true
-      allow_nil? false
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-f]{40}\z/
-    end
-
-    # What the auction must raise to graduate, in the quote token's smallest
-    # units. The auction contract keeps it without a getter, so the launch
-    # that set it is the record of it.
-    attribute :required_currency_raised, :string do
-      public? true
-      allow_nil? false
-      constraints match: ~r/\A[1-9][0-9]{0,38}\z/
-    end
-
-    # What the launch recorded when its auction opened: the token it sells, on
-    # every launch; a Robinhood launch also its launch number on the launchpad
-    # and its bidding window.
-    attribute :token_address, :string do
-      public? true
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/
-    end
-
-    attribute :launch_id, :integer do
-      public? true
-      constraints min: 1
-    end
-
-    attribute :start_block, :integer do
-      public? true
-      constraints min: 0
-    end
-
-    attribute :end_block, :integer do
-      public? true
-      constraints min: 0
-    end
+    attribute :token_address, :string, public?: true, constraints: @addr_constraints
+    attribute :launch_id, :integer, public?: true, constraints: [min: 1]
+    attribute :start_block, :integer, public?: true, constraints: [min: 0]
+    attribute :end_block, :integer, public?: true, constraints: [min: 0]
 
     timestamps()
   end
 
   relationships do
-    # The account whose signed-in wallet launched the auction. Every launch
-    # made through this site's review has one; a Base Memestock launch sent
-    # straight to the launchpad names only its wallet
-    # (`Regents.Autolaunch.Stocks.ChainLaunch`), and a Robinhood launch names one only
-    # when exactly one account's signed-in wallet is its launcher
-    # (`Regents.Autolaunch.Robinhood.Discovery`).
     belongs_to :creator_human_account, Regents.Account.Accounts.HumanAccount do
       allow_nil? true
       attribute_public? true
@@ -753,12 +510,10 @@ defmodule Regents.Autolaunch.Auction do
       destination_attribute :human_account_id
     end
 
-    belongs_to :treasury_security_report,
-               Regents.Autolaunch.TreasurySecurityReport do
+    belongs_to :treasury_security_report, Regents.Autolaunch.TreasurySecurityReport do
       attribute_public? true
     end
 
-    # The stock a Stocks auction raises, when the site lists it.
     has_one :quote_stock, Regents.Autolaunch.Stocks.Stock do
       no_attributes? true
 
@@ -770,29 +525,15 @@ defmodule Regents.Autolaunch.Auction do
   end
 
   calculations do
-    # What every token is worth at the current clearing price, in quote-token units.
-    calculate :fdv, :decimal, Regents.Autolaunch.Auction.Calculations.Fdv do
-      public? true
-    end
+    calculate :fdv, :decimal, Regents.Autolaunch.Auction.Calculations.Fdv, public?: true
+    calculate :path_tail, :string, Regents.Autolaunch.Auction.Calculations.PathTail, public?: true
 
-    # The end of the contract address the auction's page addresses carry.
-    calculate :path_tail, :string, Regents.Autolaunch.Auction.Calculations.PathTail do
-      public? true
-    end
-
-    # The creator's linked X, ENS and GitHub usernames, for their links beside
-    # a launch on the lists.
     calculate :creator_links,
               :map,
               {Regents.Autolaunch.Auction.Calculations.CreatorIdentities, answer: :links} do
       constraints fields: [x: [type: :string], ens: [type: :string], github: [type: :string]]
     end
 
-    # How closely a search matches this auction, from 0 to 1; see `Regents.Autolaunch.Search`.
-    # The name, ticker and stock count fully, the creator's accounts a little
-    # less and the description less again. `address` is set when the search
-    # could be part of an address, and matches the auction, token and creator
-    # wallet outright.
     calculate :search_rank,
               :float,
               expr(
@@ -825,22 +566,17 @@ defmodule Regents.Autolaunch.Auction do
   end
 
   aggregates do
-    # The creator's connected account names, for search.
-    list :creator_identity_names, :creator_identities, :username do
-      filter expr(provider in [:x, :github, :ens])
-    end
+    list :creator_identity_names, :creator_identities, :username,
+      filter: expr(provider in [:x, :github, :ens])
 
-    list :creator_identity_display_names, :creator_identities, :display_name do
-      filter expr(provider in [:x, :github, :ens])
-    end
+    list :creator_identity_display_names, :creator_identities, :display_name,
+      filter: expr(provider in [:x, :github, :ens])
 
-    list :creator_x_names, :creator_x_connections, :username do
-      filter expr(not is_nil(verified_at))
-    end
+    list :creator_x_names, :creator_x_connections, :username,
+      filter: expr(not is_nil(verified_at))
 
-    list :creator_x_display_names, :creator_x_connections, :display_name do
-      filter expr(not is_nil(verified_at))
-    end
+    list :creator_x_display_names, :creator_x_connections, :display_name,
+      filter: expr(not is_nil(verified_at))
 
     first :quote_stock_search_text, :quote_stock, :search_text
   end

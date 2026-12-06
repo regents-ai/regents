@@ -5,26 +5,14 @@ defmodule Regents.Autolaunch.XConnection.Changes.AssignOwner do
   alias Regents.Account.Actors.Human
 
   @impl true
-  def change(changeset, _opts, %{actor: %Human{human_account_id: id}}) when is_integer(id) do
-    Ash.Changeset.force_change_attribute(changeset, :human_account_id, id)
-  end
+  def change(cs, _, %{actor: %Human{human_account_id: id}}) when is_integer(id),
+    do: Ash.Changeset.force_change_attribute(cs, :human_account_id, id)
 
-  def change(changeset, _opts, _context),
-    do: Ash.Changeset.add_error(changeset, message: "verified account required")
+  def change(cs, _, _), do: Ash.Changeset.add_error(cs, message: "verified account required")
 end
 
 defmodule Regents.Autolaunch.XConnection do
-  @moduledoc """
-  A verified, role-scoped X identity owned by one Human account.
-
-  OAuth credentials never live here. A row keeps only the short-lived PKCE
-  attempt needed to finish one browser popup and the public identity returned
-  by X after that attempt succeeds.
-
-  Each finished connection tells the site (`Regents.Account.Accounts.Signals`
-  `:x_connected`); a profile connection is the person's X for Regent Points
-  (`Regents.Autolaunch.Points.ConnectedX`).
-  """
+  @moduledoc false
 
   use Ash.Resource,
     otp_app: :regents,
@@ -32,6 +20,17 @@ defmodule Regents.Autolaunch.XConnection do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
     primary_read_warning?: false
+
+  @public_fields [
+    :id,
+    :role,
+    :x_user_id,
+    :username,
+    :display_name,
+    :avatar_url,
+    :verified_at,
+    :human_account_id
+  ]
 
   postgres do
     table "x_connections"
@@ -44,22 +43,7 @@ defmodule Regents.Autolaunch.XConnection do
   end
 
   actions do
-    read :related_public do
-      primary? true
-
-      prepare build(
-                select: [
-                  :id,
-                  :role,
-                  :x_user_id,
-                  :username,
-                  :display_name,
-                  :avatar_url,
-                  :verified_at,
-                  :human_account_id
-                ]
-              )
-    end
+    read :related_public, primary?: true, prepare: build(select: @public_fields)
 
     create :begin_attempt do
       accept [
@@ -95,45 +79,24 @@ defmodule Regents.Autolaunch.XConnection do
       get? true
       argument :role, :atom, allow_nil?: false, constraints: [one_of: [:profile, :company]]
       filter expr(human_account_id == ^actor(:human_account_id) and role == ^arg(:role))
-      prepare fn query, _context -> Ash.Query.lock(query, :for_update) end
+      prepare fn q, _ -> Ash.Query.lock(q, :for_update) end
     end
 
     read :public_for_humans do
       argument :human_account_ids, {:array, :integer}, allow_nil?: false
       filter expr(human_account_id in ^arg(:human_account_ids) and not is_nil(verified_at))
-
-      prepare build(
-                sort: [human_account_id: :asc, role: :asc],
-                select: [
-                  :id,
-                  :role,
-                  :x_user_id,
-                  :username,
-                  :display_name,
-                  :avatar_url,
-                  :verified_at,
-                  :human_account_id
-                ]
-              )
+      prepare build(sort: [human_account_id: :asc, role: :asc], select: @public_fields)
     end
 
-    # The profile connection that holds an X account now, the one connected
-    # first when more than one account has connected it.
     read :connected_profile do
       get? true
       argument :x_user_id, :string, allow_nil?: false
-
       filter expr(role == :profile and x_user_id == ^arg(:x_user_id) and not is_nil(verified_at))
-
       prepare build(sort: [verified_at: :asc, id: :asc], limit: 1)
     end
 
-    # The profile connections connected before a moment, such as the Points
-    # start run's own time, and still connected, oldest first; only whose each
-    # is and which X account it holds.
     read :profiles_connected_before do
       argument :at, :utc_datetime_usec, allow_nil?: false
-
       filter expr(role == :profile and not is_nil(x_user_id) and verified_at < ^arg(:at))
 
       prepare build(
@@ -207,17 +170,11 @@ defmodule Regents.Autolaunch.XConnection do
   end
 
   policies do
-    policy action(:related_public) do
-      authorize_if expr(not is_nil(verified_at))
-    end
+    policy action(:related_public), do: authorize_if(expr(not is_nil(verified_at)))
+    policy action(:public_for_humans), do: authorize_if(always())
 
-    policy action(:public_for_humans) do
-      authorize_if always()
-    end
-
-    policy action([:connected_profile, :profiles_connected_before]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action([:connected_profile, :profiles_connected_before]),
+      do: authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
 
     policy action([
              :begin_attempt,
@@ -225,92 +182,48 @@ defmodule Regents.Autolaunch.XConnection do
              :mine,
              :mine_by_role,
              :mine_by_role_for_update
-           ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
-    end
-
-    policy action([:mine, :mine_by_role, :mine_by_role_for_update]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+           ]),
+           do: authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.Human))
 
     policy action([
+             :mine,
+             :mine_by_role,
+             :mine_by_role_for_update,
              :replace_attempt,
              :complete_attempt,
              :clear_attempt,
              :cancel_attempt,
              :disconnect
-           ]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+           ]),
+           do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
   end
 
   attributes do
     uuid_primary_key :id
 
-    attribute :role, :atom do
-      allow_nil? false
-      public? true
-      constraints one_of: [:profile, :company]
-    end
+    attribute :role, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:profile, :company]]
 
-    attribute :x_user_id, :string do
-      public? true
-      constraints max_length: 64, trim?: true
-    end
-
-    attribute :username, :string do
-      public? true
-      constraints max_length: 64, trim?: true
-    end
-
-    attribute :display_name, :string do
-      public? true
-      constraints max_length: 100, trim?: true
-    end
-
-    attribute :avatar_url, :string do
-      public? true
-      constraints max_length: 500, trim?: true
-    end
-
-    attribute :verified_at, :utc_datetime_usec do
-      public? true
-    end
-
-    attribute :attempt_state, :string do
-      sensitive? true
-      constraints max_length: 512
-    end
-
-    attribute :attempt_verifier, :string do
-      sensitive? true
-      constraints max_length: 512
-    end
-
-    attribute :attempt_generation, :uuid do
-      sensitive? true
-    end
-
-    attribute :attempt_expires_at, :utc_datetime_usec do
-      sensitive? true
-    end
-
-    attribute :intent_sequence, :integer do
-      sensitive? true
-    end
-
-    attribute :intent_generation, :uuid do
-      sensitive? true
-    end
-
+    attribute :x_user_id, :string, public?: true, constraints: [max_length: 64, trim?: true]
+    attribute :username, :string, public?: true, constraints: [max_length: 64, trim?: true]
+    attribute :display_name, :string, public?: true, constraints: [max_length: 100, trim?: true]
+    attribute :avatar_url, :string, public?: true, constraints: [max_length: 500, trim?: true]
+    attribute :verified_at, :utc_datetime_usec, public?: true
+    attribute :attempt_state, :string, sensitive?: true, constraints: [max_length: 512]
+    attribute :attempt_verifier, :string, sensitive?: true, constraints: [max_length: 512]
+    attribute :attempt_generation, :uuid, sensitive?: true
+    attribute :attempt_expires_at, :utc_datetime_usec, sensitive?: true
+    attribute :intent_sequence, :integer, sensitive?: true
+    attribute :intent_generation, :uuid, sensitive?: true
     timestamps()
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount do
-      allow_nil? false
-      attribute_type :integer
-    end
+    belongs_to :human_account, Regents.Account.Accounts.HumanAccount,
+      allow_nil?: false,
+      attribute_type: :integer
   end
 
   identities do
