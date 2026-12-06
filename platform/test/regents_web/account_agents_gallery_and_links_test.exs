@@ -185,6 +185,8 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~
                "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."
 
+      assert html =~ ~s(href="/app")
+      assert html =~ "Enter App"
       assert html =~ ~s(href="/cloak")
       assert html =~ "Try Cloak"
       assert html =~ ~s(href="/techtree">Explore Techtree</a>)

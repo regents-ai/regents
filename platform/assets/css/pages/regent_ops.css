@@ -163,6 +163,23 @@
   flex: none;
 }
 
+.regent-ops-note {
+  margin: 0.25rem 0 0;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.regent-ops-note a {
+  color: var(--color-fg);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.regent-ops-note a:hover {
+  opacity: 0.85;
+}
+
 .regent-ops-actions a {
   display: inline-flex;
   align-items: center;

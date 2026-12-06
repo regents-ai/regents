@@ -149,8 +149,8 @@ defmodule RegentsWeb.HomeLive do
       <Marketing.symbols />
       <a class="skip" href="#main">Skip to content</a>
 
-      <Marketing.bar current="regents" over_hero cta_label="Get started" cta_href="#get-started" />
-      <Marketing.sheet cta_label="Get started" cta_href="#get-started" />
+      <Marketing.bar current="regents" over_hero cta_label="Enter App" cta_href="/app" />
+      <Marketing.sheet cta_label="Enter App" cta_href="/app" />
 
       <main id="main">
         <section

@@ -122,10 +122,15 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert html =~ "id=\"regent-ops-start-here\""
     assert html =~ "Pick what you want to do first"
     assert html =~ "Personal agents upgrade here"
+    assert html =~ "Try Cloak"
+    assert html =~ ~s(href="/cloak")
+    assert html =~ "Open Techtree"
+    assert html =~ ~s(href="/techtree/app")
     assert html =~ "Connect an Agent"
     assert html =~ ~s(href="/start")
     refute html =~ "All revenue splits to $REGENT stakers."
-    assert html =~ "Start a free Personal Fleet"
+    assert html =~ "Download Cloak for Mac"
+    assert html =~ "Explore Techtree results"
     assert html =~ "Click any labeled product block to open it"
 
     labels =

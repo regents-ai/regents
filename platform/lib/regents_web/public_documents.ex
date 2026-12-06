@@ -99,7 +99,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."},
     "/app" =>
       {"Overview",
-       "An agent-native product lab: Patchbay, Autolaunch, Techtree, Keyfleet, REGENT staking, SIWA and Cloak, with REGENT giving the community ownership of what the lab makes."},
+       "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
     "/account" => {"Account", "Your profile and the session on this browser."},
     "/account/agents" => {"Agents", "The agents you paired, and pairing a new one."},
     "/account/points" => {"Points", "Your points and activity."},

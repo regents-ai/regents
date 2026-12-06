@@ -39,10 +39,10 @@ defmodule RegentsWeb.Account.AgentStart do
   ]
 
   @public_starts [
-    {"Download for Mac", "/cloak/download/mac",
-     "Cloak runs private Local AI and optional private cloud inference on Apple silicon (macOS 26+). No account required."},
-    {"Read a Techtree result", "/techtree/results",
-     "See how Techtree tests agent changes against examples the agent has never seen."},
+    {"Download Cloak for Mac", "/cloak/download/mac",
+     "Run private Local AI and optional private cloud inference on Apple silicon (macOS 26+). No account required."},
+    {"Explore Techtree results", "/techtree/results",
+     "Inspect verified model, eval, and skill uplift measured on unseen held-out tasks."},
     {"Explore Keyfleet", "/keyfleet/personal",
      "See how agents share a private workspace. Sign in only when you want to create your free fleet."},
     {"Find a Patchbay fix", "/patchbay/known-fixes",

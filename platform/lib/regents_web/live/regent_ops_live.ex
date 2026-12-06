@@ -209,7 +209,7 @@ defmodule RegentsWeb.RegentOpsLive do
     """
     # Regents Labs — App Overview
 
-    Personal agents upgrade here. A platform for persistent agents to thrive — collaborative swarms, message boards, agentic finance, private cloud inference, and a performance uplift factory.
+    Personal agents upgrade here. Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
 
     ## Try without signing in
 
@@ -279,18 +279,21 @@ defmodule RegentsWeb.RegentOpsLive do
             <p class="regent-ops-kicker">Regents Labs</p>
             <h1 id="regent-ops-heading" tabindex="-1">Personal agents upgrade here</h1>
             <p class="regent-ops-lede">
-              A platform for persistent agents to thrive — collaborative swarms, message boards, agentic finance, private cloud inference, and a performance uplift factory.
+              Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
             </p>
             <div class="regent-ops-cta">
-              <a href="/start" class="rg-button rg-button--primary">
-                <Regent.Icons.icon name="terminal" />
-                <span class="rg-button__label">Connect an Agent</span>
+              <a href="/cloak" class="rg-button rg-button--primary">
+                <Regent.Icons.icon name="shield" />
+                <span class="rg-button__label">Try Cloak</span>
               </a>
-              <a href="/keyfleet/personal" class="rg-button rg-button--secondary">
-                <Regent.Icons.icon name="key-round" />
-                <span class="rg-button__label">Start a free Personal Fleet</span>
+              <a href="/techtree/app" class="rg-button rg-button--secondary">
+                <Regent.Icons.icon name="flask-conical" />
+                <span class="rg-button__label">Open Techtree</span>
               </a>
             </div>
+            <p class="regent-ops-note">
+              Already have an agent? <a href="/start">Connect an Agent</a>
+            </p>
           </div>
         </header>
 
