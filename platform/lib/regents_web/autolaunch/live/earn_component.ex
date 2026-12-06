@@ -23,6 +23,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       OnchainSteps.mount(socket, &take_account/2,
         text: "",
         max: false,
+        from_native_eth: false,
         quote: nil,
         quoted_for: nil,
         refusal: nil,
@@ -39,7 +40,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   def update(%{recheck_onchain_calls: cid}, s), do: {:ok, OnchainCalls.recheck(s, cid)}
 
   def update(assigns, socket) do
-    changed? = socket.assigns[:kind] not in [nil, assigns.kind]
+    changed? =
+      socket.assigns[:kind] not in [nil, assigns.kind] or
+        socket.assigns[:product] not in [nil, assigns.product]
 
     socket =
       socket
@@ -47,7 +50,13 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       |> assign(read_only?: false)
       |> then(
         &if(changed?,
-          do: OnchainSteps.close_review(&1, text: "", max: false, notice: nil),
+          do:
+            OnchainSteps.close_review(&1,
+              text: "",
+              max: false,
+              from_native_eth: false,
+              notice: nil
+            ),
           else: &1
         )
       )
@@ -120,6 +129,17 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
        |> sync()}
 
   def handle_event("max", _, s), do: {:noreply, s}
+
+  def handle_event("toggle_native_eth", _, s) do
+    if native_eth_eligible?(s.assigns) do
+      {:noreply,
+       s
+       |> assign(from_native_eth: not s.assigns.from_native_eth, max: false, notice: nil)
+       |> sync()}
+    else
+      {:noreply, s}
+    end
+  end
 
   def handle_event("review", p, s) do
     s = if is_map_key(p, "amount"), do: typed(s, p["amount"]), else: s
@@ -217,7 +237,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   defp reviewed(s) do
-    %{product: prod, decimals: dec} = s.assigns
+    %{product: prod, decimals: dec, from_native_eth: from_eth?} = s.assigns
     actor = OnchainSteps.direct_actor(s)
 
     OnchainSteps.open_quoted_review(s,
@@ -226,7 +246,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       prepare: &prepare(actor, &1, &2),
       network: Catalog.chain_name(prod),
       invalid: &(entry_words(&1, prod, dec) || "Enter an amount above zero."),
-      blocked: &blocked_words(&1, prod),
+      blocked: &blocked_words(&1, prod, from_eth?),
       refused: &refusal_words(&1, prod)
     )
   end
@@ -274,19 +294,35 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp request(%{kind: :withdraw, max: true, product: p}),
     do: {:ok, %{product: p.id, kind: :withdraw, everything: true}}
 
-  defp request(%{kind: k, text: t, decimals: d, product: p}) do
+  defp request(%{kind: k, text: t, decimals: d, product: p} = a) do
     case Amount.entry(t, d) do
-      {:valid, u} -> {:ok, %{product: p.id, kind: k, amount: u}}
-      :empty -> {:error, :empty}
-      {:invalid, r} -> {:error, {:invalid, r}}
+      {:valid, u} ->
+        req = %{product: p.id, kind: k, amount: u}
+
+        if k == :deposit and a[:from_native_eth] == true and native_eth_eligible?(a),
+          do: {:ok, Map.put(req, :from_native_eth, true)},
+          else: {:ok, req}
+
+      :empty ->
+        {:error, :empty}
+
+      {:invalid, r} ->
+        {:error, {:invalid, r}}
     end
   end
+
+  defp native_eth_eligible?(%{kind: :deposit, product: %{chain_id: 8453, asset: "WETH"}}),
+    do: true
+
+  defp native_eth_eligible?(_), do: false
 
   @impl true
   def render(assigns) do
     prep = OnchainSteps.current_quote(assigns, request(assigns), &OnchainSteps.direct_signer/1)
     entry = if assigns.max, do: :empty, else: Amount.entry(assigns.text, assigns.decimals)
     {steps, bundle?} = display_steps(assigns)
+    native_eth_eligible? = native_eth_eligible?(assigns)
+    using_eth? = native_eth_eligible? and assigns.from_native_eth
 
     next =
       if assigns.review do
@@ -295,7 +331,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
     assigns =
       assign(assigns,
-        blocked: prep && prep.blocked && blocked_words(prep.blocked, assigns.product),
+        native_eth_eligible?: native_eth_eligible?,
+        using_eth?: using_eth?,
+        blocked: prep && prep.blocked && blocked_words(prep.blocked, assigns.product, using_eth?),
         refused: assigns.refusal && refusal_words(assigns.refusal, assigns.product),
         entry_problem: entry_words(entry, assigns.product, assigns.decimals),
         steps: steps,
@@ -352,9 +390,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
                   placeholder="0"
                   aria-describedby={"#{@id}-entry"}
                 />
-                <span aria-hidden="true">{@product.asset}</span>
+                <span aria-hidden="true">{if @using_eth?, do: "ETH", else: @product.asset}</span>
                 <button
-                  :if={@held}
+                  :if={@held && !@using_eth?}
                   id={"#{@id}-max"}
                   type="button"
                   class="earn-panel__max"
@@ -364,6 +402,19 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
                 >Max</button>
               </span>
             </div>
+            <button
+              :if={@native_eth_eligible?}
+              id={"#{@id}-native-eth"}
+              type="button"
+              class="earn-panel__toggle"
+              phx-click="toggle_native_eth"
+              phx-target={@myself}
+              aria-pressed={to_string(@from_native_eth)}
+            >
+              {if @from_native_eth,
+                do: "Paying with native ETH (wraps to WETH)",
+                else: "Pay with native ETH instead of WETH"}
+            </button>
             <p :if={@max} class="earn-panel__muted">
               Withdraws your whole balance as it stands when the step lands, interest included.
             </p>
@@ -397,15 +448,21 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   def amount(u, d, a), do: RegentFormat.token_amount(u, d) <> " " <> a
   defp exact(u, d, a), do: Amount.text(u, d) <> " " <> a
 
-  defp facts(%{kind: :deposit} = p, d),
-    do: [
-      ["Amount", exact(p.units, d, p.product.asset)],
+  defp facts(%{kind: :deposit} = p, d) do
+    amt =
+      if Map.get(p, :from_native_eth) == true,
+        do: "#{Amount.text(p.units, d)} ETH → WETH",
+        else: exact(p.units, d, p.product.asset)
+
+    [
+      ["Amount", amt],
       ["Market", p.product.market],
       [
         "Rate",
         "#{Answer.yearly_percent(p.terms.rate)}% a year at today's rate, before compounding. It changes."
       ]
     ]
+  end
 
   defp facts(%{kind: :withdraw} = p, d) do
     amt =
@@ -461,8 +518,12 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp entry_words({:invalid, :zero}, _, _), do: "Enter an amount above zero."
   defp entry_words({:invalid, :too_large}, _, _), do: "That amount is too large."
   defp entry_words(_, _, _), do: nil
-  defp blocked_words(:not_enough_usdc, p), do: "Not enough #{p.asset} on #{Catalog.chain_name(p)}"
-  defp blocked_words(r, _), do: Map.fetch!(@blocked_copy, r)
+  defp blocked_words(:not_enough_usdc, _p, true), do: "Not enough ETH on Base"
+
+  defp blocked_words(:not_enough_usdc, p, _),
+    do: "Not enough #{p.asset} on #{Catalog.chain_name(p)}"
+
+  defp blocked_words(r, _, _), do: Map.fetch!(@blocked_copy, r)
   defp refusal_words(:wrong_signer, _), do: "Use one of your account's own wallets."
   defp refusal_words(:authentication_required, _), do: "Sign in again to use your wallet here."
 

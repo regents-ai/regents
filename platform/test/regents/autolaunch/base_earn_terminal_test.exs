@@ -1,10 +1,14 @@
 defmodule Regents.Autolaunch.BaseEarnTerminalTest do
   use ExUnit.Case, async: false
 
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
   alias RegentChain.{BuilderCode, Call}
   alias Regents.Autolaunch.Chain.Multicall
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Catalog, Chain, Steps}
+
+  @endpoint RegentsWeb.Endpoint
 
   @signer "0x0000000000000000000000000000000000000042"
   @weth "0x4200000000000000000000000000000000000006"
@@ -128,10 +132,17 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
     assert withdraw.to == @aave_pool
     assert approve.step == "rebalance_approval"
     assert approve.to == @usdc
-    assert approve.data == BuilderCode.append(Call.encode("approve(address,uint256)", [@morpho_gauntlet, units]))
+
+    assert approve.data ==
+             BuilderCode.append(
+               Call.encode("approve(address,uint256)", [@morpho_gauntlet, units])
+             )
+
     assert supply.step == "supply"
     assert supply.to == @morpho_gauntlet
-    assert supply.data == BuilderCode.append(Call.encode("deposit(uint256,address)", [units, @signer]))
+
+    assert supply.data ==
+             BuilderCode.append(Call.encode("deposit(uint256,address)", [units, @signer]))
 
     # Cross-asset rebalance is rejected cleanly
     assert {:error, _} =
@@ -169,7 +180,10 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
     assert [approve, repay] = rep.steps
     assert approve.step == "repay_approval"
     assert approve.to == @usdc
-    assert approve.data == BuilderCode.append(Call.encode("approve(address,uint256)", [@aave_pool, units]))
+
+    assert approve.data ==
+             BuilderCode.append(Call.encode("approve(address,uint256)", [@aave_pool, units]))
+
     assert repay.step == "repay"
     assert repay.to == @aave_pool
 
@@ -181,6 +195,213 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
     # Fails closed for nil actor
     assert {:error, %Ash.Error.Forbidden{}} =
              Earn.prepare_aave_repay("USDC", units, %{signer: @signer}, actor: nil)
+  end
+
+  test "EarnComponent toggles native ETH deposit only for Base WETH vaults" do
+    alias Phoenix.LiveView.Socket
+    alias RegentsWeb.Autolaunch.EarnComponent
+
+    {:ok, weth_prod} = Catalog.product("aave-weth")
+    {:ok, usdc_prod} = Catalog.product("aave-usdc")
+
+    {:ok, s} =
+      EarnComponent.mount(%Socket{
+        endpoint: RegentsWeb.Endpoint,
+        private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}, live_temp: %{}}
+      })
+
+    {:ok, weth_sock} =
+      EarnComponent.update(
+        %{
+          id: "earn-weth",
+          product: weth_prod,
+          decimals: 18,
+          kind: :deposit,
+          reads: 0,
+          session_lease: nil,
+          current_human_id: nil
+        },
+        s
+      )
+
+    refute weth_sock.assigns.from_native_eth
+    {:noreply, toggled} = EarnComponent.handle_event("toggle_native_eth", %{}, weth_sock)
+    assert toggled.assigns.from_native_eth
+
+    html =
+      render_component(
+        &EarnComponent.render/1,
+        Map.put(toggled.assigns, :myself, %Phoenix.LiveComponent.CID{cid: 1})
+      )
+
+    assert html =~ "Paying with native ETH"
+
+    {:ok, usdc_sock} =
+      EarnComponent.update(
+        %{
+          id: "earn-usdc",
+          product: usdc_prod,
+          decimals: 6,
+          kind: :deposit,
+          reads: 0,
+          session_lease: nil,
+          current_human_id: nil
+        },
+        s
+      )
+
+    {:noreply, ignored} = EarnComponent.handle_event("toggle_native_eth", %{}, usdc_sock)
+    refute ignored.assigns.from_native_eth
+  end
+
+  test "RebalanceComponent and AaveRepayComponent render EIP-5792 bundles and open review panels" do
+    alias Phoenix.LiveView.Socket
+    alias RegentsWeb.Autolaunch.{AaveRepayComponent, RebalanceComponent}
+
+    stub_aave_and_morpho(fn
+      @usdc, data ->
+        cond do
+          data == Call.encode("balanceOf(address)", [@signer]) ->
+            {true, <<500_000_000::256>>}
+
+          data == Call.encode("allowance(address,address)", [@signer, @aave_pool]) ->
+            {true, <<0::256>>}
+
+          true ->
+            nil
+        end
+
+      _, _ ->
+        nil
+    end)
+
+    {:ok, rs0} =
+      RebalanceComponent.mount(%Socket{
+        endpoint: RegentsWeb.Endpoint,
+        private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}, live_temp: %{}}
+      })
+
+    {:ok, rs} =
+      RebalanceComponent.update(
+        %{
+          id: "reb-1",
+          source_position: %{
+            product_id: "aave-usdc",
+            market: "Aave V3 USDC",
+            asset: "USDC",
+            decimals: 6,
+            balance: "250",
+            balance_units: "250000000",
+            apy_percent: 3.0
+          },
+          session_lease: nil,
+          current_human_id: nil
+        },
+        rs0
+      )
+
+    rs = Phoenix.Component.assign(rs, active: @signer, to_product: "morpho-gauntlet-usdc")
+    {:noreply, rs_rev} = RebalanceComponent.handle_event("prepare_rebalance", %{}, rs)
+    assert rs_rev.assigns.review != nil
+    assert length(rs_rev.assigns.reviewed.steps) == 3
+
+    rs_html =
+      render_component(
+        &RebalanceComponent.render/1,
+        Map.put(rs_rev.assigns, :myself, %Phoenix.LiveComponent.CID{cid: 2})
+      )
+
+    assert rs_html =~ "data-onchain-bundle"
+    assert rs_html =~ "Switch USDC yield"
+
+    {:ok, as0} =
+      AaveRepayComponent.mount(%Socket{
+        endpoint: RegentsWeb.Endpoint,
+        private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}, live_temp: %{}}
+      })
+
+    {:ok, as1} =
+      AaveRepayComponent.update(
+        %{
+          id: "rep-1",
+          aave: %{debt_usd: "100.00", health_factor: "1.45"},
+          session_lease: nil,
+          current_human_id: nil
+        },
+        as0
+      )
+
+    as1 = Phoenix.Component.assign(as1, active: @signer, asset: "USDC", text: "100")
+    {:noreply, as_rev} = AaveRepayComponent.handle_event("prepare_repay", %{}, as1)
+    assert as_rev.assigns.review != nil
+    assert length(as_rev.assigns.reviewed.steps) == 2
+
+    as_html =
+      render_component(
+        &AaveRepayComponent.render/1,
+        Map.put(as_rev.assigns, :myself, %Phoenix.LiveComponent.CID{cid: 3})
+      )
+
+    assert as_html =~ "data-onchain-bundle"
+    assert as_html =~ "Repay USDC on Aave V3"
+  end
+
+  test "public REST rebalance and Aave repay endpoints return steps and reject extra fields" do
+    alias RegentsWeb.Autolaunch.MarketApiController
+
+    stub_aave_and_morpho(fn
+      @usdc, data ->
+        cond do
+          data == Call.encode("balanceOf(address)", [@signer]) ->
+            {true, <<500_000_000::256>>}
+
+          data == Call.encode("allowance(address,address)", [@signer, @aave_pool]) ->
+            {true, <<0::256>>}
+
+          true ->
+            nil
+        end
+
+      _, _ ->
+        nil
+    end)
+
+    reb_conn =
+      Plug.Test.conn(:post, "/api/v1/autolaunch/earn/rebalance/steps", %{
+        "from_product" => "aave-usdc",
+        "to_product" => "morpho-gauntlet-usdc",
+        "amount" => "250000000",
+        "signer" => @signer
+      })
+      |> MarketApiController.earn_rebalance(%{})
+
+    assert reb_conn.status == 200
+
+    assert %{"data" => %{"kind" => "rebalance", "steps" => [_, _, _]}} =
+             Jason.decode!(reb_conn.resp_body)
+
+    rep_conn =
+      Plug.Test.conn(:post, "/api/v1/autolaunch/earn/aave-repay/steps", %{
+        "asset" => "USDC",
+        "amount" => "100000000",
+        "signer" => @signer
+      })
+      |> MarketApiController.aave_repay(%{})
+
+    assert rep_conn.status == 200
+
+    assert %{"data" => %{"kind" => "aave_repay", "steps" => [_, _]}} =
+             Jason.decode!(rep_conn.resp_body)
+
+    bad_conn =
+      Plug.Test.conn(:post, "/api/v1/autolaunch/earn/aave-repay/steps", %{
+        "asset" => "USDC",
+        "amount" => "100000000",
+        "extra" => "nope"
+      })
+      |> MarketApiController.aave_repay(%{})
+
+    assert bad_conn.status == 422
   end
 
   defp stub_aave_and_morpho(override \\ fn _, _ -> nil end) do
@@ -261,7 +482,8 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
     IO.iodata_to_binary(for w <- words, do: <<w::256>>)
   end
 
-  defp pad_addr_bin("0x" <> hex), do: <<0::96, Base.decode16!(hex, case: :mixed)::binary-size(20)>>
+  defp pad_addr_bin("0x" <> hex),
+    do: <<0::96, Base.decode16!(hex, case: :mixed)::binary-size(20)>>
 
   defp reply(%{"method" => "eth_chainId"}, _), do: "0x2105"
 
@@ -276,7 +498,10 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
   defp reply(%{"method" => "eth_call", "params" => [%{"to" => to, "data" => data}, _]}, respond) do
     if to == Multicall.address() do
       "0x82ad56cb" <> raw = data
-      [reads] = ABI.decode("aggregate3((address,bool,bytes)[])", Base.decode16!(raw, case: :mixed))
+
+      [reads] =
+        ABI.decode("aggregate3((address,bool,bytes)[])", Base.decode16!(raw, case: :mixed))
+
       results = for {addr, true, cd} <- reads, do: respond.(hex(addr), hex(cd))
       hex(ABI.TypeEncoder.encode([results], [{:array, {:tuple, [:bool, :bytes]}}]))
     else

@@ -6,8 +6,9 @@ Autolaunch is Regents Labs' non-custodial market site on Base (`8453`) and Robin
 
 | Market | Page | Public read |
 | --- | --- | --- |
+{{trade}}{{earn}}| Base Wallet X-Ray & approval revoker | {{origin}}/autolaunch/portfolio | `GET /api/v1/autolaunch/wallet/{address}` |
 | Tokenized stocks on Base and Robinhood Chain | {{origin}}/autolaunch/stocks | `GET /api/v1/autolaunch/stocks` |
-{{trade}}{{earn}}| Covered calls on Base stock tokens | {{origin}}/autolaunch/stock/covered-call | `GET /api/v1/autolaunch/covered-calls/{symbol}` |
+| Covered calls on Base stock tokens | {{origin}}/autolaunch/stock/covered-call | `GET /api/v1/autolaunch/covered-calls/{symbol}` |
 | Isolated After-Hours Exposure (version 1 ended, version 2 in development) | {{origin}}/autolaunch/stock/isolated-afters | `GET /api/v1/autolaunch/after-hour-stocks` |
 | Memestock and Revstake auctions | {{origin}}/autolaunch/auctions | `GET /api/v1/autolaunch/auctions` |
 | Graduated tokens and staking | {{origin}}/autolaunch/tokens | `GET /api/v1/autolaunch/tokens` |

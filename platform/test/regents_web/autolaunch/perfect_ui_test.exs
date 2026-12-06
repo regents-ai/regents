@@ -23,6 +23,9 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
     settings = [
       autolaunch_base_deployment:
         Application.app_dir(:regents, "priv/autolaunch/deployment/base.json"),
+      autolaunch_base_deployment_id: "base-mainnet",
+      autolaunch_base_stocks_deployment:
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base-stocks.json"),
       autolaunch_robinhood_deployment:
         Application.app_dir(:regents, "priv/autolaunch/deployment/robinhood.json"),
       prelaunch_read_only: true
@@ -69,7 +72,7 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
           %{"sell" => %{"bad" => "value"}}
         ] do
       a = trade(params).assigns
-      assert {a.chain, a.sell, a.buy} == {:base, "USDC", "WETH"}
+      assert {a.chain, a.sell, a.buy} == {:base, "USDC", "ETH"}
     end
 
     Application.delete_env(:regents, :autolaunch_base_deployment)
@@ -137,8 +140,8 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
     for {query, category, expected} <- [
           {"nVdA", "stocks", ["NVDAc"]},
           {"Coinbase Wrapped BTC", "crypto", ["cbBTC"]},
-          {"stablecoin", "all", ["USDC", "EURC"]},
-          {"lst", "crypto", ["cbETH", "wstETH"]},
+          {"stablecoin", "all", ["USDC", "EURC", "USDS", "sUSDS", "DAI", "USDT"]},
+          {"lst", "crypto", ["cbETH", "wstETH", "weETH", "rETH"]},
           {"stablecoin", "stocks", []}
         ] do
       filtered =
@@ -156,15 +159,15 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
     assert Floki.find(trade_page(opened), "#trade-assets img[src*='/images/autolaunch/stocks/']") !=
              []
 
-    swapped = event(opened, "select_asset", %{"symbol" => "weth"})
+    swapped = event(opened, "select_asset", %{"symbol" => "eth"})
 
     assert {swapped.assigns.sell, swapped.assigns.buy, swapped.assigns.picker} ==
-             {"WETH", "USDC", nil}
+             {"ETH", "USDC", nil}
 
     buy = event(swapped, "open_picker", %{"leg" => "buy"})
     refute event(buy, "close_picker", %{}).assigns.picker
-    again = event(buy, "select_asset", %{"symbol" => "WETH"})
-    assert {again.assigns.sell, again.assigns.buy} == {"USDC", "WETH"}
+    again = event(buy, "select_asset", %{"symbol" => "ETH"})
+    assert {again.assigns.sell, again.assigns.buy} == {"USDC", "ETH"}
     assert event(opened, "select_asset", %{"symbol" => "unknown"}).assigns.sell == "USDC"
   end
 
@@ -277,7 +280,7 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
     assert failed.assigns.balances == latest.assigns.balances
   end
 
-  test "only the signed-in account's verified wallets drive balance reads" do
+  test "signed-in accounts only read verified wallets; signed-out visitors read their connected wallet directly" do
     primary = "0x" <> String.duplicate("1", 40)
     secondary = "0x" <> String.duplicate("2", 40)
     unknown = "0x" <> String.duplicate("3", 40)
@@ -305,7 +308,7 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
     _signed_out =
       active.(Phoenix.Component.assign(secondary_socket, linked: nil, signed_in: nil), unknown)
 
-    assert_receive {:trade_wallet, nil}
+    assert_receive {:trade_wallet, ^unknown}
   end
 
   test "venue savings are measured against the runner-up; USD values describe the priced leg" do
@@ -466,7 +469,11 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
           observed_at: DateTime.utc_now(:second),
           spreads: [],
           earn_leaders: [
-            %{id: morpho.id, protocol: "Morpho", rate_now: %{ray: Integer.to_string(497 * 10 ** 23)}}
+            %{
+              id: morpho.id,
+              protocol: "Morpho",
+              rate_now: %{ray: Integer.to_string(497 * 10 ** 23)}
+            }
           ],
           auctions: [],
           covered_calls: []

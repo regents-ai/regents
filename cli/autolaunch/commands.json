@@ -1002,6 +1002,13 @@
           "description": "Only for withdraw, and never with an amount."
         },
         {
+          "name": "from-native-eth",
+          "type": "boolean",
+          "in": "body",
+          "field": "from_native_eth",
+          "description": "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
+        },
+        {
           "name": "signer",
           "type": "address",
           "in": "body",
@@ -1055,6 +1062,13 @@
           "description": "Only for withdraw, and never with an amount."
         },
         {
+          "name": "from-native-eth",
+          "type": "boolean",
+          "in": "body",
+          "field": "from_native_eth",
+          "description": "true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault."
+        },
+        {
           "name": "signer",
           "type": "address",
           "in": "body",
@@ -1066,6 +1080,102 @@
         {
           "kind": "human",
           "say": "Review the signer, figures and blocked status. If blocked is null, the person's wallet can review and sign steps in order."
+        }
+      ]
+    },
+    {
+      "command": "earn rebalance",
+      "description": "Prepare unsigned [withdraw, approve, supply] steps to move yield between two Earn vaults of the same asset on the same chain.",
+      "operation_id": "autolaunch_earn_rebalance",
+      "webmcp": "autolaunch_earn_rebalance",
+      "method": "POST",
+      "path": "/api/v1/autolaunch/earn/rebalance/steps",
+      "authority": "public",
+      "effect": "prepare",
+      "flags": [
+        {
+          "name": "from-product",
+          "type": "string",
+          "in": "body",
+          "field": "from_product",
+          "required": true,
+          "description": "Source Earn product id to withdraw from."
+        },
+        {
+          "name": "to-product",
+          "type": "string",
+          "in": "body",
+          "field": "to_product",
+          "required": true,
+          "description": "Destination Earn product id (same chain and asset) to deposit into."
+        },
+        {
+          "name": "amount",
+          "type": "string",
+          "in": "body",
+          "field": "amount",
+          "description": "The asset's smallest units as base-10 digits. Leave out with --everything to rebalance the full balance."
+        },
+        {
+          "name": "everything",
+          "type": "boolean",
+          "in": "body",
+          "field": "everything",
+          "description": "true to withdraw and rebalance the entire balance from from_product."
+        },
+        {
+          "name": "signer",
+          "type": "address",
+          "in": "body",
+          "field": "signer",
+          "description": "Signer Base 0x wallet address."
+        }
+      ],
+      "next_steps": [
+        {
+          "kind": "human",
+          "say": "Review the signer, APY comparison, and blocked status. If blocked is null, sign the steps in order or as one EIP-5792 atomic batch."
+        }
+      ]
+    },
+    {
+      "command": "earn aave-repay",
+      "description": "Prepare unsigned [approve, IPool.repay] steps to repay variable-rate Aave V3 debt on Base.",
+      "operation_id": "autolaunch_aave_repay",
+      "webmcp": "autolaunch_aave_repay",
+      "method": "POST",
+      "path": "/api/v1/autolaunch/earn/aave-repay/steps",
+      "authority": "public",
+      "effect": "prepare",
+      "flags": [
+        {
+          "name": "asset",
+          "type": "string",
+          "in": "body",
+          "field": "asset",
+          "required": true,
+          "description": "Base Aave V3 debt asset symbol or address (USDC, WETH, cbBTC, EURC, cbETH, wstETH, weETH)."
+        },
+        {
+          "name": "amount",
+          "type": "string",
+          "in": "body",
+          "field": "amount",
+          "required": true,
+          "description": "Amount to repay in the debt asset's smallest units as base-10 digits."
+        },
+        {
+          "name": "signer",
+          "type": "address",
+          "in": "body",
+          "field": "signer",
+          "description": "Signer Base 0x wallet address."
+        }
+      ],
+      "next_steps": [
+        {
+          "kind": "human",
+          "say": "Review the signer, debt asset, and blocked status. If blocked is null, sign the steps in order or as one EIP-5792 atomic batch."
         }
       ]
     },
@@ -1853,6 +1963,74 @@
           "in": "query",
           "type": "string",
           "description": "Optional JSON observation for best_stock_execution. Use Unix seconds for as_of and each timestamp. Each funded venue gives its symbol, matching amount, minimum shares and gas in USD as decimal strings. Example: {\"as_of\":1700000000,\"base\":{\"symbol\":\"NVDAc\",\"amount\":\"100\",\"min_shares\":\"0.4\",\"gas_usd\":\"0.02\",\"timestamp\":1699999990,\"funded\":true}}."
+        }
+      ]
+    },
+    {
+      "command": "wallet xray",
+      "description": "Scan any Base 0x address, .eth name, or .base.eth Basename at one pinned block for spot balances, Earn positions, Aave Health Factor, and ERC-20 token approvals.",
+      "operation_id": "autolaunch_wallet_xray",
+      "webmcp": "autolaunch_wallet_xray",
+      "method": "GET",
+      "path": "/api/v1/autolaunch/wallet/{address}",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "address",
+          "field": "address",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Base 0x wallet address, .eth ENS name, or .base.eth Basename."
+        },
+        {
+          "name": "fresh",
+          "field": "fresh",
+          "in": "query",
+          "type": "boolean",
+          "description": "Bypass the 15-second cache and read the latest Base block."
+        }
+      ]
+    },
+    {
+      "command": "wallet revoke",
+      "description": "Prepare one unsigned ERC-20 approve(spender, 0) step on Base with Regents' ERC-8021 Builder Code appended to revoke a stale or unlimited router or lending-pool allowance.",
+      "operation_id": "autolaunch_prepare_revoke",
+      "webmcp": "autolaunch_prepare_revoke",
+      "method": "POST",
+      "path": "/api/v1/autolaunch/wallet/revoke/steps",
+      "authority": "public",
+      "effect": "prepare",
+      "flags": [
+        {
+          "name": "token",
+          "field": "token",
+          "in": "body",
+          "type": "address",
+          "required": true,
+          "description": "Base ERC-20 token contract address (0x...)."
+        },
+        {
+          "name": "spender",
+          "field": "spender",
+          "in": "body",
+          "type": "address",
+          "required": true,
+          "description": "Approved spender contract address to revoke (0x...)."
+        },
+        {
+          "name": "signer",
+          "field": "signer",
+          "in": "body",
+          "type": "address",
+          "description": "Signer Base 0x wallet address."
+        }
+      ],
+      "next_steps": [
+        {
+          "kind": "human",
+          "say": "Review the token, spender, and signer before signing approve(spender, 0) with your own wallet."
         }
       ]
     }

@@ -13,7 +13,7 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     RegentsWeb.Autolaunch.MarketPageLive =>
       ~w(retry retry_history scrub scrub_now price_handle check_bid),
     RegentsWeb.Autolaunch.PortfolioLive =>
-      ~w(refresh scan_wallet open_revoke close_revoke dismiss_done),
+      ~w(refresh scan_wallet open_revoke close_revoke open_rebalance close_rebalance open_repay close_repay dismiss_done),
     RegentsWeb.Autolaunch.CoveredCallsLive =>
       ~w(refresh sell sell_expiry sell_strike sell_suggested bid bid_expiry bid_strike bid_suggested buy sale mode dismiss_done),
     RegentsWeb.Autolaunch.ExposureLive => ~w(refresh tab leg dismiss_done),
@@ -50,6 +50,10 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
 
   defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "earn", step])
        when step in ["quote", "steps"],
+       do: Regents.Autolaunch.Earn.Catalog.enabled?()
+
+  defp public_quote?("POST", ["api", "v1", "autolaunch", "earn", step, "steps"])
+       when step in ["rebalance", "aave-repay"],
        do: Regents.Autolaunch.Earn.Catalog.enabled?()
 
   defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "trade", "steps"]),

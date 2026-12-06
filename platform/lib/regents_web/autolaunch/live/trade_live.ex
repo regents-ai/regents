@@ -1092,7 +1092,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         q
       end
 
-    assigns = assign(assigns, matches: matches, custom_addr: custom_addr)
+    assigns =
+      assign(assigns,
+        matches: matches,
+        custom_addr: custom_addr,
+        empty?: matches == [] and is_nil(custom_addr)
+      )
 
     ~H"""
     <section
@@ -1165,9 +1170,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           </button>
         </li>
       </ul>
-      <p :if={@matches == [] and is_nil(@custom_addr)} class="trade__empty" role="status">
-        No matching assets.
-      </p>
+      <p :if={@empty?} class="trade__empty" role="status">No matching assets.</p>
     </section>
     """
   end

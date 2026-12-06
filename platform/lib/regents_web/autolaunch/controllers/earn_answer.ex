@@ -46,11 +46,39 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
   end
 
   def input(_), do: :error
+
+  def rebalance_input(%{"from_product" => from, "to_product" => to} = body) do
+    if Enum.all?(body, &valid_rebalance_field?/1),
+      do: {:ok, from, to, Map.drop(body, ["from_product", "to_product"])},
+      else: :error
+  end
+
+  def rebalance_input(_), do: :error
+
+  def aave_repay_input(%{"asset" => asset, "amount" => amount} = body) do
+    if Enum.all?(body, &valid_repay_field?/1),
+      do: {:ok, asset, amount, Map.drop(body, ["asset", "amount"])},
+      else: :error
+  end
+
+  def aave_repay_input(_), do: :error
+
   defp valid_field?({k, v}) when k in ["product", "kind", "signer"], do: is_binary(v)
   defp valid_field?({"amount", v}), do: valid_amount_field?(v)
   defp valid_field?({"everything", v}), do: is_boolean(v)
   defp valid_field?({"from_native_eth", v}), do: is_boolean(v)
   defp valid_field?(_), do: false
+
+  defp valid_rebalance_field?({k, v}) when k in ["from_product", "to_product", "signer"],
+    do: is_binary(v)
+
+  defp valid_rebalance_field?({"amount", v}), do: valid_amount_field?(v)
+  defp valid_rebalance_field?({"everything", v}), do: is_boolean(v)
+  defp valid_rebalance_field?(_), do: false
+
+  defp valid_repay_field?({k, v}) when k in ["asset", "signer"], do: is_binary(v)
+  defp valid_repay_field?({"amount", v}), do: valid_amount_field?(v)
+  defp valid_repay_field?(_), do: false
 
   defp amount_hint(r) when r in [:invalid_amount, :invalid_request],
     do:

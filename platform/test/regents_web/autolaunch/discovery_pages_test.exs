@@ -28,6 +28,9 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
     for {key, value} <- [
           autolaunch_base_deployment:
             Application.app_dir(:regents, "priv/autolaunch/deployment/base.json"),
+          autolaunch_base_deployment_id: "base-mainnet",
+          autolaunch_base_stocks_deployment:
+            Application.app_dir(:regents, "priv/autolaunch/deployment/base-stocks.json"),
           autolaunch_robinhood_deployment:
             Application.app_dir(:regents, "priv/autolaunch/deployment/robinhood.json"),
           prelaunch_read_only: true,
@@ -96,7 +99,7 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
       {:ok, trade} = TradeLive.mount(params, %{}, %Socket{})
 
       assert {trade.assigns.chain, trade.assigns.sell, trade.assigns.buy} ==
-               {:base, "USDC", "WETH"}
+               {:base, "USDC", "ETH"}
     end
   end
 

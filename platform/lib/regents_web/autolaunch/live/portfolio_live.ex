@@ -37,11 +37,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   alias RegentsWeb.Autolaunch.Components.{ShareDialog, SwapForm}
 
   alias RegentsWeb.Autolaunch.{
+    AaveRepayComponent,
     BidComponent,
     BidSettlementComponent,
     EarnComponent,
     LabMarket,
     Paths,
+    RebalanceComponent,
     RevokeComponent,
     TokenDisplay,
     UsdValue
@@ -71,6 +73,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
        xray: AsyncResult.ok(nil),
        xray_error: nil,
        revoke_target: nil,
+       rebalance_target: nil,
+       repay_open?: false,
        revoke_done: nil
      )
      |> LabMarket.subscribe_heads()
@@ -100,7 +104,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     trimmed = String.slice(String.trim(w), 0, 128)
 
     {:noreply,
-     socket |> assign(xray_query: trimmed, revoke_target: nil) |> maybe_scan_xray(trimmed, true)}
+     socket
+     |> assign(xray_query: trimmed, revoke_target: nil, rebalance_target: nil, repay_open?: false)
+     |> maybe_scan_xray(trimmed, true)}
   end
 
   def handle_event("open_revoke", %{"token" => tok, "spender" => sp}, socket) do
@@ -117,6 +123,29 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   end
 
   def handle_event("close_revoke", _, socket), do: {:noreply, assign(socket, revoke_target: nil)}
+
+  def handle_event("open_rebalance", %{"product" => pid}, socket) do
+    target =
+      case socket.assigns.xray do
+        %AsyncResult{ok?: true, result: %{earn_positions: list}} when is_list(list) ->
+          Enum.find(list, &(&1.product_id == pid))
+
+        _ ->
+          nil
+      end
+
+    {:noreply, assign(socket, rebalance_target: target, repay_open?: false)}
+  end
+
+  def handle_event("close_rebalance", _, socket),
+    do: {:noreply, assign(socket, rebalance_target: nil)}
+
+  def handle_event("open_repay", _, socket),
+    do: {:noreply, assign(socket, repay_open?: true, rebalance_target: nil)}
+
+  def handle_event("close_repay", _, socket),
+    do: {:noreply, assign(socket, repay_open?: false)}
+
   def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, revoke_done: nil)}
 
   def handle_event("refresh", _, socket) do
@@ -180,11 +209,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   def handle_info(:reload_pool, s), do: {:noreply, request_reads(s)}
 
   def handle_info(:close_revoke, s), do: {:noreply, assign(s, revoke_target: nil)}
+  def handle_info(:close_rebalance, s), do: {:noreply, assign(s, rebalance_target: nil)}
+  def handle_info(:close_repay, s), do: {:noreply, assign(s, repay_open?: false)}
 
-  def handle_info({:revoke_done, done}, s) do
+  def handle_info({msg, done}, s) when msg in [:revoke_done, :rebalance_done, :aave_repay_done] do
     {:noreply,
      s
-     |> assign(revoke_target: nil, revoke_done: done)
+     |> assign(revoke_target: nil, rebalance_target: nil, repay_open?: false, revoke_done: done)
      |> maybe_scan_xray(s.assigns.xray_query, true)}
   end
 
@@ -255,6 +286,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       |> assign_new(:xray, fn -> AsyncResult.ok(nil) end)
       |> assign_new(:xray_error, fn -> nil end)
       |> assign_new(:revoke_target, fn -> nil end)
+      |> assign_new(:rebalance_target, fn -> nil end)
+      |> assign_new(:repay_open?, fn -> false end)
       |> assign_new(:revoke_done, fn -> nil end)
       |> assign_portfolio_reads(reads)
       |> assign(
@@ -305,6 +338,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         xray={@xray}
         error={@xray_error}
         revoke_target={@revoke_target}
+        rebalance_target={@rebalance_target}
+        repay_open?={@repay_open?}
         auth={@auth}
       />
       <%= if @account_control.kind == :sign_in do %>
@@ -1421,6 +1456,22 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           class="portfolio__section"
         >
           <h3 class="portfolio__subtitle">Earn &amp; borrow positions</h3>
+          <.live_component
+            :if={@rebalance_target}
+            module={RebalanceComponent}
+            id="portfolio-rebalance-panel"
+            source_position={@rebalance_target}
+            session_lease={@auth.session_lease}
+            current_human_id={@auth.current_human_id}
+          />
+          <.live_component
+            :if={@repay_open? and data.borrow_positions.aave_v3.status != "no_debt"}
+            module={AaveRepayComponent}
+            id="portfolio-aave-repay-panel"
+            aave={data.borrow_positions.aave_v3}
+            session_lease={@auth.session_lease}
+            current_human_id={@auth.current_human_id}
+          />
           <div class="market-list__scroll">
             <table class="market-list__table portfolio__table">
               <thead>
@@ -1444,7 +1495,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                     {if pos.usd_value, do: "$#{pos.usd_value}", else: "—"}
                   </td>
                   <td class="portfolio__action">
-                    <.link navigate={pos.manage_url} class="rg-button rg-button--secondary">Manage</.link>
+                    <Regent.Primitives.button
+                      type="button"
+                      variant="secondary"
+                      phx-click="open_rebalance"
+                      phx-value-product={pos.product_id}
+                    >Switch yield</Regent.Primitives.button>
+                    <.link navigate={pos.manage_url} class="rg-button rg-button--quiet">Manage</.link>
                   </td>
                 </tr>
                 <tr :if={data.borrow_positions.aave_v3.status != "no_debt"} class="market-list__row">
@@ -1456,7 +1513,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                     Collateral ${data.borrow_positions.aave_v3.collateral_usd}
                   </td>
                   <td class="portfolio__action">
-                    <.link navigate="/autolaunch/earn" class="rg-button rg-button--secondary">Repay</.link>
+                    <Regent.Primitives.button
+                      type="button"
+                      variant="secondary"
+                      phx-click="open_repay"
+                    >Repay debt</Regent.Primitives.button>
                   </td>
                 </tr>
                 <tr :for={cb <- data.borrow_positions.compound_v3} class="market-list__row">

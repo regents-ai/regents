@@ -53,6 +53,30 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
   def earn_products(conn, params),
     do: only_keys(conn, params, 0, EarnAnswer, [], fn -> Earn.earn_products(actor: nil) end)
 
+  def earn_rebalance(conn, _) do
+    actor = conn.assigns[:agent] || conn.assigns[:human] || %{role: :public}
+
+    case EarnAnswer.rebalance_input(conn.body_params) do
+      {:ok, from_id, to_id, input} ->
+        EarnAnswer.send(conn, Earn.prepare_earn_rebalance(from_id, to_id, input, actor: actor))
+
+      :error ->
+        EarnAnswer.refuse(conn, :invalid_request)
+    end
+  end
+
+  def aave_repay(conn, _) do
+    actor = conn.assigns[:agent] || conn.assigns[:human] || %{role: :public}
+
+    case EarnAnswer.aave_repay_input(conn.body_params) do
+      {:ok, asset, amount, input} ->
+        EarnAnswer.send(conn, Earn.prepare_aave_repay(asset, amount, input, actor: actor))
+
+      :error ->
+        EarnAnswer.refuse(conn, :invalid_request)
+    end
+  end
+
   def earn_mine(conn, _),
     do: with_human(conn, EarnAnswer, [], &Earn.earn_positions(actor: &1))
 

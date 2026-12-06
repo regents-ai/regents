@@ -5362,6 +5362,21 @@
       "label": "Autolaunch",
       "releases": [
         {
+          "id": "autolaunch-base-defi-aifi-client",
+          "date": "2026-12-06",
+          "version": "Web v559",
+          "title": "Base DeFi & AiFi client: zero-auth MCP, native ETH routing, Wallet X-Ray, and 23 Base Earn vaults",
+          "summary": "Autolaunch is now a full zero-fee Base DeFi client for humans and AI agents: connect a wallet or call POST /mcp/autolaunch without signing in, route native ETH and any Base ERC-20 across Uniswap V3 and Aerodrome with 1-click EIP-5792 batching, inspect any Base wallet with Wallet X-Ray, and earn across 23 live Base vaults.",
+          "improvements": [
+            "Opened POST /mcp/autolaunch in zero-auth mixed mode so AI agents can call live Base DEX quotes, Earn APYs, Wallet X-Ray, and stateless unsigned ERC-8021 calldata preparation with an explicit signer address — no OAuth or SIWA pairing required.",
+            "Enabled direct browser-wallet execution on Trade, Earn, and Wallet X-Ray without requiring a Privy account login, and reorganized the Autolaunch workspace around Overview, Trade, Earn, Wallet, and Stocks.",
+            "Upgraded Base DEX routing with native ETH wrap/unwrap, zero-approval ETH → token swaps, 15 Base DeFi tokens plus arbitrary 0x ERC-20 lookup, 2-hop routing (including ETH → USDC → tokenized stocks), pre-flight gas simulation, and 1-click EIP-5792 atomic batching.",
+            "Launched zero-login Base Wallet X-Ray (/autolaunch/portfolio, GET /api/v1/autolaunch/wallet/{address}, autolaunch_wallet_xray) scanning spot balances via Chainlink, Earn positions, Aave V3 Health Factor, Compound III borrows, active ERC-20 allowances, and inline 1-click approval revokes.",
+            "Expanded Base Earn from 10 to 23 live-RPC-verified vaults across Aave V3, Morpho, Spark, Compound III, and Fluid with separate Base + Merkl/Morpho reward APR breakdown, native ETH deposit wrapping for WETH vaults, 1-click yield rebalancing, and inline Aave V3 debt repayment."
+          ],
+          "fixes": []
+        },
+        {
           "id": "autolaunch-faster-reads-and-consolidation",
           "date": "2026-12-06",
           "version": "Web v556",

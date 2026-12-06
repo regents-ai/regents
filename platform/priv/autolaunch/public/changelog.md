@@ -1,5 +1,12 @@
 # Changelog
 
+## 6 December 2026: Base DeFi & AiFi client — zero-auth MCP, native ETH routing, Wallet X-Ray, and 23 Base Earn vaults
+
+- **Zero-auth Hosted MCP & direct wallet execution.** `POST /mcp/autolaunch` now runs in `auth_mode: mixed` so agents can call all Base DeFi reads, Wallet X-Ray, and stateless unsigned ERC-8021 calldata preparation (`autolaunch_trade_prepare`, `prepare_earn`, `prepare_earn_rebalance`, `prepare_aave_repay`, `autolaunch_prepare_revoke`) with an explicit `signer: "0x..."` address and no login. Humans can execute directly on Trade, Earn, and Wallet X-Ray with any connected browser wallet without Privy sign-in, and the sidebar leads with Overview, Trade, Earn, Wallet, and Stocks.
+- **Native ETH, 2-hop Base routing, custom ERC-20s & EIP-5792 1-click batching.** Trade now supports native `ETH` wrap/unwrap, zero-approval `ETH → TOKEN` swaps, `TOKEN → ETH` `multicall` unwraps, 15 Base DeFi tokens plus arbitrary `0x...` ERC-20 resolution, 2-hop routing (including `ETH → USDC → stock`), pre-flight `eth_estimateGas` simulation, and EIP-5792 1-click atomic approve+execute batching.
+- **Zero-login Base Wallet X-Ray & 1-click approval revoker.** Paste any Base `0x` address, `.eth`, or `.base.eth` Basename on `/autolaunch/portfolio` (or call `GET /api/v1/autolaunch/wallet/{address}` / `autolaunch_wallet_xray`) to inspect spot balances priced via live Chainlink feeds, Earn positions, Aave V3 Health Factor, Compound III borrows, active ERC-20 approvals, and revoke stale allowances in one click.
+- **23 Base Earn vaults, Base + Reward APR breakdown, 1-click Rebalance & Aave V3 Repay.** Expanded Base Earn to 23 live vaults across Aave V3 (`USDC`/`WETH`/`EURC`/`cbBTC`/`cbETH`/`wstETH`/`weETH`), Morpho (`Gauntlet`/`Steakhouse`/`Clearstar`/`Moonwell`/`Spark`), Spark Savings `sUSDC`, Compound III (`USDC`/`WETH`/`AERO`), and Fluid `fWETH`, with separate Base and Merkl/Morpho reward APRs, native ETH wrapping for Base WETH vaults, 1-click vault rebalancing (`prepare_earn_rebalance`), and inline Aave V3 debt repayment (`prepare_aave_repay`).
+
 ## 6 December 2026: Clearing walkthrough, faster reads, and streamlined flows
 
 - **Interactive clearing walkthrough & market catalog.** Added a six-chapter scroll walkthrough on `/autolaunch` covering wallet custody, Base stocks, Robinhood 24/7 stocks, continuous clearing, locked v4 liquidity, and agent MCP, followed by an interactive market catalog demo.

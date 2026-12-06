@@ -238,9 +238,17 @@ defmodule Regents.Autolaunch.Earn.Product do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    policy action([:quote_answer, :prepare_answer, :rebalance_answer, :aave_repay_answer]) do
+    policy action([:quote_answer, :prepare_answer]) do
       forbid_if actor_attribute_equals(:pairing, :none)
       forbid_if actor_attribute_equals(:pairing, :person_not_here)
+      authorize_if actor_attribute_equals(:role, :agent)
+      authorize_if actor_attribute_equals(:role, :public)
+    end
+
+    policy action([:rebalance_answer, :aave_repay_answer]) do
+      forbid_if actor_attribute_equals(:pairing, :none)
+      forbid_if actor_attribute_equals(:pairing, :person_not_here)
+      authorize_if actor_attribute_equals(:role, :human)
       authorize_if actor_attribute_equals(:role, :agent)
       authorize_if actor_attribute_equals(:role, :public)
     end

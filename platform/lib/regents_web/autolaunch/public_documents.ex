@@ -67,7 +67,8 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
       {"Stocks",
        "Base and Robinhood Chain tokenized stocks: issuers, contracts, price feeds, pool evidence, and what each one supports on Autolaunch."},
     "/autolaunch/portfolio" =>
-      {"Portfolio", "Your Autolaunch bids, claims, refunds, and token positions."},
+      {"Wallet & Portfolio",
+       "Zero-login Base Wallet X-Ray (spot balances, 23 Earn vaults, Aave V3 Health Factor, token approvals, 1-click revoke, yield rebalance, and debt repay) plus your Autolaunch bids and holdings."},
     "/autolaunch/regent" =>
       {"REGENT", "How REGENT connects to Autolaunch launches and staking rewards."},
     "/autolaunch/convert" => {"Convert fees", "Convert accumulated launch fees into REGENT."},
@@ -79,10 +80,10 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
        "Split a Base stock token into After-hours and Market-hours tokens priced from Chainlink at each open and close."},
     "/autolaunch/earn" =>
       {"Earn",
-       "Compare live DeFi yield across Aave V3, Morpho, Spark, and Compound III on Base and Robinhood Chain."},
+       "Compare live DeFi yield (base + reward APR) across 23 Base vaults (Aave V3, Morpho, Spark, Compound III, Fluid) and Robinhood Chain Morpho vaults."},
     "/autolaunch/trade" =>
       {"Trade",
-       "Aggregate live swap routes across Base DEXs (Uniswap V3, Aerodrome) and 24/7 tokenized stocks on Robinhood Chain."},
+       "Aggregate live Base DEX routes (native ETH, 1-hop & 2-hop Uniswap V3, Aerodrome Slipstream & V2, any ERC-20) and 24/7 tokenized stocks on Robinhood Chain."},
     "/autolaunch/blog" => {"Blog", "Articles and announcements from Autolaunch."},
     "/autolaunch/unavailable" =>
       {"Unavailable", "Autolaunch is not available in this jurisdiction."},
@@ -273,7 +274,7 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     earn =
       if Regents.Autolaunch.Earn.Catalog.enabled?(),
         do:
-          "| Earn vaults (Aave V3, Morpho, Spark, Compound III) | #{o}/autolaunch/earn | `GET /api/v1/autolaunch/earn/products` |\n",
+          "| Earn vaults (23 Base vaults: Aave V3, Morpho, Spark, Compound III, Fluid + Robinhood) | #{o}/autolaunch/earn | `GET /api/v1/autolaunch/earn/products` |\n",
         else: ""
 
     render_page("app", [{"{{trade}}", trade}, {"{{earn}}", earn}])

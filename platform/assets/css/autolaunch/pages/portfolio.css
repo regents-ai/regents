@@ -139,6 +139,19 @@
   background: var(--color-bg);
 }
 .portfolio-revoke__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.portfolio-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); width: 100%; }
+.portfolio-inline-form__field { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 11rem; }
+.portfolio-inline-form__field > span { color: var(--color-fg-muted); font-size: .75rem; }
+.portfolio-inline-form__field :is(select, input) {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font: inherit;
+  font-size: .875rem;
+}
 @media (max-width: 42rem) {
   /* On a phone a bid shows its token, amount and action; a token its holding and stake; a launch shows all three columns. */
   .portfolio__table:not(.portfolio__table--tokens):not(.portfolio__table--launches) :is(thead th, .market-list__row > td):is(:nth-child(3), :nth-child(5)),

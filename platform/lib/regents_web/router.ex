@@ -1554,6 +1554,8 @@ defmodule RegentsWeb.Router do
     get "/after-hour-stocks", MarketApiController, :exposure_index
     get "/after-hour-stocks/:series", MarketApiController, :exposure_show
     get "/earn/products", MarketApiController, :earn_products
+    post "/earn/rebalance/steps", MarketApiController, :earn_rebalance
+    post "/earn/aave-repay/steps", MarketApiController, :aave_repay
     get "/stocks", DiscoveryController, :stocks
     get "/stocks/:symbol", DiscoveryController, :stock
     get "/opportunities", DiscoveryController, :opportunities

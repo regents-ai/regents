@@ -214,6 +214,144 @@ paths:
                 $ref: '#/components/schemas/EarnError'
         '503':
           description: Earn or the chain could not be read just now, or the site is not open yet (earn_unavailable, chain_unavailable, invalid_chain_response, invalid_block_header, wrong_chain, prelaunch_read_only)
+  /api/v1/autolaunch/earn/rebalance/steps:
+    post:
+      operationId: autolaunch_earn_rebalance
+      summary: Prepare 1-click Earn vault rebalance steps
+      description: Prepare unsigned non-custodial [withdraw, approve, supply] steps with Regents' ERC-8021 Builder Code appended to move yield between two Earn vaults of the same asset on the same chain. Stateless and public when signer is passed as a 0x address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - from_product
+              - to_product
+              properties:
+                from_product:
+                  type: string
+                  description: Source Earn product id to withdraw from.
+                to_product:
+                  type: string
+                  description: Destination Earn product id (same chain and asset) to deposit into.
+                amount:
+                  oneOf:
+                  - type: integer
+                    minimum: 1
+                  - type: string
+                    pattern: '^[1-9][0-9]{0,30}$'
+                  description: Smallest units of the asset to rebalance. Omit with everything=true to move the full balance.
+                everything:
+                  type: boolean
+                  description: true to withdraw and rebalance the full source balance.
+                signer:
+                  type: string
+                  description: Signer 0x wallet address (required for unauthenticated calls).
+      responses:
+        '200':
+          description: Unsigned rebalance steps, APY comparison, and any onchain blocker.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+        '404':
+          description: Unknown source or destination product (unknown_product)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+        '409':
+          description: Signer wallet required (wallet_required)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+        '422':
+          description: Invalid fields, amount, or mismatched chain/asset (invalid_request, invalid_amount, rebalance_asset_mismatch)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+        '503':
+          description: Earn or chain unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+  /api/v1/autolaunch/earn/aave-repay/steps:
+    post:
+      operationId: autolaunch_aave_repay
+      summary: Prepare unsigned Base Aave V3 debt repayment steps
+      description: Prepare unsigned non-custodial [approve, IPool.repay] steps with Regents' ERC-8021 Builder Code appended to repay variable-rate Aave V3 debt on Base. Stateless and public when signer is passed as a 0x address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - asset
+              - amount
+              properties:
+                asset:
+                  type: string
+                  description: Base Aave V3 debt asset symbol or address (USDC, WETH, cbBTC, EURC, cbETH, wstETH, weETH).
+                amount:
+                  oneOf:
+                  - type: integer
+                    minimum: 1
+                  - type: string
+                    pattern: '^[1-9][0-9]{0,30}$'
+                  description: Debt amount to repay in the asset's smallest units.
+                signer:
+                  type: string
+                  description: Signer 0x wallet address (required for unauthenticated calls).
+      responses:
+        '200':
+          description: Unsigned Aave V3 debt repayment steps and wallet allowance state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+        '404':
+          description: Unsupported Aave V3 debt asset (unknown_product)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+        '409':
+          description: Signer wallet required (wallet_required)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+        '422':
+          description: Invalid fields or amount (invalid_request, invalid_amount)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
+        '503':
+          description: Earn or chain unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarnError'
 components:
   schemas:
     EarnBlock:
@@ -298,7 +436,13 @@ components:
                 description: The market's yearly rate in units of 10^27, before compounding.
               yearly_percent:
                 type: string
-                description: The same as a percentage, cut to two decimals.
+                description: Total net APY as a percentage, cut to two decimals.
+              base_yearly_percent:
+                type: string
+                description: Native lending/supply base APY before incentive rewards.
+              reward_yearly_percent:
+                type: string
+                description: Extra Merkl/Morpho incentive reward APR on top of base supply APY.
           supplied:
             type: integer
           available:
@@ -396,6 +540,9 @@ components:
         everything:
           type: boolean
           description: Only for withdraw, and never with an amount.
+        from_native_eth:
+          type: boolean
+          description: true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault.
         signer:
           type: string
     EarnQuote:
@@ -561,6 +708,8 @@ components:
               type: string
               enum:
               - unknown_product
+              - rebalance_asset_mismatch
+              - native_eth_unsupported
               - invalid_amount
               - invalid_request
               - wrong_signer

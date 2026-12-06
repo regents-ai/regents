@@ -145,7 +145,8 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
 
       static =
         Enum.filter(payload["items"], fn item ->
-          Enum.any?(item["tags"], &(&1 in ["Stock", "Earn", "Automation"]))
+          Enum.any?(item["tags"], &(&1 in ["Stock", "Earn", "Automation"])) and
+            not String.contains?(item["id"] || "", "#yield-")
         end)
 
       assert static != []
@@ -154,12 +155,13 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
       rss = call_get("/autolaunch/feed.xml").resp_body
 
       static_rss_dates =
-        ~r/<item>.*?<pubDate>([^<]+)<\/pubDate>(.*?)<\/item>/s
+        ~r/<item><guid[^>]*>([^<]+)<\/guid>.*?<pubDate>([^<]+)<\/pubDate>(.*?)<\/item>/s
         |> Regex.scan(rss, capture: :all_but_first)
-        |> Enum.filter(fn [_date, categories] ->
-          categories =~ ~r/<category>(Stock|Earn|Automation)<\/category>/
+        |> Enum.filter(fn [guid, _date, categories] ->
+          categories =~ ~r/<category>(Stock|Earn|Automation)<\/category>/ and
+            not String.contains?(guid, "#yield-")
         end)
-        |> Enum.map(&hd/1)
+        |> Enum.map(&Enum.at(&1, 1))
 
       assert static_rss_dates != []
       assert Enum.uniq(static_rss_dates) == ["Mon, 30 Nov 2026 00:00:00 +0000"]
@@ -376,7 +378,12 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
 
       by_name = Map.new(index["abis"], &{&1["filename"], &1})
 
-      assert [%{"contract_id" => "permit2", "address" => "0x000000000022D473030F116dDEE9F6B43aC78BA3"}] =
+      assert [
+               %{
+                 "contract_id" => "permit2",
+                 "address" => "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+               }
+             ] =
                by_name["permit2.json"]["contracts"]
 
       assert Enum.any?(
@@ -416,7 +423,6 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
           end
         end
       end
-
     end
   end
 
