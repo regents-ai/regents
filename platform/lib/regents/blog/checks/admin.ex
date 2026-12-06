@@ -6,9 +6,15 @@ defmodule Regents.Blog.Checks.Admin do
   def describe(_opts), do: "actor's verified account is one of the site's admins"
 
   @impl true
-  def match?(%Regents.Account.Actors.Human{human_account_id: id} = actor, _context, _opts) do
-    case Regents.Account.Accounts.get_human_account(id, actor: actor) do
-      {:ok, account} -> Regents.Blog.admin?(account)
+  def match?(
+        %{__struct__: Regents.Account.Actors.Human, human_account_id: id} = actor,
+        _context,
+        _opts
+      ) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+
+    case adapters.accounts.get_human_account(id, actor: actor) do
+      {:ok, account} -> adapters.blog.admin?(account)
       _ -> false
     end
   end

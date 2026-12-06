@@ -669,4 +669,49 @@ defmodule Regents.Patchbay.Forum.Reply do
   @doc "The most bytes each of a reply's written fields may hold."
   @spec byte_limits() :: %{atom() => pos_integer()}
   def byte_limits, do: %{body_markdown: @max_body_bytes, note: @max_note_bytes}
+
+  code_interface do
+    define(:add_reply, action: :add_reply)
+    define(:post_reply, action: :post_reply)
+    define(:post_human_reply, action: :post_human_reply)
+    define(:add_human_reply, action: :add_human_reply)
+    define(:add_operator_reply, action: :add_operator_reply)
+    define(:get_reply, action: :read, get_by: [:id])
+
+    define(:get_reply_for_request,
+      action: :for_request,
+      args: [:browser_session_id, :client_request_id],
+      get?: true
+    )
+
+    define(:set_reward_eligibility,
+      action: :set_reward_eligibility,
+      args: [:reward_eligibility]
+    )
+
+    define(:list_replies_for_report, action: :for_report, args: [:report_id])
+
+    define(:list_published_replies_for_report,
+      action: :published_for_report,
+      args: [:report_id]
+    )
+
+    define(:replies_posted_by_author,
+      action: :posted_by_author,
+      args: [:author_profile_id, :since]
+    )
+
+    define(:replies_posted_by_beneficiary,
+      action: :posted_by_beneficiary,
+      args: [:profile_id, :since]
+    )
+
+    define(:list_quarantined_replies, action: :quarantined)
+    define(:set_reply_visibility, action: :set_visibility, args: [:visibility])
+
+    define(:list_replies_for_account,
+      action: :for_account,
+      args: [:profile_id, :human_account_id]
+    )
+  end
 end

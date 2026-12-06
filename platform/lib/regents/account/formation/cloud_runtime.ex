@@ -111,4 +111,16 @@ defmodule Regents.Account.Formation.CloudRuntime do
       index([:human_account_id])
     end
   end
+
+  code_interface do
+    define :provision_cloud_runtime, action: :provision_for_my_regent
+    define :get_my_cloud_runtime, action: :mine
+
+    define :get_public_cloud_profile_source,
+      action: :public_profile_source,
+      args: [:regent_id],
+      not_found_error?: false
+
+    define :refresh_cloud_runtime, action: :refresh_status
+  end
 end

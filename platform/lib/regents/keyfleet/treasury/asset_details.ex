@@ -84,4 +84,9 @@ defmodule Regents.Keyfleet.Treasury.AssetDetails do
   identities do
     identity :unique_fleet_asset, [:fleet_id, :asset]
   end
+
+  code_interface do
+    define :record_asset_details, action: :record
+    define :asset_details, action: :of_fleet, args: [:fleet_id]
+  end
 end

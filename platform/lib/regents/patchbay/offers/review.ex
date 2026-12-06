@@ -111,4 +111,10 @@ defmodule Regents.Patchbay.Offers.Review do
       authorize_if(Regents.Patchbay.Checks.Moderator)
     end
   end
+
+  code_interface do
+    define(:approve_campaign, action: :approve, args: [:campaign_id])
+    define(:pull_campaign, action: :pull, args: [:campaign_id])
+    define(:list_reviews, action: :read)
+  end
 end

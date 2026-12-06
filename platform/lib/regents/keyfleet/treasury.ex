@@ -34,31 +34,14 @@ defmodule Regents.Keyfleet.Treasury do
   @late_after %{split: 6 * 3600, send_share: 24 * 3600, convert: 3 * 3600}
   # The least ETH the treasury splits from, as the treasury fixes it.
   @eth_floor 50_000_000_000_000_000
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Treasury.Reading do
-      define :record_reading, action: :record
-      define :get_reading, action: :read, get_by: [:fleet_id], not_found_error?: false
-    end
+    register_resource(Regents.Keyfleet.Treasury.Reading)
 
-    resource Regents.Keyfleet.Treasury.AssetDetails do
-      define :record_asset_details, action: :record
-      define :asset_details, action: :of_fleet, args: [:fleet_id]
-    end
+    register_resource(Regents.Keyfleet.Treasury.AssetDetails)
 
-    resource Regents.Keyfleet.Treasury.Event do
-      define :record_event, action: :record
-
-      define :events_recorded_in_blocks,
-        action: :recorded_in_blocks,
-        args: [:fleet_id, :from_block, :to_block]
-
-      define :latest_events, action: :latest_of_kinds, args: [:fleet_id, :kinds, :limit]
-
-      define :events_recorded_before,
-        action: :of_kinds_before,
-        args: [:fleet_id, :kinds, :before_seq, :limit]
-    end
+    register_resource(Regents.Keyfleet.Treasury.Event)
   end
 
   @doc "How the fleet's contracts name ETH."
@@ -273,4 +256,133 @@ defmodule Regents.Keyfleet.Treasury do
     |> Enum.sort_by(& &1.record_seq)
     |> Enum.map(&Map.delete(&1, :record_seq))
   end
+
+  delegate_interface(Regents.Keyfleet.Treasury.Reading, [
+    {:can_get_reading, 2},
+    {:can_get_reading, 3},
+    {:can_get_reading, 4},
+    {:can_get_reading?, 2},
+    {:can_get_reading?, 3},
+    {:can_get_reading?, 4},
+    {:can_record_reading, 1},
+    {:can_record_reading, 2},
+    {:can_record_reading, 3},
+    {:can_record_reading?, 1},
+    {:can_record_reading?, 2},
+    {:can_record_reading?, 3},
+    {:changeset_to_record_reading, 0},
+    {:changeset_to_record_reading, 1},
+    {:changeset_to_record_reading, 2},
+    {:get_reading, 1},
+    {:get_reading, 2},
+    {:get_reading, 3},
+    {:get_reading!, 1},
+    {:get_reading!, 2},
+    {:get_reading!, 3},
+    {:query_to_get_reading, 1},
+    {:query_to_get_reading, 2},
+    {:query_to_get_reading, 3},
+    {:record_reading, 0},
+    {:record_reading, 1},
+    {:record_reading, 2},
+    {:record_reading!, 0},
+    {:record_reading!, 1},
+    {:record_reading!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Treasury.AssetDetails, [
+    {:asset_details, 1},
+    {:asset_details, 2},
+    {:asset_details, 3},
+    {:asset_details!, 1},
+    {:asset_details!, 2},
+    {:asset_details!, 3},
+    {:can_asset_details, 2},
+    {:can_asset_details, 3},
+    {:can_asset_details, 4},
+    {:can_asset_details?, 2},
+    {:can_asset_details?, 3},
+    {:can_asset_details?, 4},
+    {:can_record_asset_details, 1},
+    {:can_record_asset_details, 2},
+    {:can_record_asset_details, 3},
+    {:can_record_asset_details?, 1},
+    {:can_record_asset_details?, 2},
+    {:can_record_asset_details?, 3},
+    {:changeset_to_record_asset_details, 0},
+    {:changeset_to_record_asset_details, 1},
+    {:changeset_to_record_asset_details, 2},
+    {:query_to_asset_details, 1},
+    {:query_to_asset_details, 2},
+    {:query_to_asset_details, 3},
+    {:record_asset_details, 0},
+    {:record_asset_details, 1},
+    {:record_asset_details, 2},
+    {:record_asset_details!, 0},
+    {:record_asset_details!, 1},
+    {:record_asset_details!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Treasury.Event, [
+    {:can_events_recorded_before, 5},
+    {:can_events_recorded_before, 6},
+    {:can_events_recorded_before, 7},
+    {:can_events_recorded_before?, 5},
+    {:can_events_recorded_before?, 6},
+    {:can_events_recorded_before?, 7},
+    {:can_events_recorded_in_blocks, 4},
+    {:can_events_recorded_in_blocks, 5},
+    {:can_events_recorded_in_blocks, 6},
+    {:can_events_recorded_in_blocks?, 4},
+    {:can_events_recorded_in_blocks?, 5},
+    {:can_events_recorded_in_blocks?, 6},
+    {:can_latest_events, 4},
+    {:can_latest_events, 5},
+    {:can_latest_events, 6},
+    {:can_latest_events?, 4},
+    {:can_latest_events?, 5},
+    {:can_latest_events?, 6},
+    {:can_record_event, 1},
+    {:can_record_event, 2},
+    {:can_record_event, 3},
+    {:can_record_event?, 1},
+    {:can_record_event?, 2},
+    {:can_record_event?, 3},
+    {:changeset_to_record_event, 0},
+    {:changeset_to_record_event, 1},
+    {:changeset_to_record_event, 2},
+    {:events_recorded_before, 4},
+    {:events_recorded_before, 5},
+    {:events_recorded_before, 6},
+    {:events_recorded_before!, 4},
+    {:events_recorded_before!, 5},
+    {:events_recorded_before!, 6},
+    {:events_recorded_in_blocks, 3},
+    {:events_recorded_in_blocks, 4},
+    {:events_recorded_in_blocks, 5},
+    {:events_recorded_in_blocks!, 3},
+    {:events_recorded_in_blocks!, 4},
+    {:events_recorded_in_blocks!, 5},
+    {:latest_events, 3},
+    {:latest_events, 4},
+    {:latest_events, 5},
+    {:latest_events!, 3},
+    {:latest_events!, 4},
+    {:latest_events!, 5},
+    {:query_to_events_recorded_before, 4},
+    {:query_to_events_recorded_before, 5},
+    {:query_to_events_recorded_before, 6},
+    {:query_to_events_recorded_in_blocks, 3},
+    {:query_to_events_recorded_in_blocks, 4},
+    {:query_to_events_recorded_in_blocks, 5},
+    {:query_to_latest_events, 3},
+    {:query_to_latest_events, 4},
+    {:query_to_latest_events, 5},
+    {:record_event, 0},
+    {:record_event, 1},
+    {:record_event, 2},
+    {:record_event!, 0},
+    {:record_event!, 1},
+    {:record_event!, 2}
+  ])
 end

@@ -560,4 +560,38 @@ defmodule Regents.Keyfleet.Keys.KeyAttachment do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_epoch, action: :record_epoch
+    define :key_history, action: :history, args: [:fleet_id, :token_id]
+    define :current_key, action: :current, args: [:fleet_id, :token_id], not_found_error?: false
+
+    define :held_identity_key,
+      action: :identity_in_fleet,
+      args: [:fleet_id, :owner_wallets],
+      not_found_error?: false
+
+    define :newest_key_change,
+      action: :newest_in_fleet,
+      args: [:fleet_id],
+      not_found_error?: false
+
+    define :keys_in_fleet, action: :current_in_fleet, args: [:fleet_id]
+    define :keys_held_in_fleet, action: :held_in_fleet, args: [:fleet_id, :owner_wallets]
+    define :keys_held_everywhere, action: :held_everywhere, args: [:owner_wallets]
+
+    define :recorded_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :epochs_recorded_since, action: :recorded_since, args: [:fleet_id, :after_seq]
+
+    define :epochs_recorded_before,
+      action: :recorded_before,
+      args: [:fleet_id, :before_seq, :limit]
+
+    define :epochs_by_record_seq, action: :by_record_seq, args: [:fleet_id, :record_seqs]
+
+    define :lowest_keys_held, action: :lowest_held, args: [:fleet_id, :owner_wallets]
+  end
 end

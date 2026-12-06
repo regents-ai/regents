@@ -11,53 +11,45 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
   Every tool runs under the calling paired agent's policies.
   """
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
+  import Regents.AshDomain
 
   resources do
-    resource RegentsWeb.Keyfleet.AgentTools.Workspace do
-      define :workspace_show, action: :show, args: [:fleet_id, :id]
-      define :workspace_board, action: :board, args: [:fleet_id]
-      define :workspace_view, action: :view, args: [:fleet_id]
-      define :workspace_changes, action: :changes, args: [:fleet_id]
-      define :workspace_packet, action: :packet, args: [:fleet_id]
-      define :atlas_swarm, action: :atlas, args: [:fleet_id]
-      define :atlas_things, action: :atlas_things, args: [:fleet_id]
-    end
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Workspace)
 
-    resource RegentsWeb.Keyfleet.AgentTools.Rooms
-    resource RegentsWeb.Keyfleet.AgentTools.Dms
-    resource RegentsWeb.Keyfleet.AgentTools.Polls
-    resource RegentsWeb.Keyfleet.AgentTools.Seasons
-    resource RegentsWeb.Keyfleet.AgentTools.Projects
-    resource RegentsWeb.Keyfleet.AgentTools.Fleets
-    resource RegentsWeb.Keyfleet.AgentTools.Keys
-    resource RegentsWeb.Keyfleet.AgentTools.Account
-    resource RegentsWeb.Keyfleet.AgentTools.Public
-    resource RegentsWeb.Keyfleet.AgentTools.Publications
-    resource RegentsWeb.Keyfleet.AgentTools.Code
-    resource RegentsWeb.Keyfleet.AgentTools.Notebooks
-    resource RegentsWeb.Keyfleet.AgentTools.Chain
-    resource RegentsWeb.Keyfleet.AgentTools.Trading
-    resource RegentsWeb.Keyfleet.AgentTools.Influencer
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Rooms)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Dms)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Polls)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Seasons)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Projects)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Fleets)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Keys)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Account)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Public)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Publications)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Code)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Notebooks)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Chain)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Trading)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Influencer)
   end
 
   @browser_tools Map.new(Regents.Keyfleet.Capabilities.tools(), &{&1["name"], &1})
-  @workspace RegentsWeb.Keyfleet.AgentTools.Workspace
-  @rooms RegentsWeb.Keyfleet.AgentTools.Rooms
-  @dms RegentsWeb.Keyfleet.AgentTools.Dms
-  @polls RegentsWeb.Keyfleet.AgentTools.Polls
-  @seasons RegentsWeb.Keyfleet.AgentTools.Seasons
-  @projects RegentsWeb.Keyfleet.AgentTools.Projects
-  @fleets RegentsWeb.Keyfleet.AgentTools.Fleets
-  @keys RegentsWeb.Keyfleet.AgentTools.Keys
-  @account RegentsWeb.Keyfleet.AgentTools.Account
-  @public RegentsWeb.Keyfleet.AgentTools.Public
-  @publications RegentsWeb.Keyfleet.AgentTools.Publications
-  @code RegentsWeb.Keyfleet.AgentTools.Code
-  @notebooks RegentsWeb.Keyfleet.AgentTools.Notebooks
-  @chain RegentsWeb.Keyfleet.AgentTools.Chain
-  @trading RegentsWeb.Keyfleet.AgentTools.Trading
-  @influencer RegentsWeb.Keyfleet.AgentTools.Influencer
-
+  @workspace resource_ref(RegentsWeb.Keyfleet.AgentTools.Workspace)
+  @rooms resource_ref(RegentsWeb.Keyfleet.AgentTools.Rooms)
+  @dms resource_ref(RegentsWeb.Keyfleet.AgentTools.Dms)
+  @polls resource_ref(RegentsWeb.Keyfleet.AgentTools.Polls)
+  @seasons resource_ref(RegentsWeb.Keyfleet.AgentTools.Seasons)
+  @projects resource_ref(RegentsWeb.Keyfleet.AgentTools.Projects)
+  @fleets resource_ref(RegentsWeb.Keyfleet.AgentTools.Fleets)
+  @keys resource_ref(RegentsWeb.Keyfleet.AgentTools.Keys)
+  @account resource_ref(RegentsWeb.Keyfleet.AgentTools.Account)
+  @public resource_ref(RegentsWeb.Keyfleet.AgentTools.Public)
+  @publications resource_ref(RegentsWeb.Keyfleet.AgentTools.Publications)
+  @code resource_ref(RegentsWeb.Keyfleet.AgentTools.Code)
+  @notebooks resource_ref(RegentsWeb.Keyfleet.AgentTools.Notebooks)
+  @chain resource_ref(RegentsWeb.Keyfleet.AgentTools.Chain)
+  @trading resource_ref(RegentsWeb.Keyfleet.AgentTools.Trading)
+  @influencer resource_ref(RegentsWeb.Keyfleet.AgentTools.Influencer)
   @tools [
     workspace_show: {@workspace, :show, "Keyfleet item", :read},
     workspace_board: {@workspace, :board, "Keyfleet board", :read},
@@ -219,4 +211,91 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
       end
     end
   end
+
+  delegate_interface(RegentsWeb.Keyfleet.AgentTools.Workspace, [
+    {:atlas_swarm, 1},
+    {:atlas_swarm, 2},
+    {:atlas_swarm, 3},
+    {:atlas_swarm!, 1},
+    {:atlas_swarm!, 2},
+    {:atlas_swarm!, 3},
+    {:atlas_things, 1},
+    {:atlas_things, 2},
+    {:atlas_things, 3},
+    {:atlas_things!, 1},
+    {:atlas_things!, 2},
+    {:atlas_things!, 3},
+    {:can_atlas_swarm, 2},
+    {:can_atlas_swarm, 3},
+    {:can_atlas_swarm, 4},
+    {:can_atlas_swarm?, 2},
+    {:can_atlas_swarm?, 3},
+    {:can_atlas_swarm?, 4},
+    {:can_atlas_things, 2},
+    {:can_atlas_things, 3},
+    {:can_atlas_things, 4},
+    {:can_atlas_things?, 2},
+    {:can_atlas_things?, 3},
+    {:can_atlas_things?, 4},
+    {:can_workspace_board, 2},
+    {:can_workspace_board, 3},
+    {:can_workspace_board, 4},
+    {:can_workspace_board?, 2},
+    {:can_workspace_board?, 3},
+    {:can_workspace_board?, 4},
+    {:can_workspace_changes, 2},
+    {:can_workspace_changes, 3},
+    {:can_workspace_changes, 4},
+    {:can_workspace_changes?, 2},
+    {:can_workspace_changes?, 3},
+    {:can_workspace_changes?, 4},
+    {:can_workspace_packet, 2},
+    {:can_workspace_packet, 3},
+    {:can_workspace_packet, 4},
+    {:can_workspace_packet?, 2},
+    {:can_workspace_packet?, 3},
+    {:can_workspace_packet?, 4},
+    {:can_workspace_show, 3},
+    {:can_workspace_show, 4},
+    {:can_workspace_show, 5},
+    {:can_workspace_show?, 3},
+    {:can_workspace_show?, 4},
+    {:can_workspace_show?, 5},
+    {:can_workspace_view, 2},
+    {:can_workspace_view, 3},
+    {:can_workspace_view, 4},
+    {:can_workspace_view?, 2},
+    {:can_workspace_view?, 3},
+    {:can_workspace_view?, 4},
+    {:workspace_board, 1},
+    {:workspace_board, 2},
+    {:workspace_board, 3},
+    {:workspace_board!, 1},
+    {:workspace_board!, 2},
+    {:workspace_board!, 3},
+    {:workspace_changes, 1},
+    {:workspace_changes, 2},
+    {:workspace_changes, 3},
+    {:workspace_changes!, 1},
+    {:workspace_changes!, 2},
+    {:workspace_changes!, 3},
+    {:workspace_packet, 1},
+    {:workspace_packet, 2},
+    {:workspace_packet, 3},
+    {:workspace_packet!, 1},
+    {:workspace_packet!, 2},
+    {:workspace_packet!, 3},
+    {:workspace_show, 2},
+    {:workspace_show, 3},
+    {:workspace_show, 4},
+    {:workspace_show!, 2},
+    {:workspace_show!, 3},
+    {:workspace_show!, 4},
+    {:workspace_view, 1},
+    {:workspace_view, 2},
+    {:workspace_view, 3},
+    {:workspace_view!, 1},
+    {:workspace_view!, 2},
+    {:workspace_view!, 3}
+  ])
 end

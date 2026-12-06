@@ -13,16 +13,25 @@ defmodule Regents.Patchbay.Agents.OwnsPrincipal do
 
   def match?(_, _, _), do: false
 
-  defp owned?(%Regents.Patchbay.Agents.Actor{beneficiary_profile_id: id} = actor, principal) do
-    principal == Regents.Patchbay.Forum.Principal.for_profile(id) and
-      RegentAgents.Checks.Paired.match?(actor, %{}, repo: Regents.Repo)
+  defp owned?(
+         %{__struct__: Regents.Patchbay.Agents.Actor, beneficiary_profile_id: id} = actor,
+         principal
+       ) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+
+    principal == adapters.patchbay_principal.for_profile(id) and
+      RegentAgents.Checks.Paired.match?(actor, %{}, repo: adapters.repo)
   end
 
-  defp owned?(%Regents.Patchbay.Members.Member{id: id}, principal),
-    do: principal == Regents.Patchbay.Forum.Principal.for_profile(id)
+  defp owned?(%{__struct__: Regents.Patchbay.Members.Member, id: id}, principal) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+    principal == adapters.patchbay_principal.for_profile(id)
+  end
 
-  defp owned?(%{forum_session_id: id}, principal) when is_binary(id),
-    do: principal == Regents.Patchbay.Forum.Principal.for_session(id)
+  defp owned?(%{forum_session_id: id}, principal) when is_binary(id) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+    principal == adapters.patchbay_principal.for_session(id)
+  end
 
   defp owned?(_, _), do: false
 end

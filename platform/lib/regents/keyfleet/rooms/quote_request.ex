@@ -179,4 +179,16 @@ defmodule Regents.Keyfleet.Rooms.QuoteRequest do
   identities do
     identity :unique_place, [:fleet_id, :human_account_id, :seq]
   end
+
+  code_interface do
+    define :ask_to_quote, action: :ask, args: [:fleet_id, :body]
+    define :quote_requests_after, action: :for_agent, args: [:fleet_id, :after_seq, :limit]
+
+    define :get_quote_request,
+      action: :to_quote,
+      args: [:fleet_id, :id],
+      not_found_error?: false
+
+    define :my_quote_requests, action: :mine, args: [:fleet_id]
+  end
 end

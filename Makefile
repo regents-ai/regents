@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help check check-platform platform-precommit platform-web check-required-fixes check-alignment check-cli check-siwa-latest check-contracts check-concurrency check-links release deploy
+.PHONY: help check check-platform platform-compile platform-precommit platform-precommit-fast platform-web platform-web-fast check-required-fixes check-alignment check-cli check-siwa-latest check-contracts check-concurrency check-links release deploy
 
 help:
 	@echo "make check runs every component gate side by side, each writing its output to"
@@ -9,17 +9,22 @@ help:
 	@echo "check-siwa-latest, check-contracts or check-concurrency for one component. make release checks,"
 	@echo "then builds and smoke-checks the committed tree. make deploy does the same and"
 	@echo "then puts the committed HEAD on regents.sh."
-# The gates share nothing they write, so they run at once. The two platform gates
-# both compile for the dev environment, and Mix's build lock makes the later one wait.
-CHECK_GATES := platform-precommit platform-web check-required-fixes check-cli check-siwa-latest check-contracts
+# Compile once up front so platform-precommit and platform-web never contend on
+# Mix's dev build lock, then fan out every read-only check gate in parallel.
+CHECK_GATES := platform-precommit-fast platform-web-fast check-required-fixes check-cli check-siwa-latest check-contracts
 CHECK_LOGS := platform/_build/check
 # Each gate's budget in seconds, about 40% over its time in make check on a 16-core
 # Mac (Nov 2026), and 5 s for a gate that takes a second or two. A gate over its
 # budget gets a SLOW line under its own; it never fails the check.
-CHECK_BUDGETS := platform-precommit:105 platform-web:75 check-required-fixes:5 check-cli:5 \
-  check-siwa-latest:5 check-contracts:115
+CHECK_BUDGETS := platform-precommit-fast:30 platform-web-fast:15 check-required-fixes:5 check-cli:5 \
+  check-siwa-latest:5 check-contracts:30
 check:
 	@mkdir -p $(CHECK_LOGS)
+	@start=$$(date +%s); \
+	  $(MAKE) --no-print-directory platform-compile > $(CHECK_LOGS)/platform-compile.log 2>&1; \
+	  code=$$?; seconds=$$(( $$(date +%s) - start )); \
+	  if [ "$$code" = 0 ]; then echo "platform-compile: ok in $$seconds s"; \
+	  else echo "platform-compile: FAILED after $$seconds s"; cat $(CHECK_LOGS)/platform-compile.log; exit $$code; fi
 	@for gate in $(CHECK_GATES); do \
 	  ( start=$$(date +%s); $(MAKE) --no-print-directory $$gate > $(CHECK_LOGS)/$$gate.log 2>&1; \
 	    echo "$$? $$(( $$(date +%s) - start ))" > $(CHECK_LOGS)/$$gate.result ) & \
@@ -34,10 +39,16 @@ check:
 	for gate in $$failed; do echo; echo "== $$gate ($(CHECK_LOGS)/$$gate.log)"; cat $(CHECK_LOGS)/$$gate.log; done; \
 	test -z "$$failed"
 check-platform: platform-precommit platform-web
+platform-compile:
+	cd platform && mix compile --warnings-as-errors
 platform-precommit:
 	cd platform && mix precommit
+platform-precommit-fast:
+	cd platform && mix regents.precommit --no-compile
 platform-web:
 	cd platform && mix assets.build && npm run typecheck
+platform-web-fast:
+	cd platform && mix assets.build.fast && npm run typecheck
 # Checks the site's local security/required-fixes.json registry against the
 # twelve packages copied into shared/ (at the commit shared/SOURCE.json names)
 # and the remaining pinned shared libraries (siwa, regent_chain, regent_ui,

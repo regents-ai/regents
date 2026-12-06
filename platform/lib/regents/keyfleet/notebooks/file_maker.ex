@@ -57,4 +57,12 @@ defmodule Regents.Keyfleet.Notebooks.FileMaker do
     attribute :maker, :string, allow_nil?: false
     create_timestamp :inserted_at
   end
+
+  code_interface do
+    define :record_file_maker, action: :record, args: [:fleet_id, :notebook_id, :path, :maker]
+
+    define :file_makers_at_or_under,
+      action: :at_or_under,
+      args: [:fleet_id, :notebook_id, :path]
+  end
 end

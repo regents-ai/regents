@@ -190,4 +190,11 @@ defmodule Regents.Patchbay.Offers.Placement do
       authorize_if(actor_attribute_equals(:role, :system))
     end
   end
+
+  code_interface do
+    define(:record_placement, action: :record)
+    define(:open_placements, action: :open, args: [:chain_id, :market])
+    define(:source_placements, action: :open_for, args: [:chain_id, :market, :origins])
+    define(:get_placement, action: :read, get_by: [:chain_id, :market, :placement_id])
+  end
 end

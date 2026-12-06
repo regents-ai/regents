@@ -4,8 +4,9 @@ defmodule Regents.Keyfleet.Early do
   Keyfleet is closed, kept only to tell them when it opens.
   """
   use Ash.Domain
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Early.Signup
+    register_resource(Regents.Keyfleet.Early.Signup)
   end
 end

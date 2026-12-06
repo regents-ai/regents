@@ -563,4 +563,32 @@ defmodule Regents.Techtree.Network.PublicationEntry do
     identity :unique_log_sequence, [:log_sequence]
     identity :unique_participant_run, [:participant_key_id, :run_id]
   end
+
+  code_interface do
+    define :list_publication_entries, action: :read
+    define :get_publication_entry_by_digest, action: :get_by_digest, args: [:bundle_digest]
+
+    define :list_publication_entries_for_campaign,
+      action: :for_campaign,
+      args: [:campaign_spec_digest]
+
+    define :list_publication_entries_for_skill,
+      action: :for_skill,
+      args: [:skill_digest]
+
+    define :list_reruns_of_publication_entry,
+      action: :reruns_of,
+      args: [:bundle_digest]
+
+    define :list_standing_reruns_of_publication_entries,
+      action: :standing_reruns_of_any,
+      args: [:bundle_digests]
+
+    define :get_publication_entry_by_run,
+      action: :get_by_run,
+      args: [:participant_key_id, :run_id]
+
+    define :record_publication_entry, action: :record
+    define :mark_publication_entry_withdrawn, action: :mark_withdrawn
+  end
 end

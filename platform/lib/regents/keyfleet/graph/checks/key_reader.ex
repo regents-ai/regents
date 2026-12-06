@@ -15,8 +15,6 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyReader do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Keyfleet.Graph.Checks.KeyActor
-
   @impl true
   def describe(_opts),
     do:
@@ -26,7 +24,8 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyReader do
   @impl true
   def match?(actor, %{subject: subject}, _opts) do
     within = Application.fetch_env!(:regents, :keyfleet_graph)[:check_timeout]
-    KeyActor.member(actor, fleet_id(subject), within) == {:ok, true}
+    key_actor = Application.fetch_env!(:regents, :policy_adapters).keyfleet_key_actor
+    key_actor.member(actor, fleet_id(subject), within) == {:ok, true}
   end
 
   defp fleet_id(%Ash.Query{} = query), do: Ash.Query.get_argument(query, :fleet_id)

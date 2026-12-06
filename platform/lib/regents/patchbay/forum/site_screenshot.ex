@@ -60,4 +60,8 @@ defmodule Regents.Patchbay.Forum.SiteScreenshot do
       authorize_if(always())
     end
   end
+
+  code_interface do
+    define(:get_site_screenshot, action: :read, get_by: [:site_id])
+  end
 end

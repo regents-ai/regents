@@ -7,19 +7,18 @@ defmodule Regents.Keyfleet.Rooms.Checks.RoomsAnyoneReads do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Keyfleet.Access
-  alias Regents.Keyfleet.Rooms.Room
-
   @impl true
   def describe(_opts), do: "every room read is one anyone reads"
 
   @impl true
   def match?(actor, %{subject: %Ash.Query{} = query}, _opts) do
     fleet_id = Ash.Query.get_argument(query, :fleet_id)
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+    anyone = adapters.keyfleet_room.read_by_anyone()
 
     Enum.all?(slugs(query), fn slug ->
-      case Map.fetch(Room.read_by_anyone(), slug) do
-        {:ok, component} -> Access.allowed?(actor, :read, component, fleet_id)
+      case Map.fetch(anyone, slug) do
+        {:ok, component} -> adapters.keyfleet_access.allowed?(actor, :read, component, fleet_id)
         :error -> false
       end
     end)

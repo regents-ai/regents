@@ -191,4 +191,11 @@ defmodule Regents.Keyfleet.Keys.AgentKey do
   identities do
     identity :one_key_per_agent, [:paired_agent_id, :fleet_id]
   end
+
+  code_interface do
+    define :assign_agent, action: :assign, args: [:fleet_id, :token_id, :agent_wallet]
+    define :release_agent_key, action: :release
+    define :agent_keys_of_person, action: :of_person
+    define :agent_keys_of_agents, action: :of_agents, args: [:fleet_id, :wallets]
+  end
 end

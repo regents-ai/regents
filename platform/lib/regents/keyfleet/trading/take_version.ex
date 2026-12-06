@@ -116,4 +116,8 @@ defmodule Regents.Keyfleet.Trading.TakeVersion do
       public? true
     end
   end
+
+  code_interface do
+    define :list_take_versions, action: :for_take, args: [:fleet_id, :take_id]
+  end
 end

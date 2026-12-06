@@ -95,4 +95,8 @@ defmodule Regents.Keyfleet.Usage.Machine do
 
     attribute :seen_at, :utc_datetime_usec, allow_nil?: false
   end
+
+  code_interface do
+    define :record_machines, action: :record
+  end
 end

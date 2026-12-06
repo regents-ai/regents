@@ -16,17 +16,16 @@ defmodule Regents.Keyfleet.Polls.Checks.Standing do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Keyfleet.Polls
-
   @impl true
   def describe(opts), do: "actor's Key is a #{Keyword.fetch!(opts, :role)} of the poll"
 
   @impl true
   def match?(actor, %{subject: subject}, opts) do
     fleet_id = Ash.Subject.get_argument_or_attribute(subject, :fleet_id)
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
 
-    with true <- is_binary(fleet_id) and Regents.Keyfleet.Chain.fresh?(fleet_id),
-         %{key: key} <- Polls.voter(actor, fleet_id) do
+    with true <- is_binary(fleet_id) and adapters.keyfleet_chain.fresh?(fleet_id),
+         %{key: key} <- adapters.keyfleet_polls.voter(actor, fleet_id) do
       standing?(Keyword.fetch!(opts, :role), key, fleet_id, subject)
     else
       _no_standing -> false

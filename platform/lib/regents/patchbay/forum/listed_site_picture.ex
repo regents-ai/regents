@@ -94,4 +94,11 @@ defmodule Regents.Patchbay.Forum.ListedSitePicture do
   @spec path(Ash.Resource.record()) :: String.t()
   def path(picture),
     do: "/listed-site-pictures/#{picture.domain}?at=#{DateTime.to_unix(picture.taken_at)}"
+
+  code_interface do
+    define(:take_listed_site_picture, action: :take, args: [:domain, :last_try?])
+    define(:get_listed_site_picture, action: :pictured, get_by: [:domain])
+    define(:list_kept_listed_site_pictures, action: :kept)
+    define(:list_shown_listed_site_pictures, action: :shown, args: [:domains])
+  end
 end

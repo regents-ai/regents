@@ -144,4 +144,17 @@ defmodule Regents.Keyfleet.Code.Push do
     attribute :head, :string, allow_nil?: false, public?: true
     create_timestamp :pushed_at, public?: true
   end
+
+  code_interface do
+    define :recent_pushes, action: :recent, args: [:fleet_id, :project]
+    define :pushes_of_ids, action: :of_ids, args: [:fleet_id, :project, :ids]
+
+    define :pushes_before,
+      action: :pushed_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+
+    define :push, action: :one, args: [:id], not_found_error?: false
+    define :branch_pushes, action: :branches
+    define :tips_before, action: :tips_before, args: [:fleet_id, :project, :before]
+  end
 end

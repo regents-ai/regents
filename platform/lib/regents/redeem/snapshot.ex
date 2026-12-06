@@ -27,4 +27,12 @@ defmodule Regents.Redeem.Snapshot do
       authorize_if always()
     end
   end
+
+  code_interface do
+    define :overview, action: :overview
+
+    define :account_for_wallet,
+      action: :account_for_wallet,
+      args: [:expected_signer, :collection, :token_id]
+  end
 end

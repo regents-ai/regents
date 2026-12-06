@@ -64,4 +64,8 @@ defmodule Regents.Patchbay.Forum.ThreadView do
   identities do
     identity(:report_viewer, [:report_id, :viewer])
   end
+
+  code_interface do
+    define(:record_thread_view, action: :record, args: [:report_id, :viewer])
+  end
 end

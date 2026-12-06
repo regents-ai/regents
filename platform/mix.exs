@@ -161,6 +161,9 @@ defmodule Regents.MixProject do
       "assets.setup": ["esbuild.install --if-missing"],
       "assets.build": [
         "compile",
+        "assets.build.fast"
+      ],
+      "assets.build.fast": [
         "regent_ui.assets",
         "regent_blog.assets",
         "regent_identity.assets",
@@ -186,77 +189,7 @@ defmodule Regents.MixProject do
       # Each folded product's migrations and snapshots go to its own folders.
       "ash.codegen": ["regents.codegen"],
       precommit: [
-        "compile --warnings-as-errors",
-        "deps.unlock --check-unused",
-        "cmd mix hex.audit",
-        "format --check-formatted",
-        "credo --strict",
-        "cmd env SOBELOW_HOME=_build/sobelow mix sobelow --exit",
-        # The measured compile-connected baseline; lower it whenever references are removed.
-        # ErrorTracker's dashboard route adds one link: the router reads its on_mount at compile time.
-        # Messages adds four, as every Ash domain does: the domain reads its resource, and the
-        # resource its two policy checks and its `run` module. Updates adds one: the domain
-        # reads its resource. Techtree's Model Climb adds one the same way, and Techtree's
-        # catalog three: its domain reads its three resources. Techtree's run log adds five:
-        # its domain reads its three resources, an entry its embedded assessment, and the
-        # assessment its embedded Skill change. Patchbay's tables add forty: its six domains
-        # read their thirty-nine resources, and a report its embedded cve.now facts. The
-        # pairing read adds two: its domain reads its resource, and the resource its check.
-        # Autolaunch's tables add thirty-one: its two domains read their thirty-one resources.
-        # Techtree's Wallet Bench adds six: its domain reads its six resources.
-        # Keyfleet's core adds one hundred: 61 a domain reading its resource, 34 a resource its policy check, 5 others.
-        # The Account views add three: two domains each read their new resource, and the
-        # pairing view its policy check.
-        # Keyfleet's page layer adds one: its route catalog builds its list from the fleet
-        # catalog as it compiles.
-        # Keyfleet's fleet pages add one: the router reads that route catalog as it compiles.
-        # Techtree's Projects add one: its domain reads its resource.
-        # Techtree's Enquiries and Watchdog add three (domains reading resources), and
-        # AgentBodyReader sizing Techtree publications adds one in Endpoint.
-        # Keyfleet's AgentTools workspace read domain adds two (domain -> workspace -> read).
-        # Autolaunch's full write/agent/stocks/covered-calls/earn/exposure domains add 54
-        # (Ash domains reading resources and resources reading their policy checks/changes/validations).
-        # Patchbay's full write/assist/offers/wallet-bench domains add 15 (7 WalletBench view resources
-        # plus 8 resource->check/notifier/action compile edges).
-        # Unified /mcp and OAuth add 4 (Agents->Connection, Connection->Caller,
-        # Patchbay.AgentTools->Forum, and McpAgent->ClientAddress).
-        # Patchbay's internal writes check the system actor on Report and Reply.
-        # The Endpoint passes the launch-gated Markdown lookup to RegentAgentAccess.
-        # Hosted product tools add seven intentional links: three tool domain-to-resource
-        # links, two Autolaunch domain-to-preparer links and each preparer's launch check.
-        # Keyfleet's full hosted MCP surface adds twenty-six intentional links: twelve new
-        # Keyfleet.AgentTools domain-to-resource links, thirteen resource-to-Run action links,
-        # and Keyfleet.Graph reading Keyfleet.Capabilities for AshAi tool descriptions.
-        # Replaced compile-time SystemActor (42 edges) and cross-product Autolaunch/Summary
-        # HumanActor (8 edges) policy checks with Ash built-in actor_attribute_equals/2,
-        # cutting compile-connected edges from 351 to 301 and cross-product edges from 57 to 7.
-        # Techtree's Factory order bridge and paired MCP account tools add two intentional links:
-        # Techtree.Factory reading Order, and Techtree.AgentTools reading AgentTools.Account.
-        # Core Regents hosted MCP domain (AgentTools -> Public, Account) and Keyfleet's
-        # non-custodial chain tx builders (Keyfleet.AgentTools -> Chain -> Run) raised
-        # intentional edges on main to 306; resolving AgentBodyReader at runtime (-1) and
-        # replacing the remaining 3 legacy HumanActor checks (-7) + Techtree Project->Package (+1)
-        # cuts compile-connected edges down to 299.
-        # A2A v1.0 adds one intentional Ash domain-to-resource link (`Regents.A2A -> Task`),
-        # bringing compile-connected edges to 300.
-        # Keyfleet's private Personal Fleets and Trading Fleet domain add ten intentional Ash
-        # links: Fleet -> FleetVisibility (+1), Trading -> Take/TakeVersion/TakeCritique/PaperOrder
-        # (+4), those four resources -> Keyfleet.Access.Check (+4), and Keyfleet.AgentTools ->
-        # AgentTools.Trading (+1), bringing compile-connected edges to 310.
-        # Techtree PostMath adds one durable resource link (`PostMath -> ProofBundle`, +1) while
-        # lifting Keyfleet.AgentTools `Run`/`Workspace.Read` action captures (-15) and flattening
-        # Autolaunch `LaunchesOpen` (-9) cut 24 compile-connected edges, bringing the baseline to 280.
-        # Keyfleet Influencer Fleet agent parity adds one durable Ash domain-to-resource link
-        # (`Keyfleet.AgentTools -> AgentTools.Influencer`, +1), bringing the baseline to 281.
-        # Removing compile-time Router expansions (`Docs.Pages`, `Keyfleet.RouteCatalog`,
-        # `ProductBoards`, `Incidents`, `TroubleshootingPages`) and breaking the
-        # `ContentSecurityPolicy -> Endpoint` compile edge removes all compile-connected
-        # dependencies from `RegentsWeb.Router`, ratcheting the ceiling down to 279.
-        "xref graph --label compile-connected --fail-above 279",
-        "ash.codegen --check",
-        "usage_rules.sync --check",
-        "regents.route_handoff --check",
-        "regents.verify_contracts"
+        "regents.precommit"
       ]
     ]
   end

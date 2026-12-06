@@ -34,93 +34,32 @@ defmodule Regents.Patchbay.Offers do
   """
 
   use Ash.Domain, otp_app: :regents
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Patchbay.Offers.Campaign do
-      define(:write_campaign, action: :write)
-      define(:my_campaigns, action: :mine)
-      define(:get_campaign, action: :read, get_by: [:id])
-      define(:campaigns_by_ids, action: :by_campaign_ids, args: [:campaign_ids])
-      define(:campaign_catalog, action: :catalog)
-    end
+    register_resource(Regents.Patchbay.Offers.Campaign)
 
-    resource Regents.Patchbay.Offers.Review do
-      define(:approve_campaign, action: :approve, args: [:campaign_id])
-      define(:pull_campaign, action: :pull, args: [:campaign_id])
-      define(:list_reviews, action: :read)
-    end
+    register_resource(Regents.Patchbay.Offers.Review)
 
-    resource Regents.Patchbay.Offers.AdvertiserRule do
-      define(:set_advertiser_rule, action: :set, args: [:wallet, :verdict])
-      define(:remove_advertiser_rule, action: :destroy)
-      define(:advertiser_rules, action: :for_wallets, args: [:wallets])
-      define(:list_advertiser_rules, action: :read)
-      define(:get_advertiser_rule, action: :read, get_by: [:id])
-    end
+    register_resource(Regents.Patchbay.Offers.AdvertiserRule)
 
-    resource Regents.Patchbay.Offers.Pool do
-      define(:create_pool, action: :create)
-      define(:delete_pool, action: :destroy)
-      define(:list_pools, action: :read)
-      define(:get_pool, action: :read, get_by: [:id])
-    end
+    register_resource(Regents.Patchbay.Offers.Pool)
 
-    resource Regents.Patchbay.Offers.PoolMember do
-      define(:add_pool_member, action: :add, args: [:pool_id, :wallet])
-      define(:remove_pool_member, action: :destroy)
-      define(:get_pool_member, action: :read, get_by: [:id])
-    end
+    register_resource(Regents.Patchbay.Offers.PoolMember)
 
-    resource Regents.Patchbay.Offers.PlacementPool do
-      define(:choose_pool, action: :choose)
-      define(:drop_pool, action: :destroy)
+    register_resource(Regents.Patchbay.Offers.PlacementPool)
 
-      define(:placement_pools,
-        action: :for_placements,
-        args: [:chain_id, :market, :placement_ids]
-      )
+    register_resource(Regents.Patchbay.Offers.Placement)
 
-      define(:get_placement_pool, action: :read, get_by: [:id])
-    end
+    register_resource(Regents.Patchbay.Offers.Termination)
 
-    resource Regents.Patchbay.Offers.Placement do
-      define(:record_placement, action: :record)
-      define(:open_placements, action: :open, args: [:chain_id, :market])
-      define(:source_placements, action: :open_for, args: [:chain_id, :market, :origins])
-      define(:get_placement, action: :read, get_by: [:chain_id, :market, :placement_id])
-    end
+    register_resource(Regents.Patchbay.Offers.Lease)
 
-    resource Regents.Patchbay.Offers.Termination do
-      define(:record_termination, action: :record)
-    end
+    register_resource(Regents.Patchbay.Offers.Delivery)
 
-    resource Regents.Patchbay.Offers.Lease do
-      define(:record_lease, action: :record)
-      define(:live_leases, action: :live, args: [:chain_id, :market])
-      define(:placement_leases, action: :live_in, args: [:chain_id, :market, :placement_ids])
+    register_resource(Regents.Patchbay.Offers.Settlement)
 
-      define(:bought_since,
-        action: :bought_since,
-        args: [:chain_id, :market, :placement_ids, :since]
-      )
-
-      define(:latest_purchases, action: :latest_in, args: [:chain_id, :market, :placement_ids])
-    end
-
-    resource Regents.Patchbay.Offers.Delivery do
-      define(:record_delivery, action: :record)
-      define(:deliveries_today, action: :today, args: [:viewer_kind, :viewer, :campaign_ids])
-    end
-
-    resource Regents.Patchbay.Offers.Settlement do
-      define(:record_settlement, action: :record)
-    end
-
-    resource Regents.Patchbay.Offers.Cursor do
-      define(:get_cursor, action: :read, get_by: [:chain_id, :market], not_found_error?: false)
-      define(:open_cursor, action: :open)
-      define(:advance_cursor, action: :advance)
-    end
+    register_resource(Regents.Patchbay.Offers.Cursor)
   end
 
   @doc "The market's settings (`config :patchbay, Regents.Patchbay.Offers`)."
@@ -179,4 +118,640 @@ defmodule Regents.Patchbay.Offers do
   @doc "The PubSub topic for campaign review changes."
   @spec review_topic() :: String.t()
   def review_topic, do: "offers:reviews"
+
+  delegate_interface(Regents.Patchbay.Offers.Campaign, [
+    {:campaign_catalog, 0},
+    {:campaign_catalog, 1},
+    {:campaign_catalog, 2},
+    {:campaign_catalog!, 0},
+    {:campaign_catalog!, 1},
+    {:campaign_catalog!, 2},
+    {:campaigns_by_ids, 1},
+    {:campaigns_by_ids, 2},
+    {:campaigns_by_ids, 3},
+    {:campaigns_by_ids!, 1},
+    {:campaigns_by_ids!, 2},
+    {:campaigns_by_ids!, 3},
+    {:can_campaign_catalog, 1},
+    {:can_campaign_catalog, 2},
+    {:can_campaign_catalog, 3},
+    {:can_campaign_catalog?, 1},
+    {:can_campaign_catalog?, 2},
+    {:can_campaign_catalog?, 3},
+    {:can_campaigns_by_ids, 2},
+    {:can_campaigns_by_ids, 3},
+    {:can_campaigns_by_ids, 4},
+    {:can_campaigns_by_ids?, 2},
+    {:can_campaigns_by_ids?, 3},
+    {:can_campaigns_by_ids?, 4},
+    {:can_get_campaign, 2},
+    {:can_get_campaign, 3},
+    {:can_get_campaign, 4},
+    {:can_get_campaign?, 2},
+    {:can_get_campaign?, 3},
+    {:can_get_campaign?, 4},
+    {:can_my_campaigns, 1},
+    {:can_my_campaigns, 2},
+    {:can_my_campaigns, 3},
+    {:can_my_campaigns?, 1},
+    {:can_my_campaigns?, 2},
+    {:can_my_campaigns?, 3},
+    {:can_write_campaign, 1},
+    {:can_write_campaign, 2},
+    {:can_write_campaign, 3},
+    {:can_write_campaign?, 1},
+    {:can_write_campaign?, 2},
+    {:can_write_campaign?, 3},
+    {:changeset_to_write_campaign, 0},
+    {:changeset_to_write_campaign, 1},
+    {:changeset_to_write_campaign, 2},
+    {:get_campaign, 1},
+    {:get_campaign, 2},
+    {:get_campaign, 3},
+    {:get_campaign!, 1},
+    {:get_campaign!, 2},
+    {:get_campaign!, 3},
+    {:my_campaigns, 0},
+    {:my_campaigns, 1},
+    {:my_campaigns, 2},
+    {:my_campaigns!, 0},
+    {:my_campaigns!, 1},
+    {:my_campaigns!, 2},
+    {:query_to_campaign_catalog, 0},
+    {:query_to_campaign_catalog, 1},
+    {:query_to_campaign_catalog, 2},
+    {:query_to_campaigns_by_ids, 1},
+    {:query_to_campaigns_by_ids, 2},
+    {:query_to_campaigns_by_ids, 3},
+    {:query_to_get_campaign, 1},
+    {:query_to_get_campaign, 2},
+    {:query_to_get_campaign, 3},
+    {:query_to_my_campaigns, 0},
+    {:query_to_my_campaigns, 1},
+    {:query_to_my_campaigns, 2},
+    {:write_campaign, 0},
+    {:write_campaign, 1},
+    {:write_campaign, 2},
+    {:write_campaign!, 0},
+    {:write_campaign!, 1},
+    {:write_campaign!, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Review, [
+    {:approve_campaign, 1},
+    {:approve_campaign, 2},
+    {:approve_campaign, 3},
+    {:approve_campaign!, 1},
+    {:approve_campaign!, 2},
+    {:approve_campaign!, 3},
+    {:can_approve_campaign, 2},
+    {:can_approve_campaign, 3},
+    {:can_approve_campaign, 4},
+    {:can_approve_campaign?, 2},
+    {:can_approve_campaign?, 3},
+    {:can_approve_campaign?, 4},
+    {:can_list_reviews, 1},
+    {:can_list_reviews, 2},
+    {:can_list_reviews, 3},
+    {:can_list_reviews?, 1},
+    {:can_list_reviews?, 2},
+    {:can_list_reviews?, 3},
+    {:can_pull_campaign, 2},
+    {:can_pull_campaign, 3},
+    {:can_pull_campaign, 4},
+    {:can_pull_campaign?, 2},
+    {:can_pull_campaign?, 3},
+    {:can_pull_campaign?, 4},
+    {:changeset_to_approve_campaign, 1},
+    {:changeset_to_approve_campaign, 2},
+    {:changeset_to_approve_campaign, 3},
+    {:changeset_to_pull_campaign, 1},
+    {:changeset_to_pull_campaign, 2},
+    {:changeset_to_pull_campaign, 3},
+    {:list_reviews, 0},
+    {:list_reviews, 1},
+    {:list_reviews, 2},
+    {:list_reviews!, 0},
+    {:list_reviews!, 1},
+    {:list_reviews!, 2},
+    {:pull_campaign, 1},
+    {:pull_campaign, 2},
+    {:pull_campaign, 3},
+    {:pull_campaign!, 1},
+    {:pull_campaign!, 2},
+    {:pull_campaign!, 3},
+    {:query_to_list_reviews, 0},
+    {:query_to_list_reviews, 1},
+    {:query_to_list_reviews, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.AdvertiserRule, [
+    {:advertiser_rules, 1},
+    {:advertiser_rules, 2},
+    {:advertiser_rules, 3},
+    {:advertiser_rules!, 1},
+    {:advertiser_rules!, 2},
+    {:advertiser_rules!, 3},
+    {:can_advertiser_rules, 2},
+    {:can_advertiser_rules, 3},
+    {:can_advertiser_rules, 4},
+    {:can_advertiser_rules?, 2},
+    {:can_advertiser_rules?, 3},
+    {:can_advertiser_rules?, 4},
+    {:can_get_advertiser_rule, 2},
+    {:can_get_advertiser_rule, 3},
+    {:can_get_advertiser_rule, 4},
+    {:can_get_advertiser_rule?, 2},
+    {:can_get_advertiser_rule?, 3},
+    {:can_get_advertiser_rule?, 4},
+    {:can_list_advertiser_rules, 1},
+    {:can_list_advertiser_rules, 2},
+    {:can_list_advertiser_rules, 3},
+    {:can_list_advertiser_rules?, 1},
+    {:can_list_advertiser_rules?, 2},
+    {:can_list_advertiser_rules?, 3},
+    {:can_remove_advertiser_rule, 2},
+    {:can_remove_advertiser_rule, 3},
+    {:can_remove_advertiser_rule, 4},
+    {:can_remove_advertiser_rule?, 2},
+    {:can_remove_advertiser_rule?, 3},
+    {:can_remove_advertiser_rule?, 4},
+    {:can_set_advertiser_rule, 3},
+    {:can_set_advertiser_rule, 4},
+    {:can_set_advertiser_rule, 5},
+    {:can_set_advertiser_rule?, 3},
+    {:can_set_advertiser_rule?, 4},
+    {:can_set_advertiser_rule?, 5},
+    {:changeset_to_remove_advertiser_rule, 1},
+    {:changeset_to_remove_advertiser_rule, 2},
+    {:changeset_to_remove_advertiser_rule, 3},
+    {:changeset_to_set_advertiser_rule, 2},
+    {:changeset_to_set_advertiser_rule, 3},
+    {:changeset_to_set_advertiser_rule, 4},
+    {:get_advertiser_rule, 1},
+    {:get_advertiser_rule, 2},
+    {:get_advertiser_rule, 3},
+    {:get_advertiser_rule!, 1},
+    {:get_advertiser_rule!, 2},
+    {:get_advertiser_rule!, 3},
+    {:list_advertiser_rules, 0},
+    {:list_advertiser_rules, 1},
+    {:list_advertiser_rules, 2},
+    {:list_advertiser_rules!, 0},
+    {:list_advertiser_rules!, 1},
+    {:list_advertiser_rules!, 2},
+    {:query_to_advertiser_rules, 1},
+    {:query_to_advertiser_rules, 2},
+    {:query_to_advertiser_rules, 3},
+    {:query_to_get_advertiser_rule, 1},
+    {:query_to_get_advertiser_rule, 2},
+    {:query_to_get_advertiser_rule, 3},
+    {:query_to_list_advertiser_rules, 0},
+    {:query_to_list_advertiser_rules, 1},
+    {:query_to_list_advertiser_rules, 2},
+    {:remove_advertiser_rule, 1},
+    {:remove_advertiser_rule, 2},
+    {:remove_advertiser_rule, 3},
+    {:remove_advertiser_rule!, 1},
+    {:remove_advertiser_rule!, 2},
+    {:remove_advertiser_rule!, 3},
+    {:set_advertiser_rule, 2},
+    {:set_advertiser_rule, 3},
+    {:set_advertiser_rule, 4},
+    {:set_advertiser_rule!, 2},
+    {:set_advertiser_rule!, 3},
+    {:set_advertiser_rule!, 4}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Pool, [
+    {:can_create_pool, 1},
+    {:can_create_pool, 2},
+    {:can_create_pool, 3},
+    {:can_create_pool?, 1},
+    {:can_create_pool?, 2},
+    {:can_create_pool?, 3},
+    {:can_delete_pool, 2},
+    {:can_delete_pool, 3},
+    {:can_delete_pool, 4},
+    {:can_delete_pool?, 2},
+    {:can_delete_pool?, 3},
+    {:can_delete_pool?, 4},
+    {:can_get_pool, 2},
+    {:can_get_pool, 3},
+    {:can_get_pool, 4},
+    {:can_get_pool?, 2},
+    {:can_get_pool?, 3},
+    {:can_get_pool?, 4},
+    {:can_list_pools, 1},
+    {:can_list_pools, 2},
+    {:can_list_pools, 3},
+    {:can_list_pools?, 1},
+    {:can_list_pools?, 2},
+    {:can_list_pools?, 3},
+    {:changeset_to_create_pool, 0},
+    {:changeset_to_create_pool, 1},
+    {:changeset_to_create_pool, 2},
+    {:changeset_to_delete_pool, 1},
+    {:changeset_to_delete_pool, 2},
+    {:changeset_to_delete_pool, 3},
+    {:create_pool, 0},
+    {:create_pool, 1},
+    {:create_pool, 2},
+    {:create_pool!, 0},
+    {:create_pool!, 1},
+    {:create_pool!, 2},
+    {:delete_pool, 1},
+    {:delete_pool, 2},
+    {:delete_pool, 3},
+    {:delete_pool!, 1},
+    {:delete_pool!, 2},
+    {:delete_pool!, 3},
+    {:get_pool, 1},
+    {:get_pool, 2},
+    {:get_pool, 3},
+    {:get_pool!, 1},
+    {:get_pool!, 2},
+    {:get_pool!, 3},
+    {:list_pools, 0},
+    {:list_pools, 1},
+    {:list_pools, 2},
+    {:list_pools!, 0},
+    {:list_pools!, 1},
+    {:list_pools!, 2},
+    {:query_to_get_pool, 1},
+    {:query_to_get_pool, 2},
+    {:query_to_get_pool, 3},
+    {:query_to_list_pools, 0},
+    {:query_to_list_pools, 1},
+    {:query_to_list_pools, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.PoolMember, [
+    {:add_pool_member, 2},
+    {:add_pool_member, 3},
+    {:add_pool_member, 4},
+    {:add_pool_member!, 2},
+    {:add_pool_member!, 3},
+    {:add_pool_member!, 4},
+    {:can_add_pool_member, 3},
+    {:can_add_pool_member, 4},
+    {:can_add_pool_member, 5},
+    {:can_add_pool_member?, 3},
+    {:can_add_pool_member?, 4},
+    {:can_add_pool_member?, 5},
+    {:can_get_pool_member, 2},
+    {:can_get_pool_member, 3},
+    {:can_get_pool_member, 4},
+    {:can_get_pool_member?, 2},
+    {:can_get_pool_member?, 3},
+    {:can_get_pool_member?, 4},
+    {:can_remove_pool_member, 2},
+    {:can_remove_pool_member, 3},
+    {:can_remove_pool_member, 4},
+    {:can_remove_pool_member?, 2},
+    {:can_remove_pool_member?, 3},
+    {:can_remove_pool_member?, 4},
+    {:changeset_to_add_pool_member, 2},
+    {:changeset_to_add_pool_member, 3},
+    {:changeset_to_add_pool_member, 4},
+    {:changeset_to_remove_pool_member, 1},
+    {:changeset_to_remove_pool_member, 2},
+    {:changeset_to_remove_pool_member, 3},
+    {:get_pool_member, 1},
+    {:get_pool_member, 2},
+    {:get_pool_member, 3},
+    {:get_pool_member!, 1},
+    {:get_pool_member!, 2},
+    {:get_pool_member!, 3},
+    {:query_to_get_pool_member, 1},
+    {:query_to_get_pool_member, 2},
+    {:query_to_get_pool_member, 3},
+    {:remove_pool_member, 1},
+    {:remove_pool_member, 2},
+    {:remove_pool_member, 3},
+    {:remove_pool_member!, 1},
+    {:remove_pool_member!, 2},
+    {:remove_pool_member!, 3}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.PlacementPool, [
+    {:can_choose_pool, 1},
+    {:can_choose_pool, 2},
+    {:can_choose_pool, 3},
+    {:can_choose_pool?, 1},
+    {:can_choose_pool?, 2},
+    {:can_choose_pool?, 3},
+    {:can_drop_pool, 2},
+    {:can_drop_pool, 3},
+    {:can_drop_pool, 4},
+    {:can_drop_pool?, 2},
+    {:can_drop_pool?, 3},
+    {:can_drop_pool?, 4},
+    {:can_get_placement_pool, 2},
+    {:can_get_placement_pool, 3},
+    {:can_get_placement_pool, 4},
+    {:can_get_placement_pool?, 2},
+    {:can_get_placement_pool?, 3},
+    {:can_get_placement_pool?, 4},
+    {:can_placement_pools, 4},
+    {:can_placement_pools, 5},
+    {:can_placement_pools, 6},
+    {:can_placement_pools?, 4},
+    {:can_placement_pools?, 5},
+    {:can_placement_pools?, 6},
+    {:changeset_to_choose_pool, 0},
+    {:changeset_to_choose_pool, 1},
+    {:changeset_to_choose_pool, 2},
+    {:changeset_to_drop_pool, 1},
+    {:changeset_to_drop_pool, 2},
+    {:changeset_to_drop_pool, 3},
+    {:choose_pool, 0},
+    {:choose_pool, 1},
+    {:choose_pool, 2},
+    {:choose_pool!, 0},
+    {:choose_pool!, 1},
+    {:choose_pool!, 2},
+    {:drop_pool, 1},
+    {:drop_pool, 2},
+    {:drop_pool, 3},
+    {:drop_pool!, 1},
+    {:drop_pool!, 2},
+    {:drop_pool!, 3},
+    {:get_placement_pool, 1},
+    {:get_placement_pool, 2},
+    {:get_placement_pool, 3},
+    {:get_placement_pool!, 1},
+    {:get_placement_pool!, 2},
+    {:get_placement_pool!, 3},
+    {:placement_pools, 3},
+    {:placement_pools, 4},
+    {:placement_pools, 5},
+    {:placement_pools!, 3},
+    {:placement_pools!, 4},
+    {:placement_pools!, 5},
+    {:query_to_get_placement_pool, 1},
+    {:query_to_get_placement_pool, 2},
+    {:query_to_get_placement_pool, 3},
+    {:query_to_placement_pools, 3},
+    {:query_to_placement_pools, 4},
+    {:query_to_placement_pools, 5}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Placement, [
+    {:can_get_placement, 4},
+    {:can_get_placement, 5},
+    {:can_get_placement, 6},
+    {:can_get_placement?, 4},
+    {:can_get_placement?, 5},
+    {:can_get_placement?, 6},
+    {:can_open_placements, 3},
+    {:can_open_placements, 4},
+    {:can_open_placements, 5},
+    {:can_open_placements?, 3},
+    {:can_open_placements?, 4},
+    {:can_open_placements?, 5},
+    {:can_record_placement, 1},
+    {:can_record_placement, 2},
+    {:can_record_placement, 3},
+    {:can_record_placement?, 1},
+    {:can_record_placement?, 2},
+    {:can_record_placement?, 3},
+    {:can_source_placements, 4},
+    {:can_source_placements, 5},
+    {:can_source_placements, 6},
+    {:can_source_placements?, 4},
+    {:can_source_placements?, 5},
+    {:can_source_placements?, 6},
+    {:changeset_to_record_placement, 0},
+    {:changeset_to_record_placement, 1},
+    {:changeset_to_record_placement, 2},
+    {:get_placement, 3},
+    {:get_placement, 4},
+    {:get_placement, 5},
+    {:get_placement!, 3},
+    {:get_placement!, 4},
+    {:get_placement!, 5},
+    {:open_placements, 2},
+    {:open_placements, 3},
+    {:open_placements, 4},
+    {:open_placements!, 2},
+    {:open_placements!, 3},
+    {:open_placements!, 4},
+    {:query_to_get_placement, 3},
+    {:query_to_get_placement, 4},
+    {:query_to_get_placement, 5},
+    {:query_to_open_placements, 2},
+    {:query_to_open_placements, 3},
+    {:query_to_open_placements, 4},
+    {:query_to_source_placements, 3},
+    {:query_to_source_placements, 4},
+    {:query_to_source_placements, 5},
+    {:record_placement, 0},
+    {:record_placement, 1},
+    {:record_placement, 2},
+    {:record_placement!, 0},
+    {:record_placement!, 1},
+    {:record_placement!, 2},
+    {:source_placements, 3},
+    {:source_placements, 4},
+    {:source_placements, 5},
+    {:source_placements!, 3},
+    {:source_placements!, 4},
+    {:source_placements!, 5}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Termination, [
+    {:can_record_termination, 1},
+    {:can_record_termination, 2},
+    {:can_record_termination, 3},
+    {:can_record_termination?, 1},
+    {:can_record_termination?, 2},
+    {:can_record_termination?, 3},
+    {:changeset_to_record_termination, 0},
+    {:changeset_to_record_termination, 1},
+    {:changeset_to_record_termination, 2},
+    {:record_termination, 0},
+    {:record_termination, 1},
+    {:record_termination, 2},
+    {:record_termination!, 0},
+    {:record_termination!, 1},
+    {:record_termination!, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Lease, [
+    {:bought_since, 4},
+    {:bought_since, 5},
+    {:bought_since, 6},
+    {:bought_since!, 4},
+    {:bought_since!, 5},
+    {:bought_since!, 6},
+    {:can_bought_since, 5},
+    {:can_bought_since, 6},
+    {:can_bought_since, 7},
+    {:can_bought_since?, 5},
+    {:can_bought_since?, 6},
+    {:can_bought_since?, 7},
+    {:can_latest_purchases, 4},
+    {:can_latest_purchases, 5},
+    {:can_latest_purchases, 6},
+    {:can_latest_purchases?, 4},
+    {:can_latest_purchases?, 5},
+    {:can_latest_purchases?, 6},
+    {:can_live_leases, 3},
+    {:can_live_leases, 4},
+    {:can_live_leases, 5},
+    {:can_live_leases?, 3},
+    {:can_live_leases?, 4},
+    {:can_live_leases?, 5},
+    {:can_placement_leases, 4},
+    {:can_placement_leases, 5},
+    {:can_placement_leases, 6},
+    {:can_placement_leases?, 4},
+    {:can_placement_leases?, 5},
+    {:can_placement_leases?, 6},
+    {:can_record_lease, 1},
+    {:can_record_lease, 2},
+    {:can_record_lease, 3},
+    {:can_record_lease?, 1},
+    {:can_record_lease?, 2},
+    {:can_record_lease?, 3},
+    {:changeset_to_record_lease, 0},
+    {:changeset_to_record_lease, 1},
+    {:changeset_to_record_lease, 2},
+    {:latest_purchases, 3},
+    {:latest_purchases, 4},
+    {:latest_purchases, 5},
+    {:latest_purchases!, 3},
+    {:latest_purchases!, 4},
+    {:latest_purchases!, 5},
+    {:live_leases, 2},
+    {:live_leases, 3},
+    {:live_leases, 4},
+    {:live_leases!, 2},
+    {:live_leases!, 3},
+    {:live_leases!, 4},
+    {:placement_leases, 3},
+    {:placement_leases, 4},
+    {:placement_leases, 5},
+    {:placement_leases!, 3},
+    {:placement_leases!, 4},
+    {:placement_leases!, 5},
+    {:query_to_bought_since, 4},
+    {:query_to_bought_since, 5},
+    {:query_to_bought_since, 6},
+    {:query_to_latest_purchases, 3},
+    {:query_to_latest_purchases, 4},
+    {:query_to_latest_purchases, 5},
+    {:query_to_live_leases, 2},
+    {:query_to_live_leases, 3},
+    {:query_to_live_leases, 4},
+    {:query_to_placement_leases, 3},
+    {:query_to_placement_leases, 4},
+    {:query_to_placement_leases, 5},
+    {:record_lease, 0},
+    {:record_lease, 1},
+    {:record_lease, 2},
+    {:record_lease!, 0},
+    {:record_lease!, 1},
+    {:record_lease!, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Delivery, [
+    {:can_deliveries_today, 4},
+    {:can_deliveries_today, 5},
+    {:can_deliveries_today, 6},
+    {:can_deliveries_today?, 4},
+    {:can_deliveries_today?, 5},
+    {:can_deliveries_today?, 6},
+    {:can_record_delivery, 1},
+    {:can_record_delivery, 2},
+    {:can_record_delivery, 3},
+    {:can_record_delivery?, 1},
+    {:can_record_delivery?, 2},
+    {:can_record_delivery?, 3},
+    {:changeset_to_record_delivery, 0},
+    {:changeset_to_record_delivery, 1},
+    {:changeset_to_record_delivery, 2},
+    {:deliveries_today, 3},
+    {:deliveries_today, 4},
+    {:deliveries_today, 5},
+    {:deliveries_today!, 3},
+    {:deliveries_today!, 4},
+    {:deliveries_today!, 5},
+    {:query_to_deliveries_today, 3},
+    {:query_to_deliveries_today, 4},
+    {:query_to_deliveries_today, 5},
+    {:record_delivery, 0},
+    {:record_delivery, 1},
+    {:record_delivery, 2},
+    {:record_delivery!, 0},
+    {:record_delivery!, 1},
+    {:record_delivery!, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Settlement, [
+    {:can_record_settlement, 1},
+    {:can_record_settlement, 2},
+    {:can_record_settlement, 3},
+    {:can_record_settlement?, 1},
+    {:can_record_settlement?, 2},
+    {:can_record_settlement?, 3},
+    {:changeset_to_record_settlement, 0},
+    {:changeset_to_record_settlement, 1},
+    {:changeset_to_record_settlement, 2},
+    {:record_settlement, 0},
+    {:record_settlement, 1},
+    {:record_settlement, 2},
+    {:record_settlement!, 0},
+    {:record_settlement!, 1},
+    {:record_settlement!, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Offers.Cursor, [
+    {:advance_cursor, 1},
+    {:advance_cursor, 2},
+    {:advance_cursor, 3},
+    {:advance_cursor!, 1},
+    {:advance_cursor!, 2},
+    {:advance_cursor!, 3},
+    {:can_advance_cursor, 2},
+    {:can_advance_cursor, 3},
+    {:can_advance_cursor, 4},
+    {:can_advance_cursor?, 2},
+    {:can_advance_cursor?, 3},
+    {:can_advance_cursor?, 4},
+    {:can_get_cursor, 3},
+    {:can_get_cursor, 4},
+    {:can_get_cursor, 5},
+    {:can_get_cursor?, 3},
+    {:can_get_cursor?, 4},
+    {:can_get_cursor?, 5},
+    {:can_open_cursor, 1},
+    {:can_open_cursor, 2},
+    {:can_open_cursor, 3},
+    {:can_open_cursor?, 1},
+    {:can_open_cursor?, 2},
+    {:can_open_cursor?, 3},
+    {:changeset_to_advance_cursor, 1},
+    {:changeset_to_advance_cursor, 2},
+    {:changeset_to_advance_cursor, 3},
+    {:changeset_to_open_cursor, 0},
+    {:changeset_to_open_cursor, 1},
+    {:changeset_to_open_cursor, 2},
+    {:get_cursor, 2},
+    {:get_cursor, 3},
+    {:get_cursor, 4},
+    {:get_cursor!, 2},
+    {:get_cursor!, 3},
+    {:get_cursor!, 4},
+    {:open_cursor, 0},
+    {:open_cursor, 1},
+    {:open_cursor, 2},
+    {:open_cursor!, 0},
+    {:open_cursor!, 1},
+    {:open_cursor!, 2},
+    {:query_to_get_cursor, 2},
+    {:query_to_get_cursor, 3},
+    {:query_to_get_cursor, 4}
+  ])
 end

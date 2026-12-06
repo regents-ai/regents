@@ -195,4 +195,20 @@ defmodule Regents.Keyfleet.Keys.EditsRestriction do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_edits_restriction, action: :record
+
+    define :edits_restrictions_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :edits_restrictions_recorded_since,
+      action: :recorded_since,
+      args: [:fleet_id, :after_seq]
+
+    define :latest_edits_restrictions,
+      action: :latest_for_keys,
+      args: [:fleet_id, :token_ids]
+  end
 end

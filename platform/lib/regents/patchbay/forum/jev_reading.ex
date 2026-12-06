@@ -83,4 +83,8 @@ defmodule Regents.Patchbay.Forum.JevReading do
   @doc "The ordered labels Jev scores a report's steps against."
   @spec detail_labels() :: [String.t()]
   def detail_labels, do: @detail_labels
+
+  code_interface do
+    define(:record_jev_reading, action: :record)
+  end
 end

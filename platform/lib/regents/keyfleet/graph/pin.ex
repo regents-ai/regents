@@ -134,4 +134,10 @@ defmodule Regents.Keyfleet.Graph.Pin do
   identities do
     identity :one_per_target, [:fleet_id, :project, :place, :target]
   end
+
+  code_interface do
+    define :pin, action: :pin
+    define :unpin, action: :destroy
+    define :pins, action: :in_place, args: [:fleet_id, :place, {:optional, :project}]
+  end
 end

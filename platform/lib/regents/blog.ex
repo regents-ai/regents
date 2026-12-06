@@ -1,18 +1,105 @@
 defmodule Regents.Blog do
   @moduledoc "Folder-authored posts saved in the database and published at /articles."
   use Ash.Domain
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Blog.Post do
-      define :put_post, action: :put
-      define :publish_post, action: :publish
-      define :list_posts, action: :list
-      define :post_feed, action: :feed
-      define :get_post, action: :post, args: [:slug], get?: true, not_found_error?: false
-      define :get_cover, action: :cover, args: [:slug], get?: true, not_found_error?: false
-    end
+    register_resource(Regents.Blog.Post)
   end
 
   @doc "Articles are published by the site's admins."
   defdelegate admin?(account), to: Regents
+
+  delegate_interface(Regents.Blog.Post, [
+    {:can_get_cover, 2},
+    {:can_get_cover, 3},
+    {:can_get_cover, 4},
+    {:can_get_cover?, 2},
+    {:can_get_cover?, 3},
+    {:can_get_cover?, 4},
+    {:can_get_post, 2},
+    {:can_get_post, 3},
+    {:can_get_post, 4},
+    {:can_get_post?, 2},
+    {:can_get_post?, 3},
+    {:can_get_post?, 4},
+    {:can_list_posts, 1},
+    {:can_list_posts, 2},
+    {:can_list_posts, 3},
+    {:can_list_posts?, 1},
+    {:can_list_posts?, 2},
+    {:can_list_posts?, 3},
+    {:can_post_feed, 1},
+    {:can_post_feed, 2},
+    {:can_post_feed, 3},
+    {:can_post_feed?, 1},
+    {:can_post_feed?, 2},
+    {:can_post_feed?, 3},
+    {:can_publish_post, 1},
+    {:can_publish_post, 2},
+    {:can_publish_post, 3},
+    {:can_publish_post?, 1},
+    {:can_publish_post?, 2},
+    {:can_publish_post?, 3},
+    {:can_put_post, 1},
+    {:can_put_post, 2},
+    {:can_put_post, 3},
+    {:can_put_post?, 1},
+    {:can_put_post?, 2},
+    {:can_put_post?, 3},
+    {:changeset_to_publish_post, 0},
+    {:changeset_to_publish_post, 1},
+    {:changeset_to_publish_post, 2},
+    {:changeset_to_put_post, 0},
+    {:changeset_to_put_post, 1},
+    {:changeset_to_put_post, 2},
+    {:get_cover, 1},
+    {:get_cover, 2},
+    {:get_cover, 3},
+    {:get_cover!, 1},
+    {:get_cover!, 2},
+    {:get_cover!, 3},
+    {:get_post, 1},
+    {:get_post, 2},
+    {:get_post, 3},
+    {:get_post!, 1},
+    {:get_post!, 2},
+    {:get_post!, 3},
+    {:list_posts, 0},
+    {:list_posts, 1},
+    {:list_posts, 2},
+    {:list_posts!, 0},
+    {:list_posts!, 1},
+    {:list_posts!, 2},
+    {:post_feed, 0},
+    {:post_feed, 1},
+    {:post_feed, 2},
+    {:post_feed!, 0},
+    {:post_feed!, 1},
+    {:post_feed!, 2},
+    {:publish_post, 0},
+    {:publish_post, 1},
+    {:publish_post, 2},
+    {:publish_post!, 0},
+    {:publish_post!, 1},
+    {:publish_post!, 2},
+    {:put_post, 0},
+    {:put_post, 1},
+    {:put_post, 2},
+    {:put_post!, 0},
+    {:put_post!, 1},
+    {:put_post!, 2},
+    {:query_to_get_cover, 1},
+    {:query_to_get_cover, 2},
+    {:query_to_get_cover, 3},
+    {:query_to_get_post, 1},
+    {:query_to_get_post, 2},
+    {:query_to_get_post, 3},
+    {:query_to_list_posts, 0},
+    {:query_to_list_posts, 1},
+    {:query_to_list_posts, 2},
+    {:query_to_post_feed, 0},
+    {:query_to_post_feed, 1},
+    {:query_to_post_feed, 2}
+  ])
 end

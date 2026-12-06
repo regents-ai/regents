@@ -33,4 +33,8 @@ defmodule Regents.Patchbay.WalletBench.Note do
     attribute(:key, :string, primary_key?: true, allow_nil?: false, public?: true)
     attribute(:text, :string, allow_nil?: false, public?: true)
   end
+
+  code_interface do
+    define(:list_notes, action: :read)
+  end
 end

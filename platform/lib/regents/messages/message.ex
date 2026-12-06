@@ -12,7 +12,8 @@ defmodule Regents.Messages.Message do
   use Ash.Resource,
     domain: Regents.Messages,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshPhoenix]
 
   alias Regents.Messages.Message.{AgentLeave, SetSender, SpendAllowance}
 
@@ -128,4 +129,16 @@ defmodule Regents.Messages.Message do
   @doc "What the sender is told once a message is left: its id, topic and time."
   def receipt(message),
     do: %{id: message.id, topic: message.topic, inserted_at: message.inserted_at}
+
+  code_interface do
+    define :leave_message, action: :leave
+    define :agent_leave_message, action: :agent_leave, args: [:topic]
+    define :list_messages, action: :newest
+
+    define :get_agent_message,
+      action: :by_operation,
+      args: [:agent_wallet_address, :operation_id],
+      get?: true,
+      not_found_error?: false
+  end
 end

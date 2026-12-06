@@ -92,4 +92,16 @@ defmodule Regents.Patchbay.Offers.PlacementPool do
       authorize_if(Regents.Patchbay.Checks.Moderator)
     end
   end
+
+  code_interface do
+    define(:choose_pool, action: :choose)
+    define(:drop_pool, action: :destroy)
+
+    define(:placement_pools,
+      action: :for_placements,
+      args: [:chain_id, :market, :placement_ids]
+    )
+
+    define(:get_placement_pool, action: :read, get_by: [:id])
+  end
 end

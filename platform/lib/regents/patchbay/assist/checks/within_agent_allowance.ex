@@ -7,14 +7,14 @@ defmodule Regents.Patchbay.Assist.Checks.WithinAgentAllowance do
 
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Patchbay.Assist.Allowance
-
   @impl true
   def describe(_opts), do: "the free fix is one the signed-in agent has left"
 
   @impl true
-  def match?(%{authentication_origin: :wallet} = agent, %{changeset: %Ash.Changeset{}}, _opts),
-    do: Allowance.agent_grant(agent) == {:ok, :agent}
+  def match?(%{authentication_origin: :wallet} = agent, %{changeset: %Ash.Changeset{}}, _opts) do
+    Application.fetch_env!(:regents, :policy_adapters).patchbay_allowance.agent_grant(agent) ==
+      {:ok, :agent}
+  end
 
   def match?(_actor, _context, _opts), do: false
 end

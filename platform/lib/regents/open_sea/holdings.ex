@@ -182,4 +182,8 @@ defmodule Regents.OpenSea.Holdings do
     Logger.warning("OpenSea owned-NFT lookup unavailable: #{inspect(reason)}")
     {:error, :unavailable}
   end
+
+  code_interface do
+    define :fetch_owned_collectibles, action: :fetch_owned_collectibles, args: [:address]
+  end
 end

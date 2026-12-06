@@ -201,4 +201,31 @@ defmodule Regents.Account.Accounts.HumanAccount do
                   do: ens_identity.ens_avatar_url
               )
   end
+
+  code_interface do
+    define :get_by_privy_did,
+      action: :by_privy_did,
+      args: [:privy_did],
+      not_found_error?: false
+
+    define :get_human_account, action: :read_self, args: [:id]
+    define :points_account, action: :points_account, args: [:id]
+    define :accounts_created_before, action: :created_before, args: [:at]
+    define :accounts_by_privy_dids, action: :by_privy_dids, args: [:privy_dids]
+    define :accounts_by_ids, action: :by_ids, args: [:ids]
+    define :accounts_holding_wallets, action: :holding_wallets, args: [:wallets]
+
+    define :get_public_profile_source,
+      action: :public_profile_source,
+      args: [:id],
+      not_found_error?: false
+
+    define :register_verified,
+      action: :register_verified,
+      args: [:privy_did, :wallet_address, :wallet_addresses]
+
+    define :refresh_verified,
+      action: :refresh_verified,
+      args: [:wallet_address, :wallet_addresses]
+  end
 end

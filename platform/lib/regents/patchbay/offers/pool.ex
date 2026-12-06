@@ -83,6 +83,13 @@ defmodule Regents.Patchbay.Offers.Pool do
       authorize_if(Regents.Patchbay.Checks.Moderator)
     end
   end
+
+  code_interface do
+    define(:create_pool, action: :create)
+    define(:delete_pool, action: :destroy)
+    define(:list_pools, action: :read)
+    define(:get_pool, action: :read, get_by: [:id])
+  end
 end
 
 defmodule Regents.Patchbay.Offers.Pool.Tags do

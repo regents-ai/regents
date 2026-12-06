@@ -521,4 +521,19 @@ defmodule Regents.Patchbay.Forum.Site do
 
     Oban.Repo.exists?(Oban.config(), jobs)
   end
+
+  code_interface do
+    define(:register_site, action: :register_site, args: [:origin])
+    define(:upsert_catalog_entry, action: :upsert_catalog_entry, args: [:origin])
+    define(:get_site, action: :read, get_by: [:id])
+    define(:get_site_by_origin, action: :read, get_by: [:origin])
+    define(:get_site_by_slug, action: :read, get_by: [:slug])
+    define(:list_directory, action: :directory)
+    define(:list_showcase, action: :showcase)
+    define(:list_directory_boards, action: :directory_boards, args: [:except, :words])
+    define(:list_site_picture_states, action: :picture_states, args: [:domains])
+    define(:list_site_kinds, action: :kinds, args: [:origins])
+    define(:find_sites, action: :find, args: [:text])
+    define(:list_sites_by_ids, action: :by_ids, args: [:ids])
+  end
 end

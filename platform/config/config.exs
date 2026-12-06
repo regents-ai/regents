@@ -102,6 +102,30 @@ config :ash, default_string_length_count: :codepoints
 # `search_terms(term, :all | :any)`: how every Patchbay search reads the words typed.
 config :ash, custom_expressions: [Regents.Patchbay.Forum.SearchTerms]
 
+# No generic action in this repository uses a Reactor module, so `action :name do run Mod end`
+# keeps `:run` in `no_depend_modules` and avoids spurious compile-time cascades.
+config :ash, infer_generic_action_reactors?: false
+
+# Runtime adapters for leaf Ash policy checks so resources referencing a policy check
+# do not inherit transitive compile-time dependencies on domain implementation modules.
+config :regents, :policy_adapters, %{
+  agent_actor: Regents.Account.Actors.Agent,
+  accounts: Regents.Account.Accounts,
+  blog: Regents.Blog,
+  keyfleet_access: Regents.Keyfleet.Access,
+  keyfleet_agents: Regents.Keyfleet.Agents,
+  keyfleet_chain: Regents.Keyfleet.Chain,
+  keyfleet_key_actor: Regents.Keyfleet.Graph.Checks.KeyActor,
+  keyfleet_keys: Regents.Keyfleet.Keys,
+  keyfleet_polls: Regents.Keyfleet.Polls,
+  keyfleet_room: Regents.Keyfleet.Rooms.Room,
+  keyfleet_muter: Regents.Keyfleet.Rooms.Muter,
+  patchbay_allowance: Regents.Patchbay.Assist.Allowance,
+  patchbay_oauth_actor: Regents.Patchbay.OAuth.Actor,
+  patchbay_principal: Regents.Patchbay.Forum.Principal,
+  repo: Regents.Repo
+}
+
 config :mime, :types, %{"application/yaml" => ["yaml"]}
 
 config :regents,

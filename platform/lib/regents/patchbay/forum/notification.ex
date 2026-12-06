@@ -89,4 +89,8 @@ defmodule Regents.Patchbay.Forum.Notification do
   identities do
     identity(:event_recipient, [:event_id, :recipient])
   end
+
+  code_interface do
+    define(:list_inbox, action: :inbox, args: [:principals])
+  end
 end

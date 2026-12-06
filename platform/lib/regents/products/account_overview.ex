@@ -10,12 +10,10 @@ defmodule Regents.Products.AccountOverview do
   """
 
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Products.AccountOverview.Summary do
-      define :read_summary, action: :summary
-      define :read_recorded_summary, action: :recorded_summary
-    end
+    register_resource(Regents.Products.AccountOverview.Summary)
   end
 
   @doc false
@@ -25,7 +23,9 @@ defmodule Regents.Products.AccountOverview do
   defdelegate with_robinhood_bids(autolaunch, bids), to: Regents.Products.AccountOverview.Summary
 
   tools do
-    tool :regents_account_overview, Regents.Products.AccountOverview.Summary, :summary do
+    tool :regents_account_overview,
+         resource_ref(Regents.Products.AccountOverview.Summary),
+         :summary do
       title("Read unified account overview")
 
       description("""
@@ -47,4 +47,31 @@ defmodule Regents.Products.AccountOverview do
       )
     end
   end
+
+  delegate_interface(Regents.Products.AccountOverview.Summary, [
+    {:can_read_recorded_summary, 1},
+    {:can_read_recorded_summary, 2},
+    {:can_read_recorded_summary, 3},
+    {:can_read_recorded_summary?, 1},
+    {:can_read_recorded_summary?, 2},
+    {:can_read_recorded_summary?, 3},
+    {:can_read_summary, 1},
+    {:can_read_summary, 2},
+    {:can_read_summary, 3},
+    {:can_read_summary?, 1},
+    {:can_read_summary?, 2},
+    {:can_read_summary?, 3},
+    {:read_recorded_summary, 0},
+    {:read_recorded_summary, 1},
+    {:read_recorded_summary, 2},
+    {:read_recorded_summary!, 0},
+    {:read_recorded_summary!, 1},
+    {:read_recorded_summary!, 2},
+    {:read_summary, 0},
+    {:read_summary, 1},
+    {:read_summary, 2},
+    {:read_summary!, 0},
+    {:read_summary!, 1},
+    {:read_summary!, 2}
+  ])
 end

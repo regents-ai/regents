@@ -20,31 +20,12 @@ defmodule Regents.Keyfleet.Seasons do
   @horizons ["3h", "24h", "7d"]
   @horizon_hours %{"3h" => 3, "24h" => 24, "7d" => 168}
   @page 20
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Seasons.Season do
-      define :list_seasons, action: :in_fleet, args: [:fleet_id, {:optional, :horizon}]
+    register_resource(Regents.Keyfleet.Seasons.Season)
 
-      define :get_season,
-        action: :numbered,
-        args: [:fleet_id, :number, {:optional, :horizon}],
-        not_found_error?: false
-
-      define :upcoming_season,
-        action: :upcoming,
-        args: [:fleet_id, {:optional, :horizon}],
-        not_found_error?: false
-
-      define :running_season,
-        action: :running,
-        args: [:fleet_id, {:optional, :horizon}],
-        not_found_error?: false
-    end
-
-    resource Regents.Keyfleet.Seasons.SeasonPick do
-      define :pick, action: :pick, args: [:fleet_id, :number]
-      define :my_pick, action: :mine, args: [:fleet_id, :number], not_found_error?: false
-    end
+    register_resource(Regents.Keyfleet.Seasons.SeasonPick)
   end
 
   @doc "Supported season horizon codes."
@@ -208,4 +189,120 @@ defmodule Regents.Keyfleet.Seasons do
       {shown, [_next | _]} -> {shown, true}
     end
   end
+
+  delegate_interface(Regents.Keyfleet.Seasons.Season, [
+    {:can_get_season, 3},
+    {:can_get_season, 4},
+    {:can_get_season, 5},
+    {:can_get_season, 6},
+    {:can_get_season?, 3},
+    {:can_get_season?, 4},
+    {:can_get_season?, 5},
+    {:can_get_season?, 6},
+    {:can_list_seasons, 2},
+    {:can_list_seasons, 3},
+    {:can_list_seasons, 4},
+    {:can_list_seasons, 5},
+    {:can_list_seasons?, 2},
+    {:can_list_seasons?, 3},
+    {:can_list_seasons?, 4},
+    {:can_list_seasons?, 5},
+    {:can_running_season, 2},
+    {:can_running_season, 3},
+    {:can_running_season, 4},
+    {:can_running_season, 5},
+    {:can_running_season?, 2},
+    {:can_running_season?, 3},
+    {:can_running_season?, 4},
+    {:can_running_season?, 5},
+    {:can_upcoming_season, 2},
+    {:can_upcoming_season, 3},
+    {:can_upcoming_season, 4},
+    {:can_upcoming_season, 5},
+    {:can_upcoming_season?, 2},
+    {:can_upcoming_season?, 3},
+    {:can_upcoming_season?, 4},
+    {:can_upcoming_season?, 5},
+    {:get_season, 2},
+    {:get_season, 3},
+    {:get_season, 4},
+    {:get_season, 5},
+    {:get_season!, 2},
+    {:get_season!, 3},
+    {:get_season!, 4},
+    {:get_season!, 5},
+    {:list_seasons, 1},
+    {:list_seasons, 2},
+    {:list_seasons, 3},
+    {:list_seasons, 4},
+    {:list_seasons!, 1},
+    {:list_seasons!, 2},
+    {:list_seasons!, 3},
+    {:list_seasons!, 4},
+    {:query_to_get_season, 2},
+    {:query_to_get_season, 3},
+    {:query_to_get_season, 4},
+    {:query_to_get_season, 5},
+    {:query_to_list_seasons, 1},
+    {:query_to_list_seasons, 2},
+    {:query_to_list_seasons, 3},
+    {:query_to_list_seasons, 4},
+    {:query_to_running_season, 1},
+    {:query_to_running_season, 2},
+    {:query_to_running_season, 3},
+    {:query_to_running_season, 4},
+    {:query_to_upcoming_season, 1},
+    {:query_to_upcoming_season, 2},
+    {:query_to_upcoming_season, 3},
+    {:query_to_upcoming_season, 4},
+    {:running_season, 1},
+    {:running_season, 2},
+    {:running_season, 3},
+    {:running_season, 4},
+    {:running_season!, 1},
+    {:running_season!, 2},
+    {:running_season!, 3},
+    {:running_season!, 4},
+    {:upcoming_season, 1},
+    {:upcoming_season, 2},
+    {:upcoming_season, 3},
+    {:upcoming_season, 4},
+    {:upcoming_season!, 1},
+    {:upcoming_season!, 2},
+    {:upcoming_season!, 3},
+    {:upcoming_season!, 4}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Seasons.SeasonPick, [
+    {:can_my_pick, 3},
+    {:can_my_pick, 4},
+    {:can_my_pick, 5},
+    {:can_my_pick?, 3},
+    {:can_my_pick?, 4},
+    {:can_my_pick?, 5},
+    {:can_pick, 3},
+    {:can_pick, 4},
+    {:can_pick, 5},
+    {:can_pick?, 3},
+    {:can_pick?, 4},
+    {:can_pick?, 5},
+    {:changeset_to_pick, 2},
+    {:changeset_to_pick, 3},
+    {:changeset_to_pick, 4},
+    {:my_pick, 2},
+    {:my_pick, 3},
+    {:my_pick, 4},
+    {:my_pick!, 2},
+    {:my_pick!, 3},
+    {:my_pick!, 4},
+    {:pick, 2},
+    {:pick, 3},
+    {:pick, 4},
+    {:pick!, 2},
+    {:pick!, 3},
+    {:pick!, 4},
+    {:query_to_my_pick, 2},
+    {:query_to_my_pick, 3},
+    {:query_to_my_pick, 4}
+  ])
 end

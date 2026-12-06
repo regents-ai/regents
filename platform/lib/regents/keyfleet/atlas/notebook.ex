@@ -81,4 +81,16 @@ defmodule Regents.Keyfleet.Atlas.Notebook do
     attribute :created_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :updated_at, :utc_datetime_usec, allow_nil?: false, public?: true
   end
+
+  code_interface do
+    define :notebooks_with_ids, action: :with_ids, args: [:fleet_id, :ids]
+
+    define :last_updated_notebook,
+      action: :last_updated,
+      args: [:fleet_id, :project],
+      get?: true,
+      not_found_error?: false
+
+    define :keep_notebooks, action: :keep
+  end
 end

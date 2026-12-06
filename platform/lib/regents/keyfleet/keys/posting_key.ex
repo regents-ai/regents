@@ -96,4 +96,13 @@ defmodule Regents.Keyfleet.Keys.PostingKey do
   identities do
     identity :one_per_fleet, [:human_account_id, :fleet_id]
   end
+
+  code_interface do
+    define :choose_posting_key, action: :choose, args: [:fleet_id, :token_id]
+    define :posting_key, action: :in_fleet, args: [:fleet_id], not_found_error?: false
+
+    define :posting_keys_of_accounts,
+      action: :of_accounts,
+      args: [:fleet_id, :human_account_ids]
+  end
 end

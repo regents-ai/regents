@@ -260,4 +260,18 @@ defmodule Regents.Keyfleet.Treasury.Event do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_event, action: :record
+
+    define :events_recorded_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :latest_events, action: :latest_of_kinds, args: [:fleet_id, :kinds, :limit]
+
+    define :events_recorded_before,
+      action: :of_kinds_before,
+      args: [:fleet_id, :kinds, :before_seq, :limit]
+  end
 end

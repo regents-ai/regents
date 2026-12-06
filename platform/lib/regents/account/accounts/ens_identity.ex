@@ -95,4 +95,10 @@ defmodule Regents.Account.Accounts.EnsIdentity do
     table "account_ens_identities"
     repo(Regents.Repo)
   end
+
+  code_interface do
+    define :put_ens_identity,
+      action: :put_resolved,
+      args: [:human_account_id, :wallet_address, :ens_name, :ens_avatar_url]
+  end
 end

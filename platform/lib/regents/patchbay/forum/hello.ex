@@ -64,4 +64,8 @@ defmodule Regents.Patchbay.Forum.Hello do
       authorize_if(actor_attribute_equals(:hello_writer, true))
     end
   end
+
+  code_interface do
+    define(:record_hello, action: :record)
+  end
 end

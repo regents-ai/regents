@@ -70,4 +70,12 @@ defmodule Regents.Patchbay.Offers.AdvertiserRule do
       authorize_if(Regents.Patchbay.Checks.Moderator)
     end
   end
+
+  code_interface do
+    define(:set_advertiser_rule, action: :set, args: [:wallet, :verdict])
+    define(:remove_advertiser_rule, action: :destroy)
+    define(:advertiser_rules, action: :for_wallets, args: [:wallets])
+    define(:list_advertiser_rules, action: :read)
+    define(:get_advertiser_rule, action: :read, get_by: [:id])
+  end
 end

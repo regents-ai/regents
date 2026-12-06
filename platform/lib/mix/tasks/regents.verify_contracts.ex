@@ -64,8 +64,10 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
   ]
 
   @impl Mix.Task
-  def run(_args) do
-    Mix.Task.run("compile")
+  def run(args) do
+    unless "--no-compile" in args do
+      Mix.Task.run("compile")
+    end
 
     failures =
       check_router_uniqueness() ++
@@ -74,6 +76,7 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
         check_prometheus_contract() ++
         check_runtime_regressions() ++
         check_cloak_and_surface_contracts() ++
+        check_policy_adapters() ++
         TechtreeInvariants.run()
 
     case failures do
@@ -700,5 +703,17 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
       end)
 
     llms_errors ++ url_errors
+  end
+
+  defp check_policy_adapters do
+    adapters = Application.get_env(:regents, :policy_adapters, %{})
+
+    if is_map(adapters) and map_size(adapters) > 0 do
+      for {key, mod} <- adapters, not Code.ensure_loaded?(mod) do
+        "Configured policy adapter #{inspect(key)} points to unloaded module #{inspect(mod)}"
+      end
+    else
+      ["Missing :policy_adapters configuration under :regents"]
+    end
   end
 end

@@ -13,18 +13,28 @@ defmodule Regents.Keyfleet.Fleets.Checks.FleetVisibility do
 
   import Ash.Expr
 
-  alias Regents.Account.Actors.{Agent, Human, System}
-
   @impl true
   def describe(_opts), do: "fleet is public or owned by the actor (or their paired person)"
 
   @impl true
-  def filter(%System{}, _authorizer, _opts), do: true
+  def filter(%{__struct__: Regents.Account.Actors.System}, _authorizer, _opts), do: true
 
-  def filter(%Human{human_account_id: id}, _authorizer, _opts) when is_integer(id),
-    do: expr(visibility == :public or owner_human_account_id == ^id)
+  def filter(
+        %{__struct__: Regents.Account.Actors.Human, human_account_id: id},
+        _authorizer,
+        _opts
+      )
+      when is_integer(id),
+      do: expr(visibility == :public or owner_human_account_id == ^id)
 
-  def filter(%Agent{pairing: %Human{human_account_id: id}}, _authorizer, _opts)
+  def filter(
+        %{
+          __struct__: Regents.Account.Actors.Agent,
+          pairing: %{__struct__: Regents.Account.Actors.Human, human_account_id: id}
+        },
+        _authorizer,
+        _opts
+      )
       when is_integer(id),
       do: expr(visibility == :public or owner_human_account_id == ^id)
 

@@ -38,4 +38,10 @@ defmodule Regents.Keyfleet.Code.Repository do
     attribute :owner, :string, allow_nil?: false, public?: true
     create_timestamp :inserted_at
   end
+
+  code_interface do
+    define :record_repository, action: :record, args: [:repository, :owner]
+    define :get_repository, action: :read, get_by: [:repository], not_found_error?: false
+    define :forget_repository, action: :forget
+  end
 end

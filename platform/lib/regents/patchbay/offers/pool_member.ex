@@ -73,4 +73,10 @@ defmodule Regents.Patchbay.Offers.PoolMember do
       authorize_if(Regents.Patchbay.Checks.Moderator)
     end
   end
+
+  code_interface do
+    define(:add_pool_member, action: :add, args: [:pool_id, :wallet])
+    define(:remove_pool_member, action: :destroy)
+    define(:get_pool_member, action: :read, get_by: [:id])
+  end
 end

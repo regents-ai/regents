@@ -105,4 +105,8 @@ defmodule Regents.Patchbay.Offers.Termination do
       authorize_if(actor_attribute_equals(:role, :system))
     end
   end
+
+  code_interface do
+    define(:record_termination, action: :record)
+  end
 end

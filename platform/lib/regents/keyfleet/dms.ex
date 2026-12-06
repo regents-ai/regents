@@ -55,51 +55,16 @@ defmodule Regents.Keyfleet.Dms do
   alias Regents.Keyfleet.Dms.Conversation
 
   @changes_page 50
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Dms.Conversation do
-      define :inbox, action: :inbox, args: [:fleet_id, :token_id]
+    register_resource(Regents.Keyfleet.Dms.Conversation)
 
-      define :get_conversation,
-        action: :between,
-        args: [:fleet_id, :token_id, :other_token_id],
-        not_found_error?: false
+    register_resource(Regents.Keyfleet.Dms.Message)
 
-      define :open_conversation, action: :open
-      define :set_auto_delete, action: :set_auto_delete, args: [:token_id, :auto_delete_days]
-      define :delete_conversation, action: :clear, args: [:token_id]
-    end
+    register_resource(Regents.Keyfleet.Dms.ReadMark)
 
-    resource Regents.Keyfleet.Dms.Message do
-      define :send_dm, action: :send
-
-      define :read_conversation,
-        action: :in_conversation,
-        args: [:fleet_id, :token_id, :other_token_id]
-
-      define :latest_in_conversation,
-        action: :latest,
-        args: [:fleet_id, :token_id, :other_token_id]
-
-      define :read_changes, action: :changes, args: [:fleet_id, :token_ids, :after_seqs]
-      define :search_messages, action: :search, args: [:fleet_id, :token_ids, :query]
-    end
-
-    resource Regents.Keyfleet.Dms.ReadMark do
-      define :mark_conversation_read, action: :mark, args: [:conversation_id, :seq]
-      define :conversation_read_marks, action: :in_conversations, args: [:conversation_ids]
-    end
-
-    resource Regents.Keyfleet.Dms.Block do
-      define :block_key, action: :block, args: [:fleet_id, :blocker_token_id, :blocked_token_id]
-      define :unblock, action: :unblock
-      define :blocks_of_key, action: :of_key, args: [:fleet_id, :token_id]
-
-      define :get_block,
-        action: :pair,
-        args: [:fleet_id, :token_id, :other_token_id],
-        not_found_error?: false
-    end
+    register_resource(Regents.Keyfleet.Dms.Block)
   end
 
   @doc """
@@ -188,4 +153,256 @@ defmodule Regents.Keyfleet.Dms do
   @doc "The Key on the other side of a conversation from `token_id`."
   def other_key(%Conversation{key_a: token_id, key_b: other}, token_id), do: other
   def other_key(%Conversation{key_a: other}, _token_id), do: other
+
+  delegate_interface(Regents.Keyfleet.Dms.Conversation, [
+    {:can_delete_conversation, 3},
+    {:can_delete_conversation, 4},
+    {:can_delete_conversation, 5},
+    {:can_delete_conversation?, 3},
+    {:can_delete_conversation?, 4},
+    {:can_delete_conversation?, 5},
+    {:can_get_conversation, 4},
+    {:can_get_conversation, 5},
+    {:can_get_conversation, 6},
+    {:can_get_conversation?, 4},
+    {:can_get_conversation?, 5},
+    {:can_get_conversation?, 6},
+    {:can_inbox, 3},
+    {:can_inbox, 4},
+    {:can_inbox, 5},
+    {:can_inbox?, 3},
+    {:can_inbox?, 4},
+    {:can_inbox?, 5},
+    {:can_open_conversation, 1},
+    {:can_open_conversation, 2},
+    {:can_open_conversation, 3},
+    {:can_open_conversation?, 1},
+    {:can_open_conversation?, 2},
+    {:can_open_conversation?, 3},
+    {:can_set_auto_delete, 4},
+    {:can_set_auto_delete, 5},
+    {:can_set_auto_delete, 6},
+    {:can_set_auto_delete?, 4},
+    {:can_set_auto_delete?, 5},
+    {:can_set_auto_delete?, 6},
+    {:changeset_to_delete_conversation, 2},
+    {:changeset_to_delete_conversation, 3},
+    {:changeset_to_delete_conversation, 4},
+    {:changeset_to_open_conversation, 0},
+    {:changeset_to_open_conversation, 1},
+    {:changeset_to_open_conversation, 2},
+    {:changeset_to_set_auto_delete, 3},
+    {:changeset_to_set_auto_delete, 4},
+    {:changeset_to_set_auto_delete, 5},
+    {:delete_conversation, 2},
+    {:delete_conversation, 3},
+    {:delete_conversation, 4},
+    {:delete_conversation!, 2},
+    {:delete_conversation!, 3},
+    {:delete_conversation!, 4},
+    {:get_conversation, 3},
+    {:get_conversation, 4},
+    {:get_conversation, 5},
+    {:get_conversation!, 3},
+    {:get_conversation!, 4},
+    {:get_conversation!, 5},
+    {:inbox, 2},
+    {:inbox, 3},
+    {:inbox, 4},
+    {:inbox!, 2},
+    {:inbox!, 3},
+    {:inbox!, 4},
+    {:open_conversation, 0},
+    {:open_conversation, 1},
+    {:open_conversation, 2},
+    {:open_conversation!, 0},
+    {:open_conversation!, 1},
+    {:open_conversation!, 2},
+    {:query_to_get_conversation, 3},
+    {:query_to_get_conversation, 4},
+    {:query_to_get_conversation, 5},
+    {:query_to_inbox, 2},
+    {:query_to_inbox, 3},
+    {:query_to_inbox, 4},
+    {:set_auto_delete, 3},
+    {:set_auto_delete, 4},
+    {:set_auto_delete, 5},
+    {:set_auto_delete!, 3},
+    {:set_auto_delete!, 4},
+    {:set_auto_delete!, 5}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Dms.Message, [
+    {:can_latest_in_conversation, 4},
+    {:can_latest_in_conversation, 5},
+    {:can_latest_in_conversation, 6},
+    {:can_latest_in_conversation?, 4},
+    {:can_latest_in_conversation?, 5},
+    {:can_latest_in_conversation?, 6},
+    {:can_read_changes, 4},
+    {:can_read_changes, 5},
+    {:can_read_changes, 6},
+    {:can_read_changes?, 4},
+    {:can_read_changes?, 5},
+    {:can_read_changes?, 6},
+    {:can_read_conversation, 4},
+    {:can_read_conversation, 5},
+    {:can_read_conversation, 6},
+    {:can_read_conversation?, 4},
+    {:can_read_conversation?, 5},
+    {:can_read_conversation?, 6},
+    {:can_search_messages, 4},
+    {:can_search_messages, 5},
+    {:can_search_messages, 6},
+    {:can_search_messages?, 4},
+    {:can_search_messages?, 5},
+    {:can_search_messages?, 6},
+    {:can_send_dm, 1},
+    {:can_send_dm, 2},
+    {:can_send_dm, 3},
+    {:can_send_dm?, 1},
+    {:can_send_dm?, 2},
+    {:can_send_dm?, 3},
+    {:changeset_to_send_dm, 0},
+    {:changeset_to_send_dm, 1},
+    {:changeset_to_send_dm, 2},
+    {:latest_in_conversation, 3},
+    {:latest_in_conversation, 4},
+    {:latest_in_conversation, 5},
+    {:latest_in_conversation!, 3},
+    {:latest_in_conversation!, 4},
+    {:latest_in_conversation!, 5},
+    {:query_to_latest_in_conversation, 3},
+    {:query_to_latest_in_conversation, 4},
+    {:query_to_latest_in_conversation, 5},
+    {:query_to_read_changes, 3},
+    {:query_to_read_changes, 4},
+    {:query_to_read_changes, 5},
+    {:query_to_read_conversation, 3},
+    {:query_to_read_conversation, 4},
+    {:query_to_read_conversation, 5},
+    {:query_to_search_messages, 3},
+    {:query_to_search_messages, 4},
+    {:query_to_search_messages, 5},
+    {:read_changes, 3},
+    {:read_changes, 4},
+    {:read_changes, 5},
+    {:read_changes!, 3},
+    {:read_changes!, 4},
+    {:read_changes!, 5},
+    {:read_conversation, 3},
+    {:read_conversation, 4},
+    {:read_conversation, 5},
+    {:read_conversation!, 3},
+    {:read_conversation!, 4},
+    {:read_conversation!, 5},
+    {:search_messages, 3},
+    {:search_messages, 4},
+    {:search_messages, 5},
+    {:search_messages!, 3},
+    {:search_messages!, 4},
+    {:search_messages!, 5},
+    {:send_dm, 0},
+    {:send_dm, 1},
+    {:send_dm, 2},
+    {:send_dm!, 0},
+    {:send_dm!, 1},
+    {:send_dm!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Dms.ReadMark, [
+    {:can_conversation_read_marks, 2},
+    {:can_conversation_read_marks, 3},
+    {:can_conversation_read_marks, 4},
+    {:can_conversation_read_marks?, 2},
+    {:can_conversation_read_marks?, 3},
+    {:can_conversation_read_marks?, 4},
+    {:can_mark_conversation_read, 3},
+    {:can_mark_conversation_read, 4},
+    {:can_mark_conversation_read, 5},
+    {:can_mark_conversation_read?, 3},
+    {:can_mark_conversation_read?, 4},
+    {:can_mark_conversation_read?, 5},
+    {:changeset_to_mark_conversation_read, 2},
+    {:changeset_to_mark_conversation_read, 3},
+    {:changeset_to_mark_conversation_read, 4},
+    {:conversation_read_marks, 1},
+    {:conversation_read_marks, 2},
+    {:conversation_read_marks, 3},
+    {:conversation_read_marks!, 1},
+    {:conversation_read_marks!, 2},
+    {:conversation_read_marks!, 3},
+    {:mark_conversation_read, 2},
+    {:mark_conversation_read, 3},
+    {:mark_conversation_read, 4},
+    {:mark_conversation_read!, 2},
+    {:mark_conversation_read!, 3},
+    {:mark_conversation_read!, 4},
+    {:query_to_conversation_read_marks, 1},
+    {:query_to_conversation_read_marks, 2},
+    {:query_to_conversation_read_marks, 3}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Dms.Block, [
+    {:block_key, 3},
+    {:block_key, 4},
+    {:block_key, 5},
+    {:block_key!, 3},
+    {:block_key!, 4},
+    {:block_key!, 5},
+    {:blocks_of_key, 2},
+    {:blocks_of_key, 3},
+    {:blocks_of_key, 4},
+    {:blocks_of_key!, 2},
+    {:blocks_of_key!, 3},
+    {:blocks_of_key!, 4},
+    {:can_block_key, 4},
+    {:can_block_key, 5},
+    {:can_block_key, 6},
+    {:can_block_key?, 4},
+    {:can_block_key?, 5},
+    {:can_block_key?, 6},
+    {:can_blocks_of_key, 3},
+    {:can_blocks_of_key, 4},
+    {:can_blocks_of_key, 5},
+    {:can_blocks_of_key?, 3},
+    {:can_blocks_of_key?, 4},
+    {:can_blocks_of_key?, 5},
+    {:can_get_block, 4},
+    {:can_get_block, 5},
+    {:can_get_block, 6},
+    {:can_get_block?, 4},
+    {:can_get_block?, 5},
+    {:can_get_block?, 6},
+    {:can_unblock, 2},
+    {:can_unblock, 3},
+    {:can_unblock, 4},
+    {:can_unblock?, 2},
+    {:can_unblock?, 3},
+    {:can_unblock?, 4},
+    {:changeset_to_block_key, 3},
+    {:changeset_to_block_key, 4},
+    {:changeset_to_block_key, 5},
+    {:changeset_to_unblock, 1},
+    {:changeset_to_unblock, 2},
+    {:changeset_to_unblock, 3},
+    {:get_block, 3},
+    {:get_block, 4},
+    {:get_block, 5},
+    {:get_block!, 3},
+    {:get_block!, 4},
+    {:get_block!, 5},
+    {:query_to_blocks_of_key, 2},
+    {:query_to_blocks_of_key, 3},
+    {:query_to_blocks_of_key, 4},
+    {:query_to_get_block, 3},
+    {:query_to_get_block, 4},
+    {:query_to_get_block, 5},
+    {:unblock, 1},
+    {:unblock, 2},
+    {:unblock, 3},
+    {:unblock!, 1},
+    {:unblock!, 2},
+    {:unblock!, 3}
+  ])
 end

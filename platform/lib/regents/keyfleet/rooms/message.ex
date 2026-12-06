@@ -1049,4 +1049,36 @@ defmodule Regents.Keyfleet.Rooms.Message do
     identity :unique_send_key, [:fleet_id, :author_wallet, :idempotency_key]
     identity :one_quote_per_request, [:quote_request_id]
   end
+
+  code_interface do
+    define :send_message, action: :send_message
+    define :note_room_named, action: :note_room_named
+    define :read_messages, action: :read_messages, args: [:fleet_id, :slug]
+    define :catch_up, action: :catch_up, args: [:fleet_id, :slugs, :after_seqs, :limit]
+    define :send_to_key, action: :send_to_key
+    define :read_key_thread, action: :read_key_thread, args: [:fleet_id, :token_id]
+
+    define :catch_up_walls,
+      action: :catch_up_walls,
+      args: [:fleet_id, :token_ids, :after_seqs, :limit]
+
+    define :posts_as_key, action: :posts_as_key, args: [:fleet_id, :token_id]
+    define :search_posts, action: :search, args: [:fleet_id, :query]
+    define :mentioning, action: :mentioning, args: [:fleet_id, :token_id]
+    define :recent_posts, action: :recent_in_fleet, args: [:fleet_id]
+
+    define :fleet_lines_before,
+      action: :fleet_lines_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+
+    define :get_post_in_room,
+      action: :in_room,
+      args: [:fleet_id, :id, :room_id],
+      not_found_error?: false
+
+    define :get_post_under_send_key,
+      action: :under_send_key,
+      args: [:fleet_id, :author_wallets, :idempotency_key],
+      not_found_error?: false
+  end
 end

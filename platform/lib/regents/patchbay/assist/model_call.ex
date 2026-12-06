@@ -96,4 +96,11 @@ defmodule Regents.Patchbay.Assist.ModelCall do
       forbid_if(always())
     end
   end
+
+  code_interface do
+    define(:ask_model, action: :ask)
+    define(:ask_model_to_check_post, action: :ask_to_check_post)
+    define(:close_model_call, action: :answered)
+    define(:fail_model_call, action: :failed)
+  end
 end

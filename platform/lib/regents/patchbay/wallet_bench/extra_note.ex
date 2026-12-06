@@ -46,4 +46,8 @@ defmodule Regents.Patchbay.WalletBench.ExtraNote do
     attribute(:run_url, :string, public?: true)
     attribute(:noted_at, :utc_datetime_usec, allow_nil?: false, public?: true)
   end
+
+  code_interface do
+    define(:list_extra_notes, action: :read)
+  end
 end

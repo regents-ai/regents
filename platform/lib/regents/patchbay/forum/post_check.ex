@@ -197,4 +197,20 @@ defmodule Regents.Patchbay.Forum.PostCheck do
   @spec counts?(t()) :: boolean()
   def counts?(%{rejected: true, ruling: ruling, lifted_at: nil}) when ruling != :wrong, do: true
   def counts?(_check), do: false
+
+  code_interface do
+    define(:record_post_check, action: :record)
+
+    define(:post_checks_since,
+      action: :for_profile_since,
+      args: [:profile_id, :since]
+    )
+
+    define(:posts_turned_away, action: :turned_away)
+    define(:posts_turned_away_since, action: :turned_away_since, args: [:profile_ids, :since])
+    define(:post_check_examples, action: :examples)
+    define(:get_post_check, action: :read, get_by: [:id])
+    define(:rule_post_check, action: :rule)
+    define(:set_post_check_example, action: :set_example)
+  end
 end

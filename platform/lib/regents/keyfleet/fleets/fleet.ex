@@ -601,4 +601,29 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     publish_all :update, "fleets_cache", event: "invalidate"
     publish_all :destroy, "fleets_cache", event: "invalidate"
   end
+
+  code_interface do
+    define :list_fleets, action: :read
+    define :list_public_fleets, action: :public_catalog
+    define :list_trading_fleets, action: :trading_fleets
+    define :list_influencer_fleets, action: :influencer_fleets
+    define :my_personal_fleets, action: :my_personal
+    define :get_fleet, action: :read, get_by: [:id], not_found_error?: false
+    define :get_fleet_by_path, action: :by_path, args: [:path], not_found_error?: false
+
+    define :get_fleet_by_influencer_address,
+      action: :by_influencer_address,
+      args: [:influencer_address],
+      not_found_error?: false
+
+    define :list_deployed_fleets, action: :deployed
+    define :list_seasons_fleets, action: :seasons_enabled
+    define :record_deployment, action: :record_deployment
+    define :register_influencer_fleet, action: :register_influencer
+    define :create_personal_fleet, action: :create_personal
+    define :update_personal_fleet, action: :update_personal
+    define :archive_personal_fleet, action: :archive_personal
+    define :update_fleet_quotas, action: :update_quotas
+    define :configure_fleet_trading, action: :configure_trading
+  end
 end

@@ -58,4 +58,8 @@ defmodule Regents.Techtree.WalletBench.AttemptEvent do
       public? true
     end
   end
+
+  code_interface do
+    define :list_attempt_events, action: :for_attempt, args: [:attempt_id]
+  end
 end

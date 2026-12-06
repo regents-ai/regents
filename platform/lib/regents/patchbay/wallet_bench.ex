@@ -22,35 +22,22 @@ defmodule Regents.Patchbay.WalletBench do
   alias Regents.Patchbay.WalletBench.Matrix
   alias Regents.Patchbay.WalletBench.RunRecords
   alias Regents.Patchbay.WalletBench.Sets
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Patchbay.WalletBench.Result do
-      define(:list_results, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.Result)
 
-    resource Regents.Patchbay.WalletBench.SetSummary do
-      define(:list_sets, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.SetSummary)
 
-    resource Regents.Patchbay.WalletBench.Check do
-      define(:list_checks, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.Check)
 
-    resource Regents.Patchbay.WalletBench.Fixed do
-      define(:list_fixed, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.Fixed)
 
-    resource Regents.Patchbay.WalletBench.RosterEntry do
-      define(:list_roster, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.RosterEntry)
 
-    resource Regents.Patchbay.WalletBench.Note do
-      define(:list_notes, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.Note)
 
-    resource Regents.Patchbay.WalletBench.ExtraNote do
-      define(:list_extra_notes, action: :read)
-    end
+    register_resource(Regents.Patchbay.WalletBench.ExtraNote)
   end
 
   @type unavailable :: :unread | :busy | :not_found
@@ -242,4 +229,130 @@ defmodule Regents.Patchbay.WalletBench do
     do: Enum.any?(runs, &(&1.wallet_id == id and &1.set_versions["wallet"] == version))
 
   defp noted?(_release, _runs), do: false
+
+  delegate_interface(Regents.Patchbay.WalletBench.Result, [
+    {:can_list_results, 1},
+    {:can_list_results, 2},
+    {:can_list_results, 3},
+    {:can_list_results?, 1},
+    {:can_list_results?, 2},
+    {:can_list_results?, 3},
+    {:list_results, 0},
+    {:list_results, 1},
+    {:list_results, 2},
+    {:list_results!, 0},
+    {:list_results!, 1},
+    {:list_results!, 2},
+    {:query_to_list_results, 0},
+    {:query_to_list_results, 1},
+    {:query_to_list_results, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.WalletBench.SetSummary, [
+    {:can_list_sets, 1},
+    {:can_list_sets, 2},
+    {:can_list_sets, 3},
+    {:can_list_sets?, 1},
+    {:can_list_sets?, 2},
+    {:can_list_sets?, 3},
+    {:list_sets, 0},
+    {:list_sets, 1},
+    {:list_sets, 2},
+    {:list_sets!, 0},
+    {:list_sets!, 1},
+    {:list_sets!, 2},
+    {:query_to_list_sets, 0},
+    {:query_to_list_sets, 1},
+    {:query_to_list_sets, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.WalletBench.Check, [
+    {:can_list_checks, 1},
+    {:can_list_checks, 2},
+    {:can_list_checks, 3},
+    {:can_list_checks?, 1},
+    {:can_list_checks?, 2},
+    {:can_list_checks?, 3},
+    {:list_checks, 0},
+    {:list_checks, 1},
+    {:list_checks, 2},
+    {:list_checks!, 0},
+    {:list_checks!, 1},
+    {:list_checks!, 2},
+    {:query_to_list_checks, 0},
+    {:query_to_list_checks, 1},
+    {:query_to_list_checks, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.WalletBench.Fixed, [
+    {:can_list_fixed, 1},
+    {:can_list_fixed, 2},
+    {:can_list_fixed, 3},
+    {:can_list_fixed?, 1},
+    {:can_list_fixed?, 2},
+    {:can_list_fixed?, 3},
+    {:list_fixed, 0},
+    {:list_fixed, 1},
+    {:list_fixed, 2},
+    {:list_fixed!, 0},
+    {:list_fixed!, 1},
+    {:list_fixed!, 2},
+    {:query_to_list_fixed, 0},
+    {:query_to_list_fixed, 1},
+    {:query_to_list_fixed, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.WalletBench.RosterEntry, [
+    {:can_list_roster, 1},
+    {:can_list_roster, 2},
+    {:can_list_roster, 3},
+    {:can_list_roster?, 1},
+    {:can_list_roster?, 2},
+    {:can_list_roster?, 3},
+    {:list_roster, 0},
+    {:list_roster, 1},
+    {:list_roster, 2},
+    {:list_roster!, 0},
+    {:list_roster!, 1},
+    {:list_roster!, 2},
+    {:query_to_list_roster, 0},
+    {:query_to_list_roster, 1},
+    {:query_to_list_roster, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.WalletBench.Note, [
+    {:can_list_notes, 1},
+    {:can_list_notes, 2},
+    {:can_list_notes, 3},
+    {:can_list_notes?, 1},
+    {:can_list_notes?, 2},
+    {:can_list_notes?, 3},
+    {:list_notes, 0},
+    {:list_notes, 1},
+    {:list_notes, 2},
+    {:list_notes!, 0},
+    {:list_notes!, 1},
+    {:list_notes!, 2},
+    {:query_to_list_notes, 0},
+    {:query_to_list_notes, 1},
+    {:query_to_list_notes, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.WalletBench.ExtraNote, [
+    {:can_list_extra_notes, 1},
+    {:can_list_extra_notes, 2},
+    {:can_list_extra_notes, 3},
+    {:can_list_extra_notes?, 1},
+    {:can_list_extra_notes?, 2},
+    {:can_list_extra_notes?, 3},
+    {:list_extra_notes, 0},
+    {:list_extra_notes, 1},
+    {:list_extra_notes, 2},
+    {:list_extra_notes!, 0},
+    {:list_extra_notes!, 1},
+    {:list_extra_notes!, 2},
+    {:query_to_list_extra_notes, 0},
+    {:query_to_list_extra_notes, 1},
+    {:query_to_list_extra_notes, 2}
+  ])
 end

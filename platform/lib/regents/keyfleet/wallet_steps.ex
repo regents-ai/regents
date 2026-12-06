@@ -6,12 +6,10 @@ defmodule Regents.Keyfleet.WalletSteps do
   transaction. Any route that offers the same actions builds them here too.
   """
   use Ash.Domain
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.WalletSteps.Steps do
-      define :build_steps, action: :build, args: [:fleet_id, :flow, :signer, :component_id]
-      define :read_figures, action: :figures, args: [:fleet_id, :flow]
-    end
+    register_resource(Regents.Keyfleet.WalletSteps.Steps)
   end
 
   @doc """
@@ -40,4 +38,31 @@ defmodule Regents.Keyfleet.WalletSteps do
         nil
     end
   end
+
+  delegate_interface(Regents.Keyfleet.WalletSteps.Steps, [
+    {:build_steps, 4},
+    {:build_steps, 5},
+    {:build_steps, 6},
+    {:build_steps!, 4},
+    {:build_steps!, 5},
+    {:build_steps!, 6},
+    {:can_build_steps, 5},
+    {:can_build_steps, 6},
+    {:can_build_steps, 7},
+    {:can_build_steps?, 5},
+    {:can_build_steps?, 6},
+    {:can_build_steps?, 7},
+    {:can_read_figures, 3},
+    {:can_read_figures, 4},
+    {:can_read_figures, 5},
+    {:can_read_figures?, 3},
+    {:can_read_figures?, 4},
+    {:can_read_figures?, 5},
+    {:read_figures, 2},
+    {:read_figures, 3},
+    {:read_figures, 4},
+    {:read_figures!, 2},
+    {:read_figures!, 3},
+    {:read_figures!, 4}
+  ])
 end

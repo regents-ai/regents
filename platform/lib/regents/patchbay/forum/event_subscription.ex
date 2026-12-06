@@ -292,4 +292,11 @@ defmodule Regents.Patchbay.Forum.EventSubscription do
 
     timestamps()
   end
+
+  code_interface do
+    define(:subscribe_to_events, action: :subscribe)
+    define(:unsubscribe_from_events, action: :unsubscribe)
+    define(:get_event_subscription, action: :read, get_by: [:id])
+    define(:end_event_subscription, action: :destroy)
+  end
 end

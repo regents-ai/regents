@@ -41,4 +41,8 @@ defmodule Regents.Patchbay.WalletBench.Check do
     attribute(:result, :string, public?: true)
     attribute(:reason, :string, public?: true)
   end
+
+  code_interface do
+    define(:list_checks, action: :read)
+  end
 end

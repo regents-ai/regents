@@ -55,7 +55,7 @@ defmodule Regents.Keyfleet.Projects.Project do
     authorizers: [Ash.Policy.Authorizer],
     extensions: [AshStateMachine]
 
-  alias Regents.Keyfleet.Graph.Checks.KeyActor
+  alias Regents.Keyfleet.Graph.Checks.KeyActorCheck
   alias Regents.Keyfleet.Graph.Validations.{FreshOwnership, KnownFleet}
   alias Regents.Keyfleet.Projects.Hold
 
@@ -421,7 +421,7 @@ defmodule Regents.Keyfleet.Projects.Project do
 
   policies do
     policy action([:start, :archive, :take_over, :delete, :show, :describe]) do
-      authorize_if KeyActor
+      authorize_if KeyActorCheck
     end
 
     policy action([:titles, :page, :started_before]) do
@@ -490,5 +490,44 @@ defmodule Regents.Keyfleet.Projects.Project do
     identity :one_active_per_key, [:fleet_id, :key],
       where: expr(state == :active),
       message: "This Key is already working on a project."
+  end
+
+  code_interface do
+    define :projects, action: :in_fleet, args: [:fleet_id]
+    define :project_titles, action: :titles, args: [:fleet_id]
+
+    define :projects_started_before,
+      action: :started_before,
+      args: [:fleet_id, :before_at, :before_name, :limit]
+
+    define :project, action: :named, args: [:fleet_id, :name], not_found_error?: false
+
+    define :project_of_repository,
+      action: :by_repository,
+      args: [:repository],
+      not_found_error?: false
+
+    define :locked_project_of_repository, action: :locked_by_repository, args: [:repository]
+
+    define :locked_project,
+      action: :locked_named,
+      args: [:fleet_id, :name],
+      not_found_error?: false
+
+    define :start_project, action: :start, args: [:fleet_id, :as_key, :name, :title]
+    define :archive_project, action: :archive, args: [:fleet_id, :as_key]
+    define :take_over_project, action: :take_over, args: [:fleet_id, :as_key, :name]
+    define :delete_project, action: :delete, args: [:fleet_id, :as_key, :name]
+
+    define :show_project,
+      action: :show,
+      args: [:fleet_id, :as_key, :name, :shown_to_everyone]
+
+    define :describe_project,
+      action: :describe,
+      args: [:fleet_id, :as_key, :name, :description]
+
+    define :project_page, action: :page, args: [:fleet_id, :name], not_found_error?: false
+    define :record_space, action: :record_space, args: [:hub_project_id]
   end
 end

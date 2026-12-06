@@ -230,4 +230,12 @@ defmodule Regents.Keyfleet.Atlas.Thing do
     # for an item of the workspace.
     calculate :space, :string, {Named, field: :space}, public?: true
   end
+
+  code_interface do
+    define :swarm, action: :swarm, args: [:fleet_id, :span, :from, :to]
+    define :most_active, action: :most_active, args: [:fleet_id, :span, :at]
+    define :newest_things, action: :newest, args: [:fleet_id, :span, :at]
+    define :existing_things, action: :existing, args: [:fleet_id, :things, :starts]
+    define :count_things, action: :count
+  end
 end

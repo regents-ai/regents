@@ -15,25 +15,22 @@ defmodule Regents.Keyfleet.Rooms.Checks.InRoomsAnyoneReads do
   """
   use Ash.Policy.FilterCheck
 
-  alias Regents.Keyfleet.Access
-  alias Regents.Keyfleet.Rooms.Message
-  alias Regents.Keyfleet.Rooms.Room
-
   @impl true
   def describe(_opts), do: "it is one of the fleet's rooms anyone reads, or a line in one"
 
   @impl true
   def filter(actor, %{query: %Ash.Query{} = query}, opts) do
     fleet_id = Ash.Query.get_argument(query, :fleet_id)
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
 
     if is_binary(fleet_id) do
       rooms =
-        case readable(actor, fleet_id) do
+        case readable(adapters, actor, fleet_id) do
           [] -> expr(false)
           slugs -> rooms(query.resource, fleet_id, slugs)
         end
 
-      if opts[:walls] && Access.allowed?(actor, :read, :key_walls, fleet_id),
+      if opts[:walls] && adapters.keyfleet_access.allowed?(actor, :read, :key_walls, fleet_id),
         do: expr(^rooms or in_key_thread),
         else: rooms
     else
@@ -41,17 +38,17 @@ defmodule Regents.Keyfleet.Rooms.Checks.InRoomsAnyoneReads do
     end
   end
 
-  defp readable(actor, fleet_id),
+  defp readable(adapters, actor, fleet_id),
     do:
       for(
-        {slug, component} <- Room.read_by_anyone(),
-        Access.allowed?(actor, :read, component, fleet_id),
+        {slug, component} <- adapters.keyfleet_room.read_by_anyone(),
+        adapters.keyfleet_access.allowed?(actor, :read, component, fleet_id),
         do: slug
       )
 
-  defp rooms(Room, _fleet_id, slugs), do: expr(slug in ^slugs)
+  defp rooms(Regents.Keyfleet.Rooms.Room, _fleet_id, slugs), do: expr(slug in ^slugs)
 
-  defp rooms(Message, fleet_id, slugs),
+  defp rooms(Regents.Keyfleet.Rooms.Message, fleet_id, slugs),
     do:
       expr(
         fragment(

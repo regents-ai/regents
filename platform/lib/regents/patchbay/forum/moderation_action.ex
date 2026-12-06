@@ -82,4 +82,9 @@ defmodule Regents.Patchbay.Forum.ModerationAction do
 
     create_timestamp(:inserted_at, public?: true)
   end
+
+  code_interface do
+    define(:list_recent_moderation_actions, action: :recent)
+    define(:record_moderation_action, action: :record)
+  end
 end

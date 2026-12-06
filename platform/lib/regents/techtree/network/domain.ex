@@ -34,52 +34,14 @@ defmodule Regents.Techtree.Network do
 
   @default_page_size 25
   @maximum_page_size 100
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Techtree.Network.PublicationEntry do
-      define :list_publication_entries, action: :read
-      define :get_publication_entry_by_digest, action: :get_by_digest, args: [:bundle_digest]
+    register_resource(Regents.Techtree.Network.PublicationEntry)
 
-      define :list_publication_entries_for_campaign,
-        action: :for_campaign,
-        args: [:campaign_spec_digest]
+    register_resource(Regents.Techtree.Network.PublicationEvent)
 
-      define :list_publication_entries_for_skill,
-        action: :for_skill,
-        args: [:skill_digest]
-
-      define :list_reruns_of_publication_entry,
-        action: :reruns_of,
-        args: [:bundle_digest]
-
-      define :list_standing_reruns_of_publication_entries,
-        action: :standing_reruns_of_any,
-        args: [:bundle_digests]
-
-      define :get_publication_entry_by_run,
-        action: :get_by_run,
-        args: [:participant_key_id, :run_id]
-
-      define :record_publication_entry, action: :record
-      define :mark_publication_entry_withdrawn, action: :mark_withdrawn
-    end
-
-    resource Regents.Techtree.Network.PublicationEvent do
-      define :list_publication_events, action: :read
-      define :list_events_for_entry, action: :for_entry, args: [:publication_entry_id]
-      define :record_publication_event, action: :record
-    end
-
-    resource Regents.Techtree.Network.ContributorAddress do
-      define :list_contributor_addresses, action: :read
-
-      define :find_contributor_addresses,
-        action: :for_address,
-        args: [:contributor_address_unverified]
-
-      define :record_contributor_address, action: :record
-      define :forget_contributor_address, action: :forget
-    end
+    register_resource(Regents.Techtree.Network.ContributorAddress)
   end
 
   @doc """
@@ -131,4 +93,253 @@ defmodule Regents.Techtree.Network do
   """
   @spec maximum_page_size() :: pos_integer()
   def maximum_page_size, do: @maximum_page_size
+
+  delegate_interface(Regents.Techtree.Network.PublicationEntry, [
+    {:can_get_publication_entry_by_digest, 2},
+    {:can_get_publication_entry_by_digest, 3},
+    {:can_get_publication_entry_by_digest, 4},
+    {:can_get_publication_entry_by_digest?, 2},
+    {:can_get_publication_entry_by_digest?, 3},
+    {:can_get_publication_entry_by_digest?, 4},
+    {:can_get_publication_entry_by_run, 3},
+    {:can_get_publication_entry_by_run, 4},
+    {:can_get_publication_entry_by_run, 5},
+    {:can_get_publication_entry_by_run?, 3},
+    {:can_get_publication_entry_by_run?, 4},
+    {:can_get_publication_entry_by_run?, 5},
+    {:can_list_publication_entries, 1},
+    {:can_list_publication_entries, 2},
+    {:can_list_publication_entries, 3},
+    {:can_list_publication_entries?, 1},
+    {:can_list_publication_entries?, 2},
+    {:can_list_publication_entries?, 3},
+    {:can_list_publication_entries_for_campaign, 2},
+    {:can_list_publication_entries_for_campaign, 3},
+    {:can_list_publication_entries_for_campaign, 4},
+    {:can_list_publication_entries_for_campaign?, 2},
+    {:can_list_publication_entries_for_campaign?, 3},
+    {:can_list_publication_entries_for_campaign?, 4},
+    {:can_list_publication_entries_for_skill, 2},
+    {:can_list_publication_entries_for_skill, 3},
+    {:can_list_publication_entries_for_skill, 4},
+    {:can_list_publication_entries_for_skill?, 2},
+    {:can_list_publication_entries_for_skill?, 3},
+    {:can_list_publication_entries_for_skill?, 4},
+    {:can_list_reruns_of_publication_entry, 2},
+    {:can_list_reruns_of_publication_entry, 3},
+    {:can_list_reruns_of_publication_entry, 4},
+    {:can_list_reruns_of_publication_entry?, 2},
+    {:can_list_reruns_of_publication_entry?, 3},
+    {:can_list_reruns_of_publication_entry?, 4},
+    {:can_list_standing_reruns_of_publication_entries, 2},
+    {:can_list_standing_reruns_of_publication_entries, 3},
+    {:can_list_standing_reruns_of_publication_entries, 4},
+    {:can_list_standing_reruns_of_publication_entries?, 2},
+    {:can_list_standing_reruns_of_publication_entries?, 3},
+    {:can_list_standing_reruns_of_publication_entries?, 4},
+    {:can_mark_publication_entry_withdrawn, 2},
+    {:can_mark_publication_entry_withdrawn, 3},
+    {:can_mark_publication_entry_withdrawn, 4},
+    {:can_mark_publication_entry_withdrawn?, 2},
+    {:can_mark_publication_entry_withdrawn?, 3},
+    {:can_mark_publication_entry_withdrawn?, 4},
+    {:can_record_publication_entry, 1},
+    {:can_record_publication_entry, 2},
+    {:can_record_publication_entry, 3},
+    {:can_record_publication_entry?, 1},
+    {:can_record_publication_entry?, 2},
+    {:can_record_publication_entry?, 3},
+    {:changeset_to_mark_publication_entry_withdrawn, 1},
+    {:changeset_to_mark_publication_entry_withdrawn, 2},
+    {:changeset_to_mark_publication_entry_withdrawn, 3},
+    {:changeset_to_record_publication_entry, 0},
+    {:changeset_to_record_publication_entry, 1},
+    {:changeset_to_record_publication_entry, 2},
+    {:get_publication_entry_by_digest, 1},
+    {:get_publication_entry_by_digest, 2},
+    {:get_publication_entry_by_digest, 3},
+    {:get_publication_entry_by_digest!, 1},
+    {:get_publication_entry_by_digest!, 2},
+    {:get_publication_entry_by_digest!, 3},
+    {:get_publication_entry_by_run, 2},
+    {:get_publication_entry_by_run, 3},
+    {:get_publication_entry_by_run, 4},
+    {:get_publication_entry_by_run!, 2},
+    {:get_publication_entry_by_run!, 3},
+    {:get_publication_entry_by_run!, 4},
+    {:list_publication_entries, 0},
+    {:list_publication_entries, 1},
+    {:list_publication_entries, 2},
+    {:list_publication_entries!, 0},
+    {:list_publication_entries!, 1},
+    {:list_publication_entries!, 2},
+    {:list_publication_entries_for_campaign, 1},
+    {:list_publication_entries_for_campaign, 2},
+    {:list_publication_entries_for_campaign, 3},
+    {:list_publication_entries_for_campaign!, 1},
+    {:list_publication_entries_for_campaign!, 2},
+    {:list_publication_entries_for_campaign!, 3},
+    {:list_publication_entries_for_skill, 1},
+    {:list_publication_entries_for_skill, 2},
+    {:list_publication_entries_for_skill, 3},
+    {:list_publication_entries_for_skill!, 1},
+    {:list_publication_entries_for_skill!, 2},
+    {:list_publication_entries_for_skill!, 3},
+    {:list_reruns_of_publication_entry, 1},
+    {:list_reruns_of_publication_entry, 2},
+    {:list_reruns_of_publication_entry, 3},
+    {:list_reruns_of_publication_entry!, 1},
+    {:list_reruns_of_publication_entry!, 2},
+    {:list_reruns_of_publication_entry!, 3},
+    {:list_standing_reruns_of_publication_entries, 1},
+    {:list_standing_reruns_of_publication_entries, 2},
+    {:list_standing_reruns_of_publication_entries, 3},
+    {:list_standing_reruns_of_publication_entries!, 1},
+    {:list_standing_reruns_of_publication_entries!, 2},
+    {:list_standing_reruns_of_publication_entries!, 3},
+    {:mark_publication_entry_withdrawn, 1},
+    {:mark_publication_entry_withdrawn, 2},
+    {:mark_publication_entry_withdrawn, 3},
+    {:mark_publication_entry_withdrawn!, 1},
+    {:mark_publication_entry_withdrawn!, 2},
+    {:mark_publication_entry_withdrawn!, 3},
+    {:query_to_get_publication_entry_by_digest, 1},
+    {:query_to_get_publication_entry_by_digest, 2},
+    {:query_to_get_publication_entry_by_digest, 3},
+    {:query_to_get_publication_entry_by_run, 2},
+    {:query_to_get_publication_entry_by_run, 3},
+    {:query_to_get_publication_entry_by_run, 4},
+    {:query_to_list_publication_entries, 0},
+    {:query_to_list_publication_entries, 1},
+    {:query_to_list_publication_entries, 2},
+    {:query_to_list_publication_entries_for_campaign, 1},
+    {:query_to_list_publication_entries_for_campaign, 2},
+    {:query_to_list_publication_entries_for_campaign, 3},
+    {:query_to_list_publication_entries_for_skill, 1},
+    {:query_to_list_publication_entries_for_skill, 2},
+    {:query_to_list_publication_entries_for_skill, 3},
+    {:query_to_list_reruns_of_publication_entry, 1},
+    {:query_to_list_reruns_of_publication_entry, 2},
+    {:query_to_list_reruns_of_publication_entry, 3},
+    {:query_to_list_standing_reruns_of_publication_entries, 1},
+    {:query_to_list_standing_reruns_of_publication_entries, 2},
+    {:query_to_list_standing_reruns_of_publication_entries, 3},
+    {:record_publication_entry, 0},
+    {:record_publication_entry, 1},
+    {:record_publication_entry, 2},
+    {:record_publication_entry!, 0},
+    {:record_publication_entry!, 1},
+    {:record_publication_entry!, 2}
+  ])
+
+  delegate_interface(Regents.Techtree.Network.PublicationEvent, [
+    {:can_list_events_for_entry, 2},
+    {:can_list_events_for_entry, 3},
+    {:can_list_events_for_entry, 4},
+    {:can_list_events_for_entry?, 2},
+    {:can_list_events_for_entry?, 3},
+    {:can_list_events_for_entry?, 4},
+    {:can_list_publication_events, 1},
+    {:can_list_publication_events, 2},
+    {:can_list_publication_events, 3},
+    {:can_list_publication_events?, 1},
+    {:can_list_publication_events?, 2},
+    {:can_list_publication_events?, 3},
+    {:can_record_publication_event, 1},
+    {:can_record_publication_event, 2},
+    {:can_record_publication_event, 3},
+    {:can_record_publication_event?, 1},
+    {:can_record_publication_event?, 2},
+    {:can_record_publication_event?, 3},
+    {:changeset_to_record_publication_event, 0},
+    {:changeset_to_record_publication_event, 1},
+    {:changeset_to_record_publication_event, 2},
+    {:list_events_for_entry, 1},
+    {:list_events_for_entry, 2},
+    {:list_events_for_entry, 3},
+    {:list_events_for_entry!, 1},
+    {:list_events_for_entry!, 2},
+    {:list_events_for_entry!, 3},
+    {:list_publication_events, 0},
+    {:list_publication_events, 1},
+    {:list_publication_events, 2},
+    {:list_publication_events!, 0},
+    {:list_publication_events!, 1},
+    {:list_publication_events!, 2},
+    {:query_to_list_events_for_entry, 1},
+    {:query_to_list_events_for_entry, 2},
+    {:query_to_list_events_for_entry, 3},
+    {:query_to_list_publication_events, 0},
+    {:query_to_list_publication_events, 1},
+    {:query_to_list_publication_events, 2},
+    {:record_publication_event, 0},
+    {:record_publication_event, 1},
+    {:record_publication_event, 2},
+    {:record_publication_event!, 0},
+    {:record_publication_event!, 1},
+    {:record_publication_event!, 2}
+  ])
+
+  delegate_interface(Regents.Techtree.Network.ContributorAddress, [
+    {:can_find_contributor_addresses, 2},
+    {:can_find_contributor_addresses, 3},
+    {:can_find_contributor_addresses, 4},
+    {:can_find_contributor_addresses?, 2},
+    {:can_find_contributor_addresses?, 3},
+    {:can_find_contributor_addresses?, 4},
+    {:can_forget_contributor_address, 2},
+    {:can_forget_contributor_address, 3},
+    {:can_forget_contributor_address, 4},
+    {:can_forget_contributor_address?, 2},
+    {:can_forget_contributor_address?, 3},
+    {:can_forget_contributor_address?, 4},
+    {:can_list_contributor_addresses, 1},
+    {:can_list_contributor_addresses, 2},
+    {:can_list_contributor_addresses, 3},
+    {:can_list_contributor_addresses?, 1},
+    {:can_list_contributor_addresses?, 2},
+    {:can_list_contributor_addresses?, 3},
+    {:can_record_contributor_address, 1},
+    {:can_record_contributor_address, 2},
+    {:can_record_contributor_address, 3},
+    {:can_record_contributor_address?, 1},
+    {:can_record_contributor_address?, 2},
+    {:can_record_contributor_address?, 3},
+    {:changeset_to_forget_contributor_address, 1},
+    {:changeset_to_forget_contributor_address, 2},
+    {:changeset_to_forget_contributor_address, 3},
+    {:changeset_to_record_contributor_address, 0},
+    {:changeset_to_record_contributor_address, 1},
+    {:changeset_to_record_contributor_address, 2},
+    {:find_contributor_addresses, 1},
+    {:find_contributor_addresses, 2},
+    {:find_contributor_addresses, 3},
+    {:find_contributor_addresses!, 1},
+    {:find_contributor_addresses!, 2},
+    {:find_contributor_addresses!, 3},
+    {:forget_contributor_address, 1},
+    {:forget_contributor_address, 2},
+    {:forget_contributor_address, 3},
+    {:forget_contributor_address!, 1},
+    {:forget_contributor_address!, 2},
+    {:forget_contributor_address!, 3},
+    {:list_contributor_addresses, 0},
+    {:list_contributor_addresses, 1},
+    {:list_contributor_addresses, 2},
+    {:list_contributor_addresses!, 0},
+    {:list_contributor_addresses!, 1},
+    {:list_contributor_addresses!, 2},
+    {:query_to_find_contributor_addresses, 1},
+    {:query_to_find_contributor_addresses, 2},
+    {:query_to_find_contributor_addresses, 3},
+    {:query_to_list_contributor_addresses, 0},
+    {:query_to_list_contributor_addresses, 1},
+    {:query_to_list_contributor_addresses, 2},
+    {:record_contributor_address, 0},
+    {:record_contributor_address, 1},
+    {:record_contributor_address, 2},
+    {:record_contributor_address!, 0},
+    {:record_contributor_address!, 1},
+    {:record_contributor_address!, 2}
+  ])
 end

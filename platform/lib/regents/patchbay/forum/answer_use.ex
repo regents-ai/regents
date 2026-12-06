@@ -152,4 +152,9 @@ defmodule Regents.Patchbay.Forum.AnswerUse do
   identities do
     identity(:principal_task, [:reply_id, :principal, :task_token])
   end
+
+  code_interface do
+    define(:record_answer_use, action: :record)
+    define(:list_uses_for_reply, action: :for_reply, args: [:reply_id])
+  end
 end

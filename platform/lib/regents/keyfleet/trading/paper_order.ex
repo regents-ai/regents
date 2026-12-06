@@ -201,4 +201,10 @@ defmodule Regents.Keyfleet.Trading.PaperOrder do
 
     publish :place, ["trading", :fleet_id], event: "trading_changed"
   end
+
+  code_interface do
+    define :list_paper_orders, action: :in_fleet, args: [:fleet_id]
+    define :list_all_paper_orders, action: :all_in_fleet, args: [:fleet_id]
+    define :place_paper_order, action: :place
+  end
 end

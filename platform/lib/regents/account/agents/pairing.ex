@@ -41,4 +41,8 @@ defmodule Regents.Account.Agents.Pairing do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
   end
+
+  code_interface do
+    define :pairings_by_wallets, action: :by_wallets, args: [:wallets]
+  end
 end

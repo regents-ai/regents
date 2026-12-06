@@ -453,4 +453,19 @@ defmodule Regents.Keyfleet.Rooms.Room do
       message: "is already in use in this fleet",
       pre_check?: true
   end
+
+  code_interface do
+    define :list_rooms, action: :for_fleet, args: [:fleet_id]
+    define :get_room, action: :in_fleet, args: [:fleet_id, :slug], not_found_error?: false
+    define :create_room, action: :create
+    define :set_room_topic, action: :set_topic, args: [:topic]
+
+    define :get_key_thread,
+      action: :key_thread,
+      args: [:fleet_id, :token_id],
+      not_found_error?: false
+
+    define :open_key_thread, action: :open_key_thread, args: [:fleet_id, :token_id]
+    define :list_key_threads, action: :key_threads, args: [:fleet_id, :token_ids]
+  end
 end

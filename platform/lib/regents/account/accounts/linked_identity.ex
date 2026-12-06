@@ -212,4 +212,43 @@ defmodule Regents.Account.Accounts.LinkedIdentity do
       index([:provider, :subject])
     end
   end
+
+  code_interface do
+    define :upsert_linked_identity,
+      action: :upsert_verified,
+      args: [
+        :provider,
+        :subject,
+        :username,
+        :display_name,
+        :verified_at,
+        :metadata,
+        :human_account_id
+      ]
+
+    # One statement finds the row still holding the subject for the account and
+    # updates it; no row matched answers not found.
+    define :refresh_linked_identity,
+      action: :refresh_verified,
+      get_by: [:provider, :subject, :human_account_id],
+      default_options: [bulk_options: [strategy: :atomic, notify?: true]]
+
+    define :list_my_linked_identities, action: :read_mine
+
+    define :list_linked_identities_for_account,
+      action: :for_account,
+      args: [:human_account_id]
+
+    define :list_linked_identities_for_accounts,
+      action: :for_accounts,
+      args: [:human_account_ids]
+
+    define :get_first_link,
+      action: :first_link,
+      args: [:provider, :subject],
+      not_found_error?: false
+
+    define :linked_identities_before, action: :linked_before, args: [:provider, :at]
+    define :remove_linked_identity, action: :remove_verified
+  end
 end

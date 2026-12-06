@@ -921,4 +921,34 @@ defmodule Regents.Keyfleet.Graph.Object do
       define_attribute? false
     end
   end
+
+  code_interface do
+    define :read_object, action: :in_fleet, args: [:fleet_id, :id], not_found_error?: false
+    define :read_objects, action: :with_ids, args: [:fleet_id, :ids]
+    define :workspace_cards, action: :cards, args: [:fleet_id]
+    define :graph_objects, action: :graph, args: [:fleet_id]
+    define :goal_work, action: :around_goal, args: [:fleet_id, :goal_id]
+    define :object_titles, action: :titled, args: [:fleet_id, :ids]
+    define :selected_objects, action: :selected, args: [:fleet_id, :project, :ids]
+    define :search_objects, action: :search, args: [:fleet_id, :query]
+    define :open_goals, action: :open_goals, args: [:fleet_id]
+    define :shown_objects, action: :shown, args: [:fleet_id, :project, :part]
+
+    define :shown_goal_tasks,
+      action: :shown_goal_tasks,
+      args: [:fleet_id, :project, :goals, :per_goal]
+
+    define :work_citing, action: :citing, args: [:fleet_id, :uri]
+    define :work_citing_any, action: :citing_any, args: [:fleet_id, :uris]
+    define :tasks_naming_notebooks, action: :naming_notebooks, args: [:fleet_id, :uris]
+    define :tasks_joined_by, action: :tasks_joined_by, args: [:fleet_id, :token_id, :wallet]
+    define :awaiting_review, action: :awaiting_review, args: [:fleet_id]
+
+    define :review_queue,
+      action: :review_queue,
+      args: [:fleet_id, :token_id, :ownership_epoch, :wallet]
+
+    define :goals_joined_by, action: :joined_by, args: [:fleet_id, :token_id, :wallet]
+    define :project_objects, action: :project
+  end
 end

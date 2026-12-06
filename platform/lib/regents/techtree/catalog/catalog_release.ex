@@ -151,4 +151,14 @@ defmodule Regents.Techtree.Catalog.CatalogRelease do
       where expr(active == true)
     end
   end
+
+  code_interface do
+    define :list_catalog_releases, action: :read
+    define :active_catalog_release, action: :active_release, args: [:channel]
+    define :begin_catalog_import, action: :begin_import
+    define :complete_catalog_import, action: :complete_import
+    define :fail_catalog_import, action: :fail_import, args: [:error_summary]
+    define :activate_catalog_release, action: :activate
+    define :deactivate_catalog_release, action: :deactivate
+  end
 end

@@ -160,21 +160,32 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
                             route_spec_id: action
                           }
 
-  @entries @personal_entries ++
-             @influencer_entries ++
-             @pages ++
-             for(
-               %{id: fleet_id, path: path} <- Fleets.catalog(),
-               {under, action, schema} <- @fleet_pages,
-               do: %Entry{
-                 path_pattern: path <> under,
-                 fleet_id: fleet_id,
-                 live_action: action,
-                 parameter_schema: schema,
-                 reserved_values: %{},
-                 route_spec_id: action
-               }
-             )
+  def entries do
+    case :persistent_term.get({__MODULE__, :entries}, nil) do
+      nil ->
+        list =
+          @personal_entries ++
+            @influencer_entries ++
+            @pages ++
+            for %{id: fleet_id, path: path} <- Fleets.catalog(),
+                {under, action, schema} <- @fleet_pages do
+              %Entry{
+                path_pattern: path <> under,
+                fleet_id: fleet_id,
+                live_action: action,
+                parameter_schema: schema,
+                reserved_values: %{},
+                route_spec_id: action
+              }
+            end
+
+        :persistent_term.put({__MODULE__, :entries}, list)
+        list
+
+      list ->
+        list
+    end
+  end
 
   @specs %{
     about:
@@ -253,11 +264,9 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
     %RouteTarget{route_id: :terms, label: "Terms", path: "/keyfleet/terms"}
   ]
 
-  def entries, do: @entries
-
   @doc """
   Matches a concrete request path (such as `/keyfleet/classic/1/workspace`) against
-  `@entries` at runtime, validates captured parameters, resolves the fleet id, and
+  `entries/0` at runtime, validates captured parameters, resolves the fleet id, and
   returns `{route_spec, path_params}` or raises `RegentsWeb.NotFoundError`.
   """
   def fetch_path!(path, actor \\ nil) when is_binary(path) do
@@ -298,7 +307,7 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
   `fleet_id`.
   """
   def fetch!(path_pattern, params \\ %{}, actor \\ nil) do
-    entry = Enum.find(@entries, &(&1.path_pattern == path_pattern)) || raise(NotFoundError)
+    entry = Enum.find(entries(), &(&1.path_pattern == path_pattern)) || raise(NotFoundError)
     build_entry_spec!(entry, params, actor)
   end
 
@@ -316,7 +325,7 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
   end
 
   defp match_entry(segments) do
-    Enum.find_value(@entries, fn entry ->
+    Enum.find_value(entries(), fn entry ->
       pattern_segments = String.split(entry.path_pattern, "/", trim: true)
 
       case match_segments(pattern_segments, segments, %{}) do
@@ -367,7 +376,7 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
 
   def design_handoff do
     json =
-      %{"schema_version" => 1, "routes" => Enum.map(@entries, &handoff_route/1)}
+      %{"schema_version" => 1, "routes" => Enum.map(entries(), &handoff_route/1)}
       |> ordered_json_value()
       |> Jason.encode!()
 

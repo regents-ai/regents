@@ -73,4 +73,9 @@ defmodule Regents.Keyfleet.Dms.ReadMark do
   identities do
     identity :one_per_conversation, [:human_account_id, :conversation_id]
   end
+
+  code_interface do
+    define :mark_conversation_read, action: :mark, args: [:conversation_id, :seq]
+    define :conversation_read_marks, action: :in_conversations, args: [:conversation_ids]
+  end
 end

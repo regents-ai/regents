@@ -207,4 +207,13 @@ defmodule Regents.Techtree.Watchdog.Host do
 
   @doc "The topic a finished check for `human_account_id` is published on."
   def topic(human_account_id), do: "techtree:watchdog:#{human_account_id}"
+
+  code_interface do
+    define :get_host, action: :read, get_by: [:id]
+    define :lock_host_for_share, action: :for_share, get_by: [:id]
+    define :list_my_hosts, action: :mine
+    define :add_host, action: :add, args: [:origin]
+    define :request_host_verification, action: :request_verification
+    define :remove_host, action: :remove
+  end
 end

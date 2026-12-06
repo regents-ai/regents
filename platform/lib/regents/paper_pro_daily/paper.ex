@@ -179,4 +179,22 @@ defmodule Regents.PaperProDaily.Paper do
       index(["left(id::text, 8)"], name: "paper_pro_daily_papers_anchor_index")
     end
   end
+
+  code_interface do
+    define :put_paper, action: :put
+    define :list_papers, action: :list, args: [:dates]
+    define :export_papers, action: :export
+    define :paper_outline, action: :outline
+    define :paper_discovery, action: :discovery
+    define :paper_feed, action: :feed
+    define :get_paper, action: :details, args: [:id], get?: true, not_found_error?: false
+
+    define :get_paper_by_anchor,
+      action: :by_anchor,
+      args: [:anchor],
+      get?: true,
+      not_found_error?: false
+
+    define :get_picture, action: :picture, args: [:id], get?: true, not_found_error?: false
+  end
 end

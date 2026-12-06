@@ -6,20 +6,12 @@ defmodule Regents.Stake do
     exports: [Actions, Facts, PriceClient, SnapshotCache, SnapshotRefresh, Steps]
 
   use Ash.Domain
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Stake.ProtocolReading do
-      define :get_protocol_reading, action: :read, get_by: [:id], not_found_error?: false
-      define :current_protocol_reading, action: :current, get_by: [:id], not_found_error?: false
-      define :record_protocol_reading, action: :record
-      define :replace_protocol_reading, action: :replace
-    end
+    register_resource(Regents.Stake.ProtocolReading)
 
-    resource Regents.Stake.Snapshot do
-      define :overview, action: :overview
-      define :account, action: :account
-      define :account_for_wallet, action: :account_for_wallet, args: [:expected_signer]
-    end
+    register_resource(Regents.Stake.Snapshot)
   end
 
   # The Stake rules the page needs, owned here so the page and the steps it
@@ -33,4 +25,106 @@ defmodule Regents.Stake do
   def health do
     if Regents.Stake.SnapshotCache.snapshot(), do: :ok, else: {:error, :no_snapshot}
   end
+
+  delegate_interface(Regents.Stake.ProtocolReading, [
+    {:can_current_protocol_reading, 2},
+    {:can_current_protocol_reading, 3},
+    {:can_current_protocol_reading, 4},
+    {:can_current_protocol_reading?, 2},
+    {:can_current_protocol_reading?, 3},
+    {:can_current_protocol_reading?, 4},
+    {:can_get_protocol_reading, 2},
+    {:can_get_protocol_reading, 3},
+    {:can_get_protocol_reading, 4},
+    {:can_get_protocol_reading?, 2},
+    {:can_get_protocol_reading?, 3},
+    {:can_get_protocol_reading?, 4},
+    {:can_record_protocol_reading, 1},
+    {:can_record_protocol_reading, 2},
+    {:can_record_protocol_reading, 3},
+    {:can_record_protocol_reading?, 1},
+    {:can_record_protocol_reading?, 2},
+    {:can_record_protocol_reading?, 3},
+    {:can_replace_protocol_reading, 2},
+    {:can_replace_protocol_reading, 3},
+    {:can_replace_protocol_reading, 4},
+    {:can_replace_protocol_reading?, 2},
+    {:can_replace_protocol_reading?, 3},
+    {:can_replace_protocol_reading?, 4},
+    {:changeset_to_record_protocol_reading, 0},
+    {:changeset_to_record_protocol_reading, 1},
+    {:changeset_to_record_protocol_reading, 2},
+    {:changeset_to_replace_protocol_reading, 1},
+    {:changeset_to_replace_protocol_reading, 2},
+    {:changeset_to_replace_protocol_reading, 3},
+    {:current_protocol_reading, 1},
+    {:current_protocol_reading, 2},
+    {:current_protocol_reading, 3},
+    {:current_protocol_reading!, 1},
+    {:current_protocol_reading!, 2},
+    {:current_protocol_reading!, 3},
+    {:get_protocol_reading, 1},
+    {:get_protocol_reading, 2},
+    {:get_protocol_reading, 3},
+    {:get_protocol_reading!, 1},
+    {:get_protocol_reading!, 2},
+    {:get_protocol_reading!, 3},
+    {:query_to_current_protocol_reading, 1},
+    {:query_to_current_protocol_reading, 2},
+    {:query_to_current_protocol_reading, 3},
+    {:query_to_get_protocol_reading, 1},
+    {:query_to_get_protocol_reading, 2},
+    {:query_to_get_protocol_reading, 3},
+    {:record_protocol_reading, 0},
+    {:record_protocol_reading, 1},
+    {:record_protocol_reading, 2},
+    {:record_protocol_reading!, 0},
+    {:record_protocol_reading!, 1},
+    {:record_protocol_reading!, 2},
+    {:replace_protocol_reading, 1},
+    {:replace_protocol_reading, 2},
+    {:replace_protocol_reading, 3},
+    {:replace_protocol_reading!, 1},
+    {:replace_protocol_reading!, 2},
+    {:replace_protocol_reading!, 3}
+  ])
+
+  delegate_interface(Regents.Stake.Snapshot, [
+    {:account, 0},
+    {:account, 1},
+    {:account, 2},
+    {:account!, 0},
+    {:account!, 1},
+    {:account!, 2},
+    {:account_for_wallet, 1},
+    {:account_for_wallet, 2},
+    {:account_for_wallet, 3},
+    {:account_for_wallet!, 1},
+    {:account_for_wallet!, 2},
+    {:account_for_wallet!, 3},
+    {:can_account, 1},
+    {:can_account, 2},
+    {:can_account, 3},
+    {:can_account?, 1},
+    {:can_account?, 2},
+    {:can_account?, 3},
+    {:can_account_for_wallet, 2},
+    {:can_account_for_wallet, 3},
+    {:can_account_for_wallet, 4},
+    {:can_account_for_wallet?, 2},
+    {:can_account_for_wallet?, 3},
+    {:can_account_for_wallet?, 4},
+    {:can_overview, 1},
+    {:can_overview, 2},
+    {:can_overview, 3},
+    {:can_overview?, 1},
+    {:can_overview?, 2},
+    {:can_overview?, 3},
+    {:overview, 0},
+    {:overview, 1},
+    {:overview, 2},
+    {:overview!, 0},
+    {:overview!, 1},
+    {:overview!, 2}
+  ])
 end

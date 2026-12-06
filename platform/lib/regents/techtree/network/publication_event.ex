@@ -140,4 +140,10 @@ defmodule Regents.Techtree.Network.PublicationEvent do
     # that, so two withdrawals arriving together cannot both be appended.
     identity :one_event_of_each_kind, [:publication_entry_id, :kind]
   end
+
+  code_interface do
+    define :list_publication_events, action: :read
+    define :list_events_for_entry, action: :for_entry, args: [:publication_entry_id]
+    define :record_publication_event, action: :record
+  end
 end

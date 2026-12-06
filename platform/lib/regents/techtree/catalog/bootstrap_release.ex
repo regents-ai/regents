@@ -173,4 +173,11 @@ defmodule Regents.Techtree.Catalog.BootstrapRelease do
       where expr(active == true)
     end
   end
+
+  code_interface do
+    define :active_bootstrap_release, action: :active_release, args: [:channel]
+    define :stage_bootstrap_release, action: :stage_from_import
+    define :activate_bootstrap_release, action: :activate
+    define :deactivate_bootstrap_release, action: :deactivate
+  end
 end

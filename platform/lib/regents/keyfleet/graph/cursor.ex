@@ -106,4 +106,14 @@ defmodule Regents.Keyfleet.Graph.Cursor do
       public? true
     end
   end
+
+  code_interface do
+    define :get_cursor, action: :read, get_by: [:fleet_id], not_found_error?: false
+    define :uncounted_cursors, action: :uncounted
+    define :mark_counted, action: :counted
+    define :hold_cursor, action: :hold, args: [:fleet_id], not_found_error?: false
+    define :start_cursor, action: :start
+    define :advance_cursor, action: :advance
+    define :forget_cursor, action: :forget
+  end
 end

@@ -257,4 +257,25 @@ defmodule Regents.Keyfleet.Polls.Poll do
 
     publish :end, ["poll", :id], event: "poll_changed", transform: fn _notification -> %{} end
   end
+
+  code_interface do
+    define :start_poll, action: :start
+    define :list_polls, action: :listed, args: [:fleet_id]
+
+    define :polls_started_before,
+      action: :started_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+
+    define :polls_stopped_before,
+      action: :stopped_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+
+    define :get_poll, action: :in_fleet, args: [:fleet_id, :id], not_found_error?: false
+    define :end_poll, action: :end, args: [:fleet_id]
+
+    define :last_started,
+      action: :last_started,
+      args: [:fleet_id, :key],
+      not_found_error?: false
+  end
 end

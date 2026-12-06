@@ -13,29 +13,103 @@ defmodule Regents.Techtree.WalletBench do
   """
 
   use Ash.Domain, otp_app: :regents
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Techtree.WalletBench.Machine
+    register_resource(Regents.Techtree.WalletBench.Machine)
 
-    resource Regents.Techtree.WalletBench.Attempt do
-      define :get_attempt, action: :read, get_by: [:id]
-      define :list_attempts, action: :recent
-    end
+    register_resource(Regents.Techtree.WalletBench.Attempt)
 
-    resource Regents.Techtree.WalletBench.Payment
+    register_resource(Regents.Techtree.WalletBench.Payment)
 
-    resource Regents.Techtree.WalletBench.Turn
+    register_resource(Regents.Techtree.WalletBench.Turn)
 
-    resource Regents.Techtree.WalletBench.AttemptEvent do
-      define :list_attempt_events, action: :for_attempt, args: [:attempt_id]
-    end
+    register_resource(Regents.Techtree.WalletBench.AttemptEvent)
 
-    resource Regents.Techtree.WalletBench.VersionNote do
-      define :list_version_notes, action: :listed
-
-      define :list_run_version_notes,
-        action: :for_run,
-        args: [:harness_id, :harness_version, :wallet_id, :wallet_version]
-    end
+    register_resource(Regents.Techtree.WalletBench.VersionNote)
   end
+
+  delegate_interface(Regents.Techtree.WalletBench.Attempt, [
+    {:can_get_attempt, 2},
+    {:can_get_attempt, 3},
+    {:can_get_attempt, 4},
+    {:can_get_attempt?, 2},
+    {:can_get_attempt?, 3},
+    {:can_get_attempt?, 4},
+    {:can_list_attempts, 1},
+    {:can_list_attempts, 2},
+    {:can_list_attempts, 3},
+    {:can_list_attempts?, 1},
+    {:can_list_attempts?, 2},
+    {:can_list_attempts?, 3},
+    {:get_attempt, 1},
+    {:get_attempt, 2},
+    {:get_attempt, 3},
+    {:get_attempt!, 1},
+    {:get_attempt!, 2},
+    {:get_attempt!, 3},
+    {:list_attempts, 0},
+    {:list_attempts, 1},
+    {:list_attempts, 2},
+    {:list_attempts!, 0},
+    {:list_attempts!, 1},
+    {:list_attempts!, 2},
+    {:query_to_get_attempt, 1},
+    {:query_to_get_attempt, 2},
+    {:query_to_get_attempt, 3},
+    {:query_to_list_attempts, 0},
+    {:query_to_list_attempts, 1},
+    {:query_to_list_attempts, 2}
+  ])
+
+  delegate_interface(Regents.Techtree.WalletBench.AttemptEvent, [
+    {:can_list_attempt_events, 2},
+    {:can_list_attempt_events, 3},
+    {:can_list_attempt_events, 4},
+    {:can_list_attempt_events?, 2},
+    {:can_list_attempt_events?, 3},
+    {:can_list_attempt_events?, 4},
+    {:list_attempt_events, 1},
+    {:list_attempt_events, 2},
+    {:list_attempt_events, 3},
+    {:list_attempt_events!, 1},
+    {:list_attempt_events!, 2},
+    {:list_attempt_events!, 3},
+    {:query_to_list_attempt_events, 1},
+    {:query_to_list_attempt_events, 2},
+    {:query_to_list_attempt_events, 3}
+  ])
+
+  delegate_interface(Regents.Techtree.WalletBench.VersionNote, [
+    {:can_list_run_version_notes, 5},
+    {:can_list_run_version_notes, 6},
+    {:can_list_run_version_notes, 7},
+    {:can_list_run_version_notes?, 5},
+    {:can_list_run_version_notes?, 6},
+    {:can_list_run_version_notes?, 7},
+    {:can_list_version_notes, 1},
+    {:can_list_version_notes, 2},
+    {:can_list_version_notes, 3},
+    {:can_list_version_notes?, 1},
+    {:can_list_version_notes?, 2},
+    {:can_list_version_notes?, 3},
+    {:list_run_version_notes, 4},
+    {:list_run_version_notes, 5},
+    {:list_run_version_notes, 6},
+    {:list_run_version_notes!, 4},
+    {:list_run_version_notes!, 5},
+    {:list_run_version_notes!, 6},
+    {:list_version_notes, 0},
+    {:list_version_notes, 1},
+    {:list_version_notes, 2},
+    {:list_version_notes!, 0},
+    {:list_version_notes!, 1},
+    {:list_version_notes!, 2},
+    {:query_to_list_run_version_notes, 4},
+    {:query_to_list_run_version_notes, 5},
+    {:query_to_list_run_version_notes, 6},
+    {:query_to_list_version_notes, 0},
+    {:query_to_list_version_notes, 1},
+    {:query_to_list_version_notes, 2}
+  ])
 end

@@ -7,14 +7,15 @@ defmodule RegentsWeb.Techtree.AgentTools do
   """
 
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
+  import Regents.AshDomain
 
   resources do
-    resource RegentsWeb.Techtree.AgentTools.Public
-    resource RegentsWeb.Techtree.AgentTools.Account
+    register_resource(RegentsWeb.Techtree.AgentTools.Public)
+    register_resource(RegentsWeb.Techtree.AgentTools.Account)
   end
 
   tools do
-    tool :techtree_catalog, RegentsWeb.Techtree.AgentTools.Public, :catalog do
+    tool :techtree_catalog, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :catalog do
       title("Read Techtree catalog")
 
       description "Read the active Techtree catalog of published Climbs and Skills."
@@ -27,7 +28,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_bootstrap, RegentsWeb.Techtree.AgentTools.Public, :bootstrap do
+    tool :techtree_bootstrap, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :bootstrap do
       title("Read Techtree bootstrap")
 
       description "Read the active Techtree release's CLI bootstrap and install metadata."
@@ -40,7 +41,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_climb, RegentsWeb.Techtree.AgentTools.Public, :climb do
+    tool :techtree_climb, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :climb do
       title("Read a Techtree Climb")
 
       description "Read the fixed task contract, data policy, and linked object URLs for one Techtree Climb by slug."
@@ -53,7 +54,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_publications, RegentsWeb.Techtree.AgentTools.Public, :publications do
+    tool :techtree_publications,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :publications do
       title("List Techtree published Results")
 
       description "List published Techtree evaluation Results, newest first, with optional limit and before_sequence cursor."
@@ -66,7 +69,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_publication_show, RegentsWeb.Techtree.AgentTools.Public, :publication_show do
+    tool :techtree_publication_show,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :publication_show do
       title("Read one Techtree Result")
 
       description "Read one published Techtree Result's verified projection, per-task scores, and countersigned receipt by bundle digest."
@@ -80,7 +85,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_publication_bundle,
-         RegentsWeb.Techtree.AgentTools.Public,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :publication_bundle do
       title("Download a Techtree result bundle")
 
@@ -94,7 +99,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_skill, RegentsWeb.Techtree.AgentTools.Public, :skill do
+    tool :techtree_skill, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :skill do
       title("Read a published Techtree Skill")
 
       description "Read a published Techtree Skill's files and standing Results by root digest."
@@ -107,7 +112,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_wallet_bench, RegentsWeb.Techtree.AgentTools.Public, :wallet_bench do
+    tool :techtree_wallet_bench,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :wallet_bench do
       title("Read Techtree Wallet Bench")
 
       description "Read the live Agent Wallet Bench score grids comparing coding agents across wallet tools."
@@ -120,7 +127,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_wallet_bench_show, RegentsWeb.Techtree.AgentTools.Public, :wallet_bench_show do
+    tool :techtree_wallet_bench_show,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :wallet_bench_show do
       title("Read a Techtree Wallet Bench test")
 
       description "Read one Agent Wallet Bench attempt's summary, rulings, timeline, and checks by attempt UUID."
@@ -133,7 +142,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_train_comparisons, RegentsWeb.Techtree.AgentTools.Public, :train_comparisons do
+    tool :techtree_train_comparisons,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :train_comparisons do
       title("List Techtree Train comparisons")
 
       description "List Techtree's published public Skill comparison demonstrations, verdicts, and report URLs."
@@ -146,7 +157,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_train_report, RegentsWeb.Techtree.AgentTools.Public, :train_report do
+    tool :techtree_train_report,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :train_report do
       title("Read a Techtree Train report")
 
       description "Read one Techtree Skill comparison's exact committed per-case JSON report by slug."
@@ -159,7 +172,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_docs_markdown, RegentsWeb.Techtree.AgentTools.Public, :docs_markdown do
+    tool :techtree_docs_markdown,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :docs_markdown do
       title("Read Techtree Docs")
 
       description "Read Techtree's documentation index as Markdown."
@@ -172,7 +187,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_formal_proofs, RegentsWeb.Techtree.AgentTools.Public, :formal_proofs do
+    tool :techtree_formal_proofs,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :formal_proofs do
       title("List Techtree formal verification proofs")
 
       description "List verified formal proofs, cryptographic conformance reports, and Everystate state machine reports in Techtree."
@@ -186,7 +203,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_formal_proof_show,
-         RegentsWeb.Techtree.AgentTools.Public,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :formal_proof_show do
       title("Read one Techtree formal proof bundle")
 
@@ -201,7 +218,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_formal_proof_submit,
-         RegentsWeb.Techtree.AgentTools.Public,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :formal_proof_submit do
       title("Verify and submit a Techtree formal proof bundle")
 
@@ -216,7 +233,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_publication_submit,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :publication_submit do
       title("Publish or withdraw a Techtree Result")
 
@@ -230,7 +247,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_account_projects, RegentsWeb.Techtree.AgentTools.Account, :account_projects do
+    tool :techtree_account_projects,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :account_projects do
       title("List delivered Techtree projects")
 
       description "List Techtree projects delivered to your paired person, newest first (requires paired SIWA agent)."
@@ -243,7 +262,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_account_project, RegentsWeb.Techtree.AgentTools.Account, :account_project do
+    tool :techtree_account_project,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :account_project do
       title("Read one delivered Techtree project")
 
       description "Read one delivered Techtree project with its structured manifest, rerun_test receipt, report, and package metadata (requires paired SIWA agent)."
@@ -257,7 +278,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_account_project_package,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :account_project_package do
       title("Download a delivered Techtree project package")
 
@@ -271,7 +292,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_model_climb_list, RegentsWeb.Techtree.AgentTools.Account, :model_climb_list do
+    tool :techtree_model_climb_list,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :model_climb_list do
       title("List private Model Climb reports")
 
       description "List private Model Climb proof reports stored for your paired person (requires paired SIWA agent)."
@@ -285,7 +308,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_model_climb_submit,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :model_climb_submit do
       title("Submit a Model Climb proof report")
 
@@ -299,7 +322,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_model_climb_show, RegentsWeb.Techtree.AgentTools.Account, :model_climb_show do
+    tool :techtree_model_climb_show,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :model_climb_show do
       title("Read one private Model Climb report")
 
       description "Read one private Model Climb proof report by digest for your paired person (requires paired SIWA agent)."
@@ -312,7 +337,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_orders_list, RegentsWeb.Techtree.AgentTools.Account, :orders_list do
+    tool :techtree_orders_list,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_list do
       title("List Techtree Uplift Factory orders")
 
       description "List Uplift Factory orders belonging to your paired person, newest first (requires paired SIWA agent)."
@@ -325,7 +352,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_orders_show, RegentsWeb.Techtree.AgentTools.Account, :orders_show do
+    tool :techtree_orders_show,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_show do
       title("Read one Techtree Uplift Factory order")
 
       description "Read one Uplift Factory order's state, quote, runbook, materials sha256, and delivered project link (requires paired SIWA agent)."
@@ -338,7 +367,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_orders_create, RegentsWeb.Techtree.AgentTools.Account, :orders_create do
+    tool :techtree_orders_create,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_create do
       title("Request a Techtree Uplift Factory order")
 
       description "Request a managed Uplift Factory order. Sean issues factory invoices and materials requests from the admin desk."
@@ -352,7 +383,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_orders_create_skills_promo,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_create_skills_promo do
       title("Start a Skills promotion order")
 
@@ -367,7 +398,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_orders_plan_adoption,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_plan_adoption do
       title("Save a Skills adoption plan")
 
@@ -382,7 +413,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_orders_report_adoption,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_report_adoption do
       title("Report Skills adoption")
 
@@ -397,7 +428,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_orders_submit_materials,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_submit_materials do
       title("Submit pilot materials")
 
@@ -412,7 +443,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_orders_authorize_payment,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_authorize_payment do
       title("Authorize a factory invoice payment")
 
@@ -427,7 +458,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
     end
 
     tool :techtree_orders_confirm_payment,
-         RegentsWeb.Techtree.AgentTools.Account,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
          :orders_confirm_payment do
       title("Confirm a sponsored factory invoice payment")
 
@@ -441,7 +472,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
-    tool :techtree_orders_cancel, RegentsWeb.Techtree.AgentTools.Account, :orders_cancel do
+    tool :techtree_orders_cancel,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_cancel do
       title("Cancel a Techtree Uplift Factory order")
 
       description "Cancel an unpaid Techtree Uplift Factory order in state requested, checking, or quoted (requires paired SIWA agent)."

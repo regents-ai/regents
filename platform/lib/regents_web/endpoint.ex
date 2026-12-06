@@ -116,9 +116,7 @@ defmodule RegentsWeb.Endpoint do
   # JSON like every other API error.
   plug :homepage_agent_format
 
-  plug RegentAgentAccess.Plug,
-    documents: &RegentsWeb.Plugs.LaunchGate.document/1,
-    guide: "/llms.txt"
+  plug :agent_access
 
   # Explicit Markdown addresses for the same public document sources.
   plug RegentsWeb.Plugs.MarkdownTwin
@@ -140,6 +138,27 @@ defmodule RegentsWeb.Endpoint do
   plug Plug.Head
   plug RegentsWeb.Plugs.RuntimeSession
   plug RegentsWeb.Router
+
+  defp agent_access(conn, _opts) do
+    RegentAgentAccess.Plug.call(conn, agent_access_opts())
+  end
+
+  defp agent_access_opts do
+    case :persistent_term.get({__MODULE__, :agent_access_opts}, nil) do
+      nil ->
+        opts =
+          RegentAgentAccess.Plug.init(
+            documents: &RegentsWeb.Plugs.LaunchGate.document/1,
+            guide: "/llms.txt"
+          )
+
+        :persistent_term.put({__MODULE__, :agent_access_opts}, opts)
+        opts
+
+      opts ->
+        opts
+    end
+  end
 
   # ContentSecurityPolicy builds this policy; Sobelow cannot evaluate its value.
   # sobelow_skip ["Config.CSP"]

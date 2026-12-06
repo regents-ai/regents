@@ -153,4 +153,10 @@ defmodule Regents.Keyfleet.Chain.Cursor do
                   head_block - next_block < @fresh_blocks
               )
   end
+
+  code_interface do
+    define :open_cursor, action: :open
+    define :fresh_cursor, action: :fresh, args: [:fleet_id], not_found_error?: false
+    define :get_cursor, action: :read, get_by: [:fleet_id], not_found_error?: false
+  end
 end

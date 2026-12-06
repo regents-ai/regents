@@ -170,4 +170,9 @@ defmodule Regents.Keyfleet.Treasury.Reading do
   identities do
     identity :unique_fleet, [:fleet_id]
   end
+
+  code_interface do
+    define :record_reading, action: :record
+    define :get_reading, action: :read, get_by: [:fleet_id], not_found_error?: false
+  end
 end

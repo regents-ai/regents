@@ -10,6 +10,7 @@ defmodule Regents do
     deps: [Regents.Chain],
     exports: [
       Alert,
+      AshDomain,
       Blog,
       Blog.PostFile,
       BoundedTask,

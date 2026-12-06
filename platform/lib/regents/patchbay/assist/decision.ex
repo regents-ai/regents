@@ -113,4 +113,10 @@ defmodule Regents.Patchbay.Assist.Decision do
       authorize_if(Regents.Patchbay.Agents.OwnsFixPageDecision)
     end
   end
+
+  code_interface do
+    define(:record_decision, action: :record)
+    define(:get_decision, action: :read, get_by: [:id], not_found_error?: false)
+    define(:report_decision, action: :report, args: [:result])
+  end
 end

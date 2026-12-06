@@ -600,4 +600,19 @@ defmodule Regents.Keyfleet.Dms.Message do
       :idempotency_key
     ]
   end
+
+  code_interface do
+    define :send_dm, action: :send
+
+    define :read_conversation,
+      action: :in_conversation,
+      args: [:fleet_id, :token_id, :other_token_id]
+
+    define :latest_in_conversation,
+      action: :latest,
+      args: [:fleet_id, :token_id, :other_token_id]
+
+    define :read_changes, action: :changes, args: [:fleet_id, :token_ids, :after_seqs]
+    define :search_messages, action: :search, args: [:fleet_id, :token_ids, :query]
+  end
 end

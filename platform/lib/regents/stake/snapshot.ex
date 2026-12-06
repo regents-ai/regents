@@ -33,4 +33,10 @@ defmodule Regents.Stake.Snapshot do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
     end
   end
+
+  code_interface do
+    define :overview, action: :overview
+    define :account, action: :account
+    define :account_for_wallet, action: :account_for_wallet, args: [:expected_signer]
+  end
 end

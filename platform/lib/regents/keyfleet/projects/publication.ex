@@ -27,7 +27,7 @@ defmodule Regents.Keyfleet.Projects.Publication do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Keyfleet.Graph.Checks.KeyActor
+  alias Regents.Keyfleet.Graph.Checks.KeyActorCheck
   alias Regents.Keyfleet.Graph.Validations.{FreshOwnership, KnownFleet}
   alias Regents.Keyfleet.Projects.Publish
 
@@ -211,7 +211,7 @@ defmodule Regents.Keyfleet.Projects.Publication do
     end
 
     policy action([:publish_posts, :publish_item, :publish_page, :publish_commit, :withdraw]) do
-      authorize_if KeyActor
+      authorize_if KeyActorCheck
     end
 
     policy action([:read, :record, :remove]) do
@@ -251,5 +251,38 @@ defmodule Regents.Keyfleet.Projects.Publication do
     identity :one_per_item, [:fleet_id, :item]
     identity :one_per_page, [:fleet_id, :page]
     identity :one_per_commit, [:fleet_id, :project, :commit_hash]
+  end
+
+  code_interface do
+    define :publications, action: :in_fleet, args: [:fleet_id, {:optional, :project}]
+
+    define :publish_posts,
+      action: :publish_posts,
+      args: [:fleet_id, :as_key, :project, :room, :from_seq, :to_seq]
+
+    define :publish_item, action: :publish_item, args: [:fleet_id, :as_key, :item]
+
+    define :item_publication,
+      action: :of_item,
+      args: [:fleet_id, :item],
+      not_found_error?: false
+
+    define :publish_page, action: :publish_page, args: [:fleet_id, :as_key, :page]
+
+    define :page_publication,
+      action: :of_page,
+      args: [:fleet_id, :page],
+      not_found_error?: false
+
+    define :publish_commit,
+      action: :publish_commit,
+      args: [:fleet_id, :as_key, :project, :commit_hash]
+
+    define :commit_publication,
+      action: :of_commit,
+      args: [:fleet_id, :project, :commit_hash],
+      not_found_error?: false
+
+    define :withdraw_publication, action: :withdraw, args: [:fleet_id, :as_key, :id]
   end
 end

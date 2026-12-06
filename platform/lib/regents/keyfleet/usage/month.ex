@@ -140,4 +140,10 @@ defmodule Regents.Keyfleet.Usage.Month do
     do:
       {DateTime.new!(month, ~T[00:00:00]),
        DateTime.new!(Date.shift(month, month: 1), ~T[00:00:00])}
+
+  code_interface do
+    define :count_month, action: :count, args: [:fleet_id, :month]
+    define :count_notebooks, action: :count_notebooks
+    define :month_usage, action: :read, get_by: [:fleet_id, :month], not_found_error?: false
+  end
 end

@@ -121,4 +121,15 @@ defmodule Regents.Techtree.Network.ContributorAddress do
   identities do
     identity :unique_participant_key, [:participant_key_id]
   end
+
+  code_interface do
+    define :list_contributor_addresses, action: :read
+
+    define :find_contributor_addresses,
+      action: :for_address,
+      args: [:contributor_address_unverified]
+
+    define :record_contributor_address, action: :record
+    define :forget_contributor_address, action: :forget
+  end
 end

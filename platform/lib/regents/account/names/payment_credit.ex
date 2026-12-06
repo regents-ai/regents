@@ -46,4 +46,8 @@ defmodule Regents.Account.Names.PaymentCredit do
       authorize_if expr(fragment("lower(?)", address) in ^actor(:wallet_addresses))
     end
   end
+
+  code_interface do
+    define :list_my_payment_credits, action: :mine
+  end
 end

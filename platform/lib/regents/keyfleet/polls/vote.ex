@@ -188,4 +188,10 @@ defmodule Regents.Keyfleet.Polls.Vote do
   @doc "The vote as agents read it."
   def to_map(vote),
     do: %{key: vote.token_id, choice: vote.choice, reason: vote.reason, at: vote.inserted_at}
+
+  code_interface do
+    define :cast_vote, action: :cast
+    define :votes_in_poll, action: :in_poll, args: [:fleet_id, :poll_id]
+    define :my_vote, action: :mine, args: [:fleet_id, :poll_id], not_found_error?: false
+  end
 end

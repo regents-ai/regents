@@ -59,4 +59,8 @@ defmodule Regents.Account.Accounts.PublicLink do
       authorize_if always()
     end
   end
+
+  code_interface do
+    define :public_links_for_accounts, action: :for_accounts, args: [:account_ids]
+  end
 end

@@ -151,4 +151,8 @@ defmodule Regents.Keyfleet.Rooms.WallRemoval do
   identities do
     identity :one_per_post, [:message_id]
   end
+
+  code_interface do
+    define :remove_from_wall, action: :remove, args: [:fleet_id, :token_id, :message_id]
+  end
 end

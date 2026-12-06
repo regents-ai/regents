@@ -35,4 +35,8 @@ defmodule Regents.Patchbay.WalletBench.RosterEntry do
     attribute(:version, :string, public?: true)
     attribute(:website, :string, public?: true)
   end
+
+  code_interface do
+    define(:list_roster, action: :read)
+  end
 end

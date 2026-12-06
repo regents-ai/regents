@@ -200,4 +200,17 @@ defmodule Regents.Patchbay.Offers.Lease do
       authorize_if(actor_attribute_equals(:role, :system))
     end
   end
+
+  code_interface do
+    define(:record_lease, action: :record)
+    define(:live_leases, action: :live, args: [:chain_id, :market])
+    define(:placement_leases, action: :live_in, args: [:chain_id, :market, :placement_ids])
+
+    define(:bought_since,
+      action: :bought_since,
+      args: [:chain_id, :market, :placement_ids, :since]
+    )
+
+    define(:latest_purchases, action: :latest_in, args: [:chain_id, :market, :placement_ids])
+  end
 end

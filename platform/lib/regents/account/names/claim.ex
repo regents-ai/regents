@@ -113,4 +113,9 @@ defmodule Regents.Account.Names.Claim do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
     end
   end
+
+  code_interface do
+    define :list_my_claims, action: :mine
+    define :claim_free_name, action: :claim_free, args: [:label]
+  end
 end

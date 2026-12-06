@@ -261,4 +261,23 @@ defmodule Regents.Keyfleet.Seasons.Season do
       event: "seasons_changed",
       transform: fn _notification -> %{} end
   end
+
+  code_interface do
+    define :list_seasons, action: :in_fleet, args: [:fleet_id, {:optional, :horizon}]
+
+    define :get_season,
+      action: :numbered,
+      args: [:fleet_id, :number, {:optional, :horizon}],
+      not_found_error?: false
+
+    define :upcoming_season,
+      action: :upcoming,
+      args: [:fleet_id, {:optional, :horizon}],
+      not_found_error?: false
+
+    define :running_season,
+      action: :running,
+      args: [:fleet_id, {:optional, :horizon}],
+      not_found_error?: false
+  end
 end

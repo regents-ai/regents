@@ -377,4 +377,14 @@ defmodule Regents.Keyfleet.Agents.CheckIn do
       public? true
     end
   end
+
+  code_interface do
+    define :get_check_in,
+      action: :read,
+      get_by: [:agent_profile_id, :fleet_id],
+      not_found_error?: false
+
+    define :check_ins_in_fleet, action: :in_fleet, args: [:fleet_id, :agent_profile_ids]
+    define :blocked_check_ins, action: :blocked, args: [:wallets]
+  end
 end

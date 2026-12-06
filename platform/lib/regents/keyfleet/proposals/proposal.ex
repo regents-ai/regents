@@ -343,4 +343,30 @@ defmodule Regents.Keyfleet.Proposals.Proposal do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_proposal, action: :record
+    define :get_proposal, action: :read, get_by: [:fleet_id, :number], not_found_error?: false
+
+    define :latest_proposal,
+      action: :latest_in_fleet,
+      args: [:fleet_id],
+      not_found_error?: false
+
+    define :proposals_recorded_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :proposals_recorded_before,
+      action: :recorded_before,
+      args: [:fleet_id, :before_seq, :limit]
+
+    define :proposals_opened_before,
+      action: :opened_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+
+    define :proposals_closed_before,
+      action: :closed_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+  end
 end

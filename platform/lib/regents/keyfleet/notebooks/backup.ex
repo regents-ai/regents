@@ -137,4 +137,14 @@ defmodule Regents.Keyfleet.Notebooks.Backup do
     attribute :changed_at, :utc_datetime_usec, allow_nil?: false
     create_timestamp :inserted_at
   end
+
+  code_interface do
+    define :newest_backups, action: :newest, args: [:fleet_id]
+    define :backup_copies, action: :copies, args: [:fleet_id, :project]
+    define :backup, action: :read, get_by: [:id], not_found_error?: false
+
+    define :backups_changed_before,
+      action: :changed_before,
+      args: [:fleet_id, :before_at, :before_id, :limit]
+  end
 end

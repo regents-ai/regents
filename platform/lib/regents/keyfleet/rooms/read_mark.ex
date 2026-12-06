@@ -68,4 +68,9 @@ defmodule Regents.Keyfleet.Rooms.ReadMark do
   identities do
     identity :one_per_room, [:human_account_id, :room_id]
   end
+
+  code_interface do
+    define :mark_room_read, action: :mark, args: [:room_id, :seq]
+    define :room_read_marks, action: :in_rooms, args: [:room_ids]
+  end
 end

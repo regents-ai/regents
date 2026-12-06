@@ -823,4 +823,9 @@ defmodule Regents.Products.AccountOverview.Summary do
 
   defp maybe_step(steps, true, product, message, path),
     do: [%{product: product, message: message, path: path} | steps]
+
+  code_interface do
+    define :read_summary, action: :summary
+    define :read_recorded_summary, action: :recorded_summary
+  end
 end

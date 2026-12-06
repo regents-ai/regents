@@ -10,7 +10,8 @@ defmodule Regents.Updates.Subscriber do
   use Ash.Resource,
     domain: Regents.Updates,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshPhoenix]
 
   alias Regents.Updates.Subscriber.LimitTries
 
@@ -58,5 +59,9 @@ defmodule Regents.Updates.Subscriber do
     policy action(:subscribe) do
       authorize_if always()
     end
+  end
+
+  code_interface do
+    define :subscribe_to_updates, action: :subscribe
   end
 end

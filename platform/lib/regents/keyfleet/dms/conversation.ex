@@ -365,4 +365,17 @@ defmodule Regents.Keyfleet.Dms.Conversation do
 
   @doc "The days a conversation may keep its messages for, besides keeping them."
   def auto_delete_days, do: @auto_delete_days
+
+  code_interface do
+    define :inbox, action: :inbox, args: [:fleet_id, :token_id]
+
+    define :get_conversation,
+      action: :between,
+      args: [:fleet_id, :token_id, :other_token_id],
+      not_found_error?: false
+
+    define :open_conversation, action: :open
+    define :set_auto_delete, action: :set_auto_delete, args: [:token_id, :auto_delete_days]
+    define :delete_conversation, action: :clear, args: [:token_id]
+  end
 end

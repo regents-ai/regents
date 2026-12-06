@@ -64,4 +64,10 @@ defmodule Regents.Techtree.PostMath.ProofBundle do
   identities do
     identity :unique_report_digest, [:report_digest]
   end
+
+  code_interface do
+    define :submit_bundle, action: :submit, args: [:bundle]
+    define :list_bundles, action: :list
+    define :get_bundle, action: :read, get_by: :report_digest, not_found_error?: false
+  end
 end

@@ -14,7 +14,12 @@ defmodule Mix.Tasks.Regents.Codegen do
 
   @impl true
   def run(args) do
-    Mix.Task.run("compile")
+    {no_compile?, args} = pop_flag(args, "--no-compile")
+
+    unless no_compile? do
+      Mix.Task.run("compile")
+    end
+
     domains = Application.fetch_env!(:regents, :ash_domains)
 
     products =
@@ -24,11 +29,11 @@ defmodule Mix.Tasks.Regents.Codegen do
       end
 
     site = domains -- Enum.flat_map(products, &elem(&1, 1))
-    Mix.Tasks.Ash.Codegen.run(args ++ ["--domains", Enum.map_join(site, ",", &inspect/1)])
+    run_codegen_once(args ++ ["--domains", Enum.map_join(site, ",", &inspect/1)])
 
     # An empty `--domains` means every domain, so a product with none yet is skipped.
     for {product, [_ | _] = product_domains} <- products do
-      Mix.Tasks.Ash.Codegen.run(
+      run_codegen_once(
         args ++
           [
             "--domains",
@@ -40,5 +45,32 @@ defmodule Mix.Tasks.Regents.Codegen do
           ]
       )
     end
+  end
+
+  defp run_codegen_once(argv) do
+    {name, argv} =
+      case argv do
+        ["-" <> _ | _] -> {nil, argv}
+        [first | rest] -> {String.trim(first), rest}
+        [] -> {nil, []}
+      end
+
+    argv
+    |> Ash.Mix.Tasks.Helpers.extensions!()
+    |> Enum.each(&run_extension_codegen(&1, argv, name))
+  rescue
+    e in Ash.Error.Framework.PendingCodegen ->
+      Mix.raise(Exception.message(e) <> "\n\nRun with --dry-run to view pending changes")
+  end
+
+  defp run_extension_codegen(extension, argv, name) do
+    if function_exported?(extension, :codegen, 1) do
+      codegen_argv = if "--name" in argv, do: argv, else: argv ++ ["--name", name]
+      extension.codegen(codegen_argv)
+    end
+  end
+
+  defp pop_flag(args, flag) do
+    if flag in args, do: {true, List.delete(args, flag)}, else: {false, args}
   end
 end

@@ -4,8 +4,10 @@ defmodule Regents.Patchbay.OAuth.EventAccess do
 
   def describe(_), do: "has live event authority and owns this account's client subscription"
 
-  def match?(%Regents.Patchbay.OAuth.Actor{} = actor, %{changeset: changeset}, _) do
-    Regents.Patchbay.OAuth.Actor.live?(actor) and
+  def match?(%{__struct__: Regents.Patchbay.OAuth.Actor} = actor, %{changeset: changeset}, _) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+
+    adapters.patchbay_oauth_actor.live?(actor) and
       owner(changeset) in actor.principals and
       case changeset.action.type do
         :create -> Ash.Changeset.get_attribute(changeset, :oauth_client_id) == actor.client_id
@@ -13,8 +15,14 @@ defmodule Regents.Patchbay.OAuth.EventAccess do
       end
   end
 
-  def match?(%Regents.Patchbay.Agents.Actor{} = actor, %{changeset: changeset} = context, _) do
-    RegentAgents.Checks.Paired.match?(actor, context, repo: Regents.Repo) and
+  def match?(
+        %{__struct__: Regents.Patchbay.Agents.Actor} = actor,
+        %{changeset: changeset} = context,
+        _
+      ) do
+    repo = Application.fetch_env!(:regents, :policy_adapters).repo
+
+    RegentAgents.Checks.Paired.match?(actor, context, repo: repo) and
       owner(changeset) in actor.principals and
       case changeset.action.type do
         :create -> is_nil(Ash.Changeset.get_attribute(changeset, :oauth_client_id))

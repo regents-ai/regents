@@ -4,18 +4,19 @@ defmodule Regents.Account.Agents do
   and the connected-app identity tools offered at `/mcp`.
   """
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Account.Agents.Pairing do
-      define :pairings_by_wallets, action: :by_wallets, args: [:wallets]
-    end
+    register_resource(Regents.Account.Agents.Pairing)
 
-    resource Regents.Account.Agents.PairedPersonWallet
-    resource Regents.Account.Agents.Connection
+    register_resource(Regents.Account.Agents.PairedPersonWallet)
+    register_resource(Regents.Account.Agents.Connection)
   end
 
   tools do
-    tool :register_identity, Regents.Account.Agents.Connection, :register_identity do
+    tool :register_identity,
+         resource_ref(Regents.Account.Agents.Connection),
+         :register_identity do
       title("Prepare identity")
 
       description "Prepares this connected app's persistent Regents identity for the signed-in account."
@@ -28,7 +29,7 @@ defmodule Regents.Account.Agents do
       )
     end
 
-    tool :get_identity, Regents.Account.Agents.Connection, :get_identity do
+    tool :get_identity, resource_ref(Regents.Account.Agents.Connection), :get_identity do
       title("Identity status")
       description "Reads whether this connected app's persistent Regents identity is paired."
 
@@ -40,7 +41,7 @@ defmodule Regents.Account.Agents do
       )
     end
 
-    tool :pair_identity, Regents.Account.Agents.Connection, :pair_identity do
+    tool :pair_identity, resource_ref(Regents.Account.Agents.Connection), :pair_identity do
       title("Pair identity")
       description "Pairs this connected app's identity with a one-time code from Pair New Agent."
 
@@ -52,7 +53,7 @@ defmodule Regents.Account.Agents do
       )
     end
 
-    tool :check_in, Regents.Account.Agents.Connection, :check_in do
+    tool :check_in, resource_ref(Regents.Account.Agents.Connection), :check_in do
       title("Check in")
       description "Checks in as the paired identity and reads the account it is paired with."
 
@@ -64,4 +65,22 @@ defmodule Regents.Account.Agents do
       )
     end
   end
+
+  delegate_interface(Regents.Account.Agents.Pairing, [
+    {:can_pairings_by_wallets, 2},
+    {:can_pairings_by_wallets, 3},
+    {:can_pairings_by_wallets, 4},
+    {:can_pairings_by_wallets?, 2},
+    {:can_pairings_by_wallets?, 3},
+    {:can_pairings_by_wallets?, 4},
+    {:pairings_by_wallets, 1},
+    {:pairings_by_wallets, 2},
+    {:pairings_by_wallets, 3},
+    {:pairings_by_wallets!, 1},
+    {:pairings_by_wallets!, 2},
+    {:pairings_by_wallets!, 3},
+    {:query_to_pairings_by_wallets, 1},
+    {:query_to_pairings_by_wallets, 2},
+    {:query_to_pairings_by_wallets, 3}
+  ])
 end

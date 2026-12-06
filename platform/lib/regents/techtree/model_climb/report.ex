@@ -93,4 +93,14 @@ defmodule Regents.Techtree.ModelClimb.Report do
       field_names: [:idempotency_key],
       message: "was already used for a different proof"
   end
+
+  code_interface do
+    define :submit_report, action: :submit, args: [:proof, :idempotency_key]
+    define :list_my_reports, action: :mine
+
+    define :get_my_report,
+      action: :mine_by_digest,
+      args: [:report_digest],
+      not_found_error?: false
+  end
 end

@@ -15,8 +15,6 @@ defmodule Regents.Keyfleet.Dms.Checks.KeyHolder do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Keyfleet.Keys
-
   @impl true
   def describe(opts) do
     case Keyword.get(opts, :match, :all) do
@@ -43,8 +41,10 @@ defmodule Regents.Keyfleet.Dms.Checks.KeyHolder do
   while the fleet's key ownership is not fresh.
   """
   def held(actor, fleet_id) do
-    if Regents.Keyfleet.Chain.fresh?(fleet_id),
-      do: Enum.map(Keys.held_keys(actor, fleet_id), & &1.token_id),
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+
+    if adapters.keyfleet_chain.fresh?(fleet_id),
+      do: Enum.map(adapters.keyfleet_keys.held_keys(actor, fleet_id), & &1.token_id),
       else: []
   end
 

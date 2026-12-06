@@ -550,4 +550,35 @@ defmodule Regents.Patchbay.Members.Member do
     "A name is #{@name_min} to #{@name_max} characters of lowercase letters, " <>
       "digits and single hyphens, and starts with a letter."
   end
+
+  code_interface do
+    define(:upsert_from_privy, action: :upsert_from_privy)
+    define(:upsert_from_wallet, action: :upsert_from_wallet)
+    define(:record_backing, action: :record_backing, args: [:human_id, :agent_count])
+
+    define(:get_profile_by_public_id,
+      action: :read,
+      get_by: [:public_id],
+      not_found_error?: true
+    )
+
+    define(:get_profile, action: :read, get_by: [:id], not_found_error?: true)
+
+    define(:get_profile_by_privy_user_id,
+      action: :read,
+      get_by: [:privy_user_id],
+      not_found_error?: false
+    )
+
+    define(:get_wallet_profile,
+      action: :read,
+      get_by: [:wallet_chain_id, :wallet_address],
+      not_found_error?: true
+    )
+
+    define(:list_people, action: :people)
+    define(:rename_agent, action: :rename_agent, args: [])
+    define(:suspend_profile, action: :suspend, args: [:reason])
+    define(:reinstate_profile, action: :reinstate, args: [:reason])
+  end
 end

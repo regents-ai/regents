@@ -112,4 +112,13 @@ defmodule Regents.Techtree.Watchdog.Route do
       attribute_type :integer
     end
   end
+
+  code_interface do
+    define :get_route, action: :read, get_by: [:id]
+    define :list_my_routes, action: :mine
+    define :add_route, action: :add, args: [:host_id]
+    define :pause_route, action: :pause
+    define :resume_route, action: :resume
+    define :remove_route, action: :remove
+  end
 end

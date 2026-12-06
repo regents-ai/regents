@@ -58,4 +58,9 @@ defmodule Regents.Account.Names.Allowance do
       authorize_if expr(fragment("lower(?)", address) in ^actor(:wallet_addresses))
     end
   end
+
+  code_interface do
+    define :list_my_allowances, action: :mine
+    define :use_free_claim, action: :use_free_claim
+  end
 end

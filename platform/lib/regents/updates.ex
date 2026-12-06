@@ -6,10 +6,29 @@ defmodule Regents.Updates do
   """
 
   use Ash.Domain, otp_app: :regents, extensions: [AshPhoenix]
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Updates.Subscriber do
-      define :subscribe_to_updates, action: :subscribe
-    end
+    register_resource(Regents.Updates.Subscriber)
   end
+
+  delegate_interface(Regents.Updates.Subscriber, [
+    {:can_subscribe_to_updates, 1},
+    {:can_subscribe_to_updates, 2},
+    {:can_subscribe_to_updates, 3},
+    {:can_subscribe_to_updates?, 1},
+    {:can_subscribe_to_updates?, 2},
+    {:can_subscribe_to_updates?, 3},
+    {:changeset_to_subscribe_to_updates, 0},
+    {:changeset_to_subscribe_to_updates, 1},
+    {:changeset_to_subscribe_to_updates, 2},
+    {:form_to_subscribe_to_updates, 0},
+    {:form_to_subscribe_to_updates, 1},
+    {:subscribe_to_updates, 0},
+    {:subscribe_to_updates, 1},
+    {:subscribe_to_updates, 2},
+    {:subscribe_to_updates!, 0},
+    {:subscribe_to_updates!, 1},
+    {:subscribe_to_updates!, 2}
+  ])
 end

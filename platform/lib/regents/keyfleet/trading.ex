@@ -15,34 +15,16 @@ defmodule Regents.Keyfleet.Trading do
   alias Regents.Keyfleet.Trading.{PaperMath, PaperOrder, Take, TakeCritique, TakeVersion}
 
   @compile_env Mix.env()
+  import Regents.AshDomain
 
   resources do
-    resource Take do
-      define :list_takes, action: :in_fleet, args: [:fleet_id]
-      define :get_take, action: :read, get_by: [:id], not_found_error?: false
-      define :open_take, action: :open
-      define :revise_take, action: :revise
-      define :verify_take_evidence, action: :verify_evidence
-      define :falsify_take, action: :falsify
-      define :close_take, action: :close
-      define :mark_take_to_market, action: :mark_to_market
-    end
+    register_resource(Take)
 
-    resource TakeVersion do
-      define :list_take_versions, action: :for_take, args: [:fleet_id, :take_id]
-    end
+    register_resource(TakeVersion)
 
-    resource TakeCritique do
-      define :list_take_critiques, action: :for_take, args: [:fleet_id, :take_id]
-      define :recent_buzz, action: :recent_in_fleet, args: [:fleet_id]
-      define :post_critique, action: :post
-    end
+    register_resource(TakeCritique)
 
-    resource PaperOrder do
-      define :list_paper_orders, action: :in_fleet, args: [:fleet_id]
-      define :list_all_paper_orders, action: :all_in_fleet, args: [:fleet_id]
-      define :place_paper_order, action: :place
-    end
+    register_resource(PaperOrder)
   end
 
   @doc "PubSub topic for Trading Fleet Takes, critiques, and paper orders."
@@ -230,4 +212,241 @@ defmodule Regents.Keyfleet.Trading do
     :exit, _reason -> :skip
     :throw, _value -> :skip
   end
+
+  delegate_interface(Regents.Keyfleet.Trading.Take, [
+    {:can_close_take, 2},
+    {:can_close_take, 3},
+    {:can_close_take, 4},
+    {:can_close_take?, 2},
+    {:can_close_take?, 3},
+    {:can_close_take?, 4},
+    {:can_falsify_take, 2},
+    {:can_falsify_take, 3},
+    {:can_falsify_take, 4},
+    {:can_falsify_take?, 2},
+    {:can_falsify_take?, 3},
+    {:can_falsify_take?, 4},
+    {:can_get_take, 2},
+    {:can_get_take, 3},
+    {:can_get_take, 4},
+    {:can_get_take?, 2},
+    {:can_get_take?, 3},
+    {:can_get_take?, 4},
+    {:can_list_takes, 2},
+    {:can_list_takes, 3},
+    {:can_list_takes, 4},
+    {:can_list_takes?, 2},
+    {:can_list_takes?, 3},
+    {:can_list_takes?, 4},
+    {:can_mark_take_to_market, 2},
+    {:can_mark_take_to_market, 3},
+    {:can_mark_take_to_market, 4},
+    {:can_mark_take_to_market?, 2},
+    {:can_mark_take_to_market?, 3},
+    {:can_mark_take_to_market?, 4},
+    {:can_open_take, 1},
+    {:can_open_take, 2},
+    {:can_open_take, 3},
+    {:can_open_take?, 1},
+    {:can_open_take?, 2},
+    {:can_open_take?, 3},
+    {:can_revise_take, 2},
+    {:can_revise_take, 3},
+    {:can_revise_take, 4},
+    {:can_revise_take?, 2},
+    {:can_revise_take?, 3},
+    {:can_revise_take?, 4},
+    {:can_verify_take_evidence, 2},
+    {:can_verify_take_evidence, 3},
+    {:can_verify_take_evidence, 4},
+    {:can_verify_take_evidence?, 2},
+    {:can_verify_take_evidence?, 3},
+    {:can_verify_take_evidence?, 4},
+    {:changeset_to_close_take, 1},
+    {:changeset_to_close_take, 2},
+    {:changeset_to_close_take, 3},
+    {:changeset_to_falsify_take, 1},
+    {:changeset_to_falsify_take, 2},
+    {:changeset_to_falsify_take, 3},
+    {:changeset_to_mark_take_to_market, 1},
+    {:changeset_to_mark_take_to_market, 2},
+    {:changeset_to_mark_take_to_market, 3},
+    {:changeset_to_open_take, 0},
+    {:changeset_to_open_take, 1},
+    {:changeset_to_open_take, 2},
+    {:changeset_to_revise_take, 1},
+    {:changeset_to_revise_take, 2},
+    {:changeset_to_revise_take, 3},
+    {:changeset_to_verify_take_evidence, 1},
+    {:changeset_to_verify_take_evidence, 2},
+    {:changeset_to_verify_take_evidence, 3},
+    {:close_take, 1},
+    {:close_take, 2},
+    {:close_take, 3},
+    {:close_take!, 1},
+    {:close_take!, 2},
+    {:close_take!, 3},
+    {:falsify_take, 1},
+    {:falsify_take, 2},
+    {:falsify_take, 3},
+    {:falsify_take!, 1},
+    {:falsify_take!, 2},
+    {:falsify_take!, 3},
+    {:get_take, 1},
+    {:get_take, 2},
+    {:get_take, 3},
+    {:get_take!, 1},
+    {:get_take!, 2},
+    {:get_take!, 3},
+    {:list_takes, 1},
+    {:list_takes, 2},
+    {:list_takes, 3},
+    {:list_takes!, 1},
+    {:list_takes!, 2},
+    {:list_takes!, 3},
+    {:mark_take_to_market, 1},
+    {:mark_take_to_market, 2},
+    {:mark_take_to_market, 3},
+    {:mark_take_to_market!, 1},
+    {:mark_take_to_market!, 2},
+    {:mark_take_to_market!, 3},
+    {:open_take, 0},
+    {:open_take, 1},
+    {:open_take, 2},
+    {:open_take!, 0},
+    {:open_take!, 1},
+    {:open_take!, 2},
+    {:query_to_get_take, 1},
+    {:query_to_get_take, 2},
+    {:query_to_get_take, 3},
+    {:query_to_list_takes, 1},
+    {:query_to_list_takes, 2},
+    {:query_to_list_takes, 3},
+    {:revise_take, 1},
+    {:revise_take, 2},
+    {:revise_take, 3},
+    {:revise_take!, 1},
+    {:revise_take!, 2},
+    {:revise_take!, 3},
+    {:verify_take_evidence, 1},
+    {:verify_take_evidence, 2},
+    {:verify_take_evidence, 3},
+    {:verify_take_evidence!, 1},
+    {:verify_take_evidence!, 2},
+    {:verify_take_evidence!, 3}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Trading.TakeVersion, [
+    {:can_list_take_versions, 3},
+    {:can_list_take_versions, 4},
+    {:can_list_take_versions, 5},
+    {:can_list_take_versions?, 3},
+    {:can_list_take_versions?, 4},
+    {:can_list_take_versions?, 5},
+    {:list_take_versions, 2},
+    {:list_take_versions, 3},
+    {:list_take_versions, 4},
+    {:list_take_versions!, 2},
+    {:list_take_versions!, 3},
+    {:list_take_versions!, 4},
+    {:query_to_list_take_versions, 2},
+    {:query_to_list_take_versions, 3},
+    {:query_to_list_take_versions, 4}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Trading.TakeCritique, [
+    {:can_list_take_critiques, 3},
+    {:can_list_take_critiques, 4},
+    {:can_list_take_critiques, 5},
+    {:can_list_take_critiques?, 3},
+    {:can_list_take_critiques?, 4},
+    {:can_list_take_critiques?, 5},
+    {:can_post_critique, 1},
+    {:can_post_critique, 2},
+    {:can_post_critique, 3},
+    {:can_post_critique?, 1},
+    {:can_post_critique?, 2},
+    {:can_post_critique?, 3},
+    {:can_recent_buzz, 2},
+    {:can_recent_buzz, 3},
+    {:can_recent_buzz, 4},
+    {:can_recent_buzz?, 2},
+    {:can_recent_buzz?, 3},
+    {:can_recent_buzz?, 4},
+    {:changeset_to_post_critique, 0},
+    {:changeset_to_post_critique, 1},
+    {:changeset_to_post_critique, 2},
+    {:list_take_critiques, 2},
+    {:list_take_critiques, 3},
+    {:list_take_critiques, 4},
+    {:list_take_critiques!, 2},
+    {:list_take_critiques!, 3},
+    {:list_take_critiques!, 4},
+    {:post_critique, 0},
+    {:post_critique, 1},
+    {:post_critique, 2},
+    {:post_critique!, 0},
+    {:post_critique!, 1},
+    {:post_critique!, 2},
+    {:query_to_list_take_critiques, 2},
+    {:query_to_list_take_critiques, 3},
+    {:query_to_list_take_critiques, 4},
+    {:query_to_recent_buzz, 1},
+    {:query_to_recent_buzz, 2},
+    {:query_to_recent_buzz, 3},
+    {:recent_buzz, 1},
+    {:recent_buzz, 2},
+    {:recent_buzz, 3},
+    {:recent_buzz!, 1},
+    {:recent_buzz!, 2},
+    {:recent_buzz!, 3}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Trading.PaperOrder, [
+    {:can_list_all_paper_orders, 2},
+    {:can_list_all_paper_orders, 3},
+    {:can_list_all_paper_orders, 4},
+    {:can_list_all_paper_orders?, 2},
+    {:can_list_all_paper_orders?, 3},
+    {:can_list_all_paper_orders?, 4},
+    {:can_list_paper_orders, 2},
+    {:can_list_paper_orders, 3},
+    {:can_list_paper_orders, 4},
+    {:can_list_paper_orders?, 2},
+    {:can_list_paper_orders?, 3},
+    {:can_list_paper_orders?, 4},
+    {:can_place_paper_order, 1},
+    {:can_place_paper_order, 2},
+    {:can_place_paper_order, 3},
+    {:can_place_paper_order?, 1},
+    {:can_place_paper_order?, 2},
+    {:can_place_paper_order?, 3},
+    {:changeset_to_place_paper_order, 0},
+    {:changeset_to_place_paper_order, 1},
+    {:changeset_to_place_paper_order, 2},
+    {:list_all_paper_orders, 1},
+    {:list_all_paper_orders, 2},
+    {:list_all_paper_orders, 3},
+    {:list_all_paper_orders!, 1},
+    {:list_all_paper_orders!, 2},
+    {:list_all_paper_orders!, 3},
+    {:list_paper_orders, 1},
+    {:list_paper_orders, 2},
+    {:list_paper_orders, 3},
+    {:list_paper_orders!, 1},
+    {:list_paper_orders!, 2},
+    {:list_paper_orders!, 3},
+    {:place_paper_order, 0},
+    {:place_paper_order, 1},
+    {:place_paper_order, 2},
+    {:place_paper_order!, 0},
+    {:place_paper_order!, 1},
+    {:place_paper_order!, 2},
+    {:query_to_list_all_paper_orders, 1},
+    {:query_to_list_all_paper_orders, 2},
+    {:query_to_list_all_paper_orders, 3},
+    {:query_to_list_paper_orders, 1},
+    {:query_to_list_paper_orders, 2},
+    {:query_to_list_paper_orders, 3}
+  ])
 end

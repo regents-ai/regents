@@ -429,4 +429,14 @@ defmodule Regents.Patchbay.Forum.SiteCheck do
     )
     |> Ash.bulk_update!(:retire, %{}, authorize?: false)
   end
+
+  code_interface do
+    define(:request_site_check, action: :request, args: [:domain])
+    define(:refresh_site_check, action: :refresh, args: [:domain])
+    define(:get_site_check, action: :read, get_by: [:domain])
+    define(:record_site_check, action: :record)
+    define(:list_site_checks_without_tools, action: :without_tools)
+    define(:list_asked_site_check_domains, action: :asked_domains)
+    define(:list_site_checks_due_again, action: :due_again, args: [:domains])
+  end
 end

@@ -122,4 +122,9 @@ defmodule Regents.Patchbay.Offers.Delivery do
       authorize_if(actor_attribute_equals(:role, :system))
     end
   end
+
+  code_interface do
+    define(:record_delivery, action: :record)
+    define(:deliveries_today, action: :today, args: [:viewer_kind, :viewer, :campaign_ids])
+  end
 end

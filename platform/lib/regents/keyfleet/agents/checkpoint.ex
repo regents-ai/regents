@@ -67,4 +67,9 @@ defmodule Regents.Keyfleet.Agents.Checkpoint do
     attribute :state, :map, allow_nil?: false, public?: true
     update_timestamp :updated_at, public?: true
   end
+
+  code_interface do
+    define :checkpoint, action: :mine, args: [:fleet_id], not_found_error?: false
+    define :start_checkpoint, action: :start, args: [:fleet_id, :state]
+  end
 end

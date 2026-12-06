@@ -64,4 +64,12 @@ defmodule Regents.Keyfleet.Notebooks.RunSource do
 
     create_timestamp :started_at
   end
+
+  code_interface do
+    define :record_run_source,
+      action: :record,
+      args: [:fleet_id, :run_id, :notebook_id, :code_sha256, :files, :files_complete]
+
+    define :run_source, action: :of_run, args: [:fleet_id, :run_id], not_found_error?: false
+  end
 end

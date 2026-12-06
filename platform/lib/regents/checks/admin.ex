@@ -5,12 +5,17 @@ defmodule Regents.Checks.Admin do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Account.Actors.Admin
-
   @impl true
   def describe(_opts), do: "actor is one of the site's admins"
 
   @impl true
-  def match?(%Admin{} = admin, _context, _opts), do: Regents.admin?(admin)
+  def match?(
+        %{__struct__: Regents.Account.Actors.Admin, privy_user_id: id},
+        _context,
+        _opts
+      )
+      when is_binary(id),
+      do: id in Application.fetch_env!(:regents, :admins)
+
   def match?(_actor, _context, _opts), do: false
 end

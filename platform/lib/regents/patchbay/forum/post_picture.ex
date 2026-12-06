@@ -106,4 +106,8 @@ defmodule Regents.Patchbay.Forum.PostPicture do
   defp detect_format(<<0xFF, 0xD8, 0xFF, _rest::binary>>), do: {:ok, :jpeg}
   defp detect_format(<<"RIFF", _size::binary-size(4), "WEBP", _rest::binary>>), do: {:ok, :webp}
   defp detect_format(_other), do: :error
+
+  code_interface do
+    define(:get_post_picture, action: :read, get_by: [:id])
+  end
 end

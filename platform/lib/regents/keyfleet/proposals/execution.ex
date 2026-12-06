@@ -200,4 +200,16 @@ defmodule Regents.Keyfleet.Proposals.Execution do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_execution, action: :record
+
+    define :executions_recorded_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :executions_recorded_before,
+      action: :recorded_before,
+      args: [:fleet_id, :before_seq, :limit]
+  end
 end

@@ -172,4 +172,21 @@ defmodule Regents.Keyfleet.Keys.KeyRevealExpiry do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_reveal_expiry, action: :record
+
+    define :get_reveal_expiry,
+      action: :read,
+      get_by: [:fleet_id, :token_id],
+      not_found_error?: false
+
+    define :reveal_expiries_recorded_since,
+      action: :recorded_since,
+      args: [:fleet_id, :after_seq]
+
+    define :reveal_expiries_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+  end
 end

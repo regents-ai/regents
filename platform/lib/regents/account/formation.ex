@@ -2,36 +2,164 @@ defmodule Regents.Account.Formation do
   use Ash.Domain,
     otp_app: :regents
 
+  import Regents.AshDomain
+
   resources do
-    resource Regents.Account.Formation.CloudRuntime do
-      define :provision_cloud_runtime, action: :provision_for_my_regent
-      define :get_my_cloud_runtime, action: :mine
+    register_resource(Regents.Account.Formation.CloudRuntime)
 
-      define :get_public_cloud_profile_source,
-        action: :public_profile_source,
-        args: [:regent_id],
-        not_found_error?: false
-
-      define :refresh_cloud_runtime, action: :refresh_status
-    end
-
-    resource Regents.Account.Formation.Regent do
-      define :form_regent, action: :form_regent, args: [:slug, :display_name]
-      define :get_my_regent, action: :my_regent, not_found_error?: false
-
-      define :get_public_regent_by_id,
-        action: :public_by_id,
-        args: [:id],
-        not_found_error?: false
-
-      define :get_public_regent,
-        action: :public_by_slug,
-        args: [:slug],
-        not_found_error?: false
-
-      define :get_public_regent_profile, action: :public_profile, args: [:slug]
-
-      define :update_profile, action: :update_profile, args: [:display_name, :summary]
-    end
+    register_resource(Regents.Account.Formation.Regent)
   end
+
+  delegate_interface(Regents.Account.Formation.CloudRuntime, [
+    {:can_get_my_cloud_runtime, 1},
+    {:can_get_my_cloud_runtime, 2},
+    {:can_get_my_cloud_runtime, 3},
+    {:can_get_my_cloud_runtime?, 1},
+    {:can_get_my_cloud_runtime?, 2},
+    {:can_get_my_cloud_runtime?, 3},
+    {:can_get_public_cloud_profile_source, 2},
+    {:can_get_public_cloud_profile_source, 3},
+    {:can_get_public_cloud_profile_source, 4},
+    {:can_get_public_cloud_profile_source?, 2},
+    {:can_get_public_cloud_profile_source?, 3},
+    {:can_get_public_cloud_profile_source?, 4},
+    {:can_provision_cloud_runtime, 1},
+    {:can_provision_cloud_runtime, 2},
+    {:can_provision_cloud_runtime, 3},
+    {:can_provision_cloud_runtime?, 1},
+    {:can_provision_cloud_runtime?, 2},
+    {:can_provision_cloud_runtime?, 3},
+    {:can_refresh_cloud_runtime, 2},
+    {:can_refresh_cloud_runtime, 3},
+    {:can_refresh_cloud_runtime, 4},
+    {:can_refresh_cloud_runtime?, 2},
+    {:can_refresh_cloud_runtime?, 3},
+    {:can_refresh_cloud_runtime?, 4},
+    {:changeset_to_provision_cloud_runtime, 0},
+    {:changeset_to_provision_cloud_runtime, 1},
+    {:changeset_to_provision_cloud_runtime, 2},
+    {:changeset_to_refresh_cloud_runtime, 1},
+    {:changeset_to_refresh_cloud_runtime, 2},
+    {:changeset_to_refresh_cloud_runtime, 3},
+    {:get_my_cloud_runtime, 0},
+    {:get_my_cloud_runtime, 1},
+    {:get_my_cloud_runtime, 2},
+    {:get_my_cloud_runtime!, 0},
+    {:get_my_cloud_runtime!, 1},
+    {:get_my_cloud_runtime!, 2},
+    {:get_public_cloud_profile_source, 1},
+    {:get_public_cloud_profile_source, 2},
+    {:get_public_cloud_profile_source, 3},
+    {:get_public_cloud_profile_source!, 1},
+    {:get_public_cloud_profile_source!, 2},
+    {:get_public_cloud_profile_source!, 3},
+    {:provision_cloud_runtime, 0},
+    {:provision_cloud_runtime, 1},
+    {:provision_cloud_runtime, 2},
+    {:provision_cloud_runtime!, 0},
+    {:provision_cloud_runtime!, 1},
+    {:provision_cloud_runtime!, 2},
+    {:query_to_get_my_cloud_runtime, 0},
+    {:query_to_get_my_cloud_runtime, 1},
+    {:query_to_get_my_cloud_runtime, 2},
+    {:query_to_get_public_cloud_profile_source, 1},
+    {:query_to_get_public_cloud_profile_source, 2},
+    {:query_to_get_public_cloud_profile_source, 3},
+    {:refresh_cloud_runtime, 1},
+    {:refresh_cloud_runtime, 2},
+    {:refresh_cloud_runtime, 3},
+    {:refresh_cloud_runtime!, 1},
+    {:refresh_cloud_runtime!, 2},
+    {:refresh_cloud_runtime!, 3}
+  ])
+
+  delegate_interface(Regents.Account.Formation.Regent, [
+    {:can_form_regent, 3},
+    {:can_form_regent, 4},
+    {:can_form_regent, 5},
+    {:can_form_regent?, 3},
+    {:can_form_regent?, 4},
+    {:can_form_regent?, 5},
+    {:can_get_my_regent, 1},
+    {:can_get_my_regent, 2},
+    {:can_get_my_regent, 3},
+    {:can_get_my_regent?, 1},
+    {:can_get_my_regent?, 2},
+    {:can_get_my_regent?, 3},
+    {:can_get_public_regent, 2},
+    {:can_get_public_regent, 3},
+    {:can_get_public_regent, 4},
+    {:can_get_public_regent?, 2},
+    {:can_get_public_regent?, 3},
+    {:can_get_public_regent?, 4},
+    {:can_get_public_regent_by_id, 2},
+    {:can_get_public_regent_by_id, 3},
+    {:can_get_public_regent_by_id, 4},
+    {:can_get_public_regent_by_id?, 2},
+    {:can_get_public_regent_by_id?, 3},
+    {:can_get_public_regent_by_id?, 4},
+    {:can_get_public_regent_profile, 2},
+    {:can_get_public_regent_profile, 3},
+    {:can_get_public_regent_profile, 4},
+    {:can_get_public_regent_profile?, 2},
+    {:can_get_public_regent_profile?, 3},
+    {:can_get_public_regent_profile?, 4},
+    {:can_update_profile, 4},
+    {:can_update_profile, 5},
+    {:can_update_profile, 6},
+    {:can_update_profile?, 4},
+    {:can_update_profile?, 5},
+    {:can_update_profile?, 6},
+    {:changeset_to_form_regent, 2},
+    {:changeset_to_form_regent, 3},
+    {:changeset_to_form_regent, 4},
+    {:changeset_to_update_profile, 3},
+    {:changeset_to_update_profile, 4},
+    {:changeset_to_update_profile, 5},
+    {:form_regent, 2},
+    {:form_regent, 3},
+    {:form_regent, 4},
+    {:form_regent!, 2},
+    {:form_regent!, 3},
+    {:form_regent!, 4},
+    {:get_my_regent, 0},
+    {:get_my_regent, 1},
+    {:get_my_regent, 2},
+    {:get_my_regent!, 0},
+    {:get_my_regent!, 1},
+    {:get_my_regent!, 2},
+    {:get_public_regent, 1},
+    {:get_public_regent, 2},
+    {:get_public_regent, 3},
+    {:get_public_regent!, 1},
+    {:get_public_regent!, 2},
+    {:get_public_regent!, 3},
+    {:get_public_regent_by_id, 1},
+    {:get_public_regent_by_id, 2},
+    {:get_public_regent_by_id, 3},
+    {:get_public_regent_by_id!, 1},
+    {:get_public_regent_by_id!, 2},
+    {:get_public_regent_by_id!, 3},
+    {:get_public_regent_profile, 1},
+    {:get_public_regent_profile, 2},
+    {:get_public_regent_profile, 3},
+    {:get_public_regent_profile!, 1},
+    {:get_public_regent_profile!, 2},
+    {:get_public_regent_profile!, 3},
+    {:query_to_get_my_regent, 0},
+    {:query_to_get_my_regent, 1},
+    {:query_to_get_my_regent, 2},
+    {:query_to_get_public_regent, 1},
+    {:query_to_get_public_regent, 2},
+    {:query_to_get_public_regent, 3},
+    {:query_to_get_public_regent_by_id, 1},
+    {:query_to_get_public_regent_by_id, 2},
+    {:query_to_get_public_regent_by_id, 3},
+    {:update_profile, 3},
+    {:update_profile, 4},
+    {:update_profile, 5},
+    {:update_profile!, 3},
+    {:update_profile!, 4},
+    {:update_profile!, 5}
+  ])
 end

@@ -224,4 +224,27 @@ defmodule Regents.Keyfleet.Notebooks.SavedOutput do
              )
     end
   end
+
+  code_interface do
+    define :keep_saved_output,
+      action: :keep,
+      args: [:fleet_id, :notebook_id, :source_id, :saved_at, :page, :succeeded]
+
+    define :saved_output,
+      action: :at,
+      args: [:fleet_id, :notebook_id, :source_id, :saved_at],
+      not_found_error?: false
+
+    define :saved_outputs, action: :of_sources, args: [:fleet_id, :source_ids]
+
+    define :last_succeeded_outputs,
+      action: :last_succeeded,
+      args: [:fleet_id, :notebook_ids]
+
+    define :newest_run_outputs, action: :newest_runs, args: [:fleet_id, :notebook_ids]
+    define :unmarked_run_outputs, action: :unmarked_runs, args: [:fleet_id]
+    define :mark_succeeded, action: :mark_succeeded
+    define :record_failure, action: :record_failure, args: [:failure]
+    define :remove_saved_output, action: :remove
+  end
 end

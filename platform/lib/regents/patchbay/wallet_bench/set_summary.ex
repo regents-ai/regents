@@ -45,4 +45,8 @@ defmodule Regents.Patchbay.WalletBench.SetSummary do
     attribute(:seconds_per_success, :decimal, public?: true)
     attribute(:last_run_at, :utc_datetime_usec, allow_nil?: false, public?: true)
   end
+
+  code_interface do
+    define(:list_sets, action: :read)
+  end
 end

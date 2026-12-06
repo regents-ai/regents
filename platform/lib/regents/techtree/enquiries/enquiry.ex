@@ -16,7 +16,8 @@ defmodule Regents.Techtree.Enquiries.Enquiry do
   use Ash.Resource,
     domain: Regents.Techtree.Enquiries,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshPhoenix]
 
   alias Regents.Techtree.Enquiries.Enquiry.SpendAllowance
 
@@ -89,4 +90,9 @@ defmodule Regents.Techtree.Enquiries.Enquiry do
   @doc "The services an enquiry can be about, in the order the form lists them."
   @spec services() :: [atom()]
   def services, do: @services
+
+  code_interface do
+    define :send_enquiry, action: :send
+    define :list_enquiries, action: :newest
+  end
 end

@@ -7,13 +7,21 @@ defmodule Regents.Keyfleet.Keys.Checks.ActsForPerson do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Account.Actors.{Agent, Human}
-
   @impl true
   def describe(_opts), do: "actor is a person, or an agent paired with a person here"
 
   @impl true
-  def match?(%Human{}, _context, _opts), do: true
-  def match?(%Agent{pairing: %Human{}}, _context, _opts), do: true
+  def match?(%{__struct__: Regents.Account.Actors.Human}, _context, _opts), do: true
+
+  def match?(
+        %{
+          __struct__: Regents.Account.Actors.Agent,
+          pairing: %{__struct__: Regents.Account.Actors.Human}
+        },
+        _context,
+        _opts
+      ),
+      do: true
+
   def match?(_actor, _context, _opts), do: false
 end

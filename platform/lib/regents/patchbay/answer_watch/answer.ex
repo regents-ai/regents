@@ -107,4 +107,10 @@ defmodule Regents.Patchbay.AnswerWatch.Answer do
       authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
     end
   end
+
+  code_interface do
+    define(:record_answer, action: :record)
+    define(:list_answers, action: :read)
+    define(:list_ordered_answers, action: :ordered)
+  end
 end

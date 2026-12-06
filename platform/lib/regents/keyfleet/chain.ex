@@ -10,13 +10,10 @@ defmodule Regents.Keyfleet.Chain do
   alias Regents.Keyfleet.Chain.Cursor
   alias Regents.Keyfleet.Fleets.Presets
   alias Regents.Keyfleet.Keys.KeyAttachment
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Chain.Cursor do
-      define :open_cursor, action: :open
-      define :fresh_cursor, action: :fresh, args: [:fleet_id], not_found_error?: false
-      define :get_cursor, action: :read, get_by: [:fleet_id], not_found_error?: false
-    end
+    register_resource(Regents.Keyfleet.Chain.Cursor)
   end
 
   @doc """
@@ -161,4 +158,52 @@ defmodule Regents.Keyfleet.Chain do
       next_block: cursor.next_block
     })
   end
+
+  delegate_interface(Regents.Keyfleet.Chain.Cursor, [
+    {:can_fresh_cursor, 2},
+    {:can_fresh_cursor, 3},
+    {:can_fresh_cursor, 4},
+    {:can_fresh_cursor?, 2},
+    {:can_fresh_cursor?, 3},
+    {:can_fresh_cursor?, 4},
+    {:can_get_cursor, 2},
+    {:can_get_cursor, 3},
+    {:can_get_cursor, 4},
+    {:can_get_cursor?, 2},
+    {:can_get_cursor?, 3},
+    {:can_get_cursor?, 4},
+    {:can_open_cursor, 1},
+    {:can_open_cursor, 2},
+    {:can_open_cursor, 3},
+    {:can_open_cursor?, 1},
+    {:can_open_cursor?, 2},
+    {:can_open_cursor?, 3},
+    {:changeset_to_open_cursor, 0},
+    {:changeset_to_open_cursor, 1},
+    {:changeset_to_open_cursor, 2},
+    {:fresh_cursor, 1},
+    {:fresh_cursor, 2},
+    {:fresh_cursor, 3},
+    {:fresh_cursor!, 1},
+    {:fresh_cursor!, 2},
+    {:fresh_cursor!, 3},
+    {:get_cursor, 1},
+    {:get_cursor, 2},
+    {:get_cursor, 3},
+    {:get_cursor!, 1},
+    {:get_cursor!, 2},
+    {:get_cursor!, 3},
+    {:open_cursor, 0},
+    {:open_cursor, 1},
+    {:open_cursor, 2},
+    {:open_cursor!, 0},
+    {:open_cursor!, 1},
+    {:open_cursor!, 2},
+    {:query_to_fresh_cursor, 1},
+    {:query_to_fresh_cursor, 2},
+    {:query_to_fresh_cursor, 3},
+    {:query_to_get_cursor, 1},
+    {:query_to_get_cursor, 2},
+    {:query_to_get_cursor, 3}
+  ])
 end

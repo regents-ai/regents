@@ -84,4 +84,13 @@ defmodule Regents.Keyfleet.Notebooks.Setting do
     create_timestamp :inserted_at
     update_timestamp :updated_at
   end
+
+  code_interface do
+    define :notebook_setting,
+      action: :of,
+      args: [:fleet_id, :notebook_id],
+      not_found_error?: false
+
+    define :notebook_settings, action: :in_fleet, args: [:fleet_id]
+  end
 end

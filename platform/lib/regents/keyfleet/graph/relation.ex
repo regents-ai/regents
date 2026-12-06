@@ -164,4 +164,17 @@ defmodule Regents.Keyfleet.Graph.Relation do
       define_attribute? false
     end
   end
+
+  code_interface do
+    define :read_relations_touching,
+      action: :touching,
+      args: [:fleet_id, :object_id, :after_seq, :limit]
+
+    define :object_links, action: :linked, args: [:fleet_id, :object_id]
+    define :producers_of, action: :producing, args: [:fleet_id, :targets]
+    define :relations_among, action: :among, args: [:fleet_id, :ids]
+    define :project_relations, action: :project
+    define :remove_relations, action: :remove
+    define :read_relations, action: :with_ids, args: [:fleet_id, :ids]
+  end
 end

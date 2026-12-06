@@ -294,4 +294,9 @@ defmodule Regents.Keyfleet.Seasons.SeasonPick do
       filter: &(!Ash.Resource.get_metadata(&1.data, :upsert_skipped)),
       transform: fn _notification -> %{} end
   end
+
+  code_interface do
+    define :pick, action: :pick, args: [:fleet_id, :number]
+    define :my_pick, action: :mine, args: [:fleet_id, :number], not_found_error?: false
+  end
 end

@@ -110,4 +110,23 @@ defmodule Regents.Account.Formation.Regent do
     table "regents"
     repo(Regents.Repo)
   end
+
+  code_interface do
+    define :form_regent, action: :form_regent, args: [:slug, :display_name]
+    define :get_my_regent, action: :my_regent, not_found_error?: false
+
+    define :get_public_regent_by_id,
+      action: :public_by_id,
+      args: [:id],
+      not_found_error?: false
+
+    define :get_public_regent,
+      action: :public_by_slug,
+      args: [:slug],
+      not_found_error?: false
+
+    define :get_public_regent_profile, action: :public_profile, args: [:slug]
+
+    define :update_profile, action: :update_profile, args: [:display_name, :summary]
+  end
 end

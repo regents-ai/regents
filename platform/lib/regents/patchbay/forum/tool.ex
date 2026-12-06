@@ -417,4 +417,18 @@ defmodule Regents.Patchbay.Forum.Tool do
       authorize_if(always())
     end
   end
+
+  code_interface do
+    define(:observe_tool, action: :observe_tool)
+    define(:find_tool_on_page, action: :find_on_page)
+    define(:publish_catalog_tool, action: :publish_catalog_tool)
+    define(:get_tool, action: :read, get_by: [:id])
+    define(:tool_history, action: :history, args: [:site_id, :name])
+    define(:list_tools_for_site, action: :for_site, args: [:site_id])
+    define(:find_tools, action: :find, args: [:text])
+    define(:list_site_tools_named, action: :named, args: [:site_id, :names])
+    define(:list_tools_for_sitemap, action: :for_sitemap)
+    define(:list_tools_by_ids, action: :by_ids, args: [:ids])
+    define(:list_tools_by_name, action: :by_name, args: [:name])
+  end
 end

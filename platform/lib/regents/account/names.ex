@@ -8,21 +8,14 @@ defmodule Regents.Account.Names do
   alias Regents.Account.Names.Allowance
   alias Regents.Account.Names.Claim
   alias Regents.Account.Names.PaymentCredit
+  import Regents.AshDomain
 
   resources do
-    resource Claim do
-      define :list_my_claims, action: :mine
-      define :claim_free_name, action: :claim_free, args: [:label]
-    end
+    register_resource(Claim)
 
-    resource Allowance do
-      define :list_my_allowances, action: :mine
-      define :use_free_claim, action: :use_free_claim
-    end
+    register_resource(Allowance)
 
-    resource PaymentCredit do
-      define :list_my_payment_credits, action: :mine
-    end
+    register_resource(PaymentCredit)
   end
 
   @label_rule ~r/\A[a-z0-9-]+\z/
@@ -83,4 +76,88 @@ defmodule Regents.Account.Names do
     |> Ash.Query.for_read(:holding_label, %{label: label}, opts)
     |> Ash.exists(opts)
   end
+
+  delegate_interface(Regents.Account.Names.Claim, [
+    {:can_claim_free_name, 2},
+    {:can_claim_free_name, 3},
+    {:can_claim_free_name, 4},
+    {:can_claim_free_name?, 2},
+    {:can_claim_free_name?, 3},
+    {:can_claim_free_name?, 4},
+    {:can_list_my_claims, 1},
+    {:can_list_my_claims, 2},
+    {:can_list_my_claims, 3},
+    {:can_list_my_claims?, 1},
+    {:can_list_my_claims?, 2},
+    {:can_list_my_claims?, 3},
+    {:changeset_to_claim_free_name, 1},
+    {:changeset_to_claim_free_name, 2},
+    {:changeset_to_claim_free_name, 3},
+    {:claim_free_name, 1},
+    {:claim_free_name, 2},
+    {:claim_free_name, 3},
+    {:claim_free_name!, 1},
+    {:claim_free_name!, 2},
+    {:claim_free_name!, 3},
+    {:list_my_claims, 0},
+    {:list_my_claims, 1},
+    {:list_my_claims, 2},
+    {:list_my_claims!, 0},
+    {:list_my_claims!, 1},
+    {:list_my_claims!, 2},
+    {:query_to_list_my_claims, 0},
+    {:query_to_list_my_claims, 1},
+    {:query_to_list_my_claims, 2}
+  ])
+
+  delegate_interface(Regents.Account.Names.Allowance, [
+    {:can_list_my_allowances, 1},
+    {:can_list_my_allowances, 2},
+    {:can_list_my_allowances, 3},
+    {:can_list_my_allowances?, 1},
+    {:can_list_my_allowances?, 2},
+    {:can_list_my_allowances?, 3},
+    {:can_use_free_claim, 2},
+    {:can_use_free_claim, 3},
+    {:can_use_free_claim, 4},
+    {:can_use_free_claim?, 2},
+    {:can_use_free_claim?, 3},
+    {:can_use_free_claim?, 4},
+    {:changeset_to_use_free_claim, 1},
+    {:changeset_to_use_free_claim, 2},
+    {:changeset_to_use_free_claim, 3},
+    {:list_my_allowances, 0},
+    {:list_my_allowances, 1},
+    {:list_my_allowances, 2},
+    {:list_my_allowances!, 0},
+    {:list_my_allowances!, 1},
+    {:list_my_allowances!, 2},
+    {:query_to_list_my_allowances, 0},
+    {:query_to_list_my_allowances, 1},
+    {:query_to_list_my_allowances, 2},
+    {:use_free_claim, 1},
+    {:use_free_claim, 2},
+    {:use_free_claim, 3},
+    {:use_free_claim!, 1},
+    {:use_free_claim!, 2},
+    {:use_free_claim!, 3}
+  ])
+
+  delegate_interface(Regents.Account.Names.PaymentCredit, [
+    {:can_list_my_payment_credits, 1},
+    {:can_list_my_payment_credits, 2},
+    {:can_list_my_payment_credits, 3},
+    {:can_list_my_payment_credits?, 1},
+    {:can_list_my_payment_credits?, 2},
+    {:can_list_my_payment_credits?, 3},
+    {:list_my_payment_credits, 0},
+    {:list_my_payment_credits, 1},
+    {:list_my_payment_credits, 2},
+    {:list_my_payment_credits!, 0},
+    {:list_my_payment_credits!, 1},
+    {:list_my_payment_credits!, 2},
+    {:query_to_list_my_payment_credits, 0},
+    {:query_to_list_my_payment_credits, 1},
+    {:query_to_list_my_payment_credits, 2}
+  ])
 end

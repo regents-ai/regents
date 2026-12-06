@@ -88,4 +88,8 @@ defmodule Regents.Keyfleet.Atlas.Bucket do
     attribute :things, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
     attribute :keys, {:array, :integer}, allow_nil?: false, public?: true, default: []
   end
+
+  code_interface do
+    define :count_buckets, action: :count
+  end
 end

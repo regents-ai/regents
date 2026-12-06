@@ -104,4 +104,9 @@ defmodule Regents.Techtree.WalletBench.Attempt do
     sum :model_spend_usd, :turns, :model_spend_usd, public?: true
     sum :judge_cost_usd, :turns, :judge_cost_usd, public?: true
   end
+
+  code_interface do
+    define :get_attempt, action: :read, get_by: [:id]
+    define :list_attempts, action: :recent
+  end
 end

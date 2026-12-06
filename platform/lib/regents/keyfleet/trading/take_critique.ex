@@ -138,4 +138,10 @@ defmodule Regents.Keyfleet.Trading.TakeCritique do
 
     publish :post, ["trading", :fleet_id], event: "trading_changed"
   end
+
+  code_interface do
+    define :list_take_critiques, action: :for_take, args: [:fleet_id, :take_id]
+    define :recent_buzz, action: :recent_in_fleet, args: [:fleet_id]
+    define :post_critique, action: :post
+  end
 end

@@ -99,4 +99,9 @@ defmodule Regents.Keyfleet.WalletSteps.Steps do
       authorize_if always()
     end
   end
+
+  code_interface do
+    define :build_steps, action: :build, args: [:fleet_id, :flow, :signer, :component_id]
+    define :read_figures, action: :figures, args: [:fleet_id, :flow]
+  end
 end

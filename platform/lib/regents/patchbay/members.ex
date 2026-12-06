@@ -9,42 +9,12 @@ defmodule Regents.Patchbay.Members do
   """
 
   use Ash.Domain, otp_app: :regents
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Patchbay.Members.Member do
-      define(:upsert_from_privy, action: :upsert_from_privy)
-      define(:upsert_from_wallet, action: :upsert_from_wallet)
-      define(:record_backing, action: :record_backing, args: [:human_id, :agent_count])
+    register_resource(Regents.Patchbay.Members.Member)
 
-      define(:get_profile_by_public_id,
-        action: :read,
-        get_by: [:public_id],
-        not_found_error?: true
-      )
-
-      define(:get_profile, action: :read, get_by: [:id], not_found_error?: true)
-
-      define(:get_profile_by_privy_user_id,
-        action: :read,
-        get_by: [:privy_user_id],
-        not_found_error?: false
-      )
-
-      define(:get_wallet_profile,
-        action: :read,
-        get_by: [:wallet_chain_id, :wallet_address],
-        not_found_error?: true
-      )
-
-      define(:list_people, action: :people)
-      define(:rename_agent, action: :rename_agent, args: [])
-      define(:suspend_profile, action: :suspend, args: [:reason])
-      define(:reinstate_profile, action: :reinstate, args: [:reason])
-    end
-
-    resource Regents.Patchbay.Members.StatusChange do
-      define(:status_changes, action: :for_profile, args: [:profile_id])
-    end
+    register_resource(Regents.Patchbay.Members.StatusChange)
   end
 
   @doc """
@@ -87,4 +57,190 @@ defmodule Regents.Patchbay.Members do
 
     profile_id
   end
+
+  delegate_interface(Regents.Patchbay.Members.Member, [
+    {:can_get_profile, 2},
+    {:can_get_profile, 3},
+    {:can_get_profile, 4},
+    {:can_get_profile?, 2},
+    {:can_get_profile?, 3},
+    {:can_get_profile?, 4},
+    {:can_get_profile_by_privy_user_id, 2},
+    {:can_get_profile_by_privy_user_id, 3},
+    {:can_get_profile_by_privy_user_id, 4},
+    {:can_get_profile_by_privy_user_id?, 2},
+    {:can_get_profile_by_privy_user_id?, 3},
+    {:can_get_profile_by_privy_user_id?, 4},
+    {:can_get_profile_by_public_id, 2},
+    {:can_get_profile_by_public_id, 3},
+    {:can_get_profile_by_public_id, 4},
+    {:can_get_profile_by_public_id?, 2},
+    {:can_get_profile_by_public_id?, 3},
+    {:can_get_profile_by_public_id?, 4},
+    {:can_get_wallet_profile, 3},
+    {:can_get_wallet_profile, 4},
+    {:can_get_wallet_profile, 5},
+    {:can_get_wallet_profile?, 3},
+    {:can_get_wallet_profile?, 4},
+    {:can_get_wallet_profile?, 5},
+    {:can_list_people, 1},
+    {:can_list_people, 2},
+    {:can_list_people, 3},
+    {:can_list_people?, 1},
+    {:can_list_people?, 2},
+    {:can_list_people?, 3},
+    {:can_record_backing, 4},
+    {:can_record_backing, 5},
+    {:can_record_backing, 6},
+    {:can_record_backing?, 4},
+    {:can_record_backing?, 5},
+    {:can_record_backing?, 6},
+    {:can_reinstate_profile, 3},
+    {:can_reinstate_profile, 4},
+    {:can_reinstate_profile, 5},
+    {:can_reinstate_profile?, 3},
+    {:can_reinstate_profile?, 4},
+    {:can_reinstate_profile?, 5},
+    {:can_rename_agent, 2},
+    {:can_rename_agent, 3},
+    {:can_rename_agent, 4},
+    {:can_rename_agent?, 2},
+    {:can_rename_agent?, 3},
+    {:can_rename_agent?, 4},
+    {:can_suspend_profile, 3},
+    {:can_suspend_profile, 4},
+    {:can_suspend_profile, 5},
+    {:can_suspend_profile?, 3},
+    {:can_suspend_profile?, 4},
+    {:can_suspend_profile?, 5},
+    {:can_upsert_from_privy, 1},
+    {:can_upsert_from_privy, 2},
+    {:can_upsert_from_privy, 3},
+    {:can_upsert_from_privy?, 1},
+    {:can_upsert_from_privy?, 2},
+    {:can_upsert_from_privy?, 3},
+    {:can_upsert_from_wallet, 1},
+    {:can_upsert_from_wallet, 2},
+    {:can_upsert_from_wallet, 3},
+    {:can_upsert_from_wallet?, 1},
+    {:can_upsert_from_wallet?, 2},
+    {:can_upsert_from_wallet?, 3},
+    {:changeset_to_record_backing, 3},
+    {:changeset_to_record_backing, 4},
+    {:changeset_to_record_backing, 5},
+    {:changeset_to_reinstate_profile, 2},
+    {:changeset_to_reinstate_profile, 3},
+    {:changeset_to_reinstate_profile, 4},
+    {:changeset_to_rename_agent, 1},
+    {:changeset_to_rename_agent, 2},
+    {:changeset_to_rename_agent, 3},
+    {:changeset_to_suspend_profile, 2},
+    {:changeset_to_suspend_profile, 3},
+    {:changeset_to_suspend_profile, 4},
+    {:changeset_to_upsert_from_privy, 0},
+    {:changeset_to_upsert_from_privy, 1},
+    {:changeset_to_upsert_from_privy, 2},
+    {:changeset_to_upsert_from_wallet, 0},
+    {:changeset_to_upsert_from_wallet, 1},
+    {:changeset_to_upsert_from_wallet, 2},
+    {:get_profile, 1},
+    {:get_profile, 2},
+    {:get_profile, 3},
+    {:get_profile!, 1},
+    {:get_profile!, 2},
+    {:get_profile!, 3},
+    {:get_profile_by_privy_user_id, 1},
+    {:get_profile_by_privy_user_id, 2},
+    {:get_profile_by_privy_user_id, 3},
+    {:get_profile_by_privy_user_id!, 1},
+    {:get_profile_by_privy_user_id!, 2},
+    {:get_profile_by_privy_user_id!, 3},
+    {:get_profile_by_public_id, 1},
+    {:get_profile_by_public_id, 2},
+    {:get_profile_by_public_id, 3},
+    {:get_profile_by_public_id!, 1},
+    {:get_profile_by_public_id!, 2},
+    {:get_profile_by_public_id!, 3},
+    {:get_wallet_profile, 2},
+    {:get_wallet_profile, 3},
+    {:get_wallet_profile, 4},
+    {:get_wallet_profile!, 2},
+    {:get_wallet_profile!, 3},
+    {:get_wallet_profile!, 4},
+    {:list_people, 0},
+    {:list_people, 1},
+    {:list_people, 2},
+    {:list_people!, 0},
+    {:list_people!, 1},
+    {:list_people!, 2},
+    {:query_to_get_profile, 1},
+    {:query_to_get_profile, 2},
+    {:query_to_get_profile, 3},
+    {:query_to_get_profile_by_privy_user_id, 1},
+    {:query_to_get_profile_by_privy_user_id, 2},
+    {:query_to_get_profile_by_privy_user_id, 3},
+    {:query_to_get_profile_by_public_id, 1},
+    {:query_to_get_profile_by_public_id, 2},
+    {:query_to_get_profile_by_public_id, 3},
+    {:query_to_get_wallet_profile, 2},
+    {:query_to_get_wallet_profile, 3},
+    {:query_to_get_wallet_profile, 4},
+    {:query_to_list_people, 0},
+    {:query_to_list_people, 1},
+    {:query_to_list_people, 2},
+    {:record_backing, 3},
+    {:record_backing, 4},
+    {:record_backing, 5},
+    {:record_backing!, 3},
+    {:record_backing!, 4},
+    {:record_backing!, 5},
+    {:reinstate_profile, 2},
+    {:reinstate_profile, 3},
+    {:reinstate_profile, 4},
+    {:reinstate_profile!, 2},
+    {:reinstate_profile!, 3},
+    {:reinstate_profile!, 4},
+    {:rename_agent, 1},
+    {:rename_agent, 2},
+    {:rename_agent, 3},
+    {:rename_agent!, 1},
+    {:rename_agent!, 2},
+    {:rename_agent!, 3},
+    {:suspend_profile, 2},
+    {:suspend_profile, 3},
+    {:suspend_profile, 4},
+    {:suspend_profile!, 2},
+    {:suspend_profile!, 3},
+    {:suspend_profile!, 4},
+    {:upsert_from_privy, 0},
+    {:upsert_from_privy, 1},
+    {:upsert_from_privy, 2},
+    {:upsert_from_privy!, 0},
+    {:upsert_from_privy!, 1},
+    {:upsert_from_privy!, 2},
+    {:upsert_from_wallet, 0},
+    {:upsert_from_wallet, 1},
+    {:upsert_from_wallet, 2},
+    {:upsert_from_wallet!, 0},
+    {:upsert_from_wallet!, 1},
+    {:upsert_from_wallet!, 2}
+  ])
+
+  delegate_interface(Regents.Patchbay.Members.StatusChange, [
+    {:can_status_changes, 2},
+    {:can_status_changes, 3},
+    {:can_status_changes, 4},
+    {:can_status_changes?, 2},
+    {:can_status_changes?, 3},
+    {:can_status_changes?, 4},
+    {:query_to_status_changes, 1},
+    {:query_to_status_changes, 2},
+    {:query_to_status_changes, 3},
+    {:status_changes, 1},
+    {:status_changes, 2},
+    {:status_changes, 3},
+    {:status_changes!, 1},
+    {:status_changes!, 2},
+    {:status_changes!, 3}
+  ])
 end

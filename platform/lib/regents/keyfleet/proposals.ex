@@ -25,73 +25,18 @@ defmodule Regents.Keyfleet.Proposals do
   # What a proposal is shown with: its tally, its words, and its
   # cancellation or execution.
   @summary [:yes_keys, :no_keys, :abstain_keys, :late_keys, :words, :cancellation, :execution]
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Proposals.Proposal do
-      define :record_proposal, action: :record
-      define :get_proposal, action: :read, get_by: [:fleet_id, :number], not_found_error?: false
+    register_resource(Regents.Keyfleet.Proposals.Proposal)
 
-      define :latest_proposal,
-        action: :latest_in_fleet,
-        args: [:fleet_id],
-        not_found_error?: false
+    register_resource(Regents.Keyfleet.Proposals.Words)
 
-      define :proposals_recorded_in_blocks,
-        action: :recorded_in_blocks,
-        args: [:fleet_id, :from_block, :to_block]
+    register_resource(Regents.Keyfleet.Proposals.Vote)
 
-      define :proposals_recorded_before,
-        action: :recorded_before,
-        args: [:fleet_id, :before_seq, :limit]
+    register_resource(Regents.Keyfleet.Proposals.Cancellation)
 
-      define :proposals_opened_before,
-        action: :opened_before,
-        args: [:fleet_id, :before_at, :before_id, :limit]
-
-      define :proposals_closed_before,
-        action: :closed_before,
-        args: [:fleet_id, :before_at, :before_id, :limit]
-    end
-
-    resource Regents.Keyfleet.Proposals.Words do
-      define :write_words, action: :write, args: [:fleet_id, :text]
-    end
-
-    resource Regents.Keyfleet.Proposals.Vote do
-      define :record_vote, action: :record
-
-      define :votes_recorded_in_blocks,
-        action: :recorded_in_blocks,
-        args: [:fleet_id, :from_block, :to_block]
-
-      define :votes_recorded_before,
-        action: :recorded_before,
-        args: [:fleet_id, :before_seq, :limit]
-    end
-
-    resource Regents.Keyfleet.Proposals.Cancellation do
-      define :record_cancellation, action: :record
-
-      define :cancellations_recorded_in_blocks,
-        action: :recorded_in_blocks,
-        args: [:fleet_id, :from_block, :to_block]
-
-      define :cancellations_recorded_before,
-        action: :recorded_before,
-        args: [:fleet_id, :before_seq, :limit]
-    end
-
-    resource Regents.Keyfleet.Proposals.Execution do
-      define :record_execution, action: :record
-
-      define :executions_recorded_in_blocks,
-        action: :recorded_in_blocks,
-        args: [:fleet_id, :from_block, :to_block]
-
-      define :executions_recorded_before,
-        action: :recorded_before,
-        args: [:fleet_id, :before_seq, :limit]
-    end
+    register_resource(Regents.Keyfleet.Proposals.Execution)
   end
 
   @doc """
@@ -356,4 +301,274 @@ defmodule Regents.Keyfleet.Proposals do
       & &1.(fleet_id, from, to, %{transactions: transactions}, actor: %System{})
     )
   end
+
+  delegate_interface(Regents.Keyfleet.Proposals.Proposal, [
+    {:can_get_proposal, 3},
+    {:can_get_proposal, 4},
+    {:can_get_proposal, 5},
+    {:can_get_proposal?, 3},
+    {:can_get_proposal?, 4},
+    {:can_get_proposal?, 5},
+    {:can_latest_proposal, 2},
+    {:can_latest_proposal, 3},
+    {:can_latest_proposal, 4},
+    {:can_latest_proposal?, 2},
+    {:can_latest_proposal?, 3},
+    {:can_latest_proposal?, 4},
+    {:can_proposals_closed_before, 5},
+    {:can_proposals_closed_before, 6},
+    {:can_proposals_closed_before, 7},
+    {:can_proposals_closed_before?, 5},
+    {:can_proposals_closed_before?, 6},
+    {:can_proposals_closed_before?, 7},
+    {:can_proposals_opened_before, 5},
+    {:can_proposals_opened_before, 6},
+    {:can_proposals_opened_before, 7},
+    {:can_proposals_opened_before?, 5},
+    {:can_proposals_opened_before?, 6},
+    {:can_proposals_opened_before?, 7},
+    {:can_proposals_recorded_before, 4},
+    {:can_proposals_recorded_before, 5},
+    {:can_proposals_recorded_before, 6},
+    {:can_proposals_recorded_before?, 4},
+    {:can_proposals_recorded_before?, 5},
+    {:can_proposals_recorded_before?, 6},
+    {:can_proposals_recorded_in_blocks, 4},
+    {:can_proposals_recorded_in_blocks, 5},
+    {:can_proposals_recorded_in_blocks, 6},
+    {:can_proposals_recorded_in_blocks?, 4},
+    {:can_proposals_recorded_in_blocks?, 5},
+    {:can_proposals_recorded_in_blocks?, 6},
+    {:can_record_proposal, 1},
+    {:can_record_proposal, 2},
+    {:can_record_proposal, 3},
+    {:can_record_proposal?, 1},
+    {:can_record_proposal?, 2},
+    {:can_record_proposal?, 3},
+    {:changeset_to_record_proposal, 0},
+    {:changeset_to_record_proposal, 1},
+    {:changeset_to_record_proposal, 2},
+    {:get_proposal, 2},
+    {:get_proposal, 3},
+    {:get_proposal, 4},
+    {:get_proposal!, 2},
+    {:get_proposal!, 3},
+    {:get_proposal!, 4},
+    {:latest_proposal, 1},
+    {:latest_proposal, 2},
+    {:latest_proposal, 3},
+    {:latest_proposal!, 1},
+    {:latest_proposal!, 2},
+    {:latest_proposal!, 3},
+    {:proposals_closed_before, 4},
+    {:proposals_closed_before, 5},
+    {:proposals_closed_before, 6},
+    {:proposals_closed_before!, 4},
+    {:proposals_closed_before!, 5},
+    {:proposals_closed_before!, 6},
+    {:proposals_opened_before, 4},
+    {:proposals_opened_before, 5},
+    {:proposals_opened_before, 6},
+    {:proposals_opened_before!, 4},
+    {:proposals_opened_before!, 5},
+    {:proposals_opened_before!, 6},
+    {:proposals_recorded_before, 3},
+    {:proposals_recorded_before, 4},
+    {:proposals_recorded_before, 5},
+    {:proposals_recorded_before!, 3},
+    {:proposals_recorded_before!, 4},
+    {:proposals_recorded_before!, 5},
+    {:proposals_recorded_in_blocks, 3},
+    {:proposals_recorded_in_blocks, 4},
+    {:proposals_recorded_in_blocks, 5},
+    {:proposals_recorded_in_blocks!, 3},
+    {:proposals_recorded_in_blocks!, 4},
+    {:proposals_recorded_in_blocks!, 5},
+    {:query_to_get_proposal, 2},
+    {:query_to_get_proposal, 3},
+    {:query_to_get_proposal, 4},
+    {:query_to_latest_proposal, 1},
+    {:query_to_latest_proposal, 2},
+    {:query_to_latest_proposal, 3},
+    {:query_to_proposals_closed_before, 4},
+    {:query_to_proposals_closed_before, 5},
+    {:query_to_proposals_closed_before, 6},
+    {:query_to_proposals_opened_before, 4},
+    {:query_to_proposals_opened_before, 5},
+    {:query_to_proposals_opened_before, 6},
+    {:query_to_proposals_recorded_before, 3},
+    {:query_to_proposals_recorded_before, 4},
+    {:query_to_proposals_recorded_before, 5},
+    {:query_to_proposals_recorded_in_blocks, 3},
+    {:query_to_proposals_recorded_in_blocks, 4},
+    {:query_to_proposals_recorded_in_blocks, 5},
+    {:record_proposal, 0},
+    {:record_proposal, 1},
+    {:record_proposal, 2},
+    {:record_proposal!, 0},
+    {:record_proposal!, 1},
+    {:record_proposal!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Proposals.Words, [
+    {:can_write_words, 3},
+    {:can_write_words, 4},
+    {:can_write_words, 5},
+    {:can_write_words?, 3},
+    {:can_write_words?, 4},
+    {:can_write_words?, 5},
+    {:changeset_to_write_words, 2},
+    {:changeset_to_write_words, 3},
+    {:changeset_to_write_words, 4},
+    {:write_words, 2},
+    {:write_words, 3},
+    {:write_words, 4},
+    {:write_words!, 2},
+    {:write_words!, 3},
+    {:write_words!, 4}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Proposals.Vote, [
+    {:can_record_vote, 1},
+    {:can_record_vote, 2},
+    {:can_record_vote, 3},
+    {:can_record_vote?, 1},
+    {:can_record_vote?, 2},
+    {:can_record_vote?, 3},
+    {:can_votes_recorded_before, 4},
+    {:can_votes_recorded_before, 5},
+    {:can_votes_recorded_before, 6},
+    {:can_votes_recorded_before?, 4},
+    {:can_votes_recorded_before?, 5},
+    {:can_votes_recorded_before?, 6},
+    {:can_votes_recorded_in_blocks, 4},
+    {:can_votes_recorded_in_blocks, 5},
+    {:can_votes_recorded_in_blocks, 6},
+    {:can_votes_recorded_in_blocks?, 4},
+    {:can_votes_recorded_in_blocks?, 5},
+    {:can_votes_recorded_in_blocks?, 6},
+    {:changeset_to_record_vote, 0},
+    {:changeset_to_record_vote, 1},
+    {:changeset_to_record_vote, 2},
+    {:query_to_votes_recorded_before, 3},
+    {:query_to_votes_recorded_before, 4},
+    {:query_to_votes_recorded_before, 5},
+    {:query_to_votes_recorded_in_blocks, 3},
+    {:query_to_votes_recorded_in_blocks, 4},
+    {:query_to_votes_recorded_in_blocks, 5},
+    {:record_vote, 0},
+    {:record_vote, 1},
+    {:record_vote, 2},
+    {:record_vote!, 0},
+    {:record_vote!, 1},
+    {:record_vote!, 2},
+    {:votes_recorded_before, 3},
+    {:votes_recorded_before, 4},
+    {:votes_recorded_before, 5},
+    {:votes_recorded_before!, 3},
+    {:votes_recorded_before!, 4},
+    {:votes_recorded_before!, 5},
+    {:votes_recorded_in_blocks, 3},
+    {:votes_recorded_in_blocks, 4},
+    {:votes_recorded_in_blocks, 5},
+    {:votes_recorded_in_blocks!, 3},
+    {:votes_recorded_in_blocks!, 4},
+    {:votes_recorded_in_blocks!, 5}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Proposals.Cancellation, [
+    {:can_cancellations_recorded_before, 4},
+    {:can_cancellations_recorded_before, 5},
+    {:can_cancellations_recorded_before, 6},
+    {:can_cancellations_recorded_before?, 4},
+    {:can_cancellations_recorded_before?, 5},
+    {:can_cancellations_recorded_before?, 6},
+    {:can_cancellations_recorded_in_blocks, 4},
+    {:can_cancellations_recorded_in_blocks, 5},
+    {:can_cancellations_recorded_in_blocks, 6},
+    {:can_cancellations_recorded_in_blocks?, 4},
+    {:can_cancellations_recorded_in_blocks?, 5},
+    {:can_cancellations_recorded_in_blocks?, 6},
+    {:can_record_cancellation, 1},
+    {:can_record_cancellation, 2},
+    {:can_record_cancellation, 3},
+    {:can_record_cancellation?, 1},
+    {:can_record_cancellation?, 2},
+    {:can_record_cancellation?, 3},
+    {:cancellations_recorded_before, 3},
+    {:cancellations_recorded_before, 4},
+    {:cancellations_recorded_before, 5},
+    {:cancellations_recorded_before!, 3},
+    {:cancellations_recorded_before!, 4},
+    {:cancellations_recorded_before!, 5},
+    {:cancellations_recorded_in_blocks, 3},
+    {:cancellations_recorded_in_blocks, 4},
+    {:cancellations_recorded_in_blocks, 5},
+    {:cancellations_recorded_in_blocks!, 3},
+    {:cancellations_recorded_in_blocks!, 4},
+    {:cancellations_recorded_in_blocks!, 5},
+    {:changeset_to_record_cancellation, 0},
+    {:changeset_to_record_cancellation, 1},
+    {:changeset_to_record_cancellation, 2},
+    {:query_to_cancellations_recorded_before, 3},
+    {:query_to_cancellations_recorded_before, 4},
+    {:query_to_cancellations_recorded_before, 5},
+    {:query_to_cancellations_recorded_in_blocks, 3},
+    {:query_to_cancellations_recorded_in_blocks, 4},
+    {:query_to_cancellations_recorded_in_blocks, 5},
+    {:record_cancellation, 0},
+    {:record_cancellation, 1},
+    {:record_cancellation, 2},
+    {:record_cancellation!, 0},
+    {:record_cancellation!, 1},
+    {:record_cancellation!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Proposals.Execution, [
+    {:can_executions_recorded_before, 4},
+    {:can_executions_recorded_before, 5},
+    {:can_executions_recorded_before, 6},
+    {:can_executions_recorded_before?, 4},
+    {:can_executions_recorded_before?, 5},
+    {:can_executions_recorded_before?, 6},
+    {:can_executions_recorded_in_blocks, 4},
+    {:can_executions_recorded_in_blocks, 5},
+    {:can_executions_recorded_in_blocks, 6},
+    {:can_executions_recorded_in_blocks?, 4},
+    {:can_executions_recorded_in_blocks?, 5},
+    {:can_executions_recorded_in_blocks?, 6},
+    {:can_record_execution, 1},
+    {:can_record_execution, 2},
+    {:can_record_execution, 3},
+    {:can_record_execution?, 1},
+    {:can_record_execution?, 2},
+    {:can_record_execution?, 3},
+    {:changeset_to_record_execution, 0},
+    {:changeset_to_record_execution, 1},
+    {:changeset_to_record_execution, 2},
+    {:executions_recorded_before, 3},
+    {:executions_recorded_before, 4},
+    {:executions_recorded_before, 5},
+    {:executions_recorded_before!, 3},
+    {:executions_recorded_before!, 4},
+    {:executions_recorded_before!, 5},
+    {:executions_recorded_in_blocks, 3},
+    {:executions_recorded_in_blocks, 4},
+    {:executions_recorded_in_blocks, 5},
+    {:executions_recorded_in_blocks!, 3},
+    {:executions_recorded_in_blocks!, 4},
+    {:executions_recorded_in_blocks!, 5},
+    {:query_to_executions_recorded_before, 3},
+    {:query_to_executions_recorded_before, 4},
+    {:query_to_executions_recorded_before, 5},
+    {:query_to_executions_recorded_in_blocks, 3},
+    {:query_to_executions_recorded_in_blocks, 4},
+    {:query_to_executions_recorded_in_blocks, 5},
+    {:record_execution, 0},
+    {:record_execution, 1},
+    {:record_execution, 2},
+    {:record_execution!, 0},
+    {:record_execution!, 1},
+    {:record_execution!, 2}
+  ])
 end

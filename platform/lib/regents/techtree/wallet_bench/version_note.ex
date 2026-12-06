@@ -89,4 +89,12 @@ defmodule Regents.Techtree.WalletBench.VersionNote do
       public? true
     end
   end
+
+  code_interface do
+    define :list_version_notes, action: :listed
+
+    define :list_run_version_notes,
+      action: :for_run,
+      args: [:harness_id, :harness_version, :wallet_id, :wallet_version]
+  end
 end

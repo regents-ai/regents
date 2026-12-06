@@ -13,8 +13,6 @@ defmodule Regents.Keyfleet.Access.Check do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Keyfleet.Access
-
   @impl true
   def describe(opts) do
     {action, component} = named(opts)
@@ -25,13 +23,14 @@ defmodule Regents.Keyfleet.Access.Check do
   def match?(actor, %{subject: subject}, opts) do
     {action, component} = named(opts)
     scope = Ash.Subject.get_argument_or_attribute(subject, Keyword.fetch!(opts, :scope))
+    access = Application.fetch_env!(:regents, :policy_adapters).keyfleet_access
 
     case subject.context do
       %{shared: %{access: %{actor: ^actor, scope: ^scope, class: class}}} ->
-        Access.enough?(class, action, component, scope)
+        access.enough?(class, action, component, scope)
 
       _context ->
-        Access.allowed?(actor, action, component, scope)
+        access.allowed?(actor, action, component, scope)
     end
   end
 

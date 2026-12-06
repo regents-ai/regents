@@ -197,4 +197,17 @@ defmodule Regents.Techtree.Projects.Project do
     identity :unique_standing_package, [:human_account_id, :package_sha256],
       where: expr(is_nil(withdrawn_at))
   end
+
+  code_interface do
+    define :list_my_projects, action: :mine
+    define :get_my_project, action: :own, get_by: [:id], not_found_error?: false
+    define :get_my_package, action: :own_package, get_by: [:id], not_found_error?: false
+
+    define :get_project_for_system,
+      action: :system_by_id,
+      get_by: [:id],
+      not_found_error?: false
+
+    define :deliver_project, action: :deliver
+  end
 end

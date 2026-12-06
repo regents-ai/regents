@@ -522,7 +522,9 @@ check_root_paths
 root_fetch_unavailable=0
 nested_fetch_unavailable=0
 
-if update_submodule_phase "$root_submodule_log" "$root_paths_log"; then
+if submodules_complete_for_paths "$root_paths_log" >/dev/null 2>&1; then
+    :
+elif update_submodule_phase "$root_submodule_log" "$root_paths_log"; then
     if [ "$phase_fetch_unavailable" -ne 0 ]; then
         root_fetch_unavailable=1
     fi
@@ -546,7 +548,9 @@ while :; do
 
     build_nested_paths
     if [ -s "$nested_paths_log" ]; then
-        if [ "$nested_fetch_unavailable" -eq 0 ]; then
+        if submodules_complete_for_paths "$nested_paths_log" >/dev/null 2>&1; then
+            :
+        elif [ "$nested_fetch_unavailable" -eq 0 ]; then
             if update_submodule_phase "$nested_submodule_log" "$nested_paths_log"; then
                 if [ "$phase_fetch_unavailable" -ne 0 ]; then
                     nested_fetch_unavailable=1
@@ -578,6 +582,26 @@ submodules_complete_for_paths "$required_paths_log"
 echo "Derived and completeness-verified required submodule paths:"
 sort -u "$required_paths_log"
 
-forge clean
-forge build
+env_fingerprint=$(
+    {
+        forge --version 2>/dev/null || true
+        [ -f foundry.toml ] && cat foundry.toml
+        [ -f remappings.txt ] && cat remappings.txt
+        [ -f "$monorepo_root/.gitmodules" ] && cat "$monorepo_root/.gitmodules"
+        cat "$submodule_status_log"
+    } | shasum -a 256 | awk '{print $1}'
+)
+env_stamp="cache/.gate-env.sha256"
+
+if [ "${CONTRACTS_CLEAN:-0}" = "1" ] ||
+   [ ! -f cache/solidity-files-cache.json ] ||
+   [ ! -f "$env_stamp" ] ||
+   [ "$(cat "$env_stamp" 2>/dev/null || true)" != "$env_fingerprint" ]; then
+    forge clean
+    forge build
+    mkdir -p cache
+    printf '%s\n' "$env_fingerprint" >"$env_stamp"
+else
+    forge build
+fi
 forge fmt --check

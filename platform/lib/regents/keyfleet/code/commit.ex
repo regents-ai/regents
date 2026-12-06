@@ -68,4 +68,8 @@ defmodule Regents.Keyfleet.Code.Commit do
   relationships do
     belongs_to :push, Regents.Keyfleet.Code.Push, allow_nil?: false
   end
+
+  code_interface do
+    define :commits_of_hashes, action: :of_hashes, args: [:fleet_id, :project, :hashes]
+  end
 end

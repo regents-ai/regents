@@ -285,4 +285,12 @@ defmodule Regents.Patchbay.Offers.Campaign do
 
   defp sealed(values) when is_list(values), do: Enum.map(values, &to_string/1)
   defp sealed(limit) when is_integer(limit), do: limit
+
+  code_interface do
+    define(:write_campaign, action: :write)
+    define(:my_campaigns, action: :mine)
+    define(:get_campaign, action: :read, get_by: [:id])
+    define(:campaigns_by_ids, action: :by_campaign_ids, args: [:campaign_ids])
+    define(:campaign_catalog, action: :catalog)
+  end
 end

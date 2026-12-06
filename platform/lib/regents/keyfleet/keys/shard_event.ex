@@ -370,4 +370,32 @@ defmodule Regents.Keyfleet.Keys.ShardEvent do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_shard_event, action: :record
+
+    define :shard_events_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :shard_events_recorded_since, action: :recorded_since, args: [:fleet_id, :after_seq]
+
+    define :shard_events_recorded_before,
+      action: :recorded_before,
+      args: [:fleet_id, :before_seq, :limit]
+
+    define :active_shard,
+      action: :active_of_key_held_by,
+      args: [:fleet_id, :token_id, :wallet],
+      not_found_error?: false
+
+    define :active_shards_held_by, action: :active_held_by, args: [:wallet]
+    define :active_shards_of_keys, action: :active_of_keys, args: [:fleet_id, :token_ids]
+    define :active_shards_in_fleet, action: :active_in_fleet, args: [:fleet_id]
+    define :keys_with_shards, action: :keys_with_shards, args: [:fleet_id]
+
+    define :shards_issued_by_owner,
+      action: :issued_by_owner,
+      args: [:fleet_id, :token_id, :owner]
+  end
 end

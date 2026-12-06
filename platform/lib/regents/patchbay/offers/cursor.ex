@@ -88,4 +88,10 @@ defmodule Regents.Patchbay.Offers.Cursor do
       authorize_if(actor_attribute_equals(:role, :system))
     end
   end
+
+  code_interface do
+    define(:get_cursor, action: :read, get_by: [:chain_id, :market], not_found_error?: false)
+    define(:open_cursor, action: :open)
+    define(:advance_cursor, action: :advance)
+  end
 end

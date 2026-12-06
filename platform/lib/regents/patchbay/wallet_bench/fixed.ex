@@ -35,4 +35,8 @@ defmodule Regents.Patchbay.WalletBench.Fixed do
     attribute(:fixed_outcome, :string, allow_nil?: false, public?: true)
     attribute(:fixed_reason, :string, allow_nil?: false, public?: true)
   end
+
+  code_interface do
+    define(:list_fixed, action: :read)
+  end
 end

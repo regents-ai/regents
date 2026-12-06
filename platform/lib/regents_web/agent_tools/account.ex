@@ -489,4 +489,8 @@ defmodule RegentsWeb.AgentTools.Account do
   defp refused(code, message, hint) do
     {:error, Refused.exception(body: %{error: %{code: code, message: message, hint: hint}})}
   end
+
+  code_interface do
+    define :stake_position, action: :stake_position
+  end
 end

@@ -421,4 +421,15 @@ defmodule Regents.Keyfleet.Trading.Take do
   end
 
   def verification_label(_take), do: nil
+
+  code_interface do
+    define :list_takes, action: :in_fleet, args: [:fleet_id]
+    define :get_take, action: :read, get_by: [:id], not_found_error?: false
+    define :open_take, action: :open
+    define :revise_take, action: :revise
+    define :verify_take_evidence, action: :verify_evidence
+    define :falsify_take, action: :falsify
+    define :close_take, action: :close
+    define :mark_take_to_market, action: :mark_to_market
+  end
 end

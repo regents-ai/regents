@@ -39,67 +39,20 @@ defmodule Regents.Keyfleet.Notebooks do
 
   alias Regents.Keyfleet.Notebooks.{RecordsDownError, SavedOutput, Setting}
   alias Regents.Keyfleet.Projects
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Notebooks.Handoff
+    register_resource(Regents.Keyfleet.Notebooks.Handoff)
 
-    resource Regents.Keyfleet.Notebooks.FileMaker do
-      define :record_file_maker, action: :record, args: [:fleet_id, :notebook_id, :path, :maker]
+    register_resource(Regents.Keyfleet.Notebooks.FileMaker)
 
-      define :file_makers_at_or_under,
-        action: :at_or_under,
-        args: [:fleet_id, :notebook_id, :path]
-    end
+    register_resource(Regents.Keyfleet.Notebooks.SavedOutput)
 
-    resource Regents.Keyfleet.Notebooks.SavedOutput do
-      define :keep_saved_output,
-        action: :keep,
-        args: [:fleet_id, :notebook_id, :source_id, :saved_at, :page, :succeeded]
+    register_resource(Regents.Keyfleet.Notebooks.RunSource)
 
-      define :saved_output,
-        action: :at,
-        args: [:fleet_id, :notebook_id, :source_id, :saved_at],
-        not_found_error?: false
+    register_resource(Regents.Keyfleet.Notebooks.Setting)
 
-      define :saved_outputs, action: :of_sources, args: [:fleet_id, :source_ids]
-
-      define :last_succeeded_outputs,
-        action: :last_succeeded,
-        args: [:fleet_id, :notebook_ids]
-
-      define :newest_run_outputs, action: :newest_runs, args: [:fleet_id, :notebook_ids]
-      define :unmarked_run_outputs, action: :unmarked_runs, args: [:fleet_id]
-      define :mark_succeeded, action: :mark_succeeded
-      define :record_failure, action: :record_failure, args: [:failure]
-      define :remove_saved_output, action: :remove
-    end
-
-    resource Regents.Keyfleet.Notebooks.RunSource do
-      define :record_run_source,
-        action: :record,
-        args: [:fleet_id, :run_id, :notebook_id, :code_sha256, :files, :files_complete]
-
-      define :run_source, action: :of_run, args: [:fleet_id, :run_id], not_found_error?: false
-    end
-
-    resource Regents.Keyfleet.Notebooks.Setting do
-      define :notebook_setting,
-        action: :of,
-        args: [:fleet_id, :notebook_id],
-        not_found_error?: false
-
-      define :notebook_settings, action: :in_fleet, args: [:fleet_id]
-    end
-
-    resource Regents.Keyfleet.Notebooks.Backup do
-      define :newest_backups, action: :newest, args: [:fleet_id]
-      define :backup_copies, action: :copies, args: [:fleet_id, :project]
-      define :backup, action: :read, get_by: [:id], not_found_error?: false
-
-      define :backups_changed_before,
-        action: :changed_before,
-        args: [:fleet_id, :before_at, :before_id, :limit]
-    end
+    register_resource(Regents.Keyfleet.Notebooks.Backup)
   end
 
   @email_domain "identity.keyfleet.invalid"
@@ -875,4 +828,304 @@ defmodule Regents.Keyfleet.Notebooks do
   end
 
   defp check_timeout, do: Application.fetch_env!(:regents, :keyfleet_graph)[:check_timeout]
+
+  delegate_interface(Regents.Keyfleet.Notebooks.FileMaker, [
+    {:can_file_makers_at_or_under, 4},
+    {:can_file_makers_at_or_under, 5},
+    {:can_file_makers_at_or_under, 6},
+    {:can_file_makers_at_or_under?, 4},
+    {:can_file_makers_at_or_under?, 5},
+    {:can_file_makers_at_or_under?, 6},
+    {:can_record_file_maker, 5},
+    {:can_record_file_maker, 6},
+    {:can_record_file_maker, 7},
+    {:can_record_file_maker?, 5},
+    {:can_record_file_maker?, 6},
+    {:can_record_file_maker?, 7},
+    {:changeset_to_record_file_maker, 4},
+    {:changeset_to_record_file_maker, 5},
+    {:changeset_to_record_file_maker, 6},
+    {:file_makers_at_or_under, 3},
+    {:file_makers_at_or_under, 4},
+    {:file_makers_at_or_under, 5},
+    {:file_makers_at_or_under!, 3},
+    {:file_makers_at_or_under!, 4},
+    {:file_makers_at_or_under!, 5},
+    {:query_to_file_makers_at_or_under, 3},
+    {:query_to_file_makers_at_or_under, 4},
+    {:query_to_file_makers_at_or_under, 5},
+    {:record_file_maker, 4},
+    {:record_file_maker, 5},
+    {:record_file_maker, 6},
+    {:record_file_maker!, 4},
+    {:record_file_maker!, 5},
+    {:record_file_maker!, 6}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Notebooks.SavedOutput, [
+    {:can_keep_saved_output, 7},
+    {:can_keep_saved_output, 8},
+    {:can_keep_saved_output, 9},
+    {:can_keep_saved_output?, 7},
+    {:can_keep_saved_output?, 8},
+    {:can_keep_saved_output?, 9},
+    {:can_last_succeeded_outputs, 3},
+    {:can_last_succeeded_outputs, 4},
+    {:can_last_succeeded_outputs, 5},
+    {:can_last_succeeded_outputs?, 3},
+    {:can_last_succeeded_outputs?, 4},
+    {:can_last_succeeded_outputs?, 5},
+    {:can_mark_succeeded, 2},
+    {:can_mark_succeeded, 3},
+    {:can_mark_succeeded, 4},
+    {:can_mark_succeeded?, 2},
+    {:can_mark_succeeded?, 3},
+    {:can_mark_succeeded?, 4},
+    {:can_newest_run_outputs, 3},
+    {:can_newest_run_outputs, 4},
+    {:can_newest_run_outputs, 5},
+    {:can_newest_run_outputs?, 3},
+    {:can_newest_run_outputs?, 4},
+    {:can_newest_run_outputs?, 5},
+    {:can_record_failure, 3},
+    {:can_record_failure, 4},
+    {:can_record_failure, 5},
+    {:can_record_failure?, 3},
+    {:can_record_failure?, 4},
+    {:can_record_failure?, 5},
+    {:can_remove_saved_output, 2},
+    {:can_remove_saved_output, 3},
+    {:can_remove_saved_output, 4},
+    {:can_remove_saved_output?, 2},
+    {:can_remove_saved_output?, 3},
+    {:can_remove_saved_output?, 4},
+    {:can_saved_output, 5},
+    {:can_saved_output, 6},
+    {:can_saved_output, 7},
+    {:can_saved_output?, 5},
+    {:can_saved_output?, 6},
+    {:can_saved_output?, 7},
+    {:can_saved_outputs, 3},
+    {:can_saved_outputs, 4},
+    {:can_saved_outputs, 5},
+    {:can_saved_outputs?, 3},
+    {:can_saved_outputs?, 4},
+    {:can_saved_outputs?, 5},
+    {:can_unmarked_run_outputs, 2},
+    {:can_unmarked_run_outputs, 3},
+    {:can_unmarked_run_outputs, 4},
+    {:can_unmarked_run_outputs?, 2},
+    {:can_unmarked_run_outputs?, 3},
+    {:can_unmarked_run_outputs?, 4},
+    {:changeset_to_keep_saved_output, 6},
+    {:changeset_to_keep_saved_output, 7},
+    {:changeset_to_keep_saved_output, 8},
+    {:changeset_to_mark_succeeded, 1},
+    {:changeset_to_mark_succeeded, 2},
+    {:changeset_to_mark_succeeded, 3},
+    {:changeset_to_record_failure, 2},
+    {:changeset_to_record_failure, 3},
+    {:changeset_to_record_failure, 4},
+    {:changeset_to_remove_saved_output, 1},
+    {:changeset_to_remove_saved_output, 2},
+    {:changeset_to_remove_saved_output, 3},
+    {:keep_saved_output, 6},
+    {:keep_saved_output, 7},
+    {:keep_saved_output, 8},
+    {:keep_saved_output!, 6},
+    {:keep_saved_output!, 7},
+    {:keep_saved_output!, 8},
+    {:last_succeeded_outputs, 2},
+    {:last_succeeded_outputs, 3},
+    {:last_succeeded_outputs, 4},
+    {:last_succeeded_outputs!, 2},
+    {:last_succeeded_outputs!, 3},
+    {:last_succeeded_outputs!, 4},
+    {:mark_succeeded, 1},
+    {:mark_succeeded, 2},
+    {:mark_succeeded, 3},
+    {:mark_succeeded!, 1},
+    {:mark_succeeded!, 2},
+    {:mark_succeeded!, 3},
+    {:newest_run_outputs, 2},
+    {:newest_run_outputs, 3},
+    {:newest_run_outputs, 4},
+    {:newest_run_outputs!, 2},
+    {:newest_run_outputs!, 3},
+    {:newest_run_outputs!, 4},
+    {:query_to_last_succeeded_outputs, 2},
+    {:query_to_last_succeeded_outputs, 3},
+    {:query_to_last_succeeded_outputs, 4},
+    {:query_to_newest_run_outputs, 2},
+    {:query_to_newest_run_outputs, 3},
+    {:query_to_newest_run_outputs, 4},
+    {:query_to_saved_output, 4},
+    {:query_to_saved_output, 5},
+    {:query_to_saved_output, 6},
+    {:query_to_saved_outputs, 2},
+    {:query_to_saved_outputs, 3},
+    {:query_to_saved_outputs, 4},
+    {:query_to_unmarked_run_outputs, 1},
+    {:query_to_unmarked_run_outputs, 2},
+    {:query_to_unmarked_run_outputs, 3},
+    {:record_failure, 2},
+    {:record_failure, 3},
+    {:record_failure, 4},
+    {:record_failure!, 2},
+    {:record_failure!, 3},
+    {:record_failure!, 4},
+    {:remove_saved_output, 1},
+    {:remove_saved_output, 2},
+    {:remove_saved_output, 3},
+    {:remove_saved_output!, 1},
+    {:remove_saved_output!, 2},
+    {:remove_saved_output!, 3},
+    {:saved_output, 4},
+    {:saved_output, 5},
+    {:saved_output, 6},
+    {:saved_output!, 4},
+    {:saved_output!, 5},
+    {:saved_output!, 6},
+    {:saved_outputs, 2},
+    {:saved_outputs, 3},
+    {:saved_outputs, 4},
+    {:saved_outputs!, 2},
+    {:saved_outputs!, 3},
+    {:saved_outputs!, 4},
+    {:unmarked_run_outputs, 1},
+    {:unmarked_run_outputs, 2},
+    {:unmarked_run_outputs, 3},
+    {:unmarked_run_outputs!, 1},
+    {:unmarked_run_outputs!, 2},
+    {:unmarked_run_outputs!, 3}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Notebooks.RunSource, [
+    {:can_record_run_source, 7},
+    {:can_record_run_source, 8},
+    {:can_record_run_source, 9},
+    {:can_record_run_source?, 7},
+    {:can_record_run_source?, 8},
+    {:can_record_run_source?, 9},
+    {:can_run_source, 3},
+    {:can_run_source, 4},
+    {:can_run_source, 5},
+    {:can_run_source?, 3},
+    {:can_run_source?, 4},
+    {:can_run_source?, 5},
+    {:changeset_to_record_run_source, 6},
+    {:changeset_to_record_run_source, 7},
+    {:changeset_to_record_run_source, 8},
+    {:query_to_run_source, 2},
+    {:query_to_run_source, 3},
+    {:query_to_run_source, 4},
+    {:record_run_source, 6},
+    {:record_run_source, 7},
+    {:record_run_source, 8},
+    {:record_run_source!, 6},
+    {:record_run_source!, 7},
+    {:record_run_source!, 8},
+    {:run_source, 2},
+    {:run_source, 3},
+    {:run_source, 4},
+    {:run_source!, 2},
+    {:run_source!, 3},
+    {:run_source!, 4}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Notebooks.Setting, [
+    {:can_notebook_setting, 3},
+    {:can_notebook_setting, 4},
+    {:can_notebook_setting, 5},
+    {:can_notebook_setting?, 3},
+    {:can_notebook_setting?, 4},
+    {:can_notebook_setting?, 5},
+    {:can_notebook_settings, 2},
+    {:can_notebook_settings, 3},
+    {:can_notebook_settings, 4},
+    {:can_notebook_settings?, 2},
+    {:can_notebook_settings?, 3},
+    {:can_notebook_settings?, 4},
+    {:notebook_setting, 2},
+    {:notebook_setting, 3},
+    {:notebook_setting, 4},
+    {:notebook_setting!, 2},
+    {:notebook_setting!, 3},
+    {:notebook_setting!, 4},
+    {:notebook_settings, 1},
+    {:notebook_settings, 2},
+    {:notebook_settings, 3},
+    {:notebook_settings!, 1},
+    {:notebook_settings!, 2},
+    {:notebook_settings!, 3},
+    {:query_to_notebook_setting, 2},
+    {:query_to_notebook_setting, 3},
+    {:query_to_notebook_setting, 4},
+    {:query_to_notebook_settings, 1},
+    {:query_to_notebook_settings, 2},
+    {:query_to_notebook_settings, 3}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Notebooks.Backup, [
+    {:backup, 1},
+    {:backup, 2},
+    {:backup, 3},
+    {:backup!, 1},
+    {:backup!, 2},
+    {:backup!, 3},
+    {:backup_copies, 2},
+    {:backup_copies, 3},
+    {:backup_copies, 4},
+    {:backup_copies!, 2},
+    {:backup_copies!, 3},
+    {:backup_copies!, 4},
+    {:backups_changed_before, 4},
+    {:backups_changed_before, 5},
+    {:backups_changed_before, 6},
+    {:backups_changed_before!, 4},
+    {:backups_changed_before!, 5},
+    {:backups_changed_before!, 6},
+    {:can_backup, 2},
+    {:can_backup, 3},
+    {:can_backup, 4},
+    {:can_backup?, 2},
+    {:can_backup?, 3},
+    {:can_backup?, 4},
+    {:can_backup_copies, 3},
+    {:can_backup_copies, 4},
+    {:can_backup_copies, 5},
+    {:can_backup_copies?, 3},
+    {:can_backup_copies?, 4},
+    {:can_backup_copies?, 5},
+    {:can_backups_changed_before, 5},
+    {:can_backups_changed_before, 6},
+    {:can_backups_changed_before, 7},
+    {:can_backups_changed_before?, 5},
+    {:can_backups_changed_before?, 6},
+    {:can_backups_changed_before?, 7},
+    {:can_newest_backups, 2},
+    {:can_newest_backups, 3},
+    {:can_newest_backups, 4},
+    {:can_newest_backups?, 2},
+    {:can_newest_backups?, 3},
+    {:can_newest_backups?, 4},
+    {:newest_backups, 1},
+    {:newest_backups, 2},
+    {:newest_backups, 3},
+    {:newest_backups!, 1},
+    {:newest_backups!, 2},
+    {:newest_backups!, 3},
+    {:query_to_backup, 1},
+    {:query_to_backup, 2},
+    {:query_to_backup, 3},
+    {:query_to_backup_copies, 2},
+    {:query_to_backup_copies, 3},
+    {:query_to_backup_copies, 4},
+    {:query_to_backups_changed_before, 4},
+    {:query_to_backups_changed_before, 5},
+    {:query_to_backups_changed_before, 6},
+    {:query_to_newest_backups, 1},
+    {:query_to_newest_backups, 2},
+    {:query_to_newest_backups, 3}
+  ])
 end

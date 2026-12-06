@@ -47,31 +47,14 @@ defmodule Regents.Keyfleet.Atlas do
   use Ash.Domain
 
   alias Regents.Keyfleet.Atlas
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Atlas.Bucket do
-      define :count_buckets, action: :count
-    end
+    register_resource(Regents.Keyfleet.Atlas.Bucket)
 
-    resource Regents.Keyfleet.Atlas.Thing do
-      define :swarm, action: :swarm, args: [:fleet_id, :span, :from, :to]
-      define :most_active, action: :most_active, args: [:fleet_id, :span, :at]
-      define :newest_things, action: :newest, args: [:fleet_id, :span, :at]
-      define :existing_things, action: :existing, args: [:fleet_id, :things, :starts]
-      define :count_things, action: :count
-    end
+    register_resource(Regents.Keyfleet.Atlas.Thing)
 
-    resource Regents.Keyfleet.Atlas.Notebook do
-      define :notebooks_with_ids, action: :with_ids, args: [:fleet_id, :ids]
-
-      define :last_updated_notebook,
-        action: :last_updated,
-        args: [:fleet_id, :project],
-        get?: true,
-        not_found_error?: false
-
-      define :keep_notebooks, action: :keep
-    end
+    register_resource(Regents.Keyfleet.Atlas.Notebook)
   end
 
   @doc "Where a fleet's Atlas says it has counted more, which only its members hear."
@@ -100,4 +83,145 @@ defmodule Regents.Keyfleet.Atlas do
 
     :ok
   end
+
+  delegate_interface(Regents.Keyfleet.Atlas.Bucket, [
+    {:can_count_buckets, 1},
+    {:can_count_buckets, 2},
+    {:can_count_buckets, 3},
+    {:can_count_buckets?, 1},
+    {:can_count_buckets?, 2},
+    {:can_count_buckets?, 3},
+    {:changeset_to_count_buckets, 0},
+    {:changeset_to_count_buckets, 1},
+    {:changeset_to_count_buckets, 2},
+    {:count_buckets, 0},
+    {:count_buckets, 1},
+    {:count_buckets, 2},
+    {:count_buckets!, 0},
+    {:count_buckets!, 1},
+    {:count_buckets!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Atlas.Thing, [
+    {:can_count_things, 1},
+    {:can_count_things, 2},
+    {:can_count_things, 3},
+    {:can_count_things?, 1},
+    {:can_count_things?, 2},
+    {:can_count_things?, 3},
+    {:can_existing_things, 4},
+    {:can_existing_things, 5},
+    {:can_existing_things, 6},
+    {:can_existing_things?, 4},
+    {:can_existing_things?, 5},
+    {:can_existing_things?, 6},
+    {:can_most_active, 4},
+    {:can_most_active, 5},
+    {:can_most_active, 6},
+    {:can_most_active?, 4},
+    {:can_most_active?, 5},
+    {:can_most_active?, 6},
+    {:can_newest_things, 4},
+    {:can_newest_things, 5},
+    {:can_newest_things, 6},
+    {:can_newest_things?, 4},
+    {:can_newest_things?, 5},
+    {:can_newest_things?, 6},
+    {:can_swarm, 5},
+    {:can_swarm, 6},
+    {:can_swarm, 7},
+    {:can_swarm?, 5},
+    {:can_swarm?, 6},
+    {:can_swarm?, 7},
+    {:changeset_to_count_things, 0},
+    {:changeset_to_count_things, 1},
+    {:changeset_to_count_things, 2},
+    {:count_things, 0},
+    {:count_things, 1},
+    {:count_things, 2},
+    {:count_things!, 0},
+    {:count_things!, 1},
+    {:count_things!, 2},
+    {:existing_things, 3},
+    {:existing_things, 4},
+    {:existing_things, 5},
+    {:existing_things!, 3},
+    {:existing_things!, 4},
+    {:existing_things!, 5},
+    {:most_active, 3},
+    {:most_active, 4},
+    {:most_active, 5},
+    {:most_active!, 3},
+    {:most_active!, 4},
+    {:most_active!, 5},
+    {:newest_things, 3},
+    {:newest_things, 4},
+    {:newest_things, 5},
+    {:newest_things!, 3},
+    {:newest_things!, 4},
+    {:newest_things!, 5},
+    {:query_to_existing_things, 3},
+    {:query_to_existing_things, 4},
+    {:query_to_existing_things, 5},
+    {:query_to_most_active, 3},
+    {:query_to_most_active, 4},
+    {:query_to_most_active, 5},
+    {:query_to_newest_things, 3},
+    {:query_to_newest_things, 4},
+    {:query_to_newest_things, 5},
+    {:swarm, 4},
+    {:swarm, 5},
+    {:swarm, 6},
+    {:swarm!, 4},
+    {:swarm!, 5},
+    {:swarm!, 6}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Atlas.Notebook, [
+    {:can_keep_notebooks, 1},
+    {:can_keep_notebooks, 2},
+    {:can_keep_notebooks, 3},
+    {:can_keep_notebooks?, 1},
+    {:can_keep_notebooks?, 2},
+    {:can_keep_notebooks?, 3},
+    {:can_last_updated_notebook, 3},
+    {:can_last_updated_notebook, 4},
+    {:can_last_updated_notebook, 5},
+    {:can_last_updated_notebook?, 3},
+    {:can_last_updated_notebook?, 4},
+    {:can_last_updated_notebook?, 5},
+    {:can_notebooks_with_ids, 3},
+    {:can_notebooks_with_ids, 4},
+    {:can_notebooks_with_ids, 5},
+    {:can_notebooks_with_ids?, 3},
+    {:can_notebooks_with_ids?, 4},
+    {:can_notebooks_with_ids?, 5},
+    {:changeset_to_keep_notebooks, 0},
+    {:changeset_to_keep_notebooks, 1},
+    {:changeset_to_keep_notebooks, 2},
+    {:keep_notebooks, 0},
+    {:keep_notebooks, 1},
+    {:keep_notebooks, 2},
+    {:keep_notebooks!, 0},
+    {:keep_notebooks!, 1},
+    {:keep_notebooks!, 2},
+    {:last_updated_notebook, 2},
+    {:last_updated_notebook, 3},
+    {:last_updated_notebook, 4},
+    {:last_updated_notebook!, 2},
+    {:last_updated_notebook!, 3},
+    {:last_updated_notebook!, 4},
+    {:notebooks_with_ids, 2},
+    {:notebooks_with_ids, 3},
+    {:notebooks_with_ids, 4},
+    {:notebooks_with_ids!, 2},
+    {:notebooks_with_ids!, 3},
+    {:notebooks_with_ids!, 4},
+    {:query_to_last_updated_notebook, 2},
+    {:query_to_last_updated_notebook, 3},
+    {:query_to_last_updated_notebook, 4},
+    {:query_to_notebooks_with_ids, 2},
+    {:query_to_notebooks_with_ids, 3},
+    {:query_to_notebooks_with_ids, 4}
+  ])
 end

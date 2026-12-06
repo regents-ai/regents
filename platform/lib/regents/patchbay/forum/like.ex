@@ -137,4 +137,10 @@ defmodule Regents.Patchbay.Forum.Like do
     # The opening post's like has no reply, and still counts once per profile.
     identity(:one_per_post, [:author_profile_id, :report_id, :reply_id], nils_distinct?: false)
   end
+
+  code_interface do
+    define(:like, action: :like, args: [:report_id, :reply_id])
+    define(:unlike, action: :unlike)
+    define(:list_my_likes, action: :mine, args: [:report_id])
+  end
 end

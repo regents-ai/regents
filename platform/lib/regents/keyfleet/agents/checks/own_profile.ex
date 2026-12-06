@@ -5,15 +5,15 @@ defmodule Regents.Keyfleet.Agents.Checks.OwnProfile do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Account.Actors.Agent
-
   @impl true
   def describe(_), do: "actor is the agent whose profile this is"
 
   @impl true
   def match?(actor, %{changeset: %Ash.Changeset{} = changeset}, _opts) do
-    Agent.valid?(actor) and
-      case Regents.Keyfleet.Agents.get_my_profile(actor: actor) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+
+    adapters.agent_actor.valid?(actor) and
+      case adapters.keyfleet_agents.get_my_profile(actor: actor) do
         {:ok, %{id: id}} -> id == Ash.Changeset.get_attribute(changeset, :agent_profile_id)
         _ -> false
       end

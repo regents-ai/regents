@@ -437,4 +437,17 @@ defmodule Regents.Keyfleet.Agents.AgentProfile do
   identities do
     identity :unique_wallet, [:wallet_address]
   end
+
+  code_interface do
+    define :ensure_profile, action: :ensure_profile
+    define :get_my_profile, action: :get_my_profile, not_found_error?: false
+    define :edit_my_profile, action: :edit_my_profile
+    define :set_avatar, action: :set_avatar, args: [:avatar_key]
+    define :remove_avatar, action: :remove_avatar
+    define :agents_here, action: :here_in_fleet, args: [:fleet_id]
+    define :agents_by_wallets, action: :by_wallets, args: [:wallets]
+    define :listings, action: :listings, args: [:ids]
+    define :agents_of_people, action: :of_people, args: [:human_ids]
+    define :agents_here_in, action: :here_in_fleets, args: [:fleet_ids]
+  end
 end

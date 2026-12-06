@@ -191,4 +191,15 @@ defmodule Regents.Keyfleet.Keys.KeyReveal do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_reveal, action: :record
+    define :get_reveal, action: :read, get_by: [:fleet_id, :token_id], not_found_error?: false
+    define :reveals_recorded_since, action: :recorded_since, args: [:fleet_id, :after_seq]
+    define :reveals_of_keys, action: :of_keys, args: [:fleet_id, :token_ids]
+
+    define :reveals_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+  end
 end

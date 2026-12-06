@@ -228,4 +228,15 @@ defmodule Regents.Keyfleet.Keys.KeyPicture do
   identities do
     identity :unique_card_picture, [:fleet_id, :token_id, :seed]
   end
+
+  code_interface do
+    define :record_picture, action: :record
+
+    define :get_picture,
+      action: :read,
+      get_by: [:fleet_id, :token_id, :seed],
+      not_found_error?: false
+
+    define :pictures_of_keys, action: :of_keys, args: [:fleet_id, :token_ids]
+  end
 end

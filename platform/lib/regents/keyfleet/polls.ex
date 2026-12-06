@@ -24,34 +24,12 @@ defmodule Regents.Keyfleet.Polls do
   use Ash.Domain
 
   alias Regents.Account.Actors.Agent
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Keyfleet.Polls.Poll do
-      define :start_poll, action: :start
-      define :list_polls, action: :listed, args: [:fleet_id]
+    register_resource(Regents.Keyfleet.Polls.Poll)
 
-      define :polls_started_before,
-        action: :started_before,
-        args: [:fleet_id, :before_at, :before_id, :limit]
-
-      define :polls_stopped_before,
-        action: :stopped_before,
-        args: [:fleet_id, :before_at, :before_id, :limit]
-
-      define :get_poll, action: :in_fleet, args: [:fleet_id, :id], not_found_error?: false
-      define :end_poll, action: :end, args: [:fleet_id]
-
-      define :last_started,
-        action: :last_started,
-        args: [:fleet_id, :key],
-        not_found_error?: false
-    end
-
-    resource Regents.Keyfleet.Polls.Vote do
-      define :cast_vote, action: :cast
-      define :votes_in_poll, action: :in_poll, args: [:fleet_id, :poll_id]
-      define :my_vote, action: :mine, args: [:fleet_id, :poll_id], not_found_error?: false
-    end
+    register_resource(Regents.Keyfleet.Polls.Vote)
   end
 
   @doc "Where a poll announces each vote, and its ending, as `\"poll_changed\"`."
@@ -93,4 +71,160 @@ defmodule Regents.Keyfleet.Polls do
   @doc "When the poll closed or will close: when it was ended, or else its chosen time."
   def closed_at(%{ended_at: nil, closes_at: closes_at}), do: closes_at
   def closed_at(%{ended_at: ended_at}), do: ended_at
+
+  delegate_interface(Regents.Keyfleet.Polls.Poll, [
+    {:can_end_poll, 3},
+    {:can_end_poll, 4},
+    {:can_end_poll, 5},
+    {:can_end_poll?, 3},
+    {:can_end_poll?, 4},
+    {:can_end_poll?, 5},
+    {:can_get_poll, 3},
+    {:can_get_poll, 4},
+    {:can_get_poll, 5},
+    {:can_get_poll?, 3},
+    {:can_get_poll?, 4},
+    {:can_get_poll?, 5},
+    {:can_last_started, 3},
+    {:can_last_started, 4},
+    {:can_last_started, 5},
+    {:can_last_started?, 3},
+    {:can_last_started?, 4},
+    {:can_last_started?, 5},
+    {:can_list_polls, 2},
+    {:can_list_polls, 3},
+    {:can_list_polls, 4},
+    {:can_list_polls?, 2},
+    {:can_list_polls?, 3},
+    {:can_list_polls?, 4},
+    {:can_polls_started_before, 5},
+    {:can_polls_started_before, 6},
+    {:can_polls_started_before, 7},
+    {:can_polls_started_before?, 5},
+    {:can_polls_started_before?, 6},
+    {:can_polls_started_before?, 7},
+    {:can_polls_stopped_before, 5},
+    {:can_polls_stopped_before, 6},
+    {:can_polls_stopped_before, 7},
+    {:can_polls_stopped_before?, 5},
+    {:can_polls_stopped_before?, 6},
+    {:can_polls_stopped_before?, 7},
+    {:can_start_poll, 1},
+    {:can_start_poll, 2},
+    {:can_start_poll, 3},
+    {:can_start_poll?, 1},
+    {:can_start_poll?, 2},
+    {:can_start_poll?, 3},
+    {:changeset_to_end_poll, 2},
+    {:changeset_to_end_poll, 3},
+    {:changeset_to_end_poll, 4},
+    {:changeset_to_start_poll, 0},
+    {:changeset_to_start_poll, 1},
+    {:changeset_to_start_poll, 2},
+    {:end_poll, 2},
+    {:end_poll, 3},
+    {:end_poll, 4},
+    {:end_poll!, 2},
+    {:end_poll!, 3},
+    {:end_poll!, 4},
+    {:get_poll, 2},
+    {:get_poll, 3},
+    {:get_poll, 4},
+    {:get_poll!, 2},
+    {:get_poll!, 3},
+    {:get_poll!, 4},
+    {:last_started, 2},
+    {:last_started, 3},
+    {:last_started, 4},
+    {:last_started!, 2},
+    {:last_started!, 3},
+    {:last_started!, 4},
+    {:list_polls, 1},
+    {:list_polls, 2},
+    {:list_polls, 3},
+    {:list_polls!, 1},
+    {:list_polls!, 2},
+    {:list_polls!, 3},
+    {:polls_started_before, 4},
+    {:polls_started_before, 5},
+    {:polls_started_before, 6},
+    {:polls_started_before!, 4},
+    {:polls_started_before!, 5},
+    {:polls_started_before!, 6},
+    {:polls_stopped_before, 4},
+    {:polls_stopped_before, 5},
+    {:polls_stopped_before, 6},
+    {:polls_stopped_before!, 4},
+    {:polls_stopped_before!, 5},
+    {:polls_stopped_before!, 6},
+    {:query_to_get_poll, 2},
+    {:query_to_get_poll, 3},
+    {:query_to_get_poll, 4},
+    {:query_to_last_started, 2},
+    {:query_to_last_started, 3},
+    {:query_to_last_started, 4},
+    {:query_to_list_polls, 1},
+    {:query_to_list_polls, 2},
+    {:query_to_list_polls, 3},
+    {:query_to_polls_started_before, 4},
+    {:query_to_polls_started_before, 5},
+    {:query_to_polls_started_before, 6},
+    {:query_to_polls_stopped_before, 4},
+    {:query_to_polls_stopped_before, 5},
+    {:query_to_polls_stopped_before, 6},
+    {:start_poll, 0},
+    {:start_poll, 1},
+    {:start_poll, 2},
+    {:start_poll!, 0},
+    {:start_poll!, 1},
+    {:start_poll!, 2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Polls.Vote, [
+    {:can_cast_vote, 1},
+    {:can_cast_vote, 2},
+    {:can_cast_vote, 3},
+    {:can_cast_vote?, 1},
+    {:can_cast_vote?, 2},
+    {:can_cast_vote?, 3},
+    {:can_my_vote, 3},
+    {:can_my_vote, 4},
+    {:can_my_vote, 5},
+    {:can_my_vote?, 3},
+    {:can_my_vote?, 4},
+    {:can_my_vote?, 5},
+    {:can_votes_in_poll, 3},
+    {:can_votes_in_poll, 4},
+    {:can_votes_in_poll, 5},
+    {:can_votes_in_poll?, 3},
+    {:can_votes_in_poll?, 4},
+    {:can_votes_in_poll?, 5},
+    {:cast_vote, 0},
+    {:cast_vote, 1},
+    {:cast_vote, 2},
+    {:cast_vote!, 0},
+    {:cast_vote!, 1},
+    {:cast_vote!, 2},
+    {:changeset_to_cast_vote, 0},
+    {:changeset_to_cast_vote, 1},
+    {:changeset_to_cast_vote, 2},
+    {:my_vote, 2},
+    {:my_vote, 3},
+    {:my_vote, 4},
+    {:my_vote!, 2},
+    {:my_vote!, 3},
+    {:my_vote!, 4},
+    {:query_to_my_vote, 2},
+    {:query_to_my_vote, 3},
+    {:query_to_my_vote, 4},
+    {:query_to_votes_in_poll, 2},
+    {:query_to_votes_in_poll, 3},
+    {:query_to_votes_in_poll, 4},
+    {:votes_in_poll, 2},
+    {:votes_in_poll, 3},
+    {:votes_in_poll, 4},
+    {:votes_in_poll!, 2},
+    {:votes_in_poll!, 3},
+    {:votes_in_poll!, 4}
+  ])
 end

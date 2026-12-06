@@ -136,4 +136,15 @@ defmodule Regents.Keyfleet.Dms.Block do
   identities do
     identity :unique_block, [:fleet_id, :blocker_token_id, :blocked_token_id]
   end
+
+  code_interface do
+    define :block_key, action: :block, args: [:fleet_id, :blocker_token_id, :blocked_token_id]
+    define :unblock, action: :unblock
+    define :blocks_of_key, action: :of_key, args: [:fleet_id, :token_id]
+
+    define :get_block,
+      action: :pair,
+      args: [:fleet_id, :token_id, :other_token_id],
+      not_found_error?: false
+  end
 end

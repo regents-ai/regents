@@ -456,4 +456,42 @@ defmodule Regents.Patchbay.Assist.Run do
   @spec changed_message(Ash.Notifier.Notification.t()) :: {:assist_run_changed, Ash.UUID.t()}
   def changed_message(%Ash.Notifier.Notification{data: %{id: id}}),
     do: {:assist_run_changed, id}
+
+  code_interface do
+    define(:get_run, action: :read, get_by: [:id])
+
+    define(:get_open_run_for_payer,
+      action: :open_run_for_payer,
+      args: [:payer_profile_id],
+      get?: true,
+      not_found_error?: false
+    )
+
+    define(:get_open_run_for_browser,
+      action: :open_run_for_browser,
+      args: [:browser_session_id],
+      get?: true,
+      not_found_error?: false
+    )
+
+    define(:get_run_as_browser,
+      action: :as_browser,
+      args: [:id, :browser_session_id],
+      get?: true,
+      not_found_error?: false
+    )
+
+    define(:list_runs_asked_by, action: :asked_by, args: [:payer_profile_id])
+
+    define(:open_agent_free_run, action: :open_agent_free)
+
+    define(:start_run, action: :start)
+    define(:record_step, action: :record_step, args: [:step])
+    define(:finish_run, action: :finish)
+    define(:take_fee, action: :take_fee)
+    define(:release_fee, action: :release_fee)
+    define(:record_deposited, action: :record_deposited)
+    define(:record_fee_failed, action: :record_fee_failed)
+    define(:reopen_run, action: :reopen)
+  end
 end

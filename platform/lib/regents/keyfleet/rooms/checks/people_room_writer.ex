@@ -7,21 +7,20 @@ defmodule Regents.Keyfleet.Rooms.Checks.PeopleRoomWriter do
   """
   use Ash.Policy.SimpleCheck
 
-  alias Regents.Keyfleet.Access
-  alias Regents.Keyfleet.Rooms.Room
-
   @impl true
   def describe(_opts),
     do: "the post goes to the People and agents room, and the actor may write there"
 
   @impl true
-  def match?(actor, %{subject: %Ash.Changeset{} = changeset}, _opts),
-    do:
-      Ash.Changeset.get_argument(changeset, :slug) == Room.people_slug() and
-        Access.allowed?(
-          actor,
-          :write,
-          :people_room,
-          Ash.Changeset.get_argument(changeset, :fleet_id)
-        )
+  def match?(actor, %{subject: %Ash.Changeset{} = changeset}, _opts) do
+    adapters = Application.fetch_env!(:regents, :policy_adapters)
+
+    Ash.Changeset.get_argument(changeset, :slug) == adapters.keyfleet_room.people_slug() and
+      adapters.keyfleet_access.allowed?(
+        actor,
+        :write,
+        :people_room,
+        Ash.Changeset.get_argument(changeset, :fleet_id)
+      )
+  end
 end

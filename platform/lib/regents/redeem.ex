@@ -3,15 +3,10 @@ defmodule Regents.Redeem do
   use Boundary, top_level?: true, deps: [Regents, Regents.Chain], exports: [Steps]
 
   use Ash.Domain
+  import Regents.AshDomain
 
   resources do
-    resource Regents.Redeem.Snapshot do
-      define :overview, action: :overview
-
-      define :account_for_wallet,
-        action: :account_for_wallet,
-        args: [:expected_signer, :collection, :token_id]
-    end
+    register_resource(Regents.Redeem.Snapshot)
   end
 
   # A display-only projection of the last reading from Base, used for the page's
@@ -24,4 +19,31 @@ defmodule Regents.Redeem do
   Stake's stored reading (`Regents.Stake.health/0`).
   """
   def health, do: :ok
+
+  delegate_interface(Regents.Redeem.Snapshot, [
+    {:account_for_wallet, 3},
+    {:account_for_wallet, 4},
+    {:account_for_wallet, 5},
+    {:account_for_wallet!, 3},
+    {:account_for_wallet!, 4},
+    {:account_for_wallet!, 5},
+    {:can_account_for_wallet, 4},
+    {:can_account_for_wallet, 5},
+    {:can_account_for_wallet, 6},
+    {:can_account_for_wallet?, 4},
+    {:can_account_for_wallet?, 5},
+    {:can_account_for_wallet?, 6},
+    {:can_overview, 1},
+    {:can_overview, 2},
+    {:can_overview, 3},
+    {:can_overview?, 1},
+    {:can_overview?, 2},
+    {:can_overview?, 3},
+    {:overview, 0},
+    {:overview, 1},
+    {:overview, 2},
+    {:overview!, 0},
+    {:overview!, 1},
+    {:overview!, 2}
+  ])
 end

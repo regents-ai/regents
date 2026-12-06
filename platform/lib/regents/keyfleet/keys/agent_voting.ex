@@ -204,4 +204,19 @@ defmodule Regents.Keyfleet.Keys.AgentVoting do
     identity :unique_chain_event, [:transaction_hash, :log_index]
     identity :unique_record_seq, [:fleet_id, :record_seq]
   end
+
+  code_interface do
+    define :record_agent_voting, action: :record
+
+    define :agent_voting_in_blocks,
+      action: :recorded_in_blocks,
+      args: [:fleet_id, :from_block, :to_block]
+
+    define :agent_voting_recorded_since, action: :recorded_since, args: [:fleet_id, :after_seq]
+
+    define :latest_agent_voting,
+      action: :latest_of_key,
+      args: [:fleet_id, :token_id],
+      not_found_error?: false
+  end
 end

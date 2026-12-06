@@ -39,30 +39,14 @@ defmodule Regents.Keyfleet.Code do
   alias Regents.Keyfleet.Graph.Checks.KeyActor
   alias Regents.Keyfleet.Graph.Errors.{EditsRestrictedError, NotKeyHolderError}
   alias Regents.Keyfleet.{Keys, Projects}
+  import Regents.AshDomain
 
   resources do
-    resource Repository do
-      define :record_repository, action: :record, args: [:repository, :owner]
-      define :get_repository, action: :read, get_by: [:repository], not_found_error?: false
-      define :forget_repository, action: :forget
-    end
+    register_resource(Repository)
 
-    resource Push do
-      define :recent_pushes, action: :recent, args: [:fleet_id, :project]
-      define :pushes_of_ids, action: :of_ids, args: [:fleet_id, :project, :ids]
+    register_resource(Push)
 
-      define :pushes_before,
-        action: :pushed_before,
-        args: [:fleet_id, :before_at, :before_id, :limit]
-
-      define :push, action: :one, args: [:id], not_found_error?: false
-      define :branch_pushes, action: :branches
-      define :tips_before, action: :tips_before, args: [:fleet_id, :project, :before]
-    end
-
-    resource Commit do
-      define :commits_of_hashes, action: :of_hashes, args: [:fleet_id, :project, :hashes]
-    end
+    register_resource(Commit)
   end
 
   @doc "The code store settings: `config :regents, :keyfleet_code`."
@@ -438,4 +422,163 @@ defmodule Regents.Keyfleet.Code do
         {:error, errors}
     end
   end
+
+  delegate_interface(Regents.Keyfleet.Code.Repository, [
+    {:can_forget_repository, 2},
+    {:can_forget_repository, 3},
+    {:can_forget_repository, 4},
+    {:can_forget_repository?, 2},
+    {:can_forget_repository?, 3},
+    {:can_forget_repository?, 4},
+    {:can_get_repository, 2},
+    {:can_get_repository, 3},
+    {:can_get_repository, 4},
+    {:can_get_repository?, 2},
+    {:can_get_repository?, 3},
+    {:can_get_repository?, 4},
+    {:can_record_repository, 3},
+    {:can_record_repository, 4},
+    {:can_record_repository, 5},
+    {:can_record_repository?, 3},
+    {:can_record_repository?, 4},
+    {:can_record_repository?, 5},
+    {:changeset_to_forget_repository, 1},
+    {:changeset_to_forget_repository, 2},
+    {:changeset_to_forget_repository, 3},
+    {:changeset_to_record_repository, 2},
+    {:changeset_to_record_repository, 3},
+    {:changeset_to_record_repository, 4},
+    {:forget_repository, 1},
+    {:forget_repository, 2},
+    {:forget_repository, 3},
+    {:forget_repository!, 1},
+    {:forget_repository!, 2},
+    {:forget_repository!, 3},
+    {:get_repository, 1},
+    {:get_repository, 2},
+    {:get_repository, 3},
+    {:get_repository!, 1},
+    {:get_repository!, 2},
+    {:get_repository!, 3},
+    {:query_to_get_repository, 1},
+    {:query_to_get_repository, 2},
+    {:query_to_get_repository, 3},
+    {:record_repository, 2},
+    {:record_repository, 3},
+    {:record_repository, 4},
+    {:record_repository!, 2},
+    {:record_repository!, 3},
+    {:record_repository!, 4}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Code.Push, [
+    {:branch_pushes, 0},
+    {:branch_pushes, 1},
+    {:branch_pushes, 2},
+    {:branch_pushes!, 0},
+    {:branch_pushes!, 1},
+    {:branch_pushes!, 2},
+    {:can_branch_pushes, 1},
+    {:can_branch_pushes, 2},
+    {:can_branch_pushes, 3},
+    {:can_branch_pushes?, 1},
+    {:can_branch_pushes?, 2},
+    {:can_branch_pushes?, 3},
+    {:can_push, 2},
+    {:can_push, 3},
+    {:can_push, 4},
+    {:can_push?, 2},
+    {:can_push?, 3},
+    {:can_push?, 4},
+    {:can_pushes_before, 5},
+    {:can_pushes_before, 6},
+    {:can_pushes_before, 7},
+    {:can_pushes_before?, 5},
+    {:can_pushes_before?, 6},
+    {:can_pushes_before?, 7},
+    {:can_pushes_of_ids, 4},
+    {:can_pushes_of_ids, 5},
+    {:can_pushes_of_ids, 6},
+    {:can_pushes_of_ids?, 4},
+    {:can_pushes_of_ids?, 5},
+    {:can_pushes_of_ids?, 6},
+    {:can_recent_pushes, 3},
+    {:can_recent_pushes, 4},
+    {:can_recent_pushes, 5},
+    {:can_recent_pushes?, 3},
+    {:can_recent_pushes?, 4},
+    {:can_recent_pushes?, 5},
+    {:can_tips_before, 4},
+    {:can_tips_before, 5},
+    {:can_tips_before, 6},
+    {:can_tips_before?, 4},
+    {:can_tips_before?, 5},
+    {:can_tips_before?, 6},
+    {:push, 1},
+    {:push, 2},
+    {:push, 3},
+    {:push!, 1},
+    {:push!, 2},
+    {:push!, 3},
+    {:pushes_before, 4},
+    {:pushes_before, 5},
+    {:pushes_before, 6},
+    {:pushes_before!, 4},
+    {:pushes_before!, 5},
+    {:pushes_before!, 6},
+    {:pushes_of_ids, 3},
+    {:pushes_of_ids, 4},
+    {:pushes_of_ids, 5},
+    {:pushes_of_ids!, 3},
+    {:pushes_of_ids!, 4},
+    {:pushes_of_ids!, 5},
+    {:query_to_branch_pushes, 0},
+    {:query_to_branch_pushes, 1},
+    {:query_to_branch_pushes, 2},
+    {:query_to_push, 1},
+    {:query_to_push, 2},
+    {:query_to_push, 3},
+    {:query_to_pushes_before, 4},
+    {:query_to_pushes_before, 5},
+    {:query_to_pushes_before, 6},
+    {:query_to_pushes_of_ids, 3},
+    {:query_to_pushes_of_ids, 4},
+    {:query_to_pushes_of_ids, 5},
+    {:query_to_recent_pushes, 2},
+    {:query_to_recent_pushes, 3},
+    {:query_to_recent_pushes, 4},
+    {:query_to_tips_before, 3},
+    {:query_to_tips_before, 4},
+    {:query_to_tips_before, 5},
+    {:recent_pushes, 2},
+    {:recent_pushes, 3},
+    {:recent_pushes, 4},
+    {:recent_pushes!, 2},
+    {:recent_pushes!, 3},
+    {:recent_pushes!, 4},
+    {:tips_before, 3},
+    {:tips_before, 4},
+    {:tips_before, 5},
+    {:tips_before!, 3},
+    {:tips_before!, 4},
+    {:tips_before!, 5}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Code.Commit, [
+    {:can_commits_of_hashes, 4},
+    {:can_commits_of_hashes, 5},
+    {:can_commits_of_hashes, 6},
+    {:can_commits_of_hashes?, 4},
+    {:can_commits_of_hashes?, 5},
+    {:can_commits_of_hashes?, 6},
+    {:commits_of_hashes, 3},
+    {:commits_of_hashes, 4},
+    {:commits_of_hashes, 5},
+    {:commits_of_hashes!, 3},
+    {:commits_of_hashes!, 4},
+    {:commits_of_hashes!, 5},
+    {:query_to_commits_of_hashes, 3},
+    {:query_to_commits_of_hashes, 4},
+    {:query_to_commits_of_hashes, 5}
+  ])
 end

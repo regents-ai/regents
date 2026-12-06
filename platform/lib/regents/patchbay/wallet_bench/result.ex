@@ -55,4 +55,8 @@ defmodule Regents.Patchbay.WalletBench.Result do
     attribute(:set_id, :string, allow_nil?: false, public?: true)
     attribute(:finished_at, :utc_datetime_usec, allow_nil?: false, public?: true)
   end
+
+  code_interface do
+    define(:list_results, action: :read)
+  end
 end

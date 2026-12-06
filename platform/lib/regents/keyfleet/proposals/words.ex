@@ -93,4 +93,8 @@ defmodule Regents.Keyfleet.Proposals.Words do
   identities do
     identity :one_per_fingerprint, [:fleet_id, :content_hash]
   end
+
+  code_interface do
+    define :write_words, action: :write, args: [:fleet_id, :text]
+  end
 end

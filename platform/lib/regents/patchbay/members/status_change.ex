@@ -104,4 +104,8 @@ defmodule Regents.Patchbay.Members.StatusChange do
       public?(true)
     end
   end
+
+  code_interface do
+    define(:status_changes, action: :for_profile, args: [:profile_id])
+  end
 end

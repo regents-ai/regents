@@ -96,4 +96,10 @@ defmodule Regents.Patchbay.Forum.Subscription do
   identities do
     identity(:principal_scope, [:principal, :scope_kind, :scope_id])
   end
+
+  code_interface do
+    define(:subscribe, action: :subscribe)
+    define(:unsubscribe_subscription, action: :unsubscribe)
+    define(:list_subscriptions_for_principals, action: :for_principals, args: [:principals])
+  end
 end

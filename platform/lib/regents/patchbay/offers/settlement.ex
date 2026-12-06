@@ -127,4 +127,8 @@ defmodule Regents.Patchbay.Offers.Settlement do
       authorize_if(actor_attribute_equals(:role, :system))
     end
   end
+
+  code_interface do
+    define(:record_settlement, action: :record)
+  end
 end

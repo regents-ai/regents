@@ -150,4 +150,16 @@ defmodule Regents.Patchbay.Messages.Message do
   @spec receipt(t()) :: %{id: Ecto.UUID.t(), topic: String.t(), inserted_at: DateTime.t()}
   def receipt(message),
     do: %{id: message.id, topic: message.topic, inserted_at: message.inserted_at}
+
+  code_interface do
+    define(:leave_message, action: :leave)
+    define(:agent_leave_message, action: :agent_leave, args: [:topic])
+    define(:list_messages, action: :newest)
+
+    define(:get_agent_message,
+      action: :by_operation,
+      args: [:agent_profile_id, :operation_id],
+      not_found_error?: false
+    )
+  end
 end

@@ -126,4 +126,11 @@ defmodule Regents.Keyfleet.Rooms.Mute do
   identities do
     identity :one_per_key, [:muter, :fleet_id, :token_id]
   end
+
+  code_interface do
+    define :mute_key, action: :mute, args: [:fleet_id, :token_id]
+    define :unmute, action: :unmute
+    define :mutes_in_fleet, action: :in_fleet, args: [:fleet_id]
+    define :get_mute, action: :of_key, args: [:fleet_id, :token_id], not_found_error?: false
+  end
 end
