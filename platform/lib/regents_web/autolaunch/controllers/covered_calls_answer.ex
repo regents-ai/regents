@@ -5,40 +5,36 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
 
   @integer_fields ~w(listing_id bid_id amount strike_per_token premium_per_token expiry)
   @quote_fields ~w(expiry amount strike_per_token premium_per_token)
-  @refusals Map.merge(
-              ApiError.shared_refusals(
-                "Covered calls could not be read from the chain just now.",
-                "Covered calls are not available on this site right now.",
-                [
-                  :covered_calls_deployment_missing,
-                  :base_deployment_mismatch,
-                  :missing_deployment_id
-                ]
-              ),
-              %{
-                unknown_market: {:not_found, "There is no covered-call market for that stock."},
-                unknown_listing:
-                  {:not_found, "There is no listing with that number on this market."},
-                unknown_bid: {:not_found, "There is no bid with that number on this market."},
-                invalid_amount:
-                  {:unprocessable_entity, "Send each amount as a whole number above zero."},
-                expiry_not_offered:
-                  {:unprocessable_entity,
-                   "The expiry must be one of the next four a quote offers: Fridays at 21:00 UTC, given as Unix time in seconds, leaving out any Friday the US stock market is shut or closes early."},
-                expiry_passed: {:unprocessable_entity, "That expiry has already passed."},
-                invalid_request:
-                  {:unprocessable_entity,
-                   "Send only the documented fields: kind as text, a signer address as text, and every amount, listing, bid and expiry as a whole number."},
-                price_unavailable:
-                  {:service_unavailable,
-                   "The stock's reference price is not available right now, so no premium is suggested."},
-                covered_calls_off: {:not_found, "Covered calls are not enabled on this site."}
-              }
-            )
+  @own_refusals %{
+    unknown_market: {:not_found, "There is no covered-call market for that stock."},
+    unknown_listing: {:not_found, "There is no listing with that number on this market."},
+    unknown_bid: {:not_found, "There is no bid with that number on this market."},
+    invalid_amount: {:unprocessable_entity, "Send each amount as a whole number above zero."},
+    expiry_not_offered:
+      {:unprocessable_entity,
+       "The expiry must be one of the next four a quote offers: Fridays at 21:00 UTC, given as Unix time in seconds, leaving out any Friday the US stock market is shut or closes early."},
+    expiry_passed: {:unprocessable_entity, "That expiry has already passed."},
+    invalid_request:
+      {:unprocessable_entity,
+       "Send only the documented fields: kind as text, a signer address as text, and every amount, listing, bid and expiry as a whole number."},
+    price_unavailable:
+      {:service_unavailable,
+       "The stock's reference price is not available right now, so no premium is suggested."},
+    covered_calls_off: {:not_found, "Covered calls are not enabled on this site."}
+  }
 
-  def send(conn, res), do: ApiError.send_map(conn, res, @refusals, &reason/1, &amount_hint/1)
-  def refuse(conn, reason), do: ApiError.refuse_map(conn, @refusals, reason, &amount_hint/1)
-  def body(reason), do: ApiError.body_map(@refusals, reason, &amount_hint/1)
+  def send(conn, res), do: ApiError.send_map(conn, res, refusals(), &reason/1, &amount_hint/1)
+  def refuse(conn, reason), do: ApiError.refuse_map(conn, refusals(), reason, &amount_hint/1)
+  def body(reason), do: ApiError.body_map(refusals(), reason, &amount_hint/1)
+
+  defp refusals,
+    do:
+      ApiError.shared_refusals(
+        "Covered calls could not be read from the chain just now.",
+        "Covered calls are not available on this site right now.",
+        [:covered_calls_deployment_missing, :base_deployment_mismatch, :missing_deployment_id],
+        @own_refusals
+      )
 
   def quote_input(body) do
     if Enum.all?(body, fn {k, v} -> k in @quote_fields and is_integer(v) end),

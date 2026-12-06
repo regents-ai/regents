@@ -22,26 +22,29 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
     nothing_to_claim bid_not_exited failed_bid_returned settlement_reverted
     bid_needs_partial_exit_hints_unavailable price_history_long
   )a
-  @aliases AgentAction.chain_aliases(
-             ~w(invalid_chain_response invalid_block_header wrong_chain invalid_decimals)a
-           )
-           |> Map.merge(%{
-             auction_not_listed: :auction_not_found,
-             amount_required: :invalid_amount,
-             amount_not_representable: :invalid_amount,
-             max_price_required: :invalid_price,
-             price_out_of_range: :invalid_price,
-             stock_route_unavailable: :usdg_route_unavailable,
-             quote_out_of_range: :usdg_route_unavailable,
-             bid_not_found: :not_your_bid,
-             bid_needs_partial_exit: :settlement_reverted
-           })
+  @own_aliases %{
+    auction_not_listed: :auction_not_found,
+    amount_required: :invalid_amount,
+    amount_not_representable: :invalid_amount,
+    max_price_required: :invalid_price,
+    price_out_of_range: :invalid_price,
+    stock_route_unavailable: :usdg_route_unavailable,
+    quote_out_of_range: :usdg_route_unavailable,
+    bid_not_found: :not_your_bid,
+    bid_needs_partial_exit: :settlement_reverted
+  }
+  @signer_desc "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
   @typed [allow_empty?: true, trim?: false]
   @bid_id ~r/\A0x[0-9a-f]{40}:(0|[1-9][0-9]{0,77})\z/
   @max_bid_number Integer.pow(2, 256) - 1
 
   def enabled?, do: AgentAction.enabled?(:agent_robinhood_bids)
-  def code(reason), do: AgentAction.map_code(reason, @passthrough, @aliases, :bid_unavailable)
+
+  def code(reason),
+    do:
+      AgentAction.map_code(reason, @passthrough, @own_aliases, :bid_unavailable,
+        chain: ~w(invalid_chain_response invalid_block_header wrong_chain invalid_decimals)a
+      )
 
   actions do
     action :prepare, :map do
@@ -69,7 +72,7 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
         description:
           "The most the stock bought may fall short of the route's estimate, in percent from 0 to 99.99 with at most two decimal places. 5 when left out."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string, description: @signer_desc
       run fn input, %{actor: actor} -> __MODULE__.bid_steps(input.arguments, actor) end
     end
 
@@ -82,7 +85,7 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
         description:
           "The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on Robinhood Chain."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string, description: @signer_desc
       run fn input, %{actor: actor} -> __MODULE__.settlement_steps(input.arguments, actor) end
     end
   end

@@ -54,7 +54,10 @@ defmodule Regents.Autolaunch.AgentStake do
         description:
           "For unstake only, and needed there: how much of the token to unstake, as a decimal with at most 18 decimal places. Leave it out for stake and claim."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string,
+        description:
+          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+
       validate present(:amount), where: [argument_equals(:kind, :unstake)]
       validate absent(:amount), where: [argument_in(:kind, [:stake, :claim])]
       run fn input, %{actor: actor} -> __MODULE__.stake_steps(input.arguments, actor) end

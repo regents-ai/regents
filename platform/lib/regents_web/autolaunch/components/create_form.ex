@@ -79,7 +79,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     treasury: "treasury"
   }
 
-  def link_params, do: @link_params
   def saved_value(src, f), do: Map.get(src, String.to_existing_atom(f)) || ""
 
   def base_assigns(socket, page_path, stored_params, extra \\ []) do

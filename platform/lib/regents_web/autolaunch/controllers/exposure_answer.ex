@@ -29,39 +29,41 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
     not_overdue: "The recording window for the next price is still open."
   }
 
-  @refusals Map.merge(
-              ApiError.shared_refusals(
-                "Isolated Exposure to After-hours Stocks could not be read from the chain just now.",
-                "Isolated Exposure to After-hours Stocks is not available on this site right now.",
-                [:exposure_deployment_missing, :base_deployment_mismatch, :missing_deployment_id]
-              ),
-              %{
-                unknown_series:
-                  {:not_found,
-                   "There is no Isolated Exposure to After-hours Stocks series at that address on this site."},
-                unknown_terms:
-                  {:not_found,
-                   "There are no Isolated Exposure to After-hours Stocks terms with that fingerprint on this site."},
-                leg_required:
-                  {:unprocessable_entity, "Name the token to buy or sell: overnight or session."},
-                invalid_amount:
-                  {:unprocessable_entity,
-                   "Send each amount as a whole number of raw units, above zero in total."},
-                invalid_request:
-                  {:unprocessable_entity,
-                   "Send only the documented fields: kind as text, a signer address as text, and every amount as a whole number."},
-                exposure_off:
-                  {:not_found,
-                   "Isolated Exposure to After-hours Stocks is not enabled on this site."}
-              }
-            )
+  @own_refusals %{
+    unknown_series:
+      {:not_found,
+       "There is no Isolated Exposure to After-hours Stocks series at that address on this site."},
+    unknown_terms:
+      {:not_found,
+       "There are no Isolated Exposure to After-hours Stocks terms with that fingerprint on this site."},
+    leg_required: {:unprocessable_entity, "Name the token to buy or sell: overnight or session."},
+    invalid_amount:
+      {:unprocessable_entity,
+       "Send each amount as a whole number of raw units, above zero in total."},
+    invalid_request:
+      {:unprocessable_entity,
+       "Send only the documented fields: kind as text, a signer address as text, and every amount as a whole number."},
+    exposure_off:
+      {:not_found, "Isolated Exposure to After-hours Stocks is not enabled on this site."}
+  }
 
   def send(conn, result, shape), do: ApiError.answer(conn, answer(result, shape))
   def refuse(conn, reason), do: ApiError.answer(conn, {:error, refusal(reason)})
   def answer({:ok, result}, shape), do: {:ok, %{data: present(shape, result)}}
   def answer({:error, error}, _shape), do: {:error, refusal(reason(error))}
 
-  def refusal(reason), do: ApiError.refusal_map(@refusals, reason, &amount_hint/1)
+  def refusal(reason),
+    do:
+      ApiError.refusal_map(
+        ApiError.shared_refusals(
+          "Isolated Exposure to After-hours Stocks could not be read from the chain just now.",
+          "Isolated Exposure to After-hours Stocks is not available on this site right now.",
+          [:exposure_deployment_missing, :base_deployment_mismatch, :missing_deployment_id],
+          @own_refusals
+        ),
+        reason,
+        &amount_hint/1
+      )
 
   defp amount_hint(r) when r in [:invalid_amount, :invalid_request],
     do:

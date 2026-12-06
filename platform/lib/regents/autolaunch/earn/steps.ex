@@ -82,51 +82,41 @@ defmodule Regents.Autolaunch.Earn.Steps do
     DefiCodec.approve_step(name, product.asset_address, product.pool, units)
   end
 
-  defp deposit_call(:aave_v3, p, units, wallet),
-    do:
-      DefiCodec.call_step("supply", p.pool, "supply(address,uint256,address,uint16)", [
-        p.asset_address,
-        units,
-        wallet,
-        0
-      ])
+  defp deposit_call(kind, p, units, wallet) do
+    {sig, args} =
+      case kind do
+        :aave_v3 ->
+          {"supply(address,uint256,address,uint16)", [p.asset_address, units, wallet, 0]}
 
-  defp deposit_call(:erc4626, p, units, wallet),
-    do: DefiCodec.call_step("supply", p.pool, "deposit(uint256,address)", [units, wallet])
+        :erc4626 ->
+          {"deposit(uint256,address)", [units, wallet]}
 
-  defp deposit_call(:compound_v3, p, units, _wallet),
-    do: DefiCodec.call_step("supply", p.pool, "supply(address,uint256)", [p.asset_address, units])
+        :compound_v3 ->
+          {"supply(address,uint256)", [p.asset_address, units]}
+      end
 
-  defp withdraw_call(:aave_v3, p, withdrawal, h),
-    do:
-      DefiCodec.call_step("withdraw", p.pool, "withdraw(address,uint256,address)", [
-        p.asset_address,
-        States.withdraw_units(withdrawal),
-        h.wallet
-      ])
+    DefiCodec.call_step("supply", p.pool, sig, args)
+  end
 
-  defp withdraw_call(:erc4626, p, :everything, h),
-    do:
-      DefiCodec.call_step("withdraw", p.pool, "redeem(uint256,address,address)", [
-        Map.get(h, :shares, 0),
-        h.wallet,
-        h.wallet
-      ])
+  defp withdraw_call(kind, p, withdrawal, h) do
+    {sig, args} =
+      case {kind, withdrawal} do
+        {:aave_v3, _} ->
+          {"withdraw(address,uint256,address)",
+           [p.asset_address, States.withdraw_units(withdrawal), h.wallet]}
 
-  defp withdraw_call(:erc4626, p, {:amount, units}, h),
-    do:
-      DefiCodec.call_step("withdraw", p.pool, "withdraw(uint256,address,address)", [
-        units,
-        h.wallet,
-        h.wallet
-      ])
+        {:erc4626, :everything} ->
+          {"redeem(uint256,address,address)", [Map.get(h, :shares, 0), h.wallet, h.wallet]}
 
-  defp withdraw_call(:compound_v3, p, withdrawal, _h),
-    do:
-      DefiCodec.call_step("withdraw", p.pool, "withdraw(address,uint256)", [
-        p.asset_address,
-        States.withdraw_units(withdrawal)
-      ])
+        {:erc4626, {:amount, units}} ->
+          {"withdraw(uint256,address,address)", [units, h.wallet, h.wallet]}
+
+        {:compound_v3, _} ->
+          {"withdraw(address,uint256)", [p.asset_address, States.withdraw_units(withdrawal)]}
+      end
+
+    DefiCodec.call_step("withdraw", p.pool, sig, args)
+  end
 
   defp reason(:ok), do: nil
   defp reason({:blocked, reason}), do: reason

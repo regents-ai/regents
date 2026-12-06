@@ -1621,19 +1621,16 @@ defmodule RegentsWeb.Router do
   scope "/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:browser, :autolaunch]
 
-    get "/about", PublicPagesController, :show
-    get "/changelog", PublicPagesController, :show
-    get "/agents", PublicPagesController, :show
-    get "/agents/:agent", PublicPagesController, :show
-    get "/privacy", PublicPagesController, :show
-    get "/terms", PublicPagesController, :show
+    for path <- ~w(/about /changelog /agents /agents/:agent /privacy /terms),
+        do: get(path, PublicPagesController, :show)
+
     get "/blog", BlogController, :index
     get "/blog/:slug", BlogController, :show
     get "/unavailable", PublicPagesController, :unavailable
 
     # The home page's tab title has no " · Autolaunch" ending, so a page
     # reached from it is loaded fresh, as on autolaunch.sh: its own session.
-    @autolaunch_live_session [
+    live_session :autolaunch_home,
       session: {RegentsWeb.Live.Session, :render_context, []},
       layout: {RegentsWeb.Autolaunch.Layouts, :app},
       on_mount: [
@@ -1642,14 +1639,20 @@ defmodule RegentsWeb.Router do
         {RegentsWeb.Live.Session, :load_human},
         {RegentsWeb.Layouts, :page},
         {RegentsWeb.Autolaunch.Layouts, :account}
-      ]
-    ]
-
-    live_session :autolaunch_home, @autolaunch_live_session do
+      ] do
       live "/app", HomeLive, :show
     end
 
-    live_session :autolaunch, @autolaunch_live_session do
+    live_session :autolaunch,
+      session: {RegentsWeb.Live.Session, :render_context, []},
+      layout: {RegentsWeb.Autolaunch.Layouts, :app},
+      on_mount: [
+        RegentsWeb.Live.LaunchGateHook,
+        RegentsWeb.Autolaunch.Prelaunch,
+        {RegentsWeb.Live.Session, :load_human},
+        {RegentsWeb.Layouts, :page},
+        {RegentsWeb.Autolaunch.Layouts, :account}
+      ] do
       live "/create", StocksCreateLive, :create
       live "/agent-business", CreateLive, :create
       live "/how-it-works", HowItWorksLive, :show

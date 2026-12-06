@@ -41,7 +41,10 @@ defmodule Regents.Autolaunch.AgentFinish do
         allow_nil?: false,
         description: "The auction's id exactly as autolaunch_auctions lists it."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string,
+        description:
+          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+
       run fn input, %{actor: actor} -> __MODULE__.finish_steps(input.arguments, actor) end
     end
   end

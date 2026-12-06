@@ -11,7 +11,7 @@ defmodule Regents.Autolaunch.AgentBid do
     domain: Regents.Autolaunch,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{AgentAction, BidActions, BidSettlementActions, LabProjection}
+  alias Regents.Autolaunch.{AgentAction, BidActions, BidSettlementActions}
   alias Regents.Autolaunch.AgentBid.Refused
 
   @approvals ~w(token_approval permit2_approval usdc_approval)
@@ -25,16 +25,21 @@ defmodule Regents.Autolaunch.AgentBid do
     bid_needs_partial_exit_hints_unavailable price_history_long treasury_report_missing
     treasury_configuration_drift
   )a
-  @aliases AgentAction.treasury_aliases()
-           |> Map.merge(
-             AgentAction.chain_aliases(
-               ~w(invalid_chain_response invalid_block_header transaction_missing wrong_chain)a
-             )
-           )
-           |> Map.put(:bid_needs_partial_exit, :settlement_reverted)
+  @id_re ~r/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}\z/
+  @signer_desc "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
 
   def enabled?, do: AgentAction.enabled?(:agent_bids)
-  def code(reason), do: AgentAction.map_code(reason, @passthrough, @aliases, :bid_unavailable)
+
+  def code(reason),
+    do:
+      AgentAction.map_code(
+        reason,
+        @passthrough,
+        %{bid_needs_partial_exit: :settlement_reverted},
+        :bid_unavailable,
+        treasury?: true,
+        chain: ~w(invalid_chain_response invalid_block_header transaction_missing wrong_chain)a
+      )
 
   actions do
     action :prepare, :map do
@@ -67,7 +72,7 @@ defmodule Regents.Autolaunch.AgentBid do
         description:
           "For a USDC bid, the most the stock bought may fall short of the route's estimate, in percent from 0 to 99.99 with at most two decimal places. 5 when left out."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string, description: @signer_desc
       run fn input, %{actor: actor} -> __MODULE__.bid_steps(input.arguments, actor) end
     end
 
@@ -76,11 +81,11 @@ defmodule Regents.Autolaunch.AgentBid do
 
       argument :bid, :string,
         allow_nil?: false,
-        constraints: LabProjection.id_constraints(),
+        constraints: [min_length: 1, max_length: 128, trim?: false, match: @id_re],
         description:
           "The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on Base."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string, description: @signer_desc
       run fn input, context -> __MODULE__.settlement_steps(input.arguments, context) end
     end
   end

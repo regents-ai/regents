@@ -133,16 +133,9 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   end
 
   def kept(%{signer: signer, facts: f}),
-    do: %{
-      chain_id: RobinhoodLab.chain_id(),
-      signer: signer,
-      name: f["name"],
-      symbol: f["symbol"],
-      stock: f["stock"],
-      telegram: f["telegram"],
-      discord: f["discord"],
-      links: f["links"]
-    }
+    do:
+      Map.new(~w(name symbol stock telegram discord links)a, &{&1, f["#{&1}"]})
+      |> Map.merge(%{chain_id: RobinhoodLab.chain_id(), signer: signer})
 
   def current(review, chain \\ :base)
 
@@ -337,18 +330,14 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
          {:ok, asset} <- Assets.fetch(d.stock_chain_id, d.stock_address || "") |> refusable(),
          {:ok, stk} <- address(asset.address, :stock_invalid) do
       {:ok,
-       %{
-         name: d.name,
-         symbol: d.symbol,
-         description: d.description,
+       d
+       |> Map.take(~w(name symbol description telegram discord image)a)
+       |> Map.merge(%{
          website: LaunchDraft.onchain_website(d),
-         telegram: d.telegram,
-         discord: d.discord,
          links: LaunchLinks.others(d),
-         image: d.image,
          stock: stk,
          stock_symbol: asset.symbol
-       }}
+       })}
     end
   end
 
@@ -430,28 +419,32 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   end
 
   defp launch_record(cr, r) do
-    with {:ok, lr} <- Abi.word_address(r.launcher),
-         {:ok, nt} <- Abi.word_address(r.new_token),
-         {:ok, stk} <- Abi.word_address(r.currency),
-         {:ok, a} <- Abi.word_address(r.auction),
+    with {:ok, [lr, nt, stk, a] = addrs} <-
+           LogScanner.map_ok(
+             [r.launcher, r.new_token, r.currency, r.auction],
+             &Abi.word_address/1
+           ),
          true <-
-           Address.equal?(lr, cr.launcher) and Address.equal?(nt, cr.new_token) and
-             Address.equal?(stk, cr.stock) and Address.equal?(a, cr.auction) and
-             r.start_block == cr.start_block and r.end_block == cr.end_block,
+           Enum.zip_with(
+             addrs,
+             [cr.launcher, cr.new_token, cr.stock, cr.auction],
+             &Address.equal?/2
+           )
+           |> Enum.all?(),
+         true <- r.start_block == cr.start_block and r.end_block == cr.end_block,
          {:ok, lc} <- LabAbi.lifecycle(r.lifecycle) do
       {:ok,
-       %{
-         "launch_id" => "#{cr.launch_id}",
-         "launcher" => lr,
-         "new_token" => nt,
-         "stock" => stk,
-         "auction" => a,
-         "start_block" => "#{r.start_block}",
-         "end_block" => "#{r.end_block}",
-         "claim_block" => "#{r.claim_block}",
-         "migration_block" => "#{r.migration_block}",
-         "lifecycle" => "#{lc}"
-       }}
+       Map.merge(
+         %{
+           "launch_id" => "#{cr.launch_id}",
+           "launcher" => lr,
+           "new_token" => nt,
+           "stock" => stk,
+           "auction" => a,
+           "lifecycle" => "#{lc}"
+         },
+         Map.new(~w(start_block end_block claim_block migration_block)a, &{"#{&1}", "#{r[&1]}"})
+       )}
     else
       _ -> :error
     end

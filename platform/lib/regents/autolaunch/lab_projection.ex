@@ -6,10 +6,6 @@ defmodule Regents.Autolaunch.LabProjection do
 
   @actor %System{}
   @domain Regents.Autolaunch
-  @id_pattern ~r/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}\z/
-
-  def id_constraints, do: [min_length: 1, max_length: 128, trim?: false, match: @id_pattern]
-
   def project_launch(
         %{review: %{"chain" => %{"chain_id" => cid}, "signer" => signer, "facts" => f}} = op,
         res

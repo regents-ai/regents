@@ -9,17 +9,14 @@ defmodule Regents.Autolaunch.CoveredCalls.Deployment do
 
   def enabled?, do: Application.get_env(:regents, :covered_calls, :off) == :on
 
-  def current do
-    with true <- enabled?() || {:error, :covered_calls_off},
-         path when is_binary(path) <-
-           Application.get_env(:regents, :autolaunch_base_covered_calls_deployment) ||
-             {:error, :covered_calls_deployment_missing},
-         {:ok, lab} <- Lab.current(),
-         {:ok, config} <- Lab.loaded(__MODULE__, path),
-         true <- config.chain_id == lab.chain_id || {:error, :base_deployment_mismatch} do
-      {:ok, Map.put(config, :lab, lab)}
-    end
-  end
+  def current,
+    do:
+      Lab.current_feature(
+        __MODULE__,
+        :autolaunch_base_covered_calls_deployment,
+        :covered_calls_off,
+        :covered_calls_deployment_missing
+      )
 
   def market(symbol) when is_binary(symbol) do
     with {:ok, config} <- current() do

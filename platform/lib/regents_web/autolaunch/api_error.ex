@@ -28,23 +28,22 @@ defmodule RegentsWeb.Autolaunch.ApiError do
   def body(code, message, next_step \\ nil),
     do: %{error: %{code: code, message: message, hint: next_step || hint(code)}}
 
-  def shared_refusals(chain_msg, site_msg \\ nil, site_keys \\ []) do
+  def shared_refusals(chain_msg, site_msg \\ nil, site_keys \\ [], extra \\ %{}) do
     chain = {:service_unavailable, chain_msg}
     site = if site_msg, do: Map.new(site_keys, &{&1, {:service_unavailable, site_msg}}), else: %{}
 
-    Map.merge(
-      %{
-        wrong_signer: {:forbidden, "That wallet is not one of this account's own wallets."},
-        wallet_required: {:conflict, "This account has no wallet to act with."},
-        authentication_required:
-          {:unauthorized, "Nobody is signed in on this site in this browser."},
-        chain_unavailable: chain,
-        invalid_chain_response: chain,
-        invalid_block_header: chain,
-        wrong_chain: chain
-      },
-      site
-    )
+    %{
+      wrong_signer: {:forbidden, "That wallet is not one of this account's own wallets."},
+      wallet_required: {:conflict, "This account has no wallet to act with."},
+      authentication_required:
+        {:unauthorized, "Nobody is signed in on this site in this browser."},
+      chain_unavailable: chain,
+      invalid_chain_response: chain,
+      invalid_block_header: chain,
+      wrong_chain: chain
+    }
+    |> Map.merge(site)
+    |> Map.merge(extra)
   end
 
   def send_map(conn, {:ok, answer}, _refusals, _reason_fn, _hint_fn),

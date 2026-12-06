@@ -11,7 +11,6 @@ defmodule Regents.Autolaunch.Stocks.Lab do
   )
   @abi_keys ~w(launchpad hook locker splitter bid_adapter route auction erc20 permit2)
   @faucet_keys ~w(regent_holder regent_amount stock_amount_units usdc_holder usdc_amount)
-  @contract_keys ~w(hook launchpad locker)
   @shared_agent_keys [
     {"agent_factory", "factory"},
     {"regent", "regent"},
@@ -82,29 +81,13 @@ defmodule Regents.Autolaunch.Stocks.Lab do
   def address!(config, key), do: Map.fetch!(config.addresses, to_string(key))
   def abi!(config, key), do: Map.fetch!(config.abis, to_string(key))
 
-  def contracts(%{version: version} = config, version) do
-    {:ok,
-     LabAbi.memestock_shape(:stocks, version)
-     |> Map.merge(%{
-       version: version,
-       launchpad: address!(config, :launchpad),
-       hook: address!(config, :hook),
-       locker: address!(config, :locker),
-       bid_adapter: address!(config, :bid_adapter),
-       abis: Map.take(config.abis, @contract_keys)
-     })}
-  end
+  def contracts(%{version: version} = config, version),
+    do: Lab.memestock_contracts(:stocks, version, config, {:launchpad, :hook, :locker})
 
   def contracts(config, version) when version in [:v1, :v2] do
     case Map.fetch!(config, version) do
-      %{} = section ->
-        {:ok,
-         LabAbi.memestock_shape(:stocks, version)
-         |> Map.merge(section)
-         |> Map.put(:version, version)}
-
-      nil ->
-        {:error, :contracts_missing}
+      %{} = section -> Lab.memestock_contracts(:stocks, version, section)
+      nil -> {:error, :contracts_missing}
     end
   end
 

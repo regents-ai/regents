@@ -47,15 +47,15 @@ defmodule Regents.Autolaunch.Exposure.Steps do
         )
 
       {:ok,
-       %{
-         steps: [
+       built(
+         [
            DefiCodec.approve_step("stock_approval", s.stock.address, s.address, amt),
            DefiCodec.call_step("mint", s.address, "mint(uint256)", [amt])
          ],
-         blocked: blocked,
-         approved: w.allowance >= amt,
-         facts: %{amount: amt, room: room}
-       }}
+         blocked,
+         %{amount: amt, room: room},
+         w.allowance >= amt
+       )}
     end
   end
 
@@ -66,17 +66,16 @@ defmodule Regents.Autolaunch.Exposure.Steps do
       paid = owed && Chain.ledger_paid(owed, s.held, s.accounted)
 
       {:ok,
-       %{
-         steps: [DefiCodec.call_step("redeem", s.address, "redeem(uint256,uint256)", [on, ses])],
-         blocked: redeem_blocked(w, {on, ses}, owed, paid),
-         approved: true,
-         facts: %{overnight: on, session: ses, paid: paid}
-       }}
+       built(
+         [DefiCodec.call_step("redeem", s.address, "redeem(uint256,uint256)", [on, ses])],
+         redeem_blocked(w, {on, ses}, owed, paid),
+         %{overnight: on, session: ses, paid: paid}
+       )}
     end
   end
 
   defp build(k, _, %{next: nil}, _, _, _) when k in [:update, :end],
-    do: {:ok, %{steps: [], blocked: :ended, approved: true, facts: %{}}}
+    do: {:ok, built([], :ended, %{})}
 
   defp build(:update, _, %{next: next} = s, _, blk, opts) do
     with {:ok, p} <- Chain.recorded(s, next.at, next.index, blk, opts) do
@@ -99,12 +98,11 @@ defmodule Regents.Autolaunch.Exposure.Steps do
         end
 
       {:ok,
-       %{
-         steps: [DefiCodec.call_step("end", s.address, "endOnMissingPrint()", [])],
-         blocked: blocked,
-         approved: true,
-         facts: %{at: next.at, deadline: next.deadline}
-       }}
+       built(
+         [DefiCodec.call_step("end", s.address, "endOnMissingPrint()", [])],
+         blocked,
+         %{at: next.at, deadline: next.deadline}
+       )}
     end
   end
 
@@ -118,39 +116,30 @@ defmodule Regents.Autolaunch.Exposure.Steps do
       min_o = least(out)
 
       {:ok,
-       %{
-         steps: swap(k, sd, amt, min_o, cfg, signer, blk),
-         blocked: trade_blocked(k, {out, min_o}, sd, amt),
-         approved: sd.allowance >= amt,
-         facts: %{
+       built(
+         swap(k, sd, amt, min_o, cfg, signer, blk),
+         trade_blocked(k, {out, min_o}, sd, amt),
+         %{
            leg: leg,
            amount: amt,
            expected: out,
            minimum: min_o,
            usdc_decimals: @usdc_decimals,
            slippage_bps: @slippage_bps
-         }
-       }}
+         },
+         sd.allowance >= amt
+       )}
     end
   end
 
-  defp side(:buy, tok, cfg, w),
-    do: %{
-      token_in: cfg.usdc,
-      token_out: tok,
-      held: w.usdc,
-      allowance: w.usdc_allowance,
-      approval: "usdc_approval"
-    }
+  defp side(k, tok, cfg, w) do
+    {tin, tout, h, al, ap} =
+      if k == :buy,
+        do: {cfg.usdc, tok, w.usdc, w.usdc_allowance, "usdc_approval"},
+        else: {tok, cfg.usdc, w.leg, w.leg_allowance, "token_approval"}
 
-  defp side(:sell, tok, cfg, w),
-    do: %{
-      token_in: tok,
-      token_out: cfg.usdc,
-      held: w.leg,
-      allowance: w.leg_allowance,
-      approval: "token_approval"
-    }
+    %{token_in: tin, token_out: tout, held: h, allowance: al, approval: ap}
+  end
 
   defp least(nil), do: nil
 
@@ -228,19 +217,17 @@ defmodule Regents.Autolaunch.Exposure.Steps do
 
   defp settle(s), do: DefiCodec.call_step("settle", s.address, "settle()", [])
 
-  defp update(steps, blocked, next, src) do
-    %{
-      steps: steps,
-      blocked: blocked,
-      approved: true,
-      facts: %{
+  defp built(steps, blocked, facts, approved \\ true),
+    do: %{steps: steps, blocked: blocked, approved: approved, facts: facts}
+
+  defp update(steps, blocked, next, src),
+    do:
+      built(steps, blocked, %{
         at: next.at,
         kind: if(next.open?, do: :open, else: :close),
         recordable_at: next.recordable_at,
         source: src && Map.take(src, [:round, :round_id, :updated_at, :price])
-      }
-    }
-  end
+      })
 
   defp amounts(%{overnight: o, session: s})
        when is_integer(o) and is_integer(s) and o >= 0 and s >= 0 and o + s > 0, do: {:ok, o, s}

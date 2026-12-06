@@ -151,18 +151,13 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp amount(:convert, v, _), do: {:ok, v}
   defp amount(_, _, _), do: {:ok, nil}
 
-  defp parsed(v, d \\ @token_decimals)
-
-  defp parsed(v, d) when is_binary(v) do
-    case Amounts.parse_units(v, d) do
-      {:ok, a} when a in 1..@uint128_max -> {:ok, a}
-      {:ok, 0} -> unavailable(:amount_required)
-      {:ok, _} -> unavailable(:amount_too_large)
+  defp parsed(v, d \\ @token_decimals) do
+    case Amounts.parse_positive_units(v, d, @uint128_max) do
+      {:ok, a} -> {:ok, a}
       {:error, r} -> unavailable(r)
     end
   end
 
-  defp parsed(_, _), do: unavailable(:amount_required)
   defp settle_lane?(%{kind: :stocks} = p), do: p.fees.stakers.accrued_atomic > 0
   defp settle_lane?(_), do: false
 

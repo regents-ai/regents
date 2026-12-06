@@ -26,18 +26,11 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   defp build(:list, req, m, signer, blk, opts) do
     with {:ok, {amt, strike, prem, exp}, _unit, eff} <- order_terms(req, m, blk, opts),
          {:ok, stk} <- Chain.funds(m.stock, signer, m.contract, blk, opts) do
-      b =
-        first_block([
-          {Terms.corporate_action?(eff, exp, blk.timestamp), :corporate_action},
-          {stk.balance < amt, :not_enough_stock},
-          {stk.allowance < amt, :approve_first}
-        ])
-
       approved_call(
-        {"stock_approval", m.stock, amt, stk.allowance},
+        {"stock_approval", m.stock, stk, amt, :not_enough_stock},
         {"list", "list(uint256,uint256,uint256,uint64)", [amt, strike, prem, exp]},
         m,
-        b,
+        [{Terms.corporate_action?(eff, exp, blk.timestamp), :corporate_action}],
         %{amount: amt, strike_per_token: strike, premium_per_token: prem, expiry: exp}
       )
     end
@@ -49,20 +42,15 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
          {:ok, u} <- usdc(m, signer, blk, opts) do
       prem = Terms.usdc_for(amt, l.premium_per_token, unit)
 
-      b =
-        first_block([
-          {blk.timestamp >= l.expiry, :fills_closed},
-          {Terms.corporate_action?(eff, l.expiry, blk.timestamp), :corporate_action},
-          {Terms.available(l) < amt, :sold_out},
-          {u.balance < prem, :not_enough_usdc},
-          {u.allowance < prem, :approve_first}
-        ])
-
       approved_call(
-        {"usdc_approval", u.token, prem, u.allowance},
+        {"usdc_approval", u.token, u, prem, :not_enough_usdc},
         {"fill", "fill(uint256,uint256)", [l.id, amt]},
         m,
-        b,
+        [
+          {blk.timestamp >= l.expiry, :fills_closed},
+          {Terms.corporate_action?(eff, l.expiry, blk.timestamp), :corporate_action},
+          {Terms.available(l) < amt, :sold_out}
+        ],
         %{
           listing_id: l.id,
           amount: amt,
@@ -83,20 +71,15 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
          {:ok, u} <- usdc(m, signer, blk, opts) do
       strike = Terms.usdc_for(amt, l.strike_per_token, unit)
 
-      b =
-        first_block([
-          {blk.timestamp < l.expiry, :exercise_not_open},
-          {Terms.stage(l, blk.timestamp) == :closed, :exercise_closed},
-          {p.held < amt, :more_than_held},
-          {u.balance < strike, :not_enough_usdc},
-          {u.allowance < strike, :approve_first}
-        ])
-
       approved_call(
-        {"usdc_approval", u.token, strike, u.allowance},
+        {"usdc_approval", u.token, u, strike, :not_enough_usdc},
         {"exercise", "exercise(uint256,uint256)", [l.id, amt]},
         m,
-        b,
+        [
+          {blk.timestamp < l.expiry, :exercise_not_open},
+          {Terms.stage(l, blk.timestamp) == :closed, :exercise_closed},
+          {p.held < amt, :more_than_held}
+        ],
         %{listing_id: l.id, amount: amt, strike: strike, expiry: l.expiry}
       )
     end
@@ -146,18 +129,11 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
          {:ok, u} <- usdc(m, signer, blk, opts) do
       {esc, min_s} = {Terms.usdc_for(amt, prem, unit), Terms.min_sale(amt, unit)}
 
-      b =
-        first_block([
-          {Terms.corporate_action?(eff, exp, blk.timestamp), :corporate_action},
-          {u.balance < esc, :not_enough_usdc},
-          {u.allowance < esc, :approve_first}
-        ])
-
       approved_call(
-        {"usdc_approval", u.token, esc, u.allowance},
+        {"usdc_approval", u.token, u, esc, :not_enough_usdc},
         {"bid", "bid(uint256,uint256,uint256,uint64,uint256)", [amt, strike, prem, exp, min_s]},
         m,
-        b,
+        [{Terms.corporate_action?(eff, exp, blk.timestamp), :corporate_action}],
         %{
           amount: amt,
           strike_per_token: strike,
@@ -176,20 +152,15 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
          {:ok, u} <- usdc(m, signer, blk, opts) do
       esc = Terms.raise_cost(bid, amt, unit)
 
-      b =
-        first_block([
-          {bid.bidder != signer, :not_bidder},
-          {blk.timestamp >= bid.expiry, :bid_expired},
-          {Terms.corporate_action?(eff, bid.expiry, blk.timestamp), :corporate_action},
-          {u.balance < esc, :not_enough_usdc},
-          {u.allowance < esc, :approve_first}
-        ])
-
       approved_call(
-        {"usdc_approval", u.token, esc, u.allowance},
+        {"usdc_approval", u.token, u, esc, :not_enough_usdc},
         {"raise_bid", "raiseBid(uint256,uint256)", [bid.id, amt]},
         m,
-        b,
+        [
+          {bid.bidder != signer, :not_bidder},
+          {blk.timestamp >= bid.expiry, :bid_expired},
+          {Terms.corporate_action?(eff, bid.expiry, blk.timestamp), :corporate_action}
+        ],
         %{bid_id: bid.id, amount: amt, escrow: esc, expiry: bid.expiry}
       )
     end
@@ -201,21 +172,16 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
          {:ok, stk} <- Chain.funds(m.stock, signer, m.contract, blk, opts) do
       {sale, left} = {Terms.sale(bid, amt, unit), Terms.available(bid)}
 
-      b =
-        first_block([
+      approved_call(
+        {"stock_approval", m.stock, stk, amt, :not_enough_stock},
+        {"sell_to_bid", "sellToBid(uint256,uint256)", [bid.id, amt]},
+        m,
+        [
           {blk.timestamp >= bid.expiry, :bid_expired},
           {left < amt, :more_than_bid},
           {amt < bid.min_sale and amt != left, :below_minimum_sale},
-          {Terms.corporate_action?(eff, bid.expiry, blk.timestamp), :corporate_action},
-          {stk.balance < amt, :not_enough_stock},
-          {stk.allowance < amt, :approve_first}
-        ])
-
-      approved_call(
-        {"stock_approval", m.stock, amt, stk.allowance},
-        {"sell_to_bid", "sellToBid(uint256,uint256)", [bid.id, amt]},
-        m,
-        b,
+          {Terms.corporate_action?(eff, bid.expiry, blk.timestamp), :corporate_action}
+        ],
         %{
           bid_id: bid.id,
           amount: amt,
@@ -276,15 +242,19 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   defp item(:listing, _, _, _, _), do: {:error, :unknown_listing}
   defp item(:bid, _, _, _, _), do: {:error, :unknown_bid}
 
-  defp approved_call({aname, tok, spend, allow}, {sname, sig, args}, m, blocked, facts) do
+  defp approved_call({aname, tok, funds, spend, short_err}, {sname, sig, args}, m, blocks, facts) do
     {:ok,
      %{
        steps: [
          DefiCodec.approve_step(aname, tok, m.contract, spend),
          DefiCodec.call_step(sname, m.contract, sig, args)
        ],
-       blocked: blocked,
-       approved: allow >= spend,
+       blocked:
+         first_block(
+           blocks ++
+             [{funds.balance < spend, short_err}, {funds.allowance < spend, :approve_first}]
+         ),
+       approved: funds.allowance >= spend,
        facts: facts
      }}
   end

@@ -3,26 +3,35 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
   alias Regents.Autolaunch.Earn
   alias RegentsWeb.Autolaunch.ApiError
 
-  @refusals Map.merge(
-              ApiError.shared_refusals("Earn could not be read from the chain just now."),
-              %{
-                unknown_product: {:not_found, "There is no Earn product with that id."},
-                invalid_amount:
-                  {:unprocessable_entity,
-                   "Send amount as a whole number of the asset's smallest units above zero, or, to withdraw the whole balance, everything as true and no amount."},
-                invalid_request:
-                  {:unprocessable_entity,
-                   "Send only the documented fields: product, kind and signer as text, amount as a whole number, and everything as true or false."},
-                earn_unavailable: {:service_unavailable, "Earn is not available right now."}
-              }
-            )
+  @own_refusals %{
+    unknown_product: {:not_found, "There is no Earn product with that id."},
+    invalid_amount:
+      {:unprocessable_entity,
+       "Send amount as a whole number of the asset's smallest units above zero, or, to withdraw the whole balance, everything as true and no amount."},
+    invalid_request:
+      {:unprocessable_entity,
+       "Send only the documented fields: product, kind and signer as text, amount as a whole number, and everything as true or false."},
+    earn_unavailable: {:service_unavailable, "Earn is not available right now."}
+  }
 
   def valid_amount_field?(v) when is_integer(v), do: true
   def valid_amount_field?(v) when is_binary(v), do: Regex.match?(~r/\A[1-9][0-9]{0,30}\z/, v)
   def valid_amount_field?(_), do: false
-  def send(conn, res), do: ApiError.send_map(conn, res, @refusals, &Earn.reason/1, &amount_hint/1)
-  def refuse(conn, reason), do: ApiError.refuse_map(conn, @refusals, reason, &amount_hint/1)
-  def body(reason), do: ApiError.body_map(@refusals, reason, &amount_hint/1)
+
+  def send(conn, res),
+    do: ApiError.send_map(conn, res, refusals(), &Earn.reason/1, &amount_hint/1)
+
+  def refuse(conn, reason), do: ApiError.refuse_map(conn, refusals(), reason, &amount_hint/1)
+  def body(reason), do: ApiError.body_map(refusals(), reason, &amount_hint/1)
+
+  defp refusals,
+    do:
+      ApiError.shared_refusals(
+        "Earn could not be read from the chain just now.",
+        nil,
+        [],
+        @own_refusals
+      )
 
   def input(%{"product" => product, "kind" => kind} = body) do
     if Enum.all?(body, &valid_field?/1),

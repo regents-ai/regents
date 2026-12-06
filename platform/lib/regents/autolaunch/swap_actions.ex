@@ -206,16 +206,12 @@ defmodule Regents.Autolaunch.SwapActions do
 
   defp typed(_), do: unavailable(:amount_required)
 
-  defp amount_in(v, dec) when is_binary(v) do
-    case Amounts.parse_units(v, dec) do
-      {:ok, a} when a in 1..@max_input -> {:ok, a}
-      {:ok, 0} -> unavailable(:amount_required)
-      {:ok, _} -> unavailable(:amount_too_large)
+  defp amount_in(v, dec) do
+    case Amounts.parse_positive_units(v, dec, @max_input) do
+      {:ok, a} -> {:ok, a}
       {:error, r} -> unavailable(r)
     end
   end
-
-  defp amount_in(_, _), do: unavailable(:amount_required)
 
   defp snapshot(t, signer, amt_in, blk, v) do
     {tok, rpc} = {t.sell.address, v.rpc}

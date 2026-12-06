@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Subject do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{LabProjection, PaymentLink, TreasurySecurityReport}
+  alias Regents.Autolaunch.{PaymentLink, TreasurySecurityReport}
 
   use Ash.Resource,
     otp_app: :regents,
@@ -10,6 +10,7 @@ defmodule Regents.Autolaunch.Subject do
     authorizers: [Ash.Policy.Authorizer]
 
   @addr [max_length: 128, trim?: true]
+  @id_re ~r/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}\z/
   @bps [min: 0, max: 10_000]
   @raw [max_length: 100, trim?: true]
   @project_accept ~w(subject_id subject_kind chain_id token_address splitter_address ingress_address treasury_address canonical_receiver_address factory_address creator_address staker_pool_bps protocol_skim_bps_snapshot current_protocol_skim_bps protocol_fee_usdc_total_raw regent_emission_total_raw pending_buyback_usdc_raw)a
@@ -43,7 +44,7 @@ defmodule Regents.Autolaunch.Subject do
     attribute :subject_id, :string,
       allow_nil?: false,
       public?: true,
-      constraints: LabProjection.id_constraints()
+      constraints: [min_length: 1, max_length: 128, trim?: false, match: @id_re]
 
     attribute :subject_kind, :string,
       allow_nil?: false,

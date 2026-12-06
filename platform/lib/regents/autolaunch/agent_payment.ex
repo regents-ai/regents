@@ -14,27 +14,14 @@ defmodule Regents.Autolaunch.AgentPayment do
   alias Regents.Autolaunch.{AgentAction, SubjectWalletActions, Token}
   alias Regents.Autolaunch.AgentPayment.Refused
 
-  @aliases Map.merge(
-             %{token_not_listed: :token_not_found},
-             Map.new(
-               ~w(unsupported_chain subject_not_found subject_not_on_base)a,
-               &{&1, :payment_not_offered}
-             )
-             |> Map.merge(
-               Map.new(
-                 ~w(subject_token_unavailable subject_splitter_unavailable subject_treasury_unavailable canonical_receiver_unavailable)a,
-                 &{&1, :payment_not_open}
-               )
-             )
-             |> Map.merge(
-               Map.new(
-                 ~w(splitter_subject_mismatch splitter_usdc_mismatch splitter_regent_mismatch splitter_treasury_mismatch
-                    receiver_splitter_mismatch receiver_subject_mismatch receiver_usdc_mismatch receiver_regent_mismatch
-                    receiver_treasury_mismatch receiver_not_canonical)a,
-                 &{&1, :split_mismatch}
-               )
-             )
-           )
+  @groups [
+    {~w(unsupported_chain subject_not_found subject_not_on_base)a, :payment_not_offered},
+    {~w(subject_token_unavailable subject_splitter_unavailable subject_treasury_unavailable canonical_receiver_unavailable)a,
+     :payment_not_open},
+    {~w(splitter_subject_mismatch splitter_usdc_mismatch splitter_regent_mismatch splitter_treasury_mismatch
+        receiver_splitter_mismatch receiver_subject_mismatch receiver_usdc_mismatch receiver_regent_mismatch
+        receiver_treasury_mismatch receiver_not_canonical)a, :split_mismatch}
+  ]
   @assets %{usdc: "usdc", regent: "regent", token: "subject"}
 
   def enabled?, do: AgentAction.enabled?(:agent_payments)
@@ -44,8 +31,9 @@ defmodule Regents.Autolaunch.AgentPayment do
       AgentAction.map_code(
         reason,
         [:invalid_amount, :amount_above_balance, :nothing_to_sweep],
-        @aliases,
-        :payment_unavailable
+        %{token_not_listed: :token_not_found},
+        :payment_unavailable,
+        groups: @groups
       )
 
   actions do
@@ -74,7 +62,8 @@ defmodule Regents.Autolaunch.AgentPayment do
 
       argument :signer, :string,
         constraints: [max_length: 128],
-        description: AgentAction.signer_desc()
+        description:
+          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
 
       validate present(:amount), where: [argument_equals(:kind, :pay)]
       validate absent(:amount), where: [argument_equals(:kind, :sweep)]

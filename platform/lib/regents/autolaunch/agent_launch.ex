@@ -29,13 +29,6 @@ defmodule Regents.Autolaunch.AgentLaunch do
     treasury_report_missing treasury_configuration_drift stock_invalid stock_not_admitted
     stocks_unavailable robinhood_unavailable too_many_preparations
   )a
-  @aliases AgentAction.treasury_aliases()
-           |> Map.merge(
-             AgentAction.chain_aliases(
-               ~w(invalid_chain_response invalid_block_header transaction_missing wrong_chain launch_snapshot_incomplete)a
-             )
-           )
-           |> Map.merge(%{unsupported_stock: :stock_invalid, invalid_address: :stock_invalid})
   @no_connections %{
     code: "no_connections",
     message:
@@ -54,7 +47,17 @@ defmodule Regents.Autolaunch.AgentLaunch do
   def code(%Ash.Error.Invalid{errors: [%InvalidChanges{message: "active pairing required"}]}),
     do: :agent_not_paired
 
-  def code(reason), do: AgentAction.map_code(reason, @passthrough, @aliases, :launch_unavailable)
+  def code(reason),
+    do:
+      AgentAction.map_code(
+        reason,
+        @passthrough,
+        %{unsupported_stock: :stock_invalid, invalid_address: :stock_invalid},
+        :launch_unavailable,
+        treasury?: true,
+        chain:
+          ~w(invalid_chain_response invalid_block_header transaction_missing wrong_chain launch_snapshot_incomplete)a
+      )
 
   actions do
     action :prepare, :map do
@@ -65,7 +68,10 @@ defmodule Regents.Autolaunch.AgentLaunch do
         description:
           "The draft's id exactly as autolaunch_revstake_draft or autolaunch_memestock_draft gives it (id)."
 
-      argument :signer, :string, description: AgentAction.signer_desc()
+      argument :signer, :string,
+        description:
+          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+
       run fn input, %{actor: actor} -> __MODULE__.launch_steps(input.arguments, actor) end
     end
   end

@@ -8,17 +8,14 @@ defmodule Regents.Autolaunch.Exposure.Deployment do
 
   def enabled?, do: Application.get_env(:regents, :exposure, :off) == :on
 
-  def current do
-    with true <- enabled?() || {:error, :exposure_off},
-         path when is_binary(path) <-
-           Application.get_env(:regents, :autolaunch_base_exposure_deployment) ||
-             {:error, :exposure_deployment_missing},
-         {:ok, lab} <- Lab.current(),
-         {:ok, config} <- Lab.loaded(__MODULE__, path),
-         true <- config.chain_id == lab.chain_id || {:error, :base_deployment_mismatch} do
-      {:ok, Map.put(config, :lab, lab)}
-    end
-  end
+  def current,
+    do:
+      Lab.current_feature(
+        __MODULE__,
+        :autolaunch_base_exposure_deployment,
+        :exposure_off,
+        :exposure_deployment_missing
+      )
 
   def series(address) when is_binary(address) do
     with {:ok, config} <- current() do

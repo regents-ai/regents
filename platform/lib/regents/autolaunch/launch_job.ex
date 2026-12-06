@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.LaunchJob do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{Auction, LabProjection, TreasurySecurityReport}
+  alias Regents.Autolaunch.{Auction, TreasurySecurityReport}
 
   use Ash.Resource,
     otp_app: :regents,
@@ -10,6 +10,7 @@ defmodule Regents.Autolaunch.LaunchJob do
     authorizers: [Ash.Policy.Authorizer]
 
   @short [min_length: 1, max_length: 100, trim?: true]
+  @id_re ~r/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}\z/
   @addr [max_length: 128, trim?: true]
   @evm [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
   @accept ~w(job_id agent_id agent_name token_name token_symbol chain_id auction_id agent_safe_address auction_address token_address hook_address revenue_share_splitter_address treasury_address)a
@@ -43,7 +44,7 @@ defmodule Regents.Autolaunch.LaunchJob do
     attribute :job_id, :string,
       allow_nil?: false,
       public?: true,
-      constraints: LabProjection.id_constraints()
+      constraints: [min_length: 1, max_length: 128, trim?: false, match: @id_re]
 
     attribute :status, :string, select_by_default?: false, constraints: @short
     attribute :step, :string, select_by_default?: false, constraints: @short

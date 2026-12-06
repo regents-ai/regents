@@ -35,6 +35,35 @@ defmodule Regents.Autolaunch.Lab do
     end
   end
 
+  def current_feature(mod, env_key, off_err, missing_err) do
+    with true <- mod.enabled?() || {:error, off_err},
+         path when is_binary(path) <-
+           Application.get_env(:regents, env_key) || {:error, missing_err},
+         {:ok, lab} <- current(),
+         {:ok, config} <- loaded(mod, path),
+         true <- config.chain_id == lab.chain_id || {:error, :base_deployment_mismatch},
+         do: {:ok, Map.put(config, :lab, lab)}
+  end
+
+  def memestock_contracts(kind, version, %{} = extra),
+    do:
+      {:ok,
+       LabAbi.memestock_shape(kind, version) |> Map.merge(extra) |> Map.put(:version, version)}
+
+  def memestock_contracts(kind, version, config, {lp, hk, lk}) do
+    memestock_contracts(kind, version, %{
+      launchpad: address!(config, lp),
+      hook: address!(config, hk),
+      locker: address!(config, lk),
+      bid_adapter: address!(config, :bid_adapter),
+      abis: %{
+        "launchpad" => abi!(config, lp),
+        "hook" => abi!(config, hk),
+        "locker" => abi!(config, lk)
+      }
+    })
+  end
+
   defp path, do: Application.fetch_env(:regents, :autolaunch_base_deployment)
 
   defp with_run_id(config) do

@@ -14,16 +14,6 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
   @raw [trim?: false]
   @uint256_max 2 ** 256 - 1
   @draft_fields ~w(name symbol description website telegram discord other_link_1 other_link_2 other_link_3)a
-  @prepare_steps %{
-    bid: {&Regents.Autolaunch.prepare_bid/2, AgentBid.Refused},
-    bid_settlement: {&Regents.Autolaunch.prepare_bid_settlement/2, AgentBid.Refused},
-    robinhood_bid: {&Regents.Autolaunch.prepare_robinhood_bid/2, AgentRobinhoodBid.Refused},
-    robinhood_bid_settlement:
-      {&Regents.Autolaunch.prepare_robinhood_bid_settlement/2, AgentRobinhoodBid.Refused},
-    launch: {&Regents.Autolaunch.prepare_launch/2, AgentLaunch.Refused},
-    finish: {&Regents.Autolaunch.prepare_finish/2, AgentFinish.Refused},
-    stake: {&Regents.Autolaunch.prepare_stake/2, AgentStake.Refused}
-  }
 
   actions do
     action :revstake_draft, :map do
@@ -183,7 +173,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       )
 
   defp prepare_step(kind, args, actor) do
-    {fun, refused_mod} = Map.fetch!(@prepare_steps, kind)
+    {fun, refused_mod} = prepare_target(kind)
 
     when_open(fn ->
       case fun.(drop_nils(args), actor: actor) do
@@ -201,6 +191,21 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       end
     end)
   end
+
+  defp prepare_target(:bid), do: {&Regents.Autolaunch.prepare_bid/2, AgentBid.Refused}
+
+  defp prepare_target(:bid_settlement),
+    do: {&Regents.Autolaunch.prepare_bid_settlement/2, AgentBid.Refused}
+
+  defp prepare_target(:robinhood_bid),
+    do: {&Regents.Autolaunch.prepare_robinhood_bid/2, AgentRobinhoodBid.Refused}
+
+  defp prepare_target(:robinhood_bid_settlement),
+    do: {&Regents.Autolaunch.prepare_robinhood_bid_settlement/2, AgentRobinhoodBid.Refused}
+
+  defp prepare_target(:launch), do: {&Regents.Autolaunch.prepare_launch/2, AgentLaunch.Refused}
+  defp prepare_target(:finish), do: {&Regents.Autolaunch.prepare_finish/2, AgentFinish.Refused}
+  defp prepare_target(:stake), do: {&Regents.Autolaunch.prepare_stake/2, AgentStake.Refused}
 
   defp drop_nils(map), do: Map.reject(map, fn {_, v} -> is_nil(v) end)
 

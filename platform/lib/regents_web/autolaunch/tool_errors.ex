@@ -8,15 +8,6 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
 
   alias RegentsWeb.Autolaunch.AgentTools.{Account, Market}
 
-  @agent_kinds %{
-    AgentBid => :bid,
-    AgentRobinhoodBid => :robinhood_bid,
-    AgentLaunch => :launch,
-    AgentFinish => :finish,
-    AgentStake => :stake,
-    AgentSwap => :swap,
-    AgentPayment => :payment
-  }
   @query_reads ~w(
     counts counts_answer auctions_answer auction_answer bid_quote_answer stocks stock
     opportunities automations tokens_answer token_answer after_hour_stocks_list
@@ -39,8 +30,13 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
   defp refused(Regents.Autolaunch.Earn.Product, _),
     do: Jason.encode!(EarnAnswer.body(:invalid_request))
 
-  defp refused(r, _) when is_map_key(@agent_kinds, r),
-    do: Jason.encode!(AgentAnswer.body(@agent_kinds[r], :invalid_request))
+  defp refused(AgentBid, _), do: agent_refusal(:bid)
+  defp refused(AgentRobinhoodBid, _), do: agent_refusal(:robinhood_bid)
+  defp refused(AgentLaunch, _), do: agent_refusal(:launch)
+  defp refused(AgentFinish, _), do: agent_refusal(:finish)
+  defp refused(AgentStake, _), do: agent_refusal(:stake)
+  defp refused(AgentSwap, _), do: agent_refusal(:swap)
+  defp refused(AgentPayment, _), do: agent_refusal(:payment)
 
   defp refused(_, cc) when cc in [:book_answer, :quote, :positions_answer, :prepare_answer],
     do: Jason.encode!(CoveredCallsAnswer.body(:invalid_request))
@@ -59,6 +55,7 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
 
   defp refused(_, r) when r in @query_reads, do: text(MarketAnswer.invalid_query())
   defp refused(_, _), do: Jason.encode!(RegentMCPAgents.Tools.refusal())
+  defp agent_refusal(kind), do: Jason.encode!(AgentAnswer.body(kind, :invalid_request))
   defp text({:error, refusal}), do: text(refusal)
   defp text(%Refusal{code: c, message: m, hint: h}), do: Jason.encode!(ApiError.body(c, m, h))
 end
@@ -78,28 +75,42 @@ defimpl AshAi.ToToolError, for: RegentsWeb.Autolaunch.Refusal do
     do: Jason.encode!(RegentsWeb.Autolaunch.ApiError.body(c, m, h))
 end
 
-for {mod, answer} <- [
-      {Regents.Autolaunch.CoveredCalls.Refused, RegentsWeb.Autolaunch.CoveredCallsAnswer},
-      {Regents.Autolaunch.Earn.Refused, RegentsWeb.Autolaunch.EarnAnswer}
-    ] do
-  defimpl AshAi.ToToolError, for: mod do
-    def to_tool_error(%{reason: r}), do: Jason.encode!(unquote(answer).body(r))
-  end
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.CoveredCalls.Refused do
+  def to_tool_error(%{reason: r}),
+    do: Jason.encode!(RegentsWeb.Autolaunch.CoveredCallsAnswer.body(r))
 end
 
-for {mod, kind} <- [
-      {Regents.Autolaunch.AgentBid.Refused, :bid},
-      {Regents.Autolaunch.AgentRobinhoodBid.Refused, :robinhood_bid},
-      {Regents.Autolaunch.AgentLaunch.Refused, :launch},
-      {Regents.Autolaunch.AgentFinish.Refused, :finish},
-      {Regents.Autolaunch.AgentStake.Refused, :stake},
-      {Regents.Autolaunch.AgentSwap.Refused, :swap},
-      {Regents.Autolaunch.AgentPayment.Refused, :payment}
-    ] do
-  defimpl AshAi.ToToolError, for: mod do
-    def to_tool_error(r),
-      do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(unquote(kind), r))
-  end
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.Earn.Refused do
+  def to_tool_error(%{reason: r}), do: Jason.encode!(RegentsWeb.Autolaunch.EarnAnswer.body(r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentBid.Refused do
+  def to_tool_error(r), do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:bid, r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentRobinhoodBid.Refused do
+  def to_tool_error(r),
+    do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:robinhood_bid, r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentLaunch.Refused do
+  def to_tool_error(r), do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:launch, r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentFinish.Refused do
+  def to_tool_error(r), do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:finish, r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentStake.Refused do
+  def to_tool_error(r), do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:stake, r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentSwap.Refused do
+  def to_tool_error(r), do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:swap, r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.AgentPayment.Refused do
+  def to_tool_error(r), do: Jason.encode!(RegentsWeb.Autolaunch.AgentAnswer.body(:payment, r))
 end
 
 defimpl AshAi.ToToolError, for: Ash.Error.Unknown.UnknownError do

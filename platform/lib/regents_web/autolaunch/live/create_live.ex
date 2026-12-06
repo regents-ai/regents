@@ -12,7 +12,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   alias RegentsWeb.Autolaunch.UsdValue
   alias RegentsWeb.Live.Session
 
-  @link_params CreateForm.link_params()
+  @link_params ~w(telegram discord other_link_1 other_link_2 other_link_3)
   @detail_params ~w(name symbol description website) ++ @link_params
   @sections %{
     "autosave_launch_token_details" => @detail_params,

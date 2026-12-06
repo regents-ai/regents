@@ -56,7 +56,8 @@ defmodule Regents.Autolaunch.AgentSwap do
 
       argument :signer, :string,
         constraints: [max_length: 128],
-        description: AgentAction.signer_desc()
+        description:
+          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
 
       run fn input, %{actor: actor} -> swap_steps(input.arguments, actor) end
     end

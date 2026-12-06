@@ -4,7 +4,6 @@ defmodule Regents.Autolaunch.AgentAction do
   alias Regents.Autolaunch.{Auction, ReadFailure}
   alias Regents.Autolaunch.CoveredCalls.Signer
 
-  @signer_desc "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
   @base_codes [:authentication_required, :wallet_required, :wrong_signer, :chain_unavailable]
   @treasury_changed ~w(
     treasury_security_changed treasury_source_reorged treasury_safe_evidence_mismatch
@@ -12,27 +11,29 @@ defmodule Regents.Autolaunch.AgentAction do
     treasury_execution_evidence_invalid treasury_execution_input_invalid treasury_module_pagination_cycle
   )a
 
-  def signer_desc, do: @signer_desc
+  @treasury_aliases Map.new(@treasury_changed, &{&1, :treasury_security_changed})
+                    |> Map.merge(%{
+                      treasury_not_verified: :treasury_report_missing,
+                      treasury_observation_incomplete: :chain_unavailable,
+                      treasury_module_pagination_incomplete: :chain_unavailable
+                    })
+
   def enabled?(env_key), do: Application.get_env(:regents, env_key, :off) == :on
 
-  def map_code(reason, passthrough, aliases, fallback) do
+  def map_code(reason, passthrough, aliases, fallback, opts \\ []) do
+    groups =
+      for {ks, target} <- Keyword.get(opts, :groups, []), k <- ks, into: %{}, do: {k, target}
+
+    chain = Map.new(Keyword.get(opts, :chain, []), &{&1, :chain_unavailable})
+    base = if opts[:treasury?], do: Map.merge(@treasury_aliases, chain), else: chain
+    all = base |> Map.merge(groups) |> Map.merge(aliases)
+
     cond do
-      is_map_key(aliases, reason) -> Map.fetch!(aliases, reason)
+      is_map_key(all, reason) -> Map.fetch!(all, reason)
       reason in @base_codes or reason in passthrough -> reason
       true -> fallback
     end
   end
-
-  def treasury_aliases do
-    Map.new(@treasury_changed, &{&1, :treasury_security_changed})
-    |> Map.merge(%{
-      treasury_not_verified: :treasury_report_missing,
-      treasury_observation_incomplete: :chain_unavailable,
-      treasury_module_pagination_incomplete: :chain_unavailable
-    })
-  end
-
-  def chain_aliases(keys), do: Map.new(keys, &{&1, :chain_unavailable})
 
   def with_signer(actor, signer_arg, fun) do
     with {:ok, account} <- Signer.verified(actor),

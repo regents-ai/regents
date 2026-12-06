@@ -21,6 +21,17 @@ defmodule Regents.Autolaunch.Stocks.Amounts do
 
   def parse_units(_, _), do: {:error, :invalid_decimals}
 
+  def parse_positive_units(value, decimals, max) when is_binary(value) do
+    case parse_units(value, decimals) do
+      {:ok, a} when a in 1..max//1 -> {:ok, a}
+      {:ok, 0} -> {:error, :amount_required}
+      {:ok, _} -> {:error, :amount_too_large}
+      {:error, r} -> {:error, r}
+    end
+  end
+
+  def parse_positive_units(_, _, _), do: {:error, :amount_required}
+
   def cca_price(value, stock_decimals, new_decimals)
       when is_integer(stock_decimals) and stock_decimals in 0..255 and
              is_integer(new_decimals) and new_decimals in 0..255 do

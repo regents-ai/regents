@@ -16,7 +16,7 @@ end
 defmodule Regents.Autolaunch.Token do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{Auction, LabProjection, Signals, TreasurySecurityReport}
+  alias Regents.Autolaunch.{Auction, Signals, TreasurySecurityReport}
   alias Regents.Autolaunch.Auction.Preparations.Visibility
 
   use Ash.Resource,
@@ -32,6 +32,7 @@ defmodule Regents.Autolaunch.Token do
   @public_reads ~w(read listed list_public home_market public_by_id listed_by_id robinhood_by_address public_by_auction)a
   @system_actions ~w(market project_lab projection_by_auction set_price_snapshot trades refresh_trades)a
   @project_accept ~w(auction_id subject_id name symbol summary graduated_at top_rank treasury_address)a
+  @id_re ~r/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}\z/
   @str100 [max_length: 100, trim?: true]
   @evm [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
 
@@ -199,7 +200,11 @@ defmodule Regents.Autolaunch.Token do
     attribute :summary, :string, public?: true, constraints: [max_length: 2_000, trim?: true]
     attribute :graduated_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :top_rank, :integer, public?: true, constraints: [min: 1]
-    attribute :subject_id, :string, public?: true, constraints: LabProjection.id_constraints()
+
+    attribute :subject_id, :string,
+      public?: true,
+      constraints: [min_length: 1, max_length: 128, trim?: false, match: @id_re]
+
     attribute :price_quote, :string, public?: true, constraints: @str100
     attribute :price_source, :string, public?: true, constraints: @str100
     attribute :price_updated_at, :utc_datetime_usec, public?: true

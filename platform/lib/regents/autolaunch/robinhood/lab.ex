@@ -89,25 +89,16 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
     end
   end
 
-  def contracts(config, :v2) do
-    {:ok,
-     LabAbi.memestock_shape(:robinhood, :v2)
-     |> Map.merge(%{
-       version: :v2,
-       launchpad: address!(config, :stocks_launchpad),
-       hook: address!(config, :stocks_hook),
-       locker: address!(config, :stocks_locker),
-       bid_adapter: address!(config, :bid_adapter),
-       abis: %{
-         "launchpad" => abi!(config, :stocks_launchpad),
-         "hook" => abi!(config, :stocks_hook),
-         "locker" => abi!(config, :stocks_locker)
-       }
-     })}
-  end
+  def contracts(config, :v2),
+    do:
+      Lab.memestock_contracts(
+        :robinhood,
+        :v2,
+        config,
+        {:stocks_launchpad, :stocks_hook, :stocks_locker}
+      )
 
-  def contracts(%{v1: %{} = v1}, :v1),
-    do: {:ok, LabAbi.memestock_shape(:robinhood, :v1) |> Map.merge(v1) |> Map.put(:version, :v1)}
+  def contracts(%{v1: %{} = v1}, :v1), do: Lab.memestock_contracts(:robinhood, :v1, v1)
 
   def contracts(_config, :v1), do: {:error, :v1_contracts_missing}
   def versions(%{v1: nil}), do: [:v2]

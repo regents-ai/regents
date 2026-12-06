@@ -69,7 +69,7 @@ end
 defmodule Regents.Autolaunch.Bid do
   @moduledoc false
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Autolaunch.{Auction, LabProjection, Signals, Token}
+  alias Regents.Autolaunch.{Auction, Signals, Token}
   alias Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress
   alias Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner
 
@@ -79,6 +79,8 @@ defmodule Regents.Autolaunch.Bid do
   @amt [min_length: 1, max_length: 100, trim?: true]
   @addr [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
   @bid_num [min_length: 1, max_length: 78, trim?: true, match: ~r/\A\d+\z/]
+  @id_re ~r/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}\z/
+  @id_constraints [min_length: 1, max_length: 128, trim?: false, match: @id_re]
   @proj_upsert ~w(auction_id owner_address amount max_price current_clearing_price estimated_tokens_if_end_now status exited_at claimed_at auction_address onchain_bid_id currency_refunded tokens_filled tokens_claimed)a
   @chain_upsert ~w(auction_id owner_address amount max_price auction_address onchain_bid_id)a
   @human_reads ~w(mine mine_by_wallets to_settle_by_wallets owned_by_bid_id)a
@@ -140,14 +142,14 @@ defmodule Regents.Autolaunch.Bid do
 
     read :owned_by_bid_id do
       get? true
-      argument :bid_id, :string, allow_nil?: false, constraints: LabProjection.id_constraints()
+      argument :bid_id, :string, allow_nil?: false, constraints: @id_constraints
       filter expr(bid_id == ^arg(:bid_id))
       prepare build(load: [:auction, :token])
     end
 
     read :agent_by_bid_id do
       get? true
-      argument :bid_id, :string, allow_nil?: false, constraints: LabProjection.id_constraints()
+      argument :bid_id, :string, allow_nil?: false, constraints: @id_constraints
       filter expr(bid_id == ^arg(:bid_id))
       prepare build(load: [:auction])
     end
@@ -213,7 +215,7 @@ defmodule Regents.Autolaunch.Bid do
     attribute :bid_id, :string,
       allow_nil?: false,
       public?: true,
-      constraints: LabProjection.id_constraints()
+      constraints: @id_constraints
 
     attribute :owner_address, :string, allow_nil?: false, public?: true, constraints: @addr
     attribute :amount, :string, allow_nil?: false, public?: true, constraints: @amt
