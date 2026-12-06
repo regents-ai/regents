@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.AgentBid.Refused do
   @moduledoc false
   use Splode.Error, fields: [:reason], class: :unknown
-
   def message(%{reason: reason}), do: Atom.to_string(reason)
 end
 
@@ -17,63 +16,25 @@ defmodule Regents.Autolaunch.AgentBid do
 
   @approvals ~w(token_approval permit2_approval usdc_approval)
   @typed [allow_empty?: true, trim?: false]
-  @signer "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
-
-  @codes %{
-    authentication_required: :authentication_required,
-    wallet_required: :wallet_required,
-    wrong_signer: :wrong_signer,
-    auction_not_found: :auction_not_found,
-    invalid_amount: :invalid_amount,
-    invalid_decimal: :invalid_decimal,
-    invalid_price: :invalid_price,
-    invalid_slippage: :invalid_slippage,
-    price_below_admissible_tick: :price_below_admissible_tick,
-    bidding_ended: :bidding_ended,
-    bid_preparation_unavailable: :bid_preparation_unavailable,
-    auction_currency_changed: :auction_currency_changed,
-    amount_above_balance: :amount_above_balance,
-    usdc_bids_unavailable: :usdc_bids_unavailable,
-    stock_not_admitted: :stock_not_admitted,
-    usdc_route_unavailable: :usdc_route_unavailable,
-    not_your_bid: :not_your_bid,
-    position_not_on_chain: :position_not_on_chain,
-    bid_not_found: :bid_not_found,
-    auction_not_started: :auction_not_started,
-    auction_not_ended: :auction_not_ended,
-    already_exited: :already_exited,
-    claim_not_open: :claim_not_open,
-    nothing_to_claim: :nothing_to_claim,
-    bid_not_exited: :bid_not_exited,
-    settlement_reverted: :settlement_reverted,
-    bid_needs_partial_exit: :settlement_reverted,
-    bid_needs_partial_exit_hints_unavailable: :bid_needs_partial_exit_hints_unavailable,
-    price_history_long: :price_history_long,
-    treasury_report_missing: :treasury_report_missing,
-    treasury_not_verified: :treasury_report_missing,
-    treasury_security_changed: :treasury_security_changed,
-    treasury_source_reorged: :treasury_security_changed,
-    treasury_safe_evidence_mismatch: :treasury_security_changed,
-    treasury_evidence_invalid: :treasury_security_changed,
-    treasury_evidence_hash_invalid: :treasury_security_changed,
-    treasury_transfer_evidence_invalid: :treasury_security_changed,
-    treasury_execution_evidence_invalid: :treasury_security_changed,
-    treasury_execution_input_invalid: :treasury_security_changed,
-    treasury_module_pagination_cycle: :treasury_security_changed,
-    treasury_configuration_drift: :treasury_configuration_drift,
-    chain_unavailable: :chain_unavailable,
-    invalid_chain_response: :chain_unavailable,
-    invalid_block_header: :chain_unavailable,
-    transaction_missing: :chain_unavailable,
-    wrong_chain: :chain_unavailable,
-    treasury_observation_incomplete: :chain_unavailable,
-    treasury_module_pagination_incomplete: :chain_unavailable,
-    invalid_address: :bid_unavailable,
-    lab_contract_missing: :bid_unavailable
-  }
+  @passthrough ~w(
+    auction_not_found invalid_amount invalid_decimal invalid_price invalid_slippage
+    price_below_admissible_tick bidding_ended bid_preparation_unavailable auction_currency_changed
+    amount_above_balance usdc_bids_unavailable stock_not_admitted usdc_route_unavailable
+    not_your_bid position_not_on_chain bid_not_found auction_not_started auction_not_ended
+    already_exited claim_not_open nothing_to_claim bid_not_exited settlement_reverted
+    bid_needs_partial_exit_hints_unavailable price_history_long treasury_report_missing
+    treasury_configuration_drift
+  )a
+  @aliases AgentAction.treasury_aliases()
+           |> Map.merge(
+             AgentAction.chain_aliases(
+               ~w(invalid_chain_response invalid_block_header transaction_missing wrong_chain)a
+             )
+           )
+           |> Map.put(:bid_needs_partial_exit, :settlement_reverted)
 
   def enabled?, do: AgentAction.enabled?(:agent_bids)
-  def code(reason), do: Map.get(@codes, reason, :bid_unavailable)
+  def code(reason), do: AgentAction.map_code(reason, @passthrough, @aliases, :bid_unavailable)
 
   actions do
     action :prepare, :map do
@@ -106,7 +67,7 @@ defmodule Regents.Autolaunch.AgentBid do
         description:
           "For a USDC bid, the most the stock bought may fall short of the route's estimate, in percent from 0 to 99.99 with at most two decimal places. 5 when left out."
 
-      argument :signer, :string, description: @signer
+      argument :signer, :string, description: AgentAction.signer_desc()
       run fn input, %{actor: actor} -> __MODULE__.bid_steps(input.arguments, actor) end
     end
 
@@ -119,31 +80,30 @@ defmodule Regents.Autolaunch.AgentBid do
         description:
           "The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on Base."
 
-      argument :signer, :string, description: @signer
+      argument :signer, :string, description: AgentAction.signer_desc()
       run fn input, context -> __MODULE__.settlement_steps(input.arguments, context) end
     end
   end
 
   def bid_steps(args, actor) do
-    AgentAction.with_signer(actor, args[:signer], fn _account, signer ->
+    AgentAction.with_signer(actor, args[:signer], fn _, signer ->
       req =
         args
         |> Map.take([:auction_id, :amount, :max_price, :slippage_percent])
         |> Map.reject(&is_nil(elem(&1, 1)))
         |> Map.put(:pay_with, args[:pay_with] && Atom.to_string(args.pay_with))
 
-      with {:ok, reviewed} <- BidActions.review(req, signer),
-           :ok <- bid_open(reviewed) do
+      with {:ok, r} <- BidActions.review(req, signer), :ok <- bid_open(r) do
         {:ok,
          %{
            kind: "bid",
            signer: signer,
-           auction: %{id: reviewed.context.auction_id, address: reviewed.context.auction_address},
-           chain: reviewed.chain,
-           block: reviewed.block,
-           steps: reviewed.steps,
-           approved: not Enum.any?(reviewed.steps, &(&1.step in @approvals)),
-           facts: reviewed.facts
+           auction: %{id: r.context.auction_id, address: r.context.auction_address},
+           chain: r.chain,
+           block: r.block,
+           steps: r.steps,
+           approved: not Enum.any?(r.steps, &(&1.step in @approvals)),
+           facts: r.facts
          }}
       end
     end)
@@ -151,19 +111,19 @@ defmodule Regents.Autolaunch.AgentBid do
   end
 
   def settlement_steps(%{bid: bid} = args, context) do
-    AgentAction.with_signer(Map.fetch!(context, :actor), args[:signer], fn _account, signer ->
+    AgentAction.with_signer(Map.fetch!(context, :actor), args[:signer], fn _, signer ->
       with {:ok, pos} <- own_bid(bid, context),
-           {:ok, reviewed} <- BidSettlementActions.review(pos, signer) do
+           {:ok, r} <- BidSettlementActions.review(pos, signer) do
         {:ok,
          %{
            kind: "settle",
            signer: signer,
            bid: pos.bid_id,
-           auction: %{id: pos.auction_id, address: reviewed.context.auction_address},
-           chain: reviewed.chain,
-           block: reviewed.block,
-           steps: reviewed.steps,
-           facts: reviewed.facts
+           auction: %{id: pos.auction_id, address: r.context.auction_address},
+           chain: r.chain,
+           block: r.block,
+           steps: r.steps,
+           facts: r.facts
          }}
       end
     end)
@@ -187,8 +147,6 @@ defmodule Regents.Autolaunch.AgentBid do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    policy always() do
-      authorize_if Regents.Autolaunch.LaunchesOpen
-    end
+    policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
 end

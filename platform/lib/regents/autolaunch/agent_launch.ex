@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.AgentLaunch.Refused do
   @moduledoc false
   use Splode.Error, fields: [:reason], class: :unknown
-
   def message(%{reason: reason}), do: Atom.to_string(reason)
 end
 
@@ -14,56 +13,35 @@ defmodule Regents.Autolaunch.AgentLaunch do
 
   require Ash.Query
   alias Ash.Error.Changes.InvalidChanges
-  alias Regents.Autolaunch.AgentAction
+
+  alias Regents.Autolaunch.{
+    AgentAction,
+    LaunchActions,
+    LaunchDraft,
+    LaunchOperation,
+    PublicIdentity
+  }
+
   alias Regents.Autolaunch.AgentLaunch.Refused
-  alias Regents.Autolaunch.{LaunchActions, LaunchDraft, LaunchOperation, PublicIdentity}
   alias Regents.Autolaunch.Robinhood.LaunchReview
   alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchDraft, as: StocksDraft
   alias Regents.Autolaunch.Stocks.LaunchOperation, as: StocksLaunchOperation
 
-  @codes %{
-    authentication_required: :authentication_required,
-    agent_not_paired: :agent_not_paired,
-    wallet_required: :wallet_required,
-    wrong_signer: :wrong_signer,
-    launch_draft_not_found: :launch_draft_not_found,
-    launch_metadata_incomplete: :launch_metadata_incomplete,
-    agent_treasury_unconfirmed: :agent_treasury_unconfirmed,
-    launch_treasury_invalid: :launch_treasury_invalid,
-    launch_treasury_refused: :launch_treasury_refused,
-    launches_paused: :launches_paused,
-    strategy_not_bound: :strategy_not_bound,
-    treasury_report_missing: :treasury_report_missing,
-    treasury_not_verified: :treasury_report_missing,
-    treasury_security_changed: :treasury_security_changed,
-    treasury_source_reorged: :treasury_security_changed,
-    treasury_safe_evidence_mismatch: :treasury_security_changed,
-    treasury_evidence_invalid: :treasury_security_changed,
-    treasury_evidence_hash_invalid: :treasury_security_changed,
-    treasury_transfer_evidence_invalid: :treasury_security_changed,
-    treasury_execution_evidence_invalid: :treasury_security_changed,
-    treasury_execution_input_invalid: :treasury_security_changed,
-    treasury_module_pagination_cycle: :treasury_security_changed,
-    treasury_configuration_drift: :treasury_configuration_drift,
-    stock_invalid: :stock_invalid,
-    unsupported_stock: :stock_invalid,
-    invalid_address: :stock_invalid,
-    stock_not_admitted: :stock_not_admitted,
-    stocks_unavailable: :stocks_unavailable,
-    robinhood_unavailable: :robinhood_unavailable,
-    chain_unavailable: :chain_unavailable,
-    invalid_chain_response: :chain_unavailable,
-    invalid_block_header: :chain_unavailable,
-    transaction_missing: :chain_unavailable,
-    wrong_chain: :chain_unavailable,
-    launch_snapshot_incomplete: :chain_unavailable,
-    treasury_observation_incomplete: :chain_unavailable,
-    treasury_module_pagination_incomplete: :chain_unavailable,
-    too_many_preparations: :too_many_preparations
-  }
-
+  @passthrough ~w(
+    agent_not_paired launch_draft_not_found launch_metadata_incomplete agent_treasury_unconfirmed
+    launch_treasury_invalid launch_treasury_refused launches_paused strategy_not_bound
+    treasury_report_missing treasury_configuration_drift stock_invalid stock_not_admitted
+    stocks_unavailable robinhood_unavailable too_many_preparations
+  )a
+  @aliases AgentAction.treasury_aliases()
+           |> Map.merge(
+             AgentAction.chain_aliases(
+               ~w(invalid_chain_response invalid_block_header transaction_missing wrong_chain launch_snapshot_incomplete)a
+             )
+           )
+           |> Map.merge(%{unsupported_stock: :stock_invalid, invalid_address: :stock_invalid})
   @no_connections %{
     code: "no_connections",
     message:
@@ -71,11 +49,10 @@ defmodule Regents.Autolaunch.AgentLaunch do
   }
 
   def enabled?, do: AgentAction.enabled?(:agent_launches)
-  def code(reason) when is_map_key(@codes, reason), do: Map.fetch!(@codes, reason)
 
-  def code(%Ash.Error.Forbidden{errors: [_ | _] = errors}),
+  def code(%Ash.Error.Forbidden{errors: [_ | _] = errs}),
     do:
-      if(Enum.all?(errors, &AgentAction.unpaired?/1),
+      if(Enum.all?(errs, &AgentAction.unpaired?/1),
         do: :agent_not_paired,
         else: :launch_unavailable
       )
@@ -83,7 +60,7 @@ defmodule Regents.Autolaunch.AgentLaunch do
   def code(%Ash.Error.Invalid{errors: [%InvalidChanges{message: "active pairing required"}]}),
     do: :agent_not_paired
 
-  def code(_), do: :launch_unavailable
+  def code(reason), do: AgentAction.map_code(reason, @passthrough, @aliases, :launch_unavailable)
 
   actions do
     action :prepare, :map do
@@ -94,10 +71,7 @@ defmodule Regents.Autolaunch.AgentLaunch do
         description:
           "The draft's id exactly as autolaunch_revstake_draft or autolaunch_memestock_draft gives it (id)."
 
-      argument :signer, :string,
-        description:
-          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
-
+      argument :signer, :string, description: AgentAction.signer_desc()
       run fn input, %{actor: actor} -> __MODULE__.launch_steps(input.arguments, actor) end
     end
   end
@@ -105,21 +79,20 @@ defmodule Regents.Autolaunch.AgentLaunch do
   def launch_steps(%{draft: id} = args, actor) do
     AgentAction.with_signer(actor, args[:signer], fn account, signer ->
       with {:ok, draft} <- own_draft(id, actor),
-           {:ok, prepared} <- prepare(draft, signer, actor) do
+           {:ok, p} <- prepare(draft, signer, actor) do
+        rev? = match?(%LaunchDraft{}, draft)
+
         {:ok,
          %{
            kind: "launch",
            signer: signer,
-           draft: %{
-             id: draft.id,
-             kind: if(match?(%LaunchDraft{}, draft), do: "revstake", else: "memestock")
-           },
-           chain: prepared.chain,
-           block: prepared.facts["block_number"],
-           steps: prepared.steps,
-           facts: prepared.facts,
+           draft: %{id: draft.id, kind: if(rev?, do: "revstake", else: "memestock")},
+           chain: p.chain,
+           block: p.facts["block_number"],
+           steps: p.steps,
+           facts: p.facts,
            warnings:
-             if(match?(%LaunchDraft{}, draft) and not PublicIdentity.connected?(account.id),
+             if(rev? and not PublicIdentity.connected?(account.id),
                do: [@no_connections],
                else: []
              )
@@ -135,28 +108,27 @@ defmodule Regents.Autolaunch.AgentLaunch do
          do: {:error, :launch_draft_not_found}
   end
 
-  defp agent_draft(resource, image, id, actor) do
-    resource
-    |> Ash.Query.for_read(:agent_read, %{}, actor: actor)
-    |> Ash.Query.filter(id == ^id)
-    |> Ash.Query.load(image)
-    |> Ash.read_one()
-  end
+  defp agent_draft(res, img, id, actor),
+    do:
+      res
+      |> Ash.Query.for_read(:agent_read, %{}, actor: actor)
+      |> Ash.Query.filter(id == ^id)
+      |> Ash.Query.load(img)
+      |> Ash.read_one()
 
-  defp prepare(%LaunchDraft{} = draft, signer, actor),
-    do: prepare_op(LaunchActions, LaunchOperation, draft, signer, actor)
+  defp prepare(%LaunchDraft{} = d, s, a), do: prepare_op(LaunchActions, LaunchOperation, d, s, a)
 
-  defp prepare(%StocksDraft{chain: :base} = draft, signer, actor),
-    do: prepare_op(StocksLaunchActions, StocksLaunchOperation, draft, signer, actor)
+  defp prepare(%StocksDraft{chain: :base} = d, s, a),
+    do: prepare_op(StocksLaunchActions, StocksLaunchOperation, d, s, a)
 
-  defp prepare(%StocksDraft{chain: :robinhood} = draft, signer, actor) do
-    with {:ok, review} <- RobinhoodLaunchActions.review(draft, signer),
-         {:ok, _} <- keep(LaunchReview, :agent_record, RobinhoodLaunchActions.kept(review), actor),
-         do: {:ok, review}
+  defp prepare(%StocksDraft{chain: :robinhood} = d, s, a) do
+    with {:ok, rev} <- RobinhoodLaunchActions.review(d, s),
+         {:ok, _} <- keep(LaunchReview, :agent_record, RobinhoodLaunchActions.kept(rev), a),
+         do: {:ok, rev}
   end
 
   defp prepare_op(actions, op_mod, draft, signer, actor) do
-    with {:ok, review} <- actions.review(draft, signer),
+    with {:ok, rev} <- actions.review(draft, signer),
          {:ok, op} <-
            keep(
              op_mod,
@@ -164,7 +136,7 @@ defmodule Regents.Autolaunch.AgentLaunch do
              %{
                action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
                launch_draft_id: draft.id,
-               review: review,
+               review: rev,
                signer: signer,
                step: :launch
              },
@@ -173,8 +145,8 @@ defmodule Regents.Autolaunch.AgentLaunch do
          do: {:ok, actions.reviewed(op)}
   end
 
-  defp keep(resource, action, input, actor),
-    do: resource |> Ash.Changeset.for_create(action, input, actor: actor) |> Ash.create()
+  defp keep(res, act, input, actor),
+    do: res |> Ash.Changeset.for_create(act, input, actor: actor) |> Ash.create()
 
   policies do
     policy always() do
@@ -182,8 +154,6 @@ defmodule Regents.Autolaunch.AgentLaunch do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    policy always() do
-      authorize_if Regents.Autolaunch.LaunchesOpen
-    end
+    policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
 end

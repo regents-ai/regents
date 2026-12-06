@@ -1,7 +1,6 @@
 defmodule Regents.Autolaunch.AgentSwap.Refused do
   @moduledoc false
   use Splode.Error, fields: [:reason], class: :unknown
-
   def message(%{reason: reason}), do: Atom.to_string(reason)
 end
 
@@ -15,28 +14,20 @@ defmodule Regents.Autolaunch.AgentSwap do
   alias Regents.Autolaunch.{AgentAction, Lab, SwapActions, Token}
   alias Regents.Autolaunch.AgentSwap.Refused
 
-  @codes %{
-    authentication_required: :authentication_required,
-    wallet_required: :wallet_required,
-    wrong_signer: :wrong_signer,
+  @passthrough ~w(protection_out_of_range swap_not_open amount_above_balance quote_unavailable)a
+  @aliases %{
     token_not_listed: :token_not_found,
     unsupported_chain: :swap_not_offered,
     amount_required: :invalid_amount,
     invalid_decimal: :invalid_amount,
     amount_not_representable: :invalid_amount,
     amount_too_large: :invalid_amount,
-    protection_out_of_range: :protection_out_of_range,
-    swap_not_open: :swap_not_open,
-    amount_above_balance: :amount_above_balance,
-    quote_unavailable: :quote_unavailable,
-    chain_unavailable: :chain_unavailable,
     invalid_chain_response: :chain_unavailable
   }
-
   @typed [allow_empty?: true, trim?: false, max_length: 128]
 
   def enabled?, do: AgentAction.enabled?(:agent_swaps)
-  def code(reason), do: Map.get(@codes, reason, :swap_unavailable)
+  def code(reason), do: AgentAction.map_code(reason, @passthrough, @aliases, :swap_unavailable)
 
   actions do
     action :prepare, :map do
@@ -65,35 +56,34 @@ defmodule Regents.Autolaunch.AgentSwap do
 
       argument :signer, :string,
         constraints: [max_length: 128],
-        description:
-          "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+        description: AgentAction.signer_desc()
 
       run fn input, %{actor: actor} -> swap_steps(input.arguments, actor) end
     end
   end
 
   defp swap_steps(%{token_id: id, direction: dir, amount: amount} = args, actor) do
-    AgentAction.with_signer(actor, args[:signer], fn _account, signer ->
-      with {:ok, token} <- Token.listed(id),
-           :ok <- base_chain(token.auction),
+    AgentAction.with_signer(actor, args[:signer], fn _, signer ->
+      with {:ok, tok} <- Token.listed(id),
+           :ok <- base_chain(tok.auction),
            {:ok, r} <-
              SwapActions.review(
                %{
-                 launch: %{chain: :base, auction: token.auction},
+                 launch: %{chain: :base, auction: tok.auction},
                  direction: dir,
                  amount: amount,
                  protection: args[:protection] || SwapActions.default_protection()
                },
                signer
              ),
-           :ok <- same_chain(r, token.auction) do
+           :ok <- same_chain(r, tok.auction) do
         f = r.facts
 
         {:ok,
          %{
-           direction: Atom.to_string(dir),
+           direction: "#{dir}",
            signer: signer,
-           token: %{id: token.id, address: r.context.token},
+           token: %{id: tok.id, address: r.context.token},
            chain: r.chain,
            block: r.block,
            expires_at: DateTime.from_unix!(r.expires_at),
@@ -111,9 +101,8 @@ defmodule Regents.Autolaunch.AgentSwap do
     |> AgentAction.refuse(&code/1, Refused, :swap_unavailable, "agent swap")
   end
 
-  defp base_chain(%{chain_id: 8453}) do
-    if Lab.chain_id() == 8453, do: :ok, else: {:error, :unsupported_chain}
-  end
+  defp base_chain(%{chain_id: 8453}),
+    do: if(Lab.chain_id() == 8453, do: :ok, else: {:error, :unsupported_chain})
 
   defp base_chain(_), do: {:error, :unsupported_chain}
   defp same_chain(%{chain: %{chain_id: cid}}, %{chain_id: cid}), do: :ok
@@ -126,8 +115,6 @@ defmodule Regents.Autolaunch.AgentSwap do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy always() do
-      authorize_if Regents.Autolaunch.LaunchesOpen
-    end
+    policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
 end

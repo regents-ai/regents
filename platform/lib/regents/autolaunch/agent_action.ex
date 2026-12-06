@@ -4,13 +4,40 @@ defmodule Regents.Autolaunch.AgentAction do
   alias Regents.Autolaunch.{Auction, ReadFailure}
   alias Regents.Autolaunch.CoveredCalls.Signer
 
+  @signer_desc "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+  @base_codes [:authentication_required, :wallet_required, :wrong_signer, :chain_unavailable]
+  @treasury_changed ~w(
+    treasury_security_changed treasury_source_reorged treasury_safe_evidence_mismatch
+    treasury_evidence_invalid treasury_evidence_hash_invalid treasury_transfer_evidence_invalid
+    treasury_execution_evidence_invalid treasury_execution_input_invalid treasury_module_pagination_cycle
+  )a
+
+  def signer_desc, do: @signer_desc
   def enabled?(env_key), do: Application.get_env(:regents, env_key, :off) == :on
+
+  def map_code(reason, passthrough, aliases, fallback) do
+    cond do
+      is_map_key(aliases, reason) -> Map.fetch!(aliases, reason)
+      reason in @base_codes or reason in passthrough -> reason
+      true -> fallback
+    end
+  end
+
+  def treasury_aliases do
+    Map.new(@treasury_changed, &{&1, :treasury_security_changed})
+    |> Map.merge(%{
+      treasury_not_verified: :treasury_report_missing,
+      treasury_observation_incomplete: :chain_unavailable,
+      treasury_module_pagination_incomplete: :chain_unavailable
+    })
+  end
+
+  def chain_aliases(keys), do: Map.new(keys, &{&1, :chain_unavailable})
 
   def with_signer(actor, signer_arg, fun) do
     with {:ok, account} <- Signer.verified(actor),
-         {:ok, signer} <- Signer.wallet(account, signer_arg) do
-      fun.(account, signer)
-    end
+         {:ok, signer} <- Signer.wallet(account, signer_arg),
+         do: fun.(account, signer)
   end
 
   def listed_auction(id) do
@@ -21,14 +48,12 @@ defmodule Regents.Autolaunch.AgentAction do
     end
   end
 
-  def refuse({:ok, _} = ok, _code_fn, _ref_mod, _fallback, _label), do: ok
-  def refuse({:error, %{__struct__: mod}} = r, _c, mod, _f, _l), do: r
+  def refuse({:ok, _} = ok, _, _, _, _), do: ok
+  def refuse({:error, %{__struct__: mod}} = r, _, mod, _, _), do: r
+  def refuse({:error, %Unavailable{reason: r}}, c, m, f, l), do: refuse({:error, r}, c, m, f, l)
 
-  def refuse({:error, %Unavailable{reason: r}}, c, mod, f, l),
-    do: refuse({:error, r}, c, mod, f, l)
-
-  def refuse({:error, %Ash.Error.Invalid{errors: [%Unavailable{reason: r}]}}, c, mod, f, l),
-    do: refuse({:error, r}, c, mod, f, l)
+  def refuse({:error, %Ash.Error.Invalid{errors: [%Unavailable{reason: r}]}}, c, m, f, l),
+    do: refuse({:error, r}, c, m, f, l)
 
   def refuse({:error, reason}, code_fn, ref_mod, fallback, label) do
     code = code_fn.(reason)

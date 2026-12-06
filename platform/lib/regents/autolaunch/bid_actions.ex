@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.BidActions do
   @moduledoc false
   alias RegentChain.Address
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, StockVenue}
 
   alias Regents.Autolaunch.{
     Auction,
@@ -11,7 +11,6 @@ defmodule Regents.Autolaunch.BidActions do
     BidSlippage,
     Lab,
     LabAbi,
-    LabBidChainClient,
     LabRpc,
     TreasurySecurity
   }
@@ -76,13 +75,7 @@ defmodule Regents.Autolaunch.BidActions do
          {:ok, a} <- auction(input.arguments.auction_id),
          {:ok, addr} <- LaunchOperations.address(a.auction_address, :invalid_address, Auction),
          {:ok, bals} <-
-           chain(
-             LabBidChainClient.balances(%{
-               auction: addr,
-               signer: signer,
-               usdc: a.kind == :stocks and StocksLab.configured?()
-             })
-           ),
+           chain(chain_balances(addr, signer, a.kind == :stocks and StocksLab.configured?())),
          :ok <- bound_currency(bals, a) do
       own = %{
         a.quote_token_symbol => Rpc.format_units(bals.currency_balance, a.quote_token_decimals)
@@ -110,10 +103,7 @@ defmodule Regents.Autolaunch.BidActions do
          {:ok, pay} <- payment(req, amt, a),
          :ok <- verified_treasury(a),
          {:ok, addr} <- LaunchOperations.address(a.auction_address, :invalid_address, Auction),
-         {:ok, snap} <-
-           chain(
-             LabBidChainClient.snapshot(%{auction: addr, signer: signer, max_price_q96: mp_q96})
-           ),
+         {:ok, snap} <- chain(chain_snapshot(addr, signer, mp_q96)),
          {:ok, mp_q96} <- refusable(BidPrice.align(mp_q96, snap)),
          :ok <- bound_currency(snap, a),
          :ok <- bounded_predecessor(snap, mp_q96),
@@ -141,10 +131,12 @@ defmodule Regents.Autolaunch.BidActions do
          do: {:ok, {:usdc, usdc_amt, bps}}
   end
 
-  defp payment(_, typed, a) do
-    with {:ok, amt} <- refusable(atomic_amount(typed, a.quote_token_decimals)),
-         do: {:ok, {:currency, amt}}
-  end
+  defp payment(_, typed, a),
+    do:
+      with(
+        {:ok, amt} <- refusable(atomic_amount(typed, a.quote_token_decimals)),
+        do: {:ok, {:currency, amt}}
+      )
 
   defp review_bid(bid, {:currency, amt}), do: currency_bid(bid, amt)
   defp review_bid(bid, {:usdc, amt, bps}), do: usdc_bid(bid, amt, bps)
@@ -190,9 +182,9 @@ defmodule Regents.Autolaunch.BidActions do
 
   def result(_, _, _), do: nil
 
-  defp placed(ctx, bid_id, committed),
+  defp placed(ctx, id, committed),
     do: %{
-      "onchain_bid_id" => "#{bid_id}",
+      "onchain_bid_id" => "#{id}",
       "amount" => Rpc.format_units(committed, ctx.currency_decimals)
     }
 
@@ -211,7 +203,13 @@ defmodule Regents.Autolaunch.BidActions do
           addr,
           Lab.abi!(c, :auction),
           "submitBid(uint256,uint128,address,uint256,bytes)",
-          [bid.max_price_q96, amt, signer, snap.prev_tick_price_q96, "0x"]
+          [
+            bid.max_price_q96,
+            amt,
+            signer,
+            snap.prev_tick_price_q96,
+            "0x"
+          ]
         )
 
       steps =
@@ -236,15 +234,7 @@ defmodule Regents.Autolaunch.BidActions do
   end
 
   defp usdc_bid(%{auction: a, snapshot: snap, signer: signer} = bid, usdc_amt, bps) do
-    with {:ok, u} <-
-           chain(
-             LabBidChainClient.usdc_snapshot(%{
-               stock: snap.currency,
-               signer: signer,
-               usdc_amount: usdc_amt,
-               version: a.contracts_version
-             })
-           ),
+    with {:ok, u} <- chain(usdc_snapshot(snap.currency, signer, usdc_amt, a.contracts_version)),
          :ok <- if(u.usdc_balance >= usdc_amt, do: :ok, else: unavailable(:amount_above_balance)),
          {:ok, min_out} <- min_stock_out(u.stock_quote, bps),
          min_units = Rpc.format_units(min_out, a.quote_token_decimals),
@@ -283,8 +273,8 @@ defmodule Regents.Autolaunch.BidActions do
     end
   end
 
-  defp facts(%{auction: a, max_price_q96: mp}, pay, pay_sym, min_out) do
-    %{
+  defp facts(%{auction: a, max_price_q96: mp}, pay, pay_sym, min_out),
+    do: %{
       pay: pay,
       pay_symbol: pay_sym,
       max_price: BidPrice.decimal(mp, a.quote_token_decimals),
@@ -292,24 +282,23 @@ defmodule Regents.Autolaunch.BidActions do
       token_symbol: a.token_symbol,
       min_stock_out: min_out
     }
-  end
 
-  defp context(bid, fields) do
-    Map.merge(
-      %{
-        auction_id: bid.auction.id,
-        auction_address: bid.auction_address,
-        signer: bid.signer,
-        max_price_q96: bid.max_price_q96,
-        max_price: BidPrice.decimal(bid.max_price_q96, bid.auction.quote_token_decimals),
-        currency_decimals: bid.auction.quote_token_decimals
-      },
-      fields
-    )
-  end
+  defp context(bid, fields),
+    do:
+      Map.merge(
+        %{
+          auction_id: bid.auction.id,
+          auction_address: bid.auction_address,
+          signer: bid.signer,
+          max_price_q96: bid.max_price_q96,
+          max_price: BidPrice.decimal(bid.max_price_q96, bid.auction.quote_token_decimals),
+          currency_decimals: bid.auction.quote_token_decimals
+        },
+        fields
+      )
 
-  defp min_stock_out(quote, bps) when quote > 0 do
-    case BidSlippage.minimum(quote, bps) do
+  defp min_stock_out(q, bps) when q > 0 do
+    case BidSlippage.minimum(q, bps) do
       m when m in 1..@uint128_max -> {:ok, m}
       _ -> unavailable(:usdc_route_unavailable)
     end
@@ -319,27 +308,21 @@ defmodule Regents.Autolaunch.BidActions do
 
   defp permit2_approval(c, snap, amt, exp) do
     if snap.permit2_amount >= amt and
-         snap.permit2_expiration >= DateTime.to_unix(DateTime.utc_now()) + @reuse_seconds do
-      []
-    else
-      [
-        LabRpc.abi_step(
-          "permit2_approval",
-          snap.permit2,
-          Lab.abi!(c, :permit2),
-          "approve(address,address,uint160,uint48)",
-          [snap.currency, snap.auction, amt, exp]
-        )
-      ]
-    end
+         snap.permit2_expiration >= DateTime.to_unix(DateTime.utc_now()) + @reuse_seconds,
+       do: [],
+       else: [
+         LabRpc.abi_step(
+           "permit2_approval",
+           snap.permit2,
+           Lab.abi!(c, :permit2),
+           "approve(address,address,uint160,uint48)",
+           [snap.currency, snap.auction, amt, exp]
+         )
+       ]
   end
 
-  defp lab(mod) do
-    case mod.current() do
-      {:ok, c} -> {:ok, c}
-      {:error, _} -> unavailable(:bid_preparation_unavailable)
-    end
-  end
+  defp lab(mod),
+    do: with({:error, _} <- mod.current(), do: unavailable(:bid_preparation_unavailable))
 
   defp bound_currency(%{currency: cur}, %{quote_token_address: rec}),
     do: if(Address.equal?(cur, rec), do: :ok, else: unavailable(:auction_currency_changed))
@@ -374,9 +357,8 @@ defmodule Regents.Autolaunch.BidActions do
   defp quoted_auction({:ok, nil}, id, opts) do
     case Regents.Autolaunch.get_listed_auction(id, opts) do
       {:ok, %Auction{chain_id: cid}} ->
-        if RobinhoodLab.chain?(cid),
-          do: {:error, :estimate_not_offered},
-          else: {:error, :auction_not_found}
+        {:error,
+         if(RobinhoodLab.chain?(cid), do: :estimate_not_offered, else: :auction_not_found)}
 
       {:ok, nil} ->
         {:error, :auction_not_found}
@@ -419,9 +401,8 @@ defmodule Regents.Autolaunch.BidActions do
   defp verified_production_treasury(%{
          treasury_address: a,
          treasury_security_report: %{address: a} = r
-       }) do
-    with {:ok, _} <- TreasurySecurity.revalidate_bound(r), do: :ok
-  end
+       }),
+       do: with({:ok, _} <- TreasurySecurity.revalidate_bound(r), do: :ok)
 
   defp verified_production_treasury(_), do: unavailable(:treasury_security_changed)
 
@@ -472,11 +453,9 @@ defmodule Regents.Autolaunch.BidActions do
 
   defp stored_price(v) when is_binary(v) do
     with true <- v =~ ~r/^\d+(?:\.\d+)?$/,
-         {d, ""} <- Decimal.parse(v, max_digits: :infinity) do
-      {:ok, d}
-    else
-      _ -> {:error, :price_unreadable}
-    end
+         {d, ""} <- Decimal.parse(v, max_digits: :infinity),
+         do: {:ok, d},
+         else: (_ -> {:error, :price_unreadable})
   end
 
   defp stored_price(_), do: {:error, :price_unreadable}
@@ -499,4 +478,148 @@ defmodule Regents.Autolaunch.BidActions do
   defp chain(r), do: LaunchOperations.chain(r, Auction)
   defp refusable(r), do: LaunchOperations.refusable(r, Auction)
   defp unavailable(r), do: LaunchOperations.unavailable(r, Auction)
+
+  # --- Onchain Bid Snapshots ---
+
+  defp chain_balances(auction, signer, usdc?) do
+    with {:ok, held} <- currency_balance(auction, signer),
+         {:ok, u_bal} <- usdc_balance(usdc?, signer, held.block, held.opts) do
+      {:ok,
+       %{currency: held.currency, currency_balance: held.currency_balance, usdc_balance: u_bal}}
+    else
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp chain_snapshot(auction, signer, max_price) do
+    with {:ok,
+          %{auction: a, config: c, block: blk, opts: o, currency: cur, currency_balance: c_bal}} <-
+           currency_balance(auction, signer),
+         p2 = Lab.address!(c, :permit2),
+         {:ok, t_allow} <-
+           LabRpc.call_uint(c, cur, "token", "allowance(address,address)", [signer, p2], blk, o),
+         {:ok, [p2_amt, p2_exp, _]} <-
+           LabRpc.words(
+             c,
+             :permit2,
+             "allowance(address,address,address)",
+             [signer, cur, a],
+             3,
+             blk,
+             o
+           ),
+         au = &LabRpc.call_uint(c, a, "auction", &1, [], blk, o),
+         {:ok, spacing} <- au.("tickSpacing()"),
+         {:ok, floor} <- au.("floorPrice()"),
+         {:ok, sb} <- au.("startBlock()"),
+         :ok <- if(blk.number + 1 >= sb, do: :ok, else: {:error, :bid_preparation_unavailable}),
+         {:ok, eb} <- au.("endBlock()"),
+         {:ok, clearing} <- clearing_price(c, a, sb, blk, o),
+         {:ok, cap} <- au.("MAX_BID_PRICE()"),
+         limits = %{
+           tick_spacing_q96: spacing,
+           floor_price_q96: floor,
+           clearing_price_q96: clearing,
+           max_bid_price_q96: cap
+         },
+         {:ok, aligned} <- BidPrice.align(max_price, limits),
+         {:ok, prev} <- StockVenue.tick_predecessor(Lab.abi!(c, :auction), a, aligned, blk, o) do
+      {:ok,
+       Map.merge(limits, %{
+         auction: a,
+         currency: cur,
+         currency_balance: c_bal,
+         token_allowance: t_allow,
+         permit2_amount: p2_amt,
+         permit2_expiration: p2_exp,
+         prev_tick_price_q96: prev,
+         predecessor_source: "bounded local auction tick walk",
+         permit2: p2,
+         end_block: eb,
+         block: blk
+       })}
+    else
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp usdc_snapshot(stock, signer, usdc_amt, ver) do
+    with {:ok, c} <- StocksLab.current(),
+         {:ok, %{bid_adapter: adp, launchpad: lp, abis: abis}} <- StocksLab.contracts(c, ver),
+         o = StocksLab.rpc_opts(c),
+         {:ok, blk} <- Rpc.latest_block(o),
+         usdc = StocksLab.address!(c, :usdc),
+         :ok <- LabRpc.ensure_contract(adp, blk, o),
+         {:ok, [adm, _, rt_w]} <-
+           LabRpc.abi_words(lp, abis["launchpad"], "stockAdmission(address)", [stock], 3, blk, o),
+         true <- adm != 0,
+         {:ok, rt} <- Abi.word_address(rt_w),
+         erc = StocksLab.abi!(c, :erc20),
+         {:ok, u_bal} <- LabRpc.abi_uint(usdc, erc, "balanceOf(address)", [signer], blk, o),
+         {:ok, u_allow} <-
+           LabRpc.abi_uint(usdc, erc, "allowance(address,address)", [signer, adp], blk, o),
+         {:ok, sq} <-
+           LabRpc.abi_uint(
+             rt,
+             StocksLab.abi!(c, :route),
+             "quoteExactIn(address,address,uint256)",
+             [usdc, stock, usdc_amt],
+             blk,
+             o
+           ) do
+      {:ok,
+       %{
+         usdc: usdc,
+         adapter: adp,
+         route: rt,
+         usdc_balance: u_bal,
+         usdc_allowance: u_allow,
+         stock_quote: sq
+       }}
+    else
+      false -> {:error, :stock_not_admitted}
+      {:error, :stocks_deployment_missing} -> {:error, :usdc_bids_unavailable}
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp currency_balance(auction, signer) do
+    with {:ok, a} <- Address.normalize(auction),
+         {:ok, c, blk, o} <- LabRpc.current([:regent, :permit2]),
+         :ok <- LabRpc.ensure_contract(a, blk, o),
+         {:ok, cur} <- LabRpc.abi_address(a, Lab.abi!(c, :auction), "currency()", [], blk, o),
+         {:ok, bal} <- LabRpc.call_uint(c, cur, "token", "balanceOf(address)", [signer], blk, o) do
+      {:ok, %{auction: a, config: c, block: blk, opts: o, currency: cur, currency_balance: bal}}
+    end
+  end
+
+  defp clearing_price(c, a, sb, %{number: n} = blk, o) when n < sb,
+    do: LabRpc.call_uint(c, a, "auction", "clearingPrice()", [], blk, o)
+
+  defp clearing_price(c, a, _, blk, o),
+    do:
+      with(
+        {:ok, [cl | _]} <- LabRpc.call_words(c, a, "auction", "checkpoint()", [], 6, blk, o),
+        do: {:ok, cl}
+      )
+
+  defp usdc_balance(false, _, _, _), do: {:ok, nil}
+
+  defp usdc_balance(true, signer, blk, o),
+    do:
+      with(
+        {:ok, c} <- StocksLab.current(),
+        do:
+          LabRpc.abi_uint(
+            StocksLab.address!(c, :usdc),
+            StocksLab.abi!(c, :erc20),
+            "balanceOf(address)",
+            [signer],
+            blk,
+            o
+          )
+      )
 end

@@ -1,225 +1,197 @@
 defmodule Regents.Autolaunch.Robinhood.StockBidSettlementActions do
   @moduledoc false
-  import Regents.Autolaunch.Stocks.LaunchOperations,
-    only: [address: 2, chain: 1, unavailable: 1]
+  import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
 
-  alias RegentChain.Review
+  alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.Chain.{CcaSettlement, Client, Rpc, StockVenue}
-  alias Regents.Autolaunch.Robinhood.{Lab, StockBidSettlementChainClient}
+  alias Regents.Autolaunch.{LabAbi, LabRpc}
+  alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Stocks.{Amounts, Assets, LaunchOperations}
 
   @new_decimals 18
   @uint256_max Integer.pow(2, 256) - 1
 
-  def prepare(request, address, opts) do
-    with {:ok, %{account: account, signer: signer}} <-
-           LaunchOperations.signed_in_wallet(address, opts),
-         do: review(request, signer, account.wallet_addresses)
+  def prepare(req, addr, opts) do
+    case LaunchOperations.signed_in_wallet(addr, opts) do
+      {:ok, %{account: acc, signer: s}} -> review(req, s, acc.wallet_addresses)
+      err -> err
+    end
   end
 
-  def review(%{auction: auction, bid_id: bid_id}, signer, wallets) do
-    with {:ok, config} <- robinhood_lab(),
-         {:ok, auction} <- address(auction, :invalid_auction),
+  def review(%{auction: a, bid_id: bid_id}, signer, wallets) do
+    with {:ok, c} <- robinhood_lab(),
+         {:ok, a} <- address(a, :invalid_auction),
          {:ok, bid_id} <- bid_id(bid_id),
-         {:ok, snapshot} <- snapshot(auction, bid_id, signer, wallets),
-         {:ok, asset} <- listed_stock(snapshot.stock),
-         {:ok, steps} <-
-           StockVenue.eligible_settlement_steps(snapshot, true) |> refusable() do
-      decimals = snapshot.stock_decimals
-      exit_step = Enum.find(steps, &(&1.name == "exit"))
-      claim_step = Enum.find(steps, &(&1.name == "claim"))
+         {:ok, snap} <- chain(chain_snapshot(a, bid_id, signer, wallets)),
+         {:ok, asset} <- listed_stock(snap.stock),
+         {:ok, steps} <- StockVenue.eligible_settlement_steps(snap, true) |> refusable() do
+      dec = snap.stock_decimals
+      {ex, cl} = {Enum.find(steps, &(&1.name == "exit")), Enum.find(steps, &(&1.name == "claim"))}
 
       {:ok,
        %{
-         chain: Client.chain(config),
-         steps: Enum.map(steps, &Review.step(&1.name, snapshot.auction, &1.data)),
+         chain: Client.chain(c),
+         steps: Enum.map(steps, &Review.step(&1.name, snap.auction, &1.data)),
          facts: %{
            stock_symbol: asset.symbol,
-           graduated: snapshot.graduated?,
-           bid_amount: Rpc.format_units(snapshot.bid.amount, decimals),
-           max_price:
-             Amounts.format_cca_price(snapshot.bid.max_price_q96, decimals, @new_decimals),
+           graduated: snap.graduated?,
+           bid_amount: Rpc.format_units(snap.bid.amount, dec),
+           max_price: Amounts.format_cca_price(snap.bid.max_price_q96, dec, @new_decimals),
            final_price:
-             Amounts.format_cca_price(
-               snapshot.final_clearing_price_q96,
-               decimals,
-               @new_decimals
-             ),
-           stock_refunded: exit_step && Rpc.format_units(exit_step.currency_refunded, decimals),
-           tokens_filled: exit_step && Rpc.format_units(exit_step.tokens_filled, @new_decimals),
-           tokens_claimed:
-             claim_step && Rpc.format_units(claim_step.tokens_claimed, @new_decimals)
+             Amounts.format_cca_price(snap.final_clearing_price_q96, dec, @new_decimals),
+           stock_refunded: ex && Rpc.format_units(ex.currency_refunded, dec),
+           tokens_filled: ex && Rpc.format_units(ex.tokens_filled, @new_decimals),
+           tokens_claimed: cl && Rpc.format_units(cl.tokens_claimed, @new_decimals)
          },
-         block: snapshot.block.number,
+         block: snap.block.number,
          context: %{
-           auction: snapshot.auction,
-           onchain_bid_id: snapshot.bid.id,
-           owner: snapshot.bid.owner,
-           stock_decimals: decimals
+           auction: snap.auction,
+           onchain_bid_id: snap.bid.id,
+           owner: snap.bid.owner,
+           stock_decimals: dec
          }
        }}
     end
   end
 
-  def result(context, "exit", logs) do
-    StockVenue.settlement_result(
-      Lab,
-      context.auction,
-      context.onchain_bid_id,
-      context.owner,
-      "exit",
-      logs,
-      context.stock_decimals,
-      fn exit, decimals ->
-        %{"stock_refunded_units" => Rpc.format_units(exit.currency_refunded, decimals)}
-      end
-    )
-  end
+  def result(ctx, "exit", logs),
+    do:
+      StockVenue.settlement_result(
+        Lab,
+        ctx.auction,
+        ctx.onchain_bid_id,
+        ctx.owner,
+        "exit",
+        logs,
+        ctx.stock_decimals,
+        &%{"stock_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)}
+      )
 
-  def result(context, "claim", logs) do
-    StockVenue.settlement_result(
-      Lab,
-      context.auction,
-      context.onchain_bid_id,
-      context.owner,
-      "claim",
-      logs,
-      nil,
-      fn claim, decimals ->
-        %{"tokens_claimed_units" => Rpc.format_units(claim.tokens_claimed, decimals)}
-      end
-    )
-  end
+  def result(ctx, "claim", logs),
+    do:
+      StockVenue.settlement_result(
+        Lab,
+        ctx.auction,
+        ctx.onchain_bid_id,
+        ctx.owner,
+        "claim",
+        logs,
+        nil,
+        &%{"tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)}
+      )
 
-  def result(_context, _record, _logs), do: nil
+  def result(_, _, _), do: nil
 
-  def return_status(%{auction: auction, bid_id: bid_id, owner: owner}) do
-    with {:ok, _config} <- robinhood_lab(),
-         {:ok, auction} <- address(auction, :invalid_auction),
+  def return_status(%{auction: a, bid_id: bid_id, owner: owner}) do
+    with {:ok, _} <- robinhood_lab(),
+         {:ok, a} <- address(a, :invalid_auction),
          {:ok, bid_id} <- bid_id(bid_id),
-         {:ok, snapshot} <- snapshot(auction, bid_id, owner, [owner]) do
-      case CcaSettlement.return_status(snapshot) do
-        {:refused, reason} -> unavailable(reason)
-        status -> {:ok, status}
+         {:ok, snap} <- chain(chain_snapshot(a, bid_id, owner, [owner])) do
+      case CcaSettlement.return_status(snap) do
+        {:refused, r} -> unavailable(r)
+        st -> {:ok, st}
       end
     end
   end
 
-  defp bid_id(value) when is_integer(value) and value in 0..@uint256_max, do: {:ok, value}
+  defp bid_id(v) when is_integer(v) and v in 0..@uint256_max, do: {:ok, v}
 
-  defp bid_id(value) when is_binary(value) and byte_size(value) <= 78 do
-    case Integer.parse(value) do
+  defp bid_id(v) when is_binary(v) and byte_size(v) <= 78 do
+    case Integer.parse(v) do
       {id, ""} -> bid_id(id)
       _ -> unavailable(:bid_not_found)
     end
   end
 
-  defp bid_id(_value), do: unavailable(:bid_not_found)
+  defp bid_id(_), do: unavailable(:bid_not_found)
 
-  defp listed_stock(stock) do
-    case Assets.fetch(Lab.chain_id(), stock) do
-      {:ok, asset} -> {:ok, asset}
+  defp listed_stock(s) do
+    case Assets.fetch(Lab.chain_id(), s) do
+      {:ok, _} = ok -> ok
       _ -> unavailable(:stock_not_listed)
     end
   end
 
   defp robinhood_lab do
     case Lab.current() do
-      {:ok, config} -> {:ok, config}
-      {:error, _} -> unavailable(:robinhood_unavailable)
+      {:ok, _} = ok -> ok
+      _ -> unavailable(:robinhood_unavailable)
     end
   end
 
-  defp snapshot(auction, bid_id, signer, owners),
-    do:
-      chain(
-        StockBidSettlementChainClient.snapshot(%{
-          auction: auction,
-          bid_id: bid_id,
-          signer: signer,
-          owners: owners
-        })
-      )
+  defp refusable({:error, r}), do: unavailable(r)
+  defp refusable(r), do: r
 
-  defp refusable({:error, reason}), do: unavailable(reason)
-  defp refusable(result), do: result
-end
-
-defmodule Regents.Autolaunch.Robinhood.StockBidSettlementChainClient do
-  @moduledoc false
-  alias RegentChain.Address
-  alias Regents.Autolaunch.Chain.{CcaSettlement, Rpc}
-  alias Regents.Autolaunch.{LabAbi, LabRpc}
-  alias Regents.Autolaunch.Robinhood.Lab
-
-  def snapshot(%{auction: auction, bid_id: bid_id, signer: signer, owners: owners}) do
-    with {:ok, config} <- Lab.current(),
-         opts <- Lab.rpc_opts(config),
-         {:ok, block} <- Rpc.latest_block(opts),
-         :ok <- LabRpc.ensure_contract(auction, block, opts),
-         venue <- %{
-           abi: Lab.abi!(config, :auction),
-           rpc_url: config.rpc_url,
-           block: block,
-           opts: opts
-         },
-         {:ok, end_block} <- call_uint(venue, auction, "endBlock()"),
-         {:ok, claim_block} <- call_uint(venue, auction, "claimBlock()"),
-         {:ok, stock} <-
-           Rpc.call_address(auction, LabAbi.encode(venue.abi, "currency()", []), block, opts),
-         {:ok, contracts} <- launchpad(config, auction, block, opts),
-         {:ok, decimals} <- stock_decimals(contracts, stock, block, opts),
-         {:ok, bid} <- CcaSettlement.bid(venue, auction, bid_id),
+  defp chain_snapshot(a, bid_id, signer, owners) do
+    with {:ok, c} <- Lab.current(),
+         o = Lab.rpc_opts(c),
+         {:ok, blk} <- Rpc.latest_block(o),
+         :ok <- LabRpc.ensure_contract(a, blk, o),
+         v = %{abi: Lab.abi!(c, :auction), rpc_url: c.rpc_url, block: blk, opts: o},
+         {:ok, eb} <- LabRpc.abi_uint(a, v.abi, "endBlock()", [], blk, o),
+         {:ok, cb} <- LabRpc.abi_uint(a, v.abi, "claimBlock()", [], blk, o),
+         {:ok, stk} <- Rpc.call_address(a, LabAbi.encode(v.abi, "currency()", []), blk, o),
+         {:ok, cs} <- launchpad(c, a, blk, o),
+         {:ok, dec} <- stock_decimals(cs, stk, blk, o),
+         {:ok, bid} <- CcaSettlement.bid(v, a, bid_id),
          :ok <-
            if(Enum.any?(owners, &Address.equal?(&1, bid.owner)),
              do: :ok,
              else: {:error, :not_your_bid}
            ),
-         {:ok, simulated} <- CcaSettlement.simulate(venue, auction, bid, end_block) do
+         {:ok, sim} <- CcaSettlement.simulate(v, a, bid, eb) do
       {:ok,
-       Map.merge(simulated, %{
-         auction: auction,
-         block: block,
-         end_block: end_block,
-         claim_block: claim_block,
-         stock: stock,
-         stock_decimals: decimals,
+       Map.merge(sim, %{
+         auction: a,
+         block: blk,
+         end_block: eb,
+         claim_block: cb,
+         stock: stk,
+         stock_decimals: dec,
          bid: bid,
          signer: signer
        })}
     else
-      :error -> {:error, :invalid_chain_response}
-      {:error, reason} -> {:error, reason}
-      _other -> {:error, :invalid_chain_response}
-    end
-  end
-
-  defp launchpad(config, auction, block, opts) do
-    Enum.reduce_while(Lab.versions(config), {:error, :auction_not_found}, fn version, missing ->
-      {:ok, contracts} = Lab.contracts(config, version)
-      data = LabAbi.encode(contracts.abis["launchpad"], "launchIdOfAuction(address)", [auction])
-
-      case Rpc.call_uint(contracts.launchpad, data, block, opts) do
-        {:ok, 0} -> {:cont, missing}
-        {:ok, _id} -> {:halt, {:ok, contracts}}
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
-    end)
-  end
-
-  defp stock_decimals(contracts, stock, block, opts) do
-    data = LabAbi.encode(contracts.abis["launchpad"], "stockAdmission(address)", [stock])
-
-    with {:ok, [_admitted, decimals, _route]} <-
-           Rpc.call_words(contracts.launchpad, data, block, 3, opts),
-         true <- decimals in 0..255 do
-      {:ok, decimals}
-    else
-      {:error, reason} -> {:error, reason}
+      {:error, r} -> {:error, r}
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp call_uint(venue, address, sig),
-    do: Rpc.call_uint(address, LabAbi.encode(venue.abi, sig, []), venue.block, venue.opts)
+  defp launchpad(c, a, blk, o) do
+    Enum.reduce_while(Lab.versions(c), {:error, :auction_not_found}, fn ver, missing ->
+      {:ok, cs} = Lab.contracts(c, ver)
+
+      case LabRpc.abi_uint(
+             cs.launchpad,
+             cs.abis["launchpad"],
+             "launchIdOfAuction(address)",
+             [a],
+             blk,
+             o
+           ) do
+        {:ok, 0} -> {:cont, missing}
+        {:ok, _} -> {:halt, {:ok, cs}}
+        {:error, r} -> {:halt, {:error, r}}
+      end
+    end)
+  end
+
+  defp stock_decimals(cs, stk, blk, o) do
+    with {:ok, [_, dec, _]} <-
+           LabRpc.abi_words(
+             cs.launchpad,
+             cs.abis["launchpad"],
+             "stockAdmission(address)",
+             [stk],
+             3,
+             blk,
+             o
+           ),
+         true <- dec in 0..255 do
+      {:ok, dec}
+    else
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
 end

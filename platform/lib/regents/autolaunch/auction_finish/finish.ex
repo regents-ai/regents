@@ -1,58 +1,314 @@
+defmodule Regents.Autolaunch.AuctionFinish.Wallet do
+  @moduledoc false
+  alias RegentChain.Transaction
+
+  @derive {Inspect, only: [:address]}
+  @enforce_keys [:address, :private_key]
+  defstruct [:address, :private_key]
+  @curve_order 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+
+  def configured! do
+    {:ok, wallet} = new(Application.fetch_env!(:regents, :auction_finisher_key))
+    wallet
+  end
+
+  def new(key) do
+    with {:ok, pk} <- private_key(key),
+         {:ok, addr} <- Transaction.address(pk),
+         do: {:ok, %__MODULE__{address: addr, private_key: pk}},
+         else: (_ -> {:error, :malformed_key})
+  end
+
+  def private_key("0x" <> hex) when byte_size(hex) == 64 do
+    case Base.decode16(hex, case: :mixed) do
+      {:ok, <<n::256>> = pk} when n > 0 and n < @curve_order -> {:ok, pk}
+      _ -> :error
+    end
+  end
+
+  def private_key(_), do: :error
+
+  def sign(%__MODULE__{private_key: pk}, %{
+        chain_id: cid,
+        nonce: n,
+        max_priority_fee: mpf,
+        max_fee: mf,
+        gas_limit: g,
+        to: to,
+        data: d
+      }) do
+    {:ok, %{raw: raw, hash: hash}} =
+      Transaction.sign(
+        %{
+          chain_id: cid,
+          nonce: n,
+          max_priority_fee_per_gas: mpf,
+          max_fee_per_gas: mf,
+          gas: g,
+          to: to,
+          value: 0,
+          data: d
+        },
+        pk
+      )
+
+    {raw, hash}
+  end
+end
+
+defmodule Regents.Autolaunch.AuctionFinish.Discover do
+  @moduledoc false
+  require Logger
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.AuctionFinish.Launchpads
+  alias Regents.Autolaunch.Chain.Rpc
+
+  def run(_, _) do
+    case Enum.flat_map(Launchpads.configured(), &discover/1) do
+      [] -> :ok
+      unrecorded -> {:error, {:launches_not_recorded, unrecorded}}
+    end
+  end
+
+  defp discover(pad) do
+    with {:ok, blk} <- Rpc.latest_block(pad.opts),
+         {:ok, last} <- Launchpads.last_launch_id(pad, blk),
+         {:ok, rec} <- recorded(pad) do
+      for id <- 1..last//1,
+          id not in rec,
+          {:error, r} <- [record(pad, id, blk)],
+          do: unrecorded(pad, id, r)
+    else
+      {:error, r} -> [unrecorded(pad, :launchpad, r)]
+    end
+  end
+
+  defp unrecorded(pad, which, r) do
+    label = if which == :launchpad, do: "launchpad", else: "launch #{which}"
+
+    Logger.warning(
+      "Auction finisher: #{pad.launchpad} #{label} on chain #{pad.chain_id} not recorded: #{inspect(r)}"
+    )
+
+    {pad.launchpad, pad.chain_id, which}
+  end
+
+  defp recorded(pad),
+    do:
+      with(
+        {:ok, fs} <-
+          Regents.Autolaunch.recorded_auction_finishes(pad.chain_id, pad.contract,
+            actor: %System{}
+          ),
+        do: {:ok, MapSet.new(fs, & &1.launch_id)}
+      )
+
+  defp record(pad, id, blk) do
+    with {:ok, l} <- Launchpads.launch(pad, id, blk) do
+      Regents.Autolaunch.record_auction_finish(
+        %{
+          launchpad: pad.launchpad,
+          chain_id: pad.chain_id,
+          contract: pad.contract,
+          launch_id: id,
+          auction: l.auction,
+          migration_block: l.migration_block,
+          state: l.state
+        },
+        actor: %System{}
+      )
+    end
+  end
+end
+
 defmodule Regents.Autolaunch.AuctionFinish.Finish do
   @moduledoc false
   use Ash.Resource.Change
   require Logger
-  alias Regents.Autolaunch.AuctionFinish.{Launchpads, Sender}
+  alias RegentChain.BuilderCode
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.AuctionFinish.{Launchpads, Wallet}
   alias Regents.Autolaunch.Chain.Rpc
+  alias Regents.Repo
+
+  @actor %System{}
 
   @impl true
-  def change(changeset, _opts, _context), do: Ash.Changeset.before_action(changeset, &finish/1)
+  def change(cs, _, _), do: Ash.Changeset.before_action(cs, &finish/1)
 
-  defp finish(%{data: finish} = changeset) do
-    pad = Launchpads.for_launch!(finish)
+  defp finish(%{data: fin} = cs) do
+    pad = Launchpads.for_launch!(fin)
 
-    with {:ok, :clear} <- Sender.settle(pad, finish),
-         {:ok, block} <- Rpc.latest_block(pad.opts),
-         {:ok, now} <- Launchpads.clock(pad, block),
-         {:ok, outcome} <- step(pad, finish, block, now) do
-      apply_outcome(changeset, outcome)
+    with {:ok, :clear} <- settle(pad, fin),
+         {:ok, blk} <- Rpc.latest_block(pad.opts),
+         {:ok, now} <- Launchpads.clock(pad, blk),
+         {:ok, out} <- step(pad, fin, blk, now) do
+      apply_outcome(cs, out)
     else
       {:ok, :waiting} ->
-        changeset
+        cs
 
-      {:error, reason} ->
+      {:error, r} ->
         Ash.Changeset.add_error(
-          changeset,
-          "could not finish #{finish.launchpad} launch #{finish.launch_id}: #{inspect(reason)}"
+          cs,
+          "could not finish #{fin.launchpad} launch #{fin.launch_id}: #{inspect(r)}"
         )
     end
   end
 
-  defp step(_pad, %{migration_block: migration_block}, _block, now) when now < migration_block,
-    do: {:ok, :not_yet}
+  defp step(_, %{migration_block: mb}, _, now) when now < mb, do: {:ok, :not_yet}
 
-  defp step(pad, finish, block, _now) do
-    with {:ok, %{state: state}} <- Launchpads.launch(pad, finish.launch_id, block),
-         do: act(pad, finish, state)
-  end
+  defp step(pad, fin, blk, _),
+    do:
+      with(
+        {:ok, %{state: st}} <- Launchpads.launch(pad, fin.launch_id, blk),
+        do: act(pad, fin, st)
+      )
 
-  defp act(pad, finish, :running) do
-    with {:ok, transaction} <- Sender.send_call(pad, finish, Launchpads.migrate_call(pad, finish)),
-         do: {:ok, {:sent, transaction}}
-  end
+  defp act(pad, fin, :running),
+    do:
+      with(
+        {:ok, tx} <- send_call(pad, fin, Launchpads.migrate_call(pad, fin)),
+        do: {:ok, {:sent, tx}}
+      )
 
-  defp act(_pad, _finish, finished), do: {:ok, {:finished, finished}}
-  defp apply_outcome(changeset, :not_yet), do: changeset
+  defp act(_, _, finished), do: {:ok, {:finished, finished}}
+  defp apply_outcome(cs, :not_yet), do: cs
 
-  defp apply_outcome(changeset, {:finished, state}),
-    do: Ash.Changeset.force_change_attribute(changeset, :state, state)
+  defp apply_outcome(cs, {:finished, st}),
+    do: Ash.Changeset.force_change_attribute(cs, :state, st)
 
-  defp apply_outcome(%{data: finish} = changeset, {:sent, transaction}) do
+  defp apply_outcome(%{data: fin} = cs, {:sent, tx}) do
     Logger.info(
-      "auction finisher sent migrate for #{finish.launchpad} launch #{finish.launch_id}: " <>
-        "#{transaction.transaction_hash} (nonce #{transaction.nonce})"
+      "auction finisher sent migrate for #{fin.launchpad} launch #{fin.launch_id}: #{tx.transaction_hash} (nonce #{tx.nonce})"
     )
 
-    changeset
+    cs
   end
+
+  defp settle(pad, fin) do
+    case Regents.Autolaunch.unsettled_auction_finish_transaction(fin.id, actor: @actor) do
+      {:ok, nil} -> {:ok, :clear}
+      {:ok, tx} -> reconcile(pad, tx)
+      {:error, r} -> {:error, r}
+    end
+  end
+
+  defp send_call(pad, fin, %{to: to, data: data}) do
+    {data, w, o} = {BuilderCode.append(data), Wallet.configured!(), pad.opts}
+
+    with {:ok, gas} <- quantity("eth_estimateGas", [%{from: w.address, to: to, data: data}], o),
+         {:ok, tip} <- quantity("eth_maxPriorityFeePerGas", [], o),
+         {:ok, bf} <- base_fee(o),
+         {:ok, tx} <-
+           record_tx(pad, fin, w, %{
+             chain_id: pad.chain_id,
+             max_priority_fee: tip,
+             max_fee: 2 * bf + tip,
+             gas_limit: gas + div(gas, 5),
+             to: to,
+             data: data
+           }),
+         {:ok, _} <- broadcast(pad, tx),
+         do: {:ok, tx}
+  end
+
+  defp record_tx(pad, fin, w, call) do
+    # Advisory transaction lock serializing nonce reservation per chain and finishing wallet.
+    Repo.transaction(fn ->
+      <<key::signed-64, _::binary>> =
+        :crypto.hash(:sha256, "auction finisher #{pad.chain_id} #{String.downcase(w.address)}")
+
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [key])
+
+      with {:ok, pending} <- quantity("eth_getTransactionCount", [w.address, "pending"], pad.opts),
+           {:ok, rec} <- highest_recorded(pad.chain_id, w.address),
+           nonce = max(pending, rec + 1),
+           {raw, hash} = Wallet.sign(w, Map.put(call, :nonce, nonce)),
+           {:ok, tx} <-
+             Regents.Autolaunch.record_auction_finish_transaction(
+               %{
+                 auction_finish_id: fin.id,
+                 chain_id: pad.chain_id,
+                 signer: w.address,
+                 nonce: nonce,
+                 transaction_hash: hash,
+                 raw_transaction: raw
+               },
+               actor: @actor
+             ) do
+        tx
+      else
+        {:error, r} -> Repo.rollback(r)
+      end
+    end)
+  end
+
+  defp highest_recorded(cid, signer) do
+    case Regents.Autolaunch.highest_auction_finish_nonce(cid, signer, actor: @actor) do
+      {:ok, nil} -> {:ok, -1}
+      {:ok, tx} -> {:ok, tx.nonce}
+      {:error, r} -> {:error, r}
+    end
+  end
+
+  defp reconcile(pad, tx) do
+    o = pad.opts
+
+    with {:ok, mined} <- quantity("eth_getTransactionCount", [tx.signer, "safe"], o),
+         {:ok, rcpt} <- Rpc.request("eth_getTransactionReceipt", [tx.transaction_hash], o),
+         {:ok, seen} <- Rpc.request("eth_getTransactionByHash", [tx.transaction_hash], o) do
+      case {rcpt, seen} do
+        {%{"status" => "0x1"}, _} -> settled(tx, :mined)
+        {%{"status" => "0x0"}, _} -> settled(tx, :reverted)
+        {nil, %{}} -> {:ok, :waiting}
+        {nil, nil} when mined > tx.nonce -> settled(tx, :dropped)
+        {nil, nil} -> rebroadcast(pad, tx)
+        _ -> {:error, :invalid_chain_response}
+      end
+    end
+  end
+
+  defp settled(tx, out),
+    do:
+      with(
+        {:ok, _} <- Regents.Autolaunch.settle_auction_finish_transaction(tx, out, actor: @actor),
+        do: {:ok, :clear}
+      )
+
+  defp rebroadcast(pad, tx) do
+    case broadcast(pad, tx) do
+      {:ok, _} ->
+        :ok
+
+      {:error, r} ->
+        Logger.warning(
+          "auction finisher could not rebroadcast #{tx.transaction_hash}: #{inspect(r)}"
+        )
+    end
+
+    {:ok, :waiting}
+  end
+
+  defp broadcast(pad, tx),
+    do: Rpc.request("eth_sendRawTransaction", [tx.raw_transaction], pad.opts)
+
+  defp base_fee(o) do
+    case Rpc.request("eth_getBlockByNumber", ["latest", false], o) do
+      {:ok, %{"baseFeePerGas" => bf}} -> parse_hex(bf)
+      {:ok, _} -> {:error, :invalid_chain_response}
+      {:error, r} -> {:error, r}
+    end
+  end
+
+  defp quantity(m, p, o), do: with({:ok, v} <- Rpc.request(m, p, o), do: parse_hex(v))
+
+  defp parse_hex("0x" <> hex) when hex != "" do
+    case Integer.parse(hex, 16) do
+      {v, ""} -> {:ok, v}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp parse_hex(_), do: {:error, :invalid_chain_response}
 end
