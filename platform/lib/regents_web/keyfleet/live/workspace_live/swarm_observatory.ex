@@ -402,7 +402,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
     height = max(140, @header_h + max_rows * (@node_h + @node_gap) + @pad_bottom)
 
     %{
-      visible?: length(placed) >= 2 and edges != [],
+      visible?: match?([_, _ | _], placed) and edges != [],
       width: @svg_width,
       height: height,
       columns:
@@ -483,24 +483,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
           |> Enum.filter(&match?({:key, _, _}, &1))
           |> Enum.uniq()
 
-        Enum.reduce(actors, acc, fn actor, inner ->
-          bump_contributor(inner, actor, fn entry ->
-            active_inc = if task.raw_progress == "doing", do: 1, else: 0
-            verified_inc = if task.raw_review in ["reproduced", "accepted"], do: 1, else: 0
-
-            current =
-              if is_nil(entry.current_task) and task.raw_progress in ["doing", "blocked"],
-                do: %{id: task.id, title: task.title},
-                else: entry.current_task
-
-            %{
-              entry
-              | active: entry.active + active_inc,
-                verified: entry.verified + verified_inc,
-                current_task: current
-            }
-          end)
-        end)
+        Enum.reduce(actors, acc, &record_task_contributor(&2, &1, task))
       end)
 
     stats =
@@ -526,6 +509,28 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.SwarmObservatory do
     |> Enum.sort_by(&{-&1.active, -(&1.verified + &1.findings), -&1.artifacts})
     |> Enum.take(8)
   end
+
+  defp record_task_contributor(stats, actor, task) do
+    active_inc = if task.raw_progress == "doing", do: 1, else: 0
+    verified_inc = if task.raw_review in ["reproduced", "accepted"], do: 1, else: 0
+
+    bump_contributor(stats, actor, fn entry ->
+      current = pick_current_task(entry.current_task, task)
+
+      %{
+        entry
+        | active: entry.active + active_inc,
+          verified: entry.verified + verified_inc,
+          current_task: current
+      }
+    end)
+  end
+
+  defp pick_current_task(nil, %{raw_progress: p, id: id, title: title})
+       when p in ["doing", "blocked"],
+       do: %{id: id, title: title}
+
+  defp pick_current_task(existing, _task), do: existing
 
   defp bump_contributor(acc, {:key, token_id, agent} = actor, updater) do
     key = {token_id, agent}

@@ -101,7 +101,7 @@ function bindLineage(root: HTMLElement): () => void {
   }
 }
 
-export const WorkLineage: Hook = {
+export const WorkLineage = {
   mounted(this: Hook) {
     this._cleanup = bindLineage(this.el)
   },
