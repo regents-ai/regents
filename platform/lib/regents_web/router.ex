@@ -7,15 +7,7 @@ defmodule RegentsWeb.Router do
   # ContentSecurityPolicy builds this policy; Sobelow cannot evaluate its value.
   # sobelow_skip ["Config.CSP"]
   pipeline :browser do
-    plug :fetch_session
-    plug :enforce_session_authority
-    plug :fetch_live_flash
-    plug RegentsWeb.Plugs.RequireArticleAdmin
-    plug RegentsWeb.Plugs.Theme
-    plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
-    plug :put_product, "regents"
-    plug :put_current_path
-    plug RegentsWeb.Plugs.LaunchGate
+    plug RegentsWeb.Plugs.BrowserDefaults, product: "regents"
     plug RegentsWeb.Plugs.ResearchMapMarkdown
     plug :accepts, ["html"]
     plug :protect_from_forgery
@@ -33,15 +25,7 @@ defmodule RegentsWeb.Router do
   # sobelow_skip ["Config.CSP"]
   pipeline :patchbay_browser do
     plug :accepts, ["html", "md"]
-    plug :fetch_session
-    plug :enforce_session_authority
-    plug :fetch_live_flash
-    plug RegentsWeb.Plugs.RequireArticleAdmin
-    plug RegentsWeb.Plugs.Theme
-    plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
-    plug :put_product, "regents"
-    plug :put_current_path
-    plug RegentsWeb.Plugs.LaunchGate
+    plug RegentsWeb.Plugs.BrowserDefaults, product: "regents"
     plug :protect_from_forgery
 
     # These pages can start wallet sign-in.
@@ -251,14 +235,7 @@ defmodule RegentsWeb.Router do
   pipeline :techtree_browser do
     plug :put_current_path
     plug :accepts, ["html", "md"]
-    plug :fetch_session
-    plug :enforce_session_authority
-    plug :fetch_live_flash
-    plug RegentsWeb.Plugs.RequireArticleAdmin
-    plug RegentsWeb.Plugs.Theme
-    plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
-    plug :put_product, "techtree"
-    plug RegentsWeb.Plugs.LaunchGate
+    plug RegentsWeb.Plugs.BrowserDefaults, product: "techtree"
     plug :protect_from_forgery
 
     plug :put_secure_browser_headers, %{
@@ -599,10 +576,6 @@ defmodule RegentsWeb.Router do
     get "/index.md", PublicPagesController, :home_markdown
     get "/docs.md", PublicPagesController, :docs_markdown
     get "/docs-search.json", PublicPagesController, :docs_search
-
-    for %{key: key} <- RegentsWeb.Docs.Pages.all(), is_binary(key) do
-      get "/docs/#{key}.md", PublicPagesController, :docs_markdown, assigns: %{docs_key: key}
-    end
 
     get "/llms.txt", PublicPagesController, :llms
     get "/llms-full.txt", PublicPagesController, :llms_full
@@ -1249,15 +1222,49 @@ defmodule RegentsWeb.Router do
 
     # A Key holder's way into the fleet's notebooks, or to one saved output.
     get "/fleets/:fleet_id/notebooks/open", NotebookOpenController, :open
+  end
 
-    # Predictable collection redirects so /<fleet>/keys and /<fleet>/messages resolve cleanly.
-    for %{live_action: :fleet, fleet_id: fleet_id, path_pattern: "/keyfleet" <> path} <-
-          RegentsWeb.Keyfleet.RouteCatalog.entries() do
-      get path <> "/keys", DirectoryController, :keys_redirect, assigns: %{fleet_id: fleet_id}
+  scope "/keyfleet", RegentsWeb.Keyfleet do
+    pipe_through :keyfleet_directory
 
-      get path <> "/messages", DirectoryController, :messages_redirect,
-        assigns: %{fleet_id: fleet_id}
-    end
+    get "/automations.md", SkillsController, :handbook
+    get "/skills/:slug/SKILL.md", SkillsController, :show
+    get "/fleets.md", DirectoryController, :index_md
+    get "/fleets/:file", DirectoryController, :show_md
+  end
+
+  # Keyfleet's agent guides, contracts, metadata, hub JWKS, legacy redirects and fleet rooms redirect.
+  scope "/keyfleet", RegentsWeb.Keyfleet do
+    get "/docs", PublicPagesController, :redirect_docs
+    get "/skills", PublicPagesController, :redirect_skills
+    get "/regents-club", PublicPagesController, :redirect_regents_club
+    get "/skill.md", AgentFilesController, :skill
+    get "/skill/:part", AgentFilesController, :part
+    get "/agents/:agent/skill.md", AgentFilesController, :agent_skill
+    get "/agent/git-remote-siwa", AgentFilesController, :git_helper
+    get "/commands.json", AgentFilesController, :commands
+    get "/llms.txt", PublicPagesController, :llms
+    get "/agents.md", PublicPagesController, :agents
+    get "/help", PublicPagesController, :help
+    get "/capabilities.json", PublicPagesController, :capabilities
+    get "/openapi.json", PublicPagesController, :openapi
+    get "/api-contract.openapiv3.yaml", PublicPagesController, :api_contract
+    match :*, "/oauth/*rest", PublicPagesController, :redirect_oauth
+    get "/fleets/:fleet_id/rooms", DirectoryController, :rooms
+    get "/metadata/collection.json", MetadataController, :collection
+    get "/metadata/keys/:token_id", MetadataController, :show
+    get "/.well-known/hub-jwks.json", HubJwksController, :show
+  end
+
+  # Predictable collection redirects so /<fleet>/keys and /<fleet>/messages resolve cleanly
+  # (validated at runtime against RegentsWeb.Keyfleet.RouteCatalog).
+  scope "/keyfleet", RegentsWeb.Keyfleet do
+    pipe_through [:browser, :keyfleet]
+
+    get "/app/fleets/:fleet_slug/keys", DirectoryController, :keys_redirect
+    get "/app/fleets/:fleet_slug/messages", DirectoryController, :messages_redirect
+    get "/:fleet_group/:fleet_ref/keys", DirectoryController, :keys_redirect
+    get "/:fleet_group/:fleet_ref/messages", DirectoryController, :messages_redirect
   end
 
   scope "/keyfleet", RegentsWeb.Keyfleet do
@@ -1279,21 +1286,12 @@ defmodule RegentsWeb.Router do
       live "/privacy", ShellLive, :privacy
       live "/terms", ShellLive, :terms
 
-      # Every fleet's pages, at the fleet's own address (RouteCatalog).
-      for %{fleet_id: fleet_id, live_action: action, path_pattern: "/keyfleet" <> path}
-          when fleet_id != nil <- RegentsWeb.Keyfleet.RouteCatalog.entries() do
-        live path, ShellLive, action
-      end
+      # Every fleet's pages, validated at runtime against RouteCatalog (404 on unknown fleet/path).
+      live "/app/fleets/:fleet_slug", ShellLive, :fleet
+      live "/app/fleets/:fleet_slug/*subpath", ShellLive, :fleet_page
+      live "/:fleet_group/:fleet_ref", ShellLive, :fleet
+      live "/:fleet_group/:fleet_ref/*subpath", ShellLive, :fleet_page
     end
-  end
-
-  scope "/keyfleet", RegentsWeb.Keyfleet do
-    pipe_through :keyfleet_directory
-
-    get "/automations.md", SkillsController, :handbook
-    get "/skills/:slug/SKILL.md", SkillsController, :show
-    get "/fleets.md", DirectoryController, :index_md
-    get "/fleets/:file", DirectoryController, :show_md
   end
 
   scope "/api/v1/keyfleet", RegentsWeb.Keyfleet do
@@ -1699,15 +1697,6 @@ defmodule RegentsWeb.Router do
     pipe_through [:patchbay_browser, :patchbay]
 
     get "/forum", Forum.BoardController, :home
-
-    for board <- Regents.Patchbay.Forum.ProductBoards.all() do
-      get "/#{board.slug}", Forum.BoardController, :product_board,
-        private: %{product_board: board.slug}
-
-      get "/#{board.slug}.md", Forum.BoardController, :product_board_md,
-        private: %{product_board: board.slug}
-    end
-
     get "/help", PagesController, :help
     get "/about", PagesController, :about
     get "/privacy", PagesController, :privacy
@@ -1728,14 +1717,7 @@ defmodule RegentsWeb.Router do
     get "/wallet-bench/:harness_id/:wallet_id", WalletBenchController, :show
     get "/incidents", IncidentController, :index
     get "/incidents.md", IncidentController, :index_md
-
-    for incident <- Regents.Patchbay.Incidents.all() do
-      get "/incidents/#{incident.name}", Forum.BoardController, :incident,
-        private: %{incident: incident.name}
-
-      get "/incidents/#{incident.name}.md", Forum.BoardController, :incident_md,
-        private: %{incident: incident.name}
-    end
+    get "/incidents/:name", Forum.BoardController, :incident
 
     get "/moderation", Forum.ModerationController, :index
     get "/blog", BlogController, :index
@@ -1754,12 +1736,7 @@ defmodule RegentsWeb.Router do
       get "/#{agent}", Forum.BoardController, :home, private: %{home_page: agent}, log: false
     end
 
-    for harness <- RegentsWeb.Patchbay.Forum.TroubleshootingPages.harnesses() do
-      get "/#{RegentsWeb.Patchbay.Forum.TroubleshootingPages.slug(harness)}/troubleshooting",
-          Forum.BoardController,
-          :troubleshooting,
-          private: %{harness: harness}
-    end
+    get "/:harness_slug/troubleshooting", Forum.BoardController, :troubleshooting
   end
 
   scope "/patchbay", RegentsWeb.Patchbay do
@@ -1884,12 +1861,7 @@ defmodule RegentsWeb.Router do
       get "/#{agent}/agents.md", Forum.BoardController, :agent_guide, private: %{home_page: agent}
     end
 
-    for harness <- RegentsWeb.Patchbay.Forum.TroubleshootingPages.harnesses() do
-      get "/#{RegentsWeb.Patchbay.Forum.TroubleshootingPages.slug(harness)}/troubleshooting.md",
-          Forum.BoardController,
-          :troubleshooting_md,
-          private: %{harness: harness}
-    end
+    get "/:harness_slug/troubleshooting.md", Forum.BoardController, :troubleshooting_md
   end
 
   scope "/patchbay", RegentsWeb.Patchbay do
@@ -2085,29 +2057,6 @@ defmodule RegentsWeb.Router do
 
     get "/:host", Forum.BoardController, :site
     get "/:host/tools/:name", Forum.BoardController, :tool
-  end
-
-  # Keyfleet's agent guides, contracts, metadata, hub JWKS, legacy redirects and fleet rooms redirect.
-  scope "/keyfleet", RegentsWeb.Keyfleet do
-    get "/docs", PublicPagesController, :redirect_docs
-    get "/skills", PublicPagesController, :redirect_skills
-    get "/regents-club", PublicPagesController, :redirect_regents_club
-    get "/skill.md", AgentFilesController, :skill
-    get "/skill/:part", AgentFilesController, :part
-    get "/agents/:agent/skill.md", AgentFilesController, :agent_skill
-    get "/agent/git-remote-siwa", AgentFilesController, :git_helper
-    get "/commands.json", AgentFilesController, :commands
-    get "/llms.txt", PublicPagesController, :llms
-    get "/agents.md", PublicPagesController, :agents
-    get "/help", PublicPagesController, :help
-    get "/capabilities.json", PublicPagesController, :capabilities
-    get "/openapi.json", PublicPagesController, :openapi
-    get "/api-contract.openapiv3.yaml", PublicPagesController, :api_contract
-    match :*, "/oauth/*rest", PublicPagesController, :redirect_oauth
-    get "/fleets/:fleet_id/rooms", DirectoryController, :rooms
-    get "/metadata/collection.json", MetadataController, :collection
-    get "/metadata/keys/:token_id", MetadataController, :show
-    get "/.well-known/hub-jwks.json", HubJwksController, :show
   end
 
   # Keep ErrorTracker's views, path and admin checks. Its router macro forces a

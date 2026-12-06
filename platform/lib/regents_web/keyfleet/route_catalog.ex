@@ -256,6 +256,41 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
   def entries, do: @entries
 
   @doc """
+  Matches a concrete request path (such as `/keyfleet/classic/1/workspace`) against
+  `@entries` at runtime, validates captured parameters, resolves the fleet id, and
+  returns `{route_spec, path_params}` or raises `RegentsWeb.NotFoundError`.
+  """
+  def fetch_path!(path, actor \\ nil) when is_binary(path) do
+    segments =
+      for segment <- String.split(path, "/"), segment != "", do: URI.decode(segment)
+
+    case match_entry(segments) do
+      {entry, path_params} ->
+        {build_entry_spec!(entry, path_params, actor), path_params}
+
+      nil ->
+        raise NotFoundError
+    end
+  end
+
+  @doc """
+  Whether `path` (such as `/keyfleet/classic/1` or `/keyfleet/personal/my-fleet`)
+  matches a valid `:fleet` root route in the catalog.
+  """
+  def fleet_path?(path) when is_binary(path) do
+    segments =
+      for segment <- String.split(path, "/"), segment != "", do: URI.decode(segment)
+
+    case match_entry(segments) do
+      {%Entry{live_action: :fleet} = entry, path_params} ->
+        valid_params?(entry, path_params)
+
+      _other ->
+        false
+    end
+  end
+
+  @doc """
   The page at the route `path_pattern`, as the router names the route an
   address matched, with the parts of the address the pattern names as
   `params`. A fleet's pages are at the fleet's own address
@@ -264,6 +299,10 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
   """
   def fetch!(path_pattern, params \\ %{}, actor \\ nil) do
     entry = Enum.find(@entries, &(&1.path_pattern == path_pattern)) || raise(NotFoundError)
+    build_entry_spec!(entry, params, actor)
+  end
+
+  defp build_entry_spec!(entry, params, actor) do
     validate_params!(entry, params)
 
     fleet_id =
@@ -273,8 +312,31 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
         static -> static
       end
 
-    build_spec(entry.route_spec_id, destination(path_pattern, params), fleet_id)
+    build_spec(entry.route_spec_id, destination(entry.path_pattern, params), fleet_id)
   end
+
+  defp match_entry(segments) do
+    Enum.find_value(@entries, fn entry ->
+      pattern_segments = String.split(entry.path_pattern, "/", trim: true)
+
+      case match_segments(pattern_segments, segments, %{}) do
+        {:ok, params} -> {entry, params}
+        :nomatch -> nil
+      end
+    end)
+  end
+
+  defp match_segments([], [], params), do: {:ok, params}
+
+  defp match_segments([":" <> key | p_rest], [value | s_rest], params) do
+    match_segments(p_rest, s_rest, Map.put(params, key, value))
+  end
+
+  defp match_segments([seg | p_rest], [seg | s_rest], params) do
+    match_segments(p_rest, s_rest, params)
+  end
+
+  defp match_segments(_pattern, _segments, _params), do: :nomatch
 
   @doc "Resolves a personal fleet slug for the current viewer or raises a 404."
   def personal_id!(slug, actor) do
@@ -312,14 +374,15 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
     %{json: json, digest: Base.encode16(:crypto.hash(:sha256, json), case: :lower)}
   end
 
-  defp validate_params!(%Entry{parameter_schema: schema, reserved_values: reserved}, params) do
-    valid? =
-      Enum.all?(schema, fn {key, type} ->
-        value = Map.get(params, Atom.to_string(key))
-        valid_parameter?(type, value) and value not in Map.get(reserved, key, [])
-      end)
+  defp validate_params!(entry, params) do
+    if valid_params?(entry, params), do: :ok, else: raise(NotFoundError)
+  end
 
-    if valid?, do: :ok, else: raise(NotFoundError)
+  defp valid_params?(%Entry{parameter_schema: schema, reserved_values: reserved}, params) do
+    Enum.all?(schema, fn {key, type} ->
+      value = Map.get(params, Atom.to_string(key))
+      valid_parameter?(type, value) and value not in Map.get(reserved, key, [])
+    end)
   end
 
   defp valid_parameter?(:slug, value), do: is_binary(value) and Regex.match?(@slug, value)

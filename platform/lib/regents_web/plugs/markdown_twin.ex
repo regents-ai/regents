@@ -23,6 +23,7 @@ defmodule RegentsWeb.Plugs.MarkdownTwin do
          false <- PublicDocuments.private_route?(canonical),
          %{markdown: markdown} <- LaunchGate.document(canonical) do
       conn
+      |> maybe_public_cors(canonical)
       |> PublicResponse.markdown_twin(canonical, markdown)
       |> halt()
     else
@@ -31,6 +32,11 @@ defmodule RegentsWeb.Plugs.MarkdownTwin do
   end
 
   def call(conn, _opts), do: conn
+
+  defp maybe_public_cors(conn, "/docs/" <> _rest),
+    do: put_resp_header(conn, "access-control-allow-origin", "*")
+
+  defp maybe_public_cors(conn, _canonical), do: conn
 
   defp canonical_path(path) do
     if String.ends_with?(path, "/agents/index.md"),

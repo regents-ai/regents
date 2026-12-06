@@ -27,9 +27,11 @@ defmodule RegentsWeb.ContentSecurityPolicy do
   """
 
   # The development code reloader runs in a frame from this site.
-  @own_frames if Application.compile_env(:regents, [RegentsWeb.Endpoint, :code_reloader]),
-                do: ["'self'"],
-                else: []
+  # Reference the config key as a plain atom so ContentSecurityPolicy does not pull
+  # RegentsWeb.Endpoint into RegentsWeb.Router's compile-time dependency graph.
+  @own_frames if Application.compile_env(:regents, [:"Elixir.RegentsWeb.Endpoint", :code_reloader]),
+                 do: ["'self'"],
+                 else: []
 
   @baseline [
     {"default-src", ["'none'"]},

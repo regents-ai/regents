@@ -171,11 +171,15 @@ defmodule Mix.Tasks.Regents.CheckLinks do
         if static_asset_exists?(base), do: [], else: [{:unmatched, source, dest}]
 
       %{route: "/docs/:page", path_params: %{"page" => page}} ->
+        page = String.replace_suffix(page, ".md", "")
+
         if RegentsWeb.Docs.Pages.page("/docs/" <> page) == nil,
           do: [{:doc_not_found, source, dest}],
           else: []
 
       %{route: "/docs/:product/:page", path_params: %{"product" => prod, "page" => page}} ->
+        page = String.replace_suffix(page, ".md", "")
+
         if RegentsWeb.Docs.Pages.page("/docs/" <> prod <> "/" <> page) == nil,
           do: [{:doc_not_found, source, dest}],
           else: []

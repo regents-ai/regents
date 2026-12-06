@@ -248,7 +248,11 @@ defmodule Regents.MixProject do
         # Autolaunch `LaunchesOpen` (-9) cut 24 compile-connected edges, bringing the baseline to 280.
         # Keyfleet Influencer Fleet agent parity adds one durable Ash domain-to-resource link
         # (`Keyfleet.AgentTools -> AgentTools.Influencer`, +1), bringing the baseline to 281.
-        "xref graph --label compile-connected --fail-above 281",
+        # Removing compile-time Router expansions (`Docs.Pages`, `Keyfleet.RouteCatalog`,
+        # `ProductBoards`, `Incidents`, `TroubleshootingPages`) and breaking the
+        # `ContentSecurityPolicy -> Endpoint` compile edge removes all compile-connected
+        # dependencies from `RegentsWeb.Router`, ratcheting the ceiling down to 279.
+        "xref graph --label compile-connected --fail-above 279",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "regents.route_handoff --check",

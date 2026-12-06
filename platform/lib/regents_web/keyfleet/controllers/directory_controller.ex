@@ -18,7 +18,16 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
   alias Regents.Keyfleet.{Directory, Fleets, Influencer, InfluencerCurve}
   alias Regents.Keyfleet.Fleets.Rules
   alias RegentsWeb.ErrorHTML
-  alias RegentsWeb.Keyfleet.{AgentReply, DirectoryJSON, DirectoryMD, PageRead, PublicDocuments}
+
+  alias RegentsWeb.Keyfleet.{
+    AgentReply,
+    DirectoryJSON,
+    DirectoryMD,
+    PageRead,
+    PublicDocuments,
+    RouteCatalog
+  }
+
   alias RegentsWeb.Keyfleet.AgentTools.Public.Answer
 
   @unavailable "The fleet directory can't be read right now. Try again in a moment."
@@ -45,11 +54,21 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
   def rooms(conn, %{"fleet_id" => fleet_id}),
     do: open_fleet(conn, fleet_id, "?room=general")
 
-  def keys_redirect(conn, _params),
-    do: redirect(conn, to: Path.dirname(conn.request_path) <> "?view=members")
+  def keys_redirect(conn, _params) do
+    fleet_path = Path.dirname(conn.request_path)
 
-  def messages_redirect(conn, _params),
-    do: redirect(conn, to: Path.dirname(conn.request_path))
+    if RouteCatalog.fleet_path?(fleet_path),
+      do: redirect(conn, to: fleet_path <> "?view=members"),
+      else: raise(RegentsWeb.NotFoundError)
+  end
+
+  def messages_redirect(conn, _params) do
+    fleet_path = Path.dirname(conn.request_path)
+
+    if RouteCatalog.fleet_path?(fleet_path),
+      do: redirect(conn, to: fleet_path),
+      else: raise(RegentsWeb.NotFoundError)
+  end
 
   defp fleet_md(conn, fleet_id) do
     case read(fn -> Directory.fleet(fleet_id) end) do

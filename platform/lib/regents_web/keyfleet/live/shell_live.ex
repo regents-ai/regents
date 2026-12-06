@@ -252,13 +252,8 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   # named by the address's own path and never by its query, so the page's
   # `params` carry them from the path alone.
   defp at_address(uri, params, actor) do
-    %URI{host: host, path: path} = URI.parse(uri)
-    segments = for segment <- String.split(path, "/"), segment != "", do: URI.decode(segment)
-
-    %{route: route, path_params: path_params} =
-      Phoenix.Router.route_info(RegentsWeb.Router, "GET", segments, host)
-
-    route_spec = RouteCatalog.fetch!(route, path_params, actor)
+    %URI{path: path} = URI.parse(uri)
+    {route_spec, path_params} = RouteCatalog.fetch_path!(path || "", actor)
 
     {route_spec,
      params |> Map.drop(@address_parts) |> Map.merge(path_params) |> name_fleet(route_spec)}

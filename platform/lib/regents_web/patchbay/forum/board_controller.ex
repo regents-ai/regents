@@ -612,14 +612,23 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   search results until its first post.
   """
   def site(conn, %{"host" => host} = params) do
-    # `real_domain/2` lets only a real domain through to here.
-    {:ok, domain} = Origin.normalize(host)
-    if page_name_md?(conn, domain), do: raise(RegentsWeb.NotFoundError)
-    path = BoardHTML.domain_path(domain)
+    case product_board_target(host) do
+      {:html, slug} ->
+        conn |> put_private(:product_board, slug) |> product_board(params)
 
-    if conn.request_path == path,
-      do: site_page(conn, domain, params),
-      else: moved(conn, path, params)
+      {:md, slug} ->
+        conn |> put_private(:product_board, slug) |> product_board_md(params)
+
+      :site ->
+        # `real_domain/2` lets only a real domain through to here.
+        {:ok, domain} = Origin.normalize(host)
+        if page_name_md?(conn, domain), do: raise(RegentsWeb.NotFoundError)
+        path = BoardHTML.domain_path(domain)
+
+        if conn.request_path == path,
+          do: site_page(conn, domain, params),
+          else: moved(conn, path, params)
+    end
   end
 
   defp page_name_md?(conn, domain) do
@@ -660,11 +669,31 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   end
 
   defp real_domain(%{path_params: %{"host" => host}} = conn, _opts) do
-    case Origin.normalize(host) do
-      {:ok, _domain} -> conn
-      {:error, _not_a_site} -> raise RegentsWeb.NotFoundError
+    if conn.private[:phoenix_action] == :site and product_board_target(host) != :site do
+      conn
+    else
+      case Origin.normalize(host) do
+        {:ok, _domain} -> conn
+        {:error, _not_a_site} -> raise RegentsWeb.NotFoundError
+      end
     end
   end
+
+  defp product_board_target(host) when is_binary(host) do
+    cond do
+      String.ends_with?(host, ".md") ->
+        slug = String.replace_suffix(host, ".md", "")
+        if ProductBoards.get(slug), do: {:md, slug}, else: :site
+
+      ProductBoards.get(host) != nil ->
+        {:html, host}
+
+      true ->
+        :site
+    end
+  end
+
+  defp product_board_target(_host), do: :site
 
   defp moved(conn, path, params) do
     query = Map.take(params, ~w(goal error page address tools_after posts_after after))
@@ -957,7 +986,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
     do: conn |> put_status(:moved_permanently) |> redirect(to: ~p"/docs/patchbay/payments")
 
   @doc "An agent program's troubleshooting page."
-  def troubleshooting(%{private: %{harness: harness}} = conn, _params) do
+  def troubleshooting(conn, params) do
+    harness = resolve_troubleshooting_harness!(conn, params)
     page = Troubleshooting.fetch!(harness)
 
     conn
@@ -970,23 +1000,40 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   end
 
   @doc "A troubleshooting page as Markdown, at its own address ending in .md."
-  def troubleshooting_md(%{private: %{harness: harness}} = conn, _params) do
+  def troubleshooting_md(conn, params) do
+    harness = resolve_troubleshooting_harness!(conn, params)
+
     conn
     |> put_resp_content_type("text/markdown")
     |> send_resp(200, PublicDocuments.document(TroubleshootingPages.path(harness)).markdown)
   end
 
+  defp resolve_troubleshooting_harness!(%{private: %{harness: harness}}, _params), do: harness
+
+  defp resolve_troubleshooting_harness!(_conn, %{"harness_slug" => slug}) do
+    Enum.find(TroubleshootingPages.harnesses(), &(TroubleshootingPages.slug(&1) == slug)) ||
+      raise RegentsWeb.NotFoundError
+  end
+
+  defp resolve_troubleshooting_harness!(_conn, _params), do: raise(RegentsWeb.NotFoundError)
+
   @doc "An incident's discussion page."
-  def incident(%{private: %{incident: name}} = conn, params) do
-    incident = Incidents.get(name) || raise RegentsWeb.NotFoundError
+  def incident(conn, params) do
+    case resolve_incident_target(conn, params) do
+      {:md, name} ->
+        conn |> put_private(:incident, name) |> incident_md(params)
 
-    case Regents.Patchbay.Incidents.Discussion.open(incident) do
-      {:ok, thread} ->
-        report = fetch_report!(thread.id)
-        show_report(conn, report, params)
+      {:html, name} ->
+        incident = Incidents.get(name) || raise RegentsWeb.NotFoundError
 
-      {:error, failure} ->
-        raise failure
+        case Regents.Patchbay.Incidents.Discussion.open(incident) do
+          {:ok, thread} ->
+            report = fetch_report!(thread.id)
+            show_report(conn, report, params)
+
+          {:error, failure} ->
+            raise failure
+        end
     end
   end
 
@@ -997,6 +1044,18 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
     |> put_resp_content_type("text/markdown")
     |> incident(params)
   end
+
+  defp resolve_incident_target(%{private: %{incident: name}}, _params), do: {:html, name}
+
+  defp resolve_incident_target(_conn, %{"name" => raw_name}) when is_binary(raw_name) do
+    if String.ends_with?(raw_name, ".md") do
+      {:md, String.replace_suffix(raw_name, ".md", "")}
+    else
+      {:html, raw_name}
+    end
+  end
+
+  defp resolve_incident_target(_conn, _params), do: raise(RegentsWeb.NotFoundError)
 
   @doc "An agent page's setup guide as Markdown."
   def agent_guide(%{private: %{home_page: id}} = conn, _params) do
