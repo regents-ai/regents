@@ -7,6 +7,9 @@ defmodule Regents.Autolaunch.AuctionFinish do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+  @addr [min_length: 42, max_length: 42]
+
   oban do
     triggers do
       trigger :finish do
@@ -17,8 +20,8 @@ defmodule Regents.Autolaunch.AuctionFinish do
         scheduler_cron("*/5 * * * *")
         max_attempts(1)
         where expr(state == :running)
-        worker_module_name(Regents.Autolaunch.AuctionFinish.Workers.Finish)
-        scheduler_module_name(Regents.Autolaunch.AuctionFinish.Schedulers.Finish)
+        worker_module_name(__MODULE__.Workers.Finish)
+        scheduler_module_name(__MODULE__.Schedulers.Finish)
       end
     end
 
@@ -26,7 +29,7 @@ defmodule Regents.Autolaunch.AuctionFinish do
       schedule :discover, "*/5 * * * *" do
         action :discover
         queue(:autolaunch_auction_finishing)
-        worker_module_name(Regents.Autolaunch.AuctionFinish.Workers.Discover)
+        worker_module_name(__MODULE__.Workers.Discover)
       end
     end
   end
@@ -39,10 +42,7 @@ defmodule Regents.Autolaunch.AuctionFinish do
   end
 
   actions do
-    read :read do
-      primary? true
-      pagination keyset?: true, required?: false
-    end
+    read :read, primary?: true, do: pagination(keyset?: true, required?: false)
 
     read :recorded do
       argument :chain_id, :integer, allow_nil?: false
@@ -51,30 +51,19 @@ defmodule Regents.Autolaunch.AuctionFinish do
       prepare build(select: [:launch_id])
     end
 
-    create :record do
-      accept [:launchpad, :chain_id, :contract, :launch_id, :auction, :migration_block, :state]
-    end
+    create :record,
+      accept: ~w(launchpad chain_id contract launch_id auction migration_block state)a
 
-    action :discover do
-      run fn input, context -> Regents.Autolaunch.AuctionFinish.Discover.run(input, context) end
-    end
+    action :discover, do: run(&__MODULE__.Discover.run/2)
 
-    # Reads the chain and may send a transaction, so no database transaction
-    update :finish do
-      require_atomic? false
-      transaction? false
-      change Regents.Autolaunch.AuctionFinish.Finish
-    end
+    update :finish, require_atomic?: false, transaction?: false, do: change(__MODULE__.Finish)
   end
 
   policies do
-    bypass [action([:read, :finish, :discover]), AshOban.Checks.AshObanInteraction] do
-      authorize_if always()
-    end
+    bypass [action(~w(read finish discover)a), AshOban.Checks.AshObanInteraction],
+      do: authorize_if(always())
 
-    policy always() do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -82,26 +71,17 @@ defmodule Regents.Autolaunch.AuctionFinish do
 
     attribute :launchpad, :atom,
       allow_nil?: false,
-      constraints: [one_of: [:base_revstake, :base_memestock, :robinhood_memestock]]
+      constraints: [one_of: ~w(base_revstake base_memestock robinhood_memestock)a]
 
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-
-    # The contract that numbers the launches: the Revstake factory, or the
-    attribute :contract, :string,
-      allow_nil?: false,
-      constraints: [min_length: 42, max_length: 42]
-
+    attribute :contract, :string, allow_nil?: false, constraints: @addr
     attribute :launch_id, :integer, allow_nil?: false, constraints: [min: 1]
-
-    attribute :auction, :string,
-      allow_nil?: false,
-      constraints: [min_length: 42, max_length: 42]
-
+    attribute :auction, :string, allow_nil?: false, constraints: @addr
     attribute :migration_block, :integer, allow_nil?: false, constraints: [min: 0]
 
     attribute :state, :atom,
       allow_nil?: false,
-      constraints: [one_of: [:running, :graduated, :failed]]
+      constraints: [one_of: ~w(running graduated failed)a]
 
     timestamps()
   end

@@ -5,7 +5,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
   alias Regents.Account.Actors.{Human, System}
   alias Regents.Autolaunch.Chain.{Abi, Client, Lifecycle, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc}
-  alias Regents.Autolaunch.Robinhood.{Lab, StocksLaunchChainClient}
+  alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.{Amounts, LaunchActions, LaunchOperations}
 
@@ -22,13 +22,13 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
   def review(%{chain: :robinhood} = draft, signer) do
     with {:ok, f} <- LaunchActions.launchable(draft),
          {:ok, c} <- robinhood_lab(),
-         {:ok, snap} <- chain(StocksLaunchChainClient.snapshot(%{stock: f.stock})),
+         {:ok, snap} <- chain(snapshot(f.stock)),
          {:ok, ex} <- LaunchActions.executable(snap),
          do: {:ok, build(draft, f, ex, signer, snap, c)}
   end
 
-  def kept(%{signer: signer, facts: f}) do
-    %{
+  def kept(%{signer: signer, facts: f}),
+    do: %{
       chain_id: Lab.chain_id(),
       signer: signer,
       name: f["name"],
@@ -38,10 +38,9 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
       discord: f["discord"],
       links: f["links"]
     }
-  end
 
   def current(%{facts: f}) do
-    case chain(StocksLaunchChainClient.snapshot(%{stock: f["stock"]})) do
+    case chain(snapshot(f["stock"])) do
       {:ok, s} -> if LaunchActions.standing?(s, f), do: :current, else: :changed
       {:error, _} -> :unread
     end
@@ -53,8 +52,30 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
         actor: %System{}
       )
 
-  def confirmed(%{signer: s, steps: [step], facts: f}, hash),
-    do: chain(StocksLaunchChainClient.verify(s, step, f, hash))
+  def confirmed(%{signer: s, steps: [%{to: to, data: data}], facts: f}, hash) do
+    res =
+      with {:ok, c} <- Lab.current(),
+           o = Lab.rpc_opts(c),
+           {:ok, blk} <- Rpc.latest_block(o),
+           {:ok, out} <- Rpc.canonical_outcome(hash, s, to, data, blk, o) do
+        StockVenue.verify_launch(
+          %{
+            lab: Lab,
+            launchpad_key: :stocks_launchpad,
+            event_sig: RobinhoodLabAbi.stock_launch_created_signature(),
+            shape: fn _ -> RobinhoodLabAbi.shape(:v2) end,
+            record: &RobinhoodLabAbi.record/2,
+            stock_field: :currency
+          },
+          out,
+          s,
+          f,
+          c
+        )
+      end
+
+    chain(res)
+  end
 
   def launches(addr, opts) do
     with {:ok, %{signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts),
@@ -65,6 +86,16 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
          {:ok, ls} <- launch_records(logs, s, blk, c, rpc),
          do: {:ok, %{block: blk, launches: ls}}
   end
+
+  defp snapshot(stock),
+    do:
+      StockVenue.launch_snapshot(%{
+        lab: Lab,
+        launchpad_key: :stocks_launchpad,
+        hook_key: :stocks_hook,
+        stock: stock,
+        strict?: true
+      })
 
   defp build(draft, f, ex, signer, snap, c) do
     sched = LaunchActions.schedule(:robinhood)
@@ -133,7 +164,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
     case Rpc.request("eth_getLogs", [filter], rpc) do
       {:ok, logs} when is_list(logs) -> {:ok, logs}
       {:ok, _} -> unavailable(:invalid_chain_response)
-      {:error, r} -> chain({:error, r})
+      err -> chain(err)
     end
   end
 
@@ -199,45 +230,6 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
     case Lab.current() do
       {:ok, c} -> {:ok, c}
       {:error, _} -> unavailable(:robinhood_unavailable)
-    end
-  end
-end
-
-defmodule Regents.Autolaunch.Robinhood.StocksLaunchChainClient do
-  @moduledoc false
-  alias Regents.Autolaunch.Chain.{Rpc, StockVenue}
-  alias Regents.Autolaunch.Robinhood.Lab
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
-
-  def snapshot(%{stock: stock}),
-    do:
-      StockVenue.launch_snapshot(%{
-        lab: Lab,
-        launchpad_key: :stocks_launchpad,
-        hook_key: :stocks_hook,
-        stock: stock,
-        strict?: true
-      })
-
-  def verify(signer, %{to: to, data: data}, facts, hash) do
-    with {:ok, c} <- Lab.current(),
-         opts = Lab.rpc_opts(c),
-         {:ok, blk} <- Rpc.latest_block(opts),
-         {:ok, out} <- Rpc.canonical_outcome(hash, signer, to, data, blk, opts) do
-      StockVenue.verify_launch(
-        %{
-          lab: Lab,
-          launchpad_key: :stocks_launchpad,
-          event_sig: RobinhoodLabAbi.stock_launch_created_signature(),
-          shape: fn _ -> RobinhoodLabAbi.shape(:v2) end,
-          record: &RobinhoodLabAbi.record/2,
-          stock_field: :currency
-        },
-        out,
-        signer,
-        facts,
-        c
-      )
     end
   end
 end

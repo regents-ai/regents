@@ -3,8 +3,8 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
 
   alias RegentChain.Review
-  alias Regents.Autolaunch.Chain.{Client, Rpc}
-  alias Regents.Autolaunch.{LabAbi, LaunchChain, LaunchLinks}
+  alias Regents.Autolaunch.Chain.{Client, Rpc, StockVenue}
+  alias Regents.Autolaunch.{LabAbi, LabRpc, LaunchChain, LaunchLinks}
   alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
 
   alias Regents.Autolaunch.Stocks.{
@@ -12,7 +12,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     Assets,
     FeeSchedule,
     Lab,
-    LabLaunchChainClient,
     LaunchDraft,
     LaunchOperations
   }
@@ -121,38 +120,79 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   def review(%{chain: :base} = draft, signer) do
     with {:ok, f} <- launchable(draft),
          {:ok, c} <- stocks_lab(),
-         {:ok, snap} <- chain(LabLaunchChainClient.snapshot(%{stock: f.stock})),
+         {:ok, snap} <- chain(snapshot(f.stock)),
          {:ok, ex} <- executable(snap),
          do: {:ok, saved_review(draft, f, ex, signer, snap, c)}
   end
 
   def current(%{facts: facts}) do
-    case chain(LabLaunchChainClient.snapshot(%{stock: facts["stock"]})) do
+    case chain(snapshot(facts["stock"])) do
       {:ok, s} -> if standing?(s, facts), do: :current, else: :changed
       {:error, _} -> :unread
     end
   end
 
-  def standing?(%{paused: p, admission: a} = s, f) do
-    not p and a.admitted and s.launchpad == f["launchpad"] and
-      "#{a.decimals}" == f["stock_decimals"] and
-      a.route == f["route"]
+  def standing?(%{paused: p, admission: a} = s, f),
+    do:
+      not p and a.admitted and s.launchpad == f["launchpad"] and
+        "#{a.decimals}" == f["stock_decimals"] and a.route == f["route"]
+
+  def launches_paused do
+    with {:ok, c} <- Lab.current(),
+         o = Lab.rpc_opts(c),
+         {:ok, blk} <- Rpc.latest_block(o),
+         do:
+           Rpc.call_bool(
+             Lab.address!(c, :launchpad),
+             LabAbi.encode(Lab.abi!(c, :launchpad), "launchesPaused()", []),
+             blk,
+             o
+           )
   end
 
-  def launches_paused, do: LabLaunchChainClient.launches_paused()
+  def verify_launch(%{"signer" => signer, "step" => step, "facts" => facts}, hash) do
+    with {:ok, c} <- Lab.current(),
+         {:ok, out} <- LabRpc.outcome(Lab.rpc_opts(c), signer, step, hash) do
+      StockVenue.verify_launch(
+        %{
+          lab: Lab,
+          launchpad_key: :launchpad,
+          event_sig: StocksLabAbi.launch_created_signature(),
+          shape: &StocksLabAbi.shape(&1.version),
+          record: &StocksLabAbi.record/2,
+          stock_field: :stock
+        },
+        out,
+        signer,
+        facts,
+        c
+      )
+    end
+  end
+
+  defp snapshot(stock),
+    do:
+      StockVenue.launch_snapshot(%{
+        lab: Lab,
+        launchpad_key: :launchpad,
+        hook_key: :hook,
+        stock: stock,
+        strict?: false
+      })
+
   defdelegate reviewed(op), to: LaunchOperations
   def executable(%{paused: true}), do: unavailable(:launches_paused)
   def executable(%{admission: %{admitted: false}}), do: unavailable(:stock_not_admitted)
 
-  def executable(snap) do
-    {:ok,
-     %{
-       floor_price_q96: @floor_price_q96,
-       tick_spacing_q96: div(@floor_price_q96, @tick_divisor),
-       required_stock_raised: required_stock_raised(),
-       stock_decimals: snap.admission.decimals
-     }}
-  end
+  def executable(snap),
+    do:
+      {:ok,
+       %{
+         floor_price_q96: @floor_price_q96,
+         tick_spacing_q96: div(@floor_price_q96, @tick_divisor),
+         required_stock_raised: required_stock_raised(),
+         stock_decimals: snap.admission.decimals
+       }}
 
   def base_facts(ch, draft, f, ex, sched, snap, risk) do
     %{
@@ -212,11 +252,11 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     |> Jason.decode!()
   end
 
-  def launch_data(f, c) do
-    LabAbi.encode(Lab.abi!(c, :launchpad), StocksLabAbi.launch_signature(), [
-      [f.name, f.symbol, f.description, f.website, f.image, f.stock]
-    ])
-  end
+  def launch_data(f, c),
+    do:
+      LabAbi.encode(Lab.abi!(c, :launchpad), StocksLabAbi.launch_signature(), [
+        [f.name, f.symbol, f.description, f.website, f.image, f.stock]
+      ])
 
   defp risk_copy do
     if Regents.Autolaunch.Lab.test_chain?(),
@@ -259,14 +299,18 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
 
   defp open(lease, draft, signer, rev) do
     LaunchOperations.transact(lease, fn acct ->
-      with :ok <- LaunchOperations.signer_matches(acct, signer) do
-        LaunchOperations.create(acct, %{
-          action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
-          launch_draft_id: draft.id,
-          review: rev,
-          signer: signer,
-          step: :launch
-        })
+      case LaunchOperations.signer_matches(acct, signer) do
+        :ok ->
+          LaunchOperations.create(acct, %{
+            action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
+            launch_draft_id: draft.id,
+            review: rev,
+            signer: signer,
+            step: :launch
+          })
+
+        err ->
+          err
       end
     end)
   end

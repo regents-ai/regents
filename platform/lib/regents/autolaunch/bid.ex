@@ -7,47 +7,47 @@ defmodule Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner do
 
   @wallet ~r/\A0x[0-9a-fA-F]{40}\z/
   @impl true
-  def describe(_opts), do: "bid belongs to one of the signed-in human's verified wallets"
+  def describe(_), do: "bid belongs to one of the signed-in human's verified wallets"
 
   @impl true
-  def filter(%Human{} = actor, _context, _opts) do
+  def filter(%Human{} = actor, _, _) do
     case Accounts.get_human_account(actor.human_account_id, actor: actor) do
-      {:ok, %{} = account} -> owned_by(account)
-      _unread -> false
+      {:ok, %{} = a} -> owned_by(a)
+      _ -> false
     end
   end
 
-  def filter(%Agent{privy_user_id: privy_user_id, human_account_id: id}, _context, _opts) do
-    case Accounts.get_by_privy_did(privy_user_id, actor: %System{}) do
-      {:ok, %{id: ^id} = account} -> owned_by(account)
-      _unread_or_another_account -> false
+  def filter(%Agent{privy_user_id: did, human_account_id: id}, _, _) do
+    case Accounts.get_by_privy_did(did, actor: %System{}) do
+      {:ok, %{id: ^id} = a} -> owned_by(a)
+      _ -> false
     end
   end
 
-  def filter(_actor, _context, _opts), do: false
+  def filter(_, _, _), do: false
 
   defp owned_by(account) do
     with true <- VerifiedSession.current?(account),
-         wallets when wallets != [] <- verified_wallets(account) do
-      expr(string_downcase(owner_address) in ^wallets)
+         ws when ws != [] <- verified_wallets(account) do
+      expr(string_downcase(owner_address) in ^ws)
     else
       _ -> false
     end
   end
 
-  defp verified_wallets(account) do
-    account.wallet_addresses
-    |> Enum.map(&normalize_wallet/1)
-    |> Enum.reject(&is_nil/1)
-    |> Enum.uniq()
+  defp verified_wallets(account),
+    do:
+      account.wallet_addresses
+      |> Enum.map(&normalize_wallet/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+
+  defp normalize_wallet(w) when is_binary(w) do
+    w = String.trim(w)
+    if Regex.match?(@wallet, w), do: String.downcase(w)
   end
 
-  defp normalize_wallet(wallet) when is_binary(wallet) do
-    wallet = String.trim(wallet)
-    if Regex.match?(@wallet, wallet), do: String.downcase(wallet)
-  end
-
-  defp normalize_wallet(_wallet), do: nil
+  defp normalize_wallet(_), do: nil
 end
 
 defmodule Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress do
@@ -55,26 +55,33 @@ defmodule Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress do
   use Ash.Resource.Change
 
   @impl true
-  def change(changeset, _opts, _context) do
-    case Ash.Changeset.get_attribute(changeset, :owner_address) do
-      address when is_binary(address) ->
-        Ash.Changeset.change_attribute(changeset, :owner_address, String.downcase(address))
+  def change(cs, _, _) do
+    case Ash.Changeset.get_attribute(cs, :owner_address) do
+      a when is_binary(a) ->
+        Ash.Changeset.change_attribute(cs, :owner_address, String.downcase(a))
 
-      _address ->
-        changeset
+      _ ->
+        cs
     end
   end
 end
 
 defmodule Regents.Autolaunch.Bid do
   @moduledoc false
-  alias Regents.Autolaunch.BidIdentity
+  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Autolaunch.{Auction, BidIdentity, Signals, Token}
+  alias Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress
+  alias Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner
 
-  @statuses [:active, :returnable, :awaiting_claim, :claimable, :returned, :claimed]
-  @type status :: :active | :returnable | :awaiting_claim | :claimable | :returned | :claimed
+  @statuses ~w(active returnable awaiting_claim claimable returned claimed)a
   @rank %{active: 0, returnable: 1, returned: 2, awaiting_claim: 3, claimable: 4, claimed: 5}
   @str100 [max_length: 100, trim?: true]
+  @amt [min_length: 1, max_length: 100, trim?: true]
   @addr [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
+  @bid_num [min_length: 1, max_length: 78, trim?: true, match: ~r/\A\d+\z/]
+  @proj_upsert ~w(auction_id owner_address amount max_price current_clearing_price estimated_tokens_if_end_now status exited_at claimed_at auction_address onchain_bid_id currency_refunded tokens_filled tokens_claimed)a
+  @chain_upsert ~w(auction_id owner_address amount max_price auction_address onchain_bid_id)a
+  @human_reads ~w(mine mine_by_wallets to_settle_by_wallets owned_by_bid_id)a
 
   def forward?(current, next), do: @rank[next] > @rank[current]
 
@@ -106,7 +113,8 @@ defmodule Regents.Autolaunch.Bid do
   end
 
   actions do
-    read :mine, prepare: build(sort: [inserted_at: :desc, id: :desc], load: [:auction, :token])
+    read :mine,
+      do: prepare(build(sort: [inserted_at: :desc, id: :desc], load: [:auction, :token]))
 
     read :mine_by_wallets do
       argument :wallet_addresses, {:array, :string}, allow_nil?: false
@@ -151,80 +159,27 @@ defmodule Regents.Autolaunch.Bid do
     end
 
     create :project_lab do
-      accept [
-        :bid_id,
-        :auction_id,
-        :owner_address,
-        :amount,
-        :max_price,
-        :current_clearing_price,
-        :estimated_tokens_if_end_now,
-        :status,
-        :exited_at,
-        :claimed_at,
-        :auction_address,
-        :onchain_bid_id,
-        :currency_refunded,
-        :tokens_filled,
-        :tokens_claimed
-      ]
-
-      change Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress
+      accept [:bid_id | @proj_upsert]
+      change NormalizeOwnerAddress
       upsert? true
       upsert_identity :unique_bid_id
-
-      upsert_fields [
-        :auction_id,
-        :owner_address,
-        :amount,
-        :max_price,
-        :current_clearing_price,
-        :estimated_tokens_if_end_now,
-        :status,
-        :exited_at,
-        :claimed_at,
-        :auction_address,
-        :onchain_bid_id,
-        :currency_refunded,
-        :tokens_filled,
-        :tokens_claimed
-      ]
+      upsert_fields @proj_upsert
     end
 
     create :record_from_chain do
-      accept [
-        :bid_id,
-        :auction_id,
-        :owner_address,
-        :amount,
-        :max_price,
-        :auction_address,
-        :onchain_bid_id
-      ]
-
-      change Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress
+      accept [:bid_id | @chain_upsert]
+      change NormalizeOwnerAddress
       upsert? true
       upsert_identity :unique_bid_id
+      upsert_fields @chain_upsert
 
-      upsert_fields [
-        :auction_id,
-        :owner_address,
-        :amount,
-        :max_price,
-        :auction_address,
-        :onchain_bid_id
-      ]
-
-      emit Regents.Autolaunch.Signals, :bid_recorded,
+      emit Signals, :bid_recorded,
         dynamic?: true,
         description: "Only when this write saved the bid."
 
       change after_action(fn cs, bid, _ ->
                if Ash.Resource.get_metadata(bid, :upsert_action) == :insert do
-                 with :ok <-
-                        Ash.Signals.emit(cs, Regents.Autolaunch.Signals, :bid_recorded, %{
-                          position_id: bid.id
-                        }),
+                 with :ok <- Ash.Signals.emit(cs, Signals, :bid_recorded, %{position_id: bid.id}),
                       do: {:ok, bid}
                else
                  {:ok, bid}
@@ -234,25 +189,17 @@ defmodule Regents.Autolaunch.Bid do
   end
 
   policies do
-    policy action([:agent_mine_by_wallet, :agent_by_bid_id]) do
-      authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
-    end
+    policy action([:agent_mine_by_wallet, :agent_by_bid_id]),
+      do: authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
 
-    policy action([:agent_mine_by_wallet, :agent_by_bid_id]) do
-      authorize_if Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner
-    end
+    policy action([:agent_mine_by_wallet, :agent_by_bid_id]),
+      do: authorize_if(VerifiedWalletOwner)
 
-    policy action([:mine, :mine_by_wallets, :to_settle_by_wallets, :owned_by_bid_id]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
-    end
+    policy action(@human_reads), do: authorize_if(actor_attribute_equals(:__struct__, Human))
+    policy action(@human_reads), do: authorize_if(VerifiedWalletOwner)
 
-    policy action([:mine, :mine_by_wallets, :to_settle_by_wallets, :owned_by_bid_id]) do
-      authorize_if Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner
-    end
-
-    policy action([:project_lab, :record_from_chain, :by_id]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action([:project_lab, :record_from_chain, :by_id]),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   pub_sub do
@@ -275,12 +222,7 @@ defmodule Regents.Autolaunch.Bid do
       constraints: BidIdentity.constraints()
 
     attribute :owner_address, :string, allow_nil?: false, public?: true, constraints: @addr
-
-    attribute :amount, :string,
-      allow_nil?: false,
-      public?: true,
-      constraints: [min_length: 1, max_length: 100, trim?: true]
-
+    attribute :amount, :string, allow_nil?: false, public?: true, constraints: @amt
     attribute :max_price, :string, public?: true, constraints: @str100
     attribute :current_clearing_price, :string, public?: true, constraints: @str100
     attribute :estimated_tokens_if_end_now, :string, public?: true, constraints: @str100
@@ -294,11 +236,7 @@ defmodule Regents.Autolaunch.Bid do
     attribute :exited_at, :utc_datetime_usec, public?: true
     attribute :claimed_at, :utc_datetime_usec, public?: true
     attribute :auction_address, :string, public?: true, constraints: @addr
-
-    attribute :onchain_bid_id, :string,
-      public?: true,
-      constraints: [min_length: 1, max_length: 78, trim?: true, match: ~r/\A\d+\z/]
-
+    attribute :onchain_bid_id, :string, public?: true, constraints: @bid_num
     attribute :currency_refunded, :string, public?: true, constraints: @str100
     attribute :tokens_filled, :string, public?: true, constraints: @str100
     attribute :tokens_claimed, :string, public?: true, constraints: @str100
@@ -306,14 +244,8 @@ defmodule Regents.Autolaunch.Bid do
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction,
-      allow_nil?: false,
-      attribute_public?: true,
-      read_action: :listed
-
-    has_one :token, Regents.Autolaunch.Token,
-      source_attribute: :auction_id,
-      destination_attribute: :auction_id
+    belongs_to :auction, Auction, allow_nil?: false, attribute_public?: true, read_action: :listed
+    has_one :token, Token, source_attribute: :auction_id, destination_attribute: :auction_id
   end
 
   identities do

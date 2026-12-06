@@ -6,17 +6,17 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
   @page_size 20
   @last_free_page 10
   @impl true
-  def change(changeset, _opts, _context) do
-    Ash.Changeset.before_action(changeset, fn cs ->
-      if Regents.ProductActivity.active?(:autolaunch), do: read_volume(cs), else: cs
-    end)
-  end
+  def change(cs, _, _),
+    do:
+      Ash.Changeset.before_action(
+        cs,
+        &if(Regents.ProductActivity.active?(:autolaunch), do: read_volume(&1), else: &1)
+      )
 
   defp read_volume(cs) do
-    stock = cs.data
     through = Date.add(Date.utc_today(), -1)
 
-    case volume(stock.chain_id, String.downcase(stock.address), through) do
+    case volume(cs.data.chain_id, String.downcase(cs.data.address), through) do
       {:ok, usd, complete?} ->
         Ash.Changeset.force_change_attributes(cs, %{
           weekly_volume_usd: usd,
@@ -24,8 +24,8 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
           weekly_volume_through: through
         })
 
-      {:error, reason} ->
-        Ash.Changeset.add_error(cs, "weekly volume read failed: #{inspect(reason)}")
+      {:error, r} ->
+        Ash.Changeset.add_error(cs, "weekly volume read failed: #{inspect(r)}")
     end
   end
 
@@ -35,9 +35,8 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
 
     with {:ok, pools, complete?} <- dollar_pools(net, token, dollar, 1, []),
          {:ok, sum} <-
-           Enum.reduce_while(pools, {:ok, Decimal.new(0)}, &add_pool(&1, &2, net, first, through)) do
-      {:ok, Decimal.round(sum, 2), complete?}
-    end
+           Enum.reduce_while(pools, {:ok, Decimal.new(0)}, &add_pool(&1, &2, net, first, through)),
+         do: {:ok, Decimal.round(sum, 2), complete?}
   end
 
   defp dollar_pools(net, token, dollar, page, found) do
@@ -84,9 +83,9 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
     case GeckoTerminal.get(
            "/networks/#{net}/pools/#{pool}/ohlcv/day?aggregate=1&limit=8&currency=usd"
          ) do
-      {:ok, %{"data" => %{"attributes" => %{"ohlcv_list" => candles}}}} when is_list(candles) ->
-        if Enum.all?(candles, &candle?/1),
-          do: {:ok, week_volume(candles, first, through)},
+      {:ok, %{"data" => %{"attributes" => %{"ohlcv_list" => cs}}}} when is_list(cs) ->
+        if Enum.all?(cs, &candle?/1),
+          do: {:ok, week_volume(cs, first, through)},
           else: {:error, {:malformed_candles, pool}}
 
       {:ok, _} ->
@@ -114,6 +113,8 @@ end
 
 defmodule Regents.Autolaunch.Stocks.Stock do
   @moduledoc false
+  alias Regents.Account.Actors.System
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -121,6 +122,8 @@ defmodule Regents.Autolaunch.Stocks.Stock do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  @addr [match: ~r/\A0x[0-9a-f]{40}\z/]
+  @system_actions ~w(record_admission withdraw_admission set_search_words read_weekly_volume sync_admissions)a
   @starting_words %{
     "AAPL" => ["Apple Inc", "iPhone"],
     "AMD" => ["Advanced Micro Devices"],
@@ -192,10 +195,7 @@ defmodule Regents.Autolaunch.Stocks.Stock do
   end
 
   actions do
-    read :read do
-      primary? true
-      pagination keyset?: true, required?: false
-    end
+    read :read, primary?: true, do: pagination(keyset?: true, required?: false)
 
     read :on_chain do
       argument :chain_id, :integer, allow_nil?: false
@@ -209,26 +209,22 @@ defmodule Regents.Autolaunch.Stocks.Stock do
     end
 
     create :record_admission do
-      accept [:chain_id, :address, :symbol, :name, :decimals, :route, :feed, :admitted]
+      accept ~w(chain_id address symbol name decimals route feed admitted)a
       upsert? true
       upsert_identity :chain_address
-      upsert_fields [:symbol, :name, :decimals, :route, :feed, :admitted]
+      upsert_fields ~w(symbol name decimals route feed admitted)a
       change set_attribute(:offered_at, &DateTime.utc_now/0)
 
       change fn cs, _ ->
-        ticker =
+        t =
           cs |> Ash.Changeset.get_attribute(:symbol) |> Regents.Autolaunch.Stocks.Assets.ticker()
 
-        Ash.Changeset.force_change_attribute(
-          cs,
-          :search_words,
-          Map.get(@starting_words, ticker, [])
-        )
+        Ash.Changeset.force_change_attribute(cs, :search_words, Map.get(@starting_words, t, []))
       end
     end
 
     update :set_search_words, accept: [:search_words]
-    update :withdraw_admission, change: set_attribute(:admitted, false)
+    update :withdraw_admission, do: change(set_attribute(:admitted, false))
 
     action :sync_admissions,
       run: fn _, _ -> Regents.Autolaunch.Stocks.Stock.SyncAdmissions.run() end
@@ -241,38 +237,23 @@ defmodule Regents.Autolaunch.Stocks.Stock do
   end
 
   policies do
-    bypass [action([:read_weekly_volume, :sync_admissions]), AshOban.Checks.AshObanInteraction] do
-      authorize_if always()
-    end
+    bypass [action([:read_weekly_volume, :sync_admissions]), AshOban.Checks.AshObanInteraction],
+      do: authorize_if(always())
 
     policy action_type(:read), do: authorize_if(always())
-
-    policy action([
-             :record_admission,
-             :withdraw_admission,
-             :set_search_words,
-             :read_weekly_volume,
-             :sync_admissions
-           ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(@system_actions), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, public?: true
-
-    attribute :address, :string,
-      allow_nil?: false,
-      public?: true,
-      constraints: [match: ~r/\A0x[0-9a-f]{40}\z/]
-
+    attribute :address, :string, allow_nil?: false, public?: true, constraints: @addr
     attribute :symbol, :string, allow_nil?: false, public?: true, constraints: [max_length: 32]
     attribute :name, :string, allow_nil?: false, public?: true, constraints: [max_length: 120]
     attribute :admitted, :boolean, allow_nil?: false, default: false, public?: true
     attribute :decimals, :integer, public?: true, constraints: [min: 0, max: 36]
-    attribute :route, :string, public?: true, constraints: [match: ~r/\A0x[0-9a-f]{40}\z/]
-    attribute :feed, :string, public?: true, constraints: [match: ~r/\A0x[0-9a-f]{40}\z/]
+    attribute :route, :string, public?: true, constraints: @addr
+    attribute :feed, :string, public?: true, constraints: @addr
 
     attribute :search_words, {:array, :string},
       allow_nil?: false,

@@ -6,6 +6,9 @@ defmodule Regents.Autolaunch.Stocks.AdmissionScan do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+  @addr ~r/\A0x[0-9a-f]{40}\z/
+
   postgres do
     table "stock_admission_scans"
     schema("autolaunch_app")
@@ -28,36 +31,30 @@ defmodule Regents.Autolaunch.Stocks.AdmissionScan do
     end
 
     create :advance do
-      accept [:chain_id, :launchpad, :run_id, :next_block, :unread]
+      accept ~w(chain_id launchpad run_id next_block unread)a
       upsert? true
       upsert_identity :one_per_launchpad
       upsert_fields [:next_block, :unread]
-      upsert_condition expr(upsert_conflict(:next_block) >= next_block)
       return_skipped_upsert? true
+      upsert_condition expr(upsert_conflict(:next_block) >= next_block)
     end
   end
 
   policies do
-    policy always() do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-
-    attribute :launchpad, :string,
-      allow_nil?: false,
-      constraints: [match: ~r/\A0x[0-9a-f]{40}\z/]
-
+    attribute :launchpad, :string, allow_nil?: false, constraints: [match: @addr]
     attribute :run_id, :string, allow_nil?: false, constraints: [max_length: 200]
     attribute :next_block, :integer, allow_nil?: false, constraints: [min: 0]
 
     attribute :unread, {:array, :string},
       allow_nil?: false,
       default: [],
-      constraints: [items: [match: ~r/\A0x[0-9a-f]{40}\z/]]
+      constraints: [items: [match: @addr]]
 
     timestamps()
   end

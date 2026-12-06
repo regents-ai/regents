@@ -6,14 +6,14 @@ defmodule Regents.Autolaunch.AuctionFinish.Transaction do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+  @outcomes ~w(mined reverted dropped)a
+
   postgres do
     table "auction_finish_transactions"
     schema("autolaunch_app")
     repo(Regents.Repo)
-
-    references do
-      reference(:auction_finish, on_delete: :restrict)
-    end
+    references(do: reference(:auction_finish, on_delete: :restrict))
 
     identity_index_names(
       one_nonce_per_wallet: "auction_finish_transactions_nonce_index",
@@ -40,41 +40,24 @@ defmodule Regents.Autolaunch.AuctionFinish.Transaction do
       prepare build(sort: [nonce: :desc], limit: 1)
     end
 
-    create :record do
-      accept [
-        :auction_finish_id,
-        :chain_id,
-        :signer,
-        :nonce,
-        :transaction_hash,
-        :raw_transaction
-      ]
-    end
+    create :record,
+      accept: ~w(auction_finish_id chain_id signer nonce transaction_hash raw_transaction)a
 
     update :settle do
-      argument :outcome, :atom,
-        allow_nil?: false,
-        constraints: [one_of: [:mined, :reverted, :dropped]]
-
+      argument :outcome, :atom, allow_nil?: false, constraints: [one_of: @outcomes]
       validate attribute_equals(:state, :signed)
       change set_attribute(:state, arg(:outcome))
     end
   end
 
   policies do
-    policy always() do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-
-    attribute :signer, :string,
-      allow_nil?: false,
-      constraints: [min_length: 42, max_length: 42]
-
+    attribute :signer, :string, allow_nil?: false, constraints: [min_length: 42, max_length: 42]
     attribute :nonce, :integer, allow_nil?: false, constraints: [min: 0]
 
     attribute :transaction_hash, :string,
@@ -86,7 +69,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Transaction do
     attribute :state, :atom,
       allow_nil?: false,
       default: :signed,
-      constraints: [one_of: [:signed, :mined, :reverted, :dropped]]
+      constraints: [one_of: [:signed | @outcomes]]
 
     timestamps()
   end
@@ -97,9 +80,6 @@ defmodule Regents.Autolaunch.AuctionFinish.Transaction do
 
   identities do
     identity :one_nonce_per_wallet, [:chain_id, :signer, :nonce]
-
-    identity :one_unsettled_per_launch, [:auction_finish_id] do
-      where expr(state == :signed)
-    end
+    identity :one_unsettled_per_launch, [:auction_finish_id], where: expr(state == :signed)
   end
 end

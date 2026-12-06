@@ -12,6 +12,10 @@ end
 
 defmodule Regents.Autolaunch.XConnection do
   @moduledoc false
+  alias Regents.Account.Accounts.HumanAccount
+  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Autolaunch.XConnection.Changes.AssignOwner
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
@@ -19,16 +23,11 @@ defmodule Regents.Autolaunch.XConnection do
     authorizers: [Ash.Policy.Authorizer],
     primary_read_warning?: false
 
-  @public_fields [
-    :id,
-    :role,
-    :x_user_id,
-    :username,
-    :display_name,
-    :avatar_url,
-    :verified_at,
-    :human_account_id
-  ]
+  @public_fields ~w(id role x_user_id username display_name avatar_url verified_at human_account_id)a
+  @attempt_fields ~w(attempt_state attempt_verifier attempt_generation attempt_expires_at intent_sequence intent_generation)a
+  @human_actions ~w(begin_attempt record_intent mine mine_by_role mine_by_role_for_update)a
+  @owned_actions ~w(mine mine_by_role mine_by_role_for_update replace_attempt complete_attempt clear_attempt cancel_attempt disconnect)a
+  @roles [one_of: [:profile, :company]]
 
   postgres do
     table "x_connections"
@@ -41,25 +40,16 @@ defmodule Regents.Autolaunch.XConnection do
   end
 
   actions do
-    read :related_public, primary?: true, prepare: build(select: @public_fields)
+    read :related_public, primary?: true, do: prepare(build(select: @public_fields))
 
     create :begin_attempt do
-      accept [
-        :role,
-        :attempt_state,
-        :attempt_verifier,
-        :attempt_generation,
-        :attempt_expires_at,
-        :intent_sequence,
-        :intent_generation
-      ]
-
-      change Regents.Autolaunch.XConnection.Changes.AssignOwner
+      accept [:role | @attempt_fields]
+      change AssignOwner
     end
 
     create :record_intent do
-      accept [:role, :intent_sequence, :intent_generation]
-      change Regents.Autolaunch.XConnection.Changes.AssignOwner
+      accept ~w(role intent_sequence intent_generation)a
+      change AssignOwner
     end
 
     read :mine do
@@ -69,13 +59,13 @@ defmodule Regents.Autolaunch.XConnection do
 
     read :mine_by_role do
       get? true
-      argument :role, :atom, allow_nil?: false, constraints: [one_of: [:profile, :company]]
+      argument :role, :atom, allow_nil?: false, constraints: @roles
       filter expr(human_account_id == ^actor(:human_account_id) and role == ^arg(:role))
     end
 
     read :mine_by_role_for_update do
       get? true
-      argument :role, :atom, allow_nil?: false, constraints: [one_of: [:profile, :company]]
+      argument :role, :atom, allow_nil?: false, constraints: @roles
       filter expr(human_account_id == ^actor(:human_account_id) and role == ^arg(:role))
       prepare fn q, _ -> Ash.Query.lock(q, :for_update) end
     end
@@ -103,21 +93,10 @@ defmodule Regents.Autolaunch.XConnection do
               )
     end
 
-    update :replace_attempt do
-      accept [
-        :attempt_state,
-        :attempt_verifier,
-        :attempt_generation,
-        :attempt_expires_at,
-        :intent_sequence,
-        :intent_generation
-      ]
-
-      require_atomic? false
-    end
+    update :replace_attempt, accept: @attempt_fields, require_atomic?: false
 
     update :complete_attempt do
-      accept [:x_user_id, :username, :display_name, :avatar_url, :verified_at]
+      accept ~w(x_user_id username display_name avatar_url verified_at)a
       argument :next_generation, :uuid, allow_nil?: false
       require_atomic? false
       change set_attribute(:attempt_state, nil)
@@ -172,38 +151,17 @@ defmodule Regents.Autolaunch.XConnection do
     policy action(:public_for_humans), do: authorize_if(always())
 
     policy action([:connected_profile, :profiles_connected_before]),
-      do: authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
 
-    policy action([
-             :begin_attempt,
-             :record_intent,
-             :mine,
-             :mine_by_role,
-             :mine_by_role_for_update
-           ]),
-           do: authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.Human))
+    policy action(@human_actions), do: authorize_if(actor_attribute_equals(:__struct__, Human))
 
-    policy action([
-             :mine,
-             :mine_by_role,
-             :mine_by_role_for_update,
-             :replace_attempt,
-             :complete_attempt,
-             :clear_attempt,
-             :cancel_attempt,
-             :disconnect
-           ]),
-           do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
+    policy action(@owned_actions),
+      do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
   end
 
   attributes do
     uuid_primary_key :id
-
-    attribute :role, :atom,
-      allow_nil?: false,
-      public?: true,
-      constraints: [one_of: [:profile, :company]]
-
+    attribute :role, :atom, allow_nil?: false, public?: true, constraints: @roles
     attribute :x_user_id, :string, public?: true, constraints: [max_length: 64, trim?: true]
     attribute :username, :string, public?: true, constraints: [max_length: 64, trim?: true]
     attribute :display_name, :string, public?: true, constraints: [max_length: 100, trim?: true]
@@ -219,9 +177,7 @@ defmodule Regents.Autolaunch.XConnection do
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount,
-      allow_nil?: false,
-      attribute_type: :integer
+    belongs_to :human_account, HumanAccount, allow_nil?: false, attribute_type: :integer
   end
 
   identities do

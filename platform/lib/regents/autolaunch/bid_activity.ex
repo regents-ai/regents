@@ -6,6 +6,10 @@ defmodule Regents.Autolaunch.BidActivity do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+  @newest_first [occurred_at: :desc, block_number: :desc, log_index: :desc, id: :asc]
+  @upsert_fields ~w(bidder transaction_hash block_hash block_number log_index clock_block occurred_at amount display_amount display_symbol max_price)a
+
   postgres do
     table "bid_activity"
     schema("autolaunch_app")
@@ -16,9 +20,6 @@ defmodule Regents.Autolaunch.BidActivity do
       index(["occurred_at DESC", "id"], name: "bid_activity_recent_index")
     end
   end
-
-  # Base makes several blocks in one second, so rows that share a second
-  @newest_first [occurred_at: :desc, block_number: :desc, log_index: :desc, id: :asc]
 
   actions do
     read :recent do
@@ -42,50 +43,18 @@ defmodule Regents.Autolaunch.BidActivity do
       filter expr(auction_id == ^arg(:auction_id) and bid_id == ^arg(:bid_id))
     end
 
-    create :record do
-      accept [
-        :auction_id,
-        :bid_id,
-        :bidder,
-        :transaction_hash,
-        :block_hash,
-        :block_number,
-        :log_index,
-        :clock_block,
-        :occurred_at,
-        :amount,
-        :display_amount,
-        :display_symbol,
-        :max_price
-      ]
-
-      upsert? true
-      upsert_identity :auction_bid
-
-      upsert_fields [
-        :bidder,
-        :transaction_hash,
-        :block_hash,
-        :block_number,
-        :log_index,
-        :clock_block,
-        :occurred_at,
-        :amount,
-        :display_amount,
-        :display_symbol,
-        :max_price
-      ]
-    end
+    create :record,
+      accept: [:auction_id, :bid_id | @upsert_fields],
+      upsert?: true,
+      upsert_identity: :auction_bid,
+      upsert_fields: @upsert_fields
   end
 
   policies do
-    policy action([:recent, :for_auction, :for_bid]) do
-      authorize_if always()
-    end
+    policy action(~w(recent for_auction for_bid)a), do: authorize_if(always())
 
-    policy action([:record, :projection, :purge]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(record projection purge)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -105,16 +74,11 @@ defmodule Regents.Autolaunch.BidActivity do
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction do
-      allow_nil? false
-      read_action :listed
-    end
+    belongs_to :auction, Regents.Autolaunch.Auction, allow_nil?: false, read_action: :listed
   end
 
   calculations do
-    calculate :max_fdv, :decimal, expr(max_price * auction.token_supply) do
-      public? true
-    end
+    calculate :max_fdv, :decimal, expr(max_price * auction.token_supply), public?: true
   end
 
   identities do

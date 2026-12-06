@@ -6,25 +6,24 @@ defmodule Regents.Autolaunch.LaunchDraft.Changes.ConfirmAgentTreasury do
   alias Regents.Autolaunch.LaunchDraft
 
   @impl true
-  def change(changeset, _opts, context) do
-    shown = Ash.Changeset.get_argument(changeset, :treasury)
-    Ash.Changeset.before_action(changeset, &confirm_shown(&1, shown, context.actor))
+  def change(cs, _, ctx) do
+    shown = Ash.Changeset.get_argument(cs, :treasury)
+    Ash.Changeset.before_action(cs, &confirm_shown(&1, shown, ctx.actor))
   end
 
-  defp confirm_shown(changeset, shown, actor) do
-    with {:ok, draft} <-
-           Regents.Autolaunch.get_my_launch_draft_for_update(changeset.data.id, actor: actor),
-         true <- LaunchDraft.treasury_confirmation_needed?(draft),
-         true <- Address.equal?(draft.treasury, shown) do
+  defp confirm_shown(cs, shown, actor) do
+    with {:ok, d} <- Regents.Autolaunch.get_my_launch_draft_for_update(cs.data.id, actor: actor),
+         true <-
+           LaunchDraft.treasury_confirmation_needed?(d) and Address.equal?(d.treasury, shown) do
       Ash.Changeset.force_change_attribute(
-        %{changeset | data: draft},
+        %{cs | data: d},
         :agent_set_fields,
-        draft.agent_set_fields -- [:treasury, :treasury_path]
+        d.agent_set_fields -- [:treasury, :treasury_path]
       )
     else
-      _changed ->
+      _ ->
         Ash.Changeset.add_error(
-          changeset,
+          cs,
           InvalidArgument.exception(field: :treasury, message: "treasury_changed")
         )
     end
@@ -36,16 +35,29 @@ defmodule Regents.Autolaunch.LaunchDraft.Changes.EnsurePartialDefaults do
   use Ash.Resource.Change
 
   @impl true
-  def change(changeset, _opts, _context) do
-    changeset
-    |> Ash.Changeset.change_new_attribute(:name, "")
-    |> Ash.Changeset.change_new_attribute(:symbol, "")
-  end
+  def change(cs, _, _),
+    do:
+      cs
+      |> Ash.Changeset.change_new_attribute(:name, "")
+      |> Ash.Changeset.change_new_attribute(:symbol, "")
 end
 
 defmodule Regents.Autolaunch.LaunchDraft do
   @moduledoc false
+  alias Regents.Account.Accounts.HumanAccount
+  alias Regents.Account.Actors.{Human, System}
   alias Regents.Autolaunch.{LaunchDraftImage, LaunchDraftImageStorage, LaunchLinks, Ticker}
+
+  alias Regents.Autolaunch.LaunchDraft.Changes.{
+    AgentFields,
+    AssignOwner,
+    AttachOwnedImage,
+    ConfirmAgentTreasury,
+    EnsurePartialDefaults,
+    UpcaseTicker
+  }
+
+  alias Regents.Autolaunch.LaunchDraft.Validations.PartialFields
 
   use Ash.Resource,
     otp_app: :regents,
@@ -54,9 +66,10 @@ defmodule Regents.Autolaunch.LaunchDraft do
     authorizers: [Ash.Policy.Authorizer]
 
   @account_token_fields [:name, :symbol, :description, :website | LaunchLinks.fields()]
-  @treasury_fields [:treasury, :treasury_path, :eoa_acknowledgement]
+  @treasury_fields ~w(treasury treasury_path eoa_acknowledgement)a
   @draft_fields @account_token_fields ++ @treasury_fields
   @agent_fields @account_token_fields ++ [:treasury, :treasury_path]
+  @human_owned ~w(mine mine_by_id mine_account_owned mine_by_id_for_update autosave_token_details autosave_treasury confirm_agent_treasury attach_image)a
   @eoa_acknowledgement "This auction will be owned by my EOA private key, and significant harm and token value will happen if it is lost or compromised. I was warned to create a Gnosis Safe or 0xSplits smart account as the owner, and I realize auction bidders and token owners will see that it is EOA-owned and more risky. I accept these problems, and wish to continue with EOA ownership of the token."
   @metadata_limits [name: 64, description: 512]
   @address ~r/\A0x[0-9a-fA-F]{40}\z/
@@ -84,10 +97,10 @@ defmodule Regents.Autolaunch.LaunchDraft do
       (path != :eoa or Map.get(draft, :eoa_acknowledgement) == @eoa_acknowledgement)
   end
 
-  def treasury_confirmation_needed?(draft) do
-    Map.get(draft, :treasury_path) in [:safe, :contract] and
-      Enum.any?([:treasury, :treasury_path], &(&1 in Map.get(draft, :agent_set_fields, [])))
-  end
+  def treasury_confirmation_needed?(draft),
+    do:
+      Map.get(draft, :treasury_path) in [:safe, :contract] and
+        Enum.any?([:treasury, :treasury_path], &(&1 in Map.get(draft, :agent_set_fields, [])))
 
   def treasury_address?(t),
     do: is_binary(t) and Regex.match?(@address, t) and String.downcase(t) != @zero_address
@@ -117,7 +130,7 @@ defmodule Regents.Autolaunch.LaunchDraft do
       when is_binary(did) and is_integer(hid) and is_binary(img) do
     case {Map.get(draft, id_k), Map.get(draft, rel_k)} do
       {iid, %{__struct__: ^mod} = owned} when is_binary(iid) ->
-        valid_owned_image?(owned, iid, hid, Map.get(owned, fk) == did, img, storage)
+        owned_image_matches?(draft, iid, owned, fk, storage)
 
       _ ->
         false
@@ -126,11 +139,17 @@ defmodule Regents.Autolaunch.LaunchDraft do
 
   def owned_image_complete?(_, _, _, _, _, _), do: false
 
-  defp valid_owned_image?(owned, iid, hid, same_draft?, img, storage) do
-    owned.id == iid and owned.human_account_id == hid and same_draft? and
-      owned.digest =~ ~r/\A[0-9a-f]{64}\z/ and img == storage.public_url(owned) and
-      byte_size(img) <= 256
-  end
+  defp owned_image_matches?(
+         %{id: did, human_account_id: hid, image: img},
+         iid,
+         owned,
+         fk,
+         storage
+       ),
+       do:
+         owned.id == iid and owned.human_account_id == hid and Map.get(owned, fk) == did and
+           owned.digest =~ ~r/\A[0-9a-f]{64}\z/ and img == storage.public_url(owned) and
+           byte_size(img) <= 256
 
   defp within?(v, lim), do: is_binary(v) and v != "" and String.valid?(v) and byte_size(v) <= lim
 
@@ -151,7 +170,7 @@ defmodule Regents.Autolaunch.LaunchDraft do
     create :agent_create do
       accept []
       change set_attribute(:human_account_id, actor(:human_account_id))
-      change Regents.Autolaunch.LaunchDraft.Changes.EnsurePartialDefaults
+      change EnsurePartialDefaults
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       upsert? true
       upsert_identity :one_account_owned_draft_per_human
@@ -163,15 +182,13 @@ defmodule Regents.Autolaunch.LaunchDraft do
     update :agent_save do
       accept @agent_fields
       require_atomic? false
-      change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
-      validate Regents.Autolaunch.LaunchDraft.Validations.PartialFields
+      change UpcaseTicker
+      validate PartialFields
 
       change set_attribute(:eoa_acknowledgement, nil),
         where: [any([changing(:treasury), changing(:treasury_path)])]
 
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: @agent_fields, mark: true}
-
+      change {AgentFields, fields: @agent_fields, mark: true}
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
@@ -179,16 +196,16 @@ defmodule Regents.Autolaunch.LaunchDraft do
     update :agent_mark_image do
       accept []
       require_atomic? false
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields, set: [:image], mark: true}
+      change {AgentFields, set: [:image], mark: true}
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
 
     create :create_for_owner do
       accept @draft_fields
-      change Regents.Autolaunch.LaunchDraft.Changes.EnsurePartialDefaults
-      validate Regents.Autolaunch.LaunchDraft.Validations.PartialFields
-      change Regents.Autolaunch.LaunchDraft.Changes.AssignOwner
+      change EnsurePartialDefaults
+      validate PartialFields
+      change AssignOwner
       upsert? true
       upsert_identity :one_account_owned_draft_per_human
       upsert_fields []
@@ -225,36 +242,30 @@ defmodule Regents.Autolaunch.LaunchDraft do
     update :autosave_token_details do
       accept @account_token_fields
       require_atomic? false
-      change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
-      validate Regents.Autolaunch.LaunchDraft.Validations.PartialFields
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: @account_token_fields, mark: false}
+      change UpcaseTicker
+      validate PartialFields
+      change {AgentFields, fields: @account_token_fields, mark: false}
     end
 
     update :autosave_treasury do
       accept @treasury_fields
       require_atomic? false
-      validate Regents.Autolaunch.LaunchDraft.Validations.PartialFields
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: [:treasury, :treasury_path], mark: false}
+      validate PartialFields
+      change {AgentFields, fields: [:treasury, :treasury_path], mark: false}
     end
 
     update :confirm_agent_treasury do
       accept []
       argument :treasury, :string, allow_nil?: false
       require_atomic? false
-      change Regents.Autolaunch.LaunchDraft.Changes.ConfirmAgentTreasury
+      change ConfirmAgentTreasury
     end
 
     update :attach_image do
       argument :launch_draft_image_id, :uuid, allow_nil?: false
       require_atomic? false
-      change Regents.Autolaunch.LaunchDraft.Changes.AttachOwnedImage
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: [:launch_draft_image_id], mark: false}
+      change AttachOwnedImage
+      change {AgentFields, fields: [:launch_draft_image_id], mark: false}
     end
 
     read :naming_listed_launch do
@@ -288,44 +299,20 @@ defmodule Regents.Autolaunch.LaunchDraft do
   end
 
   policies do
-    policy action([:agent_read, :agent_create, :agent_save, :agent_mark_image]) do
-      authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
-    end
+    policy action([:agent_read, :agent_create, :agent_save, :agent_mark_image]),
+      do: authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
 
-    policy action([:agent_save, :agent_mark_image]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+    policy action([:agent_save, :agent_mark_image]),
+      do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
 
-    policy action([
-             :create_for_owner,
-             :mine,
-             :mine_by_id,
-             :mine_account_owned,
-             :mine_by_id_for_update,
-             :autosave_token_details,
-             :autosave_treasury,
-             :confirm_agent_treasury,
-             :attach_image
-           ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
-    end
+    policy action([:create_for_owner | @human_owned]),
+      do: authorize_if(actor_attribute_equals(:__struct__, Human))
 
-    policy action([
-             :mine,
-             :mine_by_id,
-             :mine_account_owned,
-             :mine_by_id_for_update,
-             :autosave_token_details,
-             :autosave_treasury,
-             :confirm_agent_treasury,
-             :attach_image
-           ]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+    policy action(@human_owned),
+      do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
 
-    policy action([:naming_listed_launch, :clear]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action([:naming_listed_launch, :clear]),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -375,11 +362,8 @@ defmodule Regents.Autolaunch.LaunchDraft do
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount,
-      allow_nil?: false,
-      attribute_type: :integer
-
-    belongs_to :launch_draft_image, Regents.Autolaunch.LaunchDraftImage, allow_nil?: true
+    belongs_to :human_account, HumanAccount, allow_nil?: false, attribute_type: :integer
+    belongs_to :launch_draft_image, LaunchDraftImage, allow_nil?: true
   end
 
   identities do

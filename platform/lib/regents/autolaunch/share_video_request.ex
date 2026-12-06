@@ -5,49 +5,61 @@ defmodule Regents.Autolaunch.ShareVideoRequest.Changes.DailyLimit do
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.ShareVideoRequest
   alias Regents.Repo
-
   @daily 1000
   @impl true
   def change(changeset, _opts, _context), do: Ash.Changeset.before_action(changeset, &hold/1)
 
-  defp hold(changeset) do
-    if is_nil(Ash.Changeset.get_attribute(changeset, :human_account_id)),
-      do: changeset,
-      else: held(changeset)
+  defp hold(cs) do
+    if is_nil(Ash.Changeset.get_attribute(cs, :human_account_id)), do: cs, else: held(cs)
   end
 
-  defp held(changeset) do
-    lock!()
-
-    if made_today() < @daily or queued?(Ash.Changeset.get_attribute(changeset, :key)),
-      do: changeset,
-      else:
-        Ash.Changeset.add_error(
-          changeset,
-          Ash.Error.Invalid.Unavailable.exception(
-            resource: ShareVideoRequest,
-            reason: :daily_limit
-          )
-        )
-  end
-
-  defp made_today do
-    ShareVideoRequest
-    |> Ash.Query.for_read(:made_today, %{}, actor: %System{})
-    |> Ash.count!()
-  end
-
-  defp queued?(key) do
-    ShareVideoRequest
-    |> Ash.Query.for_read(:queued, %{}, actor: %System{})
-    |> Ash.Query.filter(key == ^key)
-    |> Ash.exists?()
-  end
-
-  # Held until the request's transaction ends.
-  defp lock! do
-    <<key::signed-64, _rest::binary>> = :crypto.hash(:sha256, "share_video_requests:daily")
+  defp held(cs) do
+    <<key::signed-64, _::binary>> = :crypto.hash(:sha256, "share_video_requests:daily")
     Repo.query!("SELECT pg_advisory_xact_lock($1::bigint)", [key])
+
+    made =
+      ShareVideoRequest |> Ash.Query.for_read(:made_today, %{}, actor: %System{}) |> Ash.count!()
+
+    qkey = Ash.Changeset.get_attribute(cs, :key)
+
+    queued? =
+      ShareVideoRequest
+      |> Ash.Query.for_read(:queued, %{}, actor: %System{})
+      |> Ash.Query.filter(key == ^qkey)
+      |> Ash.exists?()
+
+    if made < @daily or queued? do
+      cs
+    else
+      Ash.Changeset.add_error(
+        cs,
+        Ash.Error.Invalid.Unavailable.exception(resource: ShareVideoRequest, reason: :daily_limit)
+      )
+    end
+  end
+end
+
+defmodule Regents.Autolaunch.ShareVideoRequest.Render do
+  @moduledoc false
+  use Ash.Resource.Change
+  @impl true
+  def change(cs, opts, ctx),
+    do: Application.fetch_env!(:regents, :autolaunch_share_video_renderer).change(cs, opts, ctx)
+end
+
+defmodule Regents.Autolaunch.ShareVideoRequest.Actions.Room do
+  @moduledoc false
+  use Ash.Resource.Actions.Implementation
+  require Ash.Query
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.ShareVideoRequest
+
+  @impl true
+  def run(input, _opts, _ctx) do
+    held =
+      ShareVideoRequest |> Ash.Query.filter(not is_nil(mp4)) |> Ash.sum!(:size, actor: %System{})
+
+    {:ok, (held || 0) < input.arguments.bytes}
   end
 end
 
@@ -59,6 +71,8 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
     extensions: [AshOban],
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
+
+  alias Regents.Account.Actors.System
 
   oban do
     triggers do
@@ -72,7 +86,7 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
         on_error_fails_job?(true)
         lock_for_update?(false)
         scheduler_cron(false)
-        worker_module_name(Regents.Autolaunch.ShareVideoRequest.Workers.Render)
+        worker_module_name(__MODULE__.Workers.Render)
       end
 
       trigger :forget do
@@ -80,8 +94,8 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
         where expr(not is_nil(mp4) and inserted_at < ago(1, :day))
         queue(:autolaunch_default)
         scheduler_cron("41 * * * *")
-        worker_module_name(Regents.Autolaunch.ShareVideoRequest.Workers.Forget)
-        scheduler_module_name(Regents.Autolaunch.ShareVideoRequest.Schedulers.Forget)
+        worker_module_name(__MODULE__.Workers.Forget)
+        scheduler_module_name(__MODULE__.Schedulers.Forget)
       end
     end
   end
@@ -106,16 +120,16 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
     defaults [:read, :destroy]
 
     create :request do
-      accept [:key, :kind, :auction_id, :subject, :human_account_id, :wallet]
+      accept ~w(key kind auction_id subject human_account_id wallet)a
       upsert? true
       upsert_identity :queued_key
       upsert_fields []
-      upsert_condition expr(false)
       return_skipped_upsert? true
+      upsert_condition expr(false)
       validate present(:auction_id), where: [attribute_in(:kind, [:token, :auction])]
       validate present(:subject), where: [attribute_in(:kind, [:covered_calls, :exposure])]
       change set_attribute(:state, :queued)
-      change Regents.Autolaunch.ShareVideoRequest.Changes.DailyLimit
+      change __MODULE__.Changes.DailyLimit
       change run_oban_trigger(:render)
     end
 
@@ -165,7 +179,7 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
 
     action :room, :boolean do
       argument :bytes, :integer, allow_nil?: false
-      run Regents.Autolaunch.ShareVideoRequest.Actions.Room
+      run __MODULE__.Actions.Room
     end
 
     read :video do
@@ -186,11 +200,7 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
       change set_attribute(:mp4, nil)
     end
 
-    update :render do
-      transaction? false
-      require_atomic? false
-      change Regents.Autolaunch.ShareVideoRequest.Render
-    end
+    update :render, transaction?: false, require_atomic?: false, do: change(__MODULE__.Render)
 
     update :fail do
       validate attribute_equals(:state, :queued)
@@ -199,12 +209,10 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
   end
 
   policies do
-    bypass [action([:read, :render, :fail, :forget_video]), AshOban.Checks.AshObanInteraction] do
-      authorize_if always()
-    end
+    bypass [action(~w(read render fail forget_video)a), AshOban.Checks.AshObanInteraction],
+      do: authorize_if(always())
 
-    policy always(),
-      do: authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
+    policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -213,7 +221,7 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
 
     attribute :kind, :atom,
       allow_nil?: false,
-      constraints: [one_of: [:token, :auction, :covered_calls, :exposure]]
+      constraints: [one_of: ~w(token auction covered_calls exposure)a]
 
     attribute :auction_id, :uuid
     attribute :subject, :string
@@ -221,7 +229,7 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
     attribute :wallet, :string
     attribute :mp4, :binary, select_by_default?: false
     attribute :saved, :boolean, allow_nil?: false, default: true
-    attribute :state, :atom, allow_nil?: false, constraints: [one_of: [:queued, :ready, :failed]]
+    attribute :state, :atom, allow_nil?: false, constraints: [one_of: ~w(queued ready failed)a]
     timestamps()
   end
 

@@ -1,3 +1,62 @@
+defmodule Regents.Autolaunch.Trade.StockPool do
+  @moduledoc false
+  alias RegentChain.Address
+
+  @usdc "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+  @usdc_bytes elem(Address.decode(@usdc), 1)
+  @clone_prefix "3d602d80600a3d3981f3363d3d373d3d3d363d73"
+  @clone_suffix "5af43d82803e903d91602b57fd5bf3"
+  @meta_factory "0x9cb220581b91b0c83223012fe69688b92ad07a76"
+  @meta_factory_bytes elem(Address.decode(@meta_factory), 1)
+  @meta_init_hash (@clone_prefix <> "1642634c8cb1c9f1b84c9a1a08534f8c3f4e89f8" <> @clone_suffix)
+                  |> Base.decode16!(case: :lower)
+                  |> ExKeccak.hash_256()
+  @v3_factory "0xf8f2eb4940cfe7d13603dddd87f123820fc061ef"
+  @v3_factory_bytes elem(Address.decode(@v3_factory), 1)
+  @v3_init_hash (@clone_prefix <> "c770898522d2a9c8da7a10d63989b6b58305b665" <> @clone_suffix)
+                |> Base.decode16!(case: :lower)
+                |> ExKeccak.hash_256()
+  @deployments [
+    {@meta_factory, @meta_factory_bytes, @meta_init_hash, "Aerodrome Slipstream MetaDEX"},
+    {@v3_factory, @v3_factory_bytes, @v3_init_hash, "Aerodrome Slipstream V3"}
+  ]
+
+  def verified(%{"chain_id" => 8453, "decimals" => 8, "token_address" => token, "pools" => pools}) do
+    for {:ok, stock} <- [Address.decode(token)],
+        {factory, fbytes, ihash, venue} <- @deployments,
+        spacing <- [1, 10],
+        expected = create2_address(fbytes, ihash, stock, @usdc_bytes, spacing),
+        pool <- pools,
+        pool["kind"] == "contract" and pool["quote_address"] == @usdc and
+          pool["identifier"] == expected,
+        match?({amt, ""} when amt > 0, Float.parse(pool["liquidity_usd"] || "")),
+        do: {expected, %{"tick_spacing" => spacing, "factory" => factory, "venue" => venue}}
+  end
+
+  def verified(_), do: []
+
+  def meta_address(a, b, spacing)
+      when is_binary(a) and is_binary(b) and is_integer(spacing) and spacing > 0 do
+    with {:ok, ba} <- Address.decode(a), {:ok, bb} <- Address.decode(b), true <- ba != bb do
+      {:ok, create2_address(@meta_factory_bytes, @meta_init_hash, ba, bb, spacing)}
+    else
+      _ -> :error
+    end
+  end
+
+  def meta_address(_, _, _), do: :error
+
+  defp create2_address(fbytes, ihash, ba, bb, spacing) do
+    [t0, t1] = Enum.sort([ba, bb])
+    salt = ExKeccak.hash_256(<<0::96, t0::binary, 0::96, t1::binary, spacing::256>>)
+
+    <<_::96, addr::binary-size(20)>> =
+      ExKeccak.hash_256(<<0xFF, fbytes::binary, salt::binary, ihash::binary>>)
+
+    Address.encode(addr)
+  end
+end
+
 defmodule Regents.Autolaunch.Trade.Catalog do
   @moduledoc false
   alias Regents.Autolaunch.Lab

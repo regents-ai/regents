@@ -130,6 +130,9 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+  @addr [match: ~r/\A0x[0-9a-f]{40}\z/]
+
   oban do
     scheduled_actions do
       schedule :list_feeds, "2 * * * *" do
@@ -137,7 +140,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
         queue(:autolaunch_outside_calls)
         max_attempts(3)
         worker_opts(unique: [fields: [:worker], period: :infinity, states: :incomplete])
-        worker_module_name(Regents.Autolaunch.Stocks.StockCandidate.Workers.ListFeeds)
+        worker_module_name(__MODULE__.Workers.ListFeeds)
       end
     end
 
@@ -155,8 +158,8 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
         on_error(:mark_tried)
         on_error_fails_job?(true)
         timeout :timer.seconds(30)
-        worker_module_name(Regents.Autolaunch.Stocks.StockCandidate.Workers.ReadMarket)
-        scheduler_module_name(Regents.Autolaunch.Stocks.StockCandidate.Schedulers.ReadMarket)
+        worker_module_name(__MODULE__.Workers.ReadMarket)
+        scheduler_module_name(__MODULE__.Schedulers.ReadMarket)
       end
     end
   end
@@ -168,10 +171,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
   end
 
   actions do
-    read :read do
-      primary? true
-      pagination keyset?: true, required?: false
-    end
+    read :read, primary?: true, do: pagination(keyset?: true, required?: false)
 
     read :on_chain do
       argument :chain_id, :integer, allow_nil?: false
@@ -192,64 +192,45 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
       accept [:chain_id, :ticker, :feed]
       upsert? true
       upsert_identity :chain_ticker
-      upsert_fields [:feed, :status, :token, :pool, :venue, :liquidity_usd, :read_at, :tried_at]
-      upsert_condition expr(feed != upsert_conflict(:feed))
+      upsert_fields ~w(feed status token pool venue liquidity_usd read_at tried_at)a
       return_skipped_upsert? true
+      upsert_condition expr(feed != upsert_conflict(:feed))
     end
 
     destroy :unlist
+    action :list_feeds, do: run(fn _, _ -> __MODULE__.ListFeeds.run() end)
 
-    action :list_feeds do
-      run fn _input, _context -> Regents.Autolaunch.Stocks.StockCandidate.ListFeeds.run() end
-    end
+    update :read_market,
+      require_atomic?: false,
+      transaction?: false,
+      do: change(__MODULE__.ReadMarket)
 
-    # database transaction is held open around the reads.
-    update :read_market do
-      require_atomic? false
-      transaction? false
-      change Regents.Autolaunch.Stocks.StockCandidate.ReadMarket
-    end
-
-    update :mark_tried do
-      change set_attribute(:tried_at, &DateTime.utc_now/0)
-    end
+    update :mark_tried, do: change(set_attribute(:tried_at, &DateTime.utc_now/0))
   end
 
   policies do
     bypass [
-      action([:read, :read_market, :mark_tried, :list_feeds]),
-      AshOban.Checks.AshObanInteraction
-    ] do
-      authorize_if always()
-    end
+             action(~w(read read_market mark_tried list_feeds)a),
+             AshOban.Checks.AshObanInteraction
+           ],
+           do: authorize_if(always())
 
-    bypass action(:eligible) do
-      authorize_if always()
-    end
-
-    policy always() do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    bypass action(:eligible), do: authorize_if(always())
+    policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-
-    attribute :ticker, :string,
-      allow_nil?: false,
-      constraints: [match: ~r/\A[A-Z0-9.]{1,12}\z/]
-
-    attribute :feed, :string,
-      allow_nil?: false,
-      constraints: [match: ~r/\A0x[0-9a-f]{40}\z/]
+    attribute :ticker, :string, allow_nil?: false, constraints: [match: ~r/\A[A-Z0-9.]{1,12}\z/]
+    attribute :feed, :string, allow_nil?: false, constraints: @addr
 
     attribute :status, :atom,
       allow_nil?: false,
       default: :unread,
-      constraints: [one_of: [:unread, :qualifies, :thin_pool, :no_dollar_pool, :feed_silent]]
+      constraints: [one_of: ~w(unread qualifies thin_pool no_dollar_pool feed_silent)a]
 
-    attribute :token, :string, constraints: [match: ~r/\A0x[0-9a-f]{40}\z/]
+    attribute :token, :string, constraints: @addr
     attribute :pool, :string, constraints: [max_length: 120]
     attribute :venue, :string, constraints: [max_length: 80]
     attribute :liquidity_usd, :decimal, constraints: [min: 0]

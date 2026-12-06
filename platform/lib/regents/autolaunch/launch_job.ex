@@ -1,11 +1,19 @@
 defmodule Regents.Autolaunch.LaunchJob do
-  alias Regents.Autolaunch.LaunchIdentity
+  @moduledoc false
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.{Auction, LaunchIdentity, TreasurySecurityReport}
 
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
+
+  @short [min_length: 1, max_length: 100, trim?: true]
+  @addr [max_length: 128, trim?: true]
+  @evm [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
+  @accept ~w(job_id agent_id agent_name token_name token_symbol chain_id auction_id agent_safe_address auction_address token_address hook_address revenue_share_splitter_address treasury_address)a
+  @upsert ~w(auction_id agent_safe_address auction_address token_address hook_address revenue_share_splitter_address treasury_address)a
 
   postgres do
     table "launch_jobs"
@@ -14,150 +22,60 @@ defmodule Regents.Autolaunch.LaunchJob do
   end
 
   actions do
-    read :read do
-      primary? true
-    end
+    read :read, primary?: true
 
     create :project_lab do
-      accept [
-        :job_id,
-        :agent_id,
-        :agent_name,
-        :token_name,
-        :token_symbol,
-        :chain_id,
-        :auction_id,
-        :agent_safe_address,
-        :auction_address,
-        :token_address,
-        :hook_address,
-        :revenue_share_splitter_address,
-        :treasury_address
-      ]
-
+      accept @accept
       upsert? true
       upsert_identity :unique_job_id
-
-      upsert_fields [
-        :auction_id,
-        :agent_safe_address,
-        :auction_address,
-        :token_address,
-        :hook_address,
-        :revenue_share_splitter_address,
-        :treasury_address
-      ]
+      upsert_fields @upsert
     end
   end
 
   policies do
-    policy action(:read) do
-      authorize_if always()
-    end
-
-    policy action(:project_lab) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(:read), do: authorize_if(always())
+    policy action(:project_lab), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id, public?: false
 
-    attribute :job_id, :string do
-      allow_nil? false
-      public? true
-      constraints LaunchIdentity.constraints()
-    end
+    attribute :job_id, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: LaunchIdentity.constraints()
 
-    attribute :status, :string do
-      select_by_default? false
-      constraints min_length: 1, max_length: 100, trim?: true
-    end
+    attribute :status, :string, select_by_default?: false, constraints: @short
+    attribute :step, :string, select_by_default?: false, constraints: @short
 
-    attribute :step, :string do
-      select_by_default? false
-      constraints min_length: 1, max_length: 100, trim?: true
-    end
+    attribute :agent_id, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min_length: 1, max_length: 128, trim?: true]
 
-    attribute :agent_id, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 128, trim?: true
-    end
+    attribute :agent_name, :string, public?: true, constraints: [max_length: 160, trim?: true]
+    attribute :token_name, :string, allow_nil?: false, public?: true, constraints: @short
 
-    attribute :agent_name, :string do
-      public? true
-      constraints max_length: 160, trim?: true
-    end
+    attribute :token_symbol, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min_length: 1, max_length: 16, match: ~r/\A[A-Z0-9]+\z/]
 
-    attribute :token_name, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 100, trim?: true
-    end
-
-    attribute :token_symbol, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 16, match: ~r/\A[A-Z0-9]+\z/
-    end
-
-    attribute :chain_id, :integer do
-      allow_nil? false
-      public? true
-      constraints min: 1
-    end
-
-    attribute :agent_safe_address, :string do
-      public? true
-      constraints max_length: 128, trim?: true
-    end
-
-    attribute :auction_address, :string do
-      public? true
-      constraints max_length: 128, trim?: true
-    end
-
-    attribute :token_address, :string do
-      public? true
-      constraints max_length: 128, trim?: true
-    end
-
-    attribute :hook_address, :string do
-      public? true
-      constraints max_length: 128, trim?: true
-    end
-
-    attribute :revenue_share_splitter_address, :string do
-      public? true
-      constraints max_length: 128, trim?: true
-    end
-
-    attribute :treasury_address, :string do
-      public? true
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/
-    end
-
-    attribute :started_at, :utc_datetime_usec do
-      select_by_default? false
-    end
-
-    attribute :finished_at, :utc_datetime_usec do
-      select_by_default? false
-    end
-
+    attribute :chain_id, :integer, allow_nil?: false, public?: true, constraints: [min: 1]
+    attribute :agent_safe_address, :string, public?: true, constraints: @addr
+    attribute :auction_address, :string, public?: true, constraints: @addr
+    attribute :token_address, :string, public?: true, constraints: @addr
+    attribute :hook_address, :string, public?: true, constraints: @addr
+    attribute :revenue_share_splitter_address, :string, public?: true, constraints: @addr
+    attribute :treasury_address, :string, public?: true, constraints: @evm
+    attribute :started_at, :utc_datetime_usec, select_by_default?: false
+    attribute :finished_at, :utc_datetime_usec, select_by_default?: false
     timestamps()
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction do
-      attribute_public? true
-    end
-
-    belongs_to :treasury_security_report,
-               Regents.Autolaunch.TreasurySecurityReport do
-      attribute_public? true
-    end
+    belongs_to :auction, Auction, attribute_public?: true
+    belongs_to :treasury_security_report, TreasurySecurityReport, attribute_public?: true
   end
 
   identities do

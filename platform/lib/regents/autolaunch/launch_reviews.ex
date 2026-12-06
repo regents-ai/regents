@@ -1,79 +1,77 @@
 defmodule Regents.Autolaunch.LaunchReviews do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{LabLaunchChainClient, LabProjection, LaunchedDrafts, LaunchOperation}
-  alias Regents.Autolaunch.Stocks.LabLaunchChainClient, as: StocksLabLaunchChainClient
-  alias Regents.Autolaunch.Stocks.LabProjection, as: StocksLabProjection
+  alias Regents.Autolaunch.{LabProjection, LaunchActions, LaunchedDrafts, LaunchOperation}
+  alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchOperation, as: StocksLaunchOperation
 
   @system %System{}
-
-  # A read that cannot be this review's transaction.
   @not_this_review [:transaction_mismatch, :invalid_confirmation]
-  @type kind :: :launch | :stocks_launch
-  @type answer :: {:listed, integer(), map()} | {:unlisted, atom()} | {:pending, term()}
 
-  def recover(kind, %{chain_id: chain_id, launcher: launcher, transaction_hash: hash}) do
-    case candidates(kind, chain_id, launcher) do
-      {:ok, reviews} -> match(kind, reviews, String.downcase(hash), :no_matching_review)
-      {:error, reason} -> {:pending, reason}
+  def recover(kind, %{chain_id: cid, launcher: lr, transaction_hash: hash}) do
+    case candidates(kind, cid, lr) do
+      {:ok, revs} -> match_reviews(kind, revs, String.downcase(hash), :no_matching_review)
+      {:error, r} -> {:pending, r}
     end
   end
 
-  def confirm(kind, action_id, hash) do
-    case by_action_id(kind, action_id) do
+  def confirm(kind, aid, hash) do
+    case by_action_id(kind, aid) do
       {:ok, nil} -> {:unlisted, :no_matching_review}
-      {:ok, review} -> match(kind, [review], String.downcase(hash), :no_matching_review)
-      {:error, reason} -> {:pending, reason}
+      {:ok, rev} -> match_reviews(kind, [rev], String.downcase(hash), :no_matching_review)
+      {:error, r} -> {:pending, r}
     end
   end
 
-  defp by_action_id(:launch, action_id),
-    do: Regents.Autolaunch.get_launch_review_by_action_id(action_id, actor: @system)
+  defp by_action_id(:launch, id),
+    do: Regents.Autolaunch.get_launch_review_by_action_id(id, actor: @system)
 
-  defp by_action_id(:stocks_launch, action_id),
-    do: Regents.Autolaunch.get_stocks_launch_review_by_action_id(action_id, actor: @system)
+  defp by_action_id(:stocks_launch, id),
+    do: Regents.Autolaunch.get_stocks_launch_review_by_action_id(id, actor: @system)
 
-  defp candidates(:launch, chain_id, launcher),
-    do: Regents.Autolaunch.list_launch_reviews_for_signer(launcher, chain_id, actor: @system)
+  defp candidates(:launch, cid, lr),
+    do: Regents.Autolaunch.list_launch_reviews_for_signer(lr, cid, actor: @system)
 
-  defp candidates(:stocks_launch, chain_id, launcher),
-    do:
-      Regents.Autolaunch.list_stocks_launch_reviews_for_signer(launcher, chain_id, actor: @system)
+  defp candidates(:stocks_launch, cid, lr),
+    do: Regents.Autolaunch.list_stocks_launch_reviews_for_signer(lr, cid, actor: @system)
 
-  defp match(_kind, [], _hash, :no_matching_review), do: {:unlisted, :no_matching_review}
-  defp match(_kind, [], _hash, reason), do: {:pending, reason}
+  defp match_reviews(_, [], _, :no_matching_review), do: {:unlisted, :no_matching_review}
+  defp match_reviews(_, [], _, r), do: {:pending, r}
 
-  defp match(kind, [review | rest], hash, waiting) do
-    case client(kind).verify(review.review, hash) do
-      {:ok, %{outcome: :confirmed, result: result}} -> adopt(kind, review.id, result)
-      {:ok, %{outcome: :pending}} -> match(kind, rest, hash, :chain_pending)
-      {:ok, %{outcome: _not_this_review}} -> match(kind, rest, hash, waiting)
-      {:error, reason} when reason in @not_this_review -> match(kind, rest, hash, waiting)
-      {:error, reason} -> match(kind, rest, hash, reason)
+  defp match_reviews(kind, [rev | rest], hash, wait) do
+    case verify(kind, rev.review, hash) do
+      {:ok, %{outcome: :confirmed, result: res}} -> adopt(kind, rev.id, res)
+      {:ok, %{outcome: :pending}} -> match_reviews(kind, rest, hash, :chain_pending)
+      {:ok, %{outcome: _}} -> match_reviews(kind, rest, hash, wait)
+      {:error, r} when r in @not_this_review -> match_reviews(kind, rest, hash, wait)
+      {:error, r} -> match_reviews(kind, rest, hash, r)
     end
   end
 
-  # Under the review's lock, so a page's confirmation and discovery of the same
-  # listing. The listing's notifications are sent once the transaction has
-  defp adopt(kind, id, result) do
+  defp adopt(kind, id, res) do
     Ash.transaction(resource(kind), fn ->
-      with {:ok, review} <- locked(kind, id),
-           {:ok, notifications} <- project(kind, review, result),
-           {:ok, review} <- verified(kind, review, result),
-           :ok <- start_over(kind, review) do
-        {review.human_account_id, result, notifications}
+      with {:ok, rev} <- locked(kind, id),
+           {:ok, notes} <- project(kind, rev, res),
+           {:ok, rev} <- verified(kind, rev, res),
+           :ok <-
+             LaunchedDrafts.clear(
+               draft_kind(kind),
+               rev.human_account_id,
+               rev.review["facts"]["name"],
+               rev.review["facts"]["symbol"]
+             ) do
+        {rev.human_account_id, res, notes}
       else
-        {:error, reason} -> Ash.DataLayer.rollback(resource(kind), reason)
+        {:error, r} -> Ash.DataLayer.rollback(resource(kind), r)
       end
     end)
     |> case do
-      {:ok, {account_id, result, notifications}} ->
-        Ash.Notifier.notify(notifications)
-        {:listed, account_id, result}
+      {:ok, {aid, res, notes}} ->
+        Ash.Notifier.notify(notes)
+        {:listed, aid, res}
 
-      {:error, error} ->
-        {:pending, error}
+      {:error, err} ->
+        {:pending, err}
     end
   end
 
@@ -82,26 +80,19 @@ defmodule Regents.Autolaunch.LaunchReviews do
   defp locked(:stocks_launch, id),
     do: Regents.Autolaunch.lock_stocks_launch_review(id, actor: @system)
 
-  defp verified(:launch, %{state: :prepared} = review, result),
-    do: Regents.Autolaunch.verify_launch_review(review, %{result: result}, actor: @system)
+  defp verified(:launch, %{state: :prepared} = r, res),
+    do: Regents.Autolaunch.verify_launch_review(r, %{result: res}, actor: @system)
 
-  defp verified(:stocks_launch, %{state: :prepared} = review, result),
-    do: Regents.Autolaunch.verify_stocks_launch_review(review, %{result: result}, actor: @system)
+  defp verified(:stocks_launch, %{state: :prepared} = r, res),
+    do: Regents.Autolaunch.verify_stocks_launch_review(r, %{result: res}, actor: @system)
 
-  defp verified(_kind, review, _result), do: {:ok, review}
-
-  defp start_over(kind, %{human_account_id: account_id, review: %{"facts" => facts}}),
-    do: LaunchedDrafts.clear(draft_kind(kind), account_id, facts["name"], facts["symbol"])
-
-  defp draft_kind(:launch), do: :revstake
-  defp draft_kind(:stocks_launch), do: :memestock
-  defp project(:launch, review, result), do: LabProjection.project_launch(review, result)
-
-  defp project(:stocks_launch, review, result),
-    do: StocksLabProjection.project_launch(review, result)
-
+  defp verified(_, r, _), do: {:ok, r}
+  defp project(:launch, r, res), do: LabProjection.project_launch(r, res)
+  defp project(:stocks_launch, r, res), do: LabProjection.project_stocks_launch(r, res)
   defp resource(:launch), do: LaunchOperation
   defp resource(:stocks_launch), do: StocksLaunchOperation
-  defp client(:launch), do: LabLaunchChainClient
-  defp client(:stocks_launch), do: StocksLabLaunchChainClient
+  defp verify(:launch, rev, hash), do: LaunchActions.verify_launch(rev, hash)
+  defp verify(:stocks_launch, rev, hash), do: StocksLaunchActions.verify_launch(rev, hash)
+  defp draft_kind(:launch), do: :revstake
+  defp draft_kind(:stocks_launch), do: :memestock
 end

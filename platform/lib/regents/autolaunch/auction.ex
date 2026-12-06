@@ -2,41 +2,40 @@ defmodule Regents.Autolaunch.Auction.Calculations.PathTail do
   @moduledoc false
   use Ash.Resource.Calculation
 
-  @shortest 5
-  @longest 40
   @impl true
-  def load(_query, _opts, _context), do: [:token_symbol, :auction_address]
+  def load(_, _, _), do: [:token_symbol, :auction_address]
 
   @impl true
-  def calculate(auctions, _opts, _context) do
-    symbols = auctions |> Enum.map(&symbol_key/1) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+  def calculate(auctions, _, _) do
+    syms = auctions |> Enum.map(&symbol_key/1) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
-    with {:ok, peers} <- Regents.Autolaunch.list_path_peers(symbols, actor: nil) do
-      {:ok, Enum.map(auctions, &tail(&1, peers))}
+    case Regents.Autolaunch.list_path_peers(syms, actor: nil) do
+      {:ok, peers} -> {:ok, Enum.map(auctions, &tail(&1, peers))}
+      err -> err
     end
   end
 
-  defp tail(auction, peers) do
-    address = String.downcase(auction.auction_address)
-    symbol = symbol_key(auction)
+  defp tail(a, peers) do
+    addr = String.downcase(a.auction_address)
+    sym = symbol_key(a)
 
     shared =
       peers
-      |> Enum.filter(&(&1.id != auction.id and symbol_key(&1) == symbol))
-      |> Enum.map(&shared_end(address, String.downcase(&1.auction_address)))
+      |> Enum.filter(&(&1.id != a.id and symbol_key(&1) == sym))
+      |> Enum.map(&shared_end(addr, String.downcase(&1.auction_address)))
       |> Enum.max(fn -> 0 end)
 
-    String.slice(address, -min(max(shared + 1, @shortest), @longest)..-1//1)
+    String.slice(addr, -min(max(shared + 1, 5), 40)..-1//1)
   end
 
-  defp symbol_key(%{token_symbol: symbol}) when is_binary(symbol), do: String.downcase(symbol)
-  defp symbol_key(_auction), do: nil
+  defp symbol_key(%{token_symbol: s}) when is_binary(s), do: String.downcase(s)
+  defp symbol_key(_), do: nil
 
-  defp shared_end(left, right) do
-    left
+  defp shared_end(l, r) do
+    l
     |> String.reverse()
     |> String.to_charlist()
-    |> Enum.zip(right |> String.reverse() |> String.to_charlist())
+    |> Enum.zip(r |> String.reverse() |> String.to_charlist())
     |> Enum.take_while(fn {a, b} -> a == b end)
     |> length()
   end
@@ -47,7 +46,7 @@ defmodule Regents.Autolaunch.Auction.Calculations.CreatorIdentities do
   use Ash.Resource.Calculation
 
   @impl true
-  def expression(opts, _context), do: answer(opts[:answer], Regents.read_only?())
+  def expression(opts, _), do: answer(opts[:answer], Regents.read_only?())
   defp answer(:linked, true), do: expr(false)
   defp answer(:linked, false), do: expr(exists(creator_identities, provider == ^arg(:provider)))
   defp answer(:names, true), do: expr(type([], {:array, :string}))
@@ -71,16 +70,14 @@ defmodule Regents.Autolaunch.Auction.Calculations.Fdv do
   use Ash.Resource.Calculation
 
   @impl true
-  def load(_query, _opts, _context), do: [:current_clearing_price, :token_supply]
-
+  def load(_, _, _), do: [:current_clearing_price, :token_supply]
   @impl true
-  def calculate(auctions, _opts, _context), do: Enum.map(auctions, &fdv/1)
+  def calculate(auctions, _, _), do: Enum.map(auctions, &fdv/1)
 
-  defp fdv(%{current_clearing_price: price, token_supply: %Decimal{} = supply})
-       when is_binary(price),
-       do: price |> Decimal.new(max_digits: :infinity) |> Decimal.mult(supply)
+  defp fdv(%{current_clearing_price: p, token_supply: %Decimal{} = s}) when is_binary(p),
+    do: p |> Decimal.new(max_digits: :infinity) |> Decimal.mult(s)
 
-  defp fdv(_auction), do: nil
+  defp fdv(_), do: nil
 end
 
 defmodule Regents.Autolaunch.Auction do
@@ -93,38 +90,31 @@ defmodule Regents.Autolaunch.Auction do
     notifiers: [Ash.Notifier.PubSub],
     primary_read_warning?: false
 
+  alias Regents.Account.Accounts.{HumanAccount, LinkedIdentity}
+  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Autolaunch.Auction.Calculations.{CreatorIdentities, Fdv, PathTail}
+  alias Regents.Autolaunch.Auction.Changes.{ImageColor, JoinMarketState}
   alias Regents.Autolaunch.Auction.Preparations.Visibility
-  alias Regents.Autolaunch.{BidActions, TreasurySecurity}
+
+  alias Regents.Autolaunch.{
+    BidActions,
+    Signals,
+    TreasurySecurity,
+    TreasurySecurityReport,
+    XConnection
+  }
+
+  alias Regents.Autolaunch.Stocks.Stock
   require Ash.Query
 
-  @projection_accept [
-    :kind,
-    :origin,
-    :title,
-    :summary,
-    :token_symbol,
-    :website,
-    :telegram,
-    :discord,
-    :links,
-    :image,
-    :creator_human_account_id,
-    :creator_address,
-    :featured,
-    :state,
-    :opened_at,
-    :auction_address,
-    :quote_token_address,
-    :quote_token_symbol,
-    :quote_token_decimals,
-    :current_clearing_price,
-    :required_currency_raised,
-    :treasury_address,
-    :chain_id
-  ]
-  @activity_place [:activity_next_block, :activity_last_hash]
-  @activity_figures [:bid_volume, :bid_volume_usd, :opened_at, :estimated_end_at]
-  @addr_constraints [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
+  @projection_accept ~w(kind origin title summary token_symbol website telegram discord links image creator_human_account_id creator_address featured state opened_at auction_address quote_token_address quote_token_symbol quote_token_decimals current_clearing_price required_currency_raised treasury_address chain_id token_address launch_id start_block end_block treasury_security_report_id contracts_version)a
+  @activity_figures ~w(bid_volume bid_volume_usd opened_at estimated_end_at)a
+  @addr [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
+  @lower_addr [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-f]{40}\z/]
+  @str256 [max_length: 256, trim?: true]
+  @str100 [max_length: 100, trim?: true]
+  @public_reads ~w(read listed listed_by_id sitemap robinhood_by_address by_path path_peers home_market public_by_id by_chain_address)a
+  @system_actions ~w(activity refresh_activity record_launch robinhood_held_by_address market lab_by_id_for_update refresh_lab_market set_bid_terms hide show set_treasury_security_report)a
 
   postgres do
     table "auctions"
@@ -141,20 +131,15 @@ defmodule Regents.Autolaunch.Auction do
   end
 
   actions do
-    read :activity do
-      prepare {Visibility, mode: :listed}
-    end
+    read :activity, do: prepare({Visibility, mode: :listed})
 
     update :refresh_activity do
       atomic_upgrade_with :market
-      accept @activity_place ++ @activity_figures
+      accept [:activity_next_block, :activity_last_hash | @activity_figures]
       argument :events_changed, :boolean, allow_nil?: false
     end
 
-    read :read do
-      primary? true
-      prepare {Visibility, mode: :base_only}
-    end
+    read :read, primary?: true, do: prepare({Visibility, mode: :base_only})
 
     read :listed do
       prepare {Visibility, mode: :listed}
@@ -208,8 +193,7 @@ defmodule Regents.Autolaunch.Auction do
           states =
             Enum.filter(
               base,
-              &(st == "all" or Atom.to_string(&1) == st or
-                  (st == "finished" and &1 in [:graduated, :failed]))
+              &(st == "all" or "#{&1}" == st or (st == "finished" and &1 in [:graduated, :failed]))
             )
 
           order =
@@ -314,78 +298,50 @@ defmodule Regents.Autolaunch.Auction do
     end
 
     create :record_launch do
-      accept @projection_accept ++
-               [
-                 :token_address,
-                 :launch_id,
-                 :start_block,
-                 :end_block,
-                 :treasury_security_report_id,
-                 :contracts_version
-               ]
-
+      accept @projection_accept
       upsert? true
       upsert_identity :chain_auction
       upsert_condition expr(false)
       return_skipped_upsert? true
-      change Regents.Autolaunch.Auction.Changes.ImageColor
+      change ImageColor
       change fn cs, _ -> TreasurySecurity.associate_report_address(cs) end
 
-      emit Regents.Autolaunch.Signals, :launch_recorded,
+      emit Signals, :launch_recorded,
         dynamic?: true,
         description: "Only when this write saved the launch."
 
-      change after_action(fn cs, auction, _ ->
-               if Ash.Resource.get_metadata(auction, :upsert_action) == :insert do
-                 with :ok <-
-                        Ash.Signals.emit(cs, Regents.Autolaunch.Signals, :launch_recorded, %{
-                          auction_id: auction.id
-                        }),
-                      do: {:ok, auction}
+      change after_action(fn cs, a, _ ->
+               if Ash.Resource.get_metadata(a, :upsert_action) == :insert do
+                 with :ok <- Ash.Signals.emit(cs, Signals, :launch_recorded, %{auction_id: a.id}),
+                      do: {:ok, a}
                else
-                 {:ok, auction}
+                 {:ok, a}
                end
              end)
     end
 
-    update :set_bid_terms do
-      atomic_upgrade_with :market
-
-      accept [
-        :auction_address,
-        :quote_token_address,
-        :quote_token_symbol,
-        :quote_token_decimals,
-        :current_clearing_price
-      ]
-    end
+    update :set_bid_terms,
+      atomic_upgrade_with: :market,
+      accept:
+        ~w(auction_address quote_token_address quote_token_symbol quote_token_decimals current_clearing_price)a
 
     update :refresh_lab_market do
       atomic_upgrade_with :market
 
-      accept [
-        :state,
-        :current_clearing_price,
-        :minimum_reached,
-        :currency_raised,
-        :floor_price,
-        :token_supply
-      ]
+      accept ~w(state current_clearing_price minimum_reached currency_raised floor_price token_supply)a
 
-      change Regents.Autolaunch.Auction.Changes.JoinMarketState
+      change JoinMarketState
     end
 
-    update :hide do
-      accept []
-      atomic_upgrade_with :market
-      change set_attribute(:hidden, true)
-    end
+    update :hide,
+      accept: [],
+      atomic_upgrade_with: :market,
+      do: change(set_attribute(:hidden, true))
 
-    update :show do
-      accept []
-      atomic_upgrade_with :market
-      change set_attribute(:hidden, false)
-    end
+    update :show,
+      accept: [],
+      atomic_upgrade_with: :market,
+      do: change(set_attribute(:hidden, false))
 
     update :set_treasury_security_report do
       require_atomic? false
@@ -411,45 +367,15 @@ defmodule Regents.Autolaunch.Auction do
       authorize_if always()
     end
 
-    policy action([
-             :read,
-             :listed,
-             :listed_by_id,
-             :sitemap,
-             :robinhood_by_address,
-             :by_path,
-             :path_peers,
-             :home_market,
-             :public_by_id,
-             :by_chain_address
-           ]) do
-      authorize_if always()
-    end
-
-    policy action([
-             :activity,
-             :refresh_activity,
-             :record_launch,
-             :robinhood_held_by_address,
-             :market,
-             :lab_by_id_for_update,
-             :refresh_lab_market,
-             :set_bid_terms,
-             :hide,
-             :show,
-             :set_treasury_security_report
-           ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(@public_reads), do: authorize_if(always())
+    policy action(@system_actions), do: authorize_if(actor_attribute_equals(:__struct__, System))
 
     policy action(:by_creator) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
+      authorize_if actor_attribute_equals(:__struct__, Human)
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy action(:bid_position) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
-    end
+    policy action(:bid_position), do: authorize_if(actor_attribute_equals(:__struct__, Human))
   end
 
   pub_sub do
@@ -492,17 +418,17 @@ defmodule Regents.Autolaunch.Auction do
 
     attribute :summary, :string, public?: true, constraints: [max_length: 2_000, trim?: true]
     attribute :token_symbol, :string, public?: true, constraints: [max_length: 16, trim?: true]
-    attribute :website, :string, public?: true, constraints: [max_length: 256, trim?: true]
-    attribute :telegram, :string, public?: true, constraints: [max_length: 256, trim?: true]
-    attribute :discord, :string, public?: true, constraints: [max_length: 256, trim?: true]
+    attribute :website, :string, public?: true, constraints: @str256
+    attribute :telegram, :string, public?: true, constraints: @str256
+    attribute :discord, :string, public?: true, constraints: @str256
 
     attribute :links, {:array, :string},
       public?: true,
       allow_nil?: false,
       default: [],
-      constraints: [max_length: 3, items: [max_length: 256, trim?: true]]
+      constraints: [max_length: 3, items: @str256]
 
-    attribute :image, :string, public?: true, constraints: [max_length: 256, trim?: true]
+    attribute :image, :string, public?: true, constraints: @str256
 
     attribute :image_color, :string,
       public?: true,
@@ -531,45 +457,36 @@ defmodule Regents.Autolaunch.Auction do
       allow_nil?: false,
       public?: true,
       default: :created,
-      constraints: [one_of: [:created, :active, :ended, :graduated, :failed]]
+      constraints: [one_of: ~w(created active ended graduated failed)a]
 
     attribute :minimum_reached, :boolean, allow_nil?: false, public?: true, default: false
     attribute :opened_at, :utc_datetime_usec, public?: true
     attribute :chain_id, :integer, public?: true, allow_nil?: false, constraints: [min: 1]
-
-    attribute :auction_address, :string,
-      public?: true,
-      allow_nil?: false,
-      constraints: @addr_constraints
-
-    attribute :quote_token_address, :string, public?: true, constraints: @addr_constraints
+    attribute :auction_address, :string, public?: true, allow_nil?: false, constraints: @addr
+    attribute :quote_token_address, :string, public?: true, constraints: @addr
 
     attribute :quote_token_symbol, :string,
       public?: true,
       constraints: [min_length: 1, max_length: 32, trim?: true]
 
     attribute :quote_token_decimals, :integer, public?: true, constraints: [min: 0, max: 36]
-
-    attribute :current_clearing_price, :string,
-      public?: true,
-      constraints: [max_length: 100, trim?: true]
-
+    attribute :current_clearing_price, :string, public?: true, constraints: @str100
     attribute :currency_raised, :decimal, public?: true
-    attribute :floor_price, :string, public?: true, constraints: [max_length: 100, trim?: true]
+    attribute :floor_price, :string, public?: true, constraints: @str100
     attribute :token_supply, :decimal, public?: true
-    attribute :treasury_address, :string, public?: true, constraints: @addr_constraints
+    attribute :treasury_address, :string, public?: true, constraints: @addr
 
     attribute :creator_address, :string,
       public?: true,
       allow_nil?: false,
-      constraints: [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-f]{40}\z/]
+      constraints: @lower_addr
 
     attribute :required_currency_raised, :string,
       public?: true,
       allow_nil?: false,
       constraints: [match: ~r/\A[1-9][0-9]{0,38}\z/]
 
-    attribute :token_address, :string, public?: true, constraints: @addr_constraints
+    attribute :token_address, :string, public?: true, constraints: @addr
     attribute :launch_id, :integer, public?: true, constraints: [min: 1]
     attribute :start_block, :integer, public?: true, constraints: [min: 0]
     attribute :end_block, :integer, public?: true, constraints: [min: 0]
@@ -577,27 +494,22 @@ defmodule Regents.Autolaunch.Auction do
   end
 
   relationships do
-    belongs_to :creator_human_account, Regents.Account.Accounts.HumanAccount do
-      allow_nil? true
-      attribute_public? true
-      attribute_type :integer
-    end
+    belongs_to :creator_human_account, HumanAccount,
+      allow_nil?: true,
+      attribute_public?: true,
+      attribute_type: :integer
 
-    has_many :creator_identities, Regents.Account.Accounts.LinkedIdentity do
-      source_attribute :creator_human_account_id
-      destination_attribute :human_account_id
-    end
+    has_many :creator_identities, LinkedIdentity,
+      source_attribute: :creator_human_account_id,
+      destination_attribute: :human_account_id
 
-    has_many :creator_x_connections, Regents.Autolaunch.XConnection do
-      source_attribute :creator_human_account_id
-      destination_attribute :human_account_id
-    end
+    has_many :creator_x_connections, XConnection,
+      source_attribute: :creator_human_account_id,
+      destination_attribute: :human_account_id
 
-    belongs_to :treasury_security_report, Regents.Autolaunch.TreasurySecurityReport do
-      attribute_public? true
-    end
+    belongs_to :treasury_security_report, TreasurySecurityReport, attribute_public?: true
 
-    has_one :quote_stock, Regents.Autolaunch.Stocks.Stock do
+    has_one :quote_stock, Stock do
       no_attributes? true
 
       filter expr(
@@ -608,14 +520,11 @@ defmodule Regents.Autolaunch.Auction do
   end
 
   calculations do
-    calculate :fdv, :decimal, Regents.Autolaunch.Auction.Calculations.Fdv, public?: true
-    calculate :path_tail, :string, Regents.Autolaunch.Auction.Calculations.PathTail, public?: true
+    calculate :fdv, :decimal, Fdv, public?: true
+    calculate :path_tail, :string, PathTail, public?: true
 
-    calculate :creator_links,
-              :map,
-              {Regents.Autolaunch.Auction.Calculations.CreatorIdentities, answer: :links} do
-      constraints fields: [x: [type: :string], ens: [type: :string], github: [type: :string]]
-    end
+    calculate :creator_links, :map, {CreatorIdentities, answer: :links},
+      constraints: [fields: [x: [type: :string], ens: [type: :string], github: [type: :string]]]
 
     calculate :search_rank,
               :float,

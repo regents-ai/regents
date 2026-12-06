@@ -6,6 +6,9 @@ defmodule Regents.Autolaunch.TokenRevenue do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+  @upsert_fields ~w(block_hash block_number occurred_at asset_symbol amount staker_share)a
+
   postgres do
     table "token_revenues"
     schema("autolaunch_app")
@@ -26,41 +29,18 @@ defmodule Regents.Autolaunch.TokenRevenue do
     read :projection
     destroy :purge
 
-    create :record do
-      accept [
-        :token_id,
-        :transaction_hash,
-        :block_hash,
-        :block_number,
-        :log_index,
-        :occurred_at,
-        :asset_symbol,
-        :amount,
-        :staker_share
-      ]
-
-      upsert? true
-      upsert_identity :splitter_log
-
-      upsert_fields [
-        :block_hash,
-        :block_number,
-        :occurred_at,
-        :asset_symbol,
-        :amount,
-        :staker_share
-      ]
-    end
+    create :record,
+      accept: [:token_id, :transaction_hash, :log_index | @upsert_fields],
+      upsert?: true,
+      upsert_identity: :splitter_log,
+      upsert_fields: @upsert_fields
   end
 
   policies do
-    policy action(:for_token) do
-      authorize_if always()
-    end
+    policy action(:for_token), do: authorize_if(always())
 
-    policy action([:record, :projection, :purge]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(record projection purge)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -76,10 +56,7 @@ defmodule Regents.Autolaunch.TokenRevenue do
   end
 
   relationships do
-    belongs_to :token, Regents.Autolaunch.Token do
-      allow_nil? false
-      read_action :listed
-    end
+    belongs_to :token, Regents.Autolaunch.Token, allow_nil?: false, read_action: :listed
   end
 
   identities do

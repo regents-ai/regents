@@ -6,7 +6,6 @@ defmodule Regents.Autolaunch.LaunchActions do
 
   alias Regents.Autolaunch.{
     Lab,
-    LabLaunchChainClient,
     LabRpc,
     LaunchDraft,
     LaunchLinks,
@@ -45,16 +44,16 @@ defmodule Regents.Autolaunch.LaunchActions do
 
   def review(draft, signer) do
     with {:ok, fields} <- launchable(draft),
-         {:ok, snap} <- snapshot(signer),
+         {:ok, snap} <- snapshot(),
          :ok <- reviewable(fields, snap),
          {:ok, rep} <- review_treasury(draft),
          do: {:ok, saved_review(draft, fields, signer, snap, rep)}
   end
 
-  def current(%{signer: signer, facts: facts}, opts) do
+  def current(%{facts: facts}, opts) do
     with %Human{} = actor <- Keyword.get(opts, :actor),
          {:ok, draft} <- owned_draft(facts["draft_id"], actor),
-         {:ok, snap} <- snapshot(signer) do
+         {:ok, snap} <- snapshot() do
       if standing?(snap, facts) and treasury_standing?(draft, facts), do: :current, else: :changed
     else
       _ -> :unread
@@ -75,7 +74,16 @@ defmodule Regents.Autolaunch.LaunchActions do
   end
 
   def launches_paused do
-    with {:ok, %{paused: p}} <- LabLaunchChainClient.snapshot(%{signer: nil}), do: {:ok, p}
+    case chain_snapshot() do
+      {:ok, %{paused: p}} -> {:ok, p}
+      err -> err
+    end
+  end
+
+  def verify_launch(%{"signer" => signer, "step" => step, "facts" => facts}, hash) do
+    with {:ok, c} <- Lab.current(),
+         {:ok, out} <- LabRpc.outcome(LabRpc.opts(c), signer, step, hash),
+         do: settled(out, signer, facts, c)
   end
 
   defdelegate reviewed(op), to: LaunchOperations
@@ -192,8 +200,8 @@ defmodule Regents.Autolaunch.LaunchActions do
 
   defp within?(v, lim), do: is_binary(v) and v != "" and String.valid?(v) and byte_size(v) <= lim
 
-  defp snapshot(signer) do
-    case LabLaunchChainClient.snapshot(%{signer: signer}) do
+  defp snapshot do
+    case chain_snapshot() do
       {:ok, s} -> complete(s)
       err -> LaunchOperations.chain(err, LaunchOperation)
     end
@@ -248,18 +256,22 @@ defmodule Regents.Autolaunch.LaunchActions do
     LaunchOperations.transact(
       lease,
       fn acct ->
-        with :ok <- LaunchOperations.signer_matches(acct, signer, LaunchOperation) do
-          LaunchOperation.prepare(
-            %{
-              action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
-              human_account_id: acct.id,
-              launch_draft_id: draft.id,
-              review: rev,
-              signer: signer,
-              step: :launch
-            },
-            actor: %System{}
-          )
+        case LaunchOperations.signer_matches(acct, signer, LaunchOperation) do
+          :ok ->
+            LaunchOperation.prepare(
+              %{
+                action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
+                human_account_id: acct.id,
+                launch_draft_id: draft.id,
+                review: rev,
+                signer: signer,
+                step: :launch
+              },
+              actor: %System{}
+            )
+
+          err ->
+            err
         end
       end,
       LaunchOperation
@@ -324,5 +336,86 @@ defmodule Regents.Autolaunch.LaunchActions do
     }
   end
 
+  defp chain_snapshot do
+    with {:ok, c, b, o} <- LabRpc.current([:factory, :strategy, :regent]),
+         {:ok, paused} <- LabRpc.bool(c, :factory, "launchesPaused()", [], b, o),
+         {:ok, st} <- LabRpc.address(c, :factory, "strategy()", [], b, o),
+         true <- Address.equal?(st, Lab.address!(c, :strategy)),
+         {:ok, sf} <- LabRpc.address(c, :strategy, "factory()", [], b, o),
+         {:ok, h} <- LabRpc.address(c, :strategy, "hook()", [], b, o),
+         true <- Address.equal?(h, Lab.address!(c, :hook)),
+         {:ok, lp} <- LabRpc.address(c, :strategy, "lpLocker()", [], b, o),
+         true <- Address.equal?(lp, Lab.address!(c, :lp_locker)),
+         {:ok, ts} <- read_terms(c, b, o) do
+      {:ok,
+       %{
+         factory: Lab.address!(c, :factory),
+         strategy: st,
+         strategy_factory: sf,
+         hook: h,
+         lp_locker: lp,
+         paused: paused,
+         terms: ts,
+         block: b,
+         regent: Lab.address!(c, :regent)
+       }}
+    else
+      false -> {:error, :lab_contract_mismatch}
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp read_terms(c, b, o) do
+    Enum.reduce_while(LaunchAbi.terms(), {:ok, %{}}, fn k, {:ok, acc} ->
+      case LabRpc.uint(c, :strategy, LaunchAbi.term_signature(k), [], b, o) do
+        {:ok, v} -> {:cont, {:ok, Map.put(acc, k, v)}}
+        err -> {:halt, err}
+      end
+    end)
+  end
+
+  defp settled(st, _, _, _) when st in [:pending, :reverted], do: {:ok, %{outcome: st}}
+
+  defp settled({:success, logs}, signer, facts, c) do
+    o = LabRpc.opts(c)
+
+    with {:ok, blk} <- LabRpc.block_from_logs(logs),
+         {:ok, ev} <- LaunchAbi.launch_created(logs, Lab.address!(c, :factory)),
+         true <-
+           Address.equal?(ev.launcher, signer) and Address.equal?(ev.treasury, facts["treasury"]),
+         {:ok, ws} <- LabRpc.words(c, :factory, "launches(uint256)", [ev.launch_id], 5, blk, o),
+         {:ok, lid} <-
+           LabRpc.uint(c, :factory, "launchIdOfSubject(address)", [ev.subject], blk, o),
+         true <- lid == ev.launch_id and record_matches?(ws, ev) do
+      {:ok,
+       %{
+         outcome: :confirmed,
+         result: %{
+           "launch_id" => "#{ev.launch_id}",
+           "subject" => ev.subject,
+           "auction" => ev.auction,
+           "escrow" => ev.escrow,
+           "treasury" => ev.treasury,
+           "start_block" => "#{ev.start_block}",
+           "end_block" => "#{ev.end_block}",
+           "local_block_hash" => blk.hash
+         }
+       }}
+    else
+      {:error, r} -> {:error, r}
+      _ -> {:ok, %{outcome: :unverified}}
+    end
+  end
+
+  defp record_matches?([_, _, _, _, _] = ws, ev) do
+    Enum.zip(ws, [ev.launcher, ev.subject, ev.auction, ev.escrow, ev.treasury])
+    |> Enum.all?(fn {w, tgt} ->
+      match?({:ok, a} when is_binary(a), Abi.word_address(w)) and
+        Address.equal?(elem(Abi.word_address(w), 1), tgt)
+    end)
+  end
+
+  defp record_matches?(_, _), do: false
   defp unavailable(r), do: LaunchOperations.unavailable(r, LaunchOperation)
 end

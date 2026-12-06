@@ -4,18 +4,16 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft.Changes.CarryStock do
   alias Regents.Autolaunch.Stocks.Assets
 
   @impl true
-  def change(changeset, _opts, _context) do
-    Ash.Changeset.force_change_attribute(changeset, :stock_address, carried(changeset))
-  end
+  def change(cs, _, _), do: Ash.Changeset.force_change_attribute(cs, :stock_address, carried(cs))
 
-  defp carried(%{data: %{chain: from, stock_address: address}}) when is_binary(address) do
-    case Assets.counterpart(from, address) do
-      {:ok, %{address: carried}} -> carried
+  defp carried(%{data: %{chain: from, stock_address: addr}}) when is_binary(addr) do
+    case Assets.counterpart(from, addr) do
+      {:ok, %{address: c}} -> c
       :error -> nil
     end
   end
 
-  defp carried(_changeset), do: nil
+  defp carried(_), do: nil
 end
 
 defmodule Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId do
@@ -24,30 +22,42 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId do
   alias Regents.Autolaunch.{LaunchChain, Stocks.Assets}
 
   @impl true
-  def change(changeset, _opts, _context) do
-    chain = Ash.Changeset.get_attribute(changeset, :chain)
+  def change(cs, _, _) do
+    ch = Ash.Changeset.get_attribute(cs, :chain)
 
-    if chain in LaunchChain.chains(),
-      do:
-        Ash.Changeset.force_change_attribute(changeset, :stock_chain_id, Assets.chain_id(chain)),
-      else: Ash.Changeset.add_error(changeset, field: :chain, message: "is not a launch chain")
+    if ch in LaunchChain.chains(),
+      do: Ash.Changeset.force_change_attribute(cs, :stock_chain_id, Assets.chain_id(ch)),
+      else: Ash.Changeset.add_error(cs, field: :chain, message: "is not a launch chain")
   end
 end
 
 defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   @moduledoc false
+  alias Regents.Account.Accounts.HumanAccount
+  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Autolaunch.{LaunchChain, LaunchDraft, LaunchLinks}
+
+  alias Regents.Autolaunch.LaunchDraft.Changes.{
+    AgentFields,
+    AssignOwner,
+    AttachOwnedImage,
+    UpcaseTicker
+  }
+
+  alias Regents.Autolaunch.LaunchDraft.Validations.PartialFields
+  alias Regents.Autolaunch.Stocks.{Assets, LaunchDraftImage, LaunchDraftImageStorage}
+  alias Regents.Autolaunch.Stocks.LaunchDraft.Changes.{CarryStock, DeriveStockChainId}
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{LaunchChain, LaunchDraft, LaunchLinks}
-  alias Regents.Autolaunch.Stocks.{Assets, LaunchDraftImage, LaunchDraftImageStorage}
-
   @token_fields [:name, :symbol, :description, :website | LaunchLinks.fields()]
   @terms_fields [:stock_address]
   @agent_fields @token_fields ++ [:chain, :stock_address]
+  @human_owned ~w(mine_account_owned mine_by_id mine_by_id_for_update autosave_token_details autosave_terms choose_chain attach_image)a
 
   def agent_fields, do: @agent_fields
   def token_details_complete?(draft), do: missing_token_details(draft) == []
@@ -124,7 +134,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     create :agent_create do
       accept []
       change set_attribute(:human_account_id, actor(:human_account_id))
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
+      change DeriveStockChainId
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       upsert? true
       upsert_identity :one_stocks_draft_per_human
@@ -136,18 +146,12 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     update :agent_save do
       accept @agent_fields
       require_atomic? false
-      change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
-      validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
-
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.CarryStock,
-        where: [changing(:chain), negate(changing(:stock_address))]
-
+      change UpcaseTicker
+      validate {PartialFields, lane: :stocks}
+      change DeriveStockChainId
+      change CarryStock, where: [changing(:chain), negate(changing(:stock_address))]
       validate fn cs, _ -> validate_stock(cs, false) end
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: @agent_fields, mark: true}
-
+      change {AgentFields, fields: @agent_fields, mark: true}
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
@@ -155,14 +159,14 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     update :agent_mark_image do
       accept []
       require_atomic? false
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields, set: [:image], mark: true}
+      change {AgentFields, set: [:image], mark: true}
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:last_agent_pairing_id, actor(:pairing_id))
     end
 
     create :create_for_owner do
-      change Regents.Autolaunch.LaunchDraft.Changes.AssignOwner
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
+      change AssignOwner
+      change DeriveStockChainId
       upsert? true
       upsert_identity :one_stocks_draft_per_human
       upsert_fields []
@@ -194,41 +198,33 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
     update :autosave_token_details do
       accept @token_fields
       require_atomic? false
-      change Regents.Autolaunch.LaunchDraft.Changes.UpcaseTicker
-      validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: @token_fields, mark: false}
+      change UpcaseTicker
+      validate {PartialFields, lane: :stocks}
+      change {AgentFields, fields: @token_fields, mark: false}
     end
 
     update :autosave_terms do
       accept [:chain | @terms_fields]
       require_atomic? false
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
-      validate {Regents.Autolaunch.LaunchDraft.Validations.PartialFields, lane: :stocks}
+      change DeriveStockChainId
+      validate {PartialFields, lane: :stocks}
       validate fn cs, _ -> validate_stock(cs, true) end, before_action?: true
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: [:chain | @terms_fields], mark: false}
+      change {AgentFields, fields: [:chain | @terms_fields], mark: false}
     end
 
     update :choose_chain do
       accept [:chain]
       require_atomic? false
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.DeriveStockChainId
-      change Regents.Autolaunch.Stocks.LaunchDraft.Changes.CarryStock, where: [changing(:chain)]
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: [:chain, :stock_address], mark: false}
+      change DeriveStockChainId
+      change CarryStock, where: [changing(:chain)]
+      change {AgentFields, fields: [:chain, :stock_address], mark: false}
     end
 
     update :attach_image do
       argument :stock_launch_draft_image_id, :uuid, allow_nil?: false
       require_atomic? false
-      change {Regents.Autolaunch.LaunchDraft.Changes.AttachOwnedImage, lane: :stocks}
-
-      change {Regents.Autolaunch.LaunchDraft.Changes.AgentFields,
-              fields: [:stock_launch_draft_image_id], mark: false}
+      change {AttachOwnedImage, lane: :stocks}
+      change {AgentFields, fields: [:stock_launch_draft_image_id], mark: false}
     end
 
     read :naming_listed_launch do
@@ -260,42 +256,20 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   end
 
   policies do
-    policy action([:agent_read, :agent_create, :agent_save, :agent_mark_image]) do
-      authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
-    end
+    policy action([:agent_read, :agent_create, :agent_save, :agent_mark_image]),
+      do: authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
 
-    policy action([:agent_save, :agent_mark_image]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+    policy action([:agent_save, :agent_mark_image]),
+      do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
 
-    policy action([
-             :create_for_owner,
-             :mine_account_owned,
-             :mine_by_id,
-             :mine_by_id_for_update,
-             :autosave_token_details,
-             :autosave_terms,
-             :choose_chain,
-             :attach_image
-           ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
-    end
+    policy action([:create_for_owner | @human_owned]),
+      do: authorize_if(actor_attribute_equals(:__struct__, Human))
 
-    policy action([
-             :mine_account_owned,
-             :mine_by_id,
-             :mine_by_id_for_update,
-             :autosave_token_details,
-             :autosave_terms,
-             :choose_chain,
-             :attach_image
-           ]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+    policy action(@human_owned),
+      do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
 
-    policy action([:naming_listed_launch, :clear]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action([:naming_listed_launch, :clear]),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -331,12 +305,8 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount,
-      allow_nil?: false,
-      attribute_type: :integer
-
-    belongs_to :stock_launch_draft_image, Regents.Autolaunch.Stocks.LaunchDraftImage,
-      allow_nil?: true
+    belongs_to :human_account, HumanAccount, allow_nil?: false, attribute_type: :integer
+    belongs_to :stock_launch_draft_image, LaunchDraftImage, allow_nil?: true
   end
 
   identities do

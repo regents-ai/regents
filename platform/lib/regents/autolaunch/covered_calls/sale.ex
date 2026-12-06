@@ -6,26 +6,11 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  @address ~r/\A0x[0-9a-f]{40}\z/
-  @hash ~r/\A0x[0-9a-f]{64}\z/
-  @facts [
-    :chain_id,
-    :contract,
-    :stock,
-    :event,
-    :listing_id,
-    :bid_id,
-    :seller,
-    :buyer,
-    :amount,
-    :premium,
-    :fee,
-    :transaction_hash,
-    :log_index,
-    :block_number,
-    :block_hash,
-    :occurred_at
-  ]
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.Signals
+  @address [match: ~r/\A0x[0-9a-f]{40}\z/]
+  @hash [match: ~r/\A0x[0-9a-f]{64}\z/]
+  @facts ~w(chain_id contract stock event listing_id bid_id seller buyer amount premium fee transaction_hash log_index block_number block_hash occurred_at)a
 
   postgres do
     table "covered_call_sales"
@@ -40,7 +25,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
       filter expr(id == ^arg(:id))
     end
 
-    # in its blocks `from` to `to`, and any in the `transactions` it read.
     read :seen do
       argument :chain_id, :integer, allow_nil?: false
       argument :contract, :string, allow_nil?: false
@@ -60,25 +44,17 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
       upsert? true
       upsert_identity :chain_log
       upsert_fields []
-      upsert_condition expr(false)
       return_skipped_upsert? true
+      upsert_condition expr(false)
 
-      emit Regents.Autolaunch.Signals, :covered_call_recorded,
+      emit Signals, :covered_call_recorded,
         dynamic?: true,
         description: "Only when this write saved the sale."
 
-      # A sale already saved skips the upsert and comes back as first saved.
-      change after_action(fn changeset, sale, _context ->
+      change after_action(fn cs, sale, _ctx ->
                if Ash.Resource.get_metadata(sale, :upsert_action) == :insert do
                  with :ok <-
-                        Ash.Signals.emit(
-                          changeset,
-                          Regents.Autolaunch.Signals,
-                          :covered_call_recorded,
-                          %{
-                            sale_id: sale.id
-                          }
-                        ),
+                        Ash.Signals.emit(cs, Signals, :covered_call_recorded, %{sale_id: sale.id}),
                       do: {:ok, sale}
                else
                  {:ok, sale}
@@ -88,28 +64,27 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
   end
 
   policies do
-    policy action([:by_id, :seen, :record]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(by_id seen record)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-    attribute :contract, :string, allow_nil?: false, constraints: [match: @address]
-    attribute :stock, :string, allow_nil?: false, constraints: [match: @address]
+    attribute :contract, :string, allow_nil?: false, constraints: @address
+    attribute :stock, :string, allow_nil?: false, constraints: @address
     attribute :event, :atom, allow_nil?: false, constraints: [one_of: [:filled, :sold_to_bid]]
     attribute :listing_id, :integer, allow_nil?: false, constraints: [min: 1]
     attribute :bid_id, :integer, constraints: [min: 1]
-    attribute :seller, :string, allow_nil?: false, constraints: [match: @address]
-    attribute :buyer, :string, allow_nil?: false, constraints: [match: @address]
+    attribute :seller, :string, allow_nil?: false, constraints: @address
+    attribute :buyer, :string, allow_nil?: false, constraints: @address
     attribute :amount, :decimal, allow_nil?: false, constraints: [min: 0]
     attribute :premium, :decimal, allow_nil?: false, constraints: [min: 0]
     attribute :fee, :decimal, allow_nil?: false, constraints: [min: 0]
-    attribute :transaction_hash, :string, allow_nil?: false, constraints: [match: @hash]
+    attribute :transaction_hash, :string, allow_nil?: false, constraints: @hash
     attribute :log_index, :integer, allow_nil?: false, constraints: [min: 0]
     attribute :block_number, :integer, allow_nil?: false, constraints: [min: 0]
-    attribute :block_hash, :string, allow_nil?: false, constraints: [match: @hash]
+    attribute :block_hash, :string, allow_nil?: false, constraints: @hash
     attribute :occurred_at, :utc_datetime_usec, allow_nil?: false
     create_timestamp :inserted_at
   end

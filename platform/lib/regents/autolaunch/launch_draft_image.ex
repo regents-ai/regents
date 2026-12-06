@@ -4,21 +4,27 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.AssignOwner do
   alias Regents.Account.Actors.Human
 
   @impl true
-  def change(changeset, _opts, %{actor: %Human{human_account_id: id}}) when is_integer(id) do
-    Ash.Changeset.change_attribute(changeset, :human_account_id, id)
-  end
+  def change(cs, _, %{actor: %Human{human_account_id: id}}) when is_integer(id),
+    do: Ash.Changeset.change_attribute(cs, :human_account_id, id)
 
-  def change(changeset, _opts, _context), do: changeset
+  def change(cs, _, _), do: cs
 end
 
 defmodule Regents.Autolaunch.LaunchDraftImage do
   @moduledoc false
+  alias Regents.Account.Accounts.HumanAccount
+  alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch.LaunchDraft
+  alias Regents.Autolaunch.LaunchDraftImage.Changes.{AssignOwner, PrepareImmutableImage}
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
     primary_read_warning?: false
+
+  @reuse_fields ~w(id digest content_type byte_size bytes original_filename human_account_id launch_draft_id)a
 
   postgres do
     table "launch_draft_images"
@@ -33,15 +39,12 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
 
   actions do
     create :store_for_owner do
-      accept [:bytes, :content_type, :original_filename, :launch_draft_id]
-      change Regents.Autolaunch.LaunchDraftImage.Changes.AssignOwner
-      change Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage
+      accept ~w(bytes content_type original_filename launch_draft_id)a
+      change AssignOwner
+      change PrepareImmutableImage
     end
 
-    read :read do
-      primary? true
-      filter expr(human_account_id == ^actor(:human_account_id))
-    end
+    read :read, primary?: true, filter: expr(human_account_id == ^actor(:human_account_id))
 
     read :mine_by_id do
       get? true
@@ -64,18 +67,7 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
                  launch_draft_id == ^arg(:launch_draft_id) and digest == ^arg(:digest)
              )
 
-      prepare build(
-                select: [
-                  :id,
-                  :digest,
-                  :content_type,
-                  :byte_size,
-                  :bytes,
-                  :original_filename,
-                  :human_account_id,
-                  :launch_draft_id
-                ]
-              )
+      prepare build(select: @reuse_fields)
     end
 
     read :public_by_id_and_digest do
@@ -83,10 +75,9 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
       argument :id, :uuid, allow_nil?: false
       argument :digest, :string, allow_nil?: false
       filter expr(id == ^arg(:id) and digest == ^arg(:digest))
-      prepare build(select: [:id, :digest, :content_type, :byte_size, :bytes])
+      prepare build(select: ~w(id digest content_type byte_size bytes)a)
     end
 
-    # colour is public exactly as its address is.
     read :public_colors do
       argument :ids, {:array, :uuid}, allow_nil?: false
       filter expr(id in ^arg(:ids))
@@ -95,75 +86,55 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
   end
 
   policies do
-    policy action([:store_for_owner, :mine_by_id, :mine_for_reuse]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
-    end
+    policy action([:store_for_owner, :mine_by_id, :mine_for_reuse]),
+      do: authorize_if(actor_attribute_equals(:__struct__, Human))
 
     policy action(:read) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.Human)
+      authorize_if actor_attribute_equals(:__struct__, Human)
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy action([:read, :mine_by_id, :mine_for_reuse]) do
-      authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
+    policy action([:read, :mine_by_id, :mine_for_reuse]),
+      do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
 
-    policy action([:public_by_id_and_digest, :public_colors]) do
-      authorize_if always()
-    end
+    policy action([:public_by_id_and_digest, :public_colors]), do: authorize_if(always())
   end
 
   attributes do
     uuid_primary_key :id
 
-    attribute :digest, :string do
-      allow_nil? false
-      public? true
-      constraints match: ~r/\A[0-9a-f]{64}\z/, max_length: 64
-    end
+    attribute :digest, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [match: ~r/\A[0-9a-f]{64}\z/, max_length: 64]
 
-    attribute :content_type, :string do
-      allow_nil? false
-      public? true
-      constraints match: ~r/\Aimage\/(png|jpeg|webp)\z/
-    end
+    attribute :content_type, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [match: ~r/\Aimage\/(png|jpeg|webp)\z/]
 
-    attribute :byte_size, :integer do
-      allow_nil? false
-      public? true
-      constraints min: 1, max: 2_097_152
-    end
+    attribute :byte_size, :integer,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min: 1, max: 2_097_152]
 
-    attribute :color, :string do
-      allow_nil? false
-      public? true
-      constraints match: ~r/\A#[0-9a-f]{6}\z/, max_length: 7
-    end
+    attribute :color, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [match: ~r/\A#[0-9a-f]{6}\z/, max_length: 7]
 
-    attribute :bytes, :binary do
-      allow_nil? false
-      sensitive? true
-      select_by_default? false
-    end
+    attribute :bytes, :binary, allow_nil?: false, sensitive?: true, select_by_default?: false
 
-    attribute :original_filename, :string do
-      allow_nil? false
-      constraints min_length: 1, max_length: 255
-    end
+    attribute :original_filename, :string,
+      allow_nil?: false,
+      constraints: [min_length: 1, max_length: 255]
 
     timestamps()
   end
 
   relationships do
-    belongs_to :human_account, Regents.Account.Accounts.HumanAccount do
-      allow_nil? false
-      attribute_type :integer
-    end
-
-    belongs_to :launch_draft, Regents.Autolaunch.LaunchDraft do
-      allow_nil? false
-      read_action :mine
-    end
+    belongs_to :human_account, HumanAccount, allow_nil?: false, attribute_type: :integer
+    belongs_to :launch_draft, LaunchDraft, allow_nil?: false, read_action: :mine
   end
 
   identities do

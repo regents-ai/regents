@@ -1,10 +1,16 @@
 defmodule Regents.Autolaunch.BidSettlement do
   @moduledoc false
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.Auction
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
+
+  @accept ~w(auction_id bid_id kind owner transaction_hash block_hash block_number log_index occurred_at currency tokens)a
+  @upsert ~w(bid_id kind owner transaction_hash block_hash occurred_at currency tokens)a
 
   postgres do
     table "bid_settlements"
@@ -28,55 +34,28 @@ defmodule Regents.Autolaunch.BidSettlement do
     destroy :purge
 
     create :record do
-      accept [
-        :auction_id,
-        :bid_id,
-        :kind,
-        :owner,
-        :transaction_hash,
-        :block_hash,
-        :block_number,
-        :log_index,
-        :occurred_at,
-        :currency,
-        :tokens
-      ]
-
+      accept @accept
       upsert? true
       upsert_identity :chain_position
-
-      upsert_fields [
-        :bid_id,
-        :kind,
-        :owner,
-        :transaction_hash,
-        :block_hash,
-        :occurred_at,
-        :currency,
-        :tokens
-      ]
+      upsert_fields @upsert
     end
   end
 
   policies do
-    policy action(:for_bid) do
-      authorize_if always()
-    end
+    policy action(:for_bid), do: authorize_if(always())
 
-    policy action([:record, :projection, :purge]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action([:record, :projection, :purge]),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :bid_id, :string, allow_nil?: false, public?: true
 
-    attribute :kind, :atom do
-      allow_nil? false
-      public? true
-      constraints one_of: [:exit, :claim]
-    end
+    attribute :kind, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:exit, :claim]]
 
     attribute :owner, :string, allow_nil?: false, public?: true
     attribute :transaction_hash, :string, allow_nil?: false, public?: true
@@ -89,10 +68,7 @@ defmodule Regents.Autolaunch.BidSettlement do
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction do
-      allow_nil? false
-      read_action :listed
-    end
+    belongs_to :auction, Auction, allow_nil?: false, read_action: :listed
   end
 
   identities do

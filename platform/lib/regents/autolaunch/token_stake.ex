@@ -6,8 +6,11 @@ defmodule Regents.Autolaunch.TokenStake do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  @address ~r/\A0x[0-9a-f]{40}\z/
-  @hash ~r/\A0x[0-9a-f]{64}\z/
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.Signals
+  @address [match: ~r/\A0x[0-9a-f]{40}\z/]
+  @hash [match: ~r/\A0x[0-9a-f]{64}\z/]
+  @accept ~w(token_id chain_id splitter staker amount transaction_hash log_index block_number block_hash occurred_at)a
 
   postgres do
     table "token_stakes"
@@ -23,42 +26,21 @@ defmodule Regents.Autolaunch.TokenStake do
     end
 
     create :record do
-      accept [
-        :token_id,
-        :chain_id,
-        :splitter,
-        :staker,
-        :amount,
-        :transaction_hash,
-        :log_index,
-        :block_number,
-        :block_hash,
-        :occurred_at
-      ]
-
+      accept @accept
       upsert? true
       upsert_identity :chain_log
       upsert_fields []
-      upsert_condition expr(false)
       return_skipped_upsert? true
+      upsert_condition expr(false)
 
-      emit Regents.Autolaunch.Signals, :stake_recorded,
+      emit Signals, :stake_recorded,
         dynamic?: true,
         description: "Only when this write saved the stake."
 
-      # marked `upsert_skipped`, so `:stake_recorded` is emitted only on insert.
-      change after_action(fn changeset, stake, _context ->
+      change after_action(fn cs, stake, _ctx ->
                if Ash.Resource.get_metadata(stake, :upsert_skipped) != true and
                     Ash.Resource.get_metadata(stake, :upsert_action) == :insert do
-                 with :ok <-
-                        Ash.Signals.emit(
-                          changeset,
-                          Regents.Autolaunch.Signals,
-                          :stake_recorded,
-                          %{
-                            stake_id: stake.id
-                          }
-                        ),
+                 with :ok <- Ash.Signals.emit(cs, Signals, :stake_recorded, %{stake_id: stake.id}),
                       do: {:ok, stake}
                else
                  {:ok, stake}
@@ -68,30 +50,26 @@ defmodule Regents.Autolaunch.TokenStake do
   end
 
   policies do
-    policy action([:record, :by_id]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(record by_id)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-    attribute :splitter, :string, allow_nil?: false, constraints: [match: @address]
-    attribute :staker, :string, allow_nil?: false, constraints: [match: @address]
+    attribute :splitter, :string, allow_nil?: false, constraints: @address
+    attribute :staker, :string, allow_nil?: false, constraints: @address
     attribute :amount, :decimal, allow_nil?: false, constraints: [greater_than: 0]
-    attribute :transaction_hash, :string, allow_nil?: false, constraints: [match: @hash]
+    attribute :transaction_hash, :string, allow_nil?: false, constraints: @hash
     attribute :log_index, :integer, allow_nil?: false, constraints: [min: 0]
     attribute :block_number, :integer, allow_nil?: false, constraints: [min: 0]
-    attribute :block_hash, :string, allow_nil?: false, constraints: [match: @hash]
+    attribute :block_hash, :string, allow_nil?: false, constraints: @hash
     attribute :occurred_at, :utc_datetime_usec, allow_nil?: false
     create_timestamp :inserted_at
   end
 
   relationships do
-    belongs_to :token, Regents.Autolaunch.Token do
-      allow_nil? false
-      read_action :listed
-    end
+    belongs_to :token, Regents.Autolaunch.Token, allow_nil?: false, read_action: :listed
   end
 
   identities do

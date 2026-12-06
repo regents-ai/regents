@@ -7,6 +7,10 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
     authorizers: [Ash.Policy.Authorizer]
 
   require Ash.Sort
+  alias Regents.Account.Actors.System
+  @addr [min_length: 42, max_length: 42]
+  @agent_fields ~w(chain_id signer name symbol stock telegram discord links)a
+  @same_fields ~w(signer name symbol stock telegram discord links)a
 
   postgres do
     table "robinhood_launch_reviews"
@@ -16,31 +20,16 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
 
   actions do
     defaults [:read]
+    create :record, accept: [:human_account_id | @agent_fields]
 
-    create :record do
-      accept [
-        :chain_id,
-        :signer,
-        :human_account_id,
-        :name,
-        :symbol,
-        :stock,
-        :telegram,
-        :discord,
-        :links
-      ]
-    end
-
-    # kept for the person the pairing names while the pairing is locked.
     create :agent_record do
-      accept [:chain_id, :signer, :name, :symbol, :stock, :telegram, :discord, :links]
+      accept @agent_fields
       change set_attribute(:human_account_id, actor(:human_account_id))
       change set_attribute(:prepared_by, :agent)
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
 
       change {Regents.Autolaunch.AgentLaunch.Preparations,
-              of: [:human_account_id, :chain_id],
-              same: [:signer, :name, :symbol, :stock, :telegram, :discord, :links]}
+              of: [:human_account_id, :chain_id], same: @same_fields}
     end
 
     read :agent_preparations do
@@ -53,10 +42,7 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
       validate absent(:adopted_at)
     end
 
-    update :adopt do
-      accept []
-      change set_attribute(:adopted_at, &DateTime.utc_now/0)
-    end
+    update :adopt, accept: [], do: change(set_attribute(:adopted_at, &DateTime.utc_now/0))
 
     read :matching do
       get? true
@@ -82,23 +68,20 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
   end
 
   policies do
-    bypass action(:agent_record) do
-      authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
-    end
+    bypass action(:agent_record),
+      do: authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
 
-    policy always() do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-    attribute :signer, :string, allow_nil?: false, constraints: [min_length: 42, max_length: 42]
+    attribute :signer, :string, allow_nil?: false, constraints: @addr
     attribute :human_account_id, :integer, allow_nil?: false
     attribute :name, :string, allow_nil?: false, constraints: [trim?: false]
     attribute :symbol, :string, allow_nil?: false, constraints: [trim?: false]
-    attribute :stock, :string, allow_nil?: false, constraints: [min_length: 42, max_length: 42]
+    attribute :stock, :string, allow_nil?: false, constraints: @addr
     attribute :telegram, :string, constraints: [max_length: 256]
     attribute :discord, :string, constraints: [max_length: 256]
 

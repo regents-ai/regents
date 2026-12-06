@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.SubjectWalletActions do
   @moduledoc false
   alias RegentChain.{Address, Review}
-  alias Regents.Autolaunch.{Auction, BidActions, Lab, LabRpc, Pool, SubjectWalletRpcClient}
+  alias Regents.Autolaunch.{Auction, BidActions, Lab, LabRpc, Pool}
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, SubjectAbi}
   alias Regents.Autolaunch.Stocks.LaunchOperations
 
@@ -35,8 +35,10 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   end
 
   def prepare(aid, addr, kind, params, opts) when kind in @kinds do
-    with {:ok, %{signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts, Auction),
-         do: review(aid, s, kind, params)
+    case LaunchOperations.signed_in_wallet(addr, opts, Auction) do
+      {:ok, %{signer: s}} -> review(aid, s, kind, params)
+      err -> err
+    end
   end
 
   def prepare(_, _, _, _, _), do: unavailable(:unknown_action)
@@ -144,7 +146,7 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
       spender: if(kind == :pay, do: sub.canonical_receiver_address)
     }
 
-    case SubjectWalletRpcClient.snapshot(req) do
+    case rpc_snapshot(req) do
       {:ok, snap} -> snap |> put_addresses(sub) |> proved(sub, kind)
       err -> LaunchOperations.chain(err, Auction)
     end
@@ -179,8 +181,10 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
       {r.note_editor, s.treasury, :receiver_not_canonical}
     ]
 
-    with :ok <- check_bounds(checks),
-         do: if(r.referral_bps == 0, do: :ok, else: unavailable(:receiver_not_canonical))
+    case check_bounds(checks) do
+      :ok -> if r.referral_bps == 0, do: :ok, else: unavailable(:receiver_not_canonical)
+      err -> err
+    end
   end
 
   defp check_bounds(checks) do
@@ -274,59 +278,54 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   defp subject_asset_address(_, :usdc), do: Abi.usdc_address()
   defp subject_asset_address(_, :regent), do: Abi.regent_address()
   defp unavailable(r), do: LaunchOperations.unavailable(r, Auction)
-end
 
-defmodule Regents.Autolaunch.SubjectWalletRpcClient do
-  @moduledoc false
-  alias Regents.Autolaunch.Chain.{Abi, Rpc, SubjectAbi}
-  alias Regents.Autolaunch.{Lab, LabRpc}
-
-  @assets [:subject, :usdc, :regent]
-
-  def snapshot(req) do
+  defp rpc_snapshot(req) do
     with {:ok, c} <- Lab.current(),
-         opts = LabRpc.opts(c, "autolaunch payment card"),
-         {:ok, blk} <- Rpc.latest_block(opts),
-         {:ok, sp} <- splitter(req.splitter, blk, opts),
-         {:ok, rc} <- receiver(req.receiver, sp, blk, opts),
-         {:ok, bals} <- per_asset(sp, &balance_of(&1, req.signer, blk, opts)),
-         {:ok, allow} <- allowance(req, blk, opts),
+         o = LabRpc.opts(c, "autolaunch payment card"),
+         {:ok, blk} <- Rpc.latest_block(o),
+         {:ok, sp} <- rpc_splitter(req.splitter, blk, o),
+         {:ok, rc} <- rpc_receiver(req.receiver, sp, blk, o),
+         {:ok, bals} <- per_asset(sp, &balance_of(&1, req.signer, blk, o)),
+         {:ok, allow} <- allowance(req, blk, o),
          do: {:ok, %{splitter: sp, receiver: rc, balances: bals, allowance: allow}}
   end
 
-  defp splitter(addr, blk, opts) do
-    with {:ok, b} <- addresses(addr, [:subject, :usdc, :regent, :treasury], blk, opts),
-         {:ok, st} <- Rpc.call_uint(addr, SubjectAbi.encode_read(:total_staked, []), blk, opts),
+  defp rpc_splitter(addr, blk, o) do
+    with {:ok, b} <- addresses(addr, [:subject, :usdc, :regent, :treasury], blk, o),
+         {:ok, st} <- Rpc.call_uint(addr, SubjectAbi.encode_read(:total_staked, []), blk, o),
          do: {:ok, Map.put(b, :total_staked, st)}
   end
 
-  defp receiver(nil, _, _, _), do: {:ok, nil}
+  defp rpc_receiver(nil, _, _, _), do: {:ok, nil}
 
-  defp receiver(addr, sp, blk, opts) do
-    reads = [:splitter, :subject, :usdc, :regent, :treasury, :beneficiary, :note_editor]
-
-    with {:ok, b} <- addresses(addr, reads, blk, opts),
-         {:ok, bps} <- Rpc.call_uint(addr, SubjectAbi.encode_read(:referral_bps, []), blk, opts),
+  defp rpc_receiver(addr, sp, blk, o) do
+    with {:ok, b} <-
+           addresses(
+             addr,
+             [:splitter, :subject, :usdc, :regent, :treasury, :beneficiary, :note_editor],
+             blk,
+             o
+           ),
+         {:ok, bps} <- Rpc.call_uint(addr, SubjectAbi.encode_read(:referral_bps, []), blk, o),
          {:ok, [note]} <-
-           Rpc.call_words(addr, SubjectAbi.encode_read(:receiver_note, []), blk, 1, opts),
-         {:ok, bals} <- per_asset(sp, &balance_of(&1, addr, blk, opts)) do
+           Rpc.call_words(addr, SubjectAbi.encode_read(:receiver_note, []), blk, 1, o),
+         {:ok, bals} <- per_asset(sp, &balance_of(&1, addr, blk, o)) do
       hex = note |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0")
       {:ok, Map.merge(b, %{referral_bps: bps, note: "0x" <> hex, balances: bals})}
     end
   end
 
-  defp allowance(%{token: t, spender: s, signer: sg}, blk, opts)
-       when is_binary(t) and is_binary(s),
-       do: Rpc.call_uint(t, Abi.encode_erc20("allowance", [sg, s]), blk, opts)
+  defp allowance(%{token: t, spender: s, signer: sg}, blk, o) when is_binary(t) and is_binary(s),
+    do: Rpc.call_uint(t, Abi.encode_erc20("allowance", [sg, s]), blk, o)
 
   defp allowance(_, _, _), do: {:ok, 0}
 
-  defp balance_of(tok, h, blk, opts),
-    do: Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [h]), blk, opts)
+  defp balance_of(tok, h, blk, o),
+    do: Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [h]), blk, o)
 
-  defp addresses(c, reads, blk, opts) do
+  defp addresses(c, reads, blk, o) do
     Enum.reduce_while(reads, {:ok, %{}}, fn r, {:ok, acc} ->
-      case Rpc.call_address(c, SubjectAbi.encode_read(r, []), blk, opts) do
+      case Rpc.call_address(c, SubjectAbi.encode_read(r, []), blk, o) do
         {:ok, a} -> {:cont, {:ok, Map.put(acc, r, String.downcase(a))}}
         err -> {:halt, err}
       end

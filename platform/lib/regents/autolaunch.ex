@@ -20,40 +20,26 @@ defmodule Regents.Autolaunch do
       AgentSwap,
       AgentSwap.Refused,
       Auction,
-      AuctionActivity,
       AuctionBook,
       AuctionFigures,
-      AuctionFinish,
-      AuctionMarket,
-      AuctionPricePoint,
       AuctionReading,
       AuctionSnapshot,
       AuctionStage,
       AuctionStats,
-      AuctionTerms,
       Automations,
       Bid,
       BidActions,
-      BidActivity,
-      BidIdentity,
       BidPrice,
       BidReceipt,
-      BidSettlement,
       BidSettlementActions,
       BidSlippage,
       Chain.Abi,
       Chain.Calls,
-      Chain.CcaLists,
-      Chain.CcaSettlement,
       Chain.Client,
-      Chain.LaunchAbi,
       Chain.Lifecycle,
       Chain.Multicall,
-      Chain.Permit2Abi,
       Chain.Rpc,
-      Chain.SubjectAbi,
       ChainHead,
-      ChainWatch,
       CoveredCalls,
       CoveredCalls.Answer,
       CoveredCalls.Book,
@@ -88,48 +74,31 @@ defmodule Regents.Autolaunch do
       HomeMarket,
       ImageColor,
       Lab,
-      LabAbi,
-      LabPositions,
       LabProjection,
-      LabRpc,
-      LabRpcUrl,
       LaunchActions,
       LaunchChain,
       LaunchDiscovery,
       LaunchDiscovery.Count,
       LaunchDraft,
-      LaunchDraft.ImageValidator,
-      LaunchDraftImage,
       LaunchDraftImageStorage,
-      LaunchIdentity,
-      LaunchJob,
       LaunchLinks,
-      LaunchOperation,
       LaunchReviews,
       LaunchedDrafts,
       Listings,
       MarketIntelligence,
       MarketIntelligence.Refresher,
-      MarketTicker,
       MemestockLanes,
       Opportunities,
-      PaymentLink,
       Pool,
       PoolFees,
-      PoolPrice,
-      PoolRange,
       Prelaunch,
       PriceFeedHistory,
-      PriceHistory,
       PublicIdentity,
       ReadFailedError,
       ReadFailure,
       RegentFacts,
-      Robinhood.BlockClock,
       Robinhood.Discovery,
       Robinhood.Lab,
-      Robinhood.LabAbi,
-      Robinhood.LaunchReview,
       Robinhood.Launchpad,
       Robinhood.Pool,
       Robinhood.Positions,
@@ -139,35 +108,28 @@ defmodule Regents.Autolaunch do
       Search,
       ShareVideoRequest,
       Stocks.AdmissionBatch,
-      Stocks.AdmissionScan,
       Stocks.Amounts,
       Stocks.Assets,
       Stocks.Directory,
       Stocks.Faucet,
       Stocks.FeeSchedule,
       Stocks.Lab,
-      Stocks.LabAbi,
       Stocks.LaunchActions,
       Stocks.LaunchDraft,
-      Stocks.LaunchDraftImage,
       Stocks.LaunchDraftImageStorage,
-      Stocks.LaunchOperation,
       Stocks.MarketData,
       Stocks.StakeActions,
       Stocks.Stock,
-      Stocks.StockCandidate,
       Stocks.UpcomingCatalog,
       StoredImage,
       Subject,
+      SubjectIdentity,
       SubjectWalletActions,
       Supervisor,
       SwapActions,
       Ticker,
       Token,
       TokenHoldings,
-      TokenPage,
-      TokenRevenue,
-      TokenStake,
       TokenTrade,
       TokenTrades,
       Trade.Answer,
@@ -177,11 +139,9 @@ defmodule Regents.Autolaunch do
       Trade.Steps,
       Trade.Strategy,
       TreasurySecurity,
-      TreasurySecurityReport,
       UnavailableError,
       UsdRates,
       WalletHistory,
-      XConnection,
       XOAuth
     ]
 
@@ -287,15 +247,8 @@ defmodule Regents.Autolaunch do
     resource Regents.Autolaunch.LaunchDraft do
       define :create_launch_draft, action: :create_for_owner
       define :list_my_launch_drafts, action: :mine
-
-      define :get_my_account_launch_draft,
-        action: :mine_account_owned,
-        not_found_error?: false
-
-      define :get_my_launch_draft,
-        action: :mine_by_id,
-        args: [:id],
-        not_found_error?: false
+      define :get_my_account_launch_draft, action: :mine_account_owned, not_found_error?: false
+      define :get_my_launch_draft, action: :mine_by_id, args: [:id], not_found_error?: false
 
       define :get_my_launch_draft_for_update,
         action: :mine_by_id_for_update,
@@ -304,14 +257,8 @@ defmodule Regents.Autolaunch do
 
       define :autosave_launch_token_details, action: :autosave_token_details
       define :autosave_launch_treasury, action: :autosave_treasury
-
-      define :confirm_launch_agent_treasury,
-        action: :confirm_agent_treasury,
-        args: [:treasury]
-
-      define :attach_launch_draft_image,
-        action: :attach_image,
-        args: [:launch_draft_image_id]
+      define :confirm_launch_agent_treasury, action: :confirm_agent_treasury, args: [:treasury]
+      define :attach_launch_draft_image, action: :attach_image, args: [:launch_draft_image_id]
 
       define :launch_draft_naming_listed_launch,
         action: :naming_listed_launch,
@@ -350,16 +297,8 @@ defmodule Regents.Autolaunch do
       define :auction_counts, action: :counts
       define :list_my_auctions, action: :by_creator
       define :sitemap_auctions, action: :sitemap
-
-      define :get_public_auction,
-        action: :public_by_id,
-        args: [:id],
-        not_found_error?: false
-
-      define :get_listed_auction,
-        action: :listed_by_id,
-        args: [:id],
-        not_found_error?: false
+      define :get_public_auction, action: :public_by_id, args: [:id], not_found_error?: false
+      define :get_listed_auction, action: :listed_by_id, args: [:id], not_found_error?: false
 
       define :get_robinhood_auction,
         action: :robinhood_by_address,
@@ -418,20 +357,13 @@ defmodule Regents.Autolaunch do
         action: :for_signer_on_chain,
         args: [:signer, :chain_id]
 
-      define :lock_launch_review,
-        action: :by_id_for_update,
-        args: [:id],
-        not_found_error?: false
-
+      define :lock_launch_review, action: :by_id_for_update, args: [:id], not_found_error?: false
       define :verify_launch_review, action: :verify
     end
 
     resource Regents.Autolaunch.Stocks.LaunchDraft do
       define :create_stocks_launch_draft, action: :create_for_owner
-
-      define :get_my_stocks_launch_draft,
-        action: :mine_account_owned,
-        not_found_error?: false
+      define :get_my_stocks_launch_draft, action: :mine_account_owned, not_found_error?: false
 
       define :get_my_stocks_launch_draft_by_id,
         action: :mine_by_id,
@@ -537,16 +469,8 @@ defmodule Regents.Autolaunch do
       define :sitemap_tokens, action: :sitemap
       define :list_top_tokens, action: :top_public
       define :list_recently_graduated_tokens, action: :recently_graduated_public
-
-      define :get_public_token,
-        action: :public_by_id,
-        args: [:id],
-        not_found_error?: false
-
-      define :get_listed_token,
-        action: :listed_by_id,
-        args: [:id],
-        not_found_error?: false
+      define :get_public_token, action: :public_by_id, args: [:id], not_found_error?: false
+      define :get_listed_token, action: :listed_by_id, args: [:id], not_found_error?: false
 
       define :get_robinhood_token,
         action: :robinhood_by_address,
@@ -610,11 +534,7 @@ defmodule Regents.Autolaunch do
 
     resource Regents.Autolaunch.TreasurySecurityReport do
       define :list_treasury_security_reports, action: :for_address, args: [:address]
-
-      define :get_treasury_security_report,
-        action: :by_id,
-        args: [:id],
-        not_found_error?: false
+      define :get_treasury_security_report, action: :by_id, args: [:id], not_found_error?: false
     end
 
     resource Regents.Autolaunch.AgentBid do
@@ -688,20 +608,14 @@ defmodule Regents.Autolaunch do
       define :begin_x_connection_attempt, action: :begin_attempt
       define :record_x_connection_intent, action: :record_intent
       define :list_my_x_connections, action: :mine
-
-      define :get_my_x_connection,
-        action: :mine_by_role,
-        args: [:role],
-        not_found_error?: false
+      define :get_my_x_connection, action: :mine_by_role, args: [:role], not_found_error?: false
 
       define :get_my_x_connection_for_update,
         action: :mine_by_role_for_update,
         args: [:role],
         not_found_error?: false
 
-      define :list_public_x_connections,
-        action: :public_for_humans,
-        args: [:human_account_ids]
+      define :list_public_x_connections, action: :public_for_humans, args: [:human_account_ids]
 
       define :get_connected_x_profile,
         action: :connected_profile,
@@ -723,27 +637,22 @@ defmodule Regents.Autolaunch do
     end
   end
 
-  def count_my_auctions!(opts) do
-    Regents.Autolaunch.Auction
-    |> Ash.Query.for_read(:by_creator, %{}, opts)
-    |> Ash.Query.unset([:limit, :sort])
-    |> Ash.count!()
-  end
+  def count_my_auctions!(opts),
+    do:
+      Regents.Autolaunch.Auction
+      |> Ash.Query.for_read(:by_creator, %{}, opts)
+      |> Ash.Query.unset([:limit, :sort])
+      |> Ash.count!()
 
   def sketch_launch_draft(%Regents.Autolaunch.LaunchDraft{} = draft, action, values)
-      when action in [:autosave_token_details, :autosave_treasury] do
-    case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
-      {:ok, sketch} -> {:ok, sketch}
-      {:error, changeset} -> {:error, Ash.Error.to_error_class(changeset.errors)}
-    end
-  end
+      when action in [:autosave_token_details, :autosave_treasury],
+      do: sketch_draft(draft, action, values)
 
-  def sketch_stocks_launch_draft(
-        %Regents.Autolaunch.Stocks.LaunchDraft{} = draft,
-        action,
-        values
-      )
-      when action in [:autosave_token_details, :autosave_terms, :choose_chain] do
+  def sketch_stocks_launch_draft(%Regents.Autolaunch.Stocks.LaunchDraft{} = draft, action, values)
+      when action in [:autosave_token_details, :autosave_terms, :choose_chain],
+      do: sketch_draft(draft, action, values)
+
+  defp sketch_draft(draft, action, values) do
     case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
       {:ok, sketch} -> {:ok, sketch}
       {:error, changeset} -> {:error, Ash.Error.to_error_class(changeset.errors)}
@@ -751,22 +660,23 @@ defmodule Regents.Autolaunch do
   end
 
   def health do
-    with {:ok, _rows} <- sitemap_auctions(query: [limit: 1, select: [:id]]), do: :ok
-  end
-
-  def observe_treasury_security(address, evidence, opts \\ []) do
-    Regents.Autolaunch.TreasurySecurity.observe(address, evidence, Keyword.get(opts, :actor))
-  end
-
-  def current_treasury_security(address, opts \\ []) do
-    with {:ok, address} <- RegentChain.Address.normalize(address),
-         {:ok, reports} <- list_treasury_security_reports(address, opts) do
-      {:ok, List.first(reports)}
+    case sitemap_auctions(query: [limit: 1, select: [:id]]) do
+      {:ok, _} -> :ok
+      err -> err
     end
   end
 
-  def quote_auction_bid(auction_id, amount, max_price, opts \\ []),
-    do: Regents.Autolaunch.BidActions.quote(auction_id, amount, max_price, opts)
+  def observe_treasury_security(addr, ev, opts \\ []),
+    do: Regents.Autolaunch.TreasurySecurity.observe(addr, ev, Keyword.get(opts, :actor))
+
+  def current_treasury_security(addr, opts \\ []) do
+    with {:ok, addr} <- RegentChain.Address.normalize(addr),
+         {:ok, reports} <- list_treasury_security_reports(addr, opts),
+         do: {:ok, List.first(reports)}
+  end
+
+  def quote_auction_bid(id, amt, max_p, opts \\ []),
+    do: Regents.Autolaunch.BidActions.quote(id, amt, max_p, opts)
 
   def site_url, do: Application.get_env(:regents, :site_origin, "http://localhost:4000")
 
@@ -778,9 +688,8 @@ defmodule Regents.Autolaunch do
           autolaunch_base_covered_calls_deployment: Regents.Autolaunch.CoveredCalls.Deployment,
           autolaunch_base_exposure_deployment: Regents.Autolaunch.Exposure.Deployment
         ],
-        {:ok, path} <- [Application.fetch_env(:regents, setting)] do
-      Lab.loaded!(loader, path)
-    end
+        {:ok, path} <- [Application.fetch_env(:regents, setting)],
+        do: Lab.loaded!(loader, path)
 
     :ok
   end

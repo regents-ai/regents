@@ -7,32 +7,29 @@ defmodule Regents.Autolaunch.AuctionReading do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
+  alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionReading.{Market, Page}
-
   @page_bytes 131_072
+  @refresh_fields ~w(read_block block_hash read_at degraded market page)a
 
   postgres do
     table "auction_readings"
     schema("autolaunch_app")
     repo(Regents.Repo)
-
-    references do
-      reference(:auction, on_delete: :delete)
-    end
+    references(do: reference(:auction, on_delete: :delete))
   end
 
   actions do
     defaults [:read]
 
     create :record do
-      accept [:auction_id, :read_block, :block_hash, :read_at, :degraded, :market, :page]
+      accept [:auction_id | @refresh_fields]
       validate {__MODULE__.PageSize, bytes: @page_bytes}
     end
 
-    # A newer reading, or one from the block the chain moved to after leaving
     update :refresh do
       require_atomic? false
-      accept [:read_block, :block_hash, :read_at, :degraded, :market, :page]
+      accept @refresh_fields
       change increment(:version)
       validate {__MODULE__.PageSize, bytes: @page_bytes}
     end
@@ -46,13 +43,10 @@ defmodule Regents.Autolaunch.AuctionReading do
   end
 
   policies do
-    policy action(:read) do
-      authorize_if always()
-    end
+    policy action(:read), do: authorize_if(always())
 
-    policy action([:record, :refresh, :degrade]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(record refresh degrade)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   pub_sub do
@@ -78,19 +72,10 @@ defmodule Regents.Autolaunch.AuctionReading do
   def market_topic(auction_id), do: "public:auction_market:#{auction_id}"
   def page_topic(auction_id), do: "public:auction_page:#{auction_id}"
 
-  def market(reading) do
-    %{
-      auction_id: reading.auction_id,
-      version: reading.version,
-      read_at: reading.read_at,
-      read_block: reading.read_block,
-      degraded: reading.degraded,
-      market: reading.market
-    }
-  end
+  def market(r),
+    do: Map.take(r, ~w(auction_id version read_at read_block degraded market)a)
 
-  def page(reading),
-    do: %{auction_id: reading.auction_id, version: reading.version, page: reading.page}
+  def page(r), do: Map.take(r, ~w(auction_id version page)a)
 
   attributes do
     attribute :read_block, :integer, allow_nil?: false, public?: true
@@ -103,20 +88,19 @@ defmodule Regents.Autolaunch.AuctionReading do
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction do
-      primary_key? true
-      allow_nil? false
-      attribute_writable? true
-      public? true
-    end
+    belongs_to :auction, Regents.Autolaunch.Auction,
+      primary_key?: true,
+      allow_nil?: false,
+      attribute_writable?: true,
+      public?: true
   end
 
   defmodule PageSize do
     @moduledoc false
     use Ash.Resource.Validation
     @impl true
-    def validate(changeset, opts, _context) do
-      case Ash.Changeset.get_attribute(changeset, :page) do
+    def validate(cs, opts, _ctx) do
+      case Ash.Changeset.get_attribute(cs, :page) do
         nil ->
           :ok
 

@@ -6,8 +6,10 @@ defmodule Regents.Autolaunch.CoveredCalls.Cursor do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  @address ~r/\A0x[0-9a-f]{40}\z/
-  @hash ~r/\A0x[0-9a-f]{64}\z/
+  alias Regents.Account.Actors.System
+  @address [match: ~r/\A0x[0-9a-f]{40}\z/]
+  @hash [match: ~r/\A0x[0-9a-f]{64}\z/]
+  @advance ~w(next_block head_block head_block_hash observed_at)a
 
   postgres do
     table "covered_call_cursors"
@@ -23,32 +25,30 @@ defmodule Regents.Autolaunch.CoveredCalls.Cursor do
       upsert? true
       upsert_identity :contract
       upsert_fields []
-      upsert_condition expr(false)
       return_skipped_upsert? true
+      upsert_condition expr(false)
     end
 
     update :advance do
-      accept [:next_block, :head_block, :head_block_hash, :observed_at]
-      require_attributes [:next_block, :head_block, :head_block_hash, :observed_at]
+      accept @advance
+      require_attributes @advance
       argument :from, :integer, allow_nil?: false
       validate Regents.Autolaunch.CoveredCalls.CursorUnmoved
     end
   end
 
   policies do
-    policy action([:read, :open, :advance]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(read open advance)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
     attribute :chain_id, :integer, allow_nil?: false, constraints: [min: 1]
-    attribute :contract, :string, allow_nil?: false, constraints: [match: @address]
-    # The first block not read yet.
+    attribute :contract, :string, allow_nil?: false, constraints: @address
     attribute :next_block, :integer, allow_nil?: false, constraints: [min: 0]
     attribute :head_block, :integer, constraints: [min: 0]
-    attribute :head_block_hash, :string, constraints: [match: @hash]
+    attribute :head_block_hash, :string, constraints: @hash
     attribute :observed_at, :utc_datetime_usec
   end
 

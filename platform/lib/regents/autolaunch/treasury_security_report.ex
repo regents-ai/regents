@@ -1,45 +1,17 @@
 defmodule Regents.Autolaunch.TreasurySecurityReport do
+  @moduledoc false
+  alias Regents.Account.Actors.System
+
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Autolaunch,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  @classifications [
-    :supported_safe,
-    :safe_1_of_1,
-    :eoa,
-    :delegated_eoa,
-    :unknown_contract,
-    :split,
-    :unsupported
-  ]
-
-  @verification_states [:verified, :unverified]
-  @downgrade_states [:none, :downgraded]
-
-  @derived_fields [
-    :address,
-    :chain_id,
-    :classification,
-    :safe_version,
-    :safe_singleton,
-    :owner_addresses,
-    :owner_count,
-    :threshold,
-    :modules,
-    :guard,
-    :fallback_handler,
-    :configuration_fingerprint,
-    :source_block_number,
-    :source_block_hash,
-    :observed_at,
-    :verification_state,
-    :verification_reason,
-    :usdc_evidence,
-    :regent_evidence,
-    :outbound_evidence
-  ]
+  @classifications ~w(supported_safe safe_1_of_1 eoa delegated_eoa unknown_contract split unsupported)a
+  @hash [min_length: 66, max_length: 66, match: ~r/\A0x[0-9a-f]{64}\z/]
+  @addr [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-f]{40}\z/]
+  @derived_fields ~w(address chain_id classification safe_version safe_singleton owner_addresses owner_count threshold modules guard fallback_handler configuration_fingerprint source_block_number source_block_hash observed_at verification_state verification_reason usdc_evidence regent_evidence outbound_evidence)a
 
   postgres do
     table "treasury_security_reports"
@@ -52,9 +24,7 @@ defmodule Regents.Autolaunch.TreasurySecurityReport do
   end
 
   actions do
-    read :read do
-      primary? true
-    end
+    read :read, primary?: true
 
     read :for_address do
       argument :address, :string, allow_nil?: false
@@ -68,123 +38,75 @@ defmodule Regents.Autolaunch.TreasurySecurityReport do
       filter expr(id == ^arg(:id))
     end
 
-    create :record_observation do
-      accept @derived_fields
-    end
+    create :record_observation, accept: @derived_fields
   end
 
   policies do
-    policy action([:read, :for_address, :by_id]) do
-      authorize_if always()
-    end
+    policy action([:read, :for_address, :by_id]), do: authorize_if(always())
 
-    policy action(:record_observation) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(:record_observation),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
     uuid_primary_key :id
+    attribute :address, :string, allow_nil?: false, public?: true, constraints: @addr
+    attribute :chain_id, :integer, allow_nil?: false, public?: true, constraints: [min: 1]
 
-    attribute :address, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-f]{40}\z/
-    end
-
-    attribute :chain_id, :integer do
-      allow_nil? false
-      public? true
-      constraints min: 1
-    end
-
-    attribute :classification, :atom do
-      allow_nil? false
-      public? true
-      constraints one_of: @classifications
-    end
+    attribute :classification, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: @classifications]
 
     attribute :safe_version, :string, public?: true
     attribute :safe_singleton, :string, public?: true
+    attribute :owner_addresses, {:array, :string}, allow_nil?: false, public?: true, default: []
 
-    attribute :owner_addresses, {:array, :string} do
-      allow_nil? false
-      public? true
-      default []
-    end
+    attribute :owner_count, :integer,
+      allow_nil?: false,
+      public?: true,
+      default: 0,
+      constraints: [min: 0]
 
-    attribute :owner_count, :integer do
-      allow_nil? false
-      public? true
-      default 0
-      constraints min: 0
-    end
-
-    attribute :threshold, :integer do
-      public? true
-      constraints min: 0
-    end
-
-    attribute :modules, {:array, :string} do
-      allow_nil? false
-      public? true
-      default []
-    end
-
+    attribute :threshold, :integer, public?: true, constraints: [min: 0]
+    attribute :modules, {:array, :string}, allow_nil?: false, public?: true, default: []
     attribute :guard, :string, public?: true
     attribute :fallback_handler, :string, public?: true
 
-    attribute :configuration_fingerprint, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 66, max_length: 66, match: ~r/\A0x[0-9a-f]{64}\z/
-    end
+    attribute :configuration_fingerprint, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: @hash
 
-    attribute :source_block_number, :integer do
-      allow_nil? false
-      public? true
-      constraints min: 0
-    end
+    attribute :source_block_number, :integer,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min: 0]
 
-    attribute :source_block_hash, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 66, max_length: 66, match: ~r/\A0x[0-9a-f]{64}\z/
-    end
+    attribute :source_block_hash, :string, allow_nil?: false, public?: true, constraints: @hash
+    attribute :observed_at, :utc_datetime_usec, allow_nil?: false, public?: true
 
-    attribute :observed_at, :utc_datetime_usec do
-      allow_nil? false
-      public? true
-    end
+    attribute :verification_state, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:verified, :unverified]]
 
-    attribute :verification_state, :atom do
-      allow_nil? false
-      public? true
-      constraints one_of: @verification_states
-    end
-
-    attribute :verification_reason, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 1, max_length: 100
-    end
+    attribute :verification_reason, :string,
+      allow_nil?: false,
+      public?: true,
+      constraints: [min_length: 1, max_length: 100]
 
     attribute :usdc_evidence, :map, public?: true
     attribute :regent_evidence, :map, public?: true
     attribute :outbound_evidence, :map, public?: true
 
-    attribute :downgrade_state, :atom do
-      allow_nil? false
-      select_by_default? false
-      default :none
-      constraints one_of: @downgrade_states
-    end
+    attribute :downgrade_state, :atom,
+      allow_nil?: false,
+      select_by_default?: false,
+      default: :none,
+      constraints: [one_of: [:none, :downgraded]]
 
-    attribute :prior_verified_fingerprint, :string do
-      select_by_default? false
-      constraints min_length: 66, max_length: 66, match: ~r/\A0x[0-9a-f]{64}\z/
-    end
-
+    attribute :prior_verified_fingerprint, :string, select_by_default?: false, constraints: @hash
     timestamps()
   end
 end

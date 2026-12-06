@@ -6,6 +6,8 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Account.Actors.System
+
   postgres do
     table "auction_price_points"
     schema("autolaunch_app")
@@ -22,7 +24,6 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
     read :projection
     destroy :purge
 
-    # The auction's last price event in a block before `block_number`.
     read :latest_before do
       get? true
       argument :auction_id, :uuid, allow_nil?: false
@@ -31,22 +32,18 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
       prepare build(sort: [block_number: :desc, log_index: :desc], limit: 1)
     end
 
-    create :record do
-      accept [:auction_id, :block_number, :log_index, :clock_block, :clearing_price, :sold]
-      upsert? true
-      upsert_identity :auction_event
-      upsert_fields [:clock_block, :clearing_price, :sold]
-    end
+    create :record,
+      accept: ~w(auction_id block_number log_index clock_block clearing_price sold)a,
+      upsert?: true,
+      upsert_identity: :auction_event,
+      upsert_fields: ~w(clock_block clearing_price sold)a
   end
 
   policies do
-    policy action(:for_auction) do
-      authorize_if always()
-    end
+    policy action(:for_auction), do: authorize_if(always())
 
-    policy action([:latest_before, :record, :projection, :purge]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(~w(latest_before record projection purge)a),
+      do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do
@@ -59,10 +56,7 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction do
-      allow_nil? false
-      read_action :listed
-    end
+    belongs_to :auction, Regents.Autolaunch.Auction, allow_nil?: false, read_action: :listed
   end
 
   identities do

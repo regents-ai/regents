@@ -3,22 +3,21 @@ defmodule Regents.Autolaunch.Token.Calculations.MarketCap do
   use Ash.Resource.Calculation
 
   @impl true
-  def load(_query, _opts, _context), do: [:price_quote, auction: [:token_supply]]
-
+  def load(_, _, _), do: [:price_quote, auction: [:token_supply]]
   @impl true
-  def calculate(tokens, _opts, _context), do: Enum.map(tokens, &market_cap/1)
+  def calculate(tokens, _, _), do: Enum.map(tokens, &market_cap/1)
 
-  defp market_cap(%{price_quote: price, auction: %{token_supply: %Decimal{} = supply}})
-       when is_binary(price),
-       do: price |> Decimal.new(max_digits: :infinity) |> Decimal.mult(supply)
+  defp market_cap(%{price_quote: p, auction: %{token_supply: %Decimal{} = s}}) when is_binary(p),
+    do: p |> Decimal.new(max_digits: :infinity) |> Decimal.mult(s)
 
-  defp market_cap(_token), do: nil
+  defp market_cap(_), do: nil
 end
 
 defmodule Regents.Autolaunch.Token do
   @moduledoc false
+  alias Regents.Account.Actors.System
+  alias Regents.Autolaunch.{Auction, Signals, SubjectIdentity, TreasurySecurityReport}
   alias Regents.Autolaunch.Auction.Preparations.Visibility
-  alias Regents.Autolaunch.SubjectIdentity
 
   use Ash.Resource,
     otp_app: :regents,
@@ -29,6 +28,12 @@ defmodule Regents.Autolaunch.Token do
     primary_read_warning?: false
 
   require Ash.Query
+
+  @public_reads ~w(read listed sitemap list_public home_market top_public recently_graduated_public public_by_id listed_by_id robinhood_by_address public_by_auction latest_price_for_subject)a
+  @system_actions ~w(market project_lab projection_by_auction set_price_snapshot trades refresh_trades)a
+  @project_accept ~w(auction_id subject_id name symbol summary graduated_at top_rank treasury_address)a
+  @str100 [max_length: 100, trim?: true]
+  @evm [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
 
   postgres do
     table "tokens"
@@ -41,10 +46,7 @@ defmodule Regents.Autolaunch.Token do
   end
 
   actions do
-    read :read do
-      primary? true
-      prepare {Visibility, mode: :base_only, path: [:auction]}
-    end
+    read :read, primary?: true, do: prepare({Visibility, mode: :base_only, path: [:auction]})
 
     read :listed do
       prepare {Visibility, mode: :listed, path: [:auction]}
@@ -174,84 +176,44 @@ defmodule Regents.Autolaunch.Token do
     end
 
     create :project_lab do
-      accept [
-        :auction_id,
-        :subject_id,
-        :name,
-        :symbol,
-        :summary,
-        :graduated_at,
-        :top_rank,
-        :treasury_address
-      ]
-
+      accept @project_accept
       upsert? true
       upsert_identity :unique_auction
-      upsert_fields [:subject_id, :name, :symbol, :summary, :graduated_at, :treasury_address]
+      upsert_fields ~w(subject_id name symbol summary graduated_at treasury_address)a
 
-      emit Regents.Autolaunch.Signals, :token_graduated,
+      emit Signals, :token_graduated,
         dynamic?: true,
         description: "Only when this write saved the graduated token."
 
-      change after_action(fn cs, token, _ ->
-               if Ash.Resource.get_metadata(token, :upsert_action) == :insert do
-                 with :ok <-
-                        Ash.Signals.emit(cs, Regents.Autolaunch.Signals, :token_graduated, %{
-                          token_id: token.id
-                        }),
-                      do: {:ok, token}
+      change after_action(fn cs, tok, _ ->
+               if Ash.Resource.get_metadata(tok, :upsert_action) == :insert do
+                 with :ok <- Ash.Signals.emit(cs, Signals, :token_graduated, %{token_id: tok.id}),
+                      do: {:ok, tok}
                else
-                 {:ok, token}
+                 {:ok, tok}
                end
              end)
     end
 
     read :market
 
-    update :set_price_snapshot do
-      atomic_upgrade_with :market
-      accept [:price_quote, :price_source, :price_updated_at]
-    end
+    update :set_price_snapshot,
+      atomic_upgrade_with: :market,
+      accept: [:price_quote, :price_source, :price_updated_at]
 
     read :trades do
       prepare {Visibility, mode: :listed, path: [:auction]}
       prepare build(load: [:auction])
     end
 
-    update :refresh_trades do
-      atomic_upgrade_with :market
-      accept [:trades_next_block, :trades_last_hash]
-    end
+    update :refresh_trades,
+      atomic_upgrade_with: :market,
+      accept: [:trades_next_block, :trades_last_hash]
   end
 
   policies do
-    policy action([
-             :read,
-             :listed,
-             :sitemap,
-             :list_public,
-             :home_market,
-             :top_public,
-             :recently_graduated_public,
-             :public_by_id,
-             :listed_by_id,
-             :robinhood_by_address,
-             :public_by_auction,
-             :latest_price_for_subject
-           ]) do
-      authorize_if always()
-    end
-
-    policy action([
-             :market,
-             :project_lab,
-             :projection_by_auction,
-             :set_price_snapshot,
-             :trades,
-             :refresh_trades
-           ]) do
-      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
-    end
+    policy action(@public_reads), do: authorize_if(always())
+    policy action(@system_actions), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   pub_sub do
@@ -278,27 +240,18 @@ defmodule Regents.Autolaunch.Token do
     attribute :graduated_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :top_rank, :integer, public?: true, constraints: [min: 1]
     attribute :subject_id, :string, public?: true, constraints: SubjectIdentity.constraints()
-    attribute :price_quote, :string, public?: true, constraints: [max_length: 100, trim?: true]
-    attribute :price_source, :string, public?: true, constraints: [max_length: 100, trim?: true]
+    attribute :price_quote, :string, public?: true, constraints: @str100
+    attribute :price_source, :string, public?: true, constraints: @str100
     attribute :price_updated_at, :utc_datetime_usec, public?: true
     attribute :trades_next_block, :integer
     attribute :trades_last_hash, :string
-
-    attribute :treasury_address, :string,
-      public?: true,
-      constraints: [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
-
+    attribute :treasury_address, :string, public?: true, constraints: @evm
     timestamps()
   end
 
   relationships do
-    belongs_to :auction, Regents.Autolaunch.Auction,
-      read_action: :listed,
-      allow_nil?: false,
-      attribute_public?: true
-
-    belongs_to :treasury_security_report, Regents.Autolaunch.TreasurySecurityReport,
-      attribute_public?: true
+    belongs_to :auction, Auction, read_action: :listed, allow_nil?: false, attribute_public?: true
+    belongs_to :treasury_security_report, TreasurySecurityReport, attribute_public?: true
   end
 
   calculations do
@@ -327,9 +280,9 @@ defmodule Regents.Autolaunch.Token do
 
   def listed(id) do
     case Regents.Autolaunch.get_listed_token(id, actor: nil) do
-      {:ok, %__MODULE__{} = token} -> {:ok, token}
+      {:ok, %__MODULE__{} = tok} -> {:ok, tok}
       {:ok, nil} -> {:error, :token_not_listed}
-      {:error, error} -> {:error, error}
+      err -> err
     end
   end
 
