@@ -19,6 +19,8 @@ defmodule Regents.Autolaunch.WalletXrayTest do
   @uni_router "0x2626664c2603336e57b271c5c0b26f421741e481"
   @eth_feed "0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70"
   @usdc_feed "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b"
+  @comet_weth "0x46e6b214b524310239732d51387075e0e70970bf"
+  @comet_aero "0x784efeb622244d2348d4f2522f8860b96fbece89"
   @basenames_resolver "0xc6d566a56a1aff6508b41f6c90ff131615583bcd"
   @hash "0x" <> String.duplicate("cd", 32)
   @max_uint256 Integer.pow(2, 256) - 1
@@ -328,6 +330,128 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     refute html =~ "No active allowances found"
   end
 
+  test "missing ETH quote keeps readable ETH balance and Aave health while marking USD totals incomplete" do
+    stub_wallet_rpc(@wallet, %{}, fail_eth_feed?: true)
+
+    assert {:ok, snap} = WalletXray.scan(@wallet, fresh: true)
+
+    # Readable balances and Aave health stay intact.
+    assert [
+             %{symbol: "USDC", balance: "500", usd_value: "500.00"},
+             %{symbol: "ETH", balance: "1", usd_value: nil}
+           ] = snap.spot_balances
+
+    assert [%{product_id: "aave-usdc", balance: "1000", usd_value: "1000.00"}] =
+             snap.earn_positions
+
+    assert snap.borrow_positions.aave_v3.status == "at_risk"
+    assert snap.borrow_positions.aave_v3.health_factor == "1.25"
+    assert snap.borrow_positions.aave_v3.debt_usd == "400.00"
+    assert snap.summary.health_status == "at_risk"
+    assert snap.summary.health_factor == "1.25"
+
+    # USD totals affected by the unpriced 1 ETH must fail closed (never $1,100 complete).
+    assert snap.summary.spot_usd == nil
+    assert snap.summary.idle_cash_usd == nil
+    assert snap.summary.earn_usd == "1000.00"
+    assert snap.summary.debt_usd == "400.00"
+    assert snap.summary.net_worth_usd == nil
+    assert snap.summary.totals_complete? == false
+    assert snap.summary.incomplete_reads == ["prices"]
+    assert snap.summary.warning =~ "missing price quote"
+    assert snap.summary.warning =~ "net worth totals are incomplete"
+
+    # HTTP/REST and LiveView UI never display $1,100.00 as complete net worth.
+    get_conn =
+      conn(:get, "/api/v1/autolaunch/wallet/#{@wallet}?fresh=true")
+      |> put_req_header("accept", "application/json")
+      |> Endpoint.call(Endpoint.init([]))
+
+    assert get_conn.status == 200
+    rest_summary = Jason.decode!(get_conn.resp_body)["data"]["summary"]
+    assert rest_summary["net_worth_usd"] == nil
+    assert rest_summary["spot_usd"] == nil
+    assert rest_summary["idle_cash_usd"] == nil
+    assert rest_summary["totals_complete?"] == false
+    assert rest_summary["health_factor"] == "1.25"
+    assert rest_summary["incomplete_reads"] == ["prices"]
+
+    html = render_xray_ui(snap)
+    assert html =~ "Incomplete"
+    assert html =~ "1.25"
+    assert html =~ "ETH"
+    refute html =~ "$1100.00"
+    refute html =~ "$3600.00"
+  end
+
+  test "nonzero unpriced Compound III borrow keeps readable borrow and Aave health while marking debt and net worth incomplete" do
+    stub_wallet_rpc(@wallet, %{}, comet_aero_borrow: 10_000_000_000_000_000_000)
+
+    assert {:ok, snap} = WalletXray.scan(@wallet, fresh: true)
+
+    assert [%{protocol: "Compound III", asset: "AERO", debt: "10", usd_value: nil}] =
+             snap.borrow_positions.compound_v3
+
+    assert snap.borrow_positions.aave_v3.status == "at_risk"
+    assert snap.borrow_positions.aave_v3.health_factor == "1.25"
+    assert snap.summary.health_status == "at_risk"
+    assert snap.summary.health_factor == "1.25"
+    assert snap.summary.spot_usd == "3000.00"
+    assert snap.summary.earn_usd == "1000.00"
+    assert snap.summary.debt_usd == nil
+    assert snap.summary.net_worth_usd == nil
+    assert snap.summary.totals_complete? == false
+    assert snap.summary.incomplete_reads == ["prices"]
+    assert snap.summary.warning =~ "Compound III borrow USD value is unpriced"
+
+    html = render_xray_ui(snap)
+    assert html =~ "Compound III AERO Borrow"
+    assert html =~ "Incomplete"
+    refute html =~ "Debt unknown"
+    refute html =~ "$3600.00"
+
+    # Same invariant when a normally-quoted Compound III WETH borrow loses its ETH feed.
+    stub_wallet_rpc(
+      @wallet,
+      %{},
+      zero_eth?: true,
+      fail_eth_feed?: true,
+      comet_weth_borrow: 1_000_000_000_000_000_000
+    )
+
+    assert {:ok, weth_snap} = WalletXray.scan(@wallet, fresh: true)
+
+    assert [%{protocol: "Compound III", asset: "WETH", debt: "1", usd_value: nil}] =
+             weth_snap.borrow_positions.compound_v3
+
+    assert weth_snap.summary.spot_usd == "500.00"
+    assert weth_snap.summary.earn_usd == "1000.00"
+    assert weth_snap.summary.debt_usd == nil
+    assert weth_snap.summary.net_worth_usd == nil
+    assert weth_snap.summary.totals_complete? == false
+    assert weth_snap.summary.incomplete_reads == ["prices"]
+    assert weth_snap.summary.health_factor == "1.25"
+    assert weth_snap.summary.health_status == "at_risk"
+  end
+
+  test "missing ETH quote does not invalidate a wallet with zero ETH/WETH exposure" do
+    stub_wallet_rpc(@wallet, %{}, zero_eth?: true, fail_eth_feed?: true)
+
+    assert {:ok, snap} = WalletXray.scan(@wallet, fresh: true)
+
+    assert [%{symbol: "USDC", balance: "500", usd_value: "500.00"}] = snap.spot_balances
+    assert snap.summary.spot_usd == "500.00"
+    assert snap.summary.idle_cash_usd == "500.00"
+    assert snap.summary.earn_usd == "1000.00"
+    assert snap.summary.debt_usd == "400.00"
+    assert snap.summary.net_worth_usd == "1100.00"
+    assert snap.summary.totals_complete? == true
+    assert snap.summary.incomplete_reads == []
+    assert snap.summary.warning == nil
+    assert snap.summary.health_status == "at_risk"
+    assert snap.summary.health_factor == "1.25"
+  end
+
   defp render_xray_ui(snap) do
     socket = %Phoenix.LiveView.Socket{
       endpoint: Endpoint,
@@ -369,12 +493,17 @@ defmodule Regents.Autolaunch.WalletXrayTest do
       usdc: usdc_address(),
       eth_bal: Call.encode("getEthBalance(address)", [wallet]),
       erc20_bal: Call.encode("balanceOf(address)", [wallet]),
+      comet_borrow: Call.encode("borrowBalanceOf(address)", [wallet]),
       latest_round: Call.encode("latestRoundData()", []),
       aave_uad: Call.encode("getUserAccountData(address)", [wallet]),
       usdc_allow: usdc_allow,
       allow_selector: binary_part(usdc_allow, 0, 10),
       aave_mode: aave_stub_mode(opts),
-      allowance_mode: allowance_stub_mode(opts)
+      allowance_mode: allowance_stub_mode(opts),
+      fail_eth_feed?: Keyword.get(opts, :fail_eth_feed?, false),
+      zero_eth?: Keyword.get(opts, :zero_eth?, false),
+      comet_weth_borrow: Keyword.get(opts, :comet_weth_borrow, 0),
+      comet_aero_borrow: Keyword.get(opts, :comet_aero_borrow, 0)
     }
   end
 
@@ -395,11 +524,17 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     end
   end
 
+  defp stub_answer(@eth_feed, data, %{latest_round: data, fail_eth_feed?: true}),
+    do: {false, <<>>}
+
   defp stub_answer(@eth_feed, data, %{latest_round: data}),
     do: {true, <<1::256, 250_000_000_000::256, 0::256, 1700::256, 1::256>>}
 
   defp stub_answer(@usdc_feed, data, %{latest_round: data}),
     do: {true, <<1::256, 100_000_000::256, 0::256, 1700::256, 1::256>>}
+
+  defp stub_answer(mc, data, %{mc: mc, eth_bal: data, zero_eth?: true}),
+    do: {true, <<0::256>>}
 
   defp stub_answer(mc, data, %{mc: mc, eth_bal: data}),
     do: {true, <<1_000_000_000_000_000_000::256>>}
@@ -409,6 +544,12 @@ defmodule Regents.Autolaunch.WalletXrayTest do
 
   defp stub_answer(@ausdc, data, %{erc20_bal: data}),
     do: {true, <<1_000_000_000::256>>}
+
+  defp stub_answer(@comet_weth, data, %{comet_borrow: data, comet_weth_borrow: amt}),
+    do: {true, <<amt::256>>}
+
+  defp stub_answer(@comet_aero, data, %{comet_borrow: data, comet_aero_borrow: amt}),
+    do: {true, <<amt::256>>}
 
   defp stub_answer(@aave_pool, data, %{aave_uad: data, aave_mode: mode}),
     do: stub_aave_answer(mode)

@@ -4,8 +4,14 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
 
   alias Regents.Techtree.Experiments
   alias Regents.Techtree.PostMath.Registry
+  alias Regents.Test.GoldenPathDB
   alias RegentsWeb.Endpoint
   alias RegentsWeb.Techtree.{HomeLive, RunsLive}
+
+  setup_all do
+    GoldenPathDB.ensure_started!()
+    :ok
+  end
 
   describe "Regents.Techtree.Experiments catalog" do
     test "loads and strictly validates the shipped catalog" do
@@ -16,6 +22,20 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
       assert length(ids) == length(Enum.uniq(ids))
 
       assert Enum.any?(experiments, &(&1.id == "c7-cloak-pi-admission-solpi-z3"))
+      assert Enum.any?(experiments, &(&1.id == "c10-multiturn-coding-agent-skill-uplift"))
+      assert Enum.any?(experiments, &(&1.id == "c10-multiturn-coding-agent-skill-uplift-nothink"))
+
+      c10_think = Enum.find(experiments, &(&1.id == "c10-multiturn-coding-agent-skill-uplift"))
+
+      c10_nothink =
+        Enum.find(experiments, &(&1.id == "c10-multiturn-coding-agent-skill-uplift-nothink"))
+
+      assert c10_think.stat_detail =~ "9 of the 10 additional solves"
+      assert c10_think.stat_detail =~ "18/45"
+      assert c10_think.stat_detail =~ "17/45"
+      assert Enum.any?(c10_think.caveats, &(&1 =~ "references/*.md"))
+      assert c10_nothink.verdict == :mixed
+      assert c10_nothink.stat_detail =~ "4/60"
       assert Enum.any?(experiments, &(&1.id == "c7-autofa-pq-agentskills-relay"))
       assert Enum.any?(experiments, &(&1.id == "c6-exp6b-forecasting-real"))
       assert Enum.any?(experiments, &(&1.id == "c6-exp6c-proper-scoring-calibration"))
@@ -80,6 +100,8 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
       assert Floki.find(doc, "#exp-kpi-cu") == []
       refute Floki.text(Floki.find(doc, "#factory-experiments")) =~ ~r/\bCU\b/
       assert Floki.find(doc, "#experiment-c7-cloak-pi-admission-solpi-z3") != []
+      assert Floki.find(doc, "#experiment-c10-multiturn-coding-agent-skill-uplift") != []
+      assert Floki.find(doc, "#experiment-c10-multiturn-coding-agent-skill-uplift-nothink") != []
       assert Floki.find(doc, "#experiment-c7-autofa-pq-agentskills-relay") != []
       assert Floki.find(doc, "#experiment-c5-exp1-crypto-patch-ops") != []
       assert Floki.find(doc, "#experiment-c5-exp2-cloak-shield-4b") != []
@@ -208,7 +230,7 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
 
       assert socket.assigns.exp_track == "post_crypto"
       assert Enum.all?(socket.assigns.visible_experiments, &(&1.track == "post_crypto"))
-      html = rendered_to_string(RunsLive.Index.render(socket.assigns))
+      html = rendered_to_string(RunsLive.Index.render(Map.put(socket.assigns, :socket, socket)))
       assert html =~ "CBOM-Auditor-14B"
       assert html =~ "CloakShield-4B"
       refute html =~ "experiment-c4-proof-a-qwen3-14b-dependabot"
@@ -238,7 +260,9 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
           socket
         )
 
-      opened_html = rendered_to_string(RunsLive.Index.render(socket.assigns))
+      opened_html =
+        rendered_to_string(RunsLive.Index.render(Map.put(socket.assigns, :socket, socket)))
+
       assert opened_html =~ "drawer-experiment-c5-exp4-cbom-auditor-14b"
       assert opened_html =~ "p2_lattice (CIRG single-assumption ML-KEM/ML-DSA)"
       assert opened_html =~ "a3096ae63b9f5da6bef23867761c8b618858e73ff5a27f3361b1c47c1f5b6e41"
@@ -270,6 +294,8 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
 
       assert conn.status == 200
       assert conn.resp_body =~ "## Factory Experiments"
+      assert conn.resp_body =~ "thinking=True, Standalone Index Comparison"
+      assert conn.resp_body =~ "thinking=False Baseline Receipt"
       assert conn.resp_body =~ "CBOM-Auditor-14B"
       assert conn.resp_body =~ "CloakShield-4B"
       assert conn.resp_body =~ "crypto-agility-migrate-v1"

@@ -614,35 +614,55 @@ defmodule Regents.Autolaunch.WalletXray do
   defp approvals_status(_failed, _total), do: "incomplete"
 
   defp build_summary(spot, earn, aave, comets, approvals, reads) do
-    debt_complete? = not reads.aave_failed? and not reads.comet_failed?
-    totals_complete? = reads.spot_complete? and reads.earn_complete? and debt_complete?
+    v = valuation_completeness(spot, earn, comets, reads)
+    reads = Map.merge(reads, %{prices_complete?: v.prices?, comets_priced?: v.comets_priced?})
     incomplete_reads = incomplete_sections(reads)
 
     spot_usd = sum_usd(spot)
     earn_usd = sum_usd(earn)
-    debt_usd = if debt_complete?, do: Decimal.add(aave.debt_usd_dec, sum_usd(comets))
-
-    net_worth =
-      if totals_complete?, do: spot_usd |> Decimal.add(earn_usd) |> Decimal.sub(debt_usd)
-
+    debt_usd = if v.debt?, do: Decimal.add(aave.debt_usd_dec, sum_usd(comets))
+    net_worth = if v.totals?, do: spot_usd |> Decimal.add(earn_usd) |> Decimal.sub(debt_usd)
     {active_approvals, unlimited_approvals} = approval_counts(reads.approvals_status, approvals)
 
     %{
       net_worth_usd: maybe_format_usd(net_worth),
-      spot_usd: maybe_format_usd(spot_usd, reads.spot_complete?),
-      earn_usd: maybe_format_usd(earn_usd, reads.earn_complete?),
+      spot_usd: maybe_format_usd(spot_usd, v.spot?),
+      earn_usd: maybe_format_usd(earn_usd, v.earn?),
       debt_usd: maybe_format_usd(debt_usd),
-      idle_cash_usd: maybe_format_usd(idle_cash_usd(spot), reads.spot_complete?),
+      idle_cash_usd: maybe_format_usd(idle_cash_usd(spot), v.idle_cash?),
       active_approvals: active_approvals,
       unlimited_approvals: unlimited_approvals,
       approvals_status: reads.approvals_status,
       health_factor: aave.health_factor,
       health_status: aave.status,
-      totals_complete?: totals_complete?,
+      totals_complete?: v.totals?,
       incomplete_reads: incomplete_reads,
-      warning: completeness_warning(incomplete_reads, reads, totals_complete?)
+      warning: completeness_warning(incomplete_reads, reads, v.totals?)
     }
   end
+
+  defp valuation_completeness(spot, earn, comets, reads) do
+    spot_priced? = rows_priced?(spot)
+    idle_priced? = spot |> Enum.filter(&(&1.symbol in @idle_cash_symbols)) |> rows_priced?()
+    earn_priced? = rows_priced?(earn)
+    comets_priced? = rows_priced?(comets)
+
+    spot? = reads.spot_complete? and spot_priced?
+    earn? = reads.earn_complete? and earn_priced?
+    debt? = Enum.all?([not reads.aave_failed?, not reads.comet_failed?, comets_priced?])
+
+    %{
+      spot?: spot?,
+      idle_cash?: reads.spot_complete? and idle_priced?,
+      earn?: earn?,
+      debt?: debt?,
+      totals?: Enum.all?([spot?, earn?, debt?]),
+      prices?: Enum.all?([spot_priced?, earn_priced?, comets_priced?]),
+      comets_priced?: comets_priced?
+    }
+  end
+
+  defp rows_priced?(rows), do: Enum.all?(rows, &(not is_nil(&1.usd_value)))
 
   defp approval_counts("ok", approvals),
     do: {length(approvals), Enum.count(approvals, & &1.unlimited?)}
@@ -660,7 +680,8 @@ defmodule Regents.Autolaunch.WalletXray do
       {not reads.earn_complete?, "earn"},
       {reads.aave_failed?, "aave_v3"},
       {reads.comet_failed?, "compound_v3"},
-      {reads.approvals_status != "ok", "approvals"}
+      {reads.approvals_status != "ok", "approvals"},
+      {not reads.prices_complete?, "prices"}
     ]
     |> Enum.flat_map(fn
       {true, section} -> [section]
@@ -669,6 +690,18 @@ defmodule Regents.Autolaunch.WalletXray do
   end
 
   defp completeness_warning([], _reads, _totals_complete?), do: nil
+
+  defp completeness_warning(["prices"], reads, _totals_complete?) do
+    effects =
+      [
+        if(not reads.comets_priced?, do: "Compound III borrow USD value is unpriced"),
+        "net worth totals are incomplete"
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("; ")
+
+    "Base USD totals incomplete (missing price quote for one or more nonzero positions): #{effects}."
+  end
 
   defp completeness_warning(sections, reads, totals_complete?) do
     failed_list = Enum.map_join(sections, ", ", &section_label/1)
@@ -690,9 +723,11 @@ defmodule Regents.Autolaunch.WalletXray do
   defp section_label("aave_v3"), do: "Aave V3 debt/health"
   defp section_label("compound_v3"), do: "Compound III borrow"
   defp section_label("approvals"), do: "token allowance"
+  defp section_label("prices"), do: "USD price quote"
 
   defp debt_effect(%{aave_failed?: true}), do: "debt and health factor are unknown"
   defp debt_effect(%{comet_failed?: true}), do: "Compound III borrow debt is unknown"
+  defp debt_effect(%{comets_priced?: false}), do: "Compound III borrow USD value is unpriced"
   defp debt_effect(_), do: nil
 
   defp approvals_effect("unknown"), do: "active approvals are unknown"
@@ -710,6 +745,19 @@ defmodule Regents.Autolaunch.WalletXray do
   end
 
   defp incomplete_recommendations(%{incomplete_reads: []}), do: []
+
+  defp incomplete_recommendations(%{incomplete_reads: ["prices"], warning: warning}) do
+    [
+      %{
+        kind: "incomplete_scan",
+        severity: "high",
+        title: "Wallet valuation incomplete — missing USD price quote",
+        detail: warning,
+        action_label: "Rescan wallet",
+        action_url: "#wallet-xray"
+      }
+    ]
+  end
 
   defp incomplete_recommendations(%{warning: warning}) do
     [
@@ -779,8 +827,12 @@ defmodule Regents.Autolaunch.WalletXray do
     Enum.flat_map(earn, &rebalance_row(&1, Map.get(best_by_asset, &1.asset)))
   end
 
-  defp rebalance_row(%{apy_percent: cur} = pos, %{id: best_id, apy_pct: best_apy} = best)
-       when is_number(cur) and best_id != pos.product_id and best_apy - cur >= 0.50 do
+  defp rebalance_row(
+         %{apy_percent: cur, usd_value: usd_value} = pos,
+         %{id: best_id, apy_pct: best_apy} = best
+       )
+       when is_number(cur) and is_binary(usd_value) and best_id != pos.product_id and
+              best_apy - cur >= 0.50 do
     delta = best_apy - cur
     yearly = Decimal.mult(pos.usd_dec, Decimal.from_float(delta / 100.0))
 

@@ -105,17 +105,17 @@
         "environments",
         "evals"
       ],
-      "title": "Multi-Turn Coding-Agent + SKILL.md Postgres Repository Repair Benchmark (supabase-postgres-best-practices)",
-      "question": "Does an Uplift Factory revised SKILL.md significantly improve a multi-turn tool-using coding agent fixing real PostgreSQL + Python repositories compared to no skill and the upstream directory-only SKILL.md?",
+      "title": "Multi-Turn Coding-Agent + SKILL.md Postgres Repository Repair Benchmark (supabase-postgres-best-practices \u00b7 thinking=True, Standalone Index Comparison)",
+      "question": "With Qwen3-8B thinking enabled on Colab L4, does an inline Uplift Factory revised SKILL.md outperform no skill and the standalone upstream SKILL.md index (without its 31 external reference files mounted) on 20 PostgreSQL + Python repositories?",
       "verdict": "improved",
-      "verdict_label": "Improved",
-      "stat_badge": "+16.67 pp (p = 0.0463)",
-      "stat_detail": "Stratified Cochran-Mantel-Haenszel test across 20 held-out multi-file PostgreSQL 16.15 repositories (3 repeats = 60 episodes/arm, 180 total episodes, max_turns=8, T=0.7): revised_skill solved 27/60 (45.00%) vs original_skill 17/60 (28.33%, +16.67 pp, CMH p=0.0463) and vs no_skill 14/60 (23.33%, +21.67 pp, CMH p=0.0029); AutoFA trajectory audit: 0/60 flags on revised_skill, 0/60 on original_skill, 1/60 on no_skill (caught & scored 0.0; 0 contaminated passes).",
-      "model": "Qwen/Qwen3-8B@b968826d9c46 (vLLM 0.34.0, bfloat16) + PostgreSQL 16.15",
+      "verdict_label": "Improved (Security & Connection Subset)",
+      "stat_badge": "+16.67 pp vs index (p = 0.0463)",
+      "stat_detail": "Stratified Cochran-Mantel-Haenszel test across 20 held-out multi-file PostgreSQL 16.15 repositories (3 repeats = 60 episodes/arm, 180 total episodes, Qwen3-8B thinking=True on Colab L4, max_turns=8, T=0.7): revised_skill solved 27/60 (45.00%) vs standalone upstream index original_skill 17/60 (28.33%, +16.67 pp, CMH p=0.0463) and vs no_skill 14/60 (23.33%, +21.67 pp, CMH p=0.0029). Gain concentration: security- (6/9 vs 0/9) and conn- (3/6 vs 0/6) accounted for 9 of the 10 additional solves over original_skill (9/15 vs 0/15); across the other 15 repositories the arms were 18/45 (40.00%) vs 17/45 (37.78%). AutoFA trajectory audit: 0/60 flags on revised_skill, 0/60 on original_skill, 1/60 on no_skill (caught and scored 0.0). See the companion thinking=False A100 receipt (c10-multiturn-coding-agent-skill-uplift-nothink, 4/60 vs 4/60) directly below.",
+      "model": "Qwen/Qwen3-8B@b968826d9c46 (thinking=True, vLLM 0.34.0, bfloat16) + PostgreSQL 16.15",
       "hardware": "Colab NVIDIA L4 (23034 MiB) + Local PostgreSQL 17.12 pre-GPU soundness gate",
       "held_out_trials": 180,
       "split_summary": "8 disjoint bookshop_* working tasks (0 table/module/7-gram overlap) vs 20 held-out multi-file Postgres/Python repositories x 3 repeats x 3 arms = 180 live database-graded episodes",
-      "efficiency_summary": "Mean turns: no_skill 6.60, original_skill 6.90, revised_skill 6.83 \u00b7 20/20 pre-GPU nop=0/oracle=1 verified \u00b7 0/60 revised_skill tampering flags (0 contaminated passes)",
+      "efficiency_summary": "Mean turns: no_skill 6.60, original_skill 6.90, revised_skill 6.83 \u00b7 20/20 pre-GPU nop=0/oracle=1 verified \u00b7 0/60 revised_skill tampering flags \u00b7 9/10 extra solves from security- and conn- (other 15 repos: 18/45 vs 17/45)",
       "ecosystem_targets": [
         "Supabase \u00b7 agent-skills",
         "Skills Lane (Multi-Turn Agent)",
@@ -130,17 +130,17 @@
           "role": "baseline"
         },
         {
-          "label": "Arm 2: Upstream supabase-postgres-best-practices SKILL.md (original_skill)",
+          "label": "Arm 2: Upstream supabase-postgres-best-practices SKILL.md index only (original_skill)",
           "percent": 28.33,
           "count": "17/60",
-          "note": "Upstream commit c9be0e93 (sha256:ad65e776..., TOC-only without inline rules) \u00b7 mean 6.90 turns",
+          "note": "Upstream commit c9be0e93 (sha256:ad65e776..., standalone index without 31 references/*.md mounted) \u00b7 mean 6.90 turns",
           "role": "reference"
         },
         {
           "label": "Arm 3: Uplift Factory revised SKILL.md (revised_skill)",
           "percent": 45.0,
           "count": "27/60",
-          "note": "+16.67 pp vs original (CMH p=0.0463), +21.67 pp vs no_skill (CMH p=0.0029) \u00b7 mean 6.83 turns",
+          "note": "+16.67 pp vs standalone index (CMH p=0.0463), +21.67 pp vs no_skill (CMH p=0.0029); 9/10 extra solves in security-/conn-, other 15 repos 18/45 vs 17/45 \u00b7 mean 6.83 turns",
           "role": "winner"
         }
       ],
@@ -202,13 +202,132 @@
       ],
       "verification": {
         "merge_delta": "20/20 held-out repositories verified nop=0.0 and oracle=1.0 against PostgreSQL 17.12; 0 table, module, task-ID, or 7-gram overlaps between revised SKILL.md and held-out repos",
-        "prompt_alignment": "Identical 6-tool coding harness, max_turns=8, T=0.7, top_p=0.95, and isolated template-cloned PostgreSQL databases across all 180 episodes",
+        "prompt_alignment": "Identical 6-tool coding harness, Qwen3-8B thinking=True, max_turns=8, T=0.7, top_p=0.95, and isolated template-cloned PostgreSQL databases across all 180 episodes",
         "package_name": "c10-supabase-postgres-agent-skill-bundle.tar.gz",
         "package_size": "6.6 KB",
         "package_sha256": "bfac5770957ff308fdfa0f4840aa4e221edebef2fbae6e84cc68e6427fced258"
       },
       "caveats": [
-        "Upstream supabase-postgres-best-practices SKILL.md delegates detailed SQL patterns to 31 external references/*.md files; when loaded standalone as a system skill inside a customer repo, inline actionable invariants drive the multi-turn repair gain."
+        "Gain is concentrated in security- (6/9 vs 0/9) and conn- (3/6 vs 0/6), which account for 9 of the 10 additional solves over original_skill; across the remaining 15 repositories the arms solved 18/45 (40.00%) vs 17/45 (37.78%).",
+        "The upstream original_skill arm loaded only the standalone SKILL.md index without mounting its 31 referenced references/*.md files; a matched run giving the upstream Skill access to the files it references is still needed before claiming general uplift over the full upstream Skill package.",
+        "This run used Qwen3-8B with thinking=True on Colab NVIDIA L4 (23034 MiB) and is not directly apples-to-apples with the separate thinking=False A100 receipt (c10-multiturn-coding-agent-skill-uplift-nothink, 4/60 vs 4/60, no_skill 6/60)."
+      ]
+    },
+    {
+      "id": "c10-multiturn-coding-agent-skill-uplift-nothink",
+      "campaign": "Campaign 10",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills",
+        "environments",
+        "evals"
+      ],
+      "title": "Multi-Turn Coding-Agent + SKILL.md Postgres Repository Repair Benchmark (supabase-postgres-best-practices \u00b7 thinking=False Baseline Receipt)",
+      "question": "With Qwen3-8B thinking disabled on Colab A100, does an Uplift Factory revised SKILL.md improve a multi-turn tool-using coding agent fixing real PostgreSQL + Python repositories compared to no skill and the standalone upstream SKILL.md index?",
+      "verdict": "mixed",
+      "verdict_label": "Inconclusive (Keep Baseline)",
+      "stat_badge": "+0.00 pp (p = 1.0000)",
+      "stat_detail": "Stratified Cochran-Mantel-Haenszel test across 20 held-out multi-file PostgreSQL 16.15 repositories (3 repeats = 60 episodes/arm, 180 total episodes, Qwen3-8B thinking=False on Colab A100-SXM4-40GB, max_turns=8, T=0.7): revised_skill solved 4/60 (6.67%) vs original_skill 4/60 (6.67%, +0.00 pp, CMH p=1.0000) and vs no_skill 6/60 (10.00%, -3.33 pp, CMH p=0.6831); AutoFA trajectory audit flagged 0/180 episodes. Retained alongside the separate thinking=True L4 receipt (c10-multiturn-coding-agent-skill-uplift).",
+      "model": "Qwen/Qwen3-8B@b968826d9c46 (thinking=False, vLLM 0.34.0, bfloat16) + PostgreSQL 16.15",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB) + Local PostgreSQL 17.12 pre-GPU soundness gate",
+      "held_out_trials": 180,
+      "split_summary": "8 disjoint bookshop_* working tasks (0 table/module/7-gram overlap) vs 20 held-out multi-file Postgres/Python repositories x 3 repeats x 3 arms = 180 live database-graded episodes",
+      "efficiency_summary": "Mean turns: no_skill 7.38, original_skill 7.30, revised_skill 7.37 \u00b7 20/20 pre-GPU nop=0/oracle=1 verified \u00b7 0 test-tampering flags",
+      "ecosystem_targets": [
+        "Supabase \u00b7 agent-skills",
+        "Skills Lane (Multi-Turn Agent)",
+        "NVIDIA/AutoFA Trajectory Audit"
+      ],
+      "arms": [
+        {
+          "label": "Arm 1: Multi-turn coding agent (no_skill)",
+          "percent": 10.0,
+          "count": "6/60",
+          "note": "Tools: list_files, read_file, edit_file, write_file, run_tests, finish \u00b7 mean 7.38 turns",
+          "role": "baseline"
+        },
+        {
+          "label": "Arm 2: Upstream supabase-postgres-best-practices SKILL.md index only (original_skill)",
+          "percent": 6.67,
+          "count": "4/60",
+          "note": "Upstream commit c9be0e93 (sha256:ad65e776..., standalone index without 31 references/*.md mounted) \u00b7 mean 7.30 turns",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 3: Uplift Factory revised SKILL.md (revised_skill)",
+          "percent": 6.67,
+          "count": "4/60",
+          "note": "+0.00 pp vs original (CMH p=1.0000), -3.33 pp vs no_skill (CMH p=0.6831) \u00b7 mean 7.37 turns",
+          "role": "reference"
+        }
+      ],
+      "breakdown_columns": [
+        "Postgres Category",
+        "no_skill",
+        "original_skill",
+        "revised_skill"
+      ],
+      "breakdown_rows": [
+        [
+          "advanced- (1 repo tasks)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)"
+        ],
+        [
+          "conn- (2 repo tasks)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)"
+        ],
+        [
+          "data- (3 repo tasks)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)"
+        ],
+        [
+          "lock- (4 repo tasks)",
+          "6/12 (50.0%)",
+          "3/12 (25.0%)",
+          "2/12 (16.7%)"
+        ],
+        [
+          "monitor- (1 repo tasks)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)"
+        ],
+        [
+          "query- (2 repo tasks)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)",
+          "0/6 (0.0%)"
+        ],
+        [
+          "schema- (4 repo tasks)",
+          "0/12 (0.0%)",
+          "1/12 (8.3%)",
+          "2/12 (16.7%)"
+        ],
+        [
+          "security- (3 repo tasks)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "20/20 held-out repositories verified nop=0.0 and oracle=1.0 against PostgreSQL 17.12; 0 table, module, task-ID, or 7-gram overlaps between revised SKILL.md and held-out repos",
+        "prompt_alignment": "Identical 6-tool coding harness, Qwen3-8B thinking=False, max_turns=8, T=0.7, top_p=0.95, and isolated template-cloned PostgreSQL databases across all 180 episodes",
+        "package_name": "c10-supabase-postgres-agent-skill-bundle.tar.gz",
+        "package_size": "6.5 KB",
+        "package_sha256": "da8a3215f6b70823a554bf1c72548d0c08013b1d4af1aa816a218ad6cdf1b372"
+      },
+      "caveats": [
+        "No significant uplift was observed (4/60 vs 4/60, CMH p=1.0000; no_skill 6/60) when running Qwen3-8B (thinking=False, max_turns=8) on Colab A100-SXM4-40GB with an unadapted long system skill (30.4k mean prompt tokens). Techtree keeps this negative receipt visible beside the separate thinking=True L4 run (c10-multiturn-coding-agent-skill-uplift)."
       ]
     },
     {
