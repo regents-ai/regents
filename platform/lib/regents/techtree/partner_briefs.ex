@@ -611,7 +611,7 @@ defmodule Regents.Techtree.PartnerBriefs do
               label: "Blackwell G4 multi-turn RL throughput (95.6 GiB)",
               baseline: "Unstabilized A100 multi-turn RL stalled at step 15",
               result: "22 RL steps in 7.5 min (3,420–6,819 tok/s, 23–47% MFU, 45.3 GiB peak)",
-              delta: "2.73 CU total · 7.5× hidden verifier lift (p = 2.97e-04)"
+              delta: "7.5× hidden verifier lift (2.78% → 20.83%, p = 2.97e-04)"
             }
           ],
           reproduction_hint:

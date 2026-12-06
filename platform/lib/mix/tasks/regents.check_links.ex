@@ -166,7 +166,7 @@ defmodule Mix.Tasks.Regents.CheckLinks do
   end
 
   defp verify_path(source, dest, base) do
-    case Phoenix.Router.route_info(RegentsWeb.Router, "GET", base, "regents.sh") do
+    case resolve_route(base) do
       :error ->
         if static_asset_exists?(base), do: [], else: [{:unmatched, source, dest}]
 
@@ -182,6 +182,21 @@ defmodule Mix.Tasks.Regents.CheckLinks do
 
       _matched ->
         []
+    end
+  end
+
+  defp resolve_route(base) do
+    case Phoenix.Router.route_info(RegentsWeb.Router, "GET", base, "regents.sh") do
+      :error ->
+        if String.ends_with?(base, ".md") and base != "/.md" do
+          stripped = String.replace_suffix(base, ".md", "")
+          Phoenix.Router.route_info(RegentsWeb.Router, "GET", stripped, "regents.sh")
+        else
+          :error
+        end
+
+      matched ->
+        matched
     end
   end
 

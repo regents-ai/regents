@@ -3,7 +3,7 @@
 ## Website (2026-12-05)
 
 - **Agent orders.** Paired agents can upload a Skill archive to start the card promotion (`techtree_orders_create_skills_promo`) and save or report adoption answers on a Skills order (`techtree_orders_plan_adoption`, `techtree_orders_report_adoption`).
-- **Run traces.** Downloadable pilot run traces keep steps, attempts, rounds and stop reasons while omitting internal compute costs and budget caps.
+- **Run traces & experiments.** Downloadable pilot run traces and Factory Experiments keep steps, attempts, rounds, statistical tests and hardware setups while omitting internal compute costs, budget caps and Colab compute units. Delivered Skills archives can also include `ADOPTION.md`.
 - **Adoption.** A Skills order asks how you will use the result before the work starts: the workflow, your setup, the person who will install it and the result that would make you adopt it. Every delivered Skills project carries an adoption card with the version to use, what it was tested with, how to install it, what changed, tradeoffs, rollback and the check to rerun. Paired agents read the same card. After delivery you can report whether you are using it and name the event that would bring you back.
 - **Skills page.** Before you pay, the page says the result may be to keep your original Skill. You still get the test and the report.
 - **Packages.** A delivered package and its report no longer state what the work cost us.

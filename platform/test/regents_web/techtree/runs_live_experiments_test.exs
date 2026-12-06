@@ -35,7 +35,7 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
       assert summary.post_crypto_count >= 8
       assert summary.core_factory_count >= 8
       assert summary.held_out_trials > 10_000
-      assert summary.cu_spent > 0.0
+      refute Map.has_key?(summary, :cu_spent)
     end
 
     test "normalizes untrusted filter parameters and filters by track and lane" do
@@ -77,6 +77,8 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
       assert Floki.find(doc, "#exp-kpi-count") != []
       assert Floki.find(doc, "#exp-kpi-pq-proofs") != []
       assert Floki.find(doc, "#exp-kpi-proven") == []
+      assert Floki.find(doc, "#exp-kpi-cu") == []
+      refute Floki.text(Floki.find(doc, "#factory-experiments")) =~ ~r/\bCU\b/
       assert Floki.find(doc, "#experiment-c7-cloak-pi-admission-solpi-z3") != []
       assert Floki.find(doc, "#experiment-c7-autofa-pq-agentskills-relay") != []
       assert Floki.find(doc, "#experiment-c5-exp1-crypto-patch-ops") != []

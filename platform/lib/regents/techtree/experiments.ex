@@ -56,7 +56,6 @@ defmodule Regents.Techtree.Experiments do
           stat_detail: String.t(),
           model: String.t(),
           hardware: String.t(),
-          cu_spent: float(),
           held_out_trials: pos_integer(),
           split_summary: String.t(),
           efficiency_summary: String.t(),
@@ -72,7 +71,6 @@ defmodule Regents.Techtree.Experiments do
           count: non_neg_integer(),
           proven_count: non_neg_integer(),
           held_out_trials: non_neg_integer(),
-          cu_spent: float(),
           post_crypto_count: non_neg_integer(),
           core_factory_count: non_neg_integer()
         }
@@ -152,7 +150,6 @@ defmodule Regents.Techtree.Experiments do
       count: length(experiments),
       proven_count: Enum.count(experiments, &(&1.verdict in [:improved, :verified])),
       held_out_trials: Enum.reduce(experiments, 0, &(&1.held_out_trials + &2)),
-      cu_spent: experiments |> Enum.reduce(0.0, &(&1.cu_spent + &2)) |> Float.round(2),
       post_crypto_count: Enum.count(experiments, &(&1.track == "post_crypto")),
       core_factory_count: Enum.count(experiments, &(&1.track == "core_factory"))
     }
@@ -173,9 +170,6 @@ defmodule Regents.Techtree.Experiments do
 
     lanes = Map.fetch!(raw, "lanes")
     true = is_list(lanes) and lanes != [] and Enum.all?(lanes, &(&1 in @lanes))
-
-    cu_spent = Map.fetch!(raw, "cu_spent")
-    true = is_number(cu_spent) and cu_spent >= 0
 
     held_out_trials = Map.fetch!(raw, "held_out_trials")
     true = is_integer(held_out_trials) and held_out_trials > 0
@@ -209,7 +203,6 @@ defmodule Regents.Techtree.Experiments do
       stat_detail: req_text!(raw, "stat_detail"),
       model: req_text!(raw, "model"),
       hardware: req_text!(raw, "hardware"),
-      cu_spent: cu_spent / 1,
       held_out_trials: held_out_trials,
       split_summary: req_text!(raw, "split_summary"),
       efficiency_summary: req_text!(raw, "efficiency_summary"),

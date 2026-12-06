@@ -1737,14 +1737,16 @@
         {
           "id": "agent-orders-trace",
           "date": "2026-12-05",
-          "version": "Web v551",
+          "version": "Web v550",
           "title": "Agent orders",
-          "summary": "Paired agents can start a Skills promotion order and save or report adoption, and downloadable run traces omit internal costs.",
+          "summary": "Paired agents can start a Skills promotion order and save or report adoption, and downloadable traces and Factory Experiments omit internal compute spend.",
           "improvements": [
-            "A paired agent can upload a Skill archive to start the card promotion and save or report adoption answers on a Skills order."
+            "A paired agent can upload a Skill archive to start the card promotion and save or report adoption answers on a Skills order.",
+            "Delivered Skills archives can carry ADOPTION.md alongside the online adoption card."
           ],
           "fixes": [
-            "A downloadable pilot run trace no longer includes internal compute costs or budget caps."
+            "Downloadable pilot run traces and Factory Experiments no longer report internal compute costs, budget caps, or Colab compute units.",
+            "Form fields on the pilot desk use standard rounded corners."
           ]
         },
         {

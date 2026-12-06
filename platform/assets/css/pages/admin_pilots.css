@@ -26,7 +26,7 @@
 .pilot-desk__list li { padding: .6rem 0; }
 .pilot-desk__form, .pilot-desk__review { display: grid; justify-items: start; gap: .75rem; margin-block: 1rem; }
 .pilot-desk label { display: grid; gap: .3rem; width: min(100%, 36rem); }
-.pilot-desk :is(input:not([type=checkbox]), textarea) { width: 100%; border: 1px solid var(--color-border); border-radius: var(--rg-radius-sm); background: var(--color-bg); color: inherit; padding: .5rem .65rem; }
+.pilot-desk :is(input:not([type=checkbox]), textarea, select) { width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg); color: inherit; padding: .5rem .65rem; }
 .pilot-desk textarea { min-height: 5rem; resize: vertical; }
 .pilot-desk .pilot-desk__check { display: flex; align-items: center; gap: .6rem; }
 .pilot-desk details { margin-block: .65rem; }

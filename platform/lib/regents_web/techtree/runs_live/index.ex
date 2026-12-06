@@ -887,8 +887,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         <h2 id="factory-experiments-title">Factory Experiments</h2>
         <p>
           Empirical GPU and harness runs executed by Techtree Uplift Factory on disjoint held-out
-          splits, reporting exact paired statistical tests, compute spend, verification receipts,
-          and honest production gates.
+          splits, reporting exact paired statistical tests, verification receipts, and honest
+          production gates.
         </p>
       </header>
 
@@ -918,11 +918,6 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             {@formal_summary.state_machine_count} Everystate · {@formal_summary.formal_proof_count} Lean 4 · {@formal_summary.conformance_count} crypto
           </span>
         </.link>
-        <div class="exp-kpi">
-          <span class="exp-kpi__label">Compute spent</span>
-          <span id="exp-kpi-cu" class="exp-kpi__value">{format_cu(@exp_summary.cu_spent)} CU</span>
-          <span class="exp-kpi__sub">Measured Colab GPU spend</span>
-        </div>
       </div>
 
       <div class="exp-filters" role="region" aria-label="Filter Factory Experiments">
@@ -1074,8 +1069,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
           <dd>{@experiment.efficiency_summary}</dd>
         </div>
         <div>
-          <dt>Hardware &amp; compute</dt>
-          <dd>{@experiment.hardware} · {format_cu(@experiment.cu_spent)} CU</dd>
+          <dt>Hardware</dt>
+          <dd>{@experiment.hardware}</dd>
         </div>
       </dl>
 
@@ -1201,10 +1196,6 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   defp format_percent(percent) do
     :erlang.float_to_binary(percent / 1, decimals: 1) <> "%"
-  end
-
-  defp format_cu(cu) do
-    :erlang.float_to_binary(cu / 1, decimals: 2)
   end
 
   defp format_integer(n) when is_integer(n) do

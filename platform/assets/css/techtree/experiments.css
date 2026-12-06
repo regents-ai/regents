@@ -6,10 +6,10 @@
 .exp-section { display: grid; gap: var(--space-3); }
 .exp-section > * { min-width: 0; }
 
-/* Four metric tiles */
+/* Three metric tiles */
 .exp-kpi-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 .exp-kpi {
@@ -465,12 +465,12 @@
 }
 
 @media (max-width: 60rem) {
-  .exp-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .exp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .exp-drawer__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 47.99rem) {
+  .exp-kpi-strip { grid-template-columns: minmax(0, 1fr); }
   .exp-filters { padding-inline: var(--space-2); }
   .exp-card { gap: var(--space-2); padding: .875rem; }
   .exp-bars { padding: .625rem .75rem; }

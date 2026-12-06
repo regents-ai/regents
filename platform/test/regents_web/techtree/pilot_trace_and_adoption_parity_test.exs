@@ -510,6 +510,34 @@ defmodule RegentsWeb.Techtree.PilotTraceAndAdoptionParityTest do
       assert bad_status.status == 422
       assert Jason.decode!(bad_status.resp_body)["error"]["code"] == "invalid_adoption_status"
     end
+
+    test "Manifest.parse allows optional ADOPTION.md in Skills packages only" do
+      sha = String.duplicate("a", 64)
+
+      skills_manifest =
+        Jason.encode!(%{
+          "schema" => "uplift-package/2",
+          "line" => "skills",
+          "title" => "Adoption Card Check",
+          "job_id" => @order_id,
+          "created_at" => "2026-12-05T21:00:00Z",
+          "success" => "Verify ADOPTION.md",
+          "verdict" => "improved",
+          "files" => [
+            %{"path" => "ADOPTION.md", "sha256" => sha, "size_bytes" => 120},
+            %{"path" => "original/SKILL.md", "sha256" => sha, "size_bytes" => 32},
+            %{"path" => "report.md", "sha256" => sha, "size_bytes" => 64},
+            %{"path" => "rerun/README.md", "sha256" => sha, "size_bytes" => 64},
+            %{"path" => "rerun/test.json", "sha256" => sha, "size_bytes" => 64}
+          ]
+        })
+
+      assert {:ok, _} = Regents.Techtree.Projects.Manifest.parse(skills_manifest)
+
+      models_manifest = String.replace(skills_manifest, ~s("line":"skills"), ~s("line":"models"))
+      assert {:error, msg} = Regents.Techtree.Projects.Manifest.parse(models_manifest)
+      assert msg =~ "ADOPTION.md"
+    end
   end
 
   defp valid_skills_pilot_tgz do

@@ -416,6 +416,7 @@ defmodule Regents.Techtree.Projects.Manifest do
   defp ordered?(_), do: true
 
   defp in_layout?(_line, "report.md"), do: true
+  defp in_layout?("skills", "ADOPTION.md"), do: true
 
   for {line, folders} <- @service_folders, folder <- folders do
     defp in_layout?(unquote(line), unquote(folder) <> _rest), do: true
