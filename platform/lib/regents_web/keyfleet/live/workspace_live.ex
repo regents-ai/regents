@@ -98,23 +98,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   attr :place, :atom, required: true
   attr :project, :string, default: nil
 
-  # The four places, one tab each named with the tool it runs on or, for
-  # Public, who reads it, above a chart that rises over the one open. The
-  # chart only decorates.
+  # The four workspace places, cleanly named for humans.
   defp places(assigns) do
     ~H"""
     <nav id="workspace-places" class="workspace-places" aria-labelledby="workspace-places-title">
-      <h2 id="workspace-places-title" class="visually-hidden">Workspace</h2>
-      <div
-        id="workspace-places-chart"
-        class="workspace-places-chart"
-        phx-hook="PlacesChart"
-        phx-mounted={JS.ignore_attributes(["data-chart-ready"])}
-        data-place={@place}
-        aria-hidden="true"
-      >
-        <canvas id="workspace-places-canvas" data-chart-canvas phx-update="ignore"></canvas>
-      </div>
+      <h2 id="workspace-places-title" class="visually-hidden">Workspace sections</h2>
       <div class="workspace-places-list" role="tablist" aria-labelledby="workspace-places-title">
         <.link
           :for={place <- WorkspacePage.places()}
@@ -127,7 +115,6 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
           patch={WorkspacePage.place_path(@fleet_id, place, @project)}
         >
           <span class="workspace-place-name">{place_name(place)}</span>
-          <span class="workspace-place-tool">{place_tool(place)}</span>
         </.link>
         <span
           class="workspace-places-ink"
@@ -179,96 +166,102 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
           <.project_link :for={project <- @archived} board={@board} project={project} />
         </nav>
       </div>
-      <div :if={@board.you} id="workspace-project-actions" class="workspace-project-actions">
-        <Regent.Primitives.disclosure
-          :if={is_nil(@board.you.active)}
-          id="project-start"
-          summary="New project"
-        >
-          <form id="project-start-form" class="workspace-project-form" phx-submit="project_start">
-            <label>
-              Title <input name="title" type="text" maxlength="60" required />
-            </label>
-            <label>
-              Short name
-              <input
-                name="name"
-                type="text"
-                maxlength="32"
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                title="Lowercase letters, digits and hyphens"
-                required
-              />
-            </label>
-            <Regent.Primitives.button type="submit">
-              Start as {ActivityLines.key_name(@board.you.key, nil)}
-            </Regent.Primitives.button>
-          </form>
-        </Regent.Primitives.disclosure>
-        <Regent.Primitives.button
-          :if={@board.you.active}
-          id="project-archive"
-          variant="secondary"
-          phx-click="project_archive"
-        >
-          Archive {Shared.title(@board.projects, @board.you.active)}
-        </Regent.Primitives.button>
-        <Regent.Primitives.button
-          :if={@on_show && @on_show.state == :archived && is_nil(@board.you.active)}
-          id="project-take-over"
-          variant="secondary"
-          phx-click="project_take_over"
-          phx-value-project={@on_show.name}
-        >
-          Take over {@on_show.title}
-        </Regent.Primitives.button>
-        <Regent.Primitives.button
-          :if={@deletable?}
-          id="project-delete"
-          variant="secondary"
-          phx-click="project_delete"
-          phx-value-project={@on_show.name}
-          data-confirm={"Delete #{@on_show.title} for good? Its work, notebooks and code go with it."}
-          data-confirm-action="Delete"
-        >
-          Delete {@on_show.title}
-        </Regent.Primitives.button>
-        <Regent.Primitives.button
-          :if={@on_show && @on_show.key == @board.you.key}
-          id="project-show"
-          variant="secondary"
-          phx-click="project_show"
-          phx-value-project={@on_show.name}
-          phx-value-shown={to_string(not @on_show.shown_to_everyone)}
-        >
-          {if @on_show.shown_to_everyone,
-            do: "Show its page’s work to members only",
-            else: "Show its page’s work to everyone"}
-        </Regent.Primitives.button>
-        <Regent.Primitives.disclosure
-          :if={@on_show && @on_show.key == @board.you.key}
-          id="project-describe"
-          summary="Description"
-        >
-          <form
-            id="project-describe-form"
-            class="workspace-project-form"
-            phx-submit="project_describe"
+      <Regent.Primitives.disclosure
+        :if={@board.you}
+        id="workspace-project-manage"
+        summary="Manage projects"
+      >
+        <div id="workspace-project-actions" class="workspace-project-actions">
+          <Regent.Primitives.disclosure
+            :if={is_nil(@board.you.active)}
+            id="project-start"
+            summary="New project"
           >
-            <input type="hidden" name="project" value={@on_show.name} />
-            <label>
-              Description
-              <input
-                name="description"
-                type="text"
-                maxlength="160"
-                value={@on_show.description}
-              />
-            </label>
-            <Regent.Primitives.button type="submit">Save description</Regent.Primitives.button>
-          </form>
-        </Regent.Primitives.disclosure>
-      </div>
+            <form id="project-start-form" class="workspace-project-form" phx-submit="project_start">
+              <label>
+                Title <input name="title" type="text" maxlength="60" required />
+              </label>
+              <label>
+                Short name
+                <input
+                  name="name"
+                  type="text"
+                  maxlength="32"
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  title="Lowercase letters, digits and hyphens"
+                  required
+                />
+              </label>
+              <Regent.Primitives.button type="submit">
+                Start as {ActivityLines.key_name(@board.you.key, nil)}
+              </Regent.Primitives.button>
+            </form>
+          </Regent.Primitives.disclosure>
+          <Regent.Primitives.button
+            :if={@board.you.active}
+            id="project-archive"
+            variant="secondary"
+            phx-click="project_archive"
+          >
+            Archive {Shared.title(@board.projects, @board.you.active)}
+          </Regent.Primitives.button>
+          <Regent.Primitives.button
+            :if={@on_show && @on_show.state == :archived && is_nil(@board.you.active)}
+            id="project-take-over"
+            variant="secondary"
+            phx-click="project_take_over"
+            phx-value-project={@on_show.name}
+          >
+            Take over {@on_show.title}
+          </Regent.Primitives.button>
+          <Regent.Primitives.button
+            :if={@deletable?}
+            id="project-delete"
+            variant="secondary"
+            phx-click="project_delete"
+            phx-value-project={@on_show.name}
+            data-confirm={"Delete #{@on_show.title} for good? Its work, notebooks and code go with it."}
+            data-confirm-action="Delete"
+          >
+            Delete {@on_show.title}
+          </Regent.Primitives.button>
+          <Regent.Primitives.button
+            :if={@on_show && @on_show.key == @board.you.key}
+            id="project-show"
+            variant="secondary"
+            phx-click="project_show"
+            phx-value-project={@on_show.name}
+            phx-value-shown={to_string(not @on_show.shown_to_everyone)}
+          >
+            {if @on_show.shown_to_everyone,
+              do: "Show its page’s work to members only",
+              else: "Show its page’s work to everyone"}
+          </Regent.Primitives.button>
+          <Regent.Primitives.disclosure
+            :if={@on_show && @on_show.key == @board.you.key}
+            id="project-describe"
+            summary="Description"
+          >
+            <form
+              id="project-describe-form"
+              class="workspace-project-form"
+              phx-submit="project_describe"
+            >
+              <input type="hidden" name="project" value={@on_show.name} />
+              <label>
+                Description
+                <input
+                  name="description"
+                  type="text"
+                  maxlength="160"
+                  value={@on_show.description}
+                />
+              </label>
+              <Regent.Primitives.button type="submit">Save description</Regent.Primitives.button>
+            </form>
+          </Regent.Primitives.disclosure>
+        </div>
+      </Regent.Primitives.disclosure>
       <p :if={@on_show} id="project-page-link">
         <.link navigate={ProjectPage.path(@board.fleet_id, @on_show.name)}>
           {@on_show.title}’s page
@@ -320,15 +313,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   defp picker_path(board, project),
     do: WorkspacePage.place_path(board.fleet_id, board.place, project)
 
-  defp place_name(:project), do: "Project"
-  defp place_name(:docs), do: "Docs"
+  defp place_name(:project), do: "Work"
+  defp place_name(:docs), do: "Notebooks"
   defp place_name(:code), do: "Code"
   defp place_name(:public), do: "Public"
-
-  defp place_tool(:project), do: "ActiveGraph"
-  defp place_tool(:docs), do: "Marimo notebooks"
-  defp place_tool(:code), do: "Git"
-  defp place_tool(:public), do: "Open to all"
 
   attr :item, :any, required: true, doc: "the item as read, or `:unreadable`"
   attr :publish_notice, :string, default: nil, doc: "why making the item public was refused"

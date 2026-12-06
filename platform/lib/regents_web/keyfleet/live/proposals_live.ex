@@ -93,6 +93,22 @@ defmodule RegentsWeb.Keyfleet.ProposalsLive do
   def list(assigns) do
     ~H"""
     <article id="proposals-page" class="proposals-page">
+      <nav id="governance-switch" class="fleet-keys-switch" aria-label="Governance">
+        <.link
+          id="governance-tab-proposals"
+          patch={ProposalsPage.list_path(@page.fleet_id)}
+          aria-current="page"
+        >
+          Proposals
+        </.link>
+        <.link
+          id="governance-tab-treasury"
+          patch={ProposalsPage.treasury_path(@page.fleet_id)}
+        >
+          Treasury
+        </.link>
+      </nav>
+
       <.catching_up :if={@page.catching_up?} />
 
       <PresenceCard.card

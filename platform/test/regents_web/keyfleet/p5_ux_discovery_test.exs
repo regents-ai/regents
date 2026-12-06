@@ -78,7 +78,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
         thread: [],
         activity: [],
         who: [],
-        now: %{empty?: true, earlier: :elsewhere, recent_work: []},
+        now: %{empty?: true, catching_up?: false, earlier: :elsewhere, recent_work: []},
         pass_note: nil,
         schedule_put_away: MapSet.new(),
         quotes: nil,
@@ -172,6 +172,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
           |> render_fleet()
 
         # Zero DAO tabs, zero Classic sales/mark-present prompts, zero Classic BuyKey modal button
+        assert Floki.find(doc, "#fleet-tab-governance") == []
         assert Floki.find(doc, "#fleet-tab-proposals") == []
         assert Floki.find(doc, "#fleet-tab-treasury") == []
         assert Floki.find(doc, "#fleet-tab-keys") == []
@@ -246,6 +247,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
         |> render_fleet()
 
       # Zero DAO tabs, zero Classic BuyKey modal, zero Classic prompts
+      assert Floki.find(guest_doc, "#fleet-tab-governance") == []
       assert Floki.find(guest_doc, "#fleet-tab-proposals") == []
       assert Floki.find(guest_doc, "#fleet-tab-treasury") == []
       assert Floki.find(guest_doc, "#fleet-tab-keys") == []

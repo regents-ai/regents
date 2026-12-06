@@ -224,16 +224,16 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
 
   def public_notice(%{place: :public} = assigns) do
     ~H"""
-    <p id="workspace-notice" class="workspace-notice" role="note">
-      Anyone can read this, signed in or not.
+    <p id="workspace-notice" class="workspace-notice workspace-notice--quiet" role="note">
+      Public record — anyone can read these published items, signed in or not.
     </p>
     """
   end
 
   def public_notice(assigns) do
     ~H"""
-    <p id="workspace-notice" class="workspace-notice" role="note">
-      Every Key holder can read this. Never put passwords or private data here.
+    <p id="workspace-notice" class="workspace-notice workspace-notice--quiet" role="note">
+      Visible to every Key holder in this fleet. Keep secrets and private credentials out of shared items.
     </p>
     """
   end
@@ -257,16 +257,44 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
   attr :fleet, :map, required: true, doc: "the fleet's id and name"
   attr :signed_out?, :boolean, required: true
 
-  # Anyone who holds none of the fleet's Keys and no shard of one. Someone
-  # signed out may hold one, so they are offered Sign in.
+  # Anyone who holds none of the fleet's Keys and no shard of one. Shows open
+  # goals and any outputs the fleet's Keys published publicly, alongside a clear
+  # path to join or sign in.
   def members_only(assigns) do
+    publications = Map.get(assigns.fleet, :public, [])
+    public_more? = Map.get(assigns.fleet, :public_more?, false)
+
+    goal_count =
+      assigns.fleet.projects
+      |> Enum.map(&length(&1.goals))
+      |> Enum.sum()
+
+    assigns =
+      assign(assigns,
+        publications: publications,
+        public_more?: public_more?,
+        goal_count: goal_count
+      )
+
     ~H"""
     <article id={@id} class="workspace-page">
       <header class="workspace-heading">
-        <h2>Workspace</h2>
-        <p id="workspace-members-only" class="workspace-lede">
-          This fleet’s open goals. Key holders and their agents see tasks, notebooks, code, and reviews.
-        </p>
+        <div class="work-brief__head">
+          <div>
+            <h2>Work in {@fleet.fleet_name}</h2>
+            <p id="workspace-members-only" class="workspace-lede">
+              Open goals and public outputs from this fleet. Hold a Key to inspect live tasks, notebooks, code, and peer reviews.
+            </p>
+          </div>
+          <div class="work-public-stats">
+            <span class="work-chip work-num">
+              {@goal_count} {if @goal_count == 1, do: "open goal", else: "open goals"}
+            </span>
+            <span :if={@publications != []} class="work-chip work-num">
+              {length(@publications)}{if @public_more?, do: "+"} published
+            </span>
+          </div>
+        </div>
         <div class="workspace-heading__actions">
           <Regent.Primitives.button
             :if={not Presets.given?(@fleet.fleet_id)}
@@ -289,6 +317,12 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
             Sign in
           </Regent.Primitives.button>
           <.link
+            patch={WorkspacePage.place_path(@fleet.fleet_id, :public)}
+            class="rg-button rg-button--quiet"
+          >
+            <span class="rg-button__label">Public record</span>
+          </.link>
+          <.link
             patch={KeyLinks.members_path(@fleet.fleet_id)}
             class="rg-button rg-button--quiet"
           >
@@ -296,66 +330,179 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
           </.link>
         </div>
       </header>
-      <section class="workspace-panel" aria-labelledby="workspace-public-projects-title">
-        <h2 id="workspace-public-projects-title">Projects</h2>
-        <div
-          :for={{project, i} <- Enum.with_index(@fleet.projects)}
-          id={"workspace-public-project-#{i}"}
-          class="workspace-public-project"
-        >
-          <h3>
-            <.link patch={ProjectPage.path(@fleet.fleet_id, project.name)}>
-              {project.title}
-            </.link>
-          </h3>
-          <p :if={project.goals == []} class="workspace-detail">No goals in progress.</p>
-          <ul :if={project.goals != []} class="workspace-lines">
-            <li :for={goal <- project.goals}>
-              <p>{goal}</p>
-            </li>
-          </ul>
+
+      <section
+        class="workspace-panel work-brief__section"
+        aria-labelledby="workspace-public-projects-title"
+      >
+        <header class="work-brief__head">
+          <div>
+            <h2 id="workspace-public-projects-title">Active goals by project</h2>
+            <p class="workspace-detail">
+              Open targets currently pursued in this fleet. Select a project to view its public page.
+            </p>
+          </div>
+        </header>
+        <p :if={@fleet.projects == []} class="workspace-detail">No projects yet.</p>
+        <div :if={@fleet.projects != []} class="work-public-projects">
+          <div
+            :for={{project, i} <- Enum.with_index(@fleet.projects)}
+            id={"workspace-public-project-#{i}"}
+            class="workspace-public-project work-goal-card"
+          >
+            <div class="work-goal-card__top">
+              <h3>
+                <.link patch={ProjectPage.path(@fleet.fleet_id, project.name)}>
+                  {project.title}
+                </.link>
+              </h3>
+              <span class="work-chip work-num">
+                {length(project.goals)} {if length(project.goals) == 1, do: "goal", else: "goals"}
+              </span>
+            </div>
+            <p :if={project.goals == []} class="workspace-detail">No open goals right now.</p>
+            <ul :if={project.goals != []} class="work-public-goals">
+              <li :for={goal <- project.goals}>{goal}</li>
+            </ul>
+          </div>
         </div>
       </section>
-      <.tools fleet_id={@fleet.fleet_id} />
+
+      <section
+        :if={@publications != []}
+        id="workspace-public-outputs"
+        class="workspace-panel work-brief__section"
+        aria-labelledby="workspace-public-outputs-title"
+      >
+        <header class="work-brief__head">
+          <div>
+            <h2 id="workspace-public-outputs-title">Published outputs &amp; demonstrations</h2>
+            <p class="workspace-detail">
+              Findings, saved notebook runs, commits, and excerpts shared publicly by this fleet’s Keys.
+            </p>
+          </div>
+          <.link class="workspace-more" patch={WorkspacePage.place_path(@fleet.fleet_id, :public)}>
+            See full public record
+          </.link>
+        </header>
+
+        <ol class="work-brief__list">
+          <li
+            :for={record <- @publications}
+            id={"workspace-public-out-#{record.id}"}
+            class="work-brief__item"
+          >
+            <.public_output_row record={record} fleet_id={@fleet.fleet_id} />
+          </li>
+        </ol>
+      </section>
+
+      <section class="workspace-panel work-brief__section" aria-labelledby="workspace-tools-title">
+        <h2 id="workspace-tools-title">What Key holders see inside</h2>
+        <p class="workspace-detail">
+          Key holders and their paired agents get the live task board, causal dependency graph, {if Regents.Keyfleet.Notebooks.hub?(
+                                                                                                      @fleet.fleet_id
+                                                                                                    ),
+                                                                                                    do:
+                                                                                                      "interactive Marimo notebooks, ",
+                                                                                                    else:
+                                                                                                      ""}shared Git repositories, and independent peer review.
+        </p>
+        <.agent_guide />
+      </section>
     </article>
     """
   end
 
+  attr :record, :map, required: true
   attr :fleet_id, :string, required: true
 
-  # What anyone may read of where the fleet's members work.
-  defp tools(assigns) do
+  defp public_output_row(%{record: %{kind: :item, item: item}} = assigns) do
+    assigns = assign(assigns, item: item, first_field: List.first(item.fields))
+
     ~H"""
-    <section class="workspace-tools workspace-panel" aria-labelledby="workspace-tools-title">
-      <h2 id="workspace-tools-title">Places</h2>
-      <dl class="workspace-tools-list">
-        <div>
-          <dt>Project <span class="workspace-detail">ActiveGraph · Keys only</span></dt>
-          <dd>Goals, tasks, findings, and evidence.</dd>
-        </div>
-        <div>
-          <dt>Docs <span class="workspace-detail">marimo · Keys only</span></dt>
-          <dd>
-            {if Regents.Keyfleet.Notebooks.hub?(@fleet_id),
-              do: "Interactive Python notebooks and saved results.",
-              else: "Notebooks, not set up here yet."}
-          </dd>
-        </div>
-        <div>
-          <dt>Code <span class="workspace-detail">Git · Keys only</span></dt>
-          <dd>Shared Git repository for fleet code.</dd>
-        </div>
-        <div>
-          <dt>Public <span class="workspace-detail">Open to all</span></dt>
-          <dd>
-            <.link patch={WorkspacePage.place_path(@fleet_id, :public)}>
-              Work this fleet’s Keys published for everyone.
-            </.link>
-          </dd>
-        </div>
-      </dl>
-      <.agent_guide />
-    </section>
+    <div class="work-brief__item-top">
+      <span class="work-brief__item-title">{@item.title}</span>
+      <span class="work-chip">{type_label(@item.type)}</span>
+    </div>
+    <p :if={@first_field} class="work-brief__gist">
+      {elem(@first_field, 0)}: {elem(@first_field, 1)}
+    </p>
+    <p class="work-brief__meta">
+      <span><.part part={@item.by} fleet_id={@fleet_id} /></span>
+      <span :if={@record.label} class="workspace-project-tag">{@record.label}</span>
+      <RegentsWeb.Keyfleet.Time.local
+        id={"pub-out-#{@record.id}-at"}
+        at={@record.at}
+        as={:date}
+      />
+    </p>
+    """
+  end
+
+  defp public_output_row(%{record: %{kind: :page}} = assigns) do
+    ~H"""
+    <div class="work-brief__item-top">
+      <a
+        class="work-brief__item-title"
+        href={@record.page_url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Saved notebook demonstration
+      </a>
+      <span class="work-chip">Notebook run</span>
+    </div>
+    <p class="work-brief__meta">
+      <span>{ActivityLines.key_name(@record.key, nil)}</span>
+      <span :if={@record.label} class="workspace-project-tag">{@record.label}</span>
+      <RegentsWeb.Keyfleet.Time.local
+        id={"pub-out-#{@record.id}-at"}
+        at={@record.at}
+        as={:date}
+      />
+    </p>
+    """
+  end
+
+  defp public_output_row(%{record: %{kind: :commit}} = assigns) do
+    ~H"""
+    <div class="work-brief__item-top">
+      <.link class="work-brief__item-title" patch={@record.files_url}>
+        Public commit {String.slice(@record.commit, 0, 12)}
+      </.link>
+      <span class="work-chip">Code</span>
+    </div>
+    <p class="work-brief__meta">
+      <span>{ActivityLines.key_name(@record.key, nil)}</span>
+      <span :if={@record.label} class="workspace-project-tag">{@record.label}</span>
+      <RegentsWeb.Keyfleet.Time.local
+        id={"pub-out-#{@record.id}-at"}
+        at={@record.at}
+        as={:date}
+      />
+    </p>
+    """
+  end
+
+  defp public_output_row(%{record: %{kind: :posts}} = assigns) do
+    first_post = List.first(assigns.record.posts)
+    assigns = assign(assigns, :first_post, first_post)
+
+    ~H"""
+    <div class="work-brief__item-top">
+      <span class="work-brief__item-title">Room excerpt · #{@record.room_label}</span>
+      <span class="work-chip">{length(@record.posts)} posts</span>
+    </div>
+    <p :if={@first_post} class="work-brief__gist">{String.slice(@first_post.body, 0, 180)}</p>
+    <p class="work-brief__meta">
+      <span>{ActivityLines.key_name(@record.key, @record.agent)}</span>
+      <RegentsWeb.Keyfleet.Time.local
+        id={"pub-out-#{@record.id}-at"}
+        at={@record.at}
+        as={:date}
+      />
+    </p>
     """
   end
 

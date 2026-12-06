@@ -527,9 +527,46 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           )
           |> Map.fetch!(:results)
 
+        findings =
+          fleet.id
+          |> Graph.workspace_cards!(
+            Map.put(within, :type, "finding"),
+            Keyword.put(opts, :page, limit: 6)
+          )
+          |> Map.fetch!(:results)
+
+        evidence =
+          fleet.id
+          |> Graph.workspace_cards!(
+            Map.put(within, :type, "evidence"),
+            Keyword.put(opts, :page, limit: 6)
+          )
+          |> Map.fetch!(:results)
+
+        active_tasks =
+          fleet.id
+          |> Graph.workspace_cards!(
+            Map.put(within, :type, "task"),
+            Keyword.put(opts, :page, limit: 16)
+          )
+          |> Map.fetch!(:results)
+          |> Enum.filter(&(&1.card["progress"] in ["doing", "blocked"]))
+          |> Enum.take(8)
+
+        dead_ends =
+          fleet.id
+          |> Graph.workspace_cards!(
+            Map.put(within, :type, "dead_end"),
+            Keyword.put(opts, :page, limit: 4)
+          )
+          |> Map.fetch!(:results)
+
         agents =
           agent_names(
-            Enum.map(page.results, &creator_wallet(&1.sys)) ++
+            Enum.map(
+              page.results ++ findings ++ evidence ++ active_tasks ++ dead_ends,
+              &creator_wallet(&1.sys)
+            ) ++
               Enum.map(activity, &actor_wallet/1)
           )
 
@@ -549,6 +586,19 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
           counts: Graph.tally!(fleet.id, filter.project, opts),
           cards: Enum.map(page.results, &entry(&1, filter, fleet.id, agents, labels)),
           goals: Enum.map(goals, &goal_row(&1, labels)),
+          brief: %{
+            findings: Enum.map(findings, &brief_finding(&1, agents, labels)),
+            evidence: Enum.map(evidence, &brief_evidence(&1, fleet.id, agents, labels)),
+            active_tasks: Enum.map(active_tasks, &brief_task(&1, fleet.id, agents, labels)),
+            dead_ends: Enum.map(dead_ends, &brief_dead_end(&1, agents, labels)),
+            all_findings_path:
+              board_path(fleet.id, %{filter | type: "finding", archived?: false}),
+            all_evidence_path:
+              board_path(fleet.id, %{filter | type: "evidence", archived?: false}),
+            all_tasks_path: board_path(fleet.id, %{filter | type: "task", archived?: false}),
+            all_dead_ends_path:
+              board_path(fleet.id, %{filter | type: "dead_end", archived?: false})
+          },
           all_goals: board_path(fleet.id, %{filter | type: "goal", archived?: false}),
           first_page?: not paged?(params),
           first_page: board_path(fleet.id, filter),
@@ -1047,12 +1097,18 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   end
 
   defp members_only(fleet_id, name) do
+    project_records = Projects.project_titles!(fleet_id)
+    %{public: publications, public_more: more?} = public(fleet_id, nil, project_records, nil, %{})
+    {shown, rest} = Enum.split(publications, 6)
+
     %{
       fleet_id: fleet_id,
       fleet_name: name,
       members_only?: true,
       seen: nil,
-      projects: FleetPage.read_recent_work(fleet_id)
+      projects: FleetPage.read_recent_work(fleet_id),
+      public: shown,
+      public_more?: more? != nil or rest != []
     }
   end
 
@@ -1678,12 +1734,68 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     %{
       id: object.id,
       title: object.title,
+      gist: object.card["gist"],
       project: labels[object.project],
       starting?: starting?(object.sys),
       archived?: archived?(object.sys),
       status: goal_standing(object.card["status"]),
       joined: length(joined(object.sys)),
       changed_on: time(object.changed_at)
+    }
+  end
+
+  defp brief_finding(object, agents, labels) do
+    %{
+      id: object.id,
+      title: object.title,
+      project: labels[object.project],
+      confidence: choice("confidence", object.card["confidence"]),
+      gist: object.card["gist"],
+      by: created_by(object.sys, agents),
+      changed_at: time(object.changed_at)
+    }
+  end
+
+  defp brief_evidence(object, fleet_id, agents, labels) do
+    %{
+      id: object.id,
+      title: object.title,
+      project: labels[object.project],
+      gist: object.card["gist"],
+      source: source(object.card["source_uri"], fleet_id),
+      by: created_by(object.sys, agents),
+      changed_at: time(object.changed_at)
+    }
+  end
+
+  defp brief_task(object, fleet_id, agents, labels) do
+    artifact =
+      source(object.card["result_ref"], fleet_id) ||
+        source(object.card["commit_ref"], fleet_id) ||
+        source(object.card["notebook_ref"], fleet_id)
+
+    %{
+      id: object.id,
+      title: object.title,
+      project: labels[object.project],
+      progress: choice("progress", object.card["progress"]),
+      blocked?: object.card["progress"] == "blocked",
+      gist: object.card["gist"],
+      artifact: artifact,
+      by: created_by(object.sys, agents),
+      joined: length(joined(object.sys)),
+      changed_at: time(object.changed_at)
+    }
+  end
+
+  defp brief_dead_end(object, agents, labels) do
+    %{
+      id: object.id,
+      title: object.title,
+      project: labels[object.project],
+      gist: object.card["gist"],
+      by: created_by(object.sys, agents),
+      changed_at: time(object.changed_at)
     }
   end
 

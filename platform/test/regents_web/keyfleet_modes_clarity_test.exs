@@ -179,8 +179,8 @@ defmodule RegentsWeb.KeyfleetModesClarityTest do
     end
   end
 
-  describe "Keyfleet shell nav Worldline and Atlas subtitles" do
-    test "FleetLive.page renders Worldline and Atlas tabs with descriptive titles and visible subtitles" do
+  describe "Keyfleet shell nav simplified tabs" do
+    test "FleetLive.page consolidates tabs into Work, Chat, Keys, and Governance and highlights Work on Worldline/Atlas" do
       fleet = %{
         fleet_id: "fleet_tech_classic",
         name: "Classic #1",
@@ -193,7 +193,7 @@ defmodule RegentsWeb.KeyfleetModesClarityTest do
         held: %{first: 1, count: 1, cards: []},
         agents_here: 2,
         holders: %{holders: 5, current?: true},
-        open_proposals: [],
+        open_proposals: [%{number: 1}],
         rooms: [],
         facts: [],
         sale: nil,
@@ -229,17 +229,27 @@ defmodule RegentsWeb.KeyfleetModesClarityTest do
 
       doc = Floki.parse_fragment!(html)
 
-      assert [worldline_tab] = Floki.find(doc, "#fleet-tab-worldline")
-      assert Floki.attribute(worldline_tab, "title") == ["Worldline — Activity over time"]
-      worldline_text = Floki.text(worldline_tab)
-      assert worldline_text =~ "Worldline"
-      assert worldline_text =~ "Activity over time"
+      tabs = Floki.find(doc, "#fleet-tabs > a")
+      assert length(tabs) == 4
 
-      assert [atlas_tab] = Floki.find(doc, "#fleet-tab-atlas")
-      assert Floki.attribute(atlas_tab, "title") == ["Atlas — Project & notebook map"]
-      atlas_text = Floki.text(atlas_tab)
-      assert atlas_text =~ "Atlas"
-      assert atlas_text =~ "Project & notebook map"
+      assert [work_tab] = Floki.find(doc, "#fleet-tab-workspace")
+      assert Floki.text(work_tab) |> String.trim() == "Work"
+      assert Floki.attribute(work_tab, "aria-current") == ["page"]
+
+      assert [chat_tab] = Floki.find(doc, "#fleet-tab-hall")
+      assert Floki.text(chat_tab) |> String.trim() == "Chat"
+
+      assert [keys_tab] = Floki.find(doc, "#fleet-tab-keys")
+      assert Floki.text(keys_tab) |> String.trim() == "Keys"
+
+      assert [gov_tab] = Floki.find(doc, "#fleet-tab-governance")
+      assert Floki.text(gov_tab) =~ "Governance"
+
+      # Redundant top-level tabs removed from fleet chrome
+      assert Floki.find(doc, "#fleet-tab-worldline") == []
+      assert Floki.find(doc, "#fleet-tab-atlas") == []
+      assert Floki.find(doc, "#fleet-tab-treasury") == []
+      assert Floki.find(doc, "#fleet-tab-proposals") == []
     end
   end
 end

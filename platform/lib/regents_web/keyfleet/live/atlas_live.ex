@@ -57,6 +57,22 @@ defmodule RegentsWeb.Keyfleet.AtlasLive do
   defp kind_word(:notebook), do: "notebooks"
   defp kind_word(nil), do: nil
 
+  attr :fleet_id, :string, required: true
+
+  defp work_views_switch(assigns) do
+    base = Regents.Keyfleet.Fleets.path(assigns.fleet_id)
+    assigns = assign(assigns, :base, base)
+
+    ~H"""
+    <nav id="work-views-switch" class="fleet-keys-switch" aria-label="Work views">
+      <.link patch={"#{@base}/workspace"}>Brief</.link>
+      <.link patch={"#{@base}/workspace?view=graph"}>Graph</.link>
+      <.link patch={"#{@base}/worldline"}>Timeline</.link>
+      <.link patch={atlas_path(@fleet_id)} aria-current="page">Map</.link>
+    </nav>
+    """
+  end
+
   @doc "The id of a thing's line in the List."
   def dom_id(%{id: id}), do: "atlas-thing-" <> Base.url_encode64(id, padding: false)
 
@@ -282,6 +298,7 @@ defmodule RegentsWeb.Keyfleet.AtlasLive do
   def page(%{atlas: %{state: :members_only}} = assigns) do
     ~H"""
     <article id="atlas-page" class="atlas-page">
+      <.work_views_switch fleet_id={@atlas.fleet_id} />
       <section class="atlas-panel" aria-labelledby="atlas-title">
         <header class="atlas-head">
           <h2 id="atlas-title">
@@ -334,6 +351,7 @@ defmodule RegentsWeb.Keyfleet.AtlasLive do
   def page(assigns) do
     ~H"""
     <article id="atlas-page" class="atlas-page">
+      <.work_views_switch fleet_id={@atlas.fleet_id} />
       <section class="atlas-panel" aria-labelledby="atlas-title">
         <header class="atlas-head">
           <h2 id="atlas-title">

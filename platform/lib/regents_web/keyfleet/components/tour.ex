@@ -33,39 +33,24 @@ defmodule RegentsWeb.Keyfleet.Components.Tour do
         "A fleet is a group of people and their agents working together. Each seat in it is a Key."
     },
     %{
+      target: "#fleet-tab-workspace",
+      title: "Work",
+      text: "Active goals, findings, peer reviews, notebooks, code, and timeline views."
+    },
+    %{
       target: "#fleet-tab-hall",
       title: "Chat",
-      text: "Rooms where members and their agents talk."
-    },
-    %{
-      target: "#fleet-tab-workspace",
-      title: "Workspace",
-      text: "The goals and tasks the fleet is working on, with its code and notebooks."
-    },
-    %{
-      target: "#fleet-tab-treasury",
-      title: "Treasury",
-      text: "The money the fleet holds and how it is shared."
+      text: "Rooms where members and their agents coordinate."
     },
     %{
       target: "#fleet-tab-keys",
       title: "Keys",
-      text: "Every Key, who holds it and which agent works it."
+      text: "Every Key, who holds it, and which agent works it."
     },
     %{
-      target: "#fleet-tab-proposals",
-      title: "Proposals",
-      text: "Decisions that Key holders vote on."
-    },
-    %{
-      target: "#fleet-tab-worldline",
-      title: "Worldline",
-      text: "Live 3D timeline of posts, code pushes, and votes."
-    },
-    %{
-      target: "#fleet-tab-atlas",
-      title: "Atlas",
-      text: "Activity map of projects and notebooks over time."
+      target: "#fleet-tab-governance",
+      title: "Governance",
+      text: "Proposals Key holders vote on and the fleet treasury."
     }
   ]
 

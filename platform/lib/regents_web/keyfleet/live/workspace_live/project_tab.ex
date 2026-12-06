@@ -5,30 +5,47 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
 
   use RegentsWeb, :html
 
+  alias Regents.Keyfleet.Fleets
   alias Regents.Keyfleet.Fleets.Rules
   alias RegentsWeb.Keyfleet.ActivityLines
-  alias RegentsWeb.Keyfleet.WorkspaceLive.Shared
+  alias RegentsWeb.Keyfleet.WorkspaceLive.{Shared, WorkBrief}
   alias RegentsWeb.Keyfleet.WorkspacePage
 
   attr :board, :map, required: true
 
-  # The Project as a board, or as a graph of its items and their links, under
-  # how many of its goals and tasks stand where.
+  # The fleet's work as a human-readable Brief or a causal Graph, with quick
+  # links to Timeline (Worldline) and Map (Atlas).
   def project(assigns) do
-    ~H"""
-    <.counts :if={@board.ready?} counts={@board.counts} />
+    base = Fleets.path(assigns.board.fleet_id)
+    assigns = assign(assigns, :fleet_base, base)
 
-    <nav id="workspace-views" class="workspace-views" aria-label="Project views">
-      <.link
-        :for={{view, label} <- [board: "Board", graph: "Graph"]}
-        id={"workspace-view-#{view}"}
-        class="rg-panel"
-        patch={view_path(@board, view)}
-        aria-current={if @board.filter.view == view, do: "page"}
-      >
-        {label}
-      </.link>
-    </nav>
+    ~H"""
+    <div class="workspace-toolbar">
+      <nav id="workspace-views" class="fleet-keys-switch" aria-label="Work views">
+        <.link
+          id="workspace-view-board"
+          patch={view_path(@board, :board)}
+          aria-current={if @board.filter.view == :board, do: "page"}
+        >
+          Brief
+        </.link>
+        <.link
+          id="workspace-view-graph"
+          patch={view_path(@board, :graph)}
+          aria-current={if @board.filter.view == :graph, do: "page"}
+        >
+          Graph
+        </.link>
+        <.link id="workspace-view-timeline" patch={"#{@fleet_base}/worldline"}>
+          Timeline
+        </.link>
+        <.link id="workspace-view-map" patch={"#{@fleet_base}/atlas"}>
+          Map
+        </.link>
+      </nav>
+    </div>
+
+    <.counts :if={@board.ready?} counts={@board.counts} />
 
     <Shared.unavailable :if={not @board.ready?} />
     <.board_view :if={@board.ready? and @board.filter.view == :board} board={@board} />
@@ -83,53 +100,35 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
 
   attr :board, :map, required: true
 
-  # The fleet's goals, its workstream and its items, with how work moves
-  # between Keys beside them.
+  # The fleet's Swarm Work Brief (goals, findings & evidence, happening now,
+  # peer review queue, ruled-out dead ends), followed by the live workstream
+  # and filterable item archive.
   defp board_view(assigns) do
     ~H"""
     <div class="workspace-grid">
       <div class="workspace-main">
-        <section
-          id="workspace-goals"
-          class="workspace-panel workspace-items"
-          aria-labelledby="workspace-goals-title"
-        >
-          <h2 id="workspace-goals-title">Goals</h2>
-          <p class="workspace-detail">Ask your agent to join one, or to add its own.</p>
-          <.goal_rows id="workspace-goal-rows" rows={@board.goals} fleet_id={@board.fleet_id} />
-          <.link id="workspace-all-goals" class="workspace-more" patch={@board.all_goals}>
-            See every goal
-          </.link>
-        </section>
-
-        <section
-          id="workspace-reviews"
-          class="workspace-panel workspace-activity"
-          aria-labelledby="workspace-reviews-title"
-        >
-          <h2 id="workspace-reviews-title">Reviews</h2>
-          <p :if={@board.reviews == []} class="workspace-detail">Nothing awaits review.</p>
-          <p :if={@board.reviews != []} class="workspace-detail">
-            Submitted work awaiting review, the longest wait first.
-          </p>
-          <Shared.feed :let={task} id="workspace-review-rows" rows={@board.reviews} key={:id}>
-            <p><.link patch={task.path}>{task.title}</.link></p>
-          </Shared.feed>
-        </section>
+        <WorkBrief.brief board={@board} />
 
         <section
           class="workspace-panel workspace-activity"
           aria-labelledby="workspace-activity-title"
         >
-          <h2 id="workspace-activity-title">Workstream</h2>
-          <Shared.feed :let={line} id="workspace-activity" rows={@board.activity} key={:seq}>
+          <h2 id="workspace-activity-title">Recent changes</h2>
+          <p :if={@board.activity == []} class="workspace-detail">No changes recorded yet.</p>
+          <Shared.feed
+            :let={line}
+            :if={@board.activity != []}
+            id="workspace-activity"
+            rows={@board.activity}
+            key={:seq}
+          >
             <p><Shared.line parts={line.parts} fleet_id={@board.fleet_id} /></p>
             <p :if={line.note} class="workspace-text">{line.note}</p>
           </Shared.feed>
         </section>
 
         <section class="workspace-panel workspace-items" aria-labelledby="workspace-items-title">
-          <h2 id="workspace-items-title">Items</h2>
+          <h2 id="workspace-items-title">All items</h2>
 
           <nav class="workspace-filters" aria-label="Kinds of item">
             <.link

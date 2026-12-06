@@ -86,12 +86,10 @@ defmodule RegentsWeb.NewUserClarityTest do
     {_, _, _, keyfleet_links} = Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "keyfleet"))
 
     assert keyfleet_links == [
-             {"Home", "/keyfleet/app"},
+             {"Fleets", "/keyfleet/app"},
              {"Personal", "/keyfleet/personal"},
              {"Trading", "/keyfleet/trading"},
              {"Classic #1", "/keyfleet/classic/1"},
-             {"Buy Classic Keys", "/keyfleet/app?buy=1"},
-             {"Automation", "/keyfleet/automations"},
              {"Docs", "/docs/keyfleet"}
            ]
 

@@ -40,6 +40,22 @@ defmodule RegentsWeb.Keyfleet.TreasuryLive do
   def page(assigns) do
     ~H"""
     <article id="treasury-page" class="proposals-page">
+      <nav id="governance-switch" class="fleet-keys-switch" aria-label="Governance">
+        <.link
+          id="governance-tab-proposals"
+          {RegentsWeb.patch_link(@connected, ProposalsPage.list_path(@page.fleet_id))}
+        >
+          Proposals
+        </.link>
+        <.link
+          id="governance-tab-treasury"
+          {RegentsWeb.patch_link(@connected, ProposalsPage.treasury_path(@page.fleet_id))}
+          aria-current="page"
+        >
+          Treasury
+        </.link>
+      </nav>
+
       <p
         :if={@page.catching_up?}
         id="treasury-catching-up"

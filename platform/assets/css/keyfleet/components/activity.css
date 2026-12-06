@@ -179,6 +179,20 @@
   gap: 0.6rem;
 }
 
+.recent-work__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.recent-work__count {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .recent-work p {
   margin: 0;
 }

@@ -340,6 +340,13 @@ defmodule RegentsWeb.Keyfleet.WorldlineLive do
   def page(assigns) do
     ~H"""
     <article id="worldline-page" class="worldline-page">
+      <nav id="work-views-switch" class="fleet-keys-switch" aria-label="Work views">
+        <.link patch={"#{Fleets.path(@worldline.fleet_id)}/workspace"}>Brief</.link>
+        <.link patch={"#{Fleets.path(@worldline.fleet_id)}/workspace?view=graph"}>Graph</.link>
+        <.link patch={worldline_path(@worldline.fleet_id)} aria-current="page">Timeline</.link>
+        <.link patch={"#{Fleets.path(@worldline.fleet_id)}/atlas"}>Map</.link>
+      </nav>
+
       <section class="worldline-panel" aria-labelledby="worldline-title">
         <header class="worldline-head">
           <h2 id="worldline-title">

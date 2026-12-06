@@ -261,12 +261,10 @@ defmodule RegentsWeb.Components.AppSidebar do
        [{"Overview", "/cloak"}, {"Install", "/cloak/install"}, {"Docs", "/docs/cloak"}]},
       {"keyfleet", "Keyfleet", "key-round",
        [
-         {"Home", "/keyfleet/app"},
+         {"Fleets", "/keyfleet/app"},
          {"Personal", "/keyfleet/personal"},
          {"Trading", "/keyfleet/trading"},
          {"Classic #1", "/keyfleet/classic/1"},
-         {"Buy Classic Keys", "/keyfleet/app?buy=1"},
-         {"Automation", "/keyfleet/automations"},
          {"Docs", "/docs/keyfleet"}
        ]},
       {"patchbay", "Patchbay", "life-buoy",

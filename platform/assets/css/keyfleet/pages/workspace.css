@@ -103,6 +103,209 @@
   line-height: 1.5;
 }
 
+.workspace-notice--quiet {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+}
+
+.workspace-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Swarm Work Brief: structured human-legible view of goals, findings, active
+   work, peer reviews, and ruled-out dead ends. */
+.work-brief {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.work-brief__section {
+  justify-items: stretch;
+}
+
+.work-brief__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  width: 100%;
+}
+
+.work-brief__head > div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.work-brief__head-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.work-brief__goals,
+.work-public-projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-goal-card {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.work-goal-card__top,
+.work-brief__item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.65rem;
+}
+
+.work-goal-card__title {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.work-goal-card__title a,
+.work-brief__item-title {
+  color: var(--color-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.work-goal-card__title a:hover,
+a.work-brief__item-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.work-goal-card__gist,
+.work-brief__gist {
+  color: var(--color-fg-muted);
+  font-size: 0.925rem;
+  line-height: 1.45;
+}
+
+.work-goal-card__meta,
+.work-brief__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.75rem;
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+}
+
+.work-goal-card__map {
+  margin-inline-start: auto;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  text-underline-offset: 0.18em;
+}
+
+.work-brief__columns,
+.work-brief__split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+  align-items: start;
+}
+
+.work-brief__col {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.work-brief__subhead {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.72rem;
+  letter-spacing: var(--tracking-microlabel);
+  text-transform: uppercase;
+}
+
+.work-brief__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.work-brief__item {
+  display: grid;
+  gap: 0.3rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.work-brief__artifact {
+  font-size: 0.875rem;
+}
+
+.work-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.work-chip--warn {
+  border-color: color-mix(in srgb, var(--ash-accent-warm, #c25e00) 40%, transparent);
+  color: var(--ash-accent-warm, #c25e00);
+}
+
+.work-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.work-public-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.work-public-goals {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  font-size: 0.925rem;
+  line-height: 1.4;
+}
+
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
@@ -873,6 +1076,11 @@
 
 @media (max-width: 60rem) {
   .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work-brief__columns,
+  .work-brief__split {
     grid-template-columns: minmax(0, 1fr);
   }
 }

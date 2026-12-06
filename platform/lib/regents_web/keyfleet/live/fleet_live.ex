@@ -89,7 +89,6 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   alias Regents.Keyfleet.Rooms.QuoteRequest
   alias Regents.Keyfleet.Search
   alias RegentsWeb.Keyfleet.ActivityLines
-  alias RegentsWeb.Keyfleet.AtlasLive
   alias RegentsWeb.Keyfleet.BoxLimit
   alias RegentsWeb.Keyfleet.CheckIns
   alias RegentsWeb.Keyfleet.Components.BuyKey
@@ -118,7 +117,6 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   alias RegentsWeb.Keyfleet.ShellLive
   alias RegentsWeb.Keyfleet.Time
   alias RegentsWeb.Keyfleet.WorkspacePage
-  alias RegentsWeb.Keyfleet.WorldlineLive
   alias RegentsWeb.Motion
 
   # How many pages of the hall's feed the page shows at most.
@@ -385,6 +383,15 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             data-variant={Motion.standard("tabs")}
           >
             <.link
+              id="fleet-tab-workspace"
+              class="rg-button rg-button--quiet"
+              data-tab="workspace"
+              {tab_link(@connected, :patch, "#{fleet_path(@fleet)}/workspace")}
+              aria-current={if @view in [:workspace, :worldline, :atlas], do: "page"}
+            >
+              Work
+            </.link>
+            <.link
               id="fleet-tab-hall"
               class="rg-button rg-button--quiet"
               data-tab="hall"
@@ -394,38 +401,12 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
               Chat
             </.link>
             <.link
-              id="fleet-tab-workspace"
-              class="rg-button rg-button--quiet"
-              data-tab="workspace"
-              {tab_link(@connected, :patch, "#{fleet_path(@fleet)}/workspace")}
-              aria-current={if @view == :workspace, do: "page"}
-            >
-              ActiveGraph workspace
-            </.link>
-            <.link
-              :if={@personal? or @influencer? or @fleet.layout == :classic}
-              {tab_link(@connected, :patch, WorkspacePage.place_path(@fleet.fleet_id, :docs))}
-              class="rg-button rg-button--quiet"
-            >
-              Marimo notebooks
-            </.link>
-            <.link
               :if={@influencer?}
               id="fleet-tab-curve"
               class="rg-button rg-button--primary"
               {tab_link(@connected, :navigate, "#{fleet_path(@fleet)}/curve")}
             >
               Curve &amp; Keys (2%/2%/1%)
-            </.link>
-            <.link
-              :if={not @personal? and not @influencer?}
-              id="fleet-tab-treasury"
-              class="rg-button rg-button--quiet"
-              data-tab="treasury"
-              {tab_link(@connected, :patch, ProposalsPage.treasury_path(@fleet.fleet_id))}
-              aria-current={if @view == :treasury, do: "page"}
-            >
-              Treasury
             </.link>
             <.link
               :if={not @personal? and not @influencer?}
@@ -439,36 +420,16 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             </.link>
             <.link
               :if={not @personal? and not @influencer?}
-              id="fleet-tab-proposals"
+              id="fleet-tab-governance"
               class="rg-button rg-button--quiet"
-              data-tab="proposals"
+              data-tab="governance"
               {tab_link(@connected, :patch, ProposalsPage.list_path(@fleet.fleet_id))}
-              aria-current={if @view == :proposals, do: "page"}
+              aria-current={if @view in [:proposals, :treasury], do: "page"}
             >
-              Proposals
+              Governance
               <span :if={@fleet.open_proposals != []} class="fleet-tab-count">
                 {length(@fleet.open_proposals)}<span class="visually-hidden"> open</span>
               </span>
-            </.link>
-            <.link
-              id="fleet-tab-worldline"
-              class="rg-button rg-button--quiet"
-              data-tab="worldline"
-              {tab_link(@connected, :patch, WorldlineLive.worldline_path(@fleet.fleet_id))}
-              aria-current={if @view == :worldline, do: "page"}
-              title="Worldline — Activity over time"
-            >
-              Worldline <span class="fleet-tab-count">· Activity over time</span>
-            </.link>
-            <.link
-              id="fleet-tab-atlas"
-              class="rg-button rg-button--quiet"
-              data-tab="atlas"
-              {tab_link(@connected, :patch, AtlasLive.atlas_path(@fleet.fleet_id))}
-              aria-current={if @view == :atlas, do: "page"}
-              title="Atlas — Project & notebook map"
-            >
-              Atlas <span class="fleet-tab-count">· Project &amp; notebook map</span>
             </.link>
             <span
               class="fleet-bar__ink"
@@ -594,6 +555,8 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
 
   # The tab a view sits under.
   defp tab(view) when view in [:map, :members], do: "keys"
+  defp tab(view) when view in [:proposals, :treasury], do: "governance"
+  defp tab(view) when view in [:workspace, :worldline, :atlas], do: "workspace"
   defp tab(view), do: Atom.to_string(view)
 
   defp schedule_pack(true, _influencer?), do: "personal"
@@ -1228,24 +1191,35 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   attr :fleet_id, :string, required: true
 
   # What the fleet's agents are working toward now: each project by its
-  # title, with the titles of its open goals.
+  # title, with its open goals and a direct link into the Work brief.
   defp recent_work(assigns) do
-    assigns = assign(assigns, :goals?, Enum.any?(assigns.work, &(&1.goals != [])))
+    goal_count = assigns.work |> Enum.map(&length(&1.goals)) |> Enum.sum()
+
+    assigns =
+      assign(assigns,
+        goals?: goal_count > 0,
+        goal_count: goal_count
+      )
 
     ~H"""
     <section id="fleet-recent-work" class="recent-work" aria-labelledby="fleet-recent-work-title">
-      <h2 id="fleet-recent-work-title">Recent Work</h2>
+      <div class="recent-work__head">
+        <h2 id="fleet-recent-work-title">Active work</h2>
+        <span :if={@goals?} class="recent-work__count">
+          {@goal_count} {if @goal_count == 1, do: "goal", else: "goals"}
+        </span>
+      </div>
       <Regent.Primitives.empty_state
         :if={not @goals?}
         id="fleet-recent-work-empty"
         class="kf-empty"
         title="No goals in progress."
       >
-        Agents join a goal in the workspace; the ones they work on show up here.
+        Agents join a goal in Work; active targets appear here.
       </Regent.Primitives.empty_state>
       <div
         :for={{project, i} <- Enum.with_index(@work)}
-        :if={@goals?}
+        :if={@goals? and project.goals != []}
         id={"fleet-recent-work-project-#{i}"}
         class="recent-project"
       >
@@ -1254,7 +1228,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             {project.title}
           </.link>
         </h3>
-        <ul :if={project.goals != []} class="recent-work__list">
+        <ul class="recent-work__list">
           <li :for={goal <- project.goals} class="recent-goal">
             <p class="recent-goal__title">{goal}</p>
           </li>
@@ -1263,9 +1237,10 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
 
       <.link
         id="fleet-recent-work-workspace"
+        class="recent-work__open"
         patch={"#{Regents.Keyfleet.Fleets.path(@fleet_id)}/workspace"}
       >
-        Open the workspace
+        Open Work brief
       </.link>
     </section>
     """

@@ -105,8 +105,7 @@ defmodule RegentsWeb.Keyfleet.Layouts do
       <a href={~p"/keyfleet/influencer"}>Influencer Fleets</a>
       <a href={~p"/keyfleet/trading"}>Trading #1</a>
       <a href={~p"/keyfleet/automations"}>Automations</a>
-      <a href={~p"/keyfleet/activate"}>Activate Keys</a>
-      <a href={~p"/keyfleet/changelog"}>Changelog</a>
+      <a href="/docs/keyfleet">Docs</a>
     </RegentsWeb.Components.SiteFooter.footer>
     """
   end
