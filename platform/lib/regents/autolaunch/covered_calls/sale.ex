@@ -92,4 +92,21 @@ defmodule Regents.Autolaunch.CoveredCalls.Sale do
   identities do
     identity :chain_log, [:chain_id, :transaction_hash, :log_index]
   end
+
+  code_interface do
+    define :record_covered_call_sale,
+      action: :record,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_covered_call_sale,
+      action: :by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :seen_covered_call_sales,
+      action: :seen,
+      args: [:chain_id, :contract, :from, :to, :transactions],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

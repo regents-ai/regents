@@ -98,4 +98,20 @@ defmodule Regents.Autolaunch.Robinhood.LaunchReview do
     attribute :adopted_at, :utc_datetime_usec
     create_timestamp :inserted_at
   end
+
+  code_interface do
+    define :record_robinhood_launch_review,
+      action: :record,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :matching_robinhood_launch_review,
+      action: :matching,
+      args: [:chain_id, :signer, :name, :symbol, :stock],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :adopt_robinhood_launch_review,
+      action: :adopt,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

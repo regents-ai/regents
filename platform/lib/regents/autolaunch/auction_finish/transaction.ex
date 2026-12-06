@@ -82,4 +82,27 @@ defmodule Regents.Autolaunch.AuctionFinish.Transaction do
     identity :one_nonce_per_wallet, [:chain_id, :signer, :nonce]
     identity :one_unsettled_per_launch, [:auction_finish_id], where: expr(state == :signed)
   end
+
+  code_interface do
+    define :record_auction_finish_transaction,
+      action: :record,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :unsettled_auction_finish_transaction,
+      action: :unsettled,
+      args: [:auction_finish_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :highest_auction_finish_nonce,
+      action: :highest_nonce,
+      args: [:chain_id, :signer],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :settle_auction_finish_transaction,
+      action: :settle,
+      args: [:outcome],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

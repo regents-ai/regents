@@ -62,4 +62,17 @@ defmodule Regents.Autolaunch.AuctionPricePoint do
   identities do
     identity :auction_event, [:auction_id, :block_number, :log_index]
   end
+
+  code_interface do
+    define :auction_price_points,
+      action: :for_auction,
+      args: [:auction_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :latest_price_point_before,
+      action: :latest_before,
+      args: [:auction_id, :block_number],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

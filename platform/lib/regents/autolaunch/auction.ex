@@ -552,4 +552,75 @@ defmodule Regents.Autolaunch.Auction do
   identities do
     identity :chain_auction, [:chain_id, :auction_address]
   end
+
+  code_interface do
+    define :auction_counts, action: :counts, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_my_auctions,
+      action: :by_creator,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :sitemap_auctions,
+      action: :sitemap,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_public_auction,
+      action: :public_by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_listed_auction,
+      action: :listed_by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_robinhood_auction,
+      action: :robinhood_by_address,
+      args: [:auction_address],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_held_robinhood_auction,
+      action: :robinhood_held_by_address,
+      args: [:auction_address],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_auctions_by_path,
+      action: :by_path,
+      args: [:symbol, :tail],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_path_peers,
+      action: :path_peers,
+      args: [:symbols],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_launch_auction,
+      action: :record_launch,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_auction_by_chain_address,
+      action: :by_chain_address,
+      args: [:chain_id, :auction_address],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_lab_market_auction_for_update,
+      action: :lab_by_id_for_update,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :refresh_lab_market_auction,
+      action: :refresh_lab_market,
+      args: [:state, :current_clearing_price],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :bid_position,
+      args: [:auction_id, :expected_signer],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

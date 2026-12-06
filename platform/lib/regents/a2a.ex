@@ -38,16 +38,56 @@ defmodule Regents.A2A do
     ]
 
   use Ash.Domain, otp_app: :regents
+  import Regents.AshDomain
 
   resources do
-    resource Regents.A2A.Task do
-      define :create_task, action: :create
-      define :get_task, action: :by_id, args: [:id], get?: true, not_found_error?: false
-      define :list_tasks, action: :list_for_owner
-      define :transition_task, action: :transition
-      define :cancel_task, action: :cancel
-      define :list_all_tasks, action: :read
-      define :delete_task, action: :destroy
-    end
+    register_resource(Regents.A2A.Task)
   end
+
+  delegate_interface(Regents.A2A.Task, [
+    {0..2,
+     [
+       :changeset_to_create_task,
+       :create_task,
+       :create_task!,
+       :list_all_tasks,
+       :list_all_tasks!,
+       :list_tasks,
+       :list_tasks!,
+       :query_to_list_all_tasks,
+       :query_to_list_tasks
+     ]},
+    {1..3,
+     [
+       :can_create_task,
+       :can_create_task?,
+       :can_list_all_tasks,
+       :can_list_all_tasks?,
+       :can_list_tasks,
+       :can_list_tasks?,
+       :cancel_task,
+       :cancel_task!,
+       :changeset_to_cancel_task,
+       :changeset_to_delete_task,
+       :changeset_to_transition_task,
+       :delete_task,
+       :delete_task!,
+       :get_task,
+       :get_task!,
+       :query_to_get_task,
+       :transition_task,
+       :transition_task!
+     ]},
+    {2..4,
+     [
+       :can_cancel_task,
+       :can_cancel_task?,
+       :can_delete_task,
+       :can_delete_task?,
+       :can_get_task,
+       :can_get_task?,
+       :can_transition_task,
+       :can_transition_task?
+     ]}
+  ])
 end

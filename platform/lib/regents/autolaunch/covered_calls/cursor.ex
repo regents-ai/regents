@@ -55,6 +55,23 @@ defmodule Regents.Autolaunch.CoveredCalls.Cursor do
   identities do
     identity :contract, [:chain_id, :contract]
   end
+
+  code_interface do
+    define :covered_call_cursor,
+      action: :read,
+      get_by: [:chain_id, :contract],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :open_covered_call_cursor,
+      action: :open,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :advance_covered_call_cursor,
+      action: :advance,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end
 
 defmodule Regents.Autolaunch.CoveredCalls.CursorUnmoved do

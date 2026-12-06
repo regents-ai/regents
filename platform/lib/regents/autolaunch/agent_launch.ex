@@ -156,4 +156,10 @@ defmodule Regents.Autolaunch.AgentLaunch do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_launch,
+      action: :prepare,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

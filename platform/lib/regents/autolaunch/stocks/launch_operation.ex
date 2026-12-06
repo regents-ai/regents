@@ -138,4 +138,27 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperation do
   identities do
     identity :unique_action_id, [:action_id]
   end
+
+  code_interface do
+    define :get_stocks_launch_review_by_action_id,
+      action: :by_action_id,
+      args: [:action_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_stocks_launch_reviews_for_signer,
+      action: :for_signer_on_chain,
+      args: [:signer, :chain_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :lock_stocks_launch_review,
+      action: :by_id_for_update,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :verify_stocks_launch_review,
+      action: :verify,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

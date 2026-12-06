@@ -74,4 +74,11 @@ defmodule Regents.Autolaunch.BidSettlement do
   identities do
     identity :chain_position, [:auction_id, :block_number, :log_index]
   end
+
+  code_interface do
+    define :bid_settlements,
+      action: :for_bid,
+      args: [:auction_id, :bid_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

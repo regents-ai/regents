@@ -327,4 +327,24 @@ defmodule Regents.Autolaunch.Stocks.Stock do
       {:error, e} -> {:error, Exception.message(e)}
     end
   end
+
+  code_interface do
+    define :chain_stocks,
+      action: :on_chain,
+      args: [:chain_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :launch_currency_stocks,
+      action: :launch_currencies,
+      args: [:chain_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_stock_admission,
+      action: :record_admission,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :withdraw_stock_admission,
+      action: :withdraw_admission,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

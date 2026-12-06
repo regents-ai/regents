@@ -84,4 +84,17 @@ defmodule Regents.Autolaunch.BidActivity do
   identities do
     identity :auction_bid, [:auction_id, :bid_id]
   end
+
+  code_interface do
+    define :auction_bids,
+      action: :for_auction,
+      args: [:auction_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :auction_bid,
+      action: :for_bid,
+      args: [:auction_id, :bid_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

@@ -364,4 +364,59 @@ defmodule Regents.Autolaunch.LaunchDraft do
   identities do
     identity :one_account_owned_draft_per_human, [:human_account_id]
   end
+
+  code_interface do
+    define :create_launch_draft,
+      action: :create_for_owner,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_my_launch_drafts,
+      action: :mine,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_account_launch_draft,
+      action: :mine_account_owned,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_launch_draft,
+      action: :mine_by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_launch_draft_for_update,
+      action: :mine_by_id_for_update,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :autosave_launch_token_details,
+      action: :autosave_token_details,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :autosave_launch_treasury,
+      action: :autosave_treasury,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :confirm_launch_agent_treasury,
+      action: :confirm_agent_treasury,
+      args: [:treasury],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :attach_launch_draft_image,
+      action: :attach_image,
+      args: [:launch_draft_image_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :launch_draft_naming_listed_launch,
+      action: :naming_listed_launch,
+      args: [:human_account_id, :name, :symbol],
+      functions: [:subject]
+
+    define :clear_launch_draft,
+      action: :clear,
+      default_options: [bulk_options: [strategy: :atomic, return_errors?: true]],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

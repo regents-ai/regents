@@ -272,4 +272,49 @@ defmodule Regents.Autolaunch.Token do
   defp field(m, k), do: Map.get(m, k)
   defp first_present(p, f) when is_binary(p), do: if(String.trim(p) == "", do: f, else: p)
   defp first_present(_, f), do: f
+
+  code_interface do
+    define :list_tokens,
+      action: :list_public,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_listed_tokens,
+      action: :listed,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_public_token,
+      action: :public_by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_listed_token,
+      action: :listed_by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_robinhood_token,
+      action: :robinhood_by_address,
+      args: [:token_address],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_public_token_by_auction,
+      action: :public_by_auction,
+      args: [:auction_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_token_for_projection,
+      action: :projection_by_auction,
+      args: [:auction_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :set_subject_token_price,
+      action: :set_price_snapshot,
+      args: [:price_quote, :price_source, :price_updated_at],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

@@ -62,4 +62,11 @@ defmodule Regents.Autolaunch.TokenRevenue do
   identities do
     identity :splitter_log, [:token_id, :transaction_hash, :log_index]
   end
+
+  code_interface do
+    define :token_revenue,
+      action: :for_token,
+      args: [:token_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

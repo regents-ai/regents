@@ -111,4 +111,25 @@ defmodule Regents.Autolaunch.AuctionReading do
       end
     end
   end
+
+  code_interface do
+    define :get_auction_reading,
+      action: :read,
+      get_by: [:auction_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_auction_reading,
+      action: :record,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :refresh_auction_reading,
+      action: :refresh,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :degrade_auction_reading,
+      action: :degrade,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

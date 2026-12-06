@@ -7,7 +7,7 @@ defmodule Regents.Account.Accounts do
 
     register_resource(Regents.Account.Accounts.EnsIdentity)
 
-    resource Regents.Account.Accounts.SessionAuthority
+    register_resource(Regents.Account.Accounts.SessionAuthority)
 
     register_resource(Regents.Account.Accounts.LinkedIdentity)
 

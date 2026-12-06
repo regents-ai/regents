@@ -103,4 +103,25 @@ defmodule Regents.Autolaunch.Exposure.Series do
       authorize_if actor_present()
     end
   end
+
+  code_interface do
+    define :exposure_series_list,
+      action: :list,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :exposure_series,
+      action: :series,
+      args: [:series],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :exposure_holdings,
+      action: :holdings,
+      args: [:series],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_exposure,
+      action: :prepare,
+      args: [:series, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

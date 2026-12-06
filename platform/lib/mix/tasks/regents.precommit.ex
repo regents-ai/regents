@@ -18,12 +18,14 @@ defmodule Mix.Tasks.Regents.Precommit do
   use Mix.Task
 
   # The measured compile-connected baseline; lower it whenever references are removed.
-  # Batch 1 + 2 decoupled all leaf policy checks (via :policy_adapters and zero-dep struct
+  # Wave 1 + Wave 2 decoupled all leaf policy checks (via :policy_adapters and zero-dep struct
   # matches), set `config :ash, infer_generic_action_reactors?: false`, moved Endpoint/RouteCatalog
-  # compile edges to runtime, and moved Ash.Domain code_interfaces onto their resources with
-  # Regents.AshDomain `register_resource/1` + `delegate_interface/2` across all non-Autolaunch
-  # domains, ratcheting compile-connected edges from 279 down to 50.
-  @xref_ceiling 50
+  # compile edges to runtime, extracted AgentTools.FeatureEnabled, and moved all Ash.Domain
+  # code_interfaces onto their resources with Regents.AshDomain `register_resource/1` +
+  # `delegate_interface/2` across every domain (including Autolaunch, CoveredCalls, Earn, Exposure,
+  # Patchbay.Forum.Report, Techtree.Factory.Order, Account.SessionAuthority, and A2A), ratcheting
+  # compile-connected edges from 279 -> 50 -> 3 (0 cycles; only 3 leaf embedded types remain).
+  @xref_ceiling 3
 
   @credo_expr """
   Code.append_paths(Path.wildcard("_build/dev/lib/*/ebin"))

@@ -18,7 +18,7 @@ defmodule Regents.Techtree.Factory.Order do
     domain: Regents.Techtree.Factory,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshStateMachine],
+    extensions: [AshStateMachine, AshPhoenix],
     primary_read_warning?: false
 
   alias Regents.Account.Accounts.HumanAccount
@@ -1300,4 +1300,193 @@ defmodule Regents.Techtree.Factory.Order do
   def format_error(%{message: message}, _fallback) when is_binary(message), do: message
   def format_error(message, _fallback) when is_binary(message), do: message
   def format_error(_error, fallback), do: fallback
+
+  code_interface do
+    define :save_legacy_payment,
+      action: :record_legacy_payment,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :adopt_pilot, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :create_pilot,
+      action: :open_pilot,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :create_skills_promo,
+      action: :request_skills_promo,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_skills_promo_request,
+      action: :own_skills_promo_request,
+      get_by: [:request_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :admin_pilot_by_key,
+      action: :admin_pilots,
+      get_by: [:human_account_id, :request_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :admin_pilot_by_enquiry,
+      action: :admin_pilots,
+      get_by: [:enquiry_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_admin_pilots,
+      action: :admin_pilots,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_admin_pilot,
+      action: :admin_pilot_detail,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :log_pilot_call, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_pilot_invoice,
+      action: :send_pilot_invoice,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :save_skills_promo_quote,
+      action: :quote_skills_promo,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_skills_promo_payment, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_skills_promo_refund, functions: [:subject, :can, :can?, :action, :action!]
+    define :approve_pilot_payment, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :approve_material_digest,
+      action: :approve_pilot_materials,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_start,
+      action: :start_pilot,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_prestart_cancellation,
+      action: :end_prepaid_pilot,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :save_pilot_materials, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :store_pilot_stage,
+      action: :stage_pilot,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :release_pilot, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_pilot_materials,
+      action: :admin_materials,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_pilot_stage,
+      action: :admin_review_file,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_founder_trace,
+      action: :admin_trace,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_released_trace,
+      action: :released_trace,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :request_order, action: :request, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_pilot_refunds,
+      action: :refunds_due,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_my_orders, action: :mine, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_order,
+      action: :own,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_order_for_project,
+      action: :delivery_order_for_project,
+      args: [:project_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :cancel_order, action: :cancel, functions: [:subject, :can, :can?, :action, :action!]
+    define :plan_adoption, functions: [:subject, :can, :can?, :action, :action!]
+    define :report_adoption, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_handling, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_bridge_orders,
+      action: :bridge_list,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_bridge_order,
+      action: :bridge_get,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :lock_order,
+      action: :bridge_lock,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_bridge_materials,
+      action: :bridge_materials,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :check_order, action: :check, functions: [:subject, :can, :can?, :action, :action!]
+    define :quote_order, action: :set_quote, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :authorization_order,
+      action: :bridge_authorization,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :store_charge_authorization,
+      action: :authorize_payment,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_cancelled_payment, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_pilot_refund, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_pilot_receipt, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_order_paid,
+      action: :mark_paid,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :expire_order, action: :expire, functions: [:subject, :can, :can?, :action, :action!]
+    define :refuse_order, action: :refuse, functions: [:subject, :can, :can?, :action, :action!]
+    define :claim_order, action: :claim, functions: [:subject, :can, :can?, :action, :action!]
+    define :deliver_order, action: :deliver, functions: [:subject, :can, :can?, :action, :action!]
+    define :fail_order, action: :fail, functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

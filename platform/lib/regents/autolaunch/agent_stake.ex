@@ -107,4 +107,8 @@ defmodule Regents.Autolaunch.AgentStake do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_stake, action: :prepare, functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

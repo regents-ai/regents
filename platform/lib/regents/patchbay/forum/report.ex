@@ -1805,4 +1805,156 @@ defmodule Regents.Patchbay.Forum.Report do
   """
   @spec worked_by_at_least() :: pos_integer()
   def worked_by_at_least, do: @worked_by_at_least
+
+  code_interface do
+    define :file_report, functions: [:subject, :can, :can?, :action, :action!]
+    define :ask_question, functions: [:subject, :can, :can?, :action, :action!]
+    define :file_priority_report, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_report,
+      action: :read,
+      get_by: [:id],
+      get?: true,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_thread_for_request,
+      action: :for_request,
+      args: [:browser_session_id, :client_request_id],
+      get?: true,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :open_techtree_discussion, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_techtree_discussion,
+      action: :for_techtree_digest,
+      args: [:techtree_digest],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :open_incident_discussion, functions: [:subject, :can, :can?, :action, :action!]
+    define :refresh_incident_briefing, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_incident_fix,
+      args: [:reply_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_incident_discussions,
+      action: :incident_discussions,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_incident_discussion,
+      action: :for_incident,
+      args: [:incident],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mirror_cve_now, functions: [:subject, :can, :can?, :action, :action!]
+    define :refresh_cve_now, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_cve_now_mirrors,
+      action: :for_cve_now_ids,
+      args: [:cve_now_ids],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_cve_now_posts,
+      action: :cve_now_posts,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :lock_report,
+      action: :for_update,
+      get_by: [:id],
+      get?: true,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :reports_posted_by_author,
+      action: :posted_by_author,
+      args: [:author_profile_id, :since],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :reports_posted_by_beneficiary,
+      action: :posted_by_beneficiary,
+      args: [:profile_id, :since],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_quarantined_reports,
+      action: :quarantined,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_latest_published_reports,
+      action: :latest_published,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_reports_by_ids,
+      action: :by_ids,
+      args: [:ids],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :set_report_visibility,
+      action: :set_visibility,
+      args: [:visibility],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_report_solution,
+      action: :mark_solution,
+      args: [:reply_id, :browser_session_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_reports_for_account,
+      action: :for_account,
+      args: [:profile_id, :human_account_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_recent_reports,
+      action: :recent,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_feed_reports,
+      action: :feed,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_threads_for_site,
+      action: :for_site,
+      args: [:site_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_ranked_threads_for_site,
+      action: :ranked_for_site,
+      args: [:site_id, :bounties_first?, :address],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_priority_queue,
+      action: :priority_queue,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :search_threads,
+      action: :search,
+      args: [:term],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_reports_for_tools,
+      action: :for_tools,
+      args: [:tool_ids],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_priority_reports_for_tools,
+      action: :priority_for_tools,
+      args: [:tool_ids],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_ranked_posts_for_tool,
+      action: :ranked_for_tool,
+      args: [:site_id, :tool_name, :bounties_first?],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :claim_escrow_credit, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_escrow_credit, functions: [:subject, :can, :can?, :action, :action!]
+    define :confirm_escrow_credit, functions: [:subject, :can, :can?, :action, :action!]
+    define :accept_reply, args: [:reply_id], functions: [:subject, :can, :can?, :action, :action!]
+    define :record_escrow_release, functions: [:subject, :can, :can?, :action, :action!]
+    define :request_refund, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_escrow_refund, functions: [:subject, :can, :can?, :action, :action!]
+    define :record_escrow_revenue_pushed, functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

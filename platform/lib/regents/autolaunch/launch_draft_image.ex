@@ -140,4 +140,34 @@ defmodule Regents.Autolaunch.LaunchDraftImage do
   identities do
     identity :one_version_per_draft, [:launch_draft_id, :digest]
   end
+
+  code_interface do
+    define :create_launch_draft_image,
+      action: :store_for_owner,
+      args: [:bytes, :content_type, :original_filename, :launch_draft_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_launch_draft_image_for_reuse,
+      action: :mine_for_reuse,
+      args: [:launch_draft_id, :digest],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_launch_draft_image_by_id,
+      action: :mine_by_id,
+      args: [:launch_draft_id, :id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_public_launch_draft_image,
+      action: :public_by_id_and_digest,
+      args: [:id, :digest],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :launch_draft_image_colors,
+      action: :public_colors,
+      args: [:ids],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

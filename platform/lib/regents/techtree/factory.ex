@@ -9,6 +9,7 @@ defmodule Regents.Techtree.Factory do
   """
 
   use Ash.Domain, otp_app: :regents, extensions: [AshPhoenix]
+  import Regents.AshDomain
 
   alias Regents.Account.Actors.Admin
   alias Regents.Account.Actors.System, as: SystemActor
@@ -16,93 +17,7 @@ defmodule Regents.Techtree.Factory do
   alias Regents.Techtree.Projects.Package
 
   resources do
-    resource Regents.Techtree.Factory.Order do
-      define :save_legacy_payment, action: :record_legacy_payment
-      define :adopt_pilot, action: :adopt_pilot
-      define :create_pilot, action: :open_pilot
-      define :create_skills_promo, action: :request_skills_promo
-
-      define :get_skills_promo_request,
-        action: :own_skills_promo_request,
-        get_by: [:request_id],
-        not_found_error?: false
-
-      define :admin_pilot_by_key,
-        action: :admin_pilots,
-        get_by: [:human_account_id, :request_id],
-        not_found_error?: false
-
-      define :admin_pilot_by_enquiry,
-        action: :admin_pilots,
-        get_by: [:enquiry_id],
-        not_found_error?: false
-
-      define :list_admin_pilots, action: :admin_pilots
-      define :get_admin_pilot, action: :admin_pilot_detail, get_by: [:id], not_found_error?: false
-      define :log_pilot_call, action: :log_pilot_call
-      define :record_pilot_invoice, action: :send_pilot_invoice
-      define :save_skills_promo_quote, action: :quote_skills_promo
-      define :record_skills_promo_payment, action: :record_skills_promo_payment
-      define :record_skills_promo_refund, action: :record_skills_promo_refund
-      define :approve_pilot_payment, action: :approve_pilot_payment
-      define :approve_material_digest, action: :approve_pilot_materials
-      define :record_start, action: :start_pilot
-      define :record_prestart_cancellation, action: :end_prepaid_pilot
-      define :save_pilot_materials, action: :save_pilot_materials
-      define :store_pilot_stage, action: :stage_pilot
-      define :release_pilot, action: :release_pilot
-
-      define :read_pilot_materials,
-        action: :admin_materials,
-        get_by: [:id],
-        not_found_error?: false
-
-      define :read_pilot_stage, action: :admin_review_file, get_by: [:id], not_found_error?: false
-      define :read_founder_trace, action: :admin_trace, get_by: [:id], not_found_error?: false
-      define :read_released_trace, action: :released_trace, get_by: [:id], not_found_error?: false
-      define :request_order, action: :request
-      define :list_pilot_refunds, action: :refunds_due
-      define :list_my_orders, action: :mine
-      define :get_my_order, action: :own, get_by: [:id], not_found_error?: false
-
-      define :get_order_for_project,
-        action: :delivery_order_for_project,
-        args: [:project_id],
-        not_found_error?: false
-
-      define :cancel_order, action: :cancel
-      define :plan_adoption, action: :plan_adoption
-      define :report_adoption, action: :report_adoption
-      define :record_handling, action: :record_handling
-
-      define :list_bridge_orders, action: :bridge_list
-      define :get_bridge_order, action: :bridge_get, get_by: [:id], not_found_error?: false
-      define :lock_order, action: :bridge_lock, get_by: [:id], not_found_error?: false
-
-      define :get_bridge_materials,
-        action: :bridge_materials,
-        get_by: [:id],
-        not_found_error?: false
-
-      define :check_order, action: :check
-      define :quote_order, action: :set_quote
-
-      define :authorization_order,
-        action: :bridge_authorization,
-        get_by: [:id],
-        not_found_error?: false
-
-      define :store_charge_authorization, action: :authorize_payment
-      define :record_cancelled_payment, action: :record_cancelled_payment
-      define :record_pilot_refund, action: :record_pilot_refund
-      define :record_pilot_receipt, action: :record_pilot_receipt
-      define :mark_order_paid, action: :mark_paid
-      define :expire_order, action: :expire
-      define :refuse_order, action: :refuse
-      define :claim_order, action: :claim
-      define :deliver_order, action: :deliver
-      define :fail_order, action: :fail
-    end
+    register_resource(Regents.Techtree.Factory.Order)
   end
 
   @doc "The card promotion's terms, as each of its orders records them."
@@ -129,7 +44,7 @@ defmodule Regents.Techtree.Factory do
     with id when is_binary(id) <- field(input, :request_id),
          bytes when is_binary(bytes) and byte_size(bytes) <= 5_242_880 <-
            field(input, :material_archive),
-         {:ok, %Order{} = order} <- get_skills_promo_request(id, actor: actor),
+         {:ok, %{__struct__: Order} = order} <- get_skills_promo_request(id, actor: actor),
          true <- order.material_sha256 == Package.sha256(bytes) do
       {:ok, order}
     else
@@ -187,7 +102,7 @@ defmodule Regents.Techtree.Factory do
     end)
   end
 
-  defp with_locked_skills_promo(%Order{id: id}, [actor: %Admin{} = actor], action) do
+  defp with_locked_skills_promo(%{__struct__: Order, id: id}, [actor: %Admin{} = actor], action) do
     if Regents.pilot_founder?(actor) do
       Order
       |> Ash.transact(fn -> locked_skills_promo(id, actor, action) end)
@@ -203,8 +118,8 @@ defmodule Regents.Techtree.Factory do
   defp unwrap_transact_result(other), do: other
 
   defp locked_skills_promo(id, actor, action) do
-    with %Order{} <- Order.lock_for_update!(__MODULE__, id),
-         {:ok, %Order{} = current} <- get_admin_pilot(id, actor: actor),
+    with %{__struct__: Order} <- Order.lock_for_update!(__MODULE__, id),
+         {:ok, %{__struct__: Order} = current} <- get_admin_pilot(id, actor: actor),
          true <- Order.skills_promo?(current) do
       action.(current, actor)
     else
@@ -226,7 +141,7 @@ defmodule Regents.Techtree.Factory do
 
     with {:ok, owner} <-
            Order.OpenPilot.owner(params["human_account_id"], params["payer_wallet"], opts[:actor]),
-         {:ok, %Order{human_account_id: id} = existing} when id == owner.id <-
+         {:ok, %{__struct__: Order, human_account_id: id} = existing} when id == owner.id <-
            prior_intake(params, owner.id, opts),
          true <- matching_intake?(existing, params) do
       {:ok, existing}
@@ -277,7 +192,8 @@ defmodule Regents.Techtree.Factory do
   defp replay_legacy_receipt(id, attrs, opts, error) do
     attrs = Map.new(attrs, fn {key, value} -> {to_string(key), value} end)
 
-    with {:ok, %Order{offer: nil, paid_at: %DateTime{}} = paid} <- get_admin_pilot(id, opts),
+    with {:ok, %{__struct__: Order, offer: nil, paid_at: %DateTime{}} = paid} <-
+           get_admin_pilot(id, opts),
          true <-
            paid.payment_reference == attrs["quote_payment_ref"],
          true <-
@@ -305,7 +221,7 @@ defmodule Regents.Techtree.Factory do
     case record_pilot_invoice(order, opts) do
       {:error, _} = error ->
         case get_admin_pilot(order.id, opts) do
-          {:ok, %Order{invoice_sent_at: %DateTime{}} = issued} -> {:ok, issued}
+          {:ok, %{__struct__: Order, invoice_sent_at: %DateTime{}} = issued} -> {:ok, issued}
           _ -> error
         end
 
@@ -317,7 +233,8 @@ defmodule Regents.Techtree.Factory do
   def start_pilot(order, input, opts) do
     case record_start(order, input, opts) do
       {:error, _} = error ->
-        with {:ok, %Order{started_at: %DateTime{}} = started} <- get_admin_pilot(order.id, opts),
+        with {:ok, %{__struct__: Order, started_at: %DateTime{}} = started} <-
+               get_admin_pilot(order.id, opts),
              cap = Map.get(input, :cogs_cap_cents, input["cogs_cap_cents"]),
              true <- to_string(started.cogs_cap_cents) == to_string(cap) do
           {:ok, started}
@@ -335,7 +252,8 @@ defmodule Regents.Techtree.Factory do
       {:error, _} = error ->
         case get_admin_pilot(order.id, opts) do
           {:ok,
-           %Order{
+           %{
+             __struct__: Order,
              state: :cancelled,
              started_at: nil,
              amount_due_cents: 0,
@@ -366,7 +284,7 @@ defmodule Regents.Techtree.Factory do
   end
 
   def submit_pilot_materials(id, encoded, actor: actor) do
-    with {:ok, %Order{} = order} <- read_invoice(id, actor),
+    with {:ok, %{__struct__: Order} = order} <- read_invoice(id, actor),
          true <- Order.pilot?(order) or not is_nil(order.quote_amount),
          true <- is_binary(encoded) and byte_size(encoded) <= 6_990_512,
          {:ok, bytes} <- Base.decode64(encoded),
@@ -417,7 +335,8 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  def pilot_review_notes(%Order{trace_sha256: sha} = order, opts) when is_binary(sha) do
+  def pilot_review_notes(%{__struct__: Order, trace_sha256: sha} = order, opts)
+      when is_binary(sha) do
     case pilot_review_trace(order.id, opts) do
       {:ok, bytes} -> PilotAttemptNotes.for_review(bytes, order)
       _ -> []
@@ -426,7 +345,7 @@ defmodule Regents.Techtree.Factory do
 
   def pilot_review_notes(_, _), do: []
 
-  defp file_bytes({:ok, %Order{} = row}, field) do
+  defp file_bytes({:ok, %{__struct__: Order} = row}, field) do
     case Map.get(row, field) do
       bytes when is_binary(bytes) -> {:ok, bytes}
       _ -> {:error, "File unavailable."}
@@ -473,7 +392,7 @@ defmodule Regents.Techtree.Factory do
 
   def handoff_pilot(order, attrs, actor: %Admin{} = admin) do
     case get_admin_pilot(order.id, actor: admin) do
-      {:ok, %Order{} = current} -> release_staged(current, attrs, admin)
+      {:ok, %{__struct__: Order} = current} -> release_staged(current, attrs, admin)
       _ -> {:error, "Order unavailable."}
     end
   end
@@ -524,7 +443,7 @@ defmodule Regents.Techtree.Factory do
   end
 
   def authorize_pilot_payment(id, signature, expires, actor: actor) do
-    with {:ok, %Order{state: :awaiting_payment, paid_at: nil} = order} <-
+    with {:ok, %{__struct__: Order, state: :awaiting_payment, paid_at: nil} = order} <-
            get_my_order(id, actor: actor),
          {:ok, sealed} <- PilotInvoice.sealed_charge(order, signature, expires),
          {:ok, _} <- Ash.transact(Order, fn -> save_and_watch_payment(order, sealed) end) do
@@ -545,7 +464,7 @@ defmodule Regents.Techtree.Factory do
   end
 
   def pilot_charge_authorization(id, actor: operator) do
-    with {:ok, %Order{} = order} <- authorization_order(id, actor: operator),
+    with {:ok, %{__struct__: Order} = order} <- authorization_order(id, actor: operator),
          %{} = invoice <- PilotInvoice.details(order) do
       authorization = PilotInvoice.open_charge(order)
 
@@ -589,7 +508,7 @@ defmodule Regents.Techtree.Factory do
 
   defp confirm(id, hash, actor, direction) do
     with {:ok, normalized} <- RegentChain.Abi.hash(hash),
-         {:ok, %Order{} = order} <- read_invoice(id, actor) do
+         {:ok, %{__struct__: Order} = order} <- read_invoice(id, actor) do
       if recorded_hash(order, direction) == normalized,
         do: {:ok, order},
         else: verify_and_record(order, actor, direction, normalized)
@@ -675,4 +594,327 @@ defmodule Regents.Techtree.Factory do
   @spec format_error(term(), String.t()) :: String.t()
   def format_error(error, fallback),
     do: Regents.Techtree.Factory.Order.format_error(error, fallback)
+
+  delegate_interface(Regents.Techtree.Factory.Order, [
+    {0..1,
+     [
+       :form_to_admin_pilot_by_enquiry,
+       :form_to_admin_pilot_by_key,
+       :form_to_authorization_order,
+       :form_to_create_pilot,
+       :form_to_create_skills_promo,
+       :form_to_get_admin_pilot,
+       :form_to_get_bridge_materials,
+       :form_to_get_bridge_order,
+       :form_to_get_my_order,
+       :form_to_get_order_for_project,
+       :form_to_get_skills_promo_request,
+       :form_to_list_admin_pilots,
+       :form_to_list_bridge_orders,
+       :form_to_list_my_orders,
+       :form_to_list_pilot_refunds,
+       :form_to_lock_order,
+       :form_to_read_founder_trace,
+       :form_to_read_pilot_materials,
+       :form_to_read_pilot_stage,
+       :form_to_read_released_trace,
+       :form_to_request_order
+     ]},
+    {0..2,
+     [
+       :changeset_to_create_pilot,
+       :changeset_to_create_skills_promo,
+       :changeset_to_request_order,
+       :create_pilot,
+       :create_pilot!,
+       :create_skills_promo,
+       :create_skills_promo!,
+       :list_admin_pilots,
+       :list_admin_pilots!,
+       :list_bridge_orders,
+       :list_bridge_orders!,
+       :list_my_orders,
+       :list_my_orders!,
+       :list_pilot_refunds,
+       :list_pilot_refunds!,
+       :query_to_list_admin_pilots,
+       :query_to_list_bridge_orders,
+       :query_to_list_my_orders,
+       :query_to_list_pilot_refunds,
+       :request_order,
+       :request_order!
+     ]},
+    {1..2,
+     [
+       :form_to_adopt_pilot,
+       :form_to_approve_material_digest,
+       :form_to_approve_pilot_payment,
+       :form_to_cancel_order,
+       :form_to_check_order,
+       :form_to_claim_order,
+       :form_to_deliver_order,
+       :form_to_expire_order,
+       :form_to_fail_order,
+       :form_to_log_pilot_call,
+       :form_to_mark_order_paid,
+       :form_to_plan_adoption,
+       :form_to_quote_order,
+       :form_to_record_cancelled_payment,
+       :form_to_record_handling,
+       :form_to_record_pilot_invoice,
+       :form_to_record_pilot_receipt,
+       :form_to_record_pilot_refund,
+       :form_to_record_prestart_cancellation,
+       :form_to_record_skills_promo_payment,
+       :form_to_record_skills_promo_refund,
+       :form_to_record_start,
+       :form_to_refuse_order,
+       :form_to_release_pilot,
+       :form_to_report_adoption,
+       :form_to_save_legacy_payment,
+       :form_to_save_pilot_materials,
+       :form_to_save_skills_promo_quote,
+       :form_to_store_charge_authorization,
+       :form_to_store_pilot_stage
+     ]},
+    {1..3,
+     [
+       :admin_pilot_by_enquiry,
+       :admin_pilot_by_enquiry!,
+       :adopt_pilot,
+       :adopt_pilot!,
+       :approve_material_digest,
+       :approve_material_digest!,
+       :approve_pilot_payment,
+       :approve_pilot_payment!,
+       :authorization_order,
+       :authorization_order!,
+       :can_create_pilot,
+       :can_create_pilot?,
+       :can_create_skills_promo,
+       :can_create_skills_promo?,
+       :can_list_admin_pilots,
+       :can_list_admin_pilots?,
+       :can_list_bridge_orders,
+       :can_list_bridge_orders?,
+       :can_list_my_orders,
+       :can_list_my_orders?,
+       :can_list_pilot_refunds,
+       :can_list_pilot_refunds?,
+       :can_request_order,
+       :can_request_order?,
+       :cancel_order,
+       :cancel_order!,
+       :changeset_to_adopt_pilot,
+       :changeset_to_approve_material_digest,
+       :changeset_to_approve_pilot_payment,
+       :changeset_to_cancel_order,
+       :changeset_to_check_order,
+       :changeset_to_claim_order,
+       :changeset_to_deliver_order,
+       :changeset_to_expire_order,
+       :changeset_to_fail_order,
+       :changeset_to_log_pilot_call,
+       :changeset_to_mark_order_paid,
+       :changeset_to_plan_adoption,
+       :changeset_to_quote_order,
+       :changeset_to_record_cancelled_payment,
+       :changeset_to_record_handling,
+       :changeset_to_record_pilot_invoice,
+       :changeset_to_record_pilot_receipt,
+       :changeset_to_record_pilot_refund,
+       :changeset_to_record_prestart_cancellation,
+       :changeset_to_record_skills_promo_payment,
+       :changeset_to_record_skills_promo_refund,
+       :changeset_to_record_start,
+       :changeset_to_refuse_order,
+       :changeset_to_release_pilot,
+       :changeset_to_report_adoption,
+       :changeset_to_save_legacy_payment,
+       :changeset_to_save_pilot_materials,
+       :changeset_to_save_skills_promo_quote,
+       :changeset_to_store_charge_authorization,
+       :changeset_to_store_pilot_stage,
+       :check_order,
+       :check_order!,
+       :claim_order,
+       :claim_order!,
+       :deliver_order,
+       :deliver_order!,
+       :expire_order,
+       :expire_order!,
+       :fail_order,
+       :fail_order!,
+       :get_admin_pilot,
+       :get_admin_pilot!,
+       :get_bridge_materials,
+       :get_bridge_materials!,
+       :get_bridge_order,
+       :get_bridge_order!,
+       :get_my_order,
+       :get_my_order!,
+       :get_order_for_project,
+       :get_order_for_project!,
+       :get_skills_promo_request,
+       :get_skills_promo_request!,
+       :lock_order,
+       :lock_order!,
+       :log_pilot_call,
+       :log_pilot_call!,
+       :mark_order_paid,
+       :mark_order_paid!,
+       :plan_adoption,
+       :plan_adoption!,
+       :query_to_admin_pilot_by_enquiry,
+       :query_to_authorization_order,
+       :query_to_get_admin_pilot,
+       :query_to_get_bridge_materials,
+       :query_to_get_bridge_order,
+       :query_to_get_my_order,
+       :query_to_get_order_for_project,
+       :query_to_get_skills_promo_request,
+       :query_to_lock_order,
+       :query_to_read_founder_trace,
+       :query_to_read_pilot_materials,
+       :query_to_read_pilot_stage,
+       :query_to_read_released_trace,
+       :quote_order,
+       :quote_order!,
+       :read_founder_trace,
+       :read_founder_trace!,
+       :read_pilot_materials,
+       :read_pilot_materials!,
+       :read_pilot_stage,
+       :read_pilot_stage!,
+       :read_released_trace,
+       :read_released_trace!,
+       :record_cancelled_payment,
+       :record_cancelled_payment!,
+       :record_handling,
+       :record_handling!,
+       :record_pilot_invoice,
+       :record_pilot_invoice!,
+       :record_pilot_receipt,
+       :record_pilot_receipt!,
+       :record_pilot_refund,
+       :record_pilot_refund!,
+       :record_prestart_cancellation,
+       :record_prestart_cancellation!,
+       :record_skills_promo_payment,
+       :record_skills_promo_payment!,
+       :record_skills_promo_refund,
+       :record_skills_promo_refund!,
+       :record_start,
+       :record_start!,
+       :refuse_order,
+       :refuse_order!,
+       :release_pilot,
+       :release_pilot!,
+       :report_adoption,
+       :report_adoption!,
+       :save_legacy_payment,
+       :save_legacy_payment!,
+       :save_pilot_materials,
+       :save_pilot_materials!,
+       :save_skills_promo_quote,
+       :save_skills_promo_quote!,
+       :store_charge_authorization,
+       :store_charge_authorization!,
+       :store_pilot_stage,
+       :store_pilot_stage!
+     ]},
+    {2..4,
+     [
+       :admin_pilot_by_key,
+       :admin_pilot_by_key!,
+       :can_admin_pilot_by_enquiry,
+       :can_admin_pilot_by_enquiry?,
+       :can_adopt_pilot,
+       :can_adopt_pilot?,
+       :can_approve_material_digest,
+       :can_approve_material_digest?,
+       :can_approve_pilot_payment,
+       :can_approve_pilot_payment?,
+       :can_authorization_order,
+       :can_authorization_order?,
+       :can_cancel_order,
+       :can_cancel_order?,
+       :can_check_order,
+       :can_check_order?,
+       :can_claim_order,
+       :can_claim_order?,
+       :can_deliver_order,
+       :can_deliver_order?,
+       :can_expire_order,
+       :can_expire_order?,
+       :can_fail_order,
+       :can_fail_order?,
+       :can_get_admin_pilot,
+       :can_get_admin_pilot?,
+       :can_get_bridge_materials,
+       :can_get_bridge_materials?,
+       :can_get_bridge_order,
+       :can_get_bridge_order?,
+       :can_get_my_order,
+       :can_get_my_order?,
+       :can_get_order_for_project,
+       :can_get_order_for_project?,
+       :can_get_skills_promo_request,
+       :can_get_skills_promo_request?,
+       :can_lock_order,
+       :can_lock_order?,
+       :can_log_pilot_call,
+       :can_log_pilot_call?,
+       :can_mark_order_paid,
+       :can_mark_order_paid?,
+       :can_plan_adoption,
+       :can_plan_adoption?,
+       :can_quote_order,
+       :can_quote_order?,
+       :can_read_founder_trace,
+       :can_read_founder_trace?,
+       :can_read_pilot_materials,
+       :can_read_pilot_materials?,
+       :can_read_pilot_stage,
+       :can_read_pilot_stage?,
+       :can_read_released_trace,
+       :can_read_released_trace?,
+       :can_record_cancelled_payment,
+       :can_record_cancelled_payment?,
+       :can_record_handling,
+       :can_record_handling?,
+       :can_record_pilot_invoice,
+       :can_record_pilot_invoice?,
+       :can_record_pilot_receipt,
+       :can_record_pilot_receipt?,
+       :can_record_pilot_refund,
+       :can_record_pilot_refund?,
+       :can_record_prestart_cancellation,
+       :can_record_prestart_cancellation?,
+       :can_record_skills_promo_payment,
+       :can_record_skills_promo_payment?,
+       :can_record_skills_promo_refund,
+       :can_record_skills_promo_refund?,
+       :can_record_start,
+       :can_record_start?,
+       :can_refuse_order,
+       :can_refuse_order?,
+       :can_release_pilot,
+       :can_release_pilot?,
+       :can_report_adoption,
+       :can_report_adoption?,
+       :can_save_legacy_payment,
+       :can_save_legacy_payment?,
+       :can_save_pilot_materials,
+       :can_save_pilot_materials?,
+       :can_save_skills_promo_quote,
+       :can_save_skills_promo_quote?,
+       :can_store_charge_authorization,
+       :can_store_charge_authorization?,
+       :can_store_pilot_stage,
+       :can_store_pilot_stage?,
+       :query_to_admin_pilot_by_key
+     ]},
+    {3..5, [:can_admin_pilot_by_key, :can_admin_pilot_by_key?]}
+  ])
 end

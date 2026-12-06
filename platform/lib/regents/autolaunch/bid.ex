@@ -247,4 +247,32 @@ defmodule Regents.Autolaunch.Bid do
   identities do
     identity :unique_bid_id, [:bid_id]
   end
+
+  code_interface do
+    define :list_wallet_bid_positions,
+      action: :mine_by_wallets,
+      args: [:wallet_addresses],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_agent_wallet_bid_positions,
+      action: :agent_mine_by_wallet,
+      args: [:wallet_address],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_wallet_bids_to_settle,
+      action: :to_settle_by_wallets,
+      args: [:wallet_addresses],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_bid_position,
+      action: :owned_by_bid_id,
+      args: [:bid_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_agent_bid_position,
+      action: :agent_by_bid_id,
+      args: [:bid_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

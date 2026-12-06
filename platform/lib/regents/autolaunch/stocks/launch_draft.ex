@@ -308,4 +308,55 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraft do
   identities do
     identity :one_stocks_draft_per_human, [:human_account_id]
   end
+
+  code_interface do
+    define :create_stocks_launch_draft,
+      action: :create_for_owner,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_stocks_launch_draft,
+      action: :mine_account_owned,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_stocks_launch_draft_by_id,
+      action: :mine_by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_stocks_launch_draft_for_update,
+      action: :mine_by_id_for_update,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :autosave_stocks_token_details,
+      action: :autosave_token_details,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :choose_stocks_launch_chain,
+      action: :choose_chain,
+      args: [:chain],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :autosave_stocks_terms,
+      action: :autosave_terms,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :attach_stocks_launch_draft_image,
+      action: :attach_image,
+      args: [:stock_launch_draft_image_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :stocks_launch_draft_naming_listed_launch,
+      action: :naming_listed_launch,
+      args: [:human_account_id, :name, :symbol],
+      functions: [:subject]
+
+    define :clear_stocks_launch_draft,
+      action: :clear,
+      default_options: [bulk_options: [strategy: :atomic, return_errors?: true]],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

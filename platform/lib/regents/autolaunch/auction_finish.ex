@@ -89,4 +89,15 @@ defmodule Regents.Autolaunch.AuctionFinish do
   identities do
     identity :one_per_launch, [:chain_id, :contract, :launch_id]
   end
+
+  code_interface do
+    define :record_auction_finish,
+      action: :record,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :recorded_auction_finishes,
+      action: :recorded,
+      args: [:chain_id, :contract],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

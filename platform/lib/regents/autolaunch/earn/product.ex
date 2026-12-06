@@ -173,4 +173,39 @@ defmodule Regents.Autolaunch.Earn.Product do
 
     policy action(:prepare_answer), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :earn_products,
+      action: :products_answer,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :earn_quote,
+      action: :quote_answer,
+      args: [:product, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :earn_positions,
+      action: :positions_answer,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_earn,
+      action: :prepare_answer,
+      args: [:product, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_earn_terms,
+      action: :terms,
+      args: [:product],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_earn_position,
+      action: :position,
+      args: [:product],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_earn_steps,
+      action: :prepare,
+      args: [:product, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

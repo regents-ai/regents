@@ -162,4 +162,14 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_robinhood_bid,
+      action: :prepare,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_robinhood_bid_settlement,
+      action: :settle,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

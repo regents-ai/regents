@@ -241,4 +241,40 @@ defmodule Regents.Autolaunch.ShareVideoRequest do
   identities do
     identity :queued_key, [:key], where: expr(state == :queued)
   end
+
+  code_interface do
+    define :request_share_video,
+      action: :request,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :latest_share_video_request,
+      action: :latest,
+      args: [:key],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :own_share_video_requests,
+      action: :own,
+      args: [:human_account_id, :auction_id, :kind, :wallet],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :own_market_share_video_requests,
+      action: :own_market,
+      args: [:human_account_id, :subject, :kind, :wallet],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :share_video_mp4,
+      action: :video,
+      args: [:id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :share_video_room,
+      action: :room,
+      args: [:bytes],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :hand_over_share_video,
+      action: :hand_over,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

@@ -119,4 +119,10 @@ defmodule Regents.Autolaunch.AgentPayment do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_payment,
+      action: :prepare,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

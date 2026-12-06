@@ -38,16 +38,37 @@ defmodule Regents.AshDomain do
   Re-exports exact-arity `code_interface` functions defined on `resource_ast`
   onto the enclosing domain module via runtime `defdelegate/2` calls without
   introducing a compile-time dependency on the resource.
+
+  Accepts `{name, arity}`, `{name, first..last}`, or `{first..last, [names]}`
+  entries with literal function-name atoms (zero runtime atom creation).
   """
-  defmacro delegate_interface(resource_ast, functions) when is_list(functions) do
+  defmacro delegate_interface(resource_ast, specs) when is_list(specs) do
     resource = Spark.Dsl.Extension.expand_alias_no_require(resource_ast, __CALLER__)
 
-    for {name, arity} <- functions do
+    for {name, arity} <- expand_delegate_specs(specs) do
       args = Macro.generate_arguments(arity, __MODULE__)
 
       quote do
         defdelegate unquote(name)(unquote_splicing(args)), to: unquote(resource)
       end
     end
+  end
+
+  defp expand_delegate_specs(specs) do
+    Enum.flat_map(specs, &expand_delegate_spec/1)
+  end
+
+  defp expand_delegate_spec({{:.., _, [first, last]}, names})
+       when is_integer(first) and is_integer(last) and is_list(names) do
+    for name <- names, is_atom(name), arity <- first..last, do: {name, arity}
+  end
+
+  defp expand_delegate_spec({name, {:.., _, [first, last]}})
+       when is_atom(name) and is_integer(first) and is_integer(last) do
+    for arity <- first..last, do: {name, arity}
+  end
+
+  defp expand_delegate_spec({name, arity}) when is_atom(name) and is_integer(arity) do
+    [{name, arity}]
   end
 end

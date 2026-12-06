@@ -232,4 +232,23 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
   identities do
     identity :chain_ticker, [:chain_id, :ticker]
   end
+
+  code_interface do
+    define :chain_stock_candidates,
+      action: :on_chain,
+      args: [:chain_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_stock_candidate,
+      action: :list,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :unlist_stock_candidate,
+      action: :unlist,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_stock_candidate_tried,
+      action: :mark_tried,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

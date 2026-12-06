@@ -62,4 +62,16 @@ defmodule Regents.Autolaunch.Stocks.AdmissionScan do
   identities do
     identity :one_per_launchpad, [:chain_id, :launchpad, :run_id]
   end
+
+  code_interface do
+    define :stock_admission_scan,
+      action: :of_launchpad,
+      args: [:chain_id, :launchpad, :run_id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :advance_stock_admission_scan,
+      action: :advance,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

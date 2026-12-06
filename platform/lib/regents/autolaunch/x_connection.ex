@@ -72,4 +72,10 @@ defmodule Regents.Autolaunch.XConnection do
   identities do
     identity :one_role_per_human, [:human_account_id, :role]
   end
+
+  code_interface do
+    define :list_my_x_connections,
+      action: :mine,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

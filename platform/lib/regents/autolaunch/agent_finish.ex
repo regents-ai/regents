@@ -127,4 +127,10 @@ defmodule Regents.Autolaunch.AgentFinish do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_finish,
+      action: :prepare,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

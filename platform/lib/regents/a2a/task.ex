@@ -309,4 +309,27 @@ defmodule Regents.A2A.Task do
 
   defp maybe_put(map, _key, nil), do: map
   defp maybe_put(map, key, value), do: Map.put(map, key, value)
+
+  code_interface do
+    define :create_task, action: :create, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_task,
+      action: :by_id,
+      args: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_tasks,
+      action: :list_for_owner,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :transition_task,
+      action: :transition,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :cancel_task, action: :cancel, functions: [:subject, :can, :can?, :action, :action!]
+    define :list_all_tasks, action: :read, functions: [:subject, :can, :can?, :action, :action!]
+    define :delete_task, action: :destroy, functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

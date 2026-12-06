@@ -109,4 +109,17 @@ defmodule Regents.Autolaunch.TreasurySecurityReport do
     attribute :prior_verified_fingerprint, :string, select_by_default?: false, constraints: @hash
     timestamps()
   end
+
+  code_interface do
+    define :list_treasury_security_reports,
+      action: :for_address,
+      args: [:address],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_treasury_security_report,
+      action: :by_id,
+      args: [:id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

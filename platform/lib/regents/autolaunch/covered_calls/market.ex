@@ -196,4 +196,46 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
 
     policy action(:prepare_answer), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :covered_call_book,
+      action: :book_answer,
+      args: [:symbol],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :covered_call_quote,
+      action: :quote,
+      args: [:symbol],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :covered_call_positions,
+      action: :positions_answer,
+      args: [:symbol],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_covered_call,
+      action: :prepare_answer,
+      args: [:symbol, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_covered_call_book,
+      action: :book,
+      args: [:symbol],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_covered_call_offer,
+      action: :offer,
+      args: [:symbol, :kind, :id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_covered_call_positions,
+      action: :positions,
+      args: [:symbol],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_covered_call_steps,
+      action: :prepare,
+      args: [:symbol, :kind],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

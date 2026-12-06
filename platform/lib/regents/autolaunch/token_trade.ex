@@ -101,4 +101,11 @@ defmodule Regents.Autolaunch.TokenTrade do
   identities do
     identity :pool_log, [:token_id, :transaction_hash, :log_index]
   end
+
+  code_interface do
+    define :token_trades,
+      action: :for_token,
+      args: [:token_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

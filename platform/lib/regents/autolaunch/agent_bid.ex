@@ -154,4 +154,12 @@ defmodule Regents.Autolaunch.AgentBid do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_bid, action: :prepare, functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_bid_settlement,
+      action: :settle,
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

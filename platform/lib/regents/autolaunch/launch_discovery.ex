@@ -101,4 +101,15 @@ defmodule Regents.Autolaunch.LaunchDiscovery do
   identities do
     identity :one_per_launch, [:chain_id, :contract, :launch_id]
   end
+
+  code_interface do
+    define :record_launch_discovery,
+      action: :record,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :recorded_launch_discoveries,
+      action: :recorded,
+      args: [:chain_id, :contract],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

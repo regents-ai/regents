@@ -110,4 +110,8 @@ defmodule Regents.Autolaunch.AgentSwap do
 
     policy always(), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
+
+  code_interface do
+    define :prepare_swap, action: :prepare, functions: [:subject, :can, :can?, :action, :action!]
+  end
 end

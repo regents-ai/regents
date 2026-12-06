@@ -128,4 +128,34 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
   identities do
     identity :one_version_per_stock_draft, [:stock_launch_draft_id, :digest]
   end
+
+  code_interface do
+    define :create_stock_launch_draft_image,
+      action: :store_for_owner,
+      args: [:bytes, :content_type, :original_filename, :stock_launch_draft_id],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_stock_launch_draft_image_for_reuse,
+      action: :mine_for_reuse,
+      args: [:stock_launch_draft_id, :digest],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_my_stock_launch_draft_image_by_id,
+      action: :mine_by_id,
+      args: [:stock_launch_draft_id, :id],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :get_public_stock_launch_draft_image,
+      action: :public_by_id_and_digest,
+      args: [:id, :digest],
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :stock_launch_draft_image_colors,
+      action: :public_colors,
+      args: [:ids],
+      functions: [:subject, :can, :can?, :action, :action!]
+  end
 end
