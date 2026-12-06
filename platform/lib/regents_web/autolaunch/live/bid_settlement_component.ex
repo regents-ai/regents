@@ -56,13 +56,8 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,
       chain: :base,
-      signer: nil,
-      mismatch: nil,
-      prepared: nil,
       prepared_for: nil,
       preparing: nil,
-      reviews: %{},
-      notice: nil,
       settled: nil,
       status: nil,
       checking: false,
@@ -284,39 +279,37 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         <span class="bid-settlement__updated">Updated {display_time(@position.updated_at)}</span>
       </header>
       <dl class="bid-settlement__facts">
-        <div>
-          <dt>Your bid</dt><dd>
-            <TokenDisplay.price amount={@position.amount} unit={@auction.quote_token_symbol} /><UsdValue.usd
-              amount={@position.amount}
+        <div :for={
+          {label, amt, per} <-
+            Enum.filter(
+              [
+                {"Your bid", @position.amount, nil},
+                {"Max price", @position.max_price, "per token"},
+                {"Returned", @position.currency_refunded, nil}
+              ],
+              &elem(&1, 1)
+            )
+        }>
+          <dt>{label}</dt><dd>
+            <TokenDisplay.price amount={amt} unit={@auction.quote_token_symbol} /><UsdValue.usd
+              amount={amt}
               rate={@rate}
+              per={per}
             />
           </dd>
         </div>
-        <div>
-          <dt>Max price</dt><dd>
-            <TokenDisplay.price amount={@position.max_price} unit={@auction.quote_token_symbol} /><UsdValue.usd
-              amount={@position.max_price}
-              rate={@rate}
-              per="per token"
-            />
-          </dd>
-        </div>
-        <div :if={@position.currency_refunded}>
-          <dt>Returned</dt><dd>
-            <TokenDisplay.price
-              amount={@position.currency_refunded}
-              unit={@auction.quote_token_symbol}
-            /><UsdValue.usd amount={@position.currency_refunded} rate={@rate} />
-          </dd>
-        </div>
-        <div :if={positive?(@position.tokens_filled)}>
-          <dt>Tokens won</dt><dd>
-            <TokenDisplay.tokens amount={@position.tokens_filled} unit={@auction.token_symbol} />
-          </dd>
-        </div>
-        <div :if={positive?(@position.tokens_claimed)}>
-          <dt>Tokens claimed</dt><dd>
-            <TokenDisplay.tokens amount={@position.tokens_claimed} unit={@auction.token_symbol} />
+        <div :for={
+          {label, amt} <-
+            Enum.filter(
+              [
+                {"Tokens won", @position.tokens_filled},
+                {"Tokens claimed", @position.tokens_claimed}
+              ],
+              &positive?(elem(&1, 1))
+            )
+        }>
+          <dt>{label}</dt><dd>
+            <TokenDisplay.tokens amount={amt} unit={@auction.token_symbol} />
           </dd>
         </div>
         <div>
@@ -345,12 +338,9 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
         <span class="ticker">{@auction.quote_token_symbol}</span>
         to the wallet above.
       </p>
-      <.link :if={@stake_path && @claimed} navigate={@stake_path} class="rg-button rg-button--primary">{if @auction.kind ==
-                                                                                                             :agent,
-                                                                                                           do:
-                                                                                                             "Revstake",
-                                                                                                           else:
-                                                                                                             "Memestock"} {@auction.token_symbol}</.link>
+      <.link :if={@stake_path && @claimed} navigate={@stake_path} class="rg-button rg-button--primary">
+        {if @auction.kind == :agent, do: "Revstake", else: "Memestock"} {@auction.token_symbol}
+      </.link>
       <p :if={@action && !@authenticated} class="bid-empty">Sign in to settle this bid.</p>
       <section
         id={"#{@id}-review"}

@@ -96,17 +96,11 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,
       chain: :base,
-      wallet: nil,
-      signer: nil,
-      mismatch: nil,
       balances: nil,
       reading: nil,
       reading_for: nil,
-      prepared: nil,
       prepared_for: nil,
       preparing: nil,
-      reviews: %{},
-      notice: nil,
       opens_at: nil,
       carried_note: nil,
       placed: nil,
@@ -137,12 +131,9 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
      socket
      |> assign(assigns)
      |> assign(chain: chain)
-     |> OnchainSteps.defaults(
+     |> OnchainSteps.auth_defaults(
        heading: "New bid",
-       authenticated: false,
        page: nil,
-       current_human_id: nil,
-       session_lease: nil,
        draft_marker: false,
        outbid_banner: false
      )
@@ -394,17 +385,18 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
             {rh_settle_attrs(assigns, bid, true)}
           />
           <Regent.Primitives.button
-            :if={standing == :outbid}
+            :if={standing in [:outbid, :in, :sharing]}
             type="button"
-            phx-click={JS.push("raise_bid", value: %{bid_id: bid["bid_id"]}, target: @target)}
+            phx-click={
+              JS.push(if(standing == :outbid, do: "raise_bid", else: "add_to_bid"),
+                value: %{bid_id: bid["bid_id"]},
+                target: @target
+              )
+            }
             variant="secondary"
-          >Raise my bid to keep buying</Regent.Primitives.button>
-          <Regent.Primitives.button
-            :if={standing in [:in, :sharing]}
-            type="button"
-            phx-click={JS.push("add_to_bid", value: %{bid_id: bid["bid_id"]}, target: @target)}
-            variant="secondary"
-          >Add to this bid</Regent.Primitives.button>
+          >
+            {if standing == :outbid, do: "Raise my bid to keep buying", else: "Add to this bid"}
+          </Regent.Primitives.button>
           <.live_component :if={is_nil(standing)} {rh_settle_attrs(assigns, bid, false)} />
         </li>
       </ul>
@@ -699,12 +691,13 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
       )
 
   defp reviewed(s, key, inputs, {:ok, p}) do
-    app_key =
-      if tuple_size(key) == 5,
-        do: {elem(key, 0), elem(key, 1), elem(key, 2)},
-        else: {elem(key, 0), elem(key, 1), elem(key, 2), elem(key, 3)}
+    {steps, s} =
+      OnchainSteps.with_approved(
+        s,
+        Tuple.delete_at(key, tuple_size(key) - 1) |> Tuple.delete_at(tuple_size(key) - 2),
+        p.steps
+      )
 
-    {steps, s} = OnchainSteps.with_approved(s, app_key, p.steps)
     review = Review.new(s.assigns.id, s.assigns.signer, p.chain, steps, inputs)
 
     s

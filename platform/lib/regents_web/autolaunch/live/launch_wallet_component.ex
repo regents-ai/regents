@@ -82,12 +82,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   @impl true
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,
-      signer: nil,
-      mismatch: nil,
-      prepared: nil,
-      reviews: %{},
       launched: nil,
-      notice: nil,
       listings: nil,
       kind: :revstake,
       authenticated: true,
@@ -428,11 +423,13 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
 
   defp kind_rows(%{kind: :revstake} = assigns) do
     ~H"""
-    <div>
-      <dt>Minimum REGENT raised</dt><dd>{@prepared.facts["required_regent_raised"]} REGENT</dd>
-    </div>
-    <div>
-      <dt>Launch fee</dt><dd>None</dd>
+    <div :for={
+      {dt, dd} <- [
+        {"Minimum REGENT raised", "#{@prepared.facts["required_regent_raised"]} REGENT"},
+        {"Launch fee", "None"}
+      ]
+    }>
+      <dt>{dt}</dt><dd>{dd}</dd>
     </div>
     <div>
       <dt>Treasury</dt><dd>
@@ -664,17 +661,12 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   defp prepare(s, sig) do
     {id, opts} = {s.assigns.draft.id, OnchainSteps.opts(s)}
 
-    res =
-      case s.assigns.kind do
-        :revstake -> LaunchActions.prepare(id, sig, opts)
-        :base_stocks -> StocksLaunchActions.prepare(id, sig, opts)
-        :robinhood_stocks -> RobinhoodLaunchActions.prepare(id, sig, opts)
-      end
-
-    case res do
-      {:ok, p} -> {:ok, p}
-      {:error, err} -> {:error, copy(s.assigns.kind, OnchainSteps.refusal(err))}
+    case s.assigns.kind do
+      :revstake -> LaunchActions.prepare(id, sig, opts)
+      :base_stocks -> StocksLaunchActions.prepare(id, sig, opts)
+      :robinhood_stocks -> RobinhoodLaunchActions.prepare(id, sig, opts)
     end
+    |> OnchainSteps.unwrap_prepare(&copy(s.assigns.kind, OnchainSteps.refusal(&1)))
   end
 
   defp current(%{assigns: %{kind: :revstake}} = s),

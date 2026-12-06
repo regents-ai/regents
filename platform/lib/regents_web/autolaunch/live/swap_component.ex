@@ -20,16 +20,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   }
 
   @impl true
-  def mount(socket),
-    do:
-      OnchainSteps.mount(socket, &take_account/2,
-        scope: nil,
-        wallet: nil,
-        signer: nil,
-        mismatch: nil,
-        revision: 0,
-        portfolio: true
-      )
+  def mount(socket), do: OnchainSteps.mount(socket, &take_account/2, portfolio: true)
 
   @impl true
   def update(%{recheck_onchain_step: hash}, s), do: {:ok, OnchainSteps.recheck(s, hash)}
@@ -45,13 +36,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
     socket =
       socket
       |> assign(assigns)
-      |> OnchainSteps.defaults(
-        balances_read: 0,
-        authenticated: false,
-        current_human_id: nil,
-        session_lease: nil,
-        image: nil
-      )
+      |> OnchainSteps.auth_defaults(balances_read: 0, image: nil)
       |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
       |> OnchainSteps.adopt()
 
@@ -310,11 +295,8 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
     )
   end
 
-  def handle_event("form-" <> rev, params, s) do
-    if rev == Integer.to_string(s.assigns.revision),
-      do: {:noreply, s |> entered(params) |> estimated()},
-      else: {:noreply, s}
-  end
+  def handle_event("form-" <> rev, params, s),
+    do: OnchainSteps.form_event(rev, s, &(&1 |> entered(params) |> estimated()))
 
   def handle_event("toggle_options", _, s),
     do: {:noreply, assign(s, options_open: !s.assigns.options_open)}

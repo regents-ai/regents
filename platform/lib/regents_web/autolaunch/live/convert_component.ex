@@ -21,15 +21,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   @reverted "The conversion did not go through and nothing moved. Only the network fee was spent."
 
   @impl true
-  def mount(socket),
-    do:
-      OnchainSteps.mount(socket, &take_account/2,
-        scope: nil,
-        wallet: nil,
-        signer: nil,
-        mismatch: nil,
-        revision: 0
-      )
+  def mount(socket), do: OnchainSteps.mount(socket, &take_account/2)
 
   @impl true
   def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
@@ -38,12 +30,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     socket =
       socket
       |> assign(assigns)
-      |> OnchainSteps.defaults(
-        title: "REGENT's share",
-        authenticated: false,
-        current_human_id: nil,
-        session_lease: nil
-      )
+      |> OnchainSteps.auth_defaults(title: "REGENT's share")
       |> scoped()
       |> OnchainSteps.adopt()
 
@@ -147,8 +134,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     )
   end
 
-  def handle_event("form-" <> rev, p, s),
-    do: {:noreply, if(rev == Integer.to_string(s.assigns.revision), do: entered(s, p), else: s)}
+  def handle_event("form-" <> rev, p, s), do: OnchainSteps.form_event(rev, s, &entered(&1, p))
 
   def handle_event("review", p, s), do: {:noreply, s |> entered(p) |> reviewed()}
   def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}

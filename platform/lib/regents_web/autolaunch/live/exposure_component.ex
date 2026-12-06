@@ -46,7 +46,6 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     do:
       OnchainSteps.mount(socket, &take_account/2,
         inputs: %{},
-        prepared: nil,
         refusal: nil,
         unsent: false,
         holdings: nil,
@@ -217,12 +216,10 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     do: ((unix - System.os_time(:second)) * 1_000 + 2_000) |> max(1_000) |> min(@stale_ms)
 
   defp prepare(a, req, sig) do
-    case Exposure.prepare_exposure(a.series.address, a.kind, Map.put(req, :signer, sig),
-           actor: %Human{human_account_id: a.current_human_id}
-         ) do
-      {:ok, p} -> {:ok, p}
-      {:error, err} -> {:error, Exposure.reason(err)}
-    end
+    Exposure.prepare_exposure(a.series.address, a.kind, Map.put(req, :signer, sig),
+      actor: %Human{human_account_id: a.current_human_id}
+    )
+    |> OnchainSteps.unwrap_prepare(&Exposure.reason/1)
   end
 
   defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &sync/1)

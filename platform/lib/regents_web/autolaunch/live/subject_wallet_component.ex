@@ -28,15 +28,10 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   @impl true
   def mount(socket) do
     OnchainSteps.mount(socket, &take_account/2,
-      signer: nil,
-      mismatch: nil,
-      prepared: nil,
-      reviews: %{},
       state: nil,
       state_for: nil,
       asset: "usdc",
       amount: "",
-      notice: nil,
       routed: nil,
       assets: @assets
     )
@@ -235,19 +230,19 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
           <p class="subject-wallet-notice" role="status" hidden={!@press_note}>{@press_note}</p>
           <SwapForm.wallet_step {OnchainSteps.wallet_step_assigns(assigns, next_step: OnchainSteps.next_step(@steps))} />
           <Regent.Primitives.button
+            :for={
+              {ev, label, hidden?} <- [
+                {"cancel_subject_wallet_review", "Cancel", !cancellable?(@steps)},
+                {"clear_subject_wallet_action", "Make another payment",
+                 !OnchainSteps.finished?(@steps)}
+              ]
+            }
             type="button"
-            phx-click="cancel_subject_wallet_review"
+            phx-click={ev}
             phx-target={@myself}
             variant="secondary"
-            hidden={!cancellable?(@steps)}
-          >Cancel</Regent.Primitives.button>
-          <Regent.Primitives.button
-            type="button"
-            phx-click="clear_subject_wallet_action"
-            phx-target={@myself}
-            variant="secondary"
-            hidden={!OnchainSteps.finished?(@steps)}
-          >Make another payment</Regent.Primitives.button>
+            hidden={hidden?}
+          >{label}</Regent.Primitives.button>
         </section>
       </div>
 

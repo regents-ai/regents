@@ -196,37 +196,19 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
           kind: :revstake,
           heading: "Create Revstake",
           href: "/autolaunch/agent-business",
-          status: assigns.status,
           layout_id: "autolaunch-create",
           section_class: "create-page__form rg-panel rg-panel--surface",
           section_label: "Your Revstake token",
           draft: draft,
+          upload_key: :launch_image,
           change_event: "type_launch_token_details",
           submit_event: "autosave_launch_token_details",
-          upload: assigns[:uploads][:launch_image],
-          image_notice: assigns.image_notice,
           symbol_warning: assigns.ticker_taken? && "Another launch already uses this ticker.",
           fold_prefix: "launch",
-          links_given?: Enum.any?(@link_params, &(assigns.draft_values[&1] != "")),
-          human_id: assigns.current_human_id,
-          session_lease: assigns.session_lease,
           tx_id: "launch-transactions",
-          notice: assigns.draft_notice,
-          carry_id: "launch-carry-over",
-          carry_key: "autolaunch:create:revstake"
+          carry_id: "launch-carry-over"
         },
-        card: %{
-          id: "revstake-summary",
-          name: assigns.draft_values["name"],
-          symbol: assigns.draft_values["symbol"],
-          image: assigns.draft_values["image"],
-          color: assigns.image_color,
-          pair: "REGENT",
-          chain: :base,
-          sold: "20%",
-          connections: assigns.creator_connections,
-          terms: @terms
-        },
+        card: %{id: "revstake-summary", pair: "REGENT", chain: :base, sold: "20%", terms: @terms},
         plan: %{
           id: "revstake-plan",
           kind: :revstake,
@@ -241,7 +223,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       )
 
     ~H"""
-    <.create_page page={@page} field_ctx={@field_ctx} card={@card} plan={@plan}>
+    <.create_page state={assigns} page={@page} field_ctx={@field_ctx} card={@card} plan={@plan}>
       <:chain_picker>
         <div class="create-menu">
           <span class="create-page__label">Chain</span>
@@ -286,14 +268,14 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
             <MarketCard.price_figure amount={@opening.price} unit="REGENT" rate={@rate} />
           </dd>
         </div>
-        <div>
-          <dt>FDV</dt><dd>{MarketCard.money(@opening.fdv, @rate, "REGENT")}</dd>
-        </div>
-        <div>
-          <dt>Raises in</dt><dd>REGENT</dd>
-        </div>
-        <div>
-          <dt>Treasury</dt><dd>{@custody.name}</dd>
+        <div :for={
+          {dt, dd} <- [
+            {"FDV", MarketCard.money(@opening.fdv, @rate, "REGENT")},
+            {"Raises in", "REGENT"},
+            {"Treasury", @custody.name}
+          ]
+        }>
+          <dt>{dt}</dt><dd>{dd}</dd>
         </div>
       </:summary_rows>
       <:launch_controls>
@@ -352,27 +334,13 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   def handle_async(:launches_paused, res, s), do: CreateForm.handle_paused_async(res, s)
 
   defp autosaved(socket, event, values) do
-    refused = Map.drop(socket.assigns.draft_errors, Map.keys(values))
-    unsaved = Map.take(socket.assigns.draft_values, Map.keys(refused))
-
-    socket =
-      case save_section(socket, event, values) do
-        {:ok, saved} ->
-          assign(saved,
-            draft_values: Map.merge(saved.assigns.draft_values, unsaved),
-            draft_errors: refused,
-            draft_notice: CreateForm.saved_notice(saved, "Saved to your account.")
-          )
-
-        {:error, errors} ->
-          assign(socket,
-            draft_values: Map.merge(socket.assigns.draft_values, values),
-            draft_errors: Map.merge(refused, errors),
-            draft_notice: CreateForm.unsaved_notice(socket, errors)
-          )
-      end
-
-    socket |> CreateForm.assign_ticker_taken() |> check_treasury() |> keep()
+    socket
+    |> CreateForm.apply_autosave(values, save_section(socket, event, values),
+      keep_other_errors?: true,
+      saved_msg: "Saved to your account."
+    )
+    |> check_treasury()
+    |> keep()
   end
 
   defp save_section(socket, event, values) do

@@ -8,15 +8,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   alias RegentsWeb.Autolaunch.OnchainSteps
 
   @impl true
-  def mount(socket),
-    do:
-      OnchainSteps.mount(socket, &take_account/2,
-        reviewed: nil,
-        landed: MapSet.new(),
-        openings: 0,
-        notice: nil,
-        mismatch: nil
-      )
+  def mount(socket), do: OnchainSteps.mount(socket, &take_account/2)
 
   @impl true
   def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}

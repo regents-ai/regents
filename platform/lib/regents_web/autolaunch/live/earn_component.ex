@@ -26,12 +26,6 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       quote: nil,
       quoted_for: nil,
       refusal: nil,
-      reviewed: nil,
-      landed: MapSet.new(),
-      openings: 0,
-      notice: nil,
-      mismatch: nil,
-      wallet: nil,
       held: nil,
       held_for: nil,
       held_reads: 0
@@ -102,12 +96,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         :quote,
         {:ok, {{{:ok, req}, sig, _, _} = key, res}},
         %{assigns: %{quoted_for: key}} = s
-      ) do
-    case res do
-      {:ok, p} -> {:noreply, assign(s, quote: {req, sig, p}, refusal: nil)}
-      {:error, r} -> {:noreply, assign(s, quote: nil, refusal: r)}
-    end
-  end
+      ),
+      do: {:noreply, OnchainSteps.apply_quote(s, req, sig, res)}
 
   def handle_async(:quote, {:ok, _}, s), do: {:noreply, s}
   def handle_async(:quote, {:exit, {:shutdown, :cancel}}, s), do: {:noreply, s}
@@ -221,15 +211,13 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   defp prepare(id, req, sig) do
-    case Earn.prepare_earn_steps(
-           req.product,
-           req.kind,
-           req |> Map.drop([:product, :kind]) |> Map.put(:signer, sig),
-           actor: %Human{human_account_id: id}
-         ) do
-      {:ok, p} -> {:ok, p}
-      {:error, err} -> {:error, Earn.reason(err)}
-    end
+    Earn.prepare_earn_steps(
+      req.product,
+      req.kind,
+      req |> Map.drop([:product, :kind]) |> Map.put(:signer, sig),
+      actor: %Human{human_account_id: id}
+    )
+    |> OnchainSteps.unwrap_prepare(&Earn.reason/1)
   end
 
   defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &sync/1)
@@ -270,14 +258,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       >
         <div class="earn-panel__body" inert={!is_nil(@review)}>
           <dl :if={@linked != nil} id={"#{@id}-balance"} class="earn-panel__balance">
-            <div>
-              <dt>Balance</dt><dd>
-                {(@held && amount(@held.balance, @decimals, @product.asset)) || "—"}
-              </dd>
-            </div>
-            <div>
-              <dt>Wallet</dt><dd>
-                {(@held && amount(@held.usdc, @decimals, @product.asset)) || "—"}
+            <div :for={{label, key} <- [{"Balance", :balance}, {"Wallet", :usdc}]}>
+              <dt>{label}</dt><dd>
+                {(@held && amount(Map.fetch!(@held, key), @decimals, @product.asset)) || "—"}
               </dd>
             </div>
           </dl>

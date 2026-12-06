@@ -97,11 +97,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       inputs: %{},
       quote: nil,
       refusal: nil,
-      reviewed: nil,
-      landed: MapSet.new(),
-      openings: 0,
       typed: false,
-      notice: nil,
       listing: nil,
       bid: nil,
       holding: nil,
@@ -153,14 +149,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   @impl true
   def handle_async(:quote, {:ok, {req, sig, res}}, s) do
-    if {:ok, req} == request(s.assigns) and sig == OnchainSteps.signer(s) do
-      case res do
-        {:ok, p} -> {:noreply, assign(s, quote: {req, sig, p}, refusal: nil)}
-        {:error, r} -> {:noreply, assign(s, quote: nil, refusal: r)}
-      end
-    else
-      {:noreply, s}
-    end
+    if {:ok, req} == request(s.assigns) and sig == OnchainSteps.signer(s),
+      do: {:noreply, OnchainSteps.apply_quote(s, req, sig, res)},
+      else: {:noreply, s}
   end
 
   def handle_async(:quote, {:exit, _}, s),
@@ -285,12 +276,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   defp prepare(a, req, sig) do
-    case CoveredCalls.prepare_covered_call_steps(a.symbol, a.kind, Map.put(req, :signer, sig),
-           actor: %Human{human_account_id: a.current_human_id}
-         ) do
-      {:ok, p} -> {:ok, p}
-      {:error, err} -> {:error, CoveredCalls.reason(err)}
-    end
+    CoveredCalls.prepare_covered_call_steps(a.symbol, a.kind, Map.put(req, :signer, sig),
+      actor: %Human{human_account_id: a.current_human_id}
+    )
+    |> OnchainSteps.unwrap_prepare(&CoveredCalls.reason/1)
   end
 
   defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &sync/1)
@@ -475,26 +464,22 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     [
       ["Calls", tok(f.amount, u, s)],
       ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
-      ["Opens", F.expiry(f.expiry)],
-      ["Closes", F.window_closes(f.expiry)],
       ["Premium", "#{F.usd(prem)} if all sell"],
       ["Fee", F.usd(fee)],
       ["You receive", "#{F.usd(prem - fee)} if all sell, paid as each buyer buys"],
-      ["If exercised", F.usd(F.total(f.amount, f.strike_per_token, u))],
-      ["Locked", "Once sold, until #{F.window_closes(f.expiry)}"]
-    ]
+      ["If exercised", F.usd(F.total(f.amount, f.strike_per_token, u))]
+    ] ++ window_facts(f.expiry, true)
   end
 
   defp facts(:fill, f, %{unit: u, symbol: s, listing: l}),
-    do: [
-      ["Calls", tok(f.amount, u, s)],
-      ["You pay", F.usd_due(f.premium)],
-      ["Fee", "None on top"],
-      ["To exercise", F.usd_due(f.strike)],
-      ["Break-even", "#{F.usd_due(l.strike_per_token + l.premium_per_token)} per #{s}"],
-      ["Opens", F.expiry(f.expiry)],
-      ["Closes", F.window_closes(f.expiry)]
-    ]
+    do:
+      [
+        ["Calls", tok(f.amount, u, s)],
+        ["You pay", F.usd_due(f.premium)],
+        ["Fee", "None on top"],
+        ["To exercise", F.usd_due(f.strike)],
+        ["Break-even", "#{F.usd_due(l.strike_per_token + l.premium_per_token)} per #{s}"]
+      ] ++ window_facts(f.expiry)
 
   defp facts(:exercise, f, %{unit: u, symbol: s}),
     do: [
@@ -504,29 +489,26 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     ]
 
   defp facts(:bid, f, %{unit: u, symbol: s}),
-    do: [
-      ["Calls", tok(f.amount, u, s)],
-      ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
-      ["Premium", "#{F.unit_price(f.premium_per_token)} per #{s}"],
-      ["You pay", "#{F.usd_due(f.escrow)}, held until a seller sells to you"],
-      ["Fills", "Not guaranteed"],
-      ["To exercise", F.usd_due(F.total(f.amount, f.strike_per_token, u))],
-      ["Break-even", "#{F.usd_due(f.strike_per_token + f.premium_per_token)} per #{s}"],
-      ["Opens", F.expiry(f.expiry)],
-      ["Closes", F.window_closes(f.expiry)]
-    ]
+    do:
+      [
+        ["Calls", tok(f.amount, u, s)],
+        ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
+        ["Premium", "#{F.unit_price(f.premium_per_token)} per #{s}"],
+        ["You pay", "#{F.usd_due(f.escrow)}, held until a seller sells to you"],
+        ["Fills", "Not guaranteed"],
+        ["To exercise", F.usd_due(F.total(f.amount, f.strike_per_token, u))],
+        ["Break-even", "#{F.usd_due(f.strike_per_token + f.premium_per_token)} per #{s}"]
+      ] ++ window_facts(f.expiry)
 
   defp facts(:sell_to_bid, f, %{unit: u, symbol: s}),
-    do: [
-      ["Calls", tok(f.amount, u, s)],
-      ["Premium", F.usd(f.premium)],
-      ["Fee", F.usd(f.fee)],
-      ["You receive", "#{F.usd(f.receive)}, paid now"],
-      ["If exercised", F.usd(f.strike)],
-      ["Opens", F.expiry(f.expiry)],
-      ["Closes", F.window_closes(f.expiry)],
-      ["Locked", "Once sold, until #{F.window_closes(f.expiry)}"]
-    ]
+    do:
+      [
+        ["Calls", tok(f.amount, u, s)],
+        ["Premium", F.usd(f.premium)],
+        ["Fee", F.usd(f.fee)],
+        ["You receive", "#{F.usd(f.receive)}, paid now"],
+        ["If exercised", F.usd(f.strike)]
+      ] ++ window_facts(f.expiry, true)
 
   defp facts(:raise_bid, f, %{unit: u, symbol: s}),
     do: [["More calls", tok(f.amount, u, s)], ["You pay", F.usd_due(f.escrow)]]
@@ -540,6 +522,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   defp facts(:claim, f, %{unit: u, symbol: s}), do: [["You receive", tok(f.amount, u, s)]]
   defp facts(:collect_strike, f, _), do: [["You receive", F.usd(f.amount)]]
   defp facts(:cancel, f, %{unit: u, symbol: s}), do: [["Unsold", tok(f.unsold, u, s)]]
+
+  defp window_facts(exp, locked? \\ false),
+    do:
+      [["Opens", F.expiry(exp)], ["Closes", F.window_closes(exp)]] ++
+        if(locked?, do: [["Locked", "Once sold, until #{F.window_closes(exp)}"]], else: [])
+
   defp tok(amt, u, s), do: "#{F.tokens(amt, u)} #{s}"
 
   defp done_lines(k, f, %{unit: u, symbol: s}) when k in [:list, :bid],

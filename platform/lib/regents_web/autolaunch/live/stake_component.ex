@@ -46,16 +46,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   @impl true
   def mount(socket) do
-    {:ok, socket} =
-      OnchainSteps.mount(socket, &take_account/2,
-        scope: nil,
-        wallet: nil,
-        signer: nil,
-        mismatch: nil,
-        revision: 0,
-        told: nil
-      )
-
+    {:ok, socket} = OnchainSteps.mount(socket, &take_account/2, told: nil)
     {:ok, OnchainCalls.init(socket)}
   end
 
@@ -69,12 +60,9 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     socket =
       socket
       |> assign(assigns)
-      |> OnchainSteps.defaults(
+      |> OnchainSteps.auth_defaults(
         mode: nil,
         details: nil,
-        authenticated: false,
-        current_human_id: nil,
-        session_lease: nil,
         share_url: nil,
         share_image: nil,
         balances_read: 0,
@@ -335,12 +323,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   end
 
   def handle_event("form-" <> rev, params, s),
-    do:
-      {:noreply,
-       if(rev == Integer.to_string(s.assigns.revision),
-         do: OnchainSteps.entered_amount(s, params),
-         else: s
-       )}
+    do: OnchainSteps.form_event(rev, s, &OnchainSteps.entered_amount(&1, params))
 
   def handle_event("review", %{"kind" => name} = params, s) do
     case Map.fetch(@kinds[s.assigns.part], name) do

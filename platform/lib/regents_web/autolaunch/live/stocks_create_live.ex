@@ -146,7 +146,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     assigns = assign(assigns, render_assigns(assigns))
 
     ~H"""
-    <.create_page page={@page} field_ctx={@field_ctx} card={@card} plan={@plan}>
+    <.create_page state={assigns} page={@page} field_ctx={@field_ctx} card={@card} plan={@plan}>
       <:chain_picker>
         <.menu id="stocks-chain" label="Chain">
           <:current>
@@ -329,37 +329,25 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
         kind: :memestock,
         heading: "Create Memestock",
         href: "/autolaunch/create",
-        status: a.status,
         section_id: "memestock-form",
         section_class: "create-page__form memestock rg-panel rg-panel--surface",
         data_chain: a.launch_chain,
         section_label: "Your memestock",
         draft: a.draft,
+        upload_key: :stocks_image,
         change_event: "type_stocks_token_details",
         submit_event: "autosave_stocks_token_details",
-        upload: a[:uploads][:stocks_image],
-        image_notice: a.image_notice,
         symbol_hint: a.ticker_taken? && "Another launch already uses this ticker.",
         fold_prefix: "stocks",
-        links_given?: Enum.any?(@link_params, &(a.draft_values[&1] != "")),
         desc_placeholder: "What is this token about?",
-        human_id: a.current_human_id,
-        session_lease: a.session_lease,
         tx_id: "stocks-transactions",
-        notice: a.draft_notice,
-        carry_id: "memestock-carry-over",
-        carry_key: "autolaunch:create:memestock"
+        carry_id: "memestock-carry-over"
       },
       card: %{
         id: "memestock-summary",
-        name: a.draft_values["name"],
-        symbol: a.draft_values["symbol"],
-        image: a.draft_values["image"],
-        color: a.image_color,
         pair: if(stock, do: stock.symbol, else: "stock"),
         chain: a.launch_chain,
         sold: "49.75%",
-        connections: a.creator_connections,
         terms: LaunchActions.terms(a.launch_chain, ticker)
       },
       plan: %{
@@ -453,23 +441,12 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   defp autosaved(socket, event, values) do
     before = socket.assigns.draft_values["stock_address"]
 
-    socket =
-      case save_section(socket, event, values) do
-        {:ok, sock} ->
-          sock
-          |> refresh_market(before)
-          |> maybe_clear_linked_pair(before)
-          |> assign(draft_errors: %{}, draft_notice: CreateForm.saved_notice(sock, "Saved"))
-
-        {:error, errors} ->
-          assign(socket,
-            draft_values: Map.merge(socket.assigns.draft_values, values),
-            draft_errors: errors,
-            draft_notice: CreateForm.unsaved_notice(socket, errors)
-          )
-      end
-
-    socket |> CreateForm.assign_ticker_taken() |> keep()
+    socket
+    |> CreateForm.apply_autosave(values, save_section(socket, event, values),
+      saved_msg: "Saved",
+      on_saved: &(&1 |> refresh_market(before) |> maybe_clear_linked_pair(before))
+    )
+    |> keep()
   end
 
   defp chosen_chain(%{assigns: %{launch_chain: c}} = s, c), do: {:ok, s}
@@ -489,51 +466,40 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     end
   end
 
-  defp save_section(socket, event, values) do
+  defp save_section(socket, event, values),
+    do:
+      persist_draft(
+        socket,
+        Map.fetch!(@actions, event),
+        values,
+        &autosave(event, &1, values, &2)
+      )
+
+  defp switch_chain(socket, chain) do
+    case persist_draft(
+           socket,
+           :choose_chain,
+           %{chain: chain},
+           &Regents.Autolaunch.choose_stocks_launch_chain(&1, chain, actor: &2)
+         ) do
+      {:ok, sock} -> {:ok, sock}
+      {:error, _} -> :error
+    end
+  end
+
+  defp persist_draft(socket, action, values, save_fn) do
     CreateForm.save_section(
       socket,
       @stored_params,
       fn sk ->
-        with {:ok, s} <-
-               Regents.Autolaunch.sketch_stocks_launch_draft(
-                 sk,
-                 Map.fetch!(@actions, event),
-                 values
-               ),
+        with {:ok, s} <- Regents.Autolaunch.sketch_stocks_launch_draft(sk, action, values),
              do: {:ok, assign_sketch(socket, s)}
       end,
       fn actor ->
-        with {:ok, saved} <- save_draft(socket, actor, &autosave(event, &1, values, actor)),
+        with {:ok, saved} <- save_draft(socket, actor, &save_fn.(&1, actor)),
              do: {:ok, assign_draft(socket, saved)}
       end
     )
-  end
-
-  defp switch_chain(socket, chain) do
-    res =
-      CreateForm.save_section(
-        socket,
-        @stored_params,
-        fn sk ->
-          with {:ok, s} <-
-                 Regents.Autolaunch.sketch_stocks_launch_draft(sk, :choose_chain, %{chain: chain}),
-               do: {:ok, assign_sketch(socket, s)}
-        end,
-        fn actor ->
-          with {:ok, saved} <-
-                 save_draft(
-                   socket,
-                   actor,
-                   &Regents.Autolaunch.choose_stocks_launch_chain(&1, chain, actor: actor)
-                 ),
-               do: {:ok, assign_draft(socket, saved)}
-        end
-      )
-
-    case res do
-      {:ok, sock} -> {:ok, sock}
-      {:error, _} -> :error
-    end
   end
 
   defp restore(socket, values) do

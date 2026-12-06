@@ -41,11 +41,42 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
         approves: nil
       )
 
+  @mount_defaults [
+    signer: nil,
+    mismatch: nil,
+    notice: nil,
+    prepared: nil,
+    reviewed: nil,
+    landed: MapSet.new(),
+    openings: 0,
+    reviews: %{},
+    wallet: nil,
+    scope: nil,
+    revision: 0
+  ]
+
   def mount(s, on_account, extra \\ []),
-    do: {:ok, s |> Session.check_component_lease(on_account) |> init() |> assign(extra)}
+    do:
+      {:ok,
+       s
+       |> Session.check_component_lease(on_account)
+       |> init()
+       |> assign(@mount_defaults ++ extra)}
 
   def defaults(s, pairs),
     do: Enum.reduce(pairs, s, fn {k, v}, acc -> assign_new(acc, k, fn -> v end) end)
+
+  def auth_defaults(s, extra \\ []),
+    do: defaults(s, [authenticated: false, current_human_id: nil, session_lease: nil] ++ extra)
+
+  def form_event(rev, s, fun),
+    do: {:noreply, if(rev == Integer.to_string(s.assigns.revision), do: fun.(s), else: s)}
+
+  def apply_quote(s, req, sig, {:ok, p}), do: assign(s, quote: {req, sig, p}, refusal: nil)
+  def apply_quote(s, _, _, {:error, r}), do: assign(s, quote: nil, refusal: r)
+
+  def unwrap_prepare({:ok, p}, _), do: {:ok, p}
+  def unwrap_prepare({:error, err}, reason_fn), do: {:error, reason_fn.(err)}
 
   def adopt(%{assigns: a} = s) do
     lease = {a[:session_lease], a[:current_human_id]}

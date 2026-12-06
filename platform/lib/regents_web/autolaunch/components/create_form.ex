@@ -169,6 +169,34 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     end
   end
 
+  def apply_autosave(socket, values, res, opts) do
+    refused =
+      if opts[:keep_other_errors?],
+        do: Map.drop(socket.assigns.draft_errors, Map.keys(values)),
+        else: %{}
+
+    unsaved = Map.take(socket.assigns.draft_values, Map.keys(refused))
+
+    case res do
+      {:ok, saved} ->
+        saved
+        |> then(opts[:on_saved] || (& &1))
+        |> assign(
+          draft_values: Map.merge(saved.assigns.draft_values, unsaved),
+          draft_errors: refused,
+          draft_notice: saved_notice(saved, opts[:saved_msg])
+        )
+
+      {:error, errors} ->
+        assign(socket,
+          draft_values: Map.merge(socket.assigns.draft_values, values),
+          draft_errors: Map.merge(refused, errors),
+          draft_notice: unsaved_notice(socket, errors)
+        )
+    end
+    |> assign_ticker_taken()
+  end
+
   def wallet_spec(a, draft, side, extra \\ %{}) do
     Map.merge(
       %{
@@ -445,6 +473,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   # --- Shared UI Components ---
 
+  attr :state, :map, required: true
   attr :page, :map, required: true
   attr :field_ctx, :map, required: true
   attr :card, :map, required: true
@@ -458,6 +487,23 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   slot :after_launch
 
   def create_page(assigns) do
+    vals = assigns.field_ctx.values
+    st = assigns.state
+
+    assigns =
+      assign(assigns,
+        upload: st[:uploads][assigns.page.upload_key],
+        links_given?: Enum.any?(@link_params, &(vals[&1] != "")),
+        card:
+          Map.merge(assigns.card, %{
+            name: vals["name"],
+            symbol: vals["symbol"],
+            image: vals["image"],
+            color: st.image_color,
+            connections: st.creator_connections
+          })
+      )
+
     ~H"""
     <div class="create-page">
       <header class="create-page__header">
@@ -470,12 +516,12 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
           >Revstake</.link>
         </nav>
       </header>
-      <div :if={@page.status == :error} class="autolaunch-empty" role="alert">
+      <div :if={@state.status == :error} class="autolaunch-empty" role="alert">
         <h2>Your draft didn’t open</h2>
         <p>It could not be read just now. Nothing you saved is lost.</p>
         <a href={@page.href} class="rg-button rg-button--primary"><span class="rg-button__label">Try again</span></a>
       </div>
-      <div :if={@page.status != :error} id={@page[:layout_id]} class="create-page__layout">
+      <div :if={@state.status != :error} id={@page[:layout_id]} class="create-page__layout">
         <div class="create-page__main">
           <section
             id={@page[:section_id]}
@@ -492,9 +538,9 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
             >
               <div class="create-page__identity">
                 <.image_upload
-                  upload={@page.upload}
+                  upload={@upload}
                   image={@field_ctx.values["image"]}
-                  notice={@page.image_notice}
+                  notice={@state.image_notice}
                 />
                 <div class="create-page__stack">
                   <.draft_field f={@field_ctx} param="name" label="Name" />
@@ -512,21 +558,21 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
               <.token_folds
                 f={@field_ctx}
                 fold_prefix={@page.fold_prefix}
-                links_given?={@page.links_given?}
+                links_given?={@links_given?}
                 description_placeholder={@page[:desc_placeholder]}
               />
             </form>
             <.fold id={"#{@page.fold_prefix}-socials"} icon="user" title="Socials">
               <.live_component
-                :if={@page.human_id}
+                :if={@state.current_human_id}
                 module={RegentsWeb.Autolaunch.CreatorConnectionsComponent}
                 id="creator-connections"
-                current_human_id={@page.human_id}
-                session_lease={@page.session_lease}
+                current_human_id={@state.current_human_id}
+                session_lease={@state.session_lease}
                 bare
                 notify
               />
-              <ul :if={!@page.human_id} class="connections__list">
+              <ul :if={!@state.current_human_id} class="connections__list">
                 <.connection
                   :for={{l, i} <- [{"X", :x}, {"GitHub", :github}, {"ENS", :ens}]}
                   label={l}
@@ -551,25 +597,29 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
           <div id={@page.tx_id} class="create-page__launch">
             {render_slot(@launch_controls)}
             <p
-              :if={@page.notice}
-              class={"create-page__notice create-page__notice--#{@page.notice.tone}"}
-              role={if @page.notice.tone == :error, do: "alert", else: "status"}
+              :if={@state.draft_notice}
+              class={"create-page__notice create-page__notice--#{@state.draft_notice.tone}"}
+              role={if @state.draft_notice.tone == :error, do: "alert", else: "status"}
             >
-              {@page.notice.message}
+              {@state.draft_notice.message}
             </p>
           </div>
           {render_slot(@after_launch)}
         </aside>
       </div>
       <section
-        :if={@page.status != :error}
+        :if={@state.status != :error}
         class="create-page__info"
         aria-labelledby="create-info-title"
       >
         <h2 id="create-info-title" class="create-page__info-title">Details</h2>
         <.launch_plan plan={@plan} />
       </section>
-      <.draft_carry_over id={@page.carry_id} key={@page.carry_key} signed_in={@page.human_id != nil} />
+      <.draft_carry_over
+        id={@page.carry_id}
+        key={"autolaunch:create:#{@page.kind}"}
+        signed_in={@state.current_human_id != nil}
+      />
     </div>
     """
   end
