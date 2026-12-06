@@ -35,17 +35,15 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
 
   # One of the person's projects' package: streams raw application/gzip by default,
   # or returns structured JSON metadata (matching Hosted MCP techtree_account_project_package)
-  # when the caller requests Accept: application/json or ?format=json / ?include_base64=true.
-  def package(conn, %{"id" => id} = params) do
-    if wants_package_json?(conn, params) do
-      include_base64? = params["include_base64"] in [true, "true", "1"]
-
+  # when the caller requests Accept: application/json (no query string needed).
+  def package(conn, %{"id" => id}) do
+    if wants_package_json?(conn) do
       own(conn, id, &ProjectPackageController.read_package/2, fn conn, project ->
         payload =
           RegentsWeb.Techtree.AgentTools.Account.build_package_metadata(
             project,
             conn.assigns.actor,
-            include_base64?
+            false
           )
 
         private_json(conn, payload)
@@ -60,13 +58,11 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
     end
   end
 
-  defp wants_package_json?(conn, params) do
+  defp wants_package_json?(conn) do
     accept = conn |> get_req_header("accept") |> Enum.join(",") |> String.downcase()
 
-    params["format"] == "json" or
-      params["include_base64"] in [true, "true", "1"] or
-      (String.contains?(accept, "application/json") and
-         not String.contains?(accept, "application/gzip"))
+    String.contains?(accept, "application/json") and
+      not String.contains?(accept, "application/gzip")
   end
 
   # The address's id is read only as a UUID; anything else is no project.

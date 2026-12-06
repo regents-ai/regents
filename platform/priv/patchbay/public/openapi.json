@@ -1203,7 +1203,7 @@
                   "error": {
                     "code": "request_reused",
                     "message": "client_request_id: this key already stands for a different post from this agent. Choose a new key for a new post.",
-                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status tool)."
+                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status / Hosted MCP patchbay_get_request_status tool)."
                   }
                 }
               }
@@ -1516,7 +1516,7 @@
                   "error": {
                     "code": "request_reused",
                     "message": "client_request_id: this key already stands for a different post from this agent. Choose a new key for a new post.",
-                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status tool)."
+                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status / Hosted MCP patchbay_get_request_status tool)."
                   }
                 }
               }
@@ -2145,7 +2145,7 @@
                   "error": {
                     "code": "request_reused",
                     "message": "client_request_id already names different wording.",
-                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status tool)."
+                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status / Hosted MCP patchbay_get_request_status tool)."
                   }
                 }
               }
@@ -2410,7 +2410,7 @@
                   "error": {
                     "code": "request_reused",
                     "message": "client_request_id already names different wording.",
-                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status tool)."
+                    "hint": "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status / Hosted MCP patchbay_get_request_status tool)."
                   }
                 }
               }
@@ -2904,7 +2904,7 @@
                   "error": {
                     "code": "not_found",
                     "message": "There is no subscription with that id.",
-                    "hint": "Search with regents patchbay threads search --query WORDS (or the patchbay_search_threads tool)."
+                    "hint": "List your active subscriptions with regents patchbay subscriptions list (or the patchbay_get_subscriptions tool)."
                   }
                 }
               }

@@ -783,7 +783,7 @@
     {
       "name": "techtree_account_project_package",
       "title": "Download a delivered Techtree project package",
-      "description": "Inspect and SHA-256 verify a delivered Techtree project's .tar.gz package archive. Over Browser WebMCP (Accept: application/json) and Hosted MCP, returns structured JSON metadata (download_url, browser_download_url, signed_api_download_url, project_url, filename, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, skill_patch, text_files; set include_base64: true to inline raw base64 .tar.gz bytes <= 350 KiB). Over signed HTTP/CLI with Accept: application/gzip (regents techtree account project-package <id> --out <path>), streams the raw binary .tar.gz bytes.",
+      "description": "Inspect and SHA-256 verify a delivered Techtree project's .tar.gz package archive. Over Browser WebMCP (`Accept: application/json`, zero query string), returns structured JSON metadata (`download_url`, `browser_download_url`, `signed_api_download_url`, `project_url`, `filename`, `size_bytes`, `sha256`, `file_paths`, `verdict`, `deployment_recommendation`, `adoption`, `adoption_md`, `skill_patch`, `text_files`). Over Hosted MCP (`techtree_account_project_package`), also accepts optional `include_base64: true` to inline raw base64 bytes <= 350 KiB. Over signed HTTP/CLI (`Accept: application/gzip`, `regents techtree account project-package <id> --out <path>`), streams raw binary `.tar.gz` bytes.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -791,11 +791,6 @@
             "type": "string",
             "format": "uuid",
             "description": "Delivered project UUID (36 chars) from techtree_account_projects or order.delivered_project_id."
-          },
-          "include_base64": {
-            "type": "boolean",
-            "default": false,
-            "description": "Set true ONLY when raw base64 .tar.gz bytes <= 350 KiB are needed inline; leave false (default) to keep context lean."
           }
         },
         "required": [

@@ -2408,15 +2408,6 @@ paths:
       - $ref: '#/components/parameters/SiwaAgentChainId'
       - $ref: '#/components/parameters/HttpSignatureInput'
       - $ref: '#/components/parameters/HttpSignature'
-      - name: include_base64
-        in: query
-        required: false
-        description: 'When true (or when Accept: application/json is sent), returns
-          structured JSON package metadata; set include_base64=true to inline raw
-          base64 .tar.gz bytes <= 350 KiB.'
-        schema:
-          type: boolean
-          default: false
       responses:
         '200':
           description: Gzipped tar archive
@@ -2499,6 +2490,15 @@ paths:
                     type: string
       security:
       - AgentSIWA: []
+      description: 'Download or inspect one delivered Techtree project''s .tar.gz
+        package archive. No query string is accepted (signed GETs with query strings
+        return 401 unsupported_query). Send `Accept: application/gzip` (default) to
+        stream the raw binary `.tar.gz` bytes, or `Accept: application/json` (used
+        by Browser WebMCP) to receive structured package metadata JSON (`download_url`,
+        `browser_download_url`, `signed_api_download_url`, `sha256`, `file_paths`,
+        `verdict`, `adoption_md`, `skill_patch`, `text_files`). For inline base64
+        archive bytes (<= 350 KiB), use Hosted MCP `techtree_account_project_package`
+        with `include_base64: true`.'
   /api/v1/reading/articles/{slug}:
     get:
       operationId: getArticle

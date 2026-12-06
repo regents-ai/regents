@@ -4511,7 +4511,7 @@
           "field": "harness",
           "type": "string",
           "required": true,
-          "description": "Your existing runtime harness; the server validates supported values."
+          "description": "The program this agent runs in. Supported values: hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, dots, other."
         }
       ]
     },

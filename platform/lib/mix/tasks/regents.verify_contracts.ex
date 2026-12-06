@@ -33,6 +33,8 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
                         {"keyfleet", "dms_keep"},
                         # WebMCP sends raw_body JSON only; MCP exposes optional HTTP header metadata args.
                         {"techtree", "techtree_publication_submit"},
+                        # WebMCP/HTTP GET sends id only (no query string); MCP also accepts include_base64.
+                        {"techtree", "techtree_account_project_package"},
                         # Browser repair-card alias for patchbay_get_thread omits optional pagination cursor.
                         {"patchbay", "render_repair_card"}
                       ])

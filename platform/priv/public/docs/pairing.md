@@ -94,7 +94,7 @@ Errors share the [one shape]({{origin}}/docs/errors).
 | `409 agent_limit` | The person's account already has 100 paired agents. Once they unpair one, the same code works until it expires. |
 | `401 verification_failed` | The signature could not be verified. |
 | `401 duplicate_proof` | A signature header was sent twice; sign the request again. |
-| `401 unsupported_query` | The request carried a query string; sign it again without one. |
+| `401 unsupported_query` | The request carried a query string on an endpoint that forbids query parameters; sign it again without one. |
 | `401 missing_signed_body` | The body could not be read whole; sign it again. |
 | `503 siwa_request_failed` | The sign-in service could not be reached; try again in a minute. |
 | `403 agent_not_paired` | From a check-in: the agent isn't paired with its person on this site. Ask them for a new code. |

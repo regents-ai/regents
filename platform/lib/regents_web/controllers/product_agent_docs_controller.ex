@@ -40,7 +40,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
       cli_examples: [
         "regents techtree results list --json",
         "regents techtree doctor --json",
-        "regents techtree orders create-skills-promo --json < promo.json",
+        "regents techtree orders create-skills-promo --materials ./my-skill --json",
         "regents techtree orders plan-adoption <order-id> --json < plan.json",
         "regents techtree orders trace <order-id> --json",
         "regents techtree orders report-adoption <order-id> --json < report.json",
