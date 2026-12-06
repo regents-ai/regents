@@ -105,6 +105,12 @@ defmodule Regents.Keyfleet.Rooms.Message do
         name: "messages_page_posts_index",
         where: "kind = 'post' AND author_kind = 'human' AND via_agent_profile_id IS NULL"
       )
+
+      # Keys that wrote any message in a fleet since a cutoff (`Keys.ReadModel.acted_keys/2`).
+      index(["fleet_id", "inserted_at DESC", "as_key"],
+        name: "messages_fleet_acted_keys_index",
+        where: "as_key IS NOT NULL"
+      )
     end
 
     custom_statements do

@@ -279,7 +279,7 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
   end
 
   defp load_influencer_fleets do
-    if Process.whereis(Regents.Repo) != nil do
+    if Regents.Runtime.repo_started?() do
       case Fleets.list_influencer_fleets(actor: %SystemActor{}) do
         {:ok, rows} -> rows
         _error -> []

@@ -83,10 +83,13 @@ defmodule Regents.Keyfleet.TradingTest do
 
   defp in_rollback(fun) do
     assert {:error, :checked} =
-             Regents.Repo.transaction(fn ->
-               fun.()
-               Regents.Repo.rollback(:checked)
-             end)
+             Regents.Repo.transaction(
+               fn ->
+                 fun.()
+                 Regents.Repo.rollback(:checked)
+               end,
+               timeout: 60_000
+             )
   end
 
   defp attach_key!(fleet_id, token_id, wallet, seq) do

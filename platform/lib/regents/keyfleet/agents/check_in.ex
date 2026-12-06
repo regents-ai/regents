@@ -72,6 +72,22 @@ defmodule Regents.Keyfleet.Agents.CheckIn do
         check: "(last_contribution_at IS NULL) = (last_contribution_kind IS NULL)"
       )
     end
+
+    custom_indexes do
+      index(["fleet_id", "last_check_in_at DESC"],
+        name: "agent_check_ins_fleet_recent_index"
+      )
+
+      index(["fleet_id", "last_contribution_at DESC"],
+        name: "agent_check_ins_fleet_contribution_index",
+        where: "last_contribution_at IS NOT NULL"
+      )
+
+      index(["beneficiary_privy_user_id", "acting_agent_wallet"],
+        name: "agent_check_ins_blocked_person_index",
+        where: "blocker IS NOT NULL"
+      )
+    end
   end
 
   actions do

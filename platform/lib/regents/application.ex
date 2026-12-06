@@ -17,6 +17,8 @@ defmodule Regents.Application do
 
   use Application
 
+  import Cachex.Spec, only: [expiration: 1, hook: 1]
+
   @impl true
   def start(_type, _args) do
     # Every outbound TLS connection trusts castore's list, not the operating
@@ -76,6 +78,13 @@ defmodule Regents.Application do
         RegentsWeb.PageMissLog,
         {Regents.RateLimiter, []},
         {Cachex, name: Regents.Account.Agents.HostedAddress.cache()},
+        Supervisor.child_spec(
+          {Cachex,
+           name: :regents_public_read_cache,
+           expiration: expiration(interval: :timer.seconds(15)),
+           hooks: [hook(module: Cachex.Limit.Scheduled, args: {256, [], []})]},
+          id: :regents_public_read_cache
+        ),
         {Regents.OpenSea.HoldingsCache, []},
         # Each paired agent's reading from the sign-in service, kept five minutes
         # and shared by the account menu and the Agents page.

@@ -31,6 +31,15 @@ defmodule Regents.Keyfleet.Polls.Vote do
       check_constraint(:wallet, "poll_votes_wallet_shape", check: "wallet ~ '^0x[0-9a-f]{40}$'")
     end
 
+    custom_indexes do
+      index(["poll_id", "inserted_at DESC"], name: "poll_votes_poll_inserted_at_index")
+      index(["token_id", "inserted_at DESC"], name: "poll_votes_token_inserted_at_index")
+
+      index(["inserted_at DESC", "poll_id", "token_id"],
+        name: "poll_votes_inserted_at_poll_token_index"
+      )
+    end
+
     custom_statements do
       statement :poll_votes_function do
         up("""

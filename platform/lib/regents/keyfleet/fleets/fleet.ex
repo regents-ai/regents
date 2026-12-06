@@ -187,6 +187,11 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
         unique: true,
         where: "influencer_address IS NOT NULL"
       )
+
+      index(["visibility", "sort_order", "id"],
+        name: "fleets_public_catalog_index",
+        where: "archived_at IS NULL"
+      )
     end
   end
 

@@ -75,7 +75,8 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
     Notebooks,
     Projects,
     Proposals,
-    Rooms
+    Rooms,
+    Treasury
   }
 
   alias Regents.Keyfleet.Seasons
@@ -326,6 +327,9 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
       chain_id: if(deployed?, do: recorded.chain_id),
       current?: deployed? and Chain.fresh?(fleet_id),
       minted: if(deployed?, do: minted!(fleet_id), else: 0),
+      present_keys: if(deployed?, do: present_keys(fleet_id)),
+      split_overdue_hours: if(deployed?, do: split_overdue_hours(fleet_id)),
+      rooms: Rooms.list_rooms!(fleet_id, []),
       feed: %{items: items, cursor: cursor, receivers: Activity.receivers(fleet_id, items)},
       faces: Keys.faces(fleet_id, HarbourCrew.keys(items)),
       recent_work: FleetPage.read_recent_work(fleet_id),
@@ -333,6 +337,24 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
       headline: Activity.headline(fleet_id, now),
       season: SeasonPanel.face(fleet_id)
     }
+  end
+
+  defp present_keys(fleet_id) do
+    case Keys.presence_counts(fleet_id) do
+      {:ok, %{present: present}} when is_integer(present) -> present
+      _ -> nil
+    end
+  end
+
+  defp split_overdue_hours(fleet_id) do
+    case Treasury.get_reading(fleet_id) do
+      {:ok, %{next_run_at: %DateTime{} = next_run_at, block_time: %DateTime{} = as_of}} ->
+        diff_seconds = DateTime.diff(as_of, next_run_at, :second)
+        if diff_seconds > 24 * 3600, do: div(diff_seconds, 3600), else: nil
+
+      _ ->
+        nil
+    end
   end
 
   defp public(fleet_id, record) do

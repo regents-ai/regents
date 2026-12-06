@@ -306,8 +306,10 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
   end
 
   @impl true
-  def handle_info(%{event: event}, socket) when event in ["trading_changed", "seasons_changed"],
-    do: {:noreply, load_board(socket, ShellLive.human_actor(socket))}
+  def handle_info(%{event: event}, socket) when event in ["trading_changed", "seasons_changed"] do
+    invalidate_public_board(socket.assigns.fleet_id)
+    {:noreply, load_board(socket, ShellLive.human_actor(socket))}
+  end
 
   def handle_info(_other, socket), do: {:noreply, socket}
 
@@ -330,7 +332,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
   defp load_authorized_board(socket, fleet_id, fleet, actor) do
     horizon = socket.assigns.horizon
     {can_write?, viewer_token_id, personal_owner?} = viewer_access(actor, fleet_id)
-    leaderboard = Seasons.leaderboard(fleet_id, horizon: horizon)
+    board = load_board_data(fleet_id, horizon, actor)
 
     assign(socket,
       fleet: fleet,
@@ -338,12 +340,53 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
       can_write?: can_write?,
       viewer_token_id: viewer_token_id,
       personal_owner?: personal_owner?,
-      leaderboard: leaderboard,
-      takes: load_takes(fleet_id, actor, socket.assigns.state_filter),
-      buzz: load_buzz(fleet_id, actor),
-      paper_orders: load_paper_orders(fleet_id, actor),
-      paper_leaderboard: load_paper_leaderboard(fleet_id, actor)
+      leaderboard: board.leaderboard,
+      takes: filter_takes(board.takes, socket.assigns.state_filter),
+      buzz: board.buzz,
+      paper_orders: board.paper_orders,
+      paper_leaderboard: board.paper_leaderboard
     )
+  end
+
+  defp load_board_data(fleet_id, horizon, actor) do
+    if not Fleets.private?(fleet_id) and Regents.Runtime.process_started?(:keyfleet_read_cache) do
+      fetch_cached_public_board(fleet_id, horizon)
+    else
+      fetch_board_data(fleet_id, horizon, actor)
+    end
+  end
+
+  defp fetch_cached_public_board(fleet_id, horizon) do
+    key = {:trading_board, fleet_id, horizon}
+
+    case Cachex.fetch(:keyfleet_read_cache, key, fn _ ->
+           {:commit, fetch_board_data(fleet_id, horizon, nil), expire: :timer.seconds(15)}
+         end) do
+      {:ok, data} -> data
+      {:commit, data, _opts} -> data
+      {:commit, data} -> data
+      _ -> fetch_board_data(fleet_id, horizon, nil)
+    end
+  end
+
+  defp fetch_board_data(fleet_id, horizon, actor) do
+    orders = load_all_paper_orders(fleet_id, actor)
+
+    %{
+      leaderboard: Seasons.leaderboard(fleet_id, horizon: horizon),
+      takes: load_takes(fleet_id, actor),
+      buzz: load_buzz(fleet_id, actor),
+      paper_orders: Enum.take(orders, 25),
+      paper_leaderboard: Trading.paper_leaderboard_from_orders(orders)
+    }
+  end
+
+  defp invalidate_public_board(fleet_id) do
+    if Regents.Runtime.process_started?(:keyfleet_read_cache) do
+      for horizon <- ["3h", "24h", "7d", "30d"] do
+        _ = Cachex.del(:keyfleet_read_cache, {:trading_board, fleet_id, horizon})
+      end
+    end
   end
 
   defp viewer_access(%Human{} = actor, fleet_id) do
@@ -355,9 +398,9 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
 
   defp viewer_access(_actor, _fleet_id), do: {false, nil, false}
 
-  defp load_takes(fleet_id, actor, state_filter) do
+  defp load_takes(fleet_id, actor) do
     case Trading.list_takes(fleet_id, actor: actor) do
-      {:ok, list} -> filter_takes(list, state_filter)
+      {:ok, list} -> list
       _ -> []
     end
   end
@@ -369,24 +412,9 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
     end
   end
 
-  defp load_paper_orders(fleet_id, actor) do
+  defp load_all_paper_orders(fleet_id, actor) do
     case Trading.list_paper_orders(fleet_id, actor: actor) do
-      {:ok, list} -> Enum.take(list, 25)
-      _ -> []
-    end
-  end
-
-  defp load_paper_leaderboard(fleet_id, actor) do
-    result =
-      if Code.ensure_loaded?(Trading) and function_exported?(Trading, :paper_leaderboard_live, 2) do
-        live_fn = Function.capture(Trading, :paper_leaderboard_live, 2)
-        live_fn.(fleet_id, actor: actor)
-      else
-        Trading.paper_leaderboard(fleet_id, %{}, actor: actor)
-      end
-
-    case result do
-      {:ok, rows} -> rows
+      {:ok, list} -> list
       _ -> []
     end
   end

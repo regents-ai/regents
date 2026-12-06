@@ -811,17 +811,7 @@ defmodule Regents.Keyfleet.Keys do
   calculations of `Regents.Keyfleet.Keys.KeyAttachment`), as `{:ok, %{present, expiring}}`,
   or `{:error, failure}` when the database doesn't answer (see `Regents.Keyfleet.Count`).
   """
-  def presence_counts(fleet_id) do
-    query =
-      Ash.Query.for_read(Regents.Keyfleet.Keys.KeyAttachment, :present_in_fleet, %{
-        fleet_id: fleet_id
-      })
-
-    with {:ok, present} <- Regents.Keyfleet.Count.of(query),
-         {:ok, expiring} <- query |> Ash.Query.filter(expiring) |> Regents.Keyfleet.Count.of() do
-      {:ok, %{present: present, expiring: expiring}}
-    end
-  end
+  def presence_counts(fleet_id), do: ReadModel.presence_counts(fleet_id)
 
   @doc """
   How many addresses hold at least one of the fleet's keys today

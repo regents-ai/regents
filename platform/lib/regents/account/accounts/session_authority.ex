@@ -61,6 +61,13 @@ defmodule Regents.Account.Accounts.SessionAuthority do
     references do
       reference(:human_account, on_delete: :restrict)
     end
+
+    custom_indexes do
+      index(["human_account_id"],
+        name: "session_authorities_active_human_index",
+        where: "revoked_at IS NULL"
+      )
+    end
   end
 
   attributes do

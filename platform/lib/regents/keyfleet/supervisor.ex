@@ -50,6 +50,13 @@ defmodule Regents.Keyfleet.Supervisor do
             hooks: [hook(module: Cachex.Limit.Scheduled, args: {1_000, [], []})]},
            id: Regents.Keyfleet.Fleets.Cache.cache()
          ),
+         Supervisor.child_spec(
+           {Cachex,
+            name: :keyfleet_read_cache,
+            expiration: expiration(interval: :timer.seconds(15)),
+            hooks: [hook(module: Cachex.Limit.Scheduled, args: {500, [], []})]},
+           id: :keyfleet_read_cache
+         ),
          Regents.Keyfleet.Fleets.Cache,
          Regents.Keyfleet.Chain.RewardsWaiting,
          if(serving?, do: Regents.Keyfleet.Graph.Client),

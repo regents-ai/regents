@@ -143,5 +143,11 @@ defmodule Regents.Blog.Post do
   postgres do
     table "blog_posts"
     repo(Regents.Repo)
+
+    custom_indexes do
+      index(["draft", "date DESC", "slug ASC"],
+        name: "blog_posts_published_feed_index"
+      )
+    end
   end
 end

@@ -55,6 +55,11 @@ defmodule Regents.Keyfleet.Keys.Presence do
       index([:fleet_id, :block_number])
       # A key's last record before a proposal opened.
       index([:fleet_id, :token_id, :block_number, :log_index])
+      # Active presence lookup by fleet, token, and ownership epoch.
+      index(["fleet_id", "token_id", "ownership_epoch", "at DESC"],
+        name: "key_presences_fleet_present_epoch_index",
+        where: "kind = 'present'"
+      )
     end
 
     # The same refusal every proposal record has, which names the table.

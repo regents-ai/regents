@@ -174,5 +174,9 @@ defmodule Regents.PaperProDaily.Paper do
   postgres do
     table "paper_pro_daily_papers"
     repo(Regents.Repo)
+
+    custom_indexes do
+      index(["left(id::text, 8)"], name: "paper_pro_daily_papers_anchor_index")
+    end
   end
 end

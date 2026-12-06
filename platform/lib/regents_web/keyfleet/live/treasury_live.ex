@@ -236,14 +236,21 @@ defmodule RegentsWeb.Keyfleet.TreasuryLive do
   end
 
   defp read_present_keys(fleet_id) do
-    if Regents.Runtime.repo_started?() do
-      case Keys.presence_counts(fleet_id) do
-        {:ok, %{present: present}} when is_integer(present) -> present
-        _ -> nil
-      end
+    case RegentsWeb.Keyfleet.FleetNow.fetch(fleet_id) do
+      {%{present_keys: present}, _degraded?} when is_integer(present) -> present
+      _ -> read_present_keys_from_repo(fleet_id)
     end
   rescue
     _ -> nil
+  end
+
+  defp read_present_keys_from_repo(fleet_id) do
+    with true <- Regents.Runtime.repo_started?(),
+         {:ok, %{present: present}} when is_integer(present) <- Keys.presence_counts(fleet_id) do
+      present
+    else
+      _ -> nil
+    end
   end
 
   defp split_overdue_hours(%{read?: true} = treasury) do

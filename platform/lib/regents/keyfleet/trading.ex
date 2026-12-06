@@ -155,12 +155,21 @@ defmodule Regents.Keyfleet.Trading do
 
     case read_result do
       {:ok, orders} ->
-        marks = resolve_marks(orders, explicit_marks, price_fn)
-        {:ok, PaperMath.rank_by_key(orders, marks)}
+        {:ok,
+         paper_leaderboard_from_orders(orders, mark_prices: explicit_marks, price_fn: price_fn)}
 
       {:error, error} ->
         {:error, error}
     end
+  end
+
+  @doc """
+  Computes the simulated paper portfolio leaderboard directly from an already-fetched
+  list of `PaperOrder` structs, avoiding a second `trading_paper_orders` query.
+  """
+  def paper_leaderboard_from_orders(orders, opts \\ []) when is_list(orders) do
+    marks = resolve_marks(orders, opts[:mark_prices], opts[:price_fn])
+    PaperMath.rank_by_key(orders, marks)
   end
 
   defp resolve_marks(_orders, %{} = provided, _price_fn), do: provided
@@ -189,7 +198,7 @@ defmodule Regents.Keyfleet.Trading do
 
   defp fetch_marks_concurrently(symbols, boundary, fetch_fn) do
     stream =
-      Task.async_stream(
+      Regents.BoundedTask.async_stream(
         symbols,
         fn symbol -> safe_fetch_price(symbol, boundary, fetch_fn) end,
         max_concurrency: 5,

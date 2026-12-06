@@ -90,9 +90,7 @@ defmodule Regents.Patchbay.Commerce.AgenticMarketStore do
     snap = build_snapshot(snapshot(), services, incoming)
     :ets.insert(@table, {:snapshot, snap})
 
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:agentic_market_updated, snap})
-    end
+    Regents.Runtime.broadcast(@topic, {:agentic_market_updated, snap})
 
     {:reply, {:ok, snap}, state}
   end
@@ -104,7 +102,7 @@ defmodule Regents.Patchbay.Commerce.AgenticMarketStore do
 
   @impl true
   def handle_info(:warmup, state) do
-    if snapshot().synced_at == nil and Process.whereis(@tasks) != nil do
+    if snapshot().synced_at == nil and Regents.Runtime.process_started?(@tasks) do
       _ =
         Task.Supervisor.start_child(@tasks, fn ->
           Regents.Patchbay.Commerce.AgenticMarket.refresh_now()

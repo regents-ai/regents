@@ -1787,7 +1787,12 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   defp show_fleet(socket, %{"fleet_id" => fleet_id} = params, place) do
     actor = ShellLive.human_actor(socket)
 
-    fleet = Fleets.get_fleet!(fleet_id, actor: actor)
+    fleet =
+      if Fleets.personal?(fleet_id) do
+        Fleets.get_fleet!(fleet_id, actor: actor)
+      else
+        Fleets.get_fleet_record(fleet_id) || Fleets.get_fleet!(fleet_id, actor: actor)
+      end
 
     cond do
       fleet == nil ->
@@ -1869,7 +1874,11 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
       current?: current?,
       progress: progress,
       buy: if(deployed? and not non_dao?, do: FleetPage.next_sale(fleet_id, progress)),
-      rooms: Rooms.list_rooms!(fleet_id, ShellLive.reads_as(socket, fleet_id)),
+      rooms:
+        case now do
+          %{rooms: rooms} when is_list(rooms) -> rooms
+          _ -> Rooms.list_rooms!(fleet_id, ShellLive.reads_as(socket, fleet_id))
+        end,
       polls?: ShellLive.may_read?(socket, fleet_id, :polls),
       layout: layout,
       chosen_key: if(deployed?, do: FleetPage.chosen_key(progress, params["key"])),

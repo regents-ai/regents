@@ -71,6 +71,7 @@ defmodule Regents.Keyfleet.Trading.Take do
     end
 
     custom_indexes do
+      index(["fleet_id", "inserted_at DESC"], name: "trading_takes_fleet_inserted_at_index")
       index(["fleet_id", "state", "inserted_at"], name: "trading_takes_fleet_state_index")
       index(["fleet_id", "symbol"], name: "trading_takes_fleet_symbol_index")
       index(["parent_take_id"], name: "trading_takes_parent_index")

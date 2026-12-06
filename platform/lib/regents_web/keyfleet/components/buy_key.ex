@@ -43,6 +43,8 @@ defmodule RegentsWeb.Keyfleet.Components.BuyKey do
       id: fleet_id,
       coming_soon?: false,
       failed?: degraded?,
+      present_keys: Map.get(reading, :present_keys),
+      split_overdue_hours: Map.get(reading, :split_overdue_hours),
       sales: sales(fleet_id, reading)
     }
 
@@ -308,6 +310,12 @@ defmodule RegentsWeb.Keyfleet.Components.BuyKey do
   rescue
     _ -> nil
   end
+
+  defp split_overdue_hours(%{split_overdue_hours: hours}) when is_integer(hours), do: hours
+
+  defp split_overdue_hours(%{split_overdue_hours: nil, present_keys: present})
+       when is_integer(present),
+       do: nil
 
   defp split_overdue_hours(%{treasury: %{read?: true} = treasury}),
     do:

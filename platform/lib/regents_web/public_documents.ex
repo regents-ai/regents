@@ -798,32 +798,55 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp recent_articles(limit) do
-    if Regents.Runtime.repo_started?() do
-      case Regents.Blog.post_feed(page: [limit: limit]) do
-        {:ok, %{results: records}} -> records
-        _ -> []
-      end
-    else
-      []
-    end
+    cached_public_read({:recent_articles, limit}, fn -> load_recent_articles(limit) end)
   rescue
     _error in [DBConnection.ConnectionError, Postgrex.Error, Ecto.QueryError, Ash.Error.Unknown] ->
       []
   end
 
-  defp recent_papers(limit) do
-    if Regents.Runtime.repo_started?() do
-      case Regents.PaperProDaily.paper_feed(page: [limit: limit]) do
-        {:ok, %{results: records}} -> records
-        _ -> []
-      end
+  defp load_recent_articles(limit) do
+    with true <- Regents.Runtime.repo_started?(),
+         {:ok, %{results: records}} <- Regents.Blog.post_feed(page: [limit: limit]) do
+      records
     else
-      []
+      _ -> []
     end
+  end
+
+  defp recent_papers(limit) do
+    cached_public_read({:recent_papers, limit}, fn -> load_recent_papers(limit) end)
   rescue
     _error in [DBConnection.ConnectionError, Postgrex.Error, Ecto.QueryError, Ash.Error.Unknown] ->
       []
   end
+
+  defp load_recent_papers(limit) do
+    with true <- Regents.Runtime.repo_started?(),
+         {:ok, %{results: records}} <- Regents.PaperProDaily.paper_feed(page: [limit: limit]) do
+      records
+    else
+      _ -> []
+    end
+  end
+
+  defp cached_public_read(key, loader) do
+    if Regents.Runtime.process_started?(:regents_public_read_cache) do
+      fetch_public_cache(key, loader)
+    else
+      loader.()
+    end
+  end
+
+  defp fetch_public_cache(key, loader) do
+    :regents_public_read_cache
+    |> Cachex.fetch(key, fn _ -> {:commit, loader.(), expire: :timer.seconds(30)} end)
+    |> unwrap_public_cache(loader)
+  end
+
+  defp unwrap_public_cache({:ok, value}, _loader), do: value
+  defp unwrap_public_cache({:commit, value, _opts}, _loader), do: value
+  defp unwrap_public_cache({:commit, value}, _loader), do: value
+  defp unwrap_public_cache(_other, loader), do: loader.()
 
   defp articles_markdown do
     latest =
@@ -1413,15 +1436,17 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp reading_entries do
-    if Regents.Runtime.repo_started?() do
-      published(&Regents.Blog.post_feed/1, &("/articles/" <> &1.slug)) ++
-        published(
-          &Regents.PaperProDaily.paper_feed/1,
-          &("/paper-pro-daily/" <> Reading.anchor(&1))
-        )
-    else
-      []
-    end
+    cached_public_read(:sitemap_reading_entries, fn ->
+      if Regents.Runtime.repo_started?() do
+        published(&Regents.Blog.post_feed/1, &("/articles/" <> &1.slug)) ++
+          published(
+            &Regents.PaperProDaily.paper_feed/1,
+            &("/paper-pro-daily/" <> Reading.anchor(&1))
+          )
+      else
+        []
+      end
+    end)
   end
 
   defp published(read, path) do
