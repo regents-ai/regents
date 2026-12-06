@@ -13,16 +13,16 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
 
   @stale_ms 10 * 60_000
 
-  def init(socket),
-    do:
-      assign(socket,
-        presses: Presses.new(),
-        review: nil,
-        press_note: nil,
-        active: nil,
-        approved: [],
-        approves: nil
-      )
+  def init(socket) do
+    assign(socket,
+      presses: Presses.new(),
+      review: nil,
+      press_note: nil,
+      active: nil,
+      approved: [],
+      approves: nil
+    )
+  end
 
   def adopt(%{assigns: assigns} = socket) do
     lease = {assigns[:session_lease], assigns[:current_human_id]}
@@ -105,6 +105,12 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
       else: assign(socket, active: active, press_note: nil)
   end
 
+  def reviewed_for_signer(%{assigns: %{review: %{signer: signer}}} = socket, signer, _close),
+    do: socket
+
+  def reviewed_for_signer(%{assigns: %{review: nil}} = socket, _signer, _close), do: socket
+  def reviewed_for_signer(socket, _signer, close), do: close.(socket)
+
   def opts(socket),
     do: [actor: actor(socket), context: %{session_lease: socket.assigns.session_lease}]
 
@@ -178,13 +184,23 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   def failed(socket, params, flow, network) do
     case Presses.failed(params) do
       {:ok, _name, reason} ->
-        RegentsWeb.Telemetry.wallet_failed(flow, reason)
+        if flow, do: RegentsWeb.Telemetry.wallet_failed(flow, reason)
         assign(socket, press_note: failure_note(socket.assigns, reason, network))
 
       :error ->
         socket
     end
   end
+
+  def followed?(presses, hash) when is_binary(hash),
+    do: Enum.any?(Presses.shown(presses), &(&1.hash == String.downcase(hash)))
+
+  def followed?(_presses, _hash), do: false
+
+  def stalled?(presses, hash) when is_binary(hash),
+    do: Enum.any?(Presses.shown(presses), &(&1.hash == hash and Presses.stalled?(&1)))
+
+  def stalled?(_presses, _hash), do: false
 
   def entry(presses, %{id: id}, name),
     do: Enum.find(Presses.shown(presses), &(&1.name == name and match?(%{id: ^id}, &1.review)))
@@ -194,14 +210,39 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     %{name: name, label: label, state: step_state(entry), entry: entry}
   end
 
-  defp step_state(nil), do: :ready
+  def step_state(nil), do: :ready
 
-  defp step_state(%{outcome: :pending} = entry),
+  def step_state(%{outcome: :pending} = entry),
     do: if(Presses.stalled?(entry), do: :stalled, else: :sent)
 
-  defp step_state(%{outcome: :confirmed}), do: :done
-  defp step_state(%{outcome: :reverted}), do: :reverted
-  defp step_state(_other), do: :other
+  def step_state(%{outcome: :confirmed}), do: :done
+  def step_state(%{outcome: :reverted}), do: :reverted
+  def step_state(_other), do: :other
+
+  def next_step(steps) when is_list(steps),
+    do: Enum.find(steps, &(&1.state in [:ready, :reverted, :other]))
+
+  def tracked_steps(%{review: nil}, _approvals, _label_fn), do: []
+
+  def tracked_steps(
+        %{review: review, reviewed: prepared, presses: presses, landed: landed},
+        approvals,
+        label_fn
+      ) do
+    Enum.map(review.steps, fn %{step: name} ->
+      entry = entry(presses, review, name)
+      base = step_state(entry)
+
+      state =
+        cond do
+          MapSet.member?(landed, name) -> :done
+          base == :ready and name in approvals and prepared.approved -> :done
+          true -> base
+        end
+
+      %{name: name, label: label_fn.(name), state: state, entry: entry}
+    end)
+  end
 
   def pending?(presses, %{steps: steps} = review) do
     Enum.any?(steps, fn %{step: name} ->
@@ -276,6 +317,20 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
 
   def receipt_logs({:ok, {:ok, %{"logs" => logs}}}) when is_list(logs), do: logs
   def receipt_logs(_unread), do: nil
+
+  def limited(value) when is_binary(value), do: String.slice(value, 0, 256)
+  def limited(_value), do: ""
+
+  def decimal_error(amount) do
+    if Regex.match?(~r/\A[0-9]*\.?[0-9]*\z/, amount),
+      do: nil,
+      else: "Enter an amount using digits and a decimal point."
+  end
+
+  def no_signer(%{linked: nil}, auth_copy, _network), do: auth_copy
+
+  def no_signer(assigns, _auth_copy, network),
+    do: failure_note(assigns, "wallet_unavailable", network)
 
   def unsent_note, do: "That did not go through. Nothing was sent. Try again in a moment."
 

@@ -1,30 +1,10 @@
 defmodule RegentsWeb.Autolaunch.SwapComponent do
-  @moduledoc """
-  The swap form shared by the token pages and the listing dialogs, for a
-  launch on Base or on Robinhood Chain: `launch` names it as the staking card
-  does, `symbol` and `image` present its token, `currency` names what the pool
-  is entered with (`nil` where the token cannot be swapped here), and
-  `start_direction` the side the form opens on (buying unless it says
-  `:sell`). Everything happens on the one form: an amount, a live quote, a
-  max-slippage setting behind the gear, then a panel over the form that walks
-  the wallet through the swap and closes itself when the swap lands.
-
-  The wallet that acts is Privy's active wallet when the signed-in account
-  links it (`RegentsWeb.Autolaunch.OnchainSteps`); the balances are that wallet's, or
-  the signed-in wallet's until Privy reports one, and a note names both while
-  the wallet app has another one open.
-
-  Nothing is stored. The quote and the balances are public reads; the review
-  lives on this page only, the browser reports a hash and stops, and every
-  outcome on screen is the server's own read of that hash against the review
-  it was sent from.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   import RegentsWeb.Autolaunch.Components.SwapForm
 
   alias RegentChain.{Presses, Review}
-  alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.SwapActions
   alias Regents.Limits
@@ -51,7 +31,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
     amount_above_balance: "This wallet holds less than that.",
     protection_out_of_range: "Max slippage is a number from 1 to 10."
   }
-
   @generic "That did not go through. Try again in a moment."
 
   @impl true
@@ -60,21 +39,11 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
      socket
      |> Session.check_component_lease(&take_account/2)
      |> OnchainSteps.init()
-     |> assign(
-       scope: nil,
-       wallet: nil,
-       signer: nil,
-       mismatch: nil,
-       revision: 0,
-       portfolio: true
-     )}
+     |> assign(scope: nil, wallet: nil, signer: nil, mismatch: nil, revision: 0, portfolio: true)}
   end
 
-  # A review's deadline and allowance window are fifteen minutes long, so it
-  # is built again once it is ten minutes old (`OnchainSteps.refresh_later/1`).
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
   def update(%{refresh_review: review_id}, socket) do
     case socket.assigns.review do
@@ -97,15 +66,13 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
       |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
       |> OnchainSteps.adopt()
 
-    scope = {assigns.launch.chain, launch_key(assigns.launch), assigns.currency}
+    scope = {assigns.launch.chain, assigns.launch.auction.id, assigns.currency}
 
     if socket.assigns.scope == scope,
       do: {:ok, socket |> followed() |> reread(asked)},
       else: {:ok, socket |> fresh(scope) |> followed() |> estimated()}
   end
 
-  # The page asked for the wallet's figures again (Refresh balances, or a
-  # staking or claim step that landed).
   defp reread(%{assigns: %{balances_read: asked}} = socket, asked), do: socket
   defp reread(socket, _before), do: balanced(socket)
 
@@ -128,16 +95,8 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
     |> closed()
   end
 
-  # The account as it reads now, before each event and background result
-  # (`Session.check_component_lease/2`): a change to its wallets moves the
-  # form onto them.
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &followed/1)
+  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
-  # The form follows the wallet that may act. A review is built for one
-  # signer, so another one closes it; the balances are that signer's, or the
-  # signed-in wallet's while no wallet on the account is active, and another
-  # wallet's are never shown as its own.
   defp followed(socket) do
     %{linked: linked, active: active, signed_in: signed_in} = socket.assigns
     signer = OnchainSteps.signer(linked, active)
@@ -146,27 +105,25 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
     socket =
       socket
       |> assign(signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
-      |> reviewed_for_signer(signer)
+      |> OnchainSteps.reviewed_for_signer(signer, &closed/1)
 
     if wallet == socket.assigns.wallet,
       do: socket,
       else: socket |> assign(wallet: wallet, balances: nil) |> balanced()
   end
 
-  defp reviewed_for_signer(%{assigns: %{review: %{signer: signer}}} = socket, signer), do: socket
-  defp reviewed_for_signer(%{assigns: %{review: nil}} = socket, _signer), do: socket
-  defp reviewed_for_signer(socket, _signer), do: closed(socket)
-
-  defp launch_key(%{auction: %{id: id}}), do: id
-
   @impl true
   def render(assigns) do
+    steps = steps(assigns)
+
+    assigns =
+      assign(assigns,
+        steps: steps,
+        next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
+      )
+
     ~H"""
-    <div
-      id={@id}
-      class="token-swap"
-      phx-hook="OnchainSteps"
-    >
+    <div id={@id} class="token-swap" phx-hook="OnchainSteps">
       <.swap_done
         :if={@swapped}
         id={"#{@id}-swapped"}
@@ -180,15 +137,15 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
       <div :if={@currency} class="token-swap__stack">
         <.swap_form
           id={"#{@id}-form-#{@revision}"}
-          sell_symbol={sell(assigns)}
-          buy_symbol={buy(assigns)}
+          sell_symbol={if @direction == :buy, do: @currency, else: @symbol}
+          buy_symbol={if @direction == :buy, do: @symbol, else: @currency}
           sell_image={if @direction == :sell, do: @image}
           buy_image={if @direction == :buy, do: @image}
           amount={@amount}
           estimated_output={estimate(@estimate, :received)}
           rate={estimate(@estimate, :rate)}
-          sell_balance={held(@balances, sold(@direction))}
-          buy_balance={held(@balances, bought(@direction))}
+          sell_balance={held(@balances, if(@direction == :buy, do: :currency, else: :token))}
+          buy_balance={held(@balances, if(@direction == :buy, do: :token, else: :currency))}
           balances_unread={@balances == :unread}
           error={@error || if(is_nil(@review), do: @notice)}
           protection={@protection}
@@ -201,7 +158,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
           reverse_event="reverse"
           options_event="toggle_options"
           close_options_event="close_options"
-          portions={portions(@balances, sold(@direction))}
+          portions={portions(@balances, if(@direction == :buy, do: :currency, else: :token))}
           target={@myself}
         />
 
@@ -210,9 +167,9 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
           review={@review && @prepared.facts}
           sell_image={if @direction == :sell, do: @image}
           buy_image={if @direction == :buy, do: @image}
-          steps={steps(assigns)}
-          next_step={next_step(assigns)}
-          reverted={reverted(assigns)}
+          steps={@steps}
+          next_step={@next_step}
+          reverted={reverted(@steps)}
           notice={@press_note}
           close_event="close_review"
           check_event="check_again"
@@ -231,16 +188,8 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket) do
-    active = OnchainSteps.active_wallet(params)
-
-    socket =
-      if active == socket.assigns.active,
-        do: socket,
-        else: assign(socket, active: active, press_note: nil)
-
-    {:noreply, followed(socket)}
-  end
+  def handle_event("onchain_active_wallet", params, socket),
+    do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed()}
 
   def handle_event("form-" <> revision, params, socket) do
     if revision == Integer.to_string(socket.assigns.revision),
@@ -267,30 +216,18 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   end
 
   def handle_event("review_swap", params, socket) do
-    case reviewed(socket, params) do
-      {:ok, socket} -> {:noreply, socket}
-      {:error, socket} -> {:noreply, socket}
-    end
+    {_status, socket} = reviewed(socket, params)
+    {:noreply, socket}
   end
 
-  def handle_event("step_sent", params, socket),
-    do: {:noreply, OnchainSteps.sent(socket, params)}
+  def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
 
-  def handle_event("step_failed", params, socket) do
-    case Presses.failed(params) do
-      {:ok, _name, reason} ->
-        RegentsWeb.Telemetry.wallet_failed(:swap, reason)
-        {:noreply, assign(socket, press_note: failure_note(socket.assigns, reason))}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
+  def handle_event("step_failed", params, socket),
+    do: {:noreply, OnchainSteps.failed(socket, params, :swap, "this network")}
 
   def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
     do: {:noreply, OnchainSteps.check_again(socket, hash)}
 
-  # Closing keeps the entered amount to adjust.
   def handle_event("close_review", _params, socket),
     do: {:noreply, socket |> assign(notice: nil) |> closed()}
 
@@ -299,17 +236,11 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   def handle_event(_other, _params, socket), do: {:noreply, socket}
 
-  # Reads run off the page's own process, and an answer for a form, wallet or
-  # review the page has since left is dropped. A quote or a balance that could
-  # not be read says so; a later balance read that fails keeps the last one
-  # read for the same wallet.
   @impl true
   def handle_async(:estimate, {:ok, {asked, result}}, socket) do
     if asked == asked(socket) do
-      case result do
-        {:ok, estimate} -> {:noreply, assign(socket, estimate: estimate)}
-        {:error, _unavailable} -> {:noreply, assign(socket, estimate: :unread)}
-      end
+      {:noreply,
+       assign(socket, estimate: if(match?({:ok, _}, result), do: elem(result, 1), else: :unread))}
     else
       {:noreply, socket}
     end
@@ -328,24 +259,16 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   def handle_async(:balances, {:ok, _other_wallet}, socket), do: {:noreply, socket}
 
-  def handle_async(:balances, {:exit, _reason}, socket) do
-    if is_map(socket.assigns.balances),
-      do: {:noreply, socket},
-      else: {:noreply, assign(socket, balances: :unread)}
-  end
+  def handle_async(:balances, {:exit, _reason}, socket),
+    do:
+      {:noreply,
+       if(is_map(socket.assigns.balances), do: socket, else: assign(socket, balances: :unread))}
 
   def handle_async({:onchain_step, hash}, result, socket),
     do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
 
-  def handle_async({:result, hash}, result, socket) do
-    logs =
-      case result do
-        {:ok, {:ok, %{"logs" => logs}}} when is_list(logs) -> logs
-        _unread -> nil
-      end
-
-    {:noreply, swapped(socket, hash, logs)}
-  end
+  def handle_async({:result, hash}, result, socket),
+    do: {:noreply, swapped(socket, hash, OnchainSteps.receipt_logs(result))}
 
   defp reviewed(socket, params) do
     socket = entered(socket, params)
@@ -361,7 +284,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
          do: {:ok, assign(socket, swapped: nil, options_open: false)}
   end
 
-  # The review for `request`, with `note` beside its button.
   defp built(socket, request, note) do
     case prepare(socket, request) do
       {:ok, prepared} ->
@@ -379,25 +301,20 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
         {:ok, socket}
 
       {:error, :no_signer} ->
-        {:error, no_signer(socket)}
+        {:error,
+         assign(socket,
+           notice:
+             OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, "this network")
+         )}
 
       {:error, error} ->
-        {:error, assign(socket, notice: copy(refusal(error)))}
+        {:error, assign(socket, notice: Map.get(@copy, OnchainSteps.refusal(error), @generic))}
     end
   end
 
-  # What a swap's approvals allow: this wallet's amount of the side it sells,
-  # whatever the slippage.
   defp approves(socket, %{launch: launch, direction: direction, amount: amount}),
-    do: {socket.assigns.signer, launch.chain, launch_key(launch), direction, amount}
+    do: {socket.assigns.signer, launch.chain, launch.auction.id, direction, amount}
 
-  # The open swap built again for the amount and slippage it was reviewed
-  # with, so its price limit, deadline and allowance window are current: once
-  # it is ten minutes old, once an approval lands, and once a step reverts,
-  # when `note` says so beside the new button. An approval that landed stays
-  # in it, done. While a step sent from it is on its way it stays, and a timer
-  # asks again later. One that can't be built again stays on the page with the
-  # reason beside it.
   defp rebuilt(%{assigns: %{review: review, presses: presses}} = socket, note) do
     if OnchainSteps.pending?(presses, review) do
       OnchainSteps.refresh_later(socket)
@@ -410,40 +327,25 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
   defp prepare(%{assigns: %{signer: nil}}, _request), do: {:error, :no_signer}
 
   defp prepare(socket, request),
-    do: SwapActions.prepare(request, socket.assigns.signer, opts(socket))
-
-  # With no wallet on the account active, the review names the account's
-  # wallets and asks for one of them.
-  defp no_signer(%{assigns: %{linked: nil}} = socket),
-    do: assign(socket, notice: copy(:authentication_required))
-
-  defp no_signer(socket),
-    do: assign(socket, notice: failure_note(socket.assigns, "wallet_unavailable"))
+    do: SwapActions.prepare(request, socket.assigns.signer, OnchainSteps.opts(socket))
 
   defp entered(socket, params) do
-    amount = params |> Map.get("amount", socket.assigns.amount) |> limited()
-    protection = params |> Map.get("protection", socket.assigns.protection) |> limited()
+    amount = params |> Map.get("amount", socket.assigns.amount) |> OnchainSteps.limited()
 
-    error =
-      if Regex.match?(~r/\A[0-9]*\.?[0-9]*\z/, amount),
-        do: nil,
-        else: "Enter an amount using digits and a decimal point."
+    protection =
+      params |> Map.get("protection", socket.assigns.protection) |> OnchainSteps.limited()
 
     socket
-    |> assign(amount: amount, error: error, notice: nil)
+    |> assign(amount: amount, error: OnchainSteps.decimal_error(amount), notice: nil)
     |> protected(String.trim(protection))
   end
 
-  defp limited(value) when is_binary(value), do: String.slice(value, 0, 256)
-  defp limited(_value), do: ""
-
-  # A usable setting is shown the way it will be applied: rounded to two places.
   defp protected(socket, typed) do
     case SwapActions.protection(typed) do
       {:ok, bps} ->
         assign(socket, protection: SwapActions.protection_percent(bps), protection_error: nil)
 
-      {:error, _out_of_range} ->
+      {:error, _} ->
         assign(socket,
           protection: typed,
           protection_error: @copy.protection_out_of_range,
@@ -474,8 +376,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
       revision: socket.assigns.revision
     }
 
-  # Each read counts against the account's wallet-read allowance. Past it, the
-  # balances already shown stay, and ones not read yet read as unavailable.
   defp balanced(%{assigns: %{wallet: wallet, currency: currency}} = socket)
        when is_binary(wallet) and is_binary(currency) do
     %{launch: launch, current_human_id: human_id, balances: balances} = socket.assigns
@@ -491,29 +391,21 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp balanced(socket), do: assign(socket, balances: nil)
 
-  # The swap landed: what it paid is read from its receipt. A landed approval
-  # builds the review again, so the swap it leads to carries a fresh deadline,
-  # and stays in it, done.
   defp confirmed(socket, %{name: "swap", hash: hash, review: review}),
     do: start_async(socket, {:result, hash}, fn -> Client.receipt(review.chain, hash) end)
 
   defp confirmed(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}} = entry),
     do: socket |> OnchainSteps.approval_landed(entry) |> rebuilt(nil)
 
-  # An approval pressed while the review was being built again lands against
-  # the review the wallet sent it from (`OnchainSteps.asked_again?/2`).
-  defp confirmed(socket, entry) do
-    if OnchainSteps.asked_again?(socket.assigns, entry), do: rebuilt(socket, nil), else: socket
-  end
+  defp confirmed(socket, entry),
+    do:
+      if(OnchainSteps.asked_again?(socket.assigns, entry), do: rebuilt(socket, nil), else: socket)
 
   defp step_reverted(%{assigns: %{review: %{id: id}}} = socket, %{name: name, review: %{id: id}}),
     do: rebuilt(socket, rebuilt_copy(name))
 
   defp step_reverted(socket, _earlier_review), do: socket
 
-  # A confirmed swap moved the pool's price, liquidity and fee lanes, so the
-  # page reads the pool again, and the balances; a receipt that could not be
-  # read leaves out what it paid.
   defp swapped(%{assigns: %{review: %{id: id}, prepared: prepared}} = socket, hash, logs) do
     case Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)) do
       %{review: %{id: ^id, signer: signer}} ->
@@ -546,27 +438,9 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp closed(socket) do
     socket
-    |> assign(
-      prepared: nil,
-      request: nil,
-      press_note: nil,
-      revision: socket.assigns.revision + 1
-    )
+    |> assign(prepared: nil, request: nil, press_note: nil, revision: socket.assigns.revision + 1)
     |> OnchainSteps.put_review(nil)
   end
-
-  defp failure_note(%{review: review} = assigns, reason) do
-    chain_name = if review, do: review.chain.name, else: "this network"
-    OnchainSteps.failure_note(reason, assigns.linked, assigns.active, chain_name)
-  end
-
-  defp opts(socket),
-    do: [actor: actor(socket), context: %{session_lease: socket.assigns.session_lease}]
-
-  defp actor(%{assigns: %{current_human_id: id}}) when is_integer(id),
-    do: %Human{human_account_id: id}
-
-  defp actor(_socket), do: nil
 
   defp action(%{read_only?: true}), do: :closed
   defp action(%{authenticated: false}), do: :sign_in
@@ -582,28 +456,14 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp purchased_stake_path(%{chain: :robinhood, auction: auction}) do
     case Regents.Autolaunch.get_robinhood_auction(auction.auction_address) do
-      {:ok, %{token_address: token} = auction} when is_binary(token) ->
-        Paths.token_stake(auction)
-
-      _ ->
-        nil
+      {:ok, %{token_address: token} = auction} when is_binary(token) -> Paths.token_stake(auction)
+      _ -> nil
     end
   end
-
-  defp sell(%{direction: :buy, currency: currency}), do: currency
-  defp sell(%{symbol: symbol}), do: symbol
-  defp buy(%{direction: :buy, symbol: symbol}), do: symbol
-  defp buy(%{currency: currency}), do: currency
-
-  defp sold(:buy), do: :currency
-  defp sold(:sell), do: :token
-  defp bought(:buy), do: :token
-  defp bought(:sell), do: :currency
 
   defp held(%{} = balances, side), do: Map.fetch!(balances, side).shown
   defp held(_unread, _side), do: nil
 
-  # A quarter, half, three quarters and all of the balance sold, none while it is unread.
   defp portions(%{} = balances, side) do
     balance = Map.fetch!(balances, side)
 
@@ -615,49 +475,27 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp steps(%{review: nil}), do: []
 
-  # An approval kept from the review this one replaced is done, whatever a
-  # later press of it does.
   defp steps(%{review: review, prepared: prepared, presses: presses} = assigns) do
     Enum.map(review.steps, fn %{step: name} ->
       entry = OnchainSteps.entry(presses, review, name)
-      state = if OnchainSteps.approved?(assigns, name), do: :done, else: step_state(entry)
+
+      state =
+        if OnchainSteps.approved?(assigns, name), do: :done, else: OnchainSteps.step_state(entry)
+
       %{name: name, label: step_label(name, prepared), state: state, entry: entry}
     end)
   end
 
-  # One button at a time: the first step the wallet has not sent from this
-  # review yet, or one that did not go through. A sent step moves the button on
-  # at once; nothing waits for the network before the next press can reach the
-  # wallet.
-  defp next_step(%{review: %{}} = assigns),
-    do: Enum.find(steps(assigns), &(&1.state in [:ready, :reverted, :other]))
-
-  defp next_step(_assigns), do: nil
-
-  defp reverted(%{review: %{}} = assigns) do
-    case Enum.find(steps(assigns), &(&1.state == :reverted)) do
+  defp reverted(steps) do
+    case Enum.find(steps, &(&1.state == :reverted)) do
       %{name: name} -> reverted_copy(name)
       nil -> nil
     end
   end
 
-  defp reverted(_assigns), do: nil
-
-  defp step_label("token_approval", prepared), do: "Approve #{prepared.facts.sell_symbol}"
-
-  defp step_label("permit2_approval", prepared),
-    do: "Allow #{prepared.facts.sell_symbol} for this swap"
-
-  defp step_label("swap", _prepared), do: "Confirm swap"
-
-  defp step_state(nil), do: :ready
-
-  defp step_state(%{outcome: :pending} = entry),
-    do: if(Presses.stalled?(entry), do: :stalled, else: :sent)
-
-  defp step_state(%{outcome: :confirmed}), do: :done
-  defp step_state(%{outcome: :reverted}), do: :reverted
-  defp step_state(_not_this_step), do: :other
+  defp step_label("token_approval", p), do: "Approve #{p.facts.sell_symbol}"
+  defp step_label("permit2_approval", p), do: "Allow #{p.facts.sell_symbol} for this swap"
+  defp step_label("swap", _p), do: "Confirm swap"
 
   defp reverted_copy("swap"),
     do:
@@ -671,17 +509,6 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp rebuilt_copy(approval), do: reverted_copy(approval)
 
-  defp copy(reason), do: Map.get(@copy, reason, @generic)
-
-  defp refusal(%{errors: errors}), do: Enum.find_value(errors, :unavailable, &unavailable/1)
-  defp refusal(%Ash.Error.Invalid.Unavailable{reason: reason}), do: reason
-  defp refusal(reason) when is_atom(reason), do: reason
-  defp refusal(_other), do: :unavailable
-
-  defp unavailable(%Ash.Error.Invalid.Unavailable{reason: reason}), do: reason
-  defp unavailable(_other), do: nil
-
-  @doc "The currency this token's pool is entered with, or `nil` where it cannot be swapped here."
   def entry_symbol(%{kind: :agent, chain_id: chain_id, quote_token_symbol: "REGENT"}) do
     if base_chain?(chain_id), do: "REGENT"
   end

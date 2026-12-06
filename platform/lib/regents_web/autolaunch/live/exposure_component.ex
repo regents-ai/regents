@@ -1,30 +1,12 @@
 defmodule RegentsWeb.Autolaunch.ExposureComponent do
-  @moduledoc """
-  The wallet panel for one Exposure action: buy one token (`leg`) with USDC or
-  sell it for USDC through its Aerodrome pool, split the stock into a pair,
-  redeem tokens for the stock, record and apply the next price, or end a
-  series whose price can no longer be recorded. The server builds every step
-  (`Regents.Autolaunch.Exposure.prepare_exposure/4`, the same action agents call) for
-  the wallet that may act (`RegentsWeb.Autolaunch.OnchainSteps`), and every press goes
-  straight to the wallet.
-
-  An approval is its own step and stays pressable once done. The action is
-  disabled only when the chain, read at the latest block for this panel, makes
-  it certain to fail, with the reason beside it; a buy or sell with no pool to
-  quote it, or too small to pay anything back, has no steps at all, so its
-  approval is disabled with the same reason. A press made before a new amount
-  reached the server asks for the matching steps first.
-
-  The page passes `kind`, the `series` reading, and the panel's
-  `session_lease` and `current_human_id`. A landed step tells the page with
-  `{:exposure_changed, series_address}`.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias Regent.Primitives, as: P
   alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Exposure
+  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.Autolaunch.OnchainSteps
   alias RegentsWeb.Live.Session
@@ -32,6 +14,34 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   @stale_ms 10 * 60_000
   @approvals ~w(stock_approval usdc_approval token_approval)
   @usdc_decimals 6
+  @done_titles %{
+    "buy" => "Bought",
+    "sell" => "Sold",
+    "mint" => "Split done",
+    "redeem" => "Redeemed"
+  }
+  @step_labels %{
+    "usdc_approval" => "Approve USDC",
+    "buy" => "Buy",
+    "sell" => "Sell",
+    "redeem" => "Redeem",
+    "record" => "Record price",
+    "settle" => "Apply price",
+    "end" => "End after missing price"
+  }
+  @blocked_copy %{
+    approve_first: "Approve first",
+    no_liquidity: "Trading opens when liquidity is added",
+    too_small: "Too small for the pool to pay anything back",
+    not_enough_usdc: "Not enough USDC in this wallet",
+    ended: "This series has ended",
+    backing_short: "The series holds less stock than it owes, so this can't go through now",
+    pair_required: "Until the series ends, redeem equal amounts of each",
+    more_than_held: "More than this wallet holds",
+    price_too_old: "The feed had no price in the 84 hours before this moment",
+    missed_deadline: "Too late to record this price; the series can be ended",
+    price_available: "This price can still be applied"
+  }
 
   @impl true
   def mount(socket) do
@@ -52,16 +62,12 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
-
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
   def update(%{refresh: ref}, %{assigns: %{refresh: ref}} = socket), do: {:ok, sync(socket)}
   def update(%{refresh: _older}, socket), do: {:ok, socket}
 
-  def update(assigns, socket) do
-    socket = assign(socket, assigns)
-    {:ok, socket |> OnchainSteps.adopt() |> sync()}
-  end
+  def update(assigns, socket),
+    do: {:ok, socket |> assign(assigns) |> OnchainSteps.adopt() |> sync()}
 
   @impl true
   def handle_event("onchain_active_wallet", params, socket) do
@@ -76,11 +82,6 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     do:
       {:noreply, socket |> assign(inputs: inputs(socket.assigns.kind, params)) |> prepare_form()}
 
-  # A press made before the panel holds steps for the form as pressed: the steps
-  # are built now and the pressed one handed back to send. When they can't be
-  # (the chain unreadable just now, or a form that doesn't read as an amount),
-  # the panel says so and nothing is sent; the page's follow-up `step_failed`
-  # keeps those words.
   def handle_event("prepare_and_send", %{"form" => form, "step" => name}, socket)
       when is_map(form) and is_binary(name) do
     socket = assign(socket, inputs: inputs(socket.assigns.kind, form), unsent: false)
@@ -94,8 +95,12 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
         do: {:reply, %{review: socket.assigns.review, send: name}, socket},
         else: {:reply, %{}, socket}
     else
-      nil -> {:reply, %{}, sync(socket)}
-      {:error, _reason} -> {:reply, %{}, socket |> sync() |> unsent()}
+      nil ->
+        {:reply, %{}, sync(socket)}
+
+      {:error, _reason} ->
+        {:reply, %{},
+         socket |> sync() |> assign(unsent: true, press_note: OnchainSteps.unsent_note())}
     end
   end
 
@@ -133,11 +138,13 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
   def handle_async(:prepare, {:exit, _reason}, socket),
     do: {:noreply, assign(socket, refusal: :chain_unavailable)}
 
-  def handle_async(:holdings, {:ok, {key, {:ok, holdings}}}, socket) do
-    if key == socket.assigns.holdings_key,
-      do: {:noreply, assign(socket, holdings: holdings)},
-      else: {:noreply, socket}
-  end
+  def handle_async(:holdings, {:ok, {key, {:ok, holdings}}}, socket),
+    do:
+      {:noreply,
+       if(key == socket.assigns.holdings_key,
+         do: assign(socket, holdings: holdings),
+         else: socket
+       )}
 
   def handle_async(:holdings, _unread, socket), do: {:noreply, socket}
 
@@ -145,58 +152,30 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     {:noreply,
      OnchainSteps.checked(socket, hash, result, fn socket, entry ->
        send(self(), {:exposure_changed, socket.assigns.series.address})
-       done(entry.step.step)
+
+       if entry.step.step in ~w(buy sell mint redeem),
+         do: send(self(), {:exposure_done, %{kind: entry.step.step, lines: []}})
+
        sync(socket)
      end)}
   end
 
-  # Confirm the landed step. The open form may be quoting a different trade now.
-  defp done(step) when step in ["buy", "sell", "mint", "redeem"],
-    do: send(self(), {:exposure_done, %{kind: step, lines: []}})
-
-  defp done(_step), do: :ok
-
-  @doc "The note a landed split or redemption leaves on the page, with View portfolio."
   attr :id, :string, required: true
   attr :done, :map, required: true
   attr :dismiss, :string, required: true
 
   def toast(assigns) do
     ~H"""
-    <aside
-      id={@id}
-      class="token-swap__toast"
-      role="status"
-      phx-hook="Toast"
-      data-variant={RegentsWeb.Motion.standard("toast")}
-    >
-      <div>
-        <strong>{done_title(@done.kind)}</strong>
-        <p :for={line <- @done.lines}>{line}</p>
-        <RegentsWeb.Autolaunch.Components.PortfolioLink.portfolio_link />
-      </div>
-      <P.button
-        type="button"
-        variant="quiet"
-        phx-click={@dismiss}
-        aria-label="Dismiss"
-        title="Dismiss"
-      >
-        <Regent.Icons.icon name="x" class="dismiss-icon" />
-      </P.button>
-    </aside>
+    <SwapForm.toast id={@id} title={done_title(@done.kind)} dismiss_event={@dismiss}>
+      <p :for={line <- @done.lines}>{line}</p>
+      <PortfolioLink.portfolio_link />
+    </SwapForm.toast>
     """
   end
 
-  defp done_title("buy"), do: "Bought"
-  defp done_title("sell"), do: "Sold"
-  defp done_title("mint"), do: "Split done"
-  defp done_title("redeem"), do: "Redeemed"
+  defp done_title(kind), do: Map.fetch!(@done_titles, kind)
 
-  # The steps follow the wallet that may act and the form as it stands.
-  defp sync(socket) do
-    socket |> read_holdings() |> prepare_form()
-  end
+  defp sync(socket), do: socket |> read_holdings() |> prepare_form()
 
   defp prepare_form(socket) do
     case {signer(socket), request(socket.assigns)} do
@@ -205,27 +184,20 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
         assigns = Map.take(socket.assigns, [:series, :kind, :current_human_id])
 
         socket
-        |> clear_review_for_other_signer(signer)
+        |> OnchainSteps.reviewed_for_signer(
+          signer,
+          &(&1 |> assign(prepared: nil) |> OnchainSteps.put_review(nil))
+        )
         |> assign(refusal: nil)
         |> start_async(:prepare, fn -> {inputs, signer, prepare(assigns, request, signer)} end)
 
       {_signer, request} ->
         refusal = if match?({:error, _}, request), do: elem(request, 1)
-
-        socket
-        |> assign(prepared: nil, refusal: refusal)
-        |> OnchainSteps.put_review(nil)
+        socket |> assign(prepared: nil, refusal: refusal) |> OnchainSteps.put_review(nil)
     end
     |> assign(mismatch: OnchainSteps.mismatch_note(socket.assigns.linked, socket.assigns.active))
   end
 
-  defp clear_review_for_other_signer(%{assigns: %{review: %{signer: previous}}} = socket, signer)
-       when previous != signer,
-       do: socket |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
-
-  defp clear_review_for_other_signer(socket, _signer), do: socket
-
-  # A panel with an amount shows what the wallet holds, read for the wallet that may act.
   defp read_holdings(%{assigns: %{kind: kind}} = socket)
        when kind in [:buy, :sell, :mint, :redeem] do
     case signer(socket) do
@@ -242,34 +214,33 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
         socket
         |> assign(holdings_key: key)
         |> start_async(:holdings, fn ->
-          actor = %Human{human_account_id: human_id}
-          {key, Exposure.exposure_holdings(series, %{wallet: signer}, actor: actor)}
+          {key,
+           Exposure.exposure_holdings(series, %{wallet: signer},
+             actor: %Human{human_account_id: human_id}
+           )}
         end)
     end
   end
 
   defp read_holdings(socket), do: socket
 
-  defp unsent(socket),
-    do: assign(socket, unsent: true, press_note: OnchainSteps.unsent_note())
-
   defp put_prepared(socket, signer, prepared) do
     review =
       Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, socket.assigns.inputs)
 
-    socket
-    |> assign(prepared: prepared, refusal: nil)
-    |> OnchainSteps.put_review(review)
+    socket |> assign(prepared: prepared, refusal: nil) |> OnchainSteps.put_review(review)
   end
 
-  # A review's deadlines are fifteen minutes long, so its steps are built again
-  # once it is ten minutes old, or as soon as the moment that lets a press
-  # blocked by time succeed has passed. Only the newest timer counts, so the
-  # page's own re-reads never stack them up.
   defp refresh_later(socket, prepared) do
     ref = make_ref()
-    wait = refresh_in(prepared, socket.assigns.series)
-    Phoenix.LiveView.send_update_after(self(), socket.assigns.myself, %{refresh: ref}, wait)
+
+    Phoenix.LiveView.send_update_after(
+      self(),
+      socket.assigns.myself,
+      %{refresh: ref},
+      refresh_in(prepared, socket.assigns.series)
+    )
+
     assign(socket, refresh: ref)
   end
 
@@ -280,10 +251,8 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
 
   defp refresh_in(_prepared, _series), do: @stale_ms
 
-  defp until(unix) do
-    wait = (unix - System.os_time(:second)) * 1_000 + 2_000
-    wait |> max(1_000) |> min(@stale_ms)
-  end
+  defp until(unix),
+    do: ((unix - System.os_time(:second)) * 1_000 + 2_000) |> max(1_000) |> min(@stale_ms)
 
   defp prepare(assigns, request, signer) do
     actor = %Human{human_account_id: assigns.current_human_id}
@@ -291,48 +260,30 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     case Exposure.prepare_exposure(
            assigns.series.address,
            assigns.kind,
-           Map.put(request, :signer, signer),
-           actor: actor
-         ) do
+           Map.put(request, :signer, signer), actor: actor) do
       {:ok, prepared} -> {:ok, prepared}
       {:error, error} -> {:error, Exposure.reason(error)}
     end
   end
 
   defp signer(socket), do: OnchainSteps.signer(socket.assigns.linked, socket.assigns.active)
+  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &sync/1)
 
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &sync/1)
+  defp request(%{inputs: inputs} = assigns),
+    do:
+      if(Enum.any?(Map.values(inputs), &String.contains?(&1, ",")),
+        do: {:error, :comma_amount},
+        else: typed(assigns)
+      )
 
-  # The typed form, as the arguments of the action. A comma is never read as a
-  # decimal point or a thousands mark, since "0,4" means 0.4 to many people and
-  # 4 to others.
-  defp request(%{inputs: inputs} = assigns) do
-    if Enum.any?(Map.values(inputs), &String.contains?(&1, ",")),
-      do: {:error, :comma_amount},
-      else: typed(assigns)
-  end
+  defp typed(%{kind: :buy, inputs: inputs, leg: leg}),
+    do: parse_leg(inputs["amount"], @usdc_decimals, %{leg: leg})
 
-  defp typed(%{kind: :buy, inputs: inputs, leg: leg}) do
-    case F.parse_tokens(inputs["amount"] || "", @usdc_decimals) do
-      nil -> {:error, :invalid_amount}
-      amount -> {:ok, %{amount: amount, leg: leg}}
-    end
-  end
+  defp typed(%{kind: :sell, inputs: inputs, leg: leg, series: series}),
+    do: parse_leg(inputs["amount"], series.stock.decimals, %{leg: leg})
 
-  defp typed(%{kind: :sell, inputs: inputs, leg: leg, series: series}) do
-    case F.parse_tokens(inputs["amount"] || "", series.stock.decimals) do
-      nil -> {:error, :invalid_amount}
-      amount -> {:ok, %{amount: amount, leg: leg}}
-    end
-  end
-
-  defp typed(%{kind: :mint, inputs: inputs, series: series}) do
-    case F.parse_tokens(inputs["amount"] || "", series.stock.decimals) do
-      nil -> {:error, :invalid_amount}
-      amount -> {:ok, %{amount: amount}}
-    end
-  end
+  defp typed(%{kind: :mint, inputs: inputs, series: series}),
+    do: parse_leg(inputs["amount"], series.stock.decimals, %{})
 
   defp typed(%{kind: :redeem, inputs: inputs, series: %{status: :ended} = series}) do
     decimals = series.stock.decimals
@@ -353,36 +304,40 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
 
   defp typed(_assigns), do: {:ok, %{}}
 
-  # After the end each leg may be left at zero.
-  defp leg_amount(text, decimals) do
-    if String.trim(text || "") in ["", "0"], do: 0, else: F.parse_tokens(text, decimals)
+  defp parse_leg(raw, decimals, extra) do
+    case F.parse_tokens(raw || "", decimals) do
+      nil -> {:error, :invalid_amount}
+      amount -> {:ok, Map.put(extra, :amount, amount)}
+    end
   end
+
+  defp leg_amount(text, decimals),
+    do: if(String.trim(text || "") in ["", "0"], do: 0, else: F.parse_tokens(text, decimals))
 
   defp inputs(kind, form) when kind in [:buy, :sell, :mint], do: Map.take(form, ~w(amount))
   defp inputs(:redeem, form), do: Map.take(form, ~w(pairs overnight session))
   defp inputs(_kind, _form), do: %{}
 
-  defp filled(%{kind: :buy}, holdings),
-    do: %{"amount" => F.tokens(holdings.usdc, @usdc_decimals)}
+  defp filled(%{kind: :buy}, h), do: %{"amount" => F.tokens(h.usdc, @usdc_decimals)}
 
-  defp filled(%{kind: :sell, leg: leg, series: series}, holdings),
-    do: %{"amount" => F.tokens(Map.fetch!(holdings, leg), series.stock.decimals)}
+  defp filled(%{kind: :sell, leg: leg, series: s}, h),
+    do: %{"amount" => F.tokens(Map.fetch!(h, leg), s.stock.decimals)}
 
-  defp filled(%{kind: :mint, series: series}, holdings),
-    do: %{"amount" => F.tokens(min(holdings.stock, room(series)), series.stock.decimals)}
+  defp filled(%{kind: :mint, series: s}, h),
+    do: %{"amount" => F.tokens(min(h.stock, room(s)), s.stock.decimals)}
 
-  defp filled(%{kind: :redeem, series: series}, holdings),
-    do: %{
-      "pairs" => F.tokens(min(holdings.overnight, holdings.session), series.stock.decimals),
-      "overnight" => F.tokens(holdings.overnight, series.stock.decimals),
-      "session" => F.tokens(holdings.session, series.stock.decimals)
+  defp filled(%{kind: :redeem, series: s}, h) do
+    d = s.stock.decimals
+
+    %{
+      "pairs" => F.tokens(min(h.overnight, h.session), d),
+      "overnight" => F.tokens(h.overnight, d),
+      "session" => F.tokens(h.session, d)
     }
+  end
 
   defp room(series), do: max(series.deposit_cap - series.accounted, 0)
 
-  # Max fills the boxes in the browser at the press, with the wallet as last
-  # read, so a press straight after it carries the amounts however long the
-  # server takes; each box's input event runs the form's change.
   defp max_fill(id, kind, leg, series, holdings) do
     %{kind: kind, leg: leg, series: series}
     |> filled(holdings)
@@ -458,14 +413,15 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
         />
         <p :if={@holdings} class="exposure-panel__balance">
           <span>{balance(@kind, @holdings, @series, @leg)}</span>
-          <button type="button" phx-click={max_fill(@id, @kind, @leg, @series, @holdings)}>
-            Max
-          </button>
+          <button type="button" phx-click={max_fill(@id, @kind, @leg, @series, @holdings)}>Max</button>
         </p>
       </form>
 
       <dl :if={@prepared && @prepared.facts != %{}} class="exposure-panel__facts">
-        <.facts kind={@kind} facts={@prepared.facts} series={@series} />
+        <%= for {dt, dd} <- fact_rows(@kind, @prepared.facts, @series) do %>
+          <dt>{dt}</dt>
+          <dd>{dd}</dd>
+        <% end %>
       </dl>
 
       <p :if={@refused} class="exposure-panel__problem" role="alert">{@refused}</p>
@@ -531,108 +487,60 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     """
   end
 
-  defp balance(:buy, holdings, _series, _leg),
-    do: "Wallet: #{F.tokens(holdings.usdc, @usdc_decimals)} USDC"
+  defp balance(:buy, h, _s, _leg), do: "Wallet: #{F.tokens(h.usdc, @usdc_decimals)} USDC"
 
-  defp balance(:sell, holdings, series, leg),
+  defp balance(:sell, h, s, leg),
+    do: "Wallet: #{F.tokens(Map.fetch!(h, leg), s.stock.decimals)} #{Map.fetch!(s, leg).symbol}"
+
+  defp balance(:mint, h, s, _leg),
+    do: "Wallet: #{F.tokens(h.stock, s.stock.decimals)} #{s.stock.symbol}"
+
+  defp balance(:redeem, h, s, _leg),
     do:
-      "Wallet: #{F.tokens(Map.fetch!(holdings, leg), series.stock.decimals)} #{Map.fetch!(series, leg).symbol}"
+      "Wallet: #{F.tokens(h.overnight, s.stock.decimals)} After-hours, #{F.tokens(h.session, s.stock.decimals)} Market-hours"
 
-  defp balance(:mint, holdings, series, _leg),
-    do: "Wallet: #{F.tokens(holdings.stock, series.stock.decimals)} #{series.stock.symbol}"
+  defp fact_rows(:buy, f, s),
+    do: [
+      {"You pay", "#{F.tokens(f.amount, f.usdc_decimals)} USDC"},
+      {"You receive",
+       "about #{expected(f.expected, s.stock.decimals)} #{Map.fetch!(s, f.leg).symbol}, at least #{expected(f.minimum, s.stock.decimals)}"}
+    ]
 
-  defp balance(:redeem, holdings, series, _leg),
-    do:
-      "Wallet: #{F.tokens(holdings.overnight, series.stock.decimals)} After-hours, #{F.tokens(holdings.session, series.stock.decimals)} Market-hours"
+  defp fact_rows(:sell, f, s),
+    do: [
+      {"You sell", "#{F.tokens(f.amount, s.stock.decimals)} #{Map.fetch!(s, f.leg).symbol}"},
+      {"You receive",
+       "about #{expected(f.expected, f.usdc_decimals)} USDC, at least #{expected(f.minimum, f.usdc_decimals)}"}
+    ]
 
-  attr :kind, :atom, required: true
-  attr :facts, :map, required: true
-  attr :series, :map, required: true
+  defp fact_rows(:mint, f, s) do
+    amt = F.tokens(f.amount, s.stock.decimals)
 
-  defp facts(%{kind: :buy} = assigns) do
-    ~H"""
-    <dt>You pay</dt>
-    <dd>{F.tokens(@facts.amount, @facts.usdc_decimals)} USDC</dd>
-    <dt>You receive</dt>
-    <dd>
-      about {expected(@facts.expected, @series.stock.decimals)} {Map.fetch!(@series, @facts.leg).symbol},
-      at least {expected(@facts.minimum, @series.stock.decimals)}
-    </dd>
-    """
+    [
+      {"You deposit", "#{amt} #{s.stock.symbol}"},
+      {"You receive", "#{amt} #{s.overnight.symbol} and #{amt} #{s.session.symbol}"}
+    ]
   end
 
-  defp facts(%{kind: :sell} = assigns) do
-    ~H"""
-    <dt>You sell</dt>
-    <dd>
-      {F.tokens(@facts.amount, @series.stock.decimals)} {Map.fetch!(@series, @facts.leg).symbol}
-    </dd>
-    <dt>You receive</dt>
-    <dd>
-      about {expected(@facts.expected, @facts.usdc_decimals)} USDC, at least {expected(
-        @facts.minimum,
-        @facts.usdc_decimals
-      )}
-    </dd>
-    """
-  end
+  defp fact_rows(:redeem, f, s),
+    do: [
+      {"You receive",
+       "#{if(f.paid, do: F.tokens(f.paid, s.stock.decimals), else: "—")} #{s.stock.symbol}"}
+    ]
 
-  defp facts(%{kind: :mint} = assigns) do
-    ~H"""
-    <dt>You deposit</dt>
-    <dd>{F.tokens(@facts.amount, @series.stock.decimals)} {@series.stock.symbol}</dd>
-    <dt>You receive</dt>
-    <dd>
-      {F.tokens(@facts.amount, @series.stock.decimals)} {@series.overnight.symbol} and {F.tokens(
-        @facts.amount,
-        @series.stock.decimals
-      )} {@series.session.symbol}
-    </dd>
-    """
-  end
+  defp fact_rows(:update, %{source: %{round: round}} = f, _s),
+    do: [{"Price", "#{kind_word(f.kind)} #{F.moment(f.at)} New York"}, {"Feed round", round}]
 
-  defp facts(%{kind: :redeem} = assigns) do
-    ~H"""
-    <dt>You receive</dt>
-    <dd>
-      {if @facts.paid, do: F.tokens(@facts.paid, @series.stock.decimals), else: "—"} {@series.stock.symbol}
-    </dd>
-    """
-  end
+  defp fact_rows(:update, f, _s),
+    do: [{"Price", "#{kind_word(f.kind)} #{F.moment(f.at)} New York"}]
 
-  defp facts(%{kind: :update, facts: %{source: %{round: round}}} = assigns) do
-    assigns = assign(assigns, round: round)
-
-    ~H"""
-    <dt>Price</dt>
-    <dd>{kind_word(@facts.kind)} {F.moment(@facts.at)} New York</dd>
-    <dt>Feed round</dt>
-    <dd>{@round}</dd>
-    """
-  end
-
-  defp facts(%{kind: :update} = assigns) do
-    ~H"""
-    <dt>Price</dt>
-    <dd>{kind_word(@facts.kind)} {F.moment(@facts.at)} New York</dd>
-    """
-  end
-
-  defp facts(%{kind: :end} = assigns) do
-    ~H"""
-    <dt>Missing price</dt>
-    <dd>{F.moment(@facts.at)} New York</dd>
-    """
-  end
+  defp fact_rows(:end, f, _s), do: [{"Missing price", "#{F.moment(f.at)} New York"}]
 
   defp expected(nil, _decimals), do: "—"
   defp expected(amount, decimals), do: F.tokens(amount, decimals)
-
   defp kind_word(:open), do: "Open,"
   defp kind_word(:close), do: "Close,"
 
-  # The steps shown before any review exists name the same buttons, so a
-  # first press still has something to press.
   defp steps(%{kind: kind, review: review, presses: presses, prepared: prepared} = assigns) do
     kind
     |> step_names(prepared)
@@ -654,88 +562,51 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
     end)
   end
 
-  # A step can be sent when the steps built for the form hold it and, past its
-  # approval, nothing the chain says makes the action certain to fail.
   defp sendable?(%{steps: steps, blocked: blocked}, name),
     do: Enum.any?(steps, &(&1.step == name)) and (name in @approvals or is_nil(blocked))
 
-  # A sent step shows how it went; before any press, an approval the chain
-  # already holds shows as done and stays pressable.
-  defp step_state(%{state: state}, _approval?, _prepared) when state in [:pending, :stalled],
-    do: :pending
-
-  defp step_state(%{state: :confirmed}, _approval?, _prepared), do: :done
-  defp step_state(%{}, _approval?, _prepared), do: :failed
+  defp step_state(%{state: state}, _, _) when state in [:pending, :stalled], do: :pending
+  defp step_state(%{state: :confirmed}, _, _), do: :done
+  defp step_state(%{}, _, _), do: :failed
   defp step_state(_unsent, true, %{approved: true}), do: :done
-  defp step_state(_unsent, _approval?, _prepared), do: :ready
+  defp step_state(_unsent, _, _), do: :ready
 
-  defp step_names(:buy, _prepared), do: ~w(usdc_approval buy)
-  defp step_names(:sell, _prepared), do: ~w(token_approval sell)
-  defp step_names(:mint, _prepared), do: ~w(stock_approval mint)
-  defp step_names(:redeem, _prepared), do: ~w(redeem)
-  defp step_names(:end, _prepared), do: ~w(end)
-  defp step_names(:update, %{steps: steps}) when steps != [], do: Enum.map(steps, & &1.step)
-  defp step_names(:update, _prepared), do: ~w(record settle)
+  defp step_names(:buy, _), do: ~w(usdc_approval buy)
+  defp step_names(:sell, _), do: ~w(token_approval sell)
+  defp step_names(:mint, _), do: ~w(stock_approval mint)
+  defp step_names(:redeem, _), do: ~w(redeem)
+  defp step_names(:end, _), do: ~w(end)
+  defp step_names(:update, %{steps: [_ | _] = steps}), do: Enum.map(steps, & &1.step)
+  defp step_names(:update, _), do: ~w(record settle)
 
-  defp label("usdc_approval", _assigns), do: "Approve USDC"
+  defp label("token_approval", %{series: s, leg: leg}), do: "Approve #{Map.fetch!(s, leg).symbol}"
+  defp label("stock_approval", %{series: s}), do: "Approve #{s.stock.symbol}"
+  defp label("mint", %{series: s}), do: "Split #{s.stock.symbol}"
+  defp label(name, _assigns), do: Map.fetch!(@step_labels, name)
 
-  defp label("token_approval", %{series: series, leg: leg}),
-    do: "Approve #{Map.fetch!(series, leg).symbol}"
-
-  defp label("buy", _assigns), do: "Buy"
-  defp label("sell", _assigns), do: "Sell"
-  defp label("stock_approval", %{series: series}), do: "Approve #{series.stock.symbol}"
-  defp label("mint", %{series: series}), do: "Split #{series.stock.symbol}"
-  defp label("redeem", _assigns), do: "Redeem"
-  defp label("record", _assigns), do: "Record price"
-  defp label("settle", _assigns), do: "Apply price"
-  defp label("end", _assigns), do: "End after missing price"
-
-  defp blocked_words(nil, _assigns), do: nil
-  defp blocked_words(:approve_first, _assigns), do: "Approve first"
-  defp blocked_words(:no_liquidity, _assigns), do: "Trading opens when liquidity is added"
-  defp blocked_words(:too_small, _assigns), do: "Too small for the pool to pay anything back"
-  defp blocked_words(:not_enough_usdc, _assigns), do: "Not enough USDC in this wallet"
+  defp blocked_words(nil, _a), do: nil
 
   defp blocked_words(:not_open, %{series: %{next: %{recordable_at: at}}}),
     do: "Opens #{F.moment(at)} New York at the earliest"
 
-  defp blocked_words(:not_open, _assigns), do: "Opens once the first close is applied"
-  defp blocked_words(:ended, _assigns), do: "This series has ended"
+  defp blocked_words(:not_open, _a), do: "Opens once the first close is applied"
 
-  defp blocked_words(:above_cap, %{series: series}),
-    do:
-      "Only #{F.tokens(room(series), series.stock.decimals)} #{series.stock.symbol} left under the cap"
+  defp blocked_words(:above_cap, %{series: s}),
+    do: "Only #{F.tokens(room(s), s.stock.decimals)} #{s.stock.symbol} left under the cap"
 
-  defp blocked_words(:backing_short, _assigns),
-    do: "The series holds less stock than it owes, so this can't go through now"
-
-  defp blocked_words(:not_enough_stock, %{series: series}),
-    do: "Not enough #{series.stock.symbol} in this wallet"
-
-  defp blocked_words(:pair_required, _assigns),
-    do: "Until the series ends, redeem equal amounts of each"
-
-  defp blocked_words(:more_than_held, _assigns), do: "More than this wallet holds"
+  defp blocked_words(:not_enough_stock, %{series: s}),
+    do: "Not enough #{s.stock.symbol} in this wallet"
 
   defp blocked_words(:too_early, %{prepared: %{facts: %{recordable_at: at}}}),
     do: "Can be recorded from #{F.moment(at)} New York"
 
-  defp blocked_words(:price_too_old, _assigns),
-    do: "The feed had no price in the 84 hours before this moment"
-
-  defp blocked_words(:missed_deadline, _assigns),
-    do: "Too late to record this price; the series can be ended"
-
-  defp blocked_words(:price_available, _assigns), do: "This price can still be applied"
-
   defp blocked_words(:not_overdue, %{series: %{next: next}}),
     do: "Possible after #{F.moment(next.deadline)} New York"
 
-  defp refusal_words(nil), do: nil
-  defp refusal_words(:invalid_amount), do: nil
+  defp blocked_words(reason, _a), do: Map.fetch!(@blocked_copy, reason)
+
+  defp refusal_words(reason) when reason in [nil, :invalid_amount, :wrong_signer], do: nil
   defp refusal_words(:comma_amount), do: "Write amounts with a point, as in 0.4."
-  defp refusal_words(:wrong_signer), do: nil
   defp refusal_words(:unknown_series), do: "This series isn't on this site."
   defp refusal_words(_unavailable), do: "Base couldn't be read just now. Try again in a moment."
 end

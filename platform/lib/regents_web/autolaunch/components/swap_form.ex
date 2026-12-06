@@ -1,14 +1,12 @@
 defmodule RegentsWeb.Autolaunch.Components.SwapForm do
-  @moduledoc """
-  Presentation shared by token-page and listing-dialog swaps: the one form, and
-  the panel that opens over it while the wallet finishes the swap. The caller
-  owns all state.
-  """
+  @moduledoc false
 
   use Phoenix.Component
 
   alias Phoenix.LiveView.JS
   alias Regents.Autolaunch.StoredImage
+  alias RegentsWeb.Autolaunch.Components.PortfolioLink
+  alias RegentsWeb.Autolaunch.TokenDisplay
 
   @approvals ~w(approval permit2_approval stock_approval token_approval usdc_approval usdg_approval)
 
@@ -18,11 +16,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   attr :sell_image, :string, default: nil
   attr :buy_image, :string, default: nil
   attr :amount, :string, required: true
-
-  attr :estimated_output, :any,
-    default: nil,
-    doc: "the quoted amount, `nil` before one arrives, or `:unread` when the pool gave none"
-
+  attr :estimated_output, :any, default: nil
   attr :sell_balance, :string, default: nil
   attr :buy_balance, :string, default: nil
   attr :balances_unread, :boolean, default: false
@@ -32,26 +26,16 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   attr :protection_error, :string, default: nil
   attr :options_open, :boolean, default: false
   attr :inert, :boolean, default: false
-
-  attr :action, :atom,
-    required: true,
-    values: [:enter_amount, :review, :sign_in, :closed]
-
+  attr :action, :atom, required: true, values: [:enter_amount, :review, :sign_in, :closed]
   attr :change_event, :string, required: true
   attr :submit_event, :string, required: true
   attr :reverse_event, :string, required: true
   attr :options_event, :string, required: true
   attr :close_options_event, :string, required: true
-
-  attr :portions, :list,
-    default: [],
-    doc: "`{label, amount}` for each part of the balance sold that a button fills in"
-
+  attr :portions, :list, default: []
   attr :target, :any, default: nil
 
   def swap_form(assigns) do
-    # A window binding avoids the slippage input's blur debounce. Return
-    # focus only if it is still in this form, not in another open panel.
     assigns =
       assign(assigns,
         close_options:
@@ -115,24 +99,13 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
               <span aria-hidden="true">%</span>
             </span>
           </div>
-          <p
-            :if={@protection_error}
-            id={@id <> "-protection-error"}
-            class="token-swap__error"
-            role="alert"
-            phx-hook="MotionRefusal"
-            data-refused
-          >
-            {@protection_error}
-          </p>
+          <.refusal_line id={@id <> "-protection-error"} text={@protection_error} />
         </div>
       </header>
 
       <div class="token-swap__leg">
         <div class="token-swap__leg-head">
           <label for={@id <> "-amount"}>Sell</label>
-          <%!-- Each fills the box in the browser at the press, so a press straight
-               after it carries the amount however long the server takes. --%>
           <div
             :if={@portions != []}
             class="token-swap__portions"
@@ -167,10 +140,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
           <.currency symbol={@sell_symbol} image={@sell_image} />
         </div>
         <p class="token-swap__leg-foot">
-          <span :if={@sell_balance}><RegentsWeb.Autolaunch.TokenDisplay.written
-            value={@sell_balance}
-            unit={@sell_symbol}
-          /></span>
+          <span :if={@sell_balance}><TokenDisplay.written value={@sell_balance} unit={@sell_symbol} /></span>
           <span :if={@balances_unread}>Your balance can't be read right now</span>
         </p>
       </div>
@@ -189,9 +159,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       </div>
 
       <div class="token-swap__leg token-swap__leg--buy">
-        <div class="token-swap__leg-head">
-          <label for={@id <> "-output"}>Buy</label>
-        </div>
+        <div class="token-swap__leg-head"><label for={@id <> "-output"}>Buy</label></div>
         <div class="token-swap__amount-row">
           <output
             id={@id <> "-output"}
@@ -204,10 +172,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
           <.currency symbol={@buy_symbol} image={@buy_image} />
         </div>
         <p class="token-swap__leg-foot">
-          <span :if={@buy_balance}><RegentsWeb.Autolaunch.TokenDisplay.written
-            value={@buy_balance}
-            unit={@buy_symbol}
-          /></span>
+          <span :if={@buy_balance}><TokenDisplay.written value={@buy_balance} unit={@buy_symbol} /></span>
         </p>
       </div>
 
@@ -246,31 +211,17 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
         Trading opens after launch
       </Regent.Primitives.button>
 
-      <p
-        :if={@error}
-        id={@id <> "-error"}
-        class="token-swap__error"
-        role="alert"
-        phx-hook="MotionRefusal"
-        data-refused
-      >
-        {@error}
-      </p>
+      <.refusal_line id={@id <> "-error"} text={@error} />
       <p :if={@rate} class="token-swap__rate">{@rate}</p>
     </form>
     """
   end
 
   attr :id, :string, required: true
-  attr :review, :map, default: nil, doc: "the reviewed facts; nil while no swap is reviewed"
+  attr :review, :map, default: nil
   attr :sell_image, :string, default: nil
   attr :buy_image, :string, default: nil
-
-  attr :steps, :list,
-    required: true,
-    doc:
-      "%{name, label, state, entry}, state one of :ready, :sent, :stalled, :done, :reverted, :other"
-
+  attr :steps, :list, required: true
   attr :next_step, :map, default: nil
   attr :reverted, :string, default: nil
   attr :notice, :string, default: nil
@@ -281,18 +232,9 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   attr :chain_name, :string, default: nil
   attr :mismatch, :string, default: nil
 
-  @doc """
-  The review panel over the swap form. It stays in the page and is only
-  hidden while no swap is reviewed, so its wallet button is never replaced.
-  """
   def swap_review(assigns) do
     ~H"""
-    <section
-      id={@id}
-      class="token-swap__review"
-      aria-labelledby={@id <> "-title"}
-      hidden={!@review}
-    >
+    <section id={@id} class="token-swap__review" aria-labelledby={@id <> "-title"} hidden={!@review}>
       <header class="token-swap__review-head">
         <h3 id={@id <> "-title"}>You’re swapping</h3>
         <Regent.Primitives.button
@@ -311,10 +253,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
         <div class="token-swap__review-side">
           <p>
             <span class="token-swap__review-label">You pay</span>
-            <RegentsWeb.Autolaunch.TokenDisplay.written
-              value={@review.pay}
-              unit={@review.sell_symbol}
-            />
+            <TokenDisplay.written value={@review.pay} unit={@review.sell_symbol} />
           </p>
           <img
             :if={@sell_image}
@@ -329,10 +268,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
         <div class="token-swap__review-side">
           <p>
             <span class="token-swap__review-label">You get about</span>
-            <RegentsWeb.Autolaunch.TokenDisplay.tokens
-              amount={@review.receive}
-              unit={@review.buy_symbol}
-            />
+            <TokenDisplay.tokens amount={@review.receive} unit={@review.buy_symbol} />
           </p>
           <img
             :if={@buy_image}
@@ -351,18 +287,11 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
           </div>
           <div>
             <dt>Receive at least</dt>
-            <dd>
-              <RegentsWeb.Autolaunch.TokenDisplay.tokens
-                amount={@review.minimum}
-                unit={@review.buy_symbol}
-              />
-            </dd>
+            <dd><TokenDisplay.tokens amount={@review.minimum} unit={@review.buy_symbol} /></dd>
           </div>
           <div>
             <dt>Already in the quote</dt>
-            <dd class="token-swap__review-fees">
-              <span :for={fee <- @review.fees}>{fee}</span>
-            </dd>
+            <dd class="token-swap__review-fees"><span :for={fee <- @review.fees}>{fee}</span></dd>
           </div>
         </dl>
       <% end %>
@@ -379,15 +308,11 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
           data-current={@next_step && @next_step.name == step.name}
         >
           <.step_mark id={"#{@id}-#{step.name}-tick"} done={step.state == :done} />
-          <span>
-            <RegentsWeb.Autolaunch.TokenDisplay.marked
-              text={step.label}
-              tickers={[@review.sell_symbol, @review.buy_symbol]}
-            />
-          </span>
-          <span class="token-swap__step-note">
-            {step_note(step, index, length(@steps), @next_step)}
-          </span>
+          <span><TokenDisplay.marked
+            text={step.label}
+            tickers={[@review.sell_symbol, @review.buy_symbol]}
+          /></span>
+          <span class="token-swap__step-note">{step_note(step, index, length(@steps), @next_step)}</span>
         </li>
       </ol>
 
@@ -403,16 +328,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
         target={@target}
       />
 
-      <p
-        :if={@notice}
-        id={@id <> "-notice"}
-        class="token-swap__error"
-        role="alert"
-        phx-hook="MotionRefusal"
-        data-refused
-      >
-        {@notice}
-      </p>
+      <.refusal_line id={@id <> "-notice"} text={@notice} />
     </section>
     """
   end
@@ -420,11 +336,32 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   attr :id, :string, required: true
   attr :swapped, :map, required: true
   attr :stake_href, :string, default: nil
-  attr :portfolio, :boolean, default: true, doc: "false on the portfolio itself"
+  attr :portfolio, :boolean, default: true
   attr :dismiss_event, :string, required: true
   attr :target, :any, default: nil
 
   def swap_done(assigns) do
+    ~H"""
+    <.toast id={@id} title="Swapped" dismiss_event={@dismiss_event} target={@target}>
+      <p>
+        <TokenDisplay.written value={@swapped["paid_units"]} unit={@swapped["sell_symbol"]} /> for
+        <TokenDisplay.tokens amount={@swapped["received_units"]} unit={@swapped["buy_symbol"]} />
+      </p>
+      <div class="toast-actions">
+        <.link :if={@stake_href} navigate={@stake_href} class="rg-button rg-button--secondary">Stake your tokens</.link>
+        <PortfolioLink.portfolio_link :if={@portfolio} />
+      </div>
+    </.toast>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :dismiss_event, :string, required: true
+  attr :target, :any, default: nil
+  slot :inner_block, required: true
+
+  def toast(assigns) do
     ~H"""
     <aside
       id={@id}
@@ -434,21 +371,8 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       data-variant={RegentsWeb.Motion.standard("toast")}
     >
       <div>
-        <strong>Swapped</strong>
-        <p>
-          <RegentsWeb.Autolaunch.TokenDisplay.written
-            value={@swapped["paid_units"]}
-            unit={@swapped["sell_symbol"]}
-          /> for
-          <RegentsWeb.Autolaunch.TokenDisplay.tokens
-            amount={@swapped["received_units"]}
-            unit={@swapped["buy_symbol"]}
-          />
-        </p>
-        <div class="toast-actions">
-          <.link :if={@stake_href} navigate={@stake_href} class="rg-button rg-button--secondary">Stake your tokens</.link>
-          <RegentsWeb.Autolaunch.Components.PortfolioLink.portfolio_link :if={@portfolio} />
-        </div>
+        <strong>{@title}</strong>
+        {render_slot(@inner_block)}
       </div>
       <Regent.Primitives.button
         type="button"
@@ -464,43 +388,36 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
     """
   end
 
+  attr :id, :string, required: true
+  attr :text, :any, required: true
+
+  def refusal_line(assigns) do
+    ~H"""
+    <p
+      :if={@text}
+      id={@id}
+      class="token-swap__error"
+      role="alert"
+      phx-hook="MotionRefusal"
+      data-refused
+    >
+      {@text}
+    </p>
+    """
+  end
+
   attr :next_step, :map, default: nil
   attr :steps, :list, required: true
-  attr :id, :string, required: true, doc: "the sending wallet's address takes it"
+  attr :id, :string, required: true
   attr :reverted, :string, default: nil
-  attr :signer, :string, default: nil, doc: "the review's signer; nil before there is a review"
+  attr :signer, :string, default: nil
   attr :chain_name, :string, default: nil
   attr :mismatch, :string, default: nil
-
-  attr :bundle, :boolean,
-    default: false,
-    doc: "the button sends every step at once (`RegentsWeb.Autolaunch.OnchainCalls`)"
-
+  attr :bundle, :boolean, default: false
   attr :check_event, :string, required: true
   attr :target, :any, default: nil
+  attr :blocked, :string, default: nil
 
-  attr :blocked, :string,
-    default: nil,
-    doc:
-      "why the chain's own state at the latest block makes the step on the button certain to fail; an approval is never blocked"
-
-  @doc """
-  The wallet button of a review panel, with the lines above it and "Check
-  again" for a transaction the page stopped reading. The lines stay in the
-  page and are only hidden, so one appearing never moves the button a person
-  is pressing. The button has no `phx-click`: the `OnchainSteps` hook sends its
-  step, or with `bundle` every step in one request. It names the next step to
-  send; once every step is sent it stays on the last one, and a press sends
-  that step, or the whole batch, again.
-
-  An approval the button has moved on from stays on the page under it, the
-  same size, and a press on it sends that approval again. Once the approval is
-  confirmed it is grey with a green border, and still takes presses.
-
-  With `blocked`, those words stand above the button, and a step on it that is
-  not an approval stays in place, disabled, sending nothing, not even with
-  `bundle`, until the panel passes `blocked` no more.
-  """
   def wallet_step(assigns) do
     shown = pressable(assigns.next_step, assigns.steps)
 
@@ -519,9 +436,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       on {@chain_name}
     </p>
     <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
-    <p id={@id <> "-blocked"} class="onchain-note" role="status" hidden={!@blocked}>
-      {@blocked}
-    </p>
+    <p id={@id <> "-blocked"} class="onchain-note" role="status" hidden={!@blocked}>{@blocked}</p>
     <Regent.Primitives.button
       type="button"
       class="token-swap__submit token-swap__wallet-step"
@@ -531,7 +446,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       disabled={@held}
       aria-describedby={@held && @id <> "-blocked"}
       hidden={!@shown}
-      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-awaiting-wallet"])}
+      phx-mounted={JS.ignore_attributes(["data-awaiting-wallet"])}
     >
       <span class="token-swap__wallet-step-text" data-press-label>
         <span class="token-swap__wallet-step-label">{@shown && button_label(@shown, @next_step)}</span>
@@ -571,16 +486,11 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
     """
   end
 
-  # The step a review panel's wallet button sends: the next one, or, once
-  # every step is sent, the last one again until every step is confirmed.
   defp pressable(nil, steps),
     do: if(Enum.all?(steps, &(&1.state == :done)), do: nil, else: List.last(steps))
 
   defp pressable(next_step, _steps), do: next_step
 
-  # The approvals the button has moved on from: sent from this review, or
-  # already on the chain when it was built. A batch sends every step from its
-  # one button, so it has none.
   defp moved_on(_steps, _shown, true), do: []
 
   defp moved_on(steps, shown, false),
@@ -595,7 +505,6 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   defp button_label(%{label: label}, nil), do: "#{label} again"
   defp button_label(%{label: label}, _next_step), do: label
 
-  @doc "The note beside one step of a review panel."
   def step_note(%{state: :done}, _index, _count, _next), do: "Done"
   def step_note(%{state: :sent}, _index, _count, _next), do: "Waiting for the network"
 
@@ -612,15 +521,9 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
 
   def step_note(_step, _index, _count, _next), do: nil
 
-  attr :id, :string, required: true, doc: "the tick's, one per step"
+  attr :id, :string, required: true
   attr :done, :boolean, required: true
 
-  @doc """
-  The mark beside one step of a review panel: a tick once the step is done.
-  The step's row, with the `MotionStep` hook, draws it in when the step lands
-  while the reader watches. Its id keeps a tick in its own row when another
-  step joins the list in front of it.
-  """
   def step_mark(assigns) do
     ~H"""
     <span class="token-swap__step-mark" aria-hidden="true">
@@ -630,7 +533,7 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   end
 
   defp output(:unread), do: "No quote right now"
-  defp output(amount) when is_binary(amount), do: RegentsWeb.Autolaunch.TokenDisplay.short(amount)
+  defp output(amount) when is_binary(amount), do: TokenDisplay.short(amount)
   defp output(nil), do: "0"
 
   attr :symbol, :string, required: true

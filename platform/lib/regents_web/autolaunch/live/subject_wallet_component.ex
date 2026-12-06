@@ -1,19 +1,5 @@
 defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
-  @moduledoc """
-  The Make a payment card on a Revstake token's page: pay into the token's
-  revenue split, or route a balance already waiting at its payment address.
-  Staking and claiming live in the token page's own staking card.
-
-  The wallet that acts is Privy's active wallet when the signed-in account
-  links it (`RegentsWeb.Autolaunch.OnchainSteps`); its balances show, or the signed-in
-  wallet's until Privy reports the active one, and a note names both while the
-  wallet app has another wallet open. Signed out, the open wallet's balances
-  show and the button asks for sign-in. The review is prepared on the server and
-  lives on this page only: an exact approval when one is missing, then the
-  payment. Every press reaches the wallet, and every outcome is the server's
-  own read of the hash against the review it was sent from.
-  """
-
+  @moduledoc false
   use RegentsWeb, :live_component
 
   import RegentsWeb.Autolaunch.Components.StepState
@@ -30,7 +16,6 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     %{id: "regent", key: :regent},
     %{id: "subject", key: :subject}
   ]
-
   @copy %{
     authentication_required: "Sign in to use your wallet here.",
     wallet_read_limited: "Balances could not be read just now. Try again in a minute.",
@@ -63,8 +48,15 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     invalid_amount: "Enter an amount using this asset's decimal places.",
     unsupported_asset: "Choose one of the listed assets."
   }
-
   @generic "That did not go through. Try again in a moment."
+  @chips %{
+    ready: "Ready",
+    sent: "Sent",
+    stalled: "Sent",
+    done: "Confirmed",
+    reverted: "Reverted",
+    other: "Unresolved"
+  }
 
   @impl true
   def mount(socket) do
@@ -88,12 +80,10 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
-  def update(assigns, socket) do
-    {:ok, socket |> assign(assigns) |> OnchainSteps.adopt() |> followed() |> read_state()}
-  end
+  def update(assigns, socket),
+    do: {:ok, socket |> assign(assigns) |> OnchainSteps.adopt() |> followed() |> read_state()}
 
   @impl true
   def render(assigns) do
@@ -113,8 +103,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
         <p>
           Pay into <span class="ticker">{@symbol}</span>'s revenue split. Part goes to everyone staking
           <span class="ticker">{@symbol}</span>
-          and the rest
-          to its treasury. Your wallet confirms every step.
+          and the rest to its treasury. Your wallet confirms every step.
         </p>
       </header>
 
@@ -123,8 +112,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
       <div :if={@state} class="subject-wallet-body">
         <dl class="subject-wallet-balances" hidden={!!@review}>
           <div>
-            <dt>Wallet</dt>
-            <dd>
+            <dt>Wallet</dt><dd>
               <Regent.Primitives.address
                 id={"#{@id}-wallet"}
                 address={@state.signer}
@@ -133,8 +121,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
             </dd>
           </div>
           <div :for={asset <- @assets}>
-            <dt>{asset_label(asset.key, @symbol)}</dt>
-            <dd>{@state.balances[asset.key]}</dd>
+            <dt>{asset_label(asset.key, @symbol)}</dt><dd>{@state.balances[asset.key]}</dd>
           </div>
         </dl>
 
@@ -167,8 +154,6 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
                 autocomplete="off"
                 placeholder="0.0"
               />
-              <%!-- Max fills the box in the browser at the press, so a press
-                   straight after it carries the amount however long the server takes. --%>
               <Regent.Primitives.button
                 type="button"
                 phx-click={
@@ -206,11 +191,11 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
 
           <div :if={@state.receiver} class="subject-wallet-waiting">
             <p class="subject-wallet-hint">
-              Waiting at the payment address: {waiting(@state.receiver, @asset)} {asset_label(
+              Waiting at the payment address: {Map.get(@state.receiver.balances, asset_key(@asset))} {asset_label(
                 asset_key(@asset),
                 @symbol
-              )}. Anyone can route it into the revenue split. You pay only the network fee, and
-              nothing is sent to your wallet.
+              )}.
+              Anyone can route it into the revenue split. You pay only the network fee, and nothing is sent to your wallet.
             </p>
             <Regent.Primitives.button type="submit" name="kind" value="sweep" variant="secondary">
               Route waiting {asset_label(asset_key(@asset), @symbol)}
@@ -218,8 +203,6 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
           </div>
         </form>
 
-        <%!-- The review stays in the page and is only hidden, so its wallet
-             button is never replaced while a person presses it. --%>
         <section
           id={"#{@id}-review"}
           class="subject-wallet-review"
@@ -230,8 +213,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
             <h3>{title(@prepared.facts.kind)}</h3>
             <dl>
               <div>
-                <dt>You pay</dt>
-                <dd>
+                <dt>You pay</dt><dd>
                   <TokenDisplay.written
                     value={@routed || @prepared.facts.amount}
                     unit={asset_label(@prepared.facts.asset, @symbol)}
@@ -239,12 +221,10 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
                 </dd>
               </div>
               <div>
-                <dt>You get</dt>
-                <dd>Nothing back. This goes into the revenue split.</dd>
+                <dt>You get</dt><dd>Nothing back. This goes into the revenue split.</dd>
               </div>
               <div>
-                <dt>Wallet</dt>
-                <dd>
+                <dt>Wallet</dt><dd>
                   <Regent.Primitives.address
                     id={"#{@id}-signer"}
                     address={@review.signer}
@@ -253,32 +233,23 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
                 </dd>
               </div>
               <div>
-                <dt>Network</dt>
-                <dd>{@review.chain.name}</dd>
+                <dt>Network</dt><dd>{@review.chain.name}</dd>
               </div>
             </dl>
-
-            <%!-- What this transaction is about to divide. Once it settles, its own
-                event says what really moved, so the estimate stops speaking. --%>
             <p class="subject-wallet-share" hidden={!!@routed}>
               <TokenDisplay.marked
                 text={share_copy(@prepared.facts, @symbol)}
                 tickers={[@symbol, "USDC", "REGENT"]}
               />
             </p>
-
             <p :if={@prepared.facts.kind == :sweep} class="subject-wallet-share">
-              This pays the network fee to move that balance on. Nothing is sent to your wallet, and
-              someone else routing it first can make this fail.
+              This pays the network fee to move that balance on. Nothing is sent to your wallet, and someone else routing it first can make this fail.
             </p>
           <% end %>
 
-          <%!-- The list styling drops list semantics, so the role is stated. --%>
           <ol class="subject-wallet-steps" role="list" aria-label="Payment progress">
             <li :for={step <- @steps} data-step={step.name}>
-              <span>
-                <TokenDisplay.marked text={step.label} tickers={[@symbol, "USDC", "REGENT"]} />
-              </span>
+              <span><TokenDisplay.marked text={step.label} tickers={[@symbol, "USDC", "REGENT"]} /></span>
               <.step_state state={chip(step)} />
               <span hidden={!step.entry}>
                 <Regent.Primitives.address
@@ -286,7 +257,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
                   id={"#{@id}-#{step.name}-hash"}
                   address={step.entry.hash}
                   kind="tx"
-                  chain={if Regents.Autolaunch.Lab.test_chain?(), do: "test", else: "base"}
+                  chain={if Lab.test_chain?(), do: "test", else: "base"}
                 />
               </span>
             </li>
@@ -307,7 +278,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
           <p class="subject-wallet-notice" role="status" hidden={!@press_note}>{@press_note}</p>
           <SwapForm.wallet_step
             id={@id <> "-sender"}
-            next_step={next_step(@steps)}
+            next_step={OnchainSteps.next_step(@steps)}
             steps={@steps}
             signer={@review && @review.signer}
             chain_name={@review && @review.chain.name}
@@ -337,9 +308,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
       </div>
 
       <p :if={!@authenticated} class="subject-wallet-empty">
-        <Regent.Primitives.button type="button" data-account-target="sign-in">
-          Sign in to pay
-        </Regent.Primitives.button>
+        <Regent.Primitives.button type="button" data-account-target="sign-in">Sign in to pay</Regent.Primitives.button>
       </p>
     </section>
     """
@@ -349,24 +318,23 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   def handle_event("onchain_active_wallet", params, socket),
     do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed() |> read_state()}
 
-  def handle_event("subject_form_changed", params, socket) do
-    {:noreply,
-     assign(socket,
-       amount: Map.get(params, "amount", socket.assigns.amount),
-       asset: Map.get(params, "asset", socket.assigns.asset),
-       notice: nil
-     )}
-  end
+  def handle_event("subject_form_changed", params, socket),
+    do:
+      {:noreply,
+       assign(socket,
+         amount: Map.get(params, "amount", socket.assigns.amount),
+         asset: Map.get(params, "asset", socket.assigns.asset),
+         notice: nil
+       )}
 
   def handle_event("review_subject_action", params, socket) do
-    case action_kind(params["kind"]) do
+    case %{"pay" => :pay, "sweep" => :sweep}[params["kind"]] do
       nil -> {:noreply, socket}
       kind -> {:noreply, review(socket, kind, form_params(socket.assigns, params))}
     end
   end
 
-  def handle_event("step_sent", params, socket),
-    do: {:noreply, OnchainSteps.sent(socket, params)}
+  def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
 
   def handle_event("step_failed", params, socket),
     do:
@@ -387,7 +355,7 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
       wallet != shown_wallet(socket.assigns) ->
         {:noreply, socket}
 
-      match?({:ok, _state}, result) ->
+      match?({:ok, _}, result) ->
         {:noreply, assign(socket, state: elem(result, 1))}
 
       true ->
@@ -405,34 +373,22 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   def handle_async({:result, hash}, result, socket),
     do: {:noreply, routed(socket, hash, OnchainSteps.receipt_logs(result))}
 
-  # The wallet that may act, and the balances the card shows.
-
-  # The account as it reads now, before each event and background result
-  # (`Session.check_component_lease/2`): a change to its wallets moves the
-  # card onto them.
   defp take_account(socket, account),
     do: OnchainSteps.take_account(socket, account, &(&1 |> followed() |> read_state()))
 
-  # A review is built for one signer, so an unsent review for another one is
-  # dropped.
   defp followed(socket) do
     %{linked: linked, active: active, presses: presses, review: review} = socket.assigns
     signer = OnchainSteps.signer(linked, active)
     socket = assign(socket, signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
 
-    cond do
-      is_nil(review) -> socket
-      review.signer == signer -> socket
-      started?(presses, review) -> socket
-      true -> withdrawn(socket)
-    end
+    if review && review.signer != signer && not started?(presses, review),
+      do: withdrawn(socket),
+      else: socket
   end
 
   defp shown_wallet(%{linked: linked, signed_in: own, active: active}),
     do: OnchainSteps.shown_wallet(linked, own, active)
 
-  # The balances of the wallet shown, read in the background whenever that
-  # wallet changes and after a payment.
   defp read_state(socket) do
     wallet = shown_wallet(socket.assigns)
 
@@ -450,8 +406,6 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     end
   end
 
-  # Each read counts against the account's wallet-read allowance, or signed out
-  # the visitor's address allowance. Past it, the balances already shown stay.
   defp start_state(socket, wallet) do
     auction_id = socket.assigns.auction_id
 
@@ -474,18 +428,10 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp reader(%{current_human_id: id}) when is_integer(id), do: {:human, id}
   defp reader(%{client_key: key}), do: {:client, key}
 
-  # Reviews
-
-  # With no wallet that may act nothing is prepared, and the note names the
-  # account's wallets.
-  defp review(%{assigns: %{signer: nil, linked: nil}} = socket, _kind, _params),
-    do: assign(socket, notice: copy(:authentication_required))
-
-  defp review(%{assigns: %{signer: nil} = assigns} = socket, _kind, _params),
+  defp review(%{assigns: %{signer: nil}} = socket, _kind, _params),
     do:
       assign(socket,
-        notice:
-          OnchainSteps.failure_note("wallet_unavailable", assigns.linked, assigns.active, nil)
+        notice: OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, nil)
       )
 
   defp review(%{assigns: %{signer: signer}} = socket, kind, params) do
@@ -516,17 +462,9 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
 
   defp withdrawn(socket), do: socket |> assign(prepared: nil) |> OnchainSteps.put_review(nil)
 
-  # Outcomes
-
-  # A confirmed payment is read from its receipt; an approval needs nothing
-  # more, since the payment's button is already on the page.
   defp confirmed(socket, %{name: "action"} = entry), do: OnchainSteps.read_receipt(socket, entry)
-
   defp confirmed(socket, _approval), do: socket
 
-  # A step of the open review that did not go through: the same payment, or
-  # the same route, is reviewed again at once from Base as it is now
-  # (`OnchainSteps.rebuild_reverted/4`), with a new payment reference.
   defp step_reverted(%{assigns: %{prepared: %{facts: facts}}} = socket, %{name: name} = entry) do
     note = reverted_copy(name)
     params = %{"asset" => asset_id(facts.asset), "amount" => facts.amount}
@@ -542,15 +480,11 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     with %{review: %{id: id}} <-
            Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)),
          %{facts: facts} <- Map.get(socket.assigns.reviews, id) do
-      socket
-      |> assign(routed: logs && SubjectWalletActions.result(facts, logs))
-      |> reread()
+      socket |> assign(routed: logs && SubjectWalletActions.result(facts, logs)) |> reread()
     else
       _other -> socket
     end
   end
-
-  # Steps
 
   defp steps(%{review: %{} = review, prepared: prepared, presses: presses, symbol: symbol}) do
     Enum.map(review.steps, fn %{step: name} ->
@@ -563,20 +497,9 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
   defp started?(presses, review),
     do: Enum.any?(review.steps, &OnchainSteps.entry(presses, review, &1.step))
 
-  # One button at a time: the first step the wallet has not sent from this
-  # review yet, or one that did not go through. A sent approval moves the
-  # button on to the payment at once.
-  defp next_step(steps), do: Enum.find(steps, &(&1.state in [:ready, :reverted, :other]))
-
-  defp chip(%{state: :ready}), do: "Ready"
-  defp chip(%{state: state}) when state in [:sent, :stalled], do: "Sent"
-  defp chip(%{state: :done}), do: "Confirmed"
-  defp chip(%{state: :reverted}), do: "Reverted"
-  defp chip(%{state: :other}), do: "Unresolved"
-
+  defp chip(%{state: state}), do: Map.fetch!(@chips, state)
   defp finished?([]), do: false
   defp finished?(steps), do: Enum.all?(steps, &(&1.state == :done))
-
   defp cancellable?([]), do: false
 
   defp cancellable?(steps),
@@ -611,49 +534,31 @@ defmodule RegentsWeb.Autolaunch.SubjectWalletComponent do
     do: "Allow #{asset_label(facts.asset, symbol)} to be spent"
 
   defp step_label("action", facts, _symbol), do: title(facts.kind)
-
   defp title(:pay), do: "Pay"
   defp title(:sweep), do: "Route the waiting balance"
 
-  # The one economic sentence a payment review owes the customer: the exact
-  # amounts this inflow divides into as staking stands at review, never a share
-  # or a rounded estimate. Stakers are paid for the stake they hold against the
-  # whole token supply, so their part stays small until much of that supply is
-  # staked, and the treasury takes the remainder. The split is settled by the
-  # contract when the payment is mined, so the sentence says which figures the
-  # reviewed moment fixes and which it does not.
-  defp share_copy(%{allocation: allocation, asset: asset}, symbol) do
-    %{gross: gross, skim: skim, net: net, stakers: stakers, treasury: treasury} = allocation
+  defp share_copy(
+         %{allocation: %{gross: g, skim: s, net: n, stakers: st, treasury: tr}, asset: asset},
+         symbol
+       ) do
     shown = &"#{SubjectWalletActions.units(&1, asset)} #{asset_label(asset, symbol)}"
 
-    "Of this #{shown.(gross)}, #{shown.(skim)} goes to the protocol. As things stand right now, the remaining #{shown.(net)} divides into #{shown.(stakers)} for everyone staking #{symbol} and #{shown.(treasury)} for its treasury. If staking changes before this goes through, those last two amounts change with it."
+    "Of this #{shown.(g)}, #{shown.(s)} goes to the protocol. As things stand right now, the remaining #{shown.(n)} divides into #{shown.(st)} for everyone staking #{symbol} and #{shown.(tr)} for its treasury. If staking changes before this goes through, those last two amounts change with it."
   end
-
-  # The closed set this card maps a browser value through. Nothing here builds
-  # an atom from what the browser sent: a value outside the set has no meaning
-  # and is answered with nothing rather than with an error.
-  defp action_kind("pay"), do: :pay
-  defp action_kind("sweep"), do: :sweep
-  defp action_kind(_unknown), do: nil
 
   defp asset_key(id), do: Enum.find_value(@assets, &(&1.id == id && &1.key))
   defp asset_id(key), do: Enum.find_value(@assets, &(&1.key == key && &1.id))
-
   defp asset_label(:subject, symbol), do: symbol
   defp asset_label(:usdc, _symbol), do: "USDC"
   defp asset_label(:regent, _symbol), do: "REGENT"
 
-  defp form_params(assigns, params) do
-    %{
+  defp form_params(assigns, params),
+    do: %{
       "asset" => Map.get(params, "asset", assigns.asset),
       "amount" => Map.get(params, "amount", assigns.amount)
     }
-  end
 
   defp maximum(asset, %{balances: balances}), do: Map.get(balances, asset_key(asset), "")
   defp maximum(_asset, _unread), do: ""
-
-  defp waiting(receiver, asset), do: Map.get(receiver.balances, asset_key(asset))
-
   defp copy(reason), do: Map.get(@copy, reason, @generic)
 end

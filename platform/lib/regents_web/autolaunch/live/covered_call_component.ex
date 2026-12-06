@@ -1,61 +1,98 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
-  @moduledoc """
-  The wallet panel for one covered-call action: list calls, buy them, exercise,
-  stop selling, collect stock or collect USDC, and for bids place one, sell
-  into one, raise, stop or refund one, the way the token page's Stake and
-  Claim and the Buy window work. Its button opens a review over the panel
-  with the steps the wallet sends, one button at a time, and the review closes
-  when the chain confirms the last one. The page then shows what moved (`toast/1`), from
-  `{:covered_call_done, done}`: an action can take its own panel off the page
-  (the last calls bought, a row's last collection).
-
-  The server builds every step (`Regents.Autolaunch.CoveredCalls.prepare_covered_call_steps/3`,
-  the same action agents call) for the wallet that may act
-  (`RegentsWeb.Autolaunch.OnchainSteps`), and every press of the wallet button goes
-  straight to the wallet. An approval is its own step; one the chain already
-  holds shows as done. The button is disabled only when the chain, read at the
-  latest block for the action as it stands, makes it certain to fail, with the
-  reason beside it.
-
-  The page passes `kind`, `symbol`, `unit` (raw units per whole token), the
-  `listing` or `bid` an action is on, the panel's `session_lease` and
-  `current_human_id`, and, for a row of actions such as the portfolio's,
-  `variant="secondary"` for its button. Listing, buying, bidding and selling
-  into a bid take the page's ticket as `order`, the action's arguments (`nil`
-  until every figure of it reads); an exercise and a raise have their own
-  amount field, an exercise starting at `holding`. A landed step tells the
-  page with `{:covered_calls_changed, symbol, press}`, `press` naming the
-  listing and its seller, the bid and its bidder (`nil` where the action has
-  none) and the wallet that sent it.
-
-  A ticket's panel also tells the page what the signed-in account's wallet has
-  on the market, with `{:covered_call_wallet, symbol, wallet}` (`nil` signed
-  out or unread): its `balance` of the stock, for the Sell tickets' Max, and
-  `exercise_by`, when the exercise window closes on calls it holds whose
-  window is open or opens within three days (`nil` for none). It is the wallet
-  the panel shows figures for, read at the latest block when it changes, when
-  the page comes back into view and when a step lands.
-
-  `stock/1` names the stock a ticket is on, and every review starts with it.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
-  alias RegentChain.{Presses, Review}
+  alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Deployment, Terms}
+  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
   alias RegentsWeb.Live.Session
 
-  # The actions whose figures are the page's ticket, and those with an amount
-  # typed in their own panel.
   @tickets [:list, :fill, :bid, :sell_to_bid]
   @typed [:exercise, :raise_bid]
-  # How long before its window opens a holder is told when it closes.
+  @approvals ~w(stock_approval usdc_approval)
   @soon 3 * 86_400
+
+  @action_labels %{
+    list: "List calls",
+    fill: "Buy calls",
+    exercise: "Exercise",
+    cancel: "Stop selling",
+    collect_strike: "Collect USDC",
+    bid: "Place bid",
+    sell_to_bid: "Sell now",
+    raise_bid: "Raise",
+    cancel_bid: "Stop",
+    refund_bid: "Refund"
+  }
+  @step_labels %{
+    "usdc_approval" => "Approve USDC",
+    "list" => "Confirm listing",
+    "fill" => "Confirm purchase",
+    "exercise" => "Confirm exercise",
+    "cancel" => "Confirm stop",
+    "claim" => "Confirm collection",
+    "collect_strike" => "Confirm collection",
+    "bid" => "Confirm bid",
+    "sell_to_bid" => "Confirm sale",
+    "raise_bid" => "Confirm raise",
+    "cancel_bid" => "Confirm stop",
+    "refund_bid" => "Confirm refund"
+  }
+  @titles %{
+    list: "You’re listing",
+    fill: "You’re buying",
+    exercise: "You’re exercising",
+    claim: "You’re collecting",
+    collect_strike: "You’re collecting",
+    refund_bid: "You’re collecting",
+    bid: "You’re bidding",
+    sell_to_bid: "You’re selling",
+    raise_bid: "You’re raising",
+    cancel: "You’re stopping",
+    cancel_bid: "You’re stopping"
+  }
+  @done_titles %{
+    list: "Listed",
+    fill: "Bought",
+    exercise: "Exercised",
+    cancel: "Stopped",
+    claim: "Collected",
+    collect_strike: "Collected",
+    bid: "Bid placed",
+    sell_to_bid: "Sold",
+    raise_bid: "Raised",
+    cancel_bid: "Stopped",
+    refund_bid: "Refunded"
+  }
+  @blocked_copy %{
+    not_enough_usdc: "Not enough USDC on Base",
+    corporate_action: "A split or dividend is scheduled before this expiry",
+    fills_closed: "Sales closed at expiry",
+    sold_out: "Not that many left",
+    exercise_closed: "Window closed",
+    more_than_held: "More than you hold",
+    not_seller: "Only the seller's wallet can do this",
+    nothing_to_cancel: "Nothing left to stop",
+    nothing_to_claim: "Nothing to collect yet",
+    nothing_to_collect: "No USDC to collect yet",
+    not_bidder: "Only the bidder's wallet can do this",
+    bid_expired: "Bid expired",
+    more_than_bid: "More than the bid wants",
+    nothing_to_refund: "Nothing to refund"
+  }
+  @refusal_copy %{
+    expiry_not_offered: "Choose one of the Friday expiries.",
+    expiry_passed: "That expiry has passed. Choose a later Friday.",
+    unknown_listing: "This listing no longer exists.",
+    unknown_bid: "This bid no longer exists.",
+    wrong_signer: "Use one of your account's own wallets."
+  }
 
   @impl true
   def mount(socket) do
@@ -83,48 +120,32 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
   def update(assigns, socket) do
     socket = assign(socket, assigns)
 
-    # Until the person types, an exercise follows the holding as the page reads
-    # it. The page's tickets follow its fields (`order`).
     socket =
-      if socket.assigns.typed,
-        do: socket,
-        else: assign(socket, inputs: defaults(socket.assigns))
+      if socket.assigns.typed, do: socket, else: assign(socket, inputs: defaults(socket.assigns))
 
     {:ok, socket |> OnchainSteps.adopt() |> sync()}
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket) do
-    active = OnchainSteps.active_wallet(params)
+  def handle_event("onchain_active_wallet", params, socket),
+    do: {:noreply, socket |> OnchainSteps.take_active(params) |> sync()}
 
-    if active == socket.assigns.active,
-      do: {:noreply, socket},
-      else: {:noreply, socket |> assign(active: active, press_note: nil) |> sync()}
-  end
-
-  # The page came back into view, the wallet changed or a press went out: the
-  # chain is read again, so a button the chain held back comes back once it
-  # allows the action.
   def handle_event("refresh_funds", _params, socket),
     do: {:noreply, socket |> update(:balance_reads, &(&1 + 1)) |> sync()}
 
-  def handle_event("change", params, socket) do
-    socket = assign(socket, inputs: Map.take(params, ["amount"]), typed: true, notice: nil)
-    {:noreply, sync(socket)}
-  end
+  def handle_event("change", params, socket),
+    do:
+      {:noreply,
+       socket |> assign(inputs: Map.take(params, ["amount"]), typed: true, notice: nil) |> sync()}
 
-  # The exercise and raise forms send their amount with the press, so a figure
-  # typed a moment ago is the one reviewed. The page's ticket reaches the panel
-  # before a press after it: the page hears its form's change first.
   def handle_event("review", params, socket) do
     socket =
-      if typed?(socket.assigns.kind) and is_map_key(params, "amount"),
+      if socket.assigns.kind in @typed and is_map_key(params, "amount"),
         do: assign(socket, inputs: Map.take(params, ["amount"]), typed: true),
         else: socket
 
@@ -134,19 +155,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   def handle_event("step_sent", params, socket),
     do: {:noreply, socket |> OnchainSteps.sent(params) |> assign(notice: nil)}
 
-  def handle_event("step_failed", params, socket) do
-    case Presses.failed(params) do
-      {:ok, _name, reason} ->
-        RegentsWeb.Telemetry.wallet_failed(:covered_calls, reason)
-        %{linked: linked, active: active} = socket.assigns
-
-        {:noreply,
-         assign(socket, press_note: OnchainSteps.failure_note(reason, linked, active, "Base"))}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
+  def handle_event("step_failed", params, socket),
+    do: {:noreply, OnchainSteps.failed(socket, params, :covered_calls, "Base")}
 
   def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
     do: {:noreply, OnchainSteps.check_again(socket, hash)}
@@ -184,18 +194,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   def handle_async(:balance, {:exit, _reason}, socket), do: {:noreply, socket}
 
-  # The form's figures follow the wallet that may act and the form as it
-  # stands. A review open for another wallet closes: its steps were built for
-  # that wallet only.
   defp sync(socket) do
     signer = signer(socket)
-
-    socket =
-      case socket.assigns.review do
-        %{signer: ^signer} -> socket
-        nil -> socket
-        _other_wallet -> closed(socket)
-      end
+    socket = OnchainSteps.reviewed_for_signer(socket, signer, &closed/1)
 
     case {signer, request(socket.assigns)} do
       {signer, {:ok, request}} when is_binary(signer) ->
@@ -213,10 +214,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     |> read_balance()
   end
 
-  # What the wallet has on the market, for the page's Max and its notice of a
-  # window about to close: the wallet the panel shows figures for while signed
-  # in, read again for each new wallet and each ask (`balance_reads`). A new
-  # ask stops the read still running for an earlier one, so asks never stack.
   defp read_balance(%{assigns: %{kind: kind} = assigns} = socket) when kind in @tickets do
     wallet =
       if is_list(assigns.linked),
@@ -225,13 +222,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     key = {wallet, assigns.balance_reads}
     %{symbol: symbol, current_human_id: id} = assigns
 
-    if key == assigns.balance_for,
-      do: socket,
-      else:
-        socket
-        |> assign(balance_for: key)
-        |> cancel_async(:balance)
-        |> start_async(:balance, fn -> {key, balance(symbol, id, wallet)} end)
+    if key == assigns.balance_for do
+      socket
+    else
+      socket
+      |> assign(balance_for: key)
+      |> cancel_async(:balance)
+      |> start_async(:balance, fn -> {key, balance(symbol, id, wallet)} end)
+    end
   end
 
   defp read_balance(socket), do: socket
@@ -247,8 +245,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     end
   end
 
-  # When the window closes on calls the wallet holds, for the soonest window
-  # that is open or opens within three days.
   defp exercise_by(%{holdings: holdings, now: now}) do
     for(
       %{listing: %{expiry: expiry}, held: held} <- holdings,
@@ -260,59 +256,52 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     |> Enum.min(fn -> nil end)
   end
 
-  # The form's button: the steps for the form as it stands, read again now.
-  # When the chain makes the action certain to fail, it says why and nothing
-  # opens; an approval still to send is a step of the review.
   defp reviewed(socket) do
     case {signer(socket), request(socket.assigns)} do
       {nil, _request} ->
-        assign(socket, notice: no_signer(socket.assigns))
+        assign(socket,
+          notice:
+            OnchainSteps.no_signer(socket.assigns, "Sign in to use your wallet here.", "Base")
+        )
 
       {_signer, {:error, :invalid_amount}} ->
         assign(socket, notice: unreadable(socket.assigns.kind))
 
       {signer, {:ok, request}} ->
-        case prepare(socket.assigns, request, signer) do
-          {:ok, %{blocked: blocked} = prepared} when blocked in [nil, :approve_first] ->
-            # Each opening is its own review, so the same figures reviewed again
-            # never show the presses of an earlier one.
-            openings = socket.assigns.openings + 1
-
-            review =
-              Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, %{
-                "opening" => Integer.to_string(openings)
-              })
-
-            socket
-            |> assign(reviewed: prepared, landed: MapSet.new(), openings: openings)
-            |> assign(notice: nil, press_note: nil, quote: {request, signer, prepared})
-            |> OnchainSteps.put_review(review)
-
-          {:ok, prepared} ->
-            socket
-            |> assign(quote: {request, signer, prepared})
-            |> assign(notice: blocked_words(prepared.blocked, socket.assigns) <> ".")
-
-          {:error, reason} ->
-            assign(socket, notice: refusal_words(reason) || unreadable(socket.assigns.kind))
-        end
+        open_review(socket, signer, request)
     end
   end
 
-  # A ticket whose figures don't read: what each figure takes.
+  defp open_review(socket, signer, request) do
+    case prepare(socket.assigns, request, signer) do
+      {:ok, %{blocked: blocked} = prepared} when blocked in [nil, :approve_first] ->
+        openings = socket.assigns.openings + 1
+
+        review =
+          Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, %{
+            "opening" => Integer.to_string(openings)
+          })
+
+        socket
+        |> assign(reviewed: prepared, landed: MapSet.new(), openings: openings)
+        |> assign(notice: nil, press_note: nil, quote: {request, signer, prepared})
+        |> OnchainSteps.put_review(review)
+
+      {:ok, prepared} ->
+        socket
+        |> assign(quote: {request, signer, prepared})
+        |> assign(notice: blocked_words(prepared.blocked, socket.assigns) <> ".")
+
+      {:error, reason} ->
+        assign(socket, notice: refusal_words(reason) || unreadable(socket.assigns.kind))
+    end
+  end
+
   defp unreadable(kind) when kind in [:list, :bid],
     do: "Enter an amount above zero and prices to the cent, with a dot for decimals (1.50)."
 
   defp unreadable(_kind), do: "Enter an amount above zero, with a dot for decimals (1.5)."
 
-  defp no_signer(%{linked: nil}), do: "Sign in to use your wallet here."
-
-  defp no_signer(%{linked: linked, active: active}),
-    do: OnchainSteps.failure_note("wallet_unavailable", linked, active, "Base")
-
-  # A step landed: the page reads the market again. When every step of the
-  # open review has landed once, whichever press of it landed, the review
-  # closes and the page says what moved.
   defp confirmed(socket, %{review: %{id: id, signer: signer}, name: name}) do
     Book.expire(socket.assigns.symbol)
     socket = update(socket, :balance_reads, &(&1 + 1))
@@ -343,8 +332,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     |> sync()
   end
 
-  # A step of the open review that did not go through: the action is reviewed
-  # again at once from the chain as it is now (`OnchainSteps.rebuild_reverted/4`).
   defp step_reverted(socket, entry) do
     note = reverted_copy(socket.assigns.kind)
 
@@ -361,16 +348,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       {:covered_call_done, %{kind: kind, lines: done_lines(kind, prepared.facts, socket.assigns)}}
     )
 
-    socket
-    |> assign(cleared(kind, socket.assigns))
-    |> closed()
+    socket |> assign(cleared(kind, socket.assigns)) |> closed()
   end
 
-  defp closed(socket) do
-    socket
-    |> assign(reviewed: nil, landed: MapSet.new(), press_note: nil)
-    |> OnchainSteps.put_review(nil)
-  end
+  defp closed(socket),
+    do:
+      socket
+      |> assign(reviewed: nil, landed: MapSet.new(), press_note: nil)
+      |> OnchainSteps.put_review(nil)
 
   defp prepare(assigns, request, signer) do
     actor = %Human{human_account_id: assigns.current_human_id}
@@ -378,21 +363,15 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     case CoveredCalls.prepare_covered_call_steps(
            assigns.symbol,
            assigns.kind,
-           Map.put(request, :signer, signer),
-           actor: actor
-         ) do
+           Map.put(request, :signer, signer), actor: actor) do
       {:ok, prepared} -> {:ok, prepared}
       {:error, error} -> {:error, CoveredCalls.reason(error)}
     end
   end
 
   defp signer(socket), do: OnchainSteps.signer(socket.assigns.linked, socket.assigns.active)
+  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &sync/1)
 
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &sync/1)
-
-  # The action's arguments: the page's ticket, the typed amount on the listing
-  # or bid, or the listing or bid alone.
   defp request(%{kind: kind, order: nil}) when kind in @tickets, do: {:error, :invalid_amount}
   defp request(%{kind: kind, order: order}) when kind in @tickets, do: {:ok, order}
 
@@ -408,31 +387,17 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   defp subject(%{bid: nil, listing: listing}), do: %{listing_id: listing.id}
   defp subject(%{bid: bid}), do: %{bid_id: bid.id}
 
-  defp typed?(kind), do: kind in @typed
-
-  # A ticket, or a form with an amount, keeps a line for the reason under its
-  # button, so what is under it never moves when a reason comes or goes.
-  defp reason_line?(kind), do: kind in @tickets or kind in @typed
-
   defp defaults(%{kind: :exercise, listing: listing, unit: unit, holding: held}),
     do: %{"amount" => F.tokens(held || listing.filled, unit)}
 
   defp defaults(_assigns), do: %{}
 
-  # The page clears its own tickets (`{:covered_call_done, done}`); an exercise
-  # follows the holding again as the page reads it next (`update/2`), and a
-  # raise starts empty.
   defp cleared(kind, _assigns) when kind in @tickets, do: []
   defp cleared(_kind, assigns), do: [inputs: defaults(assigns), typed: false]
 
-  defp approval?(name), do: name in ~w(stock_approval usdc_approval)
-
-  # The figures for the action as it stands and the wallet that may act, once
-  # the chain has been read for them.
   defp current(%{quote: {request, signer, prepared}} = assigns) do
     if {:ok, request} == request(assigns) and
-         signer == OnchainSteps.signer(assigns.linked, assigns.active),
-       do: prepared
+         signer == OnchainSteps.signer(assigns.linked, assigns.active), do: prepared
   end
 
   defp current(_assigns), do: nil
@@ -440,14 +405,15 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   @impl true
   def render(assigns) do
     prepared = current(assigns)
+    steps = steps(assigns)
 
     assigns =
       assign(assigns,
         prepared: prepared,
         blocked: prepared && blocked_words(prepared.blocked, assigns),
         refused: refusal_words(assigns.refusal),
-        steps: steps(assigns),
-        next_step: next_step(assigns)
+        steps: steps,
+        next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
       )
 
     ~H"""
@@ -460,23 +426,32 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       >
         <div class="covered-call-panel__body" inert={!is_nil(@review)}>
           <form
-            :if={typed?(@kind)}
+            :if={@kind in [:exercise, :raise_bid]}
             id={"#{@id}-form"}
             class="covered-call-panel__form"
             phx-change="change"
             phx-submit="review"
             phx-target={@myself}
           >
-            <.field
-              id={"#{@id}-amount"}
-              name="amount"
-              label="Amount"
-              value={@inputs["amount"]}
-              unit={@symbol}
-            />
+            <div class="rg-field">
+              <label for={"#{@id}-amount"}>Amount</label>
+              <span class="covered-call-panel__input">
+                <input
+                  id={"#{@id}-amount"}
+                  name="amount"
+                  type="text"
+                  value={@inputs["amount"]}
+                  inputmode="decimal"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="0"
+                />
+                <span aria-hidden="true">{@symbol}</span>
+              </span>
+            </div>
             <.action {action_assigns(assigns)} type="submit" />
           </form>
-          <.action :if={!typed?(@kind)} {action_assigns(assigns)} type="button" />
+          <.action :if={@kind not in [:exercise, :raise_bid]} {action_assigns(assigns)} type="button" />
         </div>
 
         <StakeComponent.stake_review
@@ -540,10 +515,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   attr :variant, :string, default: "primary"
   attr :myself, :any, required: true
 
-  # What the action comes to (the page's receipt says it for a ticket, and a
-  # bid's row its figures), and the button that reviews it: a submit inside an
-  # amount form, so the press carries the amount as typed, or a plain button.
-  # Neither sends anything to the wallet.
   defp action(assigns) do
     ~H"""
     <dl
@@ -551,8 +522,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       class="covered-call-panel__facts"
     >
       <div :for={[label, value] <- facts(@kind, @prepared.facts, assigns)}>
-        <dt>{label}</dt>
-        <dd>{value}</dd>
+        <dt>{label}</dt><dd>{value}</dd>
       </div>
     </dl>
     <p :if={@refused} class="covered-call-panel__problem" role="alert">{@refused}</p>
@@ -576,99 +546,33 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       type="button"
       class="token-swap__submit"
       data-account-target="sign-in"
-    >
-      Sign in
-    </P.button>
+    >Sign in</P.button>
     <p :if={@blocked || reason_line?(@kind)} id={"#{@id}-why"} class="covered-call-panel__reason">
       {@blocked}
     </p>
     <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
-    <p
-      :if={@notice && is_nil(@review)}
-      id={"#{@id}-notice"}
-      class="token-swap__error"
-      role="alert"
-      phx-hook="MotionRefusal"
-      data-refused
-    >
-      {@notice}
-    </p>
+    <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice && is_nil(@review) && @notice} />
     """
   end
 
   attr :id, :string, required: true
-  attr :name, :string, required: true
-  attr :label, :string, required: true
-  attr :value, :string, default: nil
-  attr :unit, :string, required: true
-
-  defp field(assigns) do
-    ~H"""
-    <div class="rg-field">
-      <label for={@id}>{@label}</label>
-      <span class="covered-call-panel__input">
-        <input
-          id={@id}
-          name={@name}
-          type="text"
-          value={@value}
-          inputmode="decimal"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="0"
-        />
-        <span aria-hidden="true">{@unit}</span>
-      </span>
-    </div>
-    """
-  end
-
-  attr :id, :string, required: true
-
-  attr :done, :map,
-    required: true,
-    doc: "`%{kind: kind, lines: [String.t()]}` from `{:covered_call_done, done}`"
-
-  attr :dismiss, :string, required: true, doc: "the event the dismiss button sends"
+  attr :done, :map, required: true
+  attr :dismiss, :string, required: true
   attr :target, :any, default: nil
-  attr :portfolio, :boolean, default: true, doc: "false on the portfolio itself"
+  attr :portfolio, :boolean, default: true
 
-  @doc "What a confirmed action moved, as the token page's Stake says it."
   def toast(assigns) do
     ~H"""
-    <aside
-      id={@id}
-      class="token-swap__toast"
-      role="status"
-      phx-hook="Toast"
-      data-variant={RegentsWeb.Motion.standard("toast")}
-    >
-      <div>
-        <strong>{done_title(@done.kind)}</strong>
-        <p :for={line <- @done.lines}>{line}</p>
-        <RegentsWeb.Autolaunch.Components.PortfolioLink.portfolio_link :if={@portfolio} />
-      </div>
-      <P.button
-        type="button"
-        variant="quiet"
-        phx-click={@dismiss}
-        phx-target={@target}
-        aria-label="Dismiss"
-        title="Dismiss"
-      >
-        <Regent.Icons.icon name="x" class="dismiss-icon" />
-      </P.button>
-    </aside>
+    <SwapForm.toast id={@id} title={done_title(@done.kind)} dismiss_event={@dismiss} target={@target}>
+      <p :for={line <- @done.lines}>{line}</p>
+      <PortfolioLink.portfolio_link :if={@portfolio} />
+    </SwapForm.toast>
     """
   end
 
   attr :id, :string, required: true
   attr :at, :integer, required: true
 
-  @doc """
-  A time in the reader's own time zone once the page is live (`LocalTime`),
-  with the time in UTC, the time the contract keeps, beside it.
-  """
   def local_time(assigns) do
     ~H"""
     <time
@@ -682,15 +586,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   end
 
   attr :id, :string, required: true
+  attr :market, :map, required: true
 
-  attr :market, :map,
-    required: true,
-    doc: "a market of `Regents.Autolaunch.CoveredCalls.Deployment`"
-
-  @doc """
-  The stock a ticket is on, under its title: its symbol, who issues it, its
-  chain and its exact address.
-  """
   def stock(assigns) do
     assigns = assign(assigns, stock: Deployment.identity(assigns.market))
 
@@ -702,181 +599,126 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     """
   end
 
-  # The same in a review's first line, before anything is signed.
   defp review_stock(assigns) do
     ~H"""
     {@stock.symbol}, {@stock.issuer}, {@stock.chain}, <P.address id={@id} address={@stock.stock} />
     """
   end
 
-  # What the action comes to, as label and value, in the form and its review.
-  defp facts(:list, facts, %{unit: unit, symbol: symbol}) do
-    premium = F.total(facts.amount, facts.premium_per_token, unit)
+  defp facts(:list, f, %{unit: u, symbol: s}) do
+    premium = F.total(f.amount, f.premium_per_token, u)
     fee = Terms.fee(premium)
 
     [
-      ["Calls", "#{F.tokens(facts.amount, unit)} #{symbol}"],
-      ["Strike", "#{F.unit_price(facts.strike_per_token)} per #{symbol}"],
-      ["Opens", F.expiry(facts.expiry)],
-      ["Closes", F.window_closes(facts.expiry)],
+      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+      ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
+      ["Opens", F.expiry(f.expiry)],
+      ["Closes", F.window_closes(f.expiry)],
       ["Premium", "#{F.usd(premium)} if all sell"],
       ["Fee", F.usd(fee)],
       ["You receive", "#{F.usd(premium - fee)} if all sell, paid as each buyer buys"],
-      ["If exercised", F.usd(F.total(facts.amount, facts.strike_per_token, unit))],
-      locked(facts.expiry)
+      ["If exercised", F.usd(F.total(f.amount, f.strike_per_token, u))],
+      ["Locked", "Once sold, until #{F.window_closes(f.expiry)}"]
     ]
   end
 
-  defp facts(:fill, facts, %{unit: unit, symbol: symbol, listing: listing}),
-    do: [
-      ["Calls", "#{F.tokens(facts.amount, unit)} #{symbol}"],
-      ["You pay", F.usd_due(facts.premium)],
+  defp facts(:fill, f, %{unit: u, symbol: s, listing: l}) do
+    [
+      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+      ["You pay", F.usd_due(f.premium)],
       ["Fee", "None on top"],
-      ["To exercise", F.usd_due(facts.strike)],
-      break_even(listing.strike_per_token + listing.premium_per_token, symbol),
-      ["Opens", F.expiry(facts.expiry)],
-      ["Closes", F.window_closes(facts.expiry)]
+      ["To exercise", F.usd_due(f.strike)],
+      ["Break-even", "#{F.usd_due(l.strike_per_token + l.premium_per_token)} per #{s}"],
+      ["Opens", F.expiry(f.expiry)],
+      ["Closes", F.window_closes(f.expiry)]
     ]
-
-  defp facts(:exercise, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      ["You pay", F.usd_due(facts.strike)],
-      ["To collect", "#{F.tokens(facts.amount, unit)} #{symbol}"],
-      ["Window closes", F.window_closes(facts.expiry)]
-    ]
-
-  defp facts(:bid, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      ["Calls", "#{F.tokens(facts.amount, unit)} #{symbol}"],
-      ["Strike", "#{F.unit_price(facts.strike_per_token)} per #{symbol}"],
-      ["Premium", "#{F.unit_price(facts.premium_per_token)} per #{symbol}"],
-      ["You pay", "#{F.usd_due(facts.escrow)}, held until a seller sells to you"],
-      ["Fills", "Not guaranteed"],
-      ["To exercise", F.usd_due(F.total(facts.amount, facts.strike_per_token, unit))],
-      break_even(facts.strike_per_token + facts.premium_per_token, symbol),
-      ["Opens", F.expiry(facts.expiry)],
-      ["Closes", F.window_closes(facts.expiry)]
-    ]
-
-  defp facts(:sell_to_bid, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      ["Calls", "#{F.tokens(facts.amount, unit)} #{symbol}"],
-      ["Premium", F.usd(facts.premium)],
-      ["Fee", F.usd(facts.fee)],
-      ["You receive", "#{F.usd(facts.receive)}, paid now"],
-      ["If exercised", F.usd(facts.strike)],
-      ["Opens", F.expiry(facts.expiry)],
-      ["Closes", F.window_closes(facts.expiry)],
-      locked(facts.expiry)
-    ]
-
-  defp facts(:raise_bid, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      ["More calls", "#{F.tokens(facts.amount, unit)} #{symbol}"],
-      ["You pay", F.usd_due(facts.escrow)]
-    ]
-
-  defp facts(:cancel_bid, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      ["Unsold", "#{F.tokens(facts.unsold, unit)} #{symbol}"],
-      ["Freed", F.usd(facts.released)]
-    ]
-
-  defp facts(:refund_bid, facts, _assigns), do: [["You receive", F.usd(facts.amount)]]
-
-  # Nothing to collect or stop is said once, as the button's reason, not as a zero.
-  defp facts(kind, %{amount: 0}, _assigns) when kind in [:claim, :collect_strike], do: []
-  defp facts(:cancel, %{unsold: 0}, _assigns), do: []
-
-  defp facts(:claim, facts, %{unit: unit, symbol: symbol}),
-    do: [["You receive", "#{F.tokens(facts.amount, unit)} #{symbol}"]]
-
-  defp facts(:collect_strike, facts, _assigns), do: [["You receive", F.usd(facts.amount)]]
-
-  defp facts(:cancel, facts, %{unit: unit, symbol: symbol}),
-    do: [["Unsold", "#{F.tokens(facts.unsold, unit)} #{symbol}"]]
-
-  # A seller's stock under sold calls cannot be taken back or sold until the
-  # window has closed, whatever its price does.
-  defp locked(expiry), do: ["Locked", "Once sold, until #{F.window_closes(expiry)}"]
-
-  defp break_even(per_token, symbol), do: ["Break-even", "#{F.usd_due(per_token)} per #{symbol}"]
-
-  defp done_lines(:list, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      "#{F.tokens(facts.amount, unit)} #{symbol} at #{F.unit_price(facts.strike_per_token)}, #{F.window(facts.expiry)}"
-    ]
-
-  defp done_lines(:fill, facts, %{unit: unit, symbol: symbol}),
-    do: ["Calls on #{F.tokens(facts.amount, unit)} #{symbol} for #{F.usd_due(facts.premium)}"]
-
-  defp done_lines(:exercise, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      "#{F.tokens(facts.amount, unit)} #{symbol} for #{F.usd_due(facts.strike)}, ready to collect"
-    ]
-
-  defp done_lines(:claim, facts, %{unit: unit, symbol: symbol}),
-    do: ["#{F.tokens(facts.amount, unit)} #{symbol}"]
-
-  defp done_lines(:collect_strike, facts, _assigns), do: [F.usd(facts.amount)]
-
-  defp done_lines(:cancel, facts, %{unit: unit, symbol: symbol}),
-    do: ["#{F.tokens(facts.unsold, unit)} #{symbol} unsold, ready to collect"]
-
-  defp done_lines(:bid, facts, %{unit: unit, symbol: symbol}),
-    do: [
-      "#{F.tokens(facts.amount, unit)} #{symbol} at #{F.unit_price(facts.strike_per_token)}, #{F.window(facts.expiry)}"
-    ]
-
-  defp done_lines(:sell_to_bid, facts, %{unit: unit, symbol: symbol}),
-    do: ["Calls on #{F.tokens(facts.amount, unit)} #{symbol} for #{F.usd(facts.receive)}"]
-
-  defp done_lines(:raise_bid, facts, %{unit: unit, symbol: symbol}),
-    do: ["#{F.tokens(facts.amount, unit)} #{symbol} more for #{F.usd_due(facts.escrow)}"]
-
-  defp done_lines(:cancel_bid, facts, _assigns),
-    do: ["#{F.usd(facts.released)} ready to refund"]
-
-  defp done_lines(:refund_bid, facts, _assigns), do: [F.usd(facts.amount)]
-
-  defp steps(%{review: nil}), do: []
-
-  # Where each step of the open review stands. An approval the chain already
-  # held when the review was built shows as done; a press on it still sends.
-  # A step one of whose presses landed is done, whatever a later press of it
-  # does.
-  defp steps(%{review: review, reviewed: prepared, presses: presses, landed: landed} = assigns) do
-    Enum.map(review.steps, fn %{step: name} ->
-      entry = OnchainSteps.entry(presses, review, name)
-
-      state =
-        cond do
-          MapSet.member?(landed, name) -> :done
-          step_state(entry) == :ready and approval?(name) and prepared.approved -> :done
-          true -> step_state(entry)
-        end
-
-      %{name: name, label: step_label(name, assigns), state: state, entry: entry}
-    end)
   end
 
-  # One button at a time: the first step the wallet has not sent from this
-  # review yet, or one that did not go through. A sent step moves the button on
-  # at once; nothing waits for the network before the next press can reach the
-  # wallet.
-  defp next_step(%{review: %{}} = assigns),
-    do: Enum.find(steps(assigns), &(&1.state in [:ready, :reverted, :other]))
+  defp facts(:exercise, f, %{unit: u, symbol: s}),
+    do: [
+      ["You pay", F.usd_due(f.strike)],
+      ["To collect", "#{F.tokens(f.amount, u)} #{s}"],
+      ["Window closes", F.window_closes(f.expiry)]
+    ]
 
-  defp next_step(_assigns), do: nil
+  defp facts(:bid, f, %{unit: u, symbol: s}) do
+    [
+      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+      ["Strike", "#{F.unit_price(f.strike_per_token)} per #{s}"],
+      ["Premium", "#{F.unit_price(f.premium_per_token)} per #{s}"],
+      ["You pay", "#{F.usd_due(f.escrow)}, held until a seller sells to you"],
+      ["Fills", "Not guaranteed"],
+      ["To exercise", F.usd_due(F.total(f.amount, f.strike_per_token, u))],
+      ["Break-even", "#{F.usd_due(f.strike_per_token + f.premium_per_token)} per #{s}"],
+      ["Opens", F.expiry(f.expiry)],
+      ["Closes", F.window_closes(f.expiry)]
+    ]
+  end
 
-  defp step_state(nil), do: :ready
+  defp facts(:sell_to_bid, f, %{unit: u, symbol: s}) do
+    [
+      ["Calls", "#{F.tokens(f.amount, u)} #{s}"],
+      ["Premium", F.usd(f.premium)],
+      ["Fee", F.usd(f.fee)],
+      ["You receive", "#{F.usd(f.receive)}, paid now"],
+      ["If exercised", F.usd(f.strike)],
+      ["Opens", F.expiry(f.expiry)],
+      ["Closes", F.window_closes(f.expiry)],
+      ["Locked", "Once sold, until #{F.window_closes(f.expiry)}"]
+    ]
+  end
 
-  defp step_state(%{outcome: :pending} = entry),
-    do: if(Presses.stalled?(entry), do: :stalled, else: :sent)
+  defp facts(:raise_bid, f, %{unit: u, symbol: s}),
+    do: [["More calls", "#{F.tokens(f.amount, u)} #{s}"], ["You pay", F.usd_due(f.escrow)]]
 
-  defp step_state(%{outcome: :confirmed}), do: :done
-  defp step_state(%{outcome: :reverted}), do: :reverted
-  defp step_state(_not_this_step), do: :other
+  defp facts(:cancel_bid, f, %{unit: u, symbol: s}),
+    do: [["Unsold", "#{F.tokens(f.unsold, u)} #{s}"], ["Freed", F.usd(f.released)]]
+
+  defp facts(:refund_bid, f, _a), do: [["You receive", F.usd(f.amount)]]
+  defp facts(kind, %{amount: 0}, _a) when kind in [:claim, :collect_strike], do: []
+  defp facts(:cancel, %{unsold: 0}, _a), do: []
+
+  defp facts(:claim, f, %{unit: u, symbol: s}),
+    do: [["You receive", "#{F.tokens(f.amount, u)} #{s}"]]
+
+  defp facts(:collect_strike, f, _a), do: [["You receive", F.usd(f.amount)]]
+  defp facts(:cancel, f, %{unit: u, symbol: s}), do: [["Unsold", "#{F.tokens(f.unsold, u)} #{s}"]]
+
+  defp done_lines(k, f, %{unit: u, symbol: s}) when k in [:list, :bid],
+    do: [
+      "#{F.tokens(f.amount, u)} #{s} at #{F.unit_price(f.strike_per_token)}, #{F.window(f.expiry)}"
+    ]
+
+  defp done_lines(:fill, f, %{unit: u, symbol: s}),
+    do: ["Calls on #{F.tokens(f.amount, u)} #{s} for #{F.usd_due(f.premium)}"]
+
+  defp done_lines(:exercise, f, %{unit: u, symbol: s}),
+    do: ["#{F.tokens(f.amount, u)} #{s} for #{F.usd_due(f.strike)}, ready to collect"]
+
+  defp done_lines(:claim, f, %{unit: u, symbol: s}), do: ["#{F.tokens(f.amount, u)} #{s}"]
+  defp done_lines(k, f, _a) when k in [:collect_strike, :refund_bid], do: [F.usd(f.amount)]
+
+  defp done_lines(:cancel, f, %{unit: u, symbol: s}),
+    do: ["#{F.tokens(f.unsold, u)} #{s} unsold, ready to collect"]
+
+  defp done_lines(:sell_to_bid, f, %{unit: u, symbol: s}),
+    do: ["Calls on #{F.tokens(f.amount, u)} #{s} for #{F.usd(f.receive)}"]
+
+  defp done_lines(:raise_bid, f, %{unit: u, symbol: s}),
+    do: ["#{F.tokens(f.amount, u)} #{s} more for #{F.usd_due(f.escrow)}"]
+
+  defp done_lines(:cancel_bid, f, _a), do: ["#{F.usd(f.released)} ready to refund"]
+
+  defp steps(assigns),
+    do: OnchainSteps.tracked_steps(assigns, @approvals, &step_label(&1, assigns))
+
+  defp reason_line?(kind), do: kind in @tickets or kind in @typed
+  defp action_label(:claim, symbol), do: "Collect #{symbol}"
+  defp action_label(kind, _symbol), do: Map.fetch!(@action_labels, kind)
+  defp step_label("stock_approval", %{symbol: symbol}), do: "Approve #{symbol}"
+  defp step_label(name, _assigns), do: Map.fetch!(@step_labels, name)
+  defp title(kind), do: Map.fetch!(@titles, kind)
+  defp done_title(kind), do: Map.fetch!(@done_titles, kind)
 
   defp reverted_copy(:fill),
     do: "The purchase did not go through and nothing moved. Someone may have bought these first."
@@ -887,92 +729,17 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
 
   defp reverted_copy(_kind), do: "That did not go through and nothing moved."
 
-  defp action_label(:list, _symbol), do: "List calls"
-  defp action_label(:fill, _symbol), do: "Buy calls"
-  defp action_label(:exercise, _symbol), do: "Exercise"
-  defp action_label(:cancel, _symbol), do: "Stop selling"
-  defp action_label(:claim, symbol), do: "Collect #{symbol}"
-  defp action_label(:collect_strike, _symbol), do: "Collect USDC"
-  defp action_label(:bid, _symbol), do: "Place bid"
-  defp action_label(:sell_to_bid, _symbol), do: "Sell now"
-  defp action_label(:raise_bid, _symbol), do: "Raise"
-  defp action_label(:cancel_bid, _symbol), do: "Stop"
-  defp action_label(:refund_bid, _symbol), do: "Refund"
+  defp blocked_words(blocked, _a) when blocked in [nil, :approve_first], do: nil
+  defp blocked_words(:not_enough_stock, %{symbol: s}), do: "Not enough #{s} in this wallet"
+  defp blocked_words(:exercise_not_open, %{listing: l}), do: "Opens #{F.expiry(l.expiry)}"
 
-  defp step_label("stock_approval", %{symbol: symbol}), do: "Approve #{symbol}"
-  defp step_label("usdc_approval", _assigns), do: "Approve USDC"
-  defp step_label("list", _assigns), do: "Confirm listing"
-  defp step_label("fill", _assigns), do: "Confirm purchase"
-  defp step_label("exercise", _assigns), do: "Confirm exercise"
-  defp step_label("cancel", _assigns), do: "Confirm stop"
-  defp step_label(name, _assigns) when name in ~w(claim collect_strike), do: "Confirm collection"
-  defp step_label("bid", _assigns), do: "Confirm bid"
-  defp step_label("sell_to_bid", _assigns), do: "Confirm sale"
-  defp step_label("raise_bid", _assigns), do: "Confirm raise"
-  defp step_label("cancel_bid", _assigns), do: "Confirm stop"
-  defp step_label("refund_bid", _assigns), do: "Confirm refund"
+  defp blocked_words(:below_minimum_sale, %{bid: b, unit: u, symbol: s}),
+    do: "Minimum sale #{F.tokens(Terms.least_sale(b), u)} #{s}"
 
-  defp title(:list), do: "You’re listing"
-  defp title(:fill), do: "You’re buying"
-  defp title(:exercise), do: "You’re exercising"
-  defp title(kind) when kind in [:claim, :collect_strike, :refund_bid], do: "You’re collecting"
-  defp title(:bid), do: "You’re bidding"
-  defp title(:sell_to_bid), do: "You’re selling"
-  defp title(:raise_bid), do: "You’re raising"
-  defp title(kind) when kind in [:cancel, :cancel_bid], do: "You’re stopping"
+  defp blocked_words(reason, _a), do: Map.fetch!(@blocked_copy, reason)
 
-  defp done_title(:list), do: "Listed"
-  defp done_title(:fill), do: "Bought"
-  defp done_title(:exercise), do: "Exercised"
-  defp done_title(:cancel), do: "Stopped"
-  defp done_title(kind) when kind in [:claim, :collect_strike], do: "Collected"
-  defp done_title(:bid), do: "Bid placed"
-  defp done_title(:sell_to_bid), do: "Sold"
-  defp done_title(:raise_bid), do: "Raised"
-  defp done_title(:cancel_bid), do: "Stopped"
-  defp done_title(:refund_bid), do: "Refunded"
+  defp refusal_words(reason) when reason in [nil, :invalid_amount], do: nil
 
-  # An approval still to send is a step of the review, never a reason to stop.
-  defp blocked_words(blocked, _assigns) when blocked in [nil, :approve_first], do: nil
-
-  defp blocked_words(:not_enough_stock, %{symbol: symbol}),
-    do: "Not enough #{symbol} in this wallet"
-
-  defp blocked_words(:not_enough_usdc, _assigns), do: "Not enough USDC on Base"
-
-  defp blocked_words(:corporate_action, _assigns),
-    do: "A split or dividend is scheduled before this expiry"
-
-  defp blocked_words(:fills_closed, _assigns), do: "Sales closed at expiry"
-  defp blocked_words(:sold_out, _assigns), do: "Not that many left"
-
-  defp blocked_words(:exercise_not_open, %{listing: listing}),
-    do: "Opens #{F.expiry(listing.expiry)}"
-
-  defp blocked_words(:exercise_closed, _assigns), do: "Window closed"
-
-  defp blocked_words(:more_than_held, _assigns), do: "More than you hold"
-  defp blocked_words(:not_seller, _assigns), do: "Only the seller's wallet can do this"
-  defp blocked_words(:nothing_to_cancel, _assigns), do: "Nothing left to stop"
-  defp blocked_words(:nothing_to_claim, _assigns), do: "Nothing to collect yet"
-  defp blocked_words(:nothing_to_collect, _assigns), do: "No USDC to collect yet"
-  defp blocked_words(:not_bidder, _assigns), do: "Only the bidder's wallet can do this"
-  defp blocked_words(:bid_expired, _assigns), do: "Bid expired"
-  defp blocked_words(:more_than_bid, _assigns), do: "More than the bid wants"
-
-  defp blocked_words(:below_minimum_sale, %{bid: bid, unit: unit, symbol: symbol}),
-    do: "Minimum sale #{F.tokens(Terms.least_sale(bid), unit)} #{symbol}"
-
-  defp blocked_words(:nothing_to_refund, _assigns), do: "Nothing to refund"
-
-  defp refusal_words(nil), do: nil
-  defp refusal_words(:invalid_amount), do: nil
-  defp refusal_words(:expiry_not_offered), do: "Choose one of the Friday expiries."
-  defp refusal_words(:expiry_passed), do: "That expiry has passed. Choose a later Friday."
-  defp refusal_words(:unknown_listing), do: "This listing no longer exists."
-  defp refusal_words(:unknown_bid), do: "This bid no longer exists."
-  defp refusal_words(:wrong_signer), do: "Use one of your account's own wallets."
-
-  defp refusal_words(_unavailable),
-    do: "We couldn't reach Base just now. Try again in a moment."
+  defp refusal_words(reason),
+    do: Map.get(@refusal_copy, reason, "We couldn't reach Base just now. Try again in a moment.")
 end

@@ -1,49 +1,12 @@
 defmodule RegentsWeb.Autolaunch.StakeComponent do
-  @moduledoc """
-  The staking actions of a graduated launch on its Base or Robinhood token
-  page, in one of two places, named by `part`:
-
-    * `:stake` - the Stake and Unstake views of the page's trade widget, the
-      one showing named by `mode`. Stake sends the wallet's whole balance;
-      Unstake sends an amount typed or picked as a share of the stake. It
-      tells the page whether the wallet has a stake (`{:staked, boolean}`), so
-      the widget offers Unstake only to a wallet that has one.
-    * `:claim` - Claim Rewards under the widget: what the wallet can claim in
-      each asset its staking pays, the claim itself (Settle contract's steps
-      first, so the fees still waiting in the pool are claimed too: one press
-      when the wallet can send them together, `RegentsWeb.Autolaunch.OnchainCalls`,
-      and otherwise one step at a time), Settle contract (every trading fee
-      waiting for stakers moved into the staking contract, open to anyone) and,
-      for a launch that vests to its creator, the release of the creator's
-      tokens. A confirmed claim tells the page (`{:claimed, button_id}`),
-      which opens Stake, sends a light from the claim button into the Stake
-      button and has the Stake view say why to stake (`fee_asset`). Above it, a button copies the token's full details
-      (`details`, see `RegentsWeb.Autolaunch.TokenDetails`) with this wallet's own
-      figures for the person to paste to their agent.
-
-  The `launch` assign names the launch: `%{chain: :base, auction: record}` or
-  `%{chain: :robinhood, auction: record}`; `pool` is its current facts. A
-  panel over the part walks the wallet through each reviewed action and closes
-  itself when the chain confirms it.
-
-  The wallet that acts is Privy's active wallet when the signed-in account
-  links it (`RegentsWeb.Autolaunch.OnchainSteps`); the part shows that wallet's
-  figures, or the signed-in wallet's until Privy reports one, and a note names
-  both while the wallet app has another one open.
-
-  Nothing is stored. The figures are public reads; the review lives on this
-  page only, the browser reports a hash and stops, and every outcome on
-  screen is the server's own read of that hash against the review it was sent
-  from.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias RegentChain.{Presses, Review}
   alias Regents.Autolaunch.Chain.Client
   alias Regents.Autolaunch.Stocks.StakeActions
-  alias RegentsWeb.Autolaunch.Components.{ShareDialog, SwapForm, TokenTrade}
-  alias RegentsWeb.Autolaunch.{OnchainCalls, OnchainSteps, TokenDetails, TokenDisplay}
-  alias RegentsWeb.Autolaunch.ShareVideo
+  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, ShareDialog, SwapForm, TokenTrade}
+  alias RegentsWeb.Autolaunch.{OnchainCalls, OnchainSteps, ShareVideo, TokenDetails, TokenDisplay}
   alias RegentsWeb.Live.Session
 
   @copy %{
@@ -70,6 +33,31 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     stake: %{"stake" => :stake, "unstake" => :unstake},
     claim: %{"claim" => :claim, "settle" => :settle, "release" => :release}
   }
+  @step_labels %{
+    "stake" => "Confirm stake",
+    "unstake" => "Confirm unstake",
+    "claim" => "Confirm claim",
+    "settle" => "Settle the pool's fees",
+    "collect_full_range" => "Collect the full-range fees",
+    "collect_stock_only" => "Collect the one-sided fees",
+    "collect_new_only" => "Collect the one-sided fees",
+    "release" => "Confirm release"
+  }
+  @titles %{
+    stake: "You’re staking",
+    unstake: "You’re unstaking",
+    claim: "You’re claiming",
+    settle: "Settling the contract",
+    release: "Releasing the creator's tokens"
+  }
+  @done_titles %{
+    stake: "Staked",
+    unstake: "Unstaked",
+    claim: "Claimed",
+    nothing_claimed: "Nothing was waiting for you, so nothing was claimed.",
+    settle: "Contract settled",
+    release: "Released to the creator"
+  }
 
   @impl true
   def mount(socket) do
@@ -82,8 +70,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
   def update(%{recheck_onchain_calls: calls_id}, socket),
     do: {:ok, OnchainCalls.recheck(socket, calls_id)}
@@ -107,7 +94,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
       |> scoped()
       |> OnchainSteps.adopt()
 
-    # Another view of the widget closes a review opened from the one before.
     socket =
       if mode && mode != socket.assigns.mode && socket.assigns.review,
         do: socket |> assign(notice: nil) |> closed(),
@@ -116,10 +102,9 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     {:ok, followed(socket)}
   end
 
-  # Another launch or another sign-in starts the part again.
   defp scoped(%{assigns: assigns} = socket) do
     scope =
-      {assigns.launch.chain, launch_key(assigns.launch), assigns.current_human_id,
+      {assigns.launch.chain, assigns.launch.auction.id, assigns.current_human_id,
        assigns.session_lease}
 
     if assigns.scope == scope do
@@ -139,18 +124,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     end
   end
 
-  defp launch_key(%{auction: %{id: id}}), do: id
+  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
-  # The account as it reads now, before each event and background result
-  # (`Session.check_component_lease/2`): a change to its wallets moves the
-  # part onto them.
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &followed/1)
-
-  # The part follows the wallet that may act. A review is built for one
-  # signer, so another one closes it; the figures are that signer's, or the
-  # signed-in wallet's while no wallet on the account is active, and a pool
-  # read at a new block, or the page's Refresh balances, reads them again.
   defp followed(socket) do
     %{linked: linked, active: active, signed_in: signed_in} = socket.assigns
     signer = OnchainSteps.signer(linked, active)
@@ -159,7 +134,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     socket =
       socket
       |> assign(signer: signer, mismatch: OnchainSteps.mismatch_note(linked, active))
-      |> reviewed_for_signer(signer)
+      |> OnchainSteps.reviewed_for_signer(signer, &closed/1)
 
     socket =
       if wallet == socket.assigns.wallet,
@@ -172,10 +147,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
       do: socket,
       else: socket |> assign(read_for: read_for) |> positioned()
   end
-
-  defp reviewed_for_signer(%{assigns: %{review: %{signer: signer}}} = socket, signer), do: socket
-  defp reviewed_for_signer(%{assigns: %{review: nil}} = socket, _signer), do: socket
-  defp reviewed_for_signer(socket, _signer), do: closed(socket)
 
   @impl true
   def render(%{part: :stake} = assigns) do
@@ -193,9 +164,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
       <div class="token-swap__stack">
         <div :if={@mode != :unstake} class="token-swap__form" inert={!is_nil(@review)}>
           <div class="token-swap__leg">
-            <div class="token-swap__leg-head">
-              <span class="token-trade__label">You stake</span>
-            </div>
+            <div class="token-swap__leg-head"><span class="token-trade__label">You stake</span></div>
             <div
               id={@id <> "-stake-figure"}
               class="token-swap__amount-row"
@@ -210,9 +179,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
               >
                 {big(balance(@position))}
               </output>
-              <span class="token-swap__currency" title={@pool.token.symbol}>
-                <span>{@pool.token.symbol}</span>
-              </span>
+              <span class="token-swap__currency" title={@pool.token.symbol}><span>{@pool.token.symbol}</span></span>
             </div>
             <p class="token-swap__leg-foot">{stake_foot(@position)}</p>
           </div>
@@ -244,7 +211,10 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             No {@pool.token.symbol} in this wallet
           </p>
           <.idle_button action={action(assigns)} />
-          <.refusal_line id={"#{@id}-stake-refusal"} text={@error || (is_nil(@review) && @notice)} />
+          <SwapForm.refusal_line
+            id={"#{@id}-stake-refusal"}
+            text={@error || (is_nil(@review) && @notice)}
+          />
         </div>
 
         <form
@@ -261,8 +231,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
           <div class="token-swap__leg">
             <div class="token-swap__leg-head">
               <label for={@id <> "-amount"}>You unstake</label>
-              <%!-- Each fills the box in the browser at the press, so a press
-                   straight after it carries the amount however long the server takes. --%>
               <div
                 :if={is_map(@position)}
                 class="token-swap__portions"
@@ -297,15 +265,13 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
                 aria-invalid={to_string(!is_nil(@error))}
                 phx-debounce="300"
               />
-              <span class="token-swap__currency" title={@pool.token.symbol}>
-                <span>{@pool.token.symbol}</span>
-              </span>
+              <span class="token-swap__currency" title={@pool.token.symbol}><span>{@pool.token.symbol}</span></span>
             </div>
             <p class="token-swap__leg-foot">
-              <span :if={is_map(@position)}>
-                <TokenDisplay.tokens amount={@position.staked.shown} unit={@pool.token.symbol} />
-                staked
-              </span>
+              <span :if={is_map(@position)}><TokenDisplay.tokens
+                amount={@position.staked.shown}
+                unit={@pool.token.symbol}
+              /> staked</span>
             </p>
           </div>
 
@@ -319,7 +285,10 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
             <span class="site-glint" aria-hidden="true"></span>Unstake {@pool.token.symbol}
           </Regent.Primitives.button>
           <.idle_button action={action(assigns)} />
-          <.refusal_line id={"#{@id}-unstake-refusal"} text={@error || (is_nil(@review) && @notice)} />
+          <SwapForm.refusal_line
+            id={"#{@id}-unstake-refusal"}
+            text={@error || (is_nil(@review) && @notice)}
+          />
         </form>
 
         <.stake_review {review_assigns(assigns)} />
@@ -393,7 +362,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
                 Release creator tokens
               </Regent.Primitives.button>
             </div>
-            <.refusal_line id={"#{@id}-refusal"} text={is_nil(@review) && @notice} />
+            <SwapForm.refusal_line id={"#{@id}-refusal"} text={is_nil(@review) && @notice} />
           </div>
 
           <.stake_review {review_assigns(assigns)} />
@@ -413,9 +382,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp idle_button(%{action: :sign_in} = assigns) do
     ~H"""
-    <Regent.Primitives.button type="button" class="token-swap__submit" data-account-target="sign-in">
-      Sign in
-    </Regent.Primitives.button>
+    <Regent.Primitives.button type="button" class="token-swap__submit" data-account-target="sign-in">Sign in</Regent.Primitives.button>
     """
   end
 
@@ -434,31 +401,13 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp idle_button(assigns), do: ~H""
 
-  attr :id, :string, required: true
-  attr :text, :any, required: true
-
-  defp refusal_line(assigns) do
-    ~H"""
-    <p
-      :if={@text}
-      id={@id}
-      class="token-swap__error"
-      role="alert"
-      phx-hook="MotionRefusal"
-      data-refused
-    >
-      {@text}
-    </p>
-    """
-  end
-
   defp review_assigns(assigns) do
     steps = steps(assigns)
 
     %{
       id: "#{assigns.id}-review",
       open: !!assigns.review,
-      title: assigns.review && title(assigns.prepared.kind),
+      title: assigns.review && Map.fetch!(@titles, assigns.prepared.kind),
       facts: (assigns.review && assigns.prepared.facts) || [],
       steps: steps,
       next_step: next_step(assigns, steps),
@@ -537,13 +486,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     do: {:noreply, socket |> assign(notice: nil) |> closed()}
 
   def handle_event("dismiss_done", _params, socket), do: {:noreply, assign(socket, done: nil)}
-
   def handle_event(_other, _params, socket), do: {:noreply, socket}
 
-  # Reads run off the page's own process, and an answer for a wallet or a
-  # review the page has since left is dropped. A figure that could not be read
-  # says so, and a later read that fails keeps the last one read for the same
-  # wallet.
   @impl true
   def handle_async(:position, {:ok, {wallet, read}}, %{assigns: %{wallet: wallet}} = socket) do
     case {read, socket.assigns.position} do
@@ -555,11 +499,10 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   def handle_async(:position, {:ok, _other_wallet}, socket), do: {:noreply, socket}
 
-  def handle_async(:position, {:exit, _reason}, socket) do
-    if is_map(socket.assigns.position),
-      do: {:noreply, socket},
-      else: {:noreply, positioned_as(socket, :unread)}
-  end
+  def handle_async(:position, {:exit, _reason}, socket),
+    do:
+      {:noreply,
+       if(is_map(socket.assigns.position), do: socket, else: positioned_as(socket, :unread))}
 
   def handle_async({:onchain_step, hash}, result, socket),
     do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
@@ -577,7 +520,11 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp reviewed(%{assigns: %{signer: nil}} = socket, _kind, params) do
     socket = entered(socket, params)
-    assign(socket, notice: no_signer(socket.assigns))
+
+    assign(socket,
+      notice:
+        OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, "this network")
+    )
   end
 
   defp reviewed(socket, kind, params) do
@@ -594,36 +541,20 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         |> OnchainSteps.put_review(review)
 
       {:error, error} ->
-        assign(socket, notice: copy(OnchainSteps.refusal(error)))
+        assign(socket, notice: Map.get(@copy, OnchainSteps.refusal(error), @generic))
     end
   end
 
-  defp no_signer(%{linked: nil}), do: copy(:authentication_required)
-
-  defp no_signer(assigns),
-    do: OnchainSteps.failure_note(assigns, "wallet_unavailable", "this network")
-
   defp entered(socket, params) do
-    amount = params |> Map.get("amount", socket.assigns.amount) |> limited()
-
-    error =
-      if Regex.match?(~r/\A[0-9]*\.?[0-9]*\z/, amount),
-        do: nil,
-        else: "Enter an amount using digits and a decimal point."
-
-    assign(socket, amount: amount, error: error, notice: nil)
+    amount = params |> Map.get("amount", socket.assigns.amount) |> OnchainSteps.limited()
+    assign(socket, amount: amount, error: OnchainSteps.decimal_error(amount), notice: nil)
   end
-
-  defp limited(value) when is_binary(value), do: String.slice(value, 0, 256)
-  defp limited(_value), do: ""
 
   defp positioned(%{assigns: %{wallet: wallet, pool: pool}} = socket) when is_binary(wallet),
     do: start_async(socket, :position, fn -> {wallet, StakeActions.position(pool, wallet)} end)
 
   defp positioned(socket), do: positioned_as(socket, nil)
 
-  # The wallet's position as last read. The widget's part tells the page
-  # whether the wallet has a stake, once per change.
   defp positioned_as(socket, position) do
     socket = assign(socket, position: position)
     staked? = match?(%{staked: %{atomic: atomic}} when atomic > 0, position)
@@ -636,8 +567,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     end
   end
 
-  # A step landed: every figure it touched is read again, and what it moved is
-  # read from its receipt. An approval moves nothing to show.
   defp confirmed(socket, %{hash: hash, name: name} = entry) do
     socket = socket |> assign(read_for: nil) |> followed()
 
@@ -646,9 +575,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
       else: OnchainSteps.read_receipt(socket, entry)
   end
 
-  # A step, or a batch, of the open review that did not go through: the same
-  # action is reviewed again at once from the chain as it is now
-  # (`OnchainSteps.rebuild_reverted/4`).
   defp step_reverted(%{assigns: %{prepared: %{kind: kind}}} = socket, entry) do
     note = reverted_copy(kind)
 
@@ -659,9 +585,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp step_reverted(socket, _closed_review), do: socket
 
-  # A batch from the open review landed: what each of its steps moved is read
-  # from its one receipt. One from a review the page has since left still
-  # moved the wallet's figures, so they are read again.
   defp batch_confirmed(%{assigns: %{review: %{id: id}}} = socket, %{review: %{id: id}} = entry),
     do:
       start_async(socket, {:batch_result, entry.id}, fn ->
@@ -691,15 +614,11 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp batch_resulted(socket, _calls_id, _logs), do: socket
 
-  # The server's read of the batch found no claim record for the signer, so the
-  # claim paid nothing, whatever its receipt could be read for.
   defp unpaid(results, :nothing),
     do: Map.put(results, "claim", %{"kind" => "claim", "paid" => false})
 
   defp unpaid(results, :confirmed), do: results
 
-  # The record a claim batch exists to make: the launch splitter's claim for
-  # the signer. Without it the batch claimed nothing.
   defp claim_proof(%{prepared: %{context: context}}),
     do: %{emitter: context.splitter, event: context.venue.abi.claimed_signature()}
 
@@ -708,8 +627,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp batch_results(_context, names, nil), do: Enum.map(names, fn _name -> nil end)
   defp batch_results(context, names, logs), do: StakeActions.results(context, names, logs)
 
-  # When every step of the open review has landed, the review closes and the
-  # part says what moved; a receipt that could not be read leaves its line out.
   defp resulted(%{assigns: %{review: %{} = review, prepared: prepared}} = socket, hash, logs) do
     case Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)) do
       %{review: %{id: id}, name: name} when id == review.id ->
@@ -728,16 +645,17 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp resulted(socket, _hash, _logs), do: socket
 
-  # Every figure moved, so the page reads the pool again and every part reads
-  # the wallet's balances, stake and rewards again (`:refresh_balances`). A
-  # claim that paid something also tells the page, which opens Stake and sends
-  # a light into it; one with nothing owed says so plainly.
   defp finished(%{assigns: %{review: review, prepared: prepared, results: results}} = socket) do
     send(self(), :refresh_balances)
-    kind = done_kind(prepared.kind, results["claim"])
+
+    kind =
+      if match?({:claim, %{"paid" => false}}, {prepared.kind, results["claim"]}),
+        do: :nothing_claimed,
+        else: prepared.kind
+
+    if kind == :claim, do: send(self(), {:claimed, socket.assigns.id <> "-claim"})
 
     socket
-    |> claimed(kind)
     |> assign(
       amount: "",
       notice: nil,
@@ -745,16 +663,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     )
     |> closed()
   end
-
-  defp done_kind(:claim, %{"paid" => false}), do: :nothing_claimed
-  defp done_kind(kind, _claim), do: kind
-
-  defp claimed(socket, :claim) do
-    send(self(), {:claimed, socket.assigns.id <> "-claim"})
-    socket
-  end
-
-  defp claimed(socket, _kind), do: socket
 
   defp closed(socket) do
     socket
@@ -768,51 +676,43 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp balance(%{balance: balance}), do: balance
   defp balance(_unread), do: nil
-
-  # The whole balance as the big figure.
   defp big(nil), do: "0"
   defp big(%{shown: shown}), do: TokenDisplay.short(shown)
-
   defp stake_foot(:unread), do: "Your balance can't be read right now"
   defp stake_foot(_position), do: "All of it, in one step"
-
-  # The server's own read says the wallet holds none, so a stake is certain
-  # to be refused.
   defp nothing_to_stake?(%{balance: %{atomic: 0}}), do: true
   defp nothing_to_stake?(_position), do: false
-
   defp missing(:unread, _authenticated), do: "Your rewards can't be read right now."
   defp missing(_no_wallet, true), do: TokenTrade.wallet_note()
   defp missing(_signed_out, _authenticated), do: "Sign in to see your rewards."
 
-  # One row for each asset this launch's staking pays, and for any other
-  # asset the wallet happens to have to claim.
   defp claim_rows(pool, position) do
     for {key, label, symbol} <- [
           {:token, "Token rewards", pool.token.symbol},
           {:stock, "Trading fees", pool.currency.symbol},
           {:dollar, "Revenue", pool.fees.splitter.dollar.symbol}
         ],
-        key in TokenDetails.paid_assets(pool) or claimable?(position, key) do
-      %{label: label, symbol: symbol, amount: claimable(position, key)}
+        key in TokenDetails.paid_assets(pool) or
+          match?(%{claimable: %{^key => %{atomic: a}}} when a > 0, position) do
+      %{
+        label: label,
+        symbol: symbol,
+        amount: if(is_map(position), do: Map.fetch!(position.claimable, key).shown)
+      }
     end
   end
 
-  defp claimable(%{claimable: claimable}, key), do: Map.fetch!(claimable, key).shown
-  defp claimable(_unread, _key), do: nil
-
-  defp claimable?(%{claimable: claimable}, key), do: Map.fetch!(claimable, key).atomic > 0
-  defp claimable?(_unread, _key), do: false
-
   defp steps(%{review: nil}), do: []
 
-  # A review sent as one batch shows the batch's state on every step.
   defp steps(%{review: review, prepared: prepared, presses: presses} = assigns) do
     batched? = OnchainCalls.offered?(assigns)
     batch = OnchainCalls.newest(assigns.batches, review)
 
     Enum.map(review.steps, fn %{step: name} ->
-      label = step_label(name, prepared)
+      label =
+        if name == "token_approval",
+          do: "Approve #{prepared.context.token_symbol}",
+          else: Map.fetch!(@step_labels, name)
 
       if batched?,
         do: %{name: name, label: label, state: OnchainCalls.state(batch), entry: batch},
@@ -820,26 +720,11 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     end)
   end
 
-  # One button at a time: the first step the wallet has not sent from this
-  # review yet, or one that did not go through. A sent step moves the button on
-  # at once; nothing waits for the network before the next press can reach the
-  # wallet. A batch has one button for every step, named by the last one.
-  defp next_step(assigns, steps) do
-    pressable = if OnchainCalls.offered?(assigns), do: Enum.take(steps, -1), else: steps
-    Enum.find(pressable, &(&1.state in [:ready, :reverted, :other]))
-  end
-
-  defp step_label("token_approval", prepared),
-    do: "Approve #{prepared.context.token_symbol}"
-
-  defp step_label("stake", _prepared), do: "Confirm stake"
-  defp step_label("unstake", _prepared), do: "Confirm unstake"
-  defp step_label("claim", _prepared), do: "Confirm claim"
-  defp step_label("settle", _prepared), do: "Settle the pool's fees"
-  defp step_label("collect_full_range", _prepared), do: "Collect the full-range fees"
-  defp step_label("collect_stock_only", _prepared), do: "Collect the one-sided fees"
-  defp step_label("collect_new_only", _prepared), do: "Collect the one-sided fees"
-  defp step_label("release", _prepared), do: "Confirm release"
+  defp next_step(assigns, steps),
+    do:
+      OnchainSteps.next_step(
+        if(OnchainCalls.offered?(assigns), do: Enum.take(steps, -1), else: steps)
+      )
 
   defp reverted_copy(:stake), do: "The stake did not go through and nothing moved."
 
@@ -847,14 +732,12 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
     do:
       "That did not go through and nothing moved. Staking and leaving in the same block is not allowed, so wait a moment."
 
-  defp reverted_copy(_claim_settle_or_release), do: "That did not go through and nothing moved."
-
-  defp copy(reason), do: Map.get(@copy, reason, @generic)
+  defp reverted_copy(_other), do: "That did not go through and nothing moved."
 
   attr :id, :string, required: true
-  attr :open, :boolean, required: true, doc: "whether a review is on the page"
+  attr :open, :boolean, required: true
   attr :title, :string, default: nil
-  attr :facts, :list, default: [], doc: "[label, value] pairs"
+  attr :facts, :list, default: []
   attr :steps, :list, required: true
   attr :next_step, :map, default: nil
   attr :notice, :string, default: nil
@@ -862,15 +745,8 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   attr :signer, :string, default: nil
   attr :chain_name, :string, default: nil
   attr :mismatch, :string, default: nil
-  attr :bundle, :boolean, default: false, doc: "whether the wallet sends every step at once"
+  attr :bundle, :boolean, default: false
 
-  @doc """
-  The review panel over a staking part: the reviewed facts and the wallet
-  steps, one button at a time. It stays in the page and is only hidden while
-  nothing is reviewed, so its wallet button is never replaced. Opening it
-  takes the focus, which the form under it gives up as it goes inert, and so
-  brings the whole review into view.
-  """
   def stake_review(assigns) do
     ~H"""
     <section
@@ -896,8 +772,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
       <dl class="token-swap__review-facts">
         <div :for={[label, value] <- @facts}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dt>{label}</dt><dd>{value}</dd>
         </div>
       </dl>
 
@@ -917,9 +792,12 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         >
           <SwapForm.step_mark id={"#{@id}-#{step.name}-tick"} done={step.state == :done} />
           <span>{step.label}</span>
-          <span class="token-swap__step-note">
-            {SwapForm.step_note(step, index, length(@steps), !@bundle && @next_step)}
-          </span>
+          <span class="token-swap__step-note">{SwapForm.step_note(
+            step,
+            index,
+            length(@steps),
+            !@bundle && @next_step
+          )}</span>
         </li>
       </ol>
 
@@ -935,68 +813,41 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
         target={@target}
       />
 
-      <p
-        :if={@notice}
-        id={"#{@id}-notice"}
-        class="token-swap__error"
-        role="alert"
-        phx-hook="MotionRefusal"
-        data-refused
-      >
-        {@notice}
-      </p>
+      <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice} />
     </section>
     """
   end
 
   attr :id, :string, required: true
   attr :done, :map, required: true
-  attr :share, :map, default: nil, doc: "the post and picture a stake can be shared with"
+  attr :share, :map, default: nil
   attr :dismiss_event, :string, required: true
   attr :target, :any, default: nil
 
   defp stake_done(assigns) do
     ~H"""
-    <aside
+    <SwapForm.toast
       id={@id}
-      class="token-swap__toast"
-      role="status"
-      phx-hook="Toast"
-      data-variant={RegentsWeb.Motion.standard("toast")}
+      title={done_title(@done.kind)}
+      dismiss_event={@dismiss_event}
+      target={@target}
     >
-      <div>
-        <strong>{done_title(@done.kind)}</strong>
-        <p :for={line <- done_lines(@done)}>{line}</p>
-        <div class="toast-actions">
-          <ShareDialog.share_dialog
-            :if={@done.kind == :stake && @share}
-            id={"#{@id}-share"}
-            message={@share.message}
-            image={@share.image}
-            video={@share.video}
-            video_name={@share.video_name}
-          />
-          <RegentsWeb.Autolaunch.Components.PortfolioLink.portfolio_link :if={
-            @done.kind != :nothing_claimed
-          } />
-        </div>
+      <p :for={line <- done_lines(@done)}>{line}</p>
+      <div class="toast-actions">
+        <ShareDialog.share_dialog
+          :if={@done.kind == :stake && @share}
+          id={"#{@id}-share"}
+          message={@share.message}
+          image={@share.image}
+          video={@share.video}
+          video_name={@share.video_name}
+        />
+        <PortfolioLink.portfolio_link :if={@done.kind != :nothing_claimed} />
       </div>
-      <Regent.Primitives.button
-        type="button"
-        variant="quiet"
-        phx-click={@dismiss_event}
-        phx-target={@target}
-        aria-label="Dismiss"
-        title="Dismiss"
-      >
-        <Regent.Icons.icon name="x" class="dismiss-icon" />
-      </Regent.Primitives.button>
-    </aside>
+    </SwapForm.toast>
     """
   end
 
-  # The wallet that staked gets its own video: its bids, trades, stake and
-  # earnings on the token's chart.
   defp share(%{share_url: url, share_image: image, pool: pool, launch: launch, wallet: wallet})
        when is_binary(url) and is_binary(image) and is_binary(wallet) do
     chain = if launch.chain == :robinhood, do: "Robinhood", else: "Base"
@@ -1011,40 +862,26 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp share(_assigns), do: nil
 
-  defp title(:stake), do: "You’re staking"
-  defp title(:unstake), do: "You’re unstaking"
-  defp title(:claim), do: "You’re claiming"
-  defp title(:settle), do: "Settling the contract"
-  defp title(:release), do: "Releasing the creator's tokens"
+  defp done_title(kind), do: Map.fetch!(@done_titles, kind)
 
-  defp done_title(:stake), do: "Staked"
-  defp done_title(:unstake), do: "Unstaked"
-  defp done_title(:claim), do: "Claimed"
-  defp done_title(:nothing_claimed), do: "Nothing was waiting for you, so nothing was claimed."
-  defp done_title(:settle), do: "Contract settled"
-  defp done_title(:release), do: "Released to the creator"
-
-  # A claim that paid nothing has no line of its own; what the review's other
-  # steps moved into the staking contract still shows.
-  defp done_lines(%{results: results}) do
-    for %{} = result <- results, result["paid"] != false, do: done_line(result)
-  end
+  defp done_lines(%{results: results}),
+    do: for(%{} = result <- results, result["paid"] != false, do: done_line(result))
 
   defp done_line(%{"kind" => kind, "amount_units" => amount, "token_symbol" => symbol})
        when kind in ["stake", "unstake"],
        do: "#{amount} #{symbol}"
 
-  defp done_line(%{"kind" => "claim"} = result) do
-    "#{result["dollar_units"]} #{result["dollar_symbol"]} · #{result["token_units"]} #{result["token_symbol"]} · #{result["stock_units"]} #{result["currency_symbol"]}"
-  end
+  defp done_line(%{"kind" => "claim"} = r),
+    do:
+      "#{r["dollar_units"]} #{r["dollar_symbol"]} · #{r["token_units"]} #{r["token_symbol"]} · #{r["stock_units"]} #{r["currency_symbol"]}"
 
-  defp done_line(%{"kind" => "settle"} = result),
-    do: "#{result["settled_units"]} #{result["currency_symbol"]} moved to the staking contract"
+  defp done_line(%{"kind" => "settle"} = r),
+    do: "#{r["settled_units"]} #{r["currency_symbol"]} moved to the staking contract"
 
-  defp done_line(%{"kind" => "release"} = result),
-    do: "#{result["token_units"]} #{result["token_symbol"]} sent to the creator"
+  defp done_line(%{"kind" => "release"} = r),
+    do: "#{r["token_units"]} #{r["token_symbol"]} sent to the creator"
 
-  defp done_line(%{"kind" => "collect"} = result) do
-    "#{result["token_units"]} #{result["token_symbol"]} · #{result["currency_units"]} #{result["currency_symbol"]} moved to the staking contract"
-  end
+  defp done_line(%{"kind" => "collect"} = r),
+    do:
+      "#{r["token_units"]} #{r["token_symbol"]} · #{r["currency_units"]} #{r["currency_symbol"]} moved to the staking contract"
 end

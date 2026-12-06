@@ -1,15 +1,10 @@
 defmodule RegentsWeb.Autolaunch.TradeComponent do
-  @moduledoc """
-  Non-custodial wallet review panel for Autolaunch Trade swaps on Base DEXs
-  (Uniswap V3, Aerodrome Slipstream, Aerodrome V2) and Robinhood Chain 24/7
-  tokenized stock routes.
-  """
-
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
-  alias RegentChain.{Presses, Review}
+  alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Steps}
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
@@ -21,46 +16,36 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
      socket
      |> Session.check_component_lease(&take_account/2)
      |> OnchainSteps.init()
-     |> assign(
-       reviewed: nil,
-       landed: MapSet.new(),
-       openings: 0,
-       notice: nil,
-       mismatch: nil
-     )}
+     |> assign(reviewed: nil, landed: MapSet.new(), openings: 0, notice: nil, mismatch: nil)}
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
   def update(assigns, socket) do
-    pair_changed? = pair_changed?(socket.assigns, assigns)
-    quote_inputs_changed? = pair_changed? or quote_inputs_changed?(socket.assigns, assigns)
+    pair? = pair_changed?(socket.assigns, assigns)
+    inputs? = pair? or quote_inputs_changed?(socket.assigns, assigns)
 
     socket =
       socket
       |> assign(assigns)
       |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
-      |> reset_on_change(pair_changed?, quote_inputs_changed?)
+      |> reset_on_change(pair?, inputs?)
 
     {:ok, socket |> OnchainSteps.adopt() |> sync_signer()}
   end
 
-  defp pair_changed?(current, incoming) do
-    current[:chain] not in [nil, incoming.chain] or
-      current[:sell] not in [nil, incoming.sell] or
-      current[:buy] not in [nil, incoming.buy]
+  defp pair_changed?(c, i),
+    do:
+      c[:chain] not in [nil, i.chain] or c[:sell] not in [nil, i.sell] or
+        c[:buy] not in [nil, i.buy]
+
+  defp quote_inputs_changed?(c, i) do
+    c[:amount] not in [nil, i.amount] or c[:slippage_bps] not in [nil, i.slippage_bps] or
+      (not is_nil(c[:review]) and i[:quote_ready?] == false)
   end
 
-  defp quote_inputs_changed?(current, incoming) do
-    current[:amount] not in [nil, incoming.amount] or
-      current[:slippage_bps] not in [nil, incoming.slippage_bps] or
-      (not is_nil(current[:review]) and incoming[:quote_ready?] == false)
-  end
-
-  defp reset_on_change(socket, true, _quote_inputs_changed?),
-    do: socket |> closed() |> assign(notice: nil)
+  defp reset_on_change(socket, true, _), do: socket |> closed() |> assign(notice: nil)
 
   defp reset_on_change(socket, false, true),
     do: socket |> closed(socket.assigns.landed) |> assign(notice: nil)
@@ -68,15 +53,8 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   defp reset_on_change(socket, false, false), do: socket
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket) do
-    active = OnchainSteps.active_wallet(params)
-
-    if active == socket.assigns.active do
-      {:noreply, socket}
-    else
-      {:noreply, socket |> assign(active: active, press_note: nil) |> sync_signer()}
-    end
-  end
+  def handle_event("onchain_active_wallet", params, socket),
+    do: {:noreply, socket |> OnchainSteps.take_active(params) |> sync_signer()}
 
   def handle_event("refresh_funds", _params, socket) do
     if socket.assigns[:balance_wallet],
@@ -99,27 +77,18 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   def handle_event("step_sent", params, socket) do
-    if followed?(socket.assigns.presses, params["transaction_hash"]),
+    if OnchainSteps.followed?(socket.assigns.presses, params["transaction_hash"]),
       do: {:noreply, socket},
       else: {:noreply, OnchainSteps.sent(socket, params)}
   end
 
-  def handle_event("step_failed", params, socket) do
-    case Presses.failed(params) do
-      {:ok, _name, reason} ->
-        %{linked: linked, active: active, chain: chain} = socket.assigns
-        net = Catalog.chain_name(chain)
-
-        {:noreply,
-         assign(socket, press_note: OnchainSteps.failure_note(reason, linked, active, net))}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
+  def handle_event("step_failed", params, socket),
+    do:
+      {:noreply,
+       OnchainSteps.failed(socket, params, nil, Catalog.chain_name(socket.assigns.chain))}
 
   def handle_event("check_again", params, socket) do
-    if stalled?(socket.assigns.presses, params["hash"]),
+    if OnchainSteps.stalled?(socket.assigns.presses, params["hash"]),
       do: {:noreply, OnchainSteps.check_again(socket, params["hash"])},
       else: {:noreply, socket}
   end
@@ -135,9 +104,16 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
     do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
 
   defp open_review(socket) do
-    case signer(socket) do
+    case OnchainSteps.signer(socket.assigns.linked, socket.assigns.active) do
       nil ->
-        assign(socket, notice: no_signer(socket.assigns))
+        assign(socket,
+          notice:
+            OnchainSteps.no_signer(
+              socket.assigns,
+              "Sign in to review and sign swaps from your wallet.",
+              Catalog.chain_name(socket.assigns.chain)
+            )
+        )
 
       signer ->
         prepare_and_open(socket, signer)
@@ -145,34 +121,21 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   defp prepare_and_open(socket, signer) do
-    %{
-      chain: chain,
-      sell: sell,
-      buy: buy,
-      amount: amount,
-      slippage_bps: slippage_bps,
-      current_human_id: human_id
-    } = socket.assigns
+    %{chain: chain, current_human_id: human_id} = socket.assigns
 
-    request = %{
-      chain: chain,
-      sell: sell,
-      buy: buy,
-      amount: amount,
-      slippage_bps: slippage_bps,
-      signer: signer
-    }
+    request =
+      socket.assigns
+      |> Map.take([:chain, :sell, :buy, :amount, :slippage_bps])
+      |> Map.put(:signer, signer)
 
     case Steps.prepare_for_actor(request, %Human{human_account_id: human_id}) do
       {:ok, %{blocked: nil} = prepared} ->
         start_review(socket, signer, prepared)
 
       {:ok, %{blocked: :not_enough_balance} = prepared} ->
-        bal = Steps.formatted_balance(prepared)
-
         assign(socket,
           notice:
-            "Not enough #{prepared.quote.sell.symbol} on #{Catalog.chain_name(chain)} (wallet holds #{bal})."
+            "Not enough #{prepared.quote.sell.symbol} on #{Catalog.chain_name(chain)} (wallet holds #{Steps.formatted_balance(prepared)})."
         )
 
       {:error, reason} ->
@@ -192,8 +155,13 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
     send(self(), {:trade_review, true})
 
     socket
-    |> assign(reviewed: prepared, landed: MapSet.new(), openings: openings)
-    |> assign(notice: nil, press_note: nil)
+    |> assign(
+      reviewed: prepared,
+      landed: MapSet.new(),
+      openings: openings,
+      notice: nil,
+      press_note: nil
+    )
     |> OnchainSteps.put_review(review)
   end
 
@@ -219,7 +187,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
         case entry.name do
           "usdg_approval" -> "The USDG approval reverted."
           "swap_hop_2" -> "The second swap reverted."
-          _step -> "A repeat transaction reverted."
+          _ -> "A repeat transaction reverted."
         end
 
       notice =
@@ -238,8 +206,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   defp step_reverted(socket, _earlier_review), do: socket
 
   defp finished(socket) do
-    %{reviewed: prepared} = socket.assigns
-    q = prepared.quote
+    q = socket.assigns.reviewed.quote
 
     send(
       self(),
@@ -255,26 +222,23 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   defp closed(socket, landed \\ MapSet.new()) do
-    if socket.assigns[:review] != nil or socket.assigns[:reviewed] != nil do
-      send(self(), {:trade_review, false})
-    end
+    if socket.assigns[:review] != nil or socket.assigns[:reviewed] != nil,
+      do: send(self(), {:trade_review, false})
 
     socket
     |> assign(reviewed: nil, landed: landed, press_note: nil)
     |> OnchainSteps.put_review(nil)
   end
 
-  defp signer(socket), do: OnchainSteps.signer(socket.assigns.linked, socket.assigns.active)
-
   defp take_account(socket, account),
     do: OnchainSteps.take_account(socket, account, &sync_signer/1)
 
   defp sync_signer(socket) do
-    signer = signer(socket)
+    signer = OnchainSteps.signer(socket.assigns.linked, socket.assigns.active)
 
     socket
     |> assign(mismatch: OnchainSteps.mismatch_note(socket.assigns.linked, socket.assigns.active))
-    |> reviewed_for_signer(signer)
+    |> OnchainSteps.reviewed_for_signer(signer, &closed(&1, &1.assigns.landed))
     |> sync_balance_wallet()
   end
 
@@ -288,56 +252,13 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
     assign(socket, balance_wallet: wallet)
   end
 
-  defp reviewed_for_signer(%{assigns: %{review: %{signer: signer}}} = socket, signer), do: socket
-  defp reviewed_for_signer(%{assigns: %{review: nil}} = socket, _signer), do: socket
-  defp reviewed_for_signer(socket, _signer), do: closed(socket, socket.assigns.landed)
-
-  defp no_signer(%{linked: nil}), do: "Sign in to review and sign swaps from your wallet."
-
-  defp no_signer(%{linked: linked, active: active, chain: chain}),
-    do: OnchainSteps.failure_note("wallet_unavailable", linked, active, Catalog.chain_name(chain))
-
-  defp followed?(presses, hash) when is_binary(hash),
-    do: Enum.any?(Presses.shown(presses), &(&1.hash == String.downcase(hash)))
-
-  defp followed?(_presses, _hash), do: false
-
-  defp stalled?(presses, hash) when is_binary(hash),
-    do: Enum.any?(Presses.shown(presses), &(&1.hash == hash and Presses.stalled?(&1)))
-
-  defp stalled?(_presses, _hash), do: false
-
-  defp steps(%{review: nil}), do: []
-
-  defp steps(%{review: review, reviewed: prepared, presses: presses, landed: landed}) do
-    Enum.map(review.steps, fn %{step: name} ->
-      entry = OnchainSteps.entry(presses, review, name)
-      state = compute_step_state(name, entry, landed, prepared)
-      %{name: name, label: step_label(name, prepared.quote), state: state, entry: entry}
-    end)
-  end
-
-  defp compute_step_state(name, entry, landed, prepared) do
-    cond do
-      MapSet.member?(landed, name) -> :done
-      step_state(entry) == :ready and name == "token_approval" and prepared.approved -> :done
-      true -> step_state(entry)
-    end
-  end
-
-  defp next_step(%{review: %{}} = assigns),
-    do: Enum.find(steps(assigns), &(&1.state in [:ready, :reverted, :other]))
-
-  defp next_step(_assigns), do: nil
-
-  defp step_state(nil), do: :ready
-
-  defp step_state(%{outcome: :pending} = entry),
-    do: if(Presses.stalled?(entry), do: :stalled, else: :sent)
-
-  defp step_state(%{outcome: :confirmed}), do: :done
-  defp step_state(%{outcome: :reverted}), do: :reverted
-  defp step_state(_other), do: :other
+  defp steps(assigns),
+    do:
+      OnchainSteps.tracked_steps(
+        assigns,
+        ["token_approval"],
+        &step_label(&1, assigns.reviewed.quote)
+      )
 
   defp step_label("token_approval", q), do: "Approve #{q.sell.symbol}"
   defp step_label("usdg_approval", _q), do: "Approve USDG"
@@ -358,10 +279,12 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
 
   @impl true
   def render(assigns) do
+    steps = steps(assigns)
+
     assigns =
       assign(assigns,
-        steps: steps(assigns),
-        next_step: next_step(assigns)
+        steps: steps,
+        next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
       )
 
     ~H"""
@@ -404,9 +327,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
             Sign in to swap
           </P.button>
           <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
-          <p :if={@notice && is_nil(@review)} class="token-swap__error" role="alert">
-            {@notice}
-          </p>
+          <p :if={@notice && is_nil(@review)} class="token-swap__error" role="alert">{@notice}</p>
         </div>
 
         <StakeComponent.stake_review

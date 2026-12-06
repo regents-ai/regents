@@ -1,27 +1,10 @@
 defmodule RegentsWeb.Autolaunch.ConvertComponent do
-  @moduledoc """
-  The conversion of one memestock launch's REGENT share, on its Base or
-  Robinhood token page and on the page that lists every launch: the stock
-  waiting in the fee hook's REGENT lane, an amount to sell, and a panel that
-  walks the wallet through the reviewed conversion and closes itself when the
-  chain confirms it.
-
-  Only a wallet of the signed-in account, and only when the hook names it as its
-  executor, sees the form: Privy's active wallet when the account links it
-  (`RegentsWeb.Autolaunch.OnchainSteps`), or the signed-in wallet until Privy reports
-  one. The Safe can name another executor at any time, and the pool read
-  carries whichever it names now. Every other visitor sees nothing.
-
-  The `launch` assign names the launch: `%{chain: :base, auction: record}` or
-  `%{chain: :robinhood, auction: record}`; `pool` is its current facts.
-  Nothing is stored: the review lives on this page only, the browser reports a
-  hash and stops, and every outcome on screen is the server's own read of it
-  against the review it was sent from.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias RegentChain.{Address, Presses, Review}
   alias Regents.Autolaunch.Stocks.StakeActions
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent, TokenDisplay}
   alias RegentsWeb.Live.Session
 
@@ -59,8 +42,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
   def update(assigns, socket) do
     socket =
@@ -76,45 +58,30 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     {:ok, followed(socket)}
   end
 
-  # The form starts again only for another launch: a launch read again with
-  # new figures keeps what was typed, its notice and its open review.
   defp scoped(%{assigns: %{launch: %{chain: chain, auction: %{id: id}}}} = socket) do
     if socket.assigns.scope == {chain, id},
       do: socket,
       else:
         socket
-        |> assign(scope: {chain, id}, amount: "", floor: true, error: nil, notice: nil)
-        |> assign(done: nil)
+        |> assign(scope: {chain, id}, amount: "", floor: true, error: nil, notice: nil, done: nil)
         |> closed()
   end
 
-  # The account as it reads now, before each event and background result
-  # (`Session.check_component_lease/2`): a change to its wallets moves the
-  # form onto them.
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &followed/1)
+  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
 
-  # A review is built for one signer, so another one closes it.
   defp followed(socket) do
     %{linked: linked, active: active, signed_in: signed_in} = socket.assigns
     signer = OnchainSteps.signer(linked, active)
 
-    socket =
-      assign(socket,
-        signer: signer,
-        wallet: signer || signed_in,
-        mismatch: OnchainSteps.mismatch_note(linked, active)
-      )
-
-    case socket.assigns.review do
-      %{signer: ^signer} -> socket
-      nil -> socket
-      _other_signer -> closed(socket)
-    end
+    socket
+    |> assign(
+      signer: signer,
+      wallet: signer || signed_in,
+      mismatch: OnchainSteps.mismatch_note(linked, active)
+    )
+    |> OnchainSteps.reviewed_for_signer(signer, &closed/1)
   end
 
-  # The hook's element is always present, so the browser's wallet report reaches
-  # the card; the form appears only when the signed-in wallet is the converter.
   @impl true
   def render(assigns) do
     assigns = assign(assigns, :steps, steps(assigns))
@@ -127,7 +94,20 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
       aria-label={@title}
       hidden={!converter?(assigns) && is_nil(@done)}
     >
-      <.convert_done :if={@done} id={"#{@id}-done"} done={@done} target={@myself} />
+      <SwapForm.toast
+        :if={@done}
+        id={"#{@id}-done"}
+        title="REGENT's share converted"
+        dismiss_event="dismiss_done"
+        target={@myself}
+      >
+        <p :if={@done["converted_units"]}>
+          <TokenDisplay.marked
+            text={sold_copy(@done)}
+            tickers={[@done["currency_symbol"], @done["dollar_symbol"], "REGENT"]}
+          />
+        </p>
+      </SwapForm.toast>
 
       <div :if={converter?(assigns)} class="token-swap__stack">
         <form
@@ -146,8 +126,6 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
           <div class="token-swap__leg">
             <div class="token-swap__leg-head">
               <label for={@id <> "-amount"}>Amount to convert</label>
-              <%!-- Max fills the box in the browser at the press, so a press
-                   straight after it carries the amount however long the server takes. --%>
               <div class="token-swap__portions" role="group" aria-label="Part of REGENT's share">
                 <button
                   type="button"
@@ -176,37 +154,22 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
                 aria-invalid={to_string(!is_nil(@error))}
                 phx-debounce="300"
               />
-              <span class="token-swap__currency" title={@pool.currency.symbol}>
-                <span>{@pool.currency.symbol}</span>
-              </span>
+              <span class="token-swap__currency" title={@pool.currency.symbol}><span>{@pool.currency.symbol}</span></span>
             </div>
             <p class="token-swap__leg-foot">
-              <span>
-                <TokenDisplay.tokens amount={@pool.fees.regent.accrued} unit={@pool.currency.symbol} />
-                waiting
-              </span>
+              <span><TokenDisplay.tokens
+                amount={@pool.fees.regent.accrued}
+                unit={@pool.currency.symbol}
+              /> waiting</span>
             </p>
           </div>
           <label class="token-convert__floor">
             <input type="hidden" name="floor" value="false" />
             <input type="checkbox" name="floor" value="true" checked={@floor} />
-            <span>
-              Refuse less than 95% of the Chainlink price. Leave this off to sell with no minimum, for instance while Chainlink is not answering.
-            </span>
+            <span>Refuse less than 95% of the Chainlink price. Leave this off to sell with no minimum, for instance while Chainlink is not answering.</span>
           </label>
-          <Regent.Primitives.button type="submit" class="token-swap__submit">
-            Convert
-          </Regent.Primitives.button>
-          <p
-            :if={@error || (is_nil(@review) && @notice)}
-            id={"#{@id}-refusal"}
-            class="token-swap__error"
-            role="alert"
-            phx-hook="MotionRefusal"
-            data-refused
-          >
-            {@error || @notice}
-          </p>
+          <Regent.Primitives.button type="submit" class="token-swap__submit">Convert</Regent.Primitives.button>
+          <SwapForm.refusal_line id={"#{@id}-refusal"} text={@error || (is_nil(@review) && @notice)} />
         </form>
 
         <StakeComponent.stake_review
@@ -215,7 +178,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
           title="Converting REGENT's share"
           facts={(@review && @prepared.facts) || []}
           steps={@steps}
-          next_step={next_step(@steps)}
+          next_step={OnchainSteps.next_step(@steps)}
           notice={@press_note}
           target={@myself}
           signer={@review && @review.signer}
@@ -253,7 +216,6 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     do: {:noreply, socket |> assign(notice: nil) |> closed()}
 
   def handle_event("dismiss_done", _params, socket), do: {:noreply, assign(socket, done: nil)}
-
   def handle_event(_other, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -267,7 +229,6 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     end
   end
 
-  # The conversion of the amount on the form, read from the fee contract now.
   defp reviewed(socket) do
     request = %{
       kind: :convert,
@@ -286,10 +247,13 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
         |> OnchainSteps.put_review(review)
 
       {:error, :no_signer} ->
-        assign(socket, notice: no_signer(socket.assigns))
+        assign(socket,
+          notice:
+            OnchainSteps.no_signer(socket.assigns, @copy.authentication_required, "this network")
+        )
 
       {:error, error} ->
-        assign(socket, notice: copy(OnchainSteps.refusal(error)))
+        assign(socket, notice: Map.get(@copy, OnchainSteps.refusal(error), @generic))
     end
   end
 
@@ -299,31 +263,22 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     do: StakeActions.prepare(request, socket.assigns.signer, OnchainSteps.opts(socket))
 
   defp entered(socket, params) do
-    amount = params |> Map.get("amount", socket.assigns.amount) |> limited()
-
-    error =
-      if Regex.match?(~r/\A[0-9]*\.?[0-9]*\z/, amount),
-        do: nil,
-        else: "Enter an amount using digits and a decimal point."
-
+    amount = params |> Map.get("amount", socket.assigns.amount) |> OnchainSteps.limited()
     floor = Map.get(params, "floor", to_string(socket.assigns.floor)) == "true"
 
-    assign(socket, amount: amount, floor: floor, error: error, notice: nil)
+    assign(socket,
+      amount: amount,
+      floor: floor,
+      error: OnchainSteps.decimal_error(amount),
+      notice: nil
+    )
   end
 
-  defp limited(value) when is_binary(value), do: String.slice(value, 0, 256)
-  defp limited(_value), do: ""
-
-  # The conversion landed: the pool is read again, and what it sold is read
-  # from its receipt.
   defp confirmed(socket, entry) do
     send(self(), :reload_pool)
     OnchainSteps.read_receipt(socket, entry)
   end
 
-  # A conversion that did not go through is reviewed again at once from the
-  # fee contract as it is now, so its minimum follows the price now
-  # (`OnchainSteps.rebuild_reverted/4`); the pool is read again too.
   defp step_reverted(socket, entry) do
     OnchainSteps.rebuild_reverted(socket, entry, @reverted, fn socket ->
       send(self(), :reload_pool)
@@ -331,35 +286,23 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
     end)
   end
 
-  # The open review closes once its conversion landed; a receipt that could not
-  # be read leaves out what it sold.
   defp finished(socket, id, hash, logs) do
     case Enum.find(Presses.shown(socket.assigns.presses), &(&1.hash == hash)) do
       %{review: %{id: ^id}, name: name} ->
         done = if logs, do: StakeActions.result(socket.assigns.prepared.context, name, logs)
-
-        socket
-        |> assign(amount: "", notice: nil, done: done || %{})
-        |> closed()
+        socket |> assign(amount: "", notice: nil, done: done || %{}) |> closed()
 
       _other_review ->
         socket
     end
   end
 
-  defp closed(socket) do
-    socket
-    |> assign(prepared: nil, press_note: nil, revision: socket.assigns.revision + 1)
-    |> OnchainSteps.put_review(nil)
-  end
+  defp closed(socket),
+    do:
+      socket
+      |> assign(prepared: nil, press_note: nil, revision: socket.assigns.revision + 1)
+      |> OnchainSteps.put_review(nil)
 
-  defp no_signer(%{linked: nil}), do: copy(:authentication_required)
-
-  defp no_signer(assigns),
-    do: OnchainSteps.failure_note(assigns, "wallet_unavailable", "this network")
-
-  # The form is offered only to the signed-in wallet the hook names as its
-  # executor, read from the chain with the pool.
   defp converter?(%{
          authenticated: true,
          wallet: wallet,
@@ -373,56 +316,10 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
 
   defp steps(%{review: nil}), do: []
 
-  defp steps(%{review: review, presses: presses}) do
-    Enum.map(review.steps, fn %{step: name} ->
-      OnchainSteps.step(presses, review, name, "Confirm conversion")
-    end)
-  end
+  defp steps(%{review: review, presses: presses}),
+    do: Enum.map(review.steps, &OnchainSteps.step(presses, review, &1.step, "Confirm conversion"))
 
-  # The step the wallet has not sent from this review yet, or one that did not
-  # go through. A sent step moves the button on at once; nothing waits for the
-  # network before the next press can reach the wallet.
-  defp next_step(steps), do: Enum.find(steps, &(&1.state in [:ready, :reverted, :other]))
-
-  defp copy(reason), do: Map.get(@copy, reason, @generic)
-
-  attr :id, :string, required: true
-  attr :done, :map, required: true
-  attr :target, :any, default: nil
-
-  defp convert_done(assigns) do
-    ~H"""
-    <aside
-      id={@id}
-      class="token-swap__toast"
-      role="status"
-      phx-hook="Toast"
-      data-variant={RegentsWeb.Motion.standard("toast")}
-    >
-      <div>
-        <strong>REGENT's share converted</strong>
-        <p :if={@done["converted_units"]}>
-          <TokenDisplay.marked
-            text={sold_copy(@done)}
-            tickers={[@done["currency_symbol"], @done["dollar_symbol"], "REGENT"]}
-          />
-        </p>
-      </div>
-      <Regent.Primitives.button
-        type="button"
-        variant="quiet"
-        phx-click="dismiss_done"
-        phx-target={@target}
-        aria-label="Dismiss"
-        title="Dismiss"
-      >
-        <Regent.Icons.icon name="x" class="dismiss-icon" />
-      </Regent.Primitives.button>
-    </aside>
-    """
-  end
-
-  defp sold_copy(done),
+  defp sold_copy(d),
     do:
-      "#{done["converted_units"]} #{done["currency_symbol"]} sold for #{done["dollar_units"]} #{done["dollar_symbol"]}, sent to REGENT's revenue"
+      "#{d["converted_units"]} #{d["currency_symbol"]} sold for #{d["dollar_units"]} #{d["dollar_symbol"]}, sent to REGENT's revenue"
 end

@@ -1,57 +1,26 @@
 defmodule RegentsWeb.Autolaunch.EarnComponent do
-  @moduledoc """
-  The wallet panel for one Earn product: the wallet's balance in the market
-  and its USDC, an amount with Max, and the Deposit or Withdraw button, which
-  opens a review over the panel with the steps the wallet sends, one button at
-  a time, the way covered calls' panels work. The review closes when the chain
-  confirms the last step, and the page then says what moved (`toast/1`, from
-  `{:earn_done, done}`).
-
-  The page passes `product`, `decimals` (the asset's, from the catalog),
-  `kind` (`:deposit` or `:withdraw`, the page's tabs), `reads` (how many times
-  the page has read the market), the panel's `session_lease` and
-  `current_human_id`. A landed step leaves the market's shared reading behind
-  and every open page of the product hears it, once for each transaction
-  (`Regents.Autolaunch.Earn.SharedTerms.changed/2`), so each reads the market again.
-  A transaction the panel already follows, reported again, starts no second
-  check, and Check again reads only a step the page stopped reading.
-
-  The server builds every step (`Regents.Autolaunch.Earn.prepare_earn_steps/4`, the
-  same action agents call) for the wallet that may act
-  (`RegentsWeb.Autolaunch.OnchainSteps`), and every press of the wallet button goes
-  straight to the wallet. A deposit's approval is its own step; one the chain
-  already holds shows as done. The button is disabled only when the chain, read
-  at the latest block for the amount as it stands, makes the step certain to
-  fail, with the reason beside it. That preview is read again, at the latest
-  block, each time the amount settles (a moment after the last key), the
-  wallet or the tab changes, the page comes back into view, a press goes out,
-  a step lands on this page or another, and each time the page reads the
-  market (its Refresh included), so the button comes back once the chain
-  allows the step; nothing else, a render of the page included, reads it
-  again. A new preview stops the one still being read and drops the one
-  before, so the button is never held by a reason from before while the chain
-  is read again, nor disabled because a preview is under way. An amount that
-  does not read is said under the field and never disables anything.
-
-  Max fills in the wallet's USDC for a deposit. For a withdrawal it asks for
-  everything, which withdraws the balance as it stands when the step lands; a
-  typed figure, even one equal to the balance, is that figure only. Another
-  wallet starts from an empty amount, Max off.
-
-  The figures beside the field (Balance, Wallet) are shortened and never
-  rounded up (`amount/3`); the review and what the page says moved give the
-  exact amount.
-  """
+  @moduledoc false
   use RegentsWeb, :live_component
 
   alias Phoenix.LiveView.JS
   alias Regent.Primitives, as: P
-  alias RegentChain.{Presses, Review}
+  alias RegentChain.Review
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Amount, Answer, Catalog, SharedTerms}
+  alias RegentsWeb.Autolaunch.Components.{PortfolioLink, SwapForm}
   alias RegentsWeb.Autolaunch.{OnchainSteps, StakeComponent}
   alias RegentsWeb.Live.Session
+
+  @approvals ~w(usdc_approval asset_approval)
+  @blocked_copy %{
+    market_inactive: "This market is closed",
+    market_paused: "This market is paused",
+    market_frozen: "This market takes no deposits right now",
+    over_supply_cap: "More than the market takes right now",
+    over_balance: "More than your balance",
+    not_available_now: "Not that much is available to withdraw right now"
+  }
 
   @impl true
   def mount(socket) do
@@ -78,38 +47,26 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   @impl true
-  def update(%{recheck_onchain_step: hash}, socket),
-    do: {:ok, OnchainSteps.recheck(socket, hash)}
+  def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
 
   def update(assigns, socket) do
-    # A new tab starts empty, and a review open on the other one closes.
     changed? = socket.assigns[:kind] not in [nil, assigns.kind]
 
     socket =
       socket
       |> assign(assigns)
       |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
-
-    socket =
-      if changed?,
-        do: socket |> assign(text: "", max: false, notice: nil) |> closed(),
-        else: socket
+      |> then(
+        &if changed?, do: &1 |> assign(text: "", max: false, notice: nil) |> closed(), else: &1
+      )
 
     {:ok, socket |> OnchainSteps.adopt() |> sync()}
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket) do
-    active = OnchainSteps.active_wallet(params)
+  def handle_event("onchain_active_wallet", params, socket),
+    do: {:noreply, socket |> OnchainSteps.take_active(params) |> sync()}
 
-    if active == socket.assigns.active,
-      do: {:noreply, socket},
-      else: {:noreply, socket |> assign(active: active, press_note: nil) |> sync()}
-  end
-
-  # The page came back into view, the wallet changed or a press went out: the
-  # chain is read again, so a button the chain held back comes back once it
-  # allows the step.
   def handle_event("refresh_funds", _params, socket),
     do: {:noreply, socket |> update(:held_reads, &(&1 + 1)) |> sync()}
 
@@ -133,8 +90,6 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # The form sends its amount with the press, so a figure typed a moment ago
-  # is the one reviewed.
   def handle_event("review", params, socket) do
     if Regents.Autolaunch.Prelaunch.read_only?() do
       {:noreply, assign(socket, read_only?: true, notice: "Autolaunch opens soon.")}
@@ -144,34 +99,19 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # A transaction the panel already follows is being read, or has been: told of
-  # it again, the panel starts no second check.
   def handle_event("step_sent", params, socket) do
-    if followed?(socket.assigns.presses, params["transaction_hash"]),
+    if OnchainSteps.followed?(socket.assigns.presses, params["transaction_hash"]),
       do: {:noreply, socket},
       else: {:noreply, socket |> OnchainSteps.sent(params) |> assign(notice: nil)}
   end
 
-  def handle_event("step_failed", params, socket) do
-    case Presses.failed(params) do
-      {:ok, _name, reason} ->
-        RegentsWeb.Telemetry.wallet_failed(:earn, reason)
-        %{linked: linked, active: active, product: product} = socket.assigns
-        chain = Catalog.chain_name(product)
+  def handle_event("step_failed", params, socket),
+    do:
+      {:noreply,
+       OnchainSteps.failed(socket, params, :earn, Catalog.chain_name(socket.assigns.product))}
 
-        {:noreply,
-         assign(socket, press_note: OnchainSteps.failure_note(reason, linked, active, chain))}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
-
-  # Check again reads a step the page stopped reading, as the button offering
-  # it is shown for. A step still being read, one that landed, or a hash that
-  # names no step sent from here, whatever it is, is left as it is.
   def handle_event("check_again", params, socket) do
-    if stalled?(socket.assigns.presses, params["hash"]),
+    if OnchainSteps.stalled?(socket.assigns.presses, params["hash"]),
       do: {:noreply, OnchainSteps.check_again(socket, params["hash"])},
       else: {:noreply, socket}
   end
@@ -182,7 +122,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   @impl true
   def handle_async(
         :quote,
-        {:ok, {{{:ok, request}, signer, _reads, _held_reads} = key, result}},
+        {:ok, {{{:ok, request}, signer, _, _} = key, result}},
         %{assigns: %{quoted_for: key}} = socket
       ) do
     case result do
@@ -194,64 +134,37 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # A preview for figures the panel has since moved on from.
   def handle_async(:quote, {:ok, _earlier}, socket), do: {:noreply, socket}
-
-  # A preview stopped for a newer one, or because the amount no longer reads.
   def handle_async(:quote, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
 
   def handle_async(:quote, {:exit, _reason}, socket),
     do: {:noreply, assign(socket, quote: nil, refusal: :chain_unavailable)}
 
-  def handle_async(:held, {:ok, {key, held}}, socket) do
-    if key == socket.assigns.held_for,
-      do: {:noreply, assign(socket, held: held)},
-      else: {:noreply, socket}
-  end
+  def handle_async(:held, {:ok, {key, held}}, socket),
+    do:
+      {:noreply, if(key == socket.assigns.held_for, do: assign(socket, held: held), else: socket)}
 
   def handle_async(:held, {:exit, _reason}, socket), do: {:noreply, socket}
 
   def handle_async({:onchain_step, hash}, result, socket),
     do: {:noreply, OnchainSteps.checked(socket, hash, result, &confirmed/2, &step_reverted/2)}
 
-  # A figure other than the one Max filled in is that figure only.
-  defp typed(socket, text) when is_binary(text) do
-    if text == socket.assigns.text,
-      do: socket,
-      else: assign(socket, text: text, max: false)
-  end
+  defp typed(socket, text) when is_binary(text),
+    do: if(text == socket.assigns.text, do: socket, else: assign(socket, text: text, max: false))
 
   defp typed(socket, _text), do: socket
 
-  # Whether the panel follows transaction `hash` already (`Presses.sent/2`
-  # keeps it lowercase).
-  defp followed?(presses, hash) when is_binary(hash),
-    do: Enum.any?(Presses.shown(presses), &(&1.hash == String.downcase(hash)))
-
-  defp followed?(_presses, _hash), do: false
-
-  # Whether the step sent as `hash` is one the page stopped reading.
-  defp stalled?(presses, hash) when is_binary(hash),
-    do: Enum.any?(Presses.shown(presses), &(&1.hash == hash and Presses.stalled?(&1)))
-
-  defp stalled?(_presses, _hash), do: false
-
-  # The figures follow the wallet that may act and the amount as it stands.
   defp sync(socket) do
     signer = signer(socket)
-    socket = follow(socket, signer)
     %{reads: reads, held_reads: held_reads} = socket.assigns
 
     socket
+    |> follow(signer)
     |> preview({request(socket.assigns), signer, reads, held_reads})
     |> assign(mismatch: OnchainSteps.mismatch_note(socket.assigns.linked, socket.assigns.active))
     |> read_held()
   end
 
-  # The preview for the amount (its tab included), the wallet that may act and
-  # the readings as they stand (`quoted_for`), read only when one of them
-  # changed. A new one stops the one still being read and drops the one
-  # before, so until it arrives nothing holds the button.
   defp preview(%{assigns: %{quoted_for: key}} = socket, key), do: socket
 
   defp preview(socket, {request, signer, _reads, _held_reads} = key) do
@@ -267,20 +180,12 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # Another wallet that may act starts from an empty amount, Max off, and the
-  # review open for the one before closes: its figures and steps were for that
-  # wallet only. The first wallet the panel hears of keeps what was typed.
   defp follow(%{assigns: %{wallet: signer}} = socket, signer), do: socket
   defp follow(%{assigns: %{wallet: nil}} = socket, signer), do: assign(socket, wallet: signer)
 
   defp follow(socket, signer),
     do: socket |> assign(wallet: signer, text: "", max: false, notice: nil) |> closed()
 
-  # What the wallet the panel shows figures for holds, for the balance and Max:
-  # read again for each new wallet, each ask of the panel's own (`held_reads`)
-  # and each reading of the market the page takes (`reads`). Another wallet
-  # shows nothing until its own figures are read. A new ask stops the read
-  # still running for an earlier one, so asks never stack.
   defp read_held(%{assigns: assigns} = socket) do
     wallet =
       if is_list(assigns.linked),
@@ -314,13 +219,17 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # The button: the steps for the amount as it stands, read again now. When the
-  # chain makes the step certain to fail, it says why and nothing opens; an
-  # approval still to send is a step of the review.
   defp reviewed(socket) do
     case {signer(socket), request(socket.assigns)} do
       {nil, _request} ->
-        assign(socket, notice: no_signer(socket.assigns))
+        assign(socket,
+          notice:
+            OnchainSteps.no_signer(
+              socket.assigns,
+              "Sign in to use your wallet here.",
+              Catalog.chain_name(socket.assigns.product)
+            )
+        )
 
       {_signer, {:error, entry}} ->
         assign(socket,
@@ -330,44 +239,35 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         )
 
       {signer, {:ok, request}} ->
-        case prepare(socket.assigns.current_human_id, request, signer) do
-          {:ok, %{blocked: nil} = prepared} ->
-            # Each opening is its own review, so the same figures reviewed again
-            # never show the presses of an earlier one.
-            openings = socket.assigns.openings + 1
-
-            review =
-              Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, %{
-                "opening" => Integer.to_string(openings)
-              })
-
-            socket
-            |> assign(reviewed: prepared, landed: MapSet.new(), openings: openings)
-            |> assign(notice: nil, press_note: nil, quote: {request, signer, prepared})
-            |> OnchainSteps.put_review(review)
-
-          {:ok, prepared} ->
-            socket
-            |> assign(quote: {request, signer, prepared})
-            |> assign(notice: blocked_words(prepared.blocked, socket.assigns.product) <> ".")
-
-          {:error, reason} ->
-            assign(socket, notice: refusal_words(reason, socket.assigns.product))
-        end
+        open_review(socket, signer, request)
     end
   end
 
-  defp no_signer(%{linked: nil}), do: "Sign in to use your wallet here."
+  defp open_review(socket, signer, request) do
+    case prepare(socket.assigns.current_human_id, request, signer) do
+      {:ok, %{blocked: nil} = prepared} ->
+        openings = socket.assigns.openings + 1
 
-  defp no_signer(%{linked: linked, active: active, product: product}),
-    do:
-      OnchainSteps.failure_note("wallet_unavailable", linked, active, Catalog.chain_name(product))
+        review =
+          Review.new(socket.assigns.id, signer, prepared.chain, prepared.steps, %{
+            "opening" => Integer.to_string(openings)
+          })
 
-  # A step landed: every open page of the product reads the market again, this
-  # one included, and with it each panel its wallet and its preview (`reads`),
-  # once for each transaction. When every step of the open review has landed
-  # once, whichever press of it landed, the review closes and the page says
-  # what moved.
+        socket
+        |> assign(reviewed: prepared, landed: MapSet.new(), openings: openings)
+        |> assign(notice: nil, press_note: nil, quote: {request, signer, prepared})
+        |> OnchainSteps.put_review(review)
+
+      {:ok, prepared} ->
+        socket
+        |> assign(quote: {request, signer, prepared})
+        |> assign(notice: blocked_words(prepared.blocked, socket.assigns.product) <> ".")
+
+      {:error, reason} ->
+        assign(socket, notice: refusal_words(reason, socket.assigns.product))
+    end
+  end
+
   defp confirmed(socket, %{review: %{id: id}, name: name, hash: hash}) do
     SharedTerms.changed(socket.assigns.product.id, hash)
 
@@ -384,8 +284,6 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # A step of the open review that did not go through: the step is reviewed
-  # again at once from the chain as it is now (`OnchainSteps.rebuild_reverted/4`).
   defp step_reverted(socket, entry) do
     note = "The step did not go through and nothing moved."
 
@@ -397,17 +295,14 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp finished(socket) do
     %{reviewed: prepared, decimals: decimals} = socket.assigns
     send(self(), {:earn_done, %{kind: prepared.kind, lines: [done_line(prepared, decimals)]}})
-
-    socket
-    |> assign(text: "", max: false)
-    |> closed()
+    socket |> assign(text: "", max: false) |> closed()
   end
 
-  defp closed(socket) do
-    socket
-    |> assign(reviewed: nil, landed: MapSet.new(), press_note: nil)
-    |> OnchainSteps.put_review(nil)
-  end
+  defp closed(socket),
+    do:
+      socket
+      |> assign(reviewed: nil, landed: MapSet.new(), press_note: nil)
+      |> OnchainSteps.put_review(nil)
 
   defp prepare(id, request, signer) do
     case Earn.prepare_earn_steps(
@@ -422,12 +317,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   defp signer(socket), do: OnchainSteps.signer(socket.assigns.linked, socket.assigns.active)
+  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &sync/1)
 
-  defp take_account(socket, account),
-    do: OnchainSteps.take_account(socket, account, &sync/1)
-
-  # The step the amount asks for: everything when Max asked for it on a
-  # withdrawal, otherwise the amount typed, once it reads.
   defp request(%{kind: :withdraw, max: true, product: product}),
     do: {:ok, %{product: product.id, kind: :withdraw, everything: true}}
 
@@ -439,12 +330,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     end
   end
 
-  # The figures for the amount as it stands and the wallet that may act, once
-  # the chain has been read for them.
   defp current(%{quote: {request, signer, prepared}} = assigns) do
     if {:ok, request} == request(assigns) and
-         signer == OnchainSteps.signer(assigns.linked, assigns.active),
-       do: prepared
+         signer == OnchainSteps.signer(assigns.linked, assigns.active), do: prepared
   end
 
   defp current(_assigns), do: nil
@@ -453,14 +341,15 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   def render(assigns) do
     prepared = current(assigns)
     entry = if assigns.max, do: :empty, else: Amount.entry(assigns.text, assigns.decimals)
+    steps = steps(assigns)
 
     assigns =
       assign(assigns,
         blocked: prepared && prepared.blocked && blocked_words(prepared.blocked, assigns.product),
         refused: assigns.refusal && refusal_words(assigns.refusal, assigns.product),
         entry_problem: entry_words(entry, assigns.product, assigns.decimals),
-        steps: steps(assigns),
-        next_step: next_step(assigns)
+        steps: steps,
+        next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
       )
 
     ~H"""
@@ -474,12 +363,14 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         <div class="earn-panel__body" inert={!is_nil(@review)}>
           <dl :if={@linked != nil} id={"#{@id}-balance"} class="earn-panel__balance">
             <div>
-              <dt>Balance</dt>
-              <dd>{(@held && amount(@held.balance, @decimals, @product.asset)) || "—"}</dd>
+              <dt>Balance</dt><dd>
+                {(@held && amount(@held.balance, @decimals, @product.asset)) || "—"}
+              </dd>
             </div>
             <div>
-              <dt>Wallet</dt>
-              <dd>{(@held && amount(@held.usdc, @decimals, @product.asset)) || "—"}</dd>
+              <dt>Wallet</dt><dd>
+                {(@held && amount(@held.usdc, @decimals, @product.asset)) || "—"}
+              </dd>
             </div>
           </dl>
           <p :if={@held && @held.position == :none} class="earn-panel__muted">
@@ -557,21 +448,10 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
               type="button"
               class="token-swap__submit"
               data-account-target="sign-in"
-            >
-              Sign in
-            </P.button>
+            >Sign in</P.button>
             <p id={"#{@id}-why"} class="earn-panel__reason">{@blocked}</p>
             <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
-            <p
-              :if={@notice && is_nil(@review)}
-              id={"#{@id}-notice"}
-              class="token-swap__error"
-              role="alert"
-              phx-hook="MotionRefusal"
-              data-refused
-            >
-              {@notice}
-            </p>
+            <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice && is_nil(@review) && @notice} />
           </form>
         </div>
 
@@ -598,197 +478,97 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   attr :id, :string, required: true
+  attr :done, :map, required: true
+  attr :dismiss, :string, required: true
 
-  attr :done, :map,
-    required: true,
-    doc: "`%{kind: kind, lines: [String.t()]}` from `{:earn_done, done}`"
-
-  attr :dismiss, :string, required: true, doc: "the event the dismiss button sends"
-
-  @doc "What a confirmed deposit or withdrawal moved."
   def toast(assigns) do
     ~H"""
-    <aside
+    <SwapForm.toast
       id={@id}
-      class="token-swap__toast"
-      role="status"
-      phx-hook="Toast"
-      data-variant={RegentsWeb.Motion.standard("toast")}
+      title={if @done.kind == :deposit, do: "Deposited", else: "Withdrawn"}
+      dismiss_event={@dismiss}
     >
-      <div>
-        <strong>{done_title(@done.kind)}</strong>
-        <p :for={line <- @done.lines}>{line}</p>
-        <RegentsWeb.Autolaunch.Components.PortfolioLink.portfolio_link />
-      </div>
-      <P.button
-        type="button"
-        variant="quiet"
-        phx-click={@dismiss}
-        aria-label="Dismiss"
-        title="Dismiss"
-      >
-        <Regent.Icons.icon name="x" class="dismiss-icon" />
-      </P.button>
-    </aside>
+      <p :for={line <- @done.lines}>{line}</p>
+      <PortfolioLink.portfolio_link />
+    </SwapForm.toast>
     """
   end
 
-  @doc """
-  An amount of the asset as Earn's figures show it: shortened, and cut, never
-  rounded up (`RegentFormat.token_amount/2`), so a figure never shows more than
-  is there.
-  """
   def amount(units, decimals, asset),
     do: RegentFormat.token_amount(units, decimals) <> " " <> asset
 
-  # The market's rate in the words the page gives it beside its terms.
   defp rate_words(rate),
     do: "#{Answer.yearly_percent(rate)}% a year at today's rate, before compounding. It changes."
 
-  # The exact amount, every digit, where a person confirms money or is told it moved.
   defp exact(units, decimals, asset), do: Amount.text(units, decimals) <> " " <> asset
 
-  defp facts(%{kind: :deposit} = prepared, decimals) do
-    [
-      ["Amount", exact(prepared.units, decimals, prepared.product.asset)],
-      ["Market", prepared.product.market],
-      ["Rate", rate_words(prepared.terms.rate)]
+  defp facts(%{kind: :deposit} = p, d),
+    do: [
+      ["Amount", exact(p.units, d, p.product.asset)],
+      ["Market", p.product.market],
+      ["Rate", rate_words(p.terms.rate)]
     ]
-  end
 
-  defp facts(%{kind: :withdraw, withdrawal: :everything} = prepared, decimals) do
-    [
-      ["Amount", "All, #{exact(prepared.units, decimals, prepared.product.asset)} now"],
-      ["Market", prepared.product.market],
+  defp facts(%{kind: :withdraw, withdrawal: :everything} = p, d),
+    do: [
+      ["Amount", "All, #{exact(p.units, d, p.product.asset)} now"],
+      ["Market", p.product.market],
       ["To", "This wallet"]
     ]
-  end
 
-  defp facts(%{kind: :withdraw} = prepared, decimals) do
-    [
-      ["Amount", exact(prepared.units, decimals, prepared.product.asset)],
-      ["Market", prepared.product.market],
+  defp facts(%{kind: :withdraw} = p, d),
+    do: [
+      ["Amount", exact(p.units, d, p.product.asset)],
+      ["Market", p.product.market],
       ["To", "This wallet"]
     ]
-  end
 
-  defp done_line(%{kind: :deposit} = prepared, decimals),
-    do:
-      "#{exact(prepared.units, decimals, prepared.product.asset)} is earning in #{prepared.product.market}."
+  defp done_line(%{kind: :deposit} = p, d),
+    do: "#{exact(p.units, d, p.product.asset)} is earning in #{p.product.market}."
 
-  defp done_line(%{kind: :withdraw, withdrawal: :everything}, _decimals),
+  defp done_line(%{kind: :withdraw, withdrawal: :everything}, _d),
     do: "Your whole balance is back in your wallet."
 
-  defp done_line(%{kind: :withdraw} = prepared, decimals),
-    do: "#{exact(prepared.units, decimals, prepared.product.asset)} is back in your wallet."
+  defp done_line(%{kind: :withdraw} = p, d),
+    do: "#{exact(p.units, d, p.product.asset)} is back in your wallet."
 
-  defp steps(%{review: nil}), do: []
+  defp steps(assigns),
+    do: OnchainSteps.tracked_steps(assigns, @approvals, &step_label(&1, assigns.product))
 
-  # Where each step of the open review stands. An approval the chain already
-  # held when the review was built shows as done; a press on it still sends.
-  # A step one of whose presses landed is done, whatever a later press of it
-  # does.
-  defp steps(%{
-         review: review,
-         reviewed: prepared,
-         presses: presses,
-         landed: landed,
-         product: product
-       }) do
-    Enum.map(review.steps, fn %{step: name} ->
-      entry = OnchainSteps.entry(presses, review, name)
-
-      state =
-        cond do
-          MapSet.member?(landed, name) ->
-            :done
-
-          step_state(entry) == :ready and name in ["usdc_approval", "asset_approval"] and
-              prepared.approved ->
-            :done
-
-          true ->
-            step_state(entry)
-        end
-
-      %{name: name, label: step_label(name, product), state: state, entry: entry}
-    end)
-  end
-
-  defp next_step(%{review: %{}} = assigns),
-    do: Enum.find(steps(assigns), &(&1.state in [:ready, :reverted, :other]))
-
-  defp next_step(_assigns), do: nil
-
-  defp step_state(nil), do: :ready
-
-  defp step_state(%{outcome: :pending} = entry),
-    do: if(Presses.stalled?(entry), do: :stalled, else: :sent)
-
-  defp step_state(%{outcome: :confirmed}), do: :done
-  defp step_state(%{outcome: :reverted}), do: :reverted
-  defp step_state(_not_this_step), do: :other
-
-  defp step_label(name, product) when name in ["usdc_approval", "asset_approval"],
-    do: "Approve #{product.asset}"
-
+  defp step_label(name, product) when name in @approvals, do: "Approve #{product.asset}"
   defp step_label("supply", _product), do: "Confirm deposit"
   defp step_label("withdraw", _product), do: "Confirm withdrawal"
 
   defp action_label(:deposit), do: "Deposit"
   defp action_label(:withdraw), do: "Withdraw"
 
-  defp done_title(:deposit), do: "Deposited"
-  defp done_title(:withdraw), do: "Withdrawn"
-
-  defp entry_words(:empty, _product, _decimals), do: nil
-  defp entry_words({:valid, _units}, _product, _decimals), do: nil
-
-  defp entry_words({:invalid, :not_a_number}, _product, _decimals),
+  defp entry_words({:invalid, :not_a_number}, _p, _d),
     do: "Enter a number, with a dot for decimals (1.5)."
 
-  defp entry_words({:invalid, :too_precise}, product, decimals),
-    do: "#{product.asset} goes to #{decimals} decimal places."
+  defp entry_words({:invalid, :too_precise}, p, d), do: "#{p.asset} goes to #{d} decimal places."
+  defp entry_words({:invalid, :zero}, _p, _d), do: "Enter an amount above zero."
+  defp entry_words({:invalid, :too_large}, _p, _d), do: "That amount is too large."
+  defp entry_words(_other, _p, _d), do: nil
 
-  defp entry_words({:invalid, :zero}, _product, _decimals), do: "Enter an amount above zero."
-  defp entry_words({:invalid, :too_large}, _product, _decimals), do: "That amount is too large."
+  defp blocked_words(:not_enough_usdc, p), do: "Not enough #{p.asset} on #{Catalog.chain_name(p)}"
+  defp blocked_words(reason, _p), do: Map.fetch!(@blocked_copy, reason)
 
-  defp blocked_words(:market_inactive, _product), do: "This market is closed"
-  defp blocked_words(:market_paused, _product), do: "This market is paused"
-  defp blocked_words(:market_frozen, _product), do: "This market takes no deposits right now"
+  defp refusal_words(:wrong_signer, _p), do: "Use one of your account's own wallets."
+  defp refusal_words(:authentication_required, _p), do: "Sign in again to use your wallet here."
 
-  defp blocked_words(:not_enough_usdc, product),
-    do: "Not enough #{product.asset} on #{Catalog.chain_name(product)}"
-
-  defp blocked_words(:over_supply_cap, _product), do: "More than the market takes right now"
-  defp blocked_words(:over_balance, _product), do: "More than your balance"
-
-  defp blocked_words(:not_available_now, _product),
-    do: "Not that much is available to withdraw right now"
-
-  # Each refusal a preview or review for a wallet of the panel's own can meet.
-  # Its amount always reads within the bound, its product is the catalog's and
-  # its signer is one of the account's wallets as the panel read them, a whole
-  # address, so `invalid_request`, `unknown_product`, `invalid_amount` and
-  # `wallet_required` cannot.
-  defp refusal_words(:wrong_signer, _product), do: "Use one of your account's own wallets."
-
-  defp refusal_words(:authentication_required, _product),
-    do: "Sign in again to use your wallet here."
-
-  defp refusal_words(:earn_unavailable, _product),
+  defp refusal_words(:earn_unavailable, _p),
     do: "Earn is not available right now. Try again later."
 
-  defp refusal_words(:chain_unavailable, product),
-    do: "We couldn't reach #{Catalog.chain_name(product)} just now. Try again in a moment."
+  defp refusal_words(:chain_unavailable, p),
+    do: "We couldn't reach #{Catalog.chain_name(p)} just now. Try again in a moment."
 
-  defp refusal_words(:invalid_chain_response, product),
-    do: "#{Catalog.chain_name(product)} sent an answer we couldn't read. Try again in a moment."
+  defp refusal_words(:invalid_chain_response, p),
+    do: "#{Catalog.chain_name(p)} sent an answer we couldn't read. Try again in a moment."
 
-  defp refusal_words(:invalid_block_header, product),
-    do: "#{Catalog.chain_name(product)} sent a block we couldn't read. Try again in a moment."
+  defp refusal_words(:invalid_block_header, p),
+    do: "#{Catalog.chain_name(p)} sent a block we couldn't read. Try again in a moment."
 
-  defp refusal_words(:wrong_chain, product),
+  defp refusal_words(:wrong_chain, p),
     do:
-      "Our connection to #{Catalog.chain_name(product)} answered for another network. Try again in a moment."
+      "Our connection to #{Catalog.chain_name(p)} answered for another network. Try again in a moment."
 end
