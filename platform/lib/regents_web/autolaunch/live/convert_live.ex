@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [current_human_id: 1, spend_page_read: 1]
+    only: [spend_page_read: 1, wallet_auth: 1]
 
   alias Regents.Autolaunch.Pool
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
@@ -30,6 +30,21 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
   def handle_info(:reload_pool, socket), do: {:noreply, load(socket, false)}
 
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        auth: wallet_auth(assigns),
+        chains: [
+          {"convert-base",
+           if(Regents.Autolaunch.Lab.test_chain?(), do: "Base test network", else: "Base"),
+           if(Regents.Autolaunch.Lab.test_chain?(), do: "test", else: "base"), assigns.base,
+           assigns.base_names, StocksLab.configured?()},
+          {"convert-robinhood",
+           if(RobinhoodLab.test_chain?(), do: "Robinhood test network", else: "Robinhood Chain"),
+           if(RobinhoodLab.test_chain?(), do: "test", else: "robinhood"), assigns.robinhood,
+           assigns.robinhood_names, RobinhoodLab.configured?()}
+        ]
+      )
+
     ~H"""
     <article id="autolaunch-convert" class="autolaunch-page">
       <header class="autolaunch-heading">
@@ -41,26 +56,14 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
         </div>
       </header>
       <.chain
-        id="convert-base"
-        title={if Regents.Autolaunch.Lab.test_chain?(), do: "Base test network", else: "Base"}
-        address_chain={if Regents.Autolaunch.Lab.test_chain?(), do: "test", else: "base"}
-        rows={@base}
-        pending_names={@base_names}
-        open?={StocksLab.configured?()}
-        authenticated={@account_control.kind == :signed_in}
-        current_human_id={current_human_id(@access_context)}
-        session_lease={@session_lease}
-      />
-      <.chain
-        id="convert-robinhood"
-        title={if RobinhoodLab.test_chain?(), do: "Robinhood test network", else: "Robinhood Chain"}
-        address_chain={if RobinhoodLab.test_chain?(), do: "test", else: "robinhood"}
-        rows={@robinhood}
-        pending_names={@robinhood_names}
-        open?={RobinhoodLab.configured?()}
-        authenticated={@account_control.kind == :signed_in}
-        current_human_id={current_human_id(@access_context)}
-        session_lease={@session_lease}
+        :for={{id, title, ac, rows, names, open?} <- @chains}
+        id={id}
+        title={title}
+        address_chain={ac}
+        rows={rows}
+        pending_names={names}
+        open?={open?}
+        auth={@auth}
       />
     </article>
     """
@@ -120,29 +123,24 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
           title={"REGENT's share of #{row.symbol}"}
           launch={row.launch}
           pool={elem(row.pool, 1)}
-          authenticated={@authenticated}
-          current_human_id={@current_human_id}
-          session_lease={@session_lease}
+          {@auth}
         />
       </div>
     </section>
     """
   end
 
-  defp load(socket, reset?) do
-    base = chain_tokens(:base)
-    rh = chain_tokens(:robinhood)
+  defp load(socket, reset?),
+    do: Enum.reduce([:base, :robinhood], socket, &load_chain(&2, &1, reset?))
 
-    socket
-    |> assign(base_names: names(base), robinhood_names: names(rh))
+  defp load_chain(s, chain, reset?) do
+    tokens = chain_tokens(chain)
+
+    s
+    |> assign(if(chain == :base, do: :base_names, else: :robinhood_names), names(tokens))
     |> assign_async(
-      :base,
-      fn -> with {:ok, t} <- base, do: {:ok, %{base: chain_rows(:base, t)}} end,
-      reset: reset?
-    )
-    |> assign_async(
-      :robinhood,
-      fn -> with {:ok, t} <- rh, do: {:ok, %{robinhood: chain_rows(:robinhood, t)}} end,
+      chain,
+      fn -> with {:ok, t} <- tokens, do: {:ok, %{chain => chain_rows(chain, t)}} end,
       reset: reset?
     )
   end

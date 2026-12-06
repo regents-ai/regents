@@ -698,13 +698,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
     ~H"""
     <article class="trade">
-      <SwapForm.toast
-        :if={@done}
-        id="trade-done"
-        title={@done.title}
-        lines={[@done.line]}
-        dismiss_event="dismiss_done"
-      />
+      <SwapForm.toast :if={@done} id="trade-done" title={@done.title} lines={[@done.line]} />
       <header class="trade__header">
         <div class="trade__intro">
           <h1>Trade</h1>

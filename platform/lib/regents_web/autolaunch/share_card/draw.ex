@@ -45,14 +45,14 @@ defmodule RegentsWeb.Autolaunch.ShareCard.Draw do
   def money(amount, %Decimal{} = rate, _), do: UsdValue.dollars(Decimal.mult(amount, rate))
   def money(amount, _, a), do: TokenDisplay.short(amount) <> " " <> a.quote_token_symbol
 
-  def standing(%{state: :active, estimated_end_at: %DateTime{} = ends} = a, now) do
+  def countdown(%{state: :active, estimated_end_at: %DateTime{} = ends} = a, now) do
     case DateTime.diff(ends, now) do
-      left when left > 0 -> {"Time left", duration(left), @tangerine}
-      _ -> {"Status", MarketCard.state_label(a.state), @platinum}
+      left when left > 0 -> "Ends in " <> duration(left)
+      _ -> MarketCard.state_label(a.state)
     end
   end
 
-  def standing(a, _), do: {"Status", MarketCard.state_label(a.state), @platinum}
+  def countdown(a, _), do: MarketCard.state_label(a.state)
   defp duration(s) when s >= 86_400, do: "#{div(s, 86_400)}d #{div(rem(s, 86_400), 3_600)}h"
   defp duration(s) when s >= 3_600, do: "#{div(s, 3_600)}h #{div(rem(s, 3_600), 60)}m"
   defp duration(s), do: "#{max(div(s, 60), 1)}m"

@@ -607,10 +607,14 @@ defmodule RegentsWeb.Router do
     get "/articles/covers/:slug", BlogCoverController, :show
     get "/agents/:wallet/picture", Account.AgentPictureController, :show
     get "/agents/:agent/skill.md", PublicPagesController, :agent_skill
-    get "/autolaunch/images/:id/:digest", Autolaunch.StoredImageController, :launch
-    get "/autolaunch/images/:id/:digest/:size", Autolaunch.StoredImageController, :launch
-    get "/autolaunch/stock-images/:id/:digest", Autolaunch.StoredImageController, :stock
-    get "/autolaunch/stock-images/:id/:digest/:size", Autolaunch.StoredImageController, :stock
+    get "/autolaunch/images/:id/:digest", Autolaunch.PublicPagesController, :image_launch
+    get "/autolaunch/images/:id/:digest/:size", Autolaunch.PublicPagesController, :image_launch
+    get "/autolaunch/stock-images/:id/:digest", Autolaunch.PublicPagesController, :image_stock
+
+    get "/autolaunch/stock-images/:id/:digest/:size",
+        Autolaunch.PublicPagesController,
+        :image_stock
+
     get "/autolaunch/auctions/:symbol/:tail/share.png", Autolaunch.ShareCardController, :auction
 
     get "/autolaunch/auctions/:symbol/:tail/share.mp4",
@@ -660,21 +664,25 @@ defmodule RegentsWeb.Router do
         :covered_calls_wallet_video
 
     get "/autolaunch/auctions/:auction_id/share.png",
-        Autolaunch.OldLinkController,
-        :base_auction_image
+        Autolaunch.PublicPagesController,
+        :old_base_auction_image
 
     get "/autolaunch/robinhood/auctions/:auction/share.png",
-        Autolaunch.OldLinkController,
-        :robinhood_auction_image
+        Autolaunch.PublicPagesController,
+        :old_robinhood_auction_image
 
-    get "/autolaunch/auctions/:auction_id", Autolaunch.OldLinkController, :base_auction
+    get "/autolaunch/auctions/:auction_id", Autolaunch.PublicPagesController, :old_base_auction
 
     get "/autolaunch/robinhood/auctions/:auction",
-        Autolaunch.OldLinkController,
-        :robinhood_auction
+        Autolaunch.PublicPagesController,
+        :old_robinhood_auction
 
-    get "/autolaunch/tokens/:token_id", Autolaunch.OldLinkController, :base_token
-    get "/autolaunch/robinhood/tokens/:token", Autolaunch.OldLinkController, :robinhood_token
+    get "/autolaunch/tokens/:token_id", Autolaunch.PublicPagesController, :old_base_token
+
+    get "/autolaunch/robinhood/tokens/:token",
+        Autolaunch.PublicPagesController,
+        :old_robinhood_token
+
     get "/keyfleet/share/:file", Keyfleet.ShareCardController, :show
     get "/keyfleet/share/projects/:fleet_id/:file", Keyfleet.ShareCardController, :project
   end
@@ -1633,11 +1641,11 @@ defmodule RegentsWeb.Router do
     get "/capabilities.json", ProductCapabilitiesController, :show,
       private: %{product: "autolaunch"}
 
-    get "/contracts/abi", Autolaunch.ContractAbiController, :index
-    get "/contracts/abi/:name", Autolaunch.ContractAbiController, :show
+    get "/contracts/abi", Autolaunch.PublicPagesController, :abi_index
+    get "/contracts/abi/:name", Autolaunch.PublicPagesController, :abi_show
     # Outside the browser pipeline so every Accept header, Markdown included, gets the 301.
-    get "/docs", Autolaunch.OldLinkController, :docs
-    get "/upcoming", Autolaunch.OldLinkController, :upcoming
+    get "/docs", Autolaunch.PublicPagesController, :old_docs
+    get "/upcoming", Autolaunch.PublicPagesController, :old_upcoming
     get "/llms.txt", ProductAgentDocsController, :llms, private: %{product: "autolaunch"}
     get "/agents.md", ProductAgentDocsController, :agents, private: %{product: "autolaunch"}
     get "/skill.md", ProductAgentDocsController, :skill, private: %{product: "autolaunch"}

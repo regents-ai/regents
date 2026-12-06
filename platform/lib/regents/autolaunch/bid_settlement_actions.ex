@@ -100,54 +100,39 @@ defmodule Regents.Autolaunch.BidSettlementActions do
     end
   end
 
-  def result(%{stock_decimals: sdec} = ctx, step, logs) when step in ["exit", "claim"] do
-    {dec, fmt} =
-      if step == "exit",
-        do: {sdec, &%{"stock_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)}},
-        else: {nil, &%{"tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)}}
-
-    StockVenue.settlement_result(
-      RobinhoodLab,
-      ctx.auction,
-      ctx.onchain_bid_id,
-      ctx.owner,
-      step,
-      logs,
-      dec,
-      fmt
-    )
-  end
-
-  def result(%{currency_decimals: cdec} = ctx, step, logs) when step in ["exit", "claim"] do
-    {dec, fmt} =
-      if step == "exit",
-        do:
-          {cdec,
-           &%{
-             "tokens_filled" => "#{&1.tokens_filled}",
-             "currency_refunded" => "#{&1.currency_refunded}",
-             "currency_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)
-           }},
-        else:
-          {nil,
-           &%{
-             "tokens_claimed" => "#{&1.tokens_claimed}",
-             "tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)
-           }}
-
-    StockVenue.settlement_result(
-      Lab,
-      ctx.auction_address,
-      ctx.onchain_bid_id,
-      ctx.owner,
-      step,
-      logs,
-      dec,
-      fmt
-    )
+  def result(ctx, step, logs) when step in ["exit", "claim"] do
+    {lab, addr, dec, fmt} = result_spec(ctx, step)
+    StockVenue.settlement_result(lab, addr, ctx.onchain_bid_id, ctx.owner, step, logs, dec, fmt)
   end
 
   def result(_, _, _), do: nil
+
+  defp result_spec(%{stock_decimals: dec, auction: addr}, "exit"),
+    do:
+      {RobinhoodLab, addr, dec,
+       &%{"stock_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)}}
+
+  defp result_spec(%{stock_decimals: _, auction: addr}, "claim"),
+    do:
+      {RobinhoodLab, addr, nil,
+       &%{"tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)}}
+
+  defp result_spec(%{currency_decimals: dec, auction_address: addr}, "exit"),
+    do:
+      {Lab, addr, dec,
+       &%{
+         "tokens_filled" => "#{&1.tokens_filled}",
+         "currency_refunded" => "#{&1.currency_refunded}",
+         "currency_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)
+       }}
+
+  defp result_spec(%{currency_decimals: _, auction_address: addr}, "claim"),
+    do:
+      {Lab, addr, nil,
+       &%{
+         "tokens_claimed" => "#{&1.tokens_claimed}",
+         "tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)
+       }}
 
   def return_status(%{auction: a, bid_id: bid_id, owner: owner}) do
     with {:ok, _} <- robinhood_lab(),

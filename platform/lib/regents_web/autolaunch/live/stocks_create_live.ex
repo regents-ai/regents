@@ -7,7 +7,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   alias RegentChain.Address
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.{LaunchChain, ReadFailure, Stocks}
-  alias Regents.Autolaunch.Stocks.{Assets, LaunchActions, LaunchDraft, LaunchDraftImageStorage}
+  alias Regents.Autolaunch.Stocks.{Assets, LaunchActions, LaunchDraft}
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreateForm, MarketCard, StockSelect}
   alias RegentsWeb.Autolaunch.UsdValue
   alias RegentsWeb.Live.Session
@@ -43,35 +43,20 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
       |> assign_stocks()
       |> CreateForm.watch_launches_paused("stocks", &LaunchActions.launches_paused/0)
 
-    mount_for_actor(socket, CreateForm.human_actor(socket))
-  end
-
-  defp mount_for_actor(socket, nil) do
-    socket = assign_sketch(socket, %LaunchDraft{})
-
-    {:ok,
-     if(connected?(socket), do: socket |> choose_linked_stock() |> assign_market(), else: socket)}
-  end
-
-  defp mount_for_actor(socket, actor) do
-    socket =
-      socket
-      |> CreateForm.allow_image_upload(:stocks_image, &handle_image_progress/3)
-      |> assign(current_human_id: actor.human_account_id)
-
-    if connected?(socket) do
-      CreateForm.subscribe_creator(actor, "memestock")
-
-      {:ok,
-       socket
-       |> load_draft(actor)
-       |> assign_connections()
-       |> choose_linked_stock()
-       |> assign_market()
-       |> CreateForm.assign_ticker_taken()}
-    else
-      {:ok, socket}
-    end
+    CreateForm.mount_actor(socket, CreateForm.human_actor(socket), %{
+      kind: :memestock,
+      blank: %LaunchDraft{},
+      upload: :stocks_image,
+      progress: &handle_image_progress/3,
+      assign_sketch: &assign_sketch/2,
+      on_guest: &(&1 |> choose_linked_stock() |> assign_market()),
+      on_connected:
+        &(&1
+          |> load_draft(&2)
+          |> assign_connections()
+          |> choose_linked_stock()
+          |> assign_market())
+    })
   end
 
   def handle_params(_, _, s), do: {:noreply, s}
@@ -128,7 +113,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
       head: "stocks",
       paused: &LaunchActions.launches_paused/0,
       reload_view: &load_draft/2,
-      reload_draft: fn a -> CreateForm.reload_or_error(&get_draft/1, a, :draft_missing) end,
+      reload_draft: &CreateForm.reload_draft(:memestock, &1),
       assign_loaded: fn s, d, _ -> assign_draft(s, d) end,
       assign_connections: &assign_connections/1
     })
@@ -478,15 +463,16 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   end
 
   defp persist_draft(socket, action, values, save_fn) do
-    CreateForm.save_section(
+    CreateForm.persist_draft(
       socket,
+      :memestock,
       @stored_params,
-      fn sk ->
-        with {:ok, s} <- Regents.Autolaunch.sketch_stocks_launch_draft(sk, action, values),
-             do: {:ok, assign_sketch(socket, s)}
-      end,
+      action,
+      values,
+      &assign_sketch/2,
       fn actor ->
-        with {:ok, saved} <- save_draft(socket, actor, &save_fn.(&1, actor)),
+        with {:ok, saved} <-
+               CreateForm.save_draft(socket, actor, :memestock, &save_fn.(&1, actor)),
              do: {:ok, assign_draft(socket, saved)}
       end
     )
@@ -548,7 +534,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     do: Regents.Autolaunch.autosave_stocks_terms(d, v, actor: a)
 
   defp handle_image_progress(:stocks_image, %{done?: true} = entry, socket) do
-    CreateForm.finish_image(entry, socket, &attach_image/4, fn s, stored, _ ->
+    CreateForm.finish_image(:memestock, entry, socket, fn s, stored, _ ->
       s |> assign_draft(stored.draft) |> assign(draft_errors: %{}, image_notice: nil)
     end)
   end
@@ -556,7 +542,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   defp handle_image_progress(:stocks_image, _, s), do: {:noreply, s}
 
   defp load_draft(socket, %Human{} = actor) do
-    case CreateForm.current_or_new_draft(socket, actor, &get_draft/1, &create_draft/1) do
+    case CreateForm.current_or_new_draft(socket, actor, :memestock) do
       {:ok, d} -> assign_draft(socket, d)
       {:error, _} -> assign(socket, status: :error)
     end
@@ -688,15 +674,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
     )
     |> assign_stocks()
   end
-
-  defp get_draft(a), do: Regents.Autolaunch.get_my_stocks_launch_draft(actor: a)
-  defp create_draft(a), do: Regents.Autolaunch.create_stocks_launch_draft(%{}, actor: a)
-
-  defp save_draft(s, a, write),
-    do: CreateForm.save_draft(s, a, &get_draft/1, &create_draft/1, write)
-
-  defp attach_image(s, actor, bytes, entry),
-    do: CreateForm.attach_image(&save_draft/3, LaunchDraftImageStorage, s, actor, bytes, entry)
 
   defp stock_for(:unread, _), do: nil
   defp stock_for(_, addr) when addr in [nil, ""], do: nil

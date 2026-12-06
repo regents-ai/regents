@@ -94,19 +94,15 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     {:noreply, s}
   end
 
-  def handle_info({:covered_call_pressed, press}, s),
-    do:
-      (
-        read_covered_calls(s, pressed: press)
-        {:noreply, s}
-      )
+  def handle_info({:covered_call_pressed, press}, s) do
+    read_covered_calls(s, pressed: press)
+    {:noreply, s}
+  end
 
-  def handle_info(:covered_calls_due, s),
-    do:
-      (
-        read_covered_calls(s, [])
-        {:noreply, s}
-      )
+  def handle_info(:covered_calls_due, s) do
+    read_covered_calls(s, [])
+    {:noreply, s}
+  end
 
   def handle_info({:covered_call_done, done}, s) do
     send_update(RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent,
@@ -702,12 +698,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp rh_action(_), do: nil
   defp base_standing(%{status: :active}, s, %{fresh?: true}) when s != nil, do: book_standing(s)
 
-  defp base_standing(%{status: :active}, s, _) when s != nil,
-    do:
-      (
-        {w, tone} = book_standing(s)
-        {w <> " · may be out of date", tone}
-      )
+  defp base_standing(%{status: :active}, s, _) when s != nil do
+    {w, tone} = book_standing(s)
+    {w <> " · may be out of date", tone}
+  end
 
   defp base_standing(%{status: :active, auction: %{state: :active}}, nil, %{book: nil}),
     do: {"Price unavailable", "neutral"}
@@ -715,14 +709,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp base_standing(%{status: :active, auction: %{state: :active}}, nil, _),
     do: {"In the auction", "info"}
 
-  defp base_standing(%{status: :active}, nil, _), do: {"Bidding ended", "neutral"}
-  defp base_standing(%{status: :awaiting_claim}, _, _), do: {"Tokens claimable soon", "info"}
-
-  defp base_standing(%{status: s}, _, _) when s in [:claimed, :returned],
-    do: {"Completed", "success"}
+  defp base_standing(%{status: :active}, nil, _), do: terminal_standing(:ended)
+  defp base_standing(%{status: s}, _, _), do: terminal_standing(s)
 
   defp rh_standing(%{standing: s}) when s in [:in, :sharing, :outbid], do: book_standing(s)
-  defp rh_standing(%{standing: :ended}), do: {"Bidding ended", "neutral"}
 
   defp rh_standing(%{standing: :refundable, refundable: a, stock_symbol: s}),
     do: {"#{a} #{s} to withdraw", "info"}
@@ -730,9 +720,15 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp rh_standing(%{standing: :graduated, stock_symbol: s}),
     do: {"Unspent #{s} to withdraw", "info"}
 
-  defp rh_standing(%{standing: :filled}), do: {"Tokens claimable soon", "info"}
   defp rh_standing(%{standing: :claimable}), do: {"Tokens ready to claim", "info"}
-  defp rh_standing(%{standing: s}) when s in [:returned, :claimed], do: {"Completed", "success"}
+  defp rh_standing(%{standing: s}), do: terminal_standing(s)
+
+  defp terminal_standing(:ended), do: {"Bidding ended", "neutral"}
+
+  defp terminal_standing(s) when s in [:awaiting_claim, :filled],
+    do: {"Tokens claimable soon", "info"}
+
+  defp terminal_standing(s) when s in [:claimed, :returned], do: {"Completed", "success"}
 
   defp book_standing(s),
     do:
@@ -842,14 +838,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     }
   end
 
-  defp present_or_nil(v) when is_binary(v) do
-    case String.trim(v) do
-      "" -> nil
-      t -> t
-    end
-  end
-
-  defp present_or_nil(_), do: nil
+  defp present_or_nil(v), do: if(is_binary(v) and String.trim(v) != "", do: String.trim(v))
 
   defp read_launches(socket, actor) do
     owner = actor.human_account_id
@@ -958,27 +947,25 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     socket
   end
 
-  defp read_covered_calls(s, only),
-    do:
-      refresh_child(
-        s,
-        Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
+  defp read_covered_calls(s, only) do
+    if s.assigns.account_control.kind != :sign_in and
+         Regents.Autolaunch.CoveredCalls.Deployment.enabled?() do
+      send_update(
         RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent,
         Keyword.merge([id: "portfolio-covered-calls", read: true], only)
       )
+    end
+  end
 
-  defp read_exposure(s),
-    do:
-      refresh_child(
-        s,
-        Regents.Autolaunch.Exposure.Deployment.enabled?(),
-        RegentsWeb.Autolaunch.ExposurePortfolioComponent,
+  defp read_exposure(s) do
+    if s.assigns.account_control.kind != :sign_in and
+         Regents.Autolaunch.Exposure.Deployment.enabled?() do
+      send_update(RegentsWeb.Autolaunch.ExposurePortfolioComponent,
         id: "portfolio-exposure",
         read: true
       )
-
-  defp refresh_child(s, enabled?, mod, opts),
-    do: if(s.assigns.account_control.kind != :sign_in and enabled?, do: send_update(mod, opts))
+    end
+  end
 
   defp read_earn(socket) do
     actor = human_actor(socket.assigns.access_context)

@@ -77,20 +77,14 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       end)
       |> CreateForm.watch_launches_paused("base", &LaunchActions.launches_paused/0)
 
-    mount_for_actor(socket, actor)
-  end
-
-  defp mount_for_actor(socket, nil), do: {:ok, assign_sketch(socket, %LaunchDraft{})}
-
-  defp mount_for_actor(socket, actor) do
-    socket = CreateForm.allow_image_upload(socket, :launch_image, &handle_image_progress/3)
-
-    if connected?(socket) do
-      CreateForm.subscribe_creator(actor, "revstake")
-      {:ok, socket |> load_create(actor) |> CreateForm.assign_ticker_taken()}
-    else
-      {:ok, socket}
-    end
+    CreateForm.mount_actor(socket, actor, %{
+      kind: :revstake,
+      blank: %LaunchDraft{},
+      upload: :launch_image,
+      progress: &handle_image_progress/3,
+      assign_sketch: &assign_sketch/2,
+      on_connected: &load_create/2
+    })
   end
 
   def handle_params(_, _, socket), do: {:noreply, socket}
@@ -129,12 +123,12 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     actor = CreateForm.human_actor(socket)
 
     with {:ok, _} <- Session.transact(socket, fn -> confirm_treasury(actor, t) end),
-         {:ok, draft} <- reload_draft(actor) do
+         {:ok, draft} <- CreateForm.reload_draft(:revstake, actor) do
       {:noreply, assign_loaded_draft(socket, draft, actor)}
     else
       _ ->
         s =
-          case reload_draft(actor) do
+          case CreateForm.reload_draft(:revstake, actor) do
             {:ok, d} -> assign_loaded_draft(socket, d, actor)
             _ -> socket
           end
@@ -320,7 +314,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       head: "base",
       paused: &LaunchActions.launches_paused/0,
       reload_view: &load_create/2,
-      reload_draft: &reload_draft/1,
+      reload_draft: &CreateForm.reload_draft(:revstake, &1),
       assign_loaded: &assign_loaded_draft/3,
       assign_connections: &assign_connections/1,
       after_agent: &check_treasury/1,
@@ -344,17 +338,22 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   end
 
   defp save_section(socket, event, values) do
-    CreateForm.save_section(
+    CreateForm.persist_draft(
       socket,
+      :revstake,
       @stored_params,
-      fn sk ->
-        with {:ok, s} <-
-               Regents.Autolaunch.sketch_launch_draft(sk, Map.fetch!(@actions, event), values),
-             do: {:ok, assign_sketch(socket, s)}
-      end,
+      Map.fetch!(@actions, event),
+      values,
+      &assign_sketch/2,
       fn actor ->
-        with {:ok, _} <- save_draft(socket, actor, &autosave_draft(event, &1, values, actor)),
-             {:ok, reloaded} <- reload_draft(actor),
+        with {:ok, _} <-
+               CreateForm.save_draft(
+                 socket,
+                 actor,
+                 :revstake,
+                 &autosave_draft(event, &1, values, actor)
+               ),
+             {:ok, reloaded} <- CreateForm.reload_draft(:revstake, actor),
              do: {:ok, assign_loaded_draft(socket, reloaded, actor)}
       end
     )
@@ -391,7 +390,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     do: Regents.Autolaunch.autosave_launch_treasury(d, v, actor: a)
 
   defp handle_image_progress(:launch_image, %{done?: true} = entry, socket) do
-    CreateForm.finish_image(entry, socket, &attach_image/4, fn s, stored, actor ->
+    CreateForm.finish_image(:revstake, entry, socket, fn s, stored, actor ->
       s
       |> assign_loaded_draft(stored.draft, actor)
       |> assign_draft_values(
@@ -406,7 +405,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp handle_image_progress(:launch_image, _, s), do: {:noreply, s}
 
   defp load_create(socket, actor) do
-    case CreateForm.current_or_new_draft(socket, actor, &get_draft/1, &create_draft/1) do
+    case CreateForm.current_or_new_draft(socket, actor, :revstake) do
       {:ok, draft} ->
         socket
         |> assign_loaded_draft(draft, actor)
@@ -461,24 +460,13 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp checked(%{address: a, state: :checking} = c, {:ok, {a, ans}}), do: %{c | state: ans}
   defp checked(%{state: :checking} = c, {:exit, _}), do: %{c | state: :unread}
   defp checked(c, _), do: c
-  defp get_draft(a), do: Regents.Autolaunch.get_my_account_launch_draft(actor: a)
-  defp create_draft(a), do: Regents.Autolaunch.create_launch_draft(%{}, actor: a)
-
-  defp save_draft(s, a, write),
-    do: CreateForm.save_draft(s, a, &get_draft/1, &create_draft/1, write)
-
-  defp attach_image(s, actor, bytes, entry),
-    do: CreateForm.attach_image(&save_draft/3, LaunchDraftImageStorage, s, actor, bytes, entry)
 
   defp confirm_treasury(actor, t),
     do:
       with(
-        {:ok, d} <- reload_draft(actor),
+        {:ok, d} <- CreateForm.reload_draft(:revstake, actor),
         do: Regents.Autolaunch.confirm_launch_agent_treasury(d, t, actor: actor)
       )
-
-  defp reload_draft(actor),
-    do: CreateForm.reload_or_error(&get_draft/1, actor, :image_unavailable)
 
   defp assign_connections(%{assigns: %{current_human_id: id}} = s),
     do:

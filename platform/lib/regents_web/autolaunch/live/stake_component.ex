@@ -116,14 +116,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   def render(%{part: :stake} = assigns) do
     ~H"""
     <div id={@id} class="token-trade__stake" phx-hook="OnchainSteps" data-stake-panel>
-      <.stake_done
-        :if={@done}
-        id={"#{@id}-done"}
-        done={@done}
-        share={share(assigns)}
-        dismiss_event="dismiss_done"
-        target={@myself}
-      />
+      <.stake_done :if={@done} id={@id} done={@done} share={share(assigns)} myself={@myself} />
 
       <div class="token-swap__stack">
         <div :if={@mode != :unstake} class="token-swap__form" inert={!is_nil(@review)}>
@@ -226,13 +219,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
     ~H"""
     <div id={@id} class="token-claim" phx-hook="OnchainSteps" data-onchain-bundle>
-      <.stake_done
-        :if={@done}
-        id={"#{@id}-done"}
-        done={@done}
-        dismiss_event="dismiss_done"
-        target={@myself}
-      />
+      <.stake_done :if={@done} id={@id} done={@done} share={nil} myself={@myself} />
 
       <section class="token-claim__card" aria-labelledby={@id <> "-title"}>
         <div class="token-swap__stack">
@@ -504,21 +491,17 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp missing(_, true), do: TokenTrade.wallet_note()
   defp missing(_, _), do: "Sign in to see your rewards."
 
-  defp claim_rows(pool, pos) do
-    for {k, label, sym} <- [
-          {:token, "Token rewards", pool.token.symbol},
-          {:stock, "Trading fees", pool.currency.symbol},
-          {:dollar, "Revenue", pool.fees.splitter.dollar.symbol}
-        ],
-        k in TokenDetails.paid_assets(pool) or
-          match?(%{claimable: %{^k => %{atomic: a}}} when a > 0, pos) do
-      %{
-        label: label,
-        symbol: sym,
-        amount: if(is_map(pos), do: Map.fetch!(pos.claimable, k).shown)
-      }
-    end
-  end
+  defp claim_rows(pool, pos),
+    do:
+      TokenTrade.claim_rows(
+        pool,
+        %{
+          token: pool.token.symbol,
+          stock: pool.currency.symbol,
+          dollar: pool.fees.splitter.dollar.symbol
+        },
+        pos
+      )
 
   defp steps(%{review: nil}), do: []
 
@@ -550,25 +533,20 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
 
   defp reverted_copy(_), do: "That did not go through and nothing moved."
 
-  attr :id, :string, required: true
-  attr :done, :map, required: true
-  attr :share, :map, default: nil
-  attr :dismiss_event, :string, required: true
-  attr :target, :any, default: nil
-
   defp stake_done(assigns) do
+    assigns = assign(assigns, :title, Map.fetch!(@done_titles, assigns.done.kind))
+
     ~H"""
     <SwapForm.toast
-      id={@id}
-      title={done_title(@done.kind)}
-      dismiss_event={@dismiss_event}
-      target={@target}
+      id={"#{@id}-done"}
+      title={@title}
+      target={@myself}
       lines={done_lines(@done)}
     >
       <div class="toast-actions">
         <ShareDialog.share_dialog
           :if={@done.kind == :stake && @share}
-          id={"#{@id}-share"}
+          id={"#{@id}-done-share"}
           message={@share.message}
           image={@share.image}
           video={@share.video}
@@ -592,7 +570,6 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   end
 
   defp share(_), do: nil
-  defp done_title(k), do: Map.fetch!(@done_titles, k)
   defp done_lines(%{results: rs}), do: for(%{} = r <- rs, r["paid"] != false, do: done_line(r))
 
   defp done_line(%{"kind" => k, "amount_units" => a, "token_symbol" => s})

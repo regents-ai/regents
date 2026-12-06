@@ -62,13 +62,7 @@ defmodule RegentsWeb.Autolaunch.ConvertComponent do
       aria-label={@title}
       hidden={!converter?(assigns) && is_nil(@done)}
     >
-      <SwapForm.toast
-        :if={@done}
-        id={"#{@id}-done"}
-        title="REGENT's share converted"
-        dismiss_event="dismiss_done"
-        target={@myself}
-      >
+      <SwapForm.toast :if={@done} id={"#{@id}-done"} title="REGENT's share converted" target={@myself}>
         <p :if={@done["converted_units"]}>
           <TokenDisplay.marked
             text={sold_copy(@done)}

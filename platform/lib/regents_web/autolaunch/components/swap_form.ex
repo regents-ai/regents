@@ -33,8 +33,9 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
   end
 
   attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :dismiss_event, :string, required: true
+  attr :done, :map, default: nil
+  attr :title, :string, default: nil
+  attr :dismiss_event, :string, default: "dismiss_done"
   attr :target, :any, default: nil
   attr :lines, :list, default: []
   attr :portfolio, :boolean, default: false
@@ -50,8 +51,8 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
       data-variant={RegentsWeb.Motion.standard("toast")}
     >
       <div>
-        <strong>{@title}</strong>
-        <p :for={line <- @lines}>{line}</p>
+        <strong>{@title || (@done && @done.title)}</strong>
+        <p :for={line <- (@done && @done.lines) || @lines}>{line}</p>
         {render_slot(@inner_block)}
         <AutolaunchHelpers.portfolio_link :if={@portfolio} />
       </div>

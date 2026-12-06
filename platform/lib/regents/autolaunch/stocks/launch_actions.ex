@@ -121,20 +121,17 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
          do: {:ok, reviewed(op)}
   end
 
-  def review(%{chain: :base} = draft, signer) do
-    with {:ok, f} <- launchable(draft),
-         {:ok, c} <- LaunchOperations.lab(Lab, :stocks_unavailable),
-         {:ok, snap} <- chain(snapshot(:base, f.stock)),
-         {:ok, ex} <- executable(snap),
-         do: {:ok, saved_review(draft, f, ex, signer, snap, c)}
-  end
+  def review(%{chain: ch} = draft, signer) do
+    {lab, unavail, build} =
+      if ch == :base,
+        do: {Lab, :stocks_unavailable, &saved_review/6},
+        else: {RobinhoodLab, :robinhood_unavailable, &robinhood_review/6}
 
-  def review(%{chain: :robinhood} = draft, signer) do
     with {:ok, f} <- launchable(draft),
-         {:ok, c} <- LaunchOperations.lab(RobinhoodLab, :robinhood_unavailable),
-         {:ok, snap} <- chain(snapshot(:robinhood, f.stock)),
+         {:ok, c} <- LaunchOperations.lab(lab, unavail),
+         {:ok, snap} <- chain(snapshot(ch, f.stock)),
          {:ok, ex} <- executable(snap),
-         do: {:ok, robinhood_review(draft, f, ex, signer, snap, c)}
+         do: {:ok, build.(draft, f, ex, signer, snap, c)}
   end
 
   def kept(%{signer: signer, facts: f}),
@@ -186,9 +183,24 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
 
   def verify_launch(%{"signer" => signer, "step" => step, "facts" => facts}, hash) do
     with {:ok, c} <- Lab.current(),
-         {:ok, out} <- LabRpc.outcome(Lab.rpc_opts(c), signer, step, hash) do
-      StockVenue.verify_launch(
-        %{
+         {:ok, out} <- LabRpc.outcome(Lab.rpc_opts(c), signer, step, hash),
+         do: verify(:base, out, signer, facts, c)
+  end
+
+  def confirmed(%{signer: s, steps: [%{to: to, data: data}], facts: f}, hash) do
+    with {:ok, c} <- RobinhoodLab.current(),
+         o = RobinhoodLab.rpc_opts(c),
+         {:ok, blk} <- Rpc.latest_block(o),
+         {:ok, out} <- Rpc.canonical_outcome(hash, s, to, data, blk, o) do
+      verify(:robinhood, out, s, f, c)
+    end
+    |> chain()
+  end
+
+  defp verify(ch, out, s, f, c) do
+    spec =
+      if ch == :base,
+        do: %{
           lab: Lab,
           launchpad_key: :launchpad,
           event_sig: LabAbi.sig(:st_created),
@@ -196,37 +208,16 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
           record: &LabAbi.record/2,
           stock_field: :stock
         },
-        out,
-        signer,
-        facts,
-        c
-      )
-    end
-  end
+        else: %{
+          lab: RobinhoodLab,
+          launchpad_key: :stocks_launchpad,
+          event_sig: LabAbi.sig(:rh_created),
+          shape: fn _ -> LabAbi.memestock_shape(:robinhood, :v2) end,
+          record: &LabAbi.record/2,
+          stock_field: :currency
+        }
 
-  def confirmed(%{signer: s, steps: [%{to: to, data: data}], facts: f}, hash) do
-    res =
-      with {:ok, c} <- RobinhoodLab.current(),
-           o = RobinhoodLab.rpc_opts(c),
-           {:ok, blk} <- Rpc.latest_block(o),
-           {:ok, out} <- Rpc.canonical_outcome(hash, s, to, data, blk, o) do
-        StockVenue.verify_launch(
-          %{
-            lab: RobinhoodLab,
-            launchpad_key: :stocks_launchpad,
-            event_sig: LabAbi.sig(:rh_created),
-            shape: fn _ -> LabAbi.memestock_shape(:robinhood, :v2) end,
-            record: &LabAbi.record/2,
-            stock_field: :currency
-          },
-          out,
-          s,
-          f,
-          c
-        )
-      end
-
-    chain(res)
+    StockVenue.verify_launch(spec, out, s, f, c)
   end
 
   def launches(addr, opts) do
@@ -248,25 +239,20 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
          do: {:ok, %{block: blk, launches: ls}}
   end
 
-  defp snapshot(:base, stock),
-    do:
-      StockVenue.launch_snapshot(%{
-        lab: Lab,
-        launchpad_key: :launchpad,
-        hook_key: :hook,
-        stock: stock,
-        strict?: false
-      })
+  defp snapshot(ch, stock) do
+    {lab, lp, hook} =
+      if ch == :base,
+        do: {Lab, :launchpad, :hook},
+        else: {RobinhoodLab, :stocks_launchpad, :stocks_hook}
 
-  defp snapshot(:robinhood, stock),
-    do:
-      StockVenue.launch_snapshot(%{
-        lab: RobinhoodLab,
-        launchpad_key: :stocks_launchpad,
-        hook_key: :stocks_hook,
-        stock: stock,
-        strict?: true
-      })
+    StockVenue.launch_snapshot(%{
+      lab: lab,
+      launchpad_key: lp,
+      hook_key: hook,
+      stock: stock,
+      strict?: ch == :robinhood
+    })
+  end
 
   defdelegate reviewed(op), to: LaunchOperations
   def executable(%{paused: true}), do: unavailable(:launches_paused)

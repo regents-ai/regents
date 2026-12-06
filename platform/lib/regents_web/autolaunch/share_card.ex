@@ -219,13 +219,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     end)
   end
 
-  defp countdown(auction, now) do
-    case standing(auction, now) do
-      {"Time left", left, _} -> "Ends in " <> left
-      {_, s, _} -> s
-    end
-  end
-
   defp creator(auction) do
     conns =
       AutolaunchHelpers.connections_for(

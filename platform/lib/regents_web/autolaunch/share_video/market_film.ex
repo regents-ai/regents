@@ -69,12 +69,14 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
     {:ok, logo} = Draw.stock_logo(story.ticker, @logo)
     {badge, pill} = still_pill(story.badge, @blue)
 
+    {leg_words, leg_svg} = legend(story)
+
     words =
       still_words(
         title_layer(story.title, [54, 48, 42, 36]),
         text!("$" <> story.symbol, 34, @muted),
         !logo && initial_layer(story.ticker)
-      ) ++ badge ++ legend(story)
+      ) ++ badge ++ leg_words
 
     svg =
       still_frame_svg(%{
@@ -84,7 +86,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
         chain: :base,
         pill: pill,
         mark_x: @words_x + pill.width + 12,
-        extra_svg: legend_svg(story)
+        extra_svg: leg_svg
       })
 
     {:ok, still} = Image.copy_memory(flat(svg!(svg), words))
@@ -94,20 +96,14 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketFilm do
   defp legend(%{kind: :exposure}) do
     {ah, mh} = {text!("After hours", 26, @muted), text!("Market hours", 26, @muted)}
     right = @x1 - Image.width(mh)
-    [{ah, right - 44 - Image.width(ah), 122}, {mh, right, 122}]
+    after_x = right - 44 - Image.width(ah)
+
+    {[{ah, after_x, 122}, {mh, right, 122}],
+     ~s|<circle cx="#{after_x - 22}" cy="138" r="8" fill="#{@blue}"/>| <>
+       ~s|<circle cx="#{right - 22}" cy="138" r="8" fill="#{@tangerine}"/>|}
   end
 
-  defp legend(_), do: []
-
-  defp legend_svg(%{kind: :exposure}) do
-    market_x = @x1 - Image.width(text!("Market hours", 26, @muted)) - 22
-    after_x = market_x - 44 - Image.width(text!("After hours", 26, @muted))
-
-    ~s|<circle cx="#{after_x}" cy="138" r="8" fill="#{@blue}"/>| <>
-      ~s|<circle cx="#{market_x}" cy="138" r="8" fill="#{@tangerine}"/>|
-  end
-
-  defp legend_svg(_), do: ""
+  defp legend(_), do: {[], ""}
 
   defp frame(film, index) do
     story = film.story

@@ -8,6 +8,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   alias RegentChain.Address
   alias Regents.Autolaunch.Exposure
   alias Regents.Autolaunch.Exposure.{Chain, Deployment}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{ExposureComponent, ShareCard}
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.NotFoundError
@@ -203,7 +204,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
 
     ~H"""
     <article class="exposure">
-      <ExposureComponent.toast :if={@done} id="exposure-done" done={@done} dismiss="dismiss_done" />
+      <SwapForm.toast :if={@done} id="exposure-done" done={@done} portfolio />
       <header class="exposure__header">
         <div class="exposure__intro">
           <h1>Isolated Exposure to After-hours Stocks</h1>
@@ -365,7 +366,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
           class="exposure__pick"
           aria-current={a == @address && "page"}
         >
-          {@catalog[a] || short_address(a)}
+          {@catalog[a] || RegentFormat.short_address(a)}
         </.link>
       </nav>
 
@@ -479,28 +480,23 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   defp leg_specs(s) do
     run = running(s)
 
-    [
+    for {id, title, win, tok, led, lg, pool} <- [
+          {"exposure-overnight", "After-hours", "close to open", s.overnight, s.night, :overnight,
+           s.pools.overnight},
+          {"exposure-session", "Market-hours", "open to close", s.session, s.day, :session,
+           s.pools.session}
+        ] do
       %{
-        id: "exposure-overnight",
-        title: "After-hours",
-        window: "close to open",
-        token: s.overnight,
-        ledger: s.night,
-        leg: :overnight,
-        running: run == :overnight,
-        pool: s.pools.overnight
-      },
-      %{
-        id: "exposure-session",
-        title: "Market-hours",
-        window: "open to close",
-        token: s.session,
-        ledger: s.day,
-        leg: :session,
-        running: run == :session,
-        pool: s.pools.session
+        id: id,
+        title: title,
+        window: win,
+        token: tok,
+        ledger: led,
+        leg: lg,
+        running: run == lg,
+        pool: pool
       }
-    ]
+    end
   end
 
   defp series_facts(s) do
@@ -625,10 +621,6 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   end
 
   defp days(s), do: if(div(s, 86_400) == 1, do: "a day", else: "#{div(s, 86_400)} days")
-
-  defp short_address("0x" <> h),
-    do: "0x" <> String.slice(h, 0, 4) <> "…" <> String.slice(h, -4, 4)
-
   defp short_hash("0x" <> h), do: "0x" <> String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
 
   defp name(%{stock: s, boundaries: [first | _] = bs, status: st}),

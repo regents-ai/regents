@@ -640,13 +640,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Film do
   defp countdown_layers(%{graduates?: true}, _), do: []
 
   defp countdown_layers(film, tip) do
-    words =
-      case Draw.standing(film.story.auction, DateTime.from_unix!(round(tip))) do
-        {"Time left", left, _} -> "Ends in " <> left
-        {_, standing, _} -> standing
-      end
-
-    badge = text!(words, 24, @blue)
+    badge = text!(Draw.countdown(film.story.auction, DateTime.from_unix!(round(tip))), 24, @blue)
     width = Image.width(badge) + 36
     bx = @words_x + film.mark_w + 24
 

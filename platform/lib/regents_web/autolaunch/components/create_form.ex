@@ -16,11 +16,13 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [link_icon: 1]
   alias Regents.Account.Accounts
   alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch, as: AL
   alias Regents.Autolaunch.LaunchActions, as: RevstakeLaunchActions
   alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}
 
   alias Regents.Autolaunch.{AgentDrafts, ChainHead, ImageColor, LaunchChain, LaunchLinks}
-  alias Regents.Autolaunch.{Listings, StoredImage, Ticker}
+  alias Regents.Autolaunch.{LaunchDraftImageStorage, Listings, StoredImage, Ticker}
+  alias Regents.Autolaunch.Stocks.LaunchDraftImageStorage, as: StocksImageStorage
 
   alias Regents.SharedReading
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
@@ -102,10 +104,31 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     )
   end
 
-  def subscribe_creator(actor, kind) do
-    Listings.subscribe()
-    AgentDrafts.subscribe(kind, actor.human_account_id)
-    Accounts.subscribe_linked_identities(actor.human_account_id)
+  def mount_actor(socket, nil, cfg) do
+    s = cfg.assign_sketch.(socket, cfg.blank)
+    {:ok, if(connected?(s) and cfg[:on_guest], do: cfg.on_guest.(s), else: s)}
+  end
+
+  def mount_actor(socket, actor, cfg) do
+    s =
+      socket
+      |> allow_upload(cfg.upload,
+        accept: ~w(.png .jpg .jpeg .webp),
+        max_entries: 1,
+        max_file_size: 2_097_152,
+        auto_upload: true,
+        progress: cfg.progress
+      )
+      |> assign(current_human_id: actor.human_account_id)
+
+    if connected?(s) do
+      Listings.subscribe()
+      AgentDrafts.subscribe(Atom.to_string(cfg.kind), actor.human_account_id)
+      Accounts.subscribe_linked_identities(actor.human_account_id)
+      {:ok, s |> cfg.on_connected.(actor) |> assign_ticker_taken()}
+    else
+      {:ok, s}
+    end
   end
 
   def handle_paused_async({:ok, {:ok, p}}, s), do: {:noreply, assign(s, launches_paused?: p)}
@@ -141,8 +164,24 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def handle_common_info({:agent_draft_saved, k}, %{assigns: %{reviewing?: true}} = s, %{kind: k}),
       do: {:noreply, s}
 
-  def handle_common_info({:agent_draft_saved, k}, s, %{kind: k} = cfg),
-    do: apply_agent_draft(s, cfg.reload_draft, cfg.assign_loaded, cfg[:after_agent] || (& &1))
+  def handle_common_info({:agent_draft_saved, k}, s, %{kind: k} = cfg) do
+    actor = human_actor(s)
+    unsaved = Map.take(s.assigns.draft_values, Map.keys(s.assigns.draft_errors))
+
+    case cfg.reload_draft.(actor) do
+      {:ok, draft} ->
+        s = cfg.assign_loaded.(s, draft, actor)
+
+        {:noreply,
+         s
+         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
+         |> assign_ticker_taken()
+         |> then(cfg[:after_agent] || (& &1))}
+
+      {:error, _} ->
+        {:noreply, s}
+    end
+  end
 
   def merge_typed(s, params, root, keys),
     do:
@@ -156,11 +195,15 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       else: {:noreply, save_fn.()}
   end
 
-  def save_section(socket, stored_params, sketch_fn, actor_fn) do
+  def persist_draft(socket, kind, stored_params, action, values, assign_sketch, actor_fn) do
     res =
       case human_actor(socket) do
-        nil -> sketch_fn.(socket.assigns.sketch)
-        actor -> actor_fn.(actor)
+        nil ->
+          with {:ok, s} <- sketch_draft(kind, socket.assigns.sketch, action, values),
+               do: {:ok, assign_sketch.(socket, s)}
+
+        actor ->
+          actor_fn.(actor)
       end
 
     case res do
@@ -214,25 +257,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def restore_event(%{assigns: %{status: :error}} = s, _, _), do: {:reply, %{taken: false}, s}
   def restore_event(s, values, f), do: {:reply, %{taken: true}, f.(s, values)}
 
-  def apply_agent_draft(socket, reload_fn, assign_fn, after_fn \\ & &1) do
-    actor = human_actor(socket)
-    unsaved = Map.take(socket.assigns.draft_values, Map.keys(socket.assigns.draft_errors))
-
-    case reload_fn.(actor) do
-      {:ok, draft} ->
-        s = assign_fn.(socket, draft, actor)
-
-        {:noreply,
-         s
-         |> assign(draft_values: Map.merge(s.assigns.draft_values, unsaved))
-         |> assign_ticker_taken()
-         |> after_fn.()}
-
-      {:error, _} ->
-        {:noreply, socket}
-    end
-  end
-
   def keep_unsaved(socket, blank, params, extra_fn \\ & &1)
 
   def keep_unsaved(%{assigns: %{current_human_id: nil}} = s, blank, params, extra_fn) do
@@ -243,20 +267,12 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   def keep_unsaved(s, _, _, _), do: s
 
-  def attach_image(save_fn, storage, s, actor, bytes, entry),
-    do:
-      save_fn.(
-        s,
-        actor,
-        &storage.store_and_attach(&1, bytes, entry.client_type, entry.client_name, actor)
-      )
-
   def update_image_color(s, same, same), do: s
   def update_image_color(s, _, img), do: assign(s, image_color: ImageColor.for_url(img))
 
-  def reload_or_error(get_fn, actor, missing) do
-    case get_fn.(actor) do
-      {:ok, nil} -> {:error, missing}
+  def reload_draft(kind, actor) do
+    case get_draft(kind, actor) do
+      {:ok, nil} -> {:error, :draft_missing}
       other -> other
     end
   end
@@ -288,16 +304,6 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def assign_ticker_taken(s),
     do: assign(s, ticker_taken?: Ticker.taken?(s.assigns.draft_values["symbol"]))
 
-  def allow_image_upload(socket, name, progress_fn) do
-    allow_upload(socket, name,
-      accept: ~w(.png .jpg .jpeg .webp),
-      max_entries: 1,
-      max_file_size: 2_097_152,
-      auto_upload: true,
-      progress: progress_fn
-    )
-  end
-
   def watch_launches_paused(socket, head_name, read_fn) do
     if connected?(socket) do
       SharedReading.subscribe(ChainHead.key(head_name))
@@ -307,28 +313,32 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     end
   end
 
-  def current_or_new_draft(socket, actor, get_fn, create_fn) do
-    case get_fn.(actor) do
-      {:ok, nil} ->
-        Session.transact(socket, fn -> found_or_new_draft(actor, get_fn, create_fn) end)
-
-      read ->
-        read
-    end
-  end
-
-  def found_or_new_draft(actor, get_fn, create_fn) do
-    case get_fn.(actor) do
-      {:ok, nil} -> create_fn.(actor)
+  def current_or_new_draft(socket, actor, kind) do
+    case get_draft(kind, actor) do
+      {:ok, nil} -> Session.transact(socket, fn -> found_or_new_draft(kind, actor) end)
       read -> read
     end
   end
 
-  def save_draft(socket, actor, get_fn, create_fn, write_fn),
+  def save_draft(socket, actor, kind, write_fn),
     do:
       Session.transact(socket, fn ->
-        with {:ok, d} <- found_or_new_draft(actor, get_fn, create_fn), do: write_fn.(d)
+        with {:ok, d} <- found_or_new_draft(kind, actor), do: write_fn.(d)
       end)
+
+  defp found_or_new_draft(kind, actor) do
+    case get_draft(kind, actor) do
+      {:ok, nil} -> create_draft(kind, actor)
+      read -> read
+    end
+  end
+
+  defp get_draft(:revstake, a), do: AL.get_my_account_launch_draft(actor: a)
+  defp get_draft(:memestock, a), do: AL.get_my_stocks_launch_draft(actor: a)
+  defp create_draft(:revstake, a), do: AL.create_launch_draft(%{}, actor: a)
+  defp create_draft(:memestock, a), do: AL.create_stocks_launch_draft(%{}, actor: a)
+  defp sketch_draft(:revstake, sk, act, v), do: AL.sketch_launch_draft(sk, act, v)
+  defp sketch_draft(:memestock, sk, act, v), do: AL.sketch_stocks_launch_draft(sk, act, v)
 
   def draft_values(draft, params) do
     Map.new(params, fn p ->
@@ -376,11 +386,19 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   # Phoenix supplies the completed-upload temp path; never user-controlled.
   # sobelow_skip ["Traversal.FileModule"]
-  def finish_image(entry, socket, attach_fn, on_saved) do
+  def finish_image(kind, entry, socket, on_saved) do
+    storage = if kind == :revstake, do: LaunchDraftImageStorage, else: StocksImageStorage
+
     with bytes when is_binary(bytes) <-
            consume_uploaded_entry(socket, entry, fn %{path: path} -> File.read(path) end),
          %Human{} = actor <- human_actor(socket),
-         {:ok, stored} <- attach_fn.(socket, actor, bytes, entry) do
+         {:ok, stored} <-
+           save_draft(
+             socket,
+             actor,
+             kind,
+             &storage.store_and_attach(&1, bytes, entry.client_type, entry.client_name, actor)
+           ) do
       {:noreply, on_saved.(socket, stored, actor)}
     else
       {:error, ended} when ended in [:stale_authority, :session_lease_required] ->
@@ -743,7 +761,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       |> JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
       |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-button")
 
-  defp toggle_menu(id),
+  def toggle_menu(id),
     do:
       JS.toggle_attribute({"hidden", "hidden"}, to: "##{id}-list")
       |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-button")

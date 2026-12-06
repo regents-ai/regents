@@ -6,6 +6,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.EarnComponent
   alias RegentsWeb.NotFoundError
 
@@ -122,7 +123,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
 
     ~H"""
     <article class="earn">
-      <EarnComponent.toast :if={@done} id="earn-done" done={@done} dismiss="dismiss_done" />
+      <SwapForm.toast :if={@done} id="earn-done" done={@done} portfolio />
       <header class="earn__header">
         <h1>Earn</h1>
         <P.last_read
@@ -295,10 +296,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     do: "Borrowers on #{p} pay interest on the #{a} you lend."
 
   defp read_at(terms) do
-    case terms
-         |> Map.values()
-         |> Enum.filter(& &1.ok?)
-         |> Enum.map(& &1.result.block.timestamp)
+    case for(%{ok?: true, result: r} <- Map.values(terms), do: r.block.timestamp)
          |> Enum.max(fn -> nil end) do
       nil -> nil
       at -> DateTime.from_unix!(at)

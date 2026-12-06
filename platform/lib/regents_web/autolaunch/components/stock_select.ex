@@ -4,7 +4,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
   alias Phoenix.LiveView.JS
   alias RegentChain.Address
   alias Regents.Autolaunch.Stocks.Assets
-  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreateForm}
   alias RegentsWeb.Autolaunch.UsdValue
 
   @logo_dir Application.app_dir(:regents, "priv/static/images/autolaunch/stocks")
@@ -60,8 +60,8 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
       id={@id}
       class="stock-select"
       phx-hook="MotionPanels"
-      phx-click-away={close(@id)}
-      phx-window-keydown={close(@id)}
+      phx-click-away={CreateForm.close_menu(@id)}
+      phx-window-keydown={CreateForm.close_menu(@id)}
       phx-key="Escape"
     >
       <button
@@ -72,7 +72,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
         aria-expanded="false"
         aria-controls={"#{@id}-list"}
         phx-mounted={JS.ignore_attributes(["aria-expanded"])}
-        phx-click={toggle(@id)}
+        phx-click={CreateForm.toggle_menu(@id)}
       >
         <%= if @selected do %>
           <.stock_logo stock={@selected} />
@@ -100,7 +100,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
           id={"#{@id}-gallery"}
           class="stock-gallery__body"
           phx-hook=".StockGallery"
-          data-close={close(@id)}
+          data-close={CreateForm.close_menu(@id)}
           data-button={"#{@id}-button"}
         >
           <input
@@ -266,15 +266,4 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
     </span>
     """
   end
-
-  defp toggle(id),
-    do:
-      JS.toggle_attribute({"hidden", "hidden"}, to: "##{id}-list")
-      |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-button")
-      |> JS.focus_first(to: "##{id}-list")
-
-  defp close(id),
-    do:
-      JS.set_attribute({"hidden", "hidden"}, to: "##{id}-list")
-      |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-button")
 end

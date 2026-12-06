@@ -7,7 +7,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Chain, Deployment, PriceLine, Quote, Terms}
   alias Regents.SharedReading
-  alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareDialog}
+  alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareDialog, SwapForm}
   alias RegentsWeb.Autolaunch.CoveredCallComponent
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.{NotFoundError, Read}
@@ -420,12 +420,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
     ~H"""
     <article class="covered-calls">
-      <CoveredCallComponent.toast
-        :if={@done}
-        id="covered-call-done"
-        done={@done}
-        dismiss="dismiss_done"
-      />
+      <SwapForm.toast :if={@done} id="covered-call-done" done={@done} portfolio />
       <header class="covered-calls__header">
         <div class="covered-calls__intro">
           <h1>Covered calls</h1>
@@ -1015,9 +1010,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             collect the stock.
           </p>
         </section>
-        <.seller_outcomes
-          :if={@s.seller?}
+        <.outcomes
           id={"#{@s.id}-outcomes"}
+          seller?={@s.seller?}
           o={@s.outcomes}
           unit={@s.unit}
           sym={@s.sym}
@@ -1029,7 +1024,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           expiry={@s.expiry}
           under={@s.outcomes.under}
         />
-        <.buyer_outcomes :if={!@s.seller?} id={"#{@s.id}-outcomes"} sym={@s.sym} o={@s.outcomes} />
       </div>
     </Regent.Structure.panel>
     """
@@ -1239,30 +1233,39 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     """
   end
 
-  defp seller_outcomes(assigns) do
-    o = assigns.o
-
+  defp outcomes(%{o: o, sym: s} = assigns) do
     items =
-      [
-        {"kept", "Not exercised", F.usd(o.net),
-         "You keep the premium and collect your #{yours(o.amount, assigns.unit, assigns.sym)} after the window closes"},
-        {"taken", "Exercised", F.usd(o.exercised),
-         "You keep the premium and collect the strike; the #{assigns.sym} goes to the buyer"}
-      ] ++
-        if(o.unsold?,
-          do: [
-            {"unsold", "Unsold", held(o.amount, assigns.unit, assigns.sym),
-             "Take it back at any time. Sold calls stay locked until the window closes."}
-          ],
-          else: []
-        )
+      if assigns.seller? do
+        [
+          {o.prefix && "#{o.prefix}kept", "Not exercised", F.usd(o.net),
+           "You keep the premium and collect your #{yours(o.amount, assigns.unit, s)} after the window closes"},
+          {o.prefix && "#{o.prefix}taken", "Exercised", F.usd(o.exercised),
+           "You keep the premium and collect the strike; the #{s} goes to the buyer"}
+        ] ++
+          if(o.unsold?,
+            do: [
+              {o.prefix && "#{o.prefix}unsold", "Unsold", held(o.amount, assigns.unit, s),
+               "Take it back at any time. Sold calls stay locked until the window closes."}
+            ],
+            else: []
+          )
+      else
+        [
+          {nil, "Above break-even", "#{s}'s price over #{F.usd_due(o.break_even)}",
+           "Exercising costs less than the price"},
+          {nil, "In between", "#{s}'s price #{F.usd(o.strike)} – #{F.usd_due(o.break_even)}",
+           "Exercise to win back part of the premium"},
+          {nil, "Below strike", "#{s}'s price under #{F.usd(o.strike)}",
+           "Let it lapse; the premium is spent"}
+        ]
+      end
 
     assigns = assign(assigns, :items, items)
 
     ~H"""
     <ul id={@id} class="covered-calls__outcomes" aria-label="Outcomes">
-      <li :for={{k, h, v, note} <- @items} id={@o.prefix && "#{@o.prefix}#{k}"}>
-        <strong>{h}</strong><span data-count>{v}</span><small>{note}</small>
+      <li :for={{id, h, v, note} <- @items} id={id}>
+        <strong>{h}</strong><span data-count={@seller?}>{v}</span><small>{note}</small>
       </li>
     </ul>
     """
@@ -1279,26 +1282,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       If the price falls you cannot sell it before then. If the price rises above the strike,
       the gain above it goes to the buyer. The buyer chooses. Nothing is exercised automatically.
     </p>
-    """
-  end
-
-  defp buyer_outcomes(assigns) do
-    {s, o} = {assigns.sym, assigns.o}
-
-    assigns =
-      assign(assigns, :items, [
-        {"Above break-even", "#{s}'s price over #{F.usd_due(o.break_even)}",
-         "Exercising costs less than the price"},
-        {"In between", "#{s}'s price #{F.usd(o.strike)} – #{F.usd_due(o.break_even)}",
-         "Exercise to win back part of the premium"},
-        {"Below strike", "#{s}'s price under #{F.usd(o.strike)}",
-         "Let it lapse; the premium is spent"}
-      ])
-
-    ~H"""
-    <ul id={@id} class="covered-calls__outcomes" aria-label="Outcomes">
-      <li :for={{h, v, note} <- @items}><strong>{h}</strong><span>{v}</span><small>{note}</small></li>
-    </ul>
     """
   end
 

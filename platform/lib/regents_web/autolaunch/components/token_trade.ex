@@ -153,6 +153,21 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
     """
   end
 
+  def claim_rows(paid_src, symbols, pos \\ nil) do
+    for {k, l, s} <- [
+          {:token, "Token rewards", symbols.token},
+          {:stock, "Trading fees", symbols.stock},
+          {:dollar, "Revenue", symbols.dollar}
+        ],
+        k in RegentsWeb.Autolaunch.TokenDetails.paid_assets(paid_src) or
+          match?(%{claimable: %{^k => %{atomic: a}}} when a > 0, pos),
+        do: %{
+          label: l,
+          symbol: s,
+          amount: if(is_map(pos), do: Map.fetch!(pos.claimable, k).shown)
+        }
+  end
+
   attr :pool, :map, required: true
   attr :auction, :map, required: true
   attr :symbol, :string, required: true
@@ -161,13 +176,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
 
   def claim_reading(assigns) do
     rows =
-      for {k, l, s} <- [
-            {:token, "Token rewards", assigns.symbol},
-            {:stock, "Trading fees", assigns.currency},
-            {:dollar, "Revenue", "—"}
-          ],
-          k in RegentsWeb.Autolaunch.TokenDetails.paid_assets(assigns.auction),
-          do: %{label: l, symbol: s, amount: nil}
+      claim_rows(assigns.auction, %{token: assigns.symbol, stock: assigns.currency, dollar: "—"})
 
     assigns =
       assign(assigns,

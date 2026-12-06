@@ -271,7 +271,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
       )
 
   defp finished(%{assigns: %{kind: k, reviewed: p}} = s) do
-    send(self(), {:covered_call_done, %{kind: k, lines: done_lines(k, p.facts, s.assigns)}})
+    send(
+      self(),
+      {:covered_call_done,
+       %{title: Map.fetch!(@done_titles, k), lines: done_lines(k, p.facts, s.assigns)}}
+    )
+
     OnchainSteps.close_review(s, cleared(k, s.assigns))
   end
 
@@ -402,25 +407,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     </p>
     <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
     <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice && is_nil(@review) && @notice} />
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :done, :map, required: true
-  attr :dismiss, :string, required: true
-  attr :target, :any, default: nil
-  attr :portfolio, :boolean, default: true
-
-  def toast(assigns) do
-    ~H"""
-    <SwapForm.toast
-      id={@id}
-      title={done_title(@done.kind)}
-      dismiss_event={@dismiss}
-      target={@target}
-      lines={@done.lines}
-      portfolio={@portfolio}
-    />
     """
   end
 
@@ -559,7 +545,6 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
   defp action_label(k, _), do: Map.fetch!(@action_labels, k)
   defp step_label("stock_approval", %{symbol: s}), do: "Approve #{s}"
   defp step_label(n, _), do: Map.fetch!(@step_labels, n)
-  defp done_title(k), do: Map.fetch!(@done_titles, k)
   defp title(k), do: Map.fetch!(@titles, k)
 
   defp reverted_copy(:fill),

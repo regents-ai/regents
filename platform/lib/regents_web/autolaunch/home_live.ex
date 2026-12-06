@@ -365,28 +365,13 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       </header>
       <HomeProducts.market_links earn_leader={@earn_leader} />
       <div class="home-toolbar">
-        <nav
+        <.switch_nav
           id="home-lists"
           class="home-switch"
-          aria-label="List"
-          phx-hook="MotionTabs"
-          data-active={@list}
-          data-variant={RegentsWeb.Motion.standard("tabs")}
-        >
-          <span
-            id="home-lists-ink"
-            class="home-switch__ink"
-            data-ink
-            aria-hidden="true"
-            phx-mounted={JS.ignore_attributes(["style"])}
-          ></span>
-          <.link
-            :for={{l, label} <- @lists}
-            patch={list_path(@market_options, l)}
-            data-tab={l}
-            aria-current={if @list == l, do: "page"}
-          >{label}</.link>
-        </nav>
+          label="List"
+          active={@list}
+          items={Enum.map(@lists, fn {l, label} -> {l, label, list_path(@market_options, l)} end)}
+        />
         <span :if={@local_lab} class="home-network">{Lab.label()} · test assets</span>
         <p class="home-search-context" hidden={@market_options.q == ""}>
           <span>Results for “{@market_options.q}”</span>
@@ -417,67 +402,55 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
             data-panel="menu"
             phx-mounted={JS.ignore_attributes(["style"])}
           >
-            <div class="home-filter__group" role="group" aria-label="Network">
-              <span class="home-filter__label" aria-hidden="true">Network</span>
-              <div class="home-filter__row">
-                <.filter_option
-                  patch={HomeMarket.path(@market_options, %{chain: "all"})}
-                  selected={@market_options.chain == "all"}
-                >
-                  All
-                </.filter_option>
-                <.filter_option
-                  :for={c <- [:base, :robinhood]}
-                  patch={HomeMarket.path(@market_options, %{chain: Atom.to_string(c)})}
-                  selected={@market_options.chain == Atom.to_string(c)}
-                >
-                  <.chain_icon chain={c} />
-                </.filter_option>
-              </div>
-            </div>
-            <div :if={@kind == :auction} class="home-filter__group" role="group" aria-label="Status">
-              <span class="home-filter__label" aria-hidden="true">Status</span>
-              <div class="home-filter__row">
-                <.filter_option
-                  :for={{st, l} <- @statuses}
-                  patch={HomeMarket.path(@market_options, tab_options(st))}
-                  selected={@tab == st}
-                >
-                  {l}
-                </.filter_option>
-              </div>
-            </div>
-            <div :if={@kind == :auction} class="home-filter__group" role="group" aria-label="Type">
-              <span class="home-filter__label" aria-hidden="true">Type</span>
-              <div class="home-filter__row">
-                <.filter_option
-                  :for={{v, l} <- @auction_kinds}
-                  patch={HomeMarket.path(@market_options, %{kind: v})}
-                  selected={@market_options.kind == v}
-                >
-                  {l}
-                </.filter_option>
-              </div>
-            </div>
-            <div class="home-filter__group" role="group" aria-label="Creator verified">
-              <span class="home-filter__label" aria-hidden="true">Creator verified</span>
-              <div class="home-filter__row">
-                <.filter_option
-                  patch={HomeMarket.path(@market_options, @no_connection)}
-                  selected={@connections == @no_connection}
-                >
-                  Any
-                </.filter_option>
-                <.filter_option
-                  :for={{k, l} <- [x: "X", ens: "ENS", github: "GitHub"]}
-                  patch={HomeMarket.path(@market_options, %{@no_connection | k => true})}
-                  selected={@connections == %{@no_connection | k => true}}
-                  label={l}
-                >
-                  <.link_icon kind={k} />
-                </.filter_option>
-              </div>
-            </div>
+            <.filter_group label="Network">
+              <.filter_option
+                patch={HomeMarket.path(@market_options, %{chain: "all"})}
+                selected={@market_options.chain == "all"}
+              >
+                All
+              </.filter_option>
+              <.filter_option
+                :for={c <- [:base, :robinhood]}
+                patch={HomeMarket.path(@market_options, %{chain: Atom.to_string(c)})}
+                selected={@market_options.chain == Atom.to_string(c)}
+              >
+                <.chain_icon chain={c} />
+              </.filter_option>
+            </.filter_group>
+            <.filter_group :if={@kind == :auction} label="Status">
+              <.filter_option
+                :for={{st, l} <- @statuses}
+                patch={HomeMarket.path(@market_options, tab_options(st))}
+                selected={@tab == st}
+              >
+                {l}
+              </.filter_option>
+            </.filter_group>
+            <.filter_group :if={@kind == :auction} label="Type">
+              <.filter_option
+                :for={{v, l} <- @auction_kinds}
+                patch={HomeMarket.path(@market_options, %{kind: v})}
+                selected={@market_options.kind == v}
+              >
+                {l}
+              </.filter_option>
+            </.filter_group>
+            <.filter_group label="Creator verified">
+              <.filter_option
+                patch={HomeMarket.path(@market_options, @no_connection)}
+                selected={@connections == @no_connection}
+              >
+                Any
+              </.filter_option>
+              <.filter_option
+                :for={{k, l} <- [x: "X", ens: "ENS", github: "GitHub"]}
+                patch={HomeMarket.path(@market_options, %{@no_connection | k => true})}
+                selected={@connections == %{@no_connection | k => true}}
+                label={l}
+              >
+                <.link_icon kind={k} />
+              </.filter_option>
+            </.filter_group>
           </div>
         </details>
         <script :type={Phoenix.LiveView.ColocatedHook} name=".FilterMenu">
@@ -510,29 +483,18 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           </.link>
         </nav>
       </div>
-      <nav
+      <.switch_nav
         :if={@list == :tokens}
         id="home-kinds"
         class="home-switch home-switch--kinds"
-        aria-label="Token type"
-        phx-hook="MotionTabs"
-        data-active={@token_kind}
-        data-variant={RegentsWeb.Motion.standard("tabs")}
-      >
-        <span
-          id="home-kinds-ink"
-          class="home-switch__ink"
-          data-ink
-          aria-hidden="true"
-          phx-mounted={JS.ignore_attributes(["style"])}
-        ></span>
-        <.link
-          :for={{k, l} <- @token_kinds}
-          patch={HomeMarket.path(@market_options, %{view: "tokens", kind: k})}
-          data-tab={k}
-          aria-current={if @token_kind == k, do: "page"}
-        >{l}</.link>
-      </nav>
+        label="Token type"
+        active={@token_kind}
+        items={
+          Enum.map(@token_kinds, fn {k, l} ->
+            {k, l, HomeMarket.path(@market_options, %{view: "tokens", kind: k})}
+          end)
+        }
+      />
       <section
         id="home-market"
         class="home-market"
@@ -647,10 +609,45 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     """
   end
 
+  defp switch_nav(assigns) do
+    ~H"""
+    <nav
+      id={@id}
+      class={@class}
+      aria-label={@label}
+      phx-hook="MotionTabs"
+      data-active={@active}
+      data-variant={RegentsWeb.Motion.standard("tabs")}
+    >
+      <span
+        id={"#{@id}-ink"}
+        class="home-switch__ink"
+        data-ink
+        aria-hidden="true"
+        phx-mounted={JS.ignore_attributes(["style"])}
+      ></span>
+      <.link
+        :for={{k, l, patch} <- @items}
+        patch={patch}
+        data-tab={k}
+        aria-current={if @active == k, do: "page"}
+      >{l}</.link>
+    </nav>
+    """
+  end
+
+  defp filter_group(assigns) do
+    ~H"""
+    <div class="home-filter__group" role="group" aria-label={@label}>
+      <span class="home-filter__label" aria-hidden="true">{@label}</span>
+      <div class="home-filter__row">{render_slot(@inner_block)}</div>
+    </div>
+    """
+  end
+
   defp list_path(opts, list), do: HomeMarket.path(opts, %{view: to_string(list), kind: "all"})
   defp empty_copy(tab), do: Map.fetch!(@empty_copy, tab)
-  defp count_label(1, :token), do: "1 token"
-  defp count_label(n, :token), do: "#{n} tokens"
-  defp count_label(1, _), do: "1 auction"
-  defp count_label(n, _), do: "#{n} auctions"
+
+  defp count_label(n, k),
+    do: "#{n} #{if k == :token, do: "token", else: "auction"}#{if n != 1, do: "s"}"
 end

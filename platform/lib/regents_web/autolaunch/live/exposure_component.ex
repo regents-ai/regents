@@ -121,30 +121,13 @@ defmodule RegentsWeb.Autolaunch.ExposureComponent do
      OnchainSteps.checked(s, h, res, fn s, e ->
        send(self(), {:exposure_changed, s.assigns.series.address})
 
-       if e.step.step in ~w(buy sell mint redeem),
-         do: send(self(), {:exposure_done, %{kind: e.step.step, lines: []}})
+       if title = @done_titles[e.step.step],
+         do: send(self(), {:exposure_done, %{title: title, lines: []}})
 
        sync(s)
      end)}
   end
 
-  attr :id, :string, required: true
-  attr :done, :map, required: true
-  attr :dismiss, :string, required: true
-
-  def toast(assigns) do
-    ~H"""
-    <SwapForm.toast
-      id={@id}
-      title={done_title(@done.kind)}
-      dismiss_event={@dismiss}
-      lines={@done.lines}
-      portfolio
-    />
-    """
-  end
-
-  defp done_title(k), do: Map.fetch!(@done_titles, k)
   defp sync(s), do: s |> read_holdings() |> prepare_form()
 
   defp prepare_form(s) do

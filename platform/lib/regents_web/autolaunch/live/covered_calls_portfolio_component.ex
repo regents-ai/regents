@@ -7,6 +7,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
   alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Deployment, Terms}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.CoveredCallComponent
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
 
@@ -135,14 +136,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent do
     ~H"""
     <section id={@id} class="portfolio__section" aria-labelledby={"#{@id}-title"}>
       <h2 id={"#{@id}-title"} class="portfolio__title">Covered calls</h2>
-      <CoveredCallComponent.toast
-        :if={@done}
-        id={"#{@id}-done"}
-        done={@done}
-        dismiss="dismiss_done"
-        target={@myself}
-        portfolio={false}
-      />
+      <SwapForm.toast :if={@done} id={"#{@id}-done"} done={@done} target={@myself} />
       <p :if={@positions.failed} class="portfolio__hint" role="alert">
         Your covered calls are unavailable right now.
       </p>

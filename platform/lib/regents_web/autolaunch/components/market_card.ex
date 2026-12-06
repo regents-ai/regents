@@ -506,14 +506,9 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
-  defp settle_word(s), do: s |> String.split(" ", parts: 2) |> hd()
-
-  defp settle_rest(s) do
-    case String.split(s, " ", parts: 2) do
-      [_, rest] -> " " <> rest
-      [_] -> nil
-    end
-  end
+  defp settle_parts(s), do: String.split(s, " ", parts: 2)
+  defp settle_word(s), do: hd(settle_parts(s))
+  defp settle_rest(s), do: settle_parts(s) |> Enum.at(1) |> then(&(&1 && " " <> &1))
 
   defp byline(v),
     do: [v.creator && "by #{v.creator}", v.age] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
@@ -997,7 +992,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   end
 
   defp view(:auction, a, conns) do
-    %{
+    shared_view(a, a.id, conns, %{
       name: a.title,
       symbol: a.token_symbol,
       description: present(a.summary, "Auction details are recorded onchain."),
@@ -1009,17 +1004,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       metric: metric(a.current_clearing_price, a.quote_token_symbol, "No price yet"),
       path: Paths.auction(a),
       token_path: if(a.state == :graduated, do: Paths.token(a)),
-      creator: creator_text(a, conns),
-      creator_address: a.creator_address,
       age: auction_age(a),
-      connections: connection_list(conns),
       bid:
         if(a.state not in [:ended, :graduated, :failed],
           do: %{unavailable: closed_before_deployment()}
-        ),
-      record_id: a.id,
-      chain: chain_name(a.chain_id)
-    }
+        )
+    })
   end
 
   defp view(:token, %{auction: a} = token, conns) do
@@ -1027,7 +1017,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     pres = Token.presentation(token)
     unit = if rh?, do: a.quote_token_symbol, else: SwapComponent.entry_symbol(a)
 
-    %{
+    shared_view(a, token.id, conns, %{
       name: pres.name,
       symbol: pres.symbol,
       description: present(pres.summary, "Graduated token"),
@@ -1038,15 +1028,23 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       metric_label: "Price",
       metric: metric(token.price_quote, unit, "No price yet"),
       path: Paths.token(a),
-      creator: creator_text(a, conns),
-      creator_address: a.creator_address,
       age: ago(Map.get(token, :graduated_at) || Map.get(token, :inserted_at)),
-      connections: connection_list(conns),
-      buy: if(!rh?, do: %{unavailable: closed_before_deployment()}),
-      record_id: token.id,
-      chain: if(rh?, do: "Robinhood", else: "Base")
-    }
+      buy: if(!rh?, do: %{unavailable: closed_before_deployment()})
+    })
   end
+
+  defp shared_view(a, id, conns, extra),
+    do:
+      Map.merge(
+        %{
+          creator: creator_text(a, conns),
+          creator_address: a.creator_address,
+          connections: connection_list(conns),
+          record_id: id,
+          chain: chain_name(a.chain_id)
+        },
+        extra
+      )
 
   def creator_name(auction, connections) do
     case connection_list(connections) do
@@ -1109,12 +1107,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     if Map.has_key?(entry, :verified_at) and not match?(%DateTime{}, entry.verified_at) do
       []
     else
-      {kind, label, base, handle} =
+      {kind, label, base, pfx} =
         case key do
-          :ens -> {:ens, "ENS", "https://app.ens.domains/", name}
-          :github -> {:github, "GitHub", "https://github.com/", name}
-          :company -> {:x, "Company X", "https://x.com/", "@" <> name}
-          _ -> {:x, "X", "https://x.com/", "@" <> name}
+          :ens -> {:ens, "ENS", "https://app.ens.domains/", ""}
+          :github -> {:github, "GitHub", "https://github.com/", ""}
+          :company -> {:x, "Company X", "https://x.com/", "@"}
+          _ -> {:x, "X", "https://x.com/", "@"}
         end
 
       [
@@ -1122,7 +1120,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           kind: kind,
           username: name,
           label: label,
-          handle: handle,
+          handle: pfx <> name,
           url: base <> URI.encode_www_form(name)
         }
       ]

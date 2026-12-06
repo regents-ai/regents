@@ -206,7 +206,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
       )
 
   defp finished(%{assigns: %{reviewed: p, decimals: d}} = s) do
-    send(self(), {:earn_done, %{kind: p.kind, lines: [done_line(p, d)]}})
+    title = if p.kind == :deposit, do: "Deposited", else: "Withdrawn"
+    send(self(), {:earn_done, %{title: title, lines: [done_line(p, d)]}})
     OnchainSteps.close_review(s, text: "", max: false)
   end
 
@@ -328,22 +329,6 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
       <SwapForm.lost_note class="earn-panel__problem" />
     </section>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :done, :map, required: true
-  attr :dismiss, :string, required: true
-
-  def toast(assigns) do
-    ~H"""
-    <SwapForm.toast
-      id={@id}
-      title={if @done.kind == :deposit, do: "Deposited", else: "Withdrawn"}
-      dismiss_event={@dismiss}
-      lines={@done.lines}
-      portfolio
-    />
     """
   end
 
