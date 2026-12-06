@@ -66,7 +66,6 @@ defmodule RegentsWeb.Autolaunch.TokenDisplay do
   end
 
   @number "(?<![\\w.])\\d(?:[\\d,]|\\.(?=\\d))*(?!\\w)"
-
   defp marks(text, tickers) do
     pattern = Regex.compile!("(#{@number})(?: (#{names(tickers)}))?|(#{names(tickers)})", "u")
 

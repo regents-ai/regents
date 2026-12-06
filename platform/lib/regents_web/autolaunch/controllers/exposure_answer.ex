@@ -29,38 +29,32 @@ defmodule RegentsWeb.Autolaunch.ExposureAnswer do
     not_overdue: "The recording window for the next price is still open."
   }
 
-  @chain_unavail {:service_unavailable,
-                  "Isolated Exposure to After-hours Stocks could not be read from the chain just now."}
-  @site_unavail {:service_unavailable,
-                 "Isolated Exposure to After-hours Stocks is not available on this site right now."}
-
-  @refusals %{
-    unknown_series:
-      {:not_found,
-       "There is no Isolated Exposure to After-hours Stocks series at that address on this site."},
-    unknown_terms:
-      {:not_found,
-       "There are no Isolated Exposure to After-hours Stocks terms with that fingerprint on this site."},
-    leg_required: {:unprocessable_entity, "Name the token to buy or sell: overnight or session."},
-    invalid_amount:
-      {:unprocessable_entity,
-       "Send each amount as a whole number of raw units, above zero in total."},
-    invalid_request:
-      {:unprocessable_entity,
-       "Send only the documented fields: kind as text, a signer address as text, and every amount as a whole number."},
-    wrong_signer: {:forbidden, "That wallet is not one of this account's own wallets."},
-    wallet_required: {:conflict, "This account has no wallet to act with."},
-    authentication_required: {:unauthorized, "Nobody is signed in on this site in this browser."},
-    chain_unavailable: @chain_unavail,
-    invalid_chain_response: @chain_unavail,
-    invalid_block_header: @chain_unavail,
-    wrong_chain: @chain_unavail,
-    exposure_off:
-      {:not_found, "Isolated Exposure to After-hours Stocks is not enabled on this site."},
-    exposure_deployment_missing: @site_unavail,
-    base_deployment_mismatch: @site_unavail,
-    missing_deployment_id: @site_unavail
-  }
+  @refusals Map.merge(
+              ApiError.shared_refusals(
+                "Isolated Exposure to After-hours Stocks could not be read from the chain just now.",
+                "Isolated Exposure to After-hours Stocks is not available on this site right now.",
+                [:exposure_deployment_missing, :base_deployment_mismatch, :missing_deployment_id]
+              ),
+              %{
+                unknown_series:
+                  {:not_found,
+                   "There is no Isolated Exposure to After-hours Stocks series at that address on this site."},
+                unknown_terms:
+                  {:not_found,
+                   "There are no Isolated Exposure to After-hours Stocks terms with that fingerprint on this site."},
+                leg_required:
+                  {:unprocessable_entity, "Name the token to buy or sell: overnight or session."},
+                invalid_amount:
+                  {:unprocessable_entity,
+                   "Send each amount as a whole number of raw units, above zero in total."},
+                invalid_request:
+                  {:unprocessable_entity,
+                   "Send only the documented fields: kind as text, a signer address as text, and every amount as a whole number."},
+                exposure_off:
+                  {:not_found,
+                   "Isolated Exposure to After-hours Stocks is not enabled on this site."}
+              }
+            )
 
   def send(conn, result, shape), do: ApiError.answer(conn, answer(result, shape))
   def refuse(conn, reason), do: ApiError.answer(conn, {:error, refusal(reason)})

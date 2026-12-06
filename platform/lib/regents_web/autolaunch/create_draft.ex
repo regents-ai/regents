@@ -14,7 +14,7 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
 
   import RegentsWeb.Autolaunch.Components.CreateForm, only: [fold: 1, signed_out_socials: 1]
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.{ChainHead, ImageColor, Ticker}
+  alias Regents.Autolaunch.{ChainHead, ImageColor, LaunchLinks, Ticker}
   alias Regents.SharedReading
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreateForm}
   alias RegentsWeb.Live.Session
@@ -481,5 +481,69 @@ defmodule RegentsWeb.Autolaunch.CreateDraft do
       <.signed_out_socials :if={!@current_human_id} />
     </.fold>
     """
+  end
+
+  @missing_labels %{
+    name: "name",
+    symbol: "ticker",
+    description: "description",
+    website: "a full https:// website",
+    telegram: "a t.me Telegram link",
+    discord: "a Discord invite link",
+    other_link_1: "a full https:// link",
+    other_link_2: "a full https:// link",
+    other_link_3: "a full https:// link",
+    image: "image",
+    stock_address: "paired stock",
+    treasury: "treasury"
+  }
+
+  def marked(errors, values) do
+    links = Map.new(LaunchLinks.fields(), &{&1, values[Atom.to_string(&1)]})
+    {symbol, website} = {values["symbol"], values["website"]}
+
+    LaunchLinks.problems(links)
+    |> Map.new(fn {field, hint} -> {Atom.to_string(field), hint} end)
+    |> then(
+      &if(symbol in [nil, ""] or Ticker.complete?(symbol),
+        do: &1,
+        else: Map.put(&1, "symbol", Ticker.hint())
+      )
+    )
+    |> then(
+      &if(website in [nil, ""] or LaunchLinks.web_link?(website),
+        do: &1,
+        else: Map.put(&1, "website", LaunchLinks.web_link_hint())
+      )
+    )
+    |> Map.merge(errors)
+  end
+
+  def typed(draft, values, params) do
+    typed = Map.new(params, &{String.to_existing_atom(&1), values[&1]})
+    Map.merge(draft, %{typed | symbol: String.upcase(typed.symbol)})
+  end
+
+  def still_needed(fields) do
+    case Enum.split(Enum.map(fields, &Map.fetch!(@missing_labels, &1)), -1) do
+      {[], [only]} -> only
+      {rest, [last]} -> Enum.join(rest, ", ") <> " and " <> last
+    end
+  end
+
+  def finish_restore(socket, events, sections, values, save_fn, saved_msg) do
+    {socket, unsaved, errors} = restore_sections(socket, events, sections, values, save_fn)
+
+    socket
+    |> assign(
+      draft_values: Map.merge(socket.assigns.draft_values, unsaved),
+      draft_errors: errors,
+      draft_notice:
+        if(unsaved == %{},
+          do: saved_notice(socket, saved_msg),
+          else: unsaved_notice(socket, errors)
+        )
+    )
+    |> assign_ticker_taken()
   end
 end

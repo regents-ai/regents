@@ -596,3 +596,9 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
     """
   end
 end
+
+defmodule RegentsWeb.Autolaunch.RobinhoodTokenLive do
+  @moduledoc false
+  def quote_swap(assigns),
+    do: RegentsWeb.Autolaunch.TokenLive.quote_swap(Map.put(assigns, :chain, :robinhood))
+end

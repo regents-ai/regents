@@ -1,3 +1,13 @@
+defmodule RegentsWeb.Autolaunch.Refusal do
+  @moduledoc false
+  use Splode.Error, fields: [:status, :code, :message, :hint], class: :unknown
+
+  def new(status, code, message, hint \\ nil),
+    do: exception(status: status, code: code, message: message, hint: hint)
+
+  def message(%{code: code, message: message}), do: "#{code}: #{message}"
+end
+
 defmodule RegentsWeb.Autolaunch.ApiError do
   @moduledoc false
   import Plug.Conn, only: [put_status: 2]
@@ -17,6 +27,35 @@ defmodule RegentsWeb.Autolaunch.ApiError do
 
   def body(code, message, next_step \\ nil),
     do: %{error: %{code: code, message: message, hint: next_step || hint(code)}}
+
+  def shared_refusals(chain_msg, site_msg \\ nil, site_keys \\ []) do
+    chain = {:service_unavailable, chain_msg}
+    site = if site_msg, do: Map.new(site_keys, &{&1, {:service_unavailable, site_msg}}), else: %{}
+
+    Map.merge(
+      %{
+        wrong_signer: {:forbidden, "That wallet is not one of this account's own wallets."},
+        wallet_required: {:conflict, "This account has no wallet to act with."},
+        authentication_required:
+          {:unauthorized, "Nobody is signed in on this site in this browser."},
+        chain_unavailable: chain,
+        invalid_chain_response: chain,
+        invalid_block_header: chain,
+        wrong_chain: chain
+      },
+      site
+    )
+  end
+
+  def refuse_map(conn, refusals, reason, hint_fn \\ fn _ -> nil end) do
+    {status, message} = Map.fetch!(refusals, reason)
+    send(conn, status, Atom.to_string(reason), message, hint_fn.(reason))
+  end
+
+  def body_map(refusals, reason, hint_fn \\ fn _ -> nil end) do
+    {_, message} = Map.fetch!(refusals, reason)
+    body(Atom.to_string(reason), message, hint_fn.(reason))
+  end
 
   defp hint("invalid_request"),
     do:

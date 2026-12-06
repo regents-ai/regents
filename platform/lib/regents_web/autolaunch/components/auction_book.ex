@@ -78,7 +78,6 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionBook do
 
   attr :id, :string, required: true
   attr :at, :any, required: true
-
   defp ends_at(%{at: nil} = assigns), do: ~H""
 
   defp ends_at(assigns) do

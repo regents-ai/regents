@@ -2,7 +2,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   @moduledoc false
   use RegentsWeb, :live_view
   import RegentsWeb.Autolaunch.Components.CreateForm
-  import RegentsWeb.Autolaunch.Components.CreateNext
 
   import RegentsWeb.Autolaunch.CreateDraft,
     only: [draft_error_state: 1, draft_field: 1, draft_notice: 1, socials_fold: 1, token_folds: 1]
@@ -21,7 +20,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   }
 
   alias RegentsWeb.Autolaunch.Components.MarketCard
-  alias RegentsWeb.Autolaunch.{CreateDraft, DraftMarks, UsdValue}
+  alias RegentsWeb.Autolaunch.{CreateDraft, UsdValue}
   alias RegentsWeb.Live.Session
 
   @link_params CreateDraft.link_params()
@@ -190,7 +189,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
   def render(assigns) do
     draft = List.first(assigns.launch_drafts)
-    typed = draft && DraftMarks.typed(draft, assigns.draft_values, @typed_params)
+    typed = draft && CreateDraft.typed(draft, assigns.draft_values, @typed_params)
     treasury_done? = typed && treasury_ready?(typed, assigns.treasury_check)
 
     assigns =
@@ -377,7 +376,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
             <div id="launch-side" class="create-page__launch-card"></div>
             <%= if @current_human_id && !@launch_ready? && !@reviewing? && !@launched? do %>
               <Regent.Primitives.button type="button" class="create-page__launch-button" disabled>Review launch</Regent.Primitives.button>
-              <p class="create-page__need">Still needed: {DraftMarks.still_needed(@missing)}</p>
+              <p class="create-page__need">Still needed: {CreateDraft.still_needed(@missing)}</p>
             <% end %>
             <Regent.Primitives.button
               :if={!@current_human_id}
@@ -502,20 +501,14 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   defp restore(socket, values) do
     values = Map.filter(values, fn {_, v} -> is_binary(v) end)
 
-    {socket, unsaved, errors} =
-      CreateDraft.restore_sections(socket, @autosave_events, @sections, values, &save_section/3)
-
     socket
-    |> assign(
-      draft_values: Map.merge(socket.assigns.draft_values, unsaved),
-      draft_errors: errors,
-      draft_notice:
-        if(unsaved == %{},
-          do: CreateDraft.saved_notice(socket, "Saved to your account."),
-          else: CreateDraft.unsaved_notice(socket, errors)
-        )
+    |> CreateDraft.finish_restore(
+      @autosave_events,
+      @sections,
+      values,
+      &save_section/3,
+      "Saved to your account."
     )
-    |> CreateDraft.assign_ticker_taken()
     |> check_treasury()
   end
 
@@ -805,7 +798,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   end
 
   defp marks(errors, values) do
-    marks = DraftMarks.marked(errors, values)
+    marks = CreateDraft.marked(errors, values)
     t = values["treasury"]
 
     if t in [nil, ""] or LaunchDraft.treasury_address?(t),

@@ -1221,3 +1221,269 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp dollar_asset?(%{asset: "USDG", chain_id: 4663}), do: !RobinhoodLab.test_chain?()
   defp dollar_asset?(_), do: false
 end
+
+defmodule RegentsWeb.Autolaunch.EarnPortfolioComponent do
+  @moduledoc false
+  use RegentsWeb, :live_component
+  alias Phoenix.LiveView.AsyncResult
+  alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch.Earn
+  alias Regents.Autolaunch.Earn.Catalog
+  alias RegentsWeb.Autolaunch.EarnComponent
+
+  @impl true
+  def mount(socket), do: {:ok, assign(socket, positions: AsyncResult.loading(), read_for: nil)}
+
+  @impl true
+  def update(%{read: true}, socket), do: {:ok, read(socket)}
+
+  def update(assigns, socket) do
+    socket = assign(socket, assigns)
+
+    if socket.assigns.read_for == socket.assigns.current_human_id,
+      do: {:ok, socket},
+      else: {:ok, socket |> assign(read_for: socket.assigns.current_human_id) |> read()}
+  end
+
+  @impl true
+  def handle_async(:positions, {:ok, read}, socket),
+    do: {:noreply, assign(socket, positions: AsyncResult.ok(read))}
+
+  def handle_async(:positions, {:exit, reason}, socket),
+    do: {:noreply, assign(socket, positions: AsyncResult.failed(AsyncResult.loading(), reason))}
+
+  defp read(socket) do
+    actor = %Human{human_account_id: socket.assigns.current_human_id}
+
+    socket
+    |> assign(positions: AsyncResult.loading())
+    |> cancel_async(:positions)
+    |> start_async(:positions, fn ->
+      Catalog.available_products()
+      |> Task.async_stream(&{&1, Earn.read_earn_position(&1.id, %{}, actor: actor)},
+        max_concurrency: 8,
+        timeout: 15_000,
+        on_timeout: :kill_task
+      )
+      |> Enum.flat_map(fn
+        {:ok, item} -> [item]
+        {:exit, _} -> []
+      end)
+    end)
+  end
+
+  @impl true
+  def render(assigns) do
+    rows =
+      if assigns.positions.loading,
+        do: Enum.map(Catalog.available_products(), &{&1, :loading}),
+        else: assigns.positions.result || []
+
+    assigns = assign(assigns, :rows, rows)
+
+    ~H"""
+    <section id={@id} class="portfolio__section" aria-labelledby={"#{@id}-title"}>
+      <h2 id={"#{@id}-title"} class="portfolio__title">Earn</h2>
+      <p :if={@positions.failed} class="portfolio__hint" role="alert">
+        Your Earn balances couldn't be read just now.
+      </p>
+      <ul
+        :if={@rows != []}
+        class="earn-portfolio__rows"
+        aria-busy={to_string(not is_nil(@positions.loading))}
+      >
+        <li :for={{product, read} <- @rows} id={"#{@id}-#{product.id}"} class="earn-portfolio__row">
+          <div>
+            <strong>{product.asset}</strong>
+            <p class="earn-portfolio__muted">{product.market} · {Catalog.chain_name(product)}</p>
+          </div>
+          <.held id={"#{@id}-#{product.id}"} product={product} read={read} />
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
+  defp held(%{read: :loading} = assigns) do
+    ~H"""
+    <span class="earn-portfolio__muted">Reading balance…</span>
+    """
+  end
+
+  defp held(%{read: {:ok, %{holding: %{position: {:held, balance}}, terms: terms}}} = assigns) do
+    assigns = assign(assigns, balance: balance, terms: terms)
+
+    ~H"""
+    <div class="earn-portfolio__held">
+      <strong id={"#{@id}-balance"}>{EarnComponent.amount(@balance, @product.decimals, @product.asset)}</strong>
+      <p class="earn-portfolio__muted">Read at block {Integer.to_string(@terms.block.number)}</p>
+    </div>
+    <.link navigate={~p"/autolaunch/earn?tab=withdraw"} class="rg-button rg-button--secondary">Withdraw</.link>
+    """
+  end
+
+  defp held(%{read: {:ok, %{holding: %{position: :none}}}} = assigns) do
+    ~H"""
+    <p id={"#{@id}-balance"} class="earn-portfolio__muted">Nothing lent yet.</p>
+    <.link navigate={~p"/autolaunch/earn"} class="rg-button rg-button--secondary">Deposit</.link>
+    """
+  end
+
+  defp held(%{read: {:error, _}} = assigns) do
+    ~H"""
+    <p id={"#{@id}-balance"} class="earn-portfolio__muted" role="alert">Couldn't be read just now.</p>
+    """
+  end
+end
+
+defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
+  @moduledoc false
+  use RegentsWeb, :live_component
+  alias Phoenix.LiveView.AsyncResult
+  alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch.Exposure
+  alias Regents.Autolaunch.Exposure.Deployment
+  alias RegentsWeb.Autolaunch.ExposureFormat, as: F
+
+  @impl true
+  def mount(socket), do: {:ok, assign(socket, holdings: AsyncResult.loading(), read_for: nil)}
+
+  @impl true
+  def update(assigns, socket) do
+    socket = assign(socket, assigns)
+
+    if socket.assigns.read_for == socket.assigns.current_human_id,
+      do: {:ok, socket},
+      else:
+        {:ok,
+         socket
+         |> assign(read_for: socket.assigns.current_human_id, holdings: AsyncResult.loading())
+         |> read()}
+  end
+
+  @impl true
+  def handle_event("retry_holdings", _, socket), do: {:noreply, read(socket)}
+
+  @impl true
+  def handle_async(:holdings, {:ok, read}, socket),
+    do: {:noreply, assign(socket, holdings: AsyncResult.ok(socket.assigns.holdings, read))}
+
+  def handle_async(:holdings, {:exit, reason}, socket),
+    do: {:noreply, assign(socket, holdings: AsyncResult.failed(socket.assigns.holdings, reason))}
+
+  defp read(socket) do
+    actor = %Human{human_account_id: socket.assigns.current_human_id}
+
+    socket
+    |> assign(holdings: AsyncResult.loading(socket.assigns.holdings, true))
+    |> start_async(:holdings, fn -> read_positions(actor) end)
+  end
+
+  defp read_positions(actor) do
+    with {:ok, %{series: all}} <- Deployment.current() do
+      {kept, unread} = Enum.reduce(all, {[], 0}, &count_holding(&1, actor, &2))
+      {:ok, kept, unread, length(all)}
+    end
+  end
+
+  defp count_holding(addr, actor, {kept, unread}) do
+    case Exposure.exposure_holdings(addr, %{}, actor: actor) do
+      {:ok, h} when h.overnight + h.session > 0 -> {[h | kept], unread}
+      {:ok, _} -> {kept, unread}
+      {:error, _} -> {kept, unread + 1}
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    {positions, unread, total} =
+      case assigns.holdings.result do
+        {:ok, p, u, t} -> {p, u, t}
+        _ -> {[], 0, 0}
+      end
+
+    assigns = assign(assigns, positions: positions, unread: unread, total: total)
+
+    ~H"""
+    <section id={@id} class="portfolio__section" aria-labelledby={"#{@id}-title"}>
+      <h2 id={"#{@id}-title"} class="portfolio__title">Isolated Exposure to After-hours Stocks</h2>
+      <div
+        :if={@holdings.failed || match?({:error, _}, @holdings.result) || @unread > 0}
+        class="portfolio__hint"
+      >
+        <span role="alert">
+          {if @unread > 0 && @unread < @total && !@holdings.failed,
+            do: "Some series couldn't be read. Showing the positions that loaded.",
+            else: "Your After-hours and Market-hours tokens couldn't be read just now."}
+        </span>
+        <button
+          type="button"
+          class="rg-button rg-button--secondary"
+          phx-click="retry_holdings"
+          phx-target={@myself}
+          disabled={!!@holdings.loading}
+        >
+          Retry
+        </button>
+      </div>
+      <div :if={@holdings.loading} class="market-list__scroll" aria-busy="true">
+        <span class="loading-block"></span>
+      </div>
+      <div :if={@positions != []} class="market-list__scroll">
+        <table class="market-list__table exposure__table">
+          <caption class="visually-hidden">Your After-hours and Market-hours tokens</caption>
+          <thead>
+            <tr>
+              <th scope="col">Series</th>
+              <th scope="col">After-hours</th>
+              <th scope="col">Market-hours</th>
+              <th scope="col">Value</th>
+              <th scope="col"><span class="visually-hidden">Action</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={h <- @positions} id={"#{@id}-#{h.series.address}"}>
+              <td data-label="Series">
+                {h.series.stock.symbol} to {F.moment(List.last(h.series.boundaries))}
+              </td>
+              <td data-label="After-hours">{F.tokens(h.overnight, h.series.stock.decimals)}</td>
+              <td data-label="Market-hours">{F.tokens(h.session, h.series.stock.decimals)}</td>
+              <td data-label="Value">{value(h)}</td>
+              <td class="exposure__row-action">
+                <.link navigate={series_path(h)} class="rg-button rg-button--secondary">
+                  {if redeemable?(h), do: "Redeem", else: "View series"}
+                </.link>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div
+        :if={match?({:ok, [], 0, _}, @holdings.result)}
+        class="market-list__scroll market-list__empty"
+      >
+        <h2>No tokens yet</h2>
+        <p>After-hours and Market-hours tokens you mint or buy appear here.</p>
+        <.link navigate={~p"/autolaunch/stock/isolated-afters"} class="rg-button rg-button--secondary">Mint tokens</.link>
+      </div>
+    </section>
+    """
+  end
+
+  defp redeemable?(%{redeemable: %{overnight: o, session: s}}), do: o > 0 or s > 0
+
+  defp series_path(h) do
+    q = [series: h.series.address] ++ if(redeemable?(h), do: [tab: "redeem"], else: [])
+    ~p"/autolaunch/stock/isolated-afters?#{q}"
+  end
+
+  defp value(%{series: %{settled: 0}}), do: "—"
+
+  defp value(%{series: %{status: :ended} = s, redeemable: %{paid: p}}),
+    do: "#{F.tokens(p, s.stock.decimals)} #{s.stock.symbol}"
+
+  defp value(%{series: s} = h) do
+    unit = Integer.pow(10, s.stock.decimals)
+    F.usd(div(h.overnight * s.night + h.session * s.day, unit))
+  end
+end

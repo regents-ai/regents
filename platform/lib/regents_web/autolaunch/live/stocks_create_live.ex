@@ -2,7 +2,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   @moduledoc false
   use RegentsWeb, :live_view
   import RegentsWeb.Autolaunch.Components.CreateForm
-  import RegentsWeb.Autolaunch.Components.CreateNext
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_select: 1]
 
   import RegentsWeb.Autolaunch.CreateDraft,
@@ -14,7 +13,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   alias Regents.Autolaunch.{AgentDrafts, LaunchChain, Listings, ReadFailure, Stocks}
   alias Regents.Autolaunch.Stocks.{Assets, LaunchActions, LaunchDraft, LaunchDraftImageStorage}
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard, StockSelect}
-  alias RegentsWeb.Autolaunch.{CreateDraft, DraftMarks, UsdValue}
+  alias RegentsWeb.Autolaunch.{CreateDraft, UsdValue}
   alias RegentsWeb.Live.Session
 
   @link_params CreateDraft.link_params()
@@ -180,7 +179,8 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
   def render(assigns) do
     draft =
-      assigns.draft && DraftMarks.typed(assigns.draft, assigns.draft_values, @token_detail_params)
+      assigns.draft &&
+        CreateDraft.typed(assigns.draft, assigns.draft_values, @token_detail_params)
 
     stock = stock_for(assigns.stocks, assigns.draft_values["stock_address"])
 
@@ -189,7 +189,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
         stocks_image_upload: assigns[:uploads][:stocks_image],
         launch_ready?: draft && LaunchDraft.launch_ready?(draft),
         missing: LaunchDraft.missing(draft || %{}),
-        detail_errors: DraftMarks.marked(assigns.draft_errors, assigns.draft_values),
+        detail_errors: CreateDraft.marked(assigns.draft_errors, assigns.draft_values),
         links_given?: Enum.any?(@link_params, &(assigns.draft_values[&1] != "")),
         robinhood_open?: Regents.Autolaunch.Robinhood.Lab.configured?(),
         stock: stock,
@@ -464,7 +464,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
             <div id="stocks-launch-side" class="create-page__launch-card"></div>
             <%= if @current_human_id && (@launch_chain == :base || @robinhood_open?) && !@launch_ready? && !@reviewing? && !@launched? do %>
               <Regent.Primitives.button type="button" class="create-page__launch-button" disabled>Review launch</Regent.Primitives.button>
-              <p class="create-page__need">Still needed: {DraftMarks.still_needed(@missing)}</p>
+              <p class="create-page__need">Still needed: {CreateDraft.still_needed(@missing)}</p>
             <% end %>
             <.draft_notice notice={@draft_notice} />
           </div>
@@ -624,22 +624,10 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
     {socket, values} = restore_chain(socket, values)
 
-    {socket, unsaved, errors} =
-      CreateDraft.restore_sections(socket, @autosave_events, @sections, values, &save_section/3)
-
     socket
-    |> assign(
-      draft_values: Map.merge(socket.assigns.draft_values, unsaved),
-      draft_errors: errors,
-      draft_notice:
-        if(unsaved == %{},
-          do: CreateDraft.saved_notice(socket, "Saved"),
-          else: CreateDraft.unsaved_notice(socket, errors)
-        )
-    )
+    |> CreateDraft.finish_restore(@autosave_events, @sections, values, &save_section/3, "Saved")
     |> choose_linked_stock()
     |> assign_market()
-    |> CreateDraft.assign_ticker_taken()
     |> keep()
   end
 
