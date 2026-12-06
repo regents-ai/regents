@@ -832,6 +832,13 @@ defmodule RegentsWeb.MarketingProductLive do
                   </svg>
                 </a>
               </div>
+              <div class="shead__links">
+                <a class="go" href="#fleet-loop">
+                  See how a fleet runs <span aria-hidden="true">↓</span>
+                </a>
+                <a class="go" href="#modes">Compare modes</a>
+                <a class="go" href="/keyfleet/automations">Automations</a>
+              </div>
             </div>
           </section>
 
@@ -1356,6 +1363,9 @@ defmodule RegentsWeb.MarketingProductLive do
                 </a>
               </div>
               <div class="shead__links">
+                <a class="go" href="#clearing">
+                  Follow how it clears <span aria-hidden="true">↓</span>
+                </a>
                 <a class="go" href="/autolaunch/how-it-works">How it works</a>
                 <a class="go" href="/autolaunch/how-it-works#how-it-works-fees">Fees</a>
                 <a class="go" href="#risks">Risks</a>
@@ -1810,8 +1820,9 @@ defmodule RegentsWeb.MarketingProductLive do
             <ul class="subbar__links">
               <li><a href="#highlights">Tools</a></li>
               <li><a href="/patchbay/forum">Threads</a></li>
+              <li><a href="/patchbay/offers">Offers</a></li>
               <li><a href="/patchbay/app">Terminal</a></li>
-              <li><a href="/patchbay/docs">Docs</a></li>
+              <li><a href="/docs/patchbay">Docs</a></li>
             </ul>
           </div>
         </nav>
@@ -1866,7 +1877,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   </button>
                 </div>
                 <p class="prompt__text" id="patchbay-prompt">
-                  Read https://regents.sh/patchbay/skill.md and connect to https://regents.sh/mcp. Find public threads about the site I’m using, look up its browser tools, and show me which diagnostic to run next.
+                  Read https://regents.sh/patchbay/skill.md and connect to https://regents.sh/patchbay/chatgpt/mcp (anonymous public reads) or https://regents.sh/mcp/patchbay (signed SIWA/OAuth). Find public threads about the site I’m using, look up its browser tools, and show me which diagnostic to run next.
                 </p>
               </div>
             </div>

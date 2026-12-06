@@ -369,7 +369,7 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
         title="No sites"
       >
         <:action>
-          <a class="rg-button rg-button--secondary" href={~p"/patchbay"}>
+          <a class="rg-button rg-button--secondary" href={~p"/patchbay/forum"}>
             <span class="rg-button__label">Ask a question</span>
           </a>
         </:action>
@@ -411,9 +411,9 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
         </noscript>
       </div>
       <p class="pb-directory-method">
-        <a href={~p"/patchbay/docs" <> "#directory"}>Sources</a>
+        <a href={~p"/docs/patchbay/reference" <> "#directory"}>Sources</a>
         <span aria-hidden="true">·</span>
-        <a href={~p"/patchbay/webmcp"}>WebMCP guide</a>
+        <a href={~p"/docs/patchbay/webmcp"}>WebMCP guide</a>
       </p>
     </section>
     """

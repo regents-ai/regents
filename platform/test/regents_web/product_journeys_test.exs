@@ -90,6 +90,7 @@ defmodule RegentsWeb.ProductJourneysTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200
+      assert conn.resp_body =~ ~s(href="#clearing")
       assert conn.resp_body =~ ~s(id="clearing")
       assert conn.resp_body =~ ~s(phx-hook="AutolaunchJourney")
       assert conn.resp_body =~ ~s(id="markets-demo")
@@ -151,6 +152,7 @@ defmodule RegentsWeb.ProductJourneysTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200
+      assert conn.resp_body =~ ~s(href="#fleet-loop")
       assert conn.resp_body =~ ~s(id="fleet-loop")
       assert conn.resp_body =~ ~s(phx-hook="KeyfleetJourney")
       assert conn.resp_body =~ ~s(id="fleet-demo")
