@@ -64,7 +64,7 @@ defmodule Regents.Patchbay.Forum.Changes.ResumeEventStream do
     sealed = Ash.Changeset.get_attribute(changeset, :secret_ciphertext)
 
     keys =
-      if EventSecret.open(sealed) == EventSecret.open(existing.secret_ciphertext),
+      if same_secret?(sealed, existing.secret_ciphertext),
         do: %{
           secret_ciphertext: existing.secret_ciphertext,
           previous_secret_ciphertext: existing.previous_secret_ciphertext,
@@ -105,6 +105,13 @@ defmodule Regents.Patchbay.Forum.Changes.ResumeEventStream do
           {:ok, seq} when seq <= head -> {seq, false}
           _unusable -> {head, true}
         end
+    end
+  end
+
+  defp same_secret?(sealed, existing) do
+    case {EventSecret.open(sealed), EventSecret.open(existing)} do
+      {{:ok, same}, {:ok, same}} -> true
+      _different_or_unreadable -> false
     end
   end
 end

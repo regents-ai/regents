@@ -25,6 +25,11 @@ defmodule Regents.Patchbay.Forum.ModerationAction do
   actions do
     defaults([:read])
 
+    read :recent do
+      description("The newest moderation decisions on record, for the moderation page.")
+      prepare(build(sort: [inserted_at: :desc], limit: 50))
+    end
+
     create :record do
       description("Writes one audit row for a moderation decision already made.")
       accept([:subject_kind, :subject_id, :action, :reason, :actor_profile_id])
@@ -32,11 +37,14 @@ defmodule Regents.Patchbay.Forum.ModerationAction do
   end
 
   policies do
-    # There is no public way in. Forum.moderate/4 and Forum.PostReview are the
-    # only writers and the moderation page the only reader; all skip
-    # authorization deliberately.
-    policy always() do
-      forbid_if(always())
+    policy action_type(:read) do
+      authorize_if(Regents.Patchbay.Checks.Moderator)
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
+    end
+
+    policy action(:record) do
+      authorize_if(Regents.Patchbay.Checks.Moderator)
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
     end
   end
 

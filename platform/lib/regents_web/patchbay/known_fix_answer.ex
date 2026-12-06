@@ -39,13 +39,10 @@ defmodule RegentsWeb.Patchbay.KnownFixAnswer do
   def report(id, result, actor \\ nil)
 
   def report(id, result, actor) when result in ["worked", "did_not_work"] do
-    # Finding the decision by the id the agent holds is Patchbay's own read;
-    # the report itself is authorized by holding that id.
     with {:ok, uuid} <- Ecto.UUID.cast(id),
-         {:ok, %{} = decision} <- Assist.get_decision(uuid, authorize?: false) do
-      case Assist.report_decision(decision, String.to_existing_atom(result),
-             actor: actor || %{role: :fix_page, decision_id: uuid}
-           ) do
+         read_actor = actor || %{role: :fix_page, decision_id: uuid},
+         {:ok, %{} = decision} <- Assist.get_decision(uuid, actor: read_actor) do
+      case Assist.report_decision(decision, String.to_existing_atom(result), actor: read_actor) do
         {:ok, decision} ->
           {:ok,
            %{recorded: true, decision_id: decision.id, result: Atom.to_string(decision.result)}}
@@ -88,8 +85,7 @@ defmodule RegentsWeb.Patchbay.KnownFixAnswer do
   @doc "What was said of the decision `id`, `worked` or `did_not_work`, or nil before a report."
   @spec reported(String.t()) :: String.t() | nil
   def reported(id) do
-    # Patchbay's own read of the decision its own record names.
-    case Assist.get_decision(id, authorize?: false) do
+    case Assist.get_decision(id, actor: %{role: :fix_page, decision_id: id}) do
       {:ok, %{result: result}} when not is_nil(result) -> Atom.to_string(result)
       {:ok, _unreported} -> nil
     end

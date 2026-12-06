@@ -99,9 +99,15 @@ defmodule Regents.Patchbay.Assist.Decision do
   end
 
   policies do
+    policy action_type(:read) do
+      forbid_unless(actor_present())
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
+      authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
+      authorize_if(expr(^actor(:role) == :fix_page and id == ^actor(:decision_id)))
+    end
+
     # The decision's id is what the agent was handed with the answer, so
-    # holding it is the whole check. Recording and every read are
-    # Patchbay's own and say so by skipping authorization.
+    # holding it is the whole check.
     policy action(:report) do
       authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
       authorize_if(Regents.Patchbay.Agents.OwnsFixPageDecision)

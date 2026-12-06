@@ -16,8 +16,9 @@ defmodule Regents.Patchbay.Escrow do
   and handed to the chain. Its calldata ends with Regent's Base Builder
   Code. It comes back with the transaction hash the moment
   the chain has taken it; nothing waits for the receipt, so a caller records
-  the hash and moves on. What a call needs to have landed first, such as the
-  payment a credit records, is waited for with `await_landed/1`, and what
+  the hash and moves on. Whether a call has landed in a block yet, such as the
+  payment a credit records, is checked once without sleeping by `check_landed/1`
+  (driven by `Regents.Patchbay.Payments.CreditEscrowWorker`), and what
   became of a transaction once it landed is read with `outcome/1`. The three values it needs, the contract address, the
   operator key and the RPC endpoint, are read from `config :patchbay, :escrow`
   and nowhere else. Nothing here ever writes the key anywhere: not into a
@@ -35,11 +36,6 @@ defmodule Regents.Patchbay.Escrow do
 
   # The contract's Status enum, in its own order.
   @post_statuses [:none, :funded, :released, :refunded]
-
-  # How often, and how many times, a transaction is looked for in Base's
-  # blocks: every half second for up to fifteen seconds.
-  @landing_interval_ms 500
-  @landing_tries 30
 
   @doc """
   The contract address paid-priority money is held at, or nil when this
@@ -61,32 +57,22 @@ defmodule Regents.Patchbay.Escrow do
   end
 
   @doc """
-  Waits until Base has put the transaction `tx_hash` in a block, the first
-  block being enough, asking through the operator's endpoint every half
-  second for up to fifteen seconds. A credit is only sent once the payment
-  it records has landed, since the contract refuses to record more than it
-  holds.
+  Checks once whether Base has put `tx_hash` in a block, without sleeping.
+  Returns `:ok` once a receipt is present, `{:error, :not_landed}` while Base
+  has not included the transaction yet, or another error tuple when the
+  operator RPC is unconfigured or unreachable.
   """
-  @spec await_landed(String.t() | nil) ::
-          :ok | {:error, :no_transaction | :not_landed | :not_configured}
-  def await_landed(nil), do: {:error, :no_transaction}
+  @spec check_landed(String.t() | nil) ::
+          :ok | {:error, :no_transaction | :not_landed | :not_configured | term()}
+  def check_landed(tx_hash) when tx_hash in [nil, ""], do: {:error, :no_transaction}
 
-  def await_landed(tx_hash) do
+  def check_landed(tx_hash) when is_binary(tx_hash) do
     with {:ok, operator} <- operator() do
-      await_landed(tx_hash, operator.rpc_url, @landing_tries)
-    end
-  end
-
-  defp await_landed(_tx_hash, _rpc_url, 0), do: {:error, :not_landed}
-
-  defp await_landed(tx_hash, rpc_url, tries) do
-    case Ethers.get_transaction_receipt(tx_hash, rpc_opts: [url: rpc_url]) do
-      {:ok, _receipt} ->
-        :ok
-
-      {:error, _not_yet} ->
-        Process.sleep(@landing_interval_ms)
-        await_landed(tx_hash, rpc_url, tries - 1)
+      case Ethers.get_transaction_receipt(tx_hash, rpc_opts: [url: operator.rpc_url]) do
+        {:ok, _receipt} -> :ok
+        {:error, :transaction_receipt_not_found} -> {:error, :not_landed}
+        {:error, reason} -> {:error, reason}
+      end
     end
   end
 

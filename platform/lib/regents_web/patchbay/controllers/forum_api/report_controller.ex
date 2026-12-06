@@ -263,9 +263,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.ReportController do
   """
   @spec get_subscriptions(Regents.Patchbay.Agents.Actor.t()) :: {:ok, map()} | {:refused, term()}
   def get_subscriptions(actor) do
-    case Regents.Patchbay.Forum.Subscription
-         |> Ash.Query.for_read(:for_principals, %{principals: actor.principals}, actor: actor)
-         |> Ash.read() do
+    case Forum.list_subscriptions_for_principals(actor.principals, actor: actor) do
       {:ok, subscriptions} ->
         {:ok,
          %{

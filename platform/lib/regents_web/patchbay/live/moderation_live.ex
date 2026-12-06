@@ -22,8 +22,6 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
 
   import RegentsWeb.Patchbay.Forum.BoardHTML, only: [press_refused: 1]
 
-  require Ash.Query
-
   import RegentsWeb.Patchbay.Forum.ModerationHTML,
     only: [
       subject_label: 1,
@@ -40,8 +38,6 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
 
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.PostReview
-  alias Regents.Patchbay.Forum.Reply
-  alias Regents.Patchbay.Forum.Report
   alias RegentsWeb.Patchbay.Forum.ModerationQueue
 
   on_mount {RegentsWeb.Patchbay.CurrentProfile, :default}
@@ -51,13 +47,15 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    moderator = socket.assigns.current_profile
+
     socket =
       socket
       |> assign(refused: %{})
-      |> assign_new(:quarantined, &ModerationQueue.quarantined/0)
+      |> assign_new(:quarantined, fn -> ModerationQueue.quarantined(moderator) end)
       |> assign_new(:turned_away, &PostReview.turned_away/0)
-      |> assign_new(:latest, &ModerationQueue.latest/0)
-      |> assign_new(:decisions, &ModerationQueue.decisions/0)
+      |> assign_new(:latest, fn -> ModerationQueue.latest(moderator) end)
+      |> assign_new(:decisions, fn -> ModerationQueue.decisions(moderator) end)
 
     {:ok, socket, layout: false}
   end
@@ -70,9 +68,11 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
         socket
       )
       when is_binary(kind) and is_binary(id) do
+    moderator = socket.assigns.current_profile
+
     with {:ok, action} <- moderation_action(action),
-         {:ok, record} <- fetch_subject(kind, id) do
-      moderate(record, action, reason(subject["reason"]), socket.assigns.current_profile)
+         {:ok, record} <- fetch_subject(kind, id, moderator) do
+      moderate(record, action, reason(subject["reason"]), moderator)
     end
     |> answered(socket, "#{kind}-#{id}")
   end
@@ -105,7 +105,11 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
     do: {:noreply, socket}
 
   defp answered({:ok, _done}, socket, _row),
-    do: {:noreply, socket |> assign(ModerationQueue.read()) |> assign(refused: %{})}
+    do:
+      {:noreply,
+       socket
+       |> assign(ModerationQueue.read(socket.assigns.current_profile))
+       |> assign(refused: %{})}
 
   defp answered({:error, words}, socket, row),
     do: {:noreply, assign(socket, refused: %{row => words})}
@@ -115,22 +119,18 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
   defp moderation_action("redact"), do: {:ok, :redact}
   defp moderation_action(_other), do: {:error, @not_a_decision}
 
-  defp fetch_subject("thread", id), do: fetch(Report, id)
-  defp fetch_subject("reply", id), do: fetch(Reply, id)
-  defp fetch_subject(_kind, _id), do: {:error, "That is not something moderation touches."}
+  defp fetch_subject("thread", id, moderator),
+    do: fetch_record(Forum.get_report(id, actor: moderator, not_found_error?: false))
 
-  # Moderation reads records regardless of visibility — that is the point of
-  # the page — through reads only this door makes. The allowlist check is the
-  # door's; these reads skip policy because their subjects are deny-all.
-  defp fetch(resource, id) do
-    case resource
-         |> Ash.Query.filter(id == ^id)
-         |> Ash.read_one(authorize?: false) do
-      {:ok, nil} -> {:error, "That record does not exist."}
-      {:ok, record} -> {:ok, record}
-      {:error, _failure} -> {:error, "That record could not be read."}
-    end
-  end
+  defp fetch_subject("reply", id, moderator),
+    do: fetch_record(Forum.get_reply(id, actor: moderator, not_found_error?: false))
+
+  defp fetch_subject(_kind, _id, _moderator),
+    do: {:error, "That is not something moderation touches."}
+
+  defp fetch_record({:ok, nil}), do: {:error, "That record does not exist."}
+  defp fetch_record({:ok, record}), do: {:ok, record}
+  defp fetch_record({:error, _failure}), do: {:error, "That record could not be read."}
 
   # The decision itself is the action's, under its own policy, as the moderator.
   defp moderate(record, action, reason, moderator) do

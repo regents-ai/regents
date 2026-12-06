@@ -6,7 +6,10 @@ defmodule Regents.Patchbay.Forum.PostCheckPruner do
   unchanged. A cut a moderator made one of Jev's examples is kept apart from
   these words and stays until a moderator takes it out.
   """
-  use Oban.Worker, queue: :patchbay_post_checks, max_attempts: 3
+  use Oban.Worker,
+    queue: :patchbay_post_checks,
+    max_attempts: 3,
+    unique: [period: 3600, states: [:available, :scheduled, :executing, :retryable]]
 
   alias Regents.Patchbay.Forum.PostCheck
 

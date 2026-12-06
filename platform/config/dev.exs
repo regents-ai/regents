@@ -26,6 +26,10 @@ config :regents, RegentsWeb.Endpoint,
     esbuild: {Esbuild, :install_and_run, [:regents, ~w(--sourcemap=inline --watch)]}
   ]
 
+config :regents, :event_secret_keyring,
+  primary: "dev-only-event-secret-key-0123456789abcdefghijklmnopqrstuvwxyzAB",
+  fallbacks: ["6ihHqnWB0px5FXmoddiKg3V2NLeiM0k0UsFs5DwmIADSX35FFdeSs5VNICCc3iU5"]
+
 # ## SSL Support
 #
 # In order to use HTTPS in development, a self-signed

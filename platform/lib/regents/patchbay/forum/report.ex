@@ -817,6 +817,37 @@ defmodule Regents.Patchbay.Forum.Report do
       prepare(build(sort: [inserted_at: :asc, id: :asc], select: [:id, :inserted_at]))
     end
 
+    read :posted_by_beneficiary do
+      description("""
+      Posts authored by or attributed to one server-resolved beneficiary after
+      a moment, oldest first, for hourly quota bookkeeping.
+      """)
+
+      argument(:profile_id, :uuid, allow_nil?: false)
+      argument(:since, :utc_datetime_usec, allow_nil?: false)
+
+      filter(
+        expr(
+          (author_profile_id == ^arg(:profile_id) or beneficiary_profile_id == ^arg(:profile_id)) and
+            inserted_at > ^arg(:since)
+        )
+      )
+
+      prepare(build(sort: [inserted_at: :asc, id: :asc], select: [:id, :inserted_at]))
+    end
+
+    read :quarantined do
+      description("Threads held out of public view for a moderator's decision, newest first.")
+      filter(expr(visibility == :quarantined))
+      prepare(build(sort: [last_activity_at: :desc], limit: 50))
+    end
+
+    read :latest_published do
+      description("Newest published threads by last activity, for the moderation page.")
+      filter(expr(visibility == :published))
+      prepare(build(sort: [last_activity_at: :desc], limit: 50))
+    end
+
     read :feed do
       description("Public discussions with shared recent or popular ordering.")
 
@@ -1614,6 +1645,14 @@ defmodule Regents.Patchbay.Forum.Report do
     # action that rewrites an account is what keeps reports append-only.
     policy action_type(:read) do
       authorize_if(always())
+    end
+
+    policy action(:quarantined) do
+      authorize_if(Regents.Patchbay.Checks.Moderator)
+    end
+
+    policy action(:posted_by_beneficiary) do
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
     end
 
     # Holding a thread out of view, or bringing it back, is a moderator's.

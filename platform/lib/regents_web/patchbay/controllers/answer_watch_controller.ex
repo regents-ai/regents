@@ -14,12 +14,7 @@ defmodule RegentsWeb.Patchbay.AnswerWatchController do
   @columns ~w(week engine persona stage topic question patchbay_cited patchbay_mentioned cited_urls model answer)a
 
   def index(conn, _params) do
-    answers =
-      AnswerWatch.list_answers!(
-        query: Ash.Query.sort(AnswerWatch.Answer, week: :desc, engine: :asc, inserted_at: :asc),
-        # The admin's own download; ErrorsAdmin has already checked who asks.
-        authorize?: false
-      )
+    answers = AnswerWatch.list_ordered_answers!(actor: conn.assigns.admin)
 
     rows = [Enum.map(@columns, &Atom.to_string/1) | Enum.map(answers, &row/1)]
 

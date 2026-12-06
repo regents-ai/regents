@@ -17,6 +17,7 @@ defmodule Regents.Patchbay.AnswerWatch do
     resource Regents.Patchbay.AnswerWatch.Answer do
       define(:record_answer, action: :record)
       define(:list_answers, action: :read)
+      define(:list_ordered_answers, action: :ordered)
     end
   end
 end

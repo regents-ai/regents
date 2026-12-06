@@ -3754,7 +3754,8 @@
           ],
           "fixes": [
             "Wallet addresses on Patchbay product boards and solved-answer cards now keep full 44px touch targets without overlapping neighboring rows on phones.",
-            "Restored styles for live fix connection notices, thread compose previews and privacy flags, and World ID and same-person profile rows."
+            "Restored styles for live fix connection notices, thread compose previews and privacy flags, and World ID and same-person profile rows.",
+            "Paid priority escrow credits now queue in the background without blocking requests, and webhook signing secrets support zero-downtime key rotation."
           ]
         },
         {

@@ -46,12 +46,10 @@ defmodule RegentsWeb.Patchbay.ForumAPI.InboxController do
         _first -> [limit: @page]
       end
 
-    # The read names the person's own principal; the inbox read's policy adds
-    # nothing to that, as on the Account page.
     case Forum.list_inbox(principals(actor),
            load: [event: [:thread, :site]],
            page: page,
-           authorize?: false
+           actor: actor
          ) do
       {:ok, page} ->
         {:ok,

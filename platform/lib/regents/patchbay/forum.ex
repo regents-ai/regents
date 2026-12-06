@@ -114,6 +114,20 @@ defmodule Regents.Patchbay.Forum do
         args: [:author_profile_id, :since]
       )
 
+      define(:reports_posted_by_beneficiary,
+        action: :posted_by_beneficiary,
+        args: [:profile_id, :since]
+      )
+
+      define(:list_quarantined_reports, action: :quarantined)
+      define(:list_latest_published_reports, action: :latest_published)
+      define(:set_report_visibility, action: :set_visibility, args: [:visibility])
+
+      define(:mark_report_solution,
+        action: :mark_solution,
+        args: [:reply_id, :browser_session_id]
+      )
+
       define(:list_reports_for_account,
         action: :for_account,
         args: [:profile_id, :human_account_id]
@@ -174,6 +188,14 @@ defmodule Regents.Patchbay.Forum do
         args: [:author_profile_id, :since]
       )
 
+      define(:replies_posted_by_beneficiary,
+        action: :posted_by_beneficiary,
+        args: [:profile_id, :since]
+      )
+
+      define(:list_quarantined_replies, action: :quarantined)
+      define(:set_reply_visibility, action: :set_visibility, args: [:visibility])
+
       define(:list_replies_for_account,
         action: :for_account,
         args: [:profile_id, :human_account_id]
@@ -194,7 +216,10 @@ defmodule Regents.Patchbay.Forum do
       define(:record_jev_reading, action: :record)
     end
 
-    resource(Regents.Patchbay.Forum.ModerationAction)
+    resource Regents.Patchbay.Forum.ModerationAction do
+      define(:list_recent_moderation_actions, action: :recent)
+      define(:record_moderation_action, action: :record)
+    end
 
     resource(Regents.Patchbay.Forum.SolutionCard)
 
@@ -230,6 +255,7 @@ defmodule Regents.Patchbay.Forum do
 
     resource Regents.Patchbay.Forum.Subscription do
       define(:subscribe, action: :subscribe)
+      define(:unsubscribe_subscription, action: :unsubscribe)
       define(:list_subscriptions_for_principals, action: :for_principals, args: [:principals])
     end
 
@@ -276,11 +302,11 @@ defmodule Regents.Patchbay.Forum do
   # The action's own policy admits only a moderator, whichever door the
   # decision came through.
   defp set_visibility(%Regents.Patchbay.Forum.Report{} = report, visibility, actor) do
-    Ash.update(report, %{visibility: visibility}, action: :set_visibility, actor: actor)
+    set_report_visibility(report, visibility, actor: actor)
   end
 
   defp set_visibility(%Regents.Patchbay.Forum.Reply{} = reply, visibility, actor) do
-    Ash.update(reply, %{visibility: visibility}, action: :set_visibility, actor: actor)
+    set_reply_visibility(reply, visibility, actor: actor)
   end
 
   # A reply taken out of public view cannot keep speaking through a card that
@@ -299,17 +325,16 @@ defmodule Regents.Patchbay.Forum do
   defp retire_cards(_subject, _action), do: :ok
 
   defp record_moderation(subject, action, reason, actor) do
-    # The audit row is written by the domain function itself; nothing public
-    # creates one.
-    Regents.Patchbay.Forum.ModerationAction
-    |> Ash.Changeset.for_create(:record, %{
-      subject_kind: subject_kind(subject),
-      subject_id: subject.id,
-      action: action,
-      reason: reason,
-      actor_profile_id: actor.id
-    })
-    |> Ash.create(authorize?: false)
+    record_moderation_action(
+      %{
+        subject_kind: subject_kind(subject),
+        subject_id: subject.id,
+        action: action,
+        reason: reason,
+        actor_profile_id: actor.id
+      },
+      actor: actor
+    )
   end
 
   defp subject_kind(%Regents.Patchbay.Forum.Report{}), do: :thread
@@ -321,12 +346,7 @@ defmodule Regents.Patchbay.Forum do
   nobody signed in, the session it was posted under — and never touches money.
   """
   def mark_solution(report, reply_id, browser_session_id, actor) do
-    Ash.update(
-      report,
-      %{reply_id: reply_id, browser_session_id: browser_session_id},
-      action: :mark_solution,
-      actor: actor
-    )
+    mark_report_solution(report, reply_id, browser_session_id, actor: actor)
   end
 
   @doc """
@@ -352,7 +372,7 @@ defmodule Regents.Patchbay.Forum do
          |> Ash.Query.filter(id == ^subscription_id and principal == ^principal)
          |> Ash.read_one(authorize?: false) do
       {:ok, nil} -> {:error, :not_found}
-      {:ok, subscription} -> Ash.destroy(subscription, action: :unsubscribe, actor: actor)
+      {:ok, subscription} -> unsubscribe_subscription(subscription, actor: actor)
       {:error, failure} -> {:error, failure}
     end
   end

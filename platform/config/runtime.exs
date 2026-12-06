@@ -616,6 +616,37 @@ if config_env() == :prod do
       ],
       secret_key_base: secret_key_base
 
+    # Dedicated keyring for encrypted Patchbay webhook signing secrets.
+    # Falls back to SECRET_KEY_BASE during migration so existing rows remain
+    # decryptable when rotating to PATCHBAY_EVENT_SECRET_KEY.
+    event_secret_primary =
+      case System.get_env("PATCHBAY_EVENT_SECRET_KEY") do
+        nil ->
+          secret_key_base
+
+        "" ->
+          secret_key_base
+
+        key when byte_size(key) >= 64 ->
+          key
+
+        _short ->
+          raise "PATCHBAY_EVENT_SECRET_KEY must be at least 64 bytes"
+      end
+
+    event_secret_fallbacks =
+      (System.get_env("PATCHBAY_EVENT_SECRET_FALLBACK_KEYS") || "")
+      |> String.split(",", trim: true)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Kernel.++([secret_key_base])
+      |> Enum.uniq()
+      |> Enum.reject(&(&1 == event_secret_primary))
+
+    config :regents, :event_secret_keyring,
+      primary: event_secret_primary,
+      fallbacks: event_secret_fallbacks
+
     # The commit the image was built from, and the Fly image this machine runs.
     config :regents, :build, %{
       commit: System.fetch_env!("SOURCE_COMMIT"),

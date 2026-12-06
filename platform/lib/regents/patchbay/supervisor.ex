@@ -24,6 +24,7 @@ defmodule Regents.Patchbay.Supervisor do
         WalletBench.Board.builds(),
         {Task.Supervisor, name: Forum.SiteScan.tasks()},
         {Finch, name: Assist.Target.finch()},
+        {Task.Supervisor, name: Regents.Patchbay.Commerce.Tasks},
         {Regents.Patchbay.Probes.CatalogStore, serving?: serving?},
         {Regents.Patchbay.Commerce.AgenticMarketStore, serving?: serving?},
         {Regents.Patchbay.Commerce.Reviews402Store, serving?: serving?},

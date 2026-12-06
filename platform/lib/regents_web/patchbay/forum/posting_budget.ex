@@ -29,7 +29,9 @@ defmodule RegentsWeb.Patchbay.Forum.PostingBudget do
   made.
   """
 
+  alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Patchbay.Agents.Actor
+  alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.PostingCheck
   alias Regents.Patchbay.Forum.Principal
   alias Regents.Patchbay.Forum.Reply
@@ -222,20 +224,11 @@ defmodule RegentsWeb.Patchbay.Forum.PostingBudget do
     end
   end
 
-  defp posted_since(:reports, account, since), do: posted_by_beneficiary(Report, account, since)
-  defp posted_since(:replies, account, since), do: posted_by_beneficiary(Reply, account, since)
+  defp posted_since(:reports, account, since),
+    do: Forum.reports_posted_by_beneficiary!(account, since, actor: %SystemActor{})
 
-  defp posted_by_beneficiary(resource, id, since) do
-    require Ash.Query
-
-    # Quota bookkeeping reads only this server-resolved beneficiary's posts.
-    resource
-    |> Ash.Query.filter(
-      (author_profile_id == ^id or beneficiary_profile_id == ^id) and inserted_at > ^since
-    )
-    |> Ash.Query.sort(inserted_at: :asc)
-    |> Ash.read!(authorize?: false)
-  end
+  defp posted_since(:replies, account, since),
+    do: Forum.replies_posted_by_beneficiary!(account, since, actor: %SystemActor{})
 
   # A post leaves the share an hour after it was made, oldest first, so the
   # next one is allowed when enough of the oldest have left to free one place.

@@ -5,5 +5,9 @@ config :regents, RegentsWeb.Endpoint,
   secret_key_base: "test-only-secret-key-base-0123456789abcdefghijklmnopqrstuvwxyzAB",
   server: false
 
+config :regents, :event_secret_keyring,
+  primary: "test-only-event-secret-key-0123456789abcdefghijklmnopqrstuvwxyzA",
+  fallbacks: ["test-only-secret-key-base-0123456789abcdefghijklmnopqrstuvwxyzAB"]
+
 config :phoenix, :plug_init_mode, :runtime
 config :regents, :fleets_cache_ttl_ms, 0

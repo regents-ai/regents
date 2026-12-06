@@ -4,78 +4,51 @@ defmodule RegentsWeb.Patchbay.Forum.ModerationQueue do
   turned away before they were published (`Regents.Patchbay.Forum.PostReview`), the
   newest published threads, and the decisions on record.
 
-  These reads take in records every public read leaves out, which is the
-  point of the page, so only its door calls them: the page
-  (`RegentsWeb.Patchbay.Forum.ModerationController`, behind
-  `RegentsWeb.Patchbay.Plugs.RequireModerator`) and its live part
-  (`RegentsWeb.Patchbay.ModerationLive`, behind `RegentsWeb.Patchbay.Moderators`).
+  Every read goes through `Regents.Patchbay.Forum`'s code interfaces under the
+  verified moderator actor checked by `RegentsWeb.Patchbay.Plugs.RequireModerator`
+  or `RegentsWeb.Patchbay.Moderators`.
   """
 
-  import Ash.Query, only: [sort: 2, limit: 2]
-
+  alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.ModerationAction
   alias Regents.Patchbay.Forum.PostReview
   alias Regents.Patchbay.Forum.Reply
   alias Regents.Patchbay.Forum.Report
 
-  @review_limit 50
-
-  @doc "Everything the page lists, read now."
-  @spec read() :: %{
+  @doc "Everything the page lists, read now under `moderator`."
+  @spec read(term()) :: %{
           quarantined: [{:thread, Report.t()} | {:reply, Reply.t()}],
           turned_away: [PostReview.entry()],
           latest: [Report.t()],
           decisions: [ModerationAction.t()]
         }
-  def read do
+  def read(moderator) do
     %{
-      quarantined: quarantined(),
+      quarantined: quarantined(moderator),
       turned_away: PostReview.turned_away(),
-      latest: latest(),
-      decisions: decisions()
+      latest: latest(moderator),
+      decisions: decisions(moderator)
     }
   end
 
   @doc "The threads and replies held for a decision, newest first."
-  @spec quarantined() :: [{:thread, Report.t()} | {:reply, Reply.t()}]
-  def quarantined do
-    # Internal reads behind the moderator gate: they deliberately include
-    # records public actions filter out.
-    threads =
-      Report
-      |> Ash.Query.filter(visibility == :quarantined)
-      |> sort(last_activity_at: :desc)
-      |> limit(@review_limit)
-      |> Ash.read!(authorize?: false, load: [:site, :author])
-
-    replies =
-      Reply
-      |> Ash.Query.filter(visibility == :quarantined)
-      |> sort(inserted_at: :desc)
-      |> limit(@review_limit)
-      |> Ash.read!(authorize?: false, load: [:author, :report])
+  @spec quarantined(term()) :: [{:thread, Report.t()} | {:reply, Reply.t()}]
+  def quarantined(moderator) do
+    threads = Forum.list_quarantined_reports!(actor: moderator, load: [:site, :author])
+    replies = Forum.list_quarantined_replies!(actor: moderator, load: [:author, :report])
 
     Enum.map(threads, &{:thread, &1}) ++ Enum.map(replies, &{:reply, &1})
   end
 
   @doc "The newest published threads, by their last activity."
-  @spec latest() :: [Report.t()]
-  def latest do
-    Report
-    |> Ash.Query.filter(visibility == :published)
-    |> sort(last_activity_at: :desc)
-    |> limit(@review_limit)
-    # Internal read behind the moderator gate, as above.
-    |> Ash.read!(authorize?: false, load: [:site, :author])
+  @spec latest(term()) :: [Report.t()]
+  def latest(moderator) do
+    Forum.list_latest_published_reports!(actor: moderator, load: [:site, :author])
   end
 
   @doc "The newest decisions on record."
-  @spec decisions() :: [ModerationAction.t()]
-  def decisions do
-    ModerationAction
-    |> sort(inserted_at: :desc)
-    |> limit(50)
-    # The audit log's policies deny everyone; this read is the door's own.
-    |> Ash.read!(authorize?: false)
+  @spec decisions(term()) :: [ModerationAction.t()]
+  def decisions(moderator) do
+    Forum.list_recent_moderation_actions!(actor: moderator)
   end
 end

@@ -19,6 +19,8 @@ defmodule RegentsWeb.Patchbay.FixLive.Show do
 
   @impl true
   def mount(%{"id" => id}, session, socket) do
+    socket = assign(socket, forum_session_id: session["forum_session_id"])
+
     case find(id, session, socket.assigns.current_profile) do
       {:ok, run} ->
         {:ok, follow(socket, run)}
@@ -34,7 +36,16 @@ defmodule RegentsWeb.Patchbay.FixLive.Show do
   # The run changed: it is read again as it stands now.
   @impl true
   def handle_info({:assist_run_changed, id}, %{assigns: %{run: %Run{id: id}}} = socket) do
-    {:noreply, show(socket, reread(id))}
+    case reread(socket, id) do
+      {:ok, run} ->
+        {:noreply, show(socket, run)}
+
+      :none ->
+        {:noreply,
+         socket
+         |> put_flash(:error, "There is no fix to show at that address.")
+         |> redirect(to: ~p"/patchbay/forum")}
+    end
   end
 
   def handle_info(_other, socket), do: {:noreply, socket}
@@ -67,17 +78,22 @@ defmodule RegentsWeb.Patchbay.FixLive.Show do
   defp follow(socket, run) do
     if connected?(socket) do
       :ok = Phoenix.PubSub.subscribe(Regents.PubSub, Run.topic(run.id))
-      show(socket, reread(run.id))
+
+      case reread(socket, run.id) do
+        {:ok, fresh} -> show(socket, fresh)
+        :none -> show(socket, run)
+      end
     else
       show(socket, run)
     end
   end
 
-  defp reread(id) do
-    # The page was granted this run when it opened, so the re-read is
-    # Patchbay's own.
-    {:ok, run} = Assist.get_run(id, authorize?: false)
-    run
+  defp reread(socket, id) do
+    find(
+      id,
+      %{"forum_session_id" => socket.assigns.forum_session_id},
+      socket.assigns.current_profile
+    )
   end
 
   defp show(socket, run) do

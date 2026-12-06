@@ -25,6 +25,6 @@ defmodule RegentsWeb.Patchbay.Forum.ModerationController do
       RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/moderation") ++
         RegentsWeb.Patchbay.Layouts.frame(conn, [])
     )
-    |> render(:index, ModerationQueue.read())
+    |> render(:index, ModerationQueue.read(conn.assigns.current_profile))
   end
 end

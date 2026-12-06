@@ -89,8 +89,18 @@ defmodule Regents.Patchbay.Forum.EventDelivery do
   end
 
   defp send_event(subscription, event, by_you, left) do
+    case signing_view(subscription) do
+      {:ok, view} ->
+        deliver_signed(subscription, view, event, by_you, left)
+
+      {:error, :decrypt_failed} ->
+        halt(subscription, :secret_decrypt_failed)
+    end
+  end
+
+  defp deliver_signed(subscription, view, event, by_you, left) do
     case Regents.Patchbay.Forum.EventSubscription.webhooks().deliver(
-           signing_view(subscription),
+           view,
            envelope(subscription, event, by_you)
          ) do
       :ok ->
@@ -155,16 +165,30 @@ defmodule Regents.Patchbay.Forum.EventDelivery do
   defp subscriber(subscription), do: subscription.acting_agent_id
 
   defp signing_view(subscription) do
-    %{
-      id: subscription.id,
-      name: subscription.name,
-      url: subscription.url,
-      secret: EventSecret.open(subscription.secret_ciphertext),
-      previous_secret:
-        subscription.previous_secret_ciphertext &&
-          EventSecret.open(subscription.previous_secret_ciphertext),
-      secret_rotation_expires_at: subscription.secret_rotation_expires_at
-    }
+    case EventSecret.open(subscription.secret_ciphertext) do
+      {:ok, secret} ->
+        {:ok,
+         %{
+           id: subscription.id,
+           name: subscription.name,
+           url: subscription.url,
+           secret: secret,
+           previous_secret: open_optional(subscription.previous_secret_ciphertext),
+           secret_rotation_expires_at: subscription.secret_rotation_expires_at
+         }}
+
+      {:error, :decrypt_failed} ->
+        {:error, :decrypt_failed}
+    end
+  end
+
+  defp open_optional(nil), do: nil
+
+  defp open_optional(ciphertext) do
+    case EventSecret.open(ciphertext) do
+      {:ok, secret} -> secret
+      {:error, :decrypt_failed} -> nil
+    end
   end
 
   defp envelope(subscription, event, by_you) do

@@ -5,7 +5,10 @@ defmodule Regents.Patchbay.Offers.Watch do
   claim lands, `refresh/0` brings that job forward, so the page shows it soon.
   """
 
-  use Oban.Worker, queue: :patchbay_default, max_attempts: 1
+  use Oban.Worker,
+    queue: :patchbay_default,
+    max_attempts: 1,
+    unique: [period: 300, states: [:available, :scheduled, :executing, :retryable]]
 
   alias Regents.Chain.Refresh
   alias Regents.Patchbay.Offers

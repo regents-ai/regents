@@ -116,7 +116,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
 
     # Preview the same trimmed text, sorted tags and normalized site names
     # as a saved campaign. Preserve unfinished fields while the visitor types.
-    changeset = Ash.Changeset.for_create(Campaign, :write, attrs)
+    changeset = Offers.changeset_to_write_campaign(attrs)
 
     field_issues =
       for %{field: field} <- changeset.errors, Map.has_key?(@field_hints, field) do

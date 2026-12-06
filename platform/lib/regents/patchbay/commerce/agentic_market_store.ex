@@ -14,6 +14,7 @@ defmodule Regents.Patchbay.Commerce.AgenticMarketStore do
   @table :patchbay_agentic_market
   @topic "patchbay:agentic_market"
   @warmup_delay_ms 2_000
+  @tasks Regents.Patchbay.Commerce.Tasks
 
   @empty_snapshot %{
     services: [],
@@ -53,7 +54,74 @@ defmodule Regents.Patchbay.Commerce.AgenticMarketStore do
   @doc "Store a newly fetched Agentic Market snapshot locally and broadcast across nodes."
   @spec put_snapshot(map()) :: {:ok, map()}
   def put_snapshot(%{services: services} = incoming) when is_list(services) do
-    prev = snapshot()
+    GenServer.call(__MODULE__, {:put_snapshot, incoming})
+  end
+
+  @doc "Reset stored snapshot (primarily for tests)."
+  @spec clear() :: :ok
+  def clear do
+    if Process.whereis(__MODULE__) do
+      GenServer.call(__MODULE__, :clear)
+    end
+
+    :ok
+  end
+
+  @impl true
+  def init(opts) do
+    :ets.new(@table, [:named_table, :protected, :set, read_concurrency: true])
+
+    if Process.whereis(Regents.PubSub) do
+      Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
+    end
+
+    serving? = Keyword.get(opts, :serving?, false)
+
+    if serving? and not Regents.read_only?() and
+         Application.get_env(:regents, :folded_crons_enabled, true) do
+      Process.send_after(self(), :warmup, @warmup_delay_ms)
+    end
+
+    {:ok, %{}}
+  end
+
+  @impl true
+  def handle_call({:put_snapshot, %{services: services} = incoming}, _from, state) do
+    snap = build_snapshot(snapshot(), services, incoming)
+    :ets.insert(@table, {:snapshot, snap})
+
+    if Process.whereis(Regents.PubSub) do
+      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:agentic_market_updated, snap})
+    end
+
+    {:reply, {:ok, snap}, state}
+  end
+
+  def handle_call(:clear, _from, state) do
+    :ets.delete_all_objects(@table)
+    {:reply, :ok, state}
+  end
+
+  @impl true
+  def handle_info(:warmup, state) do
+    if snapshot().synced_at == nil and Process.whereis(@tasks) != nil do
+      _ =
+        Task.Supervisor.start_child(@tasks, fn ->
+          Regents.Patchbay.Commerce.AgenticMarket.refresh_now()
+        end)
+    end
+
+    {:noreply, state}
+  end
+
+  def handle_info({:agentic_market_updated, snap}, state) when is_map(snap) do
+    :ets.insert(@table, {:snapshot, snap})
+    {:noreply, state}
+  end
+
+  def handle_info(_message, state), do: {:noreply, state}
+
+  defp build_snapshot(prev, services, incoming) do
     prev_ids = MapSet.new(prev.services, &(&1["external_id"] || &1["slug"]))
 
     newly_discovered_ids =
@@ -80,75 +148,12 @@ defmodule Regents.Patchbay.Commerce.AgenticMarketStore do
         end
       end)
 
-    snap = %{
+    %{
       services: annotated,
       total: Map.get(incoming, :total, length(annotated)),
       new_count: Enum.count(annotated, &(&1["is_new"] == true)),
       newly_discovered_ids: newly_discovered_ids,
       synced_at: Map.get(incoming, :synced_at) || DateTime.utc_now() |> DateTime.to_iso8601()
     }
-
-    write_local(snap)
-
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:agentic_market_updated, snap})
-    end
-
-    {:ok, snap}
-  end
-
-  @doc "Reset stored snapshot (primarily for tests)."
-  @spec clear() :: :ok
-  def clear do
-    if :ets.whereis(@table) != :undefined do
-      :ets.delete_all_objects(@table)
-    end
-
-    :ok
-  end
-
-  @impl true
-  def init(opts) do
-    ensure_table()
-
-    if Process.whereis(Regents.PubSub) do
-      Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
-    end
-
-    serving? = Keyword.get(opts, :serving?, false)
-
-    if serving? and not Regents.read_only?() and
-         Application.get_env(:regents, :folded_crons_enabled, true) do
-      Process.send_after(self(), :warmup, @warmup_delay_ms)
-    end
-
-    {:ok, %{}}
-  end
-
-  @impl true
-  def handle_info(:warmup, state) do
-    if snapshot().synced_at == nil do
-      Task.start(fn -> Regents.Patchbay.Commerce.AgenticMarket.refresh_now() end)
-    end
-
-    {:noreply, state}
-  end
-
-  def handle_info({:agentic_market_updated, snap}, state) when is_map(snap) do
-    write_local(snap)
-    {:noreply, state}
-  end
-
-  def handle_info(_message, state), do: {:noreply, state}
-
-  defp write_local(snap) do
-    ensure_table()
-    :ets.insert(@table, {:snapshot, snap})
-    :ok
-  end
-
-  defp ensure_table do
-    Regents.EtsOwner.ensure_table(@table, [:named_table, :public, :set, read_concurrency: true])
-    :ok
   end
 end

@@ -73,6 +73,11 @@ defmodule Regents.Patchbay.AnswerWatch.Answer do
   actions do
     defaults([:read])
 
+    read :ordered do
+      description("All recorded weekly answers, newest week first, for the admin CSV download.")
+      prepare(build(sort: [week: :desc, engine: :asc, inserted_at: :asc]))
+    end
+
     create :record do
       description("One engine's answer to one tracked question, for the week it was asked in.")
 
@@ -93,9 +98,13 @@ defmodule Regents.Patchbay.AnswerWatch.Answer do
   end
 
   policies do
-    # No visitor reads or writes these; Patchbay's own work skips this.
-    policy always() do
-      forbid_if(always())
+    policy action_type(:read) do
+      authorize_if(Regents.Patchbay.Checks.Admin)
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
+    end
+
+    policy action(:record) do
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
     end
   end
 end

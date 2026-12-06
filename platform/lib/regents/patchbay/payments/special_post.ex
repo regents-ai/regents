@@ -24,8 +24,6 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
 
   @behaviour RegentPayments.Offer
 
-  require Logger
-
   alias Ash.Error.Changes.InvalidChanges
   alias RegentPayments.Offer
   alias RegentPayments.USDC
@@ -37,6 +35,7 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   alias Regents.Patchbay.Forum.Report
   alias Regents.Patchbay.Forum.Tool
   alias Regents.Patchbay.Payments.Completion
+  alias Regents.Patchbay.Payments.CreditEscrowWorker
 
   # A paid priority report holds enough to be worth answering, and no more
   # than one call may put into escrow without a person deciding.
@@ -145,33 +144,39 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   """
   @spec credit(RegentPayments.PaymentIntent.t(), RegentPayments.PaymentReceipt.t()) :: :ok
   def credit(intent, receipt) do
-    # Patchbay's own step on the report its payment published.
-    with {:ok, %Report{escrow_status: nil} = report} <-
-           Forum.get_report(intent.target_id, actor: %SystemActor{}),
-         {:ok, claimed} <- Forum.claim_escrow_credit(report, actor: %SystemActor{}) do
-      _ = send_credit(claimed, intent, receipt)
+    case Forum.get_report(intent.target_id, actor: %SystemActor{}, not_found_error?: false) do
+      {:ok, %Report{escrow_status: nil} = report} ->
+        with {:ok, claimed} <- Forum.claim_escrow_credit(report, actor: %SystemActor{}) do
+          _ = enqueue_credit(claimed, intent, receipt)
+        end
+
+      {:ok, %Report{escrow_status: :credit_submitted, escrow_credit_tx_hash: nil} = report} ->
+        _ = enqueue_credit(report, intent, receipt)
+
+      _already_handled ->
+        :ok
     end
 
     :ok
   end
 
   @doc """
-  Sends the escrow credit again for a report whose credit Base would not
+  Queues the escrow credit again for a report whose credit Base would not
   take, from the payment that paid for it. For a person at Patchbay, from
   the console; a report in any other state is left as it is.
   """
   @spec credit_again(Ash.UUID.t()) :: {:ok, Report.t()} | {:error, term()}
   def credit_again(report_id) do
-    # A person at Patchbay re-running Patchbay's own step on a paid report,
-    # so the reads are Patchbay's own.
-    with {:ok, report} <- Forum.get_report(report_id, authorize?: false),
+    with {:ok, report} <- Forum.get_report(report_id, actor: %SystemActor{}),
          :credit_failed <- report.escrow_status,
+         # Console recovery: read the shared RegentPayments receipt for this failed credit.
          {:ok, intent} <-
            RegentPayments.get_payment_intent(report.payment_intent_id,
              authorize?: false,
              load: [:receipt]
-           ) do
-      send_credit(report, intent, intent.receipt)
+           ),
+         {:ok, _job} <- enqueue_credit(report, intent, intent.receipt) do
+      {:ok, report}
     else
       status when is_atom(status) -> {:error, {:not_credit_failed, status}}
       {:error, error} -> {:error, error}
@@ -265,25 +270,12 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   # one the forum would have accepted.
   defp files?(filing), do: if(filing.valid?, do: :ok, else: {:error, filing.errors})
 
-  defp send_credit(report, intent, receipt) do
-    {status, tx_hash} =
-      with :ok <- Escrow.await_landed(receipt.transaction_hash),
-           {:ok, tx_hash} <-
-             Escrow.credit(report.id, receipt.payer_address, intent.amount_atomic) do
-        {:credit_submitted, tx_hash}
-      else
-        {:error, reason} ->
-          Logger.warning(
-            "Escrow credit for report #{report.id} was not handed to Base: #{inspect(reason)}"
-          )
-
-          {:credit_failed, nil}
-      end
-
-    Forum.record_escrow_credit(
-      report,
-      %{escrow_status: status, escrow_credit_tx_hash: tx_hash},
-      actor: %SystemActor{}
+  defp enqueue_credit(report, intent, receipt) do
+    CreditEscrowWorker.enqueue(
+      report.id,
+      receipt.transaction_hash,
+      receipt.payer_address,
+      intent.amount_atomic
     )
   end
 end
