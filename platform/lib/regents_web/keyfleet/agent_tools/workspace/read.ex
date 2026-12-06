@@ -38,7 +38,13 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
   # between them and the Keys that own them, with the page's filters, each
   # item with its page's address.
   defp read(:view, %{fleet_id: fleet_id} = args, opts) do
-    filter = Map.take(args, [:project, :type, :owner_key, :goal, :archived])
+    filter =
+      args
+      |> Map.take([:project, :owner_key, :goal])
+      |> Map.put(:archived, args[:archived] == true)
+      |> then(fn f ->
+        if args[:type], do: Map.put(f, :type, to_string(args[:type])), else: f
+      end)
 
     with :ok <- known_fleet(fleet_id),
          {:ok, projects} <- Projects.projects(fleet_id, opts),
@@ -58,7 +64,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
     parts = parts(args[:fields])
 
     with {:ok, read} <-
-           Graph.get_object(fleet_id, id, %{relations_after: args.relations_after}, opts) do
+           Graph.get_object(fleet_id, id, %{relations_after: args[:relations_after] || 0}, opts) do
       {:ok,
        read
        |> Map.merge(around(read.object, fleet_id, opts[:actor], parts))
@@ -70,12 +76,22 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
     do:
       Graph.list_changes(
         fleet_id,
-        Map.take(args, [:after_seq, :limit, :project, :object, :max_bytes]),
+        args
+        |> Map.take([:project, :object, :max_bytes])
+        |> Map.put(:after_seq, args[:after_seq] || 0)
+        |> Map.put(:limit, args[:limit] || 100),
         opts
       )
 
   defp read(:packet, %{fleet_id: fleet_id} = args, opts),
-    do: Graph.workspace_packet(fleet_id, Map.take(args, [:project, :ids, :max_bytes]), opts)
+    do:
+      Graph.workspace_packet(
+        fleet_id,
+        args
+        |> Map.take([:project, :ids])
+        |> Map.put(:max_bytes, args[:max_bytes] || 64 * 1024),
+        opts
+      )
 
   # What the workspace's pages keep at hand, the whole fleet's or one
   # project's: how many goals and tasks stand where, its newest goals and the

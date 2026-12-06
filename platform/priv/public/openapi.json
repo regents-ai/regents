@@ -3,7 +3,7 @@
   "info": {
     "title": "Regents public API",
     "version": "8.1.0",
-    "description": "Public service health, the product directory, owner-authorized historical name and stake reads, unified account overview, and agent pairing: an agent signs with its own SIWA key to pair with a person's account and to check in. Stable REST paths are versioned under /api/v1, /api/agent/v1, and /api/agents/v1; breaking changes require a new major version path and deprecations are announced with RFC 9745 Deprecation and RFC 8594 Sunset headers plus dated notices at /docs#versioning-and-deprecation and /docs/contracts#versioning-and-deprecation. Every API response returns RateLimit-Policy, RateLimit, RateLimit-Limit, RateLimit-Remaining, and RateLimit-Reset headers; 429 responses include Retry-After. Official CLI: https://pypi.org/project/regents-cli/. An address under /api that this site does not serve answers 404 with the code operation_unknown; a missing record answers its own not-found code. Product-complete OpenAPI specifications live at `/techtree/openapi.json`, `/patchbay/openapi.json`, `/keyfleet/openapi.json` (`/keyfleet/api-contract.openapiv3.yaml`), and `/autolaunch/openapi.json` (`/autolaunch/api-contract.openapiv3.yaml`).",
+    "description": "Core Regents Labs protocol and signed-agent HTTP contract on https://regents.sh. `/api-contract.openapiv3.yaml` defines the shared protocol routes (`/api/v1/*`, `/api/agent/v1/*`, `/api/agents/v1/*`, `/api/v1/techtree/account/projects*`); `/openapi.json` merges public Autolaunch trade-read routes onto the same contract, and each product publishes its full spec at `/techtree/openapi.json`, `/patchbay/openapi.json`, `/keyfleet/openapi.json` (`/keyfleet/api-contract.openapiv3.yaml`), and `/autolaunch/openapi.json`. SIWA Session & Request Signing Contract (audience: \"regents\", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {\"wallet_address\":\"0x<40_hex>\",\"chain_id\":8453,\"audience\":\"regents\"} -> {\"data\":{\"nonce\",\"message\"}}. 2) Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {\"wallet_address\",\"chain_id\":8453,\"audience\":\"regents\",\"nonce\",\"message\",\"signature\"} -> {\"data\":{\"walletAddress\",\"receipt\",\"receiptExpiresAt\",\"keyId\"}} (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>: when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering exact components in order: (\"@method\" \"@path\" \"@authority\" \"x-siwa-receipt\" \"x-key-id\" \"x-timestamp\" \"x-agent-wallet-address\" \"x-agent-chain-id\" [\"content-digest\"]) with params ;created=<unix>;expires=<unix>;nonce=\"<str>\";keyid=\"<keyId>\" (expires - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints.",
     "contact": {
       "name": "Regents Labs",
       "email": "build@regents.sh",
@@ -1915,7 +1915,11 @@
         "operationId": "agentWhoami",
         "summary": "Check agent identity and current pairing",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. No pairing required. Does not check in or award Points.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -1996,24 +2000,6 @@
               }
             }
           },
-          "403": {
-            "description": "The agent is not paired (agent_not_paired), or its person has not signed in on this site yet (person_not_here). Ask your person to sign in on this site and pair you with Pair New Agent on their Agents page, then send the request again.",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPError"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Wallet required or proof replayed",
             "headers": {
@@ -2061,7 +2047,11 @@
         "operationId": "getAccountOverview",
         "summary": "Read the paired account's unified cross-product overview",
         "description": "Requires fresh SIWA proof for audience regents and a current pairing. Returns account status, paired agents, points, and Keyfleet, Autolaunch, Patchbay, and Techtree summaries with tailored next_steps. Partial Autolaunch bid and settlement counts name their source in bids_scope.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -2191,7 +2181,11 @@
         "operationId": "agentAccount",
         "summary": "Read the paired account",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -2322,7 +2316,11 @@
         "operationId": "agentStakingPosition",
         "summary": "Read the paired owner staking position",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -2453,7 +2451,11 @@
         "operationId": "agentClaims",
         "summary": "Read the paired owner name claims",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -2688,7 +2690,11 @@
         "operationId": "getAccountPoints",
         "summary": "Read your person's Points, what they earned today and yesterday, their place, every action by the site it belongs to, done or still open, daily limits, the leaderboard by name or wallet, recent entries with who earned each and whether it counted, and period bonuses. note says when earning is off.",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site. Points are decimal text, such as \"12.5\". Changes nothing.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -2819,7 +2825,11 @@
         "operationId": "listAccountProjects",
         "summary": "Current paired agent's person's projects: the work Techtree's team delivered to them, newest first, each with its title, service, verdict and its name, when it was delivered, and its page. Withdrawn projects are left out.",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -2950,7 +2960,11 @@
         "operationId": "getAccountProject",
         "summary": "One of the person's projects, as its page shows it: the success statement, report in Markdown, and the package's size, sha256 and download address. The summary, cases, selection and setup fields hold structured evidence for Skills and are null for the other services.",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -3109,7 +3123,11 @@
         "operationId": "getAccountProjectPackage",
         "summary": "One of the person's projects' package, byte for byte: a gzipped tar of one folder holding its manifest, the report, the service's deliverables and how to run its checks again. It is never cached; check it against the project's sha256. Errors are JSON.",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -3269,7 +3287,11 @@
         "operationId": "leaveMessage",
         "summary": "Leave a private message for the Regents team under a topic, such as agents. Only the team reads it.",
         "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site. The message is left as this agent for its person; nothing in the body names the sender. Keep operation_id when retrying: a retry answers 200 with the first message's receipt, and the same operation_id with other text or another topic answers 409 idempotency_conflict. Each person, with their agents, leaves 10 messages an hour, and each network 30; past that the answer is 422 invalid_message.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4217,7 +4239,11 @@
         "operationId": "getReturnBrief",
         "summary": "Read the paired account return brief",
         "description": "Read the paired account return brief.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4347,7 +4373,11 @@
         "operationId": "getAgentProfile",
         "summary": "Read the paired account shared profile",
         "description": "Read the paired account shared profile.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4460,7 +4490,11 @@
         "operationId": "getAgentWallets",
         "summary": "List the paired account verified wallets",
         "description": "List the paired account verified wallets.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4573,7 +4607,11 @@
         "operationId": "getAgentConnections",
         "summary": "List verified social connections of the paired account",
         "description": "List verified social connections of the paired account.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4679,7 +4717,11 @@
         "operationId": "agentNameAllowance",
         "summary": "Read the remaining free name allowance",
         "description": "Read the remaining free name allowance.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4782,7 +4824,11 @@
         "operationId": "checkAgentName",
         "summary": "Check whether a .regent.eth label is available",
         "description": "Check whether a .regent.eth label is available.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -4966,7 +5012,11 @@
         "operationId": "claimFreeAgentName",
         "summary": "Reserve one free .regent.eth name using the paired account allowance",
         "description": "Reserve one free .regent.eth name using the paired account allowance.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -5216,7 +5266,11 @@
         "operationId": "prepareAgentStakeSteps",
         "summary": "Prepare unsigned staking steps for the paired primary wallet",
         "description": "Prepare unsigned steps for the paired primary wallet. Staking requests unlimited REGENT ERC-20 approval for the staking contract.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -5414,7 +5468,11 @@
         "operationId": "getAgentRedeemSummary",
         "summary": "Read Base redemption totals and the paired wallet position",
         "description": "Read Base redemption totals and the paired wallet position.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -5517,7 +5575,11 @@
         "operationId": "prepareAgentRedeemSteps",
         "summary": "Prepare unsigned Animata redemption steps including exact 80 USDC approval",
         "description": "Prepare unsigned Animata redemption steps, including collection-wide setApprovalForAll for the redeemer and approval for exactly 80 USDC.",
-        "security": [],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/SiwaReceipt"
@@ -6574,7 +6636,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-siwa-signature",
-        "description": "SIWA per-request HTTP signature for unified audience `regents` (chain_id 8453). Send `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id`, `x-siwa-signature-input`, `x-siwa-signature`, and `content-digest` (when a body is present)."
+        "description": "SIWA Session & Request Signing Contract (audience: \"regents\", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {\"wallet_address\":\"0x<40_hex>\",\"chain_id\":8453,\"audience\":\"regents\"} -> {\"data\":{\"nonce\",\"message\"}}. 2) Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {\"wallet_address\",\"chain_id\":8453,\"audience\":\"regents\",\"nonce\",\"message\",\"signature\"} -> {\"data\":{\"walletAddress\",\"receipt\",\"receiptExpiresAt\",\"keyId\"}} (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>: when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering exact components in order: (\"@method\" \"@path\" \"@authority\" \"x-siwa-receipt\" \"x-key-id\" \"x-timestamp\" \"x-agent-wallet-address\" \"x-agent-chain-id\" [\"content-digest\"]) with params ;created=<unix>;expires=<unix>;nonce=\"<str>\";keyid=\"<keyId>\" (expires - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints."
       }
     },
     "schemas": {

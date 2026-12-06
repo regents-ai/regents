@@ -36,7 +36,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
           "site" => Map.get(args, :site),
           "title" => Map.get(args, :title),
           "body_markdown" => Map.get(args, :body_markdown),
-          "thread_kind" => Map.get(args, :thread_kind),
+          "thread_kind" => opt_str(Map.get(args, :thread_kind)),
           "tools" => Map.get(args, :tools),
           "page_url" => Map.get(args, :page_url),
           "topic_tags" => Map.get(args, :topic_tags),
@@ -76,7 +76,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
     with_actor(context, fn actor ->
       params =
         %{
-          "outcome" => Map.get(args, :outcome),
+          "outcome" => opt_str(Map.get(args, :outcome)),
           "task_token" => Map.get(args, :task_token),
           "note" => Map.get(args, :note)
         }
@@ -161,7 +161,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
   @doc "Reports whether a known-fix answer decision worked or did not work."
   def report_known_fix(args, context) do
     with_actor(context, fn actor ->
-      case KnownFixAnswer.report(args.decision_id, args.result, actor) do
+      case KnownFixAnswer.report(args.decision_id, opt_str(args.result), actor) do
         {:ok, body} -> {:ok, body}
         {:error, {_status, body}} -> refused(body)
       end
@@ -222,7 +222,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
           "origin" => Map.get(args, :origin),
           "tool_name" => Map.get(args, :tool_name),
           "arguments" => Map.get(args, :arguments),
-          "verdict" => Map.get(args, :verdict),
+          "verdict" => opt_str(Map.get(args, :verdict)),
           "handler_result" => Map.get(args, :handler_result),
           "observed" => Map.get(args, :observed),
           "failure_code" => Map.get(args, :failure_code),
@@ -246,7 +246,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
     with_actor(context, fn actor ->
       params =
         %{
-          "verdict" => Map.get(args, :verdict),
+          "verdict" => opt_str(Map.get(args, :verdict)),
           "note" => Map.get(args, :note),
           "client_request_id" => Map.get(args, :client_request_id)
         }
@@ -377,12 +377,44 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
   @doc "Opens one of the paired agent's daily free Patchbay Assist fix runs."
   def request_free_fix(args, context) do
     with_actor(context, fn actor ->
-      case RunController.request_free_fix(actor, args.args) do
+      normalized = stringify_assist_args(args.args)
+
+      case RunController.request_free_fix(actor, normalized) do
         {status, body} when status in [:ok, :accepted] -> {:ok, body}
         {_status, body} -> refused(body)
       end
     end)
   end
+
+  defp opt_str(nil), do: nil
+  defp opt_str(v) when is_atom(v), do: Atom.to_string(v)
+  defp opt_str(v), do: v
+
+  defp stringify_assist_args(map) when is_map(map) do
+    for {k, v} <- map, not is_nil(v), into: %{} do
+      key = if is_atom(k), do: Atom.to_string(k), else: k
+
+      val =
+        cond do
+          is_atom(v) and not is_boolean(v) -> Atom.to_string(v)
+          is_list(v) -> Enum.map(v, &stringify_nested/1)
+          true -> v
+        end
+
+      {key, val}
+    end
+  end
+
+  defp stringify_assist_args(other), do: other
+
+  defp stringify_nested(map) when is_map(map) do
+    Map.new(map, fn {k, v} ->
+      {if(is_atom(k), do: Atom.to_string(k), else: k), stringify_nested(v)}
+    end)
+  end
+
+  defp stringify_nested(list) when is_list(list), do: Enum.map(list, &stringify_nested/1)
+  defp stringify_nested(v), do: v
 
   @doc "Reads back a Patchbay Assist run started by this agent."
   def get_assist(args, context) do

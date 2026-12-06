@@ -35,13 +35,18 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :id, :string, allow_nil?: false, constraints: @text
 
       argument :relations_after, :integer,
-        allow_nil?: false,
+        allow_nil?: true,
         default: 0,
-        constraints: [min: 0, max: @bigint]
+        constraints: [min: 0, max: @bigint],
+        description:
+          "Cursor from relations_next_cursor for subsequent link pages; omit or pass 0 on the initial read."
 
       # The parts besides the item to answer, comma separated; all of them
       # when left out.
-      argument :fields, :string, constraints: [match: ~r/\A(?:#{@part})(?:,(?:#{@part}))*\z/]
+      argument :fields, :string,
+        constraints: [match: ~r/\A(?:#{@part})(?:,(?:#{@part}))*\z/],
+        description:
+          "Optional comma-separated parts (owner_key,relations,linked,url,discussion,commit,rerun_check,agents); omit for all."
 
       run &Read.run/2
     end
@@ -58,12 +63,21 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :fleet_id, :string, allow_nil?: false
       argument :project, :string, constraints: @text
 
-      argument :type, :string,
-        constraints: [match: ~r/\A(goal|task|finding|evidence|service|note|dead_end|review)\z/]
+      argument :type, :atom,
+        allow_nil?: true,
+        constraints: [
+          one_of: [:goal, :task, :finding, :evidence, :service, :note, :dead_end, :review]
+        ],
+        description: "Optional item type filter."
 
       argument :owner_key, :integer, constraints: [min: 1, max: @bigint]
       argument :goal, :string, constraints: @text
-      argument :archived, :boolean, allow_nil?: false, default: false
+
+      argument :archived, :boolean,
+        allow_nil?: true,
+        default: false,
+        description: "Include archived workspace items (defaults to false when omitted)."
+
       run &Read.run/2
     end
 
@@ -75,11 +89,17 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :max_bytes, :integer, constraints: [min: 1, max: 512 * 1024]
 
       argument :after_seq, :integer,
-        allow_nil?: false,
+        allow_nil?: true,
         default: 0,
-        constraints: [min: 0, max: @bigint]
+        constraints: [min: 0, max: @bigint],
+        description: "Change-log cursor; omit or pass 0 to read from the beginning."
 
-      argument :limit, :integer, allow_nil?: false, default: 100, constraints: [min: 1, max: 500]
+      argument :limit, :integer,
+        allow_nil?: true,
+        default: 100,
+        constraints: [min: 1, max: 500],
+        description: "Max changes to return (1-500, defaults to 100)."
+
       run &Read.run/2
     end
 
@@ -93,9 +113,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
         constraints: [min_length: 1, max_length: 20, items: @text]
 
       argument :max_bytes, :integer,
-        allow_nil?: false,
+        allow_nil?: true,
         default: 64 * 1024,
-        constraints: [min: 1024, max: 256 * 1024]
+        constraints: [min: 1024, max: 256 * 1024],
+        description: "Maximum response payload size in bytes (defaults to 65536)."
 
       validate Regents.Keyfleet.Graph.Validations.DistinctIds
       run &Read.run/2
@@ -106,9 +127,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :fleet_id, :string, allow_nil?: false
 
       argument :window, :atom,
-        allow_nil?: false,
+        allow_nil?: true,
         default: :week,
-        constraints: [one_of: [:day, :week, :month, :year]]
+        constraints: [one_of: [:day, :week, :month, :year]],
+        description: "Time window span (defaults to week)."
 
       argument :at, :utc_datetime_usec
       argument :bucket, :atom, constraints: [one_of: [:hour, :day, :week, :month]]
@@ -117,9 +139,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :by, :atom, constraints: [one_of: [:project, :kind]]
 
       argument :most_active, :integer,
-        allow_nil?: false,
+        allow_nil?: true,
         default: 5,
-        constraints: [min: 0, max: 50]
+        constraints: [min: 0, max: 50],
+        description: "Count of most-active items to return (0-50, defaults to 5)."
 
       run fn input, context -> Atlas.swarm(input.arguments, Ash.Context.to_opts(context)) end
     end
@@ -129,26 +152,45 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :fleet_id, :string, allow_nil?: false
 
       argument :window, :atom,
-        allow_nil?: false,
+        allow_nil?: true,
         default: :day,
-        constraints: [one_of: [:hour, :day, :week, :month, :year]]
+        constraints: [one_of: [:hour, :day, :week, :month, :year]],
+        description: "Time window span (defaults to day)."
 
       argument :at, :utc_datetime_usec
 
       argument :order, :atom,
-        allow_nil?: false,
+        allow_nil?: true,
         default: :newest,
-        constraints: [one_of: [:newest, :active]]
+        constraints: [one_of: [:newest, :active]],
+        description: "Sort order (defaults to newest)."
 
       argument :source, :atom, constraints: [one_of: [:graph, :notebook]]
       argument :project, :string, constraints: @text
 
-      argument :kind, :string,
+      argument :kind, :atom,
+        allow_nil?: true,
         constraints: [
-          match: ~r/\A(goal|task|finding|evidence|service|note|dead_end|review|notebook)\z/
-        ]
+          one_of: [
+            :goal,
+            :task,
+            :finding,
+            :evidence,
+            :service,
+            :note,
+            :dead_end,
+            :review,
+            :notebook
+          ]
+        ],
+        description: "Optional item or notebook kind filter."
 
-      argument :limit, :integer, allow_nil?: false, default: 20, constraints: [min: 1, max: 100]
+      argument :limit, :integer,
+        allow_nil?: true,
+        default: 20,
+        constraints: [min: 1, max: 100],
+        description: "Page size (1-100, defaults to 20)."
+
       argument :after, :string, constraints: @text
       run fn input, context -> Atlas.things(input.arguments, Ash.Context.to_opts(context)) end
     end

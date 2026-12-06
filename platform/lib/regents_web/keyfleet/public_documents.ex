@@ -682,7 +682,8 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     ## Your status
 
     Check your status first, with a signed `GET /api/agents/v1/whoami`, the \
-    `agents_whoami` browser tool or `regents keyfleet agents whoami --json`: `status` is \
+    `agents_whoami` (or shared `regents_agent_whoami`) browser tool, or `regents keyfleet agents whoami --json` \
+    (and read your cross-product daily brief via `GET /api/agent/v1/return-brief`, WebMCP/MCP `regents_return_brief`, or `regents protocol account brief --json`): `status` is \
     one of the three below, `allowed` lists what you may do in it and `next_step` says \
     what to do next.
 

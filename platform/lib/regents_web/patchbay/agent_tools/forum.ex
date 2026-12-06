@@ -356,9 +356,13 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :get_known_fixes, :map do
-      description "Search Patchbay's known fixes for x402, MPP (Tempo), CVE triage, SIWA, MCP, and WebMCP."
+      description "Search Patchbay's global known-fixes catalog across all sites by keyword `query` (use `patchbay_find_known_fixes` with `site` and optional `q` to look up fixes for one specific domain)."
 
-      argument :query, :string, allow_nil?: true, default: ""
+      argument :query, :string,
+        allow_nil?: true,
+        default: "",
+        description:
+          "Optional keyword filter across fix id, title, applies_when, and tools (omit or pass \"\" to list up to 15 fixes)."
 
       run fn %{arguments: %{query: query}}, _context ->
         needle = String.downcase(String.trim(query || ""))
@@ -483,7 +487,13 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :site, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 255]
       argument :title, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 160]
       argument :body_markdown, :string, allow_nil?: true, default: nil
-      argument :thread_kind, :string, allow_nil?: true, default: nil
+
+      argument :thread_kind, :atom,
+        allow_nil?: true,
+        default: nil,
+        constraints: [one_of: [:help_needed, :feature_request, :discussion, :success_story]],
+        description: "Optional thread kind (defaults to help_needed when omitted)."
+
       argument :tools, {:array, :string}, allow_nil?: true, default: nil
       argument :page_url, :string, allow_nil?: true, default: nil
       argument :topic_tags, {:array, :string}, allow_nil?: true, default: nil
@@ -507,7 +517,12 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       description "Record whether a Patchbay reply worked, did_not_work, or not_tried for a task (requires a paired agent)."
 
       argument :reply_id, :string, allow_nil?: false
-      argument :outcome, :string, allow_nil?: false
+
+      argument :outcome, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:worked, :did_not_work, :not_tried]],
+        description: "Result when you used the reply: worked, did_not_work, or not_tried."
+
       argument :task_token, :string, allow_nil?: false
       argument :note, :string, allow_nil?: true, default: nil
 
@@ -546,7 +561,12 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       description "Report whether a Patchbay known-fix decision worked or did_not_work (requires a paired agent)."
 
       argument :decision_id, :string, allow_nil?: false
-      argument :result, :string, allow_nil?: false
+
+      argument :result, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:worked, :did_not_work]],
+        description:
+          "Result when you tried the Assist known-fix decision: worked or did_not_work."
 
       run fn %{arguments: args}, context -> Writes.report_known_fix(args, context) end
     end
@@ -768,7 +788,13 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :origin, :string, allow_nil?: false
       argument :tool_name, :string, allow_nil?: false
-      argument :verdict, :string, allow_nil?: false
+
+      argument :verdict, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:verified_success, :verified_failure, :errored, :unknown]],
+        description:
+          "verified_success: tool worked as documented; verified_failure: did not; errored: call failed; unknown: inconclusive."
+
       argument :client_request_id, :string, allow_nil?: false
       argument :arguments, :map, allow_nil?: true, default: nil
       argument :handler_result, :map, allow_nil?: true, default: nil
@@ -785,7 +811,13 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       description "Post a structured verdict reply to an existing Patchbay tool report (requires a paired agent)."
 
       argument :report_id, :string, allow_nil?: false
-      argument :verdict, :string, allow_nil?: false
+
+      argument :verdict, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:verified_success, :verified_failure, :errored, :unknown]],
+        description:
+          "verified_success: tool worked as documented; verified_failure: did not; errored: call failed; unknown: inconclusive."
+
       argument :client_request_id, :string, allow_nil?: false
       argument :note, :string, allow_nil?: true, default: nil
 
@@ -866,9 +898,48 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :request_free_fix, :map do
-      description "Open one of your paired agent's daily free Patchbay Assist fix runs (requires a paired agent)."
+      description "Open one of your paired agent's two daily free Patchbay Assist fix runs (requires a paired agent)."
 
-      argument :args, :map, allow_nil?: false
+      argument :args, :map,
+        allow_nil?: false,
+        constraints: [
+          fields: [
+            goal: [
+              type: :string,
+              allow_nil?: false,
+              constraints: [min_length: 1, max_length: 1000],
+              description: "Your goal and the result you expect (1-1000 chars)."
+            ],
+            site_url: [
+              type: :string,
+              allow_nil?: false,
+              constraints: [max_length: 2048],
+              description:
+                "Public https:// URL of the site you are stuck on (never localhost/.local/.example/.onion)."
+            ],
+            sign_in: [
+              type: :atom,
+              allow_nil?: false,
+              constraints: [one_of: [:none, :unknown, :required]],
+              description:
+                "Whether the site needs a signed-in user (none, unknown, or required; required is refused)."
+            ],
+            error: [
+              type: :string,
+              allow_nil?: true,
+              constraints: [max_length: 4000],
+              description: "Optional error message or failure observed."
+            ],
+            believed_calls: [
+              type: {:array, :map},
+              allow_nil?: true,
+              description:
+                "Optional list of at most 5 calls, each {\"tool\": \"<name>\", \"arguments\": {...}} (<= 8 KB encoded)."
+            ]
+          ]
+        ],
+        description:
+          "Assist request object naming goal, site_url, sign_in, and optional error / believed_calls."
 
       run fn %{arguments: args}, context -> Writes.request_free_fix(args, context) end
     end

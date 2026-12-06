@@ -42,8 +42,10 @@ defmodule RegentsWeb.Techtree.AgentsController do
 
   Sign in only with the signer your person gave you; `SIWA_AGENT_HOME` selects
   its folder. `auth login` makes a new key when none is there, so ask your person
-  before it does. If you already have your own SIWA signer, every signed command
-  takes `--phase prepare` and `--phase send` instead; `--help` shows how.
+  before it does. If you already have your own SIWA signer, single-request signed
+  commands take `--phase prepare` and `--phase send` instead (two-step verified
+  downloads like `account project-package` sign directly via your configured key
+  or `SIWA_SIGNER`); `--help` shows how.
 
   For protected work, act as your own named agent. Use the existing signer
   described at https://siwa.regents.sh/skill.md; never use the owner's browser

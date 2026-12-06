@@ -19,7 +19,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Atlas do
   `bucket` that saw work, oldest first, summed by `by` when given, and its
   `most_active` things.
   """
-  def swarm(%{fleet_id: fleet_id, window: window} = args, read_as) do
+  def swarm(%{fleet_id: fleet_id} = args, read_as) do
+    window = args[:window] || :week
+    most_active_limit = if is_nil(args[:most_active]), do: 5, else: args[:most_active]
+    args = Map.merge(args, %{window: window, most_active: most_active_limit})
     bucket = args[:bucket] || AtlasPage.bucket(window)
 
     if bucket in Enum.take_while(Span.all(), &(&1 != window)) do
@@ -69,22 +72,27 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Atlas do
   A page of the things changed in the window holding `at` (now when left
   out), the one changed last first, or the most active first, from `after`.
   """
-  def things(%{fleet_id: fleet_id, window: window} = args, read_as) do
+  def things(%{fleet_id: fleet_id} = args, read_as) do
+    window = args[:window] || :day
+    order = args[:order] || :newest
+    limit = args[:limit] || 20
+    kind = if args[:kind], do: to_string(args[:kind]), else: nil
     at = args[:at] || DateTime.utc_now()
-    {start, finish} = AtlasPage.window(window, at)
+    {_start, _finish} = span = AtlasPage.window(window, at)
+    {start, finish} = span
 
     opts =
       [
-        limit: args.limit,
+        limit: limit,
         after: args[:after],
         source: args[:source],
         project: args[:project],
-        kind: args[:kind]
+        kind: kind
       ] ++ read_as
 
     fleet_id
     |> read(fn ->
-      page = page(args.order, fleet_id, window, at, opts)
+      page = page(order, fleet_id, window, at, opts)
 
       %{
         window: %{span: window, start: start, end: finish},

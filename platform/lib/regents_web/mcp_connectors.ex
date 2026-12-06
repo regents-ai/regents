@@ -537,7 +537,15 @@ defmodule RegentsWeb.McpConnectors do
         "oauthProtectedResource" => PublicDocuments.url(spec.resource_metadata_path),
         "oauthAuthorizationServer" =>
           PublicDocuments.url("/.well-known/oauth-authorization-server"),
-        "siwaGuide" => PublicDocuments.url("/agents.md")
+        "siwaGuide" => PublicDocuments.url("/agents.md"),
+        "siwaBootstrap" => %{
+          "audience" => "regents",
+          "chainId" => 8453,
+          "nonceUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/nonce",
+          "verifyUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/verify",
+          "cliLogin" => "regents auth login --site regents",
+          "cliStdioProxy" => "regents mcp --site regents"
+        }
       },
       "remotes" => [
         %{
@@ -565,6 +573,18 @@ defmodule RegentsWeb.McpConnectors do
         "supportedProtocolVersions" => @supported_protocol_versions
       }
     end)
+  end
+
+  @doc "All unique Hosted MCP tool names exposed on the unified `/mcp` server."
+  @spec all_tool_names() :: [String.t()]
+  def all_tool_names do
+    Application.fetch_env!(:regents, :ash_domains)
+    |> Enum.flat_map(fn domain ->
+      if AshAi in Spark.extensions(domain), do: AshAi.Info.tools(domain), else: []
+    end)
+    |> Enum.map(&Atom.to_string(&1.name))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   defp domain_tool_names(namespace_prefixes) do

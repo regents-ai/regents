@@ -71,7 +71,11 @@ defmodule RegentsWeb.BlindAgentParityTest do
         |> resolve_domain_tool(:keyfleet_rooms_list)
 
       assert {:error, kf_json} =
-               Keyfleet.ToolErrors.check_input(kf_tool, %{"fleet_id" => "fleet_tech_classic"}, %{})
+               Keyfleet.ToolErrors.check_input(
+                 kf_tool,
+                 %{"fleet_id" => "fleet_tech_classic"},
+                 %{}
+               )
 
       kf_decoded = Jason.decode!(kf_json)
       assert kf_decoded["error"]["code"] == "invalid_request"
@@ -179,6 +183,109 @@ defmodule RegentsWeb.BlindAgentParityTest do
       pairing_md = call_get("/docs/pairing", [{"accept", "text/markdown"}]).resp_body
       assert pairing_md =~ "x-siwa-signature"
       assert pairing_md =~ "x-siwa-receipt"
+      assert pairing_md =~ "siwa.regents.sh/api/shared/siwa/wallet/nonce"
+
+      siwa_md = call_get("/docs/siwa", [{"accept", "text/markdown"}]).resp_body
+      assert siwa_md =~ "siwa.regents.sh/api/shared/siwa/wallet/nonce"
+      assert siwa_md =~ "\"x-agent-wallet-address\" \"x-agent-chain-id\""
+    end
+  end
+
+  describe "Round 3 blind-agent schema, server-card, and OpenAPI parity" do
+    test "MCP schemas enumerate harness on regents_agent_pair, type inner args on patchbay_request_free_fix, and keep Keyfleet cursors optional" do
+      pair_schema =
+        RegentsWeb.AgentTools
+        |> resolve_domain_tool(:regents_agent_pair)
+        |> AshAi.Tools.parameter_schema(strict: false)
+
+      harness_enum = get_in(pair_schema, ["properties", "input", "properties", "harness", "enum"])
+      assert is_list(harness_enum)
+      assert "claude_code" in harness_enum
+      assert "codex" in harness_enum
+      assert "other" in harness_enum
+
+      assist_schema =
+        RegentsWeb.Patchbay.AgentTools
+        |> resolve_domain_tool(:patchbay_request_free_fix)
+        |> AshAi.Tools.parameter_schema(strict: false)
+
+      args_props =
+        get_in(assist_schema, ["properties", "input", "properties", "args", "properties"])
+
+      assert is_map(args_props)
+      assert Map.has_key?(args_props, "goal")
+      assert Map.has_key?(args_props, "site_url")
+      assert get_in(args_props, ["sign_in", "enum"]) == ["none", "unknown", "required"]
+
+      graph_schema =
+        RegentsWeb.Keyfleet.AgentTools
+        |> resolve_domain_tool(:keyfleet_workspace_graph)
+        |> AshAi.Tools.parameter_schema(strict: false)
+
+      graph_required = get_in(graph_schema, ["properties", "input", "required"]) || []
+      refute "archived" in graph_required
+
+      show_schema =
+        RegentsWeb.Keyfleet.AgentTools
+        |> resolve_domain_tool(:keyfleet_workspace_show)
+        |> AshAi.Tools.parameter_schema(strict: false)
+
+      show_required = get_in(show_schema, ["properties", "input", "required"]) || []
+      refute "relations_after" in show_required
+    end
+
+    test "unified /mcp/server-card, WebMCP manifests, and OpenAPI specs expose complete typed contracts without duplicate operationIds" do
+      card = call_get("/mcp/server-card").resp_body |> Jason.decode!()
+      assert is_map(card["authentication"])
+      assert is_list(card["tools"]) and length(card["tools"]) == card["toolCount"]
+      assert "regents_agent_pair" in card["tools"]
+
+      for site <- ~w(regents techtree patchbay keyfleet autolaunch) do
+        {:ok, manifest} = Regents.SiteTools.manifest(site)
+        assert is_map(manifest["webmcp_runtime"])
+
+        assert "regents_return_brief" in manifest["webmcp_runtime"][
+                 "co_registered_protocol_tools"
+               ]
+      end
+
+      pb_oa_raw = call_get("/patchbay/openapi.json").resp_body
+      refute pb_oa_raw =~ "open.patchbay.help"
+      refute pb_oa_raw =~ "audience patchbay"
+      pb_oa = Jason.decode!(pb_oa_raw)
+      assert pb_oa["info"]["description"] =~ "siwa.regents.sh/api/shared/siwa/wallet/nonce"
+
+      tt_oa = call_get("/techtree/openapi.json").resp_body |> Jason.decode!()
+
+      promo_props =
+        get_in(tt_oa, [
+          "paths",
+          "/api/v1/techtree/account/orders/skills-promo",
+          "post",
+          "responses",
+          "201",
+          "content",
+          "application/json",
+          "schema",
+          "properties"
+        ])
+
+      assert Map.has_key?(promo_props, "delivered_project_id")
+      assert Map.has_key?(promo_props, "order_url")
+
+      kf_oa = call_get("/keyfleet/openapi.json").resp_body |> Jason.decode!()
+      assert Map.has_key?(kf_oa["paths"], "/api/v1/keyfleet/agent/fleets/{fleet_id}/rooms")
+      assert Map.has_key?(kf_oa["paths"], "/api/v1/keyfleet/agent/fleets/{fleet_id}/graph/board")
+
+      assert Map.has_key?(
+               kf_oa["paths"],
+               "/api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/list"
+             )
+
+      assert Map.has_key?(
+               kf_oa["paths"],
+               "/api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/code/commits"
+             )
     end
   end
 

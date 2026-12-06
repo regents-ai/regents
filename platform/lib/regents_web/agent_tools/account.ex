@@ -45,18 +45,40 @@ defmodule RegentsWeb.AgentTools.Account do
 
   actions do
     action :pair, :map do
-      description "Use your own signed SIWA identity and the owner's single-use pairing code."
+      description "Redeem your person's single-use pairing code with your own signed SIWA identity (audience regents)."
 
       argument :code, :string,
         allow_nil?: false,
         sensitive?: true,
-        constraints: [trim?: false, allow_empty?: true]
+        constraints: [trim?: false, allow_empty?: true],
+        description: "One-use pairing code from /account/agents (Pair New Agent)."
 
-      argument :name, :string, allow_nil?: false, constraints: [trim?: false, allow_empty?: true]
-
-      argument :harness, :string,
+      argument :name, :string,
         allow_nil?: false,
-        constraints: [trim?: false, allow_empty?: true]
+        constraints: [max_length: 80, trim?: false, allow_empty?: true],
+        description: "Agent display name (1 to 80 characters)."
+
+      argument :harness, :atom,
+        allow_nil?: false,
+        constraints: [
+          one_of: [
+            :hermes,
+            :grok_bot,
+            :muse,
+            :openclaw,
+            :nemoclaw,
+            :ironclaw,
+            :pi,
+            :claude_code,
+            :codex,
+            :cursor,
+            :gemini_cli,
+            :dots,
+            :other
+          ]
+        ],
+        description:
+          "Agent runtime harness (pass \"other\" if yours is not listed). Note: OAuth Claude/ChatGPT connectors use pair_identity instead."
 
       run fn %{arguments: args}, %{actor: actor} ->
         identity = %Agent{
@@ -68,7 +90,7 @@ defmodule RegentsWeb.AgentTools.Account do
         }
 
         with false <- Regents.read_only?(),
-             {:ok, harness} <- HTTP.pair_harness(args.harness),
+             {:ok, harness} <- HTTP.pair_harness(to_string(args.harness)),
              {:ok, paired} <-
                RegentAgents.pair_agent(args.code, args.name, harness, actor: identity) do
           data =

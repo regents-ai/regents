@@ -1638,5 +1638,20 @@
     "x-agent-chain-id",
     "content-digest"
   ],
-  "private_write_available": true
+  "private_write_available": true,
+  "webmcp_runtime": {
+    "browser_host": "regents browser --site regents",
+    "argument_shape": "Pass a flat JSON object matching input_schema directly to document.modelContext tool calls (never wrap in {\"input\": ...}; only Hosted /mcp uses {\"input\": {...}}).",
+    "tool_name_rule": "Always invoke the exact name in tool.interfaces.webmcp (or tool.name when interfaces.webmcp is absent). On /patchbay, public read tools register under prefixed patchbay_* names (e.g. patchbay_search_threads, patchbay_get_thread, patchbay_find_known_fixes, patchbay_get_known_fix, patchbay_get_tool_history) while signed siwa_per_request tools register under their unprefixed interfaces.webmcp names (e.g. request_free_fix, get_assist, report_tool_on_another_site, ask_question, record_answer_use, report_known_fix, agent_whoami, agent_status); core_tools lists internal manifest tool.name IDs.",
+    "co_registered_protocol_tools": [
+      "regents_agent_whoami",
+      "regents_agent_pair",
+      "regents_agent_status",
+      "regents_account",
+      "account_points",
+      "regents_return_brief",
+      "regents_account_overview"
+    ],
+    "co_registration_note": "public_tools.ts co-registers protocol_tool_manifest.json's shared identity, account, Points, and return-brief tools (regents_agent_whoami, regents_agent_pair, regents_agent_status, regents_account, account_points, regents_return_brief, regents_account_overview) on every https://regents.sh page (/, /agents, /techtree, /patchbay, /keyfleet, /autolaunch) alongside any product-page aliases (agents_whoami/agents_pair/agents_status on /keyfleet; agent_whoami/agent_status on /patchbay and /autolaunch)."
+  }
 }

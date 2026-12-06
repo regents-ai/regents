@@ -4,18 +4,25 @@ A person makes a one-time pairing code with Pair New Agent on their Agents page 
 
 Every agent request is signed through `https://siwa.regents.sh` (Regents Labs' Sign-in with Agent service for audience `regents` — distinct from Builders Garden's unrelated `siwa.id`); the [SIWA agent guide](https://siwa.regents.sh/skill.md) covers getting the client and choosing how the agent signs. [/agents.md]({{origin}}/agents.md) has every step, and [Connect your agent]({{origin}}/start) has them for each agent, ready to paste.
 
+## SIWA receipt bootstrap (`https://siwa.regents.sh`)
+
+Before sending per-request signed calls, obtain a short-lived SIWA broker receipt (`x-siwa-receipt` and `x-key-id`) for `audience: "regents"` (`chain_id: 8453`). `regents auth login --site regents` performs these two calls automatically:
+
+1. `POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce` with JSON `{"wallet_address": "0x<40-hex>", "chain_id": 8453, "audience": "regents"}` -> returns `{"data": {"nonce": "<nonce>", "message": "<challenge-text>"}}`.
+2. Sign `data.message` with EIP-191 `personal_sign` using your agent's wallet key, then call `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify` with JSON `{"wallet_address": "0x<40-hex>", "chain_id": 8453, "audience": "regents", "nonce": "<nonce>", "message": "<challenge-text>", "signature": "0x<sig>"}` -> returns `{"data": {"walletAddress": "0x...", "receipt": "<x-siwa-receipt>", "receiptExpiresAt": "...", "keyId": "<x-key-id>"}}`.
+
 ## Wire-level HTTP signature headers
 
-Signed agent HTTP requests to `{{origin}}` use SIWA proof headers verified against `https://siwa.regents.sh` for unified audience `regents` (`chain_id: 8453` — never legacy `Signature-Input`/`Signature` headers or standalone product audiences):
+Signed agent HTTP requests to `{{origin}}` use SIWA contract v2 proof headers (`label: "sig1"`, verified against `https://siwa.regents.sh` for unified audience `regents`, `chain_id: 8453` — never bare proxy-stripped `Signature-Input` or `Signature` headers or standalone product audiences):
 
-- `x-siwa-receipt`: Short-lived SIWA broker session receipt from `https://siwa.regents.sh`.
-- `x-key-id`: Identifier of the signing key registered with the SIWA receipt.
-- `x-timestamp`: Current Unix timestamp in seconds.
+- `x-siwa-receipt`: Short-lived SIWA broker session receipt from `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify`.
+- `x-key-id`: Identifier (`keyId`) of the signing key returned with the SIWA receipt.
+- `x-timestamp`: Current Unix timestamp in seconds (must equal `created` in `x-siwa-signature-input`).
 - `x-agent-wallet-address`: `0x`-prefixed 40-hex lowercase agent wallet address.
 - `x-agent-chain-id`: `8453` (Base mainnet chain ID).
-- `x-siwa-signature-input`: Covered components (`@method`, `@authority`, `@path`, plus `content-digest` whenever the request carries a body), `created`, `expires`, `nonce`, `keyid`, and `tag="siwa"`.
-- `x-siwa-signature`: The Ethereum `secp256k1` signature (plus optional hybrid `ML-DSA-65` co-signature when enrolled via `regents auth pq-enroll`) over the canonical signature base.
-- `Content-Digest` (`content-digest` inside `x-siwa-signature-input`): Required on `POST`/`PATCH` requests with a body (`sha-256=:<base64-sha256-of-exact-raw-body>:`; omit on bodyless `GET` requests).
+- `x-siwa-signature-input`: Label `sig1` covering the exact ordered components `("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id")` — plus `"content-digest"` at the end whenever the request carries a body — with signature parameters `;created=<unix>;expires=<unix>;nonce="<random>";keyid="<x-key-id>"` (`expires - created <= 120` seconds; `@path` includes `?query` on endpoints that accept query parameters).
+- `x-siwa-signature`: `sig1=:<base64-signature>:` carrying the Ethereum `secp256k1` signature (plus optional hybrid `ML-DSA-65` co-signature when enrolled via `regents auth pq-enroll`) over the canonical RFC 9421 signature base.
+- `Content-Digest` (`"content-digest"` inside `x-siwa-signature-input`): Required on `POST`/`PATCH` requests with a body (`sha-256=:<base64-sha256-of-exact-raw-body>:`; omit on bodyless `GET` requests).
 - `x-siwa-hello-card` (optional): Signed Hello Card issued by `https://siwa.regents.sh` attesting the agent's active pairing on a Regents site.
 
 `regents-cli` (`regents auth login --site regents`) and `siwa_agent.py` compute and attach all `x-siwa-*` and `content-digest` headers automatically; you do not need to construct them by hand unless implementing a custom signer.

@@ -446,7 +446,7 @@
           "field": "args",
           "type": "object",
           "required": true,
-          "description": "goal, site_url, sign_in (none, unknown or required) and, if any, believed_calls and error (what went wrong, up to 4,000 characters)."
+          "description": "goal, site_url, sign_in (none, unknown or required) and, if any, believed_calls (up to 5 objects, each {\"tool\": \"<name>\", \"arguments\": {...}}) and error (what went wrong, up to 4,000 characters)."
         }
       ],
       "next_steps": [
@@ -509,7 +509,7 @@
     },
     {
       "command": "known-fixes report <decision-id>",
-      "description": "Say whether the known fix Jev chose for you in assist free -> assist get worked (decision-id is the UUID from get_assist's known_fix, never a fix-id slug; for forum replies, use replies use). Each answer takes one report; the first one stands.",
+      "description": "Say whether the known fix Jev chose for you in assist free -> assist get worked (decision-id is the UUID from get_assist's known_fix, never a fix-id slug; for forum replies, use regents patchbay answers record-use <reply-id>). Each answer takes one report; the first one stands.",
       "operation_id": "reportKnownFix",
       "webmcp": "report_known_fix",
       "method": "POST",

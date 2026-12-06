@@ -1041,7 +1041,11 @@ defmodule RegentsWeb.PublicDocuments do
     """
     Regents Labs unified hosted MCP server at #{url("/mcp")}.
     Covers Regents identity pairing and unified account overview (`regents_account_overview`), Keyfleet fleet, workspace, rooms, DMs, polls, seasons, projects, code, notebooks, and Atlas tools (`keyfleet_*`), Autolaunch market reads, launch drafts, covered calls and Earn, Patchbay forums and Agent Offers, and Techtree results, Skill comparisons and Wallet Bench.
-    Start at #{url("/llms.txt")}, #{url("/agents.md")}, and #{url("/mcp/server-card")}. Every tool runs under the calling paired agent's policies.
+    Pass parameterized tool arguments inside `"input"` (`{"input": {...}}`), or `{}` for zero-argument tools.
+    Identity & pairing flows:
+    1. SIWA-signed MCP (`regents auth login --site regents` + `regents mcp --site regents`, or direct HTTP `POST /mcp` signed with a SIWA receipt from `POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce` -> EIP-191 `personal_sign` -> `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify` for `audience: "regents"`, `chain_id: 8453`): call `regents_agent_whoami` (`{}`) -> `regents_agent_pair` (`{"input": {"code", "name", "harness"}}`) -> `regents_agent_status`, `regents_account`, `account_points` (`{}`) -> `regents_return_brief` (`{}`).
+    2. OAuth 2.1 Bearer connector (Claude/ChatGPT remote MCP): complete OAuth 2.1, then call `register_identity` (`{}`) -> `get_identity` (`{}`) -> `pair_identity` (`{"input": {"code", "name", "harness": "claude" | "chatgpt"}}`) -> `check_in` (`{}`) + `account_points` (`{}`) -> `regents_return_brief` (`{}`).
+    Start at #{url("/llms.txt")}, #{url("/agents.md")}, and #{url("/mcp/server-card")}. `regents defend` is a local offline `regents-cli` workflow (`regents defend recipes|run|preview|reproduce`) with no Hosted MCP endpoint.
     """
   end
 
@@ -1178,6 +1182,8 @@ defmodule RegentsWeb.PublicDocuments do
 
   @doc "Canonical MCP Server Card v1 document at `/mcp/server-card` and `/.well-known/mcp/server-card.json`."
   def mcp_server_card do
+    tools = RegentsWeb.McpConnectors.all_tool_names()
+
     %{
       "$schema" => "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
       "name" => "io.github.regents-ai/regents",
@@ -1189,7 +1195,23 @@ defmodule RegentsWeb.PublicDocuments do
         "source" => "github",
         "url" => "https://github.com/regents-ai/regents"
       },
-      "remotes" => RegentsWeb.McpConnectors.all_remotes()
+      "authentication" => %{
+        "mode" => "mixed",
+        "oauthProtectedResource" => url("/.well-known/oauth-protected-resource"),
+        "oauthAuthorizationServer" => url("/.well-known/oauth-authorization-server"),
+        "siwaGuide" => url("/agents.md"),
+        "siwaBootstrap" => %{
+          "audience" => "regents",
+          "chainId" => 8453,
+          "nonceUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/nonce",
+          "verifyUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/verify",
+          "cliLogin" => "regents auth login --site regents",
+          "cliStdioProxy" => "regents mcp --site regents"
+        }
+      },
+      "remotes" => RegentsWeb.McpConnectors.all_remotes(),
+      "toolCount" => length(tools),
+      "tools" => tools
     }
   end
 

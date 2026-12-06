@@ -2,27 +2,29 @@ openapi: 3.1.0
 info:
   title: Autolaunch Trade API
   version: 1.0.0
-  description: >
-    Single-player multi-venue DeFi DEX aggregator on Base (Uniswap V3, Aerodrome
-    Slipstream, Aerodrome V2) and 24/7 tokenized stock spot router on Robinhood
-    Chain (USDG <-> 25 stocks/ETFs plus 2-hop stock-to-stock rotations). All
-    prepared steps are non-custodial unsigned transactions with Regents'
-    ERC-8021 Builder Code appended.
+  description: 'Single-player multi-venue DeFi DEX aggregator on Base (Uniswap V3, Aerodrome Slipstream, Aerodrome V2) and
+    24/7 tokenized stock spot router on Robinhood Chain (USDG <-> 25 stocks/ETFs plus 2-hop stock-to-stock rotations). All
+    prepared steps are non-custodial unsigned transactions with Regents'' ERC-8021 Builder Code appended.
+
+    '
 paths:
   /api/v1/autolaunch/trade/assets:
     get:
       operationId: autolaunch_trade_assets
       summary: List Base crypto and tokenized stocks and Robinhood 24/7 stock assets
       parameters:
-        - name: chain
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [all, base, robinhood]
-          description: Optional chain filter (all, base, or robinhood).
+      - name: chain
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - base
+          - robinhood
+        description: Optional chain filter (all, base, or robinhood).
       responses:
-        "200":
+        '200':
           description: Supported chains, venues, and tradeable assets.
           content:
             application/json:
@@ -33,41 +35,43 @@ paths:
       operationId: autolaunch_trade_quote
       summary: Compare live Base DEX or Robinhood 24/7 stock swap quotes
       parameters:
-        - name: chain
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [base, robinhood]
-          description: Target chain (base or robinhood).
-        - name: sell
-          in: query
-          required: true
-          schema:
-            type: string
-          description: Sell asset symbol or 0x address.
-        - name: buy
-          in: query
-          required: true
-          schema:
-            type: string
-          description: Buy asset symbol or 0x address.
-        - name: amount
-          in: query
-          required: true
-          schema:
-            type: string
-          description: Human decimal amount of the sell asset to swap.
-        - name: slippage_bps
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 1000
-          description: Slippage tolerance in basis points (1..1000, default 50).
+      - name: chain
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - base
+          - robinhood
+        description: Target chain (base or robinhood).
+      - name: sell
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Sell asset symbol or 0x address.
+      - name: buy
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Buy asset symbol or 0x address.
+      - name: amount
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Human decimal amount of the sell asset to swap.
+      - name: slippage_bps
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        description: Slippage tolerance in basis points (1..1000, default 50).
       responses:
-        "200":
+        '200':
           description: Ranked multi-venue swap quotes at the latest block.
           content:
             application/json:
@@ -79,7 +83,7 @@ paths:
       summary: Prepare non-custodial Base DEX or Robinhood stock swap steps
       description: Requires a per-request signature from an agent paired with the wallet owner.
       security:
-        - SiwaProof: []
+      - SiwaProof: []
       requestBody:
         required: true
         content:
@@ -87,11 +91,17 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [chain, sell, buy, amount]
+              required:
+              - chain
+              - sell
+              - buy
+              - amount
               properties:
                 chain:
                   type: string
-                  enum: [base, robinhood]
+                  enum:
+                  - base
+                  - robinhood
                   description: Target chain (base or robinhood).
                 sell:
                   type: string
@@ -111,7 +121,7 @@ paths:
                   type: string
                   description: Optional linked wallet address of the acting account.
       responses:
-        "200":
+        '200':
           description: Best live route, wallet balance/allowance, and unsigned ERC-8021 steps.
           content:
             application/json:
@@ -121,191 +131,297 @@ paths:
     get:
       operationId: autolaunch_trade_spreads
       summary: Stock spreads
-      description: "Compare equal-notional stock buys on Base and Robinhood. Positive basis points mean Base is more expensive. Partial quotes identify unavailable venues. Requote each leg before preparing it."
+      description: Compare equal-notional stock buys on Base and Robinhood. Positive basis points mean Base is more expensive.
+        Partial quotes identify unavailable venues. Requote each leg before preparing it.
       parameters:
-        - name: symbols
-          in: query
-          required: false
-          description: "Comma-separated shared tickers, such as AAPL,NVDA. Omit for all 16."
-          schema: {"type": "string"}
-        - name: amount
-          in: query
-          required: false
-          description: "Positive decimal amount in units of the sell asset. For a spread scan this is the same USD notional on both venues (default 100)."
-          schema: {"type": "string"}
+      - name: symbols
+        in: query
+        required: false
+        description: Comma-separated shared tickers, such as AAPL,NVDA. Omit for all 16.
+        schema:
+          type: string
+      - name: amount
+        in: query
+        required: false
+        description: Positive decimal amount in units of the sell asset. For a spread scan this is the same USD notional on
+          both venues (default 100).
+        schema:
+          type: string
       responses:
-        "200":
+        '200':
           description: Stock spreads
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
+                required:
+                - data
                 properties:
                   data:
                     type: object
-                    required: [spreads, errors]
+                    required:
+                    - spreads
+                    - errors
                     properties:
-                      amount: {type: string}
-                      basis: {const: equal_notional_buy_quotes}
-                      assumptions: {type: array, items: {type: string}}
-                      execution: {type: object}
+                      amount:
+                        type: string
+                      basis:
+                        const: equal_notional_buy_quotes
+                      assumptions:
+                        type: array
+                        items:
+                          type: string
+                      execution:
+                        type: object
                       spreads:
                         type: array
                         items:
                           type: object
-                          required: [ticker, spread_bps, cheaper_chain, direction, base_price_ratio, robinhood_price_ratio, prepare]
+                          required:
+                          - ticker
+                          - spread_bps
+                          - cheaper_chain
+                          - direction
+                          - base_price_ratio
+                          - robinhood_price_ratio
+                          - prepare
                           properties:
-                            ticker: {type: string}
-                            spread_bps: {type: integer, description: Signed midpoint basis points truncated toward zero.}
-                            cheaper_chain: {enum: [base, robinhood, parity]}
-                            direction: {enum: [buy_base_sell_robinhood, buy_robinhood_sell_base, neutral]}
-                            base_price_usd: {type: string}
-                            robinhood_price_usd: {type: string}
-                            base_price_ratio: {type: object, required: [numerator, denominator]}
-                            robinhood_price_ratio: {type: object, required: [numerator, denominator]}
-                            prepare: {type: [object, "null"], description: Conditional buy and sell tool arguments for independently funded wallets.}
-                      errors: {type: array, items: {type: object}}
-        "422":
+                            ticker:
+                              type: string
+                            spread_bps:
+                              type: integer
+                              description: Signed midpoint basis points truncated toward zero.
+                            cheaper_chain:
+                              enum:
+                              - base
+                              - robinhood
+                              - parity
+                            direction:
+                              enum:
+                              - buy_base_sell_robinhood
+                              - buy_robinhood_sell_base
+                              - neutral
+                            base_price_usd:
+                              type: string
+                            robinhood_price_usd:
+                              type: string
+                            base_price_ratio:
+                              type: object
+                              required:
+                              - numerator
+                              - denominator
+                            robinhood_price_ratio:
+                              type: object
+                              required:
+                              - numerator
+                              - denominator
+                            prepare:
+                              type:
+                              - object
+                              - 'null'
+                              description: Conditional buy and sell tool arguments for independently funded wallets.
+                      errors:
+                        type: array
+                        items:
+                          type: object
+        '422':
           description: Invalid input.
   /api/v1/autolaunch/strategies/plan:
     get:
       operationId: autolaunch_strategy_plan
       summary: Strategy planner
-      description: "Build a conditional, non-custodial plan for yield, treasury parking, stock rotation or execution. Return the comparison, ordered tool calls and wallet safeguards."
+      description: Build a conditional, non-custodial plan for yield, treasury parking, stock rotation or execution. Return
+        the comparison, ordered tool calls and wallet safeguards.
       parameters:
-        - name: goal
-          in: query
-          required: true
-          description: "Strategy to preview."
-          schema: {"type": "string", "enum": ["optimize_yield", "idle_cash_to_tbill_sgov", "stock_rotation", "best_stock_execution"]}
-        - name: amount
-          in: query
-          required: true
-          description: "Positive decimal amount in sell-asset units for rotation, or stablecoin units for other goals."
-          schema: {"type": "string"}
-        - name: chain
-          in: query
-          required: false
-          description: "Stock rotation network (default robinhood)."
-          schema: {"type": "string", "enum": ["base", "robinhood"]}
-        - name: sell
-          in: query
-          required: false
-          description: "Stock to sell for a rotation."
-          schema: {"type": "string"}
-        - name: buy
-          in: query
-          required: false
-          description: "Stock to receive for a rotation."
-          schema: {"type": "string"}
-        - name: symbol
-          in: query
-          required: false
-          description: "Shared equity ticker, for example NVDA."
-          schema: {"type": "string"}
-        - name: slippage_bps
-          in: query
-          required: false
-          description: "Maximum slippage for trade steps."
-          schema: {"type": "integer", "minimum": 1, "maximum": 1000}
-        - name: asset
-          in: query
-          required: false
-          description: "Deposit asset for yield comparisons."
-          schema: {"type": "string", "enum": ["USDC", "USDG"]}
-        - name: preference
-          in: query
-          required: false
-          description: "Parking destination on Robinhood."
-          schema: {"type": "string", "enum": ["sgov", "steakhouse"]}
-        - name: current_apy_bps
-          in: query
-          required: false
-          description: "Current position APY in basis points."
-          schema: {"type": "integer", "minimum": 0}
-        - name: gas_usd
-          in: query
-          required: false
-          description: "Estimated total rebalance gas cost in USD as a decimal string."
-          schema: {"type": "string"}
-        - name: vault_apys
-          in: query
-          required: false
-          description: "JSON object mapping Earn product IDs to observed APY in basis points."
-          schema: {"type": "string"}
-        - name: current_product
-          in: query
-          description: "Current Earn product ID for an invested balance. Withdrawals and deposits require fresh quotes and confirmed funds in the same asset on the same chain."
-          schema: {type: string}
-        - name: execution_quotes
-          in: query
-          description: "Optional JSON observation for best_stock_execution. Use Unix seconds for as_of and each timestamp. Each funded venue gives its symbol, matching amount, minimum shares and gas in USD as decimal strings. Example: {\"as_of\":1700000000,\"base\":{\"symbol\":\"NVDAc\",\"amount\":\"100\",\"min_shares\":\"0.4\",\"gas_usd\":\"0.02\",\"timestamp\":1699999990,\"funded\":true}}."
-          schema: {type: string}
+      - name: goal
+        in: query
+        required: true
+        description: Strategy to preview.
+        schema:
+          type: string
+          enum:
+          - optimize_yield
+          - idle_cash_to_tbill_sgov
+          - stock_rotation
+          - best_stock_execution
+      - name: amount
+        in: query
+        required: true
+        description: Positive decimal amount in sell-asset units for rotation, or stablecoin units for other goals.
+        schema:
+          type: string
+      - name: chain
+        in: query
+        required: false
+        description: Stock rotation network (default robinhood).
+        schema:
+          type: string
+          enum:
+          - base
+          - robinhood
+      - name: sell
+        in: query
+        required: false
+        description: Stock to sell for a rotation.
+        schema:
+          type: string
+      - name: buy
+        in: query
+        required: false
+        description: Stock to receive for a rotation.
+        schema:
+          type: string
+      - name: symbol
+        in: query
+        required: false
+        description: Shared equity ticker, for example NVDA.
+        schema:
+          type: string
+      - name: slippage_bps
+        in: query
+        required: false
+        description: Maximum slippage for trade steps.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      - name: asset
+        in: query
+        required: false
+        description: Deposit asset for yield comparisons.
+        schema:
+          type: string
+          enum:
+          - USDC
+          - USDG
+      - name: preference
+        in: query
+        required: false
+        description: Parking destination on Robinhood.
+        schema:
+          type: string
+          enum:
+          - sgov
+          - steakhouse
+      - name: current_apy_bps
+        in: query
+        required: false
+        description: Current position APY in basis points.
+        schema:
+          type: integer
+          minimum: 0
+      - name: gas_usd
+        in: query
+        required: false
+        description: Estimated total rebalance gas cost in USD as a decimal string.
+        schema:
+          type: string
+      - name: vault_apys
+        in: query
+        required: false
+        description: JSON object mapping Earn product IDs to observed APY in basis points.
+        schema:
+          type: string
+      - name: current_product
+        in: query
+        description: Current Earn product ID for an invested balance. Withdrawals and deposits require fresh quotes and confirmed
+          funds in the same asset on the same chain.
+        schema:
+          type: string
+      - name: execution_quotes
+        in: query
+        description: 'Optional JSON observation for best_stock_execution. Use Unix seconds for as_of and each timestamp. Each
+          funded venue gives its symbol, matching amount, minimum shares and gas in USD as decimal strings. Example: {"as_of":1700000000,"base":{"symbol":"NVDAc","amount":"100","min_shares":"0.4","gas_usd":"0.02","timestamp":1699999990,"funded":true}}.'
+        schema:
+          type: string
       responses:
-        "200":
+        '200':
           description: Strategy planner
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
+                required:
+                - data
                 properties:
                   data:
                     type: object
-                    required: [steps]
+                    required:
+                    - steps
                     properties:
-                      goal: {type: string}
-                      non_custodial: {const: true}
-                      comparison: {type: object}
-                      guards: {type: array, items: {type: string}}
+                      goal:
+                        type: string
+                      non_custodial:
+                        const: true
+                      comparison:
+                        type: object
+                      guards:
+                        type: array
+                        items:
+                          type: string
                       steps:
                         type: array
-                        items: {type: object, required: [tool, arguments, condition, webmcp]}
-        "422":
+                        items:
+                          type: object
+                          required:
+                          - tool
+                          - arguments
+                          - condition
+                          - webmcp
+        '422':
           description: Invalid input.
   /autolaunch/feed.xml:
     get:
       operationId: autolaunch_feed_rss
       summary: Subscribe to auctions, stock markets, vaults and automation skills
       responses:
-        "200":
+        '200':
           description: RSS 2.0 feed with stable item identifiers.
           content:
             application/rss+xml:
-              schema: {type: string}
+              schema:
+                type: string
   /api/v1/autolaunch/feed.json:
     get:
       operationId: autolaunch_feed_json
       summary: Read the JSON Feed companion to the public RSS feed
       responses:
-        "200":
+        '200':
           description: JSON Feed version 1.1.
           content:
             application/feed+json:
               schema:
                 type: object
-                required: [version, title, items]
+                required:
+                - version
+                - title
+                - items
                 properties:
-                  version: {const: "https://jsonfeed.org/version/1.1"}
-                  items: {type: array, items: {type: object}}
+                  version:
+                    const: https://jsonfeed.org/version/1.1
+                  items:
+                    type: array
+                    items:
+                      type: object
   /autolaunch/automations/{slug}:
     get:
       operationId: autolaunch_automation_bundle
       summary: Download an agent skill with a UTC schedule and public tool calls
       parameters:
-        - name: slug
-          in: path
-          required: true
-          description: Filename from the automation index, including its .md extension.
-          schema: {type: string}
+      - name: slug
+        in: path
+        required: true
+        description: Filename from the automation index, including its .md extension.
+        schema:
+          type: string
       responses:
-        "200":
+        '200':
           description: Install this Markdown file as SKILL.md.
           content:
             text/markdown:
-              schema: {type: string}
-        "404":
+              schema:
+                type: string
+        '404':
           description: Unknown skill filename.
 components:
   securitySchemes:
@@ -313,4 +429,15 @@ components:
       type: apiKey
       in: header
       name: x-siwa-signature
-      description: Complete per-request SIWA proof headers; exact URL, method and body. Audience autolaunch.
+      description: 'Per-request SIWA proof headers for audience regents (Base chain_id 8453). SIWA Session & Request Signing
+        Contract (audience: "regents", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce
+        with JSON {"wallet_address":"0x<40_hex>","chain_id":8453,"audience":"regents"} -> {"data":{"nonce","message"}}. 2)
+        Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify
+        with {"wallet_address","chain_id":8453,"audience":"regents","nonce","message","signature"} -> {"data":{"walletAddress","receipt","receiptExpiresAt","keyId"}}
+        (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id,
+        x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>:
+        when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering
+        exact components in order: ("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address"
+        "x-agent-chain-id" ["content-digest"]) with params ;created=<unix>;expires=<unix>;nonce="<str>";keyid="<keyId>" (expires
+        - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`)
+        is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints.'

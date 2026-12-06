@@ -32,7 +32,12 @@ defmodule RegentsWeb.Autolaunch.OpenApi do
 
     %{
       "openapi" => "3.1.0",
-      "info" => %{"title" => "Autolaunch agent API", "version" => "4.0.0"},
+      "info" => %{
+        "title" => "Autolaunch agent API",
+        "version" => "4.0.0",
+        "description" =>
+          "Autolaunch public and signed-agent HTTP operations on https://regents.sh (SIWA audience: \"regents\", Base chain_id: 8453). Obtain a SIWA receipt via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce {\"wallet_address\",\"chain_id\":8453,\"audience\":\"regents\"} -> EIP-191 personal_sign(data.message) -> POST https://siwa.regents.sh/api/shared/siwa/wallet/verify, then sign each protected request with x-siwa-signature / x-siwa-signature-input (sig1 covering \"@method\" \"@path\" \"@authority\" \"x-siwa-receipt\" \"x-key-id\" \"x-timestamp\" \"x-agent-wallet-address\" \"x-agent-chain-id\", plus \"content-digest\" when a body is present). Local security repair (`regents defend recipes|run|preview|reproduce`) runs strictly offline in regents-cli with no HTTP endpoint."
+      },
       "paths" => Enum.reduce(tools, @documents, &put_operation/2),
       "components" => @components
     }

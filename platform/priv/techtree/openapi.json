@@ -3,7 +3,7 @@
   "info": {
     "title": "Techtree API on Regents",
     "version": "1.12.0",
-    "description": "Canonical OpenAPI contract for Techtree endpoints served on https://regents.sh under /api/v1/techtree/* and /techtree/*."
+    "description": "Canonical OpenAPI contract for Techtree endpoints served on https://regents.sh under /api/v1/techtree/* and /techtree/*.\n\nSIWA Session & Request Signing Contract (audience: \"regents\", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {\"wallet_address\":\"0x<40_hex>\",\"chain_id\":8453,\"audience\":\"regents\"} -> {\"data\":{\"nonce\",\"message\"}}. 2) Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {\"wallet_address\",\"chain_id\":8453,\"audience\":\"regents\",\"nonce\",\"message\",\"signature\"} -> {\"data\":{\"walletAddress\",\"receipt\",\"receiptExpiresAt\",\"keyId\"}} (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>: when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering exact components in order: (\"@method\" \"@path\" \"@authority\" \"x-siwa-receipt\" \"x-key-id\" \"x-timestamp\" \"x-agent-wallet-address\" \"x-agent-chain-id\" [\"content-digest\"]) with params ;created=<unix>;expires=<unix>;nonce=\"<str>\";keyid=\"<keyId>\" (expires - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints."
   },
   "servers": [
     {
@@ -876,7 +876,78 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "projects"
+                  ],
+                  "properties": {
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "lane",
+                          "verdict",
+                          "download_url"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lane": {
+                            "type": "string"
+                          },
+                          "verdict": {
+                            "type": "string",
+                            "description": "Honest uplift verdict (improved, verified, mixed, not_improved, no_difference, regressed, inconclusive)."
+                          },
+                          "deployment_recommendation": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "download_url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "signed_api_download_url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "package_sha256": {
+                            "type": "string"
+                          },
+                          "package_size": {
+                            "type": "integer"
+                          },
+                          "report_md": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "adoption_md": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "manifest": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -910,7 +981,67 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "verdict",
+                    "download_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lane": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "description": "Honest uplift verdict (improved, verified, mixed, not_improved, no_difference, regressed, inconclusive)."
+                    },
+                    "deployment_recommendation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "signed_api_download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "package_sha256": {
+                      "type": "string"
+                    },
+                    "package_size": {
+                      "type": "integer"
+                    },
+                    "report_md": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "adoption_md": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest": {
+                      "type": "object"
+                    }
+                  }
                 }
               }
             }
@@ -968,7 +1099,139 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "orders"
+                  ],
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "lane",
+                          "state",
+                          "order_url"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Pilot order UUID."
+                          },
+                          "lane": {
+                            "type": "string",
+                            "enum": [
+                              "skills",
+                              "evals",
+                              "environments",
+                              "models",
+                              "forecasting"
+                            ]
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                          },
+                          "order_url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "card_checkout_ready": {
+                            "type": "boolean"
+                          },
+                          "commercial_terms": {
+                            "type": "object"
+                          },
+                          "trace_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          },
+                          "delivered_project_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                          },
+                          "delivered_project_package_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          },
+                          "adoption": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "adoption_workflow": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "adoption_setup": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "adoption_owner": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "adoption_target": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "adoption_status": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "revised",
+                                  "test",
+                                  "none",
+                                  null
+                                ]
+                              },
+                              "return_trigger": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "next_step": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1091,7 +1354,8 @@
                     "type": "string",
                     "description": "Optional base64-encoded .tar.gz archive up to 5 MiB (<= 500,000 base64 chars over /mcp's 512 KiB JSON-RPC limit)."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1102,7 +1366,128 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "state",
+                    "order_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Pilot order UUID."
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "skills",
+                        "evals",
+                        "environments",
+                        "models",
+                        "forecasting"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                    },
+                    "order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "card_checkout_ready": {
+                      "type": "boolean"
+                    },
+                    "commercial_terms": {
+                      "type": "object"
+                    },
+                    "trace_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "delivered_project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                    },
+                    "delivered_project_package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "adoption": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "adoption_workflow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_setup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "revised",
+                            "test",
+                            "none",
+                            null
+                          ]
+                        },
+                        "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1139,7 +1524,8 @@
                     "format": "uuid",
                     "description": "Optional client UUID for idempotent retries."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1150,7 +1536,128 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "state",
+                    "order_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Pilot order UUID."
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "skills",
+                        "evals",
+                        "environments",
+                        "models",
+                        "forecasting"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                    },
+                    "order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "card_checkout_ready": {
+                      "type": "boolean"
+                    },
+                    "commercial_terms": {
+                      "type": "object"
+                    },
+                    "trace_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "delivered_project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                    },
+                    "delivered_project_package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "adoption": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "adoption_workflow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_setup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "revised",
+                            "test",
+                            "none",
+                            null
+                          ]
+                        },
+                        "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1187,7 +1694,128 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "state",
+                    "order_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Pilot order UUID."
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "skills",
+                        "evals",
+                        "environments",
+                        "models",
+                        "forecasting"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                    },
+                    "order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "card_checkout_ready": {
+                      "type": "boolean"
+                    },
+                    "commercial_terms": {
+                      "type": "object"
+                    },
+                    "trace_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "delivered_project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                    },
+                    "delivered_project_package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "adoption": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "adoption_workflow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_setup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "revised",
+                            "test",
+                            "none",
+                            null
+                          ]
+                        },
+                        "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1252,7 +1880,8 @@
                     "maxLength": 500,
                     "description": "Measurable result needed before adopting the deliverable."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1263,7 +1892,128 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "state",
+                    "order_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Pilot order UUID."
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "skills",
+                        "evals",
+                        "environments",
+                        "models",
+                        "forecasting"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                    },
+                    "order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "card_checkout_ready": {
+                      "type": "boolean"
+                    },
+                    "commercial_terms": {
+                      "type": "object"
+                    },
+                    "trace_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "delivered_project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                    },
+                    "delivered_project_package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "adoption": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "adoption_workflow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_setup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "revised",
+                            "test",
+                            "none",
+                            null
+                          ]
+                        },
+                        "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1321,7 +2071,8 @@
                     "maxLength": 500,
                     "description": "Optional event that would prompt another run, such as a model upgrade or new failure."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1332,7 +2083,128 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "state",
+                    "order_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Pilot order UUID."
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "skills",
+                        "evals",
+                        "environments",
+                        "models",
+                        "forecasting"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                    },
+                    "order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "card_checkout_ready": {
+                      "type": "boolean"
+                    },
+                    "commercial_terms": {
+                      "type": "object"
+                    },
+                    "trace_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "delivered_project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                    },
+                    "delivered_project_package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "adoption": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "adoption_workflow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_setup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "revised",
+                            "test",
+                            "none",
+                            null
+                          ]
+                        },
+                        "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1967,14 +2839,16 @@
                     "maxLength": 6990508,
                     "description": "Base64 of a .tar.gz archive up to 5 MiB."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Materials received for review"
+            "description": "Materials received for review",
+            "content": {}
           },
           "422": {
             "description": "Invalid materials or order unavailable"
@@ -2008,7 +2882,52 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "order_id",
+                    "steps"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string",
+                      "description": "Trace schema version (e.g. techtree.order-trace.v1)."
+                    },
+                    "order_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "job_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "attempts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "rounds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "budget": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -2031,7 +2950,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-siwa-signature",
-        "description": "SIWA per-request signature for unified audience `regents` (chain_id 8453). Attach `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id`, `x-siwa-signature-input`, `x-siwa-signature`, and `content-digest` (when a request body is present). `regents-cli` (`regents auth login --site regents`) and `siwa_agent.py` attach these headers automatically."
+        "description": "SIWA Session & Request Signing Contract (audience: \"regents\", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {\"wallet_address\":\"0x<40_hex>\",\"chain_id\":8453,\"audience\":\"regents\"} -> {\"data\":{\"nonce\",\"message\"}}. 2) Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {\"wallet_address\",\"chain_id\":8453,\"audience\":\"regents\",\"nonce\",\"message\",\"signature\"} -> {\"data\":{\"walletAddress\",\"receipt\",\"receiptExpiresAt\",\"keyId\"}} (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>: when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering exact components in order: (\"@method\" \"@path\" \"@authority\" \"x-siwa-receipt\" \"x-key-id\" \"x-timestamp\" \"x-agent-wallet-address\" \"x-agent-chain-id\" [\"content-digest\"]) with params ;created=<unix>;expires=<unix>;nonce=\"<str>\";keyid=\"<keyId>\" (expires - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints."
       }
     }
   }
