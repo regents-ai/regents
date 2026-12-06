@@ -28,6 +28,21 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
+    tool :techtree_experiments,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :experiments do
+      title("List Techtree Factory experiments")
+
+      description "List verified Techtree Uplift Factory experiments across all six lanes (models, environments, evals, skills, forecasting, model_climb) with structured condition, diff, result, and rerun comparisons."
+
+      annotations(
+        read_only_hint: true,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
     tool :techtree_bootstrap, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :bootstrap do
       title("Read Techtree bootstrap")
 

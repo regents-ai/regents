@@ -16,8 +16,8 @@ defmodule Regents.Techtree.Factory.PilotTrace do
     "rounds" => ~w(round solved attempts kept started_at finished_at)
   }
   @measurements %{
-    evals: ~w(accepted_controls submitted_cases),
-    environments: ~w(sound_tasks proposed_tasks),
+    evals: ~w(accepted_controls submitted_cases autofa_clean),
+    environments: ~w(sound_tasks proposed_tasks repair_rounds autofa_clean),
     forecasting: ~w(crps wql mase coverage_80 origins),
     models: ~w(nll base_nll validation_cases training_cases)
   }
@@ -115,7 +115,10 @@ defmodule Regents.Techtree.Factory.PilotTrace do
   defp observation?(map, keys) when is_map(map),
     do:
       map_size(map) > 0 and
-        Enum.all?(map, fn {key, value} -> key in keys and is_number(value) end)
+        Enum.all?(map, fn {key, value} ->
+          key in keys and
+            (is_number(value) or (key == "autofa_clean" and is_boolean(value)))
+        end)
 
   defp observation?(_, _), do: false
 
@@ -155,39 +158,42 @@ defmodule Regents.Techtree.Factory.PilotTrace do
 
   defp customer_budget?(_), do: false
 
-  defp scrub_customer_trace(trace) when is_map(trace) do
-    trace
-    |> update_rows("steps", &Map.delete(&1, "cost_cents"))
-    |> update_rows("attempts", &Map.delete(&1, "cost_cents"))
-    |> update_budget()
+  @cost_keys ~w(
+    cost_cents
+    cap_cents
+    reserved_cents
+    accounted_cents
+    max_cents_per_hour
+    compute_units
+    compute_units_used
+    balance_before_cu
+    balance_after_cu
+    usage_rate
+    usage_rate_per_hr
+    max_cu
+    colab
+  )
+
+  defp scrub_customer_trace(value) when is_map(value) do
+    value
+    |> Map.drop(@cost_keys)
+    |> Map.new(fn {k, v} -> {k, scrub_customer_trace(v)} end)
   end
 
-  defp update_rows(trace, key, fun) do
-    case Map.get(trace, key) do
-      rows when is_list(rows) -> Map.put(trace, key, Enum.map(rows, &map_row(&1, fun)))
-      _ -> trace
-    end
-  end
+  defp scrub_customer_trace(value) when is_list(value),
+    do: Enum.map(value, &scrub_customer_trace/1)
 
-  defp map_row(row, fun) when is_map(row), do: fun.(row)
-  defp map_row(row, _fun), do: row
-
-  defp update_budget(%{"budget" => %{} = budget} = trace) do
-    cleaned =
-      budget
-      |> Map.drop(~w(cap_cents reserved_cents accounted_cents max_cents_per_hour))
-      |> update_rows("sessions", &Map.drop(&1, ~w(reserved_cents accounted_cents)))
-
-    Map.put(trace, "budget", cleaned)
-  end
-
-  defp update_budget(trace), do: trace
+  defp scrub_customer_trace(value), do: value
 
   defp contains_cost_key?(value) when is_map(value) do
     Enum.any?(value, fn {key, nested} ->
-      key_str = to_string(key)
+      key_str = key |> to_string() |> String.downcase()
 
-      String.ends_with?(key_str, "_cents") or String.contains?(key_str, "cost") or
+      key_str in @cost_keys or
+        String.ends_with?(key_str, "_cents") or String.contains?(key_str, "cost") or
+        String.contains?(key_str, "cents") or
+        String.starts_with?(key_str, "compute_units") or String.ends_with?(key_str, "_cu") or
+        key_str in ~w(colab max_cu max_cents_per_hour usage_rate usage_rate_per_hr balance_before_cu balance_after_cu) or
         contains_cost_key?(nested)
     end)
   end

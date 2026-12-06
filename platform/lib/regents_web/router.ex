@@ -817,6 +817,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through :api
     get "/catalog", CatalogController, :index
+    get "/experiments", ExperimentsController, :index
     get "/bootstrap", BootstrapController, :show
     get "/objects/:digest", ObjectController, :show
     get "/climbs/:slug", ClimbController, :show

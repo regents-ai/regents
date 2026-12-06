@@ -57,6 +57,83 @@
       }
     },
     {
+      "name": "techtree_experiments",
+      "title": "List Techtree Factory experiments",
+      "description": "List verified Techtree Uplift Factory experiments across all six lanes (models, environments, evals, skills, forecasting, model_climb) with structured condition, diff, result, and rerun comparisons.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "type": "string",
+            "enum": [
+              "all",
+              "models",
+              "environments",
+              "evals",
+              "skills",
+              "forecasting",
+              "model_climb"
+            ],
+            "description": "Filter by uplift lane."
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "all",
+              "improved",
+              "verified",
+              "mixed"
+            ],
+            "description": "Filter by experiment verdict."
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "all",
+              "core_factory",
+              "post_crypto"
+            ],
+            "description": "Filter by track."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Free-text search over title, model, split, or verification receipt."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/experiments",
+      "scope": "site",
+      "operation_id": "listTechtreeExperiments",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_experiments",
+        "mcp": "techtree_experiments",
+        "http": "GET /api/v1/techtree/experiments",
+        "cli": {
+          "command": "experiments list"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/experiments",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_bootstrap",
       "title": "Read Techtree bootstrap",
       "description": "Read Techtree CLI bootstrap and install metadata for the active release channel.",

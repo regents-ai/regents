@@ -130,6 +130,105 @@
         }
       }
     },
+    "/api/v1/techtree/experiments": {
+      "get": {
+        "operationId": "listTechtreeExperiments",
+        "summary": "List verified Techtree Uplift Factory experiments across all six lanes with structured condition, diff, result, and rerun comparisons",
+        "parameters": [
+          {
+            "name": "lane",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "models",
+                "environments",
+                "evals",
+                "skills",
+                "forecasting",
+                "model_climb"
+              ]
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "improved",
+                "verified",
+                "mixed"
+              ]
+            }
+          },
+          {
+            "name": "track",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "core_factory",
+                "post_crypto"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered Techtree Factory experiments catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema_version",
+                    "filters",
+                    "summary",
+                    "lane_options",
+                    "experiments"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "filters": {
+                      "type": "object"
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "lane_options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "experiments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/techtree/bootstrap": {
       "get": {
         "operationId": "getTechtreeBootstrap",

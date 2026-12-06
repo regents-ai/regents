@@ -311,7 +311,7 @@ defmodule Regents.Techtree.PartnerBriefs do
           role:
             "Single-GPU LoRA SFT, GRPO/GSPO/IPO RL, and Dr.GRPO prompt-level loss inside Uplift Factory.",
           proof_note:
-            "Pinned v0.11.0 in single-source plan.py + serve.py; locked max_staleness=1, max_ir=5.0, FP32 optimizer default, and bare key merge normalizer."
+            "Pinned v0.11.0 in Campaign 7 (max_staleness=1, max_ir=5.0, FP32 optimizer default, bare key merge normalizer) and upgraded to v0.12.0 (@0c846e03) with native Muon optimizer and structured eval summaries in Campaign 8."
         },
         %{
           name: "Verifiers",
@@ -321,7 +321,7 @@ defmodule Regents.Techtree.PartnerBriefs do
           role:
             "Single-turn and multi-turn MCP environments, warm async evaluation, and strict scoring.",
           proof_note:
-            "v0.4.1 wired into measure.ask_many (240× speedup over cold subprocesses) with 32-byte private-pipe sentinels and --scorer brier|crps|everystate-conform."
+            "Wired into measure.ask_many (240× speedup over cold subprocesses) with 32-byte private-pipe sentinels, --scorer brier|crps|everystate-conform, and upgraded to v0.5.0 in Campaign 8."
         },
         %{
           name: "Harbor",
@@ -331,7 +331,7 @@ defmodule Regents.Techtree.PartnerBriefs do
           role:
             "Sealed offline Docker (network_mode=none) soundness verification for multi-turn agent tasks.",
           proof_note:
-            "126 offline containers verified with 0 leaks; paired with AutoFA cheating preflight for reward-file and git-history tampering."
+            "126 offline containers verified with 0 leaks in Campaign 7; upgraded to v0.28.0 in Campaign 8 with Skill2Env 3-stage Execute-and-Repair (0/3 -> 3/3 sound tasks) and AutoFA cheating preflight."
         },
         %{
           name: "uplift-package/2",
@@ -370,6 +370,9 @@ defmodule Regents.Techtree.PartnerBriefs do
       next_anchor_note:
         "Next public-benchmark step: run this exact KL-anchored FP32 Dr.GRPO + sealed-Docker Harbor + AutoFA cheating-preflight stack on unmodified public Terminal-Bench 2.0 and real CVE-fixing commits so the results stand completely outside custom task suites.",
       linked_experiment_ids: [
+        "c8-evals-primerl-v012-autofa-controls",
+        "c8-environments-skill2env-repair-harbor-v028",
+        "c8-models-primerl-v012-muon",
         "c4-proof-b-multiturn-ops-rl",
         "c5-exp5-crypto-agility-rl",
         "c5-exp1-crypto-patch-ops",
@@ -661,7 +664,27 @@ defmodule Regents.Techtree.PartnerBriefs do
           role:
             "Cheating and contamination preflight screening over Harbor and Verifiers rollouts.",
           proof_note:
-            "4/4 exact non-oracle flagging parity with upstream `autofa preflight cheating --screen-only`."
+            "4/4 exact non-oracle flagging parity with upstream `autofa preflight cheating --screen-only`; Campaign 8 screened 37 Evals rollouts and 3 Harbor tasks with 0 flagged cheats."
+        },
+        %{
+          name: "SkillEvaluator & NeMo-Compass",
+          maker: "NVIDIA",
+          repo_url: "https://github.com/NVIDIA/SkillEvaluator",
+          status: :tested,
+          role:
+            "Offline Skill quality, harness-compatibility, and PII gating paired with failure-signal clustering.",
+          proof_note:
+            "Campaign 8 upgraded skillevaluator to 1.3.1 (offline quality-check + harness-check + pii-scan under network: :none) and lifted release-slug held-out pass rate +20.0 pp (50% -> 70%, p = 0.0084)."
+        },
+        %{
+          name: "Skill2Env",
+          maker: "NVlabs",
+          repo_url: "https://github.com/NVlabs/Skill2Env",
+          status: :tested,
+          role:
+            "3-stage Plan -> Synthesize -> Execute-and-Repair Harbor task generation from Skills.",
+          proof_note:
+            "Campaign 8 lifted csv-dedupe Harbor 0.28.0 soundness from 0/3 (0%) single-shot to 3/3 (100%) sound tasks in 1 repair round with AutoFA clean."
         },
         %{
           name: "NeMo-Relay",
@@ -705,6 +728,9 @@ defmodule Regents.Techtree.PartnerBriefs do
       next_anchor_note:
         "Next integration step: rebuild the signed Cloak guest initrd.gz DMG with the pinned SoL-Pi + cloak-session-guard bundle and benchmark AutoFA + KL-FP32 Dr.GRPO directly on public Terminal-Bench 2.0 rollouts.",
       linked_experiment_ids: [
+        "c8-skills-nemo-compass-solpi-pregate",
+        "c8-environments-skill2env-repair-harbor-v028",
+        "c8-evals-primerl-v012-autofa-controls",
         "c7-cloak-pi-admission-solpi-z3",
         "c7-autofa-pq-agentskills-relay",
         "c6-exp6d-oss-transfer-mlx-scaling",

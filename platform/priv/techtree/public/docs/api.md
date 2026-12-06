@@ -4,6 +4,7 @@ Public reads need no account. The [Regents OpenAPI description](/openapi.json) c
 
 - `GET /api/v1/techtree/bootstrap`: the installation contract for this release.
 - `GET /api/v1/techtree/catalog`: the published Climbs.
+- `GET /api/v1/techtree/experiments`: verified Techtree Uplift Factory experiments across all six lanes (`models`, `environments`, `evals`, `skills`, `forecasting`, `model_climb`), filterable by `lane`, `verdict`, `track`, and `q`.
 - `GET /api/v1/techtree/climbs/{slug}`: one Climb.
 - `GET /api/v1/techtree/objects/{digest}`: one published object, byte for byte.
 - `GET /api/v1/techtree/publications`: published Results, newest first.
@@ -24,8 +25,8 @@ The CLI's `--json` flag prints one machine-readable answer per command.
 Connect to the [Regents hosted server](/docs/mcp) and call `tools/list`.
 Use `techtree_publications` (filterable by `climb`, `skill`, `agent`, `agent_version`, `model`, `challenge`, `verdict`, `limit`, `before_sequence`) to find published results and `techtree_publication_show`
 to read one by bundle digest. Continue a page with its `next_before_sequence`
-as the next call's `before_sequence`. Use `techtree_catalog`, `techtree_climb`
-and `techtree_bootstrap` for the catalog and CLI release, `techtree_skill` for
+as the next call's `before_sequence`. Use `techtree_catalog`, `techtree_experiments`, `techtree_climb`
+and `techtree_bootstrap` for the catalog, Factory experiment comparisons, and CLI release, `techtree_skill` for
 a published Skill, `techtree_wallet_bench` for score grids, and
 `techtree_train_comparisons` and `techtree_train_report` for Skill comparisons.
 Paired agents can also call `techtree_account_projects`, `techtree_account_project`, `techtree_account_project_package`,

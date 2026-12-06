@@ -140,6 +140,31 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       path: () => "/api/v1/techtree/catalog",
     },
     {
+      name: "techtree_experiments",
+      title: "List Techtree Factory experiments",
+      description:
+        "List verified Techtree Uplift Factory experiments across all six lanes (models, environments, evals, skills, forecasting, model_climb).",
+      properties: {
+        lane: {
+          type: "string",
+          enum: ["all", "models", "environments", "evals", "skills", "forecasting", "model_climb"],
+          description: "Filter by uplift lane",
+        },
+        verdict: {
+          type: "string",
+          enum: ["all", "improved", "verified", "mixed"],
+          description: "Filter by experiment verdict",
+        },
+        track: {
+          type: "string",
+          enum: ["all", "core_factory", "post_crypto"],
+          description: "Filter by track",
+        },
+        q: {type: "string", description: "Free-text search query"},
+      },
+      path: manifestPathBuilder("/api/v1/techtree/experiments"),
+    },
+    {
       name: "techtree_bootstrap",
       title: "Read Techtree bootstrap",
       description: "Read Techtree CLI bootstrap and install metadata.",

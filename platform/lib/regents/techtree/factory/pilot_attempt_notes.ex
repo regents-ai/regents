@@ -144,10 +144,19 @@ defmodule Regents.Techtree.Factory.PilotAttemptNotes do
   end
 
   defp evidence?(lane, score, [row]) when is_number(score) and is_map(row) do
-    Enum.all?(Map.values(row), &is_number/1) and metric?(lane, score, row)
+    observation_values?(lane, row) and metric?(lane, score, row)
   end
 
   defp evidence?(_, _, _), do: false
+
+  defp observation_values?("environment", row) do
+    Enum.all?(row, fn
+      {"autofa_clean", value} -> is_boolean(value)
+      {_key, value} -> is_number(value)
+    end)
+  end
+
+  defp observation_values?(_lane, row), do: Enum.all?(Map.values(row), &is_number/1)
 
   defp valid_skill_observation?(%{"case_id" => id, "repeat" => repeat, "score" => score} = row) do
     map_size(row) == 3 and is_binary(id) and byte_size(id) in 1..256 and String.printable?(id) and
@@ -159,8 +168,14 @@ defmodule Regents.Techtree.Factory.PilotAttemptNotes do
   defp metric?("eval", score, row),
     do: keys?(row, ~w(accepted_controls submitted_cases)) and row["accepted_controls"] == score
 
-  defp metric?("environment", score, row),
-    do: keys?(row, ~w(sound_tasks proposed_tasks)) and row["sound_tasks"] == score
+  defp metric?("environment", score, row) do
+    required = ~w(sound_tasks proposed_tasks)
+    allowed = ~w(sound_tasks proposed_tasks repair_rounds autofa_clean)
+
+    Enum.all?(required, &Map.has_key?(row, &1)) and
+      Enum.all?(Map.keys(row), &(&1 in allowed)) and
+      row["sound_tasks"] == score
+  end
 
   defp metric?("model", score, row),
     do: keys?(row, ~w(nll base_nll validation_cases training_cases)) and score == -row["nll"]
