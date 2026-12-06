@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [human_actor: 1, current_human_id: 1, signed_in_wallet: 1, display_time: 1]
+    only: [human_actor: 1, wallet_auth: 1, signed_in_wallet: 1, display_time: 1]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
     only: [auction_status: 1, robinhood_bid_modal: 1, settlement_modal: 1]
@@ -78,11 +78,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
     do: {:noreply, assign(socket, :book, AsyncResult.failed(socket.assigns.book, r))}
 
   def render(assigns) do
-    assigns =
-      assign(assigns,
-        signed_in?: assigns.account_control.kind == :signed_in,
-        human_id: current_human_id(assigns.access_context)
-      )
+    assigns = assign(assigns, :auth, wallet_auth(assigns))
 
     ~H"""
     <section id="autolaunch-bid" class="bid-page">
@@ -116,9 +112,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
           book={@book}
           dialog={@dialog}
           observed={@robinhood_clock}
-          signed_in?={@signed_in?}
-          human_id={@human_id}
-          session_lease={@session_lease}
+          auth={@auth}
         />
       <% end %>
     </section>
@@ -178,9 +172,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
           id={"bid-early-#{@bid.position.id}"}
           early
           position={@bid.position}
-          authenticated={@signed_in?}
-          current_human_id={@human_id}
-          session_lease={@session_lease}
+          {@auth}
         />
         <p :if={match?({:wait, _}, @slot)} class="bid-page__note">{elem(@slot, 1)}</p>
       </div>
@@ -202,27 +194,13 @@ defmodule RegentsWeb.Autolaunch.BidLive do
         </li>
       </ul>
     </section>
-    <.dialog
-      :if={@dialog}
-      kind={@dialog}
-      bid={@bid}
-      observed={@observed}
-      signed_in?={@signed_in?}
-      human_id={@human_id}
-      session_lease={@session_lease}
-    />
+    <.dialog :if={@dialog} kind={@dialog} bid={@bid} observed={@observed} auth={@auth} />
     """
   end
 
   defp dialog(%{bid: %{chain: :base}} = assigns) do
     ~H"""
-    <.settlement_modal
-      id={"bid-settle-#{@bid.position.id}"}
-      position={@bid.position}
-      authenticated={@signed_in?}
-      current_human_id={@human_id}
-      session_lease={@session_lease}
-    />
+    <.settlement_modal id={"bid-settle-#{@bid.position.id}"} position={@bid.position} {@auth} />
     """
   end
 
@@ -240,9 +218,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
       ended={if @kind == :settle, do: BidComponent.ended_copy(@listing)}
       stake_path={@stake_path}
       observed={@observed}
-      authenticated={@signed_in?}
-      current_human_id={@human_id}
-      session_lease={@session_lease}
+      {@auth}
     />
     """
   end
@@ -283,33 +259,14 @@ defmodule RegentsWeb.Autolaunch.BidLive do
 
   defp next(%{chain: :robinhood, position: pos, listing: l} = bid, _) do
     case pos.standing do
-      :in ->
-        buying(l)
-
-      s when s in [:sharing, :outbid] ->
-        {AuctionBookComponent.standing_label(s), :early_dialog}
-
-      :ended ->
-        {"Bidding has ended.", {:wait, "Nothing to do until the launch finishes"}}
-
-      :refundable ->
-        settle(
-          %{bid | put_in: Decimal.new(pos.refundable, max_digits: :infinity)},
-          :failed,
-          false
-        )
-
-      :graduated ->
-        settle(bid, :graduated, false)
-
-      :filled ->
-        claims_later()
-
-      :claimable ->
-        {"Your tokens are ready to claim.", {:press, claim(bid)}}
-
-      _ ->
-        settled()
+      :in -> buying(l)
+      s when s in [:sharing, :outbid] -> {AuctionBookComponent.standing_label(s), :early_dialog}
+      :ended -> {"Bidding has ended.", {:wait, "Nothing to do until the launch finishes"}}
+      :refundable -> settle(%{bid | put_in: dec(pos.refundable)}, :failed, false)
+      :graduated -> settle(bid, :graduated, false)
+      :filled -> claims_later()
+      :claimable -> {"Your tokens are ready to claim.", {:press, claim(bid)}}
+      _ -> settled()
     end
   end
 
@@ -472,8 +429,8 @@ defmodule RegentsWeb.Autolaunch.BidLive do
           unit: a.quote_token_symbol,
           image: a.image,
           path: if(match?(%Token{}, pos.token), do: Paths.token(a), else: Paths.auction(a)),
-          put_in: Decimal.new(pos.amount, max_digits: :infinity),
-          max_price: Decimal.new(pos.max_price, max_digits: :infinity),
+          put_in: dec(pos.amount),
+          max_price: dec(pos.max_price),
           done:
             done(
               pos.status in [:awaiting_claim, :claimable, :returned, :claimed],
@@ -505,8 +462,8 @@ defmodule RegentsWeb.Autolaunch.BidLive do
             unit: pos.stock_symbol,
             image: pos.image,
             path: Paths.robinhood_bid_page(pos),
-            put_in: Decimal.new(pos.committed, max_digits: :infinity),
-            max_price: Decimal.new(pos.max_price, max_digits: :infinity),
+            put_in: dec(pos.committed),
+            max_price: dec(pos.max_price),
             done:
               done(
                 pos.standing in [:filled, :claimable, :returned, :claimed],
@@ -516,6 +473,8 @@ defmodule RegentsWeb.Autolaunch.BidLive do
       end
     end
   end
+
+  defp dec(v), do: Decimal.new(v, max_digits: :infinity)
 
   defp build_bid(auction_id, bid_id, attrs) do
     with {:ok, stored} <- stored(auction_id, bid_id), do: {:ok, Map.merge(stored, attrs)}

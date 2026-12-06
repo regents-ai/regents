@@ -12,6 +12,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.NotFoundError
 
+  @legs %{"after-hours" => :overnight, "market-hours" => :session}
   @tabs %{"buy" => :buy, "sell" => :sell, "split" => :mint, "redeem" => :redeem}
   @tab_list [
     {:buy, "buy", "Buy"},
@@ -60,10 +61,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     address = shown(params, socket.assigns.all)
 
     socket =
-      assign(socket,
-        tab: Map.get(@tabs, params["tab"]),
-        leg: Map.get(%{"after-hours" => :overnight, "market-hours" => :session}, params["leg"])
-      )
+      assign(socket, tab: Map.get(@tabs, params["tab"]), leg: Map.get(@legs, params["leg"]))
 
     if address == socket.assigns.address,
       do: {:noreply, socket},
@@ -96,21 +94,15 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     {:noreply, push_patch(socket, to: tab_path(r.result, Map.fetch!(@tabs, tab), leg, all))}
   end
 
-  def handle_event("leg", %{"leg" => leg}, %{assigns: %{address: addr}} = socket)
-      when is_binary(addr) and leg in ["after-hours", "market-hours"] do
-    %{reading: r, tab: tab, all: all} = socket.assigns
-
-    {:noreply,
-     push_patch(socket,
-       to:
-         tab_path(
-           r.result,
-           tab || default_tab(r.result),
-           if(leg == "market-hours", do: :session, else: :overnight),
-           all
-         )
-     )}
-  end
+  def handle_event(
+        "leg",
+        %{"leg" => leg},
+        %{assigns: %{address: addr, reading: r, tab: tab, all: all}} = socket
+      )
+      when is_binary(addr) and is_map_key(@legs, leg),
+      do:
+        {:noreply,
+         push_patch(socket, to: tab_path(r.result, tab || default_tab(r.result), @legs[leg], all))}
 
   def handle_info({:exposure_changed, addr}, socket) do
     Phoenix.PubSub.broadcast(Regents.PubSub, "exposure:" <> addr, :read_again)
@@ -197,7 +189,12 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     assigns =
       assign(assigns,
         series: series,
-        human_id: current_human_id(assigns.access_context),
+        exp_comp: %{
+          module: ExposureComponent,
+          series: series,
+          session_lease: assigns.session_lease,
+          current_human_id: current_human_id(assigns.access_context)
+        },
         active: assigns.tab || default_tab(series),
         leg: assigns.leg || default_leg(series),
         tab_list: @tab_list,
@@ -299,13 +296,10 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 Trading opens when liquidity is added.
               </p>
               <.live_component
-                module={ExposureComponent}
+                {@exp_comp}
                 id={"exposure-#{@active}-#{@leg}-#{@series.address}"}
                 kind={@active}
                 leg={@leg}
-                series={@series}
-                session_lease={@session_lease}
-                current_human_id={@human_id}
               />
             </div>
             <div :if={@active == :mint} class="exposure__panel">
@@ -317,25 +311,11 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                   @series.next.recordable_at
                 )} New York.
               </p>
-              <.live_component
-                module={ExposureComponent}
-                id={"exposure-mint-#{@series.address}"}
-                kind={:mint}
-                series={@series}
-                session_lease={@session_lease}
-                current_human_id={@human_id}
-              />
+              <.live_component {@exp_comp} id={"exposure-mint-#{@series.address}"} kind={:mint} />
             </div>
             <div :if={@active == :redeem} class="exposure__panel">
               <p class="exposure__muted">{redeem_note(@series)}</p>
-              <.live_component
-                module={ExposureComponent}
-                id={"exposure-redeem-#{@series.address}"}
-                kind={:redeem}
-                series={@series}
-                session_lease={@session_lease}
-                current_human_id={@human_id}
-              />
+              <.live_component {@exp_comp} id={"exposure-redeem-#{@series.address}"} kind={:redeem} />
             </div>
           </div>
         </section>
@@ -352,28 +332,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             phx-hook="MotionCascade"
             data-variant={RegentsWeb.Motion.standard("grid")}
           >
-            <.leg
-              id="exposure-overnight"
-              title="After-hours"
-              window="close to open"
-              token={@series.overnight}
-              ledger={@series.night}
-              leg={:overnight}
-              running={running(@series) == :overnight}
-              series={@series}
-              pool={@series.pools.overnight}
-            />
-            <.leg
-              id="exposure-session"
-              title="Market-hours"
-              window="open to close"
-              token={@series.session}
-              ledger={@series.day}
-              leg={:session}
-              running={running(@series) == :session}
-              series={@series}
-              pool={@series.pools.session}
-            />
+            <.leg :for={l <- leg_specs(@series)} {l} series={@series} />
           </div>
           <P.disclosure
             id="exposure-example"
@@ -413,30 +372,8 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
       <%= if @series do %>
         <section class="exposure__summary" aria-label="Series">
           <dl class="exposure__facts">
-            <div>
-              <dt>Stock</dt><dd>{@series.stock.symbol}</dd>
-            </div>
-            <div>
-              <dt>Term</dt><dd>{term(@series)}</dd>
-            </div>
-            <div>
-              <dt>Status</dt><dd>{status(@series)}</dd>
-            </div>
-            <div>
-              <dt>Deposited</dt><dd>
-                {F.tokens(@series.accounted, @series.stock.decimals)} of {F.tokens(
-                  @series.deposit_cap,
-                  @series.stock.decimals
-                )} {@series.stock.symbol}
-              </dd>
-            </div>
-            <div>
-              <dt>{@series.stock.symbol} price</dt><dd>
-                {if @series.settled > 0, do: F.usd(@series.price), else: "Not set yet"}
-              </dd>
-            </div>
-            <div :if={@series.next}>
-              <dt>Next price</dt><dd id="exposure-next">{next_price(@series)}</dd>
+            <div :for={{dt, dd, id} <- series_facts(@series)}>
+              <dt>{dt}</dt><dd id={id}>{dd}</dd>
             </div>
           </dl>
         </section>
@@ -518,12 +455,9 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
               </p>
               <.live_component
                 :for={k <- [:update, :end]}
-                module={ExposureComponent}
+                {@exp_comp}
                 id={"exposure-#{k}-#{@series.address}"}
                 kind={k}
-                series={@series}
-                session_lease={@session_lease}
-                current_human_id={@human_id}
               />
             </div>
           </div>
@@ -542,7 +476,61 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
       {"oracle", "Price recorder", s.oracle}
     ]
 
+  defp leg_specs(s) do
+    run = running(s)
+
+    [
+      %{
+        id: "exposure-overnight",
+        title: "After-hours",
+        window: "close to open",
+        token: s.overnight,
+        ledger: s.night,
+        leg: :overnight,
+        running: run == :overnight,
+        pool: s.pools.overnight
+      },
+      %{
+        id: "exposure-session",
+        title: "Market-hours",
+        window: "open to close",
+        token: s.session,
+        ledger: s.day,
+        leg: :session,
+        running: run == :session,
+        pool: s.pools.session
+      }
+    ]
+  end
+
+  defp series_facts(s) do
+    base = [
+      {"Stock", s.stock.symbol, nil},
+      {"Term", term(s), nil},
+      {"Status", status(s), nil},
+      {"Deposited",
+       "#{F.tokens(s.accounted, s.stock.decimals)} of #{F.tokens(s.deposit_cap, s.stock.decimals)} #{s.stock.symbol}",
+       nil},
+      {"#{s.stock.symbol} price", if(s.settled > 0, do: F.usd(s.price), else: "Not set yet"), nil}
+    ]
+
+    if s.next, do: base ++ [{"Next price", next_price(s), "exposure-next"}], else: base
+  end
+
   defp leg(assigns) do
+    ended? = assigns.series.status == :ended
+
+    assigns =
+      assign(assigns,
+        rows: [
+          {"Ledger value", F.usd(assigns.ledger),
+           "per token, at the #{if ended?, do: "final", else: "last"} price"},
+          {"Stock claim", claim(assigns.series, assigns.leg),
+           "per token, #{if ended?, do: "final", else: "provisional"}"},
+          {"Leverage", leverage(assigns.series, assigns.ledger), nil}
+        ]
+      )
+
     ~H"""
     <section id={@id} class="exposure__leg" aria-labelledby={"#{@id}-title"}>
       <header class="exposure__leg-head">
@@ -568,20 +556,8 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         phx-hook="MotionCount"
         data-variant={RegentsWeb.Motion.standard("count")}
       >
-        <div>
-          <dt>Ledger value</dt><dd>
-            {F.usd(@ledger)}
-            <small>per token, at the {if @series.status == :ended, do: "final", else: "last"} price</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Stock claim</dt><dd>
-            {claim(@series, @leg)}
-            <small>per token, {if @series.status == :ended, do: "final", else: "provisional"}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Leverage</dt><dd>{leverage(@series, @ledger)}</dd>
+        <div :for={{dt, val, note} <- @rows}>
+          <dt>{dt}</dt><dd>{val}<small :if={note}>{note}</small></dd>
         </div>
       </dl>
       <p class="exposure__trade-line">

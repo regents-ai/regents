@@ -9,7 +9,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   alias Regents.Autolaunch.Earn.Amount
   alias Regents.Autolaunch.Stocks.MarketData
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Quote, Spreads}
-  alias RegentsWeb.Autolaunch.Components.StockSelect
+  alias RegentsWeb.Autolaunch.Components.{StockSelect, SwapForm}
   alias RegentsWeb.Autolaunch.{PublicDocuments, StockLive, TradeAnswer, TradeComponent, UsdValue}
   alias RegentsWeb.NotFoundError
 
@@ -698,15 +698,13 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
     ~H"""
     <article class="trade">
-      <aside :if={@done} id="trade-done" class="token-swap__toast" role="status">
-        <div>
-          <strong>{@done.title}</strong><p>{@done.line}</p>
-        </div>
-        <P.button type="button" variant="quiet" phx-click="dismiss_done" aria-label="Dismiss"><Regent.Icons.icon
-          name="x"
-          class="dismiss-icon"
-        /></P.button>
-      </aside>
+      <SwapForm.toast
+        :if={@done}
+        id="trade-done"
+        title={@done.title}
+        lines={[@done.line]}
+        dismiss_event="dismiss_done"
+      />
       <header class="trade__header">
         <div class="trade__intro">
           <h1>Trade</h1>

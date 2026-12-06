@@ -15,16 +15,16 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
 
   alias RegentsWeb.Autolaunch.{LabMarket, LiveListings, Paths, ShareCard, SwapComponent, UsdValue}
 
+  @common_mount [staked?: false, claimed?: false, balances_read: 0]
+
   def mount(%{"chain" => :robinhood, "auction_id" => id}, _, socket) do
     {:ok,
      socket
+     |> assign(@common_mount)
      |> assign(
        chain: :robinhood,
        open?: RobinhoodLab.configured?(),
        swap?: RobinhoodLab.swap_configured?(),
-       staked?: false,
-       claimed?: false,
-       balances_read: 0,
        reading: id |> LabMarket.reading() |> elem(0)
      )
      |> LabMarket.subscribe_market(id)
@@ -34,13 +34,11 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   def mount(%{"auction_id" => id}, _, socket) do
     {:ok,
      socket
+     |> assign(@common_mount)
      |> assign(
        chain: :base,
        open?: true,
        swap?: true,
-       staked?: false,
-       claimed?: false,
-       balances_read: 0,
        robinhood_stale?: false,
        token_failed?: false
      )
@@ -177,10 +175,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
                 symbol={@view.symbol}
                 image={if @chain == :base, do: @view.image}
                 currency={@unit}
-                authenticated={@account_control.kind == :signed_in}
-                current_human_id={current_human_id(@access_context)}
-                session_lease={@session_lease}
-                balances_read={@balances_read}
+                {@bal_auth}
               />
             </:pane>
             <:pane tab={:stake}>
@@ -195,10 +190,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
                 pool={@pool.result}
                 share_url={Paths.token_url(@view.auction)}
                 share_image={ShareCard.token_image_url(@view.auction, DateTime.utc_now())}
-                authenticated={@account_control.kind == :signed_in}
-                current_human_id={current_human_id(@access_context)}
-                session_lease={@session_lease}
-                balances_read={@balances_read}
+                {@bal_auth}
               />
               <.pool_status :if={!@pool.ok?} pool={@pool} />
             </:pane>
@@ -209,7 +201,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             auction={@view.auction}
             symbol={@view.symbol}
             currency={@unit}
-            authenticated={@account_control.kind == :signed_in}
+            authenticated={@auth.authenticated}
           />
           <.live_component
             :if={@pool.ok?}
@@ -219,10 +211,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             launch={%{chain: @chain, auction: @view.auction}}
             pool={@pool.result}
             details={details(assigns)}
-            authenticated={@account_control.kind == :signed_in}
-            current_human_id={current_human_id(@access_context)}
-            session_lease={@session_lease}
-            balances_read={@balances_read}
+            {@bal_auth}
           />
           <.live_component
             :if={
@@ -233,10 +222,8 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             id={"token-payment-#{@comp_key}"}
             auction_id={@view.auction.id}
             symbol={@view.symbol}
-            authenticated={@account_control.kind == :signed_in}
-            current_human_id={current_human_id(@access_context)}
-            session_lease={@session_lease}
             client_key={@client_key}
+            {@auth}
           />
           <.live_component
             :if={@pool.ok? && (@chain == :robinhood || @pool.result.kind == :stocks)}
@@ -244,9 +231,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             id={"#{@comp_prefix}-convert-#{@comp_key}"}
             launch={%{chain: @chain, auction: @view.auction}}
             pool={@pool.result}
-            authenticated={@account_control.kind == :signed_in}
-            current_human_id={current_human_id(@access_context)}
-            session_lease={@session_lease}
+            {@auth}
           />
         </.site_stage>
         <div class="token-page__details">
@@ -255,14 +240,15 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
         </div>
       </div>
     </article>
-    <.states
+    <.detail_states
+      kind={:token}
       chain={@chain}
       dom_id={@dom_id}
       open?={@open?}
       page_status={@page_status}
-      token={@view && @view.record}
-      token_failed?={@token_failed?}
-      token_address={@token_address_val}
+      record={@view && @view.record}
+      failed?={@token_failed?}
+      address={@token_address_val}
     />
     """
   end
@@ -302,21 +288,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   defp prepare_render(%{chain: :robinhood} = a) do
     t = a[:token]
 
-    view =
-      t &&
-        %{
-          record: t,
-          auction: t.auction,
-          name: t.name,
-          symbol: t.symbol,
-          image: t.auction.image,
-          color: t.auction.image_color,
-          price: t.price_quote,
-          market_cap: t.market_cap,
-          connections: a[:creator_connections]
-        }
-
-    assign(a,
+    put_render(a,
       ready?: a.open? && not is_nil(t),
       dom_id: "autolaunch-robinhood-token",
       chart_id: "robinhood-token-price-chart",
@@ -324,7 +296,16 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       comp_prefix: "robinhood",
       comp_key: t && t.auction.auction_address,
       unit: t && t.auction.quote_token_symbol,
-      view: view,
+      view:
+        t &&
+          token_view(
+            t,
+            t.name,
+            t.symbol,
+            t.auction.image,
+            t.auction.image_color,
+            a[:creator_connections]
+          ),
       page_status: nil,
       token_address_val: a[:token_address]
     )
@@ -335,21 +316,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
     pres = rec && Regents.Autolaunch.Token.presentation(rec)
     status = page_status(a.page, :error)
 
-    view =
-      rec &&
-        %{
-          record: rec,
-          auction: rec.auction,
-          name: pres.name,
-          symbol: pres.symbol,
-          image: pres.image,
-          color: pres.image_color,
-          price: rec.price_quote,
-          market_cap: rec.market_cap,
-          connections: page_connections(a.page)
-        }
-
-    assign(a,
+    put_render(a,
       ready?: status == :ready && not is_nil(rec),
       dom_id: "autolaunch-token-detail",
       chart_id: "token-price-chart",
@@ -357,11 +324,42 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       comp_prefix: "token",
       comp_key: rec && rec.id,
       unit: rec && SwapComponent.entry_symbol(rec.auction),
-      view: view,
+      view:
+        rec &&
+          token_view(
+            rec,
+            pres.name,
+            pres.symbol,
+            pres.image,
+            pres.image_color,
+            page_connections(a.page)
+          ),
       page_status: status,
       token_address_val: nil
     )
   end
+
+  defp put_render(a, fields) do
+    auth = wallet_auth(a)
+
+    assign(a, [
+      {:auth, auth},
+      {:bal_auth, Map.put(auth, :balances_read, a.balances_read)} | fields
+    ])
+  end
+
+  defp token_view(rec, name, symbol, image, color, conns),
+    do: %{
+      record: rec,
+      auction: rec.auction,
+      name: name,
+      symbol: symbol,
+      image: image,
+      color: color,
+      price: rec.price_quote,
+      market_cap: rec.market_cap,
+      connections: conns
+    }
 
   defp own_chart(%{ok?: true, result: %{prices: %{points: [_, _ | _]}}}, id), do: id
   defp own_chart(_, _), do: nil
@@ -369,7 +367,12 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   defp tabs(%{assigns: %{staked?: st}}), do: TokenTrade.tabs(true, st)
 
   defp details(%{chain: chain, view: v, pool: pool, fee_totals: fees} = a) do
-    base = %{
+    extra =
+      if chain == :robinhood,
+        do: %{treasury: nil, raised: a.reading && a.reading.market.currency_raised},
+        else: %{treasury: agent_treasury(v)}
+
+    Map.merge(extra, %{
       name: v.name,
       symbol: v.symbol,
       url: Paths.token_url(v.auction),
@@ -378,61 +381,13 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       fees: fees.result,
       supply: v.auction.token_supply,
       price: v.price
-    }
-
-    if chain == :robinhood do
-      Map.merge(base, %{treasury: nil, raised: a.reading && a.reading.market.currency_raised})
-    else
-      Map.put(base, :treasury, agent_treasury(v))
-    end
+    })
   end
 
   defp agent_treasury(%{auction: %{kind: :agent}, record: rec}),
     do: if(Lab.test_chain?(), do: :unverified, else: TreasurySecurity.public_view(report(rec)))
 
   defp agent_treasury(_), do: nil
-
-  defp states(assigns) do
-    rh? = assigns.chain == :robinhood
-
-    not_found? =
-      if rh?,
-        do: !assigns.open? || (!assigns.token && !assigns.token_failed?),
-        else: assigns.page_status == :empty
-
-    error? =
-      if rh?,
-        do: assigns.open? && !assigns.token && assigns.token_failed?,
-        else: assigns.page_status == :error
-
-    assigns = assign(assigns, rh?: rh?, not_found?: not_found?, error?: error?)
-
-    ~H"""
-    <div :if={!@rh? && @page_status == :loading} class="token-page__reading">
-      <.placeholder label="Reading the token" />
-    </div>
-    <section :if={@not_found?} id={@dom_id} class="autolaunch-page autolaunch-empty">
-      <Regent.Structure.section_bar>
-        <h1 class="rg-section-bar__label">Token not found</h1>
-      </Regent.Structure.section_bar>
-      <p :if={@rh? && !@open?}>Robinhood tokens are not open on this site yet.</p>
-      <p :if={@rh? && @open?}>No graduated Robinhood token exists at {@token_address}.</p>
-      <p :if={!@rh?}>This token is no longer listed.</p>
-      <.link navigate="/autolaunch/tokens" class={if !@rh?, do: "rg-button rg-button--primary"}>
-        <span :if={!@rh?} class="rg-button__label">Return to Tokens</span>
-        <span :if={@rh?}>Return to Tokens</span>
-      </.link>
-    </section>
-    <section :if={@error?} id={@dom_id} class="autolaunch-page autolaunch-empty" role="alert">
-      <Regent.Structure.section_bar>
-        <h1 class="rg-section-bar__label">Token unavailable</h1>
-      </Regent.Structure.section_bar>
-      <p>This token could not be loaded right now.</p>
-      <Regent.Primitives.button phx-click="retry" variant="secondary">Retry</Regent.Primitives.button>
-      <.link navigate="/autolaunch/tokens">Return to Tokens</.link>
-    </section>
-    """
-  end
 
   defp load_page(%{assigns: %{chain: :robinhood, open?: false}} = s),
     do: assign(s, token: nil, token_failed?: false)

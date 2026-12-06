@@ -345,7 +345,16 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       </div>
       <.details v={@v} reading={@reading} />
     </article>
-    <.page_states v={@v} open?={@open?} launch_failed?={@launch_failed?} />
+    <.detail_states
+      kind={:auction}
+      chain={@chain}
+      dom_id={@v.dom_id}
+      open?={@open?}
+      page_status={@v.page_status}
+      record={@v.rec}
+      failed?={@launch_failed?}
+      address={@v.addr}
+    />
     """
   end
 
@@ -390,19 +399,12 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         book: v.book
       })
 
-    faucet_c = %{
-      module: RegentsWeb.Autolaunch.TestFundsComponent,
-      id: "autolaunch-test-funds",
-      current_human_id: w.current_human_id,
-      session_lease: w.session_lease
-    }
-
     assigns =
       assign(assigns,
         ro?: ro?,
         bid_c: bid_c,
         fin_c: finish_c("autolaunch-finish", r, v),
-        faucet_c: faucet_c,
+        faucet_c: if(w.authenticated, do: faucet_comp(w.current_human_id, w.session_lease)),
         signed?: w.authenticated
       )
 
@@ -451,7 +453,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       />
     </section>
     <div :if={@v.lab?} id="autolaunch-lab-position"></div>
-    <.live_component :if={Regents.Autolaunch.Stocks.Faucet.available?() && @signed?} {@faucet_c} />
+    <.live_component :if={@faucet_c} {@faucet_c} />
     """
   end
 
@@ -588,7 +590,8 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
           </dd>
         </div>
         <div>
-          <dt>Tokens remaining</dt><dd>
+          <dt>Tokens remaining</dt>
+          <dd>
             <RegentsWeb.Autolaunch.TokenDisplay.price
               amount={@reading.market.remaining_supply}
               fallback="—"
@@ -605,56 +608,17 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         summary="Exact market amounts"
       >
         <dl class="autolaunch-live-market">
-          <div>
-            <dt>{raised_label(@r)}</dt><dd class="autolaunch-exact-value">
-              {@reading.market.currency_raised}
-            </dd>
-          </div>
-          <div>
-            <dt>Tokens remaining</dt><dd class="autolaunch-exact-value">
-              {@reading.market.remaining_supply}
-            </dd>
+          <div :for={
+            {dt, val} <- [
+              {raised_label(@r), @reading.market.currency_raised},
+              {"Tokens remaining", @reading.market.remaining_supply}
+            ]
+          }>
+            <dt>{dt}</dt><dd class="autolaunch-exact-value">{val}</dd>
           </div>
         </dl>
       </Regent.Primitives.disclosure>
     </.details_window>
-    """
-  end
-
-  defp page_states(%{v: v} = assigns) do
-    rh? = v.chain == :robinhood
-
-    nf? =
-      if rh?,
-        do: !assigns.open? || (!v.rec && !assigns.launch_failed?),
-        else: v.page_status == :empty
-
-    err? =
-      if rh?, do: assigns.open? && !v.rec && assigns.launch_failed?, else: v.page_status == :error
-
-    assigns = assign(assigns, rh?: rh?, nf?: nf?, err?: err?)
-
-    ~H"""
-    <.placeholder :if={!@rh? && @v.page_status == :loading} label="Reading the auction" />
-    <section :if={@nf?} id={@v.dom_id} class="autolaunch-page autolaunch-empty">
-      <Regent.Structure.section_bar>
-        <h1 class="rg-section-bar__label">Auction not found</h1>
-      </Regent.Structure.section_bar>
-      <p :if={@rh? && !@open?}>Robinhood auctions are not open on this site yet.</p>
-      <p :if={@rh? && @open?}>No Robinhood auction exists at {@v.addr}.</p>
-      <p :if={!@rh?}>This auction is no longer listed.</p>
-      <.link navigate="/autolaunch/auctions" class={if !@rh?, do: "rg-button rg-button--primary"}>
-        <span :if={!@rh?} class="rg-button__label">Return to Auctions</span><span :if={@rh?}>Return to Auctions</span>
-      </.link>
-    </section>
-    <section :if={@err?} id={@v.dom_id} class="autolaunch-page autolaunch-empty" role="alert">
-      <Regent.Structure.section_bar>
-        <h1 class="rg-section-bar__label">Auction unavailable</h1>
-      </Regent.Structure.section_bar>
-      <p>This auction could not be loaded right now.</p>
-      <Regent.Primitives.button phx-click="retry" variant="secondary">Retry</Regent.Primitives.button>
-      <.link navigate="/autolaunch/auctions">Return to Auctions</.link>
-    </section>
     """
   end
 
@@ -668,17 +632,10 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       session_lease: v.w.session_lease
     }
 
-  defp wallet_ctx(a),
-    do: %{
-      authenticated: a.account_control.kind == :signed_in,
-      current_human_id: current_human_id(a.access_context),
-      session_lease: a.session_lease
-    }
-
   defp base_view(a, act_s, act_e, show_act?),
     do: %{
       chain: a.chain,
-      w: wallet_ctx(a),
+      w: wallet_auth(a),
       book: a.book,
       clock: a.clock,
       addr: nil,
@@ -1048,14 +1005,7 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   alias RegentsWeb.Autolaunch.OnchainSteps
 
   @impl true
-  def mount(socket),
-    do:
-      OnchainSteps.mount(socket, &take_account/2,
-        signer: nil,
-        mismatch: nil,
-        launch: nil,
-        unread: false
-      )
+  def mount(socket), do: OnchainSteps.mount(socket, &take_account/2, launch: nil, unread: false)
 
   @impl true
   def update(%{recheck_onchain_step: hash}, socket), do: {:ok, OnchainSteps.recheck(socket, hash)}
@@ -1259,14 +1209,9 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
         <TokenDisplay.price amount={@position.amount} unit={@a.quote_token_symbol} /> up to
         <TokenDisplay.price amount={@position.max_price} unit={"#{@a.quote_token_symbol} per token"} />
       </p>
-      <p :if={@st == :settled} class="bid-position__status">
-        <Regent.Primitives.status tone="neutral">
-          {settled_label(@position.status)}
-        </Regent.Primitives.status>
-      </p>
-      <p :if={@st in [:in, :sharing]} class="bid-position__status">
-        <Regent.Primitives.status tone={if @st == :in, do: "success", else: "warning"}>
-          {standing_label(@st)}
+      <p :if={@st in [:settled, :in, :sharing]} class="bid-position__status">
+        <Regent.Primitives.status tone={%{settled: "neutral", in: "success", sharing: "warning"}[@st]}>
+          {if @st == :settled, do: settled_label(@position.status), else: standing_label(@st)}
         </Regent.Primitives.status>
       </p>
       <.outbid_status :if={@st == :outbid} price={@book.result.clearing} unit={@a.quote_token_symbol} />

@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [human_actor: 1, current_human_id: 1, linked_wallets: 1, signed_in_wallet: 1]
+    only: [human_actor: 1, wallet_auth: 1, linked_wallets: 1, signed_in_wallet: 1]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
     only: [
@@ -147,8 +147,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     rh? = RobinhoodLab.configured?()
     reads = [:bids, :token_holdings, :books] ++ if(rh?, do: [:robinhood_positions], else: [])
     opens = if(Regents.Autolaunch.Prelaunch.read_only?(), do: "soon")
-    signed_in? = assigns.account_control.kind == :signed_in
-    human_id = current_human_id(assigns.access_context)
+    auth = wallet_auth(assigns)
 
     cur_rows =
       Enum.map(
@@ -173,19 +172,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         rh?: rh?,
         holdings: assigns.token_holdings.result || [],
         opens: opens,
-        human_id: human_id,
-        bid_ctx: %{
-          opens: opens,
-          signed_in?: signed_in?,
-          human_id: human_id,
-          session_lease: assigns.session_lease,
-          account_control: assigns.account_control
-        },
-        auth: [
-          authenticated: signed_in?,
-          current_human_id: human_id,
-          session_lease: assigns.session_lease
-        ]
+        human_id: auth.current_human_id,
+        bid_ctx: %{opens: opens, auth: auth, account_control: assigns.account_control},
+        auth: auth
       )
 
     ~H"""
@@ -211,206 +200,192 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           </p>
         </div>
       </header>
-      <.summary
-        :if={@account_control.kind != :sign_in}
-        holdings={@token_holdings}
-        rates={@rates}
-        earn={@earn_positions}
-      />
-      <section
-        :if={@account_control.kind == :sign_in}
-        class="rg-panel rg-panel--surface portfolio__sign-in"
-      >
-        <h2>Sign in to see your portfolio</h2>
-        <p class="portfolio__hint">
-          Track your wallet’s auction bids, token holdings and available claims. When enabled, this page also shows Earn positions, covered calls and after-hours exposure.
-        </p>
-        <Regent.Primitives.button
-          type="button"
-          class="account-control__sign-in"
-          data-account-target="sign-in"
-        >Sign in</Regent.Primitives.button>
-        <.link navigate="/autolaunch/app" class="standalone-link">Keep exploring</.link>
-      </section>
-      <section
-        :if={
-          @account_control.kind != :sign_in and
-            (@launch_rows != [] or @launch_drafts != [] or @launches_unavailable? or @launches_stale?)
-        }
-        id="autolaunch-launches"
-        class="portfolio__section"
-        aria-labelledby="portfolio-launches-title"
-      >
-        <h2 id="portfolio-launches-title" class="portfolio__title">Your launches &amp; drafts</h2>
-        <p :if={@launches_unavailable?} class="portfolio__hint" role="alert">
-          Some saved launches or drafts are unavailable right now.
-        </p>
-        <p :if={@launches_stale?} class="portfolio__hint" role="alert">
-          Some launches or drafts could not be updated. The last successful reads are shown.
-        </p>
-        <div :if={@launch_rows != []} class="market-list__scroll">
-          <table class="market-list__table portfolio__table portfolio__table--launches">
-            <caption class="visually-hidden">Your launches</caption>
-            <thead>
-              <tr>
-                <th :for={h <- ~w(Launch Kind Status)} scope="col">{h}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={a <- @launch_rows} class="market-list__row">
-                <.list_token
-                  name={
-                    present_or_nil(a.title) || present_or_nil(a.token_symbol) || "Untitled launch"
-                  }
-                  symbol={present_or_nil(a.token_symbol) || ""}
-                  unit={present_or_nil(a.quote_token_symbol)}
-                  image={a.image}
-                  chain={if RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base"}
-                  path={if a.state == :graduated, do: Paths.token(a), else: Paths.auction(a)}
-                />
-                <td>{launch_kind_label(a.kind)}</td>
-                <td><.auction_status id={"portfolio-launch-status-#{a.id}"} auction={a} /></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div :if={@launch_drafts != []} class="portfolio__drafts">
+      <%= if @account_control.kind == :sign_in do %>
+        <section class="rg-panel rg-panel--surface portfolio__sign-in">
+          <h2>Sign in to see your portfolio</h2>
           <p class="portfolio__hint">
-            {if length(@launch_drafts) == 1,
-              do: "1 saved launch draft",
-              else: "#{length(@launch_drafts)} saved launch drafts"}
+            Track your wallet’s auction bids, token holdings and available claims. When enabled, this page also shows Earn positions, covered calls and after-hours exposure.
           </p>
-          <ul class="portfolio__draft-list">
-            <li :for={d <- @launch_drafts} class="portfolio__draft-item">
-              <% e = draft_entry(d) %>
-              <span class="portfolio__draft-meta">
-                <span class="market-list__art portfolio__draft-art">
-                  <img
-                    :if={e.image}
-                    src={StoredImage.sized(e.image, 96)}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    width="32"
-                    height="32"
+          <Regent.Primitives.button
+            type="button"
+            class="account-control__sign-in"
+            data-account-target="sign-in"
+          >Sign in</Regent.Primitives.button>
+          <.link navigate="/autolaunch/app" class="standalone-link">Keep exploring</.link>
+        </section>
+      <% else %>
+        <.summary holdings={@token_holdings} rates={@rates} earn={@earn_positions} />
+        <section
+          :if={
+            @launch_rows != [] or @launch_drafts != [] or @launches_unavailable? or @launches_stale?
+          }
+          id="autolaunch-launches"
+          class="portfolio__section"
+          aria-labelledby="portfolio-launches-title"
+        >
+          <h2 id="portfolio-launches-title" class="portfolio__title">Your launches &amp; drafts</h2>
+          <p :if={@launches_unavailable?} class="portfolio__hint" role="alert">
+            Some saved launches or drafts are unavailable right now.
+          </p>
+          <p :if={@launches_stale?} class="portfolio__hint" role="alert">
+            Some launches or drafts could not be updated. The last successful reads are shown.
+          </p>
+          <div :if={@launch_rows != []} class="market-list__scroll">
+            <table class="market-list__table portfolio__table portfolio__table--launches">
+              <caption class="visually-hidden">Your launches</caption>
+              <thead>
+                <tr>
+                  <th :for={h <- ~w(Launch Kind Status)} scope="col">{h}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={a <- @launch_rows} class="market-list__row">
+                  <.list_token
+                    name={
+                      present_or_nil(a.title) || present_or_nil(a.token_symbol) || "Untitled launch"
+                    }
+                    symbol={present_or_nil(a.token_symbol) || ""}
+                    unit={present_or_nil(a.quote_token_symbol)}
+                    image={a.image}
+                    chain={if RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base"}
+                    path={if a.state == :graduated, do: Paths.token(a), else: Paths.auction(a)}
                   />
-                  <span :if={!e.image} aria-hidden="true">{String.first(e.name)}</span>
+                  <td>{launch_kind_label(a.kind)}</td>
+                  <td><.auction_status id={"portfolio-launch-status-#{a.id}"} auction={a} /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div :if={@launch_drafts != []} class="portfolio__drafts">
+            <p class="portfolio__hint">
+              {if length(@launch_drafts) == 1,
+                do: "1 saved launch draft",
+                else: "#{length(@launch_drafts)} saved launch drafts"}
+            </p>
+            <ul class="portfolio__draft-list">
+              <li :for={d <- @launch_drafts} class="portfolio__draft-item">
+                <% e = draft_entry(d) %>
+                <span class="portfolio__draft-meta">
+                  <span class="market-list__art portfolio__draft-art">
+                    <img
+                      :if={e.image}
+                      src={StoredImage.sized(e.image, 96)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      width="32"
+                      height="32"
+                    />
+                    <span :if={!e.image} aria-hidden="true">{String.first(e.name)}</span>
+                  </span>
+                  <span class="portfolio__draft-label"><strong>{e.name}</strong><small>{if e.symbol,
+                    do: "#{e.symbol} · #{e.kind}",
+                    else: e.kind}</small></span>
                 </span>
-                <span class="portfolio__draft-label"><strong>{e.name}</strong><small>{if e.symbol,
-                  do: "#{e.symbol} · #{e.kind}",
-                  else: e.kind}</small></span>
-              </span>
-              <.link navigate={e.path} class="rg-button rg-button--quiet">Continue creating</.link>
-            </li>
-          </ul>
-        </div>
-      </section>
-      <section
-        :if={@account_control.kind != :sign_in}
-        id="autolaunch-bid-positions"
-        class="portfolio__section"
-        aria-labelledby="portfolio-bids-title"
-      >
-        <h2 id="portfolio-bids-title" class="portfolio__title">Your bids</h2>
-        <.read_note read={@bids} read_at={@read_at[:bids]} subject="Your bids" />
-        <.bid_table
-          :if={@cur_rows != [] || unread?(@rh?, @robinhood_positions)}
-          caption="Your bids"
-          rows={@cur_rows}
-          ctx={@bid_ctx}
-          skeleton?={@current == [] && unread?(@rh?, @robinhood_positions)}
-        />
-        <div
-          :if={@rh? && (@current != [] || @robinhood_positions.failed)}
-          class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
+                <.link navigate={e.path} class="rg-button rg-button--quiet">Continue creating</.link>
+              </li>
+            </ul>
+          </div>
+        </section>
+        <section
+          id="autolaunch-bid-positions"
+          class="portfolio__section"
+          aria-labelledby="portfolio-bids-title"
         >
-          <span :if={@current != [] && unread?(true, @robinhood_positions)}>Reading your Robinhood bids…</span>
-          <.read_note
-            read={@robinhood_positions}
-            read_at={@read_at[:robinhood_positions]}
-            subject="Your Robinhood bids"
+          <h2 id="portfolio-bids-title" class="portfolio__title">Your bids</h2>
+          <.read_note read={@bids} read_at={@read_at[:bids]} subject="Your bids" />
+          <.bid_table
+            :if={@cur_rows != [] || unread?(@rh?, @robinhood_positions)}
+            caption="Your bids"
+            rows={@cur_rows}
+            ctx={@bid_ctx}
+            skeleton?={@current == [] && unread?(@rh?, @robinhood_positions)}
           />
-        </div>
-        <div
-          :if={read?(@bids) && @cur_rows == [] && (!@rh? || read?(@robinhood_positions))}
-          class="market-list__scroll market-list__empty"
-        >
-          <h2>No open bids</h2><p>Your bids will appear here.</p>
-          <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Explore auctions</.link>
-        </div>
-        <Regent.Primitives.disclosure
-          :if={@hist_rows != []}
-          id="portfolio-history"
-          class="portfolio__history"
-          summary={"Past bids · #{length(@hist_rows)}"}
-        >
-          <.bid_table caption="Past bids" rows={@hist_rows} ctx={@bid_ctx} skeleton?={false} />
-        </Regent.Primitives.disclosure>
-      </section>
-      <.live_component
-        :if={
-          @account_control.kind != :sign_in and Regents.Autolaunch.CoveredCalls.Deployment.enabled?()
-        }
-        module={RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent}
-        id="portfolio-covered-calls"
-        session_lease={@session_lease}
-        current_human_id={@human_id}
-      />
-      <.live_component
-        :if={@account_control.kind != :sign_in and Regents.Autolaunch.Exposure.Deployment.enabled?()}
-        module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
-        id="portfolio-exposure"
-        current_human_id={@human_id}
-      />
-      <.earn_section
-        :if={@account_control.kind != :sign_in and Earn.Catalog.enabled?()}
-        id="portfolio-earn"
-        positions={@earn_positions}
-      />
-      <section
-        :if={@account_control.kind != :sign_in}
-        id="autolaunch-held-tokens"
-        class="portfolio__section"
-        aria-labelledby="portfolio-tokens-title"
-      >
-        <h2 id="portfolio-tokens-title" class="portfolio__title">Your tokens</h2>
-        <.read_note
-          read={@token_holdings}
-          read_at={@read_at[:token_holdings]}
-          subject="Your token balances"
-        />
-        <div :if={@holdings != [] || unread?(true, @token_holdings)} class="market-list__scroll">
-          <table class="market-list__table portfolio__table portfolio__table--tokens">
-            <caption class="visually-hidden">Your tokens</caption>
-            <thead>
-              <tr>
-                <th :for={h <- ~w(Token Held Staked Rewards)} scope="col">{h}</th>
-              </tr>
-            </thead>
-            <.holding
-              :for={h <- @holdings}
-              id={"portfolio-token-#{h.chain}-#{h.address}"}
-              holding={h}
-              rh_swap?={@robinhood_swap?}
-              opens={@opens}
-              account_control={@account_control}
+          <div
+            :if={@rh? && (@current != [] || @robinhood_positions.failed)}
+            class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
+          >
+            <span :if={@current != [] && unread?(true, @robinhood_positions)}>Reading your Robinhood bids…</span>
+            <.read_note
+              read={@robinhood_positions}
+              read_at={@read_at[:robinhood_positions]}
+              subject="Your Robinhood bids"
             />
-            <tbody :if={unread?(true, @token_holdings)}>
-              <tr class="market-list__skeleton" aria-hidden="true">
-                <td colspan="4"><span class="loading-block"></span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div
-          :if={read?(@token_holdings) && @holdings == []}
-          class="market-list__scroll market-list__empty"
+          </div>
+          <div
+            :if={read?(@bids) && @cur_rows == [] && (!@rh? || read?(@robinhood_positions))}
+            class="market-list__scroll market-list__empty"
+          >
+            <h2>No open bids</h2><p>Your bids will appear here.</p>
+            <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Explore auctions</.link>
+          </div>
+          <Regent.Primitives.disclosure
+            :if={@hist_rows != []}
+            id="portfolio-history"
+            class="portfolio__history"
+            summary={"Past bids · #{length(@hist_rows)}"}
+          >
+            <.bid_table caption="Past bids" rows={@hist_rows} ctx={@bid_ctx} skeleton?={false} />
+          </Regent.Primitives.disclosure>
+        </section>
+        <.live_component
+          :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
+          module={RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent}
+          id="portfolio-covered-calls"
+          session_lease={@session_lease}
+          current_human_id={@human_id}
+        />
+        <.live_component
+          :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
+          module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
+          id="portfolio-exposure"
+          current_human_id={@human_id}
+        />
+        <.earn_section :if={Earn.Catalog.enabled?()} id="portfolio-earn" positions={@earn_positions} />
+        <section
+          id="autolaunch-held-tokens"
+          class="portfolio__section"
+          aria-labelledby="portfolio-tokens-title"
         >
-          <h2>No tokens yet</h2>
-          <p>Tokens held or staked by the wallet you signed in with will appear here.</p>
-          <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Explore tokens</.link>
-        </div>
-      </section>
+          <h2 id="portfolio-tokens-title" class="portfolio__title">Your tokens</h2>
+          <.read_note
+            read={@token_holdings}
+            read_at={@read_at[:token_holdings]}
+            subject="Your token balances"
+          />
+          <div :if={@holdings != [] || unread?(true, @token_holdings)} class="market-list__scroll">
+            <table class="market-list__table portfolio__table portfolio__table--tokens">
+              <caption class="visually-hidden">Your tokens</caption>
+              <thead>
+                <tr>
+                  <th :for={h <- ~w(Token Held Staked Rewards)} scope="col">{h}</th>
+                </tr>
+              </thead>
+              <.holding
+                :for={h <- @holdings}
+                id={"portfolio-token-#{h.chain}-#{h.address}"}
+                holding={h}
+                rh_swap?={@robinhood_swap?}
+                opens={@opens}
+                account_control={@account_control}
+              />
+              <tbody :if={unread?(true, @token_holdings)}>
+                <tr class="market-list__skeleton" aria-hidden="true">
+                  <td colspan="4"><span class="loading-block"></span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div
+            :if={read?(@token_holdings) && @holdings == []}
+            class="market-list__scroll market-list__empty"
+          >
+            <h2>No tokens yet</h2>
+            <p>Tokens held or staked by the wallet you signed in with will appear here.</p>
+            <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Explore tokens</.link>
+          </div>
+        </section>
+      <% end %>
       <.dialog
         dialog={@dialog}
         positions={@positions}
@@ -588,9 +563,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             early
             position={@row.early.pos}
             recheck={@row.early.block}
-            authenticated={@ctx.signed_in?}
-            current_human_id={@ctx.human_id}
-            session_lease={@ctx.session_lease}
+            {@ctx.auth}
           />
         </td>
       </tr>

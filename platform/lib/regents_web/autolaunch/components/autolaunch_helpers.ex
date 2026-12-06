@@ -27,7 +27,21 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   attr :surface, :string, required: true
 
   def treasury_security(assigns) do
-    assigns = assign(assigns, :view, TreasurySecurity.public_view(assigns.report))
+    v = TreasurySecurity.public_view(assigns.report)
+
+    rows =
+      v &&
+        [
+          {"Immutable recipient", v.address},
+          {"Type", display_action(v.classification)},
+          {"Verification",
+           if(v.verification_state == "verified",
+             do: "Verified at Base block #{v.source_block_number}",
+             else: "Not verified"
+           )}
+        ]
+
+    assigns = assign(assigns, view: v, rows: rows)
 
     ~H"""
     <aside id={"treasury-security-#{@surface}"} class="treasury-security" role="status">
@@ -35,20 +49,9 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
       <p :if={is_nil(@view)} class="treasury-security--warning">
         No current treasury report is available. Custody is unverified.
       </p>
-      <dl :if={@view}>
-        <div>
-          <dt>Immutable recipient</dt><dd>{@view.address}</dd>
-        </div>
-        <div>
-          <dt>Type</dt><dd>{display_action(@view.classification)}</dd>
-        </div>
-        <div>
-          <dt>Verification</dt>
-          <dd>
-            {if @view.verification_state == "verified",
-              do: "Verified at Base block #{@view.source_block_number}",
-              else: "Not verified"}
-          </dd>
+      <dl :if={@rows}>
+        <div :for={{dt, dd} <- @rows}>
+          <dt>{dt}</dt><dd>{dd}</dd>
         </div>
       </dl>
     </aside>
@@ -142,6 +145,84 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   def linked_wallets(_), do: []
   def current_human_id(%{principal: {:human, %{id: id}}}), do: id
   def current_human_id(_), do: nil
+
+  def wallet_auth(a),
+    do: %{
+      authenticated: a.account_control.kind == :signed_in,
+      current_human_id: current_human_id(a.access_context),
+      session_lease: a.session_lease
+    }
+
+  def faucet_comp(id, lease) when not is_nil(id) do
+    if Regents.Autolaunch.Stocks.Faucet.available?() do
+      %{
+        module: RegentsWeb.Autolaunch.TestFundsComponent,
+        id: "autolaunch-test-funds",
+        current_human_id: id,
+        session_lease: lease
+      }
+    end
+  end
+
+  def faucet_comp(_, _), do: nil
+
+  def detail_states(assigns) do
+    rh? = assigns.chain == :robinhood
+
+    {title, lower, plural, path, rh_missing} =
+      if assigns.kind == :auction,
+        do: {"Auction", "auction", "Auctions", "/autolaunch/auctions", "No Robinhood auction"},
+        else: {"Token", "token", "Tokens", "/autolaunch/tokens", "No graduated Robinhood token"}
+
+    assigns =
+      assign(assigns,
+        rh?: rh?,
+        title: title,
+        lower: lower,
+        plural: plural,
+        path: path,
+        rh_missing: rh_missing,
+        nf?:
+          if(rh?,
+            do: !assigns.open? || (!assigns.record && !assigns.failed?),
+            else: assigns.page_status == :empty
+          ),
+        err?:
+          if(rh?,
+            do: assigns.open? && !assigns.record && assigns.failed?,
+            else: assigns.page_status == :error
+          )
+      )
+
+    ~H"""
+    <div :if={!@rh? && @page_status == :loading && @kind == :token} class="token-page__reading">
+      <.placeholder label="Reading the token" />
+    </div>
+    <.placeholder
+      :if={!@rh? && @page_status == :loading && @kind == :auction}
+      label="Reading the auction"
+    />
+    <section :if={@nf?} id={@dom_id} class="autolaunch-page autolaunch-empty">
+      <Regent.Structure.section_bar>
+        <h1 class="rg-section-bar__label">{@title} not found</h1>
+      </Regent.Structure.section_bar>
+      <p :if={@rh? && !@open?}>Robinhood {String.downcase(@plural)} are not open on this site yet.</p>
+      <p :if={@rh? && @open?}>{@rh_missing} exists at {@address}.</p>
+      <p :if={!@rh?}>This {@lower} is no longer listed.</p>
+      <.link navigate={@path} class={if !@rh?, do: "rg-button rg-button--primary"}>
+        <span class={if !@rh?, do: "rg-button__label"}>Return to {@plural}</span>
+      </.link>
+    </section>
+    <section :if={@err?} id={@dom_id} class="autolaunch-page autolaunch-empty" role="alert">
+      <Regent.Structure.section_bar>
+        <h1 class="rg-section-bar__label">{@title} unavailable</h1>
+      </Regent.Structure.section_bar>
+      <p>This {@lower} could not be loaded right now.</p>
+      <Regent.Primitives.button phx-click="retry" variant="secondary">Retry</Regent.Primitives.button>
+      <.link navigate={@path}>Return to {@plural}</.link>
+    </section>
+    """
+  end
 
   def spend_page_read(%{assigns: %{access_context: ctx, client_key: key}}) do
     case current_human_id(ctx) do
@@ -363,28 +444,28 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   defdelegate regent_chart, to: SharedTokenLinks, as: :chart
 
   def regent_market_links(assigns) do
-    assigns = assign(assigns, :local_lab?, Lab.test_chain?())
+    local? = Lab.test_chain?()
+    sfx = if local?, do: " · Base mainnet", else: ""
+
+    assigns =
+      assign(assigns,
+        local_lab?: local?,
+        links: [
+          {"regent-market-buy", regent_buy(), "Buy REGENT#{sfx}"},
+          {"regent-market-chart", regent_chart(), "View REGENT Chart#{sfx}"}
+        ]
+      )
 
     ~H"""
     <nav class="regent-token-links" aria-label="REGENT market">
       <a
+        :for={{id, href, text} <- @links}
         class="rg-button rg-button--secondary"
-        href={regent_buy()}
-        id="regent-market-buy"
+        href={href}
+        id={id}
         target="_blank"
         rel="noopener noreferrer"
-      >
-        Buy REGENT{if @local_lab?, do: " · Base mainnet", else: ""}
-      </a>
-      <a
-        class="rg-button rg-button--secondary"
-        href={regent_chart()}
-        id="regent-market-chart"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        View REGENT Chart{if @local_lab?, do: " · Base mainnet", else: ""}
-      </a>
+      >{text}</a>
       <p :if={@local_lab?} class="regent-token-links__note">
         Both open public Base mainnet. This fork's test REGENT cannot be bought there.
       </p>

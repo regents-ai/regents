@@ -32,14 +32,13 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
      socket
      |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/regent"))
      |> assign(local_lab?: Lab.test_chain?(), revenue_sources: @revenue_sources)
-     |> assign_async(:facts, fn -> with {:ok, f} <- RegentFacts.read(), do: {:ok, %{facts: f}} end)
-     |> assign_async(:base_lane, fn ->
-       with {:ok, l} <- MemestockLanes.base(), do: {:ok, %{base_lane: l}}
-     end)
-     |> assign_async(:robinhood_lane, fn ->
-       with {:ok, l} <- MemestockLanes.robinhood(), do: {:ok, %{robinhood_lane: l}}
-     end)}
+     |> assign_ok(:facts, &RegentFacts.read/0)
+     |> assign_ok(:base_lane, &MemestockLanes.base/0)
+     |> assign_ok(:robinhood_lane, &MemestockLanes.robinhood/0)}
   end
+
+  defp assign_ok(s, k, fun),
+    do: assign_async(s, k, fn -> with {:ok, v} <- fun.(), do: {:ok, %{k => v}} end)
 
   def render(assigns) do
     ~H"""
@@ -344,18 +343,17 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       </p>
       <div class="regent-next-lanes">
         <.memestock_lane
-          id="base"
-          heading="On Base"
-          chain={:base}
-          lane={@base_lane}
-          seven_day={source_received(@facts, :memestock_base)}
-        />
-        <.memestock_lane
-          id="robinhood"
-          heading="On Robinhood Chain"
-          chain={:robinhood}
-          lane={@robinhood_lane}
-          seven_day={source_received(@facts, :robinhood)}
+          :for={
+            {id, h, c, lane, src} <- [
+              {"base", "On Base", :base, @base_lane, :memestock_base},
+              {"robinhood", "On Robinhood Chain", :robinhood, @robinhood_lane, :robinhood}
+            ]
+          }
+          id={id}
+          heading={h}
+          chain={c}
+          lane={lane}
+          seven_day={source_received(@facts, src)}
         />
       </div>
       <p class="regent-next-source">
@@ -547,48 +545,26 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     ]
 
   defp holdings(f) do
-    [
-      %{
-        name: "Clanker vault",
-        address: f.clanker_vault.address,
-        amount: f.clanker_vault.amount,
-        release:
-          "Locked until #{day(f.clanker_vault.locked_until)}, then released gradually until #{day(f.clanker_vault.vested_by)}."
-      },
-      %{
-        name: "Regent treasury",
-        address: f.treasury.address,
-        amount: f.treasury.amount,
-        release: "Held by Regent. No release date."
-      },
-      %{
-        name: "Animata redeemer",
-        address: f.animata_redeemer.address,
-        amount: f.animata_redeemer.amount,
-        release:
-          "As Animata I and II holders redeem: 5 million REGENT per token, over seven days."
-      },
-      %{
-        name: "Staking rewards",
-        address: f.reward_inventory.address,
-        amount: f.reward_inventory.amount,
-        release: "Paid to stakers as REGENT emissions."
-      }
-    ]
+    for {name, item, release} <- [
+          {"Clanker vault", f.clanker_vault,
+           "Locked until #{day(f.clanker_vault.locked_until)}, then released gradually until #{day(f.clanker_vault.vested_by)}."},
+          {"Regent treasury", f.treasury, "Held by Regent. No release date."},
+          {"Animata redeemer", f.animata_redeemer,
+           "As Animata I and II holders redeem: 5 million REGENT per token, over seven days."},
+          {"Staking rewards", f.reward_inventory, "Paid to stakers as REGENT emissions."}
+        ],
+        do: %{name: name, address: item.address, amount: item.amount, release: release}
   end
 
   defp parts(received, stakers, treasury) do
     whole = Decimal.new(received)
 
     if Decimal.gt?(whole, 0) do
-      [
-        %{key: :stakers, label: "Stakers", share: Decimal.div(Decimal.new(stakers), whole)},
-        %{
-          key: :treasury,
-          label: "Regent's treasury",
-          share: Decimal.div(Decimal.new(treasury), whole)
-        }
-      ]
+      for {k, l, v} <- [
+            {:stakers, "Stakers", stakers},
+            {:treasury, "Regent's treasury", treasury}
+          ],
+          do: %{key: k, label: l, share: Decimal.div(Decimal.new(v), whole)}
     end
   end
 

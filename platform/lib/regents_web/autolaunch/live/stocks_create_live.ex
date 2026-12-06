@@ -367,22 +367,12 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
         ]
       },
       wallet_comp: wallet_comp(a, ready?, rh?),
-      faucet_comp: faucet_comp(a)
+      faucet_comp:
+        if(a.launch_chain == :base,
+          do: AutolaunchHelpers.faucet_comp(a.current_human_id, a.session_lease)
+        )
     ]
   end
-
-  defp faucet_comp(%{current_human_id: id, launch_chain: :base, session_lease: l})
-       when not is_nil(id) do
-    if Stocks.Faucet.available?(),
-      do: %{
-        module: RegentsWeb.Autolaunch.TestFundsComponent,
-        id: "autolaunch-test-funds",
-        current_human_id: id,
-        session_lease: l
-      }
-  end
-
-  defp faucet_comp(_), do: nil
 
   defp wallet_comp(a, ready?, rh?) do
     open? = ready? || a.reviewing? || a.launched?
