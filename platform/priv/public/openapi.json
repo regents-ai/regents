@@ -365,7 +365,9 @@
                 "x402",
                 "mpp",
                 "webmcp",
-                "mcp"
+                "mcp",
+                "siwa",
+                "llms_txt"
               ]
             }
           },
@@ -563,14 +565,59 @@
         "security": [],
         "parameters": [
           {
+            "name": "focus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "x402",
+                "cves",
+                "webmcp"
+              ],
+              "description": "Include detail for this topic, or all topics (default)."
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Maximum items per detail list, from 1 to 50 (default 5)."
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Show detail records updated after this ISO 8601 timestamp. Totals cover the full indexed sources."
+            }
+          },
+          {
             "name": "format",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string",
               "enum": [
                 "json",
                 "md"
               ]
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -789,7 +836,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 100
             }
           }
         ],

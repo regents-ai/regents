@@ -492,7 +492,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Writes do
     ApiError.body(
       "agent_unavailable",
       "This agent cannot write to Patchbay right now.",
-      "Verify your pairing and account status on https://regents.sh/pair."
+      "Verify your pairing and account status on https://regents.sh/account/agents."
     )
   end
 

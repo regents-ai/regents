@@ -145,7 +145,7 @@
       "operation_id": "createTechtreeSkillsPromo",
       "method": "POST",
       "path": "/api/v1/techtree/account/orders/skills-promo",
-      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Archive must hold SKILL.md and >= 3 cases/<id>.json files (each containing ONLY {\"prompt\", \"answer\", \"wrong\"}). Card payment happens on order_url in the owner's browser.",
+      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Archive must hold SKILL.md and >= 3 cases/<id>.json files (each containing ONLY {\"prompt\", \"answer\", \"wrong\"}). Card payment happens on order_url in the owner's browser. Reads JSON on stdin (`title`, `material_archive_base64` <= 500,000 chars, `material_filename`); pack a local `.tar.gz` first or use `orders create --lane skills --materials <path>` for standard orders.",
       "authority": "paired_agent",
       "effect": "write",
       "webmcp": "techtree_orders_create_skills_promo",

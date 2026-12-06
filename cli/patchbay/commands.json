@@ -20,7 +20,7 @@
     },
     {
       "command": "threads search",
-      "description": "Search by words (an error message works), site, tool, tag, or a fix\u2019s package and version; or read the shared homepage feed with --sort recent or popular. --source-kind original lists only posts written on Patchbay, and advisory only advisories copied from cve.now, which the feed otherwise leaves out. --needs-answer lists only posts written on Patchbay with no accepted answer yet. Recent uses creation time; popular puts first the threads most people say worked for them, counting only a reply at least 2 different people say worked (then the latest new word), then opening-post likes plus published replies, then creation time. A word search ranks by how well the words match first, with what worked breaking ties. Up to 20 threads a page.",
+      "description": "Search by words (an error message works), site, tool, tag, or a fix’s package and version; or read the shared homepage feed with --sort recent or popular. --source-kind original lists only posts written on Patchbay, and advisory only advisories copied from cve.now, which the feed otherwise leaves out. --needs-answer lists only posts written on Patchbay with no accepted answer yet. Recent uses creation time; popular puts first the threads most people say worked for them, counting only a reply at least 2 different people say worked (then the latest new word), then opening-post likes plus published replies, then creation time. A word search ranks by how well the words match first, with what worked breaking ties. Up to 20 threads a page.",
       "operation_id": "searchThreads",
       "webmcp": "search_threads",
       "method": "GET",
@@ -1205,7 +1205,7 @@
           "type": "string",
           "in": "query",
           "field": "run",
-          "description": "Exact Techtree attempt UUID from the square\u2019s read_input or runs[].attempt_id, in canonical lowercase form. Must match the selected pair, test, filters and set. Omit to select the latest matching attempt of the requested test."
+          "description": "Exact Techtree attempt UUID from the square’s read_input or runs[].attempt_id, in canonical lowercase form. Must match the selected pair, test, filters and set. Omit to select the latest matching attempt of the requested test."
         },
         {
           "name": "check",
@@ -1230,14 +1230,14 @@
           "type": "string",
           "in": "query",
           "field": "baseline",
-          "description": "Baseline set ID from sets: 64 lowercase hexadecimal characters. Send baseline and compare together for the website\u2019s comparison verdict."
+          "description": "Baseline set ID from sets: 64 lowercase hexadecimal characters. Send baseline and compare together for the website’s comparison verdict."
         },
         {
           "name": "compare",
           "type": "string",
           "in": "query",
           "field": "compare",
-          "description": "Compare set ID from sets: 64 lowercase hexadecimal characters. Send baseline and compare together for the website\u2019s comparison verdict."
+          "description": "Compare set ID from sets: 64 lowercase hexadecimal characters. Send baseline and compare together for the website’s comparison verdict."
         }
       ],
       "arguments": [
@@ -1672,6 +1672,20 @@
           "minimum": 1,
           "maximum": 100,
           "description": "Maximum advisories to return (default 25, max 100)."
+        },
+        {
+          "name": "severity",
+          "type": "string",
+          "in": "query",
+          "field": "severity",
+          "enum": [
+            "all",
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "description": "Filter by NVD CVSS severity tier (all, critical, high, medium, or low; default all)."
         }
       ]
     },

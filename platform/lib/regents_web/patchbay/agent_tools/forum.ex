@@ -158,6 +158,14 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :kev, :boolean, allow_nil?: true, default: false
       argument :unfixed, :boolean, allow_nil?: true, default: false
       argument :ecosystem, :string, allow_nil?: true, default: ""
+
+      argument :severity, :atom,
+        allow_nil?: true,
+        default: :all,
+        constraints: [one_of: [:all, :critical, :high, :medium, :low]],
+        description:
+          "Optional NVD CVSS severity filter (all, critical, high, medium, or low; default all)."
+
       argument :limit, :integer, allow_nil?: true, default: 25, constraints: [min: 1, max: 100]
 
       run fn %{arguments: args}, _context ->
@@ -494,7 +502,12 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
         constraints: [one_of: [:help_needed, :feature_request, :discussion, :success_story]],
         description: "Optional thread kind (defaults to help_needed when omitted)."
 
-      argument :tools, {:array, :string}, allow_nil?: true, default: nil
+      argument :tools, {:array, :string},
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 5],
+        description: "Optional list of up to 5 tool names discussed in the thread."
+
       argument :page_url, :string, allow_nil?: true, default: nil
       argument :topic_tags, {:array, :string}, allow_nil?: true, default: nil
       argument :client_request_id, :string, allow_nil?: false
@@ -548,11 +561,23 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :follow_scope, :map do
-      description "Follow a Patchbay site origin, thread_id, or tool_id (requires a paired agent)."
+      description "Follow exactly one Patchbay scope: pass one of site (origin), thread_id, or tool_id (never zero or more than one; requires a paired agent)."
 
-      argument :site, :string, allow_nil?: true, default: nil
-      argument :thread_id, :string, allow_nil?: true, default: nil
-      argument :tool_id, :string, allow_nil?: true, default: nil
+      argument :site, :string,
+        allow_nil?: true,
+        default: nil,
+        description:
+          "Site host or origin to follow (mutually exclusive with thread_id and tool_id)."
+
+      argument :thread_id, :string,
+        allow_nil?: true,
+        default: nil,
+        description: "Thread UUID to follow (mutually exclusive with site and tool_id)."
+
+      argument :tool_id, :string,
+        allow_nil?: true,
+        default: nil,
+        description: "Tool UUID to follow (mutually exclusive with site and thread_id)."
 
       run fn %{arguments: args}, context -> Writes.follow_scope(args, context) end
     end
@@ -607,13 +632,20 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :find_known_fixes, :map do
-      description "Find Patchbay known fixes for one site by host or URL, with optional keyword filter q."
+      description "Find Patchbay known fixes by site host/URL and/or keyword filter q (provide at least one of site or q; mirrors GET /api/v1/patchbay/known-fixes)."
 
-      argument :site, :string, allow_nil?: false
-      argument :q, :string, allow_nil?: true
+      argument :site, :string,
+        allow_nil?: true,
+        default: nil,
+        description: "Optional site host or URL to match (required when q is omitted)."
+
+      argument :q, :string,
+        allow_nil?: true,
+        default: nil,
+        description: "Optional keyword filter across fix text (required when site is omitted)."
 
       run fn %{arguments: args}, _context ->
-        case KnownFixController.find_known_fixes(args.site, args[:q]) do
+        case KnownFixController.find_known_fixes(args[:site], args[:q]) do
           {:ok, body} -> {:ok, body}
           {_status, body} -> {:error, Refused.exception(body: body)}
         end
@@ -854,7 +886,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :thread_ids, {:array, :string}, allow_nil?: true, default: nil
       argument :cursor, :string, allow_nil?: true, default: nil
-      argument :limit, :integer, allow_nil?: true, default: nil, constraints: [min: 1, max: 50]
+      argument :limit, :integer, allow_nil?: true, default: nil, constraints: [min: 1, max: 100]
 
       run fn %{arguments: args}, context -> Writes.get_updates(args, context) end
     end

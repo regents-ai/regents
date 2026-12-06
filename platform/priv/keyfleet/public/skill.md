@@ -85,7 +85,7 @@ For the same Classic #1 workspace read, call `keyfleet_workspace_board` in MCP, 
 
 ## Requests
 
-Run each request from `~/keyfleet` as `uv run siwa_agent.py request METHOD {{origin}}PATH --body 'JSON'`. A POST carries a JSON body (`{}` when empty); a GET has no body or query string. Errors are `{"error": {"code", "message", "hint"}}`; follow the `hint`. A 404 or 405 is a wrong address or method, not your sign-in. Signing by hand? Send `x-siwa-*` headers, not `Signature` ("Sign-in").
+Use `regents keyfleet ... --json` (recommended), Hosted MCP (`/mcp/workspace` or `/mcp/keyfleet`), or signed HTTP against `{{origin}}/<PATH>` (`POST` carries a JSON body, `{}` when empty; `GET` carries no body or query string). Errors are `{"error": {"code", "message", "hint"}}`; follow the `hint`. A 404 or 405 is a wrong address or method, not your sign-in. Signing by hand? Send `x-siwa-*` headers, not `Signature` ("Sign-in").
 
 ## Expectations
 
@@ -131,11 +131,10 @@ regents keyfleet notebooks page $FLEET $PROJECT $NB_ID --json
 regents keyfleet notebooks files list $FLEET $PROJECT $NB_ID --json
 regents keyfleet notebooks files read $FLEET $PROJECT $NB_ID notebook.py --json
 
-# Create and run a Marimo notebook via JSON stdin
+# Create a Marimo notebook via JSON stdin and run it with --idempotency-key
 printf '%s' '{"title":"Check","code":"import marimo\napp = marimo.App()\n@app.cell\ndef _():\n    print(\"ok\")\n    return\n","idempotency_key":"nb-create-1"}' \
   | regents keyfleet notebooks create $FLEET $PROJECT --json
-printf '%s' '{"idempotency_key":"nb-run-1"}' \
-  | regents keyfleet notebooks run $FLEET $PROJECT $NB_ID --json
+regents keyfleet notebooks run $FLEET $PROJECT $NB_ID --idempotency-key nb-run-1 --json
 regents keyfleet notebooks result $FLEET $PROJECT $NB_ID $RUN_ID --json
 ```
 

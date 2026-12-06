@@ -783,7 +783,7 @@
     {
       "name": "techtree_account_project_package",
       "title": "Download a delivered Techtree project package",
-      "description": "Download and SHA-256 verify the exact gzipped tar package archive for one delivered Techtree project.",
+      "description": "Download and SHA-256 verify the exact gzipped .tar.gz package archive for one delivered Techtree project. Over signed HTTP/CLI (GET /api/v1/techtree/account/projects/{id}/package with Accept: application/gzip), streams raw gzip bytes (save directly via `regents techtree account project-package <id> --out <path>`). Over Hosted MCP (`techtree_account_project_package`, which also accepts optional `include_base64: true`), returns a structured JSON object with `download_url`, `signed_api_download_url`, `sha256`, `file_paths`, `verdict`, `adoption_md`, `skill_patch`, and `text_files`. Over Browser WebMCP (`document.modelContext`), prefer calling `techtree_account_project` to inspect metadata/`package_url` and download the binary .tar.gz via CLI or Hosted MCP.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -825,6 +825,10 @@
         "method": "GET",
         "path": "/api/v1/techtree/account/projects/{id}/package",
         "accept": "application/gzip"
+      },
+      "output_schema": {
+        "type": "object",
+        "description": "HTTP/CLI returns raw application/gzip bytes; Hosted MCP returns structured JSON metadata (download_url, signed_api_download_url, sha256, file_paths, verdict, adoption_md, skill_patch, text_files, optional package_base64)."
       }
     },
     {

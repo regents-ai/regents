@@ -99,7 +99,7 @@ defmodule RegentsWeb.Techtree.ReleaseInfo do
   end
 
   defp python_words(nil), do: nil
-  defp python_words(version), do: "Python #{version}, provided by the installer"
+  defp python_words(version), do: "Python #{version}+ (3.14 installed automatically by uv)"
 
   defp docker_words(true), do: "Docker required"
   defp docker_words(_other), do: nil

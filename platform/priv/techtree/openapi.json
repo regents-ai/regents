@@ -1363,7 +1363,8 @@
                               "evals",
                               "environments",
                               "models",
-                              "forecasting"
+                              "forecasting",
+                              "model_climb"
                             ]
                           },
                           "title": {
@@ -1654,7 +1655,8 @@
                         "evals",
                         "environments",
                         "models",
-                        "forecasting"
+                        "forecasting",
+                        "model_climb"
                       ]
                     },
                     "title": {
@@ -1850,7 +1852,8 @@
                         "evals",
                         "environments",
                         "models",
-                        "forecasting"
+                        "forecasting",
+                        "model_climb"
                       ]
                     },
                     "title": {
@@ -2055,7 +2058,8 @@
                         "evals",
                         "environments",
                         "models",
-                        "forecasting"
+                        "forecasting",
+                        "model_climb"
                       ]
                     },
                     "title": {
@@ -2287,7 +2291,8 @@
                         "evals",
                         "environments",
                         "models",
-                        "forecasting"
+                        "forecasting",
+                        "model_climb"
                       ]
                     },
                     "title": {
@@ -2502,7 +2507,8 @@
                         "evals",
                         "environments",
                         "models",
-                        "forecasting"
+                        "forecasting",
+                        "model_climb"
                       ]
                     },
                     "title": {
@@ -3366,7 +3372,8 @@
                         "evals",
                         "environments",
                         "models",
-                        "forecasting"
+                        "forecasting",
+                        "model_climb"
                       ]
                     },
                     "title": {
