@@ -64,6 +64,12 @@ defmodule Regents.Techtree.Factory do
       define :list_pilot_refunds, action: :refunds_due
       define :list_my_orders, action: :mine
       define :get_my_order, action: :own, get_by: [:id], not_found_error?: false
+
+      define :get_order_for_project,
+        action: :delivery_order_for_project,
+        args: [:project_id],
+        not_found_error?: false
+
       define :cancel_order, action: :cancel
       define :plan_adoption, action: :plan_adoption
       define :report_adoption, action: :report_adoption

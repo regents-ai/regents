@@ -67,9 +67,10 @@ defmodule Regents.Techtree.Catalog.Publication do
     channel = channel(opts)
 
     BootstrapRelease
+    |> Ash.Query.for_read(:read, %{}, @system)
     |> Ash.Query.filter(channel == ^channel)
     |> Ash.Query.sort(published_at: :desc, inserted_at: :desc)
-    |> Ash.read!(@system)
+    |> Ash.read!()
   end
 
   defp switch(release, channel) do
@@ -85,8 +86,9 @@ defmodule Regents.Techtree.Catalog.Publication do
   # release lets go of the pointer before the incoming one takes it.
   defp retire_published(channel, incoming_id) do
     BootstrapRelease
+    |> Ash.Query.for_read(:read, %{}, @system)
     |> Ash.Query.filter(channel == ^channel and active == true)
-    |> Ash.read!(@system)
+    |> Ash.read!()
     |> Enum.reject(&(&1.id == incoming_id))
     |> Enum.map(fn release ->
       Catalog.deactivate_bootstrap_release!(release, @system)
@@ -98,8 +100,9 @@ defmodule Regents.Techtree.Catalog.Publication do
   defp fetch(digest, channel) do
     if Digest.valid?(digest) do
       BootstrapRelease
+      |> Ash.Query.for_read(:read, %{}, @system)
       |> Ash.Query.filter(channel == ^channel and payload_digest == ^digest)
-      |> Ash.read_one!(@system)
+      |> Ash.read_one!()
       |> case do
         nil -> {:error, not_staged(digest, channel)}
         release -> {:ok, release}

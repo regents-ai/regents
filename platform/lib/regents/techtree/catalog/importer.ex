@@ -241,17 +241,19 @@ defmodule Regents.Techtree.Catalog.Importer do
 
   defp deactivate_previous(resource, channel, deactivate) do
     resource
+    |> Ash.Query.for_read(:read, %{}, @system)
     |> Ash.Query.filter(channel == ^channel and active == true)
-    |> Ash.read!(@system)
+    |> Ash.read!()
     |> Enum.each(&deactivate.(&1, @system))
   end
 
   defp activate_bootstrap!(%CatalogRelease{} = release) do
     BootstrapRelease
+    |> Ash.Query.for_read(:read, %{}, @system)
     |> Ash.Query.filter(
       channel == ^release.channel and payload_digest == ^release.bootstrap_digest
     )
-    |> Ash.read_one!(@system)
+    |> Ash.read_one!()
     |> case do
       nil ->
         raise Error.bootstrap_missing("the import staged no bootstrap release to publish", %{

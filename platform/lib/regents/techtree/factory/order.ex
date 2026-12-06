@@ -343,33 +343,19 @@ defmodule Regents.Techtree.Factory.Order do
 
     update :send_pilot_invoice do
       accept []
-      require_atomic? false
       change filter(expr(offer in ^@managed_offers))
-
-      change fn changeset, _ ->
-        case Regents.Techtree.Factory.PilotInvoice.treasury() do
-          treasury when is_binary(treasury) and treasury != changeset.data.payer_wallet ->
-            Ash.Changeset.force_change_attribute(changeset, :treasury_wallet, treasury)
-
-          _ ->
-            Ash.Changeset.add_error(changeset,
-              field: :treasury_wallet,
-              message: "Configure a refundable treasury distinct from the customer wallet."
-            )
-        end
-      end
-
+      validate Regents.Techtree.Factory.Order.DistinctTreasury
+      change Regents.Techtree.Factory.Order.AssignTreasury
       change transition_state(:awaiting_payment), always_atomic?: true
       change atomic_update(:invoice_sent_at, expr(now()))
     end
 
     update :quote_skills_promo do
       accept []
-      require_atomic? false
       argument :stripe_payment_link, :string, allow_nil?: false
       argument :amount_cents, :integer, allow_nil?: false, constraints: [min: 1]
       validate attribute_equals(:offer, @skills_promo)
-      change &SkillsPromo.quote/2
+      change Regents.Techtree.Factory.SkillsPromo.Quote
       change transition_state(:awaiting_payment), always_atomic?: true
       change atomic_update(:invoice_sent_at, expr(now()))
     end
@@ -575,6 +561,13 @@ defmodule Regents.Techtree.Factory.Order do
     read :own_skills_promo_request do
       filter expr(offer == ^@skills_promo)
       prepare build(select: @public_fields)
+    end
+
+    read :delivery_order_for_project do
+      get? true
+      argument :project_id, :uuid, allow_nil?: false
+      filter expr(delivered_project_id == ^arg(:project_id))
+      prepare build(select: [:id, :human_account_id], sort: [requested_at: :desc], limit: 1)
     end
 
     read :refunds_due do
@@ -908,6 +901,7 @@ defmodule Regents.Techtree.Factory.Order do
              :mine,
              :own,
              :own_skills_promo_request,
+             :delivery_order_for_project,
              :plan_adoption,
              :report_adoption,
              :cancel,
@@ -921,6 +915,7 @@ defmodule Regents.Techtree.Factory.Order do
              :mine,
              :own,
              :own_skills_promo_request,
+             :delivery_order_for_project,
              :plan_adoption,
              :report_adoption,
              :cancel,

@@ -121,8 +121,11 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
     with {:ok, selection} <- AgentVersions.select(families, params),
          {:ok, filters} <- ResultFilters.select(selection, params) do
       chosen = chosen(selection, filters)
-      page = Query.page(Keyword.merge(options, query_options(chosen)))
+      filter_opts = query_options(chosen)
+      page = Query.page(Keyword.merge(options, filter_opts))
       climb = chosen_climb(filters.challenge)
+      total = Query.count()
+      matching = matching_count(filter_opts, total)
 
       assign(socket,
         families: families,
@@ -133,8 +136,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         entries: page.entries,
         runs: page.runs,
         next_before_sequence: page.next_before_sequence,
-        matching: Query.count(query_options(chosen)),
-        total: Query.count(),
+        matching: matching,
+        total: total,
         climb_slug: climb && climb.projection["slug"],
         empty: empty(page.entries, families, Map.has_key?(params, "before_sequence")),
         asked_for: []
@@ -143,6 +146,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
       :error -> show_empty(socket, families, :no_match, asked_for(families, params))
     end
   end
+
+  defp matching_count(filter_opts, total) do
+    if Enum.any?(filter_opts, &filter_present?/1), do: Query.count(filter_opts), else: total
+  end
+
+  defp filter_present?({_key, value}), do: not is_nil(value)
 
   defp show_empty(socket, families, empty, asked_for) do
     assign(socket,

@@ -580,6 +580,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
     campaign_name = campaign_name(entry, climb)
     tasks = ResultAssessment.tasks(entry.task_deltas)
     groups = ResultAssessment.by_outcome(tasks)
+    reruns = Query.reruns(entry)
+    runs = 1 + Enum.count(reruns, &(not Query.withdrawn?(&1)))
 
     %{
       page_title: "#{campaign_name} · Published Result",
@@ -605,8 +607,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
       limits: trial && limits(trial),
       rerun: rerun(current_climb, trial, entry.bundle_digest),
       rerun_of: rerun_of(entry),
-      reruns: Query.reruns(entry),
-      runs: Query.runs_behind(entry),
+      reruns: reruns,
+      runs: runs,
       scoring: scoring(climb),
       slug: climb.projection["slug"]
     }

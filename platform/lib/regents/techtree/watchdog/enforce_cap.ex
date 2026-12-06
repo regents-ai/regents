@@ -20,8 +20,8 @@ defmodule Regents.Techtree.Watchdog.EnforceCap do
 
   use Ash.Resource.Change
 
-  require Ash.Query
-
+  alias Regents.Account.Actors.System
+  alias Regents.Techtree.Watchdog
   alias Regents.Techtree.Watchdog.Limits
 
   @impl true
@@ -34,13 +34,13 @@ defmodule Regents.Techtree.Watchdog.EnforceCap do
       account_id = Ash.Changeset.get_attribute(changeset, :human_account_id)
       :ok = lock(resource, account_id)
 
-      # The cap counts the account's own rows, already scoped to this account's
-      # id; only the number is used, never the rows, so the per-row read policy
-      # is not applied here (the same reasoning as ash-template's capped list).
+      # Counted through the Watchdog domain under the internal System actor so
+      # prep-time authorization holds without bypassing Ash policies.
       count =
-        resource
-        |> Ash.Query.filter(human_account_id == ^account_id)
-        |> Ash.count!(authorize?: false, tenant: context.tenant)
+        Watchdog.count_for_account!(resource, account_id,
+          actor: %System{},
+          tenant: context.tenant
+        )
 
       if count < limit,
         do: changeset,

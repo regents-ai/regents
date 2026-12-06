@@ -58,31 +58,36 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
     do: Changeset.force_change_attribute(changeset, :agent_wallet, wallet)
 
   def quote(changeset, _) do
+    case quote_attributes(changeset) do
+      {:ok, attrs} ->
+        Enum.reduce(attrs, changeset, fn {key, value}, acc ->
+          Changeset.force_change_attribute(acc, key, value)
+        end)
+
+      {:error, field, message} ->
+        Changeset.add_error(changeset, field: field, message: message)
+    end
+  end
+
+  def quote_attributes(changeset) do
     amount = Changeset.get_argument(changeset, :amount_cents)
     link = Changeset.get_argument(changeset, :stripe_payment_link)
 
     with true <- is_integer(amount) and amount > 0,
          {:ok, normalized} <- payment_link(link) do
-      changeset
-      |> Changeset.force_change_attribute(:stripe_payment_link, normalized)
-      |> Changeset.force_change_attribute(:accepted_max_cents, amount)
-      |> Changeset.force_change_attribute(:diagnostic_fee_cents, min(amount, 2000))
-      |> Changeset.force_change_attribute(
-        :cogs_limit_cents,
-        min(amount, Order.pilot_cogs_max_cents())
-      )
+      {:ok,
+       %{
+         stripe_payment_link: normalized,
+         accepted_max_cents: amount,
+         diagnostic_fee_cents: min(amount, 2000),
+         cogs_limit_cents: min(amount, Order.pilot_cogs_max_cents())
+       }}
     else
       false ->
-        Changeset.add_error(changeset,
-          field: :amount_cents,
-          message: "Enter a positive USD price."
-        )
+        {:error, :amount_cents, "Enter a positive USD price."}
 
       :error ->
-        Changeset.add_error(changeset,
-          field: :stripe_payment_link,
-          message: "Paste a Stripe Payment Link from buy.stripe.com."
-        )
+        {:error, :stripe_payment_link, "Paste a Stripe Payment Link from buy.stripe.com."}
     end
   end
 

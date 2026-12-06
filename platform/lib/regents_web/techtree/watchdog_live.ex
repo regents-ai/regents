@@ -24,7 +24,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    topic = if connected?(socket), do: subscribe(socket), else: nil
+    topic = subscribe(socket)
 
     {:ok,
      socket
@@ -38,7 +38,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
        leaving: []
      )
      |> attach_hook(:watchdog_unheard, :after_render, &unheard/1)
-     |> load_list()}
+     |> load_initial_list()}
   end
 
   @impl true
@@ -132,6 +132,10 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   defp handle_write_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_async({Read, _, _} = name, result, socket),
+    do: {:noreply, Read.settle(socket, name, result)}
+
+  @impl true
   def handle_info(:removed, socket), do: {:noreply, load_list(socket)}
   def handle_info(%{__struct__: Host}, socket), do: {:noreply, load_list(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
@@ -158,6 +162,31 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
     end
   end
 
+  defp load_initial_list(socket) do
+    case Identity.human_actor(socket) do
+      %Human{human_account_id: id} = actor ->
+        socket
+        |> Read.now(:hosts_read, id, fn -> Watchdog.list_my_hosts(actor: actor) end)
+        |> maybe_start_routes_read(id, actor)
+        |> maybe_clear_leaving()
+
+      nil ->
+        clear_reads(socket)
+    end
+  end
+
+  defp maybe_start_routes_read(socket, id, actor) do
+    if connected?(socket),
+      do: Read.start(socket, :routes_read, id, fn -> read_routes(actor) end),
+      else: socket
+  end
+
+  defp maybe_clear_leaving(socket) do
+    if socket.assigns.hosts_read.state in [:ready, :empty],
+      do: assign(socket, :leaving, []),
+      else: socket
+  end
+
   defp load_list(socket) do
     case Identity.human_actor(socket) do
       %Human{human_account_id: id} = actor ->
@@ -173,11 +202,15 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
         end
 
       nil ->
-        socket
-        |> Read.clear(:hosts_read)
-        |> Read.clear(:routes_read)
-        |> assign(:leaving, [])
+        clear_reads(socket)
     end
+  end
+
+  defp clear_reads(socket) do
+    socket
+    |> Read.clear(:hosts_read)
+    |> Read.clear(:routes_read)
+    |> assign(:leaving, [])
   end
 
   defp read_routes(actor) do
@@ -190,14 +223,16 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   end
 
   defp subscribe(socket) do
-    case Identity.human_actor(socket) do
-      %Human{human_account_id: id} ->
-        topic = Host.topic(id)
-        Phoenix.PubSub.subscribe(Regents.PubSub, topic)
-        topic
+    if connected?(socket) do
+      case Identity.human_actor(socket) do
+        %Human{human_account_id: id} ->
+          topic = Host.topic(id)
+          :ok = Phoenix.PubSub.subscribe(Regents.PubSub, topic)
+          topic
 
-      nil ->
-        nil
+        nil ->
+          nil
+      end
     end
   end
 

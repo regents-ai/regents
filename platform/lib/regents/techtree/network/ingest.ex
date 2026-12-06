@@ -3,10 +3,10 @@ defmodule Regents.Techtree.Network.Ingest do
   The only thing in this application that writes to the run log.
 
   Every resource in `Regents.Techtree.Network` forbids create, update and destroy
-  through any interface, so a page, a console, a live transport or a future
+  to public and customer actors, so a page, a console, a live transport or a future
   endpoint cannot write one however it is asked. This module is the single
-  exception, and it bypasses authorization explicitly — deliberately, and in one
-  place a reader can find and audit.
+  writer, acting explicitly as `%Regents.Account.Actors.System{}` in one place a
+  reader can find and audit.
 
   Nothing here decides whether a submission is good. That is
   `Regents.Techtree.Network.Bundle`'s job, and it happens first, in full, before a row
@@ -100,7 +100,7 @@ defmodule Regents.Techtree.Network.Ingest do
   table nothing else in this application may read.
   """
 
-  alias Regents.Account.Actors.{Agent, Human}
+  alias Regents.Account.Actors.{Agent, Human, System}
   alias Regents.Repo
   alias Regents.Techtree.Canonical
   alias Regents.Techtree.Catalog.Digest
@@ -118,7 +118,7 @@ defmodule Regents.Techtree.Network.Ingest do
 
   # The one writer to the run log; a submission is authorized by its signature,
   # checked in full by `Regents.Techtree.Network.Bundle` before this runs.
-  @internal [authorize?: false]
+  @system [actor: %System{}]
 
   @typedoc """
   What happened to a publication that was not refused.
@@ -227,13 +227,13 @@ defmodule Regents.Techtree.Network.Ingest do
   end
 
   defp forget_matching_addresses(address) do
-    with {:ok, records} <- Network.find_contributor_addresses(address, @internal) do
+    with {:ok, records} <- Network.find_contributor_addresses(address, @system) do
       Enum.reduce_while(records, :ok, &forget_address/2)
     end
   end
 
   defp forget_address(record, :ok) do
-    case Network.forget_contributor_address(record, @internal) do
+    case Network.forget_contributor_address(record, @system) do
       :ok -> {:cont, :ok}
       {:error, _reason} = failure -> {:halt, failure}
     end
@@ -246,7 +246,7 @@ defmodule Regents.Techtree.Network.Ingest do
   @spec contributor_address(String.t()) :: [ContributorAddress.t()]
   def contributor_address(address) do
     with {:ok, canonical} <- Address.canonicalize(address),
-         {:ok, records} <- Network.find_contributor_addresses(canonical, @internal) do
+         {:ok, records} <- Network.find_contributor_addresses(canonical, @system) do
       records
     else
       _other -> []
@@ -257,7 +257,7 @@ defmodule Regents.Techtree.Network.Ingest do
   Everything appended against one entry, oldest first.
   """
   @spec events(PublicationEntry.t()) :: [PublicationEvent.t()]
-  def events(%PublicationEntry{id: id}), do: Network.list_events_for_entry!(id, @internal)
+  def events(%PublicationEntry{id: id}), do: Network.list_events_for_entry!(id, @system)
 
   defp actor(options) do
     case Keyword.get(options, :actor) do
@@ -421,7 +421,7 @@ defmodule Regents.Techtree.Network.Ingest do
         entry =
           Network.record_publication_entry!(
             attributes(bundle, metadata, key, origin),
-            @internal
+            @system
           )
 
         Network.record_publication_event!(
@@ -432,7 +432,7 @@ defmodule Regents.Techtree.Network.Ingest do
             participant_signature: Bundle.participant_signature(bundle)
           }
           |> Map.merge(attribution),
-          @internal
+          @system
         )
 
         remember(address, entry)
@@ -485,7 +485,7 @@ defmodule Regents.Techtree.Network.Ingest do
   defp stored(%Bundle{} = bundle) do
     sent = submission_digest(bundle.raw)
 
-    case Network.get_publication_entry_by_digest(Bundle.digest(bundle), @internal) do
+    case Network.get_publication_entry_by_digest(Bundle.digest(bundle), @system) do
       {:ok, %PublicationEntry{submission_digest: ^sent} = entry} -> {:same, entry}
       {:ok, %PublicationEntry{} = entry} -> {:different, entry}
       _other -> :none
@@ -496,7 +496,7 @@ defmodule Regents.Techtree.Network.Ingest do
     key_id = get_in(manifest, ["payload", "executor_identity", "key_id"])
     run_id = get_in(manifest, ["payload", "run_id"])
 
-    case Network.get_publication_entry_by_run(key_id, run_id, @internal) do
+    case Network.get_publication_entry_by_run(key_id, run_id, @system) do
       {:ok, %PublicationEntry{} = entry} ->
         {:ok,
          {:error,
@@ -628,7 +628,7 @@ defmodule Regents.Techtree.Network.Ingest do
         participant_key_id: entry.participant_key_id,
         contributor_address_unverified: address
       },
-      @internal
+      @system
     )
 
     :ok
@@ -645,7 +645,7 @@ defmodule Regents.Techtree.Network.Ingest do
   end
 
   defp entry_named(digest) do
-    case Network.get_publication_entry_by_digest(digest, @internal) do
+    case Network.get_publication_entry_by_digest(digest, @system) do
       {:ok, %PublicationEntry{} = entry} ->
         {:ok, entry}
 
@@ -678,7 +678,7 @@ defmodule Regents.Techtree.Network.Ingest do
               participant_signature: request.signature
             }
             |> Map.merge(attribution),
-            @internal
+            @system
           )
 
         attributes =
@@ -686,7 +686,7 @@ defmodule Regents.Techtree.Network.Ingest do
           |> withdrawal_receipt(key, origin)
           |> Map.put(:withdrawn_at, event.inserted_at)
 
-        Network.mark_publication_entry_withdrawn!(entry, attributes, @internal)
+        Network.mark_publication_entry_withdrawn!(entry, attributes, @system)
       end)
 
     case appended do
@@ -694,7 +694,7 @@ defmodule Regents.Techtree.Network.Ingest do
         {:ok, updated, :recorded}
 
       {:error, refusal} ->
-        case Network.get_publication_entry_by_digest(entry.bundle_digest, @internal) do
+        case Network.get_publication_entry_by_digest(entry.bundle_digest, @system) do
           {:ok, %PublicationEntry{withdrawn_at: %DateTime{}} = withdrawn} ->
             {:ok, withdrawn, :existing}
 

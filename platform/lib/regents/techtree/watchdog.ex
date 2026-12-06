@@ -15,6 +15,7 @@ defmodule Regents.Techtree.Watchdog do
   resources do
     resource Regents.Techtree.Watchdog.Host do
       define :get_host, action: :read, get_by: [:id]
+      define :lock_host_for_share, action: :for_share, get_by: [:id]
       define :list_my_hosts, action: :mine
       define :add_host, action: :add, args: [:origin]
       define :request_host_verification, action: :request_verification
@@ -29,5 +30,14 @@ defmodule Regents.Techtree.Watchdog do
       define :resume_route, action: :resume
       define :remove_route, action: :remove
     end
+  end
+
+  @doc "Counts an account's Watchdog rows of `resource` under the given options."
+  def count_for_account!(resource, account_id, opts \\ [])
+      when resource in [Regents.Techtree.Watchdog.Host, Regents.Techtree.Watchdog.Route] and
+             is_integer(account_id) do
+    resource
+    |> Ash.Query.for_read(:for_account, %{human_account_id: account_id}, opts)
+    |> Ash.count!()
   end
 end

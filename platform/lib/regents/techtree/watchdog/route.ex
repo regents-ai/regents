@@ -36,6 +36,11 @@ defmodule Regents.Techtree.Watchdog.Route do
       prepare build(sort: [inserted_at: :asc])
     end
 
+    read :for_account do
+      argument :human_account_id, :integer, allow_nil?: false
+      filter expr(human_account_id == ^arg(:human_account_id))
+    end
+
     create :add do
       accept [:url]
       argument :host_id, :uuid, allow_nil?: false
@@ -63,6 +68,10 @@ defmodule Regents.Techtree.Watchdog.Route do
   end
 
   policies do
+    bypass action(:for_account) do
+      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
+    end
+
     policy action_type([:read, :update, :destroy]) do
       authorize_if expr(human_account_id == ^actor(:human_account_id))
     end

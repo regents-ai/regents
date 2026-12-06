@@ -6,18 +6,18 @@ defmodule Regents.Techtree.Watchdog.Route.Resume do
 
   use Ash.Resource.Change
 
+  alias Regents.Account.Actors.System
   alias Regents.Techtree.Watchdog
 
   @impl true
-  def change(changeset, _opts, _context) do
+  def change(changeset, _opts, context) do
     Ash.Changeset.before_action(changeset, fn changeset ->
-      # The update policy has already proven the actor owns this route, and so
-      # its host; locking the host FOR SHARE only to read its proof state is not
-      # a second access decision, so it is read without re-authorizing while
-      # blocking a concurrent ownership revocation under READ COMMITTED.
-      case Watchdog.get_host(changeset.data.host_id,
-             authorize?: false,
-             query: [lock: "FOR SHARE"]
+      # Lock the parent host FOR SHARE via the Watchdog domain as the System
+      # actor so concurrent ownership revocation linearizes under READ COMMITTED
+      # while keeping Ash policy authorization active.
+      case Watchdog.lock_host_for_share(changeset.data.host_id,
+             actor: %System{},
+             tenant: context.tenant
            ) do
         {:ok, %{ownership_state: :verified}} ->
           Ash.Changeset.force_change_attribute(changeset, :state, :active)

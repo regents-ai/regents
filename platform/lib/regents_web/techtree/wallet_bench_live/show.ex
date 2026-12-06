@@ -32,39 +32,52 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
     end
   end
 
-  # Every read the page makes, together. A read the database can't answer says so.
+  # Primary attempt read runs synchronously so 404s and first-byte verdicts
+  # hold; secondary release notes and step events load asynchronously once connected.
   defp load(socket, id) do
-    case Outage.read(fn -> read(id) end) do
+    case Outage.read(fn -> WalletBench.get_attempt!(id, load: @load, not_found_error?: false) end) do
       {:ok, nil} ->
         raise RegentsWeb.NotFoundError, "no wallet test has that number"
 
-      {:ok, {attempt, notes, events}} ->
-        show(socket, attempt, notes, events)
+      {:ok, attempt} ->
+        show(socket, attempt)
 
       :database_down ->
         assign(socket, bench: :unreadable, page_title: "Wallet Bench")
     end
   end
 
-  # The attempt with its notes and its events, or nil when no attempt has that id.
-  defp read(id) do
-    case WalletBench.get_attempt!(id, load: @load, not_found_error?: false) do
-      nil -> nil
-      attempt -> {attempt, notes(attempt), WalletBench.list_attempt_events!(attempt.id)}
-    end
-  end
+  defp show(socket, attempt) do
+    version = wallet_version(attempt)
+    attempt_id = attempt.id
+    harness_id = attempt.harness_id
+    harness_version = attempt.machine && attempt.machine.manifest["harness_version"]
+    wallet_id = attempt.wallet_id
 
-  defp show(socket, attempt, notes, events) do
-    assign(socket,
+    socket
+    |> assign(
       bench: :read,
       page_title: Copy.pair(attempt),
       attempt: attempt,
       judges: judges(attempt),
-      notes: notes,
-      wallet_version: wallet_version(attempt),
-      verdicts: verdicts(attempt),
-      events: events
+      wallet_version: version,
+      verdicts: verdicts(attempt)
     )
+    |> assign_async([:notes, :events], fn ->
+      load_secondary(attempt_id, harness_id, harness_version, wallet_id, version)
+    end)
+  end
+
+  defp load_secondary(attempt_id, harness_id, harness_version, wallet_id, version) do
+    case Outage.read(fn ->
+           {
+             WalletBench.list_run_version_notes!(harness_id, harness_version, wallet_id, version),
+             WalletBench.list_attempt_events!(attempt_id)
+           }
+         end) do
+      {:ok, {notes, events}} -> {:ok, %{notes: notes, events: events}}
+      :database_down -> {:ok, %{notes: [], events: []}}
+    end
   end
 
   # The page takes no presses; one sent by hand changes nothing.
@@ -87,6 +100,12 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
   end
 
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        note_rows: (assigns.notes.ok? && assigns.notes.result) || [],
+        event_rows: (assigns.events.ok? && assigns.events.result) || []
+      )
+
     ~H"""
     <Layouts.page wide>
       <article class="wallet-bench">
@@ -139,13 +158,13 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
             <dd :if={@judges != []}>{Enum.join(@judges, ", ")}</dd>
           </dl>
           <p :if={!@attempt.machine} class="quiet">No machine yet.</p>
-          <div :if={@notes != []} id="extra-notes" class="wallet-bench__notes">
+          <div :if={@note_rows != []} id="extra-notes" class="wallet-bench__notes">
             <h3>Version notes</h3>
             <p class="quiet">
               Odd things the bench saw in any test of these releases. They explain a result and never change one.
             </p>
             <ul>
-              <li :for={note <- @notes}>
+              <li :for={note <- @note_rows}>
                 <strong>{Copy.subject(note)} {note.version}</strong>: {note.text}
                 <.link
                   :if={note.attempt_id && note.attempt_id != @attempt.id}
@@ -203,8 +222,9 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
 
         <section class="wallet-bench__section" aria-labelledby="history">
           <h2 id="history">Timeline</h2>
-          <ol class="wallet-bench__events">
-            <li :for={event <- @events}>
+          <p :if={@events.loading != nil} class="quiet">Loading timeline…</p>
+          <ol :if={@event_rows != []} class="wallet-bench__events">
+            <li :for={event <- @event_rows}>
               <time datetime={DateTime.to_iso8601(event.inserted_at)}>
                 {Calendar.strftime(event.inserted_at, "%H:%M:%S")}
               </time>
@@ -221,17 +241,6 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
   end
 
   defp wallet(attempt), do: Catalog.wallet!(attempt.wallet_id)
-
-  # The notes on the two releases this attempt used, as the bench's results name them: the agent's from the
-  # machine's manifest, the wallet tool's from the newest install check, without a leading "v".
-  defp notes(attempt) do
-    WalletBench.list_run_version_notes!(
-      attempt.harness_id,
-      attempt.machine && attempt.machine.manifest["harness_version"],
-      attempt.wallet_id,
-      wallet_version(attempt)
-    )
-  end
 
   defp wallet_version(attempt) do
     attempt.turns

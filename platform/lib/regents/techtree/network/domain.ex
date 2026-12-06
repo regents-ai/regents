@@ -12,10 +12,10 @@ defmodule Regents.Techtree.Network do
   different writers and different failure modes do not belong in one domain.
 
   The write policy is the same as the catalog's, for the same reason. Every
-  resource here forbids create, update and destroy through any interface, and
-  exactly one module — `Regents.Techtree.Network.Ingest` — writes, with authorization
-  explicitly bypassed and only after every check in
-  `Regents.Techtree.Network.Bundle` has passed. That is what makes "the site verified
+  resource here forbids create, update and destroy to public and customer actors,
+  and only `Regents.Techtree.Network.Ingest` writes — acting explicitly as
+  `%Regents.Account.Actors.System{}` after every check in
+  `Regents.Techtree.Network.Bundle` has succeeded. That is what makes "the site verified
   this" a property of the code rather than of somebody's care.
 
   One resource in here is not part of the log at all.

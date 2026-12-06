@@ -10,7 +10,7 @@ defmodule Regents.Techtree.Watchdog.Route.Attach do
 
   use Ash.Resource.Change
 
-  alias Regents.Techtree.Watchdog.Host
+  alias Regents.Techtree.Watchdog
 
   @impl true
   def change(changeset, _opts, context) do
@@ -51,7 +51,7 @@ defmodule Regents.Techtree.Watchdog.Route.Attach do
   end
 
   defp own_host(host_id, context) when is_binary(host_id) do
-    case Ash.get(Host, host_id, actor: context.actor, authorize?: true) do
+    case Watchdog.get_host(host_id, actor: context.actor, tenant: context.tenant) do
       {:ok, host} -> {:ok, host}
       {:error, _not_found} -> {:error, :bad_host}
     end

@@ -21,9 +21,9 @@ defmodule Regents.Techtree.Network.ContributorAddress do
   a URL or a query string. The log reads exactly the same whether one was left
   or not. There is no read action here that anything but `Regents.Techtree.Network.
   Ingest` can reach — every action on this resource, reads included, is
-  forbidden through any interface — and there is no relationship from here to a
-  publication entry, so no page and no projection could render one by following
-  an association it happened to load.
+  authorized strictly for `%Regents.Account.Actors.System{}` — and there is no
+  relationship from here to a publication entry, so no page and no projection
+  could render one by following an association it happened to load.
 
   ## It is unverified, and the column says so in its own name
 
@@ -91,17 +91,13 @@ defmodule Regents.Techtree.Network.ContributorAddress do
   end
 
   policies do
-    # Not even a read. Nothing on the public surface may reach this table, and
-    # the way to be sure of that is for there to be no permitted action on it
-    # at all — the ingest reaches it by bypassing authorization deliberately,
-    # in one place a reader can find.
+    # Not even a read outside Ingest. Only the internal System principal is
+    # authorized, with strict access so any non-System attempt refuses out loud
+    # rather than coming back as a silent empty list.
     policy always() do
-      # Strict, so that an attempt to read this refuses out loud rather than
-      # coming back empty. A silent empty list is how a table nobody may read
-      # becomes a table somebody thinks they read.
       access_type :strict
 
-      forbid_if always()
+      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
   end
 

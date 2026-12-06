@@ -77,6 +77,16 @@ defmodule Regents.Techtree.Watchdog.Host do
       prepare build(sort: [inserted_at: :asc], load: [:route_count])
     end
 
+    read :for_account do
+      argument :human_account_id, :integer, allow_nil?: false
+      filter expr(human_account_id == ^arg(:human_account_id))
+    end
+
+    read :for_share do
+      get? true
+      prepare build(lock: "FOR SHARE")
+    end
+
     create :add do
       accept [:ownership_method]
       argument :origin, :string, allow_nil?: false
@@ -122,6 +132,10 @@ defmodule Regents.Techtree.Watchdog.Host do
       AshOban.Checks.AshObanInteraction
     ] do
       authorize_if always()
+    end
+
+    bypass action([:for_account, :for_share]) do
+      authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
 
     policy action_type([:read, :update, :destroy]) do

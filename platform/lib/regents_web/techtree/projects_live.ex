@@ -32,6 +32,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   import Phoenix.HTML, only: [raw: 1]
   import RegentsWeb.Techtree.Components.Marketing, only: [opening: 1]
 
+  alias Phoenix.LiveView.AsyncResult
   alias Regent.Primitives
   alias Regents.Limits
   alias Regents.Techtree.{Factory, Projects}
@@ -46,7 +47,12 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   @impl true
   def handle_params(params, _uri, socket) do
     socket =
-      assign(socket, page_title: "Projects", projects: nil, project: nil, adoption_order_id: nil)
+      assign(socket,
+        page_title: "Projects",
+        projects: nil,
+        project: nil,
+        adoption_order_id: AsyncResult.ok(nil)
+      )
 
     case Identity.human_actor(socket) do
       nil -> {:noreply, socket}
@@ -67,11 +73,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         assign(socket, project: :unreadable)
 
       project ->
-        assign(socket,
-          project: project,
-          page_title: project.title,
-          adoption_order_id: adoption_order_id(project, actor)
-        )
+        socket
+        |> assign(project: project, page_title: project.title)
+        |> assign_adoption_order_id(project, actor)
     end
   end
 
@@ -96,21 +100,26 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     end
   end
 
-  # The order that delivered a Skills project, where its adoption is reported.
-  defp adoption_order_id(%{line: :skills, id: project_id}, actor) do
-    case Outage.read(fn -> Factory.list_my_orders!(actor: actor) end) do
-      {:ok, orders} ->
-        Enum.find_value(orders, fn
-          %{delivered_project_id: ^project_id, id: id} -> id
-          _order -> nil
-        end)
-
-      :database_down ->
-        nil
-    end
+  # The order that delivered a Skills project, loaded asynchronously on connected
+  # mounts so the secondary lookup never blocks dead or live render.
+  defp assign_adoption_order_id(socket, %{line: :skills, id: project_id}, actor) do
+    assign_async(
+      socket,
+      :adoption_order_id,
+      fn -> {:ok, %{adoption_order_id: adoption_order_id(project_id, actor)}} end,
+      reset: true
+    )
   end
 
-  defp adoption_order_id(_project, _actor), do: nil
+  defp assign_adoption_order_id(socket, _project, _actor),
+    do: assign(socket, :adoption_order_id, AsyncResult.ok(nil))
+
+  defp adoption_order_id(project_id, actor) do
+    case Outage.read(fn -> Factory.get_order_for_project!(project_id, actor: actor) end) do
+      {:ok, %{id: id}} -> id
+      _none_or_down -> nil
+    end
+  end
 
   # The visit's own request is counted with the address's reads of the site.
   # Every read the open page makes after it spends one of the projects' own.
@@ -228,12 +237,16 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     <Primitives.notice :if={@project == :unreadable} tone="error">
       This project couldn’t be read. Refresh the page to try again.
     </Primitives.notice>
-    <.project :if={is_map(@project)} project={@project} adoption_order_id={@adoption_order_id} />
+    <.project
+      :if={is_map(@project)}
+      project={@project}
+      adoption_order_id={@adoption_order_id.ok? && @adoption_order_id.result}
+    />
     """
   end
 
   attr :project, :map, required: true
-  attr :adoption_order_id, :string, required: true
+  attr :adoption_order_id, :any, default: nil
 
   # @report is the package's Markdown rendered with raw HTML left out and only
   # https addresses kept (report_html/1).
