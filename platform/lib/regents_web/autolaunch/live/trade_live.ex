@@ -27,14 +27,14 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     defdelegate handle_event(event, params, socket), to: TradeComponent
     defdelegate handle_async(name, result, socket), to: TradeComponent
 
-    defp report_review(socket) do
-      if connected?(socket) and changed?(socket, :review) do
-        open? = not is_nil(socket.assigns.review)
+    defp report_review(s) do
+      if connected?(s) and changed?(s, :review) do
+        open? = not is_nil(s.assigns.review)
         Process.put({__MODULE__, :review_open?}, open?)
         send(self(), {:trade_review, open?})
       end
 
-      socket
+      s
     end
   end
 
@@ -119,184 +119,162 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
      |> schedule_refresh()}
   end
 
-  def handle_event("select_chain", %{"chain" => req}, socket) do
-    with {:ok, chain} <- Catalog.normalize_chain(req),
-         true <- chain in socket.assigns.chains and chain != socket.assigns.chain do
-      change_pair(socket, pair_from_params(%{"chain" => req}, socket.assigns.chains))
+  def handle_event("select_chain", %{"chain" => req}, s) do
+    with {:ok, ch} <- Catalog.normalize_chain(req),
+         true <- ch in s.assigns.chains and ch != s.assigns.chain do
+      change_pair(s, pair_from_params(%{"chain" => req}, s.assigns.chains))
     else
-      _ -> {:noreply, socket}
+      _ -> {:noreply, s}
     end
   end
 
-  def handle_event("toggle_rate", _, socket),
-    do: {:noreply, update(socket, :rate_flipped?, &(!&1))}
+  def handle_event("toggle_rate", _, s), do: {:noreply, update(s, :rate_flipped?, &(!&1))}
 
-  def handle_event("select_preset", %{"preset" => goal}, socket) do
+  def handle_event("select_preset", %{"preset" => goal}, s) do
     case List.keyfind(@strategy_presets, goal, 0) do
-      {^goal, _, defaults} ->
-        handle_event("preview_strategy", Map.put(defaults, "goal", goal), socket)
-
-      nil ->
-        {:noreply, socket}
+      {^goal, _, defaults} -> handle_event("preview_strategy", Map.put(defaults, "goal", goal), s)
+      nil -> {:noreply, s}
     end
   end
 
-  def handle_event("open_picker", %{"leg" => leg}, socket) when leg in ["sell", "buy"],
-    do:
-      {:noreply, socket |> assign(picker: leg, search: "", category: "all") |> schedule_refresh()}
+  def handle_event("open_picker", %{"leg" => leg}, s) when leg in ~w(sell buy),
+    do: {:noreply, s |> assign(picker: leg, search: "", category: "all") |> schedule_refresh()}
 
-  def handle_event("close_picker", _, socket),
-    do: {:noreply, socket |> assign(picker: nil) |> schedule_refresh()}
+  def handle_event("close_picker", _, s),
+    do: {:noreply, s |> assign(picker: nil) |> schedule_refresh()}
 
-  def handle_event("search_assets", %{"search" => s}, socket) when is_binary(s),
-    do: {:noreply, assign(socket, search: String.slice(s, 0, 80))}
+  def handle_event("search_assets", %{"search" => q}, s) when is_binary(q),
+    do: {:noreply, assign(s, search: String.slice(q, 0, 80))}
 
-  def handle_event("filter_assets", %{"category" => c}, socket)
-      when c in ["all", "stocks", "crypto"],
-      do: {:noreply, assign(socket, category: c)}
+  def handle_event("filter_assets", %{"category" => c}, s) when c in ~w(all stocks crypto),
+    do: {:noreply, assign(s, category: c)}
 
-  def handle_event("select_asset", %{"symbol" => s}, socket),
-    do: select_asset(socket, socket.assigns.picker, s)
+  def handle_event("select_asset", %{"symbol" => sym}, s),
+    do: select_asset(s, s.assigns.picker, sym)
 
-  def handle_event("select_sell", %{"sell" => s}, socket), do: select_asset(socket, "sell", s)
-  def handle_event("select_buy", %{"buy" => s}, socket), do: select_asset(socket, "buy", s)
+  def handle_event("select_sell", %{"sell" => sym}, s), do: select_asset(s, "sell", sym)
+  def handle_event("select_buy", %{"buy" => sym}, s), do: select_asset(s, "buy", sym)
 
-  def handle_event("swap_direction", _, socket),
-    do: change_pair(socket, %{sell: socket.assigns.buy, buy: socket.assigns.sell})
+  def handle_event("swap_direction", _, s),
+    do: change_pair(s, %{sell: s.assigns.buy, buy: s.assigns.sell})
 
-  def handle_event("change_amount", %{"amount" => amt}, socket)
+  def handle_event("change_amount", %{"amount" => amt}, s)
       when is_binary(amt) and byte_size(amt) <= 64 do
-    if valid_amount?(amt, socket.assigns.sell_asset.decimals),
-      do: change_pair(socket, %{amount: String.trim(amt)}, true),
-      else: {:noreply, socket |> assign(amount: amt) |> fetch_quote()}
+    if valid_amount?(amt, s.assigns.sell_asset.decimals),
+      do: change_pair(s, %{amount: String.trim(amt)}, true),
+      else: {:noreply, s |> assign(amount: amt) |> fetch_quote()}
   end
 
-  def handle_event("portion", %{"percent" => pct}, socket)
-      when pct in ["25", "50", "75", "100"] do
-    case socket.assigns.balances.sell do
+  def handle_event("portion", %{"percent" => pct}, s) when pct in ~w(25 50 75 100) do
+    case s.assigns.balances.sell do
       bal when is_integer(bal) and bal > 0 ->
-        amt =
-          Amount.text(div(bal * String.to_integer(pct), 100), socket.assigns.sell_asset.decimals)
-
-        handle_event("change_amount", %{"amount" => amt}, socket)
+        amt = Amount.text(div(bal * String.to_integer(pct), 100), s.assigns.sell_asset.decimals)
+        handle_event("change_amount", %{"amount" => amt}, s)
 
       _ ->
-        {:noreply, socket}
+        {:noreply, s}
     end
   end
 
-  def handle_event("select_slippage", %{"bps" => v}, socket) do
-    case slippage(v) do
-      nil -> {:noreply, socket}
-      bps -> change_pair(socket, %{slippage_bps: bps}, true)
-    end
+  def handle_event("select_slippage", %{"bps" => v}, s) do
+    if bps = slippage(v), do: change_pair(s, %{slippage_bps: bps}, true), else: {:noreply, s}
   end
 
-  def handle_event("scan_spreads", params, socket) do
+  def handle_event("scan_spreads", params, s) do
     p = params |> Map.take(~w(amount symbols)) |> Map.reject(&(elem(&1, 1) == ""))
 
     {:noreply,
-     socket
+     s
      |> cancel_async(:scan)
      |> assign(scan: :loading)
      |> start_async(:scan, fn -> TradeAnswer.spreads(p) end)}
   end
 
-  def handle_event("strategy_inputs", params, socket),
-    do: {:noreply, assign(socket, strategy_inputs: Map.delete(params, "_target"), plan: nil)}
+  def handle_event("strategy_inputs", params, s),
+    do: {:noreply, assign(s, strategy_inputs: Map.delete(params, "_target"), plan: nil)}
 
-  def handle_event("preview_strategy", params, socket) do
+  def handle_event("preview_strategy", params, s) do
     inputs =
       params
       |> Map.delete("_csrf_token")
       |> Map.reject(fn {_, v} -> is_binary(v) and String.trim(v) == "" end)
 
-    {:noreply, assign(socket, strategy_inputs: params, plan: TradeAnswer.plan(inputs))}
+    {:noreply, assign(s, strategy_inputs: params, plan: TradeAnswer.plan(inputs))}
   end
 
-  def handle_event("refresh", %{"amount" => amt}, socket) when amt != socket.assigns.amount,
-    do: handle_event("change_amount", %{"amount" => amt}, socket)
+  def handle_event("refresh", %{"amount" => amt}, s) when amt != s.assigns.amount,
+    do: handle_event("change_amount", %{"amount" => amt}, s)
 
-  def handle_event("refresh", _, socket),
-    do: {:noreply, socket |> fetch_quote() |> fetch_balances()}
+  def handle_event("refresh", _, s), do: {:noreply, s |> fetch_quote() |> fetch_balances()}
+  def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
+  def handle_event(_, _, s), do: {:noreply, s}
 
-  def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, done: nil)}
-  def handle_event(_, _, socket), do: {:noreply, socket}
+  def handle_info(:auto_refresh_quote, s) do
+    s =
+      if connected?(s) and not paused?(s.assigns) and is_nil(s.assigns.quote.loading),
+        do: fetch_quote(s, :background),
+        else: s
 
-  def handle_info(:auto_refresh_quote, socket) do
-    socket =
-      if connected?(socket) and not paused?(socket.assigns) and
-           is_nil(socket.assigns.quote.loading),
-         do: fetch_quote(socket, :background),
-         else: socket
-
-    {:noreply, schedule_refresh(socket)}
+    {:noreply, schedule_refresh(s)}
   end
 
-  def handle_info({:trade_review, open?}, socket) when is_boolean(open?),
-    do: {:noreply, socket |> assign(prepare_open?: open?) |> schedule_refresh()}
+  def handle_info({:trade_review, open?}, s) when is_boolean(open?),
+    do: {:noreply, s |> assign(prepare_open?: open?) |> schedule_refresh()}
 
-  def handle_info({:trade_done, done}, socket),
-    do: {:noreply, socket |> assign(done: done) |> fetch_balances()}
+  def handle_info({:trade_done, done}, s),
+    do: {:noreply, s |> assign(done: done) |> fetch_balances()}
 
-  def handle_info({:trade_wallet, addr}, socket),
-    do: {:noreply, socket |> assign(wallet: addr) |> fetch_balances()}
+  def handle_info({:trade_wallet, addr}, s),
+    do: {:noreply, s |> assign(wallet: addr) |> fetch_balances()}
 
-  def handle_info(_, socket), do: {:noreply, socket}
+  def handle_info(_, s), do: {:noreply, s}
 
-  def handle_async(:balances, {:ok, {w, bal}}, %{assigns: %{wallet: w}} = socket),
-    do: {:noreply, assign(socket, balances: bal)}
+  def handle_async(:balances, {:ok, {w, bal}}, %{assigns: %{wallet: w}} = s),
+    do: {:noreply, assign(s, balances: bal)}
 
-  def handle_async(:balances, {:ok, _}, socket), do: {:noreply, socket}
+  def handle_async(:balances, {:ok, _}, s), do: {:noreply, s}
+  def handle_async(:balances, {:exit, _}, s), do: {:noreply, assign(s, balances: @empty_balances)}
 
-  def handle_async(:balances, {:exit, _}, socket),
-    do: {:noreply, assign(socket, balances: @empty_balances)}
-
-  def handle_async(:scan, {:ok, res}, socket) do
+  def handle_async(:scan, {:ok, res}, s) do
     StockLive.cache_spreads(res)
 
-    socket =
-      case res do
-        {:ok, scan} -> assign(socket, last_scan: %{scan | spreads: ranked(scan.spreads)})
-        _ -> socket
-      end
+    s =
+      if match?({:ok, _}, res),
+        do: assign(s, last_scan: %{elem(res, 1) | spreads: ranked(elem(res, 1).spreads)}),
+        else: s
 
-    {:noreply, assign(socket, scan: res)}
+    {:noreply, assign(s, scan: res)}
   end
 
-  def handle_async(:scan, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
-  def handle_async(:scan, {:exit, _}, socket), do: {:noreply, assign(socket, scan: :failed)}
+  def handle_async(:scan, {:exit, {:shutdown, :cancel}}, s), do: {:noreply, s}
+  def handle_async(:scan, {:exit, _}, s), do: {:noreply, assign(s, scan: :failed)}
 
-  def handle_async(:counterpart, {:ok, {:ok, other}}, socket),
-    do: {:noreply, assign(socket, counterpart: if(paused?(socket.assigns), do: nil, else: other))}
+  def handle_async(:counterpart, {:ok, {:ok, other}}, s),
+    do: {:noreply, assign(s, counterpart: if(paused?(s.assigns), do: nil, else: other))}
 
-  def handle_async(:counterpart, _, socket), do: {:noreply, assign(socket, counterpart: nil)}
+  def handle_async(:counterpart, _, s), do: {:noreply, assign(s, counterpart: nil)}
+  def handle_async(:quote, _, %{assigns: %{quote: %{loading: nil}}} = s), do: {:noreply, s}
 
-  def handle_async(:quote, _, %{assigns: %{quote: %{loading: nil}}} = socket),
-    do: {:noreply, socket}
-
-  def handle_async(:quote, res, socket) do
-    if socket.assigns.quote.loading == :background and paused?(socket.assigns),
-      do: {:noreply, freeze_background_quote(socket)},
-      else: finish_quote(res, socket)
+  def handle_async(:quote, res, s) do
+    if s.assigns.quote.loading == :background and paused?(s.assigns),
+      do: {:noreply, freeze_background_quote(s)},
+      else: finish_quote(res, s)
   end
 
-  defp finish_quote({:ok, {:ok, q}}, socket),
-    do: {:noreply, assign(socket, quote: AsyncResult.ok(q), quote_error: nil)}
+  defp finish_quote({:ok, {:ok, q}}, s),
+    do: {:noreply, assign(s, quote: AsyncResult.ok(q), quote_error: nil)}
 
-  defp finish_quote({:ok, {:error, reason}}, socket) do
-    {_, msg} = Answer.refusal(reason)
-
-    {:noreply,
-     assign(socket, quote: AsyncResult.failed(AsyncResult.loading(), reason), quote_error: msg)}
+  defp finish_quote({:ok, {:error, r}}, s) do
+    {_, msg} = Answer.refusal(r)
+    {:noreply, assign(s, quote: AsyncResult.failed(AsyncResult.loading(), r), quote_error: msg)}
   end
 
-  defp finish_quote({:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
+  defp finish_quote({:exit, {:shutdown, :cancel}}, s), do: {:noreply, s}
 
-  defp finish_quote({:exit, _}, socket),
+  defp finish_quote({:exit, _}, s),
     do:
       {:noreply,
-       assign(socket,
+       assign(s,
          quote: AsyncResult.failed(AsyncResult.loading(), :chain_unavailable),
          quote_error: "Could not read live quotes just now. Try refreshing."
        )}
@@ -304,14 +282,16 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp paused?(a),
     do: !!(a.picker || a.prepare_open? || a[:review] || Process.get({WalletPanel, :review_open?}))
 
-  defp schedule_refresh(socket) do
-    cancel_timer(socket.assigns.refresh_timer)
+  defp schedule_refresh(s) do
+    cancel_timer(s.assigns.refresh_timer)
 
-    if connected?(socket) and not paused?(socket.assigns) do
-      timer = Process.send_after(self(), :auto_refresh_quote, 15_000)
-      assign(socket, refresh_timer: timer, refresh_at: System.system_time(:millisecond))
+    if connected?(s) and not paused?(s.assigns) do
+      assign(s,
+        refresh_timer: Process.send_after(self(), :auto_refresh_quote, 15_000),
+        refresh_at: System.system_time(:millisecond)
+      )
     else
-      socket |> freeze_background_quote() |> assign(refresh_timer: nil, refresh_at: nil)
+      s |> freeze_background_quote() |> assign(refresh_timer: nil, refresh_at: nil)
     end
   end
 
@@ -332,26 +312,21 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
   defp freeze_background_quote(s), do: s
 
-  defp fetch_quote(socket, mode \\ :new) do
-    %{chain: chain, sell: sell, buy: buy, amount: amount, slippage_bps: bps} = socket.assigns
-    trimmed = String.trim(amount)
+  defp fetch_quote(s, mode \\ :new) do
+    %{chain: ch, sell: sell, buy: buy, amount: amt, slippage_bps: bps} = s.assigns
+    trimmed = String.trim(amt)
+    s = if mode == :new, do: s |> cancel_async(:counterpart) |> assign(counterpart: nil), else: s
+    read = s.assigns.quote_reader
 
-    socket =
-      if mode == :new,
-        do: socket |> cancel_async(:counterpart) |> assign(counterpart: nil),
-        else: socket
-
-    read = socket.assigns.quote_reader
-
-    if valid_amount?(trimmed, socket.assigns.sell_asset.decimals) do
-      req = %{chain: chain, sell: sell, buy: buy, amount: trimmed, slippage_bps: bps}
+    if valid_amount?(trimmed, s.assigns.sell_asset.decimals) do
+      req = %{chain: ch, sell: sell, buy: buy, amount: trimmed, slippage_bps: bps}
 
       q =
-        if mode == :background and socket.assigns.quote.ok?,
-          do: AsyncResult.loading(socket.assigns.quote, :background),
+        if mode == :background and s.assigns.quote.ok?,
+          do: AsyncResult.loading(s.assigns.quote, :background),
           else: AsyncResult.loading()
 
-      socket
+      s
       |> cancel_async(:quote)
       |> assign(quote: q, quote_error: nil)
       |> start_async(:quote, fn -> read.(req) end)
@@ -359,7 +334,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     else
       msg = if trimmed != "", do: elem(Answer.refusal(:invalid_amount), 1)
 
-      socket
+      s
       |> cancel_async(:quote)
       |> assign(
         quote: AsyncResult.failed(AsyncResult.loading(), :invalid_amount),
@@ -370,49 +345,46 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
   defp fetch_counterpart(%{assigns: %{counterpart: :loading}} = s, _), do: s
 
-  defp fetch_counterpart(socket, req) do
+  defp fetch_counterpart(s, req) do
     other = if req.chain == :base, do: :robinhood, else: :base
 
-    with true <- req.sell == @stable[req.chain] and other in socket.assigns.chains,
+    with true <- req.sell == @stable[req.chain] and other in s.assigns.chains,
          %{} = pair <- dual_pair(req.chain, req.buy) do
       request = %{req | chain: other, sell: @stable[other], buy: stock_symbol(pair, other)}
-      read = socket.assigns.quote_reader
-
-      socket
-      |> assign(counterpart: :loading)
-      |> start_async(:counterpart, fn -> read.(request) end)
+      read = s.assigns.quote_reader
+      s |> assign(counterpart: :loading) |> start_async(:counterpart, fn -> read.(request) end)
     else
-      _ -> socket
+      _ -> s
     end
   end
 
   defp stock_symbol(p, :base), do: p.base_symbol
   defp stock_symbol(p, :robinhood), do: p.robinhood_symbol
 
-  defp assign_metadata(socket, pair, params) do
+  defp assign_metadata(s, pair, params) do
     if params["buy"] || params["sell"] do
       name = Catalog.chain_name(pair.chain)
 
-      assign(socket,
+      assign(s,
         page_title: "Trade #{pair.sell} → #{pair.buy} on #{name}",
         page_description:
           "Compare live quotes for #{pair.sell} to #{pair.buy} on #{name}, including venue prices and minimum receive."
       )
     else
-      assign(socket, PublicDocuments.page("/autolaunch/trade"))
+      assign(s, PublicDocuments.page("/autolaunch/trade"))
     end
   end
 
   defp pair_from_params(params, chains) do
     req = normalize_chain(params["chain"])
-    chain = if req in chains, do: req, else: List.first(chains, :base)
+    ch = if req in chains, do: req, else: List.first(chains, :base)
 
     {sell, buy} =
-      resolve_assets(chain, if(is_nil(params["chain"]) or chain == req, do: params, else: %{}))
+      resolve_assets(ch, if(is_nil(params["chain"]) or ch == req, do: params, else: %{}))
 
     %{
-      chain: chain,
-      assets: Catalog.assets(chain),
+      chain: ch,
+      assets: Catalog.assets(ch),
       sell: sell.symbol,
       buy: buy.symbol,
       sell_asset: sell,
@@ -431,17 +403,17 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
   defp normalize_chain(_), do: nil
 
-  defp resolve_assets(chain, params) do
-    {ds, db} = if chain == :base, do: {"USDC", "WETH"}, else: {"USDG", "NVDA"}
+  defp resolve_assets(ch, params) do
+    {ds, db} = if ch == :base, do: {"USDC", "WETH"}, else: {"USDG", "NVDA"}
 
-    with {:ok, sell} <- Catalog.find_asset(chain, Map.get(params, "sell", ds)),
-         {:ok, buy} <- Catalog.find_asset(chain, Map.get(params, "buy", db)),
+    with {:ok, sell} <- Catalog.find_asset(ch, Map.get(params, "sell", ds)),
+         {:ok, buy} <- Catalog.find_asset(ch, Map.get(params, "buy", db)),
          true <- sell.symbol != buy.symbol do
       {sell, buy}
     else
       _ ->
-        {:ok, sell} = Catalog.find_asset(chain, ds)
-        {:ok, buy} = Catalog.find_asset(chain, db)
+        {:ok, sell} = Catalog.find_asset(ch, ds)
+        {:ok, buy} = Catalog.find_asset(ch, db)
         {sell, buy}
     end
   end
@@ -462,83 +434,78 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   defp slippage(_), do: nil
-  defp dual_ticker(chain, sym), do: with(%{} = p <- dual_pair(chain, sym), do: p.ticker)
+  defp dual_ticker(ch, sym), do: with(%{} = p <- dual_pair(ch, sym), do: p.ticker)
+  defp dual_pair(ch, sym), do: Enum.find(Catalog.stock_pairs(), &(stock_symbol(&1, ch) == sym))
 
-  defp dual_pair(chain, sym),
-    do: Enum.find(Catalog.stock_pairs(), &(stock_symbol(&1, chain) == sym))
+  defp select_asset(s, leg, req) when leg in ~w(sell buy) do
+    %{chain: ch, sell: sell, buy: buy} = s.assigns
 
-  defp select_asset(socket, leg, req) when leg in ["sell", "buy"] do
-    %{chain: chain, sell: sell, buy: buy} = socket.assigns
-
-    case Catalog.find_asset(chain, req) do
+    case Catalog.find_asset(ch, req) do
       {:ok, %{symbol: sym}} ->
         pair =
           if leg == "sell",
             do: %{sell: sym, buy: if(sym == buy, do: sell, else: buy)},
             else: %{buy: sym, sell: if(sym == sell, do: buy, else: sell)}
 
-        change_pair(socket, pair)
+        change_pair(s, pair)
 
       _ ->
-        {:noreply, socket}
+        {:noreply, s}
     end
   end
 
-  defp select_asset(socket, _, _), do: {:noreply, socket}
+  defp select_asset(s, _, _), do: {:noreply, s}
 
-  defp change_pair(socket, changes, replace \\ false) do
-    pair = Map.merge(socket.assigns, changes)
-    {:ok, sell} = Catalog.find_asset(pair.chain, pair.sell)
+  defp change_pair(s, changes, replace \\ false) do
+    p = Map.merge(s.assigns, changes)
+    {:ok, sell} = Catalog.find_asset(p.chain, p.sell)
 
     params = %{
-      "chain" => Atom.to_string(pair.chain),
-      "sell" => pair.sell,
-      "buy" => pair.buy,
-      "amount" => normalized_amount(pair.amount, sell.decimals),
-      "slippage" => Integer.to_string(pair.slippage_bps)
+      "chain" => Atom.to_string(p.chain),
+      "sell" => p.sell,
+      "buy" => p.buy,
+      "amount" => normalized_amount(p.amount, sell.decimals),
+      "slippage" => Integer.to_string(p.slippage_bps)
     }
 
-    if connected?(socket),
+    if connected?(s),
       do:
         {:noreply,
-         push_patch(socket,
-           to: "/autolaunch/trade?" <> URI.encode_query(params),
-           replace: replace
-         )},
-      else: handle_params(params, nil, socket)
+         push_patch(s, to: "/autolaunch/trade?" <> URI.encode_query(params), replace: replace)},
+      else: handle_params(params, nil, s)
   end
 
-  defp apply_pair(socket, pair) do
+  defp apply_pair(s, pair) do
     key = {pair.chain, pair.sell, pair.buy}
-    reload? = socket.assigns.asset_pair != key
+    reload? = s.assigns.asset_pair != key
 
-    socket =
-      socket
+    s =
+      s
       |> assign(pair)
-      |> assign(asset_pair: key, rate_flipped?: !reload? and socket.assigns.rate_flipped?)
+      |> assign(asset_pair: key, rate_flipped?: !reload? and s.assigns.rate_flipped?)
       |> fetch_quote()
 
-    if reload?, do: socket |> fetch_balances() |> fetch_rate(), else: socket
+    if reload?, do: s |> fetch_balances() |> fetch_rate(), else: s
   end
 
-  defp fetch_balances(socket) do
-    %{wallet: w, chain: chain, sell_asset: sell, buy_asset: buy} = socket.assigns
-    socket = socket |> cancel_async(:balances) |> assign(balances: @empty_balances)
+  defp fetch_balances(s) do
+    %{wallet: w, chain: ch, sell_asset: sell, buy_asset: buy} = s.assigns
+    s = s |> cancel_async(:balances) |> assign(balances: @empty_balances)
 
     if w,
       do:
-        start_async(socket, :balances, fn ->
-          {w, bounded_balances(chain, w, sell.address, buy.address)}
+        start_async(s, :balances, fn ->
+          {w, bounded_balances(ch, w, sell.address, buy.address)}
         end),
-      else: socket
+      else: s
   end
 
-  defp bounded_balances(chain, wallet, sell, buy) do
+  defp bounded_balances(ch, w, sell, buy) do
     res =
       Task.Supervisor.async_stream_nolink(
         Regents.Autolaunch.TaskSupervisor,
         [{sell, buy}],
-        fn {s, b} -> read_balances(chain, wallet, s, b) end,
+        fn {s, b} -> read_balances(ch, w, s, b) end,
         timeout: 3_000,
         on_timeout: :kill_task
       )
@@ -549,11 +516,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     end
   end
 
-  defp read_balances(chain, wallet, sell, buy) do
-    call = Abi.encode_erc20("balance_of", [wallet])
+  defp read_balances(ch, w, sell, buy) do
+    call = Abi.encode_erc20("balance_of", [w])
 
-    with {:ok, lab} <- Catalog.lab(chain),
-         opts = Catalog.rpc_opts(chain, lab),
+    with {:ok, lab} <- Catalog.lab(ch),
+         opts = Catalog.rpc_opts(ch, lab),
          {:ok, head} <- Rpc.latest_block(opts),
          {:ok, [s, b]} <- Multicall.read([{sell, call}, {buy, call}], head, opts) do
       %{sell: balance_units(s), buy: balance_units(b)}
@@ -565,19 +532,17 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp balance_units(<<u::256>>), do: u
   defp balance_units(_), do: nil
 
-  defp fetch_rate(%{assigns: %{chain: chain, sell_asset: sell, buy_asset: buy}} = socket) do
+  defp fetch_rate(%{assigns: %{chain: ch, sell_asset: sell, buy_asset: buy}} = s) do
     asset = priced_asset(sell, buy)
-    assign_async(socket, :rate, fn -> {:ok, %{rate: asset_rate(chain, asset)}} end, reset: true)
+    assign_async(s, :rate, fn -> {:ok, %{rate: asset_rate(ch, asset)}} end, reset: true)
   end
 
   defp asset_rate(_, nil), do: nil
 
-  defp asset_rate(chain, asset) do
-    case Catalog.lab(chain) do
-      {:ok, %{chain_id: id}} when id == asset.chain_id ->
-        if asset.category == "stock",
-          do: MarketData.stock_price(chain, asset.symbol),
-          else: Decimal.new(1)
+  defp asset_rate(ch, a) do
+    case Catalog.lab(ch) do
+      {:ok, %{chain_id: id}} when id == a.chain_id ->
+        if a.category == "stock", do: MarketData.stock_price(ch, a.symbol), else: Decimal.new(1)
 
       _ ->
         nil
@@ -607,20 +572,20 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
   defp positive_decimal(_), do: nil
 
-  defp format_rate(unit, price, cur, %{result: %Decimal{} = rate}) when cur in ["USDC", "USDG"] do
-    v = Decimal.mult(price, rate)
-    "1 #{unit} ≈ #{UsdValue.dollars(if Decimal.gte?(v, 1), do: Decimal.round(v, 2), else: v)}"
+  defp format_rate(u, p, cur, %{result: %Decimal{} = rate}) when cur in ["USDC", "USDG"] do
+    v = Decimal.mult(p, rate)
+    "1 #{u} ≈ #{UsdValue.dollars(if Decimal.gte?(v, 1), do: Decimal.round(v, 2), else: v)}"
   end
 
-  defp format_rate(unit, price, cur, _) do
-    r = Decimal.round(price, 8, :down)
+  defp format_rate(u, p, cur, _) do
+    r = Decimal.round(p, 8, :down)
 
     txt =
       if Decimal.equal?(r, 0),
         do: "<0.00000001",
         else: r |> Decimal.normalize() |> Decimal.to_string(:normal)
 
-    "1 #{unit} ≈ #{txt} #{cur}"
+    "1 #{u} ≈ #{txt} #{cur}"
   end
 
   defp best_chain(%{ok?: true, loading: nil, result: q}, other, amt, slip) when is_map(other) do
@@ -630,8 +595,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
          ^ticker <- dual_ticker(other.chain, other.buy.symbol),
          legs = %{q.chain => spread_leg(q), other.chain => spread_leg(other)},
          true <-
-           Enum.all?(legs, fn {_, leg} ->
-             (System.system_time(:second) - leg.timestamp) in -15..120
+           Enum.all?(legs, fn {_, l} ->
+             (System.system_time(:second) - l.timestamp) in -15..120
            end),
          %{cheaper_chain: cheaper} <- Spreads.compute_spread(legs.base, legs.robinhood),
          true <- cheaper == Atom.to_string(other.chain),
@@ -671,18 +636,18 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       timestamp: q.block.timestamp
     }
 
-  defp buy_url(chain, sym, amt, extra \\ []),
+  defp buy_url(ch, sym, amt, extra \\ []),
     do:
       "/autolaunch/trade?" <>
-        URI.encode_query([chain: chain, sell: @stable[chain], buy: sym, amount: amt] ++ extra)
+        URI.encode_query([chain: ch, sell: @stable[ch], buy: sym, amount: amt] ++ extra)
 
   defp usd_summary(q, %{ok?: true, result: %Decimal{} = rate}) do
-    {label, amt} =
+    {lbl, amt} =
       if priced_asset(q.sell, q.buy) == q.buy,
         do: {"Estimated value ", q.best.formatted_out},
         else: {"Sell value ", q.formatted_in}
 
-    if v = positive_decimal(amt), do: label <> UsdValue.dollars(Decimal.mult(v, rate))
+    if v = positive_decimal(amt), do: lbl <> UsdValue.dollars(Decimal.mult(v, rate))
   end
 
   defp usd_summary(_, _), do: nil
@@ -696,12 +661,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
   defp savings(_), do: nil
 
-  defp popular_assets(chain, assets),
-    do: for(sym <- @popular[chain], a <- assets, a.symbol == sym, do: a)
+  defp popular_assets(ch, assets),
+    do: for(sym <- @popular[ch], a <- assets, a.symbol == sym, do: a)
 
-  defp presets(s) when s in ["USDC", "USDG", "EURC"], do: ["10", "100", "1000"]
-  defp presets("cbBTC"), do: ["0.005", "0.01", "0.05"]
-  defp presets(_), do: ["0.1", "1", "5"]
+  defp presets(s) when s in ~w(USDC USDG EURC), do: ~w(10 100 1000)
+  defp presets("cbBTC"), do: ~w(0.005 0.01 0.05)
+  defp presets(_), do: ~w(0.1 1 5)
 
   defp slippage_options(bps),
     do:
@@ -711,11 +676,24 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       )
 
   def render(assigns) do
+    wallet_c = %{
+      module: WalletPanel,
+      id: "trade-wallet-panel",
+      chain: assigns.chain,
+      sell: assigns.sell,
+      buy: assigns.buy,
+      amount: assigns.amount,
+      slippage_bps: assigns.slippage_bps,
+      quote_ready?: assigns.quote.ok?,
+      session_lease: assigns.session_lease,
+      current_human_id: current_human_id(assigns[:access_context])
+    }
+
     assigns =
       assign(assigns,
         stable_symbol: @stable[assigns.chain],
-        human_id: current_human_id(assigns[:access_context]),
-        slippage_options: slippage_options(assigns.slippage_bps)
+        slippage_options: slippage_options(assigns.slippage_bps),
+        wallet_c: wallet_c
       )
 
     ~H"""
@@ -752,7 +730,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           aria-pressed={to_string(@chain == c)}
           phx-click="select_chain"
           phx-value-chain={Atom.to_string(c)}
-        >{Catalog.chain_name(c)}</button>
+        >
+          {Catalog.chain_name(c)}
+        </button>
       </div>
       <section class="trade__grid">
         <div class="trade__card">
@@ -845,7 +825,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                   class="trade__pill"
                   phx-click="change_amount"
                   phx-value-amount={p}
-                >{if @sell in ["USDC", "USDG"], do: "$"}{p}</button>
+                >
+                  {if @sell in ["USDC", "USDG"], do: "$"}{p}
+                </button>
               </div>
             </div>
           </form>
@@ -859,21 +841,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 aria-pressed={to_string(@slippage_bps == bps)}
                 phx-click="select_slippage"
                 phx-value-bps={bps}
-              >{label}</button>
+              >
+                {label}
+              </button>
             </div>
           </div>
-          <.live_component
-            module={WalletPanel}
-            id="trade-wallet-panel"
-            chain={@chain}
-            sell={@sell}
-            buy={@buy}
-            amount={@amount}
-            slippage_bps={@slippage_bps}
-            quote_ready?={@quote.ok?}
-            session_lease={@session_lease}
-            current_human_id={@human_id}
-          />
+          <.live_component {@wallet_c} />
         </div>
         <div class="trade__card">
           <div class="trade__card-head">
@@ -968,10 +941,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                   </div>
                 </div>
               </div>
+              <% ts = DateTime.from_unix!(@quote.result.block.timestamp) %>
               <p class="trade__block">
                 Quoted at block {Integer.to_string(@quote.result.block.number)}, <time datetime={
-                  DateTime.to_iso8601(DateTime.from_unix!(@quote.result.block.timestamp))
-                }>{Calendar.strftime(DateTime.from_unix!(@quote.result.block.timestamp), "%-d %b %Y, %H:%M:%S UTC")}</time>.
+                  DateTime.to_iso8601(ts)
+                }>{Calendar.strftime(ts, "%-d %b %Y, %H:%M:%S UTC")}</time>.
               </p>
             </div>
           </section>
@@ -988,8 +962,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       <section id="automations" class="trade__agent" aria-label="Recurring agent reads">
         <h2>Automations</h2>
         <ul>
-          <li :for={item <- @automations}>
-            <a href={item.bundle_url}>{item.title}</a> · <code>{item.cron}</code> UTC
+          <li :for={i <- @automations}>
+            <a href={i.bundle_url}>{i.title}</a> · <code>{i.cron}</code> UTC
           </li>
         </ul>
         <p>
@@ -1128,8 +1102,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     """
   end
 
-  defp coin_mark(s) when s in ["USDC", "USDG"], do: "$"
-  defp coin_mark(s) when s in ["WETH", "cbETH", "wstETH"], do: "Ξ"
+  defp coin_mark(s) when s in ~w(USDC USDG), do: "$"
+  defp coin_mark(s) when s in ~w(WETH cbETH wstETH), do: "Ξ"
   defp coin_mark("cbBTC"), do: "₿"
   defp coin_mark("EURC"), do: "€"
   defp coin_mark(s), do: String.first(s)
@@ -1143,31 +1117,28 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   defp cheaper_trade(row, amt, chains) do
-    with {:ok, chain} <- Catalog.normalize_chain(row[:cheaper_chain]),
-         true <- chain in chains,
-         %{} = pair <- Enum.find(Catalog.stock_pairs(), &(&1.ticker == row.ticker)),
-         do: %{
-           name: Catalog.chain_name(chain),
-           url: buy_url(chain, stock_symbol(pair, chain), amt)
-         },
+    with {:ok, ch} <- Catalog.normalize_chain(row[:cheaper_chain]),
+         true <- ch in chains,
+         %{} = p <- Enum.find(Catalog.stock_pairs(), &(&1.ticker == row.ticker)),
+         do: %{name: Catalog.chain_name(ch), url: buy_url(ch, stock_symbol(p, ch), amt)},
          else: (_ -> nil)
   end
 
   def research(assigns) do
     scan =
-      case assigns.scan do
-        {:ok, s} -> s
-        _ -> assigns[:last_scan] || %{amount: "100", spreads: [], errors: []}
-      end
+      if match?({:ok, _}, assigns.scan),
+        do: elem(assigns.scan, 1),
+        else: assigns[:last_scan] || %{amount: "100", spreads: [], errors: []}
 
     assigns =
       assign(assigns,
         board: scan,
         rows: ranked(scan.spreads),
         chains: Map.get_lazy(assigns, :chains, &Catalog.active_chains/0),
-        strategy_presets: @strategy_presets,
-        strategy_goals: @strategy_goals,
-        yield_inputs: @yield_inputs
+        presets: @strategy_presets,
+        goals: @strategy_goals,
+        yields: @yield_inputs,
+        si: assigns.strategy_inputs
       )
 
     ~H"""
@@ -1228,110 +1199,96 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         <h2 id="strategy-title">AiFi strategy presets</h2>
         <div class="trade__strategies">
           <button
-            :for={{goal, label, _} <- @strategy_presets}
+            :for={{g, l, _} <- @presets}
             type="button"
             phx-click="select_preset"
-            phx-value-preset={goal}
-            aria-pressed={to_string(match?({:ok, %{goal: ^goal}}, @plan))}
+            phx-value-preset={g}
+            aria-pressed={to_string(match?({:ok, %{goal: ^g}}, @plan))}
           >
-            {label}<span aria-hidden="true">→</span>
+            {l}<span aria-hidden="true">→</span>
           </button>
         </div>
         <details class="trade__customize">
           <summary>Customize parameters</summary>
           <form phx-change="strategy_inputs" phx-submit="preview_strategy" class="rg-field">
-            <label for="strategy-goal">Goal</label>
-            <select id="strategy-goal" name="goal">
-              <option
-                :for={{k, l} <- @strategy_goals}
-                value={k}
-                selected={@strategy_inputs["goal"] == k}
-              >
-                {l}
-              </option>
-            </select>
-            <label for="strategy-amount">{if @strategy_inputs["goal"] == "stock_rotation",
+            <.select_field
+              id="strategy-goal"
+              name="goal"
+              label="Goal"
+              opts={@goals}
+              value={@si["goal"]}
+            />
+            <label for="strategy-amount">{if @si["goal"] == "stock_rotation",
               do: "Shares held",
               else: "Cash amount"}</label>
             <input
               id="strategy-amount"
               name="amount"
-              value={@strategy_inputs["amount"]}
+              value={@si["amount"]}
               inputmode="decimal"
               required
             />
-            <div :if={@strategy_inputs["goal"] == "best_stock_execution"} class="rg-field">
+            <div :if={@si["goal"] == "best_stock_execution"} class="rg-field">
               <label for="strategy-symbol">Stock</label>
-              <input
-                id="strategy-symbol"
-                name="symbol"
-                value={@strategy_inputs["symbol"] || "NVDA"}
-                required
-              />
+              <input id="strategy-symbol" name="symbol" value={@si["symbol"] || "NVDA"} required />
             </div>
-            <details :if={@strategy_inputs["goal"] == "best_stock_execution"}>
+            <details :if={@si["goal"] == "best_stock_execution"}>
               <summary>Quote observations</summary>
               <p>
                 Compare recent minimum shares and gas for funded venues, or preview the steps to collect quotes.
               </p>
               <label for="strategy-observations">Quote JSON</label>
-              <textarea id="strategy-observations" name="execution_quotes">{@strategy_inputs["execution_quotes"]}</textarea>
+              <textarea id="strategy-observations" name="execution_quotes">{@si["execution_quotes"]}</textarea>
             </details>
-            <div :if={@strategy_inputs["goal"] == "stock_rotation"} class="rg-field">
-              <label for="strategy-chain">Network</label>
-              <select id="strategy-chain" name="chain">
-                <option value="robinhood" selected={@strategy_inputs["chain"] != "base"}>
-                  Robinhood
-                </option>
-                <option value="base" selected={@strategy_inputs["chain"] == "base"}>Base</option>
-              </select>
-              <label for="strategy-sell">Sell stock</label>
-              <input
+            <div :if={@si["goal"] == "stock_rotation"} class="rg-field">
+              <.select_field
+                id="strategy-chain"
+                name="chain"
+                label="Network"
+                opts={[{"robinhood", "Robinhood"}, {"base", "Base"}]}
+                value={if @si["chain"] == "base", do: "base", else: "robinhood"}
+              />
+              <label for="strategy-sell">Sell stock</label><input
                 id="strategy-sell"
                 name="sell"
-                value={@strategy_inputs["sell"] || "AAPL"}
+                value={@si["sell"] || "AAPL"}
                 required
               />
-              <label for="strategy-buy">Buy stock</label>
-              <input id="strategy-buy" name="buy" value={@strategy_inputs["buy"] || "NVDA"} required />
+              <label for="strategy-buy">Buy stock</label><input
+                id="strategy-buy"
+                name="buy"
+                value={@si["buy"] || "NVDA"}
+                required
+              />
             </div>
-            <div :if={@strategy_inputs["goal"] == "idle_cash_to_tbill_sgov"} class="rg-field">
-              <label for="strategy-destination">Destination</label>
-              <select id="strategy-destination" name="preference">
-                <option value="sgov" selected={@strategy_inputs["preference"] != "steakhouse"}>
-                  SGOV
-                </option>
-                <option value="steakhouse" selected={@strategy_inputs["preference"] == "steakhouse"}>
-                  Steakhouse USDG
-                </option>
-              </select>
+            <div :if={@si["goal"] == "idle_cash_to_tbill_sgov"} class="rg-field">
+              <.select_field
+                id="strategy-destination"
+                name="preference"
+                label="Destination"
+                opts={[{"sgov", "SGOV"}, {"steakhouse", "Steakhouse USDG"}]}
+                value={if @si["preference"] == "steakhouse", do: "steakhouse", else: "sgov"}
+              />
             </div>
-            <div :if={@strategy_inputs["goal"] == "optimize_yield"} class="rg-field">
-              <label for="strategy-asset">Deposit asset</label>
-              <select id="strategy-asset" name="asset">
-                <option value="" selected={@strategy_inputs["asset"] in [nil, ""]}>
-                  USDC and USDG
-                </option>
-                <option value="USDC" selected={@strategy_inputs["asset"] == "USDC"}>USDC</option>
-                <option value="USDG" selected={@strategy_inputs["asset"] == "USDG"}>USDG</option>
-              </select>
-              <%= for {id, name, label, mode, placeholder} <- @yield_inputs do %>
+            <div :if={@si["goal"] == "optimize_yield"} class="rg-field">
+              <.select_field
+                id="strategy-asset"
+                name="asset"
+                label="Deposit asset"
+                opts={[{"", "USDC and USDG"}, {"USDC", "USDC"}, {"USDG", "USDG"}]}
+                value={@si["asset"] || ""}
+              />
+              <%= for {id, name, label, mode, ph} <- @yields do %>
                 <label for={id}>{label}</label>
-                <input
-                  id={id}
-                  name={name}
-                  value={@strategy_inputs[name]}
-                  inputmode={mode}
-                  placeholder={placeholder}
-                />
+                <input id={id} name={name} value={@si[name]} inputmode={mode} placeholder={ph} />
               <% end %>
             </div>
-            <div :if={@strategy_inputs["goal"] != "optimize_yield"} class="rg-field">
+            <div :if={@si["goal"] != "optimize_yield"} class="rg-field">
               <label for="strategy-slippage">Slippage (bps)</label>
               <input
                 id="strategy-slippage"
                 name="slippage_bps"
-                value={@strategy_inputs["slippage_bps"] || "50"}
+                value={@si["slippage_bps"] || "50"}
                 inputmode="numeric"
               />
             </div>
@@ -1364,6 +1321,15 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </div>
       </section>
     </section>
+    """
+  end
+
+  defp select_field(assigns) do
+    ~H"""
+    <label for={@id}>{@label}</label>
+    <select id={@id} name={@name}>
+      <option :for={{k, l} <- @opts} value={k} selected={@value == k}>{l}</option>
+    </select>
     """
   end
 end

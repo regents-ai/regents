@@ -24,10 +24,12 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   alias RegentsWeb.Autolaunch.Components.{MarketCard, ShareDialog}
 
   @receipts_read 10
+  @common_mount [draft_price: nil, scrub_at: nil, checked_bid: nil, check_number: ""]
 
   def mount(%{"chain" => :robinhood, "auction_id" => id}, _session, socket) do
     {:ok,
      socket
+     |> assign(@common_mount)
      |> assign(
        chain: :robinhood,
        open?: RobinhoodLab.configured?(),
@@ -36,10 +38,6 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
        launched_token: nil,
        reading: id |> LabMarket.reading() |> elem(0),
        clock: ChainHead.block("robinhood"),
-       draft_price: nil,
-       scrub_at: nil,
-       checked_bid: nil,
-       check_number: "",
        wallet: nil
      )
      |> LabMarket.subscribe_auction(id, "robinhood")
@@ -56,6 +54,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
 
     {:ok,
      socket
+     |> assign(@common_mount)
      |> assign(
        chain: :base,
        open?: true,
@@ -68,10 +67,6 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
        my_receipts: AsyncResult.ok([]),
        receipts_for: nil,
        positions_unread: false,
-       draft_price: nil,
-       scrub_at: nil,
-       checked_bid: nil,
-       check_number: "",
        robinhood_stale?: false,
        launch_failed?: false
      )
@@ -80,19 +75,19 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
      |> LiveListings.subscribe()}
   end
 
-  def handle_params(%{"auction" => addr}, _uri, %{assigns: %{chain: :robinhood}} = socket),
-    do: {:noreply, socket |> assign(:auction, addr) |> load_rh_launch() |> load_rh_snapshot(true)}
+  def handle_params(%{"auction" => addr}, _uri, %{assigns: %{chain: :robinhood}} = s),
+    do: {:noreply, s |> assign(:auction, addr) |> load_rh_launch() |> load_rh_snapshot(true)}
 
-  def handle_params(%{"auction_id" => id}, _uri, socket) do
-    {:noreply,
-     socket
-     |> assign(:record_id, id)
-     |> assign_positions()
-     |> load_initial_page()
-     |> load_receipts()
-     |> load_history(reset: true)
-     |> load_usd_rate()}
-  end
+  def handle_params(%{"auction_id" => id}, _uri, s),
+    do:
+      {:noreply,
+       s
+       |> assign(:record_id, id)
+       |> assign_positions()
+       |> load_initial_page()
+       |> load_receipts()
+       |> load_history(reset: true)
+       |> load_usd_rate()}
 
   def handle_event("retry", _, %{assigns: %{chain: :robinhood}} = s),
     do: {:noreply, s |> load_rh_launch() |> load_rh_snapshot(true)}
@@ -102,81 +97,75 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   def handle_event("retry_snapshot", _, s), do: {:noreply, load_rh_snapshot(s, false)}
   def handle_event("scrub_now", _, s), do: {:noreply, assign(s, :scrub_at, nil)}
 
-  def handle_event("scrub", %{"checkpoint" => at}, socket) do
+  def handle_event("scrub", %{"checkpoint" => at}, s) do
     case Integer.parse(at) do
-      {at, ""} when at >= 0 -> {:noreply, assign(socket, :scrub_at, at)}
-      _ -> {:noreply, socket}
+      {n, ""} when n >= 0 -> {:noreply, assign(s, :scrub_at, n)}
+      _ -> {:noreply, s}
     end
   end
 
-  def handle_event("price_handle", %{"step" => step}, socket) do
+  def handle_event("price_handle", %{"step" => step}, s) do
     {snap, id} =
-      if socket.assigns.chain == :robinhood,
+      if s.assigns.chain == :robinhood,
         do:
-          {if(socket.assigns.snapshot.ok?, do: socket.assigns.snapshot.result),
-           bid_form_id(:robinhood, socket.assigns.auction)},
-        else: {socket.assigns.snapshot, bid_form_id(:base, socket.assigns.record_id)}
+          {if(s.assigns.snapshot.ok?, do: s.assigns.snapshot.result),
+           bid_form_id(:robinhood, s.assigns.auction)},
+        else: {s.assigns.snapshot, bid_form_id(:base, s.assigns.record_id)}
 
     with %{} <- snap,
          {:ok, price} <- handle_price(snap, step),
          do: send_update(BidComponent, id: id, use_price: price)
 
-    {:noreply, socket}
+    {:noreply, s}
   end
 
-  def handle_event("check_bid", %{"bid" => number}, socket) do
-    socket = assign(socket, :check_number, number)
+  def handle_event("check_bid", %{"bid" => num}, s) do
+    s = assign(s, :check_number, num)
 
-    case spend_page_read(socket) do
+    case spend_page_read(s) do
       :ok ->
-        {:noreply,
-         assign_async(socket, :checked_bid, check_bid_reader(socket.assigns, number), reset: true)}
+        {:noreply, assign_async(s, :checked_bid, check_bid_reader(s.assigns, num), reset: true)}
 
       :limited ->
         {:noreply,
-         assign(
-           socket,
-           :checked_bid,
-           AsyncResult.failed(AsyncResult.loading(), {:error, :limited})
-         )}
+         assign(s, :checked_bid, AsyncResult.failed(AsyncResult.loading(), {:error, :limited}))}
     end
   end
 
   def handle_info(
         {:shared_reading, {:chain_head, "robinhood"}},
-        %{assigns: %{chain: :robinhood}} = socket
+        %{assigns: %{chain: :robinhood}} = s
       ) do
-    socket = LabMarket.robinhood_stale(socket)
+    s = LabMarket.robinhood_stale(s)
     clock = ChainHead.block("robinhood")
 
-    if clock == socket.assigns.clock do
-      {:noreply, socket}
-    else
-      {:noreply,
-       socket
-       |> assign(:clock, clock)
-       |> reload_rh_launch()
-       |> load_history(reset: false)
-       |> load_rh_book(false)
-       |> load_rh_snapshot(false)}
-    end
-  end
-
-  def handle_info({:shared_reading, {:chain_head, feed}}, socket) do
-    if finished?(socket.assigns.snapshot),
-      do: {:noreply, socket},
+    if clock == s.assigns.clock,
+      do: {:noreply, s},
       else:
         {:noreply,
-         socket |> assign(:clock, ChainHead.block(feed)) |> clock_snapshot() |> load_receipts()}
+         s
+         |> assign(:clock, clock)
+         |> reload_rh_launch()
+         |> load_history(reset: false)
+         |> load_rh_book(false)
+         |> load_rh_snapshot(false)}
   end
 
-  def handle_info(%{topic: "public:auction_page:" <> _, payload: page}, socket) do
-    {:noreply,
-     socket
-     |> assign(:page_reading, LabMarket.newer(socket.assigns.page_reading, page))
-     |> assign_base_snapshot()
-     |> load_receipts()}
-  end
+  def handle_info({:shared_reading, {:chain_head, feed}}, s),
+    do:
+      {:noreply,
+       if(finished?(s.assigns.snapshot),
+         do: s,
+         else: s |> assign(:clock, ChainHead.block(feed)) |> clock_snapshot() |> load_receipts()
+       )}
+
+  def handle_info(%{topic: "public:auction_page:" <> _, payload: page}, s),
+    do:
+      {:noreply,
+       s
+       |> assign(:page_reading, LabMarket.newer(s.assigns.page_reading, page))
+       |> assign_base_snapshot()
+       |> load_receipts()}
 
   def handle_info(
         %{topic: "public:auction_market:" <> _, payload: r},
@@ -184,16 +173,13 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       ),
       do: {:noreply, assign(s, :reading, LabMarket.newer(s.assigns.reading, r))}
 
-  def handle_info(%{topic: "public:auction_market:" <> _, payload: r}, s) do
-    {:noreply,
-     s
-     |> assign(:reading, LabMarket.newer(s.assigns.reading, r))
-     |> assign_base_snapshot()
-     |> assign_positions()
-     |> load_page(reset: false)
-     |> load_history(reset: false)
-     |> load_receipts()}
-  end
+  def handle_info(%{topic: "public:auction_market:" <> _, payload: r}, s),
+    do:
+      {:noreply,
+       s
+       |> assign(:reading, LabMarket.newer(s.assigns.reading, r))
+       |> assign_base_snapshot()
+       |> reload_base()}
 
   def handle_info({:autolaunch_listings_changed, id}, s),
     do: {:noreply, if(id == s.assigns.record_id, do: LiveListings.schedule(s), else: s)}
@@ -209,15 +195,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
      )}
   end
 
-  def handle_info(:reread_listings, s),
-    do:
-      {:noreply,
-       s
-       |> LiveListings.taken()
-       |> assign_positions()
-       |> load_page(reset: false)
-       |> load_history(reset: false)
-       |> load_receipts()}
+  def handle_info(:reread_listings, s), do: {:noreply, s |> LiveListings.taken() |> reload_base()}
 
   def handle_info({:bid_settlement_changed, _}, s),
     do: {:noreply, s |> assign_positions() |> load_receipts()}
@@ -225,30 +203,44 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   def handle_info({:robinhood_outbid, o}, s), do: {:noreply, assign(s, :outbid, o)}
   def handle_info({:bid_draft_price, p}, s), do: {:noreply, assign(s, :draft_price, p)}
 
+  defp reload_base(s),
+    do:
+      s
+      |> assign_positions()
+      |> load_page(reset: false)
+      |> load_history(reset: false)
+      |> load_receipts()
+
   def render(assigns) do
-    assigns = prepare_render(assigns)
+    assigns = assign(assigns, :v, build_view(assigns))
 
     ~H"""
-    <article :if={@ready?} id={@dom_id} class="autolaunch-page auction-page auction-next">
+    <article :if={@v.ready?} id={@v.dom_id} class="autolaunch-page auction-page auction-next">
       <header class="autolaunch-heading">
         <.link navigate={@list_path} class="market-back">← Auctions</.link>
         <Regent.Structure.section_bar>
           <h1 class="rg-section-bar__label">
-            {@rec.title}<span :if={@chain == :robinhood && !same_name?(@rec.title, @rec.token_symbol)}> · {@rec.token_symbol}</span>
+            {@v.rec.title}<span :if={
+              @chain == :robinhood && !same_name?(@v.rec.title, @v.rec.token_symbol)
+            }> · {@v.rec.token_symbol}</span>
           </h1>
         </Regent.Structure.section_bar>
-        <MarketCard.creator :if={@show_creator?} auction={@rec} connections={@connections} />
-        <ShareDialog.share_launch id="share-launch" auction={@rec} account_control={@account_control} />
+        <MarketCard.creator :if={@v.show_creator?} auction={@v.rec} connections={@v.conns} />
+        <ShareDialog.share_launch
+          id="share-launch"
+          auction={@v.rec}
+          account_control={@account_control}
+        />
         <p :if={@chain == :robinhood}>{rh_network_copy(RobinhoodLab.test_chain?())}</p>
       </header>
       <.finished_auction
-        :if={@rec.state == :graduated && @grad_token}
-        auction={@rec}
-        market_cap={@grad_token.market_cap}
-        connections={@connections}
-        rate={@rate}
+        :if={@v.rec.state == :graduated && @v.grad}
+        auction={@v.rec}
+        market_cap={@v.grad.market_cap}
+        connections={@v.conns}
+        rate={@v.rate}
       />
-      <.outbid_banner :if={@banner_outbid} bid_form={@bid_id} return_to={@outbid_return_to} />
+      <.outbid_banner :if={@v.ob} bid_form={@v.bid_id} return_to={@v.ob_ret} />
       <p :if={@chain == :robinhood && @robinhood_stale?} class="autolaunch-live-market" role="status">
         Robinhood could not be read just now, so this auction shows what was last read.
       </p>
@@ -257,12 +249,12 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       </p>
       <section class="auction-next-overview" aria-label="Where this auction is">
         <.placeholder
-          :if={@snap_loading?}
+          :if={@v.snap_loading?}
           shape={:figures}
           label="Reading the auction from the chain"
         />
-        <p :if={@snap_failed?} class="auction-next-note" role="status">
-          {if @snap,
+        <p :if={@v.snap_failed?} class="auction-next-note" role="status">
+          {if @v.snap,
             do: "The auction could not be read again just now, so this is the last reading.",
             else: "The auction could not be read from the chain just now."}
           <button
@@ -272,14 +264,14 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
             phx-click="retry_snapshot"
           >Try again</button>
         </p>
-        <.stage_rail :if={@snap} stage={@snap.stage.stage} facts={@snap.stage.facts} />
+        <.stage_rail :if={@v.snap} stage={@v.snap.stage.stage} facts={@v.snap.stage.facts} />
         <.figures
-          :if={@snap}
-          snapshot={@snap}
-          auction={@rec}
-          raised={if @chain == :base && @rec.kind == :agent, do: @snap.raised}
-          symbol={@rec.quote_token_symbol}
-          token_symbol={@rec.token_symbol}
+          :if={@v.snap}
+          snapshot={@v.snap}
+          auction={@v.rec}
+          raised={if @chain == :base && @v.rec.kind == :agent, do: @v.snap.raised}
+          symbol={@v.rec.quote_token_symbol}
+          token_symbol={@v.rec.token_symbol}
           chain={@chain}
         />
       </section>
@@ -287,47 +279,33 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         <section class="auction-layout__chart" aria-label="Price and schedule">
           <.history_note history={@history} />
           <.filmstrip
-            :if={@snap && @history.ok? && @history.result}
-            id={"#{@id_prefix}film"}
-            snapshot={@snap}
+            :if={@v.snap && @history.ok? && @history.result}
+            id={"#{@v.pfx}film"}
+            snapshot={@v.snap}
             points={@history.result.points}
             bids={@history.result.bids}
             draft={@draft_price}
             at={@scrub_at}
-            symbol={@rec.quote_token_symbol}
-            token_symbol={@rec.token_symbol}
+            symbol={@v.rec.quote_token_symbol}
+            token_symbol={@v.rec.token_symbol}
           />
         </section>
         <aside class="auction-layout__bid" aria-label="Bid on this auction">
-          <.bid_aside
-            chain={@chain}
-            bid_id={@bid_id}
-            auction_addr={@auction_addr}
-            rec={@rec}
-            book={@book}
-            ended={@bidding_ended?}
-            my_positions={@my_positions_val}
-            positions_unread={@positions_unread_val}
-            observed={@clock}
-            account_control={@account_control}
-            access_context={@access_context}
-            session_lease={@session_lease}
-            lab={@local_lab?}
-          />
-          <.how_to_bid :if={@show_how_to_bid?} id={"#{@id_prefix}how-to-bid"} />
+          <.bid_aside v={@v} />
+          <.how_to_bid :if={@v.show_how?} id={"#{@v.pfx}how-to-bid"} />
         </aside>
         <div class="auction-layout__rest">
           <.ladder
-            :if={@show_ladder?}
-            id={"#{@id_prefix}ladder"}
-            snapshot={@snap}
+            :if={@v.show_ladder?}
+            id={"#{@v.pfx}ladder"}
+            snapshot={@v.snap}
             draft={@draft_price}
-            symbol={@rec.quote_token_symbol}
-            token_symbol={@rec.token_symbol}
-            bid_form={@bid_id}
+            symbol={@v.rec.quote_token_symbol}
+            token_symbol={@v.rec.token_symbol}
+            bid_form={@v.bid_id}
           />
           <section
-            :if={@chain == :base && @snap && @my_receipts.ok? && @my_receipts.result != []}
+            :if={@chain == :base && @v.snap && @my_receipts.ok? && @my_receipts.result != []}
             id="auction-my-receipts"
             class="auction-next-card"
             aria-labelledby="auction-my-receipts-title"
@@ -336,229 +314,212 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
               <h2 id="auction-my-receipts-title">Bid details</h2>
             </header>
             <.receipt
-              :for={receipt <- @my_receipts.result}
-              id={"auction-receipt-#{receipt.id}"}
-              receipt={receipt}
+              :for={r <- @my_receipts.result}
+              id={"auction-receipt-#{r.id}"}
+              receipt={r}
               wallet={@wallet}
-              symbol={@rec.quote_token_symbol}
-              token_symbol={@rec.token_symbol}
-              claim_block={@snap.blocks.claim}
+              symbol={@v.rec.quote_token_symbol}
+              token_symbol={@v.rec.token_symbol}
+              claim_block={@v.snap.blocks.claim}
             />
-            <p :if={@receipts_left_out > 0} class="auction-next-note">
-              Your {@receipts_read} newest bids. Look up an older one by its number below.
+            <p :if={@v.left_out > 0} class="auction-next-note">
+              Your {@v.reads_max} newest bids. Look up an older one by its number below.
             </p>
           </section>
           <.check_bid
-            :if={@snap}
-            id={"#{@id_prefix}check-bid"}
+            :if={@v.snap}
+            id={"#{@v.pfx}check-bid"}
             checked={@checked_bid}
             number={@check_number}
             wallet={@wallet}
-            symbol={@rec.quote_token_symbol}
-            token_symbol={@rec.token_symbol}
-            claim_block={@snap.blocks.claim}
+            symbol={@v.rec.quote_token_symbol}
+            token_symbol={@v.rec.token_symbol}
+            claim_block={@v.snap.blocks.claim}
           />
           <.auction_activity
-            :if={@show_activity?}
-            id={"#{@id_prefix}activity"}
+            :if={@v.show_act?}
+            id={"#{@v.pfx}activity"}
             bids={@history.result.bids}
-            symbol={@rec.quote_token_symbol}
+            symbol={@v.rec.quote_token_symbol}
             block={@clock}
-            start_block={@act_start}
-            end_block={@act_end}
+            start_block={@v.act_s}
+            end_block={@v.act_e}
             chain={@chain}
-            test_chain={@test_chain?}
+            test_chain={@v.test_chain?}
           />
-          <.about
-            chain={@chain}
-            id_prefix={@id_prefix}
-            rec={@rec}
-            grad_token={@grad_token}
-            ended={@bidding_ended?}
-            rate={@rate}
-            connections={@connections}
-            lab={@local_lab?}
-            locked={@snap && @snap.stage.facts.liquidity_locked}
-          />
+          <.about v={@v} />
         </div>
       </div>
-      <.details chain={@chain} rec={@rec} rate={@rate} reading={@reading} />
+      <.details v={@v} reading={@reading} />
     </article>
-    <.page_states
-      chain={@chain}
-      dom_id={@dom_id}
-      open?={@open?}
-      page_status={@page_status}
-      rec={@rec}
-      launch_failed?={@launch_failed?}
-      auction_addr={@auction_addr}
-    />
+    <.page_states v={@v} open?={@open?} launch_failed?={@launch_failed?} />
     """
   end
 
-  defp bid_aside(%{chain: :robinhood} = assigns) do
+  defp bid_aside(%{v: %{chain: :robinhood, rec: r} = v} = assigns) do
+    w = v.w
+
+    bid_c =
+      Map.merge(w, %{
+        module: BidComponent,
+        chain: :robinhood,
+        id: v.bid_id,
+        page: :auction,
+        outbid_banner: true,
+        draft_marker: true,
+        auction: v.addr,
+        launch: r,
+        ended: BidComponent.ended_copy(r),
+        token_symbol: r.token_symbol,
+        stake_path: if(r.state == :graduated, do: Paths.token_stake(r)),
+        book: v.book,
+        supply: AsyncResult.ok(r.token_supply),
+        observed: v.clock
+      })
+
+    fin_c = %{
+      module: RegentsWeb.Autolaunch.FinishAuctionComponent,
+      id: "autolaunch-robinhood-finish",
+      auction: r,
+      observed: v.clock,
+      current_human_id: w.current_human_id,
+      session_lease: w.session_lease
+    }
+
+    assigns = assign(assigns, bid_c: bid_c, fin_c: fin_c)
+
     ~H"""
-    <.live_component
-      module={BidComponent}
-      chain={:robinhood}
-      id={@bid_id}
-      page={:auction}
-      outbid_banner
-      draft_marker
-      auction={@auction_addr}
-      launch={@rec}
-      ended={BidComponent.ended_copy(@rec)}
-      token_symbol={@rec.token_symbol}
-      stake_path={if @rec.state == :graduated, do: Paths.token_stake(@rec)}
-      book={@book}
-      supply={AsyncResult.ok(@rec.token_supply)}
-      observed={@observed}
-      authenticated={@account_control.kind == :signed_in}
-      current_human_id={current_human_id(@access_context)}
-      session_lease={@session_lease}
-    />
-    <.live_component
-      :if={@rec.state == :ended}
-      module={RegentsWeb.Autolaunch.FinishAuctionComponent}
-      id="autolaunch-robinhood-finish"
-      auction={@rec}
-      observed={@observed}
-      current_human_id={current_human_id(@access_context)}
-      session_lease={@session_lease}
-    />
+    <.live_component {@bid_c} />
+    <.live_component :if={@v.rec.state == :ended} {@fin_c} />
     """
   end
 
-  defp bid_aside(assigns) do
+  defp bid_aside(%{v: %{rec: r} = v} = assigns) do
+    w = v.w
+    ro? = Regents.Autolaunch.Prelaunch.read_only?()
+
+    bid_c =
+      Map.merge(w, %{
+        module: BidComponent,
+        id: v.bid_id,
+        page: :auction,
+        draft_marker: true,
+        auction: r,
+        book: v.book
+      })
+
+    fin_c = %{
+      module: RegentsWeb.Autolaunch.FinishAuctionComponent,
+      id: "autolaunch-finish",
+      auction: r,
+      observed: v.clock,
+      current_human_id: w.current_human_id,
+      session_lease: w.session_lease
+    }
+
+    faucet_c = %{
+      module: RegentsWeb.Autolaunch.TestFundsComponent,
+      id: "autolaunch-test-funds",
+      current_human_id: w.current_human_id,
+      session_lease: w.session_lease
+    }
+
+    assigns =
+      assign(assigns,
+        ro?: ro?,
+        bid_c: bid_c,
+        fin_c: fin_c,
+        faucet_c: faucet_c,
+        signed?: w.authenticated
+      )
+
     ~H"""
-    <section
-      :if={Regents.Autolaunch.Prelaunch.read_only?() && !@ended}
-      class="prelaunch-actions"
-      aria-label="Bidding unavailable"
-    >
-      <h2>New bid</h2>
-      <p>Bidding opens soon.</p>
-      <Regent.Primitives.button disabled>Place a bid</Regent.Primitives.button>
+    <section :if={@ro? && !@v.ended?} class="prelaunch-actions" aria-label="Bidding unavailable">
+      <h2>New bid</h2><p>Bidding opens soon.</p><Regent.Primitives.button disabled>Place a bid</Regent.Primitives.button>
     </section>
-    <.live_component
-      :if={!Regents.Autolaunch.Prelaunch.read_only?() && !@ended}
-      module={BidComponent}
-      id={@bid_id}
-      page={:auction}
-      draft_marker
-      auction={@rec}
-      book={@book}
-      authenticated={@account_control.kind == :signed_in}
-      current_human_id={current_human_id(@access_context)}
-      session_lease={@session_lease}
-    />
+    <.live_component :if={!@ro? && !@v.ended?} {@bid_c} />
     <section
-      :if={bidding_open?(@ended) && @book.ok? && @my_positions != []}
+      :if={bidding_open?(@v.ended?) && @v.book.ok? && @v.my_pos != []}
       id="autolaunch-my-bids"
       class="bid-panel"
       aria-label="Your bids"
     >
       <h3>Your bids</h3>
       <ul role="list" class="bid-positions">
-        <li :for={position <- @my_positions}>
-          <.live_component
-            module={RegentsWeb.Autolaunch.OutbidComponent}
-            id={"autolaunch-position-#{position.id}"}
-            position={position}
-            book={@book}
-            authenticated={@account_control.kind == :signed_in}
-            current_human_id={current_human_id(@access_context)}
-            session_lease={@session_lease}
-          />
+        <li :for={p <- @v.my_pos}>
+          <.live_component {Map.merge(@v.w, %{module: RegentsWeb.Autolaunch.OutbidComponent, id: "autolaunch-position-#{p.id}", position: p, book: @v.book})} />
         </li>
       </ul>
     </section>
-    <section :if={@ended} id="autolaunch-settlement" class="bid-panel" aria-label="Bidding has ended">
+    <section
+      :if={@v.ended?}
+      id="autolaunch-settlement"
+      class="bid-panel"
+      aria-label="Bidding has ended"
+    >
       <RegentsWeb.Autolaunch.Components.BidForm.title
         id="autolaunch-settlement"
         title="Bidding ended"
       />
-      <p class="bid-ended">{BidComponent.ended_copy(@rec, true)}</p>
-      <.live_component
-        :if={!Regents.Autolaunch.Prelaunch.read_only?() && @rec.state not in [:graduated, :failed]}
-        module={RegentsWeb.Autolaunch.FinishAuctionComponent}
-        id="autolaunch-finish"
-        auction={@rec}
-        observed={@observed}
-        current_human_id={current_human_id(@access_context)}
-        session_lease={@session_lease}
-      />
-      <p :if={@account_control.kind != :signed_in} class="bid-empty">
+      <p class="bid-ended">{BidComponent.ended_copy(@v.rec, true)}</p>
+      <.live_component :if={!@ro? && @v.rec.state not in [:graduated, :failed]} {@fin_c} />
+      <p :if={!@signed?} class="bid-empty">
         <Regent.Primitives.button type="button" data-account-target="sign-in">Sign in to see your bids</Regent.Primitives.button>
       </p>
-      <p
-        :if={@account_control.kind == :signed_in && @my_positions == [] && !@positions_unread}
-        class="bid-empty"
-      >
+      <p :if={@signed? && @v.my_pos == [] && !@v.pos_unread?} class="bid-empty">
         You placed no bids on this auction from your wallets.
       </p>
-      <p :if={@account_control.kind == :signed_in && @positions_unread} class="bid-empty">
+      <p :if={@signed? && @v.pos_unread?} class="bid-empty">
         Your bids could not be read just now. Reload the page to try again.
       </p>
       <.live_component
-        :for={position <- @my_positions}
-        module={RegentsWeb.Autolaunch.BidSettlementComponent}
-        id={"autolaunch-settlement-#{position.id}"}
-        position={position}
-        authenticated={@account_control.kind == :signed_in}
-        current_human_id={current_human_id(@access_context)}
-        session_lease={@session_lease}
+        :for={p <- @v.my_pos}
+        {Map.merge(@v.w, %{module: RegentsWeb.Autolaunch.BidSettlementComponent, id: "autolaunch-settlement-#{p.id}", position: p})}
       />
     </section>
-    <div :if={@lab} id="autolaunch-lab-position"></div>
-    <.live_component
-      :if={Regents.Autolaunch.Stocks.Faucet.available?() && @account_control.kind == :signed_in}
-      module={RegentsWeb.Autolaunch.TestFundsComponent}
-      id="autolaunch-test-funds"
-      current_human_id={current_human_id(@access_context)}
-      session_lease={@session_lease}
-    />
+    <div :if={@v.lab?} id="autolaunch-lab-position"></div>
+    <.live_component :if={Regents.Autolaunch.Stocks.Faucet.available?() && @signed?} {@faucet_c} />
     """
   end
 
   defp about(assigns) do
     ~H"""
-    <section class="auction-info" aria-labelledby={"#{@id_prefix}info-title"}>
-      <h2 id={"#{@id_prefix}info-title"} class="auction-info__title">About this token</h2>
+    <section class="auction-info" aria-labelledby={"#{@v.pfx}info-title"}>
+      <h2 id={"#{@v.pfx}info-title"} class="auction-info__title">About this token</h2>
       <.detail_card
-        record={@rec}
-        trade_path={@chain == :base && @grad_token && Paths.token(@rec)}
-        status={if @chain == :base, do: settling_status(@rec, @ended)}
+        record={@v.rec}
+        trade_path={@v.chain == :base && @v.grad && Paths.token(@v.rec)}
+        status={if @v.chain == :base, do: settling_status(@v.rec, @v.ended?)}
       >
         <:price_note>
-          <UsdValue.usd amount={@rec.current_clearing_price} rate={@rate} per="per token" />
+          <UsdValue.usd amount={@v.rec.current_clearing_price} rate={@v.rate} per="per token" />
         </:price_note>
       </.detail_card>
       <.launch_trust
-        auction={@rec}
-        connections={@connections}
+        auction={@v.rec}
+        connections={@v.conns}
         token_path={
-          if @chain == :robinhood,
-            do: @rec.state == :graduated && Paths.token(@rec),
-            else: @grad_token && Paths.token(@rec)
+          if @v.chain == :robinhood,
+            do: @v.rec.state == :graduated && Paths.token(@v.rec),
+            else: @v.grad && Paths.token(@v.rec)
         }
-        locked={@locked}
+        locked={@v.snap && @v.snap.stage.facts.liquidity_locked}
       />
       <p
-        :if={@chain == :robinhood && @rec.state == :graduated}
+        :if={@v.chain == :robinhood && @v.rec.state == :graduated}
         id="robinhood-token-link"
         class="autolaunch-live-market"
       >
         This auction launched.
-        <.link navigate={Paths.token(@rec)}>Open {@rec.token_symbol}, its token, to trade and stake it</.link>
+        <.link navigate={Paths.token(@v.rec)}>Open {@v.rec.token_symbol}, its token, to trade and stake it</.link>
       </p>
       <.treasury_security
-        :if={@chain == :base && @rec.kind == :agent && !@lab}
-        report={report(@rec)}
+        :if={@v.chain == :base && @v.rec.kind == :agent && !@v.lab?}
+        report={report(@v.rec)}
         surface="auction-detail"
       />
       <aside
-        :if={@chain == :base && @rec.kind == :agent && @lab}
+        :if={@v.chain == :base && @v.rec.kind == :agent && @v.lab?}
         id="treasury-security-auction-detail"
         class="treasury-security"
         role="status"
@@ -572,26 +533,27 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     """
   end
 
-  defp details(%{chain: :robinhood} = assigns) do
+  defp details(%{v: %{chain: :robinhood, rec: r}} = assigns) do
+    assigns = assign(assigns, :r, r)
+
     ~H"""
     <.details_window id="robinhood-auction-details">
       <dl class="autolaunch-live-market" aria-label="Auction facts">
         <div>
-          <dt>Bids are paid in</dt>
-          <dd>
+          <dt>Bids are paid in</dt><dd>
             <span class="ticker">USDG</span>, converted into
-            <span class="ticker">{@rec.quote_token_symbol}</span>
+            <span class="ticker">{@r.quote_token_symbol}</span>
             inside each bid
           </dd>
         </div>
         <div :if={@reading}>
-          <dt>{raised_label(@rec)}</dt>
+          <dt>{raised_label(@r)}</dt>
           <dd>
             <RegentsWeb.Autolaunch.TokenDisplay.price
               amount={@reading.market.currency_raised}
-              unit={@rec.quote_token_symbol}
+              unit={@r.quote_token_symbol}
             />
-            <UsdValue.usd amount={@reading.market.currency_raised} rate={@rate} />
+            <UsdValue.usd amount={@reading.market.currency_raised} rate={@v.rate} />
           </dd>
         </div>
         <div>
@@ -599,7 +561,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
           <dd>
             <Regent.Primitives.address
               id="robinhood-auction-address"
-              address={@rec.auction_address}
+              address={@r.auction_address}
               chain={if RobinhoodLab.test_chain?(), do: "test", else: "robinhood"}
             />
           </dd>
@@ -609,29 +571,30 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     """
   end
 
-  defp details(assigns) do
+  defp details(%{v: %{rec: r}} = assigns) do
+    assigns = assign(assigns, :r, r)
+
     ~H"""
     <.details_window id="auction-details">
       <.exact_price
         id="auction-exact-price"
         summary="Exact clearing price"
-        amount={@rec.current_clearing_price}
-        unit={@rec.quote_token_symbol}
+        amount={@r.current_clearing_price}
+        unit={@r.quote_token_symbol}
       />
       <dl class="autolaunch-live-market" aria-label="Auction terms">
         <div>
           <dt>Bids are paid in</dt>
           <dd>
-            <span class="ticker">{@rec.quote_token_symbol}</span>
-            <span :if={@rec.quote_token_decimals}> · {@rec.quote_token_decimals} decimal places</span>
+            <span class="ticker">{@r.quote_token_symbol}</span><span :if={@r.quote_token_decimals}> · {@r.quote_token_decimals} decimal places</span>
           </dd>
         </div>
-        <div :if={@rec.quote_token_address}>
+        <div :if={@r.quote_token_address}>
           <dt>Currency address</dt>
           <dd>
             <Regent.Primitives.address
               id="auction-currency-address"
-              address={@rec.quote_token_address}
+              address={@r.quote_token_address}
               chain={if Lab.test_chain?(), do: "test", else: "base"}
             />
           </dd>
@@ -642,18 +605,17 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
           <dt>Read at block</dt><dd>{@reading.read_block}</dd>
         </div>
         <div>
-          <dt>{raised_label(@rec)}</dt>
+          <dt>{raised_label(@r)}</dt>
           <dd>
             <RegentsWeb.Autolaunch.TokenDisplay.price
               amount={@reading.market.currency_raised}
               fallback="—"
             />
-            <UsdValue.usd amount={@reading.market.currency_raised} rate={@rate} />
+            <UsdValue.usd amount={@reading.market.currency_raised} rate={@v.rate} />
           </dd>
         </div>
         <div>
-          <dt>Tokens remaining</dt>
-          <dd>
+          <dt>Tokens remaining</dt><dd>
             <RegentsWeb.Autolaunch.TokenDisplay.price
               amount={@reading.market.remaining_supply}
               fallback="—"
@@ -671,7 +633,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
       >
         <dl class="autolaunch-live-market">
           <div>
-            <dt>{raised_label(@rec)}</dt><dd class="autolaunch-exact-value">
+            <dt>{raised_label(@r)}</dt><dd class="autolaunch-exact-value">
               {@reading.market.currency_raised}
             </dd>
           </div>
@@ -686,36 +648,33 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     """
   end
 
-  defp page_states(assigns) do
-    rh? = assigns.chain == :robinhood
+  defp page_states(%{v: v} = assigns) do
+    rh? = v.chain == :robinhood
 
-    not_found? =
+    nf? =
       if rh?,
-        do: !assigns.open? || (!assigns.rec && !assigns.launch_failed?),
-        else: assigns.page_status == :empty
+        do: !assigns.open? || (!v.rec && !assigns.launch_failed?),
+        else: v.page_status == :empty
 
-    error? =
-      if rh?,
-        do: assigns.open? && !assigns.rec && assigns.launch_failed?,
-        else: assigns.page_status == :error
+    err? =
+      if rh?, do: assigns.open? && !v.rec && assigns.launch_failed?, else: v.page_status == :error
 
-    assigns = assign(assigns, rh?: rh?, not_found?: not_found?, error?: error?)
+    assigns = assign(assigns, rh?: rh?, nf?: nf?, err?: err?)
 
     ~H"""
-    <.placeholder :if={!@rh? && @page_status == :loading} label="Reading the auction" />
-    <section :if={@not_found?} id={@dom_id} class="autolaunch-page autolaunch-empty">
+    <.placeholder :if={!@rh? && @v.page_status == :loading} label="Reading the auction" />
+    <section :if={@nf?} id={@v.dom_id} class="autolaunch-page autolaunch-empty">
       <Regent.Structure.section_bar>
         <h1 class="rg-section-bar__label">Auction not found</h1>
       </Regent.Structure.section_bar>
       <p :if={@rh? && !@open?}>Robinhood auctions are not open on this site yet.</p>
-      <p :if={@rh? && @open?}>No Robinhood auction exists at {@auction_addr}.</p>
+      <p :if={@rh? && @open?}>No Robinhood auction exists at {@v.addr}.</p>
       <p :if={!@rh?}>This auction is no longer listed.</p>
       <.link navigate="/autolaunch/auctions" class={if !@rh?, do: "rg-button rg-button--primary"}>
-        <span :if={!@rh?} class="rg-button__label">Return to Auctions</span>
-        <span :if={@rh?}>Return to Auctions</span>
+        <span :if={!@rh?} class="rg-button__label">Return to Auctions</span><span :if={@rh?}>Return to Auctions</span>
       </.link>
     </section>
-    <section :if={@error?} id={@dom_id} class="autolaunch-page autolaunch-empty" role="alert">
+    <section :if={@err?} id={@v.dom_id} class="autolaunch-page autolaunch-empty" role="alert">
       <Regent.Structure.section_bar>
         <h1 class="rg-section-bar__label">Auction unavailable</h1>
       </Regent.Structure.section_bar>
@@ -726,105 +685,122 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     """
   end
 
-  defp prepare_render(%{chain: :robinhood} = a) do
-    launch = a[:launch]
-    snap = if a.snapshot.ok?, do: a.snapshot.result
-    stage = snap && snap.stage.stage
+  defp wallet_ctx(a),
+    do: %{
+      authenticated: a.account_control.kind == :signed_in,
+      current_human_id: current_human_id(a.access_context),
+      session_lease: a.session_lease
+    }
 
-    a
-    |> assign(
-      ready?: a.open? && not is_nil(launch),
+  defp build_view(%{chain: :robinhood} = a) do
+    l = a[:launch]
+    snap = if a.snapshot.ok?, do: a.snapshot.result
+    st = snap && snap.stage.stage
+    {show_act?, act_s, act_e} = rh_activity(a, l)
+
+    %{
+      chain: :robinhood,
+      w: wallet_ctx(a),
+      book: a.book,
+      clock: a.clock,
+      ready?: a.open? && not is_nil(l),
       dom_id: "autolaunch-robinhood-auction",
-      id_prefix: "robinhood-auction-",
-      rec: launch,
-      grad_token: a.launched_token,
-      rate: rh_usd_rate(a.usd_prices, launch),
+      pfx: "robinhood-auction-",
+      rec: l,
+      grad: a.launched_token,
+      rate: rh_usd_rate(a.usd_prices, l),
       show_creator?: a.creator_connections.ok?,
-      connections: a.creator_connections.ok? && a.creator_connections.result,
+      conns: a.creator_connections.ok? && a.creator_connections.result,
       bid_id: bid_form_id(:robinhood, a.auction),
-      auction_addr: a.auction,
-      banner_outbid: a.outbid,
-      outbid_return_to: if(match?(%{graduated?: true}, a.outbid), do: a.outbid.bid),
+      addr: a.auction,
+      ob: a.outbid,
+      ob_ret: if(match?(%{graduated?: true}, a.outbid), do: a.outbid.bid),
       snap: snap,
       snap_loading?: !a.snapshot.ok? && a.snapshot.loading,
       snap_failed?: !!a.snapshot.failed,
-      bidding_ended?: false,
-      show_how_to_bid?: stage in [:created, :open],
-      show_ladder?: stage == :open,
+      ended?: false,
+      show_how?: st in [:created, :open],
+      show_ladder?: st == :open,
       test_chain?: RobinhoodLab.test_chain?(),
-      local_lab?: false,
-      my_positions_val: [],
-      positions_unread_val: false,
-      page_status: nil
-    )
-    |> assign(rh_activity_assigns(a, launch))
+      lab?: false,
+      my_pos: [],
+      pos_unread?: false,
+      page_status: nil,
+      reads_max: @receipts_read,
+      left_out: 0,
+      show_act?: show_act?,
+      act_s: act_s,
+      act_e: act_e
+    }
   end
 
-  defp prepare_render(a) do
+  defp build_view(a) do
     rec = page_record(a.page)
     ended? = bidding_ended?(rec, a.clock, a.reading)
     ob = if bidding_open?(ended?), do: base_outbid(a.my_positions, a.book)
-    local_lab? = Lab.test_chain?()
+    lab? = Lab.test_chain?()
     status = page_status(a.page, :error)
+    {show_act?, act_s, act_e} = base_activity(a)
 
-    a
-    |> assign(
+    %{
+      chain: :base,
+      w: wallet_ctx(a),
+      book: a.book,
+      clock: a.clock,
       ready?: status == :ready && not is_nil(rec),
       dom_id: "autolaunch-auction-detail",
-      id_prefix: "auction-",
+      pfx: "auction-",
       rec: rec,
-      grad_token: page_token(a.page),
+      grad: page_token(a.page),
       rate: a.usd_rate.result,
       show_creator?: true,
-      connections: page_connections(a.page),
+      conns: page_connections(a.page),
       bid_id: rec && bid_form_id(:base, rec.id),
-      auction_addr: nil,
-      banner_outbid: ob,
-      outbid_return_to: if(ob && rec && rec.minimum_reached, do: "autolaunch-position-#{ob.id}"),
+      addr: nil,
+      ob: ob,
+      ob_ret: if(ob && rec && rec.minimum_reached, do: "autolaunch-position-#{ob.id}"),
       snap: a.snapshot,
       snap_loading?: !a.snapshot && !a.snapshot_unread?,
       snap_failed?: a.snapshot_unread?,
-      bidding_ended?: ended?,
-      show_how_to_bid?: !ended?,
+      ended?: ended?,
+      show_how?: !ended?,
       show_ladder?: bidding_open?(ended?) && !!a.snapshot,
-      test_chain?: local_lab?,
-      local_lab?: local_lab?,
-      my_positions_val: a.my_positions,
-      positions_unread_val: a.positions_unread,
+      test_chain?: lab?,
+      lab?: lab?,
+      my_pos: a.my_positions,
+      pos_unread?: a.positions_unread,
       page_status: status,
-      receipts_read: @receipts_read,
-      receipts_left_out: max(length(onchain_bids(a.my_positions)) - @receipts_read, 0)
-    )
-    |> assign(base_activity_assigns(a))
+      reads_max: @receipts_read,
+      left_out: max(length(onchain_bids(a.my_positions)) - @receipts_read, 0),
+      show_act?: show_act?,
+      act_s: act_s,
+      act_e: act_e
+    }
   end
 
-  defp rh_activity_assigns(%{clock: c, history: %{ok?: true, result: r}}, %{
-         start_block: s,
-         end_block: e
-       })
+  defp rh_activity(%{clock: c, history: %{ok?: true, result: r}}, %{start_block: s, end_block: e})
        when not is_nil(c) and not is_nil(s) and not is_nil(e) and not is_nil(r),
-       do: [show_activity?: true, act_start: s, act_end: e]
+       do: {true, s, e}
 
-  defp rh_activity_assigns(_, l),
-    do: [show_activity?: false, act_start: l && l.start_block, act_end: l && l.end_block]
+  defp rh_activity(_, l), do: {false, l && l.start_block, l && l.end_block}
 
-  defp base_activity_assigns(%{
+  defp base_activity(%{
          clock: c,
          reading: %{market: %{start_block: s, end_block: e}},
          history: %{ok?: true}
        })
        when not is_nil(c),
-       do: [show_activity?: true, act_start: s, act_end: e]
+       do: {true, s, e}
 
-  defp base_activity_assigns(_), do: [show_activity?: false, act_start: nil, act_end: nil]
+  defp base_activity(_), do: {false, nil, nil}
   defp bid_form_id(:robinhood, a), do: "autolaunch-robinhood-bid-#{a}"
   defp bid_form_id(:base, id), do: "autolaunch-bid-#{id}"
 
   defp check_bid_reader(%{chain: :robinhood, auction: addr, launch: l}, num) do
     fn ->
-      with {:ok, bid_id} <- bid_number(num),
-           {:ok, receipt} <- BidReceipt.robinhood(addr, l.quote_token_decimals, bid_id),
-           do: {:ok, %{checked_bid: receipt}}
+      with {:ok, id} <- bid_number(num),
+           {:ok, r} <- BidReceipt.robinhood(addr, l.quote_token_decimals, id),
+           do: {:ok, %{checked_bid: r}}
     end
   end
 
@@ -832,8 +808,8 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     fn ->
       with {:ok, bid_id} <- bid_number(num),
            {:ok, %Regents.Autolaunch.Auction{} = a} <- Regents.Autolaunch.get_public_auction(id),
-           {:ok, receipt} <- BidReceipt.base(a, bid_id),
-           do: {:ok, %{checked_bid: receipt}}
+           {:ok, r} <- BidReceipt.base(a, bid_id),
+           do: {:ok, %{checked_bid: r}}
     end
   end
 
@@ -856,21 +832,14 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   defp book(nil, true), do: AsyncResult.failed(AsyncResult.loading(), :unread)
   defp book(nil, false), do: AsyncResult.loading()
 
-  defp load_receipts(socket) do
-    bids = socket.assigns.my_positions |> onchain_bids() |> Enum.take(@receipts_read)
+  defp load_receipts(s) do
+    bids = s.assigns.my_positions |> onchain_bids() |> Enum.take(@receipts_read)
+    key = {Enum.map(bids, &{&1.onchain_bid_id, &1.status, &1.exited_at, &1.claimed_at}), stage(s)}
+    s = assign(s, :wallet, signed_in_wallet(s.assigns.access_context))
 
-    read_for =
-      {Enum.map(bids, &{&1.onchain_bid_id, &1.status, &1.exited_at, &1.claimed_at}),
-       stage(socket)}
-
-    socket = assign(socket, :wallet, signed_in_wallet(socket.assigns.access_context))
-
-    if read_for == socket.assigns.receipts_for and !socket.assigns.my_receipts.failed,
-      do: socket,
-      else:
-        socket
-        |> assign(:receipts_for, read_for)
-        |> fetch_receipts(Enum.map(bids, & &1.onchain_bid_id))
+    if key == s.assigns.receipts_for and !s.assigns.my_receipts.failed,
+      do: s,
+      else: s |> assign(:receipts_for, key) |> fetch_receipts(Enum.map(bids, & &1.onchain_bid_id))
   end
 
   defp fetch_receipts(s, []), do: assign(s, :my_receipts, AsyncResult.ok([]))
@@ -880,17 +849,17 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
 
     assign_async(s, :my_receipts, fn ->
       with {:ok, %Regents.Autolaunch.Auction{} = a} <- Regents.Autolaunch.get_public_auction(id),
-           {:ok, receipts} <- read_receipts(a, bids),
-           do: {:ok, %{my_receipts: receipts}}
+           {:ok, rs} <- read_receipts(a, bids),
+           do: {:ok, %{my_receipts: rs}}
     end)
   end
 
   defp read_receipts(a, bids) do
     Enum.reduce_while(bids, {:ok, []}, fn bid, {:ok, found} ->
-      with {:ok, bid_id} <- bid_number(bid), {:ok, r} <- BidReceipt.base(a, bid_id) do
+      with {:ok, id} <- bid_number(bid), {:ok, r} <- BidReceipt.base(a, id) do
         {:cont, {:ok, found ++ [r]}}
       else
-        error -> {:halt, error}
+        err -> {:halt, err}
       end
     end)
   end
@@ -919,14 +888,14 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     assign_async(s, :page, fn -> load_auction_page_with_token(id) end, reset: reset)
   end
 
-  defp load_history(%{assigns: %{chain: :robinhood, launch: l}} = s, reset: reset) do
-    assign_async(
-      s,
-      :history,
-      fn -> if l, do: read_history(l.id), else: {:ok, %{history: nil}} end,
-      reset: reset
-    )
-  end
+  defp load_history(%{assigns: %{chain: :robinhood, launch: l}} = s, reset: reset),
+    do:
+      assign_async(
+        s,
+        :history,
+        fn -> if l, do: read_history(l.id), else: {:ok, %{history: nil}} end,
+        reset: reset
+      )
 
   defp load_history(s, reset: reset) do
     id = s.assigns.record_id
@@ -939,8 +908,8 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
 
   defp read_history(id) do
     with {:ok, bids} <- Regents.Autolaunch.auction_bids(id, actor: nil),
-         {:ok, points} <- Regents.Autolaunch.auction_price_points(id, actor: nil),
-         do: {:ok, %{history: %{bids: bids, points: points}}}
+         {:ok, pts} <- Regents.Autolaunch.auction_price_points(id, actor: nil),
+         do: {:ok, %{history: %{bids: bids, points: pts}}}
   end
 
   defp load_rh_launch(%{assigns: %{open?: false}} = s),
@@ -989,7 +958,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     assign_async(
       s,
       :book,
-      fn -> with {:ok, book} <- AuctionBook.robinhood(a), do: {:ok, %{book: book}} end,
+      fn -> with {:ok, b} <- AuctionBook.robinhood(a), do: {:ok, %{book: b}} end,
       reset: reset
     )
   end
@@ -1061,13 +1030,13 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   defp bidding_ended?(_, _, _), do: false
 
   defp load_auction_page_with_token(a_or_id) do
-    with {:ok, %{page: page}} <- load_auction_page(a_or_id),
+    with {:ok, %{page: p}} <- load_auction_page(a_or_id),
          {:ok, rec} <-
-           if(page.record,
-             do: Ash.load(page.record, [:fdv], actor: nil, reuse_values?: true),
+           if(p.record,
+             do: Ash.load(p.record, [:fdv], actor: nil, reuse_values?: true),
              else: {:ok, nil}
            ) do
-      {:ok, %{page: %{page | record: rec} |> Map.put(:token, base_grad_token(rec))}}
+      {:ok, %{page: %{p | record: rec} |> Map.put(:token, base_grad_token(rec))}}
     end
   end
 
@@ -1114,23 +1083,20 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   def update(assigns, socket) do
     seen = Map.fetch(socket.assigns, :observed)
-    socket = socket |> assign(assigns) |> OnchainSteps.adopt() |> followed()
-    {:ok, if(read_again?(seen, socket.assigns), do: read(socket), else: socket)}
+    s = socket |> assign(assigns) |> OnchainSteps.adopt() |> followed()
+    {:ok, if(read_again?(seen, s.assigns), do: read(s), else: s)}
   end
 
   defp read_again?(:error, _), do: true
   defp read_again?({:ok, seen}, %{observed: seen}), do: false
   defp read_again?(_, %{unread: true}), do: true
-  defp read_again?(_, %{launch: launch}), do: match?(%{blocked: :finish_not_open}, launch)
-  defp take_account(socket, account), do: OnchainSteps.take_account(socket, account, &followed/1)
+  defp read_again?(_, %{launch: l}), do: match?(%{blocked: :finish_not_open}, l)
+  defp take_account(s, acc), do: OnchainSteps.take_account(s, acc, &followed/1)
 
-  defp followed(socket) do
-    signer = OnchainSteps.signer(socket)
-    socket = OnchainSteps.assign_mismatch(socket)
-
-    if signer == socket.assigns.signer,
-      do: socket,
-      else: socket |> assign(signer: signer) |> reviewed()
+  defp followed(s) do
+    signer = OnchainSteps.signer(s)
+    s = OnchainSteps.assign_mismatch(s)
+    if signer == s.assigns.signer, do: s, else: s |> assign(signer: signer) |> reviewed()
   end
 
   @impl true
@@ -1138,14 +1104,15 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
     step = step(assigns)
     blocked = blocked(assigns.launch)
     chain = chain_name(assigns)
+    steps = if step && !blocked, do: [step], else: []
 
     assigns =
       assign(assigns,
-        steps: if(step && !blocked, do: [step], else: []),
-        next_step: next_step(step, blocked),
+        steps: steps,
+        next: next_step(step, blocked),
         blocked: blocked,
-        chain_name: chain,
-        progress: progress(step, chain)
+        chain: chain,
+        prog: progress(step, chain)
       )
 
     ~H"""
@@ -1161,93 +1128,84 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
         Finishing opens the pool, or opens refunds if the minimum wasn't met. Anyone can do it for the network fee.
       </p>
       <p class="finish-auction__line" role="status" aria-live="polite">
-        {line(@blocked, @progress, @unread, @launch)}
+        {line(@blocked, @prog, @unread, @launch)}
       </p>
       <p class="bid-notice" role="status" hidden={!@press_note}>{@press_note}</p>
       <SwapForm.wallet_step
         id={@id <> "-sender"}
-        next_step={@next_step}
+        next_step={@next}
         steps={@steps}
         reverted={reverted(@steps)}
         signer={@review && @review.signer}
-        chain_name={@chain_name}
+        chain_name={@chain}
         mismatch={@mismatch}
         check_event="check_again"
         target={@myself}
       />
-      <Regent.Primitives.button type="button" class="token-swap__submit" disabled hidden={!@blocked}>
-        Finish auction
-      </Regent.Primitives.button>
+      <Regent.Primitives.button type="button" class="token-swap__submit" disabled hidden={!@blocked}>Finish auction</Regent.Primitives.button>
     </section>
     """
   end
 
   @impl true
-  def handle_event("onchain_active_wallet", params, socket),
-    do: {:noreply, socket |> OnchainSteps.take_active(params) |> followed()}
+  def handle_event("onchain_active_wallet", p, s),
+    do: {:noreply, s |> OnchainSteps.take_active(p) |> followed()}
 
-  def handle_event("prepare_and_send", %{"form" => _}, socket) do
-    socket = read_now(socket)
+  def handle_event("prepare_and_send", %{"form" => _}, s) do
+    s = read_now(s)
 
-    case socket.assigns do
-      %{review: %{} = review, launch: %{blocked: nil}} ->
-        {:reply, %{review: review, send: "finish"}, socket}
-
-      _ ->
-        {:reply, %{}, socket}
-    end
+    if match?(%{review: %{}, launch: %{blocked: nil}}, s.assigns),
+      do: {:reply, %{review: s.assigns.review, send: "finish"}, s},
+      else: {:reply, %{}, s}
   end
 
-  def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
+  def handle_event("step_sent", p, s), do: {:noreply, OnchainSteps.sent(s, p)}
 
-  def handle_event("step_failed", params, socket),
-    do:
-      {:noreply, OnchainSteps.failed(socket, params, :finish_auction, chain_name(socket.assigns))}
+  def handle_event("step_failed", p, s),
+    do: {:noreply, OnchainSteps.failed(s, p, :finish_auction, chain_name(s.assigns))}
 
-  def handle_event("check_again", %{"hash" => hash}, socket) when is_binary(hash),
-    do: {:noreply, OnchainSteps.check_again(socket, hash)}
+  def handle_event("check_again", %{"hash" => h}, s) when is_binary(h),
+    do: {:noreply, OnchainSteps.check_again(s, h)}
 
   @impl true
-  def handle_async(:launch, {:ok, read}, socket), do: {:noreply, took(socket, read)}
-  def handle_async(:launch, {:exit, _}, socket), do: {:noreply, assign(socket, unread: true)}
+  def handle_async(:launch, {:ok, r}, s), do: {:noreply, took(s, r)}
+  def handle_async(:launch, {:exit, _}, s), do: {:noreply, assign(s, unread: true)}
 
-  def handle_async({:onchain_step, hash}, result, socket),
-    do: {:noreply, OnchainSteps.checked(socket, hash, result, &reread/2, &reread/2)}
+  def handle_async({:onchain_step, h}, r, s),
+    do: {:noreply, OnchainSteps.checked(s, h, r, &reread/2, &reread/2)}
 
-  defp read(socket) do
-    auction = socket.assigns.auction
-    start_async(socket, :launch, fn -> FinishActions.read(auction) end)
+  defp read(s) do
+    a = s.assigns.auction
+    start_async(s, :launch, fn -> FinishActions.read(a) end)
   end
 
-  defp reread(socket, _entry), do: read(socket)
+  defp reread(s, _), do: read(s)
 
-  defp read_now(%{assigns: %{launch: %{blocked: :finish_not_open}}} = socket),
-    do: took(socket, FinishActions.read(socket.assigns.auction))
+  defp read_now(%{assigns: %{launch: %{blocked: :finish_not_open}}} = s),
+    do: took(s, FinishActions.read(s.assigns.auction))
 
-  defp read_now(%{assigns: %{launch: l}} = socket) when is_map(l) or l == :no_launch, do: socket
-  defp read_now(socket), do: took(socket, FinishActions.read(socket.assigns.auction))
+  defp read_now(%{assigns: %{launch: l}} = s) when is_map(l) or l == :no_launch, do: s
+  defp read_now(s), do: took(s, FinishActions.read(s.assigns.auction))
+  defp took(s, {:ok, l}), do: s |> assign(launch: l, unread: false) |> reviewed()
 
-  defp took(socket, {:ok, launch}),
-    do: socket |> assign(launch: launch, unread: false) |> reviewed()
+  defp took(s, {:error, :launch_not_found}),
+    do: s |> assign(launch: :no_launch, unread: false) |> reviewed()
 
-  defp took(socket, {:error, :launch_not_found}),
-    do: socket |> assign(launch: :no_launch, unread: false) |> reviewed()
+  defp took(s, {:error, :chain_unavailable}), do: assign(s, unread: true)
 
-  defp took(socket, {:error, :chain_unavailable}), do: assign(socket, unread: true)
+  defp reviewed(%{assigns: %{signer: sig, launch: %{chain: c, steps: st}}} = s)
+       when is_binary(sig),
+       do: OnchainSteps.put_review(s, Review.new(s.assigns.id, sig, c, st))
 
-  defp reviewed(%{assigns: %{signer: signer, launch: %{chain: chain, steps: steps}}} = socket)
-       when is_binary(signer),
-       do: OnchainSteps.put_review(socket, Review.new(socket.assigns.id, signer, chain, steps))
-
-  defp reviewed(socket), do: OnchainSteps.put_review(socket, nil)
+  defp reviewed(s), do: OnchainSteps.put_review(s, nil)
 
   defp step(%{review: %{} = r, presses: p}),
     do: OnchainSteps.step(p, r, "finish", "Finish auction")
 
   defp step(_), do: nil
-  defp next_step(_, blocked) when is_binary(blocked), do: nil
+  defp next_step(_, b) when is_binary(b), do: nil
   defp next_step(nil, nil), do: %{name: "finish", label: "Finish auction"}
-  defp next_step(%{state: s} = step, nil) when s in [:ready, :reverted, :other], do: step
+  defp next_step(%{state: s} = st, nil) when s in [:ready, :reverted, :other], do: st
   defp next_step(_, nil), do: nil
 
   defp blocked(%{blocked: :finish_not_open, migration_block: b}),
@@ -1275,13 +1233,14 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   defp line(nil, nil, false, nil), do: "Reading the auction…"
   defp line(nil, nil, false, _), do: "Ready to finish."
 
-  defp reverted(steps) do
-    if Enum.any?(steps, &(&1.state == :reverted)),
-      do: "That did not go through. Only the network fee was spent. Press again."
-  end
+  defp reverted(steps),
+    do:
+      if(Enum.any?(steps, &(&1.state == :reverted)),
+        do: "That did not go through. Only the network fee was spent. Press again."
+      )
 
-  defp chain_name(%{launch: %{chain: %{name: name}}}), do: name
-  defp chain_name(%{auction: %{chain_id: chain_id}}), do: Client.network_name(chain_id)
+  defp chain_name(%{launch: %{chain: %{name: n}}}), do: n
+  defp chain_name(%{auction: %{chain_id: cid}}), do: Client.network_name(cid)
 end
 
 defmodule RegentsWeb.Autolaunch.OutbidComponent do
@@ -1294,109 +1253,98 @@ defmodule RegentsWeb.Autolaunch.OutbidComponent do
   alias RegentsWeb.Autolaunch.TokenDisplay
 
   @impl true
-  def update(assigns, socket),
-    do: {:ok, socket |> assign(assigns) |> assign_new(:open, fn -> nil end) |> assign_book()}
+  def update(assigns, s),
+    do: {:ok, s |> assign(assigns) |> assign_new(:open, fn -> nil end) |> assign_book()}
 
   @impl true
   def render(assigns) do
-    auction = assigns.position.auction
+    a = assigns.position.auction
+    st = standing(assigns.position, a, assigns.book)
 
-    assigns =
-      assign(assigns,
-        auction: auction,
-        standing: standing(assigns.position, auction, assigns.book)
-      )
+    w = %{
+      authenticated: assigns.authenticated,
+      current_human_id: assigns.current_human_id,
+      session_lease: assigns.session_lease
+    }
+
+    early_c =
+      if st in [:outbid, :sharing],
+        do:
+          Map.merge(w, %{
+            module: RegentsWeb.Autolaunch.BidSettlementComponent,
+            id: "#{assigns.id}-early",
+            position: assigns.position,
+            early: true,
+            recheck: assigns.book.result.block
+          })
+
+    bid_c =
+      if assigns.open,
+        do:
+          Map.merge(w, %{
+            module: RegentsWeb.Autolaunch.BidComponent,
+            id: "#{assigns.id}-bid",
+            page: :auction,
+            auction: a,
+            book: assigns.book,
+            heading: if(assigns.open == :raise, do: "Higher bid", else: "Extra bid"),
+            preset_amount: if(assigns.open == :raise, do: assigns.position.amount),
+            preset_limit: if(assigns.open == :add, do: assigns.position.max_price)
+          })
+
+    assigns = assign(assigns, a: a, st: st, early_c: early_c, bid_c: bid_c)
 
     ~H"""
     <article id={@id} class="bid-position">
       <p class="bid-position__terms">
         Bid #{@position.onchain_bid_id} ·
-        <TokenDisplay.price amount={@position.amount} unit={@auction.quote_token_symbol} /> up to
-        <TokenDisplay.price
-          amount={@position.max_price}
-          unit={"#{@auction.quote_token_symbol} per token"}
-        />
+        <TokenDisplay.price amount={@position.amount} unit={@a.quote_token_symbol} /> up to
+        <TokenDisplay.price amount={@position.max_price} unit={"#{@a.quote_token_symbol} per token"} />
       </p>
-
-      <p :if={@standing == :settled} class="bid-position__status">
+      <p :if={@st == :settled} class="bid-position__status">
         <Regent.Primitives.status tone="neutral">
           {settled_label(@position.status)}
         </Regent.Primitives.status>
       </p>
-      <p :if={@standing in [:in, :sharing]} class="bid-position__status">
-        <Regent.Primitives.status tone={if @standing == :in, do: "success", else: "warning"}>
-          {standing_label(@standing)}
+      <p :if={@st in [:in, :sharing]} class="bid-position__status">
+        <Regent.Primitives.status tone={if @st == :in, do: "success", else: "warning"}>
+          {standing_label(@st)}
         </Regent.Primitives.status>
       </p>
-      <.outbid_status
-        :if={@standing == :outbid}
-        price={@book.result.clearing}
-        unit={@auction.quote_token_symbol}
-      />
-
-      <.live_component
-        :if={@standing in [:outbid, :sharing]}
-        module={RegentsWeb.Autolaunch.BidSettlementComponent}
-        id={"#{@id}-early"}
-        position={@position}
-        early
-        recheck={@book.result.block}
-        authenticated={@authenticated}
-        current_human_id={@current_human_id}
-        session_lease={@session_lease}
-      />
-
+      <.outbid_status :if={@st == :outbid} price={@book.result.clearing} unit={@a.quote_token_symbol} />
+      <.live_component :if={@early_c} {@early_c} />
       <Regent.Primitives.button
-        :if={!@open && @standing in [:outbid, :in, :sharing]}
+        :if={!@open && @st in [:outbid, :in, :sharing]}
         type="button"
         phx-click="open_bid"
-        phx-value-kind={if @standing == :outbid, do: "raise", else: "add"}
+        phx-value-kind={if @st == :outbid, do: "raise", else: "add"}
         phx-target={@myself}
         variant="secondary"
-      >{if @standing == :outbid, do: "Raise my bid to keep buying", else: "Add to this bid"}</Regent.Primitives.button>
-
-      <div :if={@open} class="bid-position__new">
+      >
+        {if @st == :outbid, do: "Raise my bid to keep buying", else: "Add to this bid"}
+      </Regent.Primitives.button>
+      <div :if={@bid_c} class="bid-position__new">
         <p class="bid-form__note">
           This places a new bid with new money. Your first bid stays as it is.
         </p>
-        <.live_component
-          module={RegentsWeb.Autolaunch.BidComponent}
-          id={"#{@id}-bid"}
-          page={:auction}
-          auction={@auction}
-          book={@book}
-          heading={if @open == :raise, do: "Higher bid", else: "Extra bid"}
-          preset_amount={if @open == :raise, do: @position.amount}
-          preset_limit={if @open == :add, do: @position.max_price}
-          authenticated={@authenticated}
-          current_human_id={@current_human_id}
-          session_lease={@session_lease}
-        />
+        <.live_component {@bid_c} />
       </div>
     </article>
     """
   end
 
   @impl true
-  def handle_event("open_bid", %{"kind" => "raise"}, socket),
-    do: {:noreply, assign(socket, :open, :raise)}
-
-  def handle_event("open_bid", %{"kind" => "add"}, socket),
-    do: {:noreply, assign(socket, :open, :add)}
+  def handle_event("open_bid", %{"kind" => k}, s) when k in ~w(raise add),
+    do: {:noreply, assign(s, :open, String.to_existing_atom(k))}
 
   defp standing(%{status: s}, _, _) when s != :active, do: :settled
   defp standing(_, _, %AsyncResult{ok?: false}), do: :reading
-
-  defp standing(pos, auction, %AsyncResult{result: book}),
-    do: AuctionBook.bid_standing(pos, auction, book)
-
+  defp standing(pos, a, %AsyncResult{result: book}), do: AuctionBook.bid_standing(pos, a, book)
   defp settled_label(:awaiting_claim), do: "Claim opens soon"
-  defp settled_label(status), do: display_status(status)
-  defp assign_book(%{assigns: %{book: %AsyncResult{}}} = socket), do: socket
+  defp settled_label(s), do: display_status(s)
+  defp assign_book(%{assigns: %{book: %AsyncResult{}}} = s), do: s
 
-  defp assign_book(%{assigns: %{position: %{auction: auction}}} = socket),
+  defp assign_book(%{assigns: %{position: %{auction: a}}} = s),
     do:
-      assign_async(socket, :book, fn ->
-        with {:ok, book} <- AuctionBook.base(auction), do: {:ok, %{book: book}}
-      end)
+      assign_async(s, :book, fn -> with {:ok, b} <- AuctionBook.base(a), do: {:ok, %{book: b}} end)
 end

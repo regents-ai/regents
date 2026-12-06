@@ -44,6 +44,14 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     {:sharing, true} => "At the final price: shared what higher bids left",
     {:outbid, true} => "Below the final price: stopped buying"
   }
+  @how_steps [
+    {"Choose your budget and the most you'll pay",
+     "Enter the most you want to spend, and a max FDV: the most the whole token supply may be worth while your bid keeps buying."},
+    {"Your bid buys as tokens are released",
+     "As bidding goes on, tokens go to the bids that pay the current price or more, and they all pay that one price. The price rises only when bids ask for more tokens than are being released. Your bid stops buying once the price passes the most you'll pay."},
+    {"Claim your tokens and what you didn't spend",
+     "When bidding ends, claim the tokens your bid bought, then withdraw the part it didn't spend. If the auction doesn't reach its minimum, withdraw your whole bid."}
+  ]
 
   attr :stage, :atom, required: true
   attr :facts, :map, required: true
@@ -55,15 +63,13 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     <div class="auction-next-stage">
       <ol class="auction-next-rail" aria-label="Where this auction is">
         <li
-          :for={{{_, label, status}, i} <- Enum.with_index(@steps, 1)}
+          :for={{{_, label, st}, i} <- Enum.with_index(@steps, 1)}
           class="auction-next-rail__step"
-          data-status={status}
-          aria-current={status == :current && "step"}
+          data-status={st}
+          aria-current={st == :current && "step"}
         >
-          <span class="auction-next-rail__mark" aria-hidden="true">{mark(status, i)}</span>
-          <span class="auction-next-rail__label">{label}<span class="visually-hidden">{status_word(
-            status
-          )}</span></span>
+          <span class="auction-next-rail__mark" aria-hidden="true">{mark(st, i)}</span>
+          <span class="auction-next-rail__label">{label}<span class="visually-hidden">{status_word(st)}</span></span>
         </li>
       </ol>
       <dl class="auction-next-facts" aria-label="What bidders can do now">
@@ -87,7 +93,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     """
   end
 
-  defp status_word(status), do: Map.fetch!(@status_words, status)
+  defp status_word(st), do: Map.fetch!(@status_words, st)
   defp locked_word(true), do: "Locked"
   defp locked_word(false), do: "Not locked"
   defp locked_word(nil), do: "No pool yet"
@@ -98,13 +104,13 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         [{:failed, "Minimum not reached", :failed}]
 
   defp rail(stage) do
-    current = Enum.find_index(@steps, &(elem(&1, 0) == stage))
+    cur = Enum.find_index(@steps, &(elem(&1, 0) == stage))
 
     Enum.with_index(@steps, fn {k, l}, i ->
       {k, l,
        cond do
-         i < current -> :done
-         i == current -> :current
+         i < cur -> :done
+         i == cur -> :current
          true -> :next
        end}
     end)
@@ -205,25 +211,17 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       </div>
     </dl>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Countdown">
-      const pad = (value) => String(value).padStart(2, "0")
+      const pad = (v) => String(v).padStart(2, "0")
       const words = (left) => {
         if (left <= 0) return "Ending now"
-        const minutes = Math.floor(left / 60000)
-        if (minutes < 1) return "Under 1m"
-        const days = Math.floor(minutes / 1440)
-        const hours = Math.floor((minutes % 1440) / 60)
-        const rest = minutes % 60
-        if (days > 0) return `${days}d ${pad(hours)}h ${pad(rest)}m`
-        if (hours > 0) return `${hours}h ${pad(rest)}m`
-        return `${rest}m`
+        const m = Math.floor(left / 60000); if (m < 1) return "Under 1m"
+        const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60
+        return d > 0 ? `${d}d ${pad(h)}h ${pad(r)}m` : h > 0 ? `${h}h ${pad(r)}m` : `${r}m`
       }
       export default {
         mounted() { this.tick(); this.timer = setInterval(() => this.tick(), 1000) },
         destroyed() { clearInterval(this.timer) },
-        tick() {
-          const text = words(Number(this.el.dataset.endsAt) - Date.now())
-          if (this.el.textContent !== text) this.el.textContent = text
-        }
+        tick() { const t = words(Number(this.el.dataset.endsAt) - Date.now()); if (this.el.textContent !== t) this.el.textContent = t }
       }
     </script>
     """
@@ -231,8 +229,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp ends_at(%{clock: c, blocks: %{end: f}}, _) when c >= f, do: nil
 
-  defp ends_at(%{clock: c, blocks: %{end: f}}, chain),
-    do: System.os_time(:millisecond) + round(LaunchChain.seconds(chain, f - c) * 1000)
+  defp ends_at(%{clock: c, blocks: %{end: f}}, ch),
+    do: System.os_time(:millisecond) + round(LaunchChain.seconds(ch, f - c) * 1000)
 
   defp countdown(left) when left <= 0, do: "Ending now"
 
@@ -294,15 +292,16 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   def filmstrip(assigns) do
     assigns =
       assign(assigns,
-        film: film(assigns),
+        f: film(assigns),
         ended: assigns.snapshot.clock >= assigns.snapshot.blocks.end
       )
 
     ~H"""
     <section id={@id} class="auction-next-card auction-next-film" aria-labelledby={"#{@id}-title"}>
       <header class="auction-next-film__head">
-        <h2 id={"#{@id}-title"}>Price</h2>
-        <p class="auction-next-film__subtitle">Per 1M {@token_symbol}</p>
+        <h2 id={"#{@id}-title"}>Price</h2><p class="auction-next-film__subtitle">
+          Per 1M {@token_symbol}
+        </p>
       </header>
       <p class="auction-next-lead">
         {if @ended,
@@ -313,7 +312,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       </p>
       <div class="auction-next-film__plot">
         <span class="auction-next-film__axis auction-next-film__axis--top"><TokenDisplay.price
-          amount={per_million(@film.top)}
+          amount={per_million(@f.top)}
           unit={@symbol}
         /></span>
         <span class="auction-next-film__axis auction-next-film__axis--zero">0</span>
@@ -326,20 +325,20 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           >
             <rect
               class="auction-next-film__future"
-              x={@film.now_x}
+              x={@f.now_x}
               y="0"
-              width={600 - @film.now_x}
+              width={600 - @f.now_x}
               height="200"
             />
-            <path :if={@film.area} class="auction-next-film__area" d={@film.area} />
+            <path :if={@f.area} class="auction-next-film__area" d={@f.area} />
             <path
-              :if={@film.line}
+              :if={@f.line}
               class="auction-next-film__price"
-              d={@film.line}
+              d={@f.line}
               vector-effect="non-scaling-stroke"
             />
             <line
-              :for={m <- @film.marks}
+              :for={m <- @f.marks}
               class="auction-next-film__bid"
               data-above={to_string(m.above)}
               x1={m.x1}
@@ -349,36 +348,36 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
               vector-effect="non-scaling-stroke"
             />
             <line
-              :if={@film.draft_y}
+              :if={@f.draft_y}
               class="auction-next-film__draft"
               x1="0"
               x2="600"
-              y1={@film.draft_y}
-              y2={@film.draft_y}
+              y1={@f.draft_y}
+              y2={@f.draft_y}
               vector-effect="non-scaling-stroke"
             />
             <line
               class="auction-next-film__now"
-              x1={@film.now_x}
-              x2={@film.now_x}
+              x1={@f.now_x}
+              x2={@f.now_x}
               y1="0"
               y2="200"
               vector-effect="non-scaling-stroke"
             />
             <line
-              :if={@film.scrub}
+              :if={@f.scrub}
               class="auction-next-film__scrub"
-              x1={@film.scrub.x}
-              x2={@film.scrub.x}
+              x1={@f.scrub.x}
+              x2={@f.scrub.x}
               y1="0"
               y2="200"
               vector-effect="non-scaling-stroke"
             />
           </svg>
           <span
-            :if={@film.scrub}
+            :if={@f.scrub}
             class="auction-next-film__dot"
-            style={"left: #{@film.scrub.x / 6}%; top: #{@film.scrub.y / 2}%"}
+            style={"left: #{@f.scrub.x / 6}%; top: #{@f.scrub.y / 2}%"}
             aria-hidden="true"
           ></span>
         </div>
@@ -396,16 +395,16 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         aria-hidden="true"
       >
         <rect
-          :for={bar <- @film.bars}
-          class={"auction-next-film__bar auction-next-film__bar--#{bar.kind}"}
-          x={bar.x}
-          y={48 - bar.h}
-          width={bar.w}
-          height={bar.h}
+          :for={b <- @f.bars}
+          class={"auction-next-film__bar auction-next-film__bar--#{b.kind}"}
+          x={b.x}
+          y={48 - b.h}
+          width={b.w}
+          height={b.h}
         />
       </svg>
-      <p :for={lump <- @film.lumps} class="auction-next-source">
-        Block {grouped(lump.block)} releases {lump.share} of the supply at once.
+      <p :for={l <- @f.lumps} class="auction-next-source">
+        Block {grouped(l.block)} releases {l.share} of the supply at once.
       </p>
       <div class="auction-next-film__ends">
         <span>Opened · block {grouped(@snapshot.blocks.start)}</span>
@@ -413,47 +412,44 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       </div>
       <ul class="auction-next-legend" role="list">
         <li class="auction-next-legend__price">Recorded price</li>
-        <li :if={@film.marks != []} class="auction-next-legend__bid">
+        <li :if={@f.marks != []} class="auction-next-legend__bid">
           Bids' maximum prices
           <Regent.Primitives.tip id={"#{@id}-bids-tip"} label="About the bid marks">
             Each mark is one placed bid's maximum price, at the block it was placed. A mark on the top edge is above the chart.
           </Regent.Primitives.tip>
         </li>
-        <li :if={@film.draft_y} class="auction-next-legend__draft">Your draft maximum</li>
-        <li
-          :if={!@film.draft_y && !@ended}
-          class="auction-next-legend__draft auction-next-legend--off"
-        >
+        <li :if={@f.draft_y} class="auction-next-legend__draft">Your draft maximum</li>
+        <li :if={!@f.draft_y && !@ended} class="auction-next-legend__draft auction-next-legend--off">
           Your draft maximum (type one in the bid form)
         </li>
         <li class="auction-next-legend__released">Released so far</li>
         <li :if={!@ended} class="auction-next-legend__upcoming">Still to release</li>
       </ul>
       <form
-        :if={@film.count > 0}
+        :if={@f.count > 0}
         id={"#{@id}-scrub"}
         class="auction-next-film__scrubber"
         phx-change="scrub"
         phx-submit="scrub"
       >
         <label for={"#{@id}-checkpoint"}>Replay the recorded prices
-        <span>Price {@film.index + 1} of {@film.count}</span></label>
+        <span>Price {@f.index + 1} of {@f.count}</span></label>
         <input
           id={"#{@id}-checkpoint"}
           type="range"
           name="checkpoint"
           min="0"
-          max={@film.count - 1}
+          max={@f.count - 1}
           step="1"
-          value={@film.index}
-          aria-valuetext={"Price #{@film.index + 1} of #{@film.count}, block #{grouped(@film.scrub.block)}"}
+          value={@f.index}
+          aria-valuetext={"Price #{@f.index + 1} of #{@f.count}, block #{grouped(@f.scrub.block)}"}
         />
       </form>
       <p id={"#{@id}-summary"} class="auction-next-film__reading" aria-live="polite">
-        {summary(@film, @symbol, @token_symbol)}
+        {summary(@f, @symbol, @token_symbol)}
       </p>
-      <p :if={@draft && @film.draft_note} class="auction-next-note" data-tone={@film.draft_note.tone}>
-        {@film.draft_note.text}
+      <p :if={@draft && @f.draft_note} class="auction-next-note" data-tone={@f.draft_note.tone}>
+        {@f.draft_note.text}
       </p>
       <button :if={@at} type="button" class="auction-next-link" phx-click="scrub_now">Back to the latest price</button>
       <p class="auction-next-source">
@@ -491,9 +487,9 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           </thead>
           <tbody>
             <tr :for={s <- @snapshot.schedule}>
-              <td>{grouped(s.from)} to {grouped(s.to)}</td>
-              <td>{share(s.mps)}</td>
-              <td>{share(s.mps * (s.to - s.from))}</td>
+              <td>{grouped(s.from)} to {grouped(s.to)}</td><td>{share(s.mps)}</td><td>
+                {share(s.mps * (s.to - s.from))}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -502,12 +498,12 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     """
   end
 
-  defp film(%{snapshot: snap, points: points, bids: bids, draft: draft, at: at}) do
-    %{start: start, end: finish} = snap.blocks
-    span = max(finish - start, 1)
-    x = &Float.round(min(max(&1 - start, 0), span) * 600 / span, 2)
-    now = snap.clock |> max(start) |> min(finish)
-    steps = Enum.map(points, &{&1.clock_block, &1.clearing_price})
+  defp film(%{snapshot: snap, points: pts, bids: bids, draft: draft, at: at}) do
+    %{start: st, end: fin} = snap.blocks
+    span = max(fin - st, 1)
+    x = fn b -> Float.round(min(max(b - st, 0), span) * 600 / span, 2) end
+    now = snap.clock |> max(st) |> min(fin)
+    steps = Enum.map(pts, &{&1.clock_block, &1.clearing_price})
     draft = draft_decimal(draft)
 
     base =
@@ -525,7 +521,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       |> Decimal.mult(Decimal.new("1.15"))
       |> then(&if(Decimal.gt?(&1, 0), do: &1, else: Decimal.new(1)))
 
-    y = &Float.round(200 - Decimal.to_float(Decimal.div(Decimal.mult(&1, 200), top)), 2)
+    y = fn v -> Float.round(200 - Decimal.to_float(Decimal.div(Decimal.mult(v, 200), top)), 2) end
 
     tallest =
       snap.schedule
@@ -534,8 +530,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       |> Enum.max(fn -> 1 end)
       |> max(1)
 
-    count = length(points)
-    index = if at, do: min(at, count - 1), else: count - 1
+    cnt = length(pts)
+    idx = if at, do: min(at, cnt - 1), else: cnt - 1
     line = price_line(steps, x, y, now)
 
     %{
@@ -553,9 +549,9 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           t - f == 1 and m > tallest,
           do: %{block: f, share: share(m)}
         ),
-      count: count,
-      index: index,
-      scrub: scrub(points, index, x, y, snap.schedule)
+      count: cnt,
+      index: idx,
+      scrub: scrub(pts, idx, x, y, snap.schedule)
     }
   end
 
@@ -576,13 +572,13 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   defp price_line([], _, _, _), do: nil
 
   defp price_line(steps, x, y, now) do
-    {segs, last_y} =
+    {segs, ly} =
       Enum.map_reduce(steps, nil, fn {b, p}, prev ->
         {px, py} = {x.(b), y.(p)}
         {if(prev, do: "L#{px},#{prev} L#{px},#{py}", else: "M#{px},#{py}"), py}
       end)
 
-    Enum.join(segs, " ") <> " L#{x.(now)},#{last_y}"
+    Enum.join(segs, " ") <> " L#{x.(now)},#{ly}"
   end
 
   defp bars(schedule, x, clock, tallest) do
@@ -598,8 +594,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp scrub([], _, _, _, _), do: nil
 
-  defp scrub(points, index, x, y, schedule) do
-    p = Enum.at(points, index)
+  defp scrub(pts, idx, x, y, sched) do
+    p = Enum.at(pts, idx)
 
     %{
       block: p.clock_block,
@@ -607,7 +603,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       y: y.(p.clearing_price),
       price: plain(p.clearing_price),
       sold: plain(p.sold),
-      released: share(AuctionSnapshot.released_mps(schedule, p.clock_block))
+      released: share(AuctionSnapshot.released_mps(sched, p.clock_block))
     }
   end
 
@@ -616,8 +612,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp summary(%{scrub: s}, sym, tsym),
     do:
-      "At block #{grouped(s.block)} the price was #{TokenDisplay.short(per_million(s.price))} #{sym} per 1M #{tsym}, " <>
-        "#{TokenDisplay.short(s.sold)} #{sym} had been spent on tokens, and the schedule had released #{s.released} of the supply."
+      "At block #{grouped(s.block)} the price was #{TokenDisplay.short(per_million(s.price))} #{sym} per 1M #{tsym}, #{TokenDisplay.short(s.sold)} #{sym} had been spent on tokens, and the schedule had released #{s.released} of the supply."
 
   defp draft_note(draft, %{clearing: clearing}) do
     if Decimal.gt?(draft, exact(clearing)),
@@ -641,7 +636,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   attr :bid_form, :string, required: true
 
   def ladder(assigns) do
-    assigns = assign(assigns, view: ladder_view(assigns), handle: handle_view(assigns))
+    assigns = assign(assigns, v: ladder_view(assigns), h: handle_view(assigns))
 
     ~H"""
     <section id={@id} class="auction-next-card auction-next-ladder" aria-labelledby={"#{@id}-title"}>
@@ -671,10 +666,12 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             |> JS.push(value: %{price: @snapshot.price_to_beat}, target: "##{@bid_form}")
             |> JS.focus(to: "##{@bid_form}-max-fdv")
           }
-        >Use this price</Regent.Primitives.button>
+        >
+          Use this price
+        </Regent.Primitives.button>
       </div>
       <form
-        :if={@handle}
+        :if={@h}
         id={"#{@id}-handle"}
         class="auction-next-handle"
         phx-change="price_handle"
@@ -686,12 +683,12 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           type="range"
           name="step"
           min="0"
-          max={@handle.steps}
+          max={@h.steps}
           step="1"
-          value={@handle.at}
+          value={@h.at}
           phx-throttle="120"
           aria-describedby={"#{@id}-handle-reading"}
-          aria-valuetext={@handle.words}
+          aria-valuetext={@h.words}
         />
         <dl id={"#{@id}-handle-reading"} class="auction-next-handle__reading">
           <div>
@@ -702,39 +699,40 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
               </Regent.Primitives.tip>
             </dt>
             <dd>
-              <span :if={@handle.effective}><TokenDisplay.price
-                amount={per_million(@handle.effective)}
+              <span :if={@h.effective}><TokenDisplay.price
+                amount={per_million(@h.effective)}
                 unit={@symbol}
               /> per 1M</span>
-              <span :if={!@handle.effective}>Drag or use the arrow keys</span>
+              <span :if={!@h.effective}>Drag or use the arrow keys</span>
             </dd>
           </div>
           <div>
             <dt>Next allowed prices</dt>
             <dd>
-              <span :for={price <- @handle.next} class="auction-next-handle__next"><TokenDisplay.price
-                amount={per_million(price)}
+              <span :for={p <- @h.next} class="auction-next-handle__next"><TokenDisplay.price
+                amount={per_million(p)}
                 unit={@symbol}
               /></span>
             </dd>
           </div>
-          <div data-tone={@handle.buys && "on"}>
-            <dt>At this limit</dt><dd>{handle_buys(@handle.buys)}</dd>
+          <div data-tone={@h.buys && "on"}>
+            <dt>At this limit</dt><dd>{handle_buys(@h.buys)}</dd>
           </div>
         </dl>
       </form>
       <ol class="auction-next-ladder__rows" role="list">
-        <li :if={@view.hidden > 0} class="auction-next-ladder__more">
-          {@view.hidden} higher {if @view.hidden == 1, do: "price", else: "prices"} in the table below
+        <li :if={@v.hidden > 0} class="auction-next-ladder__more">
+          {@v.hidden} higher {if @v.hidden == 1, do: "price", else: "prices"} in the table below
         </li>
         <li class="auction-next-ladder__head" aria-hidden="true">
           <span>Price per 1M</span><span>Bidding here</span><span>More bidding needed</span>
         </li>
-        <li :for={row <- @view.rows} class="auction-next-ladder__row" data-kind={row.kind}>
-          <span class="auction-next-ladder__price"><TokenDisplay.price
-            amount={per_million(row.price)}
-            unit={@symbol}
-          /><small :if={row.kind == :draft}>Your draft maximum</small></span>
+        <li :for={row <- @v.rows} class="auction-next-ladder__row" data-kind={row.kind}>
+          <span class="auction-next-ladder__price">
+            <TokenDisplay.price amount={per_million(row.price)} unit={@symbol} /><small :if={
+              row.kind == :draft
+            }>Your draft maximum</small>
+          </span>
           <span class="auction-next-ladder__bidding">
             <span class="auction-next-ladder__bar" aria-hidden="true"><span style={"width: #{row.width}%"}></span></span>
             <span :if={row.bidding}><TokenDisplay.price amount={row.bidding} unit={@symbol} /></span>
@@ -752,8 +750,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           /></span>
         </li>
       </ol>
-      <p :if={@view.rows == []} class="auction-next-note">No bids are waiting above the price now.</p>
-      <p :if={@view.draft_below} class="auction-next-note" data-tone="below">
+      <p :if={@v.rows == []} class="auction-next-note">No bids are waiting above the price now.</p>
+      <p :if={@v.draft_below} class="auction-next-note" data-tone="below">
         Your draft maximum is at or below the price now, so it is not on the ladder.
       </p>
       <p :if={!@snapshot.ladder.complete?} class="auction-next-note">
@@ -779,10 +777,10 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             </tr>
           </thead>
           <tbody>
-            <tr :for={rung <- @snapshot.ladder.rungs}>
-              <td><TokenDisplay.price amount={per_million(rung.price)} unit={@symbol} /></td>
-              <td><TokenDisplay.price amount={rung.bidding} unit={@symbol} /></td>
-              <td><TokenDisplay.price amount={rung.needed} unit={@symbol} fallback="Reached" /></td>
+            <tr :for={r <- @snapshot.ladder.rungs}>
+              <td><TokenDisplay.price amount={per_million(r.price)} unit={@symbol} /></td>
+              <td><TokenDisplay.price amount={r.bidding} unit={@symbol} /></td>
+              <td><TokenDisplay.price amount={r.needed} unit={@symbol} fallback="Reached" /></td>
             </tr>
           </tbody>
         </table>
@@ -900,21 +898,21 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   defp ratio_pct(nil, _), do: 0
 
   defp ratio_pct(num, denom) do
-    denom = exact(denom)
+    d = exact(denom)
 
-    if Decimal.gt?(denom, 0),
+    if Decimal.gt?(d, 0),
       do:
         num
         |> exact()
         |> Decimal.mult(100)
-        |> Decimal.div(denom)
+        |> Decimal.div(d)
         |> Decimal.round(1)
         |> Decimal.to_float(),
       else: 0
   end
 
   defp zero_nil(nil), do: nil
-  defp zero_nil(amount), do: if(Decimal.eq?(exact(amount), 0), do: nil, else: amount)
+  defp zero_nil(amt), do: if(Decimal.eq?(exact(amt), 0), do: nil, else: amt)
 
   attr :id, :string, required: true
   attr :receipt, :map, required: true
@@ -928,16 +926,17 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
     assigns =
       assign(assigns,
+        r: r,
         used_share: if(r.state == :buying, do: ratio_pct(r.used, r.deposited), else: 0)
       )
 
     ~H"""
-    <article id={@id} class="auction-next-receipt" aria-label={"Bid #{@receipt.id}"}>
+    <article id={@id} class="auction-next-receipt" aria-label={"Bid #{@r.id}"}>
       <header class="auction-next-receipt__head">
-        <strong><TokenDisplay.price amount={@receipt.deposited} unit={@symbol} /> put in</strong>
-        <span class="auction-next-receipt__id">Bid #{@receipt.id}</span>
+        <strong><TokenDisplay.price amount={@r.deposited} unit={@symbol} /> put in</strong>
+        <span class="auction-next-receipt__id">Bid #{@r.id}</span>
       </header>
-      <div :if={@receipt.state == :buying}>
+      <div :if={@r.state == :buying}>
         <div
           class="auction-next-receipt__bar"
           role="img"
@@ -948,7 +947,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         <dl class="auction-next-receipt__split">
           <div>
             <dt>Used on tokens so far</dt><dd>
-              <TokenDisplay.price amount={@receipt.used} unit={@symbol} />
+              <TokenDisplay.price amount={@r.used} unit={@symbol} />
             </dd>
           </div>
           <div>
@@ -959,59 +958,61 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
               </Regent.Primitives.tip>
             </dt>
             <dd>
-              <TokenDisplay.price amount={@receipt.unspent} unit={@symbol} /><small>Not automatically withdrawable</small>
+              <TokenDisplay.price amount={@r.unspent} unit={@symbol} /><small>Not automatically withdrawable</small>
             </dd>
           </div>
         </dl>
-        <p :if={@receipt.outcome == :open} class="auction-next-note">
+        <p :if={@r.outcome == :open} class="auction-next-note">
           This counts only if the auction reaches its minimum. If it doesn't, the whole bid comes back.
         </p>
       </div>
       <p
-        :if={note = state_note(@receipt)}
+        :if={note = state_note(@r)}
         class="auction-next-note"
-        data-tone={@receipt.state == :stopped && "below"}
+        data-tone={@r.state == :stopped && "below"}
       >
         {note}
       </p>
       <dl class="auction-next-receipt__rows">
-        <div :if={@receipt.state == :buying}>
+        <div :if={@r.state == :buying}>
           <dt>Tokens so far</dt><dd>
-            <TokenDisplay.tokens amount={@receipt.tokens} unit={@token_symbol} />
+            <TokenDisplay.tokens amount={@r.tokens} unit={@token_symbol} />
           </dd>
         </div>
         <div>
           <dt>Maximum price per 1M</dt><dd>
-            <TokenDisplay.price amount={per_million(@receipt.max_price)} unit={@symbol} />
+            <TokenDisplay.price amount={per_million(@r.max_price)} unit={@symbol} />
           </dd>
         </div>
-        <div :if={@receipt.outcome != :failed}>
-          <dt>Standing</dt><dd>{standing_text(@receipt.standing, @receipt.bidding_ended?)}</dd>
+        <div :if={@r.outcome != :failed}>
+          <dt>Standing</dt><dd>{standing_text(@r.standing, @r.bidding_ended?)}</dd>
         </div>
         <div>
           <dt>Owner</dt>
           <dd>
-            <Regent.Primitives.address id={"#{@id}-owner"} address={@receipt.owner} variant="compact" />
-            <small>{owner_note(@receipt.owner, @wallet)}</small>
+            <Regent.Primitives.address id={"#{@id}-owner"} address={@r.owner} variant="compact" />
+            <small>{owner_note(@r.owner, @wallet)}</small>
           </dd>
         </div>
-        <div :if={@receipt.outcome != :failed}>
-          <dt>Claiming tokens</dt><dd>{claiming(@receipt.outcome, @claim_block)}</dd>
+        <div :if={@r.outcome != :failed}>
+          <dt>Claiming tokens</dt><dd>{claiming(@r.outcome, @claim_block)}</dd>
         </div>
-        <div :if={@receipt.outcome != :failed}>
+        <div :if={@r.outcome != :failed}>
           <dt>Getting unspent money back</dt>
           <dd>
-            {if @receipt.state == :withdrawn,
+            {if @r.state == :withdrawn,
               do: "Already returned when the bid was withdrawn.",
               else:
                 "When the bid is withdrawn: after bidding ends, or earlier once the price passes this bid's maximum."}
           </dd>
         </div>
       </dl>
-      <p class="auction-next-source">Read from the chain at block {grouped(@receipt.block)}.</p>
+      <p class="auction-next-source">Read from the chain at block {grouped(@r.block)}.</p>
     </article>
     """
   end
+
+  defp standing_text(s, e), do: Map.fetch!(@standings, {s, e})
 
   defp state_note(%{state: :sharing}),
     do:
@@ -1029,7 +1030,6 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     do: "This bid was withdrawn at block #{grouped(b)}."
 
   defp state_note(_), do: nil
-  defp standing_text(s, ended?), do: Map.fetch!(@standings, {s, ended?})
 
   defp claiming(:open, b),
     do: "If the minimum is reached, once the pool is ready, from block #{grouped(b)}"
@@ -1105,9 +1105,9 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
 
   defp draft_decimal(nil), do: nil
 
-  defp draft_decimal(d) do
-    with {dec, ""} <- Decimal.parse(d), true <- Decimal.gt?(dec, 0), do: dec, else: (_ -> nil)
-  end
+  defp draft_decimal(d),
+    do:
+      with({dec, ""} <- Decimal.parse(d), true <- Decimal.gt?(dec, 0), do: dec, else: (_ -> nil))
 
   defp draft_q96(nil, _), do: nil
 
@@ -1160,14 +1160,15 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   def auction_activity(assigns) do
     now = assigns.block |> max(assigns.start_block) |> min(assigns.end_block)
     span = max(assigns.end_block - assigns.start_block, 1)
+    s0 = assigns.start_block
 
     assigns =
       assign(assigns,
-        elapsed: min(div((now - assigns.start_block) * 100, span), 100),
+        elapsed: min(div((now - s0) * 100, span), 100),
         marks:
           Enum.map(
             assigns.bids,
-            &Float.round(min(max(&1.clock_block - assigns.start_block, 0) * 100 / span, 100), 2)
+            &Float.round(min(max(&1.clock_block - s0, 0) * 100 / span, 100), 2)
           ),
         newest: Enum.reverse(assigns.bids),
         ended: assigns.block >= assigns.end_block
@@ -1301,7 +1302,9 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             aria-controls={"#{@id}-panel-#{i}"}
             aria-selected={to_string(i == 0)}
             phx-click={chosen_tab(@id, i, length(@tabs))}
-          >{tab.label}</button>
+          >
+            {tab.label}
+          </button>
         </div>
         {render_slot(@aside)}
       </div>
@@ -1322,16 +1325,16 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   end
 
   defp chosen_tab(id, choice, count) do
-    Enum.reduce(0..(count - 1), %JS{}, fn
-      ^choice, js ->
-        js
-        |> JS.set_attribute({"aria-selected", "true"}, to: "##{id}-tab-#{choice}")
-        |> JS.remove_attribute("hidden", to: "##{id}-panel-#{choice}")
-
-      other, js ->
-        js
-        |> JS.set_attribute({"aria-selected", "false"}, to: "##{id}-tab-#{other}")
-        |> JS.set_attribute({"hidden", ""}, to: "##{id}-panel-#{other}")
+    Enum.reduce(0..(count - 1), %JS{}, fn i, js ->
+      if i == choice,
+        do:
+          js
+          |> JS.set_attribute({"aria-selected", "true"}, to: "##{id}-tab-#{i}")
+          |> JS.remove_attribute("hidden", to: "##{id}-panel-#{i}"),
+        else:
+          js
+          |> JS.set_attribute({"aria-selected", "false"}, to: "##{id}-tab-#{i}")
+          |> JS.set_attribute({"hidden", ""}, to: "##{id}-panel-#{i}")
     end)
   end
 
@@ -1339,6 +1342,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   slot :inner_block, required: true
 
   def details_window(assigns) do
+    assigns = assign(assigns, :how_steps, @how_steps)
+
     ~H"""
     <div
       id={@id}
@@ -1359,23 +1364,8 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
               Tokens are released a little at a time while bidding is open, and everyone buying at that moment pays the same price.
             </p>
             <ol class="auction-how__steps">
-              <li>
-                <h3>Choose your budget and the most you'll pay</h3>
-                <p>
-                  Enter the most you want to spend, and a max FDV: the most the whole token supply may be worth while your bid keeps buying.
-                </p>
-              </li>
-              <li>
-                <h3>Your bid buys as tokens are released</h3>
-                <p>
-                  As bidding goes on, tokens go to the bids that pay the current price or more, and they all pay that one price. The price rises only when bids ask for more tokens than are being released. Your bid stops buying once the price passes the most you'll pay.
-                </p>
-              </li>
-              <li>
-                <h3>Claim your tokens and what you didn't spend</h3>
-                <p>
-                  When bidding ends, claim the tokens your bid bought, then withdraw the part it didn't spend. If the auction doesn't reach its minimum, withdraw your whole bid.
-                </p>
+              <li :for={{h, p} <- @how_steps}>
+                <h3>{h}</h3><p>{p}</p>
               </li>
             </ol>
             <p class="auction-how__note">

@@ -82,18 +82,6 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
     }
   end
 
-  def how_it_works_meta do
-    %{
-      title: "How Autolaunch works",
-      description:
-        "Supply, trading fees and staking rewards for every Autolaunch token, Revstake and Memestock.",
-      url: url(~p"/autolaunch/how-it-works"),
-      image: url(~p"/images/autolaunch/og-how-it-works.png"),
-      image_alt:
-        "How Autolaunch works: Revstake has 100 billion tokens priced in REGENT; Memestock has 1 billion tokens paired with a stock."
-    }
-  end
-
   def token_meta(auction, token) do
     %{
       title: "#{auction.title} (#{auction.token_symbol}) on Autolaunch",

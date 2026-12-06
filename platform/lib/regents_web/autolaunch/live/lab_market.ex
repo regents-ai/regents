@@ -21,13 +21,6 @@ defmodule RegentsWeb.Autolaunch.LabMarket do
   def robinhood_stale(socket),
     do: assign(socket, :robinhood_stale?, ChainHead.stale?("robinhood"))
 
-  def assign_launches_catching_up(socket) do
-    if Phoenix.LiveView.connected?(socket),
-      do: Enum.each(Count.keys(), &SharedReading.subscribe/1)
-
-    launches_catching_up(socket)
-  end
-
   def launches_catching_up(socket),
     do: assign(socket, :launches_catching_up?, Count.catching_up?())
 

@@ -44,6 +44,36 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     {"graduated", "Graduated"},
     {"failed", "Minimum not met"}
   ]
+  @verified_keys [x: "X", ens: "ENS", github: "GitHub"]
+  @art_specs %{
+    backed: %{
+      px: 640,
+      dim: 320,
+      srcset: true,
+      sizes: "(max-width: 42rem) calc(40vw - 32px), 320px"
+    },
+    card: %{
+      px: 640,
+      dim: 320,
+      srcset: true,
+      sizes: "(max-width: 22rem) calc(100vw - 76px), (max-width: 42rem) calc(50vw - 47px), 320px",
+      alt_suffix: " token",
+      fb_class: "home-coin__fallback",
+      fb_label: "No token image"
+    },
+    list: %{px: 96, dim: 40, lazy: true},
+    detail: %{
+      px: 640,
+      dim: 240,
+      srcset: true,
+      sizes: "(max-width: 42rem) 220px, 240px",
+      alt_suffix: " token",
+      high: true,
+      fb_label: "No token image"
+    },
+    finished: %{px: 160, dim: 72, alt_suffix: " token", fb_label: "No token image"},
+    modal: %{px: 160, dim: 56}
+  }
 
   attr :kind, :atom, required: true, values: [:auction, :token]
   attr :record, :map, required: true
@@ -53,141 +83,77 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :rate, :any, default: nil
   attr :lead, :boolean, default: false
 
-  def explore_card(%{kind: :auction} = assigns) do
-    figures = figures(assigns.record, assigns.rate)
-
-    assigns =
-      assign(assigns,
-        view: view(:auction, assigns.record, assigns.creator_connections),
-        figures: figures,
-        bar: time_bar(assigns.record, figures),
-        raise?: assigns.record.kind == :agent
-      )
+  def explore_card(%{kind: kind, record: rec, rate: rate} = assigns) do
+    v = view(kind, rec, assigns.creator_connections)
+    assigns = assign(assigns, explore_assigns(kind, rec, v, rate, assigns.trade_event))
 
     ~H"""
-    <article class={["home-coin", @view.color && "home-coin--tinted"]} style={tint(@view.color)}>
-      <.card_head view={@view} lead={@lead} />
+    <article class={["home-coin", @v.color && "home-coin--tinted"]} style={tint(@v.color)}>
+      <.card_head v={@v} lead={@lead} />
       <div class="home-coin__metric">
-        <TokenDisplay.price amount={@view.metric.amount} unit={@view.metric.unit} /><span>Clearing price</span>
+        <TokenDisplay.price :if={@kind == :auction} amount={@v.metric.amount} unit={@v.metric.unit} />
+        <.price_figure
+          :if={@kind == :token}
+          amount={@v.metric.amount}
+          unit={@v.metric.unit}
+          rate={@rate}
+        />
+        <span>{if @kind == :auction, do: "Clearing price", else: "Price"}</span>
       </div>
-      <.card_links view={@view} />
-      <div class="home-coin__figures">
+      <p :if={@kind == :token} class="home-coin__figure">Market cap: <span>{@mcap}</span></p>
+      <.card_links v={@v} />
+      <div :if={@kind == :auction} class="home-coin__figures">
         <div :if={@raise?} class="home-coin__raise">
           <p>
             <span>Bid volume</span>
-            <Regent.Primitives.tip id={"volume-#{@figures.id}"}>
-              <:figure>{@figures.volume}</:figure>{tip(:volume)}
+            <Regent.Primitives.tip id={"volume-#{@f.id}"}>
+              <:figure>{@f.volume}</:figure>{tip(:volume)}
             </Regent.Primitives.tip>
-            <.minimum_warning id={"short-#{@figures.id}"} from={@figures.short_from}>
+            <.minimum_warning id={"short-#{@f.id}"} from={@f.short_from}>
               · below minimum
             </.minimum_warning>
           </p>
         </div>
         <p class="home-coin__floor">
-          <span class="visually-hidden">FDV </span><Regent.Primitives.tip id={"fdv-#{@figures.id}"}>
-            <:figure>{@figures.fdv}</:figure>{tip(:fdv, @figures.unpriced)}
+          <span class="visually-hidden">FDV </span>
+          <Regent.Primitives.tip id={"fdv-#{@f.id}"}>
+            <:figure>{@f.fdv}</:figure>{tip(:fdv, @f.unpriced)}
           </Regent.Primitives.tip>
         </p>
       </div>
       <div class="home-coin__actions">
         <.link
-          navigate={@view.path}
+          navigate={@v.path}
           class="rg-button rg-button--secondary home-coin__action"
-          aria-label={"Details for #{@view.name}"}
-        >Details</.link>
-        <.trade_btn
-          :if={@trade_event && @view.bid}
-          class="home-coin__action"
-          event={@trade_event}
-          id={@view.record_id}
-          unavailable={@view.bid.unavailable}
-          label={"Bid on #{@view.name}"}
+          aria-label={"Details for #{@v.name}"}
         >
-          Bid
-        </.trade_btn>
+          Details
+        </.link>
+        <.trade_btn :if={@btn} b={@btn} />
         <Regent.Primitives.button
-          :if={@settle}
+          :if={@kind == :auction && @settle}
           class="home-coin__action"
           phx-click="open_settlement"
-          phx-value-id={@view.record_id}
+          phx-value-id={@v.record_id}
           aria-label={@settle}
           title={@settle}
-        >{settle_word(@settle)}</Regent.Primitives.button>
+        >
+          {settle_word(@settle)}
+        </Regent.Primitives.button>
       </div>
       <div
-        id={"time-bar-#{@figures.id}"}
-        class={["home-coin__time", "home-coin__time--#{String.downcase(@view.chain)}"]}
+        :if={@kind == :auction}
+        id={"time-bar-#{@f.id}"}
+        class={["home-coin__time", "home-coin__time--#{String.downcase(@v.chain)}"]}
         role="img"
         aria-label={@bar.label}
         title={@bar.label}
-        phx-hook=".AuctionTimeBar"
-        data-opens-at={@bar.opens_at && DateTime.to_iso8601(@bar.opens_at)}
-        data-ends-at={@figures.ends_at && DateTime.to_iso8601(@figures.ends_at)}
+        phx-hook=".AuctionTimer"
+        data-mode="bar"
+        data-opens-at={iso(@bar.opens_at)}
+        data-ends-at={iso(@f.ends_at)}
       >
         <span :if={@bar.progress} style={"width: #{@bar.progress}%"}></span>
-      </div>
-      <script :type={Phoenix.LiveView.ColocatedHook} name=".AuctionTimeBar">
-        export default {
-          mounted() { this.tick() },
-          updated() { this.tick() },
-          destroyed() { clearTimeout(this.timer) },
-          tick() {
-            clearTimeout(this.timer)
-            if (!this.el.dataset.endsAt) return
-            const end = Date.parse(this.el.dataset.endsAt)
-            const open = Date.parse(this.el.dataset.opensAt)
-            const minutes = Math.max(Math.floor((end - Date.now()) / 60000), 0)
-            const d = Math.floor(minutes / 1440)
-            const rest = `${Math.floor((minutes % 1440) / 60)}h ${minutes % 60}m`
-            const label = minutes === 0 ? "Live, ending" : `Live, ${d > 0 ? `${d}d ${rest}` : rest} left`
-            this.el.setAttribute("aria-label", label)
-            this.el.title = label
-            const fill = this.el.firstElementChild
-            if (fill && open < end) {
-              fill.style.width = `${Math.min(Math.max((Date.now() - open) / (end - open), 0), 1) * 100}%`
-            }
-            this.timer = setTimeout(() => this.tick(), 1000 - (Date.now() % 1000))
-          }
-        }
-      </script>
-    </article>
-    """
-  end
-
-  def explore_card(%{kind: :token} = assigns) do
-    view = view(:token, assigns.record, assigns.creator_connections)
-
-    assigns =
-      assign(assigns,
-        view: view,
-        market_cap:
-          money(assigns.record.market_cap, assigns.rate, view.metric.unit) || "No price yet"
-      )
-
-    ~H"""
-    <article class={["home-coin", @view.color && "home-coin--tinted"]} style={tint(@view.color)}>
-      <.card_head view={@view} lead={@lead} />
-      <div class="home-coin__metric">
-        <.price_figure amount={@view.metric.amount} unit={@view.metric.unit} rate={@rate} /><span>Price</span>
-      </div>
-      <p class="home-coin__figure">Market cap: <span>{@market_cap}</span></p>
-      <.card_links view={@view} />
-      <div class="home-coin__actions">
-        <.link
-          navigate={@view.path}
-          class="rg-button rg-button--secondary home-coin__action"
-          aria-label={"Details for #{@view.name}"}
-        >Details</.link>
-        <.trade_btn
-          :if={@trade_event && @view.buy}
-          class="home-coin__action"
-          event={@trade_event}
-          id={@view.record_id}
-          unavailable={@view.buy.unavailable}
-          label={"Buy #{@view.name}"}
-        >
-          Buy
-        </.trade_btn>
       </div>
     </article>
     """
@@ -198,100 +164,128 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :rate, :any, default: nil
 
   def backed_card(assigns) do
-    assigns =
-      assign(assigns,
-        view: view(:auction, assigns.auction, %{}),
-        figures: figures(assigns.auction, assigns.rate)
-      )
+    v = view(:auction, assigns.auction, %{})
+    assigns = assign(assigns, v: v, f: figures(assigns.auction, assigns.rate))
 
     ~H"""
-    <.link navigate={@view.path} class="home-backed__card">
+    <.link navigate={@v.path} class="home-backed__card">
       <span class="home-backed__art">
-        <img
-          :if={present?(@view.image)}
-          src={StoredImage.sized(@view.image, 640)}
-          srcset={StoredImage.choices(@view.image)}
-          sizes="(max-width: 42rem) calc(40vw - 32px), 320px"
-          alt=""
-          loading={@rank > 1 && "lazy"}
-          fetchpriority={@rank == 1 && "high"}
-          decoding="async"
-          width="320"
-          height="320"
-        />
-        <span :if={!present?(@view.image)} aria-hidden="true">{String.first(@view.name || "?")}</span>
+        <.token_art image={@v.image} name={@v.name} spec={:backed} high={@rank == 1} />
         <span class="home-backed__rank"><span class="visually-hidden">Rank </span>{@rank}</span>
       </span>
-      <span class="home-backed__name"><strong>{@view.name}</strong><small>{@view.symbol}</small></span>
-      <span class="home-backed__figures"><span>{@figures.volume} raised</span><span>{@view.status}</span></span>
+      <span class="home-backed__name"><strong>{@v.name}</strong><small>{@v.symbol}</small></span>
+      <span class="home-backed__figures"><span>{@f.volume} raised</span><span>{@v.status}</span></span>
     </.link>
     """
   end
 
-  defp trade_btn(assigns) do
-    assigns = assign_new(assigns, :variant, fn -> nil end) |> assign_new(:class, fn -> nil end)
+  defp token_art(assigns) do
+    s = Map.fetch!(@art_specs, assigns.spec)
+    high = Map.get(assigns, :high, Map.get(s, :high, false))
+    lazy = Map.get(s, :lazy, assigns.spec in [:backed, :card] and not high)
+    alt = if suf = s[:alt_suffix], do: "#{assigns.name}#{suf}", else: ""
+    assigns = assign(assigns, s: s, high: high, lazy: lazy, alt: alt)
 
     ~H"""
+    <img
+      :if={present?(@image)}
+      src={StoredImage.sized(@image, @s.px)}
+      srcset={@s[:srcset] && StoredImage.choices(@image)}
+      sizes={@s[:sizes]}
+      alt={@alt}
+      loading={@lazy && "lazy"}
+      fetchpriority={@high && "high"}
+      decoding="async"
+      width={@s.dim}
+      height={@s.dim}
+    />
+    <span
+      :if={!present?(@image)}
+      class={@s[:fb_class]}
+      aria-hidden={!@s[:fb_label] && "true"}
+      aria-label={@s[:fb_label]}
+    >
+      {String.first(@name || "?")}
+    </span>
+    """
+  end
+
+  defp trade_btn(assigns) do
+    ~H"""
     <Regent.Primitives.button
-      variant={@variant || "primary"}
-      class={@class}
-      phx-click={@event}
-      phx-value-id={@id}
-      disabled={@unavailable != nil}
-      title={@unavailable}
-      aria-label={@label}
-    >{render_slot(@inner_block)}</Regent.Primitives.button>
+      variant={@b.variant}
+      class={@b[:class]}
+      phx-click={@b.event}
+      phx-value-id={@b.id}
+      disabled={@b.unavail != nil}
+      title={@b.unavail}
+      aria-label={@b.label}
+    >
+      {@b.word}
+    </Regent.Primitives.button>
     """
   end
 
   defp card_head(assigns) do
-    assigns =
-      assign(
-        assigns,
-        :pair,
-        Enum.join([assigns.view.symbol | List.wrap(assigns.view.metric.unit)], " / ")
-      )
+    pair = Enum.join([assigns.v.symbol | List.wrap(assigns.v.metric.unit)], " / ")
+    assigns = assign(assigns, :pair, pair)
 
     ~H"""
-    <.link navigate={@view.path} class="home-coin__main">
+    <.link navigate={@v.path} class="home-coin__main">
       <div class="home-coin__art">
-        <img
-          :if={present?(@view.image)}
-          src={StoredImage.sized(@view.image, 640)}
-          srcset={StoredImage.choices(@view.image)}
-          sizes="(max-width: 22rem) calc(100vw - 76px), (max-width: 42rem) calc(50vw - 47px), 320px"
-          alt={"#{@view.name} token"}
-          loading={!@lead && "lazy"}
-          fetchpriority={@lead && "high"}
-          decoding="async"
-          width="320"
-          height="320"
-        />
-        <span :if={!present?(@view.image)} class="home-coin__fallback" aria-label="No token image">{String.first(
-          @view.name || "?"
-        )}</span>
+        <.token_art image={@v.image} name={@v.name} spec={:card} high={@lead} />
       </div>
       <p class="home-coin__pair">
-        <span class="home-coin__ticker" title={@pair}>{@view.symbol}<span :if={@view.metric.unit}> /<wbr /> {@view.metric.unit}</span></span>
-        <.chain_chip
-          chain={@view.chain}
-          label={if @view.chain == "Robinhood", do: "RH", else: "Base"}
-        />
+        <span class="home-coin__ticker" title={@pair}>{@v.symbol}<span :if={@v.metric.unit}> /<wbr /> {@v.metric.unit}</span></span>
+        <.chain_chip chain={@v.chain} label={if @v.chain == "Robinhood", do: "RH", else: "Base"} />
       </p>
-      <h2 class="home-coin__name">{@view.name}</h2>
+      <h2 class="home-coin__name">{@v.name}</h2>
     </.link>
     """
   end
 
   defp card_links(assigns) do
-    assigns = assign(assigns, :wallet, assigns.view.creator_address && wallet_link(assigns.view))
-
-    ~H"""
-    <div class="home-coin__links">
-      <.card_socials connections={@view.connections} website={@view.website} wallet={@wallet} />
-    </div>
-    """
+    assigns = assign(assigns, :wallet, assigns.v.creator_address && wallet_link(assigns.v))
+    ~H'<div class="home-coin__links">
+  <.card_socials connections={@v.connections} website={@v.website} wallet={@wallet} />
+</div>'
   end
+
+  defp explore_assigns(:auction, rec, v, rate, ev) do
+    f = figures(rec, rate)
+
+    [
+      v: v,
+      f: f,
+      bar: time_bar(rec, f),
+      raise?: rec.kind == :agent,
+      mcap: nil,
+      btn: explore_btn(ev, v.bid, v.record_id, "Bid on #{v.name}", "Bid")
+    ]
+  end
+
+  defp explore_assigns(:token, rec, v, rate, ev),
+    do: [
+      v: v,
+      f: nil,
+      bar: nil,
+      raise?: false,
+      mcap: money(rec.market_cap, rate, v.metric.unit) || "No price yet",
+      btn: explore_btn(ev, v.buy, v.record_id, "Buy #{v.name}", "Buy")
+    ]
+
+  defp explore_btn(ev, %{unavailable: u}, id, label, word) when is_binary(ev),
+    do: %{
+      event: ev,
+      id: id,
+      unavail: u,
+      label: label,
+      word: word,
+      class: "home-coin__action",
+      variant: "primary"
+    }
+
+  defp explore_btn(_, _, _, _, _), do: nil
 
   defp time_bar(%{state: :created}, f), do: %{progress: 0, opens_at: nil, label: f.status}
 
@@ -309,11 +303,14 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :options, :map, required: true
 
   def list_tools(assigns) do
+    o = assigns.options
+
     assigns =
       assign(assigns,
-        verified: assigns.options.x or assigns.options.ens or assigns.options.github,
-        chain_options: @chain_options,
-        status_options: @status_options
+        verified: o.x or o.ens or o.github,
+        chains: @chain_options,
+        statuses: @status_options,
+        vkeys: @verified_keys
       )
 
     ~H"""
@@ -324,22 +321,14 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         phx-change="filter"
         phx-submit="filter"
       >
-        <label class="rg-pill-select">
-          <span class="visually-hidden">Chain</span>
-          <select name="chain" aria-label="Chain">
-            <option :for={{v, l} <- @chain_options} value={v} selected={@options.chain == v}>
-              {l}
-            </option>
-          </select>
-        </label>
-        <label :if={@kind == "auctions"} class="rg-pill-select">
-          <span class="visually-hidden">Status</span>
-          <select name="state" aria-label="Status">
-            <option :for={{v, l} <- @status_options} value={v} selected={@options.state == v}>
-              {l}
-            </option>
-          </select>
-        </label>
+        <.filter_select name="chain" label="Chain" opts={@chains} value={@options.chain} />
+        <.filter_select
+          :if={@kind == "auctions"}
+          name="state"
+          label="Status"
+          opts={@statuses}
+          value={@options.state}
+        />
         <details
           id={"#{@kind}-verified"}
           class={["rg-pill-select market-list__verified-menu", @verified && "is-active"]}
@@ -348,10 +337,9 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           <summary>Verified</summary>
           <fieldset {RegentsWeb.Motion.panel("menu")}>
             <legend>Creator has verified</legend>
-            <label :for={{key, label} <- [x: "X", ens: "ENS", github: "GitHub"]}>
+            <label :for={{key, label} <- @vkeys}>
               <input type="hidden" name={key} value="false" />
-              <input type="checkbox" name={key} value="true" checked={Map.fetch!(@options, key)} />
-              {label}
+              <input type="checkbox" name={key} value="true" checked={Map.fetch!(@options, key)} />{label}
             </label>
             <small>Shows {@kind} whose creator has every one you tick.</small>
           </fieldset>
@@ -365,6 +353,17 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
+  defp filter_select(assigns) do
+    ~H"""
+    <label class="rg-pill-select">
+      <span class="visually-hidden">{@label}</span>
+      <select name={@name} aria-label={@label}>
+        <option :for={{v, l} <- @opts} value={v} selected={@value == v}>{l}</option>
+      </select>
+    </label>
+    """
+  end
+
   attr :directory_options, :map, default: %{}
   attr :records, :list, required: true
   attr :rates, :any, required: true
@@ -374,6 +373,22 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :settle, :map, default: %{}
 
   def auction_list(assigns) do
+    rows =
+      Enum.map(assigns.records, fn r ->
+        rate = figure_rate(assigns.rates, r)
+        v = view(:auction, r, connections_for(r, assigns.creators))
+
+        %{
+          v: v,
+          f: figures(r, rate),
+          rate: rate,
+          settle: assigns.settle[r.id],
+          path: HomeMarket.path(assigns.directory_options, %{}, v.path)
+        }
+      end)
+
+    assigns = assign(assigns, :rows, rows)
+
     ~H"""
     <div class="market-list__scroll">
       <table class="market-list__table market-list__table--auctions">
@@ -403,15 +418,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           </tr>
         </thead>
         <tbody>
-          <.auction_list_row
-            :for={record <- @records}
-            directory_options={@directory_options}
-            view={view(:auction, record, connections_for(record, @creators))}
-            figures={figures(record, figure_rate(@rates, record))}
-            rate={figure_rate(@rates, record)}
-            trade_event={@trade_event}
-            settle={@settle[record.id]}
-          />
+          <.auction_row :for={r <- @rows} r={r} ev={@trade_event} />
           <.skeleton_rows
             :if={@loading && @records == []}
             prefix="auctions"
@@ -426,8 +433,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp skeleton_rows(assigns) do
     ~H"""
     <tr
-      :for={index <- 1..6}
-      id={"#{@prefix}-loading-#{index}"}
+      :for={i <- 1..6}
+      id={"#{@prefix}-loading-#{i}"}
       class="market-list__skeleton"
       aria-hidden="true"
     >
@@ -439,61 +446,69 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp tip(figure), do: Map.fetch!(@tips, figure)
   defp tip(figure, nil), do: tip(figure)
 
-  defp tip(figure, unit),
-    do:
-      "#{tip(figure)} There is no dollar price for #{unit} right now, so it is shown in #{unit}."
+  defp tip(f, u),
+    do: "#{tip(f)} There is no dollar price for #{u} right now, so it is shown in #{u}."
 
-  defp auction_list_row(assigns) do
+  defp auction_row(%{r: %{v: v} = r, ev: ev} = assigns) do
+    btn =
+      if ev && v.bid,
+        do: %{
+          variant: "secondary",
+          event: ev,
+          id: v.record_id,
+          unavail: v.bid.unavailable,
+          label: "Bid on #{v.name}",
+          word: "Bid"
+        }
+
+    assigns = assign(assigns, v: v, f: r.f, btn: btn)
+
     ~H"""
     <tr class="market-list__row">
       <.list_token
-        name={@view.name}
-        symbol={@view.symbol}
-        unit={@view.metric.unit}
-        image={@view.image}
-        chain={@view.chain}
-        path={HomeMarket.path(@directory_options, %{}, @view.path)}
-        detail={byline(@view)}
+        name={@v.name}
+        symbol={@v.symbol}
+        unit={@v.metric.unit}
+        image={@v.image}
+        chain={@v.chain}
+        path={@r.path}
+        detail={byline(@v)}
       />
       <td class="market-list__quick">
         <.link
-          :if={@view.token_path}
-          navigate={@view.token_path}
+          :if={@v.token_path}
+          navigate={@v.token_path}
           class="rg-button rg-button--secondary market-list__buy"
-          aria-label={"Buy #{@view.name}"}
-        ><span class="rg-button__label">Buy</span></.link>
+          aria-label={"Buy #{@v.name}"}
+        >
+          <span class="rg-button__label">Buy</span>
+        </.link>
         <Regent.Primitives.button
-          :if={@settle}
+          :if={@r.settle}
           phx-click="open_settlement"
-          phx-value-id={@view.record_id}
-          aria-label={@settle}
-        >{settle_word(@settle)}<span class="market-list__rest">{settle_rest(@settle)}</span></Regent.Primitives.button>
+          phx-value-id={@v.record_id}
+          aria-label={@r.settle}
+        >
+          {settle_word(@r.settle)}<span class="market-list__rest">{settle_rest(@r.settle)}</span>
+        </Regent.Primitives.button>
       </td>
-      <td><.price_figure amount={@view.metric.amount} unit={@view.metric.unit} rate={@rate} /></td>
+      <td><.price_figure amount={@v.metric.amount} unit={@v.metric.unit} rate={@r.rate} /></td>
       <td>
-        {@figures.volume}
-        <.minimum_warning id={"short-#{@figures.id}"} from={@figures.short_from} tag="small">
+        {@f.volume}
+        <.minimum_warning id={"short-#{@f.id}"} from={@f.short_from} tag="small">
           Below minimum
         </.minimum_warning>
       </td>
-      <td>{@figures.fdv}</td>
-      <td class="market-list__status"><.status_figure figures={@figures} chain={@view.chain} /></td>
-      <td :if={@trade_event} class="market-list__action">
-        <.trade_btn
-          :if={@view.bid}
-          variant="secondary"
-          event={@trade_event}
-          id={@view.record_id}
-          unavailable={@view.bid.unavailable}
-          label={"Bid on #{@view.name}"}
-        >
-          Bid
-        </.trade_btn>
-      </td>
+      <td>{@f.fdv}</td>
+      <td class="market-list__status"><.status_figure f={@f} chain={@v.chain} /></td>
+      <td :if={@ev} class="market-list__action"><.trade_btn :if={@btn} b={@btn} /></td>
       <td class="market-list__key">
-        <span :if={@figures.state in [:graduated, :failed]}><small>Price</small>
-        <.price_figure amount={@view.metric.amount} unit={@view.metric.unit} rate={@rate} /></span>
-        <span :if={@figures.state not in [:graduated, :failed]}><small>Raised</small> {@figures.volume}</span>
+        <span :if={@f.state in [:graduated, :failed]}><small>Price</small><.price_figure
+          amount={@v.metric.amount}
+          unit={@v.metric.unit}
+          rate={@r.rate}
+        /></span>
+        <span :if={@f.state not in [:graduated, :failed]}><small>Raised</small> {@f.volume}</span>
       </td>
     </tr>
     """
@@ -519,27 +534,62 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :trade_event, :string, default: nil
 
   def token_list(assigns) do
+    rows =
+      Enum.map(assigns.records, fn t ->
+        rate = figure_rate(assigns.rates, t.auction)
+        v = view(:token, t, connections_for(t, assigns.creators))
+        mcap = money(t.market_cap, rate, v.metric.unit) || "No price yet"
+
+        btn =
+          if assigns.trade_event && v.buy,
+            do: %{
+              variant: "secondary",
+              event: assigns.trade_event,
+              id: v.record_id,
+              unavail: v.buy.unavailable,
+              label: "Buy #{v.name}",
+              word: "Buy"
+            }
+
+        %{
+          v: v,
+          price: t.price_quote,
+          rate: rate,
+          mcap: mcap,
+          btn: btn,
+          path: HomeMarket.path(assigns.directory_options, %{}, v.path)
+        }
+      end)
+
+    assigns = assign(assigns, :rows, rows)
+
     ~H"""
     <div class="market-list__scroll">
       <table class="market-list__table market-list__table--tokens">
         <caption class="visually-hidden">Tokens</caption>
         <thead>
           <tr>
-            <th scope="col">Token</th>
-            <th scope="col">Price</th>
-            <th scope="col">Market cap</th>
+            <th scope="col">Token</th><th scope="col">Price</th><th scope="col">Market cap</th>
             <th :if={@trade_event} scope="col"><span class="visually-hidden">Buy</span></th>
           </tr>
         </thead>
         <tbody>
-          <.token_list_row
-            :for={token <- @records}
-            directory_options={@directory_options}
-            token={token}
-            connections={connections_for(token, @creators)}
-            rate={figure_rate(@rates, token.auction)}
-            trade_event={@trade_event}
-          />
+          <tr :for={r <- @rows} class="market-list__row">
+            <.list_token
+              name={r.v.name}
+              symbol={r.v.symbol}
+              unit={r.v.metric.unit}
+              image={r.v.image}
+              chain={r.v.chain}
+              path={r.path}
+              detail={byline(r.v)}
+            />
+            <td><.price_figure amount={r.price} unit={r.v.metric.unit} rate={r.rate} /></td>
+            <td>{r.mcap}</td>
+            <td :if={@trade_event} class="market-list__action">
+              <.trade_btn :if={r.btn} b={r.btn} />
+            </td>
+          </tr>
           <.skeleton_rows
             :if={@loading && @records == []}
             prefix="tokens"
@@ -548,45 +598,6 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         </tbody>
       </table>
     </div>
-    """
-  end
-
-  defp token_list_row(assigns) do
-    view = view(:token, assigns.token, assigns.connections)
-
-    assigns =
-      assign(assigns,
-        view: view,
-        market_cap:
-          money(assigns.token.market_cap, assigns.rate, view.metric.unit) || "No price yet"
-      )
-
-    ~H"""
-    <tr class="market-list__row">
-      <.list_token
-        name={@view.name}
-        symbol={@view.symbol}
-        unit={@view.metric.unit}
-        image={@view.image}
-        chain={@view.chain}
-        path={HomeMarket.path(@directory_options, %{}, @view.path)}
-        detail={byline(@view)}
-      />
-      <td><.price_figure amount={@token.price_quote} unit={@view.metric.unit} rate={@rate} /></td>
-      <td>{@market_cap}</td>
-      <td :if={@trade_event} class="market-list__action">
-        <.trade_btn
-          :if={@view.buy}
-          variant="secondary"
-          event={@trade_event}
-          id={@view.record_id}
-          unavailable={@view.buy.unavailable}
-          label={"Buy #{@view.name}"}
-        >
-          Buy
-        </.trade_btn>
-      </td>
-    </tr>
     """
   end
 
@@ -601,27 +612,18 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   def list_token(assigns) do
     ~H"""
     <th scope="row">
-      <.link :if={@path} navigate={@path} class="market-list__token"><.list_token_contents {assigns} /></.link>
-      <span :if={!@path} class="market-list__token"><.list_token_contents {assigns} /></span>
+      <.link :if={@path} navigate={@path} class="market-list__token"><.list_token_body {assigns} /></.link>
+      <span :if={!@path} class="market-list__token"><.list_token_body {assigns} /></span>
     </th>
     """
   end
 
-  defp list_token_contents(assigns) do
+  defp list_token_body(assigns) do
     assigns = assign_new(assigns, :detail, fn -> nil end)
 
     ~H"""
     <span class="market-list__art">
-      <img
-        :if={present?(@image)}
-        src={StoredImage.sized(@image, 96)}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        width="40"
-        height="40"
-      />
-      <span :if={!present?(@image)} aria-hidden="true">{String.first(@name || "?")}</span>
+      <.token_art image={@image} name={@name} spec={:list} />
       <.chain_icon
         chain={if @chain == "Robinhood", do: :robinhood, else: :base}
         class="market-list__chain"
@@ -629,33 +631,25 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     </span>
     <span class="market-list__label">
       <span class="market-list__name">
-        <strong>{@name}</strong>
-        <small><.token_pair symbol={@symbol} unit={@unit} /></small>
+        <strong>{@name}</strong><small><.token_pair symbol={@symbol} unit={@unit} /></small>
       </span>
       <small :if={present?(@detail)} class="market-list__detail">{@detail}</small>
     </span>
     """
   end
 
-  defp token_pair(assigns) do
-    ~H"""
-    {@symbol}<span :if={@unit} class="token-pair__unit"> / {@unit}</span>
-    """
-  end
+  defp token_pair(assigns),
+    do: ~H'{@symbol}<span :if={@unit} class="token-pair__unit"> / {@unit}</span>'
 
   attr :amount, :string, default: nil
   attr :unit, :string, default: nil
   attr :rate, :any, default: nil
 
   def price_figure(assigns) do
-    price = decimal(assigns.amount)
+    p = decimal(assigns.amount)
 
     assigns =
-      assign(
-        assigns,
-        :usd,
-        price && assigns.rate && UsdValue.dollars(Decimal.mult(price, assigns.rate))
-      )
+      assign(assigns, :usd, p && assigns.rate && UsdValue.dollars(Decimal.mult(p, assigns.rate)))
 
     ~H"""
     <span :if={@usd}>{@usd}</span>
@@ -695,11 +689,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         "Not counted yet"
 
   def money(amount, rate, unit \\ nil)
-
-  def money(%Decimal{} = amount, nil, unit),
-    do: String.trim("#{TokenDisplay.short(amount)} #{unit}")
-
-  def money(%Decimal{} = amount, rate, _), do: UsdValue.dollars(Decimal.mult(amount, rate))
+  def money(%Decimal{} = amt, nil, unit), do: String.trim("#{TokenDisplay.short(amt)} #{unit}")
+  def money(%Decimal{} = amt, rate, _), do: UsdValue.dollars(Decimal.mult(amt, rate))
   def money(_, _, _), do: nil
 
   defp decimal(v) when is_binary(v) do
@@ -741,8 +732,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp time_left(s) when s < 60, do: "Ending"
 
   defp time_left(s) do
-    days = div(s, 86_400)
-    rest = "#{div(rem(s, 86_400), 3600)}h #{div(rem(s, 3600), 60)}m"
+    {days, rest} = {div(s, 86_400), "#{div(rem(s, 86_400), 3600)}h #{div(rem(s, 3600), 60)}m"}
     if days > 0, do: "#{days}d #{rest}", else: rest
   end
 
@@ -751,6 +741,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp outcome(%{state: :graduated}), do: %{fill: 100, label: "Graduated"}
   defp outcome(%{state: :failed}), do: %{fill: nil, label: "Minimum not met"}
   defp outcome(_), do: nil
+  defp iso(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
+  defp iso(_), do: nil
 
   attr :id, :string, required: true
   attr :auction, :map, required: true
@@ -758,80 +750,65 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   def auction_status(assigns) do
     a = assigns.auction
 
-    assigns =
-      assign(assigns,
-        figures: %{
-          id: assigns.id,
-          progress: time_progress(a),
-          opens_at: live_field(a, :opened_at),
-          ends_at: live_field(a, :estimated_end_at),
-          status: figure_status(a),
-          outcome: outcome(a),
-          state: a.state
-        },
-        chain: if(RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base")
-      )
+    f = %{
+      id: assigns.id,
+      progress: time_progress(a),
+      opens_at: live_field(a, :opened_at),
+      ends_at: live_field(a, :estimated_end_at),
+      status: figure_status(a),
+      outcome: outcome(a),
+      state: a.state
+    }
 
-    ~H"""
-    <.status_figure figures={@figures} chain={@chain} />
-    """
+    assigns = assign(assigns, f: f, chain: chain_name(a.chain_id))
+    ~H"<.status_figure f={@f} chain={@chain} />"
   end
 
   defp status_figure(assigns) do
     ~H"""
     <span
-      :if={@figures.ends_at}
-      id={"time-left-#{@figures.id}"}
-      phx-hook=".AuctionTimeLeft"
-      data-opens-at={@figures.opens_at && DateTime.to_iso8601(@figures.opens_at)}
-      data-ends-at={DateTime.to_iso8601(@figures.ends_at)}
+      :if={@f.ends_at}
+      id={"time-left-#{@f.id}"}
+      phx-hook=".AuctionTimer"
+      data-mode="left"
+      data-opens-at={iso(@f.opens_at)}
+      data-ends-at={iso(@f.ends_at)}
     >
       <span
         class={["auction-figures__time", "auction-figures__time--#{String.downcase(@chain)}"]}
         aria-hidden="true"
       >
-        <span :if={@figures.progress} style={"width: #{@figures.progress}%"}></span>
+        <span :if={@f.progress} style={"width: #{@f.progress}%"}></span>
       </span>
-      <small>{@figures.status}</small>
+      <small>{@f.status}</small>
     </span>
-    <.outcome_figure :if={@figures.outcome} figures={@figures} />
-    <span
-      :if={!@figures.ends_at && !@figures.outcome}
-      class="auction-state"
-      data-state={@figures.state}
-    >{@figures.status}</span>
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".AuctionTimeLeft">
+    <span :if={@f.outcome} class="auction-outcome" data-state={@f.state} title={@f.status}>
+      <span class="auction-figures__time" aria-hidden="true">
+        <span :if={@f.outcome.fill} style={"width: #{@f.outcome.fill}%"}></span>
+      </span>
+      <small><Regent.Icons.icon :if={@f.state == :graduated} name="check" />{@f.outcome.label}</small>
+    </span>
+    <span :if={!@f.ends_at && !@f.outcome} class="auction-state" data-state={@f.state}>{@f.status}</span>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".AuctionTimer">
       export default {
-        mounted() { this.tick() },
-        updated() { this.tick() },
-        destroyed() { clearTimeout(this.timer) },
+        mounted() { this.tick() }, updated() { this.tick() }, destroyed() { clearTimeout(this.timer) },
         tick() {
           clearTimeout(this.timer)
-          const end = Date.parse(this.el.dataset.endsAt)
-          const open = Date.parse(this.el.dataset.opensAt)
-          const minutes = Math.max(Math.floor((end - Date.now()) / 60000), 0)
-          const d = Math.floor(minutes / 1440)
-          const rest = `${Math.floor((minutes % 1440) / 60)}h ${minutes % 60}m`
-          this.el.querySelector("small").textContent = minutes === 0 ? "Ending" : d > 0 ? `${d}d ${rest}` : rest
-          const fill = this.el.querySelector(".auction-figures__time > span")
-          if (fill && open < end) {
-            fill.style.width = `${Math.min(Math.max((Date.now() - open) / (end - open), 0), 1) * 100}%`
-          }
+          if (!this.el.dataset.endsAt) return
+          const end = Date.parse(this.el.dataset.endsAt), open = Date.parse(this.el.dataset.opensAt)
+          const mins = Math.max(Math.floor((end - Date.now()) / 60000), 0)
+          const d = Math.floor(mins / 1440), rest = `${Math.floor((mins % 1440) / 60)}h ${mins % 60}m`
+          const span = d > 0 ? `${d}d ${rest}` : rest
+          if (this.el.dataset.mode === "bar") {
+            const l = mins === 0 ? "Live, ending" : `Live, ${span} left`
+            this.el.setAttribute("aria-label", l); this.el.title = l
+          } else { this.el.querySelector("small").textContent = mins === 0 ? "Ending" : span }
+          const fill = this.el.dataset.mode === "bar" ? this.el.firstElementChild : this.el.querySelector(".auction-figures__time > span")
+          if (fill && open < end) fill.style.width = `${Math.min(Math.max((Date.now() - open) / (end - open), 0), 1) * 100}%`
           this.timer = setTimeout(() => this.tick(), 1000 - (Date.now() % 1000))
         }
       }
     </script>
-    """
-  end
-
-  defp outcome_figure(assigns) do
-    ~H"""
-    <span class="auction-outcome" data-state={@figures.state} title={@figures.status}>
-      <span class="auction-figures__time" aria-hidden="true">
-        <span :if={@figures.outcome.fill} style={"width: #{@figures.outcome.fill}%"}></span>
-      </span>
-      <small><Regent.Icons.icon :if={@figures.state == :graduated} name="check" />{@figures.outcome.label}</small>
-    </span>
     """
   end
 
@@ -841,60 +818,47 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   slot :price_note
 
   def detail_card(assigns) do
-    view = view(:auction, assigns.record, %{})
-    shown_status = assigns.status || view.status
-    assigns = assign(assigns, view: view, shown_status: shown_status)
+    v = view(:auction, assigns.record, %{})
+    assigns = assign(assigns, v: v, shown: assigns.status || v.status)
 
     ~H"""
     <section
       id="coin-overview"
-      class={["market-identity", @view.color && "market-identity--tinted"]}
-      style={tint(@view.color)}
-      phx-hook={@view.color && "ImageGradient"}
+      class={["market-identity", @v.color && "market-identity--tinted"]}
+      style={tint(@v.color)}
+      phx-hook={@v.color && "ImageGradient"}
       aria-label="Coin overview"
     >
       <canvas
-        :if={@view.color}
+        :if={@v.color}
         id="coin-overview-gradient"
         class="market-identity__gradient"
         phx-update="ignore"
         aria-hidden="true"
       ></canvas>
       <div class="market-identity__image">
-        <img
-          :if={present?(@view.image)}
-          src={StoredImage.sized(@view.image, 640)}
-          srcset={StoredImage.choices(@view.image)}
-          sizes="(max-width: 42rem) 220px, 240px"
-          alt={"#{@view.name} token"}
-          width="240"
-          height="240"
-          fetchpriority="high"
-          decoding="async"
-        />
-        <span :if={!present?(@view.image)} aria-label="No token image">{String.first(
-          @view.name || "?"
-        )}</span>
+        <.token_art image={@v.image} name={@v.name} spec={:detail} />
       </div>
       <div class="market-identity__body">
         <p class="market-identity__symbol">
-          <.token_pair symbol={@view.symbol} unit={@view.metric.unit} />
+          <.token_pair symbol={@v.symbol} unit={@v.metric.unit} />
         </p>
         <div class="market-identity__meta">
-          <.chain_chip chain={@view.chain} label={@view.chain} />
+          <.chain_chip chain={@v.chain} label={@v.chain} />
           <Regent.Primitives.status
-            tone={state_tone(@shown_status)}
-            class={if @shown_status == "Graduated", do: "market-graduated"}
+            tone={state_tone(@shown)}
+            class={if @shown == "Graduated", do: "market-graduated"}
           >
-            {@shown_status}
+            {@shown}
           </Regent.Primitives.status>
-          <span :if={@view.age}>{@view.age}</span>
+          <span :if={@v.age}>{@v.age}</span>
         </div>
         <div class="market-identity__price">
-          <span>{@view.metric_label}</span><TokenDisplay.price
-            amount={@view.metric.amount}
-            unit={@view.metric.unit}
-            fallback={@view.metric.empty}
+          <span>{@v.metric_label}</span>
+          <TokenDisplay.price
+            amount={@v.metric.amount}
+            unit={@v.metric.unit}
+            fallback={@v.metric.empty}
           />
           {render_slot(@price_note)}
         </div>
@@ -902,10 +866,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           :if={@trade_path}
           navigate={@trade_path}
           class="rg-button rg-button--primary market-identity__trade"
-        ><span class="rg-button__label">Trade {@view.symbol}
-        <span class="market-identity__trade-arrow" aria-hidden="true">→</span></span></.link>
-        <p :if={!@trade_path && present?(@view.description)} class="market-identity__description">
-          {@view.description}
+        >
+          <span class="rg-button__label">Trade {@v.symbol}
+          <span class="market-identity__trade-arrow" aria-hidden="true">→</span></span>
+        </.link>
+        <p :if={!@trade_path && present?(@v.description)} class="market-identity__description">
+          {@v.description}
         </p>
       </div>
     </section>
@@ -920,54 +886,45 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   def finished_auction(assigns) do
     a = assigns.auction
     rate = if assigns.rate == :test_network, do: nil, else: assigns.rate
+    sym = a.quote_token_symbol
 
     assigns =
       assign(assigns,
-        view: view(:auction, a, assigns.connections),
+        v: view(:auction, a, assigns.connections),
         volume: volume(a),
-        starting: money(a.fdv, rate, a.quote_token_symbol) || "No price yet",
-        current: money(assigns.market_cap, rate, a.quote_token_symbol) || "No price yet"
+        starting: money(a.fdv, rate, sym) || "No price yet",
+        current: money(assigns.market_cap, rate, sym) || "No price yet"
       )
 
     ~H"""
     <section
       id="auction-finished"
-      class={["auction-finished", @view.color && "auction-finished--tinted"]}
-      style={tint(@view.color)}
+      class={["auction-finished", @v.color && "auction-finished--tinted"]}
+      style={tint(@v.color)}
       aria-labelledby="auction-finished-title"
     >
       <div class="auction-finished__next">
         <h2 id="auction-finished-title">Auction is Finished</h2>
-        <.link navigate={@view.token_path} class="rg-button rg-button--primary auction-finished__go"><span class="rg-button__label">Buy, claim or sell {@view.symbol}</span></.link>
+        <.link navigate={@v.token_path} class="rg-button rg-button--primary auction-finished__go">
+          <span class="rg-button__label">Buy, claim or sell {@v.symbol}</span>
+        </.link>
       </div>
       <div class="auction-finished__token">
-        <span class="auction-finished__art">
-          <img
-            :if={present?(@view.image)}
-            src={StoredImage.sized(@view.image, 160)}
-            alt={"#{@view.name} token"}
-            width="72"
-            height="72"
-            decoding="async"
-          />
-          <span :if={!present?(@view.image)} aria-label="No token image">{String.first(
-            @view.name || "?"
-          )}</span>
-        </span>
+        <span class="auction-finished__art"><.token_art
+          image={@v.image}
+          name={@v.name}
+          spec={:finished}
+        /></span>
         <div class="auction-finished__who">
           <p class="auction-finished__name">
-            <strong>{@view.name}</strong>
+            <strong>{@v.name}</strong>
             <span class="auction-finished__pair"><.token_pair
-              symbol={@view.symbol}
-              unit={@view.metric.unit}
+              symbol={@v.symbol}
+              unit={@v.metric.unit}
             /></span>
           </p>
-          <.creator
-            auction={@auction}
-            connections={@connections}
-            class="auction-finished__creator"
-          />
-          <.card_socials connections={@view.connections} website={@view.website} />
+          <.creator auction={@auction} connections={@connections} class="auction-finished__creator" />
+          <.card_socials connections={@v.connections} website={@v.website} />
         </div>
       </div>
       <dl class="auction-finished__figures">
@@ -991,58 +948,38 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
-  attr :connections, :list, required: true
-  attr :website, :string, default: nil
-  attr :wallet, :map, default: nil
-
   defp card_socials(assigns) do
     conns =
-      Enum.map(assigns.connections, fn c ->
-        %{
-          icon: c.kind,
-          url: c.url,
-          text: c.handle,
-          label: "#{c.label} #{c.handle}",
-          title: c.handle,
-          rel: "noopener noreferrer"
-        }
-      end)
+      Enum.map(
+        assigns.connections,
+        &social(
+          &1.kind,
+          &1.url,
+          &1.handle,
+          "#{&1.label} #{&1.handle}",
+          &1.handle,
+          "noopener noreferrer"
+        )
+      )
 
     web =
-      case web_link(assigns.website) do
-        nil ->
-          []
-
-        l ->
-          [
-            %{
-              icon: :web,
-              url: l.url,
-              text: l.label,
-              label: nil,
-              title: l.label,
-              rel: "noopener noreferrer nofollow"
-            }
-          ]
-      end
+      if l = web_link(assigns[:website]),
+        do: [social(:web, l.url, l.label, nil, l.label, "noopener noreferrer nofollow")],
+        else: []
 
     wal =
-      case assigns.wallet do
-        nil ->
-          []
-
-        w ->
-          [
-            %{
-              icon: :wallet,
-              url: w.url,
-              text: nil,
-              label: "Creator wallet #{w.short}",
-              title: w.address,
-              rel: "noopener noreferrer"
-            }
-          ]
-      end
+      if w = assigns[:wallet],
+        do: [
+          social(
+            :wallet,
+            w.url,
+            nil,
+            "Creator wallet #{w.short}",
+            w.address,
+            "noopener noreferrer"
+          )
+        ],
+        else: []
 
     assigns = assign(assigns, :links, Enum.take(conns ++ web ++ wal, 6))
 
@@ -1055,17 +992,25 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         aria-label={l.label}
         target="_blank"
         rel={l.rel}
-      ><.link_icon kind={l.icon} /><span :if={l.text}>{l.text}</span></a>
+      >
+        <.link_icon kind={l.icon} /><span :if={l.text}>{l.text}</span>
+      </a>
     </div>
     """
   end
 
-  defp wallet_link(%{creator_address: addr, chain: chain}),
-    do: %{
+  defp social(icon, url, text, label, title, rel),
+    do: %{icon: icon, url: url, text: text, label: label, title: title, rel: rel}
+
+  defp wallet_link(%{creator_address: addr, chain: chain}) do
+    net = if chain == "Robinhood", do: :robinhood, else: :base
+
+    %{
       address: addr,
       short: RegentFormat.short_address(addr),
-      url: BidPlaced.address_url(if(chain == "Robinhood", do: :robinhood, else: :base), addr)
+      url: BidPlaced.address_url(net, addr)
     }
+  end
 
   defp view(:auction, a, conns) do
     %{
@@ -1089,7 +1034,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           do: %{unavailable: closed_before_deployment()}
         ),
       record_id: a.id,
-      chain: if(RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base")
+      chain: chain_name(a.chain_id)
     }
   end
 
@@ -1121,11 +1066,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   def creator_name(auction, connections) do
     case connection_list(connections) do
-      [a | _] ->
-        %{text: a.handle, url: a.url, title: "#{a.label} #{a.handle}, ownership checked"}
-
-      [] ->
-        creator_wallet(auction)
+      [a | _] -> %{text: a.handle, url: a.url, title: "#{a.label} #{a.handle}, ownership checked"}
+      [] -> creator_wallet(auction)
     end
   end
 
@@ -1156,6 +1098,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
+  defp chain_name(cid), do: if(RobinhoodLab.chain?(cid), do: "Robinhood", else: "Base")
   defp creator_text(a, conns), do: with(%{text: t} <- creator_name(a, conns), do: t)
   def connections_for(record, creators), do: AutolaunchHelpers.connections_for(record, creators)
   def state_label(state), do: Map.fetch!(@state_labels, state)
@@ -1167,8 +1110,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp tint(nil), do: nil
   defp tint(color), do: "--image-color: #{color}"
 
-  defp metric(amount, unit, empty),
-    do: %{amount: present(amount, nil), unit: present(unit, nil), empty: empty}
+  defp metric(amt, unit, empty),
+    do: %{amount: present(amt, nil), unit: present(unit, nil), empty: empty}
 
   def connection_list(conns) when is_map(conns) do
     [:x, :profile, :company, :ens, :github]
@@ -1248,37 +1191,36 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   def swap_modal(assigns) do
     a = assigns.token.auction
+    rh? = RobinhoodLab.chain?(a.chain_id)
+    p = Token.presentation(assigns.token)
 
-    pool =
-      if RobinhoodLab.chain?(a.chain_id),
-        do: %{launch: %{chain: :robinhood, auction: a}, currency: a.quote_token_symbol},
-        else: %{launch: %{chain: :base, auction: a}, currency: SwapComponent.entry_symbol(a)}
+    comp = %{
+      module: SwapComponent,
+      id: assigns.id <> "-input",
+      launch: %{chain: if(rh?, do: :robinhood, else: :base), auction: a},
+      symbol: p.symbol,
+      image: p.image,
+      currency: if(rh?, do: a.quote_token_symbol, else: SwapComponent.entry_symbol(a)),
+      start_direction: assigns.direction,
+      authenticated: assigns.authenticated,
+      current_human_id: assigns.current_human_id,
+      session_lease: assigns.session_lease,
+      portfolio: assigns.portfolio
+    }
 
-    assigns = assign(assigns, presentation: Token.presentation(assigns.token), pool: pool)
+    assigns = assign(assigns, p: p, comp: comp)
 
     ~H"""
     <.modal_window id={@id} record_id={@token.id} close_label="Close swap form">
       <:title>
-        <h2 id={@id <> "-title"}>Trade <span class="ticker">{@presentation.symbol}</span></h2>
+        <h2 id={@id <> "-title"}>Trade <span class="ticker">{@p.symbol}</span></h2>
       </:title>
       <div
         id={@id <> "-buttons"}
         phx-hook="SiteButtons"
         phx-mounted={Phoenix.LiveView.JS.ignore_attributes("data-input")}
       >
-        <.live_component
-          module={SwapComponent}
-          id={@id <> "-input"}
-          launch={@pool.launch}
-          symbol={@presentation.symbol}
-          image={@presentation.image}
-          currency={@pool.currency}
-          start_direction={@direction}
-          authenticated={@authenticated}
-          current_human_id={@current_human_id}
-          session_lease={@session_lease}
-          portfolio={@portfolio}
-        />
+        <.live_component {@comp} />
       </div>
     </.modal_window>
     """
@@ -1299,20 +1241,13 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :page, :atom, default: nil, values: [nil, :portfolio]
 
   def bid_modal(assigns) do
+    comp = modal_comp(BidComponent, assigns, auction: assigns.auction, page: assigns.page)
+    assigns = assign(assigns, :comp, comp)
+
     ~H"""
     <.modal_window id={@id} record_id={@auction.id} close_label="Close bid form">
-      <:title>
-        <.modal_auction_title id={@id <> "-title"} auction={@auction}>Bid on</.modal_auction_title>
-      </:title>
-      <.live_component
-        module={BidComponent}
-        id={@id <> "-input"}
-        auction={@auction}
-        page={@page}
-        authenticated={@authenticated}
-        current_human_id={@current_human_id}
-        session_lease={@session_lease}
-      />
+      <:title><.modal_title id={@id <> "-title"} auction={@auction} verb="Bid on" /></:title>
+      <.live_component {@comp} />
     </.modal_window>
     """
   end
@@ -1328,28 +1263,27 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :observed, :integer, required: true
 
   def robinhood_bid_modal(assigns) do
+    a = assigns.auction
+
+    comp =
+      modal_comp(BidComponent, assigns,
+        chain: :robinhood,
+        auction: a.auction_address,
+        launch: a,
+        ended: assigns.ended,
+        stake_path: assigns.stake_path,
+        token_symbol: a.token_symbol,
+        page: assigns.page,
+        observed: assigns.observed
+      )
+
+    assigns =
+      assign(assigns, comp: comp, verb: if(assigns.ended, do: "Your bids on", else: "Bid on"))
+
     ~H"""
     <.modal_window id={@id} record_id={@auction.id} close_label="Close bid form">
-      <:title>
-        <.modal_auction_title id={@id <> "-title"} auction={@auction}>
-          {if @ended, do: "Your bids on", else: "Bid on"}
-        </.modal_auction_title>
-      </:title>
-      <.live_component
-        module={BidComponent}
-        chain={:robinhood}
-        id={@id <> "-input"}
-        auction={@auction.auction_address}
-        launch={@auction}
-        ended={@ended}
-        stake_path={@stake_path}
-        token_symbol={@auction.token_symbol}
-        page={@page}
-        observed={@observed}
-        authenticated={@authenticated}
-        current_human_id={@current_human_id}
-        session_lease={@session_lease}
-      />
+      <:title><.modal_title id={@id <> "-title"} auction={@auction} verb={@verb} /></:title>
+      <.live_component {@comp} />
     </.modal_window>
     """
   end
@@ -1361,23 +1295,29 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :session_lease, :map, default: nil
 
   def settlement_modal(assigns) do
+    comp = modal_comp(BidSettlementComponent, assigns, position: assigns.position)
+    assigns = assign(assigns, :comp, comp)
+
     ~H"""
     <.modal_window id={@id} record_id={@position.id} close_label="Close">
       <:title>
-        <.modal_auction_title id={@id <> "-title"} auction={@position.auction}>
-          Your bid on
-        </.modal_auction_title>
+        <.modal_title id={@id <> "-title"} auction={@position.auction} verb="Your bid on" />
       </:title>
-      <.live_component
-        module={BidSettlementComponent}
-        id={@id <> "-input"}
-        position={@position}
-        authenticated={@authenticated}
-        current_human_id={@current_human_id}
-        session_lease={@session_lease}
-      />
+      <.live_component {@comp} />
     </.modal_window>
     """
+  end
+
+  defp modal_comp(mod, a, extra) do
+    Map.new(
+      [
+        module: mod,
+        id: a.id <> "-input",
+        authenticated: a.authenticated,
+        current_human_id: a.current_human_id,
+        session_lease: a.session_lease
+      ] ++ extra
+    )
   end
 
   defp modal_window(assigns) do
@@ -1400,21 +1340,15 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     """
   end
 
-  defp modal_auction_title(assigns) do
+  defp modal_title(assigns) do
     ~H"""
     <div class="token-swap-modal__title">
-      <span class="token-swap-modal__art">
-        <img
-          :if={@auction.image}
-          src={StoredImage.sized(@auction.image, 160)}
-          alt=""
-          decoding="async"
-          width="56"
-          height="56"
-        />
-        <span :if={!@auction.image} aria-hidden="true">{String.first(@auction.title)}</span>
-      </span>
-      <h2 id={@id}>{render_slot(@inner_block)} <span class="token-name">{@auction.title}</span></h2>
+      <span class="token-swap-modal__art"><.token_art
+        image={@auction.image}
+        name={@auction.title}
+        spec={:modal}
+      /></span>
+      <h2 id={@id}>{@verb} <span class="token-name">{@auction.title}</span></h2>
     </div>
     """
   end
