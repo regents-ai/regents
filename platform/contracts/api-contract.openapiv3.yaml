@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Regent API
+  title: Regents public API
   version: 8.1.0
   description: 'Core Regents Labs protocol and signed-agent HTTP contract on https://regents.sh. `/api-contract.openapiv3.yaml`
     defines the shared protocol routes (`/api/v1/*`, `/api/agent/v1/*`, `/api/agents/v1/*`, `/api/v1/techtree/account/projects*`);
@@ -1067,6 +1067,20 @@ paths:
         in: query
         required: false
         description: Search by stock symbol or name.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Maximum stock entries to return (1..100).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - name: cursor
+        in: query
+        required: false
+        description: Opaque pagination cursor returned by the previous page.
         schema:
           type: string
       responses:
@@ -4908,8 +4922,8 @@ components:
                   code: http_headers_missing
                   message: missing required signed agent headers
                   hint: The request's signature headers are missing, too old or malformed. Send it with
-                    `uv run siwa_agent.py request METHOD URL`, which signs each request fresh, just before
-                    sending. Each signature works once, for two minutes.
+                    `regents-cli` (`regents auth login --site regents`), which signs each request fresh,
+                    just before sending. Each signature works once, for two minutes.
     AgentRequestReplayed:
       description: The sign-in service has already verified this exact signed request once
       headers:
@@ -5050,7 +5064,8 @@ components:
           description: False when this release carries a migration the site's database has not applied.
         products:
           type: object
-          description: Each product by its lowercase name (regents, cloak, techtree), ok or unavailable.
+          description: Each product by its lowercase name (regents, cloak, techtree, keyfleet, autolaunch,
+            patchbay), ok or unavailable.
           additionalProperties:
             type: string
             enum:

@@ -15173,7 +15173,7 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          description: 'A keyfleet.ai page, a fleet''s notebook address or a code.keyfleet.ai clone address,
+          description: 'A regents.sh/keyfleet page, a fleet''s notebook address or a code.keyfleet.ai clone address,
             siwa:: included'
     Link:
       type: object

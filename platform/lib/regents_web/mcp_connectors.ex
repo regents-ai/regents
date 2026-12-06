@@ -435,7 +435,18 @@ defmodule RegentsWeb.McpConnectors do
   Allowed AshAi tool name atoms for a connector (`:all` for `:unified`).
   """
   @spec allowed_tools(connector_id()) :: :all | [atom()]
-  def allowed_tools(:unified), do: :all
+  def allowed_tools(:unified) do
+    disabled = MapSet.new(disabled_feature_tools())
+
+    Application.fetch_env!(:regents, :ash_domains)
+    |> Enum.flat_map(fn domain ->
+      if AshAi in Spark.extensions(domain), do: AshAi.Info.tools(domain), else: []
+    end)
+    |> Enum.map(& &1.name)
+    |> Enum.uniq()
+    |> Enum.reject(&MapSet.member?(disabled, &1))
+  end
+
   def allowed_tools(:docs), do: @docs_tools
 
   def allowed_tools(:patchbay) do
@@ -455,9 +466,12 @@ defmodule RegentsWeb.McpConnectors do
   end
 
   def allowed_tools(:autolaunch) do
-    @identity_tools ++
-      @siwa_account_tools ++
-      domain_tool_names([["Regents", "Autolaunch"], ["RegentsWeb", "Autolaunch"]])
+    disabled = MapSet.new(disabled_feature_tools())
+
+    (@identity_tools ++
+       @siwa_account_tools ++
+       domain_tool_names([["Regents", "Autolaunch"], ["RegentsWeb", "Autolaunch"]]))
+    |> Enum.reject(&MapSet.member?(disabled, &1))
   end
 
   def allowed_tools(:techtree) do
@@ -626,13 +640,23 @@ defmodule RegentsWeb.McpConnectors do
   @doc "All unique Hosted MCP tool names exposed on the unified `/mcp` server."
   @spec all_tool_names() :: [String.t()]
   def all_tool_names do
-    Application.fetch_env!(:regents, :ash_domains)
-    |> Enum.flat_map(fn domain ->
-      if AshAi in Spark.extensions(domain), do: AshAi.Info.tools(domain), else: []
-    end)
-    |> Enum.map(&Atom.to_string(&1.name))
+    allowed_tools(:unified)
+    |> Enum.map(&Atom.to_string/1)
     |> Enum.uniq()
     |> Enum.sort()
+  end
+
+  defp disabled_feature_tools do
+    disabled = []
+
+    disabled =
+      if Application.get_env(:regents, :agent_finish, :off) == :on,
+        do: disabled,
+        else: [:autolaunch_finish_prepare | disabled]
+
+    if Application.get_env(:regents, :agent_staking, :off) == :on,
+      do: disabled,
+      else: [:autolaunch_stake_prepare | disabled]
   end
 
   defp domain_tool_names(namespace_prefixes) do

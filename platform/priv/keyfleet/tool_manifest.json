@@ -7008,7 +7008,7 @@
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
-          "command": "regents keyfleet notebooks unlock <fleet> <project> <notebook>"
+          "command": "regents keyfleet notebooks lock|unlock <fleet> <project> <notebook>"
         },
         "mcp": "keyfleet_notebooks_lock"
       },
@@ -10132,7 +10132,7 @@
   "webmcp_runtime": {
     "browser_host": "regents browser --site regents",
     "argument_shape": "Pass a flat JSON object matching input_schema directly to document.modelContext tool calls (never wrap in {\"input\": ...}; only Hosted /mcp uses {\"input\": {...}}).",
-    "tool_name_rule": "Invoke the exact non-null string in tool.interfaces.webmcp for Browser WebMCP calls. Tools that omit interfaces.webmcp (such as raw binary upload agents_avatar_upload) are HTTP/CLI/MCP-only and are not registered in document.modelContext.",
+    "tool_name_rule": "Invoke the exact non-null string in tool.interfaces.webmcp for Browser WebMCP calls. Tools that omit interfaces.webmcp (such as raw binary upload agents_avatar_upload) are HTTP/CLI/MCP-only, and owner_wallet_approval entries without an interfaces object are human browser wallet-button flows.",
     "co_registered_protocol_tools": [
       "regents_agent_whoami",
       "regents_agent_pair",
