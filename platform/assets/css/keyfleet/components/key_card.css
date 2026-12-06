@@ -11,7 +11,7 @@
 .key-card {
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse 60% 55% at 50% 48% in oklch, rgb(35 37 42), rgb(27 28 33));
+  background: radial-gradient(ellipse 60% 55% at 50% 48% in oklch, var(--rg-keycard-surface-top), var(--rg-keycard-surface-bottom));
   perspective: 900px;
 }
 
@@ -21,8 +21,8 @@
   overflow: hidden;
   transform-style: preserve-3d;
   mask-image:
-    linear-gradient(to right in oklch, #00000000, #000 7%, #000 93%, #00000000),
-    linear-gradient(in oklch, #00000000, #000 3%, #000 96%, #00000000);
+    linear-gradient(to right in oklch, var(--rg-mask-clear), var(--rg-mask-opaque) 7%, var(--rg-mask-opaque) 93%, var(--rg-mask-clear)),
+    linear-gradient(in oklch, var(--rg-mask-clear), var(--rg-mask-opaque) 3%, var(--rg-mask-opaque) 96%, var(--rg-mask-clear));
   mask-composite: intersect;
 }
 
@@ -38,7 +38,7 @@
   inset: 0 auto auto 0;
   width: 200%;
   height: 200%;
-  background: radial-gradient(closest-side in oklch, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0));
+  background: radial-gradient(closest-side in oklch, color-mix(in srgb, var(--palette-white) 28%, transparent), color-mix(in srgb, var(--palette-white) 0%, transparent));
   mix-blend-mode: overlay;
   opacity: 0;
   pointer-events: none;

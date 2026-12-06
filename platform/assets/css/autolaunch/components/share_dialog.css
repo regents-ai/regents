@@ -17,7 +17,7 @@
   color: var(--color-fg);
   overscroll-behavior: contain;
 }
-.share-x__dialog::backdrop { background: rgb(0 0 0 / .55); }
+.share-x__dialog::backdrop { background: color-mix(in srgb, var(--palette-black) 55%, transparent); }
 
 .share-x__box { display: grid; gap: 12px; padding: 24px; }
 .share-x__title { margin: 0; font-size: 1.25rem; }
@@ -31,7 +31,7 @@
   aspect-ratio: 1200 / 630;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
-  background: #111110;
+  background: var(--palette-share-dialog-bg);
 }
 .share-x__message { width: 100%; min-width: 0; resize: vertical; }
 /* The window's buttons keep their own width and stay on one line each. */

@@ -248,7 +248,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 2;
+  z-index: var(--rg-layer-lift);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

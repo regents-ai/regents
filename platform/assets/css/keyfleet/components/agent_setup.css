@@ -52,7 +52,7 @@
 
 /* Done is a bright green; not done, or not known yet, a faded orange. */
 .agent-setup__dot {
-  --agent-dot-done: light-dark(#1E9E56, #4ADE80);
+  --agent-dot-done: light-dark(var(--palette-agent-done-light), var(--palette-agent-done-dark));
   --agent-dot-open: var(--palette-tangerine-tango);
 
   inline-size: 0.875rem;

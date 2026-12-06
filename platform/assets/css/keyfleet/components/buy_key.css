@@ -61,7 +61,7 @@
 /* "You’re in" lands like a stamp, from larger than it rests, so it passes
    under Approve and Buy above it: they stay on top, and every press reaches
    its button. */
-.buy-key .wallet-panel-buttons > .rg-button { z-index: 1; }
+.buy-key .wallet-panel-buttons > .rg-button { z-index: var(--rg-layer-card); }
 .buy-key__in > span { color: var(--color-fg-muted); font-size: .875rem; }
 /* Focus scrolls the window to "Set up your agent" as the box appears; the
    window's own padding stays below it, so the whole box is in view. */

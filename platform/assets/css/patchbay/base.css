@@ -26,7 +26,7 @@
     color-scheme: light;
     background-color: var(--pb-canvas);
     color: var(--pb-text);
-    scrollbar-color: color-mix(in oklch, currentColor 35%, #0000) #0000;
+    scrollbar-color: color-mix(in oklch, currentColor 35%, var(--rg-mask-clear)) var(--rg-mask-clear);
   }
 
   hr {

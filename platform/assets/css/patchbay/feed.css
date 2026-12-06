@@ -74,13 +74,13 @@
   z-index: 0;
 }
 .pb-row:focus-within {
-  z-index: 1;
+  z-index: var(--rg-layer-card);
 }
 .pb-row::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: var(--rg-layer-under);
   border-radius: var(--radius-md);
   background: var(--color-accent-tint);
   opacity: 0;
@@ -89,7 +89,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .pb-row:hover {
-    z-index: 1;
+    z-index: var(--rg-layer-card);
   }
   .pb-row:hover::before {
     background: var(--color-surface-hover);
@@ -273,7 +273,7 @@
     content: "";
     position: absolute;
     inset: calc(50% - .8em) 0;
-    z-index: -1;
+    z-index: var(--rg-layer-under);
     border-radius: inherit;
     background: var(--color-surface-sunken);
   }

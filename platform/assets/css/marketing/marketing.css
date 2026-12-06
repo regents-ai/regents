@@ -143,7 +143,7 @@
   .card__motif {
     position: absolute;
     inset: 0 0 auto;
-    z-index: -1;
+    z-index: var(--rg-layer-under);
     inline-size: 100%;
     block-size: 58%;
     color: var(--card-line);
@@ -446,7 +446,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--rg-layer-under);
     background: color-mix(in oklab, var(--color-link) 22%, transparent);
     mask: var(--dots) 0 0 / 8px 8px repeat;
   }
@@ -597,7 +597,7 @@
     transition-duration: 200ms;
   }
   .window::backdrop {
-    background: #0B0B0B;
+    background: var(--palette-obsidian);
     opacity: 0;
     transition:
       opacity 140ms var(--ease-out),
@@ -639,7 +639,7 @@
   .window__head {
     position: sticky;
     inset-block-start: 0;
-    z-index: 1;
+    z-index: var(--rg-layer-card);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;

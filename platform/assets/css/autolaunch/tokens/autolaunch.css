@@ -5,34 +5,34 @@
    product without a look of its own; scoped, these win over them. The bar keeps the
    product's line, and its Sign in the shared plate. */
 :scope[data-product][data-theme="light"] {
-  --color-button: #FF5B19;
-  --color-fg-on-button: #161616;
-  --color-link: #161616;
-  --color-focus: #A33208;
-  --color-chosen: #FF5B19;
-  --color-fg-on-chosen: #161616;
+  --color-button: var(--palette-tangerine-tango);
+  --color-fg-on-button: var(--palette-charcoal);
+  --color-link: var(--palette-charcoal);
+  --color-focus: var(--palette-tangerine-ink);
+  --color-chosen: var(--palette-tangerine-tango);
+  --color-fg-on-chosen: var(--palette-charcoal);
 }
 
 :scope[data-product][data-theme="dark"],
 :scope[data-product]:not([data-theme]) {
-  --color-button: #FF5B19;
-  --color-fg-on-button: #161616;
-  --color-link: #FF5B19;
-  --color-focus: #AECACD;
-  --color-chosen: #FF5B19;
-  --color-fg-on-chosen: #161616;
+  --color-button: var(--palette-tangerine-tango);
+  --color-fg-on-button: var(--palette-charcoal);
+  --color-link: var(--palette-tangerine-tango);
+  --color-focus: var(--palette-powder-blue);
+  --color-chosen: var(--palette-tangerine-tango);
+  --color-fg-on-chosen: var(--palette-charcoal);
 }
 
 @media (prefers-color-scheme: light) {
   :scope[data-product]:not([data-theme]) {
-    --color-link: #161616;
-    --color-focus: #A33208;
+    --color-link: var(--palette-charcoal);
+    --color-focus: var(--palette-tangerine-ink);
   }
 }
 
 /* Each launch chain's own brand colour. */
 :scope {
-  --chain-base: #0052ff;
-  --chain-robinhood: #00c805;
+  --chain-base: var(--palette-chain-base);
+  --chain-robinhood: var(--palette-chain-robinhood);
 }
 }

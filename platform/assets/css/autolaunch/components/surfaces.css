@@ -176,7 +176,7 @@
   .create-page__launch > .create-page__launch-button {
     position: sticky;
     bottom: var(--space-2);
-    z-index: 5;
+    z-index: var(--rg-layer-overlay);
     box-shadow: 0 0 0 var(--space-2) var(--color-surface);
   }
 

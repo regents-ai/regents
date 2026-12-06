@@ -22,7 +22,7 @@
 .portfolio__summary > div { min-width: 0; overflow-wrap: anywhere; }
 .portfolio__summary strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 .portfolio__summary nav { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.portfolio__summary a { padding: .4rem .85rem; border: 1px solid var(--hairline); border-radius: 999px; }
+.portfolio__summary a { padding: .4rem .85rem; border: 1px solid var(--hairline); border-radius: var(--radius-full); }
 .portfolio__activation { margin: 0; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .portfolio__activation a { text-decoration: underline; text-underline-offset: .15em; }
 .portfolio__sign-in { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); }

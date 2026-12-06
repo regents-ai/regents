@@ -22,7 +22,7 @@
   .motif-ground {
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--rg-layer-under);
     inline-size: 100%;
     block-size: 100%;
     color: color-mix(in oklab, var(--rg-product-line) 22%, transparent);
@@ -38,7 +38,7 @@
   }
   .phero__words {
     position: relative;
-    z-index: 1;
+    z-index: var(--rg-layer-card);
     display: grid;
     justify-items: center;
     gap: var(--space-3);
@@ -47,10 +47,10 @@
 
   /* Patchbay optical sapphire vgpu hero island + calm glossy still fallback. */
   .phero--patchbay-gpu {
-    --pb-hero-ground: #080C18;
-    --pb-hero-depth: #132140;
-    --pb-hero-accent: #7AA2FF;
-    --pb-hero-sheen: #D6EEFF;
+    --pb-hero-ground: var(--rg-pb-hero-ground-dark);
+    --pb-hero-depth: var(--rg-pb-hero-depth-dark);
+    --pb-hero-accent: var(--rg-pb-hero-accent-dark);
+    --pb-hero-sheen: var(--rg-pb-hero-sheen-dark);
     background: var(--pb-hero-ground);
     box-shadow: inset 0 1px 0 color-mix(in oklab, var(--pb-hero-sheen) 18%, transparent);
   }
@@ -274,20 +274,20 @@
     grid-row: 5;
   }
   .card[data-service="skills"] {
-    --id-tile: #C8F25C;
-    --id-mark: #0F1B14;
+    --id-tile: var(--palette-canopy-lime);
+    --id-mark: var(--palette-canopy-ink);
   }
   .card[data-service="evals"] {
-    --id-tile: #1E6B45;
-    --id-mark: #F3F5EF;
+    --id-tile: var(--palette-canopy-forest);
+    --id-mark: var(--palette-canopy-light-bg);
   }
   .card[data-service="environments"] {
-    --id-tile: #142019;
-    --id-mark: #E4EEE6;
+    --id-tile: var(--palette-canopy-surface);
+    --id-mark: var(--palette-canopy-fg);
   }
   .card[data-service="models"] {
-    --id-tile: #E4EEE6;
-    --id-mark: #0F1B14;
+    --id-tile: var(--palette-canopy-fg);
+    --id-mark: var(--palette-canopy-ink);
   }
   .tools {
     display: grid;
@@ -531,42 +531,42 @@
 }
 
 :root[data-marketing][data-theme="light"] .phero--patchbay-gpu {
-  --pb-hero-ground: #F1F4FB;
-  --pb-hero-depth: #DDE6F8;
-  --pb-hero-accent: #2448B8;
-  --pb-hero-sheen: #FFFFFF;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --pb-hero-ground: var(--rg-pb-hero-ground-light);
+  --pb-hero-depth: var(--rg-pb-hero-depth-light);
+  --pb-hero-accent: var(--rg-pb-hero-accent-light);
+  --pb-hero-sheen: var(--palette-white);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 90%, transparent);
 }
 :root[data-marketing][data-theme="light"] .phero--patchbay-gpu .phero__kicker,
 :root[data-marketing][data-theme="light"] .phero--patchbay-gpu .phero__title,
 :root[data-marketing][data-theme="light"] .phero--patchbay-gpu .phero__lead {
-  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px 14px color-mix(in srgb, var(--palette-white) 72%, transparent);
 }
 :root[data-marketing][data-theme="light"] .phero--patchbay-gpu .phero__more {
   color: var(--color-fg-muted);
 }
 :root[data-marketing][data-theme="light"] .phero--patchbay-gpu .btn--secondary {
-  background: color-mix(in oklab, #FFFFFF 82%, var(--pb-hero-ground));
+  background: color-mix(in oklab, var(--palette-white) 82%, var(--pb-hero-ground));
   border-color: var(--hairline);
 }
 @media (prefers-color-scheme: light) {
   :root[data-marketing]:not([data-theme]) .phero--patchbay-gpu {
-    --pb-hero-ground: #F1F4FB;
-    --pb-hero-depth: #DDE6F8;
-    --pb-hero-accent: #2448B8;
-    --pb-hero-sheen: #FFFFFF;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --pb-hero-ground: var(--rg-pb-hero-ground-light);
+    --pb-hero-depth: var(--rg-pb-hero-depth-light);
+    --pb-hero-accent: var(--rg-pb-hero-accent-light);
+    --pb-hero-sheen: var(--palette-white);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 90%, transparent);
   }
   :root[data-marketing]:not([data-theme]) .phero--patchbay-gpu .phero__kicker,
   :root[data-marketing]:not([data-theme]) .phero--patchbay-gpu .phero__title,
   :root[data-marketing]:not([data-theme]) .phero--patchbay-gpu .phero__lead {
-    text-shadow: 0 1px 14px rgba(255, 255, 255, 0.72);
+    text-shadow: 0 1px 14px color-mix(in srgb, var(--palette-white) 72%, transparent);
   }
   :root[data-marketing]:not([data-theme]) .phero--patchbay-gpu .phero__more {
     color: var(--color-fg-muted);
   }
   :root[data-marketing]:not([data-theme]) .phero--patchbay-gpu .btn--secondary {
-    background: color-mix(in oklab, #FFFFFF 82%, var(--pb-hero-ground));
+    background: color-mix(in oklab, var(--palette-white) 82%, var(--pb-hero-ground));
     border-color: var(--hairline);
   }
 }

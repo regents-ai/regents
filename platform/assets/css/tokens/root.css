@@ -48,21 +48,21 @@
 }
 
 :root {
-  --ash-ground: light-dark(#F6F4EA, #0B0B0B);
-  --ash-raised: light-dark(#DAD8C7, #2A2A2A);
-  --ash-ink: light-dark(var(--palette-charcoal), #FFFFFF);
+  --ash-ground: light-dark(var(--palette-paper), var(--palette-obsidian));
+  --ash-raised: light-dark(var(--palette-paper-border), var(--palette-obsidian-border));
+  --ash-ink: light-dark(var(--palette-charcoal), var(--palette-white));
   --ash-quiet: light-dark(
-    color-mix(in srgb, var(--palette-charcoal) 72%, #F6F4EA),
-    #C4C4CC
+    color-mix(in srgb, var(--palette-charcoal) 72%, var(--palette-paper)),
+    var(--palette-ash-muted-dark)
   );
   --ash-signal: light-dark(
     color-mix(in oklab, var(--palette-tangerine-tango) 58%, var(--palette-charcoal)),
     var(--palette-tangerine-tango)
   );
   /* Signal Blue and its two neighbours, the lab blocks' crown. */
-  --ash-action: #3361FF;
-  --ash-action-light: #3966FF;
-  --ash-action-deep: #1E42DC;
+  --ash-action: var(--palette-signal-blue);
+  --ash-action-light: var(--palette-signal-blue-light);
+  --ash-action-deep: var(--palette-signal-blue-deep);
 
   /* Behind a dialog the page is dimmed toward Primary in both themes, so the sheet
      in front of it reads the same whichever ground it was opened from. */

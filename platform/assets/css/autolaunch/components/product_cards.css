@@ -9,9 +9,9 @@
    gives a little; a hover firms the edge and nudges the arrow. */
 #home-products {
   /* The panel's own ground (`ground` in assets/js/home_cells/panels.ts). */
-  --home-cells-ground: #08080a;
-  --home-card-ground: #0b0b0c;
-  --home-card-ink: #f4f2ea;
+  --home-cells-ground: var(--palette-obsidian-deep);
+  --home-card-ground: var(--palette-obsidian-card);
+  --home-card-ink: var(--palette-paper-ink-bright);
   --home-card-muted: color-mix(in srgb, var(--home-card-ink) 62%, var(--home-card-ground));
   --home-card-faint: color-mix(in srgb, var(--home-card-ink) 54%, var(--home-card-ground));
   --home-card-edge: color-mix(in srgb, var(--home-card-ink) 14%, var(--home-card-ground));
@@ -20,9 +20,9 @@
 }
 /* The colour each card's name takes, from its panel's gradient (assets/js/home_cells/panels.ts). */
 #home-products .home-product[data-cells="payoff"] { --home-card-tint: var(--product-autolaunch); }
-#home-products .home-product[data-cells="seam"] { --home-card-tint: #4fd3ec; }
-#home-products .home-product[data-cells="columns"] { --home-card-tint: #c8f25c; }
-#home-products .home-product[data-cells="rise"] { --home-card-tint: #60a5fa; }
+#home-products .home-product[data-cells="seam"] { --home-card-tint: var(--palette-cell-seam); }
+#home-products .home-product[data-cells="columns"] { --home-card-tint: var(--palette-canopy-lime); }
+#home-products .home-product[data-cells="rise"] { --home-card-tint: var(--palette-cell-rise); }
 #home-products .home-products__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 #home-products .home-products__row[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 #home-products .home-products__row[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

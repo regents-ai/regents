@@ -86,7 +86,7 @@
 
 .fleet-bar {
   position: relative;
-  z-index: 3;
+  z-index: var(--rg-layer-front);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -816,7 +816,7 @@
 
 .fleet-soon {
   position: absolute;
-  z-index: 1;
+  z-index: var(--rg-layer-card);
   inset-block-start: 50%;
   inset-inline-start: 50%;
   translate: -50% -50%;
@@ -1370,10 +1370,10 @@
 .fleet-channels {
   mask-image: linear-gradient(
     to right in oklch,
-    #00000000,
-    #000 var(--fleet-fade-start),
-    #000 calc(100% - var(--fleet-fade-end)),
-    #00000000
+    var(--rg-mask-clear),
+    var(--rg-mask-opaque) var(--fleet-fade-start),
+    var(--rg-mask-opaque) calc(100% - var(--fleet-fade-end)),
+    var(--rg-mask-clear)
   );
 }
 
@@ -1422,10 +1422,10 @@
   .fleet-entry__cards {
     mask-image: linear-gradient(
       to right in oklch,
-      #00000000,
-      #000 var(--fleet-fade-start),
-      #000 calc(100% - var(--fleet-fade-end)),
-      #00000000
+      var(--rg-mask-clear),
+      var(--rg-mask-opaque) var(--fleet-fade-start),
+      var(--rg-mask-opaque) calc(100% - var(--fleet-fade-end)),
+      var(--rg-mask-clear)
     );
     animation: fleet-row-fade linear both;
     animation-timeline: scroll(self inline);

@@ -165,8 +165,8 @@
   }
 
   .km-tile:hover:not([data-state~="unsold"]) {
-    z-index: 1;
-    filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35));
+    z-index: var(--rg-layer-card);
+    filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--palette-black) 35%, transparent));
   }
 
   .km-tile:hover:not([data-state~="unsold"])::before,
@@ -194,7 +194,7 @@
 .km-tile::after {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: var(--rg-layer-under);
   inset: 0;
   background: var(--km-rim);
   clip-path: var(--km-hex);

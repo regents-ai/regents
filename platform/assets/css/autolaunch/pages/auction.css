@@ -41,7 +41,7 @@
 
 /* The full-details window, over a dimmed page. */
 .auction-details-window { width: min(40rem, calc(100vw - 32px)); max-height: min(85vh, 48rem); margin: auto; padding: 24px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--hairline); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-lg); color: var(--color-fg); }
-.auction-details-window::backdrop { background: rgb(0 0 0 / .55); }
+.auction-details-window::backdrop { background: color-mix(in srgb, var(--palette-black) 55%, transparent); }
 .auction-details-window__close { width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-fg); font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .auction-details-window__close:hover { background: var(--color-surface-hover); } }
 .auction-details-window__details { display: grid; gap: 16px; }

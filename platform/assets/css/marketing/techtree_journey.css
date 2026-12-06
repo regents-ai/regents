@@ -13,14 +13,14 @@
 
 @scope (:root[data-marketing]) {
   .journey.ttj-palette {
-    --journey-ground: light-dark(#EEF3EC, #0E1912);
-    --journey-panel: light-dark(#E1E9DF, #15241A);
-    --journey-ink: light-dark(#0F1B14, #E4EEE6);
-    --journey-muted: light-dark(#4D5E53, #8FA396);
-    --journey-accent: light-dark(#3F7D0B, #C8F25C);
-    --journey-good: light-dark(#1E7A45, #7ED8A9);
-    --journey-bad: light-dark(#B4462B, #F08A6C);
-    --journey-warn: light-dark(#8A5D06, #F2C14E);
+    --journey-ground: light-dark(var(--rg-ttj-ground-light), var(--rg-ttj-ground-dark));
+    --journey-panel: light-dark(var(--rg-ttj-panel-light), var(--rg-ttj-panel-dark));
+    --journey-ink: light-dark(var(--palette-canopy-ink), var(--palette-canopy-fg));
+    --journey-muted: light-dark(var(--rg-ttj-muted-light), var(--rg-ttj-muted-dark));
+    --journey-accent: light-dark(var(--rg-ttj-accent-light), var(--palette-canopy-lime));
+    --journey-good: light-dark(var(--rg-ttj-good-light), var(--palette-canopy-success));
+    --journey-bad: light-dark(var(--rg-ttj-bad-light), var(--rg-ttj-bad-dark));
+    --journey-warn: light-dark(var(--rg-ttj-warn-light), var(--rg-ttj-warn-dark));
     --journey-picture-w: 768px;
     --journey-picture-h: 576px;
   }
@@ -291,7 +291,7 @@
     block-size: var(--tile);
     overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--journey-ink) 30%, transparent);
-    border-radius: 3px;
+    border-radius: calc(var(--radius-xs) - 1px);
     background: color-mix(in oklch, var(--journey-ink) 12%, var(--journey-ground));
     transform: translate(
       calc(var(--s3) * ((var(--gx) - var(--x)) * var(--pitch))),
@@ -398,7 +398,7 @@
     padding-block-end: calc(var(--gate-h) * 0.14);
     box-sizing: border-box;
     border: 1.5px solid color-mix(in srgb, var(--journey-ink) 40%, transparent);
-    border-radius: var(--gate-r) var(--gate-r) var(--radius-sm) var(--radius-sm);
+    border-radius: var(--radius-full) var(--radius-full) var(--radius-sm) var(--radius-sm);
     background: color-mix(in srgb, var(--journey-panel) 70%, transparent);
     opacity: calc(var(--s2) * (1 - 0.75 * var(--s6)));
   }

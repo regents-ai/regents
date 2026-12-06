@@ -286,7 +286,7 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 :scope:has(#pb-ticker) { scroll-padding-bottom: 4rem; }
 .pb-ticker { position: sticky; bottom: 0; z-index: var(--rg-layer-panel); display: flex; align-items: center; gap: var(--space-2); min-height: 3rem; padding: 0 1.5rem env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--pb-line); background: var(--pb-surface); }
 .pb-ticker-title { flex: none; margin: 0; color: var(--pb-text-muted); font-size: var(--pb-fs-micro); font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
-.pb-ticker-window { position: relative; flex: 1; min-width: 0; overflow: hidden; container-type: inline-size; mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent); }
+.pb-ticker-window { position: relative; flex: 1; min-width: 0; overflow: hidden; container-type: inline-size; mask-image: linear-gradient(to right, transparent, var(--rg-mask-opaque) 1.5rem, var(--rg-mask-opaque) calc(100% - 1.5rem), transparent); }
 .pb-ticker-track { display: flex; width: max-content; animation: pb-ticker var(--pb-ticker-time) linear infinite; }
 .pb-ticker-window:focus-within .pb-ticker-track { animation-play-state: paused; }
 @media (hover: hover) and (pointer: fine) {

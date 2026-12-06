@@ -30,10 +30,10 @@
 }
 
 :is(:root[data-marketing], [data-public-header]) .bar[data-over="hero"] {
-  --rest-ink: #FFFFFF;
-  --rest-line: #34342F;
-  --rest-ground: #0B0B0B;
-  --rest-key: #161616;
+  --rest-ink: var(--palette-white);
+  --rest-line: var(--palette-obsidian-rule);
+  --rest-ground: var(--palette-obsidian);
+  --rest-key: var(--palette-charcoal);
 }
 
 @media (width > 64rem) {
@@ -64,7 +64,7 @@
 @scope (:root[data-marketing], [data-public-header]) {
   .bar__frame {
     position: relative;
-    z-index: 1;
+    z-index: var(--rg-layer-card);
     inline-size: var(--measure);
     block-size: 100%;
     margin-inline: auto;
@@ -580,7 +580,7 @@
     position: fixed;
     inset: var(--bar-h) 0 0;
     inline-size: 100%;
-    z-index: calc(var(--rg-layer-header) - 1);
+    z-index: var(--rg-layer-below-header);
     display: none;
     overflow-y: auto;
     overscroll-behavior: contain;

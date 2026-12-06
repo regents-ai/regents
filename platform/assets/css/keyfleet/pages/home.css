@@ -7,7 +7,7 @@
     --rl-field-line: var(--color-fg);
     --rl-field-deep: light-dark(
       color-mix(in oklab, var(--color-bg) 78%, var(--palette-charcoal)),
-      color-mix(in oklab, var(--palette-charcoal) 45%, #000)
+      color-mix(in oklab, var(--palette-charcoal) 45%, var(--palette-black))
     );
     --rl-field-light: var(--ash-accent-warm);
     --rl-ease: cubic-bezier(.23, 1, .32, 1);
@@ -110,9 +110,9 @@
      charcoal in both. */
   .rl-buy__tag {
     position: absolute; inset-inline-start: calc(197 / 716 * 100% + var(--space-2)); inset-block-end: calc(40 / 900 * 100%);
-    padding: .25rem .5rem; background: rgb(22 22 22 / .82); color: var(--palette-platinum);
+    padding: .25rem .5rem; background: color-mix(in srgb, var(--palette-charcoal) 82%, transparent); color: var(--palette-platinum);
     font-family: var(--font-family-ui); font-size: .75rem; font-variant-numeric: tabular-nums;
-    border: 1px solid rgb(229 227 210 / .18); border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--palette-platinum) 18%, transparent); border-radius: var(--radius-sm);
   }
   /* The button and the line under it span the card itself, columns 52 to 598
      of the picture's 600, not the Key's head beside it. */
@@ -151,7 +151,7 @@
      field: its centre, its radii, and where along them it starts and ends.
      The still drawing is masked with it; the GPU's picture reads the same
      numbers and fades itself the same way. */
-  .rl-field { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .rl-field { position: absolute; inset: 0; z-index: var(--rg-layer-under); pointer-events: none; }
   .rl-field__still, .rl-field__canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
   .rl-field__still {
     background: var(--rl-field-line); opacity: .16;
@@ -160,7 +160,7 @@
       radial-gradient(
         ellipse calc(var(--rl-fade-width) * 100%) calc(var(--rl-fade-height) * 100%)
           at calc(var(--rl-fade-x) * 100%) calc(var(--rl-fade-y) * 100%) in oklch,
-        #000 calc(var(--rl-fade-from) * 100%), #00000000 calc(var(--rl-fade-to) * 100%)
+        var(--rg-mask-opaque) calc(var(--rl-fade-from) * 100%), var(--rg-mask-clear) calc(var(--rl-fade-to) * 100%)
       );
     mask-composite: intersect;
   }
@@ -284,7 +284,7 @@
     .rl-recent__toggle { display: inline-grid; }
     .rl-ticker[data-slides] {
       overflow: clip; scroll-snap-type: none;
-      mask-image: linear-gradient(to right, transparent, #000 var(--space-4), #000 calc(100% - var(--space-4)), transparent);
+      mask-image: linear-gradient(to right, transparent, var(--rg-mask-opaque) var(--space-4), var(--rg-mask-opaque) calc(100% - var(--space-4)), transparent);
     }
     .rl-ticker[data-slides] .rl-ticker__track { inline-size: max-content; animation: rl-ticker calc(var(--rl-ticker-items) * 10s) linear infinite; }
     .rl-ticker[data-slides] .rl-ticker__list { display: flex; flex: none; justify-content: space-around; gap: 0; inline-size: auto; min-inline-size: 100cqi; }

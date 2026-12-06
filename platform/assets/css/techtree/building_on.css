@@ -356,15 +356,15 @@
 .bo-stack-list dd p {
   margin: 0;
 }
-.bo-stack__proof {
-  margin-top: .25rem !important;
+.bo-stack-list dd p.bo-stack__proof {
+  margin-top: .25rem;
   font-size: .8125rem;
   color: var(--color-fg);
 }
 
 /* Honest exclusions list */
-.bo-exclusions li {
-  display: grid !important;
+.mk-status.bo-exclusions li {
+  display: grid;
   gap: .25rem;
 }
 .bo-exclusions li strong {
@@ -376,12 +376,12 @@
   font-size: .875rem;
   color: var(--color-fg-muted);
 }
-.bo-next-anchor {
-  margin-top: var(--space-3) !important;
+.mk-section p.bo-next-anchor {
+  margin-top: var(--space-3);
   padding-top: var(--space-2);
   border-top: 1px solid var(--hairline);
-  font-size: .875rem !important;
-  color: var(--color-fg) !important;
+  font-size: .875rem;
+  color: var(--color-fg);
 }
 
 @media (max-width: 56rem) {

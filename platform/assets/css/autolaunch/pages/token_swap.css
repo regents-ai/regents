@@ -198,7 +198,7 @@
 .token-convert__floor input { flex: 0 0 auto; width: 1.125rem; height: 1.125rem; margin-top: .15rem; accent-color: var(--color-fg); }
 /* The round turn between the two wells sits over their 6px gap, ringed in the
    card's own surface so it reads as cut into both. */
-.token-swap__direction { display: flex; justify-content: center; margin-block: -1.5625rem; z-index: 1; }
+.token-swap__direction { display: flex; justify-content: center; margin-block: -1.5625rem; z-index: var(--rg-layer-card); }
 .token-swap__direction .rg-button { inline-size: 2.5rem; min-height: 2.5rem; padding: 0; border-radius: var(--radius-full); }
 .token-swap__direction .rg-button::before { box-shadow: 0 0 0 4px var(--color-surface), var(--shadow-sm); }
 .token-swap__direction svg { display: block; width: 20px; height: 20px; }
@@ -219,7 +219,7 @@
    (`review-in`, components/motion.css). */
 .token-swap__review {
   align-self: end;
-  z-index: 2;
+  z-index: var(--rg-layer-lift);
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2);

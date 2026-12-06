@@ -18,62 +18,62 @@
 /* Product identity tints matching the marketing & shell product tiles. */
 .docs [data-docs-product="regents"],
 .docs[data-docs-product="regents"] {
-  --docs-product-accent: #4c74ff;
+  --docs-product-accent: var(--palette-docs-regents-dark);
 }
 
 .docs [data-docs-product="cloak"],
 .docs[data-docs-product="cloak"] {
-  --docs-product-accent: #a97bf0;
+  --docs-product-accent: var(--palette-cloak-violet);
 }
 
 .docs [data-docs-product="techtree"],
 .docs[data-docs-product="techtree"] {
-  --docs-product-accent: #2fa866;
+  --docs-product-accent: var(--palette-canopy-emerald);
 }
 
 .docs [data-docs-product="keyfleet"],
 .docs[data-docs-product="keyfleet"] {
-  --docs-product-accent: #ff5b19;
+  --docs-product-accent: var(--palette-tangerine-tango);
 }
 
 .docs [data-docs-product="autolaunch"],
 .docs[data-docs-product="autolaunch"] {
-  --docs-product-accent: #ffb188;
+  --docs-product-accent: var(--palette-tangerine-peach);
 }
 
 .docs [data-docs-product="patchbay"],
 .docs[data-docs-product="patchbay"] {
-  --docs-product-accent: #9bb4ff;
+  --docs-product-accent: var(--palette-cobalt-dark);
 }
 
 :root[data-theme="light"] .docs [data-docs-product="regents"],
 :root[data-theme="light"] .docs[data-docs-product="regents"] {
-  --docs-product-accent: #2850d8;
+  --docs-product-accent: var(--palette-docs-regents-light);
 }
 
 :root[data-theme="light"] .docs [data-docs-product="cloak"],
 :root[data-theme="light"] .docs[data-docs-product="cloak"] {
-  --docs-product-accent: #794aba;
+  --docs-product-accent: var(--palette-cloak-violet-ink);
 }
 
 :root[data-theme="light"] .docs [data-docs-product="techtree"],
 :root[data-theme="light"] .docs[data-docs-product="techtree"] {
-  --docs-product-accent: #1e6b45;
+  --docs-product-accent: var(--palette-canopy-forest);
 }
 
 :root[data-theme="light"] .docs [data-docs-product="keyfleet"],
 :root[data-theme="light"] .docs[data-docs-product="keyfleet"] {
-  --docs-product-accent: #b33902;
+  --docs-product-accent: var(--palette-tangerine-deep);
 }
 
 :root[data-theme="light"] .docs [data-docs-product="autolaunch"],
 :root[data-theme="light"] .docs[data-docs-product="autolaunch"] {
-  --docs-product-accent: #965129;
+  --docs-product-accent: var(--palette-tangerine-peach-ink);
 }
 
 :root[data-theme="light"] .docs [data-docs-product="patchbay"],
 :root[data-theme="light"] .docs[data-docs-product="patchbay"] {
-  --docs-product-accent: #294ec3;
+  --docs-product-accent: var(--palette-cobalt);
 }
 
 .docs-product-dot {

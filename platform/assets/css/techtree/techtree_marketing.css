@@ -11,13 +11,13 @@
    section after it, so a menu opened in it (the Docs' Copy page) hangs over that
    section whole. */
 .mk-opening {
-  position: relative; z-index: 1; isolation: isolate;
+  position: relative; z-index: var(--rg-layer-card); isolation: isolate;
   display: grid; align-items: center; gap: var(--space-5) var(--rg-track-gap);
   padding: clamp(3rem, 8vh, 5rem) var(--space-5);
   border-radius: var(--radius-xl);
   background:
-    radial-gradient(60% 90% at 100% 0% in oklch, rgb(47 168 102 / .18), rgb(47 168 102 / 0) 70%),
-    radial-gradient(circle in oklch, rgb(200 242 92 / .09) 0 1px, rgb(200 242 92 / 0) 1.5px) 0 0 / 9px 9px,
+    radial-gradient(60% 90% at 100% 0% in oklch, color-mix(in srgb, var(--palette-canopy-emerald) 18%, transparent), color-mix(in srgb, var(--palette-canopy-emerald) 0%, transparent) 70%),
+    radial-gradient(circle in oklch, color-mix(in srgb, var(--palette-canopy-lime) 9%, transparent) 0 1px, color-mix(in srgb, var(--palette-canopy-lime) 0%, transparent) 1.5px) 0 0 / 9px 9px,
     var(--color-bg);
 }
 .mk-opening--picture { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
@@ -83,13 +83,13 @@
   justify-self: end; width: min(100%, 26rem); aspect-ratio: 1;
   border: 1px solid var(--hairline); border-radius: var(--radius-lg);
 }
-.mk-opening__picture.mk-service--skills { --field-ground: #C8F25C; --field-ink: #0F1B14; --field-glow: #2FA866; }
-.mk-opening__picture.mk-service--evals { --field-ground: #1E6B45; --field-ink: #C8F25C; --field-glow: #7ED8A9; }
-.mk-opening__picture.mk-service--environments { --field-ground: #142019; --field-ink: #2FA866; --field-glow: #C8F25C; }
-.mk-opening__picture.mk-service--models { --field-ground: #E4EEE6; --field-ink: #1E6B45; --field-glow: #2FA866; }
-.mk-opening__picture.mk-service--security { --field-ground: #0D1611; --field-ink: #7ED8A9; --field-glow: #C8F25C; }
-.mk-opening__picture.mk-service--swarm_verify { --field-ground: #0F1A14; --field-ink: #C8F25C; --field-glow: #7ED8A9; }
-.mk-opening__picture.mk-service--forecasting { --field-ground: #10201A; --field-ink: #7ED8A9; --field-glow: #C8F25C; }
+.mk-opening__picture.mk-service--skills { --field-ground: var(--palette-canopy-lime); --field-ink: var(--palette-canopy-ink); --field-glow: var(--palette-canopy-emerald); }
+.mk-opening__picture.mk-service--evals { --field-ground: var(--palette-canopy-forest); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-success); }
+.mk-opening__picture.mk-service--environments { --field-ground: var(--palette-canopy-surface); --field-ink: var(--palette-canopy-emerald); --field-glow: var(--palette-canopy-lime); }
+.mk-opening__picture.mk-service--models { --field-ground: var(--palette-canopy-fg); --field-ink: var(--palette-canopy-forest); --field-glow: var(--palette-canopy-emerald); }
+.mk-opening__picture.mk-service--security { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-success); --field-glow: var(--palette-canopy-lime); }
+.mk-opening__picture.mk-service--swarm_verify { --field-ground: var(--palette-canopy-surface-alt); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-success); }
+.mk-opening__picture.mk-service--forecasting { --field-ground: var(--palette-canopy-surface-deep); --field-ink: var(--palette-canopy-success); --field-glow: var(--palette-canopy-lime); }
 .mk-opening__picture .mk-field__still { display: grid; place-items: center; }
 .mk-opening .mk-opening__glyph { inline-size: 38%; block-size: auto; aspect-ratio: 1; color: var(--field-ink); stroke-width: 1; }
 

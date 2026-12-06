@@ -13,9 +13,9 @@
 
 .value-cards {
   /* The panel's own ground (`ground` in assets/js/value_cards/panel.ts). */
-  --value-card-panel: #08080a;
-  --value-card-ground: #0b0b0c;
-  --value-card-ink: #f4f2ea;
+  --value-card-panel: var(--palette-obsidian-deep);
+  --value-card-ground: var(--palette-obsidian-card);
+  --value-card-ink: var(--palette-paper-ink-bright);
   --value-card-muted: color-mix(in srgb, var(--value-card-ink) 62%, var(--value-card-ground));
   --value-card-faint: color-mix(in srgb, var(--value-card-ink) 54%, var(--value-card-ground));
   --value-card-edge: color-mix(in srgb, var(--value-card-ink) 14%, var(--value-card-ground));

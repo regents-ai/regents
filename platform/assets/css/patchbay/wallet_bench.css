@@ -198,7 +198,7 @@
   .pb-wb-board tbody th {
     position: sticky;
     left: 0;
-    z-index: 2;
+    z-index: var(--rg-layer-lift);
     width: 12.5rem;
     min-width: 11rem;
     background: var(--color-surface);
@@ -206,7 +206,7 @@
   }
 
   .pb-wb-board thead th.pb-wb-corner {
-    z-index: 3;
+    z-index: var(--rg-layer-front);
     background: var(--color-surface-sunken);
     color: var(--pb-text-muted);
     font-family: var(--font-family-mono);
@@ -232,8 +232,8 @@
     padding: 3px;
     border: 1px solid var(--hairline);
     border-radius: var(--radius-sm);
-    background: #f5f4ef;
-    color: #161616;
+    background: var(--palette-paper-warm);
+    color: var(--palette-charcoal);
     font-family: var(--font-family-mono);
     font-size: 0.75rem;
     font-weight: 600;
@@ -319,7 +319,7 @@
     height: 1.05rem;
     border-radius: 50%;
     background: var(--color-warning);
-    color: #0b0b0b;
+    color: var(--palette-obsidian);
     font-family: var(--font-family-mono);
     font-size: 0.6875rem;
     font-weight: 700;

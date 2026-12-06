@@ -72,13 +72,13 @@
 
 @scope (:root[data-marketing]) {
   .hero {
-    --color-fg: #FFFFFF;
-    --color-fg-muted: #C4C4CC;
-    --color-bg: #0B0B0B;
-    --color-surface: #141414;
-    --btn-fill: #FFFFFF;
-    --btn-on: #0B0B0B;
-    --color-focus: #FFFFFF;
+    --color-fg: var(--palette-white);
+    --color-fg-muted: var(--palette-ash-muted-dark);
+    --color-bg: var(--palette-obsidian);
+    --color-surface: var(--palette-obsidian-surface);
+    --btn-fill: var(--palette-white);
+    --btn-on: var(--palette-obsidian);
+    --color-focus: var(--palette-white);
 
     position: relative;
     isolation: isolate;
@@ -89,7 +89,7 @@
     min-block-size: 100svh;
     padding: calc(var(--bar-h) + var(--space-3)) var(--gutter) var(--space-6);
     overflow: hidden;
-    background: #020307;
+    background: var(--palette-obsidian-stage);
     color: var(--color-fg);
     color-scheme: dark;
   }
@@ -97,7 +97,7 @@
   .hero__stage {
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--rg-layer-under);
   }
   .hero__still,
   .hero__canvas {
@@ -162,8 +162,8 @@
     text-align: center;
     background: radial-gradient(
       ellipse 70% 65% at 50% 50%,
-      rgb(2 3 7 / 0.78) 0%,
-      rgb(2 3 7 / 0.42) 60%,
+      color-mix(in srgb, var(--palette-obsidian-stage) 78%, transparent) 0%,
+      color-mix(in srgb, var(--palette-obsidian-stage) 42%, transparent) 60%,
       transparent 100%
     );
   }
@@ -239,7 +239,7 @@
     inset-block-end: clamp(1rem, 3vh, 1.75rem);
     inset-inline-start: 50%;
     transform: translateX(-50%);
-    z-index: 2;
+    z-index: var(--rg-layer-lift);
     display: inline-grid;
     place-items: center;
     inline-size: 5rem;

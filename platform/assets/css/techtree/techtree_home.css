@@ -11,17 +11,17 @@
    product's own button, link and focus colours to their dark values; the roles
    the shared tokens derive from the palette are derived again here, from it. */
 .mk-dark {
-  --color-bg: #0D1611;
-  --color-surface: #142019;
-  --color-surface-elevated: #142019;
-  --color-border: #2A3B30;
-  --color-fg: #E4EEE6;
-  --color-fg-muted: #9DB0A2;
-  --color-accent: #C8F25C;
-  --color-fg-on-accent: #0D1611;
-  --color-success: #7ED8A9;
-  --color-error: #FF9B8F;
-  --color-warning: #F5C16C;
+  --color-bg: var(--palette-canopy-bg);
+  --color-surface: var(--palette-canopy-surface);
+  --color-surface-elevated: var(--palette-canopy-surface);
+  --color-border: var(--palette-canopy-border);
+  --color-fg: var(--palette-canopy-fg);
+  --color-fg-muted: var(--palette-canopy-muted);
+  --color-accent: var(--palette-canopy-lime);
+  --color-fg-on-accent: var(--palette-canopy-bg);
+  --color-success: var(--palette-canopy-success);
+  --color-error: var(--palette-canopy-error);
+  --color-warning: var(--palette-canopy-warning);
   --hairline: color-mix(in oklch, var(--color-fg) 14%, transparent);
   --hairline-strong: color-mix(in oklch, var(--color-fg) 26%, transparent);
   --color-accent-tint: color-mix(in oklab, var(--color-button) 9%, var(--color-surface));
@@ -60,9 +60,9 @@
 .mk-field__canvas { opacity: 0; transition: opacity var(--duration-slow) var(--ease-out); }
 .mk-field[data-field-ready="true"] .mk-field__canvas { opacity: 1; }
 .mk-field[data-field-ready="true"] .mk-field__still { visibility: hidden; transition: visibility 0s var(--duration-slow); }
-.mk-field--glow { --field-ground: #0D1611; --field-ink: #C8F25C; --field-glow: #2FA866; }
-.mk-field--mark { --field-ground: #0D1611; --field-ink: #2FA866; --field-glow: #C8F25C; }
-.mk-field--screen { --field-ground: #0F1A14; --field-ink: #C8F25C; --field-glow: #2FA866; }
+.mk-field--glow { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
+.mk-field--mark { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-emerald); --field-glow: var(--palette-canopy-lime); }
+.mk-field--screen { --field-ground: var(--palette-canopy-surface-alt); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
 .mk-field--glow .mk-field__still {
   background:
     radial-gradient(40% 60% at 80% 14% in oklch, color-mix(in srgb, var(--field-glow) 42%, transparent), oklch(from var(--field-glow) l c h / 0) 70%),
@@ -89,9 +89,9 @@
 }
 /* Behind words, a darker middle keeps them easy to read over the picture. */
 .mk-hero__field::after, .mk-band__field::after, .mk-closing__field::after { content: ""; position: absolute; inset: 0; }
-.mk-hero__field::after { background: radial-gradient(72% 64% at 50% 42% in oklch, rgb(13 22 17 / .92), rgb(13 22 17 / .62) 72%, rgb(13 22 17 / 0)); }
-.mk-band__field::after { background: linear-gradient(90deg in oklch, rgb(13 22 17 / .9) 30%, rgb(13 22 17 / .2)); }
-.mk-closing__field::after { background: radial-gradient(60% 70% at 50% 50% in oklch, rgb(13 22 17 / .82), rgb(13 22 17 / .3)); }
+.mk-hero__field::after { background: radial-gradient(72% 64% at 50% 42% in oklch, color-mix(in srgb, var(--palette-canopy-bg) 92%, transparent), color-mix(in srgb, var(--palette-canopy-bg) 62%, transparent) 72%, color-mix(in srgb, var(--palette-canopy-bg) 0%, transparent)); }
+.mk-band__field::after { background: linear-gradient(90deg in oklch, color-mix(in srgb, var(--palette-canopy-bg) 90%, transparent) 30%, color-mix(in srgb, var(--palette-canopy-bg) 20%, transparent)); }
+.mk-closing__field::after { background: radial-gradient(60% 70% at 50% 50% in oklch, color-mix(in srgb, var(--palette-canopy-bg) 82%, transparent), color-mix(in srgb, var(--palette-canopy-bg) 30%, transparent)); }
 .mk-hero__field, .mk-band__field, .mk-closing__field { position: absolute; inset: 0; }
 
 /* The dark bands: the opening, a service's Contact and the closing Contact, each a
@@ -210,10 +210,10 @@
    maker we have no logo file for is its name on the same plate, in dark ink. */
 .mk-maker__plate {
   display: grid; place-items: center; height: 5.5rem; margin: var(--space-1); padding: 0 var(--space-3);
-  border-radius: var(--radius-md); background: #F4F5F2;
+  border-radius: var(--radius-md); background: var(--palette-canopy-paper);
 }
 .mk-stack .mk-maker__plate--name {
-  color: #0F1B14; font-family: var(--font-family-title); font-size: 1.5rem;
+  color: var(--palette-canopy-ink); font-family: var(--font-family-title); font-size: 1.5rem;
   line-height: 1; letter-spacing: -.03em;
 }
 .mk-maker__logo { width: auto; }

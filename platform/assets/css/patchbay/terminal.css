@@ -1,51 +1,51 @@
 @scope (:root[data-product="patchbay"]:not([data-marketing])) to (.regents-frame) {
   /* Obsidian terminal palette matching agentic.markets + cve.now (dark default + clean light override). */
   :scope {
-    --pbt-bg: #070709;
-    --pbt-panel: #0c0c0f;
-    --pbt-panel-alt: #121216;
-    --pbt-panel-hover: #17171d;
-    --pbt-border: #1e1e25;
-    --pbt-border-strong: #32323d;
-    --pbt-fg: #f4f4f6;
-    --pbt-muted: #8b8b98;
-    --pbt-subtle: #5c5c68;
+    --pbt-bg: var(--rg-pbt-bg-dark);
+    --pbt-panel: var(--rg-pbt-panel-dark);
+    --pbt-panel-alt: var(--rg-pbt-panel-alt-dark);
+    --pbt-panel-hover: var(--rg-pbt-panel-hover-dark);
+    --pbt-border: var(--rg-pbt-border-dark);
+    --pbt-border-strong: var(--rg-pbt-border-strong-dark);
+    --pbt-fg: var(--rg-pbt-fg-dark);
+    --pbt-muted: var(--rg-pbt-muted-dark);
+    --pbt-subtle: var(--rg-pbt-subtle-dark);
     --pbt-cobalt: var(--color-button);
-    --pbt-amber: #f59e0b;
-    --pbt-slate-bar: #64748b;
-    --pbt-mpp: #38bdf8;
-    --pbt-critical: #ef4444;
-    --pbt-good: #22c55e;
+    --pbt-amber: var(--rg-pbt-amber);
+    --pbt-slate-bar: var(--rg-pbt-slate-bar-dark);
+    --pbt-mpp: var(--rg-pbt-mpp);
+    --pbt-critical: var(--rg-pbt-critical);
+    --pbt-good: var(--rg-pbt-good);
     --pbt-mono: var(--font-mono, ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace);
   }
 
   :scope[data-theme="light"] {
-    --pbt-bg: #f8f9fb;
-    --pbt-panel: #ffffff;
-    --pbt-panel-alt: #f3f4f6;
-    --pbt-panel-hover: #ebedf0;
-    --pbt-border: #e2e4e9;
-    --pbt-border-strong: #c8cdd6;
-    --pbt-fg: #111318;
-    --pbt-muted: #5a6170;
-    --pbt-subtle: #7c8494;
-    --pbt-amber: color-mix(in oklab, #f59e0b 20%, var(--color-warning));
-    --pbt-slate-bar: #94a3b8;
+    --pbt-bg: var(--rg-pbt-bg-light);
+    --pbt-panel: var(--palette-white);
+    --pbt-panel-alt: var(--rg-pbt-panel-alt-light);
+    --pbt-panel-hover: var(--rg-pbt-panel-hover-light);
+    --pbt-border: var(--rg-pbt-border-light);
+    --pbt-border-strong: var(--rg-pbt-border-strong-light);
+    --pbt-fg: var(--rg-pbt-fg-light);
+    --pbt-muted: var(--rg-pbt-muted-light);
+    --pbt-subtle: var(--rg-pbt-subtle-light);
+    --pbt-amber: color-mix(in oklab, var(--rg-pbt-amber) 20%, var(--color-warning));
+    --pbt-slate-bar: var(--rg-pbt-slate-bar-light);
   }
 
   @media (prefers-color-scheme: light) {
     :scope:not([data-theme]) {
-      --pbt-bg: #f8f9fb;
-      --pbt-panel: #ffffff;
-      --pbt-panel-alt: #f3f4f6;
-      --pbt-panel-hover: #ebedf0;
-      --pbt-border: #e2e4e9;
-      --pbt-border-strong: #c8cdd6;
-      --pbt-fg: #111318;
-      --pbt-muted: #5a6170;
-      --pbt-subtle: #7c8494;
-      --pbt-amber: color-mix(in oklab, #f59e0b 20%, var(--color-warning));
-      --pbt-slate-bar: #94a3b8;
+      --pbt-bg: var(--rg-pbt-bg-light);
+      --pbt-panel: var(--palette-white);
+      --pbt-panel-alt: var(--rg-pbt-panel-alt-light);
+      --pbt-panel-hover: var(--rg-pbt-panel-hover-light);
+      --pbt-border: var(--rg-pbt-border-light);
+      --pbt-border-strong: var(--rg-pbt-border-strong-light);
+      --pbt-fg: var(--rg-pbt-fg-light);
+      --pbt-muted: var(--rg-pbt-muted-light);
+      --pbt-subtle: var(--rg-pbt-subtle-light);
+      --pbt-amber: color-mix(in oklab, var(--rg-pbt-amber) 20%, var(--color-warning));
+      --pbt-slate-bar: var(--rg-pbt-slate-bar-light);
     }
   }
 
@@ -329,8 +329,8 @@
     padding: 0.45rem 1.75rem 0.45rem 0.75rem;
     overflow-x: auto;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 2.25rem), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 2.25rem), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, var(--rg-mask-opaque) 0%, var(--rg-mask-opaque) calc(100% - 2.25rem), transparent 100%);
+    mask-image: linear-gradient(to right, var(--rg-mask-opaque) 0%, var(--rg-mask-opaque) calc(100% - 2.25rem), transparent 100%);
   }
   .pbt-ticker__track::-webkit-scrollbar { display: none; }
 
@@ -1059,8 +1059,8 @@
     padding: 1.15rem 1rem;
     border-block: 1px solid var(--pbt-border);
     background: var(--pbt-panel);
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, var(--rg-mask-opaque) 5%, var(--rg-mask-opaque) 95%, transparent);
+    mask-image: linear-gradient(to right, transparent, var(--rg-mask-opaque) 5%, var(--rg-mask-opaque) 95%, transparent);
   }
 
   .pbt-marquee__track {
@@ -1097,11 +1097,11 @@
   .pbt-modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: var(--rg-layer-modal, 60);
-    background: rgba(0, 0, 0, 0.7);
+    z-index: var(--rg-layer-skip);
+    background: color-mix(in oklab, var(--palette-black) 70%, transparent);
     display: grid;
     place-items: center;
-    padding: 1rem;
+    padding: var(--space-2);
   }
 
   .pbt-modal {
@@ -1509,12 +1509,12 @@
 
   .pbt-btn--mode-cves {
     background: var(--pbt-critical);
-    color: #ffffff;
+    color: var(--palette-white);
   }
 
   .pbt-btn--mode-webmcp {
     background: var(--pbt-good);
-    color: #07130b;
+    color: var(--rg-pbt-good-ink);
   }
 
   /* Big 3-Way Mode CTA Toggle (x402 / CVEs / WebMCP) */
@@ -1798,7 +1798,7 @@
 
   .pbt-chart-plot .pbt-bars {
     position: relative;
-    z-index: 1;
+    z-index: var(--rg-layer-card);
     height: 12.25rem;
     padding: 0 0.25rem;
     background: transparent;

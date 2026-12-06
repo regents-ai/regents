@@ -5,14 +5,14 @@
    and dark (#52E5D8 on #0B0B0C = 12.7:1). Zero blur, zero glow, 400 weight. */
 
 :root {
-  --rg-post-math: light-dark(#0B6B73, #52E5D8);
-  --rg-post-math-surface: light-dark(#E3F4F3, #0F2729);
-  --rg-post-math-border: light-dark(#8BC7C3, #2A706C);
-  --rg-post-math-muted: light-dark(#3E6E72, #87CBC5);
+  --rg-post-math: light-dark(var(--rg-post-math-light), var(--rg-post-math-dark));
+  --rg-post-math-surface: light-dark(var(--rg-post-math-surface-light), var(--rg-post-math-surface-dark));
+  --rg-post-math-border: light-dark(var(--rg-post-math-border-light), var(--rg-post-math-border-dark));
+  --rg-post-math-muted: light-dark(var(--rg-post-math-muted-light), var(--rg-post-math-muted-dark));
   /* Fixed dark-panel role for Value Cards, which stay dark in both themes. */
-  --rg-post-math-dark-ink: #52E5D8;
-  --rg-post-math-dark-surface: #0C1E20;
-  --rg-post-math-dark-border: #256864;
+  --rg-post-math-dark-ink: var(--rg-post-math-dark);
+  --rg-post-math-dark-surface: var(--rg-post-math-dark-surface);
+  --rg-post-math-dark-border: var(--rg-post-math-dark-border);
 }
 
 @layer regents-product {
@@ -77,7 +77,7 @@
     position: absolute;
     top: 10px;
     right: 10px;
-    z-index: 2;
+    z-index: var(--rg-layer-lift);
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
@@ -96,7 +96,7 @@
   }
 
   .rg-post-math-stamp .rg-post-math-mark__frame {
-    fill: #E6F8F6;
+    fill: var(--rg-post-math-frame-bright);
   }
 
   .rg-post-math-stamp .rg-post-math-mark__core {
@@ -104,16 +104,16 @@
   }
 
   .rg-post-math-stamp--quiet {
-    border-color: color-mix(in srgb, var(--rg-post-math-dark-border) 70%, #08080a);
-    color: #9DDCD6;
+    border-color: color-mix(in srgb, var(--rg-post-math-dark-border) 70%, var(--palette-obsidian-deep));
+    color: var(--rg-post-math-quiet-ink);
   }
 
   .rg-post-math-stamp--quiet .rg-post-math-mark__frame {
-    fill: #9DDCD6;
+    fill: var(--rg-post-math-quiet-ink);
   }
 
   .rg-post-math-stamp--quiet .rg-post-math-mark__core {
-    fill: #52E5D8;
+    fill: var(--rg-post-math-dark);
   }
 
   .pbt-post-math-head {

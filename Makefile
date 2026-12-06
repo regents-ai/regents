@@ -46,9 +46,9 @@ platform-precommit:
 platform-precommit-fast:
 	cd platform && mix regents.precommit --no-compile
 platform-web:
-	cd platform && mix assets.build && npm run typecheck
+	cd platform && node ../scripts/check-css-tokens.mjs . && mix assets.build && npm run typecheck
 platform-web-fast:
-	cd platform && mix assets.build.fast && npm run typecheck
+	cd platform && node ../scripts/check-css-tokens.mjs . && mix assets.build.fast && npm run typecheck
 # Checks the site's local security/required-fixes.json registry against the
 # twelve packages copied into shared/ (at the commit shared/SOURCE.json names)
 # and the remaining pinned shared libraries (siwa, regent_chain, regent_ui,

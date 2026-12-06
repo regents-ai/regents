@@ -57,10 +57,10 @@
 .trade__option { min-height: 3rem; border: 0; border-block-start: 1px solid var(--hairline); background: transparent; }
 .trade__option[aria-pressed="true"] { background: var(--color-accent-tint); box-shadow: inset .1875rem 0 0 var(--color-fg); }
 .trade__category { flex: none; margin-inline-start: auto; font-size: .75rem; color: var(--color-fg-muted); }
-.trade__coin { display: grid; flex: none; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: #4d5275; color: #fff; font-size: .9375rem; font-weight: var(--font-weight-semibold); }
-.trade__coin[data-symbol="USDC"], .trade__coin[data-symbol="EURC"] { background: #245dac; }
-.trade__coin[data-symbol="USDG"] { background: #14664c; }
-.trade__coin[data-symbol="cbBTC"] { background: #924900; }
+.trade__coin { display: grid; flex: none; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: var(--palette-coin-default); color: var(--palette-white); font-size: .9375rem; font-weight: var(--font-weight-semibold); }
+.trade__coin[data-symbol="USDC"], .trade__coin[data-symbol="EURC"] { background: var(--palette-coin-usdc); }
+.trade__coin[data-symbol="USDG"] { background: var(--palette-coin-usdg); }
+.trade__coin[data-symbol="cbBTC"] { background: var(--palette-coin-cbbtc); }
 .trade__empty { margin: 0; padding: 1rem .5rem; font-size: .875rem; color: var(--color-fg-muted); }
 .trade__amount, .trade__amount-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
 .trade__amount-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .375rem; }

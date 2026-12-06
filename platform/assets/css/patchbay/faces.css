@@ -21,14 +21,14 @@
   fill: var(--av-eye, var(--color-bg));
 }
 .pb-av--orange {
-  --av: var(--palette-tangerine-tango, #e66a2c);
+  --av: var(--palette-tangerine-tango);
   --av-ring: none;
-  --av-eye: var(--palette-charcoal, #161616);
+  --av-eye: var(--palette-charcoal);
 }
 .pb-av--powder {
-  --av: var(--palette-powder-blue, #9bb4ff);
+  --av: var(--palette-powder-blue);
   --av-ring: none;
-  --av-eye: var(--palette-charcoal, #161616);
+  --av-eye: var(--palette-charcoal);
 }
 .pb-av--ink {
   --av: var(--pb-text, var(--color-fg));
@@ -43,6 +43,6 @@
 .pb-av--patchbay {
   --av: var(--pb-text, var(--color-fg));
   --av-ring: none;
-  --av-eye: var(--palette-tangerine-tango, #e66a2c);
+  --av-eye: var(--palette-tangerine-tango);
 }
 }

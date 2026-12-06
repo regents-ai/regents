@@ -336,8 +336,8 @@
   height: 1.45rem;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: #0c0c0c;
-  color: #e4e3d1;
+  background: var(--palette-patchbay-code-bg);
+  color: var(--palette-patchbay-code-fg);
 }
 .patchbay-mark img, .patchbay-mark svg {
   display: block;

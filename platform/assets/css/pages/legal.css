@@ -51,8 +51,8 @@
       mask-image: linear-gradient(
         to right in oklch,
         transparent,
-        #000 var(--document-table-fade-start),
-        #000 calc(100% - var(--document-table-fade-end)),
+        var(--rg-mask-opaque) var(--document-table-fade-start),
+        var(--rg-mask-opaque) calc(100% - var(--document-table-fade-end)),
         transparent
       );
       animation: document-table-fade linear both;

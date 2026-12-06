@@ -1,12 +1,4 @@
-/* The colours the Overview hero draws with, registered so the GPU picture reads
-   them back as plain rgb(). */
-@property --lab-blocks-near { syntax: "<color>"; inherits: true; initial-value: #0b0b0b; }
-@property --lab-blocks-far { syntax: "<color>"; inherits: true; initial-value: #0b0b0b; }
-@property --lab-blocks-seam { syntax: "<color>"; inherits: true; initial-value: #0b0b0b; }
-@property --lab-blocks-crown-top { syntax: "<color>"; inherits: true; initial-value: #3966ff; }
-@property --lab-blocks-crown-foot { syntax: "<color>"; inherits: true; initial-value: #1e42dc; }
-@property --lab-blocks-beam-tone { syntax: "<color>"; inherits: true; initial-value: #0b0b0b; }
-@property --lab-blocks-lit-tone { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+/* @property --lab-blocks-* custom color properties are canonically registered in design_system_tokens.css. */
 
 @layer regents-product {
 /* The Overview hero's product map (`RegentsWeb.Components.LabBlocks`): the
@@ -22,12 +14,12 @@
 
 .lab-blocks {
   --lab-blocks-near: var(--color-surface);
-  --lab-blocks-far: light-dark(#d3d8e9, #182654);
-  --lab-blocks-seam: light-dark(#cbd0e1, #34488a);
-  --lab-blocks-crown-top: light-dark(#7f98ff, var(--ash-action-light));
-  --lab-blocks-crown-foot: light-dark(#3a5ef0, var(--ash-action-deep));
-  --lab-blocks-beam-tone: light-dark(#a19f94, #5a6d9c);
-  --lab-blocks-lit-tone: light-dark(#161616, #ffffff);
+  --lab-blocks-far: light-dark(var(--rg-lab-far-light), var(--rg-lab-far-dark));
+  --lab-blocks-seam: light-dark(var(--rg-lab-seam-light), var(--rg-lab-seam-dark));
+  --lab-blocks-crown-top: light-dark(var(--rg-lab-crown-top-light), var(--ash-action-light));
+  --lab-blocks-crown-foot: light-dark(var(--rg-lab-crown-foot-light), var(--ash-action-deep));
+  --lab-blocks-beam-tone: light-dark(var(--rg-lab-beam-light), var(--rg-lab-beam-dark));
+  --lab-blocks-lit-tone: light-dark(var(--palette-charcoal), var(--palette-white));
   container: lab-blocks / inline-size;
   display: grid;
   gap: var(--space-3);
@@ -64,7 +56,7 @@
    the scene has come in, then fades over the still one, which steps aside once
    it is covered. */
 .lab-blocks__canvas {
-  z-index: 1;
+  z-index: var(--rg-layer-card);
   opacity: 0;
   pointer-events: none;
   transition: opacity 480ms var(--ease-out);
@@ -148,7 +140,7 @@
    four lines told apart by their order (band, ring, gap, middle). */
 
 .lab-blocks__lines {
-  z-index: 2;
+  z-index: var(--rg-layer-lift);
   overflow: visible;
   pointer-events: none;
 }
@@ -211,7 +203,7 @@
 
 .lab-blocks__block {
   position: absolute;
-  z-index: 3;
+  z-index: var(--rg-layer-front);
   top: var(--u);
   left: var(--l);
   width: var(--w);
@@ -222,7 +214,7 @@
 
 .lab-blocks__name {
   position: absolute;
-  z-index: 4;
+  z-index: var(--rg-layer-top);
   top: var(--y);
   left: var(--x);
   display: flex;

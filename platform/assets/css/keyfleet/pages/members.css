@@ -81,7 +81,7 @@
   flex: none;
   align-items: flex-end;
   padding-inline: 0 1.25rem;
-  mask-image: linear-gradient(to right in oklch, #000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(to right in oklch, var(--rg-mask-opaque) calc(100% - 1.5rem), transparent);
 }
 
 /* The Key the person posts as leads the row in a slot of its own, tinted and

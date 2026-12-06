@@ -2,8 +2,8 @@
 /* Upcoming stocks: a Base column and a Robinhood column, each in its chain's own colour. */
 .upcoming__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-3); }
 .upcoming-column { min-width: 0; overflow: hidden; border: 2px solid var(--chain-color); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--chain-color) 10%, var(--color-bg)); box-shadow: var(--shadow-sm); }
-.upcoming-column--base { --chain-color: var(--chain-base); --chain-ink: #fff; }
-.upcoming-column--robinhood { --chain-color: var(--chain-robinhood); --chain-ink: #000; }
+.upcoming-column--base { --chain-color: var(--chain-base); --chain-ink: var(--palette-white); }
+.upcoming-column--robinhood { --chain-color: var(--chain-robinhood); --chain-ink: var(--palette-black); }
 .upcoming-column > h3 { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0; padding: 10px var(--space-2); background: var(--chain-color); color: var(--chain-ink); font-size: 1rem; line-height: 1.4; }
 .upcoming-column__stocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-1); margin: 0; padding: var(--space-2); list-style: none; }
 .upcoming-stock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--space-1); min-width: 0; padding: var(--space-1); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color var(--duration-fast) var(--ease-out); }
@@ -61,7 +61,7 @@
 .upcoming__filters :is(input, select) { min-height: 2.75rem; min-width: 0; }
 
 .upcoming-stock__trade { align-self: flex-start; display: inline-flex; align-items: center; padding: .4rem .25rem; font-size: .875rem; font-weight: var(--font-weight-medium); text-underline-offset: .2em; }
-.stock-spread { display: inline-flex; align-items: center; max-width: 100%; padding: .25rem .5rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--color-bg); color: var(--color-fg-muted); font-size: .75rem; line-height: 1.4; font-variant-numeric: tabular-nums; text-decoration: none; }
+.stock-spread { display: inline-flex; align-items: center; max-width: 100%; padding: .25rem .5rem; border: 1px solid var(--hairline); border-radius: 0; background: var(--color-bg); color: var(--color-fg-muted); font-size: .75rem; line-height: 1.4; font-variant-numeric: tabular-nums; text-decoration: none; }
 :is(.stock-spread, .upcoming-stock__trade):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (pointer: coarse), (max-width: 42rem) {
   .upcoming-stock__actions a, .upcoming-stock__trade, .stock-spread { display: inline-flex; align-items: center; min-height: 2.75rem; }

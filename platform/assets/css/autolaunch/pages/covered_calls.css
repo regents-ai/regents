@@ -95,7 +95,7 @@
 /* Buy's switch between buying a listing and posting a bid: two choices, no wider than they need. */
 .covered-calls__switch { inline-size: min(100%, 14rem); }
 .covered-calls__pills { position: relative; display: grid; grid-template-columns: repeat(var(--pills), minmax(0, 1fr)); padding: 4px; border-radius: var(--radius-md); background: var(--color-surface-sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
-.covered-calls__pills > button { position: relative; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0; min-block-size: 3rem; padding: 0 var(--space-1); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-fg-muted); font: .9375rem/1.15 var(--font-family-ui); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; transition: color var(--duration-fast) var(--ease-out); }
+.covered-calls__pills > button { position: relative; z-index: var(--rg-layer-card); display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0; min-block-size: 3rem; padding: 0 var(--space-1); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-fg-muted); font: .9375rem/1.15 var(--font-family-ui); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; transition: color var(--duration-fast) var(--ease-out); }
 .covered-calls__pills > button small { font-size: .75rem; }
 .covered-calls__pills > button[aria-pressed="true"] { color: var(--color-fg); }
 .covered-calls__pills > button:disabled { cursor: default; }

@@ -207,7 +207,7 @@
 
 .lit-book {
   position: absolute;
-  z-index: 1;
+  z-index: var(--rg-layer-card);
   width: max-content;
 }
 
@@ -266,7 +266,7 @@
 /* An open book, by a tap or a key, stands out on every screen. A mouse raises it
    the same way further down. */
 .lit-book[data-open] {
-  z-index: 3;
+  z-index: var(--rg-layer-front);
 }
 
 .lit-book[data-open] .lit-cover {
@@ -309,7 +309,7 @@
    stays after the book is closed, which would leave it raised. */
 @media (hover: hover) and (pointer: fine) {
   .lit-book:hover {
-    z-index: 3;
+    z-index: var(--rg-layer-front);
   }
 
   .lit-book:hover .lit-cover {

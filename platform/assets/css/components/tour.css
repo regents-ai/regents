@@ -71,7 +71,7 @@
   mask-image: radial-gradient(
     circle at var(--tour-at),
     transparent calc(var(--tour-r) + var(--tour-edge) / 2 - var(--tour-soft)),
-    #000 calc(var(--tour-r) + var(--tour-edge) / 2 + var(--tour-soft))
+    var(--rg-mask-opaque) calc(var(--tour-r) + var(--tour-edge) / 2 + var(--tour-soft))
   );
 }
 
@@ -81,8 +81,8 @@
   mask-image: radial-gradient(
     circle at var(--tour-at),
     transparent calc(var(--tour-r) - var(--tour-soft)),
-    #000 calc(var(--tour-r) + var(--tour-soft)),
-    #000 calc(var(--tour-r) + var(--tour-edge) - var(--tour-soft)),
+    var(--rg-mask-opaque) calc(var(--tour-r) + var(--tour-soft)),
+    var(--rg-mask-opaque) calc(var(--tour-r) + var(--tour-edge) - var(--tour-soft)),
     transparent calc(var(--tour-r) + var(--tour-edge) + var(--tour-soft))
   );
 }

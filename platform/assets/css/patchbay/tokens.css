@@ -2,32 +2,32 @@
 /* patchbay.help's own main button, links, focus ring and chosen tab, in the patchbay
    palette. Scoped, these win over Regent UI's product colours. */
 :scope[data-product][data-theme="light"] {
-  --color-button: #294EC3;
-  --color-fg-on-button: #FFFFFF;
-  --color-link: #294EC3;
-  --color-focus: #294EC3;
-  --color-chosen: #294EC3;
-  --color-fg-on-chosen: #FFFFFF;
+  --color-button: var(--palette-cobalt);
+  --color-fg-on-button: var(--palette-white);
+  --color-link: var(--palette-cobalt);
+  --color-focus: var(--palette-cobalt);
+  --color-chosen: var(--palette-cobalt);
+  --color-fg-on-chosen: var(--palette-white);
 }
 
 :scope[data-product][data-theme="dark"],
 :scope[data-product]:not([data-theme]) {
-  --color-button: #9BB4FF;
-  --color-fg-on-button: #142247;
-  --color-link: #9BB4FF;
-  --color-focus: #9BB4FF;
-  --color-chosen: #9BB4FF;
-  --color-fg-on-chosen: #142247;
+  --color-button: var(--palette-cobalt-dark);
+  --color-fg-on-button: var(--palette-cobalt-ink);
+  --color-link: var(--palette-cobalt-dark);
+  --color-focus: var(--palette-cobalt-dark);
+  --color-chosen: var(--palette-cobalt-dark);
+  --color-fg-on-chosen: var(--palette-cobalt-ink);
 }
 
 @media (prefers-color-scheme: light) {
   :scope[data-product]:not([data-theme]) {
-    --color-button: #294EC3;
-    --color-fg-on-button: #FFFFFF;
-    --color-link: #294EC3;
-    --color-focus: #294EC3;
-    --color-chosen: #294EC3;
-    --color-fg-on-chosen: #FFFFFF;
+    --color-button: var(--palette-cobalt);
+    --color-fg-on-button: var(--palette-white);
+    --color-link: var(--palette-cobalt);
+    --color-focus: var(--palette-cobalt);
+    --color-chosen: var(--palette-cobalt);
+    --color-fg-on-chosen: var(--palette-white);
   }
 }
 
@@ -42,7 +42,7 @@
   --pb-line: var(--hairline);
   --pb-line-strong: var(--hairline-strong);
   /* Patchbay's light page colour, for logos that need a light ground in either theme. */
-  --pb-porcelain: #F6F7FA;
+  --pb-porcelain: var(--palette-porcelain);
   --pb-accent: var(--color-accent);
   --pb-accent-deep: var(--color-link);
   --pb-accent-ink: var(--color-fg-on-accent);

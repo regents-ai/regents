@@ -32,20 +32,20 @@
    look of its own; scoped, these win over them. The bar's Sign in keeps the shared
    plate. */
 :scope[data-product][data-theme="light"] {
-  --color-button: #161616;
-  --color-fg-on-button: #E5E3D2;
-  --color-link: #161616;
-  --color-focus: #A33208;
+  --color-button: var(--palette-charcoal);
+  --color-fg-on-button: var(--palette-platinum);
+  --color-link: var(--palette-charcoal);
+  --color-focus: var(--palette-tangerine-ink);
   --color-chosen: var(--color-fg);
   --color-fg-on-chosen: var(--color-bg);
 }
 
 :scope[data-product][data-theme="dark"],
 :scope[data-product]:not([data-theme]) {
-  --color-button: #E5E3D2;
-  --color-fg-on-button: #161616;
-  --color-link: #E5E3D2;
-  --color-focus: #AECACD;
+  --color-button: var(--palette-platinum);
+  --color-fg-on-button: var(--palette-charcoal);
+  --color-link: var(--palette-platinum);
+  --color-focus: var(--palette-powder-blue);
   --color-chosen: var(--color-fg);
   --color-fg-on-chosen: var(--color-bg);
 }
@@ -57,10 +57,10 @@
   }
 
   :scope[data-product]:not([data-theme]) {
-    --color-button: #161616;
-    --color-fg-on-button: #E5E3D2;
-    --color-link: #161616;
-    --color-focus: #A33208;
+    --color-button: var(--palette-charcoal);
+    --color-fg-on-button: var(--palette-platinum);
+    --color-link: var(--palette-charcoal);
+    --color-focus: var(--palette-tangerine-ink);
   }
 }
 

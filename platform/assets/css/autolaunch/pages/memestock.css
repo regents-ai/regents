@@ -61,7 +61,7 @@
 .stock-card__identity { padding: 0 var(--space-2) 6px calc(1.625rem + 2 * var(--space-2)); font-size: .75rem; }
 .stock-select__chosen { padding: 0 var(--space-3); }
 /* Logos sit on a white chip so dark marks read in dark mode too. */
-.stock-logo { display: inline-grid; flex: none; place-items: center; width: 1.625rem; height: 1.625rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: 50%; background: #fff; color: #111; font-family: var(--font-family-ui); font-size: .5625rem; }
+.stock-logo { display: inline-grid; flex: none; place-items: center; width: 1.625rem; height: 1.625rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: 50%; background: var(--palette-white); color: var(--palette-stock-logo-ink); font-family: var(--font-family-ui); font-size: .5625rem; }
 .stock-logo img { width: 72%; height: 72%; object-fit: contain; }
 
 }

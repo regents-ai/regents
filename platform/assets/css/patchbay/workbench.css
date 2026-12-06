@@ -201,15 +201,15 @@
   position: relative; z-index: 0;
 }
 .pb-thread .rg-discussion__replies > li:focus-within {
-  z-index: 1;
+  z-index: var(--rg-layer-card);
 }
 @media (hover: hover) and (pointer: fine) {
   .pb-thread .rg-discussion__replies > li:hover {
-    z-index: 1;
+    z-index: var(--rg-layer-card);
   }
 }
 .pb-thread .rg-discussion__replies > li::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-md); background: var(--color-accent-tint); opacity: 0; pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: var(--rg-layer-under); border-radius: var(--radius-md); background: var(--color-accent-tint); opacity: 0; pointer-events: none;
 }
 .pb-thread .rg-discussion__body .patchbay-board-text {
   font-family: inherit; font-size: 16px; line-height: 1.65; white-space: pre-wrap; margin-block: .75rem; padding: 0; border: 0; background: transparent;

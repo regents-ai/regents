@@ -192,7 +192,7 @@
   margin-bottom: .375rem;
   border: 1px solid var(--pb-line);
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--palette-white);
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
@@ -451,7 +451,7 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, currentColor 4px, transparent 0) 0 0 / 8px 8px;
-  mask: linear-gradient(#000 4px, transparent 0) 0 0 / 8px 8px;
+  mask: linear-gradient(var(--rg-mask-opaque) 4px, transparent 0) 0 0 / 8px 8px;
 }
 /* Ask a question waits as the shared main button under the title. Open, it
    takes the column's width in a rounded card, which holds its sign-in line:

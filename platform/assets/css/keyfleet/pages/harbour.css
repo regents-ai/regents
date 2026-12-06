@@ -11,7 +11,7 @@
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: light-dark(#e5e3d2, #0e0e0e);
+  background: light-dark(var(--palette-platinum), var(--palette-obsidian-elevated));
 }
 
 .harbour-sea__stage {
@@ -118,7 +118,7 @@ body.harbour-sea-page {
 }
 
 body.harbour-sea-page #app-shell {
-  z-index: 1;
+  z-index: var(--rg-layer-card);
   background: transparent;
   transition:
     translate var(--sea-lift) cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -191,7 +191,7 @@ body[data-sea-lifted] .harbour-sea__harbour {
 
 body[data-sea-lifted] .harbour-sea__bar {
   position: fixed;
-  z-index: 2;
+  z-index: var(--rg-layer-lift);
   inset-block-start: var(--space-2);
   inset-inline-start: 50%;
   translate: -50% 0;

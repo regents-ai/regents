@@ -231,15 +231,15 @@ li:is([data-trail="workspace"], [data-trail="code"], [data-trail="notebooks"]) .
   -webkit-tap-highlight-color: transparent;
 
   & .worldline-tips {
-    z-index: 1;
+    z-index: var(--rg-layer-card);
   }
 
   & .worldline-focus {
-    z-index: 2;
+    z-index: var(--rg-layer-lift);
   }
 
   & :is(.worldline-now, .worldline-view) {
-    z-index: 3;
+    z-index: var(--rg-layer-front);
   }
 }
 

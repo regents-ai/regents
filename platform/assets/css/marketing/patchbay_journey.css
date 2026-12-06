@@ -15,18 +15,18 @@
 @scope (:root[data-marketing]) {
   .pbj,
   .pbj-demo {
-    --pbj-x402: light-dark(color-mix(in oklab, #f59e0b 20%, #6a3f00), #f59e0b);
-    --pbj-cves: #ef4444;
-    --pbj-webmcp: #22c55e;
-    --pbj-screen-ground: light-dark(#ffffff, #0c1222);
+    --pbj-x402: light-dark(color-mix(in oklab, var(--rg-pbt-amber) 20%, var(--rg-pbj-x402-warm)), var(--rg-pbt-amber));
+    --pbj-cves: var(--rg-pbt-critical);
+    --pbj-webmcp: var(--rg-pbt-good);
+    --pbj-screen-ground: light-dark(var(--palette-white), var(--rg-pbj-screen-dark));
   }
 
   .pbj {
     --journey-ground: var(--pbj-screen-ground);
-    --journey-panel: light-dark(#f3f5fa, #161e31);
-    --journey-ink: light-dark(#192239, #eef2ff);
-    --journey-muted: light-dark(#536078, #abb8d1);
-    --journey-accent: light-dark(#294ec3, #9bb4ff);
+    --journey-panel: light-dark(var(--rg-pbj-panel-light), var(--rg-pbj-panel-dark));
+    --journey-ink: light-dark(var(--rg-pbj-ink-light), var(--rg-pbj-ink-dark));
+    --journey-muted: light-dark(var(--rg-pbj-muted-light), var(--rg-pbj-muted-dark));
+    --journey-accent: light-dark(var(--palette-cobalt), var(--palette-cobalt-dark));
     --journey-picture-w: 40rem;
     --journey-picture-h: 28rem;
 
@@ -45,7 +45,7 @@
   /* The demo is not a journey section, so it names the light's colours itself. */
   .pbj-demo {
     --journey-line: color-mix(in oklch, var(--color-fg) 18%, transparent);
-    --journey-accent: light-dark(#294ec3, #9bb4ff);
+    --journey-accent: light-dark(var(--palette-cobalt), var(--palette-cobalt-dark));
     --journey-hot: light-dark(color-mix(in oklch, var(--journey-accent) 70%, black),
       color-mix(in oklch, var(--journey-accent) 45%, white));
   }
