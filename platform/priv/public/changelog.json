@@ -3526,6 +3526,23 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-15",
+          "date": "2026-12-06",
+          "version": "Internal TestFlight 15",
+          "title": "Slide-to-Sign with Face ID, Siri and Action Button, and live GPU sparkline",
+          "summary": "Base USDC transfers and agent payment approvals use physical Slide-to-Sign with Face ID and CoreHaptics, Siri and Action Button shortcuts work out of the box, and the Control Deck plots live on-device decode throughput.",
+          "improvements": [
+            "Added a 1:1 tactile Slide-to-Sign control with rising CoreHaptics detents, Face ID or device passcode authorization, and a direct-confirm fallback for VoiceOver and Reduce Motion across Send USDC, Payment Requests, and Venice x402 Top-Ups.",
+            "Added native AppIntents for Siri, Spotlight, Shortcuts, and the iPhone Action Button to start a chat, check Base USDC balance, open pending agent requests, or jump straight into paired Mac screenshot search.",
+            "Added a live 120Hz Canvas throughput sparkline in Control Deck, a one-tap Balance Privacy Shield eye toggle across Wallet and Agents, an aggregated Total (with Agents) USDC readout, and quick-amount pills.",
+            "Added spatial zoom transitions on Wallet receipts and Agents tools, 1:1 pinch-to-zoom and velocity swipe-to-dismiss on Mac screenshot previews, and a live streaming cadence indicator in Chat."
+          ],
+          "fixes": [
+            "Eliminated cold-launch deep-link presentation races when opening payment request sheets directly from links or notifications.",
+            "Removed per-row entrance staggers on the Agents wallet list for immediate responsiveness."
+          ]
+        },
+        {
           "id": "testflight-14",
           "date": "2026-12-05",
           "version": "Internal TestFlight 14",
