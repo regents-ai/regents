@@ -127,16 +127,23 @@ defmodule RegentsWeb.McpInputCheck do
     invalid("The Techtree tool received invalid input.", detail)
   end
 
-  defp refusal(%{domain: domain, action: %{name: action}}, _args) do
+  defp refusal(%{domain: domain, action: %{name: action}}, args) do
     product =
       case domain do
         Patchbay.AgentTools -> "Patchbay"
         _ -> "Regents"
       end
 
+    hint =
+      if is_map(args) and map_size(args) > 0 and not Map.has_key?(args, "input") do
+        "Hosted MCP wraps tool fields inside \"input\": pass {\"input\": #{Jason.encode!(args)}} matching the tool's inputSchema for #{action}."
+      else
+        "Use the inputs in the hosted tool schema for #{action} (pass fields inside {\"input\": {...}}, or {} when all fields are optional)."
+      end
+
     invalid(
       "The #{product} tool received invalid input.",
-      "Use the inputs in the hosted tool schema for #{action}."
+      hint
     )
   end
 

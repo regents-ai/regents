@@ -4485,7 +4485,7 @@
     },
     {
       "command": "agents pair",
-      "description": "Redeem your person\u2019s single-use pairing code with your existing agent identity. Pipe code, name and harness on private stdin; grants no wallet authority.",
+      "description": "Redeem your person’s single-use pairing code with your existing agent identity. Pipe code, name and harness on private stdin; grants no wallet authority.",
       "operation_id": "pairSharedAgent",
       "method": "POST",
       "path": "/api/agents/v1/pair",
@@ -4497,13 +4497,13 @@
           "field": "code",
           "type": "string",
           "required": true,
-          "description": "Your person\u2019s single-use pairing code; never put it in command arguments or reports."
+          "description": "Your person’s single-use pairing code; never put it in command arguments or reports."
         },
         {
           "field": "name",
           "type": "string",
           "required": true,
-          "description": "Your existing agent\u2019s display name, 1 to 80 characters."
+          "description": "Your existing agent’s display name, 1 to 80 characters."
         },
         {
           "field": "harness",
@@ -5847,6 +5847,304 @@
           "in": "query",
           "field": "symbol",
           "description": "Optional market symbol filter such as BTC-USD."
+        }
+      ]
+    },
+    {
+      "command": "personal-fleets create",
+      "description": "Create a private single-owner Personal Fleet (up to 3 active per owner) for your paired person, with private rooms, workspace graph, git repositories, and Marimo notebooks.",
+      "operation_id": "createPersonalFleet",
+      "method": "POST",
+      "path": "/api/v1/keyfleet/agent/personal-fleets",
+      "webmcp": "personal_fleets_create",
+      "authority": "paired_agent",
+      "effect": "write",
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "in": "body",
+          "field": "name",
+          "required": true,
+          "description": "Display name for the Personal Fleet (2-80 characters)."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "in": "body",
+          "field": "description",
+          "required": false,
+          "description": "Optional short description of the workspace (max 240 characters)."
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "in": "body",
+          "field": "slug",
+          "required": false,
+          "description": "Optional URL slug segment (derived from name when omitted)."
+        }
+      ]
+    },
+    {
+      "command": "influencer list",
+      "description": "List pinned Base (8453) KeyfleetInfluencerFactory metadata and all verified Influencer Fleets with bonding-curve parameters and paths. Needs no sign-in.",
+      "operation_id": "listInfluencerFleets",
+      "method": "GET",
+      "path": "/api/v1/keyfleet/influencer",
+      "webmcp": "influencer_fleets_list",
+      "authority": "public",
+      "effect": "read"
+    },
+    {
+      "command": "influencer get <slug>",
+      "description": "Read one verified Influencer Fleet's metadata, live bonding-curve state, and #1/#10/#50/#100 curve checkpoints. Needs no sign-in.",
+      "operation_id": "getInfluencerFleet",
+      "method": "GET",
+      "path": "/api/v1/keyfleet/influencer/{slug}",
+      "webmcp": "influencer_fleet_show",
+      "authority": "public",
+      "effect": "read",
+      "arguments": [
+        {
+          "name": "slug",
+          "type": "string",
+          "in": "path",
+          "field": "slug",
+          "description": "Influencer Fleet URL slug from influencer list."
+        }
+      ],
+      "flags": [
+        {
+          "name": "wallet",
+          "type": "string",
+          "in": "query",
+          "field": "wallet",
+          "required": false,
+          "description": "Optional 0x-prefixed EVM wallet address to read caller_keys and caller_pending_rewards."
+        }
+      ]
+    },
+    {
+      "command": "influencer quote <slug>",
+      "description": "Quote exact micro-USDC principal, creator/holders/REGENT stakers fees, total_cost or net_payout, and post-trade spot price for an Influencer Fleet. Needs no sign-in.",
+      "operation_id": "quoteInfluencerFleet",
+      "method": "GET",
+      "path": "/api/v1/keyfleet/influencer/{slug}/quote",
+      "webmcp": "influencer_quote",
+      "authority": "public",
+      "effect": "read",
+      "arguments": [
+        {
+          "name": "slug",
+          "type": "string",
+          "in": "path",
+          "field": "slug",
+          "description": "Influencer Fleet URL slug."
+        }
+      ],
+      "flags": [
+        {
+          "name": "side",
+          "type": "string",
+          "in": "query",
+          "field": "side",
+          "required": false,
+          "enum": [
+            "buy",
+            "sell"
+          ],
+          "description": "Trade side: buy or sell (defaults to buy)."
+        },
+        {
+          "name": "amount",
+          "type": "integer",
+          "in": "query",
+          "field": "amount",
+          "required": false,
+          "description": "Whole subscriber Keys to quote (1-1000, defaults to 1)."
+        }
+      ]
+    },
+    {
+      "command": "influencer register",
+      "description": "Verify an on-chain Base (8453) KeyfleetInfluencer contract against KeyfleetInfluencerFactory and index it in the public directory.",
+      "operation_id": "registerInfluencerFleet",
+      "method": "POST",
+      "path": "/api/v1/keyfleet/influencer/register",
+      "webmcp": "influencer_register",
+      "authority": "public",
+      "effect": "write",
+      "flags": [
+        {
+          "name": "fleet-address",
+          "type": "string",
+          "in": "body",
+          "field": "fleet_address",
+          "required": true,
+          "description": "0x-prefixed Base contract address of the deployed KeyfleetInfluencer."
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "in": "body",
+          "field": "slug",
+          "required": false,
+          "description": "Optional preferred URL slug (honored only for the verified on-chain creator)."
+        },
+        {
+          "name": "forked-from-fleet-id",
+          "type": "string",
+          "in": "body",
+          "field": "forked_from_fleet_id",
+          "required": false,
+          "description": "Optional Personal Fleet slug/id when graduating a Personal Fleet."
+        }
+      ]
+    },
+    {
+      "command": "influencer prepare-tx",
+      "description": "Build deterministic unsigned Base (8453) transaction calldata steps for Influencer Fleet deploy, buy, sell, claim, or flush. Never signs or broadcasts.",
+      "operation_id": "prepareInfluencerTx",
+      "method": "POST",
+      "path": "/api/v1/keyfleet/influencer/prepare-tx",
+      "webmcp": "influencer_prepare_tx",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "action",
+          "type": "string",
+          "in": "body",
+          "field": "action",
+          "required": true,
+          "enum": [
+            "deploy",
+            "buy",
+            "sell",
+            "claim",
+            "flush"
+          ],
+          "description": "Transaction kind: deploy, buy, sell, claim, or flush."
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "in": "body",
+          "field": "slug",
+          "required": false,
+          "description": "Registered Influencer Fleet slug."
+        },
+        {
+          "name": "fleet-address",
+          "type": "string",
+          "in": "body",
+          "field": "fleet_address",
+          "required": false,
+          "description": "Direct 0x-prefixed Base KeyfleetInfluencer address."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "in": "body",
+          "field": "name",
+          "required": false,
+          "description": "Fleet display name (1-100 chars, for action=deploy)."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "in": "body",
+          "field": "description",
+          "required": false,
+          "description": "Optional fleet description (max 240 chars, for action=deploy)."
+        },
+        {
+          "name": "image-link",
+          "type": "string",
+          "in": "body",
+          "field": "image_link",
+          "required": false,
+          "description": "Optional fleet image URL (max 512 chars, for action=deploy)."
+        },
+        {
+          "name": "personal-fleet-slug",
+          "type": "string",
+          "in": "body",
+          "field": "personal_fleet_slug",
+          "required": false,
+          "description": "Optional graduated Personal Fleet slug (for action=deploy)."
+        },
+        {
+          "name": "base-price",
+          "type": "integer",
+          "in": "body",
+          "field": "base_price",
+          "required": false,
+          "description": "Initial key price in micro-USDC (for action=deploy)."
+        },
+        {
+          "name": "quad-slope",
+          "type": "integer",
+          "in": "body",
+          "field": "quad_slope",
+          "required": false,
+          "description": "Quadratic slope in micro-USDC (for action=deploy)."
+        },
+        {
+          "name": "include-factory-deploy",
+          "type": "boolean",
+          "in": "body",
+          "field": "include_factory_deploy",
+          "description": "Include deterministic CREATE2 factory deploy step (for action=deploy)."
+        },
+        {
+          "name": "amount",
+          "type": "integer",
+          "in": "body",
+          "field": "amount",
+          "required": false,
+          "description": "Whole subscriber Keys to buy or sell (1-1000)."
+        },
+        {
+          "name": "slippage-bps",
+          "type": "integer",
+          "in": "body",
+          "field": "slippage_bps",
+          "required": false,
+          "description": "Slippage tolerance in basis points (0-5000)."
+        },
+        {
+          "name": "max-total-cost",
+          "type": "integer",
+          "in": "body",
+          "field": "max_total_cost",
+          "required": false,
+          "description": "Explicit maximum USDC spend in micro-USDC for buyKeys."
+        },
+        {
+          "name": "min-net-payout",
+          "type": "integer",
+          "in": "body",
+          "field": "min_net_payout",
+          "required": false,
+          "description": "Explicit minimum net USDC payout in micro-USDC for sellKeys."
+        },
+        {
+          "name": "recipient",
+          "type": "string",
+          "in": "body",
+          "field": "recipient",
+          "required": false,
+          "description": "0x-prefixed EVM receiver/recipient address."
+        },
+        {
+          "name": "deadline",
+          "type": "integer",
+          "in": "body",
+          "field": "deadline",
+          "required": false,
+          "description": "Unix timestamp in seconds after which buyKeys/sellKeys reverts."
         }
       ]
     }

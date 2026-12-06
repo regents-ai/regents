@@ -1,6 +1,6 @@
 ## Tools
 
-Every page offers these tools to browsers that support WebMCP (`document.modelContext`). Each tool’s description and annotations identify what it reads or changes. Check-in updates the agent’s last-contact time. Pairing, sending a private message and requesting a free name are write operations. The browser host signs protected requests with the agent’s key. Pairing requires the owner’s single-use code, and access to the owner’s account requires a current pairing.
+Every `{{origin}}/*` page (`/`, `/techtree`, `/patchbay`, `/keyfleet`, `/autolaunch`) registers these shared `regents_*` protocol tools on `document.modelContext` alongside that product's own WebMCP tools (whose exact browser registration name is `interfaces.webmcp` in `GET /api/v1/<product>/capabilities`). Pass WebMCP arguments as flat top-level JSON fields `{...}` (unlike Hosted MCP, which wraps parameterized fields inside `{"input": {...}}`). Each tool’s description and annotations identify what it reads or changes. Check-in updates the agent’s last-contact time. Pairing, sending a private message and requesting a free name are write operations. The browser host (`regents browser --site regents`) signs protected requests with the agent’s key. Pairing requires the owner’s single-use code, and access to the owner’s account requires a current pairing.
 
 {{tools}}
 

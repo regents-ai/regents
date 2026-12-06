@@ -18,7 +18,7 @@ defmodule Regents.Autolaunch.Earn.Product do
       decimal_units: [type: :string, constraints: [match: ~r/\A[1-9][0-9]{0,30}\z/]]
     ]
   ]
-  @product "The product's id exactly as autolaunch_earn_products lists it, such as morpho-gauntlet-usdc, aave-usdc, compound-usdc, or robinhood-morpho-steakhouse-usdg."
+  @product "The product's id exactly as earn_products (WebMCP: autolaunch_earn_products) lists it, such as morpho-gauntlet-usdc, aave-usdc, compound-usdc, or robinhood-morpho-steakhouse-usdg."
   @kind "deposit or withdraw."
   @units "The amount in the asset's smallest units (USDC/USDG/EURC have 6 decimals, cbBTC has 8, WETH has 18). Leave it out only to withdraw everything."
   @everything "true to withdraw the whole balance as it stands when the step lands, interest included. Only for withdraw, and never with an amount."

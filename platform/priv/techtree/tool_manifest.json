@@ -3,7 +3,7 @@
   "product": "techtree",
   "cli": {
     "package": "regents-cli",
-    "release": "1.14.0",
+    "release": "1.16.0",
     "namespace": "techtree"
   },
   "proof_headers": [
@@ -923,7 +923,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "Order UUID."
+            "description": "Order UUID from orders list."
           }
         },
         "required": [
@@ -1033,11 +1033,51 @@
           },
           "runbook": {
             "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "supervised",
+                  "auto"
+                ]
+              },
+              "auto_deliver": {
+                "type": "boolean"
+              },
+              "max_gpu_cents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "default_gpu": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "L4",
+                  "G4",
+                  "A100",
+                  "H100"
+                ]
+              },
+              "default_learning_rate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "default_training_mode": {
+                "type": "string",
+                "enum": [
+                  "sft",
+                  "rl"
+                ]
+              }
+            },
             "description": "Optional automation runbook policy (mode, auto_deliver, max_gpu_cents, default_gpu, default_learning_rate, default_training_mode)."
           },
           "material_archive_base64": {
             "type": "string",
-            "description": "Optional base64-encoded .tar.gz material archive (up to 5 MiB via HTTP/CLI; /mcp requests are capped at 512 KiB total JSON, ~370 KiB raw archive)."
+            "description": "Optional base64-encoded .tar.gz material archive (up to 5 MiB via HTTP/CLI/WebMCP; /mcp requests are capped at 512 KiB total JSON, <= 500,000 base64 chars / ~370 KiB raw archive)."
           }
         },
         "required": [
@@ -1086,7 +1126,7 @@
           "material_archive_base64": {
             "type": "string",
             "maxLength": 6990508,
-            "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and a cases/ folder with at least three JSON cases."
+            "description": "Base64 of a .tar.gz archive up to 5 MiB (<= 500,000 base64 chars over /mcp) holding SKILL.md and a cases/ folder (at root or inside one top-level folder) with >= 3 .json files, each containing ONLY {\"prompt\": \"<distinct non-empty string>\", \"answer\": \"<trimmed non-empty string>\", \"wrong\": \"<different non-empty string>\"}."
           },
           "request_id": {
             "type": "string",
@@ -1552,7 +1592,7 @@
         "webmcp": "techtree_model_climb_submit",
         "mcp": "techtree_model_climb_submit",
         "cli": {
-          "command": "model submit"
+          "command": "model-climb submit"
         }
       },
       "http": {

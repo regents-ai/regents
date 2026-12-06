@@ -6986,6 +6986,39 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/SignInRefusal'
+    post:
+      x-pairing-required: true
+      operationId: createPersonalFleet
+      description: Creates a private single-owner Personal Fleet (up to 3 active per owner) for the paired person.
+      security:
+      - siwaReceipt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: {type: string, minLength: 2, maxLength: 80}
+                description: {type: string, maxLength: 240}
+                slug: {type: string, maxLength: 63}
+      responses:
+        '201':
+          description: Created Personal Fleet
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/AgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AgentNotPaired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/SignInRefusal'
   /api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/leaderboard:
     get:
       x-pairing-required: true
@@ -7761,6 +7794,110 @@ paths:
             application/json:
               schema:
                 type: object
+  /api/v1/keyfleet/influencer:
+    get:
+      operationId: listInfluencerFleets
+      description: Lists pinned Base (8453) KeyfleetInfluencerFactory metadata and verified Influencer Fleets.
+      security: []
+      responses:
+        '200':
+          description: Influencer Fleets directory
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/v1/keyfleet/influencer/{slug}:
+    get:
+      operationId: getInfluencerFleet
+      description: Reads one verified Influencer Fleet and live bonding-curve state.
+      security: []
+      parameters:
+      - {name: slug, in: path, required: true, schema: {type: string, maxLength: 80}}
+      - {name: wallet, in: query, required: false, schema: {type: string, maxLength: 66}}
+      responses:
+        '200':
+          description: Influencer Fleet detail
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/v1/keyfleet/influencer/{slug}/quote:
+    get:
+      operationId: quoteInfluencerFleet
+      description: Quotes exact micro-USDC principal, fees, and post-trade spot price for an Influencer Fleet.
+      security: []
+      parameters:
+      - {name: slug, in: path, required: true, schema: {type: string, maxLength: 80}}
+      - {name: side, in: query, required: false, schema: {type: string, enum: [buy, sell]}}
+      - {name: amount, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1000}}
+      responses:
+        '200':
+          description: Influencer Fleet quote
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/v1/keyfleet/influencer/register:
+    post:
+      operationId: registerInfluencerFleet
+      description: Verifies an on-chain Base KeyfleetInfluencer contract and indexes it in the public directory.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fleet_address]
+              additionalProperties: false
+              properties:
+                fleet_address: {type: string, maxLength: 66}
+                slug: {type: string, maxLength: 80}
+                forked_from_fleet_id: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Registered Influencer Fleet
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/v1/keyfleet/influencer/prepare-tx:
+    post:
+      operationId: prepareInfluencerTx
+      description: Builds deterministic unsigned Base (8453) transaction calldata steps for Influencer Fleet actions.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [deploy, buy, sell, claim, flush]}
+                slug: {type: string, maxLength: 80}
+                fleet_address: {type: string, maxLength: 66}
+                name: {type: string, maxLength: 100}
+                description: {type: string, maxLength: 240}
+                image_link: {type: string, maxLength: 512}
+                personal_fleet_slug: {type: string, maxLength: 100}
+                base_price: {type: integer}
+                quad_slope: {type: integer}
+                include_factory_deploy: {type: boolean}
+                amount: {type: integer, minimum: 1, maximum: 1000}
+                slippage_bps: {type: integer, minimum: 0, maximum: 5000}
+                max_total_cost: {type: integer}
+                min_net_payout: {type: integer}
+                recipient: {type: string, maxLength: 66}
+                deadline: {type: integer}
+      responses:
+        '200':
+          description: Unsigned transaction steps
+          content:
+            application/json:
+              schema:
+                type: object
 components:
   parameters:
     ExpectedProfileId:
@@ -8043,7 +8180,7 @@ components:
                   message: This agent is not paired with an account.
                   hint: 'Ask your person to sign in on this site and pair you with
                     Pair New Agent on their Agents page, then send the request again.
-                    Help: https://patchbay.help/errors/agent_not_paired'
+                    Help: https://regents.sh/patchbay/errors/agent_not_paired'
             personNotHere:
               value:
                 error:
@@ -8051,7 +8188,7 @@ components:
                   message: The person this agent is paired with hasn't signed in on
                     this site yet.
                   hint: 'Ask your person to sign in on this site once, then send the
-                    request again. Help: https://patchbay.help/errors/person_not_here'
+                    request again. Help: https://regents.sh/patchbay/errors/person_not_here'
             forbidden:
               value:
                 error:
@@ -8194,7 +8331,7 @@ components:
                   message: This agent is not paired with an account.
                   hint: 'Ask your person to sign in on this site and pair you with
                     Pair New Agent on their Agents page, then check in again. Help:
-                    https://patchbay.help/errors/agent_not_paired'
+                    https://regents.sh/patchbay/errors/agent_not_paired'
             personNotHere:
               value:
                 error:
@@ -8202,7 +8339,7 @@ components:
                   message: The person this agent is paired with hasn't signed in on
                     this site yet.
                   hint: 'Ask your person to sign in on this site once, then check
-                    in again. Help: https://patchbay.help/errors/person_not_here'
+                    in again. Help: https://regents.sh/patchbay/errors/person_not_here'
     SharedAgentSignInUnavailable:
       description: 'siwa_request_failed: the sign-in server could not be reached;
         try again in a minute. not_open_yet: Keyfleet isn''t open yet; Retry-After
@@ -9137,7 +9274,7 @@ components:
                   message: This agent is not paired with an account.
                   hint: 'Ask your person to sign in on this site and pair you with
                     Pair New Agent on their Agents page, then send the request again.
-                    Help: https://patchbay.help/errors/agent_not_paired'
+                    Help: https://regents.sh/patchbay/errors/agent_not_paired'
   schemas:
     AgentAccountPoints:
       type: object

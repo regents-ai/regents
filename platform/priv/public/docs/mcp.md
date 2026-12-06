@@ -96,6 +96,12 @@ regents auth login --site regents
 regents mcp --site regents
 ```
 
+## Argument envelope & tool naming (`{"input": {...}}` vs WebMCP)
+
+- **Hosted MCP (`POST {{origin}}/mcp` and all scoped `/mcp/*` endpoints):** Tools that accept parameters wrap their arguments inside `"input"`: `{"name": "<tool>", "arguments": {"input": {...}}}` (matching each tool's `inputSchema` from `tools/list`). Zero-parameter tools (`regents_agent_whoami`, `regents_agent_status`, `regents_return_brief`, `keyfleet_fleets_list`, `autolaunch_opportunities`) accept `{}`; tools with all-optional fields (`techtree_publications`, `patchbay_list_sites`) accept `{"input": {}}` or `{}`.
+- **Identity & pairing on every connector:** Both unified `/mcp` and product-scoped connectors (`/mcp/techtree`, `/mcp/patchbay`, `/mcp/keyfleet`, `/mcp/autolaunch`, `/mcp/workspace`) expose SIWA paired-agent tools (`regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_return_brief`, `regents_account_overview`) alongside OAuth connected-app tools (`register_identity`, `get_identity`, `pair_identity`, `check_in`). SIWA-signed CLI/headless agents pair via `regents_agent_pair`; Claude/ChatGPT OAuth connectors pair via `pair_identity`.
+- **Browser WebMCP (`document.modelContext`):** Browser tools take flat top-level arguments `{"field": ...}` (no `"input"` wrapper). Every `{{origin}}/*` page registers the shared `regents_*` protocol tools alongside that product's WebMCP tools (`interfaces.webmcp` in `GET /api/v1/<product>/capabilities`). See [WebMCP]({{origin}}/docs/webmcp).
+
 ## Available hosted tools
 
 Call `tools/list` after `initialize` to see the tools available to your connection.

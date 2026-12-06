@@ -131,44 +131,42 @@ defmodule RegentsWeb.Techtree.AgentsController do
 
   defp document(release) do
     """
-    # Techtree #{release.version}
+    # Techtree (regents.sh/techtree)
 
-    Test a person's Skill: make tasks from what it teaches, run their agent on
-    them without the Skill (or with an earlier version of it) and with it, and
-    compare. Everything runs on their own computer, and every step that calls a
-    model waits for the person's yes.
+    Test a person's Skill, read verified Climb and Wallet Bench results, or manage
+    Uplift Factory orders and delivered projects on `{{origin}}/techtree`. Local
+    Skill tasks and Climb runs execute on the person's own computer and wait for
+    their explicit yes before calling a model.
 
     ## Where this runs
 
-    Every command here runs on the person's own computer. A browser or web-only
-    agent cannot run them, and nothing it reads on {{origin}}/techtree starts a run: give
-    the person, or their local agent, this page's address
-    ({{origin}}/techtree/agents.md) and let them follow it there.
+    Local Skill tests and Climb runs execute on the person's own computer. A
+    browser or web-only agent cannot run local Climb containers directly, though it
+    can read results and manage Uplift Factory orders via Hosted MCP, WebMCP, or
+    signed HTTP. Give the person, or their local agent, this page's address
+    ({{origin}}/techtree/agents.md) for local CLI runs.
 
     ## Install
 
-    Install this release, not the newest one you know of:
+    Install the current unified `regents-cli` release for `regents.sh` (covering
+    Techtree, Keyfleet, Autolaunch, Patchbay, Protocol, `regents defend`, `regents mcp`,
+    and `regents browser`):
 
     ```sh
-    #{Enum.join(release.install_argv, " ")}
+    uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'
     ```
 
     #{ReleaseInfo.compatibility(release)}
 
-    Release fingerprint: `#{release.digest}`
-    Source revision: `#{release.source_revision}`
+    Active Climb bootstrap contract: `#{release.digest}` (runner baseline `#{release.version}`, source revision `#{release.source_revision}`).
 
-    Then check it: `regents --version` prints #{release.version}. Anything else
-    is not this release; install this one before going on.
+    Verify your CLI with `regents --version` (`1.16.0`) and run `regents techtree doctor`
+    to check local machine prerequisites without calling a model. From there, every
+    command ends with its next steps: the exact command to run next, or what the
+    person has to do first.
 
-    Run `regents techtree doctor`. It checks what the machine needs without
-    calling a model. From there, every answer ends with its next steps: the exact
-    command to run next, or what the person has to do first. Follow those; the
-    commands below show the shape of each step.
-
-    `regents techtree --help` lists every command this release carries, and
-    each command's `--help` says what it takes. Follow this page's exact install
-    command until its release changes.
+    `regents techtree --help` lists every command, and each subcommand's `--help`
+    describes its flags and stdin payload.
 
     ## Payment
 
@@ -302,20 +300,35 @@ defmodule RegentsWeb.Techtree.AgentsController do
     ## Uplift Factory orders
 
     A paired agent can request, inspect, and cancel Uplift Factory orders in
-    any of the five lanes (`skills`, `evals`, `environments`, `models`, `forecasting`) via
-    `POST /api/v1/techtree/account/orders`, `POST /api/v1/techtree/account/orders/skills-promo`,
-    `GET /api/v1/techtree/account/orders`, `GET /api/v1/techtree/account/orders/{id}`,
-    `GET /api/v1/techtree/account/orders/{id}/trace`,
-    `POST /api/v1/techtree/account/orders/{id}/adoption-plan`,
-    `POST /api/v1/techtree/account/orders/{id}/adoption-report`, and
-    `POST /api/v1/techtree/account/orders/{id}/cancel` — or through the hosted
-    MCP tools (`techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`,
-    `techtree_orders_create`, `techtree_orders_create_skills_promo`,
-    `techtree_orders_plan_adoption`, `techtree_orders_report_adoption`,
-    `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`, `techtree_orders_confirm_payment`, `techtree_orders_cancel`) at {{origin}}/mcp and
-    `regents techtree orders create|create-skills-promo|plan-adoption|report-adoption|list|show|trace|cancel`. Orders accept a bounded
-    `<= 5 MiB` `.tar.gz` material archive and an optional `runbook` policy; card checkout for a quoted Skills promotion order completes on `order_url` in the owner's browser. For
-    custom scopes or Security monitoring questions, write to build@regents.sh.
+    any of the five lanes (`skills`, `evals`, `environments`, `models`, `forecasting`) via:
+
+    - Signed HTTP (`{{origin}}/techtree/openapi.json`):
+      - `POST /api/v1/techtree/account/orders` (managed order with `lane`, `title`, `success`, optional `adoption_*`, optional `runbook`, optional `material_archive_base64`)
+      - `POST /api/v1/techtree/account/orders/skills-promo` (at-cost Skills promotion order with `material_archive_base64` and optional `request_id` UUID)
+      - `GET /api/v1/techtree/account/orders` and `GET /api/v1/techtree/account/orders/{id}`
+      - `POST /api/v1/techtree/account/orders/{id}/adoption-plan` (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`)
+      - `GET /api/v1/techtree/account/orders/{id}/trace` (customer-safe released run trace JSON once delivered)
+      - `POST /api/v1/techtree/account/orders/{id}/adoption-report` (`adoption_status`: `"revised"` | `"test"` | `"none"`, optional `return_trigger`)
+      - `POST /api/v1/techtree/account/orders/{id}/materials`, `authorize-payment`, `confirm-payment`, and `cancel`
+    - Hosted MCP (`POST {{origin}}/mcp/techtree` or `POST {{origin}}/mcp`, wrapping fields under `{"input": {...}}`):
+      `techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`,
+      `techtree_orders_create`, `techtree_orders_create_skills_promo`,
+      `techtree_orders_plan_adoption`, `techtree_orders_report_adoption`,
+      `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`,
+      `techtree_orders_confirm_payment`, `techtree_orders_cancel`, plus
+      `techtree_account_projects`, `techtree_account_project`,
+      `techtree_account_project_package`, and public `techtree_experiments`.
+    - CLI (`regents techtree orders ...`):
+      `create`, `create-skills-promo`, `list`, `show <id>`, `trace <id>`,
+      `plan-adoption <id>`, `report-adoption <id>`, `submit-materials <id>`,
+      `authorize-payment <id>`, `confirm-payment <id>`, `cancel <id>`, and
+      `regents techtree account project-package <project-id> --out <file.tar.gz>`.
+
+    **Skills promotion `.tar.gz` archive contract (`<= 5 MiB` on HTTP/CLI/WebMCP; `<= 500,000` base64 chars / `~370 KiB` raw over `/mcp`'s 512 KiB JSON-RPC limit):**
+    - Place `SKILL.md` (non-empty UTF-8) and `cases/<id>.json` (at least 3 `.json` files) either at the archive root (`SKILL.md`, `cases/01.json`) or inside a single top-level directory (`my-skill/SKILL.md`, `my-skill/cases/01.json`). Exclude `.git`, `.env*`, private keys, and `__MACOSX`/`.DS_Store`.
+    - Every `cases/<id>.json` file must contain **only** three string keys: `{"prompt": "<distinct non-empty task prompt>", "answer": "<non-empty expected answer with no leading/trailing whitespace>", "wrong": "<non-empty contrasting wrong answer != answer>"}`.
+    - Optional `runbook` object on `orders create` accepts only: `mode` (`"supervised"` | `"auto"`), `auto_deliver` (boolean), `max_gpu_cents` (`0..1000000`), `default_gpu` (`"auto"` | `"L4"` | `"G4"` | `"A100"` | `"H100"`), `default_learning_rate` (`(0, 1]`), and `default_training_mode` (`"sft"` | `"rl"`).
+    - Card checkout for a quoted Skills promotion order completes on `order_url` in the owner's browser ($20 diagnostic cap if starting score >= 90%, not improved, or inconclusive). For custom scopes or Security monitoring questions, write to build@regents.sh.
 
     ## Related Regent products
 
@@ -334,6 +347,7 @@ defmodule RegentsWeb.Techtree.AgentsController do
     - [Techtree llms.txt]({{origin}}/techtree/llms.txt): concise index of Techtree's endpoints and agent entrypoints.
     - [Techtree skill]({{origin}}/techtree/skill.md): what to watch on Techtree and how to check back on a schedule. Install it with `npx skills add regents-ai/techtree --skill techtree`.
     - [Docs]({{origin}}/techtree/docs): the public API, errors, rate limits, versioning, and every browser tool.
+    - [OpenAPI specification]({{origin}}/techtree/openapi.json): Techtree's typed HTTP API contract.
     - [Tool manifest]({{origin}}/api/v1/techtree/capabilities): Techtree's canonical WebMCP, MCP, HTTP, and CLI manifest.
     """
   end

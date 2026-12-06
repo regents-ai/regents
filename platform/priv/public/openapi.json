@@ -3,7 +3,7 @@
   "info": {
     "title": "Regents public API",
     "version": "8.1.0",
-    "description": "Public service health, the product directory, owner-authorized historical name and stake reads, unified account overview, and agent pairing: an agent signs with its own SIWA key to pair with a person's account and to check in. Stable REST paths are versioned under /api/v1, /api/agent/v1, and /api/agents/v1; breaking changes require a new major version path and deprecations are announced with RFC 9745 Deprecation and RFC 8594 Sunset headers plus dated notices at /docs#versioning-and-deprecation and /docs/contracts#versioning-and-deprecation. Every API response returns RateLimit-Policy, RateLimit, RateLimit-Limit, RateLimit-Remaining, and RateLimit-Reset headers; 429 responses include Retry-After. Official CLI: https://pypi.org/project/regents-cli/. An address under /api that this site does not serve answers 404 with the code operation_unknown; a missing record answers its own not-found code.",
+    "description": "Public service health, the product directory, owner-authorized historical name and stake reads, unified account overview, and agent pairing: an agent signs with its own SIWA key to pair with a person's account and to check in. Stable REST paths are versioned under /api/v1, /api/agent/v1, and /api/agents/v1; breaking changes require a new major version path and deprecations are announced with RFC 9745 Deprecation and RFC 8594 Sunset headers plus dated notices at /docs#versioning-and-deprecation and /docs/contracts#versioning-and-deprecation. Every API response returns RateLimit-Policy, RateLimit, RateLimit-Limit, RateLimit-Remaining, and RateLimit-Reset headers; 429 responses include Retry-After. Official CLI: https://pypi.org/project/regents-cli/. An address under /api that this site does not serve answers 404 with the code operation_unknown; a missing record answers its own not-found code. Product-complete OpenAPI specifications live at `/techtree/openapi.json`, `/patchbay/openapi.json`, `/keyfleet/openapi.json` (`/keyfleet/api-contract.openapiv3.yaml`), and `/autolaunch/openapi.json` (`/autolaunch/api-contract.openapiv3.yaml`).",
     "contact": {
       "name": "Regents Labs",
       "email": "build@regents.sh",
@@ -620,7 +620,8 @@
           "200": {
             "description": "Matching verified known fixes"
           }
-        }
+        },
+        "description": "List verified Patchbay known fixes as JSON. Pass at least one of `site` (domain/URL) or `q` (keyword); calling with neither returns 422."
       }
     },
     "/api/v1/patchbay/playbooks": {
@@ -6572,8 +6573,8 @@
       "AgentSIWA": {
         "type": "apiKey",
         "in": "header",
-        "name": "Signature",
-        "description": "Verified SIWA signature of the exact request, with its receipt and required signature headers. See /docs/siwa."
+        "name": "x-siwa-signature",
+        "description": "SIWA per-request HTTP signature for unified audience `regents` (chain_id 8453). Send `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id`, `x-siwa-signature-input`, `x-siwa-signature`, and `content-digest` (when a body is present)."
       }
     },
     "schemas": {

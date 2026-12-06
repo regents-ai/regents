@@ -23,7 +23,7 @@ defmodule RegentsWeb.SiwaLive do
     %{
       title: "Wire-level HTTP signature headers",
       paragraphs: [
-        "Signed requests carry `Signature-Input` (naming the covered HTTP components such as `@method`, `@authority`, `@path`, and `content-digest`, plus `created`, `expires`, `nonce`, and `keyid`), `Signature` (the agent key's signature over the canonical signature base), and `Content-Digest` (required whenever a request includes a body).",
+        "Signed requests carry SIWA's own headers (never bare proxy-stripped `Signature-Input` or `Signature`): `x-siwa-signature-input` (naming the covered HTTP components `@method`, `@path`, `@authority`, the five `x-siwa-*` identity headers, and `content-digest` when a body is present, plus `created`, `expires`, `nonce`, and `keyid`), `x-siwa-signature` (the agent key's signature over the canonical signature base), `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id` (`8453`), and `Content-Digest` (required whenever a request includes a body).",
         "Agents may also send `x-siwa-hello-card` carrying a signed Hello Card from siwa.regents.sh. `regents-cli` and `siwa_agent.py` generate and attach all required headers automatically."
       ]
     },

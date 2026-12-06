@@ -114,10 +114,10 @@
     },
     {
       "command": "orders trace <id>",
+      "description": "Download the customer-safe released run trace JSON for one delivered Techtree Uplift Factory order.",
       "operation_id": "downloadTechtreeOrderTrace",
       "method": "GET",
       "path": "/api/v1/techtree/account/orders/{id}/trace",
-      "description": "Read the customer-safe JSON execution trace released on a delivered pilot order.",
       "authority": "paired_agent",
       "effect": "read",
       "arguments": [
@@ -132,47 +132,11 @@
       "webmcp": "techtree_orders_trace"
     },
     {
-      "command": "orders create",
-      "operation_id": "createTechtreeOrder",
-      "method": "POST",
-      "path": "/api/v1/techtree/account/orders",
-      "description": "Request a managed factory order. Sean issues pilot invoices separately.",
-      "authority": "paired_agent",
-      "effect": "write",
-      "webmcp": "techtree_orders_create",
-      "stdin_fields": [
-        {
-          "field": "lane",
-          "type": "string",
-          "description": "Factory service lane.",
-          "required": true
-        },
-        {
-          "field": "title",
-          "type": "string",
-          "description": "Customer order title.",
-          "required": true
-        },
-        {
-          "field": "success",
-          "type": "string",
-          "description": "What a successful result should achieve.",
-          "required": true
-        },
-        {
-          "field": "material_archive_base64",
-          "type": "string",
-          "description": "Optional base64-encoded materials archive.",
-          "required": false
-        }
-      ]
-    },
-    {
       "command": "orders create-skills-promo",
       "operation_id": "createTechtreeSkillsPromo",
       "method": "POST",
       "path": "/api/v1/techtree/account/orders/skills-promo",
-      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Card payment happens on the order page in the owner's browser.",
+      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Archive must hold SKILL.md and >= 3 cases/<id>.json files (each containing ONLY {\"prompt\", \"answer\", \"wrong\"}). Card payment happens on order_url in the owner's browser.",
       "authority": "paired_agent",
       "effect": "write",
       "webmcp": "techtree_orders_create_skills_promo",
@@ -180,7 +144,7 @@
         {
           "field": "material_archive_base64",
           "type": "string",
-          "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and a cases/ folder with at least three JSON cases.",
+          "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and >= 3 cases/<id>.json files (each with exact keys {\"prompt\": \"...\", \"answer\": \"...\", \"wrong\": \"...\"}).",
           "required": true
         },
         {
@@ -715,6 +679,30 @@
       "required_one_of": [
         "file",
         "document"
+      ]
+    },
+    {
+      "command": "model-climb submit",
+      "operation_id": "submitModelClimbReport",
+      "method": "POST",
+      "path": "/api/v1/techtree/model-climb/reports",
+      "description": "Verify and store a signed private Model Climb proof report for the current paired owner.",
+      "authority": "paired_agent",
+      "effect": "write",
+      "webmcp": "techtree_model_climb_submit",
+      "stdin_fields": [
+        {
+          "field": "proof",
+          "type": "object",
+          "required": true,
+          "description": "Signed Model Climb proof JSON object."
+        },
+        {
+          "field": "idempotency_key",
+          "type": "string",
+          "required": false,
+          "description": "Optional retry key (1-255 chars; defaults to proof report_digest)."
+        }
       ]
     }
   ]

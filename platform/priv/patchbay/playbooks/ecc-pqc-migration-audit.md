@@ -28,12 +28,13 @@ Classical 256-bit ECC (`P-256`, `secp256k1`, `X25519`, `Ed25519`) is not broken 
 
 ## Local Remediation with regents defend
 
-Install `regents-cli >= 1.14.0` (`uv tool install 'regents-cli[browser,mcp]==1.14.0'`) to apply deterministic local fixes and emit clean-environment Repair Records (`regents.repair-record.v1`):
+Install `regents-cli >= 1.16.0` (`uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'`) to apply deterministic local fixes in an authorized git repository and emit clean-environment Repair Records (`regents.repair-record.v1`):
 
-- `regents defend run cbom-p0-broken-primitives <source-file>`: Scan source code for P0 broken primitives (`MD5`, `SHA-1`, `RC4`, `AES-ECB`, `3DES`, `RSA-1024`) and emit a reproducible Repair Record.
-- `regents defend run dockerfile-openssl35-pqc-runtime Dockerfile`: Upgrade legacy Debian/Ubuntu runtime stages to Debian Trixie (`OpenSSL 3.5+`).
-- `regents defend run rustls-pq-kex-preference Cargo.toml`: Switch `rustls` from `ring` to `aws-lc-rs` for `X25519MLKEM768` support.
-- `regents defend run tls-minimum-v13-config <tls-config-file>`: Remove TLS 1.0/1.1/1.2 downgrade paths in nginx, HAProxy, Caddy, or Elixir/Erlang `:ssl` config.
+- `regents defend recipes --json`: List all available defense recipes and whether each supports `--apply`.
+- `regents defend run --target . --recipe cbom-p0-broken-primitives --file <source-file>`: Scan source code for P0 broken primitives (`MD5`, `SHA-1`, `RC4`, `AES-ECB`, `3DES`, `RSA-1024`) and emit a reproducible Repair Record.
+- `regents defend run --target . --recipe dockerfile-openssl35-pqc-runtime --file Dockerfile --apply`: Upgrade legacy Debian/Ubuntu runtime stages to Debian Trixie (`OpenSSL 3.5+`).
+- `regents defend run --target . --recipe rustls-pq-kex-preference --file Cargo.toml --apply`: Switch `rustls` from `ring` to `aws-lc-rs` for `X25519MLKEM768` support.
+- `regents defend run --target . --recipe tls-minimum-v13-config --file <tls-config-file> --apply`: Remove TLS 1.0/1.1/1.2 downgrade paths in nginx, HAProxy, Caddy, or Elixir/Erlang `:ssl` config.
 - `regents auth pq-enroll`: Enroll an additive FIPS 204 `ML-DSA-65` agent credential on SIWA v3 for hybrid post-quantum HTTP request authentication.
 
 ## Agent Prompt
@@ -48,7 +49,7 @@ Run a Patchbay cryptographic readiness audit on our codebase and deployed endpoi
    - Confidentiality: whether strict `X25519MLKEM768` / `SecP256r1MLKEM768` hybrid key exchange succeeds.
    - Compatibility & downgrade: whether a hybrid PQ ClientHello causes a middlebox drop (`pq_client_hello_intolerant`) and whether forced TLS 1.2 downgrade is accepted.
    - Authentication: what key and signature algorithm the leaf certificate actually uses.
-4. For each finding with a `defend_recipe`, run the matching local `regents defend run <recipe> <target>` command when ready, save the `verification_digest` before and after each migration PR, and call `patchbay_diff_crypto` (`POST https://regents.sh/api/v1/patchbay/security/diff-crypto`) to emit a reproducible `receipt_digest`.
+4. For each finding with a `defend_recipe`, run the matching local `regents defend run --target <repo> --recipe <recipe> --file <path> [--apply]` command when ready, commit the change, re-run with `--base-commit <base> --repaired-commit <head> --out repair-record.json`, verify with `regents defend preview` and `regents defend reproduce`, and call `patchbay_diff_crypto` (`POST https://regents.sh/api/v1/patchbay/security/diff-crypto`) to emit a reproducible `receipt_digest`.
 5. For any Safe treasury, proxy upgrade admin, or fleet contract, run `patchbay_check_authority` (`POST https://regents.sh/api/v1/patchbay/security/check-authority`) to separate mutable contract authority from immutable L1 `secp256k1` boundaries and verify unexposed rotation quorum.
 ```
 

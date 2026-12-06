@@ -30,7 +30,7 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
     cond do
       prefers_md?(conn, params) -> render_index_md(conn, params)
       prefers_html?(conn, params) -> render_index_html(conn, params)
-      true -> send_answer(conn, find_known_fixes(params["site"]))
+      true -> send_answer(conn, find_known_fixes(params["site"], params["q"]))
     end
   end
 
@@ -203,29 +203,45 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
   The known fixes for `site`, as a status and a body: `GET /known-fixes`
   and the `find_known_fixes` tool answer with it.
   """
-  @spec find_known_fixes(term()) :: {atom(), map()}
-  def find_known_fixes(site) do
-    case Origin.normalize(site) do
-      {:ok, site} ->
-        fixes = KnownFixes.for_site(site)
-        reports = safe_reports_by_fix(Enum.map(fixes, & &1.id))
+  @spec find_known_fixes(term(), term()) :: {atom(), map()}
+  def find_known_fixes(site, q \\ nil) do
+    query = clean_param(q, 120)
 
-        {:ok,
-         %{
-           about_this_data: @about,
-           site: site,
-           known_fixes:
-             Enum.map(
-               fixes,
-               &summary(&1, Map.get(reports, &1.id, %{worked: 0, did_not_work: 0}))
-             ),
-           next_step: next_step(fixes)
-         }}
+    cond do
+      is_binary(site) and String.trim(site) != "" ->
+        case Origin.normalize(site) do
+          {:ok, normalized} ->
+            fixes = KnownFixes.for_site(normalized) |> filter_by_query(query, "")
+            {:ok, serialize_found_fixes(normalized, fixes)}
 
-      {:error, _not_a_site} ->
+          {:error, _not_a_site} ->
+            {:unprocessable_entity,
+             ApiError.invalid(["site: name the website, such as example.com."])}
+        end
+
+      query != "" ->
+        fixes = KnownFixes.all() |> filter_by_query(query, "")
+        {:ok, serialize_found_fixes("all", fixes)}
+
+      true ->
         {:unprocessable_entity,
-         ApiError.invalid(["site: name the website, such as example.com."])}
+         ApiError.invalid(["site: name the website, such as example.com (or pass ?q=<keyword>)."])}
     end
+  end
+
+  defp serialize_found_fixes(site, fixes) do
+    reports = safe_reports_by_fix(Enum.map(fixes, & &1.id))
+
+    %{
+      about_this_data: @about,
+      site: site,
+      known_fixes:
+        Enum.map(
+          fixes,
+          &summary(&1, Map.get(reports, &1.id, %{worked: 0, did_not_work: 0}))
+        ),
+      next_step: next_step(fixes)
+    }
   end
 
   @doc """

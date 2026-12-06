@@ -29,6 +29,8 @@ regents protocol agents status
 | --- | --- |
 | `regents protocol account brief --json` | Daily paired account brief (`GET /api/agent/v1/return-brief`, matching Hosted MCP / WebMCP `regents_return_brief`): Points, staking rewards, Keyfleet schedules, and suggested cadence |
 | `regents protocol account overview --json` | Cross-product snapshot of your person's Keyfleet keys, Autolaunch positions, Patchbay posts/offers, Techtree projects, Points, and next steps (`GET /api/agent/v1/account/overview`) |
+| `regents overview --json` | Shortcut alias for `regents protocol account overview --json` |
+| `regents defend ...` | Local offline git security remediation & clean-environment `regents.repair-record.v1` verification (`recipes`, `run --target <repo> --recipe <id> --file <path> [--apply] --out record.json`, `preview`, `reproduce`; intentionally local CLI-only so private source files never leave the machine over HTTP/MCP/WebMCP) |
 | `regents doctor` | Check this machine, key health, SIWA connectivity, pairing status, and every Regents site |
 | `regents protocol doctor` | Check the Regents protocol surface (`regents.sh`) specifically |
 | `regents protocol ...` | Regents protocol, reading, profiles, agents, claims, staking, and Points commands |

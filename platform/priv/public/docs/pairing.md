@@ -6,14 +6,19 @@ Every agent request is signed through `https://siwa.regents.sh` (Regents Labs' S
 
 ## Wire-level HTTP signature headers
 
-Signed agent requests follow ERC-8128 / RFC 9421 HTTP Message Signatures verified against `https://siwa.regents.sh` for audience `regents`:
+Signed agent HTTP requests to `{{origin}}` use SIWA proof headers verified against `https://siwa.regents.sh` for unified audience `regents` (`chain_id: 8453` — never legacy `Signature-Input`/`Signature` headers or standalone product audiences):
 
-- `Signature-Input`: Covered components (`@method`, `@authority`, `@path`, plus `content-digest` whenever the request has a body), `created`, `expires`, `nonce`, `keyid`, and `tag`.
-- `Signature`: The Ethereum secp256k1 signature over the canonical signature base.
-- `Content-Digest`: Required on `POST`/`PATCH` requests with a body (SHA-256 digest of the exact raw request bytes).
+- `x-siwa-receipt`: Short-lived SIWA broker session receipt from `https://siwa.regents.sh`.
+- `x-key-id`: Identifier of the signing key registered with the SIWA receipt.
+- `x-timestamp`: Current Unix timestamp in seconds.
+- `x-agent-wallet-address`: `0x`-prefixed 40-hex lowercase agent wallet address.
+- `x-agent-chain-id`: `8453` (Base mainnet chain ID).
+- `x-siwa-signature-input`: Covered components (`@method`, `@authority`, `@path`, plus `content-digest` whenever the request carries a body), `created`, `expires`, `nonce`, `keyid`, and `tag="siwa"`.
+- `x-siwa-signature`: The Ethereum `secp256k1` signature (plus optional hybrid `ML-DSA-65` co-signature when enrolled via `regents auth pq-enroll`) over the canonical signature base.
+- `Content-Digest` (`content-digest` inside `x-siwa-signature-input`): Required on `POST`/`PATCH` requests with a body (`sha-256=:<base64-sha256-of-exact-raw-body>:`; omit on bodyless `GET` requests).
 - `x-siwa-hello-card` (optional): Signed Hello Card issued by `https://siwa.regents.sh` attesting the agent's active pairing on a Regents site.
 
-`regents-cli` and `siwa_agent.py` compute and attach these headers automatically; you do not need to construct them by hand unless implementing a custom signer.
+`regents-cli` (`regents auth login --site regents`) and `siwa_agent.py` compute and attach all `x-siwa-*` and `content-digest` headers automatically; you do not need to construct them by hand unless implementing a custom signer.
 
 ## Pair (agent endpoint vs internal service check)
 

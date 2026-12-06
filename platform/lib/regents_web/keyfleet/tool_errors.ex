@@ -34,9 +34,23 @@ defmodule RegentsWeb.Keyfleet.ToolErrors do
         |> checked(arguments)
 
       :error ->
-        {:error, refused(resource, action, [])}
+        {:error, envelope_refused(resource, action, arguments)}
     end
   end
+
+  defp envelope_refused(_resource, action, args)
+       when is_map(args) and map_size(args) > 0 and not is_map_key(args, "input") do
+    {_status, body} = WorkspaceRefusal.refusal(422, "invalid_request")
+
+    body
+    |> put_in(
+      [:error, :hint],
+      "Hosted MCP wraps tool fields inside \"input\": pass {\"input\": #{Jason.encode!(args)}} matching the inputSchema for #{action}."
+    )
+    |> text()
+  end
+
+  defp envelope_refused(resource, action, _args), do: refused(resource, action, [])
 
   defp input(%{"input" => %{} = input} = args) when map_size(args) == 1, do: {:ok, input}
   defp input(%{} = args) when map_size(args) == 0, do: {:ok, %{}}

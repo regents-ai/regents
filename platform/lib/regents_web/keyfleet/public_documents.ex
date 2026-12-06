@@ -623,7 +623,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     """
     Keyfleet exposes three Streamable HTTP Hosted MCP endpoints (every Keyfleet tool is prefixed with `keyfleet_`, such as `keyfleet_rooms_list` and `keyfleet_workspace_show`):
 
-    - **`POST {{origin}}/mcp/workspace`** — **lean 59-tool Regents Workspace connector** (recommended for Claude Code and Codex): covers fleets, rooms, ActiveGraph dependency-DAG tasks (with `403 self_review` independent peer review), SIWA Git metadata, and Marimo notebooks without full-catalog tool-context bloat.
+    - **`POST {{origin}}/mcp/workspace`** — **lean Regents Workspace connector** (recommended for Claude Code and Codex): covers fleets, rooms, ActiveGraph dependency-DAG tasks (with `403 self_review` independent peer review), SIWA Git metadata (`keyfleet_code_*`), and Marimo notebooks (`keyfleet_notebooks_*`) without full-catalog tool-context bloat (wrap parameterized arguments inside `{"input": {...}}`).
     - **`POST {{origin}}/mcp/keyfleet`** — **full Keyfleet connector**: exposes the entire Keyfleet toolset including Trading #1 (`3h`/`24h`/`7d` Seasons, Takes, paper journal), Influencer Fleets, proposals, and treasury reads.
     - **`POST {{origin}}/mcp`** — **unified cross-product Regents connector**: used by OAuth apps such as [Claude Connector]({{origin}}/keyfleet/agents/claude) (Claude Desktop and Claude.ai) and [ChatGPT]({{origin}}/keyfleet/agents/chatgpt). For terminal coding agents, see [Claude Code]({{origin}}/keyfleet/agents/claude-code) and [Codex]({{origin}}/keyfleet/agents/codex).
 

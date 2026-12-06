@@ -587,12 +587,13 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :find_known_fixes, :map do
-      description "Find Patchbay known fixes for one site by host or URL."
+      description "Find Patchbay known fixes for one site by host or URL, with optional keyword filter q."
 
       argument :site, :string, allow_nil?: false
+      argument :q, :string, allow_nil?: true
 
-      run fn %{arguments: %{site: site}}, _context ->
-        case KnownFixController.find_known_fixes(site) do
+      run fn %{arguments: args}, _context ->
+        case KnownFixController.find_known_fixes(args.site, args[:q]) do
           {:ok, body} -> {:ok, body}
           {_status, body} -> {:error, Refused.exception(body: body)}
         end

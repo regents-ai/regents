@@ -332,7 +332,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_create, :map do
-      description "Request a managed Techtree Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC). Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB intake archives use POST /api/v1/techtree/account/orders or `regents techtree orders create`."
+      description "Request a managed Techtree Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), or forecasting ($1,790 USDC). Note: /mcp caps total JSON payloads at 512 KiB (<= 500,000 base64 chars / ~370 KiB raw archive); for larger <= 5 MiB intake archives use POST /api/v1/techtree/account/orders or `regents techtree orders create --materials <dir-or-tar.gz>`."
 
       argument :lane, :atom,
         allow_nil?: false,
@@ -381,12 +381,13 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
       argument :runbook, :map,
         allow_nil?: true,
         description:
-          "Optional automation policy object; ONLY keys allowed: mode ('supervised'|'auto'), auto_deliver (boolean), max_gpu_cents (integer), default_gpu ('auto'|'L4'|'G4'|'A100'|'H100'), default_learning_rate (0..1], default_training_mode ('sft'|'rl'). Omit if unsure."
+          "Optional automation policy object; ONLY keys allowed: mode ('supervised'|'auto'), auto_deliver (boolean), max_gpu_cents (integer 0..1000000), default_gpu ('auto'|'L4'|'G4'|'A100'|'H100'), default_learning_rate (number in (0, 1]), default_training_mode ('sft'|'rl'). Omit if unsure."
 
       argument :material_archive_base64, :string,
         allow_nil?: true,
+        constraints: [max_length: 500_000],
         description:
-          "Optional exact base64 .tar.gz string (<= 5 MiB) returned by packing your local directory on disk first, or omit this field — NEVER fabricate, guess, or type base64 bytes yourself."
+          "Optional exact base64 .tar.gz string (<= 500,000 base64 chars / ~370 KiB raw over /mcp; up to 5 MiB via HTTP/CLI) returned by packing your local directory on disk first, or omit this field — NEVER fabricate, guess, or type base64 bytes yourself."
 
       run fn %{arguments: args}, context ->
         params =
@@ -409,14 +410,14 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_create_skills_promo, :map do
-      description ~s[Upload a base64 .tar.gz Skill archive (<folder>/SKILL.md + >= 3 <folder>/cases/<id>.json with {"prompt","answer","wrong"}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Note: /mcp caps total JSON payloads at 512 KiB (~370 KiB raw archive); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`.]
+      description ~S|Upload a base64 .tar.gz Skill archive (SKILL.md plus cases/<id>.json >= 3 files at tar root or inside one top-level folder; each cases/<id>.json must contain ONLY {"prompt": "...", "answer": "...", "wrong": "..."}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Note: /mcp caps total JSON payloads at 512 KiB (<= 500,000 base64 chars / ~370 KiB raw); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`.|
 
       argument :material_archive_base64, :string,
         allow_nil?: false,
         sensitive?: true,
-        constraints: [max_length: 6_990_508],
+        constraints: [max_length: 500_000],
         description:
-          "Exact base64 .tar.gz string returned by packing your local Skill directory on disk first (containing <folder>/SKILL.md and >= 3 <folder>/cases/<id>.json files with keys prompt, answer, wrong). NEVER synthesize, guess, or type base64 bytes yourself — always call your local archive-packing tool first and pass its exact output string."
+          ~S|Exact base64 .tar.gz string (<= 500,000 base64 chars over /mcp; <= 5 MiB over HTTP/CLI) returned by packing your local Skill directory on disk first, containing SKILL.md and >= 3 cases/<id>.json files with exact keys {"prompt", "answer", "wrong"}. NEVER synthesize, guess, or type base64 bytes yourself.|
 
       argument :request_id, :uuid,
         allow_nil?: true,
@@ -538,13 +539,15 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_submit_materials, :map do
-      description "Upload benchmark materials for an order Sean has invited the customer to complete."
+      description "Upload benchmark materials for an order Sean has invited the customer to complete (/mcp cap: <= 500,000 base64 chars / ~370 KiB raw; use HTTP or CLI for archives up to 5 MiB)."
       argument :id, :uuid, allow_nil?: false
 
       argument :material_archive_base64, :string,
         allow_nil?: false,
         sensitive?: true,
-        constraints: [max_length: 6_990_508]
+        constraints: [max_length: 500_000],
+        description:
+          "Base64 of a .tar.gz archive (<= 500,000 base64 chars over /mcp; <= 5 MiB over HTTP/CLI)."
 
       run fn %{arguments: args}, context ->
         case Outage.read(fn ->

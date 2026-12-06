@@ -51,7 +51,7 @@
         "properties": {
           "product": {
             "type": "string",
-            "description": "The product's id exactly as autolaunch_earn_products lists it, such as morpho-gauntlet-usdc, aave-usdc, compound-usdc, or robinhood-morpho-steakhouse-usdg."
+            "description": "The product's id exactly as earn_products (WebMCP: autolaunch_earn_products) lists it, such as morpho-gauntlet-usdc, aave-usdc, compound-usdc, or robinhood-morpho-steakhouse-usdg."
           },
           "kind": {
             "type": "string",
@@ -144,7 +144,7 @@
         "properties": {
           "product": {
             "type": "string",
-            "description": "The product's id exactly as autolaunch_earn_products lists it, such as morpho-gauntlet-usdc, aave-usdc, compound-usdc, or robinhood-morpho-steakhouse-usdg."
+            "description": "The product's id exactly as earn_products (WebMCP: autolaunch_earn_products) lists it, such as morpho-gauntlet-usdc, aave-usdc, compound-usdc, or robinhood-morpho-steakhouse-usdg."
           },
           "kind": {
             "type": "string",

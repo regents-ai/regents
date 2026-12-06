@@ -150,7 +150,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
     action :publications, :map do
       description "List published Techtree evaluation Results, newest first, with optional limit, before_sequence, agent/agent_version, model, and challenge filters."
 
-      argument :limit, :integer, default: 25, allow_nil?: false, constraints: [min: 1, max: 100]
+      argument :limit, :integer, default: 25, allow_nil?: true, constraints: [min: 1, max: 100]
       argument :before_sequence, :integer, allow_nil?: true, constraints: [min: 1]
       argument :agent, :string, allow_nil?: true, constraints: [min_length: 1, max_length: 128]
 
@@ -166,7 +166,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
 
       run fn %{arguments: args}, _context ->
         params =
-          %{"limit" => Integer.to_string(args.limit)}
+          %{"limit" => Integer.to_string(args[:limit] || 25)}
           |> maybe_put_before(args[:before_sequence])
           |> maybe_put_param("agent", args[:agent])
           |> maybe_put_param("agent_version", args[:agent_version])

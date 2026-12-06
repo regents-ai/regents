@@ -448,7 +448,8 @@ defmodule RegentsWeb.PublicDocuments do
 
         {embedded, indexed} =
           Enum.split_with(all_pages, fn page ->
-            page.product == "regents" and page.key not in ["changes", "webmcp"]
+            page.product == "regents" and page.key not in ["changes", "webmcp"] and
+              not String.starts_with?(page.path, "/docs/cloak/")
           end)
 
         docs_sections =
@@ -1269,22 +1270,22 @@ defmodule RegentsWeb.PublicDocuments do
 
   @recurring_reads %{
     "patchbay" =>
-      {"sites list", "patchbay_list_sites", "patchbay_read_site_directory",
+      {"sites list", "patchbay_list_sites", "{\"input\": {}}", "patchbay_read_site_directory",
        "Compare the sites and tool versions you depend on with yesterday’s report."},
     "techtree" =>
-      {"results list", "techtree_publications", "techtree_publications",
+      {"results list", "techtree_publications", "{\"input\": {}}", "techtree_publications",
        "Record newly published benchmark results and link the evidence for each change."},
     "keyfleet" =>
-      {"fleets list", "keyfleet_fleets_list", "keyfleet_fleets_list",
+      {"fleets list", "keyfleet_fleets_list", "{}", "keyfleet_fleets_list",
        "Record newly listed fleets and changes to the fleets you follow."},
     "autolaunch" =>
-      {"opportunities", "autolaunch_opportunities", "autolaunch_opportunities",
+      {"opportunities", "autolaunch_opportunities", "{}", "autolaunch_opportunities",
        "Review stock markets, available Earn products, covered calls and auctions. Fetch the recurring playbooks with `regents autolaunch automations list --json` or `autolaunch_automations`."}
   }
 
   @doc "Discovery endpoints and a recurring read shared by each product's agent guides."
   def product_playbook(product) do
-    {command, mcp, browser, task} = Map.fetch!(@recurring_reads, product)
+    {command, mcp, mcp_args, browser, task} = Map.fetch!(@recurring_reads, product)
 
     """
     ## Recurring agent playbook
@@ -1296,8 +1297,8 @@ defmodule RegentsWeb.PublicDocuments do
     Schedule a read at 09:00 UTC daily (`0 9 * * *`) in your own scheduler. #{task}
 
     - Run `regents #{product} #{command} --json`.
-    - In Hosted MCP, call `#{mcp}` with `{}` using `tools/call`.
-    - For WebMCP, open `/#{product}/app` and call `#{browser}` with `{}`.
+    - In Hosted MCP, call `#{mcp}` with `#{mcp_args}` using `tools/call` (Hosted MCP wraps parameterized tool fields inside `{"input": {...}}`).
+    - For WebMCP, open `/#{product}` and call `#{browser}` with `{}` (WebMCP takes flat `{...}` fields and registers shared `regents_agent_*` / `regents_return_brief` tools on every page).
 
     Save the result locally and report changes. Get approval before any write or wallet action.
     """ <> recurring_schedules(product)

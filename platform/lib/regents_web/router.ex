@@ -1155,6 +1155,7 @@ defmodule RegentsWeb.Router do
   # a site making a link preview included, and the Wallet Bench as Markdown.
   scope "/techtree", RegentsWeb do
     get "/llms.txt", ProductAgentDocsController, :llms, private: %{product: "techtree"}
+    get "/openapi.json", ProductAgentDocsController, :openapi, private: %{product: "techtree"}
 
     get "/capabilities.json", ProductCapabilitiesController, :show,
       private: %{product: "techtree"}
@@ -1616,6 +1617,9 @@ defmodule RegentsWeb.Router do
     get "/llms.txt", ProductAgentDocsController, :llms, private: %{product: "autolaunch"}
     get "/agents.md", ProductAgentDocsController, :agents, private: %{product: "autolaunch"}
     get "/skill.md", ProductAgentDocsController, :skill, private: %{product: "autolaunch"}
+
+    get "/api-contract.openapiv3.yaml", ProductAgentDocsController, :api_contract,
+      private: %{product: "autolaunch"}
   end
 
   scope "/autolaunch", RegentsWeb.Autolaunch do
@@ -2028,6 +2032,7 @@ defmodule RegentsWeb.Router do
   # `/patchbay/skill.md` and `/patchbay/llms.txt` are served by `CommerceAPIController` above.
   scope "/patchbay", RegentsWeb do
     get "/agents.md", ProductAgentDocsController, :agents, private: %{product: "patchbay"}
+    get "/openapi.json", Patchbay.CommerceAPIController, :openapi
   end
 
   # A site's own page is its domain, as on patchbay.help. These stay the last

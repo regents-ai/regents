@@ -24,7 +24,7 @@ defmodule Regents.Account.Agents.Connection do
     end
 
     action :pair_identity, :map do
-      description "Pairs the connection's identity with the account's own pairing code."
+      description "Pairs an OAuth connected-app identity (Claude or ChatGPT connector) with your person's one-use pairing code. SIWA-signed agents use regents_agent_pair instead."
 
       argument :code, :string,
         allow_nil?: false,
@@ -33,13 +33,14 @@ defmodule Regents.Account.Agents.Connection do
 
       argument :name, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 100, trim?: false],
-        description: "The name your person will see for you, 1 to 100 characters."
+        constraints: [min_length: 1, max_length: 80, trim?: false],
+        description: "The name your person will see for you, 1 to 80 characters."
 
       argument :harness, :atom,
         allow_nil?: false,
         constraints: [one_of: [:claude, :chatgpt]],
-        description: "The app you are (claude or chatgpt)."
+        description:
+          "The connected OAuth app you are (claude or chatgpt). For SIWA CLI/agent harnesses (claude_code, codex, hermes, cursor, etc.), call regents_agent_pair."
 
       run fn %{arguments: %{code: code, name: name, harness: harness}}, context ->
         args = %{"code" => code, "name" => name, "harness" => Atom.to_string(harness)}

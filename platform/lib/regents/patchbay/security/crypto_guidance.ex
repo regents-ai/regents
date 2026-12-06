@@ -10,31 +10,35 @@ defmodule Regents.Patchbay.Security.CryptoGuidance do
   2. Stack-specific migration options with explicit operational and privacy
      tradeoffs (including third-party CDN TLS termination).
   3. Exact mappings from `probe-crypto` checks and `check-crypto` findings to
-     runnable `regents defend` recipes shipped in `regents-cli >= 1.14.0`.
+     runnable `regents defend` recipes shipped in `regents-cli >= 1.16.0`.
   """
 
   @defend_recipes %{
     "dockerfile-openssl35-pqc-runtime" => %{
       recipe_id: "dockerfile-openssl35-pqc-runtime",
-      command: "regents defend run dockerfile-openssl35-pqc-runtime Dockerfile",
+      command:
+        "regents defend run --target . --recipe dockerfile-openssl35-pqc-runtime --file Dockerfile",
       summary:
         "Upgrade legacy Debian/Ubuntu runtime stages to Debian Trixie (OpenSSL 3.5+) so self-hosted TLS and Erlang/Python runtimes support X25519MLKEM768 and ML-DSA-65."
     },
     "rustls-pq-kex-preference" => %{
       recipe_id: "rustls-pq-kex-preference",
-      command: "regents defend run rustls-pq-kex-preference Cargo.toml",
+      command:
+        "regents defend run --target . --recipe rustls-pq-kex-preference --file Cargo.toml",
       summary:
         "Switch rustls from ring to aws-lc-rs so Rust TLS clients and servers can negotiate hybrid X25519MLKEM768."
     },
     "tls-minimum-v13-config" => %{
       recipe_id: "tls-minimum-v13-config",
-      command: "regents defend run tls-minimum-v13-config <tls-config-file>",
+      command:
+        "regents defend run --target . --recipe tls-minimum-v13-config --file <tls-config-file>",
       summary:
         "Remove TLS 1.0/1.1/1.2 downgrade paths in nginx, HAProxy, Caddy, or Elixir/Erlang :ssl configuration and enforce TLS 1.3 minimum."
     },
     "cbom-p0-broken-primitives" => %{
       recipe_id: "cbom-p0-broken-primitives",
-      command: "regents defend run cbom-p0-broken-primitives <source-file>",
+      command:
+        "regents defend run --target . --recipe cbom-p0-broken-primitives --file <source-file>",
       summary:
         "Audit source code for P0 broken cryptographic primitives (MD5, SHA-1, RC4, AES-ECB, DES/3DES, RSA-1024) and emit a clean-env Repair Record."
     }
@@ -53,8 +57,8 @@ defmodule Regents.Patchbay.Security.CryptoGuidance do
         why:
           "Actively exploitable today or already breaks modern browsers and agents offering hybrid PQ ClientHellos.",
         defend_commands: [
-          "regents defend run cbom-p0-broken-primitives <source-file>",
-          "regents defend run tls-minimum-v13-config <tls-config-file>"
+          "regents defend run --target . --recipe cbom-p0-broken-primitives --file <source-file>",
+          "regents defend run --target . --recipe tls-minimum-v13-config --file <tls-config-file>"
         ]
       },
       %{
@@ -66,9 +70,9 @@ defmodule Regents.Patchbay.Security.CryptoGuidance do
         why:
           "Nothing in 256-bit ECC is broken today, but passive traffic recorded now could be decrypted years later if a cryptographically relevant quantum computer or discrete-log breakthrough arrives.",
         defend_commands: [
-          "regents defend run dockerfile-openssl35-pqc-runtime Dockerfile",
-          "regents defend run rustls-pq-kex-preference Cargo.toml",
-          "regents defend run tls-minimum-v13-config <tls-config-file>"
+          "regents defend run --target . --recipe dockerfile-openssl35-pqc-runtime --file Dockerfile",
+          "regents defend run --target . --recipe rustls-pq-kex-preference --file Cargo.toml",
+          "regents defend run --target . --recipe tls-minimum-v13-config --file <tls-config-file>"
         ]
       },
       %{

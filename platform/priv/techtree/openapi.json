@@ -26,7 +26,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/agents/v1/pair": {
@@ -61,7 +66,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "Paired agent receipt",
             "content": {
               "application/json": {
@@ -71,7 +76,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/account/points": {
@@ -89,7 +99,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/catalog": {
@@ -737,7 +752,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       },
       "post": {
         "operationId": "submitModelClimbReport",
@@ -747,7 +767,23 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "required": [
+                  "proof"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "proof": {
+                    "type": "object",
+                    "description": "Signed Model Climb proof document verified by regents techtree proof verify."
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "description": "Optional retry key (defaults to proof report_digest)."
+                  }
+                }
               }
             }
           }
@@ -789,6 +825,11 @@
               "maxLength": 255
             }
           }
+        ],
+        "security": [
+          {
+            "AgentSIWA": []
+          }
         ]
       }
     },
@@ -817,7 +858,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/projects": {
@@ -835,7 +881,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/projects/{id}": {
@@ -864,7 +915,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/projects/{id}/package": {
@@ -894,7 +950,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders": {
@@ -912,7 +973,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       },
       "post": {
         "operationId": "createTechtreeOrder",
@@ -978,11 +1044,52 @@
                     "maxLength": 500
                   },
                   "runbook": {
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Optional automation runbook policy.",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "supervised",
+                          "auto"
+                        ]
+                      },
+                      "auto_deliver": {
+                        "type": "boolean"
+                      },
+                      "max_gpu_cents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "default_gpu": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "L4",
+                          "G4",
+                          "A100",
+                          "H100"
+                        ]
+                      },
+                      "default_learning_rate": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1
+                      },
+                      "default_training_mode": {
+                        "type": "string",
+                        "enum": [
+                          "sft",
+                          "rl"
+                        ]
+                      }
+                    }
                   },
                   "material_archive_base64": {
                     "type": "string",
-                    "description": "Optional base64-encoded .tar.gz, up to 5 MiB. Follow the materials request for the selected lane."
+                    "description": "Optional base64-encoded .tar.gz archive up to 5 MiB (<= 500,000 base64 chars over /mcp's 512 KiB JSON-RPC limit)."
                   }
                 }
               }
@@ -1000,7 +1107,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/skills-promo": {
@@ -1020,7 +1132,7 @@
                   "material_archive_base64": {
                     "type": "string",
                     "maxLength": 6990508,
-                    "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and a cases/ folder with at least three JSON cases."
+                    "description": "Base64 of a .tar.gz archive up to 5 MiB (<= 500,000 base64 chars over /mcp) holding SKILL.md and >= 3 cases/<id>.json files (at archive root or inside one top-level directory). Every cases/<id>.json must contain ONLY three string keys: {\"prompt\": \"<distinct non-empty prompt>\", \"answer\": \"<trimmed non-empty expected answer>\", \"wrong\": \"<different non-empty wrong answer>\"}."
                   },
                   "request_id": {
                     "type": "string",
@@ -1046,7 +1158,12 @@
           "422": {
             "description": "Invalid Skill archive or request_id"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}": {
@@ -1075,7 +1192,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}/adoption-plan": {
@@ -1152,7 +1274,12 @@
           "422": {
             "description": "Invalid adoption fields or closed/unsupported order"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}/adoption-report": {
@@ -1216,7 +1343,12 @@
           "422": {
             "description": "Invalid adoption status or undelivered/unsupported order"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}/authorize-payment": {
@@ -1266,7 +1398,12 @@
           "422": {
             "description": "Signature does not match the order"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}/confirm-payment": {
@@ -1311,7 +1448,12 @@
           "422": {
             "description": "No matching verified payment"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}/cancel": {
@@ -1351,7 +1493,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/techtree/wallet-bench.json": {
@@ -1832,7 +1979,12 @@
           "422": {
             "description": "Invalid materials or order unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/account/orders/{id}/trace": {
@@ -1864,7 +2016,22 @@
           "404": {
             "description": "No released trace available to this account"
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AgentSIWA": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-siwa-signature",
+        "description": "SIWA per-request signature for unified audience `regents` (chain_id 8453). Attach `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id`, `x-siwa-signature-input`, `x-siwa-signature`, and `content-digest` (when a request body is present). `regents-cli` (`regents auth login --site regents`) and `siwa_agent.py` attach these headers automatically."
       }
     }
   }

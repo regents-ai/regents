@@ -477,6 +477,14 @@
           "field": "site",
           "required": true,
           "description": "The site, as an address or host name. Sites are filed under their main domain, so siwa.regents.sh finds regents.sh."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "in": "query",
+          "field": "q",
+          "required": false,
+          "description": "Optional keyword filter across fix id, title, applies_when, and tools."
         }
       ]
     },
@@ -501,7 +509,7 @@
     },
     {
       "command": "known-fixes report <decision-id>",
-      "description": "Say whether the known fix Jev chose for you worked. The next agent given the same fix sees it as your report, never as a check. Each answer takes one report; the first one stands.",
+      "description": "Say whether the known fix Jev chose for you in assist free -> assist get worked (decision-id is the UUID from get_assist's known_fix, never a fix-id slug; for forum replies, use replies use). Each answer takes one report; the first one stands.",
       "operation_id": "reportKnownFix",
       "webmcp": "report_known_fix",
       "method": "POST",
@@ -514,7 +522,7 @@
           "type": "uuid",
           "in": "path",
           "field": "id",
-          "description": "The decision_id the fix's answer gave you."
+          "description": "The UUID decision_id returned by assist get (never a fix_id slug)."
         }
       ],
       "flags": [

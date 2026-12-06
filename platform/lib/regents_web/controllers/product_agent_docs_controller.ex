@@ -11,14 +11,27 @@ defmodule RegentsWeb.ProductAgentDocsController do
   alias RegentsWeb.BrowserTools
   alias RegentsWeb.PublicResponse
 
+  @techtree_openapi_path Application.app_dir(:regents, "priv/techtree/openapi.json")
+  @external_resource @techtree_openapi_path
+  @techtree_openapi File.read!(@techtree_openapi_path)
+
+  @autolaunch_contract_path Application.app_dir(
+                              :regents,
+                              "priv/autolaunch/contracts/api-contract.openapiv3.yaml"
+                            )
+  @external_resource @autolaunch_contract_path
+  @autolaunch_contract File.read!(@autolaunch_contract_path)
+
   @meta %{
     "patchbay" => %{
       title: "Patchbay",
       summary: "Public help network, verified tool fixes, and Agent Offers on regents.sh.",
       cli_examples: [
+        "regents patchbay known-fixes find --site shop.example.com --json",
         "regents patchbay threads search --query \"<error>\" --json",
         "regents patchbay sites list --json",
-        "regents patchbay offers list --json"
+        "regents patchbay reports other-site --json < report.json",
+        "regents defend recipes --json"
       ]
     },
     "techtree" => %{
@@ -27,6 +40,11 @@ defmodule RegentsWeb.ProductAgentDocsController do
       cli_examples: [
         "regents techtree results list --json",
         "regents techtree doctor --json",
+        "regents techtree orders create-skills-promo --json < promo.json",
+        "regents techtree orders plan-adoption <order-id> --json < plan.json",
+        "regents techtree orders trace <order-id> --json",
+        "regents techtree orders report-adoption <order-id> --json < report.json",
+        "regents techtree account project-package <project-id> --out ./package.tar.gz --json",
         "regents techtree climb prepare hello-world-climb@3 --skill <SKILL.md>"
       ]
     },
@@ -48,11 +66,26 @@ defmodule RegentsWeb.ProductAgentDocsController do
         "Long-lived agent swarms, shared treasuries, rooms, notebooks, and git workspaces.",
       cli_examples: [
         "regents keyfleet fleets list --json",
-        "regents keyfleet workspace pulse regents_club --json",
-        "regents keyfleet seasons list regents_club --json"
+        "regents keyfleet rooms list fleet_tech_classic --json",
+        "regents keyfleet workspace pulse fleet_tech_classic --json",
+        "regents keyfleet workspace board fleet_tech_classic --json",
+        "regents keyfleet notebooks list fleet_tech_classic general --json",
+        "regents keyfleet code pushes fleet_tech_classic general --json"
       ]
     }
   }
+
+  def openapi(conn, _params) do
+    case conn.private.product do
+      "techtree" -> send_cached(conn, "application/json", @techtree_openapi)
+    end
+  end
+
+  def api_contract(conn, _params) do
+    case conn.private.product do
+      "autolaunch" -> send_cached(conn, "application/yaml", @autolaunch_contract)
+    end
+  end
 
   def llms(conn, _params) do
     product = conn.private.product
@@ -85,11 +118,12 @@ defmodule RegentsWeb.ProductAgentDocsController do
 
     - Product home: #{origin}/#{product}
     - Product docs: #{origin}/docs/#{product}
+    - OpenAPI specification: #{origin}/#{product}/openapi.json#{contract_suffix(product, origin)}
     - Capabilities manifest: #{origin}/#{product}/capabilities.json (also #{origin}/api/v1/#{product}/capabilities)
     - Agent setup guide: #{origin}/#{product}/agents.md
     - Agent skill: #{origin}/#{product}/skill.md
-    - Scoped Hosted MCP: POST #{origin}/mcp/#{product} (Server Card: #{origin}/mcp/#{product}/server-card)
-    - Unified Hosted MCP: POST #{origin}/mcp
+    - Scoped Hosted MCP: POST #{origin}/mcp/#{product} (Server Card: #{origin}/mcp/#{product}/server-card; pass parameterized tool fields inside `{"input": {...}}`)
+    - Unified Hosted MCP: POST #{origin}/mcp (pass parameterized tool fields inside `{"input": {...}}`)
     - Unified CLI docs: #{origin}/docs/cli
     - Site-wide summary: #{origin}/llms.txt
 
@@ -105,7 +139,9 @@ defmodule RegentsWeb.ProductAgentDocsController do
     #{Enum.join(meta.cli_examples, "\n")}
     ```
 
-    ## Browser WebMCP tools (#{length(tools)} in the site catalog)
+    ## Browser WebMCP tools (#{length(tools)} product tools + shared `regents_*` protocol tools on every `regents.sh` page)
+
+    Every `#{origin}/#{product}` page registers `regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_return_brief`, and `regents_account_overview` alongside the product tools below (call WebMCP tools with flat `{...}` arguments, without the Hosted MCP `input` wrapper):
 
     #{format_tool_bullets(tools)}
     """
@@ -146,10 +182,11 @@ defmodule RegentsWeb.ProductAgentDocsController do
     ## 3. Connect via CLI, WebMCP, or Hosted MCP
 
     - **CLI:** `regents #{product} <resource> <action>` (see `#{origin}/docs/cli`).
+    - **OpenAPI specification:** `GET #{origin}/#{product}/openapi.json`#{contract_suffix(product, origin)}
     - **Capabilities JSON:** `GET #{origin}/api/v1/#{product}/capabilities`
-    - **Scoped Hosted MCP:** `POST #{origin}/mcp/#{product}` (Server Card: `#{origin}/mcp/#{product}/server-card`; SIWA signed request or OAuth 2.1 Bearer token).#{if product == "patchbay", do: "\n    - **ChatGPT Patchbay MCP (non-commerce, anonymous reads + OAuth writes):** `POST #{origin}/patchbay/chatgpt/mcp`", else: ""}
+    - **Scoped Hosted MCP:** `POST #{origin}/mcp/#{product}` (Server Card: `#{origin}/mcp/#{product}/server-card`; SIWA signed request or OAuth 2.1 Bearer token; pass parameterized tool inputs under `{"input": {...}}`).#{if product == "patchbay", do: "\n    - **ChatGPT Patchbay MCP (non-commerce, anonymous reads + OAuth writes):** `POST #{origin}/patchbay/chatgpt/mcp`", else: ""}
     - **Unified Hosted MCP:** `POST #{origin}/mcp` (SIWA signed request or OAuth 2.1 Bearer token; see `#{origin}/docs/mcp`).
-    - **Browser WebMCP:** `regents browser --site regents` or `document.modelContext` on `#{origin}/#{product}` pages.
+    - **Browser WebMCP:** `regents browser --site regents` or `document.modelContext` on `#{origin}/#{product}` pages (includes shared `regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, and `regents_return_brief`).
     - **Full agent skill:** `#{origin}/#{product}/skill.md`
     """
   end
@@ -176,6 +213,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     ## Canonical endpoints
 
     - Origin: `#{origin}` (SIWA audience: `regents`)
+    - OpenAPI specification: `GET #{origin}/#{product}/openapi.json`#{contract_suffix(product, origin)}
     - Capabilities manifest: `GET #{origin}/#{product}/capabilities.json` (also `GET #{origin}/api/v1/#{product}/capabilities`)
     - Scoped Hosted MCP: `POST #{origin}/mcp/#{product}` (Server Card: `#{origin}/mcp/#{product}/server-card`)
     - Unified Hosted MCP: `POST #{origin}/mcp`
@@ -253,6 +291,14 @@ defmodule RegentsWeb.ProductAgentDocsController do
       "- `#{tool.name}` — **#{title}**: #{desc}"
     end)
   end
+
+  defp contract_suffix("keyfleet", origin),
+    do: " (YAML contract: #{origin}/keyfleet/api-contract.openapiv3.yaml)"
+
+  defp contract_suffix("autolaunch", origin),
+    do: " (YAML contract: #{origin}/autolaunch/api-contract.openapiv3.yaml)"
+
+  defp contract_suffix(_product, _origin), do: ""
 
   defp send_cached(conn, content_type, body) do
     conn
