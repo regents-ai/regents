@@ -114,7 +114,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
       argument :fleet_id, :string, allow_nil?: false
       argument :project, :string, constraints: @text
       argument :object, :string, constraints: @text
-      argument :max_bytes, :integer, constraints: [min: 1, max: 512 * 1024]
+
+      argument :max_bytes, :integer,
+        constraints: [min: 1024, max: 512 * 1024],
+        description: "Optional response size cap in bytes (1024-524288)."
 
       argument :after_seq, :integer,
         allow_nil?: true,

@@ -4569,26 +4569,40 @@
         }
       },
       "PairedAccount": {
-        "description": "The names of the account an agent is paired with, as its person sees them on their Account page. Either is null until the person has one.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "display_name",
-          "ens_name"
+          "ens_name",
+          "wallet_address",
+          "wallet_addresses"
         ],
         "properties": {
           "display_name": {
             "type": [
               "string",
               "null"
-            ],
-            "maxLength": 80
+            ]
           },
           "ens_name": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "wallet_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Primary verified wallet address (read-only; grants no signing authority)."
+          },
+          "wallet_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Verified wallet addresses linked to the paired account (read-only; grant no signing authority)."
           }
         }
       },

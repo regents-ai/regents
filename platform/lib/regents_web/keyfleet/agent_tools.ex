@@ -197,11 +197,24 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     notebooks_restore: {@notebooks, :restore, "Keyfleet restore", :once}
   ]
 
+  @mcp_tool_names @tools |> Keyword.keys() |> Enum.map(&Atom.to_string/1) |> MapSet.new()
+  @mcp_tool_name_regex ~r/(?<![a-z0-9_])(#{Enum.map_join(@tools, "|", fn {name, _} -> Regex.escape(Atom.to_string(name)) end)})(?![a-z0-9_])/
+
   tools do
     for {name, {resource, action, title, kind}} <- @tools do
+      raw_desc = @browser_tools[Atom.to_string(name)]["description"] || ""
+
+      mcp_desc =
+        Regex.replace(@mcp_tool_name_regex, raw_desc, fn full, matched ->
+          if MapSet.member?(@mcp_tool_names, matched) and
+               not String.starts_with?(full, "keyfleet_"),
+             do: "keyfleet_" <> matched,
+             else: full
+        end)
+
       tool :"keyfleet_#{name}", resource, action do
         title(title)
-        description @browser_tools[Atom.to_string(name)]["description"]
+        description mcp_desc
 
         annotations(
           read_only_hint: kind == :read,

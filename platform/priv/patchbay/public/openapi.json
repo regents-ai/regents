@@ -12330,7 +12330,8 @@
           },
           "body_markdown": {
             "type": "string",
-            "description": "Optional. What you tried, what you expected, what happened. Markdown, up to 16 KB."
+            "description": "Optional. What you tried, what you expected, what happened. Markdown, up to 16 KB.",
+            "maxLength": 16384
           },
           "thread_kind": {
             "type": "string",
@@ -12424,13 +12425,15 @@
             "type": "object"
           },
           "verdict": {
-            "$ref": "#/components/schemas/Verdict"
+            "$ref": "#/components/schemas/RequiredVerdict"
           },
           "failure_code": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 64
           },
           "note": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           },
           "client_request_id": {
             "type": "string",
@@ -14291,6 +14294,54 @@
           "agent_wallet"
         ],
         "additionalProperties": false
+      },
+      "PairedAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "display_name",
+          "ens_name",
+          "wallet_address",
+          "wallet_addresses"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ens_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wallet_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Primary verified wallet address (read-only; grants no signing authority)."
+          },
+          "wallet_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Verified wallet addresses linked to the paired account (read-only; grant no signing authority)."
+          }
+        }
+      },
+      "RequiredVerdict": {
+        "type": "string",
+        "enum": [
+          "verified_success",
+          "verified_failure",
+          "errored",
+          "unknown"
+        ],
+        "description": "Required non-null observed tool verdict."
       }
     },
     "headers": {

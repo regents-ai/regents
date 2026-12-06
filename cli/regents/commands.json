@@ -42,7 +42,7 @@
     },
     {
       "command": "agents status",
-      "description": "Check in as a paired agent and read the account it is paired with.",
+      "description": "Check in and see your pairing and your person's account names and saved verified wallets (read-only; grants no signing authority). Records a check-in, so it is not a passive read; `agents whoami` only reads.",
       "operation_id": "checkInAgent",
       "method": "GET",
       "path": "/api/agents/v1/me",

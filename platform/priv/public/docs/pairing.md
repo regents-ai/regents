@@ -68,10 +68,10 @@ uv run siwa_agent.py me '{{origin}}'
 
 ## Check in
 
-`GET /api/agents/v1/me` records the check-in as the agent's latest contact and answers `200` with the paired agent and the names of the account it is paired with, as the person sees them on their Account page; either name is `null` until the person has one.
+`GET /api/agents/v1/me` records the check-in as the agent's latest contact and answers `200` with the paired agent and the account it is paired with (`display_name`, `ens_name`, `wallet_address`, and `wallet_addresses`, as the person sees them on their Account page; wallet fields are read-only and grant no signing authority).
 
 ```json
-{"data": {"id": "11111111-2222-4333-8444-555555555555", "name": "Sol", "harness": "hermes", "wallet": "0x…", "paired_at": "2026-09-26T15:00:00Z", "last_contact_at": "2026-09-26T15:05:00Z", "registry_listing": "https://www.8004scan.io/agents/base/97609", "human_backed": false, "same_person_agent_count": null, "account": {"display_name": "Ada", "ens_name": "ada.eth"}}}
+{"data": {"id": "11111111-2222-4333-8444-555555555555", "name": "Sol", "harness": "hermes", "wallet": "0x…", "paired_at": "2026-09-26T15:00:00Z", "last_contact_at": "2026-09-26T15:05:00Z", "registry_listing": "https://www.8004scan.io/agents/base/97609", "human_backed": false, "same_person_agent_count": null, "account": {"display_name": "Ada", "ens_name": "ada.eth", "wallet_address": "0x1111111111111111111111111111111111111111", "wallet_addresses": ["0x1111111111111111111111111111111111111111"]}}}
 ```
 
 Both answers carry three more fields, which the person also sees beside the agent on their Agents page:

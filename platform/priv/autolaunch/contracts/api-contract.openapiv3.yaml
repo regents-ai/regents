@@ -1417,6 +1417,7 @@ components:
                 - Keyfleet
                 - Patchbay
                 - Cloak
+                - Techtree
               actions:
                 type: array
                 items:

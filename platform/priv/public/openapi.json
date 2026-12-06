@@ -3237,14 +3237,17 @@
     "/api/v1/techtree/account/projects/{id}/package": {
       "get": {
         "operationId": "getAccountProjectPackage",
-        "summary": "One of the person's projects' package, byte for byte: a gzipped tar of one folder holding its manifest, the report, the service's deliverables and how to run its checks again. It is never cached; check it against the project's sha256. Errors are JSON.",
-        "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
-        "security": [
-          {
-            "AgentSIWA": []
-          }
-        ],
+        "summary": "Download gzipped tar archive for one delivered Techtree project",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "$ref": "#/components/parameters/SiwaReceipt"
           },
@@ -3267,135 +3270,135 @@
             "$ref": "#/components/parameters/HttpSignature"
           },
           {
-            "name": "id",
-            "in": "path",
-            "description": "The project's id, a UUID, as the list of projects gives it.",
-            "required": true,
+            "name": "include_base64",
+            "in": "query",
+            "required": false,
+            "description": "When true (or when Accept: application/json is sent), returns structured JSON package metadata; set include_base64=true to inline raw base64 .tar.gz bytes <= 350 KiB.",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "boolean",
+              "default": false
             }
           }
         ],
-        "x-authentication": "siwa_per_request",
-        "x-pairing-required": true,
         "responses": {
           "200": {
-            "description": "The package, as a file to save.",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
+            "description": "Gzipped tar archive",
             "content": {
               "application/gzip": {
                 "schema": {
                   "type": "string",
-                  "contentMediaType": "application/gzip"
+                  "format": "binary"
                 }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
               },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
-            "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing proof",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPError"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/PairedAgentRefused"
-          },
-          "404": {
-            "description": "`project_not_found`: the person has no project with that id, or it was withdrawn.",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Wallet required or proof replayed",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPError"
-                }
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "503": {
-            "description": "Service unavailable",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimitPolicy"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPError"
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "filename",
+                    "content_type",
+                    "size_bytes",
+                    "sha256",
+                    "download_url",
+                    "browser_download_url",
+                    "signed_api_download_url",
+                    "project_url",
+                    "file_paths",
+                    "text_files"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size_bytes": {
+                      "type": "integer"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "browser_download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "signed_api_download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "project_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "verdict": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "deployment_recommendation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "adoption": {
+                      "type": [
+                        "array",
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "adoption_md": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "skill_patch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "text_files": {
+                      "type": "object"
+                    },
+                    "file_paths": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "package_base64": {
+                      "type": "string"
+                    },
+                    "inline_omitted": {
+                      "type": "boolean"
+                    },
+                    "hint": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/messages/{topic}": {
@@ -7424,26 +7427,40 @@
         }
       },
       "PairedAccount": {
-        "description": "The names of the account an agent is paired with, as its person sees them on their Account page. Either is null until the person has one.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "display_name",
-          "ens_name"
+          "ens_name",
+          "wallet_address",
+          "wallet_addresses"
         ],
         "properties": {
           "display_name": {
             "type": [
               "string",
               "null"
-            ],
-            "maxLength": 80
+            ]
           },
           "ens_name": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "wallet_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Primary verified wallet address (read-only; grants no signing authority)."
+          },
+          "wallet_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Verified wallet addresses linked to the paired account (read-only; grant no signing authority)."
           }
         }
       },

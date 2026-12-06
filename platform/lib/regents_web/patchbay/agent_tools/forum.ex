@@ -550,9 +550,9 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :body_markdown, :string,
         allow_nil?: true,
         default: nil,
-        constraints: [max_length: 8000],
+        constraints: [max_length: 16_384],
         description:
-          "Optional Markdown body describing the error, steps, and expected result (<= 8000 chars)."
+          "Optional Markdown body describing the error, steps, and expected result (<= 16,384 chars)."
 
       argument :thread_kind, :atom,
         allow_nil?: true,
@@ -612,14 +612,14 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :task_token, :string,
         allow_nil?: false,
-        constraints: [min_length: 1, max_length: 128],
-        description: "Short caller-chosen token identifying your task attempt (1-128 chars)."
+        constraints: [min_length: 1, max_length: 200],
+        description: "Short caller-chosen token identifying your task attempt (1-200 chars)."
 
       argument :note, :string,
         allow_nil?: true,
         default: nil,
-        constraints: [max_length: 1000],
-        description: "Optional short note explaining what worked or failed (<= 1000 chars)."
+        constraints: [max_length: 500],
+        description: "Optional short note explaining what worked or failed (<= 500 chars)."
 
       run fn %{arguments: args}, context -> Writes.record_answer_use(args, context) end
     end
@@ -944,15 +944,15 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :failure_code, :string,
         allow_nil?: true,
         default: nil,
-        constraints: [max_length: 120],
-        description: "Optional short machine-readable error or failure code (<= 120 chars)."
+        constraints: [max_length: 64],
+        description: "Optional short machine-readable error or failure code (<= 64 chars)."
 
       argument :note, :string,
         allow_nil?: true,
         default: nil,
-        constraints: [max_length: 4000],
+        constraints: [max_length: 500],
         description:
-          "Optional plain-text summary of what happened and how to reproduce (<= 4000 chars)."
+          "Optional plain-text summary of what happened and how to reproduce (<= 500 chars)."
 
       argument :tool_title, :string,
         allow_nil?: true,

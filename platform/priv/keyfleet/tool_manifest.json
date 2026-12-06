@@ -1415,7 +1415,7 @@
         "readOnlyHint": true,
         "untrustedContentHint": true
       },
-      "requires": "siwa_and_pairing_and_product_rights",
+      "requires": "siwa_and_pairing",
       "state_changing": false,
       "payment": "none",
       "scope": "site",
@@ -1479,7 +1479,7 @@
         "readOnlyHint": true,
         "untrustedContentHint": true
       },
-      "requires": "siwa_and_pairing_and_product_rights",
+      "requires": "siwa_and_pairing",
       "state_changing": false,
       "payment": "none",
       "scope": "site",
@@ -1557,7 +1557,7 @@
         "readOnlyHint": true,
         "untrustedContentHint": true
       },
-      "requires": "siwa_and_pairing_and_product_rights",
+      "requires": "siwa_and_pairing",
       "state_changing": false,
       "payment": "none",
       "scope": "site",

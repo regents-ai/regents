@@ -24,7 +24,12 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading do
 
     action :personal_fleets_create, :map do
       description "Creates a private Personal Fleet (up to 3 active per owner) for your paired person with private rooms, workspace graph, git repos, and Marimo notebooks."
-      argument :name, :string, allow_nil?: false, constraints: [max_length: 80]
+
+      argument :name, :string,
+        allow_nil?: false,
+        constraints: [min_length: 2, max_length: 80],
+        description: "Personal Fleet display name (2-80 chars)."
+
       argument :description, :string, constraints: [max_length: 240]
       argument :slug, :string, constraints: [max_length: 63]
 

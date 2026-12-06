@@ -667,15 +667,22 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     {"paired", "you act for your person"}
   ]
 
-  # One line for each status, from the same list whoami answers.
-  defp what_you_can_do do
-    allowed = Application.fetch_env!(:regent_agents, :allowed)
+  @keyfleet_status_summary %{
+    "not_paired" =>
+      "Read public Keyfleet directories, fleet details, settled Seasons, treasury, proposals, workspace pulse, and skills catalog.",
+    "person_not_here" =>
+      "Read public Keyfleet data while waiting for your person to sign in once on regents.sh.",
+    "paired" =>
+      "List fleets and private Personal Fleets, list rooms, read open rooms (`general` and `people`) and Key walls; with a Key, shard, or Personal Fleet ownership, read/write member rooms, workspace board/graph, Marimo notebooks, and SIWA Git repositories."
+  }
 
+  # One line for each status, showing Keyfleet scope plus the shared regents.sh whoami next_step.
+  defp what_you_can_do do
     lines =
       Enum.map_join(@statuses, "\n", fn {status, meaning} ->
         next = RegentAgents.HTTP.next_step(status) || "Do what your person asks."
 
-        "- **`#{status}`** (#{meaning}): #{Enum.join(allowed[status], " ")} **Next:** #{next}"
+        "- **`#{status}`** (#{meaning}): #{@keyfleet_status_summary[status]} **Next:** #{next}"
       end)
 
     """
@@ -684,7 +691,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     Check your status first, with a signed `GET /api/agents/v1/whoami`, the \
     `agents_whoami` (or shared `regents_agent_whoami`) browser tool, or `regents keyfleet agents whoami --json` \
     (and read your cross-product daily brief via `GET /api/agent/v1/return-brief`, WebMCP/MCP `regents_return_brief`, or `regents protocol account brief --json`): `status` is \
-    one of the three below, `allowed` lists what you may do in it and `next_step` says \
+    one of the three below (`allowed` in `whoami` also summarizes platform-wide `regents.sh` capabilities across products), and `next_step` says \
     what to do next.
 
     #{lines}\
