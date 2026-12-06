@@ -90,23 +90,18 @@ defmodule Regents.Autolaunch.XOAuth do
   end
 
   defp persist_attempt(account, role, attrs) do
-    actor = %Human{human_account_id: account.id}
-
-    case Regents.Autolaunch.get_my_x_connection_for_update(role, actor: actor) do
-      {:ok, nil} ->
+    with_locked(account, role, fn
+      nil, actor ->
         Regents.Autolaunch.begin_x_connection_attempt(attrs, actor: actor)
 
-      {:ok, conn} ->
+      conn, actor ->
         if attrs.intent_sequence > intent_sequence(conn),
           do:
             Regents.Autolaunch.replace_x_connection_attempt(conn, Map.delete(attrs, :role),
               actor: actor
             ),
           else: {:error, :stale_intent}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+    end)
   end
 
   defp mutate_intent(claim, role, intent, action) do
@@ -119,23 +114,25 @@ defmodule Regents.Autolaunch.XOAuth do
   end
 
   defp mutate_intent_account(account, role, intent, action) do
-    actor = %Human{human_account_id: account.id}
-
-    case Regents.Autolaunch.get_my_x_connection_for_update(role, actor: actor) do
-      {:ok, nil} ->
+    with_locked(account, role, fn
+      nil, actor ->
         Regents.Autolaunch.record_x_connection_intent(
           %{role: role, intent_sequence: intent.sequence, intent_generation: intent.generation},
           actor: actor
         )
 
-      {:ok, conn} ->
+      conn, actor ->
         if valid_intent_transition?(conn, intent, action),
           do: apply_intent_action(conn, intent, action, actor),
           else: {:error, :stale_intent}
+    end)
+  end
 
-      {:error, reason} ->
-        {:error, reason}
-    end
+  defp with_locked(account, role, fun) do
+    actor = %Human{human_account_id: account.id}
+
+    with {:ok, conn} <- Regents.Autolaunch.get_my_x_connection_for_update(role, actor: actor),
+         do: fun.(conn, actor)
   end
 
   defp apply_intent_action(c, i, :cancel, a),
@@ -188,50 +185,48 @@ defmodule Regents.Autolaunch.XOAuth do
   defp preflight_connection(_, _, _), do: {:error, :invalid_or_expired_attempt}
 
   defp expire_attempt(conn, attempt, actor) do
-    with {:ok, locked} <-
-           Regents.Autolaunch.get_my_x_connection_for_update(conn.role, actor: actor),
-         true <- same_attempt?(locked, attempt),
-         {:ok, _} <- Regents.Autolaunch.clear_x_connection_attempt(locked, actor: actor) do
-      {:ok, :expired}
-    else
-      _ -> {:ok, :expired}
-    end
+    clear_locked_attempt(conn.role, attempt, actor)
+    {:ok, :expired}
   end
 
   defp finish(claim, attempt, identity) do
     SessionAuthority.transact_exact(claim, fn account ->
-      actor = %Human{human_account_id: account.id}
-
-      with {:ok, %XConnection{} = conn} <-
-             Regents.Autolaunch.get_my_x_connection_for_update(attempt.role, actor: actor),
-           true <- same_attempt?(conn, attempt) and active?(conn) do
-        Regents.Autolaunch.complete_x_connection_attempt(
-          conn,
-          Map.merge(identity, %{
-            verified_at: DateTime.utc_now(),
-            next_generation: Ash.UUID.generate()
-          }),
-          actor: actor
-        )
-      else
-        _ -> {:error, :stale_attempt}
-      end
+      with_locked(account, attempt.role, &finish_locked(&1, &2, attempt, identity))
     end)
   end
 
+  defp finish_locked(%XConnection{} = conn, actor, attempt, identity) do
+    if same_attempt?(conn, attempt) and active?(conn) do
+      Regents.Autolaunch.complete_x_connection_attempt(
+        conn,
+        Map.merge(identity, %{
+          verified_at: DateTime.utc_now(),
+          next_generation: Ash.UUID.generate()
+        }),
+        actor: actor
+      )
+    else
+      {:error, :stale_attempt}
+    end
+  end
+
+  defp finish_locked(_, _, _, _), do: {:error, :stale_attempt}
+
   defp clear_attempt(claim, attempt) do
     SessionAuthority.transact_exact(claim, fn account ->
-      actor = %Human{human_account_id: account.id}
-
-      with {:ok, %XConnection{} = conn} <-
-             Regents.Autolaunch.get_my_x_connection_for_update(attempt.role, actor: actor),
-           true <- same_attempt?(conn, attempt),
-           {:ok, conn} <- Regents.Autolaunch.clear_x_connection_attempt(conn, actor: actor) do
-        {:ok, conn}
-      else
-        _ -> {:ok, nil}
-      end
+      clear_locked_attempt(attempt.role, attempt, %Human{human_account_id: account.id})
     end)
+  end
+
+  defp clear_locked_attempt(role, attempt, actor) do
+    with {:ok, %XConnection{} = conn} <-
+           Regents.Autolaunch.get_my_x_connection_for_update(role, actor: actor),
+         true <- same_attempt?(conn, attempt),
+         {:ok, conn} <- Regents.Autolaunch.clear_x_connection_attempt(conn, actor: actor) do
+      {:ok, conn}
+    else
+      _ -> {:ok, nil}
+    end
   end
 
   defp provider_callback(config, params) do

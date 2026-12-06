@@ -95,16 +95,16 @@ defmodule Regents.Autolaunch.AgentBid do
 
       with {:ok, r} <- BidActions.review(req, signer), :ok <- bid_open(r) do
         {:ok,
-         %{
-           kind: "bid",
-           signer: signer,
-           auction: %{id: r.context.auction_id, address: r.context.auction_address},
-           chain: r.chain,
-           block: r.block,
-           steps: r.steps,
-           approved: not Enum.any?(r.steps, &(&1.step in @approvals)),
-           facts: r.facts
-         }}
+         AgentAction.auction_answer(
+           "bid",
+           signer,
+           r.context.auction_id,
+           r.context.auction_address,
+           r,
+           %{
+             approved: not Enum.any?(r.steps, &(&1.step in @approvals))
+           }
+         )}
       end
     end)
     |> AgentAction.refuse(&code/1, Refused, :bid_unavailable, "agent bid")
@@ -113,19 +113,19 @@ defmodule Regents.Autolaunch.AgentBid do
   def settlement_steps(%{bid: bid} = args, context) do
     AgentAction.with_signer(Map.fetch!(context, :actor), args[:signer], fn _, signer ->
       with {:ok, pos} <- own_bid(bid, context),
-           {:ok, r} <- BidSettlementActions.review(pos, signer) do
-        {:ok,
-         %{
-           kind: "settle",
-           signer: signer,
-           bid: pos.bid_id,
-           auction: %{id: pos.auction_id, address: r.context.auction_address},
-           chain: r.chain,
-           block: r.block,
-           steps: r.steps,
-           facts: r.facts
-         }}
-      end
+           {:ok, r} <- BidSettlementActions.review(pos, signer),
+           do:
+             {:ok,
+              AgentAction.auction_answer(
+                "settle",
+                signer,
+                pos.auction_id,
+                r.context.auction_address,
+                r,
+                %{
+                  bid: pos.bid_id
+                }
+              )}
     end)
     |> AgentAction.refuse(&code/1, Refused, :bid_unavailable, "agent bid")
   end

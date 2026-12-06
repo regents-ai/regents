@@ -118,6 +118,37 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
   def return_status(%{exit: {:refused, :auction_not_ended}}), do: :in
   def return_status(%{exit: {:refused, r}}), do: {:refused, r}
 
+  def read_auction_state(v, a, bid_id, signer, hooks \\ %{}) do
+    with :ok <- LabRpc.ensure_contract(a, v.block, v.opts),
+         {:ok, eb} <- LabRpc.abi_uint(a, v.abi, "endBlock()", [], v.block, v.opts),
+         {:ok, cb} <- LabRpc.abi_uint(a, v.abi, "claimBlock()", [], v.block, v.opts),
+         {:ok, cur} <-
+           Rpc.call_address(a, LabAbi.encode(v.abi, "currency()", []), v.block, v.opts),
+         {:ok, extra} <- run_hook(hooks[:after_currency], cur, {:ok, %{}}),
+         {:ok, bid} <- bid(v, a, bid_id),
+         :ok <- run_hook(hooks[:check_bid], bid, :ok),
+         {:ok, sim} <- simulate(v, a, bid, eb) do
+      {:ok,
+       sim
+       |> Map.merge(%{
+         auction: a,
+         block: v.block,
+         end_block: eb,
+         claim_block: cb,
+         currency: cur,
+         bid: bid,
+         signer: signer
+       })
+       |> Map.merge(extra)}
+    else
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
+
+  defp run_hook(nil, _, default), do: default
+  defp run_hook(fun, arg, _), do: fun.(arg)
+
   def exited(abi, logs, a, id, owner),
     do:
       decode_event(abi, @bid_exited, logs, a, id, owner, fn [f, r], b ->

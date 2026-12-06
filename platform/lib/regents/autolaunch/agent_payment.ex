@@ -11,7 +11,7 @@ defmodule Regents.Autolaunch.AgentPayment do
     domain: Regents.Autolaunch,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{AgentAction, Lab, SubjectWalletActions, Token}
+  alias Regents.Autolaunch.{AgentAction, SubjectWalletActions, Token}
   alias Regents.Autolaunch.AgentPayment.Refused
 
   @aliases Map.merge(
@@ -97,13 +97,9 @@ defmodule Regents.Autolaunch.AgentPayment do
         shown = &%{amount: SubjectWalletActions.units(&1, a), symbol: sym}
 
         {:ok,
-         %{
+         AgentAction.token_answer(signer, tok.id, r.subject, r, %{
            kind: "#{kind}",
            asset: "#{asset}",
-           signer: signer,
-           token: %{id: tok.id, address: r.subject},
-           chain: r.chain,
-           steps: r.steps,
            facts: %{
              amount: %{amount: f.amount, symbol: sym},
              receiver: f.receiver,
@@ -114,7 +110,7 @@ defmodule Regents.Autolaunch.AgentPayment do
                treasury: shown.(al.treasury)
              }
            }
-         }}
+         })}
       end
     end)
     |> AgentAction.refuse(&code/1, Refused, :payment_unavailable, "agent payment")
@@ -122,10 +118,7 @@ defmodule Regents.Autolaunch.AgentPayment do
 
   defp asset_symbol(:token, tok), do: Token.presentation(tok).symbol
   defp asset_symbol(asset, _), do: String.upcase("#{asset}")
-
-  defp offered_here(%{chain_id: 8453, kind: :agent}),
-    do: if(Lab.chain_id() == 8453, do: :ok, else: {:error, :unsupported_chain})
-
+  defp offered_here(%{kind: :agent, chain_id: cid}), do: AgentAction.base_mainnet?(cid)
   defp offered_here(_), do: {:error, :unsupported_chain}
 
   policies do

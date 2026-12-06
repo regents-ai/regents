@@ -129,13 +129,7 @@ defmodule Regents.Autolaunch.RegentFacts do
   defp start_refresh(%{task_ref: ref} = st) when not is_nil(ref), do: st
 
   defp start_refresh(st) do
-    kept =
-      case st.reading,
-        do: (
-          %{deposits_7d: %{} = d} -> d
-          _ -> nil
-        )
-
+    kept = if match?(%{deposits_7d: %{}}, st.reading), do: st.reading.deposits_7d
     reader = st.reader
     %{st | task_ref: run_async(st.task_supervisor, fn -> reader.(kept) end)}
   end
@@ -377,21 +371,18 @@ defmodule Regents.Autolaunch.RegentFacts do
 
   defp decode_deposits(logs, st) do
     LogScanner.map_ok(logs, fn log ->
-      case Abi.one_event([log], @usdc_deposited, st, 3, 4) do
-        {:ok, {_, [r, s, t, tag]}} ->
-          "0x" <> num = log["blockNumber"]
-
-          {:ok,
-           %{
-             block: String.to_integer(num, 16),
-             received: r,
-             stakers: s,
-             treasury: t,
-             source: source(tag)
-           }}
-
-        :error ->
-          {:error, :invalid_chain_response}
+      with {:ok, {_, [r, s, t, tag]}} <- Abi.one_event([log], @usdc_deposited, st, 3, 4),
+           "0x" <> num <- log["blockNumber"] do
+        {:ok,
+         %{
+           block: String.to_integer(num, 16),
+           received: r,
+           stakers: s,
+           treasury: t,
+           source: source(tag)
+         }}
+      else
+        _ -> {:error, :invalid_chain_response}
       end
     end)
   end

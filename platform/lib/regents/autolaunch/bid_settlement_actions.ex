@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.BidSettlementActions do
   @moduledoc false
   require Ash.Query
   alias RegentChain.{Address, Review}
-  alias Regents.Autolaunch.{Bid, Lab, LabAbi, LabRpc}
+  alias Regents.Autolaunch.{Bid, Lab, LabRpc}
   alias Regents.Autolaunch.Chain.{CcaSettlement, Client, Rpc, StockVenue}
   alias Regents.Autolaunch.Stocks.LaunchOperations
 
@@ -56,40 +56,32 @@ defmodule Regents.Autolaunch.BidSettlementActions do
     end
   end
 
-  def result(ctx, "exit", logs) do
-    StockVenue.settlement_result(
-      Lab,
-      ctx.auction_address,
-      ctx.onchain_bid_id,
-      ctx.owner,
-      "exit",
-      logs,
-      ctx.currency_decimals,
-      fn ex, dec ->
-        %{
-          "tokens_filled" => "#{ex.tokens_filled}",
-          "currency_refunded" => "#{ex.currency_refunded}",
-          "currency_refunded_units" => Rpc.format_units(ex.currency_refunded, dec)
-        }
-      end
-    )
-  end
+  def result(ctx, step, logs) when step in ["exit", "claim"] do
+    {dec, fmt} =
+      if step == "exit",
+        do:
+          {ctx.currency_decimals,
+           &%{
+             "tokens_filled" => "#{&1.tokens_filled}",
+             "currency_refunded" => "#{&1.currency_refunded}",
+             "currency_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)
+           }},
+        else:
+          {nil,
+           &%{
+             "tokens_claimed" => "#{&1.tokens_claimed}",
+             "tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)
+           }}
 
-  def result(ctx, "claim", logs) do
     StockVenue.settlement_result(
       Lab,
       ctx.auction_address,
       ctx.onchain_bid_id,
       ctx.owner,
-      "claim",
+      step,
       logs,
-      nil,
-      fn cl, dec ->
-        %{
-          "tokens_claimed" => "#{cl.tokens_claimed}",
-          "tokens_claimed_units" => Rpc.format_units(cl.tokens_claimed, dec)
-        }
-      end
+      dec,
+      fmt
     )
   end
 
@@ -126,34 +118,20 @@ defmodule Regents.Autolaunch.BidSettlementActions do
   defp snapshot(a, bid_id, signer),
     do: LaunchOperations.chain(chain_snapshot(a, bid_id, signer), Bid)
 
-  defp lab, do: with({:error, _} <- Lab.current(), do: unavailable(:chain_unavailable))
+  defp lab, do: LaunchOperations.lab(Lab, :chain_unavailable, Bid)
   defp unavailable(r), do: LaunchOperations.unavailable(r, Bid)
 
   defp chain_snapshot(auction, bid_id, signer) when is_integer(bid_id) and bid_id >= 0 do
     with {:ok, a} <- Address.normalize(auction),
-         {:ok, c, blk, o} <- LabRpc.current([:regent]),
-         :ok <- LabRpc.ensure_contract(a, blk, o),
-         v = %{
-           abi: Lab.abi!(c, :auction),
-           rpc_url: Application.fetch_env!(:regents, :base_read_rpc_url),
-           block: blk,
-           opts: o
-         },
-         {:ok, eb} <- LabRpc.abi_uint(a, v.abi, "endBlock()", [], blk, o),
-         {:ok, cb} <- LabRpc.abi_uint(a, v.abi, "claimBlock()", [], blk, o),
-         {:ok, cur} <- Rpc.call_address(a, LabAbi.encode(v.abi, "currency()", []), blk, o),
-         {:ok, bid} <- CcaSettlement.bid(v, a, bid_id),
-         {:ok, sim} <- CcaSettlement.simulate(v, a, bid, eb) do
-      {:ok,
-       Map.merge(sim, %{
-         auction: a,
-         block: blk,
-         end_block: eb,
-         claim_block: cb,
-         currency: cur,
-         bid: bid,
-         signer: signer
-       })}
+         {:ok, c, blk, o} <- LabRpc.current([:regent]) do
+      v = %{
+        abi: Lab.abi!(c, :auction),
+        rpc_url: Application.fetch_env!(:regents, :base_read_rpc_url),
+        block: blk,
+        opts: o
+      }
+
+      CcaSettlement.read_auction_state(v, a, bid_id, signer)
     else
       {:error, r} -> {:error, r}
       _ -> {:error, :invalid_chain_response}

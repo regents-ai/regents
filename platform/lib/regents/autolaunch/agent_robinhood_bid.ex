@@ -97,19 +97,12 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
              |> Map.reject(&is_nil(elem(&1, 1)))
              |> Map.put(:auction, a.auction_address),
            {:ok, r} <- StockBidActions.review(req, signer),
-           :ok <- open(r) do
-        {:ok,
-         %{
-           kind: "bid",
-           signer: signer,
-           auction: %{id: a.id, address: a.auction_address},
-           chain: r.chain,
-           block: r.block,
-           steps: r.steps,
-           approved: not Enum.any?(r.steps, &(&1.step == "usdg_approval")),
-           facts: r.facts
-         }}
-      end
+           :ok <- open(r),
+           do:
+             {:ok,
+              AgentAction.auction_answer("bid", signer, a.id, a.auction_address, r, %{
+                approved: not Enum.any?(r.steps, &(&1.step == "usdg_approval"))
+              })}
     end)
     |> AgentAction.refuse(&code/1, Refused, :bid_unavailable, "agent robinhood bid")
   end
@@ -122,19 +115,10 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
                %{auction: a.auction_address, bid_id: num},
                signer,
                account.wallet_addresses
-             ) do
-        {:ok,
-         %{
-           kind: "settle",
-           signer: signer,
-           bid: bid,
-           auction: %{id: a.id, address: a.auction_address},
-           chain: r.chain,
-           block: r.block,
-           steps: r.steps,
-           facts: r.facts
-         }}
-      end
+             ),
+           do:
+             {:ok,
+              AgentAction.auction_answer("settle", signer, a.id, a.auction_address, r, %{bid: bid})}
     end)
     |> AgentAction.refuse(&code/1, Refused, :bid_unavailable, "agent robinhood bid")
   end

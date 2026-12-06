@@ -1,6 +1,7 @@
 defmodule Regents.Autolaunch.Stocks.LaunchActions do
   @moduledoc false
-  import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
+  import Regents.Autolaunch.Stocks.LaunchOperations,
+    only: [address: 2, chain: 1, refusable: 1, unavailable: 1]
 
   alias RegentChain.Review
   alias Regents.Autolaunch.Chain.{Client, Rpc, StockVenue}
@@ -107,7 +108,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
            LaunchOperations.signed_in_wallet(addr, opts),
          {:ok, draft} <- owned_draft(draft_id, actor, :base),
          {:ok, rev} <- review(draft, signer),
-         {:ok, op} <- open(lease, draft, signer, rev),
+         {:ok, op} <- LaunchOperations.open(lease, draft.id, signer, rev),
          do: {:ok, reviewed(op)}
   end
 
@@ -136,9 +137,11 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
          o = Lab.rpc_opts(c),
          {:ok, blk} <- Rpc.latest_block(o),
          do:
-           Rpc.call_bool(
+           LabRpc.abi_bool(
              Lab.address!(c, :launchpad),
-             LabAbi.encode(Lab.abi!(c, :launchpad), "launchesPaused()", []),
+             Lab.abi!(c, :launchpad),
+             "launchesPaused()",
+             [],
              blk,
              o
            )
@@ -284,31 +287,5 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     end
   end
 
-  defp stocks_lab do
-    case Lab.current() do
-      {:ok, c} -> {:ok, c}
-      {:error, _} -> unavailable(:stocks_unavailable)
-    end
-  end
-
-  defp open(lease, draft, signer, rev) do
-    LaunchOperations.transact(lease, fn acct ->
-      case LaunchOperations.signer_matches(acct, signer) do
-        :ok ->
-          LaunchOperations.create(acct, %{
-            action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
-            launch_draft_id: draft.id,
-            review: rev,
-            signer: signer,
-            step: :launch
-          })
-
-        err ->
-          err
-      end
-    end)
-  end
-
-  defp refusable({:error, r}), do: unavailable(r)
-  defp refusable(r), do: r
+  defp stocks_lab, do: LaunchOperations.lab(Lab, :stocks_unavailable)
 end

@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.SwapActions do
   @moduledoc false
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [chain: 1, unavailable: 1]
   alias RegentChain.{Address, Call, Review}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
@@ -133,14 +133,14 @@ defmodule Regents.Autolaunch.SwapActions do
     with {:ok, c} <- RobinhoodLab.current(),
          {:ok, %{router: rt, quoter: qt}} <- RobinhoodLab.swap_addresses(c) do
       {:ok,
-       %{
-         chain: :robinhood,
-         network: Client.chain(c),
-         rpc: RobinhoodLab.rpc_opts(c),
-         router: rt,
-         quoter: qt,
-         permit2: RobinhoodLab.address!(c, :permit2)
-       }}
+       venue_map(
+         :robinhood,
+         c,
+         RobinhoodLab.rpc_opts(c),
+         rt,
+         qt,
+         RobinhoodLab.address!(c, :permit2)
+       )}
     else
       _ -> unavailable(:swap_unavailable)
     end
@@ -148,19 +148,13 @@ defmodule Regents.Autolaunch.SwapActions do
 
   defp venue(_), do: unavailable(:swap_unavailable)
 
-  defp base_venue({:ok, c}, rpc) do
-    {:ok,
-     %{
-       chain: :base,
-       network: Client.chain(c),
-       rpc: rpc.(c),
-       router: @base_router,
-       quoter: @base_quoter,
-       permit2: @permit2_addr
-     }}
-  end
+  defp base_venue({:ok, c}, rpc),
+    do: {:ok, venue_map(:base, c, rpc.(c), @base_router, @base_quoter, @permit2_addr)}
 
   defp base_venue({:error, _}, _), do: unavailable(:swap_unavailable)
+
+  defp venue_map(chain, c, rpc, rt, qt, p2),
+    do: %{chain: chain, network: Client.chain(c), rpc: rpc, router: rt, quoter: qt, permit2: p2}
 
   defp trade(p, dir) do
     {sell, buy} = if dir == :buy, do: {p.currency, p.token}, else: {p.token, p.currency}
@@ -227,9 +221,7 @@ defmodule Regents.Autolaunch.SwapActions do
   defp snapshot(t, signer, amt_in, blk, v) do
     {tok, rpc} = {t.sell.address, v.rpc}
 
-    with :ok <- deployed(v.router, blk, rpc),
-         :ok <- deployed(v.quoter, blk, rpc),
-         :ok <- deployed(v.permit2, blk, rpc),
+    with {:ok, _} <- LogScanner.map_ok([v.router, v.quoter, v.permit2], &deployed(&1, blk, rpc)),
          {:ok, bal} <-
            chain(Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [signer]), blk, rpc)),
          {:ok, allow} <-
@@ -257,7 +249,7 @@ defmodule Regents.Autolaunch.SwapActions do
 
   defp deployed(addr, blk, rpc) do
     case LabRpc.ensure_contract(addr, blk, rpc) do
-      :ok -> :ok
+      :ok -> {:ok, :ok}
       err -> chain(err)
     end
   end
@@ -369,8 +361,8 @@ defmodule Regents.Autolaunch.SwapActions do
   defp abi_encode(types, args),
     do: "0x" <> String.slice(Call.encode("f(#{types})", args), 10..-1//1)
 
-  def result(ctx, "0x" <> hex, logs) do
-    to = "0x" <> String.pad_leading(String.downcase(hex), 64, "0")
+  def result(ctx, addr, logs) do
+    to = LogScanner.address_topic(addr)
 
     received =
       for log <- logs,

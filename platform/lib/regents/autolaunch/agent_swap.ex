@@ -11,7 +11,7 @@ defmodule Regents.Autolaunch.AgentSwap do
     domain: Regents.Autolaunch,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{AgentAction, Lab, SwapActions, Token}
+  alias Regents.Autolaunch.{AgentAction, SwapActions, Token}
   alias Regents.Autolaunch.AgentSwap.Refused
 
   @passthrough ~w(protection_out_of_range swap_not_open amount_above_balance quote_unavailable)a
@@ -65,7 +65,7 @@ defmodule Regents.Autolaunch.AgentSwap do
   defp swap_steps(%{token_id: id, direction: dir, amount: amount} = args, actor) do
     AgentAction.with_signer(actor, args[:signer], fn _, signer ->
       with {:ok, tok} <- Token.listed(id),
-           :ok <- base_chain(tok.auction),
+           :ok <- AgentAction.base_mainnet?(tok.auction.chain_id),
            {:ok, r} <-
              SwapActions.review(
                %{
@@ -80,14 +80,10 @@ defmodule Regents.Autolaunch.AgentSwap do
         f = r.facts
 
         {:ok,
-         %{
+         AgentAction.token_answer(signer, tok.id, r.context.token, r, %{
            direction: "#{dir}",
-           signer: signer,
-           token: %{id: tok.id, address: r.context.token},
-           chain: r.chain,
            block: r.block,
            expires_at: DateTime.from_unix!(r.expires_at),
-           steps: r.steps,
            facts: %{
              pay: %{amount: f.pay, symbol: f.sell_symbol},
              receive: %{amount: f.receive, symbol: f.buy_symbol},
@@ -95,16 +91,12 @@ defmodule Regents.Autolaunch.AgentSwap do
              protection: f.protection,
              fees: f.fees
            }
-         }}
+         })}
       end
     end)
     |> AgentAction.refuse(&code/1, Refused, :swap_unavailable, "agent swap")
   end
 
-  defp base_chain(%{chain_id: 8453}),
-    do: if(Lab.chain_id() == 8453, do: :ok, else: {:error, :unsupported_chain})
-
-  defp base_chain(_), do: {:error, :unsupported_chain}
   defp same_chain(%{chain: %{chain_id: cid}}, %{chain_id: cid}), do: :ok
   defp same_chain(_, _), do: {:error, :review_network_mismatch}
 

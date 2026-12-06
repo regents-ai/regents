@@ -100,20 +100,17 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   def public_view(nil), do: nil
 
   def public_view(r) do
-    %{
-      id: r.id,
-      address: r.address,
-      chain_id: r.chain_id,
+    r
+    |> Map.take(
+      ~w(id address chain_id verification_reason configuration_fingerprint source_block_number source_block_hash)a
+    )
+    |> Map.merge(%{
       classification: to_string(r.classification),
       verification_state: to_string(r.verification_state),
-      verification_reason: r.verification_reason,
-      configuration_fingerprint: r.configuration_fingerprint,
-      source_block_number: r.source_block_number,
-      source_block_hash: r.source_block_hash,
       observed_at: DateTime.to_iso8601(r.observed_at),
       safe: safe_view(r),
       evidence: %{usdc: r.usdc_evidence, regent: r.regent_evidence, outbound: r.outbound_evidence}
-    }
+    })
   end
 
   def safe_check(addr) do
@@ -348,16 +345,14 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp safe_view(%{safe_singleton: nil}), do: nil
 
   defp safe_view(r),
-    do: %{
-      version: r.safe_version,
-      singleton: r.safe_singleton,
-      owners: r.owner_addresses,
-      owner_count: r.owner_count,
-      threshold: r.threshold,
-      modules: r.modules,
-      guard: r.guard,
-      fallback_handler: r.fallback_handler
-    }
+    do:
+      r
+      |> Map.take(~w(owner_count threshold modules guard fallback_handler)a)
+      |> Map.merge(%{
+        version: r.safe_version,
+        singleton: r.safe_singleton,
+        owners: r.owner_addresses
+      })
 
   # --- Onchain Safe & Evidence Verification ---
 
@@ -465,21 +460,14 @@ defmodule Regents.Autolaunch.TreasurySecurity do
 
   defp token_evidence(safe, hash, tok, safe_blk, fp) do
     with {:ok, _, rcpt, rblk} <- canonical_receipt(hash, safe_blk),
-         {:ok, hist} <- safe_config(safe, rblk),
-         ^fp <- fingerprint(safe, Map.put(hist, :block, rblk)),
+         :ok <- historical_safe(safe, rblk, fp),
          {:ok, log, amt} <- transfer_log(rcpt["logs"], tok, safe),
-         {:ok, idx} <- quantity(log["logIndex"]),
-         :ok <- log_identity(log, hash, rblk) do
-      {:ok,
-       Map.merge(ev_base(hash, rblk, idx, safe, fp), %{
-         token: tok,
-         amount: "#{amt}",
-         decoded: "erc20_transfer_into_safe"
-       })}
-    else
-      {:error, r} -> {:error, r}
-      _ -> {:error, :treasury_configuration_drift}
-    end
+         do:
+           finish_evidence(safe, hash, rblk, log, fp, %{
+             token: tok,
+             amount: "#{amt}",
+             decoded: "erc20_transfer_into_safe"
+           })
   end
 
   defp outbound_evidence(_, nil, _, _), do: {:ok, nil}
@@ -490,35 +478,49 @@ defmodule Regents.Autolaunch.TreasurySecurity do
          true <- tgt == safe,
          {:ok, c} <- decode_exec(tx["input"]),
          true <- c.operation == 0 and c.target != safe and (c.value > 0 or c.data != "0x"),
-         {:ok, hist} <- safe_config(safe, rblk),
-         ^fp <- fingerprint(safe, Map.put(hist, :block, rblk)),
-         {:ok, log} <- execution_success(rcpt["logs"], safe),
-         {:ok, idx} <- quantity(log["logIndex"]),
-         :ok <- log_identity(log, hash, rblk) do
-      {:ok,
-       Map.merge(ev_base(hash, rblk, idx, safe, fp), %{
-         target: c.target,
-         value: "#{c.value}",
-         operation: "CALL",
-         decoded: "safe_exec_transaction_success"
-       })}
+         :ok <- historical_safe(safe, rblk, fp),
+         {:ok, log} <- execution_success(rcpt["logs"], safe) do
+      finish_evidence(safe, hash, rblk, log, fp, %{
+        target: c.target,
+        value: "#{c.value}",
+        operation: "CALL",
+        decoded: "safe_exec_transaction_success"
+      })
     else
       false -> {:error, :treasury_evidence_invalid}
+      {:error, r} -> {:error, r}
+      _ -> {:error, :treasury_evidence_invalid}
+    end
+  end
+
+  defp historical_safe(safe, rblk, fp) do
+    with {:ok, hist} <- safe_config(safe, rblk),
+         ^fp <- fingerprint(safe, Map.put(hist, :block, rblk)) do
+      :ok
+    else
       {:error, r} -> {:error, r}
       _ -> {:error, :treasury_configuration_drift}
     end
   end
 
-  defp ev_base(hash, rblk, idx, safe, fp),
-    do: %{
-      verified: true,
-      transaction_hash: String.downcase(hash),
-      receipt_block_number: rblk.number,
-      receipt_block_hash: rblk.hash,
-      log_index: idx,
-      safe_address: safe,
-      historical_fingerprint: fp
-    }
+  defp finish_evidence(safe, hash, rblk, log, fp, extra) do
+    with {:ok, idx} <- quantity(log["logIndex"]),
+         :ok <- log_identity(log, hash, rblk) do
+      {:ok,
+       Map.merge(
+         %{
+           verified: true,
+           transaction_hash: String.downcase(hash),
+           receipt_block_number: rblk.number,
+           receipt_block_hash: rblk.hash,
+           log_index: idx,
+           safe_address: safe,
+           historical_fingerprint: fp
+         },
+         extra
+       )}
+    end
+  end
 
   defp canonical_receipt(hash, safe_blk) do
     with true <- Rpc.valid_hash?(hash),
@@ -624,44 +626,49 @@ defmodule Regents.Autolaunch.TreasurySecurity do
 
   defp decode_exec(_), do: {:error, :treasury_execution_input_invalid}
 
-  defp decode_string(raw) do
+  defp decode_abi(raw, types, check) do
     with {:ok, b} <- Abi.bytes(raw),
-         {:ok, [s]} <- Abi.decode(b, [:bytes]),
-         true <- byte_size(s) <= 128 and String.valid?(s),
-         do: {:ok, s},
+         {:ok, vals} <- Abi.decode(b, types),
+         do: check.(vals),
          else: (_ -> {:error, :invalid_chain_response})
   end
 
-  defp decode_address_array(raw) do
+  defp decode_word(raw, type, check) do
     with {:ok, b} <- Abi.bytes(raw),
-         {:ok, [as]} <- Abi.decode(b, [{:array, :address}]),
-         true <- Enum.count_until(as, 257) <= 256 and Enum.all?(as, &(&1 != @zero)),
-         do: {:ok, as},
-         else: (_ -> {:error, :invalid_chain_response})
-  end
-
-  defp decode_modules_page(raw) do
-    with {:ok, b} <- Abi.bytes(raw),
-         {:ok, [page, next]} <- Abi.decode(b, [{:array, :address}, :address]),
-         true <- length(page) <= @page_size and next != @zero,
-         do: {:ok, page, next},
-         else: (_ -> {:error, :invalid_chain_response})
-  end
-
-  defp decode_uint(raw) do
-    with {:ok, b} <- Abi.bytes(raw),
-         {:ok, v} <- Abi.word(b, {:uint, 256}),
+         {:ok, v} <- Abi.word(b, type),
+         true <- check.(v),
          do: {:ok, v},
          else: (_ -> {:error, :invalid_chain_response})
   end
 
-  defp decode_word_address(raw, allow_zero?) do
-    with {:ok, b} <- Abi.bytes(raw),
-         {:ok, a} <- Abi.word(b, :address),
-         true <- allow_zero? or a != @zero,
-         do: {:ok, a},
-         else: (_ -> {:error, :invalid_chain_response})
-  end
+  defp decode_string(raw),
+    do:
+      decode_abi(raw, [:bytes], fn [s] ->
+        if byte_size(s) <= 128 and String.valid?(s),
+          do: {:ok, s},
+          else: {:error, :invalid_chain_response}
+      end)
+
+  defp decode_address_array(raw),
+    do:
+      decode_abi(raw, [{:array, :address}], fn [as] ->
+        if Enum.count_until(as, 257) <= 256 and Enum.all?(as, &(&1 != @zero)),
+          do: {:ok, as},
+          else: {:error, :invalid_chain_response}
+      end)
+
+  defp decode_modules_page(raw),
+    do:
+      decode_abi(raw, [{:array, :address}, :address], fn [page, next] ->
+        if length(page) <= @page_size and next != @zero,
+          do: {:ok, page, next},
+          else: {:error, :invalid_chain_response}
+      end)
+
+  defp decode_uint(raw), do: decode_word(raw, {:uint, 256}, fn _ -> true end)
+
+  defp decode_word_address(raw, allow_zero?),
+    do: decode_word(raw, :address, &(allow_zero? or &1 != @zero))
 
   defp storage_address(addr, slot, blk, allow_zero?) do
     with {:ok, raw} <- Rpc.request("eth_getStorageAt", [addr, slot, block_ref(blk)], @rpc_opts),

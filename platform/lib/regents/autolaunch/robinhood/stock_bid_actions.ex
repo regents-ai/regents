@@ -1,10 +1,11 @@
 defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   @moduledoc false
-  import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
+  import Regents.Autolaunch.Stocks.LaunchOperations,
+    only: [address: 2, chain: 1, refusable: 1, unavailable: 1]
 
   alias RegentChain.Address
   alias Regents.Autolaunch.{BidPrice, LabAbi, LabRpc}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, StockVenue}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc, StockVenue}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.{Amounts, Assets, LaunchOperations}
@@ -63,7 +64,10 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
          {:ok, win} <- bidding_window(a, blk, c, rpc),
          {:ok, grad?} <-
            chain(LabRpc.abi_bool(a, Lab.abi!(c, :auction), "isGraduated()", [], blk, rpc)),
-         {:ok, logs} <- bid_logs(a, s, blk, rpc),
+         {:ok, logs} <-
+           chain(
+             StockVenue.address_logs(a, RobinhoodLabAbi.bid_submitted_signature(), s, blk, rpc)
+           ),
          {:ok, bs} <- bid_records(logs, a, s, dec, blk, c, rpc),
          {:ok, u_bal} <-
            chain(
@@ -192,43 +196,20 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
     }
   end
 
-  defp bid_logs(a, "0x" <> hex, blk, rpc) do
-    filter = %{
-      address: a,
-      fromBlock: "0x0",
-      toBlock: "0x" <> Integer.to_string(blk.number, 16),
-      topics: [
-        LabAbi.topic(RobinhoodLabAbi.bid_submitted_signature()),
-        nil,
-        "0x" <> String.pad_leading(hex, 64, "0")
-      ]
-    }
-
-    case Rpc.request("eth_getLogs", [filter], rpc) do
-      {:ok, logs} when is_list(logs) -> {:ok, logs}
-      {:ok, _} -> unavailable(:invalid_chain_response)
-      {:error, r} -> chain({:error, r})
-    end
-  end
-
   defp bid_records(logs, a, s, dec, blk, c, rpc) do
     abi = Lab.abi!(c, :auction)
 
-    Enum.reduce_while(logs, {:ok, []}, fn log, {:ok, bs} ->
+    LogScanner.map_ok(logs, fn log ->
       with {:ok, sub} <- bid_submitted(abi, log, a, s),
            {:ok, rec} <-
              LabRpc.abi_words(a, abi, "bids(uint256)", [sub.bid_id], @bid_record_words, blk, rpc),
            {:ok, bid} <- bid_record(sub, rec, dec) do
-        {:cont, {:ok, [bid | bs]}}
+        {:ok, bid}
       else
-        {:error, :chain_unavailable} -> {:halt, unavailable(:chain_unavailable)}
-        _ -> {:halt, unavailable(:invalid_chain_response)}
+        {:error, :chain_unavailable} -> unavailable(:chain_unavailable)
+        _ -> unavailable(:invalid_chain_response)
       end
     end)
-    |> case do
-      {:ok, bs} -> {:ok, Enum.reverse(bs)}
-      err -> err
-    end
   end
 
   defp bid_submitted(abi, log, a, s) do
@@ -298,12 +279,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
     end
   end
 
-  defp robinhood_lab do
-    case Lab.current() do
-      {:ok, c} -> {:ok, c}
-      {:error, _} -> unavailable(:robinhood_unavailable)
-    end
-  end
+  defp robinhood_lab, do: LaunchOperations.lab(Lab, :robinhood_unavailable)
 
   defp snapshot_chain(a, s, u_amt, max) do
     with {:ok, c} <- Lab.current(),
@@ -424,7 +400,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
          {:ok, eb} <- u.("endBlock()"),
          {:ok, cb} <- u.("claimBlock()"),
          {:ok, grad} <- LabRpc.abi_bool(a, abi, "isGraduated()", [], blk, opts),
-         {:ok, sim} <- simulated_clearing(abi, a, sb, clk, blk, opts) do
+         {:ok, sim} <- StockVenue.simulated_clearing(abi, a, sb, clk, blk, opts) do
       {:ok,
        %{
          tick_spacing_q96: sp,
@@ -442,13 +418,6 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
     end
   end
 
-  defp simulated_clearing(_, _, sb, clk, _, _) when clk < sb, do: {:ok, nil}
-
-  defp simulated_clearing(abi, a, _, _, blk, opts) do
-    with {:ok, [cl | _]} <- LabRpc.abi_words(a, abi, "checkpoint()", [], 6, blk, opts),
-         do: {:ok, cl}
-  end
-
   defp block_header(%{hash: hash}, rpc) do
     with {:ok, %{"hash" => hh, "timestamp" => "0x" <> hex}} when is_binary(hh) and is_binary(hex) <-
            Rpc.request("eth_getBlockByHash", [hash, false], rpc),
@@ -460,7 +429,4 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
       _ -> unavailable(:invalid_block_header)
     end
   end
-
-  defp refusable({:error, r}), do: unavailable(r)
-  defp refusable(r), do: r
 end

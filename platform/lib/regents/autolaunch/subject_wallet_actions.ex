@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   @moduledoc false
   alias RegentChain.{Address, Call, Review}
   alias Regents.Autolaunch.{Auction, BidActions, Lab, LabRpc, Pool}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.Stocks.LaunchOperations
 
   @chain_id 8453
@@ -70,10 +70,8 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   end
 
   def prepare(aid, addr, kind, params, opts) when kind in @kinds do
-    case LaunchOperations.signed_in_wallet(addr, opts, Auction) do
-      {:ok, %{signer: s}} -> review(aid, s, kind, params)
-      err -> err
-    end
+    with {:ok, %{signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts, Auction),
+         do: review(aid, s, kind, params)
   end
 
   def prepare(_, _, _, _, _), do: unavailable(:unknown_action)
@@ -116,16 +114,14 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
     with {:ok, {[ref_w, _note_w, tok_w], [g, 0, g]}} when g > 0 <-
            Abi.one_event(logs, @routed_topic, f.receiver, 3, 3),
          {:ok, tok} <- Abi.word_address(tok_w),
-         true <- tok == f.token and word_hex(ref_w) == String.downcase(f.payment_reference),
+         true <-
+           tok == f.token and LogScanner.word_hex(ref_w) == String.downcase(f.payment_reference),
          true <- k == :sweep or g == rev do
       units(g, f.asset)
     else
       _ -> nil
     end
   end
-
-  defp word_hex(v),
-    do: "0x" <> (v |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0"))
 
   defp read_sel(id), do: @reads |> Map.fetch!(id) |> elem(1)
 
@@ -166,12 +162,7 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
     %{gross: g, skim: skim, net: net, stakers: stakers, treasury: net - stakers}
   end
 
-  defp lab do
-    case Lab.current() do
-      {:ok, c} -> {:ok, c}
-      {:error, _} -> unavailable(:chain_unavailable)
-    end
-  end
+  defp lab, do: LaunchOperations.lab(Lab, :chain_unavailable, Auction)
 
   defp snapshot(sub, signer, kind, asset) do
     req = %{
@@ -339,7 +330,7 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
          {:ok, bps} <- Rpc.call_uint(addr, read_sel(:referral_bps), blk, o),
          {:ok, [note]} <- Rpc.call_words(addr, read_sel(:receiver_note), blk, 1, o),
          {:ok, bals} <- per_asset(sp, &balance_of(&1, addr, blk, o)) do
-      {:ok, Map.merge(b, %{referral_bps: bps, note: word_hex(note), balances: bals})}
+      {:ok, Map.merge(b, %{referral_bps: bps, note: LogScanner.word_hex(note), balances: bals})}
     end
   end
 
@@ -351,21 +342,18 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   defp balance_of(tok, h, blk, o),
     do: Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [h]), blk, o)
 
-  defp addresses(c, reads, blk, o) do
-    Enum.reduce_while(reads, {:ok, %{}}, fn r, {:ok, acc} ->
-      case Rpc.call_address(c, read_sel(r), blk, o) do
-        {:ok, a} -> {:cont, {:ok, Map.put(acc, r, String.downcase(a))}}
-        err -> {:halt, err}
-      end
-    end)
+  defp addresses(c, reads, blk, o),
+    do: map_pairs(reads, &Rpc.call_address(c, read_sel(&1), blk, o), &String.downcase/1)
+
+  defp per_asset(bound, read),
+    do: map_pairs(@assets, &read.(Map.fetch!(bound, &1)), & &1)
+
+  defp map_pairs(keys, fetch, transform) do
+    with {:ok, pairs} <- LogScanner.map_ok(keys, &fetch_pair(&1, fetch, transform)),
+         do: {:ok, Map.new(pairs)}
   end
 
-  defp per_asset(bound, read) do
-    Enum.reduce_while(@assets, {:ok, %{}}, fn a, {:ok, acc} ->
-      case read.(Map.fetch!(bound, a)) do
-        {:ok, v} -> {:cont, {:ok, Map.put(acc, a, v)}}
-        err -> {:halt, err}
-      end
-    end)
+  defp fetch_pair(k, fetch, transform) do
+    with {:ok, v} <- fetch.(k), do: {:ok, {k, transform.(v)}}
   end
 end

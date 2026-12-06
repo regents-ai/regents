@@ -144,6 +144,28 @@ defmodule Regents.Autolaunch.Chain.StockVenue do
          do: CcaLists.tick_hint(read_next, fl, na, max_p)
   end
 
+  def address_logs(addr, sig, "0x" <> hex, blk, rpc) do
+    f = %{
+      address: addr,
+      fromBlock: "0x0",
+      toBlock: "0x" <> Integer.to_string(blk.number, 16),
+      topics: [LabAbi.topic(sig), nil, "0x" <> String.pad_leading(hex, 64, "0")]
+    }
+
+    case Rpc.request("eth_getLogs", [f], rpc) do
+      {:ok, logs} when is_list(logs) -> {:ok, logs}
+      {:ok, _} -> {:error, :invalid_chain_response}
+      err -> err
+    end
+  end
+
+  def simulated_clearing(_, _, sb, clk, _, _) when clk < sb, do: {:ok, nil}
+
+  def simulated_clearing(abi, a, _, _, blk, opts) do
+    with {:ok, [cl | _]} <- LabRpc.abi_words(a, abi, "checkpoint()", [], 6, blk, opts),
+         do: {:ok, cl}
+  end
+
   def eligible_settlement_steps(snap, failed_ret? \\ false) do
     case snap do
       %{

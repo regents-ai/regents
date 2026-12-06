@@ -1,10 +1,9 @@
 defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   @moduledoc false
   @behaviour Regents.Chain.Refresh
-  require Logger
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
-  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, LogScanner, Rpc}
   alias Regents.Autolaunch.{LabAbi, LaunchActions}
   alias Regents.Autolaunch.LaunchDiscovery.Count
   alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
@@ -21,13 +20,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
     :ok
   end
 
-  def run(_, _) do
-    case Enum.flat_map(launchpads(), &discover/1) do
-      [] -> :ok
-      unrecorded -> {:error, {:launches_not_recorded, unrecorded}}
-    end
-  end
-
+  def run(_, _), do: Launchpads.discover_all(launchpads(), &discover/1)
   def launchpads, do: Enum.filter(Launchpads.configured(), &(&1.launchpad in @launchpads))
 
   def standing(pad) do
@@ -47,32 +40,17 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
     case standing(pad) do
       {:ok, %{block: blk, missing: missing}} ->
         unrec =
-          for id <- missing, {:error, r} <- [record(pad, id, blk)], do: unrecorded(pad, id, r)
+          for id <- missing,
+              {:error, r} <- [record(pad, id, blk)],
+              do: Launchpads.unrecorded("Launch discovery", pad, id, r)
 
         if length(unrec) < length(missing), do: Count.read_again()
-
-        if unrec == [],
-          do:
-            :telemetry.execute([:regents, :indexer, :lag], %{blocks: 0}, %{
-              indexer: :launch_discovery,
-              chain_id: pad.chain_id
-            })
-
+        if unrec == [], do: LogScanner.emit_lag(:launch_discovery, pad.chain_id, 0)
         unrec
 
       {:error, r} ->
-        [unrecorded(pad, :launchpad, r)]
+        [Launchpads.unrecorded("Launch discovery", pad, :launchpad, r)]
     end
-  end
-
-  defp unrecorded(pad, which, r) do
-    label = if which == :launchpad, do: "launchpad", else: "launch #{which}"
-
-    Logger.warning(
-      "Launch discovery: #{pad.launchpad} #{label} on chain #{pad.chain_id} not recorded: #{inspect(r)}"
-    )
-
-    {pad.launchpad, pad.chain_id, which}
   end
 
   defp record(pad, id, blk) do
@@ -96,8 +74,8 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   defp created(%{launchpad: :base_revstake} = pad, id, blk) do
     with {:ok, [l_w, _, a_w | _]} <-
            Launchpads.words(pad, :contract, "launches(uint256)", [id], 5, blk),
-         {:ok, launcher} <- addr(l_w),
-         {:ok, auction} <- addr(a_w),
+         {:ok, launcher} <- LogScanner.word_address(l_w),
+         {:ok, auction} <- LogScanner.word_address(a_w),
          {:ok, dist} <-
            Launchpads.words(
              pad,
@@ -107,14 +85,14 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
              LabAbi.distribution_words(),
              blk
            ),
-         {:ok, [delay]} <- Launchpads.words(pad, :strategy, "START_DELAY_BLOCKS()", [], 1, blk) do
-      {:ok,
-       %{
-         launcher: launcher,
-         auction: auction,
-         created_block: LabAbi.distribution(dist).start_block - delay
-       }}
-    end
+         {:ok, [delay]} <- Launchpads.words(pad, :strategy, "START_DELAY_BLOCKS()", [], 1, blk),
+         do:
+           {:ok,
+            %{
+              launcher: launcher,
+              auction: auction,
+              created_block: LabAbi.distribution(dist).start_block - delay
+            }}
   end
 
   defp created(%{launchpad: :base_memestock} = pad, id, blk) do
@@ -127,15 +105,15 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
              pad.shape.record_words,
              blk
            ),
-         {:ok, launcher} <- addr(l_w),
-         {:ok, auction} <- addr(a_w) do
-      {:ok,
-       %{
-         launcher: launcher,
-         auction: auction,
-         created_block: sb - StocksLaunchActions.schedule(:base, pad.shape.version).opens
-       }}
-    end
+         {:ok, launcher} <- LogScanner.word_address(l_w),
+         {:ok, auction} <- LogScanner.word_address(a_w),
+         do:
+           {:ok,
+            %{
+              launcher: launcher,
+              auction: auction,
+              created_block: sb - StocksLaunchActions.schedule(:base, pad.shape.version).opens
+            }}
   end
 
   defp creation_tx(pad, id, blk) do
@@ -144,13 +122,13 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
         do: LaunchActions.launch_created_topic(),
         else: Abi.topic0(StocksLabAbi.launch_created_signature())
 
-    q = "0x" <> String.downcase(Integer.to_string(blk, 16))
+    q = LogScanner.hex(blk)
 
     f = %{
       address: pad.contract,
       fromBlock: q,
       toBlock: q,
-      topics: [topic0, "0x" <> DefiCodec.hex_pad(id, 64)]
+      topics: [topic0, LogScanner.word_hex(id)]
     }
 
     case Rpc.request("eth_getLogs", [f], pad.opts) do
@@ -159,8 +137,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
       {:error, r} -> {:error, r}
     end
   end
-
-  defp addr(w), do: with(:error <- Abi.word_address(w), do: {:error, :invalid_chain_response})
 end
 
 defmodule Regents.Autolaunch.LaunchDiscovery.Resolve do
@@ -168,7 +144,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Resolve do
   use Ash.Resource.Change
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
-  alias Regents.Autolaunch.Chain.{Abi, Rpc}
+  alias Regents.Autolaunch.Chain.{LogScanner, Rpc}
   alias Regents.Autolaunch.{LabAbi, LaunchLinks, LaunchReviews, StoredImage, Ticker}
   alias Regents.Autolaunch.Stocks.{Assets, LaunchActions}
 
@@ -235,18 +211,20 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Resolve do
 
   defp read_chain(pad, id, blk) do
     with {:ok, w} <-
-           Rpc.call_words(
-             pad.contract,
-             LabAbi.encode(pad.abi, "launches(uint256)", [id]),
-             blk,
+           Launchpads.words(
+             pad,
+             :contract,
+             "launches(uint256)",
+             [id],
              pad.shape.record_words,
-             pad.opts
+             blk
            ),
          rec = pad.records.record(pad.shape, w),
-         {:ok, launcher} <- addr(rec.launcher),
-         {:ok, token} <- addr(rec.new_token),
-         {:ok, stock} <- addr(rec.stock),
-         {:ok, auction} <- addr(rec.auction),
+         {:ok, [launcher, token, stock, auction]} <-
+           LogScanner.map_ok(
+             [rec.launcher, rec.new_token, rec.stock, rec.auction],
+             &LogScanner.word_address/1
+           ),
          {:ok, name} <- Rpc.call_bytes(token, LabAbi.selector("name()"), blk, pad.opts),
          {:ok, sym} <- Rpc.call_bytes(token, LabAbi.selector("symbol()"), blk, pad.opts),
          {:ok, meta} <- metadata(pad, token, blk) do
@@ -340,7 +318,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Resolve do
   end
 
   defp clean_image(_), do: nil
-  defp addr(w), do: with(:error <- Abi.word_address(w), do: {:error, :invalid_chain_response})
 end
 
 defmodule Regents.Autolaunch.LaunchDiscovery.Count do
@@ -407,17 +384,13 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
 
   def handle_info(:read_again, c) do
     wait = max(c.read_at + ChainRefresh.gap_s() * 1_000 - now(), 0)
+    left = c.timer && Process.read_timer(c.timer)
 
-    case c.timer && Process.read_timer(c.timer) do
-      left when is_integer(left) and left > wait ->
-        Process.cancel_timer(c.timer)
-        {:noreply, %{c | timer: Process.send_after(self(), :read, wait)}}
-
-      left when is_integer(left) ->
-        {:noreply, c}
-
-      _ ->
-        {:noreply, %{c | timer: Process.send_after(self(), :read, wait)}}
+    if is_integer(left) and left <= wait do
+      {:noreply, c}
+    else
+      if is_integer(left), do: Process.cancel_timer(c.timer)
+      {:noreply, %{c | timer: Process.send_after(self(), :read, wait)}}
     end
   end
 

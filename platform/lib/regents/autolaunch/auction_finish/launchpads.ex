@@ -1,5 +1,6 @@
 defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   @moduledoc false
+  require Logger
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Client, DefiCodec, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}
@@ -22,6 +23,23 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
       {:ok, pad} -> [pad]
       _ -> []
     end)
+  end
+
+  def discover_all(pads, discover) do
+    case Enum.flat_map(pads, discover) do
+      [] -> :ok
+      unrecorded -> {:error, {:launches_not_recorded, unrecorded}}
+    end
+  end
+
+  def unrecorded(prefix, pad, which, r) do
+    label = if which == :launchpad, do: "launchpad", else: "launch #{which}"
+
+    Logger.warning(
+      "#{prefix}: #{pad.launchpad} #{label} on chain #{pad.chain_id} not recorded: #{inspect(r)}"
+    )
+
+    {pad.launchpad, pad.chain_id, which}
   end
 
   def for_auction(%{chain_id: cid, kind: kind, contracts_version: ver}) do
@@ -49,14 +67,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   def clock(_, block), do: {:ok, block.number}
 
   def last_launch_id(pad, block) do
-    with {:ok, next} <-
-           Rpc.call_uint(
-             pad.contract,
-             LabAbi.encode(pad.abi, "nextLaunchId()", []),
-             block,
-             pad.opts
-           ),
-         do: {:ok, next - 1}
+    with {:ok, next} <- call_uint(pad, "nextLaunchId()", [], block), do: {:ok, next - 1}
   end
 
   def launch(%{launchpad: :base_revstake} = pad, id, block) do
@@ -104,6 +115,9 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
     do:
       Rpc.call_words(pad.strategy, LabAbi.encode(pad.strategy_abi, sig, args), block, n, pad.opts)
 
+  defp call_uint(pad, sig, args, block),
+    do: Rpc.call_uint(pad.contract, LabAbi.encode(pad.abi, sig, args), block, pad.opts)
+
   defp earlier do
     rev =
       if Lab.configured?(),
@@ -119,12 +133,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   end
 
   defp launch_id_of_auction(pad, auction, block) do
-    case Rpc.call_uint(
-           pad.contract,
-           LabAbi.encode(pad.abi, "launchIdOfAuction(address)", [auction]),
-           block,
-           pad.opts
-         ) do
+    case call_uint(pad, "launchIdOfAuction(address)", [auction], block) do
       {:ok, 0} -> {:error, :launch_not_found}
       res -> res
     end
@@ -141,9 +150,8 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
              block
            ),
          d = LabAbi.distribution(w),
-         {:ok, st} <- finish_state(d.lifecycle) do
-      {:ok, %{auction: auction, migration_block: d.migration_block, state: st}}
-    end
+         {:ok, st} <- finish_state(d.lifecycle),
+         do: {:ok, %{auction: auction, migration_block: d.migration_block, state: st}}
   end
 
   defp revstake(c) do
@@ -159,41 +167,44 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
     }
   end
 
-  defp memestock(c, ver) do
-    with {:ok, cts} <- StocksLab.contracts(c, ver) do
-      {:ok,
-       %{
-         launchpad: :base_memestock,
-         chain_id: c.chain_id,
-         run_id: c.run_id,
-         chain: Client.chain(c),
-         contract: cts.launchpad,
-         abi: cts.abis["launchpad"],
-         shape: cts,
-         records: StocksLabAbi,
-         opts: StocksLab.rpc_opts(c, @scope)
-       }}
-    end
-  end
+  defp memestock(c, ver),
+    do:
+      memestock_pad(
+        :base_memestock,
+        c,
+        StocksLab.contracts(c, ver),
+        StocksLabAbi,
+        StocksLab.rpc_opts(c, @scope)
+      )
 
-  defp robinhood({:ok, c}, ver) do
-    with {:ok, cts} <- RobinhoodLab.contracts(c, ver) do
-      {:ok,
-       %{
-         launchpad: :robinhood_memestock,
-         chain_id: c.chain_id,
-         run_id: c.run_id,
-         chain: Client.chain(c),
-         contract: cts.launchpad,
-         abi: cts.abis["launchpad"],
-         shape: cts,
-         records: RobinhoodLabAbi,
-         opts: RobinhoodLab.rpc_opts(c)
-       }}
-    end
-  end
+  defp robinhood({:ok, c}, ver),
+    do:
+      memestock_pad(
+        :robinhood_memestock,
+        c,
+        RobinhoodLab.contracts(c, ver),
+        RobinhoodLabAbi,
+        RobinhoodLab.rpc_opts(c)
+      )
 
   defp robinhood(err, _), do: err
+
+  defp memestock_pad(kind, c, {:ok, cts}, records, opts) do
+    {:ok,
+     %{
+       launchpad: kind,
+       chain_id: c.chain_id,
+       run_id: c.run_id,
+       chain: Client.chain(c),
+       contract: cts.launchpad,
+       abi: cts.abis["launchpad"],
+       shape: cts,
+       records: records,
+       opts: opts
+     }}
+  end
+
+  defp memestock_pad(_, _, err, _, _), do: err
 
   defp finish_state(lc) do
     case LabAbi.lifecycle(lc) do

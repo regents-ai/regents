@@ -65,4 +65,31 @@ defmodule Regents.Autolaunch.AgentAction do
     do: Enum.any?(facts, &match?({{RegentAgents.Checks.Paired, _}, false}, &1))
 
   def unpaired?(_), do: false
+
+  def auction_answer(kind, signer, id, addr, r, extra \\ %{}),
+    do:
+      Map.merge(
+        %{
+          kind: kind,
+          signer: signer,
+          auction: %{id: id, address: addr},
+          chain: r.chain,
+          block: r.block,
+          steps: r.steps,
+          facts: r.facts
+        },
+        extra
+      )
+
+  def token_answer(signer, id, addr, r, extra),
+    do:
+      Map.merge(
+        %{signer: signer, token: %{id: id, address: addr}, chain: r.chain, steps: r.steps},
+        extra
+      )
+
+  def base_mainnet?(8453),
+    do: if(Regents.Autolaunch.Lab.chain_id() == 8453, do: :ok, else: {:error, :unsupported_chain})
+
+  def base_mainnet?(_), do: {:error, :unsupported_chain}
 end

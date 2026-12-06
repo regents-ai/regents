@@ -3,7 +3,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 1, chain: 1, unavailable: 1]
 
   alias RegentChain.Address
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -225,12 +225,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp pooled({:error, r}) when r in @unreadable, do: unavailable(:chain_unavailable)
   defp pooled({:error, _}), do: unavailable(:stake_unavailable)
 
-  defp lab(v) do
-    case v.lab.current() do
-      {:ok, c} -> {:ok, c}
-      {:error, _} -> unavailable(:stake_unavailable)
-    end
-  end
+  defp lab(v), do: LaunchOperations.lab(v.lab, :stake_unavailable)
 
   defp contracts(%{kind: :agent} = p, v, c),
     do:
@@ -527,7 +522,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   def wallet_transfers(token, wallet, from_blk, blk, opts) do
     t = LabAbi.topic("Transfer(address,address,uint256)")
-    w = addr_topic(wallet)
+    w = LogScanner.address_topic(wallet)
 
     with {:ok, rec} <- clean_logs(token, from_blk, blk, [t, nil, w], opts),
          {:ok, sent} <- clean_logs(token, from_blk, blk, [t, w], opts),
@@ -540,28 +535,14 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   end
 
   def wallet_stakes(splitter, wallet, from_blk, blk, opts) do
-    topics = [LabAbi.topic("Staked(address,uint256)"), addr_topic(wallet)]
+    topics = [LabAbi.topic("Staked(address,uint256)"), LogScanner.address_topic(wallet)]
 
     with {:ok, logs} <- clean_logs(splitter, from_blk, blk, topics, opts),
-         do: decode_stakes(logs)
-  end
-
-  defp decode_stakes(logs) do
-    logs
-    |> Enum.reduce_while({:ok, []}, fn log, {:ok, acc} ->
-      case stake_log(log) do
-        {:ok, s} -> {:cont, {:ok, [s | acc]}}
-        :error -> {:halt, {:error, :invalid_chain_response}}
-      end
-    end)
-    |> case do
-      {:ok, acc} -> {:ok, Enum.reverse(acc)}
-      err -> err
-    end
+         do: LogScanner.map_ok(logs, &stake_log/1)
   end
 
   defp claimed_logs(splitter, account, from_blk, blk, opts) do
-    topics = [LabAbi.topic("Claimed(address,address,uint256)"), addr_topic(account)]
+    topics = [LabAbi.topic("Claimed(address,address,uint256)"), LogScanner.address_topic(account)]
 
     with {:ok, logs} <- Rpc.logs(splitter, topics, from_blk, blk.number, opts) do
       {:ok,
@@ -579,17 +560,13 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
          <<amt::binary-size(64)>> <- d,
          {a, ""} <- Integer.parse(amt, 16),
          do: {:ok, %{block_number: num, amount: a}},
-         else: (_ -> :error)
+         else: (_ -> {:error, :invalid_chain_response})
   end
 
-  defp stake_log(_), do: :error
+  defp stake_log(_), do: {:error, :invalid_chain_response}
 
   defp clean_logs(addr, from_blk, blk, topics, opts) do
     with {:ok, logs} <- Rpc.logs(addr, topics, from_blk, blk.number, opts),
          do: {:ok, Enum.reject(logs, & &1["removed"])}
   end
-
-  defp addr_topic(a),
-    do:
-      "0x" <> (a |> String.trim_leading("0x") |> String.downcase() |> String.pad_leading(64, "0"))
 end

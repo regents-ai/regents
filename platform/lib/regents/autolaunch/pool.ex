@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.Pool do
   @moduledoc false
   import Ecto.Query
   alias RegentChain.Address
-  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, TokenTrade}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -147,12 +147,9 @@ defmodule Regents.Autolaunch.Pool do
   end
 
   def robinhood_graduated(c, b, o) do
-    Enum.reduce_while(RobinhoodLab.versions(c), {:ok, []}, fn v, {:ok, acc} ->
-      case robinhood_graduated_on(c, v, b, o) do
-        {:ok, ls} -> {:cont, {:ok, acc ++ ls}}
-        err -> {:halt, err}
-      end
-    end)
+    with {:ok, ls} <-
+           LogScanner.map_ok(RobinhoodLab.versions(c), &robinhood_graduated_on(c, &1, b, o)),
+         do: {:ok, List.flatten(ls)}
   end
 
   def robinhood_regent_lane(launch, c, b, o) do
@@ -163,34 +160,35 @@ defmodule Regents.Autolaunch.Pool do
          do: regent_lane_from(rec, s.symbol, s.decimals, b, o)
   end
 
-  def agent_price_quote(c, words, b, o) do
-    case agent_distribution(words) do
-      {:ok, d} ->
-        pm = Lab.address!(c, :pool_manager)
-        t0 = currency0?(d.subject, Lab.address!(c, :regent))
-        price_quote(pm, d.pool_id, t0, @regent_decimals, b, o)
+  def agent_price_quote(c, words, b, o),
+    do:
+      quote_graduated(agent_distribution(words), fn d ->
+        price_quote(
+          Lab.address!(c, :pool_manager),
+          d.pool_id,
+          currency0?(d.subject, Lab.address!(c, :regent)),
+          @regent_decimals,
+          b,
+          o
+        )
+      end)
 
-      {:error, :not_graduated} ->
-        {:ok, nil}
+  def stocks_price_quote(c, rec, dec, b, o),
+    do:
+      quote_graduated(memestock_launch(:base, rec), fn l ->
+        price_quote(
+          StocksLab.address!(c, :pool_manager),
+          l.pool_id,
+          currency0?(l.new_token, l.stock),
+          dec,
+          b,
+          o
+        )
+      end)
 
-      err ->
-        err
-    end
-  end
-
-  def stocks_price_quote(c, rec, dec, b, o) do
-    case memestock_launch(:base, rec) do
-      {:ok, l} ->
-        pm = StocksLab.address!(c, :pool_manager)
-        price_quote(pm, l.pool_id, currency0?(l.new_token, l.stock), dec, b, o)
-
-      {:error, :not_graduated} ->
-        {:ok, nil}
-
-      err ->
-        err
-    end
-  end
+  defp quote_graduated({:ok, d}, fun), do: fun.(d)
+  defp quote_graduated({:error, :not_graduated}, _), do: {:ok, nil}
+  defp quote_graduated(err, _), do: err
 
   def pool_price_quote(p, b, o),
     do:
@@ -581,32 +579,17 @@ defmodule Regents.Autolaunch.Pool do
   defp robinhood_graduated_on(c, v, b, o) do
     with {:ok, cs} <- RobinhoodLab.contracts(c, v),
          {:ok, next_id} <- launchpad_uint(cs, "nextLaunchId()", [], b, o),
-         do: reduce_graduated(cs, next_id, b, o)
-  end
-
-  defp reduce_graduated(cs, next_id, b, o) do
-    Enum.reduce_while(1..(next_id - 1)//1, {:ok, []}, fn id, {:ok, acc} ->
-      case robinhood_graduated_launch(cs, id, b, o) do
-        {:ok, nil} -> {:cont, {:ok, acc}}
-        {:ok, l} -> {:cont, {:ok, [l | acc]}}
-        err -> {:halt, err}
-      end
-    end)
+         {:ok, ls} <-
+           LogScanner.map_ok(1..(next_id - 1)//1, &robinhood_graduated_launch(cs, &1, b, o)),
+         do: {:ok, Enum.reject(ls, &is_nil/1)}
   end
 
   defp robinhood_graduated_launch(cs, id, b, o) do
     with {:ok, ws} <- launchpad_words(cs, "launches(uint256)", [id], cs.record_words, b, o) do
-      case memestock_launch(:robinhood, RobinhoodLabAbi.record(cs, ws)) do
-        {:ok, l} ->
-          {:ok,
-           %{launch_id: id, token: l.new_token, auction: l.auction, contracts_version: cs.version}}
-
-        {:error, :not_graduated} ->
-          {:ok, nil}
-
-        err ->
-          err
-      end
+      quote_graduated(memestock_launch(:robinhood, RobinhoodLabAbi.record(cs, ws)), fn l ->
+        {:ok,
+         %{launch_id: id, token: l.new_token, auction: l.auction, contracts_version: cs.version}}
+      end)
     end
   end
 
@@ -762,43 +745,32 @@ defmodule Regents.Autolaunch.Pool do
          do: {:ok, vesting_schedule(lc, start, dur, rel, held, b.timestamp, d.escrow)}
   end
 
-  defp memestock_launch(:base, r) do
-    with true <- LabAbi.graduated?(r.lifecycle),
-         {:ok, new_token} <- Abi.word_address(r.new_token),
-         {:ok, stock} <- Abi.word_address(r.stock),
-         {:ok, splitter} <- Abi.word_address(r.splitter) do
-      {:ok,
-       Map.merge(
-         Map.take(
-           r,
-           ~w(migration_block final_sqrt_price_x96 lp_token_id lp_stock_used lp_new_used retired_new)a
-         ),
-         %{new_token: new_token, stock: stock, splitter: splitter, pool_id: bytes32(r.pool_id)}
-       )}
-    else
-      :error -> {:error, :invalid_chain_response}
-      _ -> {:error, :not_graduated}
-    end
-  end
+  defp memestock_launch(chain, r) do
+    {stk_w, used, take_keys} =
+      if chain == :base,
+        do:
+          {r.stock, r.lp_stock_used,
+           ~w(migration_block final_sqrt_price_x96 lp_token_id lp_new_used retired_new)a},
+        else: {r.currency, r.lp_currency_used, ~w(migration_block lp_token_id lp_new_used)a}
 
-  defp memestock_launch(:robinhood, r) do
-    with {:ok, new_token} <- Abi.word_address(r.new_token),
-         {:ok, stock} <- Abi.word_address(r.currency),
-         {:ok, auction} <- Abi.word_address(r.auction),
-         true <- LabAbi.graduated?(r.lifecycle),
-         {:ok, splitter} <- Abi.word_address(r.splitter) do
+    with true <- LabAbi.graduated?(r.lifecycle),
+         {:ok, nt} <- Abi.word_address(r.new_token),
+         {:ok, stk} <- Abi.word_address(stk_w),
+         {:ok, sp} <- Abi.word_address(r.splitter),
+         {:ok, a} <- if(chain == :robinhood, do: Abi.word_address(r.auction), else: {:ok, nil}) do
+      base = %{
+        new_token: nt,
+        stock: stk,
+        splitter: sp,
+        lp_stock_used: used,
+        pool_id: bytes32(r.pool_id)
+      }
+
       {:ok,
-       %{
-         new_token: new_token,
-         stock: stock,
-         auction: auction,
-         migration_block: r.migration_block,
-         pool_id: bytes32(r.pool_id),
-         splitter: splitter,
-         lp_token_id: r.lp_token_id,
-         lp_stock_used: r.lp_currency_used,
-         lp_new_used: r.lp_new_used
-       }}
+       r
+       |> Map.take(take_keys)
+       |> Map.merge(base)
+       |> then(&if(a, do: Map.put(&1, :auction, a), else: &1))}
     else
       :error -> {:error, :invalid_chain_response}
       _ -> {:error, :not_graduated}
@@ -809,23 +781,17 @@ defmodule Regents.Autolaunch.Pool do
     %{locker: locker, abis: %{"locker" => abi}} = l.contracts
     t0 = currency0?(l.new_token, l.stock)
 
-    l
-    |> held_positions(dec)
-    |> Enum.reduce_while({:ok, []}, fn pos, {:ok, acc} ->
+    LogScanner.map_ok(held_positions(l, dec), fn pos ->
       with {:ok, owner} <- owner_of(mgr, pos.token_id, b, o),
            {:ok, range} <- read_range(mgr, pos.token_id, b, o) do
-        held =
-          Map.merge(pos, %{
-            owner: owner,
-            locked?: Address.equal?(owner, locker),
-            range: range,
-            holds: holdings(range, cur, t0, dec),
-            uncollected: uncollected(locker, abi, pos.token_id, t0, dec, b, o)
-          })
-
-        {:cont, {:ok, acc ++ [held]}}
-      else
-        err -> {:halt, err}
+        {:ok,
+         Map.merge(pos, %{
+           owner: owner,
+           locked?: Address.equal?(owner, locker),
+           range: range,
+           holds: holdings(range, cur, t0, dec),
+           uncollected: uncollected(locker, abi, pos.token_id, t0, dec, b, o)
+         })}
       end
     end)
   end
@@ -936,18 +902,8 @@ defmodule Regents.Autolaunch.Pool do
     %{points: pts, times: sample_times(ms, blk.timestamp), low: lo, high: hi, trades: trades}
   end
 
-  defp history_moments(logs, blk, init_t, t0, dec) do
-    Enum.reduce_while(logs, {:ok, []}, fn log, {:ok, acc} ->
-      case parse_moment(log, blk.number, init_t, t0, dec) do
-        {:ok, m} -> {:cont, {:ok, [m | acc]}}
-        :error -> {:halt, {:error, :invalid_chain_response}}
-      end
-    end)
-    |> case do
-      {:ok, found} -> {:ok, Enum.reverse(found)}
-      err -> err
-    end
-  end
+  defp history_moments(logs, blk, init_t, t0, dec),
+    do: LogScanner.map_ok(logs, &parse_moment(&1, blk.number, init_t, t0, dec))
 
   defp parse_moment(
          %{
@@ -968,11 +924,11 @@ defmodule Regents.Autolaunch.Pool do
       ratio = :math.pow(sq / @q96, 2)
       {:ok, {num, ts, if(t0, do: ratio, else: 1 / ratio) * :math.pow(10, @token_decimals - dec)}}
     else
-      _ -> :error
+      _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp parse_moment(_, _, _, _, _), do: :error
+  defp parse_moment(_, _, _, _, _), do: {:error, :invalid_chain_response}
 
   defp sample_times([{_, open, _} | _], now) when now <= open, do: nil
 

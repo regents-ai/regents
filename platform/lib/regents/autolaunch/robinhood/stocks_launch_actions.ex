@@ -3,7 +3,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [chain: 1, unavailable: 1]
   alias RegentChain.Address
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, StockVenue}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc}
   alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -82,7 +82,16 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
          {:ok, c} <- robinhood_lab(),
          rpc = Lab.rpc_opts(c),
          {:ok, blk} <- chain(Rpc.latest_block(rpc)),
-         {:ok, logs} <- launch_logs(s, blk, c, rpc),
+         {:ok, logs} <-
+           chain(
+             StockVenue.address_logs(
+               Lab.address!(c, :stocks_launchpad),
+               RobinhoodLabAbi.stock_launch_created_signature(),
+               s,
+               blk,
+               rpc
+             )
+           ),
          {:ok, ls} <- launch_records(logs, s, blk, c, rpc),
          do: {:ok, %{block: blk, launches: ls}}
   end
@@ -149,30 +158,11 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
     "Your wallet creates this launch on #{net}. There is no launch fee."
   end
 
-  defp launch_logs("0x" <> hex, blk, c, rpc) do
-    filter = %{
-      address: Lab.address!(c, :stocks_launchpad),
-      fromBlock: "0x0",
-      toBlock: "0x" <> Integer.to_string(blk.number, 16),
-      topics: [
-        LabAbi.topic(RobinhoodLabAbi.stock_launch_created_signature()),
-        nil,
-        "0x" <> String.pad_leading(hex, 64, "0")
-      ]
-    }
-
-    case Rpc.request("eth_getLogs", [filter], rpc) do
-      {:ok, logs} when is_list(logs) -> {:ok, logs}
-      {:ok, _} -> unavailable(:invalid_chain_response)
-      err -> chain(err)
-    end
-  end
-
   defp launch_records(logs, signer, blk, c, rpc) do
     {lp, abi} = {Lab.address!(c, :stocks_launchpad), Lab.abi!(c, :stocks_launchpad)}
     {sig, shape} = {RobinhoodLabAbi.stock_launch_created_signature(), RobinhoodLabAbi.shape(:v2)}
 
-    Enum.reduce_while(logs, {:ok, []}, fn log, {:ok, acc} ->
+    LogScanner.map_ok(logs, fn log ->
       with {:ok, cr} <- StockVenue.launch_created([log], abi, sig, lp),
            true <- Address.equal?(cr.launcher, signer),
            {:ok, ws} <-
@@ -186,16 +176,12 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
                rpc
              ),
            {:ok, l} <- launch_record(cr, RobinhoodLabAbi.record(shape, ws)) do
-        {:cont, {:ok, [l | acc]}}
+        {:ok, l}
       else
-        {:error, :chain_unavailable} -> {:halt, unavailable(:chain_unavailable)}
-        _ -> {:halt, unavailable(:invalid_chain_response)}
+        {:error, :chain_unavailable} -> unavailable(:chain_unavailable)
+        _ -> unavailable(:invalid_chain_response)
       end
     end)
-    |> case do
-      {:ok, ls} -> {:ok, Enum.reverse(ls)}
-      err -> err
-    end
   end
 
   defp launch_record(cr, r) do
@@ -226,10 +212,5 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
     end
   end
 
-  defp robinhood_lab do
-    case Lab.current() do
-      {:ok, c} -> {:ok, c}
-      {:error, _} -> unavailable(:robinhood_unavailable)
-    end
-  end
+  defp robinhood_lab, do: LaunchOperations.lab(Lab, :robinhood_unavailable)
 end

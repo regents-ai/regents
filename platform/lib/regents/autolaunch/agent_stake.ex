@@ -78,13 +78,9 @@ defmodule Regents.Autolaunch.AgentStake do
                signer
              ) do
         {:ok,
-         %{
+         AgentAction.token_answer(signer, tok.id, ctx.token, r, %{
            kind: "#{kind}",
-           signer: signer,
-           token: %{id: tok.id, address: ctx.token},
-           chain: r.chain,
            block: r.block,
-           steps: r.steps,
            facts: %{
              balance: %{amount: pos.balance.shown, symbol: ctx.token_symbol},
              staked: %{amount: pos.staked.shown, symbol: ctx.token_symbol},
@@ -94,7 +90,7 @@ defmodule Regents.Autolaunch.AgentStake do
                %{amount: pos.claimable.stock.shown, symbol: ctx.currency_symbol}
              ]
            }
-         }}
+         })}
       end
     end)
     |> AgentAction.refuse(&code/1, Refused, :stake_unavailable, "agent stake")

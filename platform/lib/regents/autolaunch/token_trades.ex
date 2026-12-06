@@ -56,8 +56,8 @@ defmodule Regents.Autolaunch.TokenTrades do
         Logger.warning("Trades for token #{id} not read (#{r}); reading again in a minute")
         {:snooze, 60}
 
-      {:error, r} ->
-        {:error, r}
+      err ->
+        err
     end
   end
 
@@ -187,10 +187,9 @@ defmodule Regents.Autolaunch.TokenTrades do
 
   defp stake(tok, pool, hs, log) do
     with false <- log["removed"],
-         [_, "0x" <> acct] <- log["topics"],
-         {:ok, <<0::96, staker::binary-size(20)>>} <- Base.decode16(acct, case: :mixed),
-         "0x" <> data <- log["data"],
-         {:ok, <<amt::256>>} <- Base.decode16(data, case: :mixed),
+         [_, acct] <- log["topics"],
+         {:ok, staker} <- LogScanner.topic_address(acct),
+         {:ok, [amt]} <- LogScanner.words(log["data"]),
          {:ok, n} <- LogScanner.quantity(log["blockNumber"]),
          {:ok, i} <- LogScanner.quantity(log["logIndex"]),
          bh when is_binary(bh) <- log["blockHash"] do
@@ -206,7 +205,7 @@ defmodule Regents.Autolaunch.TokenTrades do
            Map.merge(log_base(tok.id, hs[n], n, i, log), %{
              chain_id: tok.auction.chain_id,
              splitter: pool.splitter,
-             staker: "0x" <> Base.encode16(staker, case: :lower),
+             staker: staker,
              amount: Decimal.new(amt)
            })}
       end
@@ -215,10 +214,9 @@ defmodule Regents.Autolaunch.TokenTrades do
     end
   end
 
-  def decode_revenue(%{"topics" => [_, "0x" <> w | _], "data" => "0x" <> data})
-      when byte_size(w) == 64 do
-    case Base.decode16(data, case: :mixed) do
-      {:ok, <<gross::256, _::256, _::256, share::256, _::256>>} ->
+  def decode_revenue(%{"topics" => [_, "0x" <> w | _], "data" => data}) when byte_size(w) == 64 do
+    case LogScanner.words(data) do
+      {:ok, [gross, _, _, share, _]} ->
         {:ok,
          %{
            asset: "0x" <> String.downcase(String.slice(w, 24, 40)),
@@ -318,20 +316,13 @@ defmodule Regents.Autolaunch.TokenTrades do
 
   defp sender(hash, opts) do
     case Rpc.request("eth_getTransactionByHash", [hash], opts) do
-      {:ok, %{"from" => from}} ->
-        norm =
-          case Address.normalize(from),
-            do: (
-              {:ok, t} -> t
-              :error -> nil
-            )
-
-        {:ok, {hash, norm}}
-
-      _ ->
-        {:error, :transaction_unavailable}
+      {:ok, %{"from" => from}} -> {:ok, {hash, match_ok(Address.normalize(from))}}
+      _ -> {:error, :transaction_unavailable}
     end
   end
+
+  defp match_ok({:ok, t}), do: t
+  defp match_ok(_), do: nil
 
   defp trade(tok, pool, hs, log) do
     with {:ok, n, i, h} <- LogScanner.log_position(log, hs, :invalid_swap),

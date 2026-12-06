@@ -235,29 +235,26 @@ defmodule Regents.Autolaunch.Trade.Strategy do
        },
        steps: [
          qstep(f1, "Preview the sale and its minimum #{cash} proceeds."),
-         Map.put(
+         bound(
            qstep(
              f2,
              "Preview the purchase at the minimum sale proceeds. Record buy.min_amount_units as the end-to-end floor."
            ),
-           :bindings,
            qb
          ),
          prep(f1, "Only after both quotes and their combined floor have been reviewed."),
-         Map.put(
+         bound(
            qstep(
              f2,
              "Requote with the exact attributable #{cash} received after the first swap succeeds."
            ),
-           :bindings,
            sb
          ),
-         Map.put(
+         bound(
            prep(
              f2,
              "Only if the fresh minimum output still meets the original end-to-end floor."
            ),
-           :bindings,
            sb
          )
        ]
@@ -440,6 +437,7 @@ defmodule Regents.Autolaunch.Trade.Strategy do
 
   defp qstep(args, cond_text), do: step("autolaunch_trade_quote", args, cond_text)
   defp prep(args, cond_text), do: step("autolaunch_trade_prepare", args, cond_text)
+  defp bound(s, b), do: Map.put(s, :bindings, b)
 
   defp step(tool, args, cond_text),
     do: %{

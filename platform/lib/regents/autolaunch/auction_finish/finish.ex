@@ -28,26 +28,18 @@ defmodule Regents.Autolaunch.AuctionFinish.Wallet do
 
   def private_key(_), do: :error
 
-  def sign(%__MODULE__{private_key: pk}, %{
-        chain_id: cid,
-        nonce: n,
-        max_priority_fee: mpf,
-        max_fee: mf,
-        gas_limit: g,
-        to: to,
-        data: d
-      }) do
+  def sign(%__MODULE__{private_key: pk}, tx) do
     {:ok, %{raw: raw, hash: hash}} =
       Transaction.sign(
         %{
-          chain_id: cid,
-          nonce: n,
-          max_priority_fee_per_gas: mpf,
-          max_fee_per_gas: mf,
-          gas: g,
-          to: to,
+          chain_id: tx.chain_id,
+          nonce: tx.nonce,
+          max_priority_fee_per_gas: tx.max_priority_fee,
+          max_fee_per_gas: tx.max_fee,
+          gas: tx.gas_limit,
+          to: tx.to,
           value: 0,
-          data: d
+          data: tx.data
         },
         pk
       )
@@ -58,50 +50,29 @@ end
 
 defmodule Regents.Autolaunch.AuctionFinish.Discover do
   @moduledoc false
-  require Logger
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.Rpc
 
-  def run(_, _) do
-    case Enum.flat_map(Launchpads.configured(), &discover/1) do
-      [] -> :ok
-      unrecorded -> {:error, {:launches_not_recorded, unrecorded}}
-    end
-  end
+  def run(_, _), do: Launchpads.discover_all(Launchpads.configured(), &discover/1)
 
   defp discover(pad) do
     with {:ok, blk} <- Rpc.latest_block(pad.opts),
          {:ok, last} <- Launchpads.last_launch_id(pad, blk),
-         {:ok, rec} <- recorded(pad) do
+         {:ok, fs} <-
+           Regents.Autolaunch.recorded_auction_finishes(pad.chain_id, pad.contract,
+             actor: %System{}
+           ) do
+      rec = MapSet.new(fs, & &1.launch_id)
+
       for id <- 1..last//1,
           id not in rec,
           {:error, r} <- [record(pad, id, blk)],
-          do: unrecorded(pad, id, r)
+          do: Launchpads.unrecorded("Auction finisher", pad, id, r)
     else
-      {:error, r} -> [unrecorded(pad, :launchpad, r)]
+      {:error, r} -> [Launchpads.unrecorded("Auction finisher", pad, :launchpad, r)]
     end
   end
-
-  defp unrecorded(pad, which, r) do
-    label = if which == :launchpad, do: "launchpad", else: "launch #{which}"
-
-    Logger.warning(
-      "Auction finisher: #{pad.launchpad} #{label} on chain #{pad.chain_id} not recorded: #{inspect(r)}"
-    )
-
-    {pad.launchpad, pad.chain_id, which}
-  end
-
-  defp recorded(pad),
-    do:
-      with(
-        {:ok, fs} <-
-          Regents.Autolaunch.recorded_auction_finishes(pad.chain_id, pad.contract,
-            actor: %System{}
-          ),
-        do: {:ok, MapSet.new(fs, & &1.launch_id)}
-      )
 
   defp record(pad, id, blk) do
     with {:ok, l} <- Launchpads.launch(pad, id, blk) do
@@ -297,7 +268,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
     case Rpc.request("eth_getBlockByNumber", ["latest", false], o) do
       {:ok, %{"baseFeePerGas" => bf}} -> parse_hex(bf)
       {:ok, _} -> {:error, :invalid_chain_response}
-      {:error, r} -> {:error, r}
+      err -> err
     end
   end
 

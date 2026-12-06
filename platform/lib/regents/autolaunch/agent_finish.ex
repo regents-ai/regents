@@ -50,18 +50,16 @@ defmodule Regents.Autolaunch.AgentFinish do
     AgentAction.with_signer(actor, args[:signer], fn _, signer ->
       with {:ok, a} <- AgentAction.listed_auction(id),
            {:ok, l} <- read(a),
-           :ok <- open(l) do
-        {:ok,
-         %{
-           kind: "finish",
-           signer: signer,
-           auction: %{id: a.id, address: a.auction_address},
-           chain: l.chain,
-           block: l.block,
-           steps: l.steps,
-           facts: %{migration_block: l.migration_block, clock: l.clock}
-         }}
-      end
+           :ok <- open(l),
+           do:
+             {:ok,
+              AgentAction.auction_answer(
+                "finish",
+                signer,
+                a.id,
+                a.auction_address,
+                Map.put(l, :facts, %{migration_block: l.migration_block, clock: l.clock})
+              )}
     end)
     |> AgentAction.refuse(&code/1, Refused, :finish_unavailable, "agent finish")
   end

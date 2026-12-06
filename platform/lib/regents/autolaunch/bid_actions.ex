@@ -315,8 +315,7 @@ defmodule Regents.Autolaunch.BidActions do
        ]
   end
 
-  defp lab(mod),
-    do: with({:error, _} <- mod.current(), do: unavailable(:bid_preparation_unavailable))
+  defp lab(mod), do: LaunchOperations.lab(mod, :bid_preparation_unavailable, Auction)
 
   defp bound_currency(%{currency: cur}, %{quote_token_address: rec}),
     do: if(Address.equal?(cur, rec), do: :ok, else: unavailable(:auction_currency_changed))
@@ -593,12 +592,8 @@ defmodule Regents.Autolaunch.BidActions do
   defp clearing_price(c, a, sb, %{number: n} = blk, o) when n < sb,
     do: LabRpc.call_uint(c, a, "auction", "clearingPrice()", [], blk, o)
 
-  defp clearing_price(c, a, _, blk, o),
-    do:
-      with(
-        {:ok, [cl | _]} <- LabRpc.call_words(c, a, "auction", "checkpoint()", [], 6, blk, o),
-        do: {:ok, cl}
-      )
+  defp clearing_price(c, a, sb, blk, o),
+    do: StockVenue.simulated_clearing(Lab.abi!(c, :auction), a, sb, blk.number, blk, o)
 
   defp usdc_balance(false, _, _, _), do: {:ok, nil}
 

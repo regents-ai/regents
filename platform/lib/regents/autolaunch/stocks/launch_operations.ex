@@ -35,15 +35,39 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     end
   end
 
-  def create(account, attributes) do
-    LaunchOperation
-    |> Ash.Changeset.for_create(
-      :prepare,
-      Map.put(attributes, :human_account_id, account.id),
-      domain: @domain,
-      actor: @actor
+  def action_id, do: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
+
+  def open(lease, draft_id, signer, rev, resource \\ LaunchOperation) do
+    transact(
+      lease,
+      fn acct ->
+        with :ok <- signer_matches(acct, signer, resource) do
+          resource
+          |> Ash.Changeset.for_create(
+            :prepare,
+            %{
+              action_id: action_id(),
+              human_account_id: acct.id,
+              launch_draft_id: draft_id,
+              review: rev,
+              signer: signer,
+              step: :launch
+            },
+            domain: @domain,
+            actor: @actor
+          )
+          |> Ash.create()
+        end
+      end,
+      resource
     )
-    |> Ash.create()
+  end
+
+  def lab(mod, reason, resource \\ LaunchOperation) do
+    case mod.current() do
+      {:ok, c} -> {:ok, c}
+      {:error, _} -> unavailable(reason, resource)
+    end
   end
 
   def signer_matches(account, signer, resource \\ LaunchOperation) do
@@ -87,6 +111,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchOperations do
     do: unavailable(:chain_unavailable, resource)
 
   def chain({:error, reason}, resource), do: unavailable(reason, resource)
+  def refusable(result, resource \\ LaunchOperation)
   def refusable({:error, reason}, resource), do: unavailable(reason, resource)
   def refusable(result, _resource), do: result
 

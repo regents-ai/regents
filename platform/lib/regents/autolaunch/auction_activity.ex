@@ -203,29 +203,29 @@ defmodule Regents.Autolaunch.AuctionActivity do
     end)
   end
 
-  defp event(a, v, logs, hs, {n, i}, log, clk) do
+  defp event(a, v, logs, hs, pos, log, clk) do
     [cp, pr, bd, ex, cl] =
       Enum.map([@checkpoint, @price, @bid, @exited, @claimed], &LabAbi.topic/1)
 
     case {log["topics"], LogScanner.words(log["data"])} do
-      {[^cp], {:ok, [at, clearing, _]}} ->
-        {:point, point(a, n, i, at, clearing)}
+      {[^cp], {:ok, [at, clp, _]}} ->
+        {:point, point(a, pos, at, clp)}
 
-      {[^pr], {:ok, [at, clearing]}} ->
-        {:point, point(a, n, i, at, clearing)}
+      {[^pr], {:ok, [at, clp]}} ->
+        {:point, point(a, pos, at, clp)}
 
       {[^bd, id, owner], {:ok, [mp, atomic]}} when is_integer(clk) ->
-        decode_bid(a, v, logs, hs, {n, i}, log, clk, {id, owner, mp, atomic})
+        decode_bid(a, v, logs, hs, pos, log, clk, {id, owner, mp, atomic})
 
       {[^ex, id, owner], {:ok, [filled, refunded]}} ->
-        settlement(a, hs, {n, i}, log, {id, owner}, %{
+        settlement(a, hs, pos, log, {id, owner}, %{
           kind: :exit,
           currency: Decimal.new(Rpc.format_units(refunded, a.quote_token_decimals)),
           tokens: Decimal.new(Rpc.format_units(filled, @token_decimals))
         })
 
       {[^cl, id, owner], {:ok, [toks]}} ->
-        settlement(a, hs, {n, i}, log, {id, owner}, %{
+        settlement(a, hs, pos, log, {id, owner}, %{
           kind: :claim,
           currency: nil,
           tokens: Decimal.new(Rpc.format_units(toks, @token_decimals))
@@ -236,14 +236,13 @@ defmodule Regents.Autolaunch.AuctionActivity do
     end
   end
 
-  defp decode_bid(a, v, logs, hs, {n, i}, log, clk, {id, owner, mp, atomic}) do
-    with {:ok, bid_id} <- LogScanner.quantity(id),
-         {:ok, bidder} <- topic_address(owner) do
+  defp decode_bid(a, v, logs, hs, pos, log, clk, {id, owner, mp, atomic}) do
+    with {:ok, base, bidder} <- bid_base(a.id, hs, pos, log, id, owner) do
       amt = Decimal.new(Rpc.format_units(atomic, a.quote_token_decimals))
       {shown, sym} = display(a, v, log, id, logs, amt)
 
       {:bid,
-       Map.merge(log_base(a.id, bid_id, hs, n, i, log), %{
+       Map.merge(base, %{
          bidder: bidder,
          clock_block: clk,
          amount: amt,
@@ -254,24 +253,25 @@ defmodule Regents.Autolaunch.AuctionActivity do
     end
   end
 
-  defp settlement(a, hs, {n, i}, log, {id, owner}, amounts) do
-    with {:ok, bid_id} <- LogScanner.quantity(id),
-         {:ok, own} <- topic_address(owner),
-         do:
-           {:settlement,
-            Map.merge(amounts, Map.put(log_base(a.id, bid_id, hs, n, i, log), :owner, own))}
+  defp settlement(a, hs, pos, log, {id, owner}, amounts) do
+    with {:ok, base, own} <- bid_base(a.id, hs, pos, log, id, owner),
+         do: {:settlement, Map.merge(amounts, Map.put(base, :owner, own))}
   end
 
-  defp log_base(aid, bid_id, hs, n, i, log) do
-    %{
-      auction_id: aid,
-      bid_id: Integer.to_string(bid_id),
-      transaction_hash: log["transactionHash"],
-      block_hash: hs[n].hash,
-      block_number: n,
-      log_index: i,
-      occurred_at: DateTime.from_unix!(hs[n].timestamp)
-    }
+  defp bid_base(aid, hs, {n, i}, log, id, owner) do
+    with {:ok, bid_id} <- LogScanner.quantity(id),
+         {:ok, addr} <- topic_address(owner) do
+      {:ok,
+       %{
+         auction_id: aid,
+         bid_id: Integer.to_string(bid_id),
+         transaction_hash: log["transactionHash"],
+         block_hash: hs[n].hash,
+         block_number: n,
+         log_index: i,
+         occurred_at: DateTime.from_unix!(hs[n].timestamp)
+       }, addr}
+    end
   end
 
   defp with_sold(pts, a, hs, opts) do
@@ -280,20 +280,20 @@ defmodule Regents.Autolaunch.AuctionActivity do
     end
 
     with {:ok, sold} <-
-           LogScanner.read_each(Enum.map(pts, & &1.block_number), read, 15_000, :sold_unavailable) do
-      {:ok,
-       Enum.map(
-         pts,
-         &Map.put(
-           &1,
-           :sold,
-           Decimal.new(Rpc.format_units(sold[&1.block_number], a.quote_token_decimals))
-         )
-       )}
-    end
+           LogScanner.read_each(Enum.map(pts, & &1.block_number), read, 15_000, :sold_unavailable),
+         do:
+           {:ok,
+            Enum.map(
+              pts,
+              &Map.put(
+                &1,
+                :sold,
+                Decimal.new(Rpc.format_units(sold[&1.block_number], a.quote_token_decimals))
+              )
+            )}
   end
 
-  defp point(a, n, i, at, cl),
+  defp point(a, {n, i}, at, cl),
     do: %{
       auction_id: a.id,
       block_number: n,
@@ -442,10 +442,6 @@ defmodule Regents.Autolaunch.AuctionActivity do
     if cur.activity_next_block != a.activity_next_block, do: Repo.rollback(:superseded), else: cur
   end
 
-  defp topic_address(t) do
-    case LogScanner.topic_address(t) do
-      {:ok, addr} -> {:ok, addr}
-      :error -> {:error, :invalid_bid_event}
-    end
-  end
+  defp topic_address(t),
+    do: with(:error <- LogScanner.topic_address(t), do: {:error, :invalid_bid_event})
 end

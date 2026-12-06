@@ -1,10 +1,11 @@
 defmodule Regents.Autolaunch.Robinhood.StockBidSettlementActions do
   @moduledoc false
-  import Regents.Autolaunch.Stocks.LaunchOperations, only: [address: 2, chain: 1, unavailable: 1]
+  import Regents.Autolaunch.Stocks.LaunchOperations,
+    only: [address: 2, chain: 1, refusable: 1, unavailable: 1]
 
   alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.Chain.{CcaSettlement, Client, Rpc, StockVenue}
-  alias Regents.Autolaunch.{LabAbi, LabRpc}
+  alias Regents.Autolaunch.LabRpc
   alias Regents.Autolaunch.Robinhood.Lab
   alias Regents.Autolaunch.Stocks.{Amounts, Assets, LaunchOperations}
 
@@ -12,10 +13,8 @@ defmodule Regents.Autolaunch.Robinhood.StockBidSettlementActions do
   @uint256_max Integer.pow(2, 256) - 1
 
   def prepare(req, addr, opts) do
-    case LaunchOperations.signed_in_wallet(addr, opts) do
-      {:ok, %{account: acc, signer: s}} -> review(req, s, acc.wallet_addresses)
-      err -> err
-    end
+    with {:ok, %{account: acc, signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts),
+         do: review(req, s, acc.wallet_addresses)
   end
 
   def review(%{auction: a, bid_id: bid_id}, signer, wallets) do
@@ -54,31 +53,25 @@ defmodule Regents.Autolaunch.Robinhood.StockBidSettlementActions do
     end
   end
 
-  def result(ctx, "exit", logs),
-    do:
-      StockVenue.settlement_result(
-        Lab,
-        ctx.auction,
-        ctx.onchain_bid_id,
-        ctx.owner,
-        "exit",
-        logs,
-        ctx.stock_decimals,
-        &%{"stock_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)}
-      )
+  def result(ctx, step, logs) when step in ["exit", "claim"] do
+    {dec, fmt} =
+      if step == "exit",
+        do:
+          {ctx.stock_decimals,
+           &%{"stock_refunded_units" => Rpc.format_units(&1.currency_refunded, &2)}},
+        else: {nil, &%{"tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)}}
 
-  def result(ctx, "claim", logs),
-    do:
-      StockVenue.settlement_result(
-        Lab,
-        ctx.auction,
-        ctx.onchain_bid_id,
-        ctx.owner,
-        "claim",
-        logs,
-        nil,
-        &%{"tokens_claimed_units" => Rpc.format_units(&1.tokens_claimed, &2)}
-      )
+    StockVenue.settlement_result(
+      Lab,
+      ctx.auction,
+      ctx.onchain_bid_id,
+      ctx.owner,
+      step,
+      logs,
+      dec,
+      fmt
+    )
+  end
 
   def result(_, _, _), do: nil
 
@@ -112,48 +105,26 @@ defmodule Regents.Autolaunch.Robinhood.StockBidSettlementActions do
     end
   end
 
-  defp robinhood_lab do
-    case Lab.current() do
-      {:ok, _} = ok -> ok
-      _ -> unavailable(:robinhood_unavailable)
-    end
-  end
-
-  defp refusable({:error, r}), do: unavailable(r)
-  defp refusable(r), do: r
+  defp robinhood_lab, do: LaunchOperations.lab(Lab, :robinhood_unavailable)
 
   defp chain_snapshot(a, bid_id, signer, owners) do
     with {:ok, c} <- Lab.current(),
          o = Lab.rpc_opts(c),
-         {:ok, blk} <- Rpc.latest_block(o),
-         :ok <- LabRpc.ensure_contract(a, blk, o),
-         v = %{abi: Lab.abi!(c, :auction), rpc_url: c.rpc_url, block: blk, opts: o},
-         {:ok, eb} <- LabRpc.abi_uint(a, v.abi, "endBlock()", [], blk, o),
-         {:ok, cb} <- LabRpc.abi_uint(a, v.abi, "claimBlock()", [], blk, o),
-         {:ok, stk} <- Rpc.call_address(a, LabAbi.encode(v.abi, "currency()", []), blk, o),
-         {:ok, cs} <- launchpad(c, a, blk, o),
-         {:ok, dec} <- stock_decimals(cs, stk, blk, o),
-         {:ok, bid} <- CcaSettlement.bid(v, a, bid_id),
-         :ok <-
-           if(Enum.any?(owners, &Address.equal?(&1, bid.owner)),
-             do: :ok,
-             else: {:error, :not_your_bid}
-           ),
-         {:ok, sim} <- CcaSettlement.simulate(v, a, bid, eb) do
-      {:ok,
-       Map.merge(sim, %{
-         auction: a,
-         block: blk,
-         end_block: eb,
-         claim_block: cb,
-         stock: stk,
-         stock_decimals: dec,
-         bid: bid,
-         signer: signer
-       })}
-    else
-      {:error, r} -> {:error, r}
-      _ -> {:error, :invalid_chain_response}
+         {:ok, blk} <- Rpc.latest_block(o) do
+      v = %{abi: Lab.abi!(c, :auction), rpc_url: c.rpc_url, block: blk, opts: o}
+
+      CcaSettlement.read_auction_state(v, a, bid_id, signer, %{
+        after_currency: fn stk ->
+          with {:ok, cs} <- launchpad(c, a, blk, o),
+               {:ok, dec} <- stock_decimals(cs, stk, blk, o),
+               do: {:ok, %{stock: stk, stock_decimals: dec}}
+        end,
+        check_bid: fn bid ->
+          if Enum.any?(owners, &Address.equal?(&1, bid.owner)),
+            do: :ok,
+            else: {:error, :not_your_bid}
+        end
+      })
     end
   end
 

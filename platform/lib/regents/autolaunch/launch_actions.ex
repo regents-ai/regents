@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.LaunchActions do
   @moduledoc false
   alias RegentChain.Address
-  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, LaunchDraft, LaunchLinks, LaunchOperation}
   alias Regents.Autolaunch.{ReadFailure, TreasurySecurity}
@@ -59,7 +59,7 @@ defmodule Regents.Autolaunch.LaunchActions do
            LaunchOperations.signed_in_wallet(addr, opts, LaunchOperation),
          {:ok, draft} <- owned_draft(draft_id, actor),
          {:ok, rev} <- draft |> review(signer) |> unread_logged(),
-         {:ok, op} <- open(lease, draft, signer, rev),
+         {:ok, op} <- LaunchOperations.open(lease, draft.id, signer, rev, LaunchOperation),
          do: {:ok, reviewed(op)}
   end
 
@@ -101,12 +101,7 @@ defmodule Regents.Autolaunch.LaunchActions do
     end
   end
 
-  def launches_paused do
-    case chain_snapshot() do
-      {:ok, %{paused: p}} -> {:ok, p}
-      err -> err
-    end
-  end
+  def launches_paused, do: with({:ok, %{paused: p}} <- chain_snapshot(), do: {:ok, p})
 
   def verify_launch(%{"signer" => signer, "step" => step, "facts" => facts}, hash) do
     with {:ok, c} <- Lab.current(),
@@ -278,32 +273,6 @@ defmodule Regents.Autolaunch.LaunchActions do
       true ->
         :ok
     end
-  end
-
-  defp open(lease, draft, signer, rev) do
-    LaunchOperations.transact(
-      lease,
-      fn acct ->
-        case LaunchOperations.signer_matches(acct, signer, LaunchOperation) do
-          :ok ->
-            LaunchOperation.prepare(
-              %{
-                action_id: 32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower),
-                human_account_id: acct.id,
-                launch_draft_id: draft.id,
-                review: rev,
-                signer: signer,
-                step: :launch
-              },
-              actor: %System{}
-            )
-
-          err ->
-            err
-        end
-      end,
-      LaunchOperation
-    )
   end
 
   defp review_treasury(d) do
