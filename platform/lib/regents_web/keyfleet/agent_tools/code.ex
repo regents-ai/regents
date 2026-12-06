@@ -23,34 +23,90 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code do
   actions do
     action :pushes, :map do
       description "The changes sent lately to a project's code, each with its commit's address."
-      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
-      argument :project, :string, allow_nil?: false, constraints: @project
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        constraints: @fleet,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :project, :string,
+        allow_nil?: false,
+        constraints: @project,
+        description: "Lowercase hyphenated project slug (e.g. general)."
+
       run &Run.call(__MODULE__.Answer, "code_pushes", &1, &2)
     end
 
     action :commits, :map do
       description "A project's code history, a page at a time, from a commit."
-      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
-      argument :project, :string, allow_nil?: false, constraints: @project
-      argument :from, :string, constraints: @commit
-      argument :page, :integer, constraints: [min: 1, max: 300]
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        constraints: @fleet,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :project, :string,
+        allow_nil?: false,
+        constraints: @project,
+        description: "Lowercase hyphenated project slug (e.g. general)."
+
+      argument :from, :string,
+        constraints: @commit,
+        description:
+          "Optional starting full 40-char SHA-1 or 64-char SHA-256 lowercase hex commit hash."
+
+      argument :page, :integer,
+        constraints: [min: 1, max: 300],
+        description: "Optional 1-based page number (1-300)."
+
       run &Run.call(__MODULE__.Answer, "code_commits", &1, &2)
     end
 
     action :commit, :map do
       description "One commit of a project's code, with what it changed."
-      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
-      argument :project, :string, allow_nil?: false, constraints: @project
-      argument :commit, :string, allow_nil?: false, constraints: @commit
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        constraints: @fleet,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :project, :string,
+        allow_nil?: false,
+        constraints: @project,
+        description: "Lowercase hyphenated project slug (e.g. general)."
+
+      argument :commit, :string,
+        allow_nil?: false,
+        constraints: @commit,
+        description: "Full 40-char SHA-1 or 64-char SHA-256 lowercase hex commit hash."
+
       run &Run.call(__MODULE__.Answer, "code_commit", &1, &2)
     end
 
     action :file, :map do
       description "One file of a project's code at a commit, whole."
-      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
-      argument :project, :string, allow_nil?: false, constraints: @project
-      argument :commit, :string, allow_nil?: false, constraints: @commit
-      argument :path, :string, allow_nil?: false, constraints: @path
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        constraints: @fleet,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :project, :string,
+        allow_nil?: false,
+        constraints: @project,
+        description: "Lowercase hyphenated project slug (e.g. general)."
+
+      argument :commit, :string,
+        allow_nil?: false,
+        constraints: @commit,
+        description: "Full 40-char SHA-1 or 64-char SHA-256 lowercase hex commit hash."
+
+      argument :path, :string,
+        allow_nil?: false,
+        constraints: @path,
+        description:
+          "Repository-relative file path (no leading '/', no '.' or '..' path segments, e.g. README.md)."
+
       run &Run.call(__MODULE__.Answer, "code_file", &1, &2)
     end
   end

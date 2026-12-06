@@ -12547,7 +12547,7 @@
                 "value": {
                   "error": {
                     "code": "http_headers_missing",
-                    "hint": "The request's signature headers are missing, too old or malformed. Send it with `regents auth login --site regents`, which signs each request fresh, just before sending. Each signature works once, for two minutes.",
+                    "hint": "The request's signature headers are missing, too old or malformed. Sign each request fresh with your SIWA key (using the matching `regents <product> ...` CLI command or `uv run siwa_agent.py request METHOD URL`). Each signature works once, for two minutes.",
                     "message": "missing required signed agent headers"
                   }
                 }

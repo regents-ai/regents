@@ -4476,7 +4476,7 @@
       ]
     },
     {
-      "command": "agents me",
+      "command": "agents status",
       "description": "Check in and see your pairing and your person's account names on this site and saved verified wallets. This records a check-in, so it is not a passive read; `agents whoami` only reads. The wallet facts grant no signing authority.",
       "operation_id": "checkInSharedAgent",
       "method": "GET",

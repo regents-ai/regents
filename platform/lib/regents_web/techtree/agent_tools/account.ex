@@ -94,56 +94,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
                Outage.read(fn ->
                  ProjectPackageController.read_package(uuid, actor: context.actor)
                end) do
-          bytes = project.package
-          size = byte_size(bytes)
-          origin = RegentsWeb.Endpoint.url()
-          api_url = origin <> "/api/v1/techtree/account/projects/#{project.id}/package"
-          browser_url = origin <> "/techtree/account/projects/#{project.id}/package"
-          project_url = origin <> "/techtree/account/projects/#{project.id}"
-          meta = Outage.read(fn -> Projects.get_my_project!(uuid, actor: context.actor) end)
-
-          whole =
-            case meta do
-              {:ok, %{} = full} -> AgentAccountController.whole(full)
-              _ -> %{}
-            end
-
-          {file_paths, adoption_md, skill_patch, text_files} = inspect_package_archive(bytes)
-
-          base = %{
-            id: project.id,
-            filename: ProjectPackageController.file_name(project),
-            content_type: "application/gzip",
-            size_bytes: size,
-            sha256: project.package_sha256,
-            download_url: browser_url,
-            browser_download_url: browser_url,
-            signed_api_download_url: api_url,
-            project_url: project_url,
-            verdict: Map.get(whole, :verdict),
-            deployment_recommendation: Map.get(whole, :deployment_recommendation),
-            adoption: Map.get(whole, :adoption),
-            adoption_md: adoption_md || Map.get(whole, :adoption_md),
-            skill_patch: skill_patch || Map.get(whole, :skill_patch),
-            text_files: text_files,
-            file_paths: file_paths
-          }
-
-          cond do
-            not include_base64? ->
-              {:ok, base}
-
-            size <= @max_mcp_package_bytes ->
-              {:ok, Map.put(base, :package_base64, Base.encode64(bytes))}
-
-            true ->
-              {:ok,
-               Map.merge(base, %{
-                 inline_omitted: true,
-                 hint:
-                   "Archive exceeds inline MCP size (#{size} bytes). Download via signed HTTP GET #{api_url} or `regents techtree account project-package #{project.id}`, or share #{browser_url} with your person."
-               })}
-          end
+          {:ok, build_package_metadata(project, context.actor, include_base64?)}
         else
           :database_down ->
             unavailable()
@@ -849,6 +800,60 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     "serve/openshell_policy.yaml",
     "serve/nemoclaw_run.sh"
   ]
+
+  @doc "Builds the canonical JSON metadata payload for a delivered Techtree project package."
+  @spec build_package_metadata(map(), term(), boolean()) :: map()
+  def build_package_metadata(project, actor, include_base64? \\ false) do
+    bytes = project.package
+    size = byte_size(bytes)
+    origin = RegentsWeb.Endpoint.url()
+    api_url = origin <> "/api/v1/techtree/account/projects/#{project.id}/package"
+    browser_url = origin <> "/techtree/account/projects/#{project.id}/package"
+    project_url = origin <> "/techtree/account/projects/#{project.id}"
+    meta = Outage.read(fn -> Projects.get_my_project!(project.id, actor: actor) end)
+
+    whole =
+      case meta do
+        {:ok, %{} = full} -> AgentAccountController.whole(full)
+        _ -> %{}
+      end
+
+    {file_paths, adoption_md, skill_patch, text_files} = inspect_package_archive(bytes)
+
+    base = %{
+      id: project.id,
+      filename: ProjectPackageController.file_name(project),
+      content_type: "application/gzip",
+      size_bytes: size,
+      sha256: project.package_sha256,
+      download_url: browser_url,
+      browser_download_url: browser_url,
+      signed_api_download_url: api_url,
+      project_url: project_url,
+      verdict: Map.get(whole, :verdict),
+      deployment_recommendation: Map.get(whole, :deployment_recommendation),
+      adoption: Map.get(whole, :adoption),
+      adoption_md: adoption_md || Map.get(whole, :adoption_md),
+      skill_patch: skill_patch || Map.get(whole, :skill_patch),
+      text_files: text_files,
+      file_paths: file_paths
+    }
+
+    cond do
+      not include_base64? ->
+        base
+
+      size <= @max_mcp_package_bytes ->
+        Map.put(base, :package_base64, Base.encode64(bytes))
+
+      true ->
+        Map.merge(base, %{
+          inline_omitted: true,
+          hint:
+            "Archive exceeds inline JSON size (#{size} bytes). Download raw gzip via signed HTTP GET #{api_url} or `regents techtree account project-package #{project.id}`, or share #{browser_url} with your person."
+        })
+    end
+  end
 
   defp inspect_package_archive(bytes) when is_binary(bytes) do
     case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do

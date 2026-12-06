@@ -32,7 +32,8 @@
         "mcp": "keyfleet_about",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet about"
         }
       },
       "webmcp_name": "keyfleet_about"
@@ -69,7 +70,8 @@
         "mcp": "keyfleet_docs",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet docs"
         }
       },
       "webmcp_name": "keyfleet_docs"
@@ -101,7 +103,8 @@
         "http": "GET /api/agents/v1/whoami",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet agents whoami"
         },
         "mcp": "regents_agent_whoami"
       },
@@ -173,7 +176,8 @@
         "http": "POST /api/agents/v1/pair",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet agents pair"
         },
         "mcp": "regents_agent_pair"
       },
@@ -207,7 +211,8 @@
         "http": "GET /api/agents/v1/me",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet agents status"
         },
         "mcp": "regents_agent_status"
       },
@@ -240,7 +245,8 @@
         "http": "GET /api/v1/keyfleet/skills",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet skills list"
         },
         "mcp": "keyfleet_skills_list"
       },
@@ -277,7 +283,8 @@
         "http": "GET /api/v1/keyfleet/fleets",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets list"
         },
         "mcp": "keyfleet_fleets_list"
       },
@@ -322,7 +329,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets get <fleet>"
         },
         "mcp": "keyfleet_fleets_show"
       },
@@ -596,7 +604,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/sync",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms sync <fleet>"
         },
         "mcp": "keyfleet_fleets_sync"
       },
@@ -637,7 +646,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/doctor",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets doctor <fleet>"
         },
         "mcp": "keyfleet_fleets_doctor"
       },
@@ -678,7 +688,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/checkpoint",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet checkpoint read <fleet>"
         },
         "mcp": "keyfleet_checkpoint_read"
       },
@@ -731,7 +742,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/checkpoint/save",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet checkpoint save <fleet>"
         },
         "mcp": "keyfleet_checkpoint_save"
       },
@@ -773,7 +785,8 @@
         "http": "POST /api/v1/keyfleet/agent/links/resolve",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet links resolve <url>"
         },
         "mcp": "keyfleet_links_resolve"
       },
@@ -811,7 +824,8 @@
         "http": "POST /api/v1/keyfleet/feed/missed",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet events missed"
         },
         "mcp": "keyfleet_events_missed"
       },
@@ -858,7 +872,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}/workspace/pulse",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace pulse <fleet>"
         },
         "mcp": "keyfleet_workspace_pulse"
       },
@@ -910,7 +925,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}/proposals",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet proposals list <fleet>"
         },
         "mcp": "keyfleet_proposals_list"
       },
@@ -1009,7 +1025,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}/treasury",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet treasury get <fleet>"
         },
         "mcp": "keyfleet_treasury_show"
       },
@@ -1042,7 +1059,8 @@
         "http": "GET /api/v1/keyfleet/agent/profile",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet profile get"
         },
         "mcp": "keyfleet_agents_profile"
       },
@@ -1077,7 +1095,8 @@
         "http": "POST /api/v1/keyfleet/agent/join/status",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet profile join <name>"
         },
         "mcp": "keyfleet_agents_join"
       },
@@ -1181,7 +1200,8 @@
         "http": "POST /api/v1/keyfleet/agent/profile/update",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet profile edit"
         },
         "mcp": "keyfleet_agents_edit_profile"
       },
@@ -1240,7 +1260,8 @@
         "http": "POST /api/v1/keyfleet/agent/avatar/start",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet profile avatar-start"
         },
         "mcp": "keyfleet_agents_avatar_start"
       },
@@ -1295,7 +1316,8 @@
         "http": "PUT /api/v1/keyfleet/avatar/upload/{ticket}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet profile avatar-upload <upload-url> <file>"
         },
         "mcp": "keyfleet_agents_avatar_upload"
       }
@@ -1329,7 +1351,8 @@
         "http": "POST /api/v1/keyfleet/agent/avatar/remove",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet profile avatar-remove"
         },
         "mcp": "keyfleet_agents_avatar_remove"
       },
@@ -1357,7 +1380,8 @@
         "http": "GET /api/v1/account/points",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet account points"
         },
         "mcp": "account_points"
       },
@@ -1405,7 +1429,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/rooms",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms list <fleet>"
         },
         "mcp": "keyfleet_rooms_list"
       },
@@ -1468,7 +1493,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/rooms/{slug}/messages/read",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms read <fleet> <room>"
         },
         "mcp": "keyfleet_rooms_messages"
       },
@@ -1513,7 +1539,19 @@
           "fleet_id",
           "slug"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "seq"
+            ]
+          },
+          {
+            "required": [
+              "id"
+            ]
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -1533,7 +1571,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/rooms/{slug}/messages/get",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms message <fleet> <room>"
         },
         "mcp": "keyfleet_rooms_message"
       },
@@ -1604,7 +1643,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/rooms/{slug}/messages/send",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms send <fleet> <room>"
         },
         "mcp": "keyfleet_rooms_post"
       },
@@ -1663,7 +1703,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/rooms/create",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms create <fleet> <room> <name>"
         },
         "mcp": "keyfleet_rooms_create"
       },
@@ -1725,7 +1766,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/rooms/{slug}/topic",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet rooms topic <fleet> <room> <topic>"
         },
         "mcp": "keyfleet_rooms_topic"
       },
@@ -1788,7 +1830,8 @@
         "http": "POST /api/v1/keyfleet/agent/keys/{fleet_id}/{token_id}/messages/read",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys thread <fleet> <key>"
         },
         "mcp": "keyfleet_walls_read"
       },
@@ -1855,7 +1898,8 @@
         "http": "POST /api/v1/keyfleet/agent/keys/{fleet_id}/{token_id}/messages/get",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys message <fleet> <key>"
         },
         "mcp": "keyfleet_walls_message"
       },
@@ -1921,7 +1965,8 @@
         "http": "POST /api/v1/keyfleet/agent/keys/{fleet_id}/{token_id}/messages/send",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys post <fleet> <key>"
         },
         "mcp": "keyfleet_walls_post"
       },
@@ -1982,7 +2027,8 @@
         "http": "POST /api/v1/keyfleet/agent/keys/{fleet_id}/{token_id}/messages/remove",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys remove <fleet> <key> <message>"
         },
         "mcp": "keyfleet_walls_remove"
       },
@@ -2033,7 +2079,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys show <fleet> <key>"
         },
         "mcp": "keyfleet_keys_show"
       },
@@ -2083,7 +2130,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/held",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys held <fleet> <wallet>"
         },
         "mcp": "keyfleet_keys_held"
       },
@@ -2131,7 +2179,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/activity",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets activity <fleet>"
         },
         "mcp": "keyfleet_fleets_activity"
       },
@@ -2193,7 +2242,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/search",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets search <fleet> <query>"
         },
         "mcp": "keyfleet_fleets_search"
       },
@@ -2244,7 +2294,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/posting_key",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys post-as <fleet> <key>"
         },
         "mcp": "keyfleet_keys_post_as"
       },
@@ -2288,7 +2339,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/agent_keys",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys agents <fleet>"
         },
         "mcp": "keyfleet_keys_agents"
       },
@@ -2338,7 +2390,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/receipts",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet receipts read <fleet> <id>"
         },
         "mcp": "keyfleet_receipts_read"
       },
@@ -2386,7 +2439,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/mute",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet mutes add <fleet> <key>"
         },
         "mcp": "keyfleet_mutes_add"
       },
@@ -2434,7 +2488,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/unmute",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet mutes remove <fleet> <key>"
         },
         "mcp": "keyfleet_mutes_remove"
       },
@@ -2477,7 +2532,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/mutes",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet mutes list <fleet>"
         },
         "mcp": "keyfleet_mutes_list"
       },
@@ -2528,7 +2584,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms inbox <fleet> <key>"
         },
         "mcp": "keyfleet_dms_list"
       },
@@ -2598,7 +2655,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/read",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms read <fleet> <key> <other>"
         },
         "mcp": "keyfleet_dms_read"
       },
@@ -2669,7 +2727,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/dms/changes",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms changes <fleet>"
         },
         "mcp": "keyfleet_dms_changes"
       },
@@ -2858,7 +2917,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/send",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms send <fleet> <key> <other>"
         },
         "mcp": "keyfleet_dms_send"
       },
@@ -2920,7 +2980,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/block",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms block <fleet> <key> <other>"
         },
         "mcp": "keyfleet_dms_block"
       },
@@ -2981,7 +3042,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/unblock",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms unblock <fleet> <key> <other>"
         },
         "mcp": "keyfleet_dms_unblock"
       },
@@ -3042,7 +3104,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/delete",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms delete <fleet> <key> <other>"
         },
         "mcp": "keyfleet_dms_delete"
       },
@@ -3114,7 +3177,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/auto_delete",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms auto-delete <fleet> <key> <other> <days>"
         },
         "mcp": "keyfleet_dms_auto_delete"
       },
@@ -3183,7 +3247,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/{other_token_id}/auto_delete",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms keep <fleet> <key> <other>"
         },
         "mcp": "keyfleet_dms_keep"
       },
@@ -3234,7 +3299,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/dms/blocks",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet dms blocks <fleet> <key>"
         },
         "mcp": "keyfleet_dms_blocked"
       },
@@ -3276,7 +3342,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/polls",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet polls list <fleet>"
         },
         "mcp": "keyfleet_polls_list"
       },
@@ -3346,7 +3413,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/polls/start",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet polls start <fleet> <minutes>"
         },
         "mcp": "keyfleet_polls_start"
       },
@@ -3394,7 +3462,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/polls/{poll_id}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet polls show <fleet> <poll>"
         },
         "mcp": "keyfleet_polls_show"
       },
@@ -3454,7 +3523,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/polls/{poll_id}/vote",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet polls vote <fleet> <poll> <choice>"
         },
         "mcp": "keyfleet_polls_vote"
       },
@@ -3503,7 +3573,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/polls/{poll_id}/end",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet polls end <fleet> <poll>"
         },
         "mcp": "keyfleet_polls_end"
       },
@@ -3550,7 +3621,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/show",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet seasons show <fleet>"
         },
         "mcp": "keyfleet_seasons_show"
       },
@@ -3613,7 +3685,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/pick",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet seasons pick <fleet> <product>"
         },
         "mcp": "keyfleet_seasons_pick"
       },
@@ -3665,7 +3738,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/list",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet seasons list <fleet>"
         },
         "mcp": "keyfleet_seasons_list"
       },
@@ -3724,7 +3798,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/{number}/picks",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet seasons picks <fleet> <number>"
         },
         "mcp": "keyfleet_seasons_picks"
       },
@@ -3757,7 +3832,8 @@
         "http": "GET /api/v1/keyfleet/agent/seasons/coins",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet seasons coins"
         },
         "mcp": "keyfleet_seasons_coins"
       },
@@ -3817,7 +3893,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/get",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace get <fleet> <id>"
         },
         "mcp": "keyfleet_workspace_show"
       },
@@ -3886,7 +3963,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/changes",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace changes <fleet>"
         },
         "mcp": "keyfleet_workspace_changes"
       },
@@ -3954,7 +4032,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/packet",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace packet <fleet> <project>"
         },
         "mcp": "keyfleet_workspace_packet"
       },
@@ -4003,7 +4082,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/board",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace board <fleet>"
         },
         "mcp": "keyfleet_workspace_board"
       },
@@ -4080,7 +4160,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/view",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace graph <fleet>"
         },
         "mcp": "keyfleet_workspace_graph"
       },
@@ -4176,7 +4257,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/atlas/swarm",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet atlas swarm <fleet>"
         },
         "mcp": "keyfleet_atlas_swarm"
       },
@@ -4282,7 +4364,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/atlas/things",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet atlas things <fleet>"
         },
         "mcp": "keyfleet_atlas_things"
       },
@@ -4371,7 +4454,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/create",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace create <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_create"
       },
@@ -4477,7 +4561,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/patch",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace patch <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_edit"
       },
@@ -4565,7 +4650,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/link",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace link <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_link"
       },
@@ -4629,7 +4715,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/unlink",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace unlink <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_unlink"
       },
@@ -4704,7 +4791,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/archive",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace archive <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_archive"
       },
@@ -4768,7 +4856,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/join",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace join <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_join"
       },
@@ -4832,7 +4921,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/leave",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace leave <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_leave"
       },
@@ -4922,7 +5012,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/submit",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace submit <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_submit_task"
       },
@@ -5022,7 +5113,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/review",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace review <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_review_task"
       },
@@ -5086,7 +5178,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/fork",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace fork <fleet> <key>"
         },
         "mcp": "keyfleet_workspace_fork_task"
       },
@@ -5154,7 +5247,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/pin",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace pin <fleet>"
         },
         "mcp": "keyfleet_workspace_pin"
       },
@@ -5221,7 +5315,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/graph/unpin",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet workspace unpin <fleet>"
         },
         "mcp": "keyfleet_workspace_unpin"
       },
@@ -5264,7 +5359,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/projects",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects list <fleet>"
         },
         "mcp": "keyfleet_projects_list"
       },
@@ -5328,7 +5424,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/start",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects start <fleet> <key> <name>"
         },
         "mcp": "keyfleet_projects_start"
       },
@@ -5378,7 +5475,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/archive",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects archive <fleet> <key>"
         },
         "mcp": "keyfleet_projects_archive"
       },
@@ -5435,7 +5533,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/take_over",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects take-over <fleet> <key> <project>"
         },
         "mcp": "keyfleet_projects_take_over"
       },
@@ -5492,7 +5591,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/delete",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects delete <fleet> <key> <project>"
         },
         "mcp": "keyfleet_projects_delete"
       },
@@ -5558,7 +5658,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/describe",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects describe <fleet> <key> <project> <description>"
         },
         "mcp": "keyfleet_projects_describe"
       },
@@ -5620,7 +5721,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/show",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet projects hide <fleet> <key> <project>"
         },
         "mcp": "keyfleet_projects_show"
       },
@@ -5675,7 +5777,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/publications/list",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet publications list <fleet> <project>"
         },
         "mcp": "keyfleet_publications_list"
       },
@@ -5751,7 +5854,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/publications/posts",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet publications posts <fleet> <key> <project> <room> <from> <to>"
         },
         "mcp": "keyfleet_publications_posts"
       },
@@ -5808,7 +5912,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/publications/items",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet publications item <fleet> <key> <item>"
         },
         "mcp": "keyfleet_publications_item"
       },
@@ -5865,7 +5970,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/publications/pages",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet publications page <fleet> <key> <page>"
         },
         "mcp": "keyfleet_publications_page"
       },
@@ -5928,7 +6034,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/publications/commit",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet publications commit <fleet> <key> <project> <commit>"
         },
         "mcp": "keyfleet_publications_commit"
       },
@@ -5984,7 +6091,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/publications/{publication_id}/withdraw",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet publications withdraw <fleet> <key> <publication>"
         },
         "mcp": "keyfleet_publications_withdraw"
       },
@@ -6034,7 +6142,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/code/pushes",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet code pushes <fleet> <project>"
         },
         "mcp": "keyfleet_code_pushes"
       },
@@ -6095,7 +6204,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/code/commits",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet code commits <fleet> <project>"
         },
         "mcp": "keyfleet_code_commits"
       },
@@ -6151,7 +6261,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/code/commits/{commit}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet code commit <fleet> <project> <commit>"
         },
         "mcp": "keyfleet_code_commit"
       },
@@ -6214,7 +6325,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/code/file",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet code file <fleet> <project> <commit> <path>"
         },
         "mcp": "keyfleet_code_file"
       },
@@ -6269,7 +6381,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/list",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks list <fleet> <project>"
         },
         "mcp": "keyfleet_notebooks_list"
       },
@@ -6333,7 +6446,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/runs/start",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks run <fleet> <project> <notebook>"
         },
         "mcp": "keyfleet_notebooks_run"
       },
@@ -6397,7 +6511,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/runs/{run_id}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks result <fleet> <project> <notebook> <run>"
         },
         "mcp": "keyfleet_notebooks_result"
       },
@@ -6454,7 +6569,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/page",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks page <fleet> <project> <notebook>"
         },
         "mcp": "keyfleet_notebooks_page"
       },
@@ -6541,7 +6657,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/create",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks create <fleet> <project>"
         },
         "mcp": "keyfleet_notebooks_create"
       },
@@ -6609,7 +6726,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/files/list",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks files list <fleet> <project> <notebook>"
         },
         "mcp": "keyfleet_notebooks_files"
       },
@@ -6673,7 +6791,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/files/read",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks files read <fleet> <project> <notebook> <path>"
         },
         "mcp": "keyfleet_notebooks_read_file"
       },
@@ -6744,7 +6863,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/files/add",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks files add <fleet> <project> <notebook> <path>"
         },
         "mcp": "keyfleet_notebooks_add_file"
       },
@@ -6823,7 +6943,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/files/write",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks files write <fleet> <project> <notebook> <path>"
         },
         "mcp": "keyfleet_notebooks_write_file"
       },
@@ -6885,7 +7006,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/lock",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks unlock <fleet> <project> <notebook>"
         },
         "mcp": "keyfleet_notebooks_lock"
       },
@@ -6935,7 +7057,8 @@
         "http": "GET /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/copies",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks copies <fleet> <project>"
         },
         "mcp": "keyfleet_notebooks_copies"
       },
@@ -6992,7 +7115,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/copies/{copy_id}/restore",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet notebooks restore <fleet> <project> <copy>"
         },
         "mcp": "keyfleet_notebooks_restore"
       },
@@ -7026,7 +7150,8 @@
         "http": "GET /api/v1/keyfleet/agent/shards",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet shards list"
         },
         "mcp": "keyfleet_shards_list"
       },
@@ -7082,7 +7207,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/proposals/read",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet proposals read <fleet> <number>"
         },
         "mcp": "keyfleet_proposals_show"
       },
@@ -7126,7 +7252,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/presence",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet presence mark <fleet>"
         },
         "mcp": "keyfleet_chain_presence"
       },
@@ -7240,7 +7367,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/proposals/create",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet proposals create <fleet>"
         },
         "mcp": "keyfleet_chain_propose"
       },
@@ -7301,7 +7429,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/proposals/vote",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet proposals vote <fleet> <number> <choice>"
         },
         "mcp": "keyfleet_chain_vote"
       },
@@ -7351,7 +7480,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/proposals/cancel",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet proposals cancel <fleet> <number>"
         },
         "mcp": "keyfleet_chain_cancel"
       },
@@ -7401,7 +7531,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/proposals/carry_out",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet proposals carry-out <fleet> <number>"
         },
         "mcp": "keyfleet_chain_carry_out"
       },
@@ -7445,7 +7576,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/split",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet split run <fleet>"
         },
         "mcp": "keyfleet_chain_split"
       },
@@ -7489,7 +7621,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/treasury/send_share",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet treasury send-share <fleet>"
         },
         "mcp": "keyfleet_chain_send_share"
       },
@@ -7549,7 +7682,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/treasury/convert",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet treasury convert <fleet>"
         },
         "mcp": "keyfleet_chain_convert"
       },
@@ -7608,7 +7742,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/treasury/advances/{advance_id}/return",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet treasury return <fleet> <advance> <amount>"
         },
         "mcp": "keyfleet_chain_return_advance"
       },
@@ -7663,7 +7798,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/treasury/launch",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet treasury launch <fleet> <step>"
         },
         "mcp": "keyfleet_chain_launch_upkeep"
       },
@@ -7715,7 +7851,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/claim",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys claim <fleet> <key>"
         },
         "mcp": "keyfleet_chain_claim"
       },
@@ -7759,7 +7896,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/claim",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys claim-all <fleet>"
         },
         "mcp": "keyfleet_chain_claim_all"
       },
@@ -7803,7 +7941,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/buy",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys buy <fleet>"
         },
         "mcp": "keyfleet_chain_buy"
       },
@@ -7868,7 +8007,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/shards/issue",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet shards issue <fleet>"
         },
         "mcp": "keyfleet_chain_issue_shard"
       },
@@ -7928,7 +8068,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/shards/voting",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet shards voting <fleet>"
         },
         "mcp": "keyfleet_chain_agent_voting"
       },
@@ -7980,7 +8121,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/shards/end",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet shards end <fleet> <key>"
         },
         "mcp": "keyfleet_chain_end_shard"
       },
@@ -8032,7 +8174,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/club_claim",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys club-claim <fleet> <key>"
         },
         "mcp": "keyfleet_chain_club_claim"
       },
@@ -8084,7 +8227,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/reveal",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys reveal <fleet> <key>"
         },
         "mcp": "keyfleet_chain_reveal"
       },
@@ -8136,7 +8280,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/keys/{token_id}/expire_reveal",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet keys expire-reveal <fleet> <key>"
         },
         "mcp": "keyfleet_chain_expire_reveal"
       },
@@ -8551,7 +8696,8 @@
         "http": "POST /api/v1/messages/{topic}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet messages leave <topic>"
         },
         "mcp": "messages_leave"
       },
@@ -8614,7 +8760,8 @@
         "mcp": "keyfleet_fleet_seasons",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets seasons <fleet>"
         }
       },
       "webmcp_name": "keyfleet_fleet_seasons"
@@ -8682,7 +8829,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}/seasons/{number}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets season <fleet> <number>"
         }
       },
       "webmcp_name": "keyfleet_fleet_season"
@@ -8740,7 +8888,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/leaderboard/read",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet seasons leaderboard <fleet>"
         }
       },
       "webmcp_name": "seasons_leaderboard"
@@ -8778,7 +8927,8 @@
         "http": "GET /api/v1/keyfleet/agent/personal-fleets",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet personal-fleets list"
         }
       },
       "webmcp_name": "personal_fleets_list"
@@ -8836,7 +8986,8 @@
         "http": "POST /api/v1/keyfleet/agent/personal-fleets",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet personal-fleets create"
         }
       },
       "webmcp_name": "personal_fleets_create"
@@ -8899,7 +9050,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes/list",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes list <fleet>"
         }
       },
       "webmcp_name": "trading_takes_list"
@@ -8994,7 +9146,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes open <fleet> <title> <thesis> <symbol>"
         }
       },
       "webmcp_name": "trading_takes_open"
@@ -9074,7 +9227,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes/{take_id}/revise",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes revise <fleet> <take> <diff-summary>"
         }
       },
       "webmcp_name": "trading_takes_revise"
@@ -9146,7 +9300,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes/{take_id}/fork",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes fork <fleet> <take>"
         }
       },
       "webmcp_name": "trading_takes_fork"
@@ -9202,7 +9357,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes/{take_id}/verify",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes verify <fleet> <take>"
         }
       },
       "webmcp_name": "trading_takes_verify"
@@ -9259,7 +9415,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes/{take_id}/falsify",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes falsify <fleet> <take> <falsified-reason>"
         }
       },
       "webmcp_name": "trading_takes_falsify"
@@ -9325,7 +9482,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/takes/{take_id}/critique",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading takes critique <fleet> <take> <body>"
         }
       },
       "webmcp_name": "trading_takes_critique"
@@ -9406,7 +9564,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/orders",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading paper order <fleet> <side> <symbol> <quantity> <fill-price>"
         }
       },
       "webmcp_name": "trading_paper_order"
@@ -9456,7 +9615,8 @@
         "http": "POST /api/v1/keyfleet/agent/fleets/{fleet_id}/trading/orders/list",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet trading paper ledger <fleet>"
         }
       },
       "webmcp_name": "trading_paper_ledger"
@@ -9514,7 +9674,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}/seasons/leaderboard",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets leaderboard <fleet>"
         }
       },
       "webmcp_name": "keyfleet_fleet_seasons_leaderboard"
@@ -9577,7 +9738,8 @@
         "http": "GET /api/v1/keyfleet/fleets/{fleet_id}/trading/takes",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet fleets trading-takes <fleet>"
         }
       },
       "webmcp_name": "keyfleet_fleet_trading_takes"
@@ -9616,7 +9778,8 @@
         "http": "GET /api/v1/keyfleet/influencer",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet influencer list"
         }
       },
       "webmcp_name": "keyfleet_influencer_fleets_list"
@@ -9668,7 +9831,8 @@
         "http": "GET /api/v1/keyfleet/influencer/{slug}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet influencer get <slug>"
         }
       },
       "webmcp_name": "keyfleet_influencer_fleet_show"
@@ -9729,7 +9893,8 @@
         "http": "GET /api/v1/keyfleet/influencer/{slug}/quote",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet influencer quote <slug>"
         }
       },
       "webmcp_name": "keyfleet_influencer_quote"
@@ -9786,7 +9951,8 @@
         "http": "POST /api/v1/keyfleet/influencer/register",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet influencer register"
         }
       },
       "webmcp_name": "keyfleet_influencer_register"
@@ -9910,7 +10076,8 @@
         "http": "POST /api/v1/keyfleet/influencer/prepare-tx",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/keyfleet/commands.json"
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet influencer prepare-tx"
         }
       },
       "webmcp_name": "keyfleet_influencer_prepare_tx"
@@ -9937,8 +10104,9 @@
         "webmcp": "Not carried: a browser tool answers once, and an agent in the browser already sees the page change live. events_missed reads what the feed sent after a cursor.",
         "hosted_mcp": "Not carried: an MCP tool call answers once and cannot stay open. events_missed reads what the feed sent after a cursor.",
         "cli": {
-          "release_status": "source_only",
-          "descriptor": "cli/commands.json"
+          "release_status": "released",
+          "descriptor": "cli/keyfleet/commands.json",
+          "command": "regents keyfleet feed"
         }
       }
     }

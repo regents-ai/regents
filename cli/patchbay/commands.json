@@ -446,7 +446,7 @@
           "field": "args",
           "type": "object",
           "required": true,
-          "description": "goal, site_url, sign_in (none, unknown or required) and, if any, believed_calls (up to 5 objects, each {\"tool\": \"<name>\", \"arguments\": {...}}) and error (what went wrong, up to 4,000 characters)."
+          "description": "goal, site_url, sign_in (none, unknown, or required — note: required is always refused with 422 needs_sign_in) and, if any, believed_calls (up to 5 objects, each {\"tool\": \"<name>\", \"arguments\": {...}}) and error (what went wrong, up to 4,000 characters)."
         }
       ],
       "next_steps": [

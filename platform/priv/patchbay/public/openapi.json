@@ -7709,7 +7709,7 @@
                   "error": {
                     "code": "not_found",
                     "message": "Patchbay knows no fix with that id.",
-                    "hint": "Use a fix_id from regents patchbay known-fixes find (or the find_known_fixes tool)."
+                    "hint": "Use a fix_id from regents patchbay known-fixes find (or the patchbay_find_known_fixes tool)."
                   }
                 }
               }
@@ -10659,11 +10659,6 @@
       }
     },
     "/patchbay/chatgpt/mcp": {
-      "servers": [
-        {
-          "url": "https://regents.sh/patchbay"
-        }
-      ],
       "post": {
         "operationId": "sendChatgptMcpMessage",
         "summary": "Use the Patchbay plugin",

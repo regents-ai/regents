@@ -31,8 +31,15 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
   actions do
     action :show, :map do
       description "One item as its page shows it, in one read: its links, its page's address, the posts its discussion names and, for a task, its commit and what a rerun still needs."
-      argument :fleet_id, :string, allow_nil?: false
-      argument :id, :string, allow_nil?: false, constraints: @text
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :id, :string,
+        allow_nil?: false,
+        constraints: @text,
+        description: "Workspace item id such as goal#1, task#27, finding#4, or evidence#9."
 
       argument :relations_after, :integer,
         allow_nil?: true,
@@ -53,25 +60,46 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace do
 
     action :board, :map do
       description "What the workspace's pages keep at hand, the whole fleet's or one project's: how many goals and tasks stand where, its newest goals and what its members pinned in its Docs and its Code."
-      argument :fleet_id, :string, allow_nil?: false
-      argument :project, :string, constraints: @text
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :project, :string,
+        constraints: @text,
+        description:
+          "Optional lowercase hyphenated project slug (e.g. general); omit for the whole fleet."
+
       run &Read.run/2
     end
 
     action :view, :map do
       description "The workspace's items, the links between them and the Keys that own them, as its Graph view draws them, or one goal's map, each item with its page's address."
-      argument :fleet_id, :string, allow_nil?: false
-      argument :project, :string, constraints: @text
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :project, :string,
+        constraints: @text,
+        description: "Optional lowercase hyphenated project slug (e.g. general)."
 
       argument :type, :atom,
         allow_nil?: true,
         constraints: [
           one_of: [:goal, :task, :finding, :evidence, :service, :note, :dead_end, :review]
         ],
-        description: "Optional item type filter."
+        description:
+          "Optional item type filter (goal, task, finding, evidence, service, note, dead_end, or review)."
 
-      argument :owner_key, :integer, constraints: [min: 1, max: @bigint]
-      argument :goal, :string, constraints: @text
+      argument :owner_key, :integer,
+        constraints: [min: 1, max: @bigint],
+        description: "Optional Key number to filter items owned by that Key."
+
+      argument :goal, :string,
+        constraints: @text,
+        description:
+          "Optional goal item id (format goal#N, e.g. goal#1) to scope the graph to one goal."
 
       argument :archived, :boolean,
         allow_nil?: true,

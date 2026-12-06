@@ -141,30 +141,6 @@
       "webmcp": "techtree_orders_trace"
     },
     {
-      "command": "orders create-skills-promo",
-      "operation_id": "createTechtreeSkillsPromo",
-      "method": "POST",
-      "path": "/api/v1/techtree/account/orders/skills-promo",
-      "description": "Upload a Skill archive to start an at-cost Skills promotion order. Archive must hold SKILL.md and >= 3 cases/<id>.json files (each containing ONLY {\"prompt\", \"answer\", \"wrong\"}). Pipe JSON on stdin with ONLY `material_archive_base64` (base64 of a .tar.gz up to 5 MiB / 6,990,508 chars; 500,000 chars over Hosted /mcp) and optional UUID `request_id` (or use `orders create --lane skills --materials <path>` for standard paid orders). Card payment happens on order_url in the owner's browser.",
-      "authority": "paired_agent",
-      "effect": "write",
-      "webmcp": "techtree_orders_create_skills_promo",
-      "stdin_fields": [
-        {
-          "field": "material_archive_base64",
-          "type": "string",
-          "description": "Base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and >= 3 cases/<id>.json files (each with exact keys {\"prompt\": \"...\", \"answer\": \"...\", \"wrong\": \"...\"}).",
-          "required": true
-        },
-        {
-          "field": "request_id",
-          "type": "string",
-          "description": "Optional client UUID for idempotent retries.",
-          "required": false
-        }
-      ]
-    },
-    {
       "command": "orders plan-adoption <id>",
       "operation_id": "planTechtreeOrderAdoption",
       "method": "POST",

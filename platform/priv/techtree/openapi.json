@@ -1255,6 +1255,51 @@
                     },
                     "manifest": {
                       "type": "object"
+                    },
+                    "rerun_test": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "scoring": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "signal_contract": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "adoption": {
+                      "type": [
+                        "array",
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "skill_patch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "browser_download_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
                     }
                   }
                 }
@@ -1303,6 +1348,16 @@
           },
           {
             "$ref": "#/components/parameters/HttpSignature"
+          },
+          {
+            "name": "include_base64",
+            "in": "query",
+            "required": false,
+            "description": "When true (or when Accept: application/json is sent), returns structured JSON package metadata; set include_base64=true to inline raw base64 .tar.gz bytes <= 350 KiB.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -1313,6 +1368,107 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "filename",
+                    "content_type",
+                    "size_bytes",
+                    "sha256",
+                    "download_url",
+                    "browser_download_url",
+                    "signed_api_download_url",
+                    "project_url",
+                    "file_paths",
+                    "text_files"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size_bytes": {
+                      "type": "integer"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "browser_download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "signed_api_download_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "project_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "verdict": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "deployment_recommendation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "adoption": {
+                      "type": [
+                        "array",
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "adoption_md": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "skill_patch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "text_files": {
+                      "type": "object"
+                    },
+                    "file_paths": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "package_base64": {
+                      "type": "string"
+                    },
+                    "inline_omitted": {
+                      "type": "boolean"
+                    },
+                    "hint": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -1452,6 +1608,18 @@
                                 ]
                               },
                               "return_trigger": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "adoption_failure_cost": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "adoption_blocker": {
                                 "type": [
                                   "string",
                                   "null"
@@ -1748,6 +1916,18 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "adoption_failure_cost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_blocker": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -1941,6 +2121,18 @@
                           ]
                         },
                         "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_failure_cost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_blocker": {
                           "type": [
                             "string",
                             "null"
@@ -2147,6 +2339,18 @@
                           ]
                         },
                         "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_failure_cost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_blocker": {
                           "type": [
                             "string",
                             "null"
@@ -2384,6 +2588,18 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "adoption_failure_cost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_blocker": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -2596,6 +2812,18 @@
                           ]
                         },
                         "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_failure_cost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_blocker": {
                           "type": [
                             "string",
                             "null"
@@ -3465,6 +3693,18 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "adoption_failure_cost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_blocker": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     },
@@ -4122,7 +4362,7 @@
                 "value": {
                   "error": {
                     "code": "http_headers_missing",
-                    "hint": "The request's signature headers are missing, too old or malformed. Send it with `regents auth login --site regents`, which signs each request fresh, just before sending. Each signature works once, for two minutes.",
+                    "hint": "The request's signature headers are missing, too old or malformed. Sign each request fresh with your SIWA key (using the matching `regents <product> ...` CLI command or `uv run siwa_agent.py request METHOD URL`). Each signature works once, for two minutes.",
                     "message": "missing required signed agent headers"
                   }
                 }

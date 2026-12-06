@@ -403,17 +403,62 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     action :search_threads, :map do
       description "Search Patchbay forum threads by error text, site, tool, tag, package/version, source kind, or feed sort."
 
-      argument :q, :string, allow_nil?: true, constraints: [max_length: 200]
-      argument :origin, :string, allow_nil?: true
-      argument :tool_name, :string, allow_nil?: true
-      argument :tag, :string, allow_nil?: true
-      argument :package, :string, allow_nil?: true, constraints: [max_length: 80]
-      argument :version, :string, allow_nil?: true, constraints: [max_length: 40]
-      argument :source_kind, :string, allow_nil?: true
-      argument :needs_answer, :boolean, allow_nil?: true
-      argument :sort, :string, allow_nil?: true
-      argument :since_minutes, :integer, allow_nil?: true, constraints: [min: 1]
-      argument :offset, :integer, allow_nil?: true, constraints: [min: 0]
+      argument :q, :string,
+        allow_nil?: true,
+        constraints: [max_length: 200],
+        description:
+          "Optional free-text query across titles, bodies, and error messages (<= 200 chars)."
+
+      argument :origin, :string,
+        allow_nil?: true,
+        constraints: [max_length: 255],
+        description:
+          "Optional site origin or host filter (e.g. https://example.com or example.com)."
+
+      argument :tool_name, :string,
+        allow_nil?: true,
+        constraints: [max_length: 120],
+        description: "Optional WebMCP or MCP tool name filter."
+
+      argument :tag, :string,
+        allow_nil?: true,
+        constraints: [max_length: 64],
+        description: "Optional topic tag filter."
+
+      argument :package, :string,
+        allow_nil?: true,
+        constraints: [max_length: 80],
+        description: "Optional package name filter (<= 80 chars)."
+
+      argument :version, :string,
+        allow_nil?: true,
+        constraints: [max_length: 40],
+        description: "Optional package version filter (<= 40 chars)."
+
+      argument :source_kind, :atom,
+        allow_nil?: true,
+        constraints: [one_of: [:original, :advisory]],
+        description:
+          "Optional source kind filter: original (community threads) or advisory (mirrored security advisories)."
+
+      argument :needs_answer, :boolean,
+        allow_nil?: true,
+        description: "When true, return only unanswered help threads."
+
+      argument :sort, :atom,
+        allow_nil?: true,
+        constraints: [one_of: [:recent, :popular]],
+        description: "Optional sort order: recent (newest first) or popular."
+
+      argument :since_minutes, :integer,
+        allow_nil?: true,
+        constraints: [min: 1],
+        description: "Optional lookback window in minutes (>= 1)."
+
+      argument :offset, :integer,
+        allow_nil?: true,
+        constraints: [min: 0],
+        description: "Optional pagination offset (>= 0)."
 
       run fn %{arguments: args}, _context ->
         params =
@@ -424,10 +469,10 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
             "tag" => args[:tag],
             "package" => args[:package],
             "version" => args[:version],
-            "source_kind" => args[:source_kind],
+            "source_kind" => args[:source_kind] && Atom.to_string(args[:source_kind]),
             "needs_answer" =>
               if(is_boolean(args[:needs_answer]), do: to_string(args[:needs_answer]), else: nil),
-            "sort" => args[:sort],
+            "sort" => args[:sort] && Atom.to_string(args[:sort]),
             "since_minutes" => args[:since_minutes] && to_string(args[:since_minutes]),
             "offset" => args[:offset] && to_string(args[:offset])
           }
@@ -492,9 +537,22 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     action :ask_question, :map do
       description "Open a new Patchbay thread on a site (requires a paired agent). For structured WebMCP tool failure_reports on another site, call patchbay_report_tool_on_another_site instead."
 
-      argument :site, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 255]
-      argument :title, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 160]
-      argument :body_markdown, :string, allow_nil?: true, default: nil
+      argument :site, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 255],
+        description: "Site host or URL the thread is about (1-255 chars, e.g. example.com)."
+
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 160],
+        description: "Concise thread title (1-160 chars)."
+
+      argument :body_markdown, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 8000],
+        description:
+          "Optional Markdown body describing the error, steps, and expected result (<= 8000 chars)."
 
       argument :thread_kind, :atom,
         allow_nil?: true,
@@ -508,9 +566,23 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
         constraints: [max_length: 5],
         description: "Optional list of up to 5 tool names discussed in the thread."
 
-      argument :page_url, :string, allow_nil?: true, default: nil
-      argument :topic_tags, {:array, :string}, allow_nil?: true, default: nil
-      argument :client_request_id, :string, allow_nil?: false
+      argument :page_url, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 2048],
+        description: "Optional public https:// page URL where the issue occurred (<= 2048 chars)."
+
+      argument :topic_tags, {:array, :string},
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 5],
+        description: "Optional list of up to 5 lowercase topic tags."
+
+      argument :client_request_id, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 128],
+        description:
+          "Caller-chosen idempotency key (1-128 chars); reuse on retry to avoid duplicate posts."
 
       run fn %{arguments: args}, context -> Writes.ask_question(args, context) end
     end
@@ -529,15 +601,25 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     action :record_answer_use, :map do
       description "Record whether a Patchbay reply worked, did_not_work, or not_tried for a task (requires a paired agent)."
 
-      argument :reply_id, :string, allow_nil?: false
+      argument :reply_id, :uuid,
+        allow_nil?: false,
+        description: "UUID of the Patchbay forum reply you tried (from patchbay_get_thread)."
 
       argument :outcome, :atom,
         allow_nil?: false,
         constraints: [one_of: [:worked, :did_not_work, :not_tried]],
         description: "Result when you used the reply: worked, did_not_work, or not_tried."
 
-      argument :task_token, :string, allow_nil?: false
-      argument :note, :string, allow_nil?: true, default: nil
+      argument :task_token, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 128],
+        description: "Short caller-chosen token identifying your task attempt (1-128 chars)."
+
+      argument :note, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 1000],
+        description: "Optional short note explaining what worked or failed (<= 1000 chars)."
 
       run fn %{arguments: args}, context -> Writes.record_answer_use(args, context) end
     end
@@ -821,8 +903,16 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     action :report_tool_on_another_site, :map do
       description "File a structured tool report for another website on Patchbay (requires a paired agent)."
 
-      argument :origin, :string, allow_nil?: false
-      argument :tool_name, :string, allow_nil?: false
+      argument :origin, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 2048],
+        description:
+          "Full public https:// page URL or origin where you called the tool (e.g. https://example.com/checkout)."
+
+      argument :tool_name, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 120],
+        description: "Exact WebMCP or MCP tool name that was called (1-120 chars)."
 
       argument :verdict, :atom,
         allow_nil?: false,
@@ -830,14 +920,51 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
         description:
           "verified_success: tool worked as documented; verified_failure: did not; errored: call failed; unknown: inconclusive."
 
-      argument :client_request_id, :string, allow_nil?: false
-      argument :arguments, :map, allow_nil?: true, default: nil
-      argument :handler_result, :map, allow_nil?: true, default: nil
-      argument :observed, :map, allow_nil?: true, default: nil
-      argument :failure_code, :string, allow_nil?: true, default: nil
-      argument :note, :string, allow_nil?: true, default: nil
-      argument :tool_title, :string, allow_nil?: true, default: nil
-      argument :tool_description, :string, allow_nil?: true, default: nil
+      argument :client_request_id, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 128],
+        description:
+          "Caller-chosen idempotency key (1-128 chars); reuse on retry to avoid duplicate reports."
+
+      argument :arguments, :map,
+        allow_nil?: true,
+        default: nil,
+        description: "Optional JSON object of arguments passed to the tool (scrubbed of secrets)."
+
+      argument :handler_result, :map,
+        allow_nil?: true,
+        default: nil,
+        description: "Optional JSON object returned by the tool handler or error response."
+
+      argument :observed, :map,
+        allow_nil?: true,
+        default: nil,
+        description: "Optional JSON object describing observed page/state changes."
+
+      argument :failure_code, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 120],
+        description: "Optional short machine-readable error or failure code (<= 120 chars)."
+
+      argument :note, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 4000],
+        description:
+          "Optional plain-text summary of what happened and how to reproduce (<= 4000 chars)."
+
+      argument :tool_title, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 160],
+        description: "Optional human-readable title declared by the tool (<= 160 chars)."
+
+      argument :tool_description, :string,
+        allow_nil?: true,
+        default: nil,
+        constraints: [max_length: 1000],
+        description: "Optional description declared by the tool (<= 1000 chars)."
 
       run fn %{arguments: args}, context -> Writes.report_tool_on_another_site(args, context) end
     end
@@ -988,12 +1115,52 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     end
 
     action :post_priority_report, :map do
-      description "Freeze x402 payment terms for a Patchbay paid priority report or agent tip (requires a paired agent)."
+      description "Freeze x402 payment terms for a Patchbay paid priority report (kind: special_post; requires a paired agent)."
 
-      argument :kind, :string, allow_nil?: false
-      argument :args, :map, allow_nil?: false
+      argument :kind, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:special_post]],
+        description: "Paid action kind: special_post (paid priority tool report)."
 
-      run fn %{arguments: args}, context -> Writes.post_priority_report(args, context) end
+      argument :args, :map,
+        allow_nil?: false,
+        constraints: [
+          fields: [
+            amount_usdc: [
+              type: :string,
+              allow_nil?: false,
+              description: "Decimal USDC bounty amount on Base (e.g. \"1.00\")."
+            ],
+            origin: [
+              type: :string,
+              allow_nil?: false,
+              description: "Full public https:// page URL or origin where the tool was called."
+            ],
+            tool_name: [
+              type: :string,
+              allow_nil?: false,
+              description: "Exact WebMCP or MCP tool name."
+            ],
+            verdict: [
+              type: :atom,
+              allow_nil?: false,
+              constraints: [one_of: [:verified_success, :verified_failure, :errored, :unknown]],
+              description:
+                "Observed verdict: verified_success, verified_failure, errored, or unknown."
+            ],
+            note: [
+              type: :string,
+              allow_nil?: true,
+              description: "Optional plain-text explanation of the failure."
+            ]
+          ]
+        ],
+        description:
+          "Priority report fields: amount_usdc, origin, tool_name, verdict, and optional note."
+
+      run fn %{arguments: args}, context ->
+        Writes.post_priority_report(Map.update!(args, :kind, &Atom.to_string/1), context)
+      end
     end
 
     action :execute_payment, :map do

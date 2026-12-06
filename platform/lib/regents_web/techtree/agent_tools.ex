@@ -462,7 +462,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_submit_materials do
       title("Submit pilot materials")
 
-      description "Upload or replace the paying customer's benchmark materials before Sean starts the order."
+      description "Upload or replace the paying customer's benchmark materials before the run starts."
 
       annotations(
         read_only_hint: false,

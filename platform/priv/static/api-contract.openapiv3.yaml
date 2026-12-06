@@ -4309,6 +4309,164 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPError'
+  /api/v1/profile:
+    get:
+      operationId: getMyProfile
+      summary: Read the person's shared profile
+      description: 'The person sends it from this site''s pages, signed in; an agent
+        the person paired sends it signed with its own key, acting as them. The profile
+        is made when the person signs in on this site. Responses use Cache-Control:
+        no-store.'
+      security:
+      - AgentSIWA: []
+      responses:
+        '200':
+          description: The verified account's profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '401':
+          description: The request carries neither a signed-in session on this site
+            (with its forms token, for a change) nor an agent's signature
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: The signing agent does not act for a person here (agent_not_paired
+            or person_not_here), or the profile belongs to another account
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: The person has no profile yet; it is made when they sign in
+            on this site
+          content:
+            application/json:
+              schema:
+                type: object
+        '503':
+          description: The profile could not be reached right now
+          content:
+            application/json:
+              schema:
+                type: object
+        '429':
+          description: Too many requests from this client address in the current window
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          description: Any other error, such as an unknown address or method
+          content:
+            application/json:
+              schema:
+                type: object
+      parameters:
+      - $ref: '#/components/parameters/SiwaReceipt'
+      - $ref: '#/components/parameters/SiwaKeyId'
+      - $ref: '#/components/parameters/SiwaTimestamp'
+      - $ref: '#/components/parameters/SiwaAgentWallet'
+      - $ref: '#/components/parameters/SiwaAgentChainId'
+      - $ref: '#/components/parameters/HttpSignatureInput'
+      - $ref: '#/components/parameters/HttpSignature'
+    patch:
+      operationId: updateMyProfile
+      summary: Change the person's display name or selected wallet
+      description: Changes the display name or the selected wallet. The body is JSON
+        with at least one of the two fields and nothing else. The person sends it
+        from this site's pages, signed in, with the page's forms token in x-csrf-token;
+        an agent the person paired sends it signed with its own key, acting as them.
+      security:
+      - AgentSIWA: []
+      parameters:
+      - name: X-Regent-Profile-Id
+        in: header
+        required: false
+        description: If supplied, must match the id of the profile being updated.
+        schema:
+          type: string
+      - $ref: '#/components/parameters/SiwaReceipt'
+      - $ref: '#/components/parameters/SiwaKeyId'
+      - $ref: '#/components/parameters/SiwaTimestamp'
+      - $ref: '#/components/parameters/SiwaAgentWallet'
+      - $ref: '#/components/parameters/SiwaAgentChainId'
+      - $ref: '#/components/parameters/HttpSignatureInput'
+      - $ref: '#/components/parameters/HttpSignature'
+      - $ref: '#/components/parameters/ContentDigest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: The updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '400':
+          description: The body is not valid JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: The request carries neither a signed-in session on this site
+            (with its forms token, for a change) nor an agent's signature
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: The signing agent does not act for a person here (agent_not_paired
+            or person_not_here), or the profile belongs to another account
+          content:
+            application/json:
+              schema:
+                type: object
+        '413':
+          description: The body is larger than 8192 bytes
+          content:
+            application/json:
+              schema:
+                type: object
+        '415':
+          description: The body is not application/json
+          content:
+            application/json:
+              schema:
+                type: object
+        '422':
+          description: The change is invalid (invalid_display_name or invalid_profile_update),
+            or the person has no profile yet
+          content:
+            application/json:
+              schema:
+                type: object
+        '503':
+          description: The profile could not be reached right now
+          content:
+            application/json:
+              schema:
+                type: object
+        '429':
+          description: Too many requests from this client address in the current window
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          description: Any other error, such as an unknown address or method
+          content:
+            application/json:
+              schema:
+                type: object
 components:
   headers:
     Deprecation:
@@ -6695,3 +6853,93 @@ components:
               type: string
             hint:
               type: string
+    ProfileEnvelope:
+      type: object
+      required:
+      - profile
+      properties:
+        profile:
+          $ref: '#/components/schemas/Profile'
+    Profile:
+      type: object
+      required:
+      - profile_id
+      - verification_basis
+      - evidence_issued_at
+      - display_name
+      - linked_wallets
+      - wallet
+      - x
+      properties:
+        profile_id:
+          type: string
+        verification_basis:
+          type: string
+          const: last_synchronized_privy_proof
+        evidence_issued_at:
+          type: integer
+          description: When the person's latest sign-in evidence the profile holds
+            was issued, in seconds since 1970 (UTC).
+        display_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        linked_wallets:
+          type: array
+          items:
+            type: string
+            pattern: ^0x[a-fA-F0-9]{40}$
+        wallet:
+          type: object
+          required:
+          - address
+          - verified
+          properties:
+            address:
+              type:
+              - string
+              - 'null'
+              pattern: ^0x[a-fA-F0-9]{40}$
+            verified:
+              type: boolean
+              description: True when the selected wallet is one of the linked wallets.
+        x:
+          type:
+          - object
+          - 'null'
+          required:
+          - username
+          - display_name
+          - verified
+          - source
+          properties:
+            username:
+              type:
+              - string
+              - 'null'
+            display_name:
+              type:
+              - string
+              - 'null'
+            verified:
+              type: boolean
+              const: true
+            source:
+              type: string
+              const: privy
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        display_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        wallet_address:
+          type:
+          - string
+          - 'null'
+          pattern: ^0x[a-fA-F0-9]{40}$

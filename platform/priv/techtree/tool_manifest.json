@@ -783,14 +783,19 @@
     {
       "name": "techtree_account_project_package",
       "title": "Download a delivered Techtree project package",
-      "description": "Download and SHA-256 verify the exact gzipped .tar.gz package archive for one delivered Techtree project. Over signed HTTP/CLI (GET /api/v1/techtree/account/projects/{id}/package with Accept: application/gzip), streams raw gzip bytes (save directly via `regents techtree account project-package <id> --out <path>`). Over Hosted MCP (`techtree_account_project_package`, which also accepts optional `include_base64: true`), returns a structured JSON object with `download_url`, `signed_api_download_url`, `sha256`, `file_paths`, `verdict`, `adoption_md`, `skill_patch`, and `text_files`. Over Browser WebMCP (`document.modelContext`), prefer calling `techtree_account_project` to inspect metadata/`package_url` and download the binary .tar.gz via CLI or Hosted MCP.",
+      "description": "Inspect and SHA-256 verify a delivered Techtree project's .tar.gz package archive. Over Browser WebMCP (Accept: application/json) and Hosted MCP, returns structured JSON metadata (download_url, browser_download_url, signed_api_download_url, project_url, filename, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, skill_patch, text_files; set include_base64: true to inline raw base64 .tar.gz bytes <= 350 KiB). Over signed HTTP/CLI with Accept: application/gzip (regents techtree account project-package <id> --out <path>), streams the raw binary .tar.gz bytes.",
       "input_schema": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "Delivered project UUID."
+            "description": "Delivered project UUID (36 chars) from techtree_account_projects or order.delivered_project_id."
+          },
+          "include_base64": {
+            "type": "boolean",
+            "default": false,
+            "description": "Set true ONLY when raw base64 .tar.gz bytes <= 350 KiB are needed inline; leave false (default) to keep context lean."
           }
         },
         "required": [
@@ -824,11 +829,106 @@
       "http": {
         "method": "GET",
         "path": "/api/v1/techtree/account/projects/{id}/package",
-        "accept": "application/gzip"
+        "accept": "application/json"
       },
       "output_schema": {
         "type": "object",
-        "description": "HTTP/CLI returns raw application/gzip bytes; Hosted MCP returns structured JSON metadata (download_url, signed_api_download_url, sha256, file_paths, verdict, adoption_md, skill_patch, text_files, optional package_base64)."
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "sha256",
+          "download_url",
+          "browser_download_url",
+          "signed_api_download_url",
+          "project_url",
+          "file_paths",
+          "text_files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "download_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "browser_download_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "signed_api_download_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "project_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deployment_recommendation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "adoption": {
+            "type": [
+              "array",
+              "object",
+              "null"
+            ]
+          },
+          "adoption_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill_patch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text_files": {
+            "type": "object"
+          },
+          "file_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "package_base64": {
+            "type": "string"
+          },
+          "inline_omitted": {
+            "type": "boolean"
+          },
+          "hint": {
+            "type": "string"
+          }
+        }
       }
     },
     {

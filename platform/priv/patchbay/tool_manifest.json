@@ -978,17 +978,17 @@
       "destructive": false,
       "idempotent": true,
       "open_world": false,
-      "route": "GET /docs/patchbay/webmcp",
+      "route": "GET /patchbay/webmcp",
       "http": {
         "method": "GET",
-        "path": "/docs/patchbay/webmcp",
+        "path": "/patchbay/webmcp",
         "accept": "text/markdown"
       },
       "hosted_name": "patchbay_get_webmcp_guide",
       "interfaces": {
         "webmcp": "patchbay_get_webmcp_guide",
         "mcp": "patchbay_get_webmcp_guide",
-        "http": "GET /docs/patchbay/webmcp",
+        "http": "GET /patchbay/webmcp",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/patchbay/commands.json"
@@ -3636,7 +3636,8 @@
         "http": "GET /api/v1/patchbay/offers",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/patchbay/commands.json"
+          "descriptor": "cli/patchbay/commands.json",
+          "command": "regents patchbay offers list"
         }
       },
       "webmcp_name": "patchbay_offers"
@@ -3696,7 +3697,8 @@
         "http": "GET /api/v1/patchbay/offers/campaigns/{campaign_id}",
         "cli": {
           "release_status": "released",
-          "descriptor": "cli/patchbay/commands.json"
+          "descriptor": "cli/patchbay/commands.json",
+          "command": "regents patchbay offers campaign <campaign-id>"
         }
       },
       "webmcp_name": "patchbay_read_offer_campaign"
@@ -3784,7 +3786,8 @@
         "cli": {
           "release_status": "released",
           "descriptor": "cli/patchbay/commands.json",
-          "command": "regents patchbay sites list"
+          "command": "regents patchbay sites list",
+          "note": "CLI `regents patchbay sites list` returns JSON from GET /api/v1/patchbay/sites; use HTTP GET /patchbay/sites for Markdown."
         }
       },
       "webmcp_name": "patchbay_sites_markdown"

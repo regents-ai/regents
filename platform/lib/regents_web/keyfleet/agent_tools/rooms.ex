@@ -62,12 +62,32 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Rooms do
     end
 
     action :get, :map do
-      description "One post in a room by its place (seq) or its id, with posts either side."
-      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
-      argument :slug, :string, allow_nil?: false, constraints: @slug
-      argument :seq, :integer, constraints: [min: 1]
-      argument :id, :string, constraints: @post_id
-      argument :context, :integer, constraints: [min: 0, max: 20]
+      description "One post in a room by its place (seq) or its id, with posts either side (provide exactly one of seq or id)."
+
+      argument :fleet_id, :string,
+        allow_nil?: false,
+        constraints: @fleet,
+        description: "Fleet identifier (e.g. fleet_tech_classic or a Personal Fleet id)."
+
+      argument :slug, :string,
+        allow_nil?: false,
+        constraints: @slug,
+        description: "Room slug from keyfleet_rooms_list (e.g. general, people, welcome)."
+
+      argument :seq, :integer,
+        constraints: [min: 1],
+        description:
+          "1-based room message sequence number (mutually exclusive with id; provide exactly one of seq or id)."
+
+      argument :id, :string,
+        constraints: @post_id,
+        description:
+          "36-char message UUID (mutually exclusive with seq; provide exactly one of seq or id)."
+
+      argument :context, :integer,
+        constraints: [min: 0, max: 20],
+        description: "Optional number of neighboring messages before and after to return (0-20)."
+
       run &Run.call(__MODULE__.Answer, "rooms_message", &1, &2)
     end
 
