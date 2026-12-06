@@ -2,7 +2,6 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   @moduledoc false
   use RegentsWeb, :live_component
   alias Phoenix.LiveView.JS
-  alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Amount, Answer, Catalog, SharedTerms}
   alias RegentsWeb.Autolaunch.Components.SwapForm
@@ -41,7 +40,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     socket =
       socket
       |> assign(assigns)
-      |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
+      |> assign(read_only?: false)
       |> then(
         &if(changed?,
           do: OnchainSteps.close_review(&1, text: "", max: false, notice: nil),
@@ -83,12 +82,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   def handle_event("max", _, s), do: {:noreply, s}
 
   def handle_event("review", p, s) do
-    if Regents.Autolaunch.Prelaunch.read_only?() do
-      {:noreply, assign(s, read_only?: true, notice: "Autolaunch opens soon.")}
-    else
-      s = if is_map_key(p, "amount"), do: typed(s, p["amount"]), else: s
-      {:noreply, reviewed(s)}
-    end
+    s = if is_map_key(p, "amount"), do: typed(s, p["amount"]), else: s
+    {:noreply, reviewed(s)}
   end
 
   @impl true
@@ -119,7 +114,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp typed(s, _), do: s
 
   defp sync(s) do
-    signer = OnchainSteps.signer(s)
+    signer = OnchainSteps.direct_signer(s)
     %{reads: reads, held_reads: hreads} = s.assigns
 
     s
@@ -136,8 +131,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
     case req do
       {:ok, req} when is_binary(sig) ->
-        id = s.assigns.current_human_id
-        start_async(s, :quote, fn -> {key, prepare(id, req, sig)} end)
+        actor = OnchainSteps.direct_actor(s)
+        start_async(s, :quote, fn -> {key, prepare(actor, req, sig)} end)
 
       _ ->
         s
@@ -151,9 +146,10 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     do: OnchainSteps.close_review(s, wallet: sig, text: "", max: false, notice: nil)
 
   defp read_held(%{assigns: a} = s) do
-    w = OnchainSteps.linked_wallet(a)
+    w = OnchainSteps.direct_wallet(a)
     key = {w, a.held_reads, a.reads}
-    %{product: p, current_human_id: id} = a
+    %{product: p} = a
+    actor = OnchainSteps.direct_actor(s)
 
     cond do
       key == a.held_for ->
@@ -166,23 +162,25 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         s
         |> assign(held_for: key, held: if(match?({^w, _, _}, a.held_for), do: a.held))
         |> cancel_async(:held)
-        |> start_async(:held, fn -> {key, held(p.id, id, w)} end)
+        |> start_async(:held, fn -> {key, held(p.id, actor, w)} end)
     end
   end
 
-  defp held(prod, id, w) do
-    case Earn.read_earn_position(prod, %{wallet: w}, actor: %Human{human_account_id: id}) do
+  defp held(prod, actor, w) do
+    case Earn.read_earn_position(prod, %{wallet: w}, actor: actor) do
       {:ok, %{holding: h}} -> h
       _ -> nil
     end
   end
 
   defp reviewed(s) do
-    %{product: prod, decimals: dec, current_human_id: id} = s.assigns
+    %{product: prod, decimals: dec} = s.assigns
+    actor = OnchainSteps.direct_actor(s)
 
     OnchainSteps.open_quoted_review(s,
+      signer_fn: &OnchainSteps.direct_signer/1,
       request: &request/1,
-      prepare: &prepare(id, &1, &2),
+      prepare: &prepare(actor, &1, &2),
       network: Catalog.chain_name(prod),
       invalid: &(entry_words(&1, prod, dec) || "Enter an amount above zero."),
       blocked: &blocked_words(&1, prod),
@@ -211,12 +209,12 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
     OnchainSteps.close_review(s, text: "", max: false)
   end
 
-  defp prepare(id, req, sig) do
+  defp prepare(actor, req, sig) do
     Earn.prepare_earn_steps(
       req.product,
       req.kind,
       req |> Map.drop([:product, :kind]) |> Map.put(:signer, sig),
-      actor: %Human{human_account_id: id}
+      actor: actor
     )
     |> OnchainSteps.unwrap_prepare(&Earn.reason/1)
   end
@@ -258,7 +256,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         phx-mounted={JS.ignore_attributes("data-input")}
       >
         <div class="earn-panel__body" inert={!is_nil(@review)}>
-          <dl :if={@linked != nil} id={"#{@id}-balance"} class="earn-panel__balance">
+          <dl :if={@linked != nil or @active != nil} id={"#{@id}-balance"} class="earn-panel__balance">
             <div :for={{label, key} <- [{"Balance", :balance}, {"Wallet", :usdc}]}>
               <dt>{label}</dt><dd>
                 {(@held && amount(Map.fetch!(@held, key), @decimals, @product.asset)) || "—"}
@@ -268,8 +266,8 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
           <p :if={@held && @held.position == :none} class="earn-panel__muted">
             No balance yet. Deposit {@product.asset} to start earning.
           </p>
-          <p :if={@linked == nil} class="earn-panel__muted">
-            Sign in to see your balance and deposit.
+          <p :if={@linked == nil and @active == nil} class="earn-panel__muted">
+            Connect a wallet or sign in to see your balance and deposit.
           </p>
 
           <form
@@ -309,15 +307,17 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
             </p>
             <p id={"#{@id}-entry"} class="earn-panel__problem" role="status">{@entry_problem}</p>
             <p :if={@refused} class="earn-panel__problem" role="alert">{@refused}</p>
-            <SwapForm.idle_button :if={@read_only?} label={"#{action_label(@kind)} opens soon"} />
             <SwapForm.glint_button
-              :if={!@read_only? and @linked != nil}
+              :if={@linked != nil or @active != nil}
               id={"#{@id}-review"}
               type="submit"
               disabled={@blocked != nil}
               aria-describedby={@blocked && "#{@id}-why"}
             >{action_label(@kind)}</SwapForm.glint_button>
-            <SwapForm.sign_in_button :if={!@read_only? and @linked == nil} />
+            <SwapForm.sign_in_button
+              :if={@linked == nil and @active == nil}
+              label="Connect wallet"
+            />
             <p id={"#{@id}-why"} class="earn-panel__reason">{@blocked}</p>
             <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
             <SwapForm.refusal_line id={"#{@id}-notice"} text={@notice && is_nil(@review) && @notice} />

@@ -41,7 +41,7 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
     :ok
   end
 
-  test "EarnComponent disables submit button and refuses review during prelaunch_read_only" do
+  test "EarnComponent stays open during prelaunch_read_only and supports direct connected wallets" do
     Application.put_env(:regents, :prelaunch_read_only, true)
     wallet = "0x1111111111111111111111111111111111111111"
     product = hd(Earn.Catalog.products())
@@ -62,12 +62,12 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
           kind: :deposit,
           reads: 1,
           session_lease: nil,
-          current_human_id: 1
+          current_human_id: nil
         },
         socket
       )
 
-    socket = Phoenix.Component.assign(socket, linked: [wallet], active: wallet)
+    socket = Phoenix.Component.assign(socket, linked: nil, active: wallet)
 
     html =
       socket.assigns
@@ -75,14 +75,8 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
       |> Phoenix.HTML.Safe.to_iodata()
       |> IO.iodata_to_binary()
 
-    assert html =~ "Deposit opens soon"
-    refute html =~ ~s(id="earn-test-panel-review")
-
-    assert {:noreply, refused} =
-             EarnComponent.handle_event("review", %{"amount" => "1"}, socket)
-
-    assert is_nil(refused.assigns.review)
-    assert refused.assigns.notice == "Autolaunch opens soon."
+    refute html =~ "Deposit opens soon"
+    assert html =~ ~s(id="earn-test-panel-review")
   end
 
   test "TradeLive preview_strategy trims whitespace-only optional fields and ignores _csrf_token" do
@@ -279,7 +273,7 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
     assert Ash.can?({Market, :trade_quote}, nil, maybe_is: false)
   end
 
-  test "A2A Executor refuses trade_prepare during prelaunch_read_only" do
+  test "A2A Executor does not prelaunch-block Base trade_prepare during prelaunch_read_only" do
     Application.put_env(:regents, :prelaunch_read_only, true)
 
     caller = %{
@@ -294,8 +288,22 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
       owner_key: "agent:test"
     }
 
-    msg = %{"parts" => [%{"data" => %{"operation" => "trade_prepare", "chain" => "base", "sell" => "USDC", "buy" => "WETH", "amount" => "10"}}]}
-    assert {:error, "Autolaunch opens soon."} = Executor.run("autolaunch-prepare", msg, caller)
+    msg = %{
+      "parts" => [
+        %{
+          "data" => %{
+            "operation" => "trade_prepare",
+            "chain" => "base",
+            "sell" => "USDC",
+            "buy" => "WETH",
+            "amount" => "10"
+          }
+        }
+      ]
+    }
+
+    result = Executor.run("autolaunch-prepare", msg, caller)
+    refute result == {:error, "Autolaunch opens soon."}
   end
 
   test "ProductCapabilitiesController publishes prelaunch_read_only for autolaunch" do

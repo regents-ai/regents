@@ -705,11 +705,7 @@ defmodule Regents.A2A.Executor do
       {:auth_required,
        "Autolaunch unsigned transaction preparation requires an OAuth or SIWA paired agent."}
 
-  defp prepare_trade_steps(data, agent) do
-    if Regents.Autolaunch.Prelaunch.read_only?(),
-      do: {:error, "Autolaunch opens soon."},
-      else: do_prepare_trade_steps(data, agent)
-  end
+  defp prepare_trade_steps(data, agent), do: do_prepare_trade_steps(data, agent)
 
   defp do_prepare_trade_steps(data, agent) do
     req = %{

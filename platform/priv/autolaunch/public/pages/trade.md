@@ -17,6 +17,6 @@ Compare live swap quotes on Base (`8453`) and Robinhood Chain (`4663`), and comp
 | Quote a swap | `GET /api/v1/autolaunch/trade/quote` | `autolaunch_trade_quote` | `trade quote --chain base --sell USDC --buy NVDAc --amount 100` |
 | Scan Base ↔ Robinhood spreads | `GET /api/v1/autolaunch/trade/spreads` | `autolaunch_trade_spreads` | `trade spreads --symbols NVDA,AAPL --amount 100` |
 | Plan a strategy | `GET /api/v1/autolaunch/strategies/plan` | `autolaunch_strategy_plan` | `strategies plan --goal best_stock_execution --symbol NVDA --amount 100` |
-| Prepare unsigned swap steps (paired agent) | `POST /api/agent/v1/autolaunch/trade/steps` | `autolaunch_trade_prepare` | `trade prepare --chain base --sell USDC --buy NVDAc --amount 100` |
+| Prepare unsigned swap steps (`signer` or paired agent) | `POST /api/agent/v1/autolaunch/trade/steps` | `autolaunch_trade_prepare` | `trade prepare --chain base --sell USDC --buy NVDAc --amount 100` |
 
 Input schemas for each tool: {{origin}}/docs/autolaunch/agents. Spread changes stream on `GET {{origin}}/api/v1/autolaunch/stream?topics=spreads`, and the recurring spread watch playbook is at {{origin}}/autolaunch/automations/cross-chain-stock-spread-watch.md.

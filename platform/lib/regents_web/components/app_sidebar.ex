@@ -290,18 +290,20 @@ defmodule RegentsWeb.Components.AppSidebar do
        ]},
       {"autolaunch", "Autolaunch", "rocket",
        [
-         {"Explore", "/autolaunch/app"}
+         {"Overview", "/autolaunch/app"}
        ] ++
          trade_links() ++
+         earn_links() ++
          [
-           {"Auctions", "/autolaunch/auctions"},
-           {"Tokens", "/autolaunch/tokens"},
-           {"Stocks", "/autolaunch/stocks"},
-           {"Portfolio", "/autolaunch/portfolio"}
+           {"Wallet", "/autolaunch/portfolio"},
+           {"Stocks", "/autolaunch/stocks"}
          ] ++
          stock_product_links() ++
+         [
+           {"Auctions", "/autolaunch/auctions"},
+           {"Tokens", "/autolaunch/tokens"}
+         ] ++
          create_links() ++
-         earn_links() ++
          [{"Docs", "/docs/autolaunch"}]}
     ]
   end

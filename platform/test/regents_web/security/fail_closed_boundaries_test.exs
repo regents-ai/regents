@@ -109,7 +109,7 @@ defmodule RegentsWeb.Security.FailClosedBoundariesTest do
     test "all mixed connectors fail closed on missing method or non-binary tool name" do
       ip = unique_ip(System.unique_integer([:positive]))
 
-      for connector <- [:unified, :docs, :keyfleet, :patchbay_chatgpt] do
+      for connector <- [:unified, :docs, :keyfleet, :patchbay_chatgpt, :autolaunch] do
         spec = McpConnectors.fetch!(connector)
 
         for payload <- [%{}, %{"method" => "tools/call", "params" => %{"name" => nil}}] do
@@ -124,7 +124,15 @@ defmodule RegentsWeb.Security.FailClosedBoundariesTest do
 
   describe "McpAgent pairing brute-force budget across all connectors" do
     test "pair_identity enforces the 10/min shared pair budget on every connector" do
-      for connector <- [:unified, :patchbay, :patchbay_chatgpt, :techtree, :keyfleet, :workspace] do
+      for connector <- [
+            :unified,
+            :patchbay,
+            :patchbay_chatgpt,
+            :autolaunch,
+            :techtree,
+            :keyfleet,
+            :workspace
+          ] do
         spec = McpConnectors.fetch!(connector)
         ip = unique_ip(System.unique_integer([:positive]))
 

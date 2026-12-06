@@ -11,8 +11,7 @@ defmodule Regents.Autolaunch.PrelaunchPolicyTest do
         {Autolaunch.AgentRobinhoodBid, :prepare, :agent_robinhood_bids, false},
         {Autolaunch.AgentStake, :prepare, :agent_staking, false},
         {Autolaunch.AgentSwap, :prepare, :agent_swaps, true},
-        {Autolaunch.CoveredCalls.Market, :prepare_answer, :covered_calls, false},
-        {Autolaunch.Earn.Product, :prepare_answer, :earn, false}
+        {Autolaunch.CoveredCalls.Market, :prepare_answer, :covered_calls, false}
       ] do
     test "#{inspect(resource)} requires an explicit prelaunch exit and its own authorization" do
       feature = unquote(feature)

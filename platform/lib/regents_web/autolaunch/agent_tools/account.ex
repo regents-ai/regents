@@ -152,7 +152,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :signer, :string, constraints: @raw
 
       run fn %{arguments: args}, %{actor: a} ->
-        when_open(fn -> TradeAnswer.prepare(args, a) end)
+        TradeAnswer.prepare(args, a)
       end
     end
   end
@@ -210,14 +210,24 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
   defp drop_nils(map), do: Map.reject(map, fn {_, v} -> is_nil(v) end)
 
   policies do
-    policy always() do
+    policy action(:trade_prepare) do
+      authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
+      authorize_if actor_attribute_equals(:role, :public)
+    end
+
+    policy action(~w(
+      revstake_draft revstake_draft_save memestock_draft memestock_draft_save
+      my_positions my_after_hour_stocks after_hour_stocks_prepare bid_prepare
+      bid_settlement_prepare robinhood_bid_prepare robinhood_bid_settlement_prepare
+      launch_prepare finish_prepare stake_prepare
+    )a) do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
     policy action(~w(
       revstake_draft_save memestock_draft_save after_hour_stocks_prepare bid_prepare
       bid_settlement_prepare robinhood_bid_prepare robinhood_bid_settlement_prepare
-      launch_prepare finish_prepare stake_prepare trade_prepare
+      launch_prepare finish_prepare stake_prepare
     )a) do
       authorize_if Regents.Autolaunch.LaunchesOpen
     end

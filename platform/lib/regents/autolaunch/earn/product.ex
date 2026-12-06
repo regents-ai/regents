@@ -43,7 +43,7 @@ defmodule Regents.Autolaunch.Earn.Product do
       argument :wallet, :string
 
       run fn %{arguments: args}, %{actor: actor} ->
-        with {:ok, w} <- Signer.wallet(actor, args[:wallet]),
+        with {:ok, w} <- Signer.public_or_wallet(actor, args[:wallet]),
              {:ok, p} <- Catalog.product(args.product),
              {:ok, lab} <- Catalog.lab(p),
              {:ok, t, h} <- Chain.read(p, lab, w) do
@@ -61,7 +61,7 @@ defmodule Regents.Autolaunch.Earn.Product do
       argument :everything, :boolean
 
       run fn %{arguments: args}, %{actor: actor} ->
-        with {:ok, s} <- Signer.step_wallet(actor, args[:signer]),
+        with {:ok, s} <- Signer.public_or_step_wallet(actor, args[:signer]),
              {:ok, p} <- Steps.prepare(Map.delete(args, :signer), s) do
           {:ok, Map.put(p, :signer, s)}
         end
@@ -169,9 +169,8 @@ defmodule Regents.Autolaunch.Earn.Product do
       forbid_if actor_attribute_equals(:pairing, :none)
       forbid_if actor_attribute_equals(:pairing, :person_not_here)
       authorize_if actor_attribute_equals(:role, :agent)
+      authorize_if actor_attribute_equals(:role, :public)
     end
-
-    policy action(:prepare_answer), do: authorize_if(Regents.Autolaunch.LaunchesOpen)
   end
 
   code_interface do

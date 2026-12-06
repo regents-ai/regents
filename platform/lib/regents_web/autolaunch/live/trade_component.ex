@@ -2,7 +2,6 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   @moduledoc false
   use RegentsWeb, :live_component
   alias Phoenix.LiveView.JS
-  alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Steps}
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.OnchainSteps
@@ -24,7 +23,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
     socket =
       socket
       |> assign(assigns)
-      |> assign(read_only?: Regents.Autolaunch.Prelaunch.read_only?())
+      |> assign(read_only?: false)
       |> reset_on_change(pair?, inputs?)
 
     {:ok, socket |> OnchainSteps.adopt() |> sync_signer()}
@@ -51,16 +50,9 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   def handle_event("review", _, s) do
-    cond do
-      MapSet.member?(s.assigns.landed, "swap_hop_1") ->
-        {:noreply, s}
-
-      Regents.Autolaunch.Prelaunch.read_only?() ->
-        {:noreply, assign(s, read_only?: true, notice: "Autolaunch opens soon.")}
-
-      true ->
-        {:noreply, open_review(s)}
-    end
+    if MapSet.member?(s.assigns.landed, "swap_hop_1"),
+      do: {:noreply, s},
+      else: {:noreply, open_review(s)}
   end
 
   def handle_event("close_review", _, %{assigns: %{review: nil}} = s), do: {:noreply, s}
@@ -71,13 +63,13 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
     do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
 
   defp open_review(s) do
-    case OnchainSteps.signer(s) do
+    case OnchainSteps.direct_signer(s) do
       nil ->
         assign(s,
           notice:
             OnchainSteps.no_signer(
               s.assigns,
-              "Sign in to review and sign swaps from your wallet.",
+              "Connect a wallet or sign in to review and sign swaps.",
               Catalog.chain_name(s.assigns.chain)
             )
         )
@@ -88,14 +80,14 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   defp prepare_and_open(s, sig) do
-    %{chain: ch, current_human_id: id} = s.assigns
+    %{chain: ch} = s.assigns
 
     req =
       s.assigns
       |> Map.take([:chain, :sell, :buy, :amount, :slippage_bps])
       |> Map.put(:signer, sig)
 
-    case Steps.prepare_for_actor(req, %Human{human_account_id: id}) do
+    case Steps.prepare_for_actor(req, OnchainSteps.direct_actor(s)) do
       {:ok, %{blocked: nil} = p} ->
         send(self(), {:trade_review, true})
         OnchainSteps.start_review(s, sig, p)
@@ -165,8 +157,8 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   defp take_account(s, acct), do: OnchainSteps.take_account(s, acct, &sync_signer/1)
 
   defp sync_signer(s) do
-    sig = OnchainSteps.signer(s)
-    w = OnchainSteps.linked_wallet(s.assigns)
+    sig = OnchainSteps.direct_signer(s)
+    w = OnchainSteps.direct_wallet(s.assigns)
     if connected?(s) and s.assigns[:balance_wallet] != w, do: send(self(), {:trade_wallet, w})
 
     s
@@ -213,16 +205,18 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
         phx-mounted={JS.ignore_attributes("data-input")}
       >
         <div class="trade-panel__cta" inert={!is_nil(@review)}>
-          <SwapForm.idle_button :if={@read_only?} label="Swapping opens soon" />
           <SwapForm.glint_button
-            :if={!@read_only? and @linked != nil}
+            :if={@linked != nil or @active != nil}
             id={"#{@id}-review"}
             type="button"
             disabled={!@quote_ready? or MapSet.member?(@landed, "swap_hop_1")}
             phx-click="review"
             phx-target={@myself}
           >Review swap steps</SwapForm.glint_button>
-          <SwapForm.sign_in_button :if={!@read_only? and @linked == nil} label="Sign in to swap" />
+          <SwapForm.sign_in_button
+            :if={@linked == nil and @active == nil}
+            label="Connect wallet to swap"
+          />
           <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>
           <p :if={@notice && is_nil(@review)} class="token-swap__error" role="alert">{@notice}</p>
         </div>

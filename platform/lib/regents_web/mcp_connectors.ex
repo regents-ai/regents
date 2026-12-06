@@ -222,21 +222,21 @@ defmodule RegentsWeb.McpConnectors do
     autolaunch: %{
       id: :autolaunch,
       discovery_queries: [
-        "Which agent token auctions are live?",
-        "How do I prepare a launch draft?"
+        "What are the best Base lending APYs on Aave, Morpho, Compound, and Spark right now?",
+        "Quote a Base swap from ETH to USDC or inspect any Base wallet's DeFi positions."
       ],
       slug: "autolaunch",
       path: "/mcp/autolaunch",
       path_info: ["mcp", "autolaunch"],
       mcp_name: "regents-autolaunch",
       registry_name: "io.github.regents-ai/autolaunch",
-      title: "Autolaunch (AiFi)",
+      title: "Autolaunch (Base DeFi & AiFi)",
       description:
-        "Read launch markets and auctions and prepare wallet-signed Autolaunch transactions.",
+        "Zero-auth Base DeFi reads (live DEX quotes, lending APYs, wallet X-Ray, strategy plans) and unsigned ERC-8021 calldata preparation, plus paired-agent auctions and drafts.",
       website_path: "/autolaunch",
       server_card_path: "/mcp/autolaunch/server-card",
       resource_metadata_path: "/.well-known/oauth-protected-resource/mcp/autolaunch",
-      auth_mode: :required,
+      auth_mode: :mixed,
       commerce?: true
     },
     techtree: %{
@@ -361,6 +361,39 @@ defmodule RegentsWeb.McpConnectors do
         keyfleet_influencer_prepare_tx
       )
 
+  @autolaunch_public_tools ~w(
+    earn_products
+    earn_quote
+    prepare_earn
+    prepare_earn_rebalance
+    prepare_aave_repay
+    autolaunch_trade_assets
+    autolaunch_trade_quote
+    autolaunch_trade_spreads
+    autolaunch_strategy_plan
+    autolaunch_trade_prepare
+    autolaunch_wallet_xray
+    autolaunch_prepare_revoke
+    autolaunch_stocks
+    autolaunch_stock
+    autolaunch_opportunities
+    autolaunch_automations
+    covered_call_book
+    covered_call_quote
+    autolaunch_after_hour_stocks_list
+    autolaunch_after_hour_stocks_series
+    autolaunch_auctions
+    autolaunch_auction
+    autolaunch_auction_counts
+    autolaunch_tokens
+    autolaunch_token
+    autolaunch_treasury
+    autolaunch_bid_quote
+  )
+
+  def auth_required_tool?(:autolaunch, tool_name) when is_binary(tool_name),
+    do: tool_name not in @autolaunch_public_tools
+
   def auth_required_tool?(_connector, _tool_name), do: true
 
   @doc """
@@ -470,15 +503,12 @@ defmodule RegentsWeb.McpConnectors do
 
   def instructions(:autolaunch) do
     """
-    Autolaunch (AiFi) scoped MCP server at #{PublicDocuments.url("/mcp/autolaunch")}.
-    Connect with OAuth or a paired SIWA agent to use this server. For anonymous discovery, read GET /api/v1/autolaunch/opportunities. For a SIWA identity check before pairing, use GET /api/agents/v1/whoami.
-    Start with `autolaunch_opportunities` for public entry points and `autolaunch_automations` for recurring, read-only playbooks.
-    Compare same-size stock buy quotes with `autolaunch_trade_spreads` (CLI `trade spreads`). Use `autolaunch_strategy_plan` (CLI `strategies plan`) for a conditional plan. Confirm each settled receipt before preparing the next transaction.
-    Each playbook's bundle_url downloads its SKILL.md. Subscribe to #{PublicDocuments.url("/autolaunch/feed.xml")} (RSS) or #{PublicDocuments.url("/api/v1/autolaunch/feed.json")} (JSON Feed).
-    `autolaunch_stocks` lists Base tokenized stocks and Robinhood Chain stocks. `autolaunch_stock` shows one symbol, its cross-chain sibling and available actions.
-    Trade compares Uniswap V3, Aerodrome Slipstream and Aerodrome V2 on Base and supports 24/7 stock routes on Robinhood Chain. Get a fresh `autolaunch_trade_quote` for the intended size.
-    Earn compares Aave V3, Morpho, Spark and Compound III vaults on Base and Morpho vaults on Robinhood Chain. Read current products with `earn_products`.
-    Other tools cover CCA auctions, graduated tokens, bid quotes, launch drafts, portfolio positions, covered calls and isolated after-hours stock exposure.
+    Autolaunch (Base DeFi & AiFi) scoped MCP server at #{PublicDocuments.url("/mcp/autolaunch")}.
+    Zero-auth public mode works immediately with no sign-in for Base DeFi reads (`earn_products`, `autolaunch_trade_assets`, `autolaunch_trade_quote`, `autolaunch_trade_spreads`, `autolaunch_strategy_plan`, `autolaunch_wallet_xray`, `autolaunch_stocks`, `autolaunch_opportunities`, `autolaunch_automations`, `covered_call_book`, `autolaunch_auctions`, `autolaunch_tokens`) and stateless unsigned ERC-8021 calldata preparation (`autolaunch_trade_prepare`, `earn_quote`, `prepare_earn`, `prepare_earn_rebalance`, `prepare_aave_repay`, `autolaunch_prepare_revoke`) when you pass an explicit `signer: "0x..."` address.
+    Connect with OAuth or a paired SIWA agent when using saved drafts, default account wallets, or auction/launch preparation.
+    Trade compares Uniswap V3, Aerodrome Slipstream, and Aerodrome V2 on Base (including native ETH, 1-hop and 2-hop routes, and custom ERC-20 addresses) plus 24/7 stock routes on Robinhood Chain. Get a fresh `autolaunch_trade_quote` for the intended size.
+    Earn compares Aave V3, Morpho, Spark, Compound III, Euler V2, and Fluid vaults on Base and Morpho vaults on Robinhood Chain. Read live Base + reward APYs with `earn_products`.
+    Compare same-size stock buy quotes with `autolaunch_trade_spreads` and build conditional plans with `autolaunch_strategy_plan`. Confirm each settled receipt before preparing the next transaction.
     Always inspect `blocked` and pre-flight simulation results before signing any prepared calldata with your own wallet. Start at #{PublicDocuments.url("/autolaunch/skill.md")}.
     """
   end

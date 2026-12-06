@@ -16,9 +16,8 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     RegentsWeb.Autolaunch.CoveredCallsLive =>
       ~w(refresh sell sell_expiry sell_strike sell_suggested bid bid_expiry bid_strike bid_suggested buy sale mode dismiss_done),
     RegentsWeb.Autolaunch.ExposureLive => ~w(refresh tab leg dismiss_done),
-    RegentsWeb.Autolaunch.EarnLive => ~w(refresh filter_chain filter_asset sort_apy dismiss_done),
-    RegentsWeb.Autolaunch.TradeLive =>
-      ~w(select_chain select_sell select_buy swap_direction change_amount select_slippage refresh dismiss_done scan_spreads strategy_inputs preview_strategy),
+    RegentsWeb.Autolaunch.EarnLive => :all,
+    RegentsWeb.Autolaunch.TradeLive => :all,
     RegentsWeb.Autolaunch.UpcomingLive => ~w(filter)
   }
 
@@ -48,8 +47,12 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
   defp public_quote?("POST", ["api", "v1", "autolaunch", "covered-calls", _symbol, "quote"]),
     do: Regents.Autolaunch.CoveredCalls.Deployment.enabled?()
 
-  defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "earn", "quote"]),
-    do: Regents.Autolaunch.Earn.Catalog.enabled?()
+  defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "earn", step])
+       when step in ["quote", "steps"],
+       do: Regents.Autolaunch.Earn.Catalog.enabled?()
+
+  defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "trade", "steps"]),
+    do: Regents.Autolaunch.Trade.Catalog.enabled?()
 
   defp public_quote?(_, _), do: false
 
@@ -89,7 +92,9 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
   end
 
   defp gate_event(event, _params, socket) do
-    if not Prelaunch.read_only?() or event in Map.get(@read_events, socket.view, []),
+    allowed = Map.get(@read_events, socket.view, [])
+
+    if not Prelaunch.read_only?() or allowed == :all or event in allowed,
       do: {:cont, socket},
       else: {:halt, socket}
   end

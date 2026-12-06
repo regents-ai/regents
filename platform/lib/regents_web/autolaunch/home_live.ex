@@ -62,6 +62,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
        coming: :unknown,
        rates: AsyncResult.loading(),
        earn_leader: nil,
+       spread_leader: HomeProducts.cached_spread_leader(),
        values: values(),
        lists: @lists,
        token_kinds: @token_kinds,
@@ -346,24 +347,60 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   defp bid_volume(assigns), do: ~H""
 
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        spread_leader: assigns[:spread_leader],
+        collapse_empty_launches?:
+          assigns.tab == :new and assigns.records == [] and not assigns.market_loading and
+            not assigns.market_failed and not assigns.filtered?
+      )
+
     ~H"""
     <div class="home-page home-explore-page" id="home-explore">
       <header class="home-intro" aria-labelledby="autolaunch-explore-title">
         <div class="home-intro__copy">
-          <p class="home-intro__kicker">Autolaunch · Base &amp; Robinhood Chain</p>
-          <h1 id="autolaunch-explore-title">Fair-price token auctions and onchain stocks</h1>
+          <p class="home-intro__kicker">Autolaunch · Base DeFi &amp; AiFi</p>
+          <h1 id="autolaunch-explore-title">Base swaps, lending yield, and wallet X-Ray</h1>
           <p class="home-intro__lede">
-            Bid in continuous clearing auctions, swap graduated Memestock and Revstake tokens, or trade tokenized stock pairs — your wallet signs every transaction.
+            Compare live Base DEX routes and lending yields, inspect any Base wallet without signing in, or plug AI agents straight into zero-auth MCP — your wallet signs every transaction.
+          </p>
+        </div>
+        <div class="home-intro__actions">
+          <.link
+            :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
+            navigate="/autolaunch/trade"
+            class="rg-button"
+          >Trade on Base</.link>
+          <.link
+            :if={Regents.Autolaunch.Earn.Catalog.enabled?()}
+            navigate="/autolaunch/earn"
+            class="rg-button rg-button--quiet"
+          >Earn yield</.link>
+          <.link navigate="/autolaunch/portfolio" class="rg-button rg-button--quiet">Wallet X-Ray</.link>
+          <a href="/autolaunch/stocks" class="rg-button rg-button--quiet">Stocks</a>
+        </div>
+      </header>
+      <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
+      <HomeProducts.market_links earn_leader={@earn_leader} />
+      <section
+        :if={@collapse_empty_launches?}
+        id="home-launches-quiet"
+        class="home-launches-quiet"
+        aria-label="Launch markets"
+      >
+        <div>
+          <h2>Launch markets</h2>
+          <p>
+            No token auctions are open right now. Launch a Memestock or Revstake auction, or browse graduated tokens.
           </p>
         </div>
         <div class="home-intro__actions">
           <.launch_button />
-          <a href="/autolaunch/stocks" class="rg-button rg-button--quiet">Stocks</a>
-          <a href="/autolaunch/how-it-works" class="rg-button rg-button--quiet">How it works</a>
+          <.link navigate="/autolaunch/auctions" class="rg-button rg-button--quiet">Auctions</.link>
+          <.link navigate="/autolaunch/tokens" class="rg-button rg-button--quiet">Tokens</.link>
         </div>
-      </header>
-      <HomeProducts.market_links earn_leader={@earn_leader} />
-      <div class="home-toolbar">
+      </section>
+      <div :if={!@collapse_empty_launches?} class="home-toolbar">
         <.switch_nav
           id="home-lists"
           class="home-switch"
@@ -495,6 +532,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         }
       />
       <section
+        :if={!@collapse_empty_launches?}
         id="home-market"
         class="home-market"
         aria-label="Launches"

@@ -33,6 +33,12 @@ defmodule Regents.Autolaunch.CoveredCalls.Signer do
 
   def step_wallet(actor, candidate), do: wallet(actor, candidate)
 
+  def public_or_wallet(%{role: :public}, candidate), do: candidate(candidate)
+  def public_or_wallet(actor, candidate), do: wallet(actor, candidate)
+
+  def public_or_step_wallet(%{role: :public}, candidate), do: candidate(candidate)
+  def public_or_step_wallet(actor, candidate), do: step_wallet(actor, candidate)
+
   defp account(id) do
     case Accounts.points_account(id, actor: %System{}) do
       {:ok, account} -> {:ok, account}

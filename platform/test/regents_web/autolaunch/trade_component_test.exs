@@ -50,13 +50,13 @@ defmodule RegentsWeb.Autolaunch.TradeComponentTest do
              TradeComponent.handle_event("refresh_funds", %{"address" => nil}, socket)
   end
 
-  test "prelaunch_read_only disables review CTA and refuses review event" do
+  test "single-player Base Trade stays open during prelaunch_read_only and supports direct connected wallets" do
     Application.put_env(:regents, :prelaunch_read_only, true)
     wallet = "0x1111111111111111111111111111111111111111"
 
     {:ok, socket} = TradeComponent.mount(base_socket())
-    {:ok, socket} = TradeComponent.update(sample_assigns(), socket)
-    socket = Phoenix.Component.assign(socket, linked: [wallet], active: wallet)
+    {:ok, socket} = TradeComponent.update(sample_assigns(%{current_human_id: nil}), socket)
+    socket = Phoenix.Component.assign(socket, linked: nil, active: wallet)
 
     html =
       socket.assigns
@@ -64,13 +64,8 @@ defmodule RegentsWeb.Autolaunch.TradeComponentTest do
       |> Phoenix.HTML.Safe.to_iodata()
       |> IO.iodata_to_binary()
 
-    assert html =~ "Swapping opens soon"
-    refute html =~ "Review swap steps"
-    refute html =~ "data-refresh-funds"
-
-    assert {:noreply, refused} = TradeComponent.handle_event("review", %{}, socket)
-    assert is_nil(refused.assigns.review)
-    assert refused.assigns.notice == "Autolaunch opens soon."
+    refute html =~ "Swapping opens soon"
+    assert html =~ "Review swap steps"
   end
 
   test "changing amount, slippage, or active wallet closes an open review and clears stale notices" do

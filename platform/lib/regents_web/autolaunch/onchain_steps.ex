@@ -132,6 +132,18 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     if active in Enum.map(linked, &String.downcase/1), do: active
   end
 
+  def direct_signer(%{assigns: %{linked: nil, active: a}}) when is_binary(a),
+    do: String.downcase(a)
+
+  def direct_signer(s), do: signer(s)
+
+  def direct_wallet(%{linked: l, signed_in: own, active: a}), do: shown_wallet(l, own, a)
+
+  def direct_actor(%{assigns: %{current_human_id: id}}) when is_integer(id),
+    do: %Human{human_account_id: id}
+
+  def direct_actor(_), do: %{role: :public}
+
   def shown_wallet(%{linked: l, signed_in: own, active: a}), do: shown_wallet(l, own, a)
   def shown_wallet(nil, _own, active), do: active
   def shown_wallet(:unread, own, _active), do: own
@@ -266,9 +278,13 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   end
 
   def open_quoted_review(s, o) do
-    case {signer(s), o[:request].(s.assigns)} do
+    signer_fn = Keyword.get(o, :signer_fn, &signer/1)
+
+    case {signer_fn.(s), o[:request].(s.assigns)} do
       {nil, _} ->
-        assign(s, notice: no_signer(s.assigns, "Sign in to use your wallet here.", o[:network]))
+        assign(s,
+          notice: no_signer(s.assigns, "Connect a wallet or sign in to continue.", o[:network])
+        )
 
       {_, {:error, e}} ->
         assign(s, notice: o[:invalid].(e))

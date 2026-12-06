@@ -7,7 +7,7 @@ defmodule Regents.Autolaunch.Trade.Steps do
   @deadline_seconds 600
 
   def prepare_for_actor(request, actor) when is_map(request) do
-    with {:ok, signer} <- Signer.step_wallet(actor, request[:signer]),
+    with {:ok, signer} <- Signer.public_or_step_wallet(actor, request[:signer]),
          do: prepare(Map.delete(request, :signer), signer)
   end
 
