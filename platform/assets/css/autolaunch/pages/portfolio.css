@@ -122,6 +122,7 @@
 .portfolio__num { font-variant-numeric: tabular-nums; }
 .portfolio__hf--at_risk { color: var(--color-danger); }
 .portfolio__hf--watch { color: var(--orange-ink); }
+.portfolio__hf--unknown { color: var(--orange-ink); }
 .portfolio__tag {
   display: inline-block;
   padding: .15rem .5rem;

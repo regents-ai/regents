@@ -81,7 +81,7 @@ defmodule Regents.Autolaunch.WalletXray do
       :miss ->
         with {:ok, blk} <- Rpc.latest_block(rpc_opts),
              {:ok, snapshot} <- run_scan(addr, resolved_name, blk, rpc_opts) do
-          put_cached(addr, snapshot)
+          maybe_put_cached(addr, snapshot)
           {:ok, snapshot}
         end
     end
@@ -236,35 +236,29 @@ defmodule Regents.Autolaunch.WalletXray do
       {comet_raws, approval_raws} = Enum.split(rest, length(comet_reads))
 
       prices = decode_prices(feed_keys, feed_raws)
-      spot = decode_spot(base_assets, spot_raws, prices, base_products)
-      earn = decode_earn(base_products, earn_raws, prices, blk, rpc_opts)
+      {spot, spot_failed} = decode_spot(base_assets, spot_raws, prices, base_products)
+      {earn, earn_failed} = decode_earn(base_products, earn_raws, prices, blk, rpc_opts)
       aave = decode_aave(aave_raw)
-      comets = decode_comet_borrows(@compound_comets, comet_raws, prices)
-      approvals = decode_approvals(approval_pairs, approval_raws)
+      {comets, comet_failed} = decode_comet_borrows(@compound_comets, comet_raws, prices)
+      {approvals, approval_failed} = decode_approvals(approval_pairs, approval_raws)
 
-      spot_usd = sum_usd(spot)
-      earn_usd = sum_usd(earn)
-      debt_usd = Decimal.add(aave.debt_usd_dec, sum_usd(comets))
-      net_worth = spot_usd |> Decimal.add(earn_usd) |> Decimal.sub(debt_usd)
+      reads = %{
+        spot_complete?: spot_failed == 0,
+        earn_complete?: earn_failed == 0,
+        aave_failed?: aave.status == "unknown",
+        comet_failed?: comet_failed > 0,
+        approvals_status: approvals_status(approval_failed, length(approval_pairs))
+      }
 
-      recommendations = build_recommendations(spot, earn, aave, approvals, base_products)
+      summary = build_summary(spot, earn, aave, comets, approvals, reads)
+      recommendations = build_recommendations(spot, earn, aave, approvals, base_products, summary)
 
       {:ok,
        %{
          network: %{id: "base", chain_id: 8453, name: "Base"},
          address: addr,
          input_name: name,
-         summary: %{
-           net_worth_usd: format_usd(net_worth),
-           spot_usd: format_usd(spot_usd),
-           earn_usd: format_usd(earn_usd),
-           debt_usd: format_usd(debt_usd),
-           idle_cash_usd: format_usd(idle_cash_usd(spot)),
-           active_approvals: length(approvals),
-           unlimited_approvals: Enum.count(approvals, & &1.unlimited?),
-           health_factor: aave.health_factor,
-           health_status: aave.status
-         },
+         summary: summary,
          spot_balances: Enum.map(spot, &Map.delete(&1, :usd_dec)),
          earn_positions: Enum.map(earn, &Map.delete(&1, :usd_dec)),
          borrow_positions: %{
@@ -374,65 +368,79 @@ defmodule Regents.Autolaunch.WalletXray do
   defp decode_spot(assets, raws, prices, base_products) do
     earn_assets = MapSet.new(base_products, & &1.asset)
 
-    assets
-    |> Enum.zip(raws)
-    |> Enum.flat_map(fn {asset, raw} ->
-      case DefiCodec.uint(raw) do
-        {:ok, bal} when bal > 0 ->
-          price = asset_usd_price(asset, prices)
-          usd = usd_value(bal, asset.decimals, price)
-          earnable? = MapSet.member?(earn_assets, asset.symbol) or asset.symbol == "ETH"
+    {rows, failed} =
+      assets
+      |> Enum.zip(raws)
+      |> Enum.reduce({[], 0}, fn {asset, raw}, {acc, err_count} ->
+        case DefiCodec.uint(raw) do
+          {:ok, 0} ->
+            {acc, err_count}
 
-          [
-            %{
-              symbol: asset.symbol,
-              name: asset.name,
-              address: asset.address,
-              decimals: asset.decimals,
-              category: asset.category,
-              native?: TradeCatalog.native?(asset),
-              balance_units: Integer.to_string(bal),
-              balance: Rpc.format_units(bal, asset.decimals),
-              usd_value: if(price, do: format_usd(usd), else: nil),
-              usd_dec: usd,
-              trade_url:
-                "/autolaunch/trade?chain=base&sell=#{asset.symbol}&buy=#{if asset.symbol == "USDC", do: "ETH", else: "USDC"}",
-              earn_url: if(earnable?, do: "/autolaunch/earn", else: nil)
-            }
-          ]
+          {:ok, bal} ->
+            {[format_spot_row(asset, bal, prices, earn_assets) | acc], err_count}
 
-        _ ->
-          []
-      end
-    end)
-    |> Enum.sort_by(fn row -> {-Decimal.to_float(row.usd_dec), row.symbol} end)
+          {:error, _} ->
+            {acc, err_count + 1}
+        end
+      end)
+
+    {Enum.sort_by(rows, fn row -> {-Decimal.to_float(row.usd_dec), row.symbol} end), failed}
+  end
+
+  defp format_spot_row(asset, bal, prices, earn_assets) do
+    price = asset_usd_price(asset, prices)
+    usd = usd_value(bal, asset.decimals, price)
+    earnable? = MapSet.member?(earn_assets, asset.symbol) or asset.symbol == "ETH"
+
+    %{
+      symbol: asset.symbol,
+      name: asset.name,
+      address: asset.address,
+      decimals: asset.decimals,
+      category: asset.category,
+      native?: TradeCatalog.native?(asset),
+      balance_units: Integer.to_string(bal),
+      balance: Rpc.format_units(bal, asset.decimals),
+      usd_value: if(price, do: format_usd(usd), else: nil),
+      usd_dec: usd,
+      trade_url:
+        "/autolaunch/trade?chain=base&sell=#{asset.symbol}&buy=#{if asset.symbol == "USDC", do: "ETH", else: "USDC"}",
+      earn_url: if(earnable?, do: "/autolaunch/earn", else: nil)
+    }
   end
 
   defp decode_earn(products, raws, prices, blk, rpc_opts) do
-    non_zero = positive_earn_rows(products, raws)
-    converted = convert_erc4626_shares(non_zero, blk, rpc_opts)
+    {non_zero, bal_failed} = positive_earn_rows(products, raws)
+    {converted, conv_failed} = convert_erc4626_shares(non_zero, blk, rpc_opts)
 
-    non_zero
-    |> Enum.map(&format_earn_row(&1, converted, prices))
-    |> Enum.sort_by(fn row -> {-Decimal.to_float(row.usd_dec), row.product_id} end)
+    rows =
+      non_zero
+      |> Enum.map(&format_earn_row(&1, converted, prices))
+      |> Enum.sort_by(fn row -> {-Decimal.to_float(row.usd_dec), row.product_id} end)
+
+    {rows, bal_failed + conv_failed}
   end
 
   defp positive_earn_rows(products, raws) do
-    products
-    |> Enum.zip(raws)
-    |> Enum.flat_map(fn {p, raw} ->
-      case DefiCodec.uint(raw) do
-        {:ok, amount} when amount > 0 -> [{p, amount}]
-        _ -> []
-      end
-    end)
+    {rows, failed} =
+      products
+      |> Enum.zip(raws)
+      |> Enum.reduce({[], 0}, fn {p, raw}, {acc, err_count} ->
+        case DefiCodec.uint(raw) do
+          {:ok, 0} -> {acc, err_count}
+          {:ok, amount} -> {[{p, amount} | acc], err_count}
+          {:error, _} -> {acc, err_count + 1}
+        end
+      end)
+
+    {Enum.reverse(rows), failed}
   end
 
   defp convert_erc4626_shares(non_zero, blk, rpc_opts) do
     shares = Enum.filter(non_zero, fn {p, _} -> Catalog.kind(p) == :erc4626 end)
 
     if shares == [] do
-      %{}
+      {%{}, 0}
     else
       calls =
         Enum.map(shares, fn {p, sh} ->
@@ -446,17 +454,15 @@ defmodule Regents.Autolaunch.WalletXray do
   defp decode_converted_shares(shares, {:ok, results}) do
     shares
     |> Enum.zip(results)
-    |> Map.new(fn {{p, sh}, raw} -> {p.id, decoded_or(raw, sh)} end)
+    |> Enum.reduce({%{}, 0}, fn {{p, sh}, raw}, {acc, err_count} ->
+      case DefiCodec.uint(raw) do
+        {:ok, value} -> {Map.put(acc, p.id, value), err_count}
+        {:error, _} -> {Map.put(acc, p.id, sh), err_count + 1}
+      end
+    end)
   end
 
-  defp decode_converted_shares(_, _), do: %{}
-
-  defp decoded_or(raw, fallback) do
-    case DefiCodec.uint(raw) do
-      {:ok, value} -> value
-      _ -> fallback
-    end
-  end
+  defp decode_converted_shares(shares, _), do: {%{}, length(shares)}
 
   defp format_earn_row({p, raw_amt}, converted, prices) do
     units = if Catalog.kind(p) == :erc4626, do: Map.get(converted, p.id, raw_amt), else: raw_amt
@@ -485,7 +491,7 @@ defmodule Regents.Autolaunch.WalletXray do
         format_aave_position(coll, debt, avail, liq_thr, ltv, hf)
 
       _ ->
-        empty_aave_position()
+        unknown_aave_position()
     end
   end
 
@@ -525,87 +531,197 @@ defmodule Regents.Autolaunch.WalletXray do
     {status, hf_dec |> Decimal.round(2) |> Decimal.to_string(:normal)}
   end
 
-  defp empty_aave_position do
+  defp unknown_aave_position do
     %{
       protocol: "Aave V3",
       pool: @aave_pool,
-      collateral_usd: "0.00",
-      debt_usd: "0.00",
-      debt_usd_dec: Decimal.new(0),
-      available_borrows_usd: "0.00",
-      liquidation_threshold_bps: 0,
-      ltv_bps: 0,
+      collateral_usd: nil,
+      debt_usd: nil,
+      debt_usd_dec: nil,
+      available_borrows_usd: nil,
+      liquidation_threshold_bps: nil,
+      ltv_bps: nil,
       health_factor: nil,
-      status: "no_debt"
+      status: "unknown"
     }
   end
 
   defp decode_comet_borrows(comets, raws, prices) do
-    comets
-    |> Enum.zip(raws)
-    |> Enum.flat_map(fn {{label, sym, dec, addr}, raw} ->
-      case DefiCodec.uint(raw) do
-        {:ok, debt} when debt > 0 ->
-          price = asset_usd_price(%{symbol: sym, category: "crypto"}, prices)
-          usd = usd_value(debt, dec, price)
+    {rows, failed} =
+      comets
+      |> Enum.zip(raws)
+      |> Enum.reduce({[], 0}, fn {comet, raw}, {acc, err_count} ->
+        case DefiCodec.uint(raw) do
+          {:ok, 0} -> {acc, err_count}
+          {:ok, debt} -> {[format_comet_row(comet, debt, prices) | acc], err_count}
+          {:error, _} -> {acc, err_count + 1}
+        end
+      end)
 
-          [
-            %{
-              protocol: "Compound III",
-              market: label,
-              comet: addr,
-              asset: sym,
-              decimals: dec,
-              debt_units: Integer.to_string(debt),
-              debt: Rpc.format_units(debt, dec),
-              usd_value: if(price, do: format_usd(usd), else: nil),
-              usd_dec: usd
-            }
-          ]
+    {Enum.reverse(rows), failed}
+  end
 
-        _ ->
-          []
-      end
-    end)
+  defp format_comet_row({label, sym, dec, addr}, debt, prices) do
+    price = asset_usd_price(%{symbol: sym, category: "crypto"}, prices)
+    usd = usd_value(debt, dec, price)
+
+    %{
+      protocol: "Compound III",
+      market: label,
+      comet: addr,
+      asset: sym,
+      decimals: dec,
+      debt_units: Integer.to_string(debt),
+      debt: Rpc.format_units(debt, dec),
+      usd_value: if(price, do: format_usd(usd), else: nil),
+      usd_dec: usd
+    }
   end
 
   defp decode_approvals(pairs, raws) do
-    pairs
-    |> Enum.zip(raws)
-    |> Enum.flat_map(fn {{tok, {spender_label, spender_addr}}, raw} ->
-      case DefiCodec.uint(raw) do
-        {:ok, allow} when allow > 0 ->
-          unlimited? = allow >= @unlimited_threshold
+    {rows, failed} =
+      pairs
+      |> Enum.zip(raws)
+      |> Enum.reduce({[], 0}, fn {pair, raw}, {acc, err_count} ->
+        case DefiCodec.uint(raw) do
+          {:ok, 0} -> {acc, err_count}
+          {:ok, allow} -> {[format_approval_row(pair, allow) | acc], err_count}
+          {:error, _} -> {acc, err_count + 1}
+        end
+      end)
 
-          [
-            %{
-              token_symbol: tok.symbol,
-              token_address: tok.address,
-              decimals: tok.decimals,
-              spender_label: spender_label,
-              spender_address: spender_addr,
-              allowance_units: Integer.to_string(allow),
-              allowance:
-                if(unlimited?, do: "Unlimited", else: Rpc.format_units(allow, tok.decimals)),
-              unlimited?: unlimited?,
-              risk: if(unlimited?, do: "unlimited", else: "limited")
-            }
-          ]
-
-        _ ->
-          []
-      end
-    end)
-    |> Enum.sort_by(&{not &1.unlimited?, &1.token_symbol, &1.spender_label})
+    {Enum.sort_by(rows, &{not &1.unlimited?, &1.token_symbol, &1.spender_label}), failed}
   end
 
-  defp build_recommendations(spot, earn, aave, approvals, base_products) do
+  defp format_approval_row({tok, {spender_label, spender_addr}}, allow) do
+    unlimited? = allow >= @unlimited_threshold
+
+    %{
+      token_symbol: tok.symbol,
+      token_address: tok.address,
+      decimals: tok.decimals,
+      spender_label: spender_label,
+      spender_address: spender_addr,
+      allowance_units: Integer.to_string(allow),
+      allowance: if(unlimited?, do: "Unlimited", else: Rpc.format_units(allow, tok.decimals)),
+      unlimited?: unlimited?,
+      risk: if(unlimited?, do: "unlimited", else: "limited")
+    }
+  end
+
+  defp approvals_status(0, _total), do: "ok"
+  defp approvals_status(failed, total) when total > 0 and failed >= total, do: "unknown"
+  defp approvals_status(_failed, _total), do: "incomplete"
+
+  defp build_summary(spot, earn, aave, comets, approvals, reads) do
+    debt_complete? = not reads.aave_failed? and not reads.comet_failed?
+    totals_complete? = reads.spot_complete? and reads.earn_complete? and debt_complete?
+    incomplete_reads = incomplete_sections(reads)
+
+    spot_usd = sum_usd(spot)
+    earn_usd = sum_usd(earn)
+    debt_usd = if debt_complete?, do: Decimal.add(aave.debt_usd_dec, sum_usd(comets))
+
+    net_worth =
+      if totals_complete?, do: spot_usd |> Decimal.add(earn_usd) |> Decimal.sub(debt_usd)
+
+    {active_approvals, unlimited_approvals} = approval_counts(reads.approvals_status, approvals)
+
+    %{
+      net_worth_usd: maybe_format_usd(net_worth),
+      spot_usd: maybe_format_usd(spot_usd, reads.spot_complete?),
+      earn_usd: maybe_format_usd(earn_usd, reads.earn_complete?),
+      debt_usd: maybe_format_usd(debt_usd),
+      idle_cash_usd: maybe_format_usd(idle_cash_usd(spot), reads.spot_complete?),
+      active_approvals: active_approvals,
+      unlimited_approvals: unlimited_approvals,
+      approvals_status: reads.approvals_status,
+      health_factor: aave.health_factor,
+      health_status: aave.status,
+      totals_complete?: totals_complete?,
+      incomplete_reads: incomplete_reads,
+      warning: completeness_warning(incomplete_reads, reads, totals_complete?)
+    }
+  end
+
+  defp approval_counts("ok", approvals),
+    do: {length(approvals), Enum.count(approvals, & &1.unlimited?)}
+
+  defp approval_counts(_status, _approvals), do: {nil, nil}
+
+  defp maybe_format_usd(nil), do: nil
+  defp maybe_format_usd(%Decimal{} = d), do: format_usd(d)
+  defp maybe_format_usd(%Decimal{} = d, true), do: format_usd(d)
+  defp maybe_format_usd(_, false), do: nil
+
+  defp incomplete_sections(reads) do
+    [
+      {not reads.spot_complete?, "spot"},
+      {not reads.earn_complete?, "earn"},
+      {reads.aave_failed?, "aave_v3"},
+      {reads.comet_failed?, "compound_v3"},
+      {reads.approvals_status != "ok", "approvals"}
+    ]
+    |> Enum.flat_map(fn
+      {true, section} -> [section]
+      {false, _} -> []
+    end)
+  end
+
+  defp completeness_warning([], _reads, _totals_complete?), do: nil
+
+  defp completeness_warning(sections, reads, totals_complete?) do
+    failed_list = Enum.map_join(sections, ", ", &section_label/1)
+
+    effects =
+      [
+        debt_effect(reads),
+        approvals_effect(reads.approvals_status),
+        if(not totals_complete?, do: "net worth totals are incomplete")
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("; ")
+
+    "Base scan incomplete (#{failed_list} reads failed): #{effects}."
+  end
+
+  defp section_label("spot"), do: "spot balance"
+  defp section_label("earn"), do: "Earn vault"
+  defp section_label("aave_v3"), do: "Aave V3 debt/health"
+  defp section_label("compound_v3"), do: "Compound III borrow"
+  defp section_label("approvals"), do: "token allowance"
+
+  defp debt_effect(%{aave_failed?: true}), do: "debt and health factor are unknown"
+  defp debt_effect(%{comet_failed?: true}), do: "Compound III borrow debt is unknown"
+  defp debt_effect(_), do: nil
+
+  defp approvals_effect("unknown"), do: "active approvals are unknown"
+  defp approvals_effect("incomplete"), do: "active approvals are incomplete"
+  defp approvals_effect(_), do: nil
+
+  defp build_recommendations(spot, earn, aave, approvals, base_products, summary) do
     best_by_asset = best_apy_by_asset(base_products)
 
-    health_recommendations(aave) ++
+    incomplete_recommendations(summary) ++
+      health_recommendations(aave) ++
       idle_cash_recommendations(spot, best_by_asset) ++
       rebalance_recommendations(earn, best_by_asset) ++
       approval_recommendations(approvals)
+  end
+
+  defp incomplete_recommendations(%{incomplete_reads: []}), do: []
+
+  defp incomplete_recommendations(%{warning: warning}) do
+    [
+      %{
+        kind: "incomplete_scan",
+        severity: "high",
+        title: "Wallet scan incomplete — some Base reads failed",
+        detail: warning,
+        action_label: "Rescan wallet",
+        action_url: "#wallet-xray"
+      }
+    ]
   end
 
   defp health_recommendations(%{status: st} = aave) when st in ["at_risk", "watch"] do
@@ -760,6 +876,11 @@ defmodule Regents.Autolaunch.WalletXray do
       end
     end
   end
+
+  defp maybe_put_cached(addr, %{summary: %{incomplete_reads: []}} = val),
+    do: put_cached(addr, val)
+
+  defp maybe_put_cached(_addr, _val), do: :ok
 
   defp put_cached(addr, val) do
     if cache_alive?() do

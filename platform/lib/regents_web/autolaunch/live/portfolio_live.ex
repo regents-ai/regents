@@ -1357,30 +1357,49 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
       <div :if={@xray.ok? and is_map(@xray.result)} class="portfolio__xray-body">
         <% data = @xray.result %>
+        <p :if={data.summary.warning} class="token-swap__error" role="alert">
+          {data.summary.warning}
+        </p>
         <dl class="portfolio__xray-metrics">
           <div>
             <dt>Base net worth</dt>
-            <dd>${data.summary.net_worth_usd}</dd>
+            <dd>
+              {if data.summary.net_worth_usd,
+                do: "$#{data.summary.net_worth_usd}",
+                else: "Incomplete"}
+            </dd>
           </div>
           <div>
             <dt>Idle cash</dt>
-            <dd>${data.summary.idle_cash_usd}</dd>
+            <dd>
+              {if data.summary.idle_cash_usd,
+                do: "$#{data.summary.idle_cash_usd}",
+                else: "Incomplete"}
+            </dd>
           </div>
           <div>
             <dt>Earn supplied</dt>
-            <dd>${data.summary.earn_usd}</dd>
+            <dd>
+              {if data.summary.earn_usd, do: "$#{data.summary.earn_usd}", else: "Incomplete"}
+            </dd>
           </div>
           <div>
             <dt>Aave health factor</dt>
             <dd class={"portfolio__hf portfolio__hf--#{data.summary.health_status}"}>
-              {data.summary.health_factor || "No debt"}
+              {health_factor_label(data.summary)}
             </dd>
           </div>
           <div>
             <dt>Active approvals</dt>
             <dd>
-              {data.summary.active_approvals}
-              <span :if={data.summary.unlimited_approvals > 0} class="portfolio__hint">
+              {approvals_metric_label(data.summary, data.approvals)}
+              <span
+                :if={
+                  is_integer(data.summary.unlimited_approvals) and
+                    data.summary.unlimited_approvals > 0
+                }
+                class="portfolio__hint"
+              >
                 ({data.summary.unlimited_approvals} unlimited)
               </span>
             </dd>
@@ -1451,7 +1470,8 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <div
           :if={
             data.earn_positions != [] or data.borrow_positions.aave_v3.status != "no_debt" or
-              data.borrow_positions.compound_v3 != []
+              data.borrow_positions.compound_v3 != [] or
+              "compound_v3" in data.summary.incomplete_reads
           }
           class="portfolio__section"
         >
@@ -1465,7 +1485,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             current_human_id={@auth.current_human_id}
           />
           <.live_component
-            :if={@repay_open? and data.borrow_positions.aave_v3.status != "no_debt"}
+            :if={
+              @repay_open? and
+                data.borrow_positions.aave_v3.status in ["safe", "watch", "at_risk"]
+            }
             module={AaveRepayComponent}
             id="portfolio-aave-repay-panel"
             aave={data.borrow_positions.aave_v3}
@@ -1504,7 +1527,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                     <.link navigate={pos.manage_url} class="rg-button rg-button--quiet">Manage</.link>
                   </td>
                 </tr>
-                <tr :if={data.borrow_positions.aave_v3.status != "no_debt"} class="market-list__row">
+                <tr
+                  :if={data.borrow_positions.aave_v3.status in ["safe", "watch", "at_risk"]}
+                  class="market-list__row"
+                >
                   <th scope="row"><strong>Aave V3 Borrow (Base)</strong></th>
                   <td class="portfolio__num">
                     Debt ${data.borrow_positions.aave_v3.debt_usd} · HF {data.borrow_positions.aave_v3.health_factor}
@@ -1520,12 +1546,34 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                     >Repay debt</Regent.Primitives.button>
                   </td>
                 </tr>
+                <tr
+                  :if={data.borrow_positions.aave_v3.status == "unknown"}
+                  class="market-list__row"
+                >
+                  <th scope="row"><strong>Aave V3 Borrow (Base)</strong></th>
+                  <td class="portfolio__num">Debt &amp; health unknown</td>
+                  <td class="portfolio__num">—</td>
+                  <td class="portfolio__action">
+                    <span class="portfolio__hint">Read failed — rescan to retry</span>
+                  </td>
+                </tr>
                 <tr :for={cb <- data.borrow_positions.compound_v3} class="market-list__row">
                   <th scope="row"><strong>{cb.market} Borrow</strong></th>
                   <td class="portfolio__num">{compact_decimal(cb.debt)} {cb.asset}</td>
                   <td class="portfolio__num">{if cb.usd_value, do: "$#{cb.usd_value}", else: "—"}</td>
                   <td class="portfolio__action">
                     <.link navigate="/autolaunch/earn" class="rg-button rg-button--secondary">Manage</.link>
+                  </td>
+                </tr>
+                <tr
+                  :if={"compound_v3" in data.summary.incomplete_reads}
+                  class="market-list__row"
+                >
+                  <th scope="row"><strong>Compound III Borrow (Base)</strong></th>
+                  <td class="portfolio__num">Debt unknown</td>
+                  <td class="portfolio__num">—</td>
+                  <td class="portfolio__action">
+                    <span class="portfolio__hint">Read failed — rescan to retry</span>
                   </td>
                 </tr>
               </tbody>
@@ -1535,7 +1583,16 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
         <div id="wallet-xray-approvals" class="portfolio__section">
           <h3 class="portfolio__subtitle">Base token approvals</h3>
-          <p :if={data.approvals == []} class="portfolio__hint">
+          <p :if={data.summary.approvals_status == "unknown"} class="portfolio__hint">
+            Base token allowance reads failed. Active approvals are unknown — rescan to retry.
+          </p>
+          <p :if={data.summary.approvals_status == "incomplete"} class="portfolio__hint">
+            Some Base token allowance reads failed; active approvals shown below are incomplete.
+          </p>
+          <p
+            :if={data.summary.approvals_status == "ok" and data.approvals == []}
+            class="portfolio__hint"
+          >
             No active allowances found across known Base routers and lending pools.
           </p>
           <.live_component
@@ -1591,6 +1648,19 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     </section>
     """
   end
+
+  defp health_factor_label(%{health_status: "unknown"}), do: "Unknown"
+  defp health_factor_label(%{health_status: "no_debt"}), do: "No debt"
+  defp health_factor_label(%{health_factor: hf}) when is_binary(hf), do: hf
+  defp health_factor_label(_), do: "Unknown"
+
+  defp approvals_metric_label(%{active_approvals: count}, _approvals) when is_integer(count),
+    do: count
+
+  defp approvals_metric_label(%{approvals_status: "incomplete"}, approvals) when approvals != [],
+    do: "Incomplete (#{length(approvals)}+)"
+
+  defp approvals_metric_label(_, _), do: "Unknown"
 
   defp compact_decimal(str) when is_binary(str) do
     case String.split(str, ".", parts: 2) do
