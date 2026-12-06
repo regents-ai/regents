@@ -844,17 +844,12 @@ defmodule Regents.Keyfleet.Influencer do
   defp matches_creator?(_wallet, _creator), do: false
 
   defp ensure_cache_table do
-    case :ets.whereis(@cache_table) do
-      :undefined ->
-        try do
-          :ets.new(@cache_table, [:named_table, :public, :set, read_concurrency: true])
-        rescue
-          ArgumentError -> @cache_table
-        end
-
-      tid ->
-        tid
-    end
+    Regents.EtsOwner.ensure_table(@cache_table, [
+      :named_table,
+      :public,
+      :set,
+      read_concurrency: true
+    ])
   end
 
   defp cached_keys(contract, wallet) do

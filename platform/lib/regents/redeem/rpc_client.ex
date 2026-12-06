@@ -273,11 +273,10 @@ defmodule Regents.Redeem.RpcClient do
       )
 
   defp bounded(read) do
-    task = Task.async(read)
-
-    case Task.yield(task, @read_timeout) || Task.shutdown(task, :brutal_kill) do
+    case Regents.BoundedTask.run(read, @read_timeout) do
       {:ok, result} -> result
-      _timeout -> {:error, :chain_timeout}
+      {:exit, _reason} -> {:error, :chain_unavailable}
+      :timeout -> {:error, :chain_timeout}
     end
   end
 

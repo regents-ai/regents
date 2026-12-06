@@ -510,20 +510,23 @@ defmodule Mix.Tasks.Regents.VerifyChainManifest do
   defp cast!(cast, args, label), do: cast_attempt(cast, args, label, 1)
 
   defp cast_failure!(cast, args, label) do
-    task = Task.async(fn -> System.cmd(cast, args, stderr_to_stdout: true) end)
-    result = Task.yield(task, @timeout_ms) || Task.shutdown(task, :brutal_kill)
-
-    case result do
+    case Regents.BoundedTask.run(
+           fn -> System.cmd(cast, args, stderr_to_stdout: true) end,
+           @timeout_ms
+         ) do
       {:ok, {output, status}} when status != 0 -> output
       {:ok, {_output, 0}} -> Mix.raise("#{label} unexpectedly succeeded")
-      nil -> Mix.raise("#{label} timed out")
+      {:exit, _reason} -> Mix.raise("#{label} exited unexpectedly")
+      :timeout -> Mix.raise("#{label} timed out")
     end
   end
 
   defp cast_attempt(cast, args, label, attempt) do
-    task = Task.async(fn -> System.cmd(cast, args, stderr_to_stdout: true) end)
-
-    result = Task.yield(task, @timeout_ms) || Task.shutdown(task, :brutal_kill)
+    result =
+      Regents.BoundedTask.run(
+        fn -> System.cmd(cast, args, stderr_to_stdout: true) end,
+        @timeout_ms
+      )
 
     case result do
       {:ok, {output, 0}} ->
@@ -537,7 +540,7 @@ defmodule Mix.Tasks.Regents.VerifyChainManifest do
           Mix.raise("#{label} failed (provider details redacted)")
         end
 
-      nil when attempt < @attempts ->
+      :timeout when attempt < @attempts ->
         Process.sleep(250 * attempt)
         cast_attempt(cast, args, label, attempt + 1)
 

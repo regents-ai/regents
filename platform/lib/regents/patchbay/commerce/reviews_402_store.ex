@@ -168,17 +168,8 @@ defmodule Regents.Patchbay.Commerce.Reviews402Store do
   end
 
   defp ensure_table do
-    case :ets.whereis(@table) do
-      :undefined ->
-        try do
-          :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-        rescue
-          ArgumentError -> :ok
-        end
-
-      _tid ->
-        :ok
-    end
+    Regents.EtsOwner.ensure_table(@table, [:named_table, :public, :set, read_concurrency: true])
+    :ok
   end
 
   defp registrable_domain(host) do

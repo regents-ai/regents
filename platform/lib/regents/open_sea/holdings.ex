@@ -34,17 +34,16 @@ defmodule Regents.OpenSea.Holdings do
   end
 
   defp bounded_fetch_all(address, key) do
-    task = Task.async(fn -> fetch_all(address, key) end)
-
-    case Task.yield(task, @lookup_timeout) || Task.shutdown(task, :brutal_kill) do
+    case Regents.BoundedTask.run(fn -> fetch_all(address, key) end, @lookup_timeout) do
       {:ok, result} -> result
-      _ -> unavailable(:lookup_timeout)
+      {:exit, _reason} -> unavailable(:provider_failure)
+      :timeout -> unavailable(:lookup_timeout)
     end
   end
 
   defp fetch_all(address, key) do
     @collections
-    |> Task.async_stream(
+    |> Regents.BoundedTask.async_stream(
       fn collection ->
         {collection, fetch_collection(address, collection, key, nil, MapSet.new(), 0, [])}
       end,
@@ -115,11 +114,10 @@ defmodule Regents.OpenSea.Holdings do
   end
 
   defp bounded_get(url, options) do
-    task = Task.async(fn -> Req.get(url, options) end)
-
-    case Task.yield(task, @request_timeout) || Task.shutdown(task, :brutal_kill) do
+    case Regents.BoundedTask.run(fn -> Req.get(url, options) end, @request_timeout) do
       {:ok, result} -> result
-      _ -> {:error, :request_timeout}
+      {:exit, _reason} -> {:error, :provider_failure}
+      :timeout -> {:error, :request_timeout}
     end
   end
 

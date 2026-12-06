@@ -328,10 +328,6 @@ defmodule Regents.Patchbay.Probes.CryptoScoreboard do
   end
 
   defp ensure_table do
-    if :ets.whereis(@table) == :undefined do
-      :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-    end
-  rescue
-    ArgumentError -> :ok
+    Regents.EtsOwner.ensure_table(@table, [:named_table, :public, :set, read_concurrency: true])
   end
 end

@@ -196,21 +196,21 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
   end
 
   defp perform_concurrent_probe(url, method, req_body) do
-    preflight_task = Task.async(fn -> perform_preflight(url, method) end)
+    preflight_task = Regents.BoundedTask.start(fn -> perform_preflight(url, method) end)
 
     case perform_request(url, method, req_body) do
       {:ok, req_result} ->
         preflight =
-          case Task.yield(preflight_task, @preflight_timeout_ms + 500) ||
-                 Task.shutdown(preflight_task, :brutal_kill) do
+          case Regents.BoundedTask.await(preflight_task, @preflight_timeout_ms + 500) do
             {:ok, pf} -> pf
-            _ -> %{status: nil, headers: %{}, error: "preflight_timeout"}
+            {:exit, _reason} -> %{status: nil, headers: %{}, error: "preflight_failed"}
+            :timeout -> %{status: nil, headers: %{}, error: "preflight_timeout"}
           end
 
         {:ok, req_result, preflight}
 
       {:error, _reason} = err ->
-        Task.shutdown(preflight_task, :brutal_kill)
+        Regents.BoundedTask.cancel(preflight_task)
         err
     end
   end

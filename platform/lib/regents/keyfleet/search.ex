@@ -232,7 +232,7 @@ defmodule Regents.Keyfleet.Search do
   # The fleet's hub is asked for its notebooks while the database is searched.
   defp ask_notebooks(fleet_id, query, args, actor) do
     if Notebooks.hub?(fleet_id),
-      do: Task.async(fn -> notebooks(fleet_id, query, args, actor) end)
+      do: Regents.BoundedTask.start(fn -> notebooks(fleet_id, query, args, actor) end)
   end
 
   defp answered(nil, _fleet_id), do: []
@@ -240,11 +240,18 @@ defmodule Regents.Keyfleet.Search do
   defp answered(asked, fleet_id) do
     wait = Notebooks.config()[:search_timeout_ms]
 
-    case Task.yield(asked, wait) || Task.shutdown(asked, :brutal_kill) do
+    case Regents.BoundedTask.await(asked, wait) do
       {:ok, notebooks} ->
         notebooks
 
-      nil ->
+      {:exit, reason} ->
+        HubSilentError.report(
+          "The notebook hub search of #{fleet_id} exited unexpectedly: #{inspect(reason)}"
+        )
+
+        []
+
+      :timeout ->
         HubSilentError.report(
           "The notebook hub of #{fleet_id} did not answer a search within #{wait} ms"
         )

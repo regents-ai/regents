@@ -191,15 +191,19 @@ defmodule Regents.Techtree.Projects.Package do
   end
 
   defp checked_gunzip(bytes, expected_sha) do
-    task = Task.async(fn -> gunzip(bytes, @max_unpacked) end)
+    task = Regents.BoundedTask.start(fn -> gunzip(bytes, @max_unpacked) end)
     actual_sha = sha256(bytes)
 
     case check_expected_sha(actual_sha, expected_sha) do
       :ok ->
-        with {:ok, tar} <- Task.await(task, :infinity), do: {:ok, tar, actual_sha}
+        case Regents.BoundedTask.await(task, :infinity) do
+          {:ok, {:ok, tar}} -> {:ok, tar, actual_sha}
+          {:ok, {:error, _reason} = error} -> error
+          {:exit, _reason} -> {:error, "The package isn't a gzipped file, or it is cut short."}
+        end
 
       error ->
-        Task.shutdown(task, :brutal_kill)
+        Regents.BoundedTask.cancel(task)
         error
     end
   end

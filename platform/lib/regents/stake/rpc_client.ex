@@ -347,11 +347,10 @@ defmodule Regents.Stake.RpcClient do
       )
 
   defp bounded(read, timeout \\ @read_timeout) do
-    task = Task.async(read)
-
-    case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
+    case Regents.BoundedTask.run(read, timeout) do
       {:ok, result} -> result
-      _timeout -> {:error, :chain_timeout}
+      {:exit, _reason} -> {:error, :chain_unavailable}
+      :timeout -> {:error, :chain_timeout}
     end
   end
 

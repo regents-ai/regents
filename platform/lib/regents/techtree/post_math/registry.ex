@@ -389,17 +389,7 @@ defmodule Regents.Techtree.PostMath.Registry do
 
   @doc false
   def ensure_table do
-    case :ets.whereis(@table) do
-      :undefined ->
-        try do
-          :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-        rescue
-          ArgumentError -> @table
-        end
-
-      tid ->
-        tid
-    end
+    Regents.EtsOwner.ensure_table(@table, [:named_table, :public, :set, read_concurrency: true])
   end
 
   defp normalize_filter(nil), do: nil

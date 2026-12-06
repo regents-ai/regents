@@ -190,10 +190,7 @@ defmodule Regents.Patchbay.Security.CveIndex do
   end
 
   defp ensure_table do
-    case :ets.whereis(@table) do
-      :undefined -> :ets.new(@table, [:named_table, :set, :public, read_concurrency: true])
-      tid -> tid
-    end
+    Regents.EtsOwner.ensure_table(@table, [:named_table, :set, :public, read_concurrency: true])
   end
 
   defp read_ets do
