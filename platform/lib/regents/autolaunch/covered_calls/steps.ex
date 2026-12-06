@@ -24,12 +24,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   def prepare(_, _), do: {:error, :unknown_action}
 
   defp build(:list, req, m, signer, blk, opts) do
-    with {:ok, amt} <- pos(req[:amount]),
-         {:ok, strike} <- pos(req[:strike_per_token]),
-         {:ok, prem} <- pos(req[:premium_per_token]),
-         {:ok, exp} <- expiry(req[:expiry], blk),
-         {:ok, _} <- Chain.unit(m, blk, opts),
-         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+    with {:ok, {amt, strike, prem, exp}, _unit, eff} <- order_terms(req, m, blk, opts),
          {:ok, stk} <- Chain.funds(m.stock, signer, m.contract, blk, opts) do
       b =
         first_block([
@@ -43,21 +38,14 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
         {"list", "list(uint256,uint256,uint256,uint64)", [amt, strike, prem, exp]},
         m,
         b,
-        %{
-          amount: amt,
-          strike_per_token: strike,
-          premium_per_token: prem,
-          expiry: exp
-        }
+        %{amount: amt, strike_per_token: strike, premium_per_token: prem, expiry: exp}
       )
     end
   end
 
   defp build(:fill, req, m, signer, blk, opts) do
     with {:ok, amt} <- pos(req[:amount]),
-         {:ok, l} <- listing(m, req, blk, opts),
-         {:ok, unit} <- Chain.unit(m, blk, opts),
-         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+         {:ok, l, unit, eff} <- item_context(:listing, m, req, blk, opts),
          {:ok, u} <- usdc(m, signer, blk, opts) do
       prem = Terms.usdc_for(amt, l.premium_per_token, unit)
 
@@ -89,7 +77,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
 
   defp build(:exercise, req, m, signer, blk, opts) do
     with {:ok, amt} <- pos(req[:amount]),
-         {:ok, l} <- listing(m, req, blk, opts),
+         {:ok, l} <- item(:listing, m, req, blk, opts),
          {:ok, p} <- Chain.position(m, l.id, signer, blk, opts),
          {:ok, unit} <- Chain.unit(m, blk, opts),
          {:ok, u} <- usdc(m, signer, blk, opts) do
@@ -109,18 +97,13 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
         {"exercise", "exercise(uint256,uint256)", [l.id, amt]},
         m,
         b,
-        %{
-          listing_id: l.id,
-          amount: amt,
-          strike: strike,
-          expiry: l.expiry
-        }
+        %{listing_id: l.id, amount: amt, strike: strike, expiry: l.expiry}
       )
     end
   end
 
   defp build(:cancel, req, m, signer, blk, opts) do
-    with {:ok, l} <- listing(m, req, blk, opts) do
+    with {:ok, l} <- item(:listing, m, req, blk, opts) do
       avail = Terms.available(l)
 
       b =
@@ -134,7 +117,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   end
 
   defp build(:claim, req, m, signer, blk, opts) do
-    with {:ok, l} <- listing(m, req, blk, opts),
+    with {:ok, l} <- item(:listing, m, req, blk, opts),
          {:ok, p} <- Chain.position(m, l.id, signer, blk, opts) do
       one_call(
         :claim,
@@ -148,7 +131,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   end
 
   defp build(:collect_strike, req, m, signer, blk, opts) do
-    with {:ok, l} <- listing(m, req, blk, opts) do
+    with {:ok, l} <- item(:listing, m, req, blk, opts) do
       due = Terms.strike_due(l)
       b = first_block([{l.seller != signer, :not_seller}, {due == 0, :nothing_to_collect}])
 
@@ -159,15 +142,9 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   end
 
   defp build(:bid, req, m, signer, blk, opts) do
-    with {:ok, amt} <- pos(req[:amount]),
-         {:ok, strike} <- pos(req[:strike_per_token]),
-         {:ok, prem} <- pos(req[:premium_per_token]),
-         {:ok, exp} <- expiry(req[:expiry], blk),
-         {:ok, unit} <- Chain.unit(m, blk, opts),
-         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+    with {:ok, {amt, strike, prem, exp}, unit, eff} <- order_terms(req, m, blk, opts),
          {:ok, u} <- usdc(m, signer, blk, opts) do
-      esc = Terms.usdc_for(amt, prem, unit)
-      min_s = Terms.min_sale(amt, unit)
+      {esc, min_s} = {Terms.usdc_for(amt, prem, unit), Terms.min_sale(amt, unit)}
 
       b =
         first_block([
@@ -195,9 +172,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
 
   defp build(:raise_bid, req, m, signer, blk, opts) do
     with {:ok, amt} <- pos(req[:amount]),
-         {:ok, bid} <- bid(m, req, blk, opts),
-         {:ok, unit} <- Chain.unit(m, blk, opts),
-         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+         {:ok, bid, unit, eff} <- item_context(:bid, m, req, blk, opts),
          {:ok, u} <- usdc(m, signer, blk, opts) do
       esc = Terms.raise_cost(bid, amt, unit)
 
@@ -215,24 +190,16 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
         {"raise_bid", "raiseBid(uint256,uint256)", [bid.id, amt]},
         m,
         b,
-        %{
-          bid_id: bid.id,
-          amount: amt,
-          escrow: esc,
-          expiry: bid.expiry
-        }
+        %{bid_id: bid.id, amount: amt, escrow: esc, expiry: bid.expiry}
       )
     end
   end
 
   defp build(:sell_to_bid, req, m, signer, blk, opts) do
     with {:ok, amt} <- pos(req[:amount]),
-         {:ok, bid} <- bid(m, req, blk, opts),
-         {:ok, unit} <- Chain.unit(m, blk, opts),
-         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+         {:ok, bid, unit, eff} <- item_context(:bid, m, req, blk, opts),
          {:ok, stk} <- Chain.funds(m.stock, signer, m.contract, blk, opts) do
-      sale = Terms.sale(bid, amt, unit)
-      left = Terms.available(bid)
+      {sale, left} = {Terms.sale(bid, amt, unit), Terms.available(bid)}
 
       b =
         first_block([
@@ -263,7 +230,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   end
 
   defp build(:cancel_bid, req, m, signer, blk, opts) do
-    with {:ok, bid} <- bid(m, req, blk, opts),
+    with {:ok, bid} <- item(:bid, m, req, blk, opts),
          {:ok, unit} <- Chain.unit(m, blk, opts) do
       avail = Terms.available(bid)
       b = first_block([{bid.bidder != signer, :not_bidder}, {avail == 0, :nothing_to_cancel}])
@@ -276,12 +243,38 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
   end
 
   defp build(:refund_bid, req, m, signer, blk, opts) do
-    with {:ok, bid} <- bid(m, req, blk, opts),
+    with {:ok, bid} <- item(:bid, m, req, blk, opts),
          {:ok, ref} <- Chain.refundable(m, bid.id, blk, opts) do
       b = first_block([{bid.bidder != signer, :not_bidder}, {ref == 0, :nothing_to_refund}])
       one_call(:refund_bid, "refundBid(uint256)", {:bid_id, bid.id}, m, b, %{amount: ref})
     end
   end
+
+  defp order_terms(req, m, blk, opts) do
+    with {:ok, amt} <- pos(req[:amount]),
+         {:ok, strike} <- pos(req[:strike_per_token]),
+         {:ok, prem} <- pos(req[:premium_per_token]),
+         {:ok, exp} <- expiry(req[:expiry], blk),
+         {:ok, unit} <- Chain.unit(m, blk, opts),
+         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+         do: {:ok, {amt, strike, prem, exp}, unit, eff}
+  end
+
+  defp item_context(kind, m, req, blk, opts) do
+    with {:ok, rec} <- item(kind, m, req, blk, opts),
+         {:ok, unit} <- Chain.unit(m, blk, opts),
+         {:ok, eff} <- Chain.effective_at(m, blk, opts),
+         do: {:ok, rec, unit, eff}
+  end
+
+  defp item(:listing, m, %{listing_id: id}, blk, opts) when is_integer(id) and id > 0,
+    do: Chain.listing(m, id, blk, opts)
+
+  defp item(:bid, m, %{bid_id: id}, blk, opts) when is_integer(id) and id > 0,
+    do: Chain.bid(m, id, blk, opts)
+
+  defp item(:listing, _, _, _, _), do: {:error, :unknown_listing}
+  defp item(:bid, _, _, _, _), do: {:error, :unknown_bid}
 
   defp approved_call({aname, tok, spend, allow}, {sname, sig, args}, m, blocked, facts) do
     {:ok,
@@ -307,16 +300,6 @@ defmodule Regents.Autolaunch.CoveredCalls.Steps do
        }}
 
   defp first_block(cs), do: Enum.find_value(cs, fn {c?, r} -> c? && r end)
-
-  defp listing(m, %{listing_id: id}, blk, opts) when is_integer(id) and id > 0,
-    do: Chain.listing(m, id, blk, opts)
-
-  defp listing(_, _, _, _), do: {:error, :unknown_listing}
-
-  defp bid(m, %{bid_id: id}, blk, opts) when is_integer(id) and id > 0,
-    do: Chain.bid(m, id, blk, opts)
-
-  defp bid(_, _, _, _), do: {:error, :unknown_bid}
 
   defp usdc(m, signer, blk, opts) do
     with {:ok, tok} <- Chain.usdc(m, blk, opts),

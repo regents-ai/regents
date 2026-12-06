@@ -459,10 +459,7 @@ defmodule Regents.Autolaunch.BidActions do
     Decimal.new(1, u, -@token_decimals)
   end
 
-  defp decimal_string(%Decimal{coef: c, exp: e} = d) when e < 0 and rem(c, 10) == 0,
-    do: decimal_string(%{d | coef: div(c, 10), exp: e + 1})
-
-  defp decimal_string(d), do: Decimal.to_string(d, :normal)
+  defp decimal_string(d), do: d |> Decimal.normalize() |> Decimal.to_string(:normal)
   defp status_band(false, _, _), do: "inactive"
 
   defp status_band(true, mp, proj),

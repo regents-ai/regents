@@ -25,9 +25,14 @@ defmodule Regents.Autolaunch.XConnection do
 
   @public_fields ~w(id role x_user_id username display_name avatar_url verified_at human_account_id)a
   @attempt_fields ~w(attempt_state attempt_verifier attempt_generation attempt_expires_at intent_sequence intent_generation)a
-  @human_actions ~w(begin_attempt record_intent mine mine_by_role mine_by_role_for_update)a
-  @owned_actions ~w(mine mine_by_role mine_by_role_for_update replace_attempt complete_attempt clear_attempt cancel_attempt disconnect)a
+  @human_actions ~w(begin_attempt record_intent mine mine_by_role_for_update)a
+  @owned_actions ~w(mine mine_by_role_for_update replace_attempt complete_attempt clear_attempt cancel_attempt disconnect)a
   @roles [one_of: [:profile, :company]]
+  @clear_attempt Map.new(
+                   ~w(attempt_state attempt_verifier attempt_generation attempt_expires_at)a,
+                   &{&1, nil}
+                 )
+  @clear_profile Map.new(~w(x_user_id username display_name avatar_url verified_at)a, &{&1, nil})
 
   postgres do
     table "x_connections"
@@ -57,12 +62,6 @@ defmodule Regents.Autolaunch.XConnection do
       prepare build(sort: [role: :asc])
     end
 
-    read :mine_by_role do
-      get? true
-      argument :role, :atom, allow_nil?: false, constraints: @roles
-      filter expr(human_account_id == ^actor(:human_account_id) and role == ^arg(:role))
-    end
-
     read :mine_by_role_for_update do
       get? true
       argument :role, :atom, allow_nil?: false, constraints: @roles
@@ -84,31 +83,17 @@ defmodule Regents.Autolaunch.XConnection do
       require_atomic? false
 
       change fn cs, _ ->
-        gen = Ash.Changeset.get_argument(cs, :next_generation)
-
-        clear = %{
-          attempt_state: nil,
-          attempt_verifier: nil,
-          attempt_generation: gen,
-          attempt_expires_at: nil
-        }
-
-        Ash.Changeset.change_attributes(cs, clear)
+        Ash.Changeset.change_attributes(cs, %{
+          @clear_attempt
+          | attempt_generation: Ash.Changeset.get_argument(cs, :next_generation)
+        })
       end
     end
 
     update :clear_attempt do
       accept []
       require_atomic? false
-
-      change fn cs, _ ->
-        Ash.Changeset.change_attributes(cs, %{
-          attempt_state: nil,
-          attempt_verifier: nil,
-          attempt_generation: nil,
-          attempt_expires_at: nil
-        })
-      end
+      change fn cs, _ -> Ash.Changeset.change_attributes(cs, @clear_attempt) end
     end
 
     update :cancel_attempt do
@@ -116,17 +101,7 @@ defmodule Regents.Autolaunch.XConnection do
       argument :intent_sequence, :integer, allow_nil?: false
       argument :intent_generation, :uuid, allow_nil?: false
       require_atomic? false
-
-      change fn cs, _ ->
-        Ash.Changeset.change_attributes(cs, %{
-          attempt_state: nil,
-          attempt_verifier: nil,
-          attempt_generation: nil,
-          attempt_expires_at: nil,
-          intent_sequence: Ash.Changeset.get_argument(cs, :intent_sequence),
-          intent_generation: Ash.Changeset.get_argument(cs, :intent_generation)
-        })
-      end
+      change fn cs, _ -> __MODULE__.clear_intent(cs, @clear_attempt) end
     end
 
     update :disconnect do
@@ -136,21 +111,19 @@ defmodule Regents.Autolaunch.XConnection do
       require_atomic? false
 
       change fn cs, _ ->
-        Ash.Changeset.change_attributes(cs, %{
-          x_user_id: nil,
-          username: nil,
-          display_name: nil,
-          avatar_url: nil,
-          verified_at: nil,
-          attempt_state: nil,
-          attempt_verifier: nil,
-          attempt_generation: nil,
-          attempt_expires_at: nil,
-          intent_sequence: Ash.Changeset.get_argument(cs, :intent_sequence),
-          intent_generation: Ash.Changeset.get_argument(cs, :intent_generation)
-        })
+        __MODULE__.clear_intent(cs, Map.merge(@clear_profile, @clear_attempt))
       end
     end
+  end
+
+  def clear_intent(cs, attrs) do
+    Ash.Changeset.change_attributes(
+      cs,
+      Map.merge(attrs, %{
+        intent_sequence: Ash.Changeset.get_argument(cs, :intent_sequence),
+        intent_generation: Ash.Changeset.get_argument(cs, :intent_generation)
+      })
+    )
   end
 
   policies do

@@ -114,11 +114,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
          balance: amt_map(bal, @token_decimals),
          staked: amt_map(staked, @token_decimals),
          allowance: allow,
-         claimable: %{
-           dollar: amt_map(d_owed, dollar.decimals),
-           token: amt_map(tok, @token_decimals),
-           stock: amt_map(stk, pool.currency.decimals)
-         }
+         claimable: asset_amounts(pool, d_owed, tok, stk)
        }}
     end
   end
@@ -134,13 +130,21 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
       got = &Map.get(claimed, String.downcase(&1), 0)
 
       {:ok,
-       %{
-         dollar: amt_map(got.(dollar.address), dollar.decimals),
-         token: amt_map(got.(pool.token.address), @token_decimals),
-         stock: amt_map(got.(pool.currency.address), pool.currency.decimals)
-       }}
+       asset_amounts(
+         pool,
+         got.(dollar.address),
+         got.(pool.token.address),
+         got.(pool.currency.address)
+       )}
     end
   end
+
+  defp asset_amounts(pool, d, t, s),
+    do: %{
+      dollar: amt_map(d, pool.fees.splitter.dollar.decimals),
+      token: amt_map(t, @token_decimals),
+      stock: amt_map(s, pool.currency.decimals)
+    }
 
   defp amt_map(a, d), do: %{atomic: a, decimals: d, shown: Rpc.format_units(a, d)}
   defp amount(:stake, _, %{balance: %{atomic: 0}}), do: unavailable(:nothing_to_stake)
@@ -504,17 +508,16 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
     topic = LabAbi.topic(sig)
 
     for log <- logs,
-        Address.equal?(log["address"], emitter) and String.downcase(hd(log["topics"])) == topic do
-      indexed = log["topics"] |> tl() |> Enum.map(&topic_value/1)
-      %{"data" => "0x" <> hex} = log
-      {indexed, for(<<w::binary-size(64) <- hex>>, do: String.to_integer(w, 16))}
+        Address.equal?(log["address"], emitter) and LogScanner.topic0(log) == topic do
+      {:ok, ws} = LogScanner.words(log["data"])
+      {log["topics"] |> tl() |> Enum.map(&topic_val/1), ws}
     end
   end
 
-  defp topic_value("0x" <> hex) do
-    case Abi.word_address(String.to_integer(hex, 16)) do
-      {:ok, addr} -> addr
-      :error -> "0x" <> String.downcase(hex)
+  defp topic_val(t) do
+    case LogScanner.topic_address(t) do
+      {:ok, a} -> a
+      :error -> String.downcase(t)
     end
   end
 
@@ -546,19 +549,17 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
     with {:ok, logs} <- Rpc.logs(splitter, topics, from_blk, blk.number, opts) do
       {:ok,
-       Enum.reduce(logs, %{}, fn %{"topics" => ts, "data" => "0x" <> data}, sums ->
-         [amt] = for <<w::binary-size(64) <- data>>, do: String.to_integer(w, 16)
-         "0x" <> aw = Enum.at(ts, 2)
-         {:ok, asset} = aw |> String.to_integer(16) |> Abi.word_address()
-         Map.update(sums, String.downcase(asset), amt, &(&1 + amt))
+       Enum.reduce(logs, %{}, fn %{"topics" => ts, "data" => data}, sums ->
+         {:ok, [amt]} = LogScanner.words(data)
+         {:ok, asset} = LogScanner.topic_address(Enum.at(ts, 2))
+         Map.update(sums, asset, amt, &(&1 + amt))
        end)}
     end
   end
 
-  defp stake_log(%{"removed" => false, "blockNumber" => "0x" <> n, "data" => "0x" <> d}) do
-    with {num, ""} <- Integer.parse(n, 16),
-         <<amt::binary-size(64)>> <- d,
-         {a, ""} <- Integer.parse(amt, 16),
+  defp stake_log(%{"removed" => false, "blockNumber" => n, "data" => d}) do
+    with {:ok, num} <- LogScanner.quantity(n),
+         {:ok, [a]} <- LogScanner.words(d),
          do: {:ok, %{block_number: num, amount: a}},
          else: (_ -> {:error, :invalid_chain_response})
   end

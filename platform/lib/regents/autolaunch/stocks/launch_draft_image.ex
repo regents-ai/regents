@@ -34,18 +34,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
 
     read :read, primary?: true, filter: expr(human_account_id == ^actor(:human_account_id))
 
-    read :mine do
-      get? true
-      argument :stock_launch_draft_id, :uuid, allow_nil?: false
-
-      filter expr(
-               human_account_id == ^actor(:human_account_id) and
-                 stock_launch_draft_id == ^arg(:stock_launch_draft_id)
-             )
-
-      filter expr(stock_launch_draft.stock_launch_draft_image_id == id)
-    end
-
     read :mine_by_id do
       get? true
       argument :stock_launch_draft_id, :uuid, allow_nil?: false
@@ -86,7 +74,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
   end
 
   policies do
-    policy action([:store_for_owner, :mine, :mine_by_id, :mine_for_reuse]),
+    policy action([:store_for_owner, :mine_by_id, :mine_for_reuse]),
       do: authorize_if(actor_attribute_equals(:__struct__, Human))
 
     policy action(:read) do
@@ -94,7 +82,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchDraftImage do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
 
-    policy action([:read, :mine, :mine_by_id, :mine_for_reuse]),
+    policy action([:read, :mine_by_id, :mine_for_reuse]),
       do: authorize_if(expr(human_account_id == ^actor(:human_account_id)))
 
     policy action([:public_by_id_and_digest, :public_colors]), do: authorize_if(always())

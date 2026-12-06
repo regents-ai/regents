@@ -319,24 +319,6 @@ defmodule Regents.Autolaunch.Pool do
     %{token_amount: fmt(t), currency_amount: Rpc.format_units(c, dec), in_range?: in_r?}
   end
 
-  def new_only_position(id, used),
-    do: %{
-      key: :new_only,
-      label: "One-sided (token only)",
-      token_id: id,
-      token_amount: fmt(used),
-      currency_amount: "0"
-    }
-
-  def stock_only_position(id, used, dec),
-    do: %{
-      key: :stock_only,
-      label: "One-sided (currency only)",
-      token_id: id,
-      token_amount: "0",
-      currency_amount: Rpc.format_units(used, dec)
-    }
-
   def lanes(%{hook: hook, abis: %{"hook" => abi}, lanes: ls}, pid, dec, d_dec, b, o) do
     with {:ok, acc} <- LabRpc.abi_words(hook, abi, "accrued(bytes32)", [pid], length(ls), b, o),
          {:ok, set} <-
@@ -428,27 +410,26 @@ defmodule Regents.Autolaunch.Pool do
            currency_per_token(d.final_sqrt_price_x96, t0, @token_decimals, @regent_decimals),
          {:ok, cur} <- pool_state(pm, d.pool_id, t0, @token_decimals, @regent_decimals, b, o),
          locker = Lab.address!(c, :lp_locker),
-         pos_mgr = Lab.address!(c, :position_manager),
-         {:ok, owner} <- owner_of(pos_mgr, d.lp_token_id, b, o),
-         {:ok, range} <- read_range(pos_mgr, d.lp_token_id, b, o),
+         base_pos = %{
+           key: :full_range,
+           label: "Full range",
+           token_id: d.lp_token_id,
+           token_amount: fmt(d.lp_subject_used),
+           currency_amount: Rpc.format_units(d.lp_regent_used, @regent_decimals)
+         },
+         {:ok, pos} <-
+           enrich_position(
+             base_pos,
+             Lab.address!(c, :position_manager),
+             {locker, Lab.abi!(c, :lp_locker)},
+             {cur, t0, @regent_decimals},
+             b,
+             o
+           ),
          {:ok, fees} <- agent_fees(c, d, a, b, o, hist?),
          {:ok, tv} <- treasury_vesting(c, d, b, o),
          {:ok, prices} <-
            price_history(hist?, pm, d.pool_id, t0, @regent_decimals, d.migration_block, b, o) do
-      pos = %{
-        key: :full_range,
-        label: "Full range",
-        token_id: d.lp_token_id,
-        owner: owner,
-        locked?: Address.equal?(owner, locker),
-        token_amount: fmt(d.lp_subject_used),
-        currency_amount: Rpc.format_units(d.lp_regent_used, @regent_decimals),
-        range: range,
-        holds: holdings(range, cur, t0, @regent_decimals),
-        uncollected:
-          uncollected(locker, Lab.abi!(c, :lp_locker), d.lp_token_id, t0, @regent_decimals, b, o)
-      }
-
       {:ok,
        %{
          kind: :agent,
@@ -674,24 +655,21 @@ defmodule Regents.Autolaunch.Pool do
            :lp_token_id
          ]),
          %{
-           treasury: optional_address(d.treasury),
+           treasury:
+             case Abi.word_address(d.treasury) do
+               {:ok, a} -> a
+               :error -> nil
+             end,
            subject: subject,
            escrow: escrow,
            splitter: splitter,
            receiver: receiver,
-           pool_id: bytes32(pid)
+           pool_id: LogScanner.word_hex(pid)
          }
        )}
     else
       0 -> {:error, :not_graduated}
       :error -> {:error, :invalid_chain_response}
-    end
-  end
-
-  defp optional_address(word) do
-    case Abi.word_address(word) do
-      {:ok, a} -> a
-      :error -> nil
     end
   end
 
@@ -703,9 +681,9 @@ defmodule Regents.Autolaunch.Pool do
 
       settled =
         for log <- logs, topic_at(log, 0) == topic do
-          {:ok, tok} = log |> topic_at(3) |> word() |> Abi.word_address()
+          {:ok, tok} = LogScanner.topic_address(topic_at(log, 3))
           [_, r_lane, lane, _] = data_words(log)
-          {String.downcase(tok), lane, r_lane + lane, quantity(log["blockNumber"])}
+          {tok, lane, r_lane + lane, quantity(log["blockNumber"])}
         end
 
       per =
@@ -763,7 +741,7 @@ defmodule Regents.Autolaunch.Pool do
         stock: stk,
         splitter: sp,
         lp_stock_used: used,
-        pool_id: bytes32(r.pool_id)
+        pool_id: LogScanner.word_hex(r.pool_id)
       }
 
       {:ok,
@@ -781,19 +759,24 @@ defmodule Regents.Autolaunch.Pool do
     %{locker: locker, abis: %{"locker" => abi}} = l.contracts
     t0 = currency0?(l.new_token, l.stock)
 
-    LogScanner.map_ok(held_positions(l, dec), fn pos ->
-      with {:ok, owner} <- owner_of(mgr, pos.token_id, b, o),
-           {:ok, range} <- read_range(mgr, pos.token_id, b, o) do
-        {:ok,
-         Map.merge(pos, %{
-           owner: owner,
-           locked?: Address.equal?(owner, locker),
-           range: range,
-           holds: holdings(range, cur, t0, dec),
-           uncollected: uncollected(locker, abi, pos.token_id, t0, dec, b, o)
-         })}
-      end
-    end)
+    LogScanner.map_ok(
+      held_positions(l, dec),
+      &enrich_position(&1, mgr, {locker, abi}, {cur, t0, dec}, b, o)
+    )
+  end
+
+  defp enrich_position(pos, mgr, {locker, abi}, {cur, t0, dec}, b, o) do
+    with {:ok, owner} <- owner_of(mgr, pos.token_id, b, o),
+         {:ok, range} <- read_range(mgr, pos.token_id, b, o) do
+      {:ok,
+       Map.merge(pos, %{
+         owner: owner,
+         locked?: Address.equal?(owner, locker),
+         range: range,
+         holds: holdings(range, cur, t0, dec),
+         uncollected: uncollected(locker, abi, pos.token_id, t0, dec, b, o)
+       })}
+    end
   end
 
   defp held_positions(l, dec) do
@@ -807,10 +790,28 @@ defmodule Regents.Autolaunch.Pool do
 
     case l.second do
       %{key: :stock_only, token_id: id, used: u} when id != 0 ->
-        [full, stock_only_position(id, u, dec)]
+        [
+          full,
+          %{
+            key: :stock_only,
+            label: "One-sided (currency only)",
+            token_id: id,
+            token_amount: "0",
+            currency_amount: Rpc.format_units(u, dec)
+          }
+        ]
 
       %{key: :new_only, token_id: id, used: u} when id != 0 ->
-        [full, new_only_position(id, u)]
+        [
+          full,
+          %{
+            key: :new_only,
+            label: "One-sided (token only)",
+            token_id: id,
+            token_amount: fmt(u),
+            currency_amount: "0"
+          }
+        ]
 
       _ ->
         [full]
@@ -905,21 +906,10 @@ defmodule Regents.Autolaunch.Pool do
   defp history_moments(logs, blk, init_t, t0, dec),
     do: LogScanner.map_ok(logs, &parse_moment(&1, blk.number, init_t, t0, dec))
 
-  defp parse_moment(
-         %{
-           "removed" => false,
-           "blockNumber" => "0x" <> n,
-           "blockTimestamp" => "0x" <> at,
-           "data" => "0x" <> d
-         } = log,
-         max_blk,
-         init_t,
-         t0,
-         dec
-       ) do
-    with {num, ""} when num <= max_blk <- Integer.parse(n, 16),
-         {ts, ""} <- Integer.parse(at, 16) do
-      ws = for <<w::binary-size(64) <- d>>, do: String.to_integer(w, 16)
+  defp parse_moment(%{"removed" => false} = log, max_blk, init_t, t0, dec) do
+    with {:ok, num} when num <= max_blk <- LogScanner.quantity(log["blockNumber"]),
+         {:ok, ts} <- LogScanner.quantity(log["blockTimestamp"]),
+         {:ok, ws} <- LogScanner.words(log["data"]) do
       sq = Enum.at(ws, if(topic_at(log, 0) == init_t, do: 3, else: 2))
       ratio = :math.pow(sq / @q96, 2)
       {:ok, {num, ts, if(t0, do: ratio, else: 1 / ratio) * :math.pow(10, @token_decimals - dec)}}
@@ -970,26 +960,14 @@ defmodule Regents.Autolaunch.Pool do
 
     if div(den, Integer.pow(2, twos) * Integer.pow(5, fives)) == 1 do
       d = max(twos, fives)
-      %{value: plain_dec(num * div(Integer.pow(10, d), den), d), exact?: true}
+      %{value: Rpc.format_units(num * div(Integer.pow(10, d), den), d), exact?: true}
     else
-      %{value: plain_dec(div(num * Integer.pow(10, 36), den), 36) <> "…", exact?: false}
+      %{value: Rpc.format_units(div(num * Integer.pow(10, 36), den), 36) <> "…", exact?: false}
     end
   end
 
   defp factor_count(v, p, c),
     do: if(rem(v, p) == 0, do: factor_count(div(v, p), p, c + 1), else: c)
-
-  defp plain_dec(raw, 0), do: Integer.to_string(raw)
-
-  defp plain_dec(raw, dec) do
-    ds = raw |> Integer.to_string() |> String.pad_leading(dec + 1, "0")
-    {w, f} = String.split_at(ds, byte_size(ds) - dec)
-
-    case String.trim_trailing(f, "0") do
-      "" -> w
-      kept -> w <> "." <> kept
-    end
-  end
 
   defp read_range(mgr, tid, b, o) do
     id = DefiCodec.hex_pad(tid, 64)
@@ -1055,16 +1033,12 @@ defmodule Regents.Autolaunch.Pool do
     "#{div(fee, 10_000)}.#{frac}%"
   end
 
-  defp bytes32(v) when is_integer(v), do: "0x" <> DefiCodec.hex_pad(v, 64)
   defp quantity("0x" <> hex), do: String.to_integer(hex, 16)
 
   defp topic_at(%{"topics" => ts}, i),
     do: with(v when is_binary(v) <- Enum.at(ts, i), do: String.downcase(v))
 
-  defp word("0x" <> hex), do: String.to_integer(hex, 16)
-
-  defp data_words(%{"data" => "0x" <> hex}),
-    do: for(<<w::binary-size(64) <- hex>>, do: String.to_integer(w, 16))
+  defp data_words(log), do: with({:ok, ws} <- LogScanner.words(log["data"]), do: ws)
 
   defp signed(v, bits),
     do: if(v >= Integer.pow(2, bits - 1), do: v - Integer.pow(2, bits), else: v)

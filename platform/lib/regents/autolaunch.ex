@@ -357,11 +357,6 @@ defmodule Regents.Autolaunch do
         action: :store_for_owner,
         args: ~w(bytes content_type original_filename stock_launch_draft_id)a
 
-      define :get_my_stock_launch_draft_image,
-        action: :mine,
-        args: [:stock_launch_draft_id],
-        not_found_error?: false
-
       define :get_my_stock_launch_draft_image_for_reuse,
         action: :mine_for_reuse,
         args: ~w(stock_launch_draft_id digest)a,
@@ -529,7 +524,6 @@ defmodule Regents.Autolaunch do
       define :begin_x_connection_attempt, action: :begin_attempt
       define :record_x_connection_intent, action: :record_intent
       define :list_my_x_connections, action: :mine
-      define :get_my_x_connection, action: :mine_by_role, args: [:role], not_found_error?: false
 
       define :get_my_x_connection_for_update,
         action: :mine_by_role_for_update,
