@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.WalletXray do
   @moduledoc false
   alias RegentChain.{Address, Call}
-  alias Regents.Autolaunch.Chain.{Client, DefiCodec, Multicall, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, DefiCodec, Multicall, Rpc}
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Earn.Answer, as: EarnAnswer
   alias Regents.Autolaunch.Earn.{Catalog, SharedTerms}
@@ -24,8 +24,8 @@ defmodule Regents.Autolaunch.WalletXray do
   }
 
   # Verified Base mainnet Aave V3 aToken addresses (via getReserveData on 2026-12-06).
+  @aave_usdc_atoken "0x4e65fe4dba92790696d040ac24aa414708f5c0ab"
   @aave_atokens %{
-    "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" => "0x4e65fe4dba92790696d040ac24aa414708f5c0ab",
     "0x4200000000000000000000000000000000000006" => "0xd4a0e0b9149bcee3c920d2e00b5de09138fd8bb7",
     "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf" => "0xbdb9300b7cde636d9cd4aff00f6f009ffbbc8ee6",
     "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22" => "0xcf3d55c10db69f28fd1a75bd73f3d8a2d9c595ad",
@@ -284,13 +284,19 @@ defmodule Regents.Autolaunch.WalletXray do
   end
 
   defp earn_balance_call(%{kind: :aave_v3, asset_address: asset}, bal_call) do
-    case Map.get(@aave_atokens, String.downcase(asset)) do
+    case aave_atoken(String.downcase(asset)) do
       nil -> {@zero_address, bal_call}
       atoken -> {atoken, bal_call}
     end
   end
 
   defp earn_balance_call(%{pool: pool}, bal_call), do: {pool, bal_call}
+
+  defp aave_atoken(addr) do
+    if addr == String.downcase(Abi.usdc_address()),
+      do: @aave_usdc_atoken,
+      else: Map.get(@aave_atokens, addr)
+  end
 
   defp known_spenders(base_products) do
     r = TradeCatalog.base_routers()

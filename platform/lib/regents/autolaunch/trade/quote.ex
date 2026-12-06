@@ -179,24 +179,24 @@ defmodule Regents.Autolaunch.Trade.Quote do
     two_hop_specs = base_two_hop_specs(sell, buy, amt_in)
 
     with {:ok, one_pairs} <- batch_read_specs(one_hop_specs, blk, opts) do
-      one_hop =
-        Enum.flat_map(one_pairs, fn {s, r} -> decode_venue(s, r, buy.decimals) end)
-
-      two_hop =
-        case batch_read_specs(two_hop_specs, blk, opts) do
-          {:ok, two_pairs} ->
-            two_pairs
-            |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, buy.decimals) end)
-            |> best_per_two_hop_group()
-
-          {:error, _} ->
-            []
-        end
-
+      one_hop = Enum.flat_map(one_pairs, fn {s, r} -> decode_venue(s, r, buy.decimals) end)
+      two_hop = read_two_hop(two_hop_specs, buy.decimals, blk, opts)
       cross = maybe_quote_base_stock_cross_hop(sell, buy, amt_in, blk, opts)
 
       (one_hop ++ two_hop ++ cross)
       |> rank_quotes()
+    end
+  end
+
+  defp read_two_hop(specs, decimals, blk, opts) do
+    case batch_read_specs(specs, blk, opts) do
+      {:ok, pairs} ->
+        pairs
+        |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, decimals) end)
+        |> best_per_two_hop_group()
+
+      {:error, _} ->
+        []
     end
   end
 
