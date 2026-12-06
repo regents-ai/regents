@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Exposure.Steps do
   @moduledoc false
   alias Regents.Autolaunch.Chain.{Client, DefiCodec}
-  alias Regents.Autolaunch.Exposure.{Chain, Deployment, Ledger}
+  alias Regents.Autolaunch.Exposure.{Chain, Deployment}
 
   @kinds [:buy, :sell, :mint, :redeem, :update, :end]
   @usdc_decimals 6
@@ -63,7 +63,7 @@ defmodule Regents.Autolaunch.Exposure.Steps do
     with {:ok, on, ses} <- amounts(req),
          {:ok, w} <- Chain.holdings(s, signer, blk, opts) do
       owed = owed(s, on, ses)
-      paid = owed && Ledger.paid(owed, s.held, s.accounted)
+      paid = owed && Chain.ledger_paid(owed, s.held, s.accounted)
 
       {:ok,
        %{

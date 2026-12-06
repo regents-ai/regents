@@ -2,7 +2,6 @@ defmodule Regents.Autolaunch.Exposure.Chain do
   @moduledoc false
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Multicall, Rpc}
-  alias Regents.Autolaunch.Exposure.Ledger
   alias Regents.Autolaunch.Lab
 
   @statuses %{0 => :pending, 1 => :active, 2 => :ended}
@@ -153,7 +152,7 @@ defmodule Regents.Autolaunch.Exposure.Chain do
          {p_raws, r_raws} = Enum.split(ans, length(p_reads)),
          {:ok, rec} <- decode_prints(applied, p_raws),
          {:ok, pools} <- build_pools(specs, existing, r_raws, cfg.usdc) do
-      steps = rec |> Enum.map(& &1.price) |> Ledger.path()
+      steps = rec |> Enum.map(& &1.price) |> ledger_path()
       prints = Enum.zip_with(rec, steps, &Map.merge(&1, Map.take(&2, [:night, :day])))
       {:ok, prints, pools}
     end
@@ -246,10 +245,48 @@ defmodule Regents.Autolaunch.Exposure.Chain do
     %{overnight: p, session: p, paid: paid(s, p, p)}
   end
 
-  def paid(s, on, ses), do: s |> owed(on, ses) |> Ledger.paid(s.held, s.accounted)
+  def paid(s, on, ses), do: s |> owed(on, ses) |> ledger_paid(s.held, s.accounted)
   def owed(_, 0, 0), do: 0
-  def owed(%{status: :ended} = s, on, ses), do: Ledger.owed(on, ses, s.price, s.night)
+  def owed(%{status: :ended} = s, on, ses), do: ledger_owed(on, ses, s.price, s.night)
   def owed(_, p, p), do: p
+
+  def ledger_paid(owed, balance, accounted) when balance < accounted,
+    do: div(owed * balance, accounted)
+
+  def ledger_paid(owed, _balance, _accounted), do: owed
+
+  defp ledger_owed(on, ses, price, night) when on > ses,
+    do: ses + div((on - ses) * night, price)
+
+  defp ledger_owed(on, ses, price, night), do: on + div((ses - on) * (price - night), price)
+
+  defp ledger_path(prices) do
+    prices
+    |> Enum.with_index()
+    |> Enum.reduce_while({[], nil}, fn {price, i}, {applied, prev} ->
+      step = apply_print(prev, i, price)
+      {if(step.ended, do: :halt, else: :cont), {[step | applied], step}}
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+  end
+
+  defp apply_print(nil, 0, p),
+    do: ledger_step(0, p, div(p, 2), if(div(p, 2) == 0, do: :overnight_depleted))
+
+  defp apply_print(%{price: last, night: n}, i, p) when rem(i, 2) == 1 do
+    day = last - n
+
+    if p <= day,
+      do: ledger_step(i, p, 0, :overnight_depleted),
+      else: ledger_step(i, p, p - day, nil)
+  end
+
+  defp apply_print(%{night: n}, i, p) do
+    if p <= n, do: ledger_step(i, p, p, :session_depleted), else: ledger_step(i, p, n, nil)
+  end
+
+  defp ledger_step(i, p, n, ended), do: %{index: i, price: p, night: n, day: p - n, ended: ended}
 
   def round_in_force(s, at, blk, opts) do
     with {:ok, high} <- upper(s, 1, blk, opts),

@@ -16,7 +16,7 @@ end
 defmodule Regents.Autolaunch.Token do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{Auction, Signals, SubjectIdentity, TreasurySecurityReport}
+  alias Regents.Autolaunch.{Auction, LabProjection, Signals, TreasurySecurityReport}
   alias Regents.Autolaunch.Auction.Preparations.Visibility
 
   use Ash.Resource,
@@ -199,7 +199,7 @@ defmodule Regents.Autolaunch.Token do
     attribute :summary, :string, public?: true, constraints: [max_length: 2_000, trim?: true]
     attribute :graduated_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :top_rank, :integer, public?: true, constraints: [min: 1]
-    attribute :subject_id, :string, public?: true, constraints: SubjectIdentity.constraints()
+    attribute :subject_id, :string, public?: true, constraints: LabProjection.id_constraints()
     attribute :price_quote, :string, public?: true, constraints: @str100
     attribute :price_source, :string, public?: true, constraints: @str100
     attribute :price_updated_at, :utc_datetime_usec, public?: true

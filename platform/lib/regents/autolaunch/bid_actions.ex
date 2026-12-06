@@ -9,7 +9,6 @@ defmodule Regents.Autolaunch.BidActions do
 
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
   alias Regents.Autolaunch.Stocks.LaunchOperations
 
   @usdc_decimals 6
@@ -159,7 +158,7 @@ defmodule Regents.Autolaunch.BidActions do
          {:ok, {[a_w, o_w, bid_id], [spent, committed, price]}} <-
            LabAbi.event_words(
              StocksLab.abi!(s, :bid_adapter),
-             StocksLabAbi.bid_placed_signature(),
+             LabAbi.sig(:bid_placed),
              logs,
              ctx.adapter
            ),

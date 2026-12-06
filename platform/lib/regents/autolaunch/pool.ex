@@ -5,10 +5,8 @@ defmodule Regents.Autolaunch.Pool do
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, TokenTrade}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.{Assets, FeeSchedule}
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
   alias Regents.Repo
 
@@ -568,7 +566,7 @@ defmodule Regents.Autolaunch.Pool do
 
   defp robinhood_graduated_launch(cs, id, b, o) do
     with {:ok, ws} <- launchpad_words(cs, "launches(uint256)", [id], cs.record_words, b, o) do
-      quote_graduated(memestock_launch(:robinhood, RobinhoodLabAbi.record(cs, ws)), fn l ->
+      quote_graduated(memestock_launch(:robinhood, LabAbi.record(cs, ws)), fn l ->
         {:ok,
          %{launch_id: id, token: l.new_token, auction: l.auction, contracts_version: cs.version}}
       end)
@@ -600,15 +598,14 @@ defmodule Regents.Autolaunch.Pool do
   end
 
   defp memestock_record(chain, a, c, b, o) do
-    {lab, abi} =
-      if chain == :base, do: {StocksLab, StocksLabAbi}, else: {RobinhoodLab, RobinhoodLabAbi}
+    lab = if chain == :base, do: StocksLab, else: RobinhoodLab
 
     with {:ok, cs} <- lab.contracts(c, a.contracts_version),
          {:ok, addr} <- auction_addr(chain, a.auction_address),
          {:ok, id} <- launchpad_uint(cs, "launchIdOfAuction(address)", [addr], b, o),
          :ok <- if(chain == :robinhood and id == 0, do: {:error, :unknown_auction}, else: :ok),
          {:ok, ws} <- launchpad_words(cs, "launches(uint256)", [id], cs.record_words, b, o),
-         rec = abi.record(cs, ws),
+         rec = LabAbi.record(cs, ws),
          {:ok, l} <- memestock_launch(chain, rec),
          {:ok, second} <- second_position(chain, cs, rec, id, b, o),
          {:ok, vest} <- creator_vesting(cs, rec, id, b, o),
@@ -1025,19 +1022,4 @@ defmodule Regents.Autolaunch.Pool do
 
   defp signed(v, bits),
     do: if(v >= Integer.pow(2, bits - 1), do: v - Integer.pow(2, bits), else: v)
-end
-
-defmodule Regents.Autolaunch.Robinhood.Pool do
-  @moduledoc false
-  alias Regents.Autolaunch.Pool
-
-  defdelegate read(auction, read_opts \\ []), to: Pool, as: :read_robinhood
-
-  defdelegate read_at(auction, config, block, opts, read_opts \\ []),
-    to: Pool,
-    as: :read_robinhood_at
-
-  defdelegate swap_source(auction, config, block, opts), to: Pool, as: :robinhood_swap_source
-  defdelegate graduated(config, block, opts), to: Pool, as: :robinhood_graduated
-  defdelegate regent_lane(launch, config, block, opts), to: Pool, as: :robinhood_regent_lane
 end

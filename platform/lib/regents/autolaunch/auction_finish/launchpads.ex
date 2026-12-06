@@ -6,9 +6,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}
   alias Regents.Autolaunch.Robinhood.BlockClock
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
 
   @scope "auction finisher"
 
@@ -78,7 +76,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
   def launch(pad, id, block) do
     with {:ok, w} <-
            words(pad, :contract, "launches(uint256)", [id], pad.shape.record_words, block),
-         l = pad.records.record(pad.shape, w),
+         l = LabAbi.record(pad.shape, w),
          {:ok, st} <- finish_state(l.lifecycle) do
       {:ok,
        %{
@@ -173,7 +171,6 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
         :base_memestock,
         c,
         StocksLab.contracts(c, ver),
-        StocksLabAbi,
         StocksLab.rpc_opts(c, @scope)
       )
 
@@ -183,13 +180,12 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
         :robinhood_memestock,
         c,
         RobinhoodLab.contracts(c, ver),
-        RobinhoodLabAbi,
         RobinhoodLab.rpc_opts(c)
       )
 
   defp robinhood(err, _), do: err
 
-  defp memestock_pad(kind, c, {:ok, cts}, records, opts) do
+  defp memestock_pad(kind, c, {:ok, cts}, opts) do
     {:ok,
      %{
        launchpad: kind,
@@ -199,12 +195,11 @@ defmodule Regents.Autolaunch.AuctionFinish.Launchpads do
        contract: cts.launchpad,
        abi: cts.abis["launchpad"],
        shape: cts,
-       records: records,
        opts: opts
      }}
   end
 
-  defp memestock_pad(_, _, err, _, _), do: err
+  defp memestock_pad(_, _, err, _), do: err
 
   defp finish_state(lc) do
     case LabAbi.lifecycle(lc) do

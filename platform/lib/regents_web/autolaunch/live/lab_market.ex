@@ -3,7 +3,6 @@ defmodule RegentsWeb.Autolaunch.LabMarket do
   import Phoenix.Component, only: [assign: 3]
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [linked_wallets: 1]
   alias Regents.Autolaunch.{AuctionReading, ChainHead}
-  alias Regents.Autolaunch.LaunchDiscovery.Count
   alias Regents.SharedReading
 
   @feeds ["base", "stocks", "robinhood"]
@@ -20,9 +19,6 @@ defmodule RegentsWeb.Autolaunch.LabMarket do
 
   def robinhood_stale(socket),
     do: assign(socket, :robinhood_stale?, ChainHead.stale?("robinhood"))
-
-  def launches_catching_up(socket),
-    do: assign(socket, :launches_catching_up?, Count.catching_up?())
 
   def subscribe_heads(socket) do
     if Phoenix.LiveView.connected?(socket),

@@ -149,7 +149,7 @@ defmodule Regents.Autolaunch.TokenTrades do
   end
 
   defp swap_source(%{module: Regents.Autolaunch.Robinhood.Lab} = v, a, head),
-    do: Regents.Autolaunch.Robinhood.Pool.swap_source(a, v.config, head, v.opts)
+    do: Regents.Autolaunch.Pool.robinhood_swap_source(a, v.config, head, v.opts)
 
   defp swap_source(v, a, head), do: Regents.Autolaunch.Pool.swap_source(a, v.config, head, v.opts)
 

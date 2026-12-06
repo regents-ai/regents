@@ -14,7 +14,6 @@ defmodule RegentsWeb.Autolaunch do
       ConvertLive,
       CoveredCallsLive,
       CreateLive,
-      DefiApiController,
       DiscoveryController,
       EarnLive,
       ExposureLive,
@@ -44,7 +43,6 @@ defmodule RegentsWeb.Autolaunch do
       ToolErrors,
       ToolManifest,
       TradeLive,
-      UnavailableController,
       UpcomingLive,
       XOAuthController
     ]

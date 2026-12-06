@@ -69,7 +69,7 @@ end
 defmodule Regents.Autolaunch.Bid do
   @moduledoc false
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Autolaunch.{Auction, BidIdentity, Signals, Token}
+  alias Regents.Autolaunch.{Auction, LabProjection, Signals, Token}
   alias Regents.Autolaunch.Bid.Changes.NormalizeOwnerAddress
   alias Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner
 
@@ -140,14 +140,14 @@ defmodule Regents.Autolaunch.Bid do
 
     read :owned_by_bid_id do
       get? true
-      argument :bid_id, :string, allow_nil?: false, constraints: BidIdentity.constraints()
+      argument :bid_id, :string, allow_nil?: false, constraints: LabProjection.id_constraints()
       filter expr(bid_id == ^arg(:bid_id))
       prepare build(load: [:auction, :token])
     end
 
     read :agent_by_bid_id do
       get? true
-      argument :bid_id, :string, allow_nil?: false, constraints: BidIdentity.constraints()
+      argument :bid_id, :string, allow_nil?: false, constraints: LabProjection.id_constraints()
       filter expr(bid_id == ^arg(:bid_id))
       prepare build(load: [:auction])
     end
@@ -213,7 +213,7 @@ defmodule Regents.Autolaunch.Bid do
     attribute :bid_id, :string,
       allow_nil?: false,
       public?: true,
-      constraints: BidIdentity.constraints()
+      constraints: LabProjection.id_constraints()
 
     attribute :owner_address, :string, allow_nil?: false, public?: true, constraints: @addr
     attribute :amount, :string, allow_nil?: false, public?: true, constraints: @amt

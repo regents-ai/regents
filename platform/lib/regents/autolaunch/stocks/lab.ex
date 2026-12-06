@@ -1,8 +1,7 @@
 defmodule Regents.Autolaunch.Stocks.Lab do
   @moduledoc false
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
-  alias Regents.Autolaunch.{Lab, LabRpc}
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
+  alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}
   alias Regents.Chain.Address
 
   @test_chain_id 31_337
@@ -56,11 +55,15 @@ defmodule Regents.Autolaunch.Stocks.Lab do
          {:ok, addresses} <- Loader.exact_addresses(decoded["addresses"], @address_keys),
          {:ok, faucet} <- faucet_section(decoded["faucet"], chain_id),
          {:ok, abis} <- Loader.exact_abis(decoded["abis"], @abi_keys),
-         :ok <- StocksLabAbi.validate(abis),
+         :ok <- LabAbi.validate_memestock(:stocks, abis),
          {:ok, v1} <-
-           Loader.memestock_section(decoded["v1"], &StocksLabAbi.validate_v1/1, :invalid_v1),
+           Loader.memestock_section(
+             decoded["v1"],
+             &LabAbi.validate_memestock_v1(:stocks, &1),
+             :invalid_v1
+           ),
          {:ok, v2} <-
-           Loader.memestock_section(decoded["v2"], &StocksLabAbi.validate_v2/1, :invalid_v2) do
+           Loader.memestock_section(decoded["v2"], &LabAbi.validate_stocks_v2/1, :invalid_v2) do
       {:ok,
        %{
          path: path,
@@ -81,8 +84,7 @@ defmodule Regents.Autolaunch.Stocks.Lab do
 
   def contracts(%{version: version} = config, version) do
     {:ok,
-     version
-     |> StocksLabAbi.shape()
+     LabAbi.memestock_shape(:stocks, version)
      |> Map.merge(%{
        version: version,
        launchpad: address!(config, :launchpad),
@@ -96,7 +98,10 @@ defmodule Regents.Autolaunch.Stocks.Lab do
   def contracts(config, version) when version in [:v1, :v2] do
     case Map.fetch!(config, version) do
       %{} = section ->
-        {:ok, version |> StocksLabAbi.shape() |> Map.merge(section) |> Map.put(:version, version)}
+        {:ok,
+         LabAbi.memestock_shape(:stocks, version)
+         |> Map.merge(section)
+         |> Map.put(:version, version)}
 
       nil ->
         {:error, :contracts_missing}

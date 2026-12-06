@@ -17,6 +17,55 @@ defmodule Regents.Autolaunch.CoveredCalls.Book do
   def expire(sym), do: GenServer.cast(__MODULE__, {:expire, sym})
   def shown, do: @shown
 
+  def positions(symbol, wallet) do
+    with {:ok, config} <- Deployment.current(),
+         {:ok, %{contract: contract} = market} <- Deployment.market(symbol),
+         {:ok, block, opts} <- Chain.latest(config.lab),
+         {:ok, book} <-
+           Chain.book(market, block, opts, &read_wallet_again?(contract, wallet, &1, &2)),
+         :ok <- keep(contract, book),
+         sold =
+           with_kept(own(book.listings, :seller, wallet), settled(contract, :listing, wallet)),
+         bought = with_kept(book.listings, bought(contract, wallet)),
+         placed = Enum.filter(bought, &(&1.seller == wallet or &1.filled > 0)),
+         {:ok, holdings} <- Chain.holdings(market, placed, wallet, block, opts),
+         {:ok, bids} <-
+           Chain.refundables(market, own(book.bids, :bidder, wallet), block, opts),
+         {:ok, balance} <- Chain.balance(market.stock, wallet, block, opts) do
+      listings = Map.new(placed, &{&1.id, &1})
+      settled_bids = Enum.map(settled(contract, :bid, wallet), &Map.put(&1, :refundable, 0))
+
+      {:ok,
+       %{
+         wallet: wallet,
+         market: market,
+         unit: book.unit,
+         now: block.timestamp,
+         read_at: DateTime.utc_now(),
+         sold: sold,
+         holdings: Enum.map(holdings, &Map.put(&1, :listing, listings[&1.listing_id])),
+         bids:
+           bids
+           |> with_kept(settled_bids)
+           |> Enum.reject(&match?(%{amount: 0, refundable: 0}, &1)),
+         balance: balance
+       }}
+    end
+  end
+
+  defp with_kept(read, kept), do: (read ++ kept) |> Enum.uniq_by(& &1.id) |> Enum.sort_by(& &1.id)
+  defp own(recs, owner, wallet), do: Enum.filter(recs, &(Map.fetch!(&1, owner) == wallet))
+
+  defp read_wallet_again?(c, wallet, kind, id) do
+    case {kind, kept(c, kind, id)} do
+      {_, nil} -> true
+      {_, {_, :settled, _}} -> false
+      {_, {^wallet, _, _}} -> true
+      {:listing, {_, st, _}} -> st == :live
+      {:bid, _} -> false
+    end
+  end
+
   defp call_read(key) do
     GenServer.call(__MODULE__, {:read, key}, @read_timeout)
   catch

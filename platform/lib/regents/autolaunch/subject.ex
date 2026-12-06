@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Subject do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{PaymentLink, SubjectIdentity, TreasurySecurityReport}
+  alias Regents.Autolaunch.{LabProjection, PaymentLink, TreasurySecurityReport}
 
   use Ash.Resource,
     otp_app: :regents,
@@ -43,7 +43,7 @@ defmodule Regents.Autolaunch.Subject do
     attribute :subject_id, :string,
       allow_nil?: false,
       public?: true,
-      constraints: SubjectIdentity.constraints()
+      constraints: LabProjection.id_constraints()
 
     attribute :subject_kind, :string,
       allow_nil?: false,

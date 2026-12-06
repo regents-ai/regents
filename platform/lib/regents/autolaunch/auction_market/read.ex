@@ -11,7 +11,6 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
   alias Regents.Autolaunch.Robinhood.Launchpad
   alias Regents.Autolaunch.Stocks.Amounts
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
 
   @token_decimals 18
 
@@ -235,7 +234,7 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
              c.record_words,
              opts
            ),
-         rec = StocksLabAbi.record(c, w),
+         rec = LabAbi.record(c, w),
          {:ok, pq} <- Pool.stocks_price_quote(cfg, rec, a.quote_token_decimals, block, opts),
          do: {:ok, rec.lifecycle, pq}
   end

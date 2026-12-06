@@ -6,7 +6,6 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   alias RegentChain.Review
   alias Regents.Autolaunch.Chain.{Client, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc, LaunchChain, LaunchLinks}
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
 
   alias Regents.Autolaunch.Stocks.{Amounts, Assets, FeeSchedule, Lab, LaunchDraft}
   alias Regents.Autolaunch.Stocks.LaunchOperations
@@ -154,9 +153,9 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
         %{
           lab: Lab,
           launchpad_key: :launchpad,
-          event_sig: StocksLabAbi.launch_created_signature(),
-          shape: &StocksLabAbi.shape(&1.version),
-          record: &StocksLabAbi.record/2,
+          event_sig: LabAbi.sig(:st_created),
+          shape: &LabAbi.memestock_shape(:stocks, &1.version),
+          record: &LabAbi.record/2,
           stock_field: :stock
         },
         out,
@@ -251,7 +250,7 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
 
   def launch_data(f, c),
     do:
-      LabAbi.encode(Lab.abi!(c, :launchpad), StocksLabAbi.launch_signature(), [
+      LabAbi.encode(Lab.abi!(c, :launchpad), LabAbi.sig(:st_launch), [
         [f.name, f.symbol, f.description, f.website, f.image, f.stock]
       ])
 

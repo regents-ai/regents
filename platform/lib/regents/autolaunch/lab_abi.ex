@@ -6,6 +6,43 @@ defmodule Regents.Autolaunch.LabAbi do
   @swap_fee_settled "SwapFeeSettled(bytes32,address,address,uint256,uint256,uint256,bool)"
   @fees_deposited "FeesDeposited(uint256,address,address,address,uint256,uint256)"
   @claimed "Claimed(address,address,uint256)"
+  @creator_vesting_released "CreatorVestingReleased(uint256,address,uint256)"
+  @staker_lane_settled "StakerLaneSettled(bytes32,address,uint256)"
+  @protocol_lane_settled "ProtocolLaneSettled(bytes32,uint256,uint256)"
+  @regent_lane_settled "RegentLaneSettled(bytes32,uint256,uint256)"
+  @bid_submitted "BidSubmitted(uint256,address,uint256,uint128)"
+  @bid_placed "StockBidPlaced(address,address,uint256,uint256,uint128,uint256)"
+  @rh_launch_params "((string,string,string,string,string),address)"
+  @st_launch_params "(string,string,string,string,string,address)"
+  @rh_created "StockLaunchCreated(uint256,address,address,address,address,uint64,uint64,uint128,uint128,uint128)"
+  @st_created "StockLaunchCreated(uint256,address,address,address,address,uint64,uint64,uint256,uint256,uint256)"
+  @st_graduated "StockLaunchGraduated(uint256,address,bytes32,uint160,uint256,uint128,uint128,uint256,uint128,uint256,uint256,uint256)"
+  @splitter_created "MemestockSplitterCreated(uint256,address,address,address)"
+  @rh_record "(address,address,address,address,uint64,uint64,uint64,uint64,uint8,bytes32,uint160,address,uint256,uint128,uint128,uint256,uint128,uint64,uint128,uint256)"
+  @rh_v1_record "(address,address,address,address,uint64,uint64,uint64,uint64,uint128,uint256,uint8,bytes32,uint160,address,uint256,uint128,uint128,uint256)"
+  @st_record "(address,address,address,address,address,uint64,uint64,uint64,uint64,uint8,bytes32,uint160,uint256,uint128,uint128,uint256,uint128,uint64,uint128,uint256)"
+  @st_v1_record "(address,address,address,address,address,uint64,uint64,uint64,uint64,uint128,uint256,uint8,bytes32,uint160,uint256,uint128,uint128,uint256,uint256,uint128)"
+  @rh_fields ~w(
+    launcher new_token currency auction start_block end_block claim_block migration_block
+    lifecycle pool_id final_sqrt_price_x96 splitter lp_token_id lp_currency_used lp_new_used
+    new_only_token_id new_only_used vesting_start_block creator_released retired_new
+  )a
+  @rh_v1_fields ~w(
+    launcher new_token currency auction start_block end_block claim_block migration_block
+    required_stock_raised floor_price_q96 lifecycle pool_id final_sqrt_price_x96 splitter
+    lp_token_id lp_currency_used lp_new_used retired_new
+  )a
+  @st_fields ~w(
+    launcher new_token stock auction splitter start_block end_block claim_block migration_block
+    lifecycle pool_id final_sqrt_price_x96 lp_token_id lp_stock_used lp_new_used
+    new_only_token_id new_only_used vesting_start_block creator_released retired_new
+  )a
+  @st_v3_fields List.replace_at(@st_fields, 17, :vesting_start)
+  @st_v1_fields ~w(
+    launcher new_token stock auction splitter start_block end_block claim_block migration_block
+    required_stock_raised floor_price_q96 lifecycle pool_id final_sqrt_price_x96 lp_token_id
+    lp_stock_used lp_new_used retired_new stock_only_token_id stock_only_used
+  )a
 
   @lifecycle %{0 => :none, 1 => :active, 2 => :graduated, 3 => :failed}
   @distribution_fields ~w(
@@ -108,7 +145,58 @@ defmodule Regents.Autolaunch.LabAbi do
   def lifecycle(n), do: Map.fetch(@lifecycle, n)
   def graduated?(n), do: lifecycle(n) == {:ok, :graduated}
   def distribution_words, do: length(@distribution_fields)
-  def common_required(:full_auction), do: @required["auction"]
+  def robinhood_record_words, do: length(@rh_fields)
+
+  def sig(:rh_launch), do: "launch(#{@rh_launch_params})"
+  def sig(:st_launch), do: "launch(#{@st_launch_params})"
+  def sig(:rh_created), do: @rh_created
+  def sig(:st_created), do: @st_created
+  def sig(:bid_submitted), do: @bid_submitted
+  def sig(:bid_placed), do: @bid_placed
+  def sig(:staker_settled), do: @staker_lane_settled
+  def sig(:vesting_released), do: @creator_vesting_released
+  def sig(:fees_deposited), do: @fees_deposited
+  def sig(:claimed), do: @claimed
+
+  def memestock_shape(:robinhood, :v2), do: build_shape(:v2, @rh_fields, @protocol_lane_settled)
+
+  def memestock_shape(:robinhood, :v1),
+    do: build_shape(:v1, @rh_v1_fields, @protocol_lane_settled)
+
+  def memestock_shape(:stocks, :v3),
+    do: %{memestock_shape(:stocks, :v2) | record_fields: @st_v3_fields}
+
+  def memestock_shape(:stocks, :v2), do: build_shape(:v2, @st_fields, @regent_lane_settled)
+  def memestock_shape(:stocks, :v1), do: build_shape(:v1, @st_v1_fields, @regent_lane_settled)
+
+  def validate_memestock(kind, abis), do: validate(abis, memestock_required(kind))
+
+  def validate_memestock_v1(:robinhood, abis),
+    do:
+      validate(
+        abis,
+        memestock_v1_required(
+          @rh_v1_record,
+          "settleProtocolLane(bytes32,uint256,uint256)",
+          @protocol_lane_settled,
+          f: {"nextLaunchId()", "view", ["uint256"]},
+          f: {"stockRecords(uint256)", "view", ["(uint256,uint128)"]}
+        )
+      )
+
+  def validate_memestock_v1(:stocks, abis),
+    do:
+      validate(
+        abis,
+        memestock_v1_required(
+          @st_v1_record,
+          "settleRegentLane(bytes32,uint256,uint256)",
+          @regent_lane_settled
+        )
+      )
+
+  def validate_stocks_v2(abis),
+    do: validate(abis, Map.take(memestock_required(:stocks), ~w(launchpad hook locker)))
 
   @stocks_auction_drop MapSet.new([
                          "exitBid(uint256)",
@@ -119,19 +207,75 @@ defmodule Regents.Autolaunch.LabAbi do
                          "TokensClaimed(uint256,address,uint256)"
                        ])
 
-  def common_required(:stocks_auction),
-    do:
-      Enum.reject(@required["auction"], fn
-        {_, {sig, _, _}} -> sig in @stocks_auction_drop
-        {_, {sig, _}} -> sig in @stocks_auction_drop
-      end)
+  defp memestock_required(:robinhood) do
+    %{
+      "stocks_launchpad" =>
+        memestock_launchpad_required(@rh_launch_params, @rh_record,
+          e: {@rh_created, [true, true, true, false, false, false, false, false, false, false]},
+          e: {@creator_vesting_released, [true, true, false]},
+          e: {@splitter_created, [true, true, true, false]}
+        ),
+      "stocks_hook" =>
+        memestock_hook_required(
+          "settleProtocolLane(bytes32,uint256,uint256)",
+          @protocol_lane_settled
+        ),
+      "stocks_locker" => common_required(:stocks_locker),
+      "splitter" => common_required(:stocks_splitter),
+      "bid_adapter" => memestock_bid_adapter_required("bidWithUsdg", "usdg"),
+      "stock_route" => [f: {"quoteExactIn(address,address,uint256)", "view", ["uint256"]}],
+      "auction" => @required["auction"],
+      "erc20" =>
+        @required["token"] ++
+          [f: {"decimals()", "view", ["uint8"]}, f: {"symbol()", "view", ["string"]}]
+    }
+  end
 
-  def common_required(:stocks_locker),
+  defp memestock_required(:stocks) do
+    %{
+      "launchpad" =>
+        memestock_launchpad_required(@st_launch_params, @st_record,
+          e: {@st_created, [true, true, true, false, false, false, false, false, false, false]},
+          e:
+            {@st_graduated,
+             [true, true, false, false, false, false, false, false, false, false, false, false]},
+          e: {@splitter_created, [true, true, true, false]},
+          e: {@creator_vesting_released, [true, true, false]}
+        ),
+      "bid_adapter" => memestock_bid_adapter_required("bidWithUsdc", "usdc"),
+      "route" => [
+        f: {"quoteExactIn(address,address,uint256)", "view", ["uint256"]},
+        f: {"stock()", "view", ["address"]},
+        f: {"usdc()", "view", ["address"]}
+      ],
+      "hook" =>
+        memestock_hook_required(
+          "settleRegentLane(bytes32,uint256,uint256)",
+          @regent_lane_settled
+        ),
+      "locker" => common_required(:stocks_locker),
+      "splitter" => common_required(:stocks_splitter),
+      "auction" =>
+        Enum.reject(@required["auction"], fn
+          {_, {sig, _, _}} -> sig in @stocks_auction_drop
+          {_, {sig, _}} -> sig in @stocks_auction_drop
+        end),
+      "erc20" =>
+        @required["token"] ++
+          [
+            f: {"transfer(address,uint256)", "nonpayable", ["bool"]},
+            f: {"decimals()", "view", ["uint8"]}
+          ],
+      "permit2" => @required["permit2"]
+    }
+  end
+
+  defp common_required(:stocks_locker),
     do:
       @required["lp_locker"] ++
         [e: {"PositionLocked(uint256,bytes32,address)", [true, true, true]}]
 
-  def common_required(:stocks_splitter) do
+  defp common_required(:stocks_splitter) do
     @required["splitter"]
     |> Enum.reject(&match?({:f, {"usdc()", _, _}}, &1))
     |> Kernel.++(
@@ -142,10 +286,7 @@ defmodule Regents.Autolaunch.LabAbi do
     )
   end
 
-  def common_required(:erc20), do: @required["token"]
-  def common_required(:permit2), do: @required["permit2"]
-
-  def memestock_launchpad_required(launch_params, record_sig, events) do
+  defp memestock_launchpad_required(launch_params, record_sig, events) do
     [
       f: {"launch(#{launch_params})", "nonpayable", ["uint256", "address", "address"]},
       f: {"launches(uint256)", "view", [record_sig]},
@@ -163,20 +304,18 @@ defmodule Regents.Autolaunch.LabAbi do
     ] ++ events
   end
 
-  def memestock_bid_adapter_required(bid_fn, dollar_fn) do
+  defp memestock_bid_adapter_required(bid_fn, dollar_fn) do
     [
       f:
         {"#{bid_fn}(address,uint256,uint128,uint256,uint256,uint256)", "nonpayable",
          ["uint256", "uint128"]},
       f: {"#{dollar_fn}()", "view", ["address"]},
       f: {"launchpad()", "view", ["address"]},
-      e:
-        {"StockBidPlaced(address,address,uint256,uint256,uint128,uint256)",
-         [true, true, true, false, false, false]}
+      e: {@bid_placed, [true, true, true, false, false, false]}
     ]
   end
 
-  def memestock_v1_required(record_sig, settle_sig, settled_ev, extra \\ []) do
+  defp memestock_v1_required(record_sig, settle_sig, settled_ev, extra \\ []) do
     %{
       "launchpad" =>
         [
@@ -190,7 +329,7 @@ defmodule Regents.Autolaunch.LabAbi do
     }
   end
 
-  def memestock_hook_required(settle_sig, settled_ev) do
+  defp memestock_hook_required(settle_sig, settled_ev) do
     memestock_hook_base(settle_sig, settled_ev) ++
       [
         f: {"launchpad()", "view", ["address"]},
@@ -204,7 +343,7 @@ defmodule Regents.Autolaunch.LabAbi do
       ]
   end
 
-  def memestock_hook_v1_required(settle_sig, settled_ev) do
+  defp memestock_hook_v1_required(settle_sig, settled_ev) do
     memestock_hook_base(settle_sig, settled_ev) ++
       [
         f: {"accrued(bytes32)", "view", ["uint256", "uint256"]},
@@ -219,13 +358,13 @@ defmodule Regents.Autolaunch.LabAbi do
       f: {"executor()", "view", ["address"]},
       f: {settle_sig, "nonpayable", []},
       e: {settled_ev, [true, false, false]},
-      e: {"StakerLaneSettled(bytes32,address,uint256)", [true, true, false]}
+      e: {@staker_lane_settled, [true, true, false]}
     ]
   end
 
-  def memestock_shape(ver, fields, regent_ev) when ver in [:v1, :v2] do
+  defp build_shape(ver, fields, regent_ev) when ver in [:v1, :v2] do
     lanes = if ver == :v2, do: [:creator, :regent, :stakers], else: [:regent, :stakers]
-    settled = %{regent: regent_ev, stakers: "StakerLaneSettled(bytes32,address,uint256)"}
+    settled = %{regent: regent_ev, stakers: @staker_lane_settled}
 
     %{
       record_fields: fields,
@@ -252,7 +391,6 @@ defmodule Regents.Autolaunch.LabAbi do
 
   def swap_fee_settled_signature, do: @swap_fee_settled
   def fees_deposited_signature, do: @fees_deposited
-  def claimed_signature, do: @claimed
 
   def validate(abis, required \\ @required)
 

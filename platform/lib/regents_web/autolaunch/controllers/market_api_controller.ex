@@ -2,8 +2,19 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
   @moduledoc false
   use RegentsWeb, :controller
   alias RegentAgentAccess.RateLimit
-  alias Regents.Autolaunch.ReadFailure
-  alias RegentsWeb.Autolaunch.{ApiError, MarketAnswer}
+  alias Regents.Account.Actors.Human
+  alias Regents.Autolaunch.{CoveredCalls, Earn, Exposure, ReadFailure}
+
+  alias RegentsWeb.Autolaunch.{
+    ApiError,
+    CoveredCallsAnswer,
+    EarnAnswer,
+    ExposureAnswer,
+    MarketAnswer,
+    Refusal,
+    TradeAnswer
+  }
+
   alias RegentsWeb.ClientAddress
 
   plug :limit_list when action == :auctions
@@ -41,6 +52,108 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
         )
     end
   end
+
+  def trade_assets(conn, params) do
+    if Map.drop(params, ["chain"]) == %{},
+      do: TradeAnswer.send(conn, TradeAnswer.assets(params["chain"])),
+      else:
+        ApiError.answer(
+          conn,
+          {:error,
+           Refusal.new(:unprocessable_entity, "invalid_request", "Only chain is accepted.")}
+        )
+  end
+
+  def trade_spreads(conn, params), do: TradeAnswer.send(conn, TradeAnswer.spreads(params))
+  def trade_plan(conn, params), do: TradeAnswer.send(conn, TradeAnswer.plan(params))
+  def trade_quote(conn, params), do: TradeAnswer.send(conn, TradeAnswer.quote(params))
+
+  def earn_products(conn, params),
+    do:
+      only_keys(conn, params, 0, EarnAnswer, &EarnAnswer.send(&1, Earn.earn_products(actor: nil)))
+
+  def earn_mine(conn, _),
+    do: with_human(conn, EarnAnswer, &EarnAnswer.send(conn, Earn.earn_positions(actor: &1)))
+
+  def covered_calls_book(conn, %{"symbol" => sym} = params),
+    do:
+      only_keys(
+        conn,
+        params,
+        1,
+        CoveredCallsAnswer,
+        &CoveredCallsAnswer.send(&1, CoveredCalls.covered_call_book(sym, actor: nil))
+      )
+
+  def covered_calls_quote(conn, %{"symbol" => sym}) do
+    case CoveredCallsAnswer.quote_input(conn.body_params) do
+      {:ok, input} ->
+        CoveredCallsAnswer.send(conn, CoveredCalls.covered_call_quote(sym, input, actor: nil))
+
+      :error ->
+        CoveredCallsAnswer.refuse(conn, :invalid_request)
+    end
+  end
+
+  def covered_calls_mine(conn, %{"symbol" => sym}),
+    do:
+      with_human(
+        conn,
+        CoveredCallsAnswer,
+        &CoveredCallsAnswer.send(conn, CoveredCalls.covered_call_positions(sym, actor: &1))
+      )
+
+  # The file is named by the hash itself, checked to be 32 bytes of hex first.
+  # sobelow_skip ["Traversal.FileModule"]
+  def exposure_terms(conn, %{"hash" => "0x" <> hex}) when byte_size(hex) == 64 do
+    with {:ok, _} <- Base.decode16(hex, case: :lower),
+         {:ok, text} <-
+           File.read(Application.app_dir(:regents, "priv/autolaunch/exposure_terms/0x#{hex}.md")) do
+      conn |> put_resp_content_type("text/plain") |> send_resp(200, text)
+    else
+      _ -> ExposureAnswer.refuse(conn, :unknown_terms)
+    end
+  end
+
+  def exposure_terms(conn, _), do: ExposureAnswer.refuse(conn, :unknown_terms)
+
+  def exposure_index(conn, params),
+    do:
+      only_keys(
+        conn,
+        params,
+        0,
+        ExposureAnswer,
+        &ExposureAnswer.send(&1, Exposure.exposure_series_list(actor: nil), :list)
+      )
+
+  def exposure_show(conn, %{"series" => s} = params),
+    do:
+      only_keys(
+        conn,
+        params,
+        1,
+        ExposureAnswer,
+        &ExposureAnswer.send(&1, Exposure.exposure_series(s, actor: nil), :series)
+      )
+
+  def exposure_mine(conn, %{"series" => s}),
+    do:
+      with_human(
+        conn,
+        ExposureAnswer,
+        &ExposureAnswer.send(conn, Exposure.exposure_holdings(s, actor: &1), :holdings)
+      )
+
+  defp only_keys(conn, params, count, mod, ok_fn) do
+    if map_size(params) == count, do: ok_fn.(conn), else: mod.refuse(conn, :invalid_request)
+  end
+
+  defp with_human(%{assigns: %{current_human_account: nil}} = conn, mod, _),
+    do: mod.refuse(conn, :authentication_required)
+
+  defp with_human(%{assigns: %{current_human_account: a}}, _, ok_fn),
+    do: ok_fn.(%Human{human_account_id: a.id})
 
   defp limit_list(conn, _opts) do
     RateLimit.call(

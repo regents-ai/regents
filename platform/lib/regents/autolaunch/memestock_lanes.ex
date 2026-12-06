@@ -3,7 +3,6 @@ defmodule Regents.Autolaunch.MemestockLanes do
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
 
   @dollar_decimals 6
@@ -36,9 +35,9 @@ defmodule Regents.Autolaunch.MemestockLanes do
       with {:ok, config} <- RobinhoodLab.current(),
            opts = RobinhoodLab.rpc_opts(config),
            {:ok, block} <- Rpc.latest_block(opts),
-           {:ok, launches} <- RobinhoodPool.graduated(config, block, opts),
+           {:ok, launches} <- Pool.robinhood_graduated(config, block, opts),
            {:ok, lanes} <-
-             collect(launches, &RobinhoodPool.regent_lane(&1, config, block, opts)),
+             collect(launches, &Pool.robinhood_regent_lane(&1, config, block, opts)),
            {:ok, inboxes} <- inboxes(config, block, opts),
            {:ok, bridge} <- bridge(inboxes) do
         {:ok,

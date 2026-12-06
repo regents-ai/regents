@@ -108,7 +108,7 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.MarketStory do
   end
 
   defp covered_call_figures(%{market: market}, wallet) do
-    with {:ok, pos} <- CoveredCalls.Positions.read(market.symbol, wallet) do
+    with {:ok, pos} <- CoveredCalls.Book.positions(market.symbol, wallet) do
       earned =
         Enum.reduce(pos.sold, 0, fn l, acc ->
           p = CoveredCalls.Terms.usdc_for(l.filled, l.premium_per_token, pos.unit)

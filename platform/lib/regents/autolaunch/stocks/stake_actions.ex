@@ -6,11 +6,8 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.{Amounts, LaunchOperations}
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
 
   @kinds [:stake, :unstake, :claim, :settle, :convert, :release]
   @token_decimals 18
@@ -72,13 +69,14 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
     end
   end
 
+  def claim_proof(%{splitter: s}), do: %{emitter: s, event: LabAbi.sig(:claimed)}
+
   defp venue(%{chain: :base, kind: :agent}),
-    do: %{lab: Lab, abi: LabAbi, kinds: [:stake, :unstake, :claim, :settle]}
+    do: %{lab: Lab, kinds: [:stake, :unstake, :claim, :settle]}
 
   defp venue(%{chain: :base, kind: :stocks}),
     do: %{
       lab: StocksLab,
-      abi: StocksLabAbi,
       route: :route,
       convert: "settleRegentLane(bytes32,uint256,uint256)",
       converted: "RegentLaneSettled(bytes32,uint256,uint256)",
@@ -88,7 +86,6 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp venue(%{chain: :robinhood, kind: :stocks}),
     do: %{
       lab: RobinhoodLab,
-      abi: RobinhoodLabAbi,
       route: :stock_route,
       convert: "settleProtocolLane(bytes32,uint256,uint256)",
       converted: "ProtocolLaneSettled(bytes32,uint256,uint256)",
@@ -218,7 +215,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp pool(%{chain: :base, auction: a}), do: a |> Pool.read(history?: false) |> pooled()
 
   defp pool(%{chain: :robinhood, auction: a}),
-    do: a |> RobinhoodPool.read(history?: false) |> pooled()
+    do: a |> Pool.read_robinhood(history?: false) |> pooled()
 
   defp pooled({:ok, p}), do: {:ok, p}
   defp pooled({:error, r}) when r in @unreadable, do: unavailable(:chain_unavailable)
@@ -389,7 +386,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   def result(ctx, name, logs), do: moved(String.to_existing_atom(name), ctx, logs)
 
   def results(ctx, names, logs) do
-    deps = emitted(logs, ctx.locker, ctx.venue.abi.fees_deposited_signature())
+    deps = emitted(logs, ctx.locker, LabAbi.sig(:fees_deposited))
 
     deps =
       if length(deps) == Enum.count(names, &String.starts_with?(&1, "collect_")),
@@ -416,7 +413,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp moved(:claim, ctx, logs) do
     per =
       logs
-      |> emitted(ctx.splitter, ctx.venue.abi.claimed_signature())
+      |> emitted(ctx.splitter, LabAbi.sig(:claimed))
       |> Enum.reduce(%{}, fn {[_, tok], [amt]}, acc -> Map.update(acc, tok, amt, &(&1 + amt)) end)
 
     c = &Map.get(per, String.downcase(&1), 0)
@@ -434,7 +431,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   end
 
   defp moved(:settle, ctx, logs) do
-    [{_, [amt]}] = emitted(logs, ctx.hook, ctx.venue.abi.staker_lane_settled_signature())
+    [{_, [amt]}] = emitted(logs, ctx.hook, LabAbi.sig(:staker_settled))
 
     %{
       "kind" => "settle",
@@ -446,7 +443,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
   defp moved(:release, ctx, logs) do
     amt =
       logs
-      |> emitted(ctx.launchpad, ctx.venue.abi.creator_vesting_released_signature())
+      |> emitted(ctx.launchpad, LabAbi.sig(:vesting_released))
       |> Enum.reduce(0, fn {_, [a]}, s -> s + a end)
 
     %{
@@ -458,7 +455,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   defp moved(step, ctx, logs)
        when step in [:collect_full_range, :collect_stock_only, :collect_new_only] do
-    [d] = emitted(logs, ctx.locker, ctx.venue.abi.fees_deposited_signature())
+    [d] = emitted(logs, ctx.locker, LabAbi.sig(:fees_deposited))
     collected(ctx, d)
   end
 

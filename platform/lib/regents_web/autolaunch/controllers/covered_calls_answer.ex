@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
   @moduledoc false
-  import Phoenix.Controller, only: [json: 2]
   alias Regents.Autolaunch.CoveredCalls
   alias RegentsWeb.Autolaunch.ApiError
 
@@ -37,8 +36,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
               }
             )
 
-  def send(conn, {:ok, answer}), do: json(conn, %{data: answer})
-  def send(conn, {:error, error}), do: refuse(conn, reason(error))
+  def send(conn, res), do: ApiError.send_map(conn, res, @refusals, &reason/1, &amount_hint/1)
   def refuse(conn, reason), do: ApiError.refuse_map(conn, @refusals, reason, &amount_hint/1)
   def body(reason), do: ApiError.body_map(@refusals, reason, &amount_hint/1)
 

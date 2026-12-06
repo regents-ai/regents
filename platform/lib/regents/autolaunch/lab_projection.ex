@@ -266,18 +266,3 @@ defmodule Regents.Autolaunch.LabProjection do
   defp present({:ok, nil}, r), do: {:error, r}
   defp present(res, _), do: res
 end
-
-defmodule Regents.Autolaunch.BidIdentity do
-  @moduledoc false
-  defdelegate constraints, to: Regents.Autolaunch.LabProjection, as: :id_constraints
-end
-
-defmodule Regents.Autolaunch.LaunchIdentity do
-  @moduledoc false
-  defdelegate constraints, to: Regents.Autolaunch.LabProjection, as: :id_constraints
-end
-
-defmodule Regents.Autolaunch.SubjectIdentity do
-  @moduledoc false
-  defdelegate constraints, to: Regents.Autolaunch.LabProjection, as: :id_constraints
-end

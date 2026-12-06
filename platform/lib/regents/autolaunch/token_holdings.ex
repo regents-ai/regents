@@ -4,7 +4,6 @@ defmodule Regents.Autolaunch.TokenHoldings do
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, Pool, Token}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
   alias Regents.Autolaunch.Stocks.StakeActions
 
@@ -90,7 +89,7 @@ defmodule Regents.Autolaunch.TokenHoldings do
       with {:ok, config} <- RobinhoodLab.current(),
            opts = RobinhoodLab.rpc_opts(config),
            {:ok, block} <- Rpc.latest_block(opts),
-           {:ok, launches} <- RobinhoodPool.graduated(config, block, opts) do
+           {:ok, launches} <- Pool.robinhood_graduated(config, block, opts) do
         venue = %{config: config, block: block, opts: opts}
         collect(launches, &robinhood_holding(&1, venue, wallet))
       end
@@ -101,7 +100,7 @@ defmodule Regents.Autolaunch.TokenHoldings do
 
   defp robinhood_holding(launch, venue, wallet) do
     with {:ok, pool} <-
-           RobinhoodPool.read_at(
+           Pool.read_robinhood_at(
              %{auction_address: launch.auction, contracts_version: launch.contracts_version},
              venue.config,
              venue.block,

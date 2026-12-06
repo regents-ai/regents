@@ -632,7 +632,7 @@ defmodule RegentsWeb.Router do
         :auction_wallet_video
 
     get "/autolaunch/stock/isolated-afters/terms/:hash",
-        Autolaunch.DefiApiController,
+        Autolaunch.MarketApiController,
         :exposure_terms
 
     get "/autolaunch/stock/isolated-afters/:series/share.png",
@@ -1548,28 +1548,28 @@ defmodule RegentsWeb.Router do
     get "/tokens", MarketApiController, :tokens
     get "/tokens/:id", MarketApiController, :token
     get "/treasury-security/:address", MarketApiController, :treasury
-    get "/after-hour-stocks", DefiApiController, :exposure_index
-    get "/after-hour-stocks/:series", DefiApiController, :exposure_show
-    get "/earn/products", DefiApiController, :earn_products
+    get "/after-hour-stocks", MarketApiController, :exposure_index
+    get "/after-hour-stocks/:series", MarketApiController, :exposure_show
+    get "/earn/products", MarketApiController, :earn_products
     get "/stocks", DiscoveryController, :stocks
     get "/stocks/:symbol", DiscoveryController, :stock
     get "/opportunities", DiscoveryController, :opportunities
     get "/automations", DiscoveryController, :automations
-    get "/trade/spreads", DefiApiController, :trade_spreads
-    get "/strategies/plan", DefiApiController, :trade_plan
-    get "/trade/assets", DefiApiController, :trade_assets
-    get "/trade/quote", DefiApiController, :trade_quote
-    get "/covered-calls/:symbol", DefiApiController, :covered_calls_book
-    post "/covered-calls/:symbol/quote", DefiApiController, :covered_calls_quote
+    get "/trade/spreads", MarketApiController, :trade_spreads
+    get "/strategies/plan", MarketApiController, :trade_plan
+    get "/trade/assets", MarketApiController, :trade_assets
+    get "/trade/quote", MarketApiController, :trade_quote
+    get "/covered-calls/:symbol", MarketApiController, :covered_calls_book
+    post "/covered-calls/:symbol/quote", MarketApiController, :covered_calls_quote
   end
 
   scope "/api/v1/autolaunch", RegentsWeb.Autolaunch do
     pipe_through [:api, :read_only, :human_api]
 
     get "/me/positions", AgentApiController, :my_positions
-    get "/me/covered-calls/:symbol", DefiApiController, :covered_calls_mine
-    get "/me/after-hour-stocks/:series", DefiApiController, :exposure_mine
-    get "/me/earn", DefiApiController, :earn_mine
+    get "/me/covered-calls/:symbol", MarketApiController, :covered_calls_mine
+    get "/me/after-hour-stocks/:series", MarketApiController, :exposure_mine
+    get "/me/earn", MarketApiController, :earn_mine
   end
 
   scope "/api/agent/v1/autolaunch", RegentsWeb.Autolaunch do
@@ -1654,7 +1654,7 @@ defmodule RegentsWeb.Router do
     get "/terms", PublicPagesController, :show
     get "/blog", BlogController, :index
     get "/blog/:slug", BlogController, :show
-    get "/unavailable", UnavailableController, :show
+    get "/unavailable", PublicPagesController, :unavailable
 
     # The home page's tab title has no " · Autolaunch" ending, so a page
     # reached from it is loaded fresh, as on autolaunch.sh: its own session.

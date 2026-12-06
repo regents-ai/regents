@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.LaunchJob do
   @moduledoc false
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{Auction, LaunchIdentity, TreasurySecurityReport}
+  alias Regents.Autolaunch.{Auction, LabProjection, TreasurySecurityReport}
 
   use Ash.Resource,
     otp_app: :regents,
@@ -43,7 +43,7 @@ defmodule Regents.Autolaunch.LaunchJob do
     attribute :job_id, :string,
       allow_nil?: false,
       public?: true,
-      constraints: LaunchIdentity.constraints()
+      constraints: LabProjection.id_constraints()
 
     attribute :status, :string, select_by_default?: false, constraints: @short
     attribute :step, :string, select_by_default?: false, constraints: @short

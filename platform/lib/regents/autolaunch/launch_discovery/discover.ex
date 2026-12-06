@@ -6,7 +6,6 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   alias Regents.Autolaunch.Chain.{Abi, LogScanner, Rpc}
   alias Regents.Autolaunch.{LabAbi, LaunchActions}
   alias Regents.Autolaunch.LaunchDiscovery.Count
-  alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
 
   @launchpads [:base_revstake, :base_memestock]
@@ -120,7 +119,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
     topic0 =
       if pad.launchpad == :base_revstake,
         do: LaunchActions.launch_created_topic(),
-        else: Abi.topic0(StocksLabAbi.launch_created_signature())
+        else: Abi.topic0(LabAbi.sig(:st_created))
 
     q = LogScanner.hex(blk)
 
@@ -219,7 +218,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Resolve do
              pad.shape.record_words,
              blk
            ),
-         rec = pad.records.record(pad.shape, w),
+         rec = LabAbi.record(pad.shape, w),
          {:ok, [launcher, token, stock, auction]} <-
            LogScanner.map_ok(
              [rec.launcher, rec.new_token, rec.stock, rec.auction],

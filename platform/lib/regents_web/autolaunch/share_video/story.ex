@@ -2,7 +2,6 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
   @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.{Pool, TokenTrades}
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.StakeActions
   alias RegentsWeb.Autolaunch.ShareCard.Draw
   alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
@@ -115,7 +114,9 @@ defmodule RegentsWeb.Autolaunch.ShareVideo.Story do
 
   defp supply(%{token_supply: %Decimal{} = s}), do: {:ok, Decimal.to_float(s)}
   defp supply(_), do: {:error, :supply_unknown}
-  defp pool(a), do: if(Draw.chain(a) == :robinhood, do: RobinhoodPool.read(a), else: Pool.read(a))
+
+  defp pool(a),
+    do: if(Draw.chain(a) == :robinhood, do: Pool.read_robinhood(a), else: Pool.read(a))
 
   defp with_wallet(story, pool, venue, wallet, bids, trades, clock) do
     with {:ok, moved} <-

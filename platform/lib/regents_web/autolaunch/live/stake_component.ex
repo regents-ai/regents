@@ -448,8 +448,7 @@ defmodule RegentsWeb.Autolaunch.StakeComponent do
   defp unpaid(res, :nothing), do: Map.put(res, "claim", %{"kind" => "claim", "paid" => false})
   defp unpaid(res, :confirmed), do: res
 
-  defp claim_proof(%{prepared: %{context: c}}),
-    do: %{emitter: c.splitter, event: c.venue.abi.claimed_signature()}
+  defp claim_proof(%{prepared: %{context: c}}), do: StakeActions.claim_proof(c)
 
   defp claim_proof(_), do: nil
   defp batch_results(_, names, nil), do: Enum.map(names, fn _ -> nil end)

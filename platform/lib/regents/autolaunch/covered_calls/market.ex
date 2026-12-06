@@ -6,7 +6,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
     authorizers: [Ash.Policy.Authorizer]
 
   alias Regents.Autolaunch.CoveredCalls
-  alias Regents.Autolaunch.CoveredCalls.{Answer, Book, Positions, Quote, Refused, Signer, Steps}
+  alias Regents.Autolaunch.CoveredCalls.{Answer, Book, Quote, Refused, Signer, Steps}
 
   @amount [min: 1, max: 2 ** 128 - 1]
   @expiry [min: 0, max: 2 ** 64 - 1]
@@ -63,7 +63,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Market do
       run fn i, %{actor: actor} ->
         with(
           {:ok, w} <- Signer.wallet(actor, i.arguments[:wallet]),
-          do: Positions.read(i.arguments.symbol, w)
+          do: Book.positions(i.arguments.symbol, w)
         )
         |> __MODULE__.refused()
       end

@@ -1,6 +1,5 @@
 defmodule RegentsWeb.Autolaunch.EarnAnswer do
   @moduledoc false
-  import Phoenix.Controller, only: [json: 2]
   alias Regents.Autolaunch.Earn
   alias RegentsWeb.Autolaunch.ApiError
 
@@ -21,8 +20,7 @@ defmodule RegentsWeb.Autolaunch.EarnAnswer do
   def valid_amount_field?(v) when is_integer(v), do: true
   def valid_amount_field?(v) when is_binary(v), do: Regex.match?(~r/\A[1-9][0-9]{0,30}\z/, v)
   def valid_amount_field?(_), do: false
-  def send(conn, {:ok, answer}), do: json(conn, %{data: answer})
-  def send(conn, {:error, error}), do: refuse(conn, Earn.reason(error))
+  def send(conn, res), do: ApiError.send_map(conn, res, @refusals, &Earn.reason/1, &amount_hint/1)
   def refuse(conn, reason), do: ApiError.refuse_map(conn, @refusals, reason, &amount_hint/1)
   def body(reason), do: ApiError.body_map(@refusals, reason, &amount_hint/1)
 

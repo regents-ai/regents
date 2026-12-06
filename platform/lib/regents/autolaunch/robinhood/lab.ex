@@ -1,8 +1,7 @@
 defmodule Regents.Autolaunch.Robinhood.Lab do
   @moduledoc false
   alias Regents.Autolaunch.Chain.DeploymentLoader, as: Loader
-  alias Regents.Autolaunch.{Lab, LabRpc}
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
+  alias Regents.Autolaunch.{Lab, LabAbi, LabRpc}
 
   @test_chain_id 31_338
   @address_keys ~w(
@@ -54,9 +53,13 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
              @address_keys ++ @swap_address_keys
            ]),
          {:ok, abis} <- Loader.exact_abis(decoded["abis"], @abi_keys),
-         :ok <- RobinhoodLabAbi.validate(abis),
+         :ok <- LabAbi.validate_memestock(:robinhood, abis),
          {:ok, v1} <-
-           Loader.memestock_section(decoded["v1"], &RobinhoodLabAbi.validate_v1/1, :invalid_v1) do
+           Loader.memestock_section(
+             decoded["v1"],
+             &LabAbi.validate_memestock_v1(:robinhood, &1),
+             :invalid_v1
+           ) do
       {:ok,
        %{
          path: path,
@@ -88,8 +91,7 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
 
   def contracts(config, :v2) do
     {:ok,
-     :v2
-     |> RobinhoodLabAbi.shape()
+     LabAbi.memestock_shape(:robinhood, :v2)
      |> Map.merge(%{
        version: :v2,
        launchpad: address!(config, :stocks_launchpad),
@@ -105,7 +107,7 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
   end
 
   def contracts(%{v1: %{} = v1}, :v1),
-    do: {:ok, :v1 |> RobinhoodLabAbi.shape() |> Map.merge(v1) |> Map.put(:version, :v1)}
+    do: {:ok, LabAbi.memestock_shape(:robinhood, :v1) |> Map.merge(v1) |> Map.put(:version, :v1)}
 
   def contracts(_config, :v1), do: {:error, :v1_contracts_missing}
   def versions(%{v1: nil}), do: [:v2]

@@ -6,7 +6,6 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
   alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc}
   alias Regents.Autolaunch.Robinhood.Lab
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.{Amounts, LaunchActions, LaunchOperations}
 
   @new_decimals 18
@@ -62,9 +61,9 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
           %{
             lab: Lab,
             launchpad_key: :stocks_launchpad,
-            event_sig: RobinhoodLabAbi.stock_launch_created_signature(),
-            shape: fn _ -> RobinhoodLabAbi.shape(:v2) end,
-            record: &RobinhoodLabAbi.record/2,
+            event_sig: LabAbi.sig(:rh_created),
+            shape: fn _ -> LabAbi.memestock_shape(:robinhood, :v2) end,
+            record: &LabAbi.record/2,
             stock_field: :currency
           },
           out,
@@ -86,7 +85,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
            chain(
              StockVenue.address_logs(
                Lab.address!(c, :stocks_launchpad),
-               RobinhoodLabAbi.stock_launch_created_signature(),
+               LabAbi.sig(:rh_created),
                s,
                blk,
                rpc
@@ -121,7 +120,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
         "launch",
         snap.launchpad,
         Lab.abi!(c, :stocks_launchpad),
-        RobinhoodLabAbi.stocks_launch_signature(),
+        LabAbi.sig(:rh_launch),
         args
       )
 
@@ -160,7 +159,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
 
   defp launch_records(logs, signer, blk, c, rpc) do
     {lp, abi} = {Lab.address!(c, :stocks_launchpad), Lab.abi!(c, :stocks_launchpad)}
-    {sig, shape} = {RobinhoodLabAbi.stock_launch_created_signature(), RobinhoodLabAbi.shape(:v2)}
+    {sig, shape} = {LabAbi.sig(:rh_created), LabAbi.memestock_shape(:robinhood, :v2)}
 
     LogScanner.map_ok(logs, fn log ->
       with {:ok, cr} <- StockVenue.launch_created([log], abi, sig, lp),
@@ -175,7 +174,7 @@ defmodule Regents.Autolaunch.Robinhood.StocksLaunchActions do
                blk,
                rpc
              ),
-           {:ok, l} <- launch_record(cr, RobinhoodLabAbi.record(shape, ws)) do
+           {:ok, l} <- launch_record(cr, LabAbi.record(shape, ws)) do
         {:ok, l}
       else
         {:error, :chain_unavailable} -> unavailable(:chain_unavailable)

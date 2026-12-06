@@ -11,7 +11,7 @@ defmodule Regents.Autolaunch.AgentBid do
     domain: Regents.Autolaunch,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{AgentAction, BidActions, BidIdentity, BidSettlementActions}
+  alias Regents.Autolaunch.{AgentAction, BidActions, BidSettlementActions, LabProjection}
   alias Regents.Autolaunch.AgentBid.Refused
 
   @approvals ~w(token_approval permit2_approval usdc_approval)
@@ -76,7 +76,7 @@ defmodule Regents.Autolaunch.AgentBid do
 
       argument :bid, :string,
         allow_nil?: false,
-        constraints: BidIdentity.constraints(),
+        constraints: LabProjection.id_constraints(),
         description:
           "The bid's id exactly as autolaunch_my_positions gives it (bid), for a bid on Base."
 

@@ -5,7 +5,6 @@ defmodule Regents.Autolaunch.SwapActions do
   alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule, LaunchOperations}
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
 
@@ -117,7 +116,7 @@ defmodule Regents.Autolaunch.SwapActions do
   defp pool(%{chain: :base, auction: a}), do: a |> Pool.read(history?: false) |> pooled()
 
   defp pool(%{chain: :robinhood, auction: a}),
-    do: a |> RobinhoodPool.read(history?: false) |> pooled()
+    do: a |> Pool.read_robinhood(history?: false) |> pooled()
 
   defp pool(_), do: unavailable(:swap_unavailable)
   defp pooled({:ok, p}), do: {:ok, p}

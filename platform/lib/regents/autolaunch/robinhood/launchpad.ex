@@ -4,7 +4,6 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
   alias Regents.Autolaunch.{AuctionFigures, LabAbi}
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.Assets
 
   def head do
@@ -163,7 +162,7 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
              c.record_words,
              h.opts
            ),
-         do: {:ok, RobinhoodLabAbi.record(c, w)}
+         do: {:ok, LabAbi.record(c, w)}
   end
 
   defp launchpad_uint(h, c, sig, args),

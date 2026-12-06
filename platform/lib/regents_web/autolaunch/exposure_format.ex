@@ -1,5 +1,8 @@
 defmodule RegentsWeb.Autolaunch.ExposureFormat do
   @moduledoc false
+  alias Regents.Autolaunch.Chain.Rpc
+  alias Regents.Autolaunch.Stocks.Amounts
+
   @wad 1_000_000_000_000_000_000
   @usdc_unit 1_000_000
   @zone "America/New_York"
@@ -12,7 +15,7 @@ defmodule RegentsWeb.Autolaunch.ExposureFormat do
     do: cents(div(micro * 100 + div(@usdc_unit, 2), @usdc_unit))
 
   def tokens(raw, decimals) when is_integer(raw) and is_integer(decimals),
-    do: Regents.Autolaunch.Chain.Rpc.format_units(raw, decimals)
+    do: Rpc.format_units(raw, decimals)
 
   def parse_tokens(text, decimals) when is_binary(text) do
     with {decimal, ""} <- Decimal.parse(String.trim(text)),
@@ -21,48 +24,38 @@ defmodule RegentsWeb.Autolaunch.ExposureFormat do
          true <- Decimal.integer?(scaled) do
       Decimal.to_integer(scaled)
     else
-      _not_an_amount -> nil
+      _ -> nil
     end
   end
 
-  def parse_tokens(_text, _decimals), do: nil
-  def times(_price, 0), do: "—"
+  def parse_tokens(_, _), do: nil
+  def times(_, 0), do: "—"
 
   def times(price, ledger) do
     tenths = div(price * 10 + div(ledger, 2), ledger)
     "#{div(tenths, 10)}.#{rem(tenths, 10)}×"
   end
 
-  def moment(unix) when is_integer(unix) do
-    at = unix |> DateTime.from_unix!() |> DateTime.shift_zone!(@zone)
-    Calendar.strftime(at, "%a %-d %b, %-I:%M") <> String.downcase(Calendar.strftime(at, "%p"))
-  end
-
-  def time(unix) when is_integer(unix) do
-    at = unix |> DateTime.from_unix!() |> DateTime.shift_zone!(@zone)
-    Calendar.strftime(at, "%-I:%M") <> String.downcase(Calendar.strftime(at, "%p"))
-  end
+  def moment(unix) when is_integer(unix), do: format_ny(unix, "%a %-d %b, %-I:%M")
+  def time(unix) when is_integer(unix), do: format_ny(unix, "%-I:%M")
 
   def days(first, last) when is_integer(first) and is_integer(last) do
-    [from, to] =
-      Enum.map([first, last], &(&1 |> DateTime.from_unix!() |> DateTime.shift_zone!(@zone)))
+    [from, to] = Enum.map([first, last], &at_ny/1)
 
     if from.month == to.month,
       do: "#{from.day}–#{Calendar.strftime(to, "%-d %b")}",
       else: "#{Calendar.strftime(from, "%-d %b")}–#{Calendar.strftime(to, "%-d %b")}"
   end
 
-  defp cents(cents) do
-    "$" <>
-      group(div(cents, 100)) <>
-      "." <> String.pad_leading(Integer.to_string(rem(cents, 100)), 2, "0")
+  defp at_ny(unix), do: unix |> DateTime.from_unix!() |> DateTime.shift_zone!(@zone)
+
+  defp format_ny(unix, fmt) do
+    at = at_ny(unix)
+    Calendar.strftime(at, fmt) <> String.downcase(Calendar.strftime(at, "%p"))
   end
 
-  defp group(dollars) do
-    dollars
-    |> Integer.to_string()
-    |> String.reverse()
-    |> String.replace(~r/(\d{3})(?=\d)/, "\\1,")
-    |> String.reverse()
+  defp cents(c) do
+    "$#{Amounts.grouped(Integer.to_string(div(c, 100)))}." <>
+      String.pad_leading(Integer.to_string(rem(c, 100)), 2, "0")
   end
 end

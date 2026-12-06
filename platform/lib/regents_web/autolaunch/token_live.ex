@@ -7,7 +7,6 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   import RegentsWeb.Autolaunch.Components.TokenTrade
   alias Regents.Autolaunch.{Lab, Pool, TreasurySecurity}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Trade.Catalog
 
   alias RegentsWeb.Autolaunch.Components.{BidPlaced, LaunchTrust, MarketCard, ShareDialog}
@@ -483,7 +482,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       s,
       [:pool, :fee_totals],
       fn ->
-        with {:ok, f} <- RobinhoodPool.read(t.auction),
+        with {:ok, f} <- Pool.read_robinhood(t.auction),
              do: {:ok, %{pool: f, fee_totals: Pool.fee_totals(f, t)}}
       end,
       reset: reset?

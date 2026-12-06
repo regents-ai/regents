@@ -47,6 +47,12 @@ defmodule RegentsWeb.Autolaunch.ApiError do
     )
   end
 
+  def send_map(conn, {:ok, answer}, _refusals, _reason_fn, _hint_fn),
+    do: json(conn, %{data: answer})
+
+  def send_map(conn, {:error, error}, refusals, reason_fn, hint_fn),
+    do: refuse_map(conn, refusals, reason_fn.(error), hint_fn)
+
   def refuse_map(conn, refusals, reason, hint_fn \\ fn _ -> nil end) do
     {status, message} = Map.fetch!(refusals, reason)
     send(conn, status, Atom.to_string(reason), message, hint_fn.(reason))

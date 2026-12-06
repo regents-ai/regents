@@ -5,8 +5,8 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [current_human_id: 1, spend_page_read: 1]
 
+  alias Regents.Autolaunch.Pool
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
   alias RegentsWeb.Autolaunch.Paths
 
@@ -173,11 +173,9 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
   defp chain_rows(chain, tokens) do
     {reader, key_fn} =
       if chain == :base,
-        do:
-          {&Regents.Autolaunch.Pool.read(&1.auction, history?: false),
-           &"convert-base-#{&1.auction.id}"},
+        do: {&Pool.read(&1.auction, history?: false), &"convert-base-#{&1.auction.id}"},
         else:
-          {&RobinhoodPool.read(&1.auction, history?: false),
+          {&Pool.read_robinhood(&1.auction, history?: false),
            &"convert-robinhood-#{&1.auction.auction_address}"}
 
     tokens

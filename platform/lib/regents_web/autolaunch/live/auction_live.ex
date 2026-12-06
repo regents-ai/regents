@@ -8,10 +8,9 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   import RegentsWeb.Autolaunch.Components.MarketCard, only: [detail_card: 1, finished_auction: 1]
   alias Phoenix.LiveView.AsyncResult
 
-  alias Regents.Autolaunch.{AuctionBook, AuctionSnapshot, ChainHead, Lab}
+  alias Regents.Autolaunch.{AuctionBook, AuctionSnapshot, ChainHead, Lab, Pool}
 
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Stocks.MarketData
   alias RegentsWeb.Autolaunch.{BidComponent, LabMarket, LiveListings, Paths, UsdValue}
   alias RegentsWeb.Autolaunch.Components.{MarketCard, ShareDialog}
@@ -911,7 +910,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     with {:ok, snap} <- AuctionSnapshot.robinhood(addr) do
       pool =
         if l.state == :graduated,
-          do: RobinhoodPool.read(l, history?: false),
+          do: Pool.read_robinhood(l, history?: false),
           else: {:error, :not_graduated}
 
       stage =

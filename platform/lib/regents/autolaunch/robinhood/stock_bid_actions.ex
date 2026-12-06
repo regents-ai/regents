@@ -7,7 +7,6 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   alias Regents.Autolaunch.{BidPrice, LabAbi, LabRpc}
   alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc, StockVenue}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
-  alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
   alias Regents.Autolaunch.Stocks.{Amounts, Assets, LaunchOperations}
 
   @new_decimals 18
@@ -65,9 +64,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
          {:ok, grad?} <-
            chain(LabRpc.abi_bool(a, Lab.abi!(c, :auction), "isGraduated()", [], blk, rpc)),
          {:ok, logs} <-
-           chain(
-             StockVenue.address_logs(a, RobinhoodLabAbi.bid_submitted_signature(), s, blk, rpc)
-           ),
+           chain(StockVenue.address_logs(a, LabAbi.sig(:bid_submitted), s, blk, rpc)),
          {:ok, bs} <- bid_records(logs, a, s, dec, blk, c, rpc),
          {:ok, u_bal} <-
            chain(
@@ -216,7 +213,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
 
   defp bid_submitted(abi, log, a, s) do
     with {:ok, {[bid_id, o_w], [p_q96, amt]}} <-
-           LabAbi.event_words(abi, RobinhoodLabAbi.bid_submitted_signature(), [log], a),
+           LabAbi.event_words(abi, LabAbi.sig(:bid_submitted), [log], a),
          {:ok, owner} <- Abi.word_address(o_w),
          true <- Address.equal?(owner, s) do
       {:ok, %{bid_id: bid_id, owner: owner, price_q96: p_q96, amount: amt}}
@@ -369,7 +366,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
              lp_abi,
              "launches(uint256)",
              [id],
-             RobinhoodLabAbi.launch_record_words(),
+             LabAbi.robinhood_record_words(),
              blk,
              opts
            ),
