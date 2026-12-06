@@ -71,7 +71,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :account_project_package, :map do
-      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns browser_download_url, signed_api_download_url, sha256, file_paths, verdict, deployment_recommendation, adoption_md, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
+      description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
       argument :id, :string,
         allow_nil?: false,
@@ -83,7 +83,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         allow_nil?: true,
         default: false,
         description:
-          "Set true ONLY when your caller needs raw base64 .tar.gz bytes inline over MCP (<= 350 KiB). Leave false (default) to keep LLM context lean and use download_url, signed_api_download_url, adoption_md, and text_files instead."
+          "Set true ONLY when your caller needs raw base64 .tar.gz bytes inline over MCP (<= 350 KiB). Leave false (default) to keep LLM context lean and use download_url (also returned as browser_download_url), signed_api_download_url, adoption_md, and text_files instead."
 
       run fn %{arguments: args}, context ->
         id = args.id

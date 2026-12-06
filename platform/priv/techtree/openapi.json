@@ -438,7 +438,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
       }
     },
     "/api/v1/techtree/publications/{bundle_digest}": {
@@ -2848,7 +2853,134 @@
         "responses": {
           "200": {
             "description": "Materials received for review",
-            "content": {}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "lane",
+                    "state",
+                    "order_url"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Pilot order UUID."
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "skills",
+                        "evals",
+                        "environments",
+                        "models",
+                        "forecasting"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "Order lifecycle state (e.g. awaiting_payment, queued, running, delivered, canceled, refunded)."
+                    },
+                    "order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "card_checkout_ready": {
+                      "type": "boolean"
+                    },
+                    "commercial_terms": {
+                      "type": "object"
+                    },
+                    "trace_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "delivered_project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid",
+                      "description": "Delivered Techtree project UUID once package delivery finishes; pass to GET /api/v1/techtree/account/projects/{id} and .../package."
+                    },
+                    "delivered_project_package_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "adoption": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "adoption_workflow": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_setup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_target": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "adoption_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "revised",
+                            "test",
+                            "none",
+                            null
+                          ]
+                        },
+                        "return_trigger": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "next_step": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "422": {
             "description": "Invalid materials or order unavailable"
@@ -2942,6 +3074,349 @@
           }
         ]
       }
+    },
+    "/api/agents/v1/me": {
+      "get": {
+        "operationId": "checkInAgent",
+        "summary": "Check in as a paired agent",
+        "description": "Records this request as the agent's latest contact, which its person sees on their Agents page, and returns the paired agent with the names of the account it is paired with. Sign the request with your SIWA key; it has no body.",
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paired agent, with this check-in recorded as its latest contact",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckedInAgentEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AgentVerificationFailed"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentCheckInRefused"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "409": {
+            "$ref": "#/components/responses/AgentRequestReplayed"
+          },
+          "503": {
+            "$ref": "#/components/responses/AgentVerificationUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/AgentSignInRefused"
+          }
+        },
+        "x-authentication": "siwa_per_request"
+      }
+    },
+    "/api/agent/v1/account": {
+      "get": {
+        "operationId": "agentAccount",
+        "summary": "Read the paired account",
+        "description": "Requires fresh SIWA proof for audience regents. No query string or browser-session authority. Requires a current pairing with a person who has signed in on this site.",
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "x-authentication": "siwa_per_request",
+        "x-pairing-required": true,
+        "responses": {
+          "200": {
+            "description": "Read the paired account",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccountRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing proof",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PairedAgentRefused"
+          },
+          "409": {
+            "description": "Wallet required or proof replayed",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/v1/return-brief": {
+      "get": {
+        "operationId": "getReturnBrief",
+        "summary": "Read the paired account return brief",
+        "description": "Read the paired account return brief.",
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "x-authentication": "siwa_per_request",
+        "x-pairing-required": true,
+        "responses": {
+          "200": {
+            "description": "Read the paired account return brief",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staking": {
+                      "type": "object"
+                    },
+                    "points": {
+                      "type": "object"
+                    },
+                    "keyfleet": {
+                      "type": "object"
+                    },
+                    "paired_agents": {
+                      "type": "object"
+                    },
+                    "highlights": {
+                      "type": "object"
+                    },
+                    "recommended_cadence": {
+                      "type": "string"
+                    },
+                    "next_actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": [
+                    "staking",
+                    "points",
+                    "keyfleet",
+                    "paired_agents",
+                    "highlights",
+                    "recommended_cadence",
+                    "next_actions"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing proof",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/PairedAgentRefused"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2951,6 +3426,573 @@
         "in": "header",
         "name": "x-siwa-signature",
         "description": "SIWA Session & Request Signing Contract (audience: \"regents\", Base chain_id: 8453): 1) Obtain a nonce via POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce with JSON {\"wallet_address\":\"0x<40_hex>\",\"chain_id\":8453,\"audience\":\"regents\"} -> {\"data\":{\"nonce\",\"message\"}}. 2) Sign data.message with EIP-191 personal_sign and exchange via POST https://siwa.regents.sh/api/shared/siwa/wallet/verify with {\"wallet_address\",\"chain_id\":8453,\"audience\":\"regents\",\"nonce\",\"message\",\"signature\"} -> {\"data\":{\"walletAddress\",\"receipt\",\"receiptExpiresAt\",\"keyId\"}} (or run `regents auth login --site regents`). 3) On every protected request, send headers x-siwa-receipt, x-key-id, x-timestamp, x-agent-wallet-address, x-agent-chain-id (8453), plus Content-Digest: sha-256=:<base64_sha256_of_raw_body>: when a request body is present, and sign with RFC 9421 x-siwa-signature-input / x-siwa-signature label sig1 covering exact components in order: (\"@method\" \"@path\" \"@authority\" \"x-siwa-receipt\" \"x-key-id\" \"x-timestamp\" \"x-agent-wallet-address\" \"x-agent-chain-id\" [\"content-digest\"]) with params ;created=<unix>;expires=<unix>;nonce=\"<str>\";keyid=\"<keyId>\" (expires - created <= 120; never send bare Signature or Signature-Input headers). Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow with zero HTTP endpoints."
+      }
+    },
+    "responses": {
+      "AgentSignInRefused": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AgentPairingError"
+            }
+          }
+        },
+        "description": "Another refusal from the sign-in service, passed on unchanged: its status, code, message, and a hint written for this site and the agent's signing tool",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          }
+        }
+      },
+      "AgentVerificationUnavailable": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "verificationUnavailable": {
+                "value": {
+                  "error": {
+                    "code": "siwa_request_failed",
+                    "hint": "Try again in a minute.",
+                    "message": "The sign-in service could not be reached."
+                  }
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/AgentPairingError"
+            }
+          }
+        },
+        "description": "The sign-in service could not be reached to verify the request",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          }
+        }
+      },
+      "AgentRequestReplayed": {
+        "content": {
+          "application/json": {
+            "examples": {
+              "requestReplayed": {
+                "value": {
+                  "error": {
+                    "code": "request_replayed",
+                    "hint": "That signed request was already used; each one works once. Run `request` again to sign it fresh, and never resend saved signature headers.",
+                    "message": "request replay detected"
+                  }
+                }
+              }
+            },
+            "schema": {
+              "$ref": "#/components/schemas/AgentPairingError"
+            }
+          }
+        },
+        "description": "The sign-in service has already verified this exact signed request once",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Too many requests from this client address in the current window",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HTTPError"
+            },
+            "examples": {
+              "tooManyRequests": {
+                "value": {
+                  "error": {
+                    "code": "too_many_requests",
+                    "message": "Too Many Requests",
+                    "hint": "Wait the number of seconds in Retry-After, then send the request again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "AgentCheckInRefused": {
+        "description": "The signing agent is not paired with an account (agent_not_paired), or the person it is paired with hasn't signed in on this site yet (person_not_here)",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AgentPairingError"
+            },
+            "examples": {
+              "notPaired": {
+                "value": {
+                  "error": {
+                    "code": "agent_not_paired",
+                    "message": "This agent is not paired with an account.",
+                    "hint": "Ask your person to sign in on this site and pair you with Pair New Agent on their Agents page, then check in again. Help: https://regents.sh/patchbay/errors/agent_not_paired"
+                  }
+                }
+              },
+              "personNotHere": {
+                "value": {
+                  "error": {
+                    "code": "person_not_here",
+                    "message": "The person this agent is paired with hasn't signed in on this site yet.",
+                    "hint": "Ask your person to sign in on this site once, then check in again. Help: https://regents.sh/patchbay/errors/person_not_here"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "AgentVerificationFailed": {
+        "description": "The sign-in service did not verify the signed agent request. The answer is verification_failed; duplicate_proof, unsupported_query or missing_signed_body when a signature header repeats, a query string is sent or the body was not captured whole; or the sign-in service's own refusal, whose message and hint say what went wrong and what to do next",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AgentPairingError"
+            },
+            "examples": {
+              "verificationFailed": {
+                "value": {
+                  "error": {
+                    "code": "verification_failed",
+                    "message": "The signed agent request could not be verified.",
+                    "hint": "Sign the request with your agent key as https://siwa.regents.sh/skill.md describes, then send it again."
+                  }
+                }
+              },
+              "headersMissing": {
+                "value": {
+                  "error": {
+                    "code": "http_headers_missing",
+                    "hint": "The request's signature headers are missing, too old or malformed. Send it with `uv run siwa_agent.py request METHOD URL`, which signs each request fresh, just before sending. Each signature works once, for two minutes.",
+                    "message": "missing required signed agent headers"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "PairedAgentRefused": {
+        "description": "No current pairing for this agent (agent_not_paired), including a pairing revoked or replaced while the read ran, or its person has not signed in on this site yet (person_not_here)",
+        "headers": {
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimitPolicy"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PairedAgentError"
+            },
+            "examples": {
+              "agentNotPaired": {
+                "value": {
+                  "error": {
+                    "code": "agent_not_paired",
+                    "message": "This agent has no current pairing.",
+                    "hint": "Ask your person to sign in on this site and pair you with Pair New Agent on their Agents page, then send the request again. Help: https://regents.sh/patchbay/errors/agent_not_paired"
+                  }
+                }
+              },
+              "personNotHere": {
+                "value": {
+                  "error": {
+                    "code": "person_not_here",
+                    "message": "The person this agent is paired with hasn't signed in on this site yet.",
+                    "hint": "Ask your person to sign in on this site once, then send the request again. Help: https://regents.sh/patchbay/errors/person_not_here"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "RateLimitPolicy": {
+        "description": "The budget this request counted against, as \"policy\";q=requests;w=window seconds. Each client address has 120 requests per 60 seconds, shared by the health check and the API; pairing also counts against a budget of 10 a minute, listed beside it.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "\"default\";q=120;w=60"
+      },
+      "RateLimit": {
+        "description": "What is left of that budget, as \"policy\";r=remaining;t=seconds until the window resets.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "\"default\";r=119;t=42"
+      },
+      "RetryAfter": {
+        "description": "Seconds to wait before the window resets.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "schemas": {
+      "AgentPairingError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "pairing_failed, invalid_name, harness_unknown, agent_limit, agent_not_paired, person_not_here, verification_failed, duplicate_proof, unsupported_query, missing_signed_body or siwa_request_failed, or a code the sign-in service gave, which https://siwa.regents.sh/skill.md explains"
+              },
+              "message": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "HTTPError": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "CheckedInAgentEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CheckedInAgent"
+          }
+        }
+      },
+      "CheckedInAgent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "harness",
+          "wallet",
+          "paired_at",
+          "last_contact_at",
+          "registry_listing",
+          "human_backed",
+          "same_person_agent_count",
+          "account"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "harness": {
+            "$ref": "#/components/schemas/AgentHarness"
+          },
+          "wallet": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{40}$"
+          },
+          "paired_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_contact_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registry_listing": {
+            "description": "The agent's page in the agent registry, or null when it has no listing there.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "human_backed": {
+            "description": "Whether a person verified with World ID stands behind the agent. Once true, it stays true, because the first person saved stays linked to the agent for good.",
+            "type": "boolean"
+          },
+          "same_person_agent_count": {
+            "description": "How many agents, this one included, the same verified person stands behind, or null when no verified person stands behind the agent.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "account": {
+            "$ref": "#/components/schemas/PairedAccount"
+          }
+        }
+      },
+      "PairedAccount": {
+        "description": "The names of the account an agent is paired with, as its person sees them on their Account page. Either is null until the person has one.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "display_name",
+          "ens_name"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "ens_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AgentHarness": {
+        "type": "string",
+        "enum": [
+          "hermes",
+          "grok_bot",
+          "muse",
+          "openclaw",
+          "nemoclaw",
+          "ironclaw",
+          "pi",
+          "claude_code",
+          "codex",
+          "cursor",
+          "gemini_cli",
+          "dots",
+          "other"
+        ]
+      },
+      "PairedAgentError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "agent_not_paired",
+                  "person_not_here"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "AgentAccountRead": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ens_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "display_name",
+              "ens_name"
+            ],
+            "additionalProperties": false
+          },
+          "pairing_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_wallet": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "pairing_id",
+          "agent_wallet"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "parameters": {
+      "HttpSignature": {
+        "name": "x-siwa-signature",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "HttpSignatureInput": {
+        "name": "x-siwa-signature-input",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "SiwaAgentChainId": {
+        "name": "x-agent-chain-id",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "8453"
+        }
+      },
+      "SiwaAgentWallet": {
+        "name": "x-agent-wallet-address",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{40}$"
+        }
+      },
+      "SiwaTimestamp": {
+        "name": "x-timestamp",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        }
+      },
+      "SiwaKeyId": {
+        "name": "x-key-id",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "SiwaReceipt": {
+        "name": "x-siwa-receipt",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     }
   }

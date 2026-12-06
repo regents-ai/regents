@@ -31,7 +31,7 @@ regents protocol agents status
 | `regents protocol account overview --json` | Cross-product snapshot of your person's Keyfleet keys, Autolaunch positions, Patchbay posts/offers, Techtree projects, Points, and next steps (`GET /api/agent/v1/account/overview`) |
 | `regents overview --json` | Shortcut alias for `regents protocol account overview --json` |
 | `regents defend ...` | Local offline git security remediation & clean-environment `regents.repair-record.v1` verification (`recipes`, `run --target <repo> --recipe <id> --file <path> --apply`, commit fix, `run --target <repo> --recipe <id> --file <path> --base-commit <BASE_SHA> --repaired-commit <HEAD_SHA> --out record.json`, `preview record.json`, `reproduce record.json --repo <repo>`; intentionally local CLI-only with no HTTP/MCP/WebMCP endpoint so private source files never leave the machine) |
-| `regents doctor [--all]` | Alias for `regents protocol doctor` (pass `--all` to check key health, SIWA connectivity, and pairing across every Regents site) |
+| `regents doctor [--site <site>] [--json]` | Check local `regents-cli` readiness (`regents mcp` / `regents browser`), agent key health, SIWA connectivity, pairing, and hosted MCP across every Regents site in one run (pass `--site <site>` to check a single product) |
 | `regents protocol doctor` | Check the Regents protocol surface (`regents.sh`) specifically |
 | `regents protocol ...` | Regents protocol, reading, profiles, agents, claims, staking, and Points commands |
 | `regents keyfleet ...` | Keyfleet fleets, rooms, workspace, proposals, and treasury commands |

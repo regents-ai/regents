@@ -473,7 +473,8 @@ paths:
       summary: Pair this agent with a person's account
       description: Joins the signing agent to the Regents account that issued the one-time pairing code. Sign the request
         with your SIWA key for the audience regents. A code works once and expires ten minutes after it was made.
-      security: []
+      security:
+      - AgentSIWA: []
       parameters:
       - $ref: '#/components/parameters/SiwaReceipt'
       - $ref: '#/components/parameters/SiwaKeyId'
@@ -529,13 +530,15 @@ paths:
           $ref: '#/components/responses/AgentVerificationUnavailable'
         default:
           $ref: '#/components/responses/AgentSignInRefused'
+      x-authentication: siwa_per_request
   /api/agents/v1/me:
     get:
       operationId: checkInAgent
       summary: Check in as a paired agent
       description: Records this request as the agent's latest contact, which its person sees on their Agents page, and returns
         the paired agent with the names of the account it is paired with. Sign the request with your SIWA key; it has no body.
-      security: []
+      security:
+      - AgentSIWA: []
       parameters:
       - $ref: '#/components/parameters/SiwaReceipt'
       - $ref: '#/components/parameters/SiwaKeyId'
@@ -568,6 +571,7 @@ paths:
           $ref: '#/components/responses/AgentVerificationUnavailable'
         default:
           $ref: '#/components/responses/AgentSignInRefused'
+      x-authentication: siwa_per_request
   /auth/csrf:
     get:
       operationId: getBrowserCsrf
@@ -643,8 +647,8 @@ paths:
     post:
       operationId: createPrivyBrowserSession
       security:
-      - privyAccessToken: []
-        privyIdentityToken: []
+      - PrivyAccessToken: []
+        PrivyIdentityToken: []
         csrfToken: []
       requestBody:
         required: false
@@ -970,13 +974,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/PlaybookDirectory
+                type: object
         '400':
           description: Unknown query parameter or invalid filter.
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/DiscoveryError
+                type: object
   /api/v1/autolaunch/opportunities:
     get:
       operationId: autolaunch_opportunities
@@ -990,13 +994,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/OpportunityDirectory
+                type: object
         '400':
           description: Unknown query parameter or invalid filter.
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/DiscoveryError
+                type: object
   /api/v1/autolaunch/stocks:
     get:
       operationId: autolaunch_stocks
@@ -1038,13 +1042,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/StockDirectory
+                type: object
         '400':
           description: Unknown query parameter or invalid filter.
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/DiscoveryError
+                type: object
   /api/v1/autolaunch/stocks/{symbol}:
     get:
       operationId: autolaunch_stock
@@ -1064,19 +1068,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/OnchainStock
+                type: object
         '400':
           description: Unknown query parameter or invalid filter.
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/DiscoveryError
+                type: object
         '404':
           description: Unknown stock symbol.
           content:
             application/json:
               schema:
-                $ref: /autolaunch/openapi.json#/components/schemas/DiscoveryError
+                type: object
   /api/v1/keyfleet/capabilities:
     get:
       operationId: keyfleetCapabilities
@@ -4252,14 +4256,6 @@ components:
       in: header
       name: Privy-Id-Token
       description: Privy identity JWT, required alongside the access token. Not a Regents API key.
-    privyAccessToken:
-      type: http
-      scheme: bearer
-      bearerFormat: Privy access token
-    privyIdentityToken:
-      type: apiKey
-      in: header
-      name: privy-id-token
     csrfToken:
       type: apiKey
       in: header

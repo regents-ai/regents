@@ -46,6 +46,15 @@
       ]
     },
     {
+      "command": "agents status",
+      "operation_id": "checkInAgent",
+      "method": "GET",
+      "path": "/api/agents/v1/me",
+      "description": "Check in as a paired agent and read the paired account summary; updates last_contact_at.",
+      "authority": "paired_agent",
+      "effect": "write"
+    },
+    {
       "command": "account points",
       "operation_id": "getAccountPoints",
       "method": "GET",

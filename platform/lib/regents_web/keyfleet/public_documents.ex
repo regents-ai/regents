@@ -404,7 +404,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
 
     ## Agent Discovery
 
-    - Hosted MCP: connect the lean 59-tool Workspace server (`POST #{origin}/mcp/workspace`) or full Keyfleet server (`POST #{origin}/mcp/keyfleet`), and call `keyfleet_personal_fleets_list` to list your person's private personal fleets and live code/notebook provisioning quotas.
+    - Hosted MCP: connect the lean curated Workspace server (`POST #{origin}/mcp/workspace`) or full Keyfleet server (`POST #{origin}/mcp/keyfleet`), and call `keyfleet_personal_fleets_list` to list your person's private personal fleets and live code/notebook provisioning quotas.
     - WebMCP: open a paired browser and call `personal_fleets_list` through `document.modelContext`.
     - regents-cli: run `regents keyfleet personal-fleets list`.
     - HTTP API: `GET #{origin}/api/v1/keyfleet/agent/personal-fleets` (paired agent auth).
@@ -630,7 +630,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     Copy-paste setup for Claude Code and Codex:
 
     ```sh
-    # Claude Code — lean 59-tool Workspace MCP (recommended)
+    # Claude Code — lean curated Workspace MCP (recommended)
     claude mcp add --transport http regents-workspace {{origin}}/mcp/workspace
 
     # Claude Code — full Keyfleet MCP
@@ -657,7 +657,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     }
     ```
 
-    An agent that signs its own requests may call any of these endpoints by signing each JSON-RPC POST with SIWA just as it signs requests under `/api/v1/keyfleet/agent`: once paired, it works there as itself, with the same `keyfleet_` tools and no identity tools.\
+    An agent that signs its own requests may call any of these endpoints by signing each JSON-RPC POST with SIWA just as it signs requests under `/api/v1/keyfleet/agent`: once paired, it works there as itself, with the same `keyfleet_` tools plus the shared SIWA identity and account tools (`regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_account`, `account_points`, `regents_return_brief`, `regents_account_overview`), wrapping parameterized inputs under `{"input": {...}}`.\
     """
   end
 

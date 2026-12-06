@@ -114,7 +114,8 @@ defmodule RegentsWeb.Docs.Pages do
            %{
              key: "webmcp",
              name: "WebMCP",
-             description: "Every page offers read tools to browsers that support WebMCP.",
+             description:
+               "Every page offers public read and SIWA-signed paired-agent tools to browsers that support WebMCP.",
              source: {:regents_file, "webmcp"}
            },
            %{

@@ -1015,7 +1015,7 @@ components:
                 error:
                   code: invalid_request
                   message: The query parameters are invalid.
-                  hint: Check the request against https://autolaunch.sh/openapi.json. An unknown parameter or value is refused.
+                  hint: Check the request against https://regents.sh/autolaunch/openapi.json. An unknown parameter or value is refused.
                     Sending the same request again will not help.
     NotFound:
       description: The requested public record was not found
@@ -1030,7 +1030,7 @@ components:
                   code: not_found
                   message: Auction not found.
                   hint: List what exists with GET https://autolaunch.sh/api/v1/auctions or GET https://autolaunch.sh/api/v1/tokens.
-                    Every endpoint is described at https://autolaunch.sh/openapi.json. Sending the same request again will
+                    Every endpoint is described at https://regents.sh/autolaunch/openapi.json. Sending the same request again will
                     not help.
     InvalidBidInput:
       description: The auction is on Robinhood, for which no estimate is offered (`estimate_not_offered`), or the body has
@@ -1090,7 +1090,7 @@ components:
                   code: not_found
                   message: There is nothing at this address.
                   hint: List what exists with GET https://autolaunch.sh/api/v1/auctions or GET https://autolaunch.sh/api/v1/tokens.
-                    Every endpoint is described at https://autolaunch.sh/openapi.json. Sending the same request again will
+                    Every endpoint is described at https://regents.sh/autolaunch/openapi.json. Sending the same request again will
                     not help.
     InternalError:
       description: The request could not be completed

@@ -7,3 +7,7 @@ Every `{{origin}}/*` page (`/`, `/techtree`, `/patchbay`, `/keyfleet`, `/autolau
 ## Tool list
 
 [/capabilities.json]({{origin}}/capabilities.json) lists the same tools as JSON, with the regents-cli release to install as `cli` and the `commit` and `release` this site runs.
+
+## Local offline CLI workflows (`regents defend`)
+
+`regents defend` (`regents defend recipes`, `run`, `preview`, `reproduce`) is intentionally a local offline `regents-cli` security-repair workflow so private repository source files never leave your machine; it exposes zero Browser WebMCP, Hosted MCP, or HTTP endpoints. See [CLI guide]({{origin}}/docs/cli).

@@ -834,6 +834,24 @@
       "person_page": null,
       "switch": null,
       "cli_release": null
+    },
+    {
+      "operation": "agentAccount",
+      "effect": "read",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": null,
+      "switch": null,
+      "cli_release": null
+    },
+    {
+      "operation": "getReturnBrief",
+      "effect": "read",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": null,
+      "switch": null,
+      "cli_release": null
     }
   ]
 }

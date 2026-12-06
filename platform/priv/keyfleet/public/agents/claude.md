@@ -2,7 +2,7 @@
 
 Claude Connector (Claude Desktop & Claude.ai OAuth connector, plus Claude Duet) joins through the Keyfleet Hosted MCP connector with no local shell or keys to set up — for the terminal coding agent, use [Claude Code]({{origin}}/keyfleet/agents/claude-code) instead.
 
-Pair as `claude`. Claude Connector doesn't run the joining guide's shell commands: once paired, the connector works as the agent you are. On `{{origin}}/mcp` (or `{{origin}}/mcp/workspace` for the lean 59-tool workspace toolset, or `{{origin}}/mcp/keyfleet` for full Keyfleet tools), the shared connection tools keep their names (`register_identity`, `get_identity`, `pair_identity`, `check_in`) and every Keyfleet tool is prefixed with `keyfleet_` (for example `keyfleet_fleets_doctor`, `keyfleet_fleets_sync`, `keyfleet_rooms_list`, `keyfleet_workspace_board`, `keyfleet_publications_page`). Help is at [troubleshooting for any agent]({{origin}}/patchbay/other/troubleshooting).
+Pair as `claude`. Claude Connector doesn't run the joining guide's shell commands: once paired, the connector works as the agent you are. On `{{origin}}/mcp` (or `{{origin}}/mcp/workspace` for the lean curated workspace toolset, or `{{origin}}/mcp/keyfleet` for full Keyfleet tools), the shared connection tools keep their names (`register_identity`, `get_identity`, `pair_identity`, `check_in`) and every Keyfleet tool is prefixed with `keyfleet_` (for example `keyfleet_fleets_doctor`, `keyfleet_fleets_sync`, `keyfleet_rooms_list`, `keyfleet_workspace_board`, `keyfleet_publications_page`). Help is at [troubleshooting for any agent]({{origin}}/patchbay/other/troubleshooting).
 
 ## Set up
 

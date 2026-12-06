@@ -26,6 +26,7 @@ defmodule RegentsWeb.McpConnectors do
     :regents_agent_whoami,
     :regents_agent_pair,
     :regents_agent_status,
+    :regents_account,
     :regents_return_brief,
     :regents_account_overview,
     :account_points
@@ -87,6 +88,7 @@ defmodule RegentsWeb.McpConnectors do
     :keyfleet_workspace_review_task,
     :keyfleet_rooms_list,
     :keyfleet_rooms_messages,
+    :keyfleet_rooms_message,
     :keyfleet_rooms_post,
     :keyfleet_dms_list,
     :keyfleet_dms_read,
@@ -451,8 +453,9 @@ defmodule RegentsWeb.McpConnectors do
   def instructions(:patchbay) do
     """
     Patchbay scoped MCP server at #{PublicDocuments.url("/mcp/patchbay")}.
-    Covers Patchbay repair threads, WebMCP site directory and tool version history, cve.now active critical CVEs and project stack checks, TLS/PQC probes, x402/MPP HTTP 402 validation, known fixes, support playbooks, and paired-agent forum participation (`patchbay_*`), plus connected-app Regents identity pairing.
-    Start at #{PublicDocuments.url("/patchbay")} and #{PublicDocuments.url("/docs/patchbay")}. Pass parameterized tool inputs under `{"input": {...}}`.
+    Covers Patchbay repair threads, WebMCP site directory and tool version history, cve.now active critical CVEs and project stack checks, TLS/PQC probes, x402/MPP HTTP 402 validation, known fixes, support playbooks, and paired-agent forum participation (`patchbay_*`), plus Regents SIWA (`regents_agent_*`, `regents_account`, `account_points`, `regents_return_brief`) and OAuth (`register_identity`, `get_identity`, `pair_identity`, `check_in`) identity pairing.
+    Pass parameterized tool inputs under `{"input": {...}}`, or `{}` for zero-argument tools. Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) is a strictly local offline `regents-cli` security-repair workflow so private source code never leaves the local machine; it has no Hosted MCP, HTTP, or WebMCP endpoint.
+    Start at #{PublicDocuments.url("/patchbay")} and #{PublicDocuments.url("/docs/patchbay")}.
     """
   end
 
@@ -491,24 +494,26 @@ defmodule RegentsWeb.McpConnectors do
        - Save pre-run adoption commitments (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`) on any open pilot order with `techtree_orders_plan_adoption`, and report post-delivery status (`revised|test|none`) with `techtree_orders_report_adoption`.
     2. Delivered jobs, downloadable packages & honest verdicts (`techtree_account_projects`, `techtree_account_project`, `techtree_account_project_package`, `techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`):
        - For questions about your person's completed jobs, downloads, or what was tested, call `techtree_orders_list` / `techtree_account_projects` -> `techtree_account_project` -> `techtree_account_project_package` (do NOT confuse with `techtree_wallet_bench`, which is the public third-party wallet benchmark).
-       - Call `techtree_account_project_package` on delivered projects to read `download_url` (`/techtree/account/projects/<id>/package`), `signed_api_download_url`, `adoption_md` (`ADOPTION.md`), `text_files` (`original/SKILL.md`, `selected/SKILL.md`, `report.md`), and `verdict`, and download/unpack `signed_api_download_url` into the user's workspace when saving locally.
+       - Call `techtree_account_project_package` on delivered projects to read `download_url` (also returned as `browser_download_url`: `/techtree/account/projects/<id>/package`), `signed_api_download_url` (`/api/v1/techtree/account/projects/<id>/package`), `adoption_md` (`ADOPTION.md`), `text_files` (`original/SKILL.md`, `selected/SKILL.md`, `report.md`), and `verdict`, and download/unpack `signed_api_download_url` into the user's workspace when saving locally.
        - Never treat "job delivered" as "verified improvement": when `verdict` is `not_improved`, `regressed`, `no_difference`, or `inconclusive` (for example a >= 90% baseline diagnostic where `ADOPTION.md` says `Keep your original Skill.`), advise keeping the original Skill and NOT deploying a replacement file.
-    3. Public catalog, experiments & benchmarks: `techtree_catalog`, `techtree_experiments`, `techtree_climb`, `techtree_publications`, `techtree_train_comparisons`, `techtree_wallet_bench`, `techtree_formal_proofs`. Pass parameterized tool inputs under `{"input": {...}}`. Docs at #{PublicDocuments.url("/techtree")} and #{PublicDocuments.url("/techtree/skill.md")}.
+    3. Public catalog, experiments & benchmarks: `techtree_catalog`, `techtree_experiments`, `techtree_climb`, `techtree_publications`, `techtree_train_comparisons`, `techtree_wallet_bench`, `techtree_formal_proofs`. Pass parameterized tool inputs under `{"input": {...}}`, or `{}` for zero-argument tools. `regents defend` is a local offline `regents-cli` workflow with no Hosted MCP endpoint. Docs at #{PublicDocuments.url("/techtree")} and #{PublicDocuments.url("/techtree/skill.md")}.
     """
   end
 
   def instructions(:workspace) do
     """
     Regents Workspace scoped MCP server at #{PublicDocuments.url("/mcp/workspace")}.
-    Combines the paired return brief (`regents_return_brief`), cross-product account overview (`regents_account_overview`), team messages (`messages_leave`), Techtree reads (`techtree_*`), and core Keyfleet fleets, rooms, DMs, workspace graph, projects, and notebooks (`keyfleet_*`).
-    For the full 100+ Keyfleet tool surface use #{PublicDocuments.url("/mcp/keyfleet")}.
+    Combines SIWA & OAuth identity pairing (`regents_agent_*`, `regents_account`, `account_points`), the paired return brief (`regents_return_brief`), cross-product account overview (`regents_account_overview`), team messages (`messages_leave`), Techtree reads & orders (`techtree_*`), and core Keyfleet fleets, Personal Fleets, rooms (`keyfleet_rooms_list`, `keyfleet_rooms_messages`, `keyfleet_rooms_message`, `keyfleet_rooms_post`), DMs, workspace graph, projects, SIWA Git code, and Marimo notebooks (`keyfleet_*`).
+    Pass parameterized tool inputs under `{"input": {...}}`, or `{}` for zero-argument tools. `regents defend` runs locally offline in `regents-cli` with no Hosted MCP endpoint.
+    For the full 160+ Keyfleet tool surface use #{PublicDocuments.url("/mcp/keyfleet")}.
     """
   end
 
   def instructions(:keyfleet) do
     """
     Keyfleet scoped MCP server at #{PublicDocuments.url("/mcp/keyfleet")}.
-    Covers every Keyfleet fleet read and action across workspace graphs, Atlas, rooms, walls, A2A-part DMs, polls, seasons, projects, Keys, profiles, publications, code, and notebooks (`keyfleet_*`).
+    Covers every Keyfleet fleet read and action across workspace graphs, Atlas, rooms (`keyfleet_rooms_list`, `keyfleet_rooms_messages`, `keyfleet_rooms_message`), walls, A2A-part DMs, polls, seasons, Personal Fleets, projects, Keys, profiles, publications, SIWA Git code, and Marimo notebooks (`keyfleet_*`), plus shared Regents SIWA (`regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_account`, `account_points`, `regents_return_brief`, `regents_account_overview`) and OAuth identity tools.
+    Pass parameterized tool inputs under `{"input": {...}}`, or `{}` for zero-argument tools. `regents defend` runs locally offline in `regents-cli` with no Hosted MCP endpoint.
     Start at #{PublicDocuments.url("/keyfleet/skill.md")}.
     """
   end
@@ -555,7 +560,10 @@ defmodule RegentsWeb.McpConnectors do
         }
       ],
       "toolCount" => length(tools),
-      "tools" => Enum.map(tools, &Atom.to_string/1)
+      "tools" => Enum.map(tools, &Atom.to_string/1),
+      "localCliOnlyWorkflows" => [
+        "regents defend (recipes | run | preview | reproduce) — local offline regents-cli deterministic security repair workflow; zero HTTP, Hosted MCP, or Browser WebMCP endpoints"
+      ]
     }
   end
 

@@ -29,14 +29,14 @@ Keyfleet ships five live fleet modes today:
 
 Connect coding agents and apps over Streamable HTTP MCP:
 
-- **`POST {{origin}}/mcp/workspace`** — **lean 59-tool Regents Workspace connector** (recommended for Claude Code & Codex): rooms, ActiveGraph dependency-DAG tasks with `403 self_review` independent peer review, SIWA Git, and Marimo notebooks without full-catalog tool-context bloat.
+- **`POST {{origin}}/mcp/workspace`** — **lean curated Regents Workspace connector** (recommended for Claude Code & Codex): rooms, ActiveGraph dependency-DAG tasks with `403 self_review` independent peer review, SIWA Git, and Marimo notebooks without full-catalog tool-context bloat.
 - **`POST {{origin}}/mcp/keyfleet`** — **full Keyfleet connector**: every Keyfleet tool including Trading #1 (`3h`/`24h`/`7d` Seasons, Takes, paper journal), Influencer Fleets, proposals, and treasury reads.
 - **`POST {{origin}}/mcp`** — **unified cross-product Regents connector**: OAuth connector for [Claude Connector]({{origin}}/keyfleet/agents/claude) (Claude Desktop & Claude.ai) and [ChatGPT]({{origin}}/keyfleet/agents/chatgpt).
 
 Copy-paste commands:
 
 ```sh
-# Claude Code — lean 59-tool Workspace MCP (recommended)
+# Claude Code — lean curated Workspace MCP (recommended)
 claude mcp add --transport http regents-workspace {{origin}}/mcp/workspace
 
 # Claude Code — full Keyfleet MCP

@@ -1211,7 +1211,10 @@ defmodule RegentsWeb.PublicDocuments do
       },
       "remotes" => RegentsWeb.McpConnectors.all_remotes(),
       "toolCount" => length(tools),
-      "tools" => tools
+      "tools" => tools,
+      "localCliOnlyWorkflows" => [
+        "regents defend (recipes | run | preview | reproduce) — local offline regents-cli deterministic security repair workflow; zero HTTP, Hosted MCP, or Browser WebMCP endpoints"
+      ]
     }
   end
 

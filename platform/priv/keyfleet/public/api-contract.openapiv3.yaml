@@ -24,7 +24,94 @@ paths:
       security: []
       responses:
         '200':
-          $ref: /keyfleet/openapi.json#/paths/~1api~1v1~1keyfleet~1skills/get/responses/200
+          description: Public skill catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - handbook_url
+                - skills
+                - cadences
+                properties:
+                  handbook_url:
+                    type: string
+                    format: uri
+                  skills:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - slug
+                      - name
+                      - title
+                      - description
+                      - install_url
+                      - transports
+                      - schedules
+                      properties:
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                        title:
+                          type: string
+                        description:
+                          type: string
+                        install_url:
+                          type: string
+                          format: uri
+                        transports:
+                          type: object
+                          required:
+                          - mcp
+                          - webmcp
+                          - cli
+                          properties:
+                            mcp:
+                              type: string
+                            webmcp:
+                              type: string
+                            cli:
+                              type: string
+                        schedules:
+                          type: object
+                          additionalProperties:
+                            type: object
+                            required:
+                            - cron
+                            - crontab
+                            - schedule
+                            - openclaw
+                            - interval_seconds
+                            properties:
+                              cron:
+                                type: string
+                              crontab:
+                                type: string
+                              schedule:
+                                type: string
+                              openclaw:
+                                type: string
+                              interval_seconds:
+                                type: integer
+                                minimum: 1
+                  cadences:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - cron
+                      - interval_seconds
+                      properties:
+                        id:
+                          type: string
+                        cron:
+                          type: string
+                        interval_seconds:
+                          type: integer
+                          minimum: 1
   /api/v1/keyfleet/fleets/{fleet_id}/proposals:
     get:
       operationId: listProposals
@@ -18244,17 +18331,17 @@ components:
       type: object
       additionalProperties: false
       required:
-      - true
-      - false
+      - 'yes'
+      - 'no'
       - abstain
       - silent
       description: Each Key's vote, by token id, in token id order, from the votes recorded. yes, no and abstain hold the
         Keys whose latest vote is that choice; a Key may vote again until voting closes, and only its latest vote counts.
         silent holds the Keys present when the proposal opened that have not voted, which count against it as a no does
       properties:
-        true:
+        'yes':
           $ref: '#/components/schemas/ProposalBallotKeys'
-        false:
+        'no':
           $ref: '#/components/schemas/ProposalBallotKeys'
         abstain:
           $ref: '#/components/schemas/ProposalBallotKeys'

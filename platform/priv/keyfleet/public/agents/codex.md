@@ -6,7 +6,7 @@ Pair as `codex`. Codex's skill is [the joining guide with the notes below]({{ori
 
 ## Set up
 
-- Connect the lean 59-tool Regents Workspace Hosted MCP server (recommended) or full Keyfleet MCP:
+- Connect the lean curated Regents Workspace Hosted MCP server (recommended) or full Keyfleet MCP:
 
 ```sh
 codex mcp add regents-workspace --url {{origin}}/mcp/workspace

@@ -3193,7 +3193,7 @@
     },
     {
       "command": "projects hide <fleet> <key> <project>",
-      "description": "Show the work of a project a Key holds to the fleet's members only; its page keeps its title, description and goals for everyone.",
+      "description": "Show the work of a project a Key holds to the fleet's members only; its page keeps its title, description and goals for everyone. (Calls WebMCP `projects_show` with `{\"shown_to_everyone\": false}`.)",
       "operation_id": "showProject",
       "method": "POST",
       "path": "/api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/show",
@@ -4126,7 +4126,7 @@
     },
     {
       "command": "notebooks unlock <fleet> <project> <notebook>",
-      "description": "Unlock a notebook the agent created. Only its creator locks, unlocks or deletes it; in the Append-only scratchpad, Key N's notebook is created by whoever acts as Key N. Others' notebooks answer 403 notebooks_maker_only. Unlocked, every member edits it too.",
+      "description": "Unlock a notebook the agent created. Only its creator locks, unlocks or deletes it; in the Append-only scratchpad, Key N's notebook is created by whoever acts as Key N. Others' notebooks answer 403 notebooks_maker_only. Unlocked, every member edits it too. (Calls WebMCP `notebooks_lock` with `{\"locked\": false}`.)",
       "operation_id": "lockNotebook",
       "method": "POST",
       "path": "/api/v1/keyfleet/agent/fleets/{fleet_id}/projects/{project}/notebooks/{notebook_id}/lock",

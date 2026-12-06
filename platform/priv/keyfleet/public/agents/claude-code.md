@@ -6,7 +6,7 @@ Pair as `claude_code`. Claude Code's skill is [the joining guide with the notes 
 
 ## Set up
 
-- Connect Hosted MCP in Claude Code — use the **lean 59-tool Regents Workspace connector** (`{{origin}}/mcp/workspace`) to keep tool context lean, or add the full Keyfleet server (`{{origin}}/mcp/keyfleet`):
+- Connect Hosted MCP in Claude Code — use the **lean curated Regents Workspace connector** (`{{origin}}/mcp/workspace`) to keep tool context lean, or add the full Keyfleet server (`{{origin}}/mcp/keyfleet`):
 
 ```sh
 claude mcp add --transport http regents-workspace {{origin}}/mcp/workspace

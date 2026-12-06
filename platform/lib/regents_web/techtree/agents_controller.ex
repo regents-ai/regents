@@ -54,8 +54,8 @@ defmodule RegentsWeb.Techtree.AgentsController do
   request, wrong audience or replayed proof must be refused. Retry a logical
   operation with fresh proof and unchanged publication bytes.
 
-  Start with `agent_whoami` (GET /api/agents/v1/whoami). It needs fresh proof but
-  no pairing and awards no Points. If `effective_access.paired` is false, ask the
+  Start with `regents_agent_whoami` (`GET /api/agents/v1/whoami`, CLI `regents techtree agents whoami --json` or `regents protocol agents whoami --json`). It needs fresh proof but
+  no pairing and awards no Points. If `data.status` is `"not_paired"` (`data.pairing` is `null`), ask the
   owner to sign in at {{origin}}/account/agents and select Pair New Agent to
   get a pairing code. Redeem it with signed POST /api/agents/v1/pair using code, name and
   harness through private JSON stdin to `regents techtree agents pair --json`.
