@@ -182,14 +182,12 @@ defmodule Regents.Autolaunch.BidActions do
       "amount" => Rpc.format_units(committed, ctx.currency_decimals)
     }
 
-  defp currency_bid(
-         %{auction: a, auction_address: addr, signer: signer, snapshot: snap} = bid,
-         amt
-       ) do
+  defp currency_bid(%{auction: a, auction_address: addr, signer: sig, snapshot: snap} = bid, amt) do
     with :ok <-
            if(snap.currency_balance >= amt, do: :ok, else: unavailable(:amount_above_balance)),
          {:ok, c} <- lab(Lab) do
       exp = DateTime.to_unix(DateTime.utc_now()) + @permit2_seconds
+      args = [bid.max_price_q96, amt, sig, snap.prev_tick_price_q96, "0x"]
 
       bid_step =
         LabRpc.abi_step(
@@ -197,13 +195,7 @@ defmodule Regents.Autolaunch.BidActions do
           addr,
           Lab.abi!(c, :auction),
           "submitBid(uint256,uint128,address,uint256,bytes)",
-          [
-            bid.max_price_q96,
-            amt,
-            signer,
-            snap.prev_tick_price_q96,
-            "0x"
-          ]
+          args
         )
 
       steps =
@@ -231,9 +223,17 @@ defmodule Regents.Autolaunch.BidActions do
     with {:ok, u} <- chain(usdc_snapshot(snap.currency, signer, usdc_amt, a.contracts_version)),
          :ok <- if(u.usdc_balance >= usdc_amt, do: :ok, else: unavailable(:amount_above_balance)),
          {:ok, min_out} <- min_stock_out(u.stock_quote, bps),
-         min_units = Rpc.format_units(min_out, a.quote_token_decimals),
          {:ok, c} <- lab(StocksLab) do
       deadline = DateTime.to_unix(DateTime.utc_now()) + @usdc_deadline_seconds
+
+      args = [
+        bid.auction_address,
+        usdc_amt,
+        min_out,
+        bid.max_price_q96,
+        snap.prev_tick_price_q96,
+        deadline
+      ]
 
       step =
         LabRpc.abi_step(
@@ -241,17 +241,11 @@ defmodule Regents.Autolaunch.BidActions do
           u.adapter,
           StocksLab.abi!(c, :bid_adapter),
           "bidWithUsdc(address,uint256,uint128,uint256,uint256,uint256)",
-          [
-            bid.auction_address,
-            usdc_amt,
-            min_out,
-            bid.max_price_q96,
-            snap.prev_tick_price_q96,
-            deadline
-          ]
+          args
         )
 
       appr = LabRpc.erc20_approve("usdc_approval", u.usdc, u.adapter, usdc_amt, u.usdc_allowance)
+      min_units = Rpc.format_units(min_out, a.quote_token_decimals)
 
       {:ok,
        %{
@@ -500,13 +494,13 @@ defmodule Regents.Autolaunch.BidActions do
              o
            ),
          au = &LabRpc.call_uint(c, a, "auction", &1, [], blk, o),
-         {:ok, spacing} <- au.("tickSpacing()"),
-         {:ok, floor} <- au.("floorPrice()"),
-         {:ok, sb} <- au.("startBlock()"),
+         {:ok, [spacing, floor, sb, eb, cap]} <-
+           Regents.Autolaunch.Chain.LogScanner.map_ok(
+             ~w[tickSpacing() floorPrice() startBlock() endBlock() MAX_BID_PRICE()],
+             au
+           ),
          :ok <- if(blk.number + 1 >= sb, do: :ok, else: {:error, :bid_preparation_unavailable}),
-         {:ok, eb} <- au.("endBlock()"),
          {:ok, clearing} <- clearing_price(c, a, sb, blk, o),
-         {:ok, cap} <- au.("MAX_BID_PRICE()"),
          limits = %{
            tick_spacing_q96: spacing,
            floor_price_q96: floor,

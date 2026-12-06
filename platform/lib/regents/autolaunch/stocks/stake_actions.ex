@@ -96,9 +96,7 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
     }
 
   defp holding(pool, holder, c) do
-    sp = pool.fees.splitter.address
-    dollar = pool.fees.splitter.dollar
-    v = venue(pool)
+    {sp, dollar, v} = {pool.fees.splitter.address, pool.fees.splitter.dollar, venue(pool)}
     {rpc, abi, blk} = {v.lab.rpc_opts(c), v.lab.abi!(c, :splitter), pool.block}
     erc = &chain(Rpc.call_uint(pool.token.address, Abi.encode_erc20(&1, &2), blk, rpc))
     sp_u = &chain(LabRpc.abi_uint(sp, abi, &1, &2, blk, rpc))
@@ -106,9 +104,11 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
     with {:ok, bal} <- erc.("balance_of", [holder]),
          {:ok, allow} <- erc.("allowance", [holder, sp]),
          {:ok, staked} <- sp_u.("stakedOf(address)", [holder]),
-         {:ok, d_owed} <- sp_u.("claimable(address,address)", [dollar.address, holder]),
-         {:ok, tok} <- sp_u.("claimable(address,address)", [pool.token.address, holder]),
-         {:ok, stk} <- sp_u.("claimable(address,address)", [pool.currency.address, holder]) do
+         {:ok, [d_owed, tok, stk]} <-
+           LogScanner.map_ok(
+             [dollar.address, pool.token.address, pool.currency.address],
+             &sp_u.("claimable(address,address)", [&1, holder])
+           ) do
       {:ok,
        %{
          balance: amt_map(bal, @token_decimals),
@@ -127,15 +127,13 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
            chain(
              claimed_logs(pool.fees.splitter.address, holder, pool.logs_from, pool.block, rpc)
            ) do
-      got = &Map.get(claimed, String.downcase(&1), 0)
+      [d, t, s] =
+        Enum.map(
+          [dollar.address, pool.token.address, pool.currency.address],
+          &Map.get(claimed, String.downcase(&1), 0)
+        )
 
-      {:ok,
-       asset_amounts(
-         pool,
-         got.(dollar.address),
-         got.(pool.token.address),
-         got.(pool.currency.address)
-       )}
+      {:ok, asset_amounts(pool, d, t, s)}
     end
   end
 
@@ -186,37 +184,34 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   defp conversion_floor(true, stk, v, c, rt, pool, rpc) do
     args = [pool.currency.address, pool.fees.splitter.dollar.address, stk]
+    sig = "quoteExactIn(address,address,uint256)"
 
-    case LabRpc.abi_uint(
-           rt,
-           v.lab.abi!(c, v.route),
-           "quoteExactIn(address,address,uint256)",
-           args,
-           pool.block,
-           rpc
-         ) do
+    case LabRpc.abi_uint(rt, v.lab.abi!(c, v.route), sig, args, pool.block, rpc) do
       {:ok, worth} -> {:ok, %{stock: stk, worth: worth, least: div(worth * @floor_bps, @bps)}}
       {:error, r} when r in @transient -> unavailable(:chain_unavailable)
     end
   end
 
   defp route(cs, pool, rpc) do
+    args = [pool.currency.address]
+
     with {:ok, [_, _, rt]} <-
            chain(
              LabRpc.abi_words(
                cs.launchpad,
                cs.abis["launchpad"],
                "stockAdmission(address)",
-               [pool.currency.address],
+               args,
                3,
                pool.block,
                rpc
              )
-           ) do
-      case Abi.word_address(rt) do
-        {:ok, addr} -> {:ok, addr}
-        :error -> unavailable(:no_route)
-      end
+           ),
+         {:ok, addr} <- Abi.word_address(rt) do
+      {:ok, addr}
+    else
+      :error -> unavailable(:no_route)
+      err -> err
     end
   end
 
@@ -343,32 +338,16 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
     sp = p.fees.splitter.address
 
     LabRpc.erc20_approve("token_approval", p.token.address, sp, a, w.allowance) ++
-      [LabRpc.abi_step("stake", sp, v.lab.abi!(c, :splitter), "stake(uint256)", [a])]
+      [splitter_step("stake", p, v, c, "stake(uint256)", [a])]
   end
 
   defp reviewed_steps(:unstake, p, {v, c, _}, _, a),
-    do: [
-      LabRpc.abi_step(
-        "unstake",
-        p.fees.splitter.address,
-        v.lab.abi!(c, :splitter),
-        "unstake(uint256)",
-        [a]
-      )
-    ]
+    do: [splitter_step("unstake", p, v, c, "unstake(uint256)", [a])]
 
   defp reviewed_steps(:claim, p, {v, c, cs}, w, a),
     do:
       reviewed_steps(:settle, p, {v, c, cs}, w, a) ++
-        [
-          LabRpc.abi_step(
-            "claim",
-            p.fees.splitter.address,
-            v.lab.abi!(c, :splitter),
-            "claimAll()",
-            []
-          )
-        ]
+        [splitter_step("claim", p, v, c, "claimAll()", [])]
 
   defp reviewed_steps(:settle, p, {_, _, cs}, _, _) do
     lane =
@@ -381,11 +360,12 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
         else: []
 
     lane ++
-      Enum.map(p.positions, fn pos ->
-        LabRpc.abi_step("collect_#{pos.key}", cs.locker, cs.abis["locker"], "collect(uint256)", [
-          pos.token_id
+      Enum.map(
+        p.positions,
+        &LabRpc.abi_step("collect_#{&1.key}", cs.locker, cs.abis["locker"], "collect(uint256)", [
+          &1.token_id
         ])
-      end)
+      )
   end
 
   defp reviewed_steps(:release, p, {_, _, cs}, _, _),
@@ -401,6 +381,9 @@ defmodule Regents.Autolaunch.Stocks.StakeActions do
 
   defp reviewed_steps(:convert, p, {v, _, cs}, _, %{stock: s, least: l}),
     do: [LabRpc.abi_step("convert", cs.hook, cs.abis["hook"], v.convert, [p.pool_id, s, l])]
+
+  defp splitter_step(name, p, v, c, sig, args),
+    do: LabRpc.abi_step(name, p.fees.splitter.address, v.lab.abi!(c, :splitter), sig, args)
 
   def result(_ctx, "token_approval", _logs), do: nil
   def result(ctx, name, logs), do: moved(String.to_existing_atom(name), ctx, logs)

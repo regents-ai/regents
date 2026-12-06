@@ -336,12 +336,8 @@ defmodule Regents.Autolaunch.Trade.Strategy do
 
   defp observations(nil, _), do: {:ok, %{}}
 
-  defp observations(json, prods) when is_binary(json) and byte_size(json) <= 8192 do
-    case Jason.decode(json) do
-      {:ok, %{} = rates} -> observations(rates, prods)
-      _ -> {:error, :invalid_rates}
-    end
-  end
+  defp observations(json, prods) when is_binary(json),
+    do: decode_json(json, :invalid_rates, &observations(&1, prods))
 
   defp observations(rates, prods) when is_map(rates) do
     ids = MapSet.new(prods, & &1.id)
@@ -354,6 +350,15 @@ defmodule Regents.Autolaunch.Trade.Strategy do
   end
 
   defp observations(_, _), do: {:error, :invalid_rates}
+
+  def decode_json(json, err, fun) when is_binary(json) and byte_size(json) <= 8192 do
+    case Jason.decode(json) do
+      {:ok, %{} = data} -> fun.(data)
+      _ -> {:error, err}
+    end
+  end
+
+  def decode_json(_, err, _), do: {:error, err}
 
   defp yield_row(p, cur, rates, base, principal, gas) do
     rate = rates[p.id]
@@ -408,10 +413,7 @@ defmodule Regents.Autolaunch.Trade.Strategy do
   end
 
   defp deposit_steps(prod, u) do
-    args =
-      if prod,
-        do: %{kind: "deposit", amount: u, product: prod},
-        else: %{kind: "deposit", amount: u}
+    args = Map.merge(%{kind: "deposit", amount: u}, if(prod, do: %{product: prod}, else: %{}))
 
     calls = [
       step(
@@ -429,10 +431,7 @@ defmodule Regents.Autolaunch.Trade.Strategy do
     if prod,
       do: calls,
       else:
-        Enum.map(
-          calls,
-          &Map.put(&1, :bindings, %{product: "Chosen eligible product id from earn_products."})
-        )
+        Enum.map(calls, &bound(&1, %{product: "Chosen eligible product id from earn_products."}))
   end
 
   defp qstep(args, cond_text), do: step("autolaunch_trade_quote", args, cond_text)
@@ -492,12 +491,8 @@ defmodule Regents.Autolaunch.Trade.ExecutionComparison do
 
   def compare(nil, _, _), do: {:ok, %{selected: nil, decision: "compare_live", venues: []}}
 
-  def compare(json, pair, notional) when is_binary(json) and byte_size(json) <= 8192 do
-    case Jason.decode(json) do
-      {:ok, %{} = data} -> compare(data, pair, notional)
-      _ -> {:error, :invalid_execution_quotes}
-    end
-  end
+  def compare(json, pair, notional) when is_binary(json),
+    do: Strategy.decode_json(json, :invalid_execution_quotes, &compare(&1, pair, notional))
 
   def compare(%{"as_of" => now} = data, pair, notional) when is_integer(now) and now > 0 do
     with true <- Enum.all?(Map.keys(data), &(&1 in ["as_of" | @chains])),

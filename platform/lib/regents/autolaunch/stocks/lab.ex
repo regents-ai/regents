@@ -13,7 +13,6 @@ defmodule Regents.Autolaunch.Stocks.Lab do
   @abi_keys ~w(launchpad hook locker splitter bid_adapter route auction erc20 permit2)
   @faucet_keys ~w(regent_holder regent_amount stock_amount_units usdc_holder usdc_amount)
   @contract_keys ~w(hook launchpad locker)
-  @section_address_keys ~w(bid_adapter hook launchpad locker)
   @shared_agent_keys [
     {"agent_factory", "factory"},
     {"regent", "regent"},
@@ -58,8 +57,10 @@ defmodule Regents.Autolaunch.Stocks.Lab do
          {:ok, faucet} <- faucet_section(decoded["faucet"], chain_id),
          {:ok, abis} <- Loader.exact_abis(decoded["abis"], @abi_keys),
          :ok <- StocksLabAbi.validate(abis),
-         {:ok, v1} <- version_section(decoded["v1"], :v1),
-         {:ok, v2} <- version_section(decoded["v2"], :v2) do
+         {:ok, v1} <-
+           Loader.memestock_section(decoded["v1"], &StocksLabAbi.validate_v1/1, :invalid_v1),
+         {:ok, v2} <-
+           Loader.memestock_section(decoded["v2"], &StocksLabAbi.validate_v2/1, :invalid_v2) do
       {:ok,
        %{
          path: path,
@@ -130,29 +131,6 @@ defmodule Regents.Autolaunch.Stocks.Lab do
 
   defp faucet_section(nil, chain_id) when chain_id != @test_chain_id, do: {:ok, nil}
   defp faucet_section(_faucet, _chain_id), do: {:error, :invalid_faucet}
-
-  defp version_section(raw, version) do
-    {validator, error} =
-      if version == :v1,
-        do: {&StocksLabAbi.validate_v1/1, :invalid_v1},
-        else: {&StocksLabAbi.validate_v2/1, :invalid_v2}
-
-    Loader.version_section(raw, %{
-      address_keys: @section_address_keys,
-      abi_keys: @contract_keys,
-      validate: validator,
-      error: error,
-      build: fn a, abis ->
-        %{
-          launchpad: a["launchpad"],
-          hook: a["hook"],
-          locker: a["locker"],
-          bid_adapter: a["bid_adapter"],
-          abis: abis
-        }
-      end
-    })
-  end
 
   defp digits?(value) when is_binary(value), do: Regex.match?(~r/\A[0-9]+\z/, value)
   defp digits?(_value), do: false

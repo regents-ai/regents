@@ -56,20 +56,10 @@ defmodule Regents.Autolaunch.Auction.Preparations.Visibility do
     if rh, do: Ash.Query.filter(q, chain_id != ^rh), else: q
   end
 
-  defp base_only(q, p, nil, nil), do: Ash.Query.filter(q, exists(^p, origin == :site))
+  defp base_only(q, p, nil, base), do: listed(q, p, base)
 
   defp base_only(q, p, rh, nil),
     do: Ash.Query.filter(q, exists(^p, origin == :site and chain_id != ^rh))
-
-  defp base_only(q, p, nil, base),
-    do:
-      Ash.Query.filter(
-        q,
-        exists(
-          ^p,
-          origin == :site or (origin == :chain and kind == :stocks and chain_id == ^base)
-        )
-      )
 
   defp base_only(q, p, rh, base),
     do:
@@ -82,82 +72,46 @@ defmodule Regents.Autolaunch.Auction.Preparations.Visibility do
         )
       )
 
-  defp home_filters(q, []) do
+  defp home_filters(q, p) do
     args = q.arguments
+    {x_path, id_path} = {p ++ [:creator_x_connections], p ++ [:creator_identities]}
 
     q
-    |> filter_chain([], args.chain)
-    |> filter_kind([], args.kind)
-    |> then(fn q ->
-      if args.x,
-        do:
-          Ash.Query.filter(
-            q,
-            exists(creator_x_connections, not is_nil(verified_at)) or
-              exists(creator_identities, provider == :x)
-          ),
-        else: q
+    |> filter_chain(p, args.chain)
+    |> filter_kind(p, args.kind)
+    |> maybe_filter(args.x, fn q ->
+      Ash.Query.filter(
+        q,
+        exists(^x_path, not is_nil(verified_at)) or exists(^id_path, provider == :x)
+      )
     end)
-    |> then(
-      &if(args.ens,
-        do: Ash.Query.filter(&1, exists(creator_identities, provider == :ens)),
-        else: &1
-      )
-    )
-    |> then(
-      &if(args.github,
-        do: Ash.Query.filter(&1, exists(creator_identities, provider == :github)),
-        else: &1
-      )
-    )
+    |> maybe_filter(args.ens, &Ash.Query.filter(&1, exists(^id_path, provider == :ens)))
+    |> maybe_filter(args.github, &Ash.Query.filter(&1, exists(^id_path, provider == :github)))
   end
 
-  defp home_filters(q, [:auction]) do
-    args = q.arguments
-
-    q
-    |> filter_chain([:auction], args.chain)
-    |> filter_kind([:auction], args.kind)
-    |> then(fn q ->
-      if args.x,
-        do:
-          Ash.Query.filter(
-            q,
-            exists(auction.creator_x_connections, not is_nil(verified_at)) or
-              exists(auction.creator_identities, provider == :x)
-          ),
-        else: q
-    end)
-    |> then(
-      &if(args.ens,
-        do: Ash.Query.filter(&1, exists(auction.creator_identities, provider == :ens)),
-        else: &1
-      )
-    )
-    |> then(
-      &if(args.github,
-        do: Ash.Query.filter(&1, exists(auction.creator_identities, provider == :github)),
-        else: &1
-      )
-    )
-  end
-
-  defp filter_chain(q, [], "base"),
-    do: Ash.Query.filter(q, chain_id == ^Regents.Autolaunch.Lab.chain_id())
-
-  defp filter_chain(q, [], "robinhood"),
-    do: Ash.Query.filter(q, chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
-
-  defp filter_chain(q, [:auction], "base"),
-    do: Ash.Query.filter(q, auction.chain_id == ^Regents.Autolaunch.Lab.chain_id())
-
-  defp filter_chain(q, [:auction], "robinhood"),
-    do: Ash.Query.filter(q, auction.chain_id == ^Regents.Autolaunch.Robinhood.Lab.chain_id())
+  defp maybe_filter(q, true, fun), do: fun.(q)
+  defp maybe_filter(q, _, _), do: q
 
   defp filter_chain(q, _, "all"), do: q
-  defp filter_kind(q, [], "revstake"), do: Ash.Query.filter(q, kind == :agent)
-  defp filter_kind(q, [], "memestock"), do: Ash.Query.filter(q, kind == :stocks)
-  defp filter_kind(q, [:auction], "revstake"), do: Ash.Query.filter(q, auction.kind == :agent)
-  defp filter_kind(q, [:auction], "memestock"), do: Ash.Query.filter(q, auction.kind == :stocks)
+
+  defp filter_chain(q, p, ch) do
+    cid =
+      if ch == "base",
+        do: Regents.Autolaunch.Lab.chain_id(),
+        else: Regents.Autolaunch.Robinhood.Lab.chain_id()
+
+    if p == [],
+      do: Ash.Query.filter(q, chain_id == ^cid),
+      else: Ash.Query.filter(q, exists(^p, chain_id == ^cid))
+  end
+
   defp filter_kind(q, _, "all"), do: q
+
+  defp filter_kind(q, p, k) do
+    kind = if k == "revstake", do: :agent, else: :stocks
+
+    if p == [],
+      do: Ash.Query.filter(q, kind == ^kind),
+      else: Ash.Query.filter(q, exists(^p, kind == ^kind))
+  end
 end

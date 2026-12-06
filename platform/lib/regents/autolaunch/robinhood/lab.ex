@@ -11,8 +11,6 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
   )
   @swap_address_keys ~w(swap_router quoter)
   @abi_keys ~w(stocks_launchpad stocks_hook stocks_locker splitter bid_adapter stock_route auction erc20)
-  @contract_keys ~w(hook launchpad locker)
-  @v1_address_keys ~w(bid_adapter hook launchpad locker)
 
   def configured?, do: match?({:ok, _path}, path())
   def test_chain?, do: chain_id() == @test_chain_id
@@ -58,21 +56,7 @@ defmodule Regents.Autolaunch.Robinhood.Lab do
          {:ok, abis} <- Loader.exact_abis(decoded["abis"], @abi_keys),
          :ok <- RobinhoodLabAbi.validate(abis),
          {:ok, v1} <-
-           Loader.version_section(decoded["v1"], %{
-             address_keys: @v1_address_keys,
-             abi_keys: @contract_keys,
-             validate: &RobinhoodLabAbi.validate_v1/1,
-             error: :invalid_v1,
-             build: fn a, section_abis ->
-               %{
-                 launchpad: a["launchpad"],
-                 hook: a["hook"],
-                 locker: a["locker"],
-                 bid_adapter: a["bid_adapter"],
-                 abis: section_abis
-               }
-             end
-           }) do
+           Loader.memestock_section(decoded["v1"], &RobinhoodLabAbi.validate_v1/1, :invalid_v1) do
       {:ok,
        %{
          path: path,

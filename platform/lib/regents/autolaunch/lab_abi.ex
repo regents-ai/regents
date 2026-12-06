@@ -163,6 +163,33 @@ defmodule Regents.Autolaunch.LabAbi do
     ] ++ events
   end
 
+  def memestock_bid_adapter_required(bid_fn, dollar_fn) do
+    [
+      f:
+        {"#{bid_fn}(address,uint256,uint128,uint256,uint256,uint256)", "nonpayable",
+         ["uint256", "uint128"]},
+      f: {"#{dollar_fn}()", "view", ["address"]},
+      f: {"launchpad()", "view", ["address"]},
+      e:
+        {"StockBidPlaced(address,address,uint256,uint256,uint128,uint256)",
+         [true, true, true, false, false, false]}
+    ]
+  end
+
+  def memestock_v1_required(record_sig, settle_sig, settled_ev, extra \\ []) do
+    %{
+      "launchpad" =>
+        [
+          f: {"launches(uint256)", "view", [record_sig]},
+          f: {"launchIdOfAuction(address)", "view", ["uint256"]},
+          f: {"migrate(uint256)", "nonpayable", []},
+          f: {"stockAdmission(address)", "view", ["bool", "uint8", "address"]}
+        ] ++ extra,
+      "hook" => memestock_hook_v1_required(settle_sig, settled_ev),
+      "locker" => common_required(:stocks_locker)
+    }
+  end
+
   def memestock_hook_required(settle_sig, settled_ev) do
     memestock_hook_base(settle_sig, settled_ev) ++
       [

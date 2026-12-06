@@ -35,14 +35,7 @@ defmodule Regents.Autolaunch.Stocks.LabAbi do
              [true, true, true, false]},
           e: {@creator_vesting_released, [true, true, false]}
         ),
-      "bid_adapter" => [
-        f:
-          {"bidWithUsdc(address,uint256,uint128,uint256,uint256,uint256)", "nonpayable",
-           ["uint256", "uint128"]},
-        f: {"usdc()", "view", ["address"]},
-        f: {"launchpad()", "view", ["address"]},
-        e: {@bid_placed, [true, true, true, false, false, false]}
-      ],
+      "bid_adapter" => LabAbi.memestock_bid_adapter_required("bidWithUsdc", "usdc"),
       "route" => [
         f: {"quoteExactIn(address,address,uint256)", "view", ["uint256"]},
         f: {"stock()", "view", ["address"]},
@@ -66,22 +59,13 @@ defmodule Regents.Autolaunch.Stocks.LabAbi do
     }
   end
 
-  defp v1_required do
-    %{
-      "launchpad" => [
-        f: {"launches(uint256)", "view", [@v1_launch_record]},
-        f: {"launchIdOfAuction(address)", "view", ["uint256"]},
-        f: {"migrate(uint256)", "nonpayable", []},
-        f: {"stockAdmission(address)", "view", ["bool", "uint8", "address"]}
-      ],
-      "hook" =>
-        LabAbi.memestock_hook_v1_required(
-          "settleRegentLane(bytes32,uint256,uint256)",
-          @regent_lane_settled
-        ),
-      "locker" => LabAbi.common_required(:stocks_locker)
-    }
-  end
+  defp v1_required,
+    do:
+      LabAbi.memestock_v1_required(
+        @v1_launch_record,
+        "settleRegentLane(bytes32,uint256,uint256)",
+        @regent_lane_settled
+      )
 
   def shape(:v3), do: %{shape(:v2) | record_fields: @v3_launch_fields}
   def shape(:v2), do: LabAbi.memestock_shape(:v2, @launch_fields, @regent_lane_settled)

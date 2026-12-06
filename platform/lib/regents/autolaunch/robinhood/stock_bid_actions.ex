@@ -164,20 +164,22 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
         snap.usdg_allowance
       )
 
+    args = [
+      snap.auction.address,
+      ex.usdg_amount,
+      ex.min_stock_out,
+      ex.max_price_q96,
+      ex.prev_tick_price_q96,
+      ex.deadline
+    ]
+
     step =
       LabRpc.abi_step(
         "usdg_bid",
         snap.adapter,
         Lab.abi!(c, :bid_adapter),
         "bidWithUsdg(address,uint256,uint128,uint256,uint256,uint256)",
-        [
-          snap.auction.address,
-          ex.usdg_amount,
-          ex.min_stock_out,
-          ex.max_price_q96,
-          ex.prev_tick_price_q96,
-          ex.deadline
-        ]
+        args
       )
 
     %{
@@ -247,19 +249,9 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
   defp bid_record(_, _, _), do: :error
 
   defp stock_decimals(a, blk, c, rpc) do
-    lp = Lab.address!(c, :stocks_launchpad)
-
     with {:ok, stk} <- LabRpc.abi_address(a, Lab.abi!(c, :auction), "currency()", [], blk, rpc),
          {:ok, [_, dec, _]} <-
-           LabRpc.abi_words(
-             lp,
-             Lab.abi!(c, :stocks_launchpad),
-             "stockAdmission(address)",
-             [stk],
-             3,
-             blk,
-             rpc
-           ),
+           stock_admission(c, Lab.address!(c, :stocks_launchpad), stk, blk, rpc),
          true <- dec in 0..255 do
       {:ok, stk, dec}
     else
@@ -267,6 +259,18 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
       _ -> unavailable(:invalid_chain_response)
     end
   end
+
+  defp stock_admission(c, lp, stk, blk, rpc),
+    do:
+      LabRpc.abi_words(
+        lp,
+        Lab.abi!(c, :stocks_launchpad),
+        "stockAdmission(address)",
+        [stk],
+        3,
+        blk,
+        rpc
+      )
 
   defp bidding_window(a, blk, c, rpc) do
     abi = Lab.abi!(c, :auction)
@@ -293,16 +297,7 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
          :ok <- LabRpc.ensure_contract(a, blk, opts),
          :ok <- adapter_bound(c, adapter, lp, usdg, blk, opts),
          {:ok, stk} <- auction_stock(c, a, lp, blk, opts),
-         {:ok, ws} <-
-           LabRpc.abi_words(
-             lp,
-             Lab.abi!(c, :stocks_launchpad),
-             "stockAdmission(address)",
-             [stk],
-             3,
-             blk,
-             opts
-           ),
+         {:ok, ws} <- stock_admission(c, lp, stk, blk, opts),
          {:ok, adm} <- StockVenue.stock_admission(ws, true),
          {:ok, rt} <-
            if(adm.route, do: {:ok, adm.route}, else: {:error, :stock_route_unavailable}),
@@ -390,15 +385,12 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
 
   defp auction_facts(c, a, clk, blk, opts) do
     abi = Lab.abi!(c, :auction)
-    u = &LabRpc.abi_uint(a, abi, &1, [], blk, opts)
 
-    with {:ok, sp} <- u.("tickSpacing()"),
-         {:ok, fl} <- u.("floorPrice()"),
-         {:ok, cap} <- u.("MAX_BID_PRICE()"),
-         {:ok, stored} <- u.("clearingPrice()"),
-         {:ok, sb} <- u.("startBlock()"),
-         {:ok, eb} <- u.("endBlock()"),
-         {:ok, cb} <- u.("claimBlock()"),
+    sigs =
+      ~w[tickSpacing() floorPrice() MAX_BID_PRICE() clearingPrice() startBlock() endBlock() claimBlock()]
+
+    with {:ok, [sp, fl, cap, stored, sb, eb, cb]} <-
+           LogScanner.map_ok(sigs, &LabRpc.abi_uint(a, abi, &1, [], blk, opts)),
          {:ok, grad} <- LabRpc.abi_bool(a, abi, "isGraduated()", [], blk, opts),
          {:ok, sim} <- StockVenue.simulated_clearing(abi, a, sb, clk, blk, opts) do
       {:ok,

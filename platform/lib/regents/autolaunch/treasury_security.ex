@@ -130,39 +130,36 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp safe_check_answer(c, _) when c in [:eoa, :delegated_eoa], do: :wallet
   defp safe_check_answer(:safe_1_of_1, _), do: :other_safe
 
-  defp safe_check_answer(:supported_safe, %{owners: o, threshold: 2}),
-    do: if(owners_reason(o) == :ok, do: :two_of_three_safe, else: :other_safe)
+  defp safe_check_answer(:supported_safe, %{owners: [_, _, _] = o, threshold: 2}),
+    do: if(o == Enum.uniq(o), do: :two_of_three_safe, else: :other_safe)
 
   defp safe_check_answer(:supported_safe, _), do: :other_safe
   defp safe_check_answer(_, _), do: :no_safe
 
   defp report_attrs(addr, obs) do
     {class, fp, ev} = {classification(obs), fingerprint(addr, obs), obs.evidence || %{}}
-    verified? = verified_safe?(class, obs, ev, fp)
+    reason = verification_reason(class, obs, ev, fp)
 
     {:ok,
-     %{
+     obs
+     |> Map.take(~w(safe_version safe_singleton threshold guard fallback_handler)a)
+     |> Map.merge(%{
        address: addr,
        chain_id: @chain_id,
        classification: class,
-       safe_version: obs.safe_version,
-       safe_singleton: obs.safe_singleton,
        owner_addresses: Enum.sort(obs.owners),
        owner_count: length(obs.owners),
-       threshold: obs.threshold,
        modules: Enum.sort(obs.modules),
-       guard: obs.guard,
-       fallback_handler: obs.fallback_handler,
        configuration_fingerprint: fp,
        source_block_number: obs.block.number,
        source_block_hash: obs.block.hash,
        observed_at: DateTime.utc_now(),
-       verification_state: if(verified?, do: :verified, else: :unverified),
-       verification_reason: verification_reason(class, obs, ev, fp, verified?),
+       verification_state: if(reason == "verified", do: :verified, else: :unverified),
+       verification_reason: reason,
        usdc_evidence: ev[:usdc],
        regent_evidence: ev[:regent],
        outbound_evidence: ev[:outbound]
-     }}
+     })}
   rescue
     _ -> {:error, :treasury_observation_incomplete}
   end
@@ -178,57 +175,28 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp classification(%{runtime_code: "0x" <> _}), do: :unknown_contract
   defp classification(_), do: :unsupported
 
-  defp verified_safe?(:supported_safe, obs, ev, fp) do
-    match?([_, _, _], obs.owners) and obs.owners == Enum.uniq(obs.owners) and obs.threshold == 2 and
-      obs.modules == [] and obs.guard == @zero and obs.fallback_admitted? and
-      Enum.all?(@evidence_keys, &evidence_verified?(ev[&1] || ev[to_string(&1)], fp))
-  end
-
-  defp verified_safe?(_, _, _, _), do: false
   defp evidence_verified?(%{verified: true, historical_fingerprint: fp}, fp), do: true
   defp evidence_verified?(%{"verified" => true, "historical_fingerprint" => fp}, fp), do: true
   defp evidence_verified?(_, _), do: false
-  defp verification_reason(_, _, _, _, true), do: "verified"
 
-  defp verification_reason(:supported_safe, obs, ev, fp, false) do
-    with :ok <- owners_reason(obs.owners),
-         :ok <- safe_configuration_reason(obs),
-         :ok <- evidence_reason(ev, fp) do
-      "outbound_evidence_missing"
-    else
-      {:reason, reason} -> reason
-    end
+  defp verification_reason(:supported_safe, obs, ev, fp) do
+    ev_ok? = &evidence_verified?(ev[&1] || ev[to_string(&1)], fp)
+
+    [
+      {not match?([_, _, _], obs.owners), "safe_owner_count"},
+      {obs.owners != Enum.uniq(obs.owners), "safe_duplicate_owners"},
+      {obs.threshold != 2, "safe_threshold"},
+      {obs.modules != [], "safe_modules_enabled"},
+      {obs.guard != @zero, "safe_guard_enabled"},
+      {not obs.fallback_admitted?, "safe_fallback_unadmitted"},
+      {not ev_ok?.(:usdc), "usdc_evidence_missing"},
+      {not ev_ok?.(:regent), "regent_evidence_missing"},
+      {not ev_ok?.(:outbound), "outbound_evidence_missing"}
+    ]
+    |> Enum.find_value("verified", fn {failed?, r} -> failed? && r end)
   end
 
-  defp verification_reason(class, _, _, _, false), do: Map.fetch!(@reason_by_class, class)
-
-  defp owners_reason(owners) do
-    cond do
-      not match?([_, _, _], owners) -> {:reason, "safe_owner_count"}
-      owners != Enum.uniq(owners) -> {:reason, "safe_duplicate_owners"}
-      true -> :ok
-    end
-  end
-
-  defp safe_configuration_reason(obs) do
-    cond do
-      obs.threshold != 2 -> {:reason, "safe_threshold"}
-      obs.modules != [] -> {:reason, "safe_modules_enabled"}
-      obs.guard != @zero -> {:reason, "safe_guard_enabled"}
-      not obs.fallback_admitted? -> {:reason, "safe_fallback_unadmitted"}
-      true -> :ok
-    end
-  end
-
-  defp evidence_reason(ev, fp) do
-    ev = Map.new(ev, fn {k, v} -> {to_string(k), v} end)
-
-    cond do
-      not evidence_verified?(ev["usdc"], fp) -> {:reason, "usdc_evidence_missing"}
-      not evidence_verified?(ev["regent"], fp) -> {:reason, "regent_evidence_missing"}
-      true -> :ok
-    end
-  end
+  defp verification_reason(class, _, _, _), do: Map.fetch!(@reason_by_class, class)
 
   defp persist_observation(attrs) do
     Ash.transaction(TreasurySecurityReport, fn ->
@@ -556,7 +524,7 @@ defmodule Regents.Autolaunch.TreasurySecurity do
            ),
          data = Call.encode("getModulesPaginated(address,uint256)", [start, @page_size]),
          {:ok, raw} <- call(addr, data, blk),
-         {:ok, page, next} <- decode_modules_page(raw),
+         {:ok, {page, next}} <- decode_modules_page(raw),
          true <- Enum.all?(page, &(&1 != @zero)),
          combined = acc ++ page,
          true <- length(combined) == length(Enum.uniq(combined)) do
@@ -570,41 +538,43 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   end
 
   defp transfer_log(logs, tok, safe) do
-    matches =
-      Enum.filter(logs, fn
-        %{"address" => em, "topics" => [t, _, to], "data" => d} ->
-          Address.equal?(em, tok) and downcase(t) == @transfer and
-            decode_word_address(to, false) == {:ok, safe} and
-            match?({:ok, n} when n > 0, decode_uint(d))
+    with {:ok, %{"data" => d} = log} <-
+           single_log(
+             logs,
+             fn
+               %{"address" => em, "topics" => [t, _, to], "data" => d} ->
+                 Address.equal?(em, tok) and downcase(t) == @transfer and
+                   decode_word_address(to, false) == {:ok, safe} and
+                   match?({:ok, n} when n > 0, decode_uint(d))
 
-        _ ->
-          false
-      end)
-
-    case matches do
-      [%{"data" => d} = log] ->
-        {:ok, amt} = decode_uint(d)
-        {:ok, log, amt}
-
-      _ ->
-        {:error, :treasury_transfer_evidence_invalid}
-    end
+               _ ->
+                 false
+             end,
+             :treasury_transfer_evidence_invalid
+           ),
+         {:ok, amt} <- decode_uint(d),
+         do: {:ok, log, amt}
   end
 
-  defp execution_success(logs, safe) do
-    matches =
-      Enum.filter(logs, fn
-        %{"address" => em, "topics" => [t, h], "data" => d} ->
-          Address.equal?(em, safe) and downcase(t) == @execution_success and Rpc.valid_hash?(h) and
-            Rpc.valid_hash?(d)
+  defp execution_success(logs, safe),
+    do:
+      single_log(
+        logs,
+        fn
+          %{"address" => em, "topics" => [t, h], "data" => d} ->
+            Address.equal?(em, safe) and downcase(t) == @execution_success and
+              Rpc.valid_hash?(h) and Rpc.valid_hash?(d)
 
-        _ ->
-          false
-      end)
+          _ ->
+            false
+        end,
+        :treasury_execution_evidence_invalid
+      )
 
-    case matches do
+  defp single_log(logs, pred, err) do
+    case Enum.filter(logs, pred) do
       [log] -> {:ok, log}
-      _ -> {:error, :treasury_execution_evidence_invalid}
+      _ -> {:error, err}
     end
   end
 
@@ -629,7 +599,8 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp decode_abi(raw, types, check) do
     with {:ok, b} <- Abi.bytes(raw),
          {:ok, vals} <- Abi.decode(b, types),
-         do: check.(vals),
+         {:ok, _} = ok <- check.(vals),
+         do: ok,
          else: (_ -> {:error, :invalid_chain_response})
   end
 
@@ -644,25 +615,19 @@ defmodule Regents.Autolaunch.TreasurySecurity do
   defp decode_string(raw),
     do:
       decode_abi(raw, [:bytes], fn [s] ->
-        if byte_size(s) <= 128 and String.valid?(s),
-          do: {:ok, s},
-          else: {:error, :invalid_chain_response}
+        (byte_size(s) <= 128 and String.valid?(s)) && {:ok, s}
       end)
 
   defp decode_address_array(raw),
     do:
       decode_abi(raw, [{:array, :address}], fn [as] ->
-        if Enum.count_until(as, 257) <= 256 and Enum.all?(as, &(&1 != @zero)),
-          do: {:ok, as},
-          else: {:error, :invalid_chain_response}
+        (Enum.count_until(as, 257) <= 256 and Enum.all?(as, &(&1 != @zero))) && {:ok, as}
       end)
 
   defp decode_modules_page(raw),
     do:
       decode_abi(raw, [{:array, :address}, :address], fn [page, next] ->
-        if length(page) <= @page_size and next != @zero,
-          do: {:ok, page, next},
-          else: {:error, :invalid_chain_response}
+        if length(page) <= @page_size and next != @zero, do: {:ok, {page, next}}
       end)
 
   defp decode_uint(raw), do: decode_word(raw, {:uint, 256}, fn _ -> true end)

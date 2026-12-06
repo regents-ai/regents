@@ -146,19 +146,8 @@ defmodule Regents.Autolaunch.Exposure.Chain do
   defp read_prints_and_pools(h, d, cfg, blk, opts) do
     applied = d.boundaries |> Enum.take(h.settled) |> Enum.with_index()
 
-    p_reads =
-      Enum.flat_map(applied, fn {at, i} ->
-        open? = rem(i, 2) == 1
-
-        [
-          {h.oracle, Call.encode("getPrint(bytes32,uint64,bool)", [h.feed_id, at, open?])},
-          {h.oracle, Call.encode("sourceOf(uint64,bool)", [at, open?])}
-        ]
-      end)
-
-    specs = [{:overnight, d.overnight_pool, d.overnight}, {:session, d.session_pool, d.session}]
-    existing = Enum.filter(specs, &(not is_nil(elem(&1, 1))))
-    r_reads = for {_, a, _} <- existing, do: {a, Call.encode("getReserves()", [])}
+    p_reads = Enum.flat_map(applied, fn {at, i} -> print_reads(h, at, i) end)
+    {specs, existing, r_reads} = pool_reads(d, d.overnight_pool, d.session_pool)
 
     with {:ok, ans} <- read_optional_batch(p_reads ++ r_reads, blk, opts),
          {p_raws, r_raws} = Enum.split(ans, length(p_reads)),
@@ -171,15 +160,17 @@ defmodule Regents.Autolaunch.Exposure.Chain do
   end
 
   def recorded(terms, at, i, blk, opts) do
+    with {:ok, [pr, sr]} <- Multicall.read(print_reads(terms, at, i), blk, opts),
+         do: decode_print({{at, i}, [pr, sr]})
+  end
+
+  defp print_reads(t, at, i) do
     open? = rem(i, 2) == 1
 
-    reads = [
-      {terms.oracle, Call.encode("getPrint(bytes32,uint64,bool)", [terms.feed_id, at, open?])},
-      {terms.oracle, Call.encode("sourceOf(uint64,bool)", [at, open?])}
+    [
+      {t.oracle, Call.encode("getPrint(bytes32,uint64,bool)", [t.feed_id, at, open?])},
+      {t.oracle, Call.encode("sourceOf(uint64,bool)", [at, open?])}
     ]
-
-    with {:ok, [pr, sr]} <- Multicall.read(reads, blk, opts),
-         do: decode_print({{at, i}, [pr, sr]})
   end
 
   defp next(_, %{status: :ended}, _), do: nil
@@ -203,11 +194,15 @@ defmodule Regents.Autolaunch.Exposure.Chain do
     with {:ok, [on_r, ses_r]} <- Multicall.read(calls, blk, opts),
          {:ok, on_p} <- DefiCodec.optional_address(on_r, :refused),
          {:ok, ses_p} <- DefiCodec.optional_address(ses_r, :refused),
-         specs = [{:overnight, on_p, terms.overnight}, {:session, ses_p, terms.session}],
-         existing = Enum.filter(specs, &(not is_nil(elem(&1, 1)))),
-         res_calls = Enum.map(existing, &{elem(&1, 1), Call.encode("getReserves()", [])}),
+         {specs, existing, res_calls} = pool_reads(terms, on_p, ses_p),
          {:ok, raws} <- read_optional_batch(res_calls, blk, opts),
          do: build_pools(specs, existing, raws, cfg.usdc)
+  end
+
+  defp pool_reads(t, on_p, ses_p) do
+    specs = [{:overnight, on_p, t.overnight}, {:session, ses_p, t.session}]
+    existing = Enum.filter(specs, &(not is_nil(elem(&1, 1))))
+    {specs, existing, for({_, a, _} <- existing, do: {a, Call.encode("getReserves()", [])})}
   end
 
   defp build_pools(specs, existing, raws, usdc) do

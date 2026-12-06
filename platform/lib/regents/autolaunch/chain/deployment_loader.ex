@@ -61,6 +61,25 @@ defmodule Regents.Autolaunch.Chain.DeploymentLoader do
   end
 
   def version_section(_section, %{error: error}), do: {:error, error}
+
+  def memestock_section(raw, validate, error) do
+    version_section(raw, %{
+      address_keys: ~w(bid_adapter hook launchpad locker),
+      abi_keys: ~w(hook launchpad locker),
+      validate: validate,
+      error: error,
+      build: fn a, abis ->
+        %{
+          launchpad: a["launchpad"],
+          hook: a["hook"],
+          locker: a["locker"],
+          bid_adapter: a["bid_adapter"],
+          abis: abis
+        }
+      end
+    })
+  end
+
   def valid_address?(value), do: match?({:ok, _address}, Address.normalize(value))
   def unwrap!({:ok, config}, _label), do: config
   def unwrap!({:error, reason}, label), do: raise("#{label}: #{reason}")

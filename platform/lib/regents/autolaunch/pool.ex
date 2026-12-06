@@ -115,24 +115,18 @@ defmodule Regents.Autolaunch.Pool do
     with {:ok, l} <- memestock_record(:robinhood, auction, c, b, o),
          {:ok, stock} <- Assets.fetch(RobinhoodLab.chain_id(), l.stock),
          {:ok, sym} <- Rpc.call_string(l.new_token, LabAbi.selector("symbol()"), b, o),
-         {:ok, base} <-
-           read_memestock(
-             %{
-               chain: :robinhood,
-               pm: RobinhoodLab.address!(c, :pool_manager),
-               pos_mgr: RobinhoodLab.address!(c, :position_manager),
-               splitter_abi: RobinhoodLab.abi!(c, :splitter),
-               dollar: "USDG",
-               symbol: sym,
-               currency_symbol: stock.symbol,
-               decimals: stock.decimals,
-               from_block: 0
-             },
-             l,
-             b,
-             o,
-             history?(ro)
-           ) do
+         m =
+           memestock_cfg(
+             :robinhood,
+             RobinhoodLab,
+             c,
+             "USDG",
+             sym,
+             stock.symbol,
+             stock.decimals,
+             0
+           ),
+         {:ok, base} <- read_memestock(m, l, b, o, history?(ro)) do
       {:ok, Map.update!(base, :fees, &Map.delete(&1, :trades))}
     else
       :error -> {:error, :invalid_chain_response}
@@ -403,20 +397,20 @@ defmodule Regents.Autolaunch.Pool do
          {:ok, spacing} <- LabRpc.uint(c, :strategy, "POOL_TICK_SPACING()", [], b, o),
          {:ok, unsold} <-
            LabRpc.call_uint(c, a.auction_address, "auction", "remainingSupply()", [], b, o),
-         regent = Lab.address!(c, :regent),
+         {regent, pm, locker} =
+           {Lab.address!(c, :regent), Lab.address!(c, :pool_manager), Lab.address!(c, :lp_locker)},
          t0 = currency0?(d.subject, regent),
-         pm = Lab.address!(c, :pool_manager),
          {:ok, grad} <-
            currency_per_token(d.final_sqrt_price_x96, t0, @token_decimals, @regent_decimals),
          {:ok, cur} <- pool_state(pm, d.pool_id, t0, @token_decimals, @regent_decimals, b, o),
-         locker = Lab.address!(c, :lp_locker),
-         base_pos = %{
-           key: :full_range,
-           label: "Full range",
-           token_id: d.lp_token_id,
-           token_amount: fmt(d.lp_subject_used),
-           currency_amount: Rpc.format_units(d.lp_regent_used, @regent_decimals)
-         },
+         base_pos =
+           lp_pos(
+             :full_range,
+             "Full range",
+             d.lp_token_id,
+             fmt(d.lp_subject_used),
+             Rpc.format_units(d.lp_regent_used, @regent_decimals)
+           ),
          {:ok, pos} <-
            enrich_position(
              base_pos,
@@ -466,24 +460,18 @@ defmodule Regents.Autolaunch.Pool do
          dec = a.quote_token_decimals,
          t0 = currency0?(l.new_token, l.stock),
          {:ok, grad} <- currency_per_token(l.final_sqrt_price_x96, t0, @token_decimals, dec),
-         {:ok, base} <-
-           read_memestock(
-             %{
-               chain: :base,
-               pm: StocksLab.address!(c, :pool_manager),
-               pos_mgr: StocksLab.address!(c, :position_manager),
-               splitter_abi: StocksLab.abi!(c, :splitter),
-               dollar: "USDC",
-               symbol: a.token_symbol,
-               currency_symbol: a.quote_token_symbol,
-               decimals: dec,
-               from_block: l.migration_block
-             },
-             l,
-             b,
-             o,
-             hist?
-           ) do
+         m =
+           memestock_cfg(
+             :base,
+             StocksLab,
+             c,
+             "USDC",
+             a.token_symbol,
+             a.quote_token_symbol,
+             dec,
+             l.migration_block
+           ),
+         {:ok, base} <- read_memestock(m, l, b, o, hist?) do
       {:ok,
        Map.merge(base, %{
          lp_fee: FeeSchedule.lane(:base, l.contracts.version, :pool).rate,
@@ -496,6 +484,19 @@ defmodule Regents.Autolaunch.Pool do
       err -> err
     end
   end
+
+  defp memestock_cfg(chain, lab, c, dollar, sym, c_sym, dec, from),
+    do: %{
+      chain: chain,
+      pm: lab.address!(c, :pool_manager),
+      pos_mgr: lab.address!(c, :position_manager),
+      splitter_abi: lab.abi!(c, :splitter),
+      dollar: dollar,
+      symbol: sym,
+      currency_symbol: c_sym,
+      decimals: dec,
+      from_block: from
+    }
 
   defp read_memestock(m, l, b, o, hist?) do
     t0 = currency0?(l.new_token, l.stock)
@@ -641,32 +642,25 @@ defmodule Regents.Autolaunch.Pool do
     d = LabAbi.distribution(words)
 
     with pid when pid != 0 <- d.pool_id,
-         {:ok, subject} <- Abi.word_address(d.subject),
-         {:ok, escrow} <- Abi.word_address(d.escrow),
-         {:ok, splitter} <- Abi.word_address(d.splitter),
-         {:ok, receiver} <- Abi.word_address(d.receiver) do
+         {:ok, [subject, escrow, splitter, receiver]} <-
+           LogScanner.map_ok([d.subject, d.escrow, d.splitter, d.receiver], &Abi.word_address/1) do
       {:ok,
-       Map.merge(
-         Map.take(d, [
-           :migration_block,
-           :lp_regent_used,
-           :lp_subject_used,
-           :final_sqrt_price_x96,
-           :lp_token_id
-         ]),
-         %{
-           treasury:
-             case Abi.word_address(d.treasury) do
-               {:ok, a} -> a
-               :error -> nil
-             end,
-           subject: subject,
-           escrow: escrow,
-           splitter: splitter,
-           receiver: receiver,
-           pool_id: LogScanner.word_hex(pid)
-         }
-       )}
+       d
+       |> Map.take(
+         ~w(migration_block lp_regent_used lp_subject_used final_sqrt_price_x96 lp_token_id)a
+       )
+       |> Map.merge(%{
+         treasury:
+           case Abi.word_address(d.treasury) do
+             {:ok, a} -> a
+             _ -> nil
+           end,
+         subject: subject,
+         escrow: escrow,
+         splitter: splitter,
+         receiver: receiver,
+         pool_id: LogScanner.word_hex(pid)
+       })}
     else
       0 -> {:error, :not_graduated}
       :error -> {:error, :invalid_chain_response}
@@ -780,43 +774,32 @@ defmodule Regents.Autolaunch.Pool do
   end
 
   defp held_positions(l, dec) do
-    full = %{
-      key: :full_range,
-      label: "Full range",
-      token_id: l.lp_token_id,
-      token_amount: fmt(l.lp_new_used),
-      currency_amount: Rpc.format_units(l.lp_stock_used, dec)
-    }
+    full =
+      lp_pos(
+        :full_range,
+        "Full range",
+        l.lp_token_id,
+        fmt(l.lp_new_used),
+        Rpc.format_units(l.lp_stock_used, dec)
+      )
 
     case l.second do
       %{key: :stock_only, token_id: id, used: u} when id != 0 ->
         [
           full,
-          %{
-            key: :stock_only,
-            label: "One-sided (currency only)",
-            token_id: id,
-            token_amount: "0",
-            currency_amount: Rpc.format_units(u, dec)
-          }
+          lp_pos(:stock_only, "One-sided (currency only)", id, "0", Rpc.format_units(u, dec))
         ]
 
       %{key: :new_only, token_id: id, used: u} when id != 0 ->
-        [
-          full,
-          %{
-            key: :new_only,
-            label: "One-sided (token only)",
-            token_id: id,
-            token_amount: fmt(u),
-            currency_amount: "0"
-          }
-        ]
+        [full, lp_pos(:new_only, "One-sided (token only)", id, fmt(u), "0")]
 
       _ ->
         [full]
     end
   end
+
+  defp lp_pos(key, label, id, tok, cur),
+    do: %{key: key, label: label, token_id: id, token_amount: tok, currency_amount: cur}
 
   defp memestock_fees(s_abi, l, dec, d_sym, from_blk, b, o, hist?) do
     %{hook: hook, abis: %{"hook" => abi}} = c = l.contracts

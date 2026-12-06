@@ -37,16 +37,7 @@ defmodule Regents.Autolaunch.Robinhood.LabAbi do
         ),
       "stocks_locker" => LabAbi.common_required(:stocks_locker),
       "splitter" => LabAbi.common_required(:stocks_splitter),
-      "bid_adapter" => [
-        f:
-          {"bidWithUsdg(address,uint256,uint128,uint256,uint256,uint256)", "nonpayable",
-           ["uint256", "uint128"]},
-        f: {"launchpad()", "view", ["address"]},
-        f: {"usdg()", "view", ["address"]},
-        e:
-          {"StockBidPlaced(address,address,uint256,uint256,uint128,uint256)",
-           [true, true, true, false, false, false]}
-      ],
+      "bid_adapter" => LabAbi.memestock_bid_adapter_required("bidWithUsdg", "usdg"),
       "stock_route" => [f: {"quoteExactIn(address,address,uint256)", "view", ["uint256"]}],
       "auction" => LabAbi.common_required(:full_auction),
       "erc20" =>
@@ -55,24 +46,15 @@ defmodule Regents.Autolaunch.Robinhood.LabAbi do
     }
   end
 
-  defp v1_required do
-    %{
-      "launchpad" => [
-        f: {"launches(uint256)", "view", [@v1_launch_record]},
-        f: {"launchIdOfAuction(address)", "view", ["uint256"]},
+  defp v1_required,
+    do:
+      LabAbi.memestock_v1_required(
+        @v1_launch_record,
+        "settleProtocolLane(bytes32,uint256,uint256)",
+        @protocol_lane_settled,
         f: {"nextLaunchId()", "view", ["uint256"]},
-        f: {"migrate(uint256)", "nonpayable", []},
-        f: {"stockAdmission(address)", "view", ["bool", "uint8", "address"]},
         f: {"stockRecords(uint256)", "view", ["(uint256,uint128)"]}
-      ],
-      "hook" =>
-        LabAbi.memestock_hook_v1_required(
-          "settleProtocolLane(bytes32,uint256,uint256)",
-          @protocol_lane_settled
-        ),
-      "locker" => LabAbi.common_required(:stocks_locker)
-    }
-  end
+      )
 
   def shape(:v2), do: LabAbi.memestock_shape(:v2, @launch_fields, @protocol_lane_settled)
   def shape(:v1), do: LabAbi.memestock_shape(:v1, @v1_launch_fields, @protocol_lane_settled)
