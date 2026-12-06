@@ -6,8 +6,8 @@ defmodule RegentsWeb.Keyfleet.ToolErrors do
   `details`), serialized via `AshAi.ToToolError`.
   """
 
-  alias Regents.Keyfleet.Fleets
-  alias Regents.Keyfleet.Graph.Errors.ComingSoonFleetError
+  alias Regents.Keyfleet.{Access, Fleets}
+  alias Regents.Keyfleet.Graph.Errors.{ComingSoonFleetError, UnknownFleetError}
   alias RegentsWeb.Keyfleet.WorkspaceRefusal
 
   @doc "Returns `true` when `tool` belongs to Keyfleet (`RegentsWeb.Keyfleet.AgentTools` or `Regents.Keyfleet.Graph`)."
@@ -23,15 +23,23 @@ defmodule RegentsWeb.Keyfleet.ToolErrors do
   executes it, returning `{:error, json}` in Keyfleet's HTTP refusal shape.
   """
   @spec check_input(AshAi.Tool.t(), term(), map()) :: {:ok, term()} | {:error, String.t()}
-  def check_input(%AshAi.Tool{resource: resource, action: %{name: action}}, arguments, context) do
+  def check_input(%AshAi.Tool{resource: resource, action: action_ref}, arguments, context) do
+    action =
+      case action_ref do
+        %{name: name} -> name
+        name when is_atom(name) -> name
+      end
+
+    actor = context[:actor]
+
     case input(arguments) do
       {:ok, input} ->
         resource
         |> Ash.ActionInput.for_action(action, input,
-          actor: context[:actor],
+          actor: actor,
           context: Map.put(context[:context] || %{}, :input_check, true)
         )
-        |> checked(arguments)
+        |> checked(arguments, actor)
 
       :error ->
         {:error, envelope_refused(resource, action, arguments)}
@@ -56,22 +64,33 @@ defmodule RegentsWeb.Keyfleet.ToolErrors do
   defp input(%{} = args) when map_size(args) == 0, do: {:ok, %{}}
   defp input(_malformed), do: :error
 
-  defp checked(%Ash.ActionInput{resource: resource, action: %{name: action}} = input, arguments) do
-    errors = if shaped?(input), do: opened(input) ++ input.errors, else: input.errors
+  defp checked(
+         %Ash.ActionInput{resource: resource, action: %{name: action}} = input,
+         arguments,
+         actor
+       ) do
+    errors = if shaped?(input), do: opened(input, actor) ++ input.errors, else: input.errors
     if errors == [], do: {:ok, arguments}, else: {:error, refused(resource, action, errors)}
   end
 
   defp shaped?(%Ash.ActionInput{errors: errors}),
     do: Enum.all?(errors, &WorkspaceRefusal.for_error/1)
 
-  defp opened(%Ash.ActionInput{resource: resource} = input) do
+  defp opened(%Ash.ActionInput{resource: resource} = input, actor) do
     fleet_id = Ash.ActionInput.get_argument(input, :fleet_id)
 
-    if Ash.Resource.Info.domain(resource) == Regents.Keyfleet.Graph and
-         Fleets.known?(fleet_id) and
-         Fleets.coming_soon?(fleet_id, nil),
-       do: [ComingSoonFleetError.exception(fleet_id: fleet_id)],
-       else: []
+    cond do
+      is_binary(fleet_id) and not Access.visible?(actor, fleet_id) ->
+        [UnknownFleetError.exception(fleet_id: fleet_id)]
+
+      Ash.Resource.Info.domain(resource) == Regents.Keyfleet.Graph and
+        Fleets.known?(fleet_id) and
+          Fleets.coming_soon?(fleet_id, nil) ->
+        [ComingSoonFleetError.exception(fleet_id: fleet_id)]
+
+      true ->
+        []
+    end
   end
 
   defp refused(resource, action, errors) do

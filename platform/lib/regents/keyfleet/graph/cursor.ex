@@ -72,11 +72,17 @@ defmodule Regents.Keyfleet.Graph.Cursor do
   end
 
   policies do
-    policy action_type(:read) do
-      authorize_if always()
+    policy action(:read) do
+      authorize_if actor_attribute_equals(:role, :system)
+      authorize_if expr(fleet.visibility == :public)
+
+      authorize_if expr(
+                     not is_nil(^actor(:human_account_id)) and
+                       fleet.owner_human_account_id == ^actor(:human_account_id)
+                   )
     end
 
-    policy action([:start, :advance, :forget, :counted]) do
+    policy action([:hold, :uncounted, :start, :advance, :forget, :counted]) do
       authorize_if actor_attribute_equals(:role, :system)
     end
   end

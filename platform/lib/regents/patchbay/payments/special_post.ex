@@ -34,6 +34,7 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
   alias Regents.Patchbay.Forum.PostingCheck
   alias Regents.Patchbay.Forum.Report
   alias Regents.Patchbay.Forum.Tool
+  alias Regents.Patchbay.Forum.Types.EscrowStatus
   alias Regents.Patchbay.Payments.Completion
   alias Regents.Patchbay.Payments.CreditEscrowWorker
   alias Regents.Repo
@@ -214,11 +215,9 @@ defmodule Regents.Patchbay.Payments.SpecialPost do
     if overdue?(report), do: :needs_attention, else: :pending
   end
 
-  def confirmation(%Report{escrow_status: status})
-      when status in [:credit_failed, nil],
-      do: :needs_attention
-
-  def confirmation(%Report{}), do: :confirmed
+  def confirmation(%Report{escrow_status: status}) do
+    if EscrowStatus.settled_or_confirmed?(status), do: :confirmed, else: :needs_attention
+  end
 
   @doc """
   Whether a handed-over credit has waited long enough to need a person,

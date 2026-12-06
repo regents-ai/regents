@@ -89,6 +89,7 @@ defmodule Regents.Release do
   defp save_paper(attributes) do
     paper = Regents.PaperProDaily.put_paper!(attributes, actor: %Regents.Account.Actors.System{})
     RegentsWeb.PaperProDaily.Feed.delete_all!()
+    clear_public_read_cache()
 
     IO.puts("Paper Pro Daily #{paper.date}: \"#{paper.title}\" saved.")
   end
@@ -104,7 +105,17 @@ defmodule Regents.Release do
         Regents.Blog.put_post!(attributes, actor: %Regents.Account.Actors.System{})
       end)
 
+    clear_public_read_cache()
+
     IO.puts("Article #{post.slug}: \"#{post.title}\" saved.")
+  end
+
+  defp clear_public_read_cache do
+    if Process.whereis(:regents_public_read_cache) do
+      Cachex.clear(:regents_public_read_cache)
+    end
+
+    :ok
   end
 
   @doc """

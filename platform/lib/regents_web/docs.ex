@@ -140,7 +140,8 @@ defmodule RegentsWeb.Docs do
   end
 
   defp cached_search_index do
-    cache_key = {__MODULE__, :search_index_v4, PublicDocuments.url("")}
+    cache_key =
+      {__MODULE__, :search_index_v4, PublicDocuments.url(""), PublicDocuments.cloak_release_tag()}
 
     case :persistent_term.get(cache_key, nil) do
       nil ->

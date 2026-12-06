@@ -14,7 +14,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code.Answer do
 
   require Logger
 
-  alias Regents.Account.Actors.{Agent, System}
+  alias Regents.Account.Actors.Agent
   alias Regents.Keyfleet.{Code, Fleets, Projects}
   alias RegentsWeb.{Endpoint, NotFoundError}
   alias RegentsWeb.Keyfleet.{Refusal, WorkspacePage}
@@ -22,7 +22,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code.Answer do
   @doc "Answers `op` for `actor`; nothing here waits, so the waiter is unused."
   @spec answer(atom(), map(), Agent.t(), term()) :: {pos_integer(), map(), nil}
   def answer(:pushes, %{"fleet_id" => fleet_id, "project" => project}, actor, _waiter) do
-    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: %System{}),
+    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: actor),
          {:ok, pushes} <- Code.recent_pushes(fleet_id, project, actor: actor),
          {:project, {:ok, %{repository: repository}}} <-
            {:project, Projects.project(fleet_id, project, actor: actor)} do
@@ -48,7 +48,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code.Answer do
 
   # The history's first page is {}; next names the page after it.
   def answer(:commits, %{"fleet_id" => fleet_id} = params, actor, _waiter) do
-    case repository(fleet_id, params["project"]) do
+    case repository(fleet_id, params["project"], actor) do
       {:ok, repository} ->
         fleet_id
         |> WorkspacePage.history(repository, params["from"], Map.get(params, "page", 1), actor)
@@ -75,7 +75,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code.Answer do
   end
 
   def answer(:commit, %{"fleet_id" => fleet_id} = params, actor, _waiter) do
-    case repository(fleet_id, params["project"]) do
+    case repository(fleet_id, params["project"], actor) do
       {:ok, repository} ->
         fleet_id
         |> WorkspacePage.commit(repository, params["commit"], actor)
@@ -96,7 +96,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code.Answer do
   # Whoever may read the commit reads its files: the same rule as the
   # commit's own read (`Regents.Keyfleet.Code.Commit`, `:of_hashes`).
   def answer(:file, %{"fleet_id" => fleet_id, "commit" => hash} = params, actor, _waiter) do
-    case repository(fleet_id, params["project"]) do
+    case repository(fleet_id, params["project"], actor) do
       {:ok, repository} ->
         fleet_id
         |> Code.commit_file(repository, hash, params["path"], actor)
@@ -144,8 +144,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Code.Answer do
   defp ok(body), do: {200, body, nil}
   defp refusal(status, code), do: {status, Refusal.body(code), nil}
 
-  defp repository(fleet_id, project) do
-    case Fleets.get_fleet(fleet_id, actor: %System{}) do
+  defp repository(fleet_id, project, actor) do
+    case Fleets.get_fleet(fleet_id, actor: actor) do
       {:ok, %{}} ->
         case Code.repository(fleet_id, project) do
           {:ok, repository} when is_binary(repository) -> {:ok, repository}

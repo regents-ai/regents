@@ -295,9 +295,9 @@ defmodule RegentsWeb.Keyfleet.WorldlinePage do
     |> Enum.map(&entry(:posts, &1, &1.inserted_at, {&1.inserted_at, &1.id}))
   end
 
-  defp read(:changes, fleet_id, seq, limit, done_by, _read_as) do
+  defp read(:changes, fleet_id, seq, limit, done_by, read_as) do
     fleet_id
-    |> Graph.notable_before!(seq, limit, done_by)
+    |> Graph.notable_before!(seq, limit, done_by, read_as)
     |> Enum.map(&entry(:changes, &1, logged(&1.timestamp), &1.seq))
   end
 

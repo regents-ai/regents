@@ -95,7 +95,7 @@ defmodule RegentsWeb.Patchbay.Layouts do
   @spec frame(Plug.Conn.t(), [map()]) :: keyword()
   def frame(conn, page_nodes) do
     [
-      account_control: conn |> Plug.Conn.get_session() |> Session.account_control(),
+      account_control: account_control(conn),
       markdown?: true,
       share_image: %{
         url: share_picture(),
@@ -106,6 +106,12 @@ defmodule RegentsWeb.Patchbay.Layouts do
       structured_data: Regent.StructuredData.graph(site_graph(), page_nodes)
     ]
   end
+
+  defp account_control(%{assigns: %{current_human_account: account}}),
+    do: Session.account_control_for(account)
+
+  defp account_control(conn),
+    do: conn |> Plug.Conn.get_session() |> Session.account_control()
 
   @doc "The `@id` of the organization behind Patchbay, a blog post's publisher."
   def organization_id, do: RegentsWeb.Endpoint.url() <> "/#organization"

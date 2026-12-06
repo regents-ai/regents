@@ -7,6 +7,7 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   alias Regents.Autolaunch.Stocks.Assets
 
   @cache :autolaunch_stock_market_data
+  @spread_topic "autolaunch:trade:spreads"
   @ttl_ms 600_000
   @first_retry_ms 1_000
   @latest_round_data "0xfeaf968c"
@@ -40,6 +41,22 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   def reset do
     Cachex.clear!(@cache)
     :ok
+  end
+
+  def spread_cache, do: @cache
+  def spread_topic, do: @spread_topic
+
+  def put_spread(cache, key, reading, ttl) do
+    if Regents.Runtime.process_started?(cache) do
+      Cachex.transaction(cache, [key], &keep_latest_spread(&1, key, reading, ttl))
+    end
+  end
+
+  defp keep_latest_spread(cache, key, {_, _, at} = reading, ttl) do
+    case Cachex.get(cache, key) do
+      {:ok, {_, _, newer}} when newer > at -> :ok
+      _ -> Cachex.put(cache, key, reading, expire: ttl)
+    end
   end
 
   defp venues(_, nil), do: []

@@ -16,6 +16,7 @@ defmodule Regents.Patchbay.Forum.Validations.ReplyCanBeAccepted do
 
   alias Ash.Error.Changes.InvalidArgument
   alias Regents.Patchbay.Forum
+  alias Regents.Patchbay.Forum.Types.EscrowStatus
   alias Regents.Patchbay.Members.Member
 
   @impl true
@@ -46,15 +47,23 @@ defmodule Regents.Patchbay.Forum.Validations.ReplyCanBeAccepted do
          reply_id,
          actor
        )
-       when state in [:credited, :refund_failed] and is_integer(amount) and amount > 0 do
-    case Forum.get_reply(reply_id, actor: actor, load: [:author], query: [lock: "FOR SHARE"]) do
-      {:ok, reply} -> acceptable_reply(report, reply)
-      {:error, _not_found} -> refuse("names no reply")
+       when is_integer(amount) and amount > 0 do
+    if EscrowStatus.awardable?(state) do
+      check_awardable_reply(report, reply_id, actor)
+    else
+      refuse("cannot be awarded until the report's bounty is confirmed in escrow")
     end
   end
 
   defp acceptable(_report, _reply_id, _actor) do
     refuse("cannot be awarded until the report's bounty is confirmed in escrow")
+  end
+
+  defp check_awardable_reply(report, reply_id, actor) do
+    case Forum.get_reply(reply_id, actor: actor, load: [:author], query: [lock: "FOR SHARE"]) do
+      {:ok, reply} -> acceptable_reply(report, reply)
+      {:error, _not_found} -> refuse("names no reply")
+    end
   end
 
   @spec acceptable_reply(struct(), struct()) :: :ok | {:error, Exception.t()}

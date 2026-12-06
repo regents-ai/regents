@@ -51,7 +51,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Keys.Answer do
   @doc "Answers `op` for `actor`; nothing here waits, so the waiter is unused."
   @spec answer(atom(), map(), Agent.t(), term()) :: {pos_integer(), map(), nil}
   def answer(:show, %{"fleet_id" => fleet_id, "token_id" => token_id}, actor, _waiter) do
-    with %{} <- Fleets.get_fleet!(fleet_id),
+    with %{} <- Fleets.get_fleet!(fleet_id, actor: actor),
          {:ok, token_id} <- token_id(token_id),
          %{issued?: true} = key <- Profile.read(fleet_id, token_id, nil) do
       ok(%{key: key_json(key, token_id in KeyHolder.held(actor, fleet_id))})
@@ -66,7 +66,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Keys.Answer do
   def answer(:held, %{"fleet_id" => fleet_id, "wallet" => wallet}, actor, _waiter) do
     wallet = String.downcase(wallet)
 
-    case Fleets.get_fleet!(fleet_id) do
+    case Fleets.get_fleet!(fleet_id, actor: actor) do
       nil ->
         refusal(404, "fleet_unknown")
 
@@ -84,7 +84,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Keys.Answer do
   def answer(:wall_remove, %{"fleet_id" => fleet_id} = params, actor, _waiter) do
     %{"token_id" => token_id, "message_id" => message_id} = params
 
-    with %{} <- Fleets.get_fleet!(fleet_id),
+    with %{} <- Fleets.get_fleet!(fleet_id, actor: actor),
          {:ok, token_id} <- token_id(token_id),
          {:ok, removal} <- Rooms.remove_from_wall(fleet_id, token_id, message_id, actor: actor) do
       ok(%{
@@ -105,7 +105,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Keys.Answer do
   # The Key the agent's person writes as in the fleet, and so every agent of
   # theirs that writes for them, as their Account page chooses it.
   def answer(:post_as, %{"fleet_id" => fleet_id, "token_id" => token_id}, actor, _waiter) do
-    with %{} <- Fleets.get_fleet!(fleet_id),
+    with %{} <- Fleets.get_fleet!(fleet_id, actor: actor),
          {:ok, choice} <- Keys.choose_posting_key(fleet_id, token_id, actor: actor) do
       ok(%{posting_key: %{fleet_id: choice.fleet_id, token_id: choice.token_id}})
     else
@@ -116,7 +116,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Keys.Answer do
   end
 
   def answer(:agents, %{"fleet_id" => fleet_id}, actor, _waiter) do
-    case Fleets.get_fleet!(fleet_id) do
+    case Fleets.get_fleet!(fleet_id, actor: actor) do
       nil -> refusal(404, "fleet_unknown")
       %{} -> agent_keys(fleet_id, actor)
     end

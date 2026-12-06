@@ -1,16 +1,10 @@
 defmodule Regents.Autolaunch.BidPrice do
   @moduledoc false
+  alias Regents.Autolaunch.Stocks.Amounts
+
   @uint256_max Integer.pow(2, 256) - 1
 
-  def decimal(q96, currency_decimals),
-    do:
-      (q96 * Integer.pow(5, 96) * Integer.pow(10, 18))
-      |> plain(-(96 + currency_decimals))
-      |> Decimal.to_string(:normal)
-
-  defp plain(0, _exp), do: Decimal.new(0)
-  defp plain(coef, exp) when rem(coef, 10) == 0, do: plain(div(coef, 10), exp + 1)
-  defp plain(coef, exp), do: Decimal.new(1, coef, exp)
+  def decimal(q96, currency_decimals), do: Amounts.format_cca_price(q96, currency_decimals, 18)
 
   defguardp is_positive_uint256(value) when is_integer(value) and value in 1..@uint256_max
   defguardp is_uint256(value) when is_integer(value) and value in 0..@uint256_max

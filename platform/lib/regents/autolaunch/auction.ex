@@ -323,7 +323,11 @@ defmodule Regents.Autolaunch.Auction do
     update :refresh_lab_market do
       atomic_upgrade_with :market
 
-      accept ~w(state current_clearing_price minimum_reached currency_raised floor_price token_supply)a
+      accept ~w(current_clearing_price minimum_reached currency_raised floor_price token_supply)a
+
+      argument :state, :atom,
+        allow_nil?: true,
+        constraints: [one_of: ~w(created active ended graduated failed)a]
 
       change JoinMarketState
     end

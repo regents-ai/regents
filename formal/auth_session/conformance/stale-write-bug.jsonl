@@ -1,0 +1,6 @@
+{"state":{"rowState":"absent","gen":0,"account":"none","cachedLease":"none","cacheEpoch":0,"walletPresent":true,"lapsed":false}}
+{"action":"Bootstrap","state":{"rowState":"unbound","gen":0}}
+{"action":"Bind","params":["A"],"state":{"rowState":"bound","gen":1,"account":"A"}}
+{"action":"StartProfileWrite","state":{"writerPending":true,"writerSnapGen":1}}
+{"action":"Revoke","state":{"rowState":"revoked","cachedLease":"none","cacheEpoch":1}}
+{"action":"CommitProfileWrite","state":{"writerPending":false,"postRevokeWriteOccurred":true}}

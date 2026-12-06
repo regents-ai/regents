@@ -10,7 +10,7 @@ defmodule RegentsWeb.LegalController do
 
   defp show(conn, id) do
     document = Regents.Legal.document(id)
-    account_control = conn |> get_session() |> Session.account_control()
+    account_control = account_control(conn)
 
     render(
       conn,
@@ -19,6 +19,12 @@ defmodule RegentsWeb.LegalController do
         PublicDocuments.page(conn.request_path)
     )
   end
+
+  defp account_control(%{assigns: %{current_human_account: account}}),
+    do: Session.account_control_for(account)
+
+  defp account_control(conn),
+    do: conn |> get_session() |> Session.account_control()
 end
 
 defmodule RegentsWeb.LegalHTML do

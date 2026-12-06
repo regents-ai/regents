@@ -39,6 +39,8 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
   alias Regents.Keyfleet.Keys
   alias Regents.Keyfleet.Keys.Errors.OwnershipRefreshingError
 
+  @zero_address "0x0000000000000000000000000000000000000000"
+
   @impl true
   def describe(_opts),
     do:
@@ -127,6 +129,10 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
     with {:ok, identity} <- membership(actor, fleet_id, within), do: {:ok, identity != nil}
   end
 
+  def member(actor, "inf_" <> _ = fleet_id, within) do
+    with {:ok, identity} <- membership(actor, fleet_id, within), do: {:ok, identity != nil}
+  end
+
   def member(actor, fleet_id, within) do
     deadline = System.monotonic_time(:microsecond) + within * 1_000
 
@@ -153,6 +159,15 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
 
     with {:ok, identity} <- personal_identity(actor, fleet_id, deadline) do
       {:ok, if(identity, do: %{token_id: 1, restricted?: false})}
+    end
+  end
+
+  def membership(actor, "inf_" <> _ = fleet_id, within) do
+    deadline = System.monotonic_time(:microsecond) + within * 1_000
+
+    with {:ok, %{token_id: token_id}} <- influencer_identity(actor, fleet_id, deadline),
+         {:ok, restricted?} <- restricted(fleet_id, token_id, deadline) do
+      {:ok, %{token_id: token_id, restricted?: restricted?}}
     end
   end
 
@@ -187,7 +202,7 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
          Map.merge(audit, %{
            key: %{
              chain_id: 8453,
-             contract: "0x0000000000000000000000000000000000000000",
+             contract: @zero_address,
              token_id: 1
            },
            chain_block: nil,
@@ -199,6 +214,22 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
 
       error ->
         error
+    end
+  end
+
+  # Public v2 Influencer Fleets resolve standing live from the influencer
+  # contract (`Keys.identity/2` and `Keys.held_keys/2`) rather than indexed
+  # `chain_cursors` and `key_attachments`.
+  defp authority(actor, "inf_" <> _ = fleet_id, token_id, deadline) do
+    with {:ok, standing} <- standing(actor, fleet_id, token_id, deadline),
+         {:ok, key} <- influencer_key_coordinate(fleet_id, token_id, deadline),
+         :ok <- unrestricted(fleet_id, token_id, deadline) do
+      {:ok,
+       Map.merge(standing, %{
+         key: key,
+         checked_at: DateTime.to_iso8601(DateTime.utc_now()),
+         chain_block: nil
+       })}
     end
   end
 
@@ -224,6 +255,14 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
          do: {:ok, identity}
   end
 
+  defp influencer_identity(actor, fleet_id, deadline) do
+    with {:ok, _remaining} <- within(deadline, fleet_id),
+         identity =
+           if(Regents.Keyfleet.Chain.fresh?(fleet_id), do: Keys.identity(actor, fleet_id)),
+         {:ok, _remaining} <- within(deadline, fleet_id),
+         do: {:ok, identity}
+  end
+
   defp fresh_reading(fleet_id, deadline) do
     with {:ok, opts} <- within(deadline, fleet_id) do
       case Regents.Keyfleet.Chain.fresh_cursor(fleet_id, opts) do
@@ -244,9 +283,32 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
     end
   end
 
+  defp influencer_key_coordinate(fleet_id, token_id, deadline) do
+    with {:ok, opts} <- within(deadline, fleet_id),
+         {:ok, fleet} <-
+           Regents.Keyfleet.Fleets.get_fleet(fleet_id, [not_found_error?: true] ++ opts) do
+      {:ok,
+       %{
+         chain_id: fleet.chain_id || 8453,
+         contract: String.downcase(fleet.influencer_address || @zero_address),
+         token_id: token_id
+       }}
+    end
+  end
+
   defp standing(actor, fleet_id, token_id, deadline) do
     with {:ok, opts} <- within(deadline, fleet_id) do
       holding(actor, fleet_id, token_id, opts)
+    end
+  end
+
+  defp holding(%Human{} = actor, "inf_" <> _ = fleet_id, token_id, _opts) do
+    with true <- Regents.Keyfleet.Chain.fresh?(fleet_id),
+         %{ownership_epoch: epoch, wallet: wallet} <-
+           Enum.find(Keys.held_keys(actor, fleet_id), &(&1.token_id == token_id)) do
+      {:ok, stamp(epoch, "human", wallet, nil)}
+    else
+      _not_holder -> not_a_holder(fleet_id, token_id)
     end
   end
 
@@ -275,7 +337,16 @@ defmodule Regents.Keyfleet.Graph.Checks.KeyActor do
   defp holding(_actor, fleet_id, token_id, _opts), do: not_a_holder(fleet_id, token_id)
 
   # The keys an agent acts as are the one rule `Keys.agent_keys/3` keeps.
-  defp agent_holding(actor, fleet_id, token_id, opts) do
+  defp agent_holding(actor, "inf_" <> _ = fleet_id, token_id, opts) do
+    if Regents.Keyfleet.Chain.fresh?(fleet_id),
+      do: find_agent_holding(actor, fleet_id, token_id, opts),
+      else: not_a_holder(fleet_id, token_id)
+  end
+
+  defp agent_holding(actor, fleet_id, token_id, opts),
+    do: find_agent_holding(actor, fleet_id, token_id, opts)
+
+  defp find_agent_holding(actor, fleet_id, token_id, opts) do
     with {:ok, keys} <- Keys.agent_keys(actor, fleet_id, opts) do
       case Enum.find(keys, &(&1.token_id == token_id)) do
         %{ownership_epoch: epoch} -> {:ok, agent_stamp(epoch, actor)}

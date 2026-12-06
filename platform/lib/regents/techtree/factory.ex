@@ -16,6 +16,9 @@ defmodule Regents.Techtree.Factory do
   alias Regents.Techtree.Factory.{Order, PilotAttemptNotes, PilotInvoice, PilotTrace, SkillsPromo}
   alias Regents.Techtree.Projects.Package
 
+  @max_intake_bytes 5_242_880
+  @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
+
   resources do
     register_resource(Regents.Techtree.Factory.Order)
     register_resource(Regents.Techtree.Factory.Outreach)
@@ -43,7 +46,7 @@ defmodule Regents.Techtree.Factory do
 
   defp replay_skills_promo_request(input, actor, error) do
     with id when is_binary(id) <- field(input, :request_id),
-         bytes when is_binary(bytes) and byte_size(bytes) <= 5_242_880 <-
+         bytes when is_binary(bytes) and byte_size(bytes) <= @max_intake_bytes <-
            field(input, :material_archive),
          {:ok, %{__struct__: Order} = order} <- get_skills_promo_request(id, actor: actor),
          true <- order.material_sha256 == Package.sha256(bytes) do
@@ -287,7 +290,7 @@ defmodule Regents.Techtree.Factory do
   def submit_pilot_materials(id, encoded, actor: actor) do
     with {:ok, %{__struct__: Order} = order} <- read_invoice(id, actor),
          true <- Order.pilot?(order) or not is_nil(order.quote_amount),
-         true <- is_binary(encoded) and byte_size(encoded) <= 6_990_512,
+         true <- is_binary(encoded) and byte_size(encoded) <= @max_intake_base64,
          {:ok, bytes} <- Base.decode64(encoded),
          {:ok, material} <- Package.check_intake_archive(bytes, intake_mode(order)),
          {:ok, _} <- Ash.transact(Order, fn -> replace_materials(order.id, bytes, material) end) do
@@ -330,11 +333,8 @@ defmodule Regents.Techtree.Factory do
   def pilot_review_package(id, opts), do: file_bytes(read_pilot_stage(id, opts), :staged_archive)
   def pilot_review_trace(id, opts), do: file_bytes(read_founder_trace(id, opts), :staged_trace)
 
-  def get_released_trace(id, opts) do
-    with {:ok, bytes} <- file_bytes(read_released_trace(id, opts), :staged_trace) do
-      PilotTrace.customer_bytes(bytes)
-    end
-  end
+  def get_released_trace(id, opts),
+    do: file_bytes(read_released_trace(id, opts), :staged_trace)
 
   def pilot_review_notes(%{__struct__: Order, trace_sha256: sha} = order, opts)
       when is_binary(sha) do
@@ -589,6 +589,41 @@ defmodule Regents.Techtree.Factory do
   end
 
   @doc """
+  Checks an HTTP `authorization` header list against the configured
+  `:techtree_factory_operator_token` in constant time.
+  """
+  @spec authorize_operator_headers([String.t()]) ::
+          :ok | {:error, :unconfigured | :unauthorized}
+  def authorize_operator_headers(headers) do
+    case {configured_operator_token(), bearer_token(headers)} do
+      {nil, _provided} ->
+        {:error, :unconfigured}
+
+      {expected, provided} when is_binary(provided) ->
+        if Plug.Crypto.secure_compare(provided, expected),
+          do: :ok,
+          else: {:error, :unauthorized}
+
+      {_expected, nil} ->
+        {:error, :unauthorized}
+    end
+  end
+
+  @doc "Whether `headers` carry a valid factory operator Bearer token."
+  @spec valid_operator_headers?([String.t()]) :: boolean()
+  def valid_operator_headers?(headers), do: authorize_operator_headers(headers) == :ok
+
+  defp configured_operator_token do
+    case Application.get_env(:regents, :techtree_factory_operator_token) do
+      token when is_binary(token) and byte_size(token) > 0 -> token
+      _other -> nil
+    end
+  end
+
+  defp bearer_token(["Bearer " <> token]), do: String.trim(token)
+  defp bearer_token(_headers), do: nil
+
+  @doc """
   Flattens an Ash error into a clean, user-safe message string with zero
   stacktraces or Ash Bread Crumbs.
   """
@@ -653,7 +688,6 @@ defmodule Regents.Techtree.Factory do
        :form_to_cancel_order,
        :form_to_check_order,
        :form_to_claim_order,
-       :form_to_deliver_order,
        :form_to_expire_order,
        :form_to_fail_order,
        :form_to_log_pilot_call,
@@ -712,7 +746,6 @@ defmodule Regents.Techtree.Factory do
        :changeset_to_cancel_order,
        :changeset_to_check_order,
        :changeset_to_claim_order,
-       :changeset_to_deliver_order,
        :changeset_to_expire_order,
        :changeset_to_fail_order,
        :changeset_to_log_pilot_call,
@@ -740,8 +773,6 @@ defmodule Regents.Techtree.Factory do
        :check_order!,
        :claim_order,
        :claim_order!,
-       :deliver_order,
-       :deliver_order!,
        :expire_order,
        :expire_order!,
        :fail_order,
@@ -844,8 +875,6 @@ defmodule Regents.Techtree.Factory do
        :can_check_order?,
        :can_claim_order,
        :can_claim_order?,
-       :can_deliver_order,
-       :can_deliver_order?,
        :can_expire_order,
        :can_expire_order?,
        :can_fail_order,

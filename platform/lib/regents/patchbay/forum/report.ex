@@ -46,6 +46,11 @@ defmodule Regents.Patchbay.Forum.Report do
   # The Popular list and the site and tool lists count a reply's "worked"
   # only once at least this many different people say so.
   @worked_by_at_least 2
+  @held_statuses EscrowStatus.held_statuses()
+  @awardable_statuses EscrowStatus.awardable_statuses()
+  @terminal_statuses EscrowStatus.terminal_statuses()
+  @verified_paid_statuses EscrowStatus.verified_paid_statuses()
+  @pending_credit_statuses EscrowStatus.pending_credit_statuses()
 
   postgres do
     table("forum_reports")
@@ -129,7 +134,7 @@ defmodule Regents.Patchbay.Forum.Report do
         queue(:patchbay_fees)
         default_actor(%Regents.Account.Actors.System{})
 
-        where(expr(escrow_status in [:released, :refunded] and is_nil(escrow_revenue_pushed_at)))
+        where(expr(escrow_status in ^@terminal_statuses and is_nil(escrow_revenue_pushed_at)))
 
         max_attempts(5)
         lock_for_update?(false)
@@ -144,7 +149,7 @@ defmodule Regents.Patchbay.Forum.Report do
       trigger :read_escrow_credit do
         action(:read_escrow_credit)
         queue(:patchbay_escrow_reads)
-        where(expr(escrow_status in [:credit_submitted, :credit_failed]))
+        where(expr(escrow_status in ^@pending_credit_statuses))
         sort(inserted_at: :asc)
         max_attempts(1)
         lock_for_update?(false)
@@ -159,9 +164,7 @@ defmodule Regents.Patchbay.Forum.Report do
         action(:read_escrow_refund)
         queue(:patchbay_escrow_reads)
 
-        where(
-          expr(escrow_status in [:credited, :refund_failed, :release_submitted, :release_failed])
-        )
+        where(expr(escrow_status in ^@held_statuses))
 
         sort(escrow_funded_at: :asc)
         scheduler_cron("*/5 * * * *")
@@ -640,7 +643,7 @@ defmodule Regents.Patchbay.Forum.Report do
       :integer,
       expr(
         if not is_nil(priority_amount_atomic) and
-             escrow_status in [:credited, :released] do
+             escrow_status in ^@verified_paid_statuses do
           priority_amount_atomic
         else
           0
@@ -655,7 +658,7 @@ defmodule Regents.Patchbay.Forum.Report do
       :open_bounty_usdc_atomic,
       :integer,
       expr(
-        if not is_nil(priority_amount_atomic) and escrow_status == :credited and
+        if not is_nil(priority_amount_atomic) and escrow_status in ^@awardable_statuses and
              is_nil(accepted_reply_id) do
           priority_amount_atomic
         else
@@ -1491,11 +1494,12 @@ defmodule Regents.Patchbay.Forum.Report do
 
       public?(false)
       accept([:escrow_status, :escrow_credit_tx_hash])
+      validate(present(:escrow_status))
       validate(one_of(:escrow_status, [:credit_submitted, :credit_failed]))
 
       validate(
         {Regents.Patchbay.Forum.Validations.EscrowStatusIn,
-         allowed: [nil, :credit_submitted, :credit_failed],
+         allowed: EscrowStatus.allowed_from(:record_escrow_credit),
          message: "cannot overwrite a confirmed or settled escrow status"}
       )
 
@@ -1516,7 +1520,7 @@ defmodule Regents.Patchbay.Forum.Report do
 
       validate(
         {Regents.Patchbay.Forum.Validations.EscrowStatusIn,
-         allowed: [:credit_submitted, :credit_failed],
+         allowed: EscrowStatus.allowed_from(:confirm_escrow_credit),
          message: "can only confirm a submitted or failed escrow credit"}
       )
 
@@ -1549,11 +1553,12 @@ defmodule Regents.Patchbay.Forum.Report do
     update :record_escrow_release do
       description("Whether the accepted reply's author was paid out of escrow.")
       accept([:escrow_status, :escrow_release_tx_hash])
+      validate(present(:escrow_status))
       validate(one_of(:escrow_status, [:release_submitted, :released, :release_failed]))
 
       validate(
         {Regents.Patchbay.Forum.Validations.EscrowStatusIn,
-         allowed: [:credited, :refund_failed, :release_failed, :release_submitted],
+         allowed: EscrowStatus.allowed_from(:record_escrow_release),
          message: "cannot record a release on an unconfirmed or already settled bounty"}
       )
     end
@@ -1583,27 +1588,19 @@ defmodule Regents.Patchbay.Forum.Report do
       """)
 
       accept([:escrow_status, :escrow_refund_tx_hash])
+      validate(present(:escrow_status))
       validate(one_of(:escrow_status, [:refunded, :refund_failed]))
 
       validate(
         {Regents.Patchbay.Forum.Validations.EscrowStatusIn,
-         allowed: [
-           nil,
-           :credit_submitted,
-           :credit_failed,
-           :credited,
-           :refund_failed,
-           :release_submitted,
-           :release_failed,
-           :refunded
-         ],
+         allowed: EscrowStatus.allowed_from({:record_escrow_refund, :refunded}),
          when_target_in: [:refunded],
          message: "cannot refund a bounty that has already been released"}
       )
 
       validate(
         {Regents.Patchbay.Forum.Validations.EscrowStatusIn,
-         allowed: [:credited, :refund_failed],
+         allowed: EscrowStatus.allowed_from({:record_escrow_refund, :refund_failed}),
          when_target_in: [:refund_failed],
          message: "cannot record refund failure on an unconfirmed or terminal bounty"}
       )

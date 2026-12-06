@@ -1,0 +1,7 @@
+{"state":{"allowanceUsed":0,"pairingActive":true,"blockHead":0,"readingRev":1,"blockRegressed":false}}
+{"action":"StartClaim","params":["C1","alpha"],"state":{"claimerState":{"C1":"checked","C2":"idle"}}}
+{"action":"CommitClaim","params":["C1"],"state":{"allowanceUsed":1,"labelClaims":{"alpha":1,"beta":0,"gamma":0}}}
+{"action":"StartClaim","params":["C1","beta"],"state":{"claimerState":{"C1":"checked","C2":"idle"}}}
+{"action":"StartClaim","params":["C2","gamma"],"state":{"claimerState":{"C1":"checked","C2":"checked"}}}
+{"action":"CommitClaim","params":["C1"],"state":{"allowanceUsed":2,"labelClaims":{"alpha":1,"beta":1,"gamma":0}}}
+{"action":"CommitClaim","params":["C2"],"state":{"allowanceUsed":3,"labelClaims":{"alpha":1,"beta":1,"gamma":1}}}

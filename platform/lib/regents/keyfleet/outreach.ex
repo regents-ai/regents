@@ -263,7 +263,7 @@ defmodule Regents.Keyfleet.Outreach do
     "\"" <> String.replace(text, "\"", "\"\"") <> "\""
   end
 
-  @formula_trigger ~r/\A(?:[\t\r]|[\s\p{Z}]*[=+\-@])/u
+  @formula_trigger ~r/\A[\s\p{Z}]*[=+\-@\t\r]/u
 
   defp neutralize_formula(text) when is_binary(text) do
     if Regex.match?(@formula_trigger, text), do: "'" <> text, else: text

@@ -1,0 +1,102 @@
+name: Golden Paths CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  golden-paths-lock:
+    name: Guards, Formal Proofs & Affected Golden Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: regents_golden_paths_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      REGENTS_TEST_DB: regents_golden_paths_test
+      REGENTS_TEST_DB_USER: postgres
+      REGENTS_TEST_DB_PASSWORD: postgres
+
+    steps:
+      - name: Checkout with full git history for drift & guard diff checks
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Erlang & Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.20.5"
+          otp-version: "29.1.2"
+
+      - name: Set up Node.js (for Everystate & platform assets)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.1"
+
+      - name: Install ast-grep
+        run: npm install -g @ast-grep/cli@0.40.5
+
+      - name: Determine diff base ref
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
+            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=HEAD" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fast Guard & Drift Lock Check (runs on every commit)
+        run: |
+          python3 scripts/check-guards.py --base "${{ steps.base.outputs.ref }}"
+          python3 scripts/check-formal-drift.py --base "${{ steps.base.outputs.ref }}"
+
+      - name: Plan Affected Golden Paths
+        id: plan
+        run: |
+          plan_json="$(python3 scripts/run-affected-tests.py --base "${{ steps.base.outputs.ref }}" --dry-run)"
+          echo "$plan_json"
+          fast_noop="$(python3 -c 'import json,sys; print("true" if json.loads(sys.argv[1])["fast_noop"] else "false")' "$plan_json")"
+          echo "fast_noop=$fast_noop" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Mix deps & build
+        if: steps.plan.outputs.fast_noop != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            platform/deps
+            platform/_build
+          key: mix-${{ runner.os }}-${{ hashFiles('platform/mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-
+
+      - name: Fetch locked Elixir dependencies
+        if: steps.plan.outputs.fast_noop != 'true'
+        working-directory: platform
+        run: mix deps.get --check-locked
+
+      - name: Run Affected Formal Proofs, Seeded-DB E2E, Fuzz & Precommit
+        if: steps.plan.outputs.fast_noop != 'true'
+        run: python3 scripts/run-affected-tests.py --base "${{ steps.base.outputs.ref }}"

@@ -31,11 +31,11 @@ defmodule RegentsWeb.ErrorsAdmin do
   end
 
   def call(conn, _opts) do
-    case admin(get_session(conn), &Regents.admin?/1) do
+    case request_admin(conn, &Regents.admin?/1) do
       nil ->
         raise Phoenix.Router.NoRouteError, conn: conn, router: RegentsWeb.Router
 
-      {_lineage, account} ->
+      account ->
         assign(conn, :admin, %Regents.Account.Actors.Admin{privy_user_id: account.privy_user_id})
     end
   end
@@ -83,6 +83,20 @@ defmodule RegentsWeb.ErrorsAdmin do
          |> attach_hook(:errors_admin_event, :handle_event, fn _event, _params, socket ->
            recheck.(socket)
          end)}
+    end
+  end
+
+  defp request_admin(
+         %{assigns: %{current_lineage: lineage, current_human_account: account}},
+         permitted?
+       ) do
+    if is_binary(lineage) and permitted?.(account), do: account
+  end
+
+  defp request_admin(conn, permitted?) do
+    case admin(get_session(conn), permitted?) do
+      {_lineage, account} -> account
+      nil -> nil
     end
   end
 

@@ -31,5 +31,12 @@ defmodule Regents.Blog.Changes.Publish do
       if(alt in [nil, ""], do: title, else: alt)
     )
     |> Ash.Changeset.force_change_attribute(:draft, false)
+    |> Ash.Changeset.after_transaction(fn _changeset, result ->
+      if match?({:ok, _post}, result) and Process.whereis(:regents_public_read_cache) do
+        Cachex.clear(:regents_public_read_cache)
+      end
+
+      result
+    end)
   end
 end

@@ -440,7 +440,7 @@ defmodule RegentsWeb.PublicDocuments do
   """
   def llms_full do
     origin = url("")
-    key = {__MODULE__, :llms_full, origin}
+    key = {__MODULE__, :llms_full, {origin, cloak_release_tag()}}
 
     case :persistent_term.get(key, :miss) do
       :miss ->
@@ -847,6 +847,20 @@ defmodule RegentsWeb.PublicDocuments do
     else
       _ -> []
     end
+  end
+
+  @doc "Active Regents Cloak release tag used to key cached docs artifacts."
+  @spec cloak_release_tag() :: String.t()
+  def cloak_release_tag, do: RegentsWeb.Cloak.release_checksums().tag
+
+  @doc "Clears the public reading cache when running."
+  @spec invalidate_public_read_cache() :: :ok
+  def invalidate_public_read_cache do
+    if Process.whereis(:regents_public_read_cache) do
+      Cachex.clear(:regents_public_read_cache)
+    end
+
+    :ok
   end
 
   defp cached_public_read(key, loader) do
@@ -1455,7 +1469,7 @@ defmodule RegentsWeb.PublicDocuments do
     {["/keyfleet", "/docs/keyfleet"], ~D[2026-12-01]},
     {["/autolaunch/about", "/autolaunch/changelog", "/docs/autolaunch"], ~D[2026-12-02]},
     {["/autolaunch/tokens/", "/autolaunch/auctions/"], ~D[2026-12-01]},
-    {["/autolaunch", "/docs/autolaunch"], ~D[2026-12-01]},
+    {["/autolaunch"], ~D[2026-12-01]},
     {["/agents"], ~D[2026-11-30]},
     {["/docs/cloak"], ~D[2026-12-01]}
   ]

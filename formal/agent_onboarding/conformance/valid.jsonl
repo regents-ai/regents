@@ -1,0 +1,10 @@
+{"state":{"codeState":"unused","codeUses":0,"agentState":"unpaired","oauthState":"active","taskState":"none"}}
+{"action":"RedeemCode","state":{"codeState":"consumed","codeUses":1,"agentState":"paired"}}
+{"action":"CreateA2ATask","state":{"taskState":"submitted","workerSnap":"submitted"}}
+{"action":"WorkerStartTask","state":{"taskState":"working","workerSnap":"working"}}
+{"action":"CancelA2ATask","state":{"taskState":"canceled","everTerminal":"canceled"}}
+{"action":"WorkerCompleteTask","state":{"taskState":"canceled","workerSnap":"none","terminalResurrected":false}}
+{"action":"AdmitAgentRequest","state":{"reqInflight":true}}
+{"action":"UnpairAgent","state":{"agentState":"revoked"}}
+{"action":"CommitAgentWrite","state":{"reqInflight":false,"unpairedWriteOccurred":false}}
+{"action":"RejectNoOp","state":{"agentState":"revoked","taskState":"canceled"}}

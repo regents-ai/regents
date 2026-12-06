@@ -17,10 +17,10 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
   alias Regents.Patchbay.Escrow
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.{PriorityRefund, Report}
+  alias Regents.Patchbay.Forum.Types.EscrowStatus
   alias Regents.Repo
 
   @system %Regents.Account.Actors.System{}
-  @held [:credited, :refund_failed, :release_failed, :release_submitted]
   @raw_key "escrow_release_raw_transaction"
   @deadline_key "escrow_release_broadcast_deadline"
   @recovered_key "escrow_release_recovered"
@@ -127,13 +127,13 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
     end
   end
 
-  defp ready(%Report{escrow_status: state}) when state in @held, do: :ok
-
-  defp ready(%Report{escrow_status: state})
-       when state in [nil, :credit_submitted, :credit_failed],
-       do: {:snooze, 60}
-
-  defp ready(_report), do: {:cancel, :bounty_not_held}
+  defp ready(%Report{escrow_status: state}) do
+    cond do
+      EscrowStatus.held?(state) -> :ok
+      EscrowStatus.pre_credit?(state) -> {:snooze, 60}
+      true -> {:cancel, :bounty_not_held}
+    end
+  end
 
   defp advance(report, %{status: :released}, _wallet, _job),
     do: record(report, :released, :keep)
@@ -176,8 +176,9 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
 
   defp save_submission(report, job, transaction) do
     Repo.transact(fn ->
-      with {:ok, %Report{escrow_release_tx_hash: nil, escrow_status: state} = current}
-           when state in @held <- Forum.lock_report(report.id, actor: @system),
+      with {:ok, %Report{escrow_release_tx_hash: nil} = current} <-
+             Forum.lock_report(report.id, actor: @system),
+           true <- EscrowStatus.held?(current.escrow_status),
            true <- current.accepted_reply_id == report.accepted_reply_id,
            {:ok, _updated} <-
              Forum.record_escrow_release(
@@ -229,21 +230,28 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
 
   defp record_current(id, reply_id, status, hash) do
     case Forum.lock_report(id, actor: @system) do
-      {:ok, %Report{accepted_reply_id: ^reply_id, escrow_status: state} = current}
-      when state in @held ->
-        hash = if hash == :keep, do: current.escrow_release_tx_hash, else: hash
-
-        Forum.record_escrow_release(
-          current,
-          %{escrow_status: status, escrow_release_tx_hash: hash},
-          actor: @system
-        )
+      {:ok, %Report{accepted_reply_id: ^reply_id} = current} ->
+        maybe_record_release(current, status, hash)
 
       {:ok, closed} ->
         {:ok, closed}
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp maybe_record_release(current, status, hash) do
+    if EscrowStatus.held?(current.escrow_status) do
+      hash = if hash == :keep, do: current.escrow_release_tx_hash, else: hash
+
+      Forum.record_escrow_release(
+        current,
+        %{escrow_status: status, escrow_release_tx_hash: hash},
+        actor: @system
+      )
+    else
+      {:ok, current}
     end
   end
 end

@@ -1,0 +1,11 @@
+{"state":{"launchGateOpen":false,"utcDay":1,"respStatus":0,"crossVariant304":false,"futurePaperVisible":false}}
+{"action":"ServeGatedApp","params":["html"],"state":{"respStatus":503,"respVaryHasAccept":true}}
+{"action":"ServePaper","params":["md"],"state":{"respStatus":404,"respVaryHasAccept":true,"futurePaperVisible":false}}
+{"action":"ServePublicDoc","params":["html","none"],"state":{"respStatus":200,"respVariant":"html","respEtagVariant":"html","respVaryHasAccept":true}}
+{"action":"ServePublicDoc","params":["md","html"],"state":{"respStatus":200,"respVariant":"md","respEtagVariant":"md","crossVariant304":false}}
+{"action":"ServePublicDoc","params":["md","md"],"state":{"respStatus":304,"respVariant":"md","respEtagVariant":"md","crossVariant304":false}}
+{"action":"AdvanceUtcMidnight","state":{"utcDay":2}}
+{"action":"ServePaper","params":["md"],"state":{"respStatus":200,"respVariant":"md","futurePaperVisible":false}}
+{"action":"ToggleLaunchGate","state":{"launchGateOpen":true}}
+{"action":"ServeGatedApp","params":["html"],"state":{"respStatus":200,"respVaryHasAccept":true}}
+{"action":"RejectNoOp","state":{"launchGateOpen":true,"utcDay":2}}

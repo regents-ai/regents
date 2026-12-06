@@ -315,8 +315,8 @@ defmodule Regents.Keyfleet.Activity do
     {group_lines(lines), length(lines) == @posts_read, nil}
   end
 
-  defp read(:graph, fleet_id, seq, _limit, _read_as) do
-    events = Graph.notable_before!(fleet_id, seq, @graph_read)
+  defp read(:graph, fleet_id, seq, _limit, read_as) do
+    events = Graph.notable_before!(fleet_id, seq, @graph_read, read_as)
 
     {events |> Enum.map(&graph_entry/1) |> group_work(), length(events) == @graph_read,
      top(events, :seq)}

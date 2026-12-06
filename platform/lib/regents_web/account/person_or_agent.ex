@@ -17,6 +17,7 @@ defmodule RegentsWeb.Account.PersonOrAgent do
 
   import Plug.Conn
 
+  alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.Human
   alias RegentsWeb.Account.PairedAgent
   alias RegentsWeb.Account.PrivySessionController
@@ -40,12 +41,21 @@ defmodule RegentsWeb.Account.PersonOrAgent do
     conn =
       conn
       |> fetch_session()
-      |> Plug.CSRFProtection.call(@forms_token)
       |> PrivySessionController.enforce_authority()
+      |> Plug.CSRFProtection.call(@forms_token)
 
-    case conn.assigns.current_human_account do
-      nil -> assign(conn, :actor, nil)
-      account -> assign(conn, :actor, Human.for_account(account))
+    case {conn.assigns.current_human_account, conn |> get_session() |> SessionAuthority.claim()} do
+      {%{} = account, %{lineage: lineage} = claim} when lineage == conn.assigns.current_lineage ->
+        conn
+        |> assign(:session_claim, claim)
+        |> assign(:actor, Human.for_account(account))
+
+      _signed_out ->
+        conn
+        |> assign(:current_lineage, nil)
+        |> assign(:current_human_account, nil)
+        |> assign(:session_claim, nil)
+        |> assign(:actor, nil)
     end
   end
 end

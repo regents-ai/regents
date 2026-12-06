@@ -34,47 +34,31 @@ defmodule RegentsWeb.PublicPagesController do
     end
   end
 
-  @page_paths %{
+  @static_page_paths %{
     "about" => "/about",
     "contact" => "/contact",
-    "docs" => "/docs",
-    "docs-cloak" => "/docs/cloak",
-    "docs-cloak-reference" => "/docs/cloak/reference",
-    "docs-cloak-install" => "/docs/cloak/install",
-    "docs-cloak-wallets" => "/docs/cloak/wallets",
-    "docs-siwa" => "/docs/siwa",
-    "docs-mcp" => "/docs/mcp",
-    "docs-cli" => "/docs/cli",
-    "docs-limits" => "/docs/limits",
-    "docs-errors" => "/docs/errors",
-    "docs-products" => "/docs/products",
-    "docs-reading" => "/docs/reading",
-    "docs-profiles" => "/docs/profiles",
-    "docs-pairing" => "/docs/pairing",
-    "docs-agent-reads" => "/docs/agent-reads",
-    "docs-webmcp" => "/docs/webmcp",
-    "docs-claims" => "/docs/claims",
-    "docs-staking" => "/docs/staking",
-    "docs-contracts" => "/docs/contracts",
-    "docs-keyfleet" => "/docs/keyfleet",
-    "docs-patchbay" => "/docs/patchbay",
-    "docs-techtree" => "/docs/techtree",
-    "docs-autolaunch" => "/docs/autolaunch",
-    "docs-cutover" => "/docs/cutover",
-    "docs-changes" => "/docs/changes",
     "start" => "/start",
     "privacy" => "/privacy",
     "terms" => "/terms"
   }
+  @unadvertised_docs_keys ["iphone", "cloak/claude-code"]
 
   @doc "Canonical public page slugs accepted by `/api/v1/pages/:page` and `regents_about`."
   @spec page_names() :: [String.t()]
-  def page_names, do: Map.keys(@page_paths) |> Enum.sort()
+  def page_names do
+    docs_names =
+      for page <- Docs.Pages.all(),
+          page.product in ["regents", "cloak"] or page.key == page.product,
+          page.key not in @unadvertised_docs_keys,
+          do: docs_page_name(page)
+
+    (Map.keys(@static_page_paths) ++ docs_names) |> Enum.sort()
+  end
 
   @doc "Reads a named public page as `%{page, path, title, markdown}`."
   @spec read_page(String.t()) :: {:ok, map()} | :error
   def read_page(page) when is_binary(page) do
-    with {:ok, path} <- Map.fetch(@page_paths, page),
+    with {:ok, path} <- Map.fetch(page_paths(), page),
          %{markdown: markdown} = doc <- PublicDocuments.document(path) do
       {:ok, %{page: page, path: path, title: Map.get(doc, :title), markdown: markdown}}
     else
@@ -83,6 +67,14 @@ defmodule RegentsWeb.PublicPagesController do
   end
 
   def read_page(_page), do: :error
+
+  defp page_paths do
+    docs_paths = Map.new(Docs.Pages.all(), &{docs_page_name(&1), &1.path})
+    Map.merge(@static_page_paths, docs_paths)
+  end
+
+  defp docs_page_name(%{key: nil}), do: "docs"
+  defp docs_page_name(%{key: key}), do: "docs-" <> String.replace(key, "/", "-")
 
   @doc "A public page as JSON, `{title, markdown}`."
   def document(conn, _params) do

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help check check-platform platform-compile platform-precommit platform-precommit-fast platform-web platform-web-fast check-required-fixes check-alignment check-cli check-siwa-latest check-contracts check-concurrency check-links release deploy
+.PHONY: help check check-platform platform-compile platform-precommit platform-precommit-fast platform-web platform-web-fast check-guards check-formal check-affected check-golden check-required-fixes check-alignment check-cli check-siwa-latest check-contracts check-concurrency check-links release deploy
 
 help:
 	@echo "make check runs every component gate side by side, each writing its output to"
@@ -11,12 +11,12 @@ help:
 	@echo "then puts the committed HEAD on regents.sh."
 # Compile once up front so platform-precommit and platform-web never contend on
 # Mix's dev build lock, then fan out every read-only check gate in parallel.
-CHECK_GATES := platform-precommit-fast platform-web-fast check-required-fixes check-cli check-siwa-latest check-contracts
+CHECK_GATES := check-guards check-formal platform-precommit-fast platform-web-fast check-required-fixes check-cli check-siwa-latest check-contracts
 CHECK_LOGS := platform/_build/check
 # Each gate's budget in seconds, about 40% over its time in make check on a 16-core
 # Mac (Nov 2026), and 5 s for a gate that takes a second or two. A gate over its
 # budget gets a SLOW line under its own; it never fails the check.
-CHECK_BUDGETS := platform-precommit-fast:30 platform-web-fast:15 check-required-fixes:5 check-cli:5 \
+CHECK_BUDGETS := check-guards:5 check-formal:10 platform-precommit-fast:30 platform-web-fast:15 check-required-fixes:5 check-cli:5 \
   check-siwa-latest:5 check-contracts:30
 check:
 	@mkdir -p $(CHECK_LOGS)
@@ -49,6 +49,19 @@ platform-web:
 	cd platform && node ../scripts/check-css-tokens.mjs . && mix assets.build && npm run typecheck
 platform-web-fast:
 	cd platform && node ../scripts/check-css-tokens.mjs . && mix assets.build.fast && npm run typecheck
+# Unbypassable ADR-0004 lint/guard checks (disable comments, skipped tests, ast-grep, sobelow ratchet, formal drift).
+check-guards:
+	python3 scripts/check-guards.py
+	python3 scripts/check-formal-drift.py
+# Machine-checked TLA+ models + broken mutant configs + trace conformance across all 8 golden paths.
+check-formal:
+	sh formal/check.sh
+# Path-scoped verification: fast no-op when touching no golden paths; scoped or full proofs otherwise.
+check-affected:
+	python3 scripts/run-affected-tests.py --base origin/main
+# Full golden-path verification across all 8 paths (formal specs, seeded-DB E2E, fuzz, precommit).
+check-golden:
+	python3 scripts/run-affected-tests.py --all
 # Checks the site's local security/required-fixes.json registry against the
 # twelve packages copied into shared/ (at the commit shared/SOURCE.json names)
 # and the remaining pinned shared libraries (siwa, regent_chain, regent_ui,

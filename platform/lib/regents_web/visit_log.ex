@@ -353,9 +353,9 @@ defmodule RegentsWeb.VisitLog do
   @doc "Session map carrying visit metadata for nested LiveViews."
   def session(conn) do
     %{
-      "visit" => conn.private[:visit_log_visit],
-      "product" => conn.private[:visit_log_product],
-      "gpc" => gpc?(conn)
+      "visit" => conn.assigns[:visit],
+      "product" => conn.assigns[:product],
+      "gpc" => Map.get(conn.assigns, :gpc, gpc?(conn))
     }
   end
 

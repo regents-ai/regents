@@ -36,7 +36,7 @@ defmodule Regents.Autolaunch.Auction.Changes.JoinMarketState do
 
   @impl true
   def change(cs, _opts, _ctx) do
-    case Ash.Changeset.fetch_change(cs, :state) do
+    case observed_state(cs) do
       {:ok, obs} ->
         Ash.Changeset.force_change_attribute(cs, :state, MarketState.join(cs.data.state, obs))
 
@@ -47,9 +47,9 @@ defmodule Regents.Autolaunch.Auction.Changes.JoinMarketState do
 
   @impl true
   def atomic(cs, _opts, _ctx) do
-    case Ash.Changeset.fetch_change(cs, :state) do
+    case observed_state(cs) do
       {:ok, obs} ->
-        {:atomic,
+        {:atomic, Ash.Changeset.clear_change(cs, :state),
          %{
            state:
              expr(
@@ -65,6 +65,13 @@ defmodule Regents.Autolaunch.Auction.Changes.JoinMarketState do
 
       :error ->
         :ok
+    end
+  end
+
+  defp observed_state(cs) do
+    case Ash.Changeset.fetch_argument(cs, :state) do
+      {:ok, obs} when not is_nil(obs) -> {:ok, obs}
+      _ -> Ash.Changeset.fetch_change(cs, :state)
     end
   end
 end

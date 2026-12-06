@@ -9,7 +9,9 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Keyfleet.{Access, Fleets, Seasons, Trading}
   alias Regents.Keyfleet.Fleets.Quotas
+  alias Regents.Keyfleet.Graph.Errors.UnknownFleetError
   alias Regents.Keyfleet.Trading.Take
+  alias RegentsWeb.Keyfleet.Refusal
 
   @directions %{"long" => :long, "short" => :short, "neutral" => :neutral}
   @critique_kinds %{
@@ -51,18 +53,17 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   end
 
   def answer(:personal_fleets_create, _params, _actor) do
-    {403, %{error: "forbidden", message: "paired agent or signed-in owner required"}}
+    {403,
+     put_in(
+       Refusal.body("agent_not_paired"),
+       [:error, :message],
+       "Paired agent or signed-in owner required."
+     )}
   end
 
   def answer(:seasons_leaderboard, %{"fleet_id" => fleet_id} = params, actor) do
-    cond do
-      not Fleets.known?(fleet_id) ->
-        {404, %{error: "fleet_unknown"}}
-
-      Fleets.private?(fleet_id) and not Access.allowed?(actor, :read, :seasons, fleet_id) ->
-        {404, %{error: "fleet_unknown"}}
-
-      true ->
+    case ensure_visible_fleet(fleet_id, actor) do
+      :ok ->
         horizon = parse_leaderboard_horizon(params["horizon"])
         board = Seasons.leaderboard(fleet_id, horizon: horizon)
 
@@ -74,6 +75,9 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
            fleet_compounded_return: decimal_str(board.fleet_compounded_return),
            entries: Enum.map(board.entries, &serialize_leaderboard_entry/1)
          }}
+
+      {:error, error} ->
+        error_response(error)
     end
   end
 
@@ -83,12 +87,11 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
       |> maybe_put(:state, params["state"])
       |> maybe_put(:symbol, non_empty(params["symbol"]))
 
-    case Trading.list_takes(fleet_id, filters, actor: actor) do
-      {:ok, takes} ->
-        {200, %{fleet_id: fleet_id, takes: Enum.map(takes, &serialize_take/1)}}
-
-      {:error, error} ->
-        error_response(error)
+    with :ok <- ensure_visible_fleet(fleet_id, actor),
+         {:ok, takes} <- Trading.list_takes(fleet_id, filters, actor: actor) do
+      {200, %{fleet_id: fleet_id, takes: Enum.map(takes, &serialize_take/1)}}
+    else
+      {:error, error} -> error_response(error)
     end
   end
 
@@ -107,8 +110,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
         entry_price: parse_decimal(params["entry_price"])
       }
 
-    case Trading.open_take(attrs, actor: actor) do
-      {:ok, take} -> {201, %{take: serialize_take(take)}}
+    with :ok <- ensure_visible_fleet(fleet_id, actor),
+         {:ok, take} <- Trading.open_take(attrs, actor: actor) do
+      {201, %{take: serialize_take(take)}}
+    else
       {:error, error} -> error_response(error)
     end
   end
@@ -177,14 +182,12 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
     end
   end
 
-  def answer(:paper_order, %{"execution_mode" => mode}, _actor)
+  def answer(:paper_order, %{"execution_mode" => mode} = params, actor)
       when mode not in [nil, "", "paper", :paper] do
-    {403,
-     %{
-       error: "live_trading_forbidden",
-       message:
-         "Keyfleet Trading Fleets run deterministic paper ledgers only. Execute live orders on your own Coinbase MCP (agents.coinbase.com/mcp) or personal wallet."
-     }}
+    case maybe_ensure_visible_fleet(params["fleet_id"], actor) do
+      :ok -> {403, Refusal.body("live_trading_forbidden")}
+      {:error, error} -> error_response(error)
+    end
   end
 
   def answer(:paper_order, %{"fleet_id" => fleet_id} = params, actor) do
@@ -199,7 +202,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
       execution_mode: :paper
     }
 
-    with :ok <- check_order_take(attrs, actor),
+    with :ok <- ensure_visible_fleet(fleet_id, actor),
+         :ok <- check_order_take(attrs, actor),
          {:ok, order} <- Trading.place_paper_order(attrs, actor: actor) do
       {201, %{order: serialize_order(order)}}
     else
@@ -210,7 +214,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   def answer(:paper_ledger, %{"fleet_id" => fleet_id} = params, actor) do
     filters = maybe_put(%{}, :symbol, non_empty(params["symbol"]))
 
-    with {:ok, orders} <- Trading.list_paper_orders(fleet_id, filters, actor: actor),
+    with :ok <- ensure_visible_fleet(fleet_id, actor),
+         {:ok, orders} <- Trading.list_paper_orders(fleet_id, filters, actor: actor),
          {:ok, ranked} <-
            Trading.paper_leaderboard_live(fleet_id, filters: filters, actor: actor) do
       {200,
@@ -255,11 +260,23 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   end
 
   defp fetch_take(fleet_id, take_id, actor) do
-    case Trading.list_takes(fleet_id, query: [filter: [id: take_id]], actor: actor) do
-      {:ok, [take]} -> {:ok, take}
-      {:ok, []} -> {:error, :not_found}
-      {:error, error} -> {:error, error}
+    with :ok <- ensure_visible_fleet(fleet_id, actor),
+         {:ok, takes} <-
+           Trading.list_takes(fleet_id, query: [filter: [id: take_id]], actor: actor) do
+      case takes do
+        [take] -> {:ok, take}
+        [] -> {:error, :not_found}
+      end
     end
+  end
+
+  defp maybe_ensure_visible_fleet(nil, _actor), do: :ok
+  defp maybe_ensure_visible_fleet(fleet_id, actor), do: ensure_visible_fleet(fleet_id, actor)
+
+  defp ensure_visible_fleet(fleet_id, actor) do
+    if Fleets.known?(fleet_id) and Access.visible?(actor, fleet_id),
+      do: :ok,
+      else: {:error, :fleet_unknown}
   end
 
   defp check_order_take(%{take_id: nil}, _actor), do: :ok
@@ -377,13 +394,24 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
     }
   end
 
-  defp error_response(:not_found), do: {404, %{error: "take_not_found"}}
+  defp error_response(:fleet_unknown), do: {404, Refusal.body("fleet_unknown")}
+  defp error_response(:not_found), do: {404, Refusal.body("take_not_found")}
 
-  defp error_response(%Ash.Error.Forbidden{}),
-    do: {403, %{error: "forbidden", message: "member access required for this fleet"}}
+  defp error_response(%Ash.Error.Forbidden{}), do: {403, Refusal.body("not_a_member")}
 
-  defp error_response(error),
-    do: {422, %{error: "validation_failed", message: Exception.message(error)}}
+  defp error_response(%Ash.Error.Invalid{errors: errors} = error) do
+    if Enum.any?(errors, &match?(%UnknownFleetError{}, &1)),
+      do: {404, Refusal.body("fleet_unknown")},
+      else: validation_failed(error)
+  end
+
+  defp error_response(%UnknownFleetError{}), do: {404, Refusal.body("fleet_unknown")}
+
+  defp error_response(error), do: validation_failed(error)
+
+  defp validation_failed(error) do
+    {422, put_in(Refusal.body("validation_failed"), [:error, :message], Exception.message(error))}
+  end
 
   defp decimal_str(nil), do: nil
   defp decimal_str(%Decimal{} = d), do: Decimal.to_string(d)

@@ -119,6 +119,8 @@ defmodule RegentsWeb.Account.AgentBodyReader do
 
   defp techtree_order_post?(_conn), do: false
 
+  # Verify the operator Bearer token before raising a result's body limit,
+  # so unauthenticated or invalid requests are cut off at @limit (8 KiB).
   defp techtree_factory_result_limit(
          %{
            method: "POST",
@@ -126,24 +128,14 @@ defmodule RegentsWeb.Account.AgentBodyReader do
          } = conn
        )
        when action in ["deliver", "fail"] do
-    if valid_factory_operator_token?(conn) do
+    if Regents.Techtree.Factory.valid_operator_headers?(
+         Plug.Conn.get_req_header(conn, "authorization")
+       ) do
       if action == "deliver", do: @techtree_deliver_limit, else: @techtree_result_metadata_limit
     end
   end
 
   defp techtree_factory_result_limit(_conn), do: nil
-
-  # Verify the operator Bearer token before raising a result's body limit,
-  # so unauthenticated or invalid requests are cut off at @limit (8 KiB).
-  defp valid_factory_operator_token?(conn) do
-    with expected when is_binary(expected) and byte_size(expected) > 0 <-
-           Application.get_env(:regents, :techtree_factory_operator_token),
-         ["Bearer " <> provided] <- Plug.Conn.get_req_header(conn, "authorization") do
-      Plug.Crypto.secure_compare(String.trim(provided), expected)
-    else
-      _other -> false
-    end
-  end
 
   defp autolaunch_draft_patch?(%{
          method: "PATCH",

@@ -26,6 +26,7 @@ defmodule Regents.Patchbay.Forum.Origin do
   @max_host_length 253
   @max_address_length 2048
   @host_pattern ~r/\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z/
+  @blocked_host_suffixes [".localhost", ".local", ".internal", ".flycast", ".arpa"]
 
   @doc "The registrable domain an address names: the site it is filed under."
   @spec normalize(term()) :: {:ok, String.t()} | {:error, String.t()}
@@ -103,6 +104,9 @@ defmodule Regents.Patchbay.Forum.Origin do
 
       ip_literal?(host) ->
         {:error, "must be a domain name, not an IP address"}
+
+      Enum.any?(@blocked_host_suffixes, &String.ends_with?(host, &1)) ->
+        {:error, "must be a public site, not a local or reserved host"}
 
       Regex.match?(@host_pattern, host) ->
         :ok

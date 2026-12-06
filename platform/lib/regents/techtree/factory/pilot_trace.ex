@@ -26,6 +26,21 @@ defmodule Regents.Techtree.Factory.PilotTrace do
   @budget_optional ~w(session_seconds max_cents_per_hour max_lifetime_seconds)
   @customer_budget ~w(stop_reason)
   @customer_budget_optional ~w(session_seconds max_lifetime_seconds)
+  @cost_keys ~w(
+    cost_cents
+    cap_cents
+    reserved_cents
+    accounted_cents
+    max_cents_per_hour
+    compute_units
+    compute_units_used
+    balance_before_cu
+    balance_after_cu
+    usage_rate
+    usage_rate_per_hr
+    max_cu
+    colab
+  )
 
   def availability(_, nil), do: :ok
 
@@ -66,6 +81,26 @@ defmodule Regents.Techtree.Factory.PilotTrace do
   end
 
   def customer_bytes(_), do: {:error, "File unavailable."}
+
+  @doc "Whether `value` recursively contains any forbidden internal cost or compute key."
+  @spec contains_cost_key?(term()) :: boolean()
+  def contains_cost_key?(value) when is_map(value) do
+    Enum.any?(value, fn {key, nested} ->
+      key_str = key |> to_string() |> String.downcase()
+
+      key_str in @cost_keys or
+        String.contains?(key_str, "cost") or
+        String.contains?(key_str, "cents") or
+        String.contains?(key_str, "compute_unit") or
+        String.ends_with?(key_str, "_cu") or
+        contains_cost_key?(nested)
+    end)
+  end
+
+  def contains_cost_key?(value) when is_list(value),
+    do: Enum.any?(value, &contains_cost_key?/1)
+
+  def contains_cost_key?(_), do: false
 
   defp valid_trace_shape?(trace, order) do
     (trace_format?(trace, order.lane, @customer_rows) and customer_budget?(trace["budget"])) or
@@ -159,22 +194,6 @@ defmodule Regents.Techtree.Factory.PilotTrace do
 
   defp customer_budget?(_), do: false
 
-  @cost_keys ~w(
-    cost_cents
-    cap_cents
-    reserved_cents
-    accounted_cents
-    max_cents_per_hour
-    compute_units
-    compute_units_used
-    balance_before_cu
-    balance_after_cu
-    usage_rate
-    usage_rate_per_hr
-    max_cu
-    colab
-  )
-
   defp scrub_customer_trace(value) when is_map(value) do
     value
     |> Map.drop(@cost_keys)
@@ -185,24 +204,6 @@ defmodule Regents.Techtree.Factory.PilotTrace do
     do: Enum.map(value, &scrub_customer_trace/1)
 
   defp scrub_customer_trace(value), do: value
-
-  defp contains_cost_key?(value) when is_map(value) do
-    Enum.any?(value, fn {key, nested} ->
-      key_str = key |> to_string() |> String.downcase()
-
-      key_str in @cost_keys or
-        String.ends_with?(key_str, "_cents") or String.contains?(key_str, "cost") or
-        String.contains?(key_str, "cents") or
-        String.starts_with?(key_str, "compute_units") or String.ends_with?(key_str, "_cu") or
-        key_str in ~w(colab max_cu max_cents_per_hour usage_rate usage_rate_per_hr balance_before_cu balance_after_cu) or
-        contains_cost_key?(nested)
-    end)
-  end
-
-  defp contains_cost_key?(value) when is_list(value),
-    do: Enum.any?(value, &contains_cost_key?/1)
-
-  defp contains_cost_key?(_), do: false
 
   defp exact_keys?(map, fields), do: Enum.sort(Map.keys(map)) == Enum.sort(fields)
   defp rows?(rows, fields) when is_list(rows), do: Enum.all?(rows, &row?(&1, fields))

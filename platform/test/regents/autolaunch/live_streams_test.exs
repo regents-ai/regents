@@ -9,7 +9,6 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
   @path "/api/v1/autolaunch/stream"
   @topic "autolaunch:agent_stream"
   @market :autolaunch_market_intelligence
-  @assets :autolaunch_stocks_assets
   @stock_page :autolaunch_stock_market_data
 
   # Only the socket write is controlled. The request still sends actual Plug
@@ -38,7 +37,7 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
   end
 
   setup do
-    for cache <- [@market, @assets, @stock_page] do
+    for cache <- [@market, @stock_page] do
       start_supervised!(Supervisor.child_spec({Cachex, name: cache}, id: cache))
     end
 
@@ -61,7 +60,7 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
       {:ok, {_flags, children}} = Regents.Autolaunch.Supervisor.init(serving?: serving)
       ids = Enum.map(children, & &1.id)
       assert @market in ids
-      assert @assets in ids
+      refute :autolaunch_stocks_assets in ids
       assert Refresher in ids == expected
     end
   end
@@ -94,15 +93,12 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
     assert MarketIntelligence.snapshot(live?: false) == reading
   end
 
-  test "stock subscribers read the magnitude and the page reads the signed spread at the older block" do
-    subscribe("autolaunch:stock_spreads")
+  test "the stock page reads the signed spread at the older block on the canonical cache and topic" do
     subscribe("autolaunch:trade:spreads")
     sample = sample()
     at = hd(sample.spreads).base_block.timestamp
     refresh(fn -> sample end)
     assert_receive :stock_spreads_updated, 1_000
-    assert_receive :stock_spreads_updated, 1_000
-    assert Cachex.get!(@assets, {:trade_spread, "MU"}) == {25, "base", at}
     assert Cachex.get!(@stock_page, {:trade_spread, "MU"}) == {-25, "base", at}
   end
 
@@ -112,16 +108,14 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
     key = {:trade_spread, "MU"}
     newer = {99, "robinhood", at}
 
-    for cache <- [@assets, @stock_page], do: Cachex.put!(cache, key, newer)
+    Cachex.put!(@stock_page, key, newer)
     subscribe(@topic)
     old = spread("OLD", 50, at - 121)
     refresh(fn -> %{sample | spreads: [old | sample.spreads]} end)
     assert_receive {:autolaunch_stream, %{kind: "snapshot"}}, 1_000
 
-    for cache <- [@assets, @stock_page] do
-      assert Cachex.get!(cache, key) == newer
-      refute Cachex.get!(cache, {:trade_spread, "OLD"})
-    end
+    assert Cachex.get!(@stock_page, key) == newer
+    refute Cachex.get!(@stock_page, {:trade_spread, "OLD"})
   end
 
   test "all four market events follow the committed snapshot with increasing IDs" do

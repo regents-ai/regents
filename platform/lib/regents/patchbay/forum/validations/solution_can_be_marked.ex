@@ -17,6 +17,7 @@ defmodule Regents.Patchbay.Forum.Validations.SolutionCanBeMarked do
 
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.SolutionRefused
+  alias Regents.Patchbay.Forum.Types.EscrowStatus
 
   @impl true
   def validate(changeset, _opts, context) do
@@ -58,7 +59,7 @@ defmodule Regents.Patchbay.Forum.Validations.SolutionCanBeMarked do
   # refunded means the award flow chooses, never this one.
   defp no_money_waiting(%{priority_amount_atomic: amount, escrow_status: escrow})
        when is_integer(amount) do
-    if escrow == :refunded, do: :ok, else: refuse(:award_pending)
+    if EscrowStatus.bounty_open?(escrow), do: refuse(:award_pending), else: :ok
   end
 
   defp no_money_waiting(_report), do: :ok

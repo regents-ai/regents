@@ -10,6 +10,8 @@ defmodule Regents.Techtree.Experiments do
   read so malformed data fails fast rather than rendering misleading numbers.
   """
 
+  alias Regents.Techtree.Factory.PilotTrace
+
   @schema_version "techtree.experiments.v1"
   @tracks ~w(post_crypto core_factory)
   @lanes ~w(models environments evals skills forecasting model_climb)
@@ -236,6 +238,29 @@ defmodule Regents.Techtree.Experiments do
 
   defp normalize_query(_other), do: nil
 
+  @doc "Builds the filtered JSON API and MCP response payload for the experiments catalog."
+  @spec api_payload(map() | keyword(), String.t()) :: map()
+  def api_payload(opts \\ %{}, origin \\ "") do
+    opts = Map.new(opts, fn {k, v} -> {to_string(k), v} end)
+    filtered = search(list(), opts)
+
+    %{
+      schema_version: @schema_version,
+      filters: %{
+        track: normalize_track(Map.get(opts, "track")),
+        lane: normalize_lane(Map.get(opts, "lane")),
+        verdict: normalize_verdict(Map.get(opts, "verdict")),
+        q: opts |> Map.get("q") |> normalize_query()
+      },
+      summary: summarize(filtered),
+      lane_options:
+        Enum.map(lane_options(), fn {slug, label} ->
+          %{slug: slug, label: label}
+        end),
+      experiments: Enum.map(filtered, &to_api_map(&1, origin))
+    }
+  end
+
   @doc "Formats one parsed experiment into a structured diff/condition/result/rerun API payload."
   @spec to_api_map(t(), String.t()) :: map()
   def to_api_map(exp, origin \\ "") do
@@ -413,19 +438,5 @@ defmodule Regents.Techtree.Experiments do
 
   defp text?(val), do: is_binary(val) and String.trim(val) != ""
 
-  defp contains_forbidden_cost_key?(value) when is_map(value) do
-    Enum.any?(value, fn {key, nested} ->
-      k = key |> to_string() |> String.downcase()
-
-      String.ends_with?(k, "_cents") or String.contains?(k, "cost") or
-        String.contains?(k, "compute_unit") or String.ends_with?(k, "_cu") or
-        k in ~w(max_cu usage_rate_per_hr balance_before_cu balance_after_cu) or
-        contains_forbidden_cost_key?(nested)
-    end)
-  end
-
-  defp contains_forbidden_cost_key?(value) when is_list(value),
-    do: Enum.any?(value, &contains_forbidden_cost_key?/1)
-
-  defp contains_forbidden_cost_key?(_), do: false
+  defp contains_forbidden_cost_key?(value), do: PilotTrace.contains_cost_key?(value)
 end

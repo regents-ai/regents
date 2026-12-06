@@ -27,6 +27,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
   """
 
   alias RegentHttp.Public
+  alias RegentPayments.USDC
 
   @allowed_methods ~w(GET POST HEAD)
   @max_url_bytes 512
@@ -58,8 +59,10 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
     "solana-devnet" => "Solana Devnet"
   }
 
+  @base_usdc String.downcase(USDC.asset())
+
   @six_decimal_assets MapSet.new([
-                        "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+                        @base_usdc,
                         "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
                         "0x20c000000000000000000000b9537d11c60e8b50",
                         "0x20c0000000000000000000000000000000000000",
@@ -529,7 +532,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
       amount_display: format_amount_display(usd, currency, raw_amount),
       recipient: recipient,
       recipient_status: validate_recipient(recipient, network),
-      timeout_seconds: parse_optional_int(first["maxTimeoutSeconds"])
+      timeout_seconds: parse_atomic_int(first["maxTimeoutSeconds"])
     }
   end
 
@@ -580,7 +583,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
 
     cond do
       lower in [
-        "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        @base_usdc,
         "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
         "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
         "epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v"
@@ -616,17 +619,6 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
   end
 
   defp parse_atomic_int(_val), do: nil
-
-  defp parse_optional_int(val) when is_integer(val), do: val
-
-  defp parse_optional_int(val) when is_binary(val) do
-    case Integer.parse(String.trim(val)) do
-      {n, ""} -> n
-      _ -> nil
-    end
-  end
-
-  defp parse_optional_int(_val), do: nil
 
   defp atomic_to_usd(atomic, asset, currency) when is_integer(atomic) do
     key_asset = if is_binary(asset), do: String.downcase(String.trim(asset)), else: ""

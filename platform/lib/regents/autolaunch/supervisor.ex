@@ -47,9 +47,6 @@ defmodule Regents.Autolaunch.Supervisor do
         Supervisor.child_spec({Cachex, name: :autolaunch_market_intelligence},
           id: :autolaunch_market_intelligence
         ),
-        Supervisor.child_spec({Cachex, name: :autolaunch_stocks_assets},
-          id: :autolaunch_stocks_assets
-        ),
         chain_reader_children(serving?)
       ]
       |> List.flatten()

@@ -175,11 +175,16 @@ defmodule Regents.Keyfleet.Fleets do
 
   @doc "Fetches a fleet record by id (public, trading, or personal) using system authority, or seed fallback."
   def get_fleet_record(fleet_id) when is_binary(fleet_id) do
-    if repo_ready?() do
-      Cache.fetch_fleet(fleet_id, fn -> load_fleet_from_db(fleet_id) end) ||
+    cond do
+      fleet_id == "" or not String.valid?(fleet_id) or String.contains?(fleet_id, <<0>>) ->
+        nil
+
+      repo_ready?() ->
+        Cache.fetch_fleet(fleet_id, fn -> load_fleet_from_db(fleet_id) end) ||
+          Map.get(@seed_by_id, fleet_id)
+
+      true ->
         Map.get(@seed_by_id, fleet_id)
-    else
-      Map.get(@seed_by_id, fleet_id)
     end
   end
 

@@ -1,8 +1,8 @@
 defmodule Regents.A2A.Executor do
   @moduledoc """
   Dispatches A2A v1.0 skill requests onto Regents' real Ash domain interfaces
-  across Patchbay, Keyfleet, Techtree, and Autolaunch, returning structured
-  A2A artifacts (`text` + `data` parts) and an agent response message.
+  across Patchbay, Keyfleet, Techtree, Autolaunch, and Regents Cloak, returning
+  structured A2A artifacts (`text` + `data` parts) and an agent response message.
 
   Never calls `Regents.Repo` directly, never signs transactions, and never
   holds custody of funds. Paired-only operations (`patchbay-participate`,
@@ -36,12 +36,32 @@ defmodule Regents.A2A.Executor do
           | {:auth_required, String.t()}
           | {:error, String.t()}
 
+  @covered_call_kinds %{
+    "list" => :list,
+    "fill" => :fill,
+    "cancel" => :cancel,
+    "exercise" => :exercise,
+    "claim" => :claim,
+    "collect_strike" => :collect_strike,
+    "bid" => :bid,
+    "raise_bid" => :raise_bid,
+    "cancel_bid" => :cancel_bid,
+    "refund_bid" => :refund_bid,
+    "sell_to_bid" => :sell_to_bid
+  }
+
   @doc "Determines which A2A skill ID handles an incoming A2A `message` and `metadata`."
   @spec resolve_skill(map(), map()) :: String.t()
   def resolve_skill(message, metadata \\ %{}) do
+    message_skill =
+      case Map.get(message, "metadata") do
+        %{"skillId" => skill} -> skill
+        _other -> nil
+      end
+
     explicit =
-      metadata["skillId"] ||
-        get_in(message, ["metadata", "skillId"]) ||
+      (is_map(metadata) && metadata["skillId"]) ||
+        message_skill ||
         first_data_field(message, "skillId") ||
         first_data_field(message, "skill")
 
@@ -58,43 +78,64 @@ defmodule Regents.A2A.Executor do
     text = extract_text(message)
     data = extract_data(message)
     parts = Map.get(message, "parts", [])
-
-    case skill_id do
-      "patchbay-triage" -> run_patchbay_triage(text, data)
-      "patchbay-participate" -> run_patchbay_participate(data, caller)
-      "keyfleet-bridge" -> run_keyfleet_bridge(text, data, parts)
-      "keyfleet-collaborate" -> run_keyfleet_collaborate(data, parts, caller)
-      "techtree-evals" -> run_techtree_evals(text, data)
-      "autolaunch-market" -> run_autolaunch_market(text, data, caller)
-      "autolaunch-prepare" -> run_autolaunch_prepare(data, caller)
-      _other -> run_patchbay_triage(text, data)
-    end
+    dispatch_skill(skill_id, text, data, parts, caller)
   end
+
+  defp dispatch_skill("patchbay-triage", text, data, _parts, _caller),
+    do: run_patchbay_triage(text, data)
+
+  defp dispatch_skill("patchbay-participate", _text, data, _parts, caller),
+    do: run_patchbay_participate(data, caller)
+
+  defp dispatch_skill("keyfleet-bridge", text, data, parts, _caller),
+    do: run_keyfleet_bridge(text, data, parts)
+
+  defp dispatch_skill("keyfleet-collaborate", _text, data, parts, caller),
+    do: run_keyfleet_collaborate(data, parts, caller)
+
+  defp dispatch_skill("techtree-evals", text, data, _parts, _caller),
+    do: run_techtree_evals(text, data)
+
+  defp dispatch_skill("autolaunch-market", text, data, _parts, caller),
+    do: run_autolaunch_market(text, data, caller)
+
+  defp dispatch_skill("autolaunch-prepare", _text, data, _parts, caller),
+    do: run_autolaunch_prepare(data, caller)
+
+  defp dispatch_skill("cloak-local-private-ai", text, data, _parts, _caller),
+    do: run_cloak_local_private_ai(text, data)
+
+  defp dispatch_skill(_other, text, data, _parts, _caller),
+    do: run_patchbay_triage(text, data)
 
   # -- Patchbay Triage & Security -------------------------------------------
 
   defp run_patchbay_triage(text, data) do
-    op = data["operation"] || infer_patchbay_op(text, data)
+    op = optional_string(data["operation"]) || infer_patchbay_op(text, data)
     dispatch_patchbay_op(op, text, data)
   end
 
   defp dispatch_patchbay_op("check_stack", text, data),
-    do: execute_stack_check(data["manifest"] || text)
+    do: execute_stack_check(optional_string(data["manifest"]) || text)
 
   defp dispatch_patchbay_op("validate_endpoint", text, data),
-    do: execute_endpoint_probe(data["url"] || extract_https_url(text), data["method"] || "GET")
+    do:
+      execute_endpoint_probe(
+        optional_string(data["url"]) || extract_https_url(text),
+        optional_string(data["method"]) || "GET"
+      )
 
   defp dispatch_patchbay_op("list_critical_cves", _text, data),
     do: execute_list_cves(data)
 
   defp dispatch_patchbay_op("get_playbook", _text, data),
-    do: execute_playbook(data["slug"] || "")
+    do: execute_playbook(safe_string(data["slug"], ""))
 
   defp dispatch_patchbay_op("get_known_fixes", text, data),
-    do: execute_known_fixes(data["query"] || text)
+    do: execute_known_fixes(optional_string(data["query"]) || text)
 
   defp dispatch_patchbay_op(_search, text, data),
-    do: execute_patchbay_search(data["query"] || text)
+    do: execute_patchbay_search(optional_string(data["query"]) || text)
 
   defp execute_stack_check(manifest) when is_binary(manifest) and byte_size(manifest) > 0 do
     case Security.StackCheck.check(manifest) do
@@ -130,7 +171,7 @@ defmodule Regents.A2A.Executor do
          }}
 
       {:error, reason} ->
-        {:error, "Endpoint probe failed: #{to_string(reason)}"}
+        {:error, "Endpoint probe failed: #{format_reason(reason)}"}
     end
   end
 
@@ -140,7 +181,7 @@ defmodule Regents.A2A.Executor do
   defp execute_list_cves(data) do
     limit = bounded_int(data["limit"], 10, 1, 50)
     kev_only = data["kev_only"] == true
-    eco = String.downcase(String.trim(to_string(data["ecosystem"] || "")))
+    eco = data["ecosystem"] |> safe_string("") |> String.trim() |> String.downcase()
 
     case safe_call(fn -> Forum.list_cve_now_posts(page: [limit: limit], load: [:reply_count]) end) do
       {:ok, {:ok, %{results: posts}}} ->
@@ -178,7 +219,7 @@ defmodule Regents.A2A.Executor do
   end
 
   defp execute_playbook(slug) do
-    trimmed = String.trim(to_string(slug))
+    trimmed = slug |> safe_string("") |> String.trim()
 
     if trimmed == "" do
       playbooks = Enum.map(Playbooks.all(), &Map.drop(&1, [:raw_markdown]))
@@ -230,7 +271,7 @@ defmodule Regents.A2A.Executor do
   end
 
   defp execute_patchbay_search(query) do
-    trimmed = String.trim(to_string(query))
+    trimmed = query |> safe_string("") |> String.trim()
     fixes = summarize_known_fixes(trimmed)
     services = Commerce.Catalog.filter(%{"q" => trimmed}) |> Enum.take(10)
     threads = search_forum_threads(trimmed)
@@ -299,7 +340,7 @@ defmodule Regents.A2A.Executor do
   # -- Keyfleet A2A Bridge --------------------------------------------------
 
   defp run_keyfleet_bridge(_text, data, parts) do
-    case data["operation"] do
+    case optional_string(data["operation"]) do
       "translate_parts" ->
         translated = translate_a2a_parts_to_keyfleet(parts)
 
@@ -326,7 +367,7 @@ defmodule Regents.A2A.Executor do
             }
           end)
 
-        pulse = read_first_open_pulse(data["fleet_id"], open_ids)
+        pulse = read_first_open_pulse(optional_string(data["fleet_id"]), open_ids)
 
         {:ok,
          %{
@@ -347,7 +388,7 @@ defmodule Regents.A2A.Executor do
   end
 
   defp run_keyfleet_collaborate(data, parts, %{actor: %Agent{pairing: %{}} = agent}) do
-    fleet_id = data["fleet_id"] || List.first(safe_open_fleet_ids())
+    fleet_id = optional_string(data["fleet_id"]) || List.first(safe_open_fleet_ids())
     translated = translate_a2a_parts_to_keyfleet(parts)
     packet = fetch_workspace_packet(fleet_id, agent)
 
@@ -381,10 +422,10 @@ defmodule Regents.A2A.Executor do
   # -- Techtree Evals, Skills & Uplift --------------------------------------
 
   defp run_techtree_evals(text, data) do
-    op = data["operation"] || infer_techtree_op(text)
+    op = optional_string(data["operation"]) || infer_techtree_op(text)
 
     case op do
-      "climb" -> execute_techtree_climb(data["slug"])
+      "climb" -> execute_techtree_climb(optional_string(data["slug"]))
       "results" -> execute_techtree_results(data)
       "train_comparisons" -> execute_train_comparisons()
       "wallet_bench" -> execute_wallet_bench()
@@ -513,14 +554,23 @@ defmodule Regents.A2A.Executor do
   # -- Autolaunch AiFi Read & Non-Custodial Prepare -------------------------
 
   defp run_autolaunch_market(text, data, caller) do
-    op = data["operation"] || infer_autolaunch_op(text)
+    op = optional_string(data["operation"]) || infer_autolaunch_op(text)
 
     case op do
-      "earn_products" -> execute_earn_products()
-      "trade_assets" -> execute_trade_assets(data["chain"] || "all")
-      "trade_quote" -> execute_trade_quote(data)
-      "covered_calls" -> execute_covered_calls_read(data["symbol"] || "AMZNc", caller)
-      _overview -> execute_autolaunch_overview()
+      "earn_products" ->
+        execute_earn_products()
+
+      "trade_assets" ->
+        execute_trade_assets(optional_string(data["chain"]) || "all")
+
+      "trade_quote" ->
+        execute_trade_quote(data)
+
+      "covered_calls" ->
+        execute_covered_calls_read(optional_string(data["symbol"]) || "AMZNc", caller)
+
+      _overview ->
+        execute_autolaunch_overview()
     end
   end
 
@@ -544,10 +594,10 @@ defmodule Regents.A2A.Executor do
 
   defp execute_trade_quote(data) do
     req = %{
-      chain: data["chain"] || "base",
-      sell: data["sell"] || "USDC",
-      buy: data["buy"] || "WETH",
-      amount: to_string(data["amount"] || "100"),
+      chain: optional_string(data["chain"]) || "base",
+      sell: optional_string(data["sell"]) || "USDC",
+      buy: optional_string(data["buy"]) || "WETH",
+      amount: safe_amount_string(data["amount"], "100"),
       slippage_bps: data["slippage_bps"]
     }
 
@@ -596,7 +646,7 @@ defmodule Regents.A2A.Executor do
         _unavailable -> nil
       end
 
-    products = Earn.Catalog.products()
+    products = Earn.Catalog.available_products()
 
     {:ok,
      %{
@@ -615,7 +665,7 @@ defmodule Regents.A2A.Executor do
   end
 
   defp execute_covered_calls_read(symbol, caller) do
-    case safe_call(fn -> CoveredCalls.read_covered_call_book(symbol, actor: caller.actor) end) do
+    case safe_call(fn -> CoveredCalls.covered_call_book(symbol, actor: caller.actor) end) do
       {:ok, {:ok, book}} ->
         {:ok,
          %{
@@ -642,7 +692,7 @@ defmodule Regents.A2A.Executor do
   end
 
   defp run_autolaunch_prepare(data, %{actor: %Agent{pairing: %{}} = agent}) do
-    case data["operation"] do
+    case optional_string(data["operation"]) do
       "earn_prepare" -> prepare_earn_steps(data, agent)
       "trade_prepare" -> prepare_trade_steps(data, agent)
       "covered_call_prepare" -> prepare_covered_call_steps(data, agent)
@@ -663,12 +713,12 @@ defmodule Regents.A2A.Executor do
 
   defp do_prepare_trade_steps(data, agent) do
     req = %{
-      chain: data["chain"] || "base",
-      sell: data["sell"] || "USDC",
-      buy: data["buy"] || "WETH",
-      amount: to_string(data["amount"] || "100"),
+      chain: optional_string(data["chain"]) || "base",
+      sell: optional_string(data["sell"]) || "USDC",
+      buy: optional_string(data["buy"]) || "WETH",
+      amount: safe_amount_string(data["amount"], "100"),
       slippage_bps: data["slippage_bps"],
-      signer: data["signer"]
+      signer: optional_string(data["signer"])
     }
 
     case safe_call(fn -> Trade.Answer.prepare_for_actor(req, agent) end) do
@@ -692,7 +742,7 @@ defmodule Regents.A2A.Executor do
   end
 
   defp prepare_earn_steps(data, agent) do
-    product = data["product"] || "aave-usdc"
+    product = optional_string(data["product"]) || "aave-usdc"
     kind = parse_earn_kind(data["kind"])
     input = Map.take(data, ["amount", "everything", "signer"])
 
@@ -716,10 +766,16 @@ defmodule Regents.A2A.Executor do
   end
 
   defp prepare_covered_call_steps(data, agent) do
-    symbol = data["symbol"] || "AMZNc"
-    kind = data["kind"] || "buy"
+    symbol = optional_string(data["symbol"]) || "AMZNc"
     input = Map.drop(data, ["operation", "skill", "skillId", "symbol", "kind"])
 
+    case parse_covered_call_kind(data["kind"]) do
+      {:ok, kind} -> run_prepare_covered_call(symbol, kind, input, agent)
+      {:error, message} -> {:error, message}
+    end
+  end
+
+  defp run_prepare_covered_call(symbol, kind, input, agent) do
     case safe_call(fn ->
            CoveredCalls.prepare_covered_call(symbol, kind, input, actor: agent)
          end) do
@@ -752,6 +808,77 @@ defmodule Regents.A2A.Executor do
          supported_operations: ["earn_prepare", "trade_prepare", "covered_call_prepare"],
          non_custodial: true,
          mcp_connector: "/mcp/autolaunch"
+       }
+     }}
+  end
+
+  # -- Regents Cloak (Local & Private Cloud AI on macOS) --------------------
+
+  defp run_cloak_local_private_ai(text, data) do
+    op = optional_string(data["operation"]) || infer_cloak_op(text)
+
+    case op do
+      "cloakdoor" -> execute_cloakdoor_guide()
+      _overview -> execute_cloak_overview()
+    end
+  end
+
+  defp execute_cloakdoor_guide do
+    {:ok,
+     %{
+       skill_id: "cloak-local-private-ai",
+       artifact_name: "cloak-cloakdoor-guide",
+       summary:
+         "CloakDoor exposes a local Anthropic (/v1/messages) and OpenAI (/v1/chat/completions) " <>
+           "gateway at http://127.0.0.1:8742 with fail-closed Secret Tripwire, reversible PII " <>
+           "masking, and Spend Guardrails.",
+       data: %{
+         endpoint: "http://127.0.0.1:8742",
+         apis: ["/v1/messages", "/v1/chat/completions"],
+         clients: ["Claude Code", "Cursor", "Codex", "Grok Build", "OpenCode", "Goose", "Hermes"],
+         rails: [
+           "Local AI (Apple MLX / llama.cpp)",
+           "NEAR AI TEE (Intel TDX + NVIDIA GPU TEE)",
+           "Venice AI (Base USDC x402)",
+           "Boundless (Tempo USDC.e MPP)",
+           "zkAPI Anon (local rewrite + Tor + one-time ETH keys)"
+         ],
+         protections: [
+           "Pre-send Secret Tripwire (hard-blocks keys, tokens, JWTs, .env secrets)",
+           "Reversible in-memory PII alias masking & optional NewmeanPII",
+           "Enforced 3-tier Security Profiles (Local Mac only, zkAPI only, Cloud allowed)",
+           "Daily & monthly fail-closed Spend Guardrails"
+         ],
+         docs_url: "/docs/cloak/claude-code",
+         reference_url: "/docs/cloak/reference"
+       }
+     }}
+  end
+
+  defp execute_cloak_overview do
+    {:ok,
+     %{
+       skill_id: "cloak-local-private-ai",
+       artifact_name: "cloak-local-private-ai-overview",
+       summary:
+         "Regents Cloak is a free MIT native macOS menu bar app for offline Apple silicon Local " <>
+           "AI (MLX / llama.cpp), Private Cloud inference (NEAR AI TEE, Venice, Boundless, " <>
+           "zkAPI over Tor), CloakDoor (127.0.0.1:8742), and Darkbloom Earn.",
+       data: %{
+         license: "MIT",
+         platform: "macOS (Apple silicon)",
+         modes: ["Local AI", "Private Cloud", "Darkbloom Earn"],
+         security_profiles: ["Local Mac only", "zkAPI only", "Cloud allowed"],
+         cloakdoor_endpoint: "http://127.0.0.1:8742",
+         pages: %{
+           overview: "/cloak",
+           download: "/cloak/download/mac",
+           install: "/cloak/install",
+           reference: "/docs/cloak/reference",
+           claude_code: "/docs/cloak/claude-code",
+           product_api: "/api/v1/products/cloak",
+           releases: "https://github.com/regents-ai/cloak/releases"
+         }
        }
      }}
   end
@@ -789,9 +916,20 @@ defmodule Regents.A2A.Executor do
       ]) ->
         "autolaunch-market"
 
+      String.contains?(lower, ["cloak", "cloakdoor", "zkapi", "darkbloom", "mlx"]) ->
+        "cloak-local-private-ai"
+
       true ->
         "patchbay-triage"
     end
+  end
+
+  defp infer_cloak_op(text) do
+    lower = String.downcase(text)
+
+    if String.contains?(lower, ["cloakdoor", "claude code", "cursor", "codex", "8742"]),
+      do: "cloakdoor",
+      else: "overview"
   end
 
   defp infer_patchbay_op(text, data) do
@@ -921,7 +1059,7 @@ defmodule Regents.A2A.Executor do
   defp to_keyfleet_part(other), do: other
 
   defp summarize_known_fixes(query) do
-    needle = String.downcase(String.trim(to_string(query)))
+    needle = query |> safe_string("") |> String.trim() |> String.downcase()
 
     Assist.KnownFixes.all()
     |> Enum.filter(fn fix ->
@@ -988,6 +1126,48 @@ defmodule Regents.A2A.Executor do
   defp parse_earn_kind("withdraw"), do: :withdraw
   defp parse_earn_kind(:withdraw), do: :withdraw
   defp parse_earn_kind(_other), do: :supply
+
+  defp parse_covered_call_kind(nil), do: {:ok, :fill}
+  defp parse_covered_call_kind(""), do: {:ok, :fill}
+
+  defp parse_covered_call_kind(kind) when is_binary(kind) do
+    case Map.fetch(@covered_call_kinds, String.trim(kind)) do
+      {:ok, atom} -> {:ok, atom}
+      :error -> {:error, invalid_covered_call_kind_message()}
+    end
+  end
+
+  defp parse_covered_call_kind(kind) when is_atom(kind) do
+    if kind in Map.values(@covered_call_kinds),
+      do: {:ok, kind},
+      else: {:error, invalid_covered_call_kind_message()}
+  end
+
+  defp parse_covered_call_kind(_other), do: {:error, invalid_covered_call_kind_message()}
+
+  defp invalid_covered_call_kind_message do
+    kinds = @covered_call_kinds |> Map.keys() |> Enum.sort() |> Enum.join(", ")
+    "Invalid covered call kind. Use one of: #{kinds}."
+  end
+
+  defp optional_string(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp optional_string(_other), do: nil
+
+  defp safe_string(value, _default) when is_binary(value), do: value
+  defp safe_string(_other, default), do: default
+
+  defp safe_amount_string(value, _default) when is_binary(value) and value != "", do: value
+  defp safe_amount_string(value, _default) when is_integer(value), do: Integer.to_string(value)
+  defp safe_amount_string(value, _default) when is_float(value), do: Float.to_string(value)
+  defp safe_amount_string(_other, default), do: default
+
+  defp format_reason(reason) when is_binary(reason), do: reason
 
   defp bounded_int(value, _default, min, max) when is_integer(value),
     do: value |> max(min) |> min(max)

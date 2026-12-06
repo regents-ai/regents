@@ -162,7 +162,7 @@ defmodule Regents.Keyfleet.Graph.Projector do
     do:
       match?(
         {:ok, [%{seq: seq}]} when seq > watermark,
-        Graph.notable_before(fleet_id, nil, 1)
+        Graph.notable_before(fleet_id, nil, 1, actor: %Regents.Account.Actors.System{})
       )
 
   # The kind of failure only: the same one repeats every round until it clears.

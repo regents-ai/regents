@@ -312,12 +312,16 @@ defmodule Regents.Keyfleet.Projects.Project do
       change set_attribute(:state, :active)
 
       change fn changeset, _context ->
-        %{fleet_id: fleet_id, name: name, key: key} = changeset.attributes
+        case changeset.attributes do
+          %{fleet_id: fleet_id, name: name, key: key} ->
+            Ash.Changeset.force_change_attributes(changeset,
+              created_by_key: key,
+              repository: "#{fleet_id}-#{name}"
+            )
 
-        Ash.Changeset.force_change_attributes(changeset,
-          created_by_key: key,
-          repository: "#{fleet_id}-#{name}"
-        )
+          _incomplete ->
+            changeset
+        end
       end
 
       change Regents.Keyfleet.Notebooks.Changes.MakeSpace
@@ -352,8 +356,13 @@ defmodule Regents.Keyfleet.Projects.Project do
       change set_attribute(:state, :active)
 
       change fn changeset, _context ->
-        %{fleet_id: fleet_id, name: name} = changeset.attributes
-        Ash.Changeset.force_change_attribute(changeset, :repository, "#{fleet_id}-#{name}")
+        case changeset.attributes do
+          %{fleet_id: fleet_id, name: name} ->
+            Ash.Changeset.force_change_attribute(changeset, :repository, "#{fleet_id}-#{name}")
+
+          _incomplete ->
+            changeset
+        end
       end
     end
 

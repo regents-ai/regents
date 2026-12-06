@@ -27,7 +27,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Atlas do
 
     if bucket in Enum.take_while(Span.all(), &(&1 != window)) do
       fleet_id
-      |> read(fn -> swarm(args, bucket, read_as) end)
+      |> read(read_as[:actor], fn -> swarm(args, bucket, read_as) end)
       |> Read.answer(fleet_id)
     else
       {:error,
@@ -91,7 +91,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Atlas do
       ] ++ read_as
 
     fleet_id
-    |> read(fn ->
+    |> read(read_as[:actor], fn ->
       page = page(order, fleet_id, window, at, opts)
 
       %{
@@ -111,8 +111,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Atlas do
   # A fleet the workspace doesn't know is refused as its reads refuse it, and
   # what the Atlas's own reads raise (a reader who isn't a member, a stretch
   # of too many buckets, a page cursor that isn't one) is answered as theirs.
-  defp read(fleet_id, read) do
-    with :ok <- Read.known_fleet(fleet_id), do: {:ok, read.()}
+  defp read(fleet_id, actor, read) do
+    with :ok <- Read.known_fleet(fleet_id, actor), do: {:ok, read.()}
   rescue
     error in [Ash.Error.Forbidden, Ash.Error.Invalid, Ash.Error.Unknown] -> {:error, error}
   end

@@ -1,0 +1,10 @@
+{"state":{"escrowStatus":"none","chainStatus":"none","everConfirmed":false,"acceptedReply":false,"inPriorityQueue":false,"payoutCount":0}}
+{"action":"SubmitCredit","state":{"escrowStatus":"credit_submitted","staleCreditSnap":true}}
+{"action":"ChainFund","state":{"chainStatus":"funded"}}
+{"action":"ConfirmCredit","state":{"escrowStatus":"credited","everConfirmed":true,"inPriorityQueue":true}}
+{"action":"RefuseRefund","state":{"escrowStatus":"refund_failed","inPriorityQueue":true}}
+{"action":"AcceptReply","state":{"acceptedReply":true,"inPriorityQueue":false}}
+{"action":"SubmitRelease","state":{"escrowStatus":"release_submitted"}}
+{"action":"ConfirmRelease","state":{"escrowStatus":"released","chainStatus":"released","payoutCount":1}}
+{"action":"StaleCreditWrite","state":{"escrowStatus":"released","staleCreditSnap":false,"terminalResurrected":false}}
+{"action":"RejectNoOp","state":{"escrowStatus":"released","payoutCount":1}}

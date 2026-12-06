@@ -1,0 +1,10 @@
+{"state":{"visibility":"private","taskSubmitter":"none","taskReviewer":"none","privateOracleLeaked":false}}
+{"action":"OutsiderProbePrivate","state":{"privateOracleLeaked":false}}
+{"action":"StartProject","params":["K1","P1"],"state":{"projState":{"P1":"active","P2":"none"},"projCreator":{"P1":"K1","P2":"none"}}}
+{"action":"ArchiveProject","params":["K1","P1"],"state":{"projState":{"P1":"archived","P2":"none"}}}
+{"action":"TakeOverProject","params":["K2","P1"],"state":{"projState":{"P1":"active","P2":"none"},"projHolder":{"P1":"K2","P2":"none"}}}
+{"action":"SubmitTask","params":["K2"],"state":{"taskSubmitter":"K2"}}
+{"action":"ReviewTask","params":["K1"],"state":{"taskReviewer":"K1","selfReviewOccurred":false}}
+{"action":"ArchiveProject","params":["K2","P1"],"state":{"projState":{"P1":"archived","P2":"none"}}}
+{"action":"DeleteProject","params":["K1","P1"],"state":{"projState":{"P1":"deleted","P2":"none"},"nonCreatorDeleted":false}}
+{"action":"RejectNoOp","state":{"projState":{"P1":"deleted","P2":"none"}}}

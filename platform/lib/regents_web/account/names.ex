@@ -135,8 +135,11 @@ defmodule RegentsWeb.Account.Names do
   # could have changed is read again, so a refusal is explained by what is
   # true now: the name taken, or no free claim left.
   defp claim_name(socket, name) do
-    with %Human{} = actor <- Identity.human_actor(socket),
-         {:ok, claim} <- Names.claim_free_name(name, actor: actor) do
+    with %{privy_user_id: privy_user_id} = account when is_binary(privy_user_id) <-
+           Identity.current_account(socket.assigns.access_context),
+         false <- Regents.read_only?(),
+         :ok <- Regents.Limits.admit(:regents_name_claim_free, privy_user_id),
+         {:ok, claim} <- Names.claim_free_name(name, actor: Human.for_account(account)) do
       RegentsWeb.VisitLog.step("name_claimed")
 
       socket
@@ -144,13 +147,23 @@ defmodule RegentsWeb.Account.Names do
       |> load_claims()
       |> assign(claim_name: %{@blank_claim_name | availability: {:claimed_now, claim.ens_fqdn}})
     else
-      nil ->
-        socket
+      true ->
+        Phoenix.LiveView.put_flash(socket, :error, "Name claims are paused.")
+
+      {:limited, seconds} ->
+        Phoenix.LiveView.put_flash(
+          socket,
+          :error,
+          "Too many requests. Try again in #{seconds} seconds."
+        )
 
       {:error, _error} ->
         socket
         |> load_claims()
         |> then(&assign(&1, claim_name: refused_claim_name(&1, name)))
+
+      _signed_out ->
+        socket
     end
   end
 

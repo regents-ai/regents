@@ -74,7 +74,19 @@ defmodule Regents.Autolaunch.Bid do
   alias Regents.Autolaunch.Bid.Checks.VerifiedWalletOwner
 
   @statuses ~w(active returnable awaiting_claim claimable returned claimed)a
-  @rank %{active: 0, returnable: 1, returned: 2, awaiting_claim: 3, claimable: 4, claimed: 5}
+  @transitions %{
+    active: [:returnable, :returned, :awaiting_claim, :claimable, :claimed],
+    returnable: [:returned, :awaiting_claim, :claimable, :claimed],
+    awaiting_claim: [:claimable, :claimed],
+    claimable: [:claimed],
+    returned: [],
+    claimed: []
+  }
+  @terminal_statuses [:returned, :claimed]
+  @active_next Enum.map(@transitions.active, &Atom.to_string/1)
+  @returnable_next Enum.map(@transitions.returnable, &Atom.to_string/1)
+  @awaiting_claim_next Enum.map(@transitions.awaiting_claim, &Atom.to_string/1)
+  @claimable_next Enum.map(@transitions.claimable, &Atom.to_string/1)
   @str100 [max_length: 100, trim?: true]
   @amt [min_length: 1, max_length: 100, trim?: true]
   @addr [min_length: 42, max_length: 42, match: ~r/\A0x[0-9a-fA-F]{40}\z/]
@@ -85,7 +97,9 @@ defmodule Regents.Autolaunch.Bid do
   @chain_upsert ~w(auction_id owner_address amount max_price auction_address onchain_bid_id)a
   @human_reads ~w(mine mine_by_wallets to_settle_by_wallets owned_by_bid_id)a
 
-  def forward?(current, next), do: @rank[next] > @rank[current]
+  def forward?(current, next), do: next in Map.get(@transitions, current, [])
+  def terminal?(status), do: status in @terminal_statuses
+  def terminal_statuses, do: @terminal_statuses
 
   use Ash.Resource,
     otp_app: :regents,
@@ -160,6 +174,34 @@ defmodule Regents.Autolaunch.Bid do
       upsert? true
       upsert_identity :unique_bid_id
       upsert_fields @proj_upsert
+
+      upsert_condition expr(
+                         upsert_conflict(:status) == status or
+                           (status == :active and
+                              fragment(
+                                "? = ANY(?::text[])",
+                                upsert_conflict(:status),
+                                ^@active_next
+                              )) or
+                           (status == :returnable and
+                              fragment(
+                                "? = ANY(?::text[])",
+                                upsert_conflict(:status),
+                                ^@returnable_next
+                              )) or
+                           (status == :awaiting_claim and
+                              fragment(
+                                "? = ANY(?::text[])",
+                                upsert_conflict(:status),
+                                ^@awaiting_claim_next
+                              )) or
+                           (status == :claimable and
+                              fragment(
+                                "? = ANY(?::text[])",
+                                upsert_conflict(:status),
+                                ^@claimable_next
+                              ))
+                       )
     end
 
     create :record_from_chain do

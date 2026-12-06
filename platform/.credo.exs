@@ -18,7 +18,7 @@
         ]
       },
       plugins: [],
-      requires: [],
+      requires: ["credo_checks/*.exs"],
       strict: true,
       parse_timeout: 5000,
       color: true,
@@ -196,7 +196,23 @@
                ]
              }
            ]},
-          {CredoAsh.Check.Design.WildcardAccept, []}
+          {CredoAsh.Check.Design.WildcardAccept, []},
+          # ADR-0002 & ADR-0004 custom architectural & unbypassable guard checks.
+          {Regents.Credo.NoBypassComments, []},
+          {Regents.Credo.NoUnsafeHexAnchor, []},
+          {Regents.Credo.NoHardcodedUsdcAddress,
+           [
+             files: %{
+               excluded: [
+                 # Canonical network config, Autolaunch catalog/seed definitions, and static Keyfleet docs examples.
+                 "config/config.exs",
+                 "lib/regents/autolaunch/stocks/market_data.ex",
+                 "lib/regents/autolaunch/stocks/stock.ex",
+                 "lib/regents/autolaunch/trade/catalog.ex",
+                 "lib/regents_web/keyfleet/public_documents.ex"
+               ]
+             }
+           ]}
         ],
         disabled: [
           # AliasUsage is disabled because explicit qualification preserves domain and nested-adapter context.

@@ -63,12 +63,13 @@ defmodule Regents.Autolaunch.LabPositions do
   end
 
   def positions(auction_id) do
+    terminal = Bid.terminal_statuses()
+
     Bid
     # System projection of the fork's own record; no actor.
     |> Ash.Query.for_read(:mine, %{}, domain: @domain, authorize?: false)
     |> Ash.Query.filter(
-      auction_id == ^auction_id and not is_nil(onchain_bid_id) and
-        status not in [:returned, :claimed]
+      auction_id == ^auction_id and not is_nil(onchain_bid_id) and status not in ^terminal
     )
     # System projection of the fork's own record; no actor.
     |> Ash.read(domain: @domain, authorize?: false)

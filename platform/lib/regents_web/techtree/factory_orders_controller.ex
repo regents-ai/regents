@@ -21,7 +21,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   use RegentsWeb, :controller
 
   alias Regents.Account.Actors.System, as: SystemActor
-  alias Regents.Techtree.{Factory, Projects}
+  alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Order, Runbook}
   alias RegentsWeb.Techtree.{ExactResponse, Outage}
 
@@ -282,8 +282,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   defp record_failure(_, _), do: :conflict
 
-  defp deliver_or_idempotent(conn, order, payload)
-       when order.state != :delivered or not is_nil(order.staged_at) do
+  defp deliver_or_idempotent(conn, order, payload) do
     case Outage.read(fn -> stage_or_replay(order, payload) end) do
       {:ok, {:ok, duplicate}} ->
         private_json(conn, %{
@@ -300,38 +299,6 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
           :pilot_stage_rejected,
           Factory.format_error(reason, "The pilot package could not be staged."),
           "Check the job, report and trace before retrying."
-        )
-
-      :database_down ->
-        unavailable(conn)
-    end
-  end
-
-  defp deliver_or_idempotent(
-         conn,
-         %{state: :delivered, delivered_project_id: project_id, external_job_id: existing_job} =
-           order,
-         %{job_id: job_id, sha256: sha256}
-       )
-       when is_binary(project_id) do
-    case Outage.read(fn -> Projects.get_project_for_system(project_id, actor: %SystemActor{}) end) do
-      {:ok, {:ok, %{package_sha256: ^sha256} = project}}
-      when is_nil(existing_job) or existing_job == job_id ->
-        private_json(conn, %{
-          order_id: order.id,
-          project_id: project.id,
-          sha256: sha256,
-          status: "delivered",
-          idempotent: true
-        })
-
-      {:ok, _other} ->
-        ExactResponse.send_error(
-          conn,
-          409,
-          :already_delivered,
-          "This order was already delivered with a different package digest.",
-          "Inspect the existing delivered project before retrying."
         )
 
       :database_down ->
@@ -531,43 +498,22 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   end
 
   defp authorize_operator(conn, _opts) do
-    with expected when is_binary(expected) <- configured_token(),
-         provided when is_binary(provided) <- bearer_token(conn),
-         true <- Plug.Crypto.secure_compare(provided, expected) do
-      conn
-    else
-      nil ->
-        unconfigured_or_unauthorized(conn, configured_token())
+    case Factory.authorize_operator_headers(get_req_header(conn, "authorization")) do
+      :ok ->
+        conn
 
-      false ->
+      {:error, :unconfigured} ->
+        conn
+        |> ExactResponse.send_error(
+          503,
+          :factory_bridge_not_configured,
+          "The Uplift Factory operator bridge is not configured on this host.",
+          "Configure TECHTREE_FACTORY_OPERATOR_TOKEN or TECHTREE_FACTORY_OPERATOR_TOKEN_FILE."
+        )
+        |> halt()
+
+      {:error, :unauthorized} ->
         unauthorized(conn)
-    end
-  end
-
-  defp unconfigured_or_unauthorized(conn, nil) do
-    conn
-    |> ExactResponse.send_error(
-      503,
-      :factory_bridge_not_configured,
-      "The Uplift Factory operator bridge is not configured on this host.",
-      "Configure TECHTREE_FACTORY_OPERATOR_TOKEN or TECHTREE_FACTORY_OPERATOR_TOKEN_FILE."
-    )
-    |> halt()
-  end
-
-  defp unconfigured_or_unauthorized(conn, _configured), do: unauthorized(conn)
-
-  defp configured_token do
-    case Application.get_env(:regents, :techtree_factory_operator_token) do
-      token when is_binary(token) and byte_size(token) > 0 -> token
-      _other -> nil
-    end
-  end
-
-  defp bearer_token(conn) do
-    case get_req_header(conn, "authorization") do
-      ["Bearer " <> token] -> String.trim(token)
-      _other -> nil
     end
   end
 

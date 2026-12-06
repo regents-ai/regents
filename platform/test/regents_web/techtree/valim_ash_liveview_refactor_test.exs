@@ -10,10 +10,13 @@ defmodule RegentsWeb.Techtree.ValimAshLiveviewRefactorTest do
 
   describe "Techtree Ash System policies & zero authorize?: false" do
     test "ContributorAddress strictly forbids nil, Human, and Agent reads and authorizes System" do
-      human = %Human{human_account_id: 42, privy_user_id: "did:privy:test", wallet_addresses: []}
+      human = %Human{human_account_id: 42, wallet_addresses: []}
 
       agent = %Agent{
         role: :agent,
+        chain_id: 8453,
+        verification_method: :eoa_recovery,
+        audience: "regents",
         human_account_id: 42,
         privy_user_id: "did:privy:test",
         wallet_address: "0x1111111111111111111111111111111111111111"
@@ -38,7 +41,7 @@ defmodule RegentsWeb.Techtree.ValimAshLiveviewRefactorTest do
     end
 
     test "PublicationEntry and PublicationEvent allow public reads and restrict writes to System" do
-      human = %Human{human_account_id: 42, privy_user_id: "did:privy:test", wallet_addresses: []}
+      human = %Human{human_account_id: 42, wallet_addresses: []}
 
       assert Ash.can?({PublicationEntry, :read}, nil)
       assert Ash.can?({PublicationEvent, :read}, nil)
@@ -107,6 +110,7 @@ defmodule RegentsWeb.Techtree.ValimAshLiveviewRefactorTest do
   describe "WatchdogLive disconnected mount PubSub guard" do
     test "dead mount does not subscribe to Phoenix.PubSub even when signed-in session assigns exist" do
       socket = %Socket{
+        private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}},
         assigns: %{
           __changed__: %{},
           access_context: nil,

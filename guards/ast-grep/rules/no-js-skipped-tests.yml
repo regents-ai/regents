@@ -1,0 +1,12 @@
+id: adr-0004-no-js-skipped-tests
+language: JavaScript
+severity: error
+message: "[ADR-0004] Skipped JavaScript tests are forbidden. Fix: remove .skip / xit / xdescribe and make the test run cleanly."
+rule:
+  any:
+    - pattern: test.skip($$$ARGS)
+    - pattern: describe.skip($$$ARGS)
+    - pattern: it.skip($$$ARGS)
+    - pattern: xit($$$ARGS)
+    - pattern: xtest($$$ARGS)
+    - pattern: xdescribe($$$ARGS)

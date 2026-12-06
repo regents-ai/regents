@@ -1,0 +1,12 @@
+id: adr-0004-no-ts-skipped-tests
+language: TypeScript
+severity: error
+message: "[ADR-0004] Skipped TypeScript tests are forbidden. Fix: remove .skip / xit / xdescribe and make the test run cleanly."
+rule:
+  any:
+    - pattern: test.skip($$$ARGS)
+    - pattern: describe.skip($$$ARGS)
+    - pattern: it.skip($$$ARGS)
+    - pattern: xit($$$ARGS)
+    - pattern: xtest($$$ARGS)
+    - pattern: xdescribe($$$ARGS)

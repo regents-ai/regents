@@ -43,21 +43,12 @@ defmodule Regents.Patchbay.Forum.SolutionAccept do
 
   defp locked_report(actor, id) do
     case Ecto.UUID.cast(id) do
-      {:ok, uuid} -> found_or_missing(Forum.lock_report(uuid, actor: actor))
+      {:ok, uuid} -> Forum.found_or_missing(Forum.lock_report(uuid, actor: actor))
       :error -> {:error, :not_found}
     end
   end
 
-  defp found_or_missing({:ok, nil}), do: {:error, :not_found}
-  defp found_or_missing({:ok, record}), do: {:ok, record}
-
-  defp found_or_missing({:error, error}) do
-    if missing?(error), do: {:error, :not_found}, else: {:error, error}
-  end
-
   @doc "Whether an error means there is no such report."
   @spec missing?(term()) :: boolean()
-  def missing?(%Ash.Error.Query.NotFound{}), do: true
-  def missing?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &missing?/1)
-  def missing?(_error), do: false
+  defdelegate missing?(error), to: Forum
 end

@@ -1,0 +1,13 @@
+{"state":{"prelaunchReadOnly":true,"launchOpState":"none","auctionState":"none","tokenProjected":false,"bidState":"none"}}
+{"action":"OpenLaunches","state":{"prelaunchReadOnly":false}}
+{"action":"PrepareLaunch","state":{"launchOpState":"prepared"}}
+{"action":"VerifyLaunch","state":{"launchOpState":"chain_verified","auctionState":"created"}}
+{"action":"AdvanceAuction","params":["active"],"state":{"auctionState":"active"}}
+{"action":"PlaceBid","state":{"bidState":"active"}}
+{"action":"AdvanceAuction","params":["ended"],"state":{"auctionState":"ended"}}
+{"action":"AdvanceAuction","params":["graduated"],"state":{"auctionState":"graduated"}}
+{"action":"ProjectToken","state":{"tokenProjected":true}}
+{"action":"TransitionBid","params":["awaiting_claim"],"state":{"bidState":"awaiting_claim"}}
+{"action":"TransitionBid","params":["claimable"],"state":{"bidState":"claimable"}}
+{"action":"TransitionBid","params":["claimed"],"state":{"bidState":"claimed","returnedThenClaimed":false}}
+{"action":"RejectNoOp","state":{"auctionState":"graduated","bidState":"claimed"}}

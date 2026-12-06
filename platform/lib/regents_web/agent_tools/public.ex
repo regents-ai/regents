@@ -10,10 +10,15 @@ defmodule RegentsWeb.AgentTools.Public do
     authorizers: [Ash.Policy.Authorizer]
 
   alias Regents.Account.Formation
-  alias Regents.{Blog, Health, PaperProDaily, Products, SiteTools}
-  alias RegentsWeb.{BrowserTools, Docs}
-  alias RegentsWeb.{Literature, ProductDirectory, PublicDocuments, PublicPagesController}
-  alias RegentsWeb.PaperProDaily.{Discovery, Reading}
+  alias RegentsWeb.{Docs, HealthController}
+  alias RegentsWeb.PaperProDaily.Discovery
+
+  alias RegentsWeb.{
+    ProductDirectory,
+    PublicPagesController,
+    ReadingController,
+    SiteToolsController
+  }
 
   @profile_fields [:slug, :display_name, :summary, :avatar_url, :verified_wallet_address]
 
@@ -98,22 +103,16 @@ defmodule RegentsWeb.AgentTools.Public do
       description "Read regents.sh health, migration status, and folded product health."
 
       run fn _input, _context ->
-        if Health.database_ready?() do
-          products = Products.health()
+        case HealthController.read_status() do
+          {:ok, payload} ->
+            {:ok, payload}
 
-          {:ok,
-           %{
-             status:
-               if(Enum.all?(Map.values(products), &(&1 == "ok")), do: "ok", else: "degraded"),
-             migrations_applied: Health.migrations_applied?(Products.migration_areas()),
-             products: products
-           }}
-        else
-          refused(
-            "unavailable",
-            "The site is up but its database is not answering.",
-            "Try again in a minute."
-          )
+          {:error, :unavailable} ->
+            refused(
+              "unavailable",
+              "The site is up but its database is not answering.",
+              "Try again in a minute."
+            )
         end
       end
     end
@@ -246,25 +245,25 @@ defmodule RegentsWeb.AgentTools.Public do
       argument :id, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 64]
 
       run fn %{arguments: %{id: id}}, _context ->
-        case PaperProDaily.get_paper(id) do
-          {:ok, nil} ->
+        case ReadingController.read_paper(id) do
+          {:ok, payload} ->
+            {:ok, payload}
+
+          {:error, :not_found} ->
             refused(
               "not_found",
               "That paper is not available.",
               "List published papers first with regents_research_list."
             )
 
-          {:ok, paper} ->
-            {:ok, %{paper: Map.put(Reading.summary(paper), :analysis_markdown, paper.answer)}}
-
-          {:error, %Ash.Error.Invalid{}} ->
+          {:error, :invalid_id} ->
             refused(
               "invalid_id",
               "That record identifier is not valid.",
               "Use the id from regents_research_list."
             )
 
-          {:error, _} ->
+          {:error, :unavailable} ->
             refused(
               "unavailable",
               "The published records could not be read.",
@@ -280,28 +279,18 @@ defmodule RegentsWeb.AgentTools.Public do
       argument :after, :string, allow_nil?: true, constraints: [min_length: 1, max_length: 2048]
 
       run fn %{arguments: args}, _context ->
-        page = if args[:after], do: [after: args.after], else: []
+        case ReadingController.read_articles(args[:after]) do
+          {:ok, payload} ->
+            {:ok, payload}
 
-        case Blog.post_feed(page: page) do
-          {:ok, result} ->
-            {:ok,
-             %{
-               articles: Enum.map(result.results, &article_summary/1),
-               pagination: %{
-                 has_more: result.more?,
-                 next_cursor:
-                   if(result.more?, do: List.last(result.results).__metadata__.keyset, else: nil)
-               }
-             }}
-
-          {:error, %Ash.Error.Invalid{}} ->
+          {:error, :invalid_cursor} ->
             refused(
               "invalid_cursor",
               "That cursor is not valid.",
               "Start without after, then use pagination.next_cursor unchanged."
             )
 
-          {:error, _} ->
+          {:error, :unavailable} ->
             refused(
               "unavailable",
               "The published records could not be read.",
@@ -317,31 +306,30 @@ defmodule RegentsWeb.AgentTools.Public do
       argument :slug, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 63]
 
       run fn %{arguments: %{slug: slug}}, _context ->
-        if Regex.match?(~r/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/, slug) do
-          case Blog.get_post(slug) do
-            {:ok, nil} ->
-              refused(
-                "not_found",
-                "That article is not available.",
-                "List published articles first with regents_articles_list."
-              )
+        case ReadingController.read_article(slug) do
+          {:ok, payload} ->
+            {:ok, payload}
 
-            {:ok, article} ->
-              {:ok, %{article: Map.put(article_summary(article), :markdown, article.markdown)}}
+          {:error, :not_found} ->
+            refused(
+              "not_found",
+              "That article is not available.",
+              "List published articles first with regents_articles_list."
+            )
 
-            {:error, _} ->
-              refused(
-                "unavailable",
-                "The published records could not be read.",
-                "Try again in a moment."
-              )
-          end
-        else
-          refused(
-            "invalid_id",
-            "That record identifier is not valid.",
-            "Use the slug from regents_articles_list."
-          )
+          {:error, :invalid_id} ->
+            refused(
+              "invalid_id",
+              "That record identifier is not valid.",
+              "Use the slug from regents_articles_list."
+            )
+
+          {:error, :unavailable} ->
+            refused(
+              "unavailable",
+              "The published records could not be read.",
+              "Try again in a moment."
+            )
         end
       end
     end
@@ -350,22 +338,7 @@ defmodule RegentsWeb.AgentTools.Public do
       description "Read every book on AI & SCIFI with editorial outlook scores."
 
       run fn _input, _context ->
-        books =
-          Enum.map(
-            Literature.books(),
-            &Map.put(&1, :cover_url, PublicDocuments.url("/images/literature/#{&1.slug}.webp"))
-          )
-
-        {:ok,
-         %{
-           books: books,
-           scores: %{
-             minimum: -10,
-             maximum: 10,
-             meaning:
-               "Editorial readings of each book's themes, not measurements or claims about the author's beliefs."
-           }
-         }}
+        {:ok, ReadingController.literature_payload()}
       end
     end
 
@@ -426,22 +399,13 @@ defmodule RegentsWeb.AgentTools.Public do
 
     action :site_tools_all, :map do
       run fn _input, _context ->
-        {read, unreachable} =
-          Enum.split_with(BrowserTools.every_site(), &match?({_site, {:ok, _}}, &1))
-
-        {:ok,
-         %{
-           sites:
-             for({site, {:ok, tools}} <- read, do: %{site: SiteTools.name(site), tools: tools}),
-           unreachable: for({site, _failure} <- unreachable, do: SiteTools.name(site)),
-           connection: SiteTools.connection_help()
-         }}
+        {:ok, SiteToolsController.all_sites_payload()}
       end
     end
 
     action :siwa_help, :map do
       run fn _input, _context ->
-        {:ok, %{site: "siwa-server", connection: SiteTools.connection_help()}}
+        {:ok, SiteToolsController.siwa_payload()}
       end
     end
   end
@@ -475,23 +439,9 @@ defmodule RegentsWeb.AgentTools.Public do
   end
 
   defp site_tools(site) do
-    case BrowserTools.tools(site) do
-      {:ok, tools} ->
-        {:ok, %{site: SiteTools.name(site), tools: tools}}
-
-      {:error, :unknown_site} ->
-        refused(
-          "site_not_found",
-          "There is no site with that name.",
-          "Use regents, patchbay, autolaunch, techtree, keyfleet or siwa."
-        )
-
-      {:error, :unreachable} ->
-        refused(
-          "site_unreachable",
-          "That site's tools could not be read right now.",
-          "Try again in a minute."
-        )
+    case SiteToolsController.read_site(site) do
+      {:ok, payload} -> {:ok, payload}
+      {:error, code, {_status, message, hint}} -> refused(code, message, hint)
     end
   end
 
@@ -500,19 +450,6 @@ defmodule RegentsWeb.AgentTools.Public do
   defp research_response({:error, reason}) do
     {status, code, message, hint} = Discovery.refusal(reason)
     Refused.error(status, code, message, hint)
-  end
-
-  defp article_summary(article) do
-    article
-    |> Map.take([:slug, :title, :description, :date, :author, :author_x, :authors])
-    |> Map.merge(%{
-      url: PublicDocuments.url("/articles/#{article.slug}"),
-      cover_url:
-        PublicDocuments.url(
-          "/articles/covers/#{article.slug}?v=#{DateTime.to_unix(article.updated_at, :microsecond)}"
-        ),
-      cover_alt: article.cover_alt
-    })
   end
 
   defp refused(code, message, hint) do

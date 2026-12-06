@@ -29,11 +29,10 @@ defmodule RegentsWeb.Plugs.McpAgent do
   import Plug.Conn
 
   alias RegentAgentAccess.RateLimit
-  alias Regents.Account.Actors.{Agent, ConnectedApp, Human}
-  alias Regents.Account.Agents.HostedAddress
+  alias Regents.Account.Actors.{Agent, ConnectedApp}
   alias Regents.RateLimiter
-  alias RegentsWeb.Account.PairedAgent
   alias RegentsWeb.{ClientAddress, McpConnectors, PublicDocuments}
+  alias RegentsWeb.Plugs.AgentCaller
 
   @address RateLimit.init(
              policy: "mcp_address",
@@ -171,11 +170,11 @@ defmodule RegentsWeb.Plugs.McpAgent do
   defp person(%Agent{privy_user_id: privy_user_id}), do: privy_user_id
 
   defp caller(conn, spec) do
-    case {Siwa.AgentAuthPlug.signed_request?(conn), get_req_header(conn, "authorization")} do
-      {true, [_ | _]} -> refuse(conn, spec, :both, "ambiguous_credentials")
-      {true, []} -> agent(conn, spec)
-      {false, [_ | _] = token} -> connected_app(conn, spec, token)
-      {false, []} -> no_one(conn, spec)
+    case AgentCaller.classify(conn) do
+      :ambiguous -> refuse(conn, spec, :both, "ambiguous_credentials")
+      :siwa -> agent(conn, spec)
+      {:authorization, token} -> connected_app(conn, spec, token)
+      :none -> no_one(conn, spec)
     end
   end
 
@@ -203,35 +202,35 @@ defmodule RegentsWeb.Plugs.McpAgent do
   defp proof_mode(_connector, _params), do: []
 
   defp agent(conn, spec) do
-    conn = PairedAgent.call(conn, proof_mode(spec.id, conn.body_params))
+    case AgentCaller.verify_siwa(conn, proof_mode(spec.id, conn.body_params)) do
+      {:halted, conn} ->
+        counted(conn, spec.id, :siwa_request)
 
-    if conn.halted do
-      counted(conn, spec.id, :siwa_request)
-    else
-      {actor, assigns} = Map.pop!(conn.assigns, :actor)
-
-      %{conn | assigns: assigns}
-      |> Ash.PlugHelpers.set_actor(actor)
-      |> merge_context(%{waiter: ClientAddress.key(conn)})
-      |> spend(@budget)
-      |> counted(spec.id, :siwa_request)
+      {:ok, conn, actor} ->
+        conn
+        |> Ash.PlugHelpers.set_actor(actor)
+        |> merge_context(%{waiter: ClientAddress.key(conn)})
+        |> spend(@budget)
+        |> counted(spec.id, :siwa_request)
     end
   end
 
   defp connected_app(conn, spec, token) do
-    with true <- Regents.OAuth.enabled?(),
-         ["Bearer " <> bearer] <- token,
-         {:ok, principal} <- RegentOAuth.verify(bearer, RegentOAuth.resource(), scope()) do
-      conn
-      |> put_private(:mcp_address_settled, true)
-      |> Ash.PlugHelpers.set_actor(%ConnectedApp{principal: principal})
-      |> spend(@connected_address)
-      |> spend(@budget)
-      |> as_paired_agent(spec, principal)
-      |> counted(spec.id, :site_oauth)
-    else
-      false -> refuse(conn, spec, :site_oauth, "delegated_access_not_enabled")
-      _not_this_sites -> refuse(conn, spec, :site_oauth, &challenge(&1, spec))
+    case AgentCaller.verify_oauth(token) do
+      {:ok, principal} ->
+        conn
+        |> put_private(:mcp_address_settled, true)
+        |> Ash.PlugHelpers.set_actor(%ConnectedApp{principal: principal})
+        |> spend(@connected_address)
+        |> spend(@budget)
+        |> as_paired_agent(spec, principal)
+        |> counted(spec.id, :site_oauth)
+
+      {:error, :oauth_disabled} ->
+        refuse(conn, spec, :site_oauth, "delegated_access_not_enabled")
+
+      {:error, :invalid_token} ->
+        refuse(conn, spec, :site_oauth, &challenge(&1, spec))
     end
   end
 
@@ -241,28 +240,16 @@ defmodule RegentsWeb.Plugs.McpAgent do
   defp as_paired_agent(%{halted: true} = conn, _spec, _principal), do: conn
 
   defp as_paired_agent(conn, spec, %{subject: subject} = principal) do
-    with true <- Regents.OAuth.agent_scope() in principal.scopes,
-         {:ok, address} <- HostedAddress.read(principal),
-         {:ok, %Agent{pairing: %Human{}, privy_user_id: ^subject} = agent} <-
-           Agent.with_pairing(%Agent{
-             wallet_address: address,
-             chain_id: 8453,
-             verification_method: :connected_app,
-             audience: "regents",
-             connection: principal
-           }) do
-      conn
-      |> Ash.PlugHelpers.set_actor(agent)
-      |> merge_context(%{waiter: {:mcp, subject}})
-      |> PairedAgent.recheck_before_response(agent)
-    else
-      false ->
+    case AgentCaller.resolve_oauth_actor(conn, principal) do
+      {:ok, conn, %Agent{} = agent} ->
+        conn
+        |> Ash.PlugHelpers.set_actor(agent)
+        |> merge_context(%{waiter: {:mcp, subject}})
+
+      {:ok, conn, %ConnectedApp{}} ->
         conn
 
-      {:ok, %Agent{}} ->
-        conn
-
-      {:error, _reason} ->
+      {:error, :identity_unavailable} ->
         refusal(conn, spec, "identity_unavailable")
     end
   end
@@ -308,21 +295,12 @@ defmodule RegentsWeb.Plugs.McpAgent do
   defp auth_required_call?(_conn, _connector_id), do: true
 
   defp challenge(conn, spec) do
-    header =
-      if spec.id == :unified do
-        RegentOAuth.challenge(Enum.join(RegentOAuth.scopes(), " "))
-      else
-        metadata_url = RegentOAuth.issuer() <> spec.resource_metadata_path
-        scopes = Enum.join(RegentOAuth.scopes(), " ")
-        ~s(Bearer resource_metadata="#{metadata_url}", scope="#{scopes}")
-      end
+    target = if spec.id == :unified, do: :default, else: spec.resource_metadata_path
 
     conn
-    |> put_resp_header("www-authenticate", header)
+    |> put_resp_header("www-authenticate", AgentCaller.www_authenticate(target))
     |> refusal(spec, "connection_required")
   end
-
-  defp scope, do: RegentMCPAgents.identity_scope()
 
   defp refuse(conn, spec, mode, code) when is_binary(code),
     do: refuse(conn, spec, mode, &refusal(&1, spec, code))

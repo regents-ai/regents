@@ -442,9 +442,11 @@ defmodule Regents.Keyfleet.Graph.Event do
 
   policies do
     # Which changes are notable, and when, without their words: the
-    # workspace pulse shows anyone that much.
+    # workspace pulse shows anyone that much for public fleets, while
+    # private fleets stay restricted to their members and system jobs.
     policy action([:notable_before, :notable_after]) do
-      authorize_if always()
+      authorize_if actor_attribute_equals(:role, :system)
+      authorize_if {Regents.Keyfleet.Access.Check, read: :general_room, scope: :fleet_id}
     end
 
     policy action([:page, :about_object, :activity, :window_timestamps, :history, :command]) do

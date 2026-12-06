@@ -1,0 +1,4 @@
+{"state":{"visibility":"public","taskSubmitter":"none","taskReviewer":"none","selfReviewOccurred":false}}
+{"action":"StartProject","params":["K1","P1"],"state":{"projState":{"P1":"active","P2":"none"}}}
+{"action":"SubmitTask","params":["K1"],"state":{"taskSubmitter":"K1"}}
+{"action":"ReviewTask","params":["K1"],"state":{"taskReviewer":"K1","selfReviewOccurred":true}}

@@ -16,13 +16,13 @@ defmodule Regents.Account.Accounts.VerifiedSession do
 
   @doc """
   Registers or refreshes the account the verified session names, reconciles its
-  linked socials, gives the person their shared profile when they have none and
-  asks Ethereum for its wallet's ENS name again, returning the providers whose
-  social account another account already holds where it cannot be shared.
-  Without a linked wallet the account's wallet evidence is withdrawn instead.
+  linked socials, synchronizes the person's shared profile and asks Ethereum for
+  its wallet's ENS name again, returning the providers whose social account
+  another account already holds where it cannot be shared. Without a linked
+  wallet the account's wallet evidence is withdrawn instead.
 
-  Unlike ash-template, a profile that cannot be made is logged and never refuses
-  the sign-in.
+  Unlike ash-template, a profile that cannot be synchronized is logged and never
+  refuses the sign-in.
   """
   def establish(%RegentPrivy.Session{privy_user_id: did} = verified)
       when is_binary(did) and did != "" do
@@ -37,7 +37,7 @@ defmodule Regents.Account.Accounts.VerifiedSession do
              {:ok, conflicts} <-
                reconcile_linked_identities(account, verified.linked_socials, actor) do
           SessionAuthority.invalidate_account(account.id)
-          ensure_profile(verified)
+          sync_profile(verified)
           # Started, never awaited: the chain is slow and sign-in is not.
           Ens.refresh(account)
           {:ok, account, conflicts}
@@ -68,14 +68,14 @@ defmodule Regents.Account.Accounts.VerifiedSession do
 
   # The log names only the kinds of the failure, never the person, their
   # socials or their wallets.
-  defp ensure_profile(verified) do
-    case RegentIdentity.ensure(verified) do
+  defp sync_profile(verified) do
+    case RegentIdentity.sync(verified) do
       {:ok, _profile} ->
         :ok
 
       {:error, error} ->
         Logger.error(
-          "Shared profile not made at sign-in; the sign-in went on: #{inspect(failure_kinds(error))}"
+          "Shared profile not synchronized at sign-in; the sign-in went on: #{inspect(failure_kinds(error))}"
         )
     end
   end

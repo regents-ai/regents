@@ -47,6 +47,7 @@ defmodule Regents.Techtree.Factory.Order do
     :delivered
   ]
   @closed_states [:delivered, :failed, :refused, :expired, :cancelled]
+  @refundable_states [:delivered, :failed, :cancelled]
   @adoption_statuses [
     revised: "Using the delivered result",
     test: "Using the test only",
@@ -217,7 +218,6 @@ defmodule Regents.Techtree.Factory.Order do
       transition(:mark_paid, from: :quoted, to: :paid)
       transition(:expire, from: :quoted, to: :expired)
       transition(:claim, from: :paid, to: :running)
-      transition(:deliver, from: [:paid, :running, :awaiting_decision], to: :delivered)
       transition(:fail, from: [:paid, :running, :awaiting_decision], to: :failed)
     end
   end
@@ -416,13 +416,13 @@ defmodule Regents.Techtree.Factory.Order do
       argument :refund_reference, :string, allow_nil?: false
       argument :amount_cents, :integer, allow_nil?: false
       validate attribute_equals(:offer, @skills_promo)
-      validate one_of(:state, [:delivered, :failed, :cancelled])
+      validate one_of(:state, @refundable_states)
       validate present(:paid_at)
       validate absent(:refunded_at)
 
       change filter(
                expr(
-                 offer == ^@skills_promo and state in [:delivered, :failed, :cancelled] and
+                 offer == ^@skills_promo and state in ^@refundable_states and
                    not is_nil(paid_at) and is_nil(refunded_at)
                )
              )
@@ -663,7 +663,11 @@ defmodule Regents.Techtree.Factory.Order do
     end
 
     read :refunds_due do
-      filter expr(offer in ^@base_pilots and refund_cents > 0 and is_nil(refunded_at))
+      filter expr(
+               offer in ^@base_pilots and state in ^@refundable_states and
+                 not is_nil(paid_at) and refund_cents > 0 and is_nil(refunded_at)
+             )
+
       prepare build(select: @public_fields, sort: [requested_at: :asc])
     end
 
@@ -707,7 +711,7 @@ defmodule Regents.Techtree.Factory.Order do
       prepare build(select: @staff_fields ++ @public_fields)
     end
 
-    # Row-level Postgres FOR UPDATE lock used inside cancel and deliver
+    # Row-level Postgres FOR UPDATE lock used inside cancel and release_pilot
     # transactions so concurrent state transitions linearize strictly.
     read :bridge_lock do
       get? true
@@ -819,7 +823,7 @@ defmodule Regents.Techtree.Factory.Order do
       require_attributes [:refund_transaction_hash, :refund_log_index]
       validate present([:offer, :refund_cents, :paid_at])
       validate one_of(:offer, @base_pilots)
-      validate one_of(:state, [:delivered, :failed, :cancelled])
+      validate one_of(:state, @refundable_states)
       validate numericality(:refund_cents, greater_than: 0)
       validate absent(:refunded_at)
       change atomic_update(:refunded_at, expr(now()))
@@ -883,20 +887,6 @@ defmodule Regents.Techtree.Factory.Order do
       change atomic_update(:claimed_at, expr(now()))
     end
 
-    # Atomically verifies and persists the delivered uplift-package Project and marks :delivered.
-    update :deliver do
-      accept []
-      require_atomic? false
-
-      argument :package_bytes, :binary, allow_nil?: false, sensitive?: true
-      argument :expected_sha256, :string, allow_nil?: false
-      argument :external_job_id, :string, allow_nil?: false, constraints: [max_length: 120]
-
-      change filter(expr(is_nil(offer) or offer not in ^@pilots))
-      change transition_state(:delivered), always_atomic?: true
-      change DeliverPackage
-    end
-
     update :fail do
       accept [:failure_accounting, :staged_trace, :trace_sha256, :trace_unavailable]
       argument :external_job_id, :string, constraints: [max_length: 120]
@@ -956,7 +946,6 @@ defmodule Regents.Techtree.Factory.Order do
              :expire,
              :refuse,
              :claim,
-             :deliver,
              :fail
            ]) do
       authorize_if actor_attribute_equals(:role, :system)
@@ -1190,6 +1179,7 @@ defmodule Regents.Techtree.Factory.Order do
   @doc "The fixed Skills pilot terms the customer explicitly accepts."
   def pilot_offer, do: @pilot
   def managed_offer, do: @managed
+  def skills_promo_offer, do: @skills_promo
   def managed_pilot?(%{offer: offer}) when offer in [@skills_promo | @managed_offers], do: true
   def managed_pilot?(_), do: false
   def pilot?(%{offer: offer}) when offer in @pilots, do: true
@@ -1498,7 +1488,6 @@ defmodule Regents.Techtree.Factory.Order do
     define :expire_order, action: :expire, functions: [:subject, :can, :can?, :action, :action!]
     define :refuse_order, action: :refuse, functions: [:subject, :can, :can?, :action, :action!]
     define :claim_order, action: :claim, functions: [:subject, :can, :can?, :action, :action!]
-    define :deliver_order, action: :deliver, functions: [:subject, :can, :can?, :action, :action!]
     define :fail_order, action: :fail, functions: [:subject, :can, :can?, :action, :action!]
   end
 end

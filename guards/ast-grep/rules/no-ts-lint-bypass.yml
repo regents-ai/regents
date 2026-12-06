@@ -1,0 +1,7 @@
+id: adr-0004-no-ts-lint-bypass
+language: TypeScript
+severity: error
+message: "[ADR-0004] TypeScript lint or typecheck disable comments are forbidden. Fix: remove the disable directive and fix the underlying type or lint error."
+rule:
+  kind: comment
+  regex: '(@ts-ignore|@ts-nocheck|@ts-expect-error|eslint-disable|oxlint-disable)'

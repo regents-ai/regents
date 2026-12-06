@@ -8,6 +8,9 @@ defmodule RegentsWeb.Account.ProfileOwner do
 
   @behaviour Plug
 
+  import Plug.Conn, only: [get_session: 1]
+
+  alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.{Agent, Human}
   alias RegentsWeb.Account.PersonOrAgent
 
@@ -20,8 +23,12 @@ defmodule RegentsWeb.Account.ProfileOwner do
       %{halted: true} = conn ->
         conn
 
-      %{assigns: %{actor: %Human{}}} = conn ->
-        owner(conn, conn.assigns.current_human_account)
+      %{assigns: %{actor: %Human{} = human}} = conn ->
+        claim = conn.assigns[:session_claim] || conn |> get_session() |> SessionAuthority.claim()
+
+        conn
+        |> owner(conn.assigns.current_human_account)
+        |> RegentIdentity.HTTP.put_editor(&edit_as_human(claim, human, &1, &2, &3))
 
       %{assigns: %{actor: %Agent{} = agent}} = conn ->
         conn
@@ -30,6 +37,16 @@ defmodule RegentsWeb.Account.ProfileOwner do
 
       %{assigns: %{actor: nil}} = conn ->
         conn
+    end
+  end
+
+  defp edit_as_human(claim, %Human{human_account_id: account_id}, profile, params, opts) do
+    case SessionAuthority.transact_exact(claim, fn
+           %{id: ^account_id} -> RegentIdentity.edit_profile(profile, params, opts)
+           _other_account -> {:error, Ash.Error.Forbidden.exception([])}
+         end) do
+      {:error, :stale_authority} -> {:error, Ash.Error.Forbidden.exception([])}
+      result -> result
     end
   end
 

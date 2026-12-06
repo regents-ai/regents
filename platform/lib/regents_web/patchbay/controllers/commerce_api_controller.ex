@@ -30,10 +30,12 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
 
     tag = if markdown, do: DigestFeed.etag(%{markdown: markdown}), else: feed.etag
 
+    vary = conn |> get_resp_header("vary") |> RegentAgentAccess.merge_vary()
+
     conn =
       conn
       |> put_resp_header("etag", tag)
-      |> put_resp_header("vary", "accept")
+      |> put_resp_header("vary", vary)
       |> put_resp_header("cache-control", "public, no-cache")
       |> put_resp_header("access-control-allow-origin", "*")
       |> put_resp_header("access-control-expose-headers", "etag")

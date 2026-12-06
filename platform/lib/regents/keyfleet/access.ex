@@ -126,6 +126,8 @@ defmodule Regents.Keyfleet.Access do
     do: %{shared: %{access: %{actor: actor, scope: scope, class: class}}}
 
   @doc "Whether a fleet may be identified to this actor. Private fleets are visible only to members."
+  def visible?(%{__struct__: Regents.Account.Actors.System}, _fleet_id), do: true
+
   def visible?(actor, fleet_id),
     do: not Regents.Keyfleet.Fleets.private?(fleet_id) or member?(actor, fleet_id)
 

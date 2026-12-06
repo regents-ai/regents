@@ -20,19 +20,21 @@ defmodule RegentsWeb.Chain.OnchainSteps do
   import Phoenix.LiveView, only: [push_event: 3]
 
   alias RegentChain.Presses
-  alias Regents.Chain.{Client, Refresh}
+  alias Regents.Chain.{Address, Client, Refresh}
   alias RegentsWeb.Chain.ReceiptCheck
   alias RegentsWeb.EventInput
 
   @refusals ~w(wallet_declined switch_declined network_mismatch insufficient_funds)
-  @address ~r/\A0x[0-9a-fA-F]{40}\z/
 
   @doc "The assigns a wallet-button component starts with."
   def init(socket), do: assign(socket, presses: Presses.new(), review: nil, press_note: nil)
 
   @doc "Privy's active wallet as the page reported it, lowercased, or `nil`."
   def active_wallet(%{"address" => address}) when is_binary(address) do
-    if Regex.match?(@address, address), do: String.downcase(address)
+    case Address.normalize(address) do
+      {:ok, normalized} -> normalized
+      :error -> nil
+    end
   end
 
   def active_wallet(_params), do: nil

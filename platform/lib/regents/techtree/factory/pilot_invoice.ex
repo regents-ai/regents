@@ -62,7 +62,9 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
   defp charge_status(%{state: :cancelled}), do: "cancelled"
   defp charge_status(_), do: "awaiting_payment"
 
-  def refund(%{refund_cents: cents} = order) when is_integer(cents) and cents > 0 do
+  def refund(%{state: state, paid_at: paid_at, refund_cents: cents} = order)
+      when state in [:delivered, :failed, :cancelled] and not is_nil(paid_at) and
+             is_integer(cents) and cents > 0 do
     if Order.pilot?(order) and not Order.skills_promo?(order) do
       terms(
         order,

@@ -94,7 +94,7 @@ defmodule Regents.Patchbay.Offers do
 
   @doc "The USDC token the market is paid in."
   @spec usdc() :: String.t()
-  def usdc, do: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+  def usdc, do: String.downcase(RegentPayments.USDC.asset())
 
   @doc "The block the market was created in; nothing before it is read."
   @spec from_block() :: non_neg_integer()

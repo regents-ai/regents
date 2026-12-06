@@ -1,41 +1,53 @@
 # Regents
 
-Own regents.sh, its API and Regents contracts in this monorepo. The `regents` CLI lives in
-the separate regents-cli repository.
+Own `regents.sh`, its APIs, and Regents contracts in this monorepo (`regents-cli` lives in its own repository).
 
-- `platform/`: Phoenix/Ash application. Read its instructions for web changes.
-- `contracts/`: Solidity, staking/distribution and retained historical evidence.
-- `plugins/`: home for standalone runtime plugin packages; none exist yet. Hermes,
-  OpenClaw, MCP and bundled-skill integrations are CLI code in regents-cli.
-- `shared/`: twelve elixir-utils packages copied into this repository (Sean, decision
-  337 b, 19 Nov 2026), each at its library folder, which `platform/mix.exs` names by
-  path. `shared/SOURCE.json` records the library commit they are copied from; a newer
-  library commit is taken in by copying the packages again from it and moving that
-  commit. The shared profile (`regent_identity`) is `shared/ash_components/identity`.
-  `siwa`, `regent_chain` and design-system's `regent_ui` still come from GitHub, each
-  pinned to one commit in `platform/mix.exs`.
-- `make check` runs every component gate side by side, each logging to
-  `platform/_build/check/<gate>.log`, and prints the log of any that failed; a gate
-  over its budget in the Makefile's `CHECK_BUDGETS` gets a `SLOW:` line, a warning
-  that never fails the check. `make check-platform`, `check-required-fixes`, `check-cli`, `check-siwa-latest`
-  and `check-contracts` run one. `check-siwa-latest` fails until the
-  site is on the newest regents-cli release and the newest SIWA library change.
-- Follow the workspace's `regent-workflow`; use one integrating owner for this repository.
-  Scope verification to observable acceptance.
-- Preserve uncommitted work, public command/API shapes and protected source evidence.
-  Every distinct wallet press reaches the wallet. No signing, production access,
-  deployment or publishing without applicable founder authority. Never read `.env`,
-  `.env.local` or `.envrc`.
+## What Done Looks Like
 
-For product orientation and related Regent products, see [README.md](README.md).
-The public agent entry point is [platform/priv/public/llms.md](platform/priv/public/llms.md), served at `/llms.txt`;
-keep its advertised commands consistent with the owning CLI and HTTP contracts.
+A change is done only when:
+1. It edits the single canonical owner for every touched concept ([ADR-0001](docs/adr/0001-one-canonical-golden-path.md), [ADR-0002](docs/adr/0002-one-owner-per-concept.md)).
+2. If it changes any file modeled by a formal spec in `formal/drift-lock.json`, the paired TLA+ spec/conformance trace is updated and `./formal/check.sh` is green ([ADR-0003](docs/adr/0003-golden-paths-require-living-proofs.md)).
+3. `make check-affected` is green with zero disable comments, zero skipped tests, and zero guard weakenings ([ADR-0004](docs/adr/0004-unbypassable-guards-and-lint.md)).
 
-## Public product changelog
+## Golden Path Registry
 
-Every code update to Regents, Techtree, Cloak, iOS, Patchbay, Autolaunch, or Keyfleet needs an entry in `platform/priv/public/changelog.json`, the source for `/changelog`. Include the note with the change. For code in a separate repository, prepare the companion note in Regents and publish it with that product’s release.
+Canonical machine-readable registry: [golden-paths.json](golden-paths.json) · Drift lock: [formal/drift-lock.json](formal/drift-lock.json)
 
-Use the affected product’s dated release. Write each change under `improvements` or `fixes` and describe what changed for the reader. For shared code, record the effect under each affected product. Keep release IDs stable so shared links keep working. Use the actual build, version or date, label betas accurately, and include only public information. Existing API deprecation notices still go in `/docs/changes`.
+| Golden Path | Primary Entry Points | Formal Spec (`everystate`) | Seeded-DB E2E & Conformance | Input Fuzz Suite |
+|---|---|---|---|---|
+| `auth-session` | `/auth/*`, `/api/v1/profile`, `/account/*` | `formal/auth_session/models/AuthSessionLifecycle.tla` | `platform/test/golden_paths/auth_session_e2e_test.exs` | `platform/test/golden_paths/auth_session_fuzz_test.exs` |
+| `agent-onboarding-pairing` | `/start`, `/pair`, `/api/agents/v1/*`, `/oauth/*`, `/mcp*`, `/a2a/v1` | `formal/agent_onboarding/models/AgentOnboardingLifecycle.tla` | `platform/test/golden_paths/agent_onboarding_pairing_e2e_test.exs` | `platform/test/golden_paths/agent_onboarding_pairing_fuzz_test.exs` |
+| `staking-and-redemption` | `/stake`, `/redeem*`, `/account/names`, `/account/points` | `formal/staking_redemption/models/FreeNameAndSnapshotLifecycle.tla` | `platform/test/golden_paths/staking_and_redemption_e2e_test.exs` | `platform/test/golden_paths/staking_and_redemption_fuzz_test.exs` |
+| `techtree-factory-billing` | `/techtree/services/*`, `/techtree/account/*`, `/admin/techtree/pilots` | `formal/techtree/models/OrderLifecycle.tla` | `platform/test/golden_paths/techtree_factory_billing_e2e_test.exs` | `platform/test/golden_paths/techtree_factory_billing_fuzz_test.exs` |
+| `patchbay-bounty-escrow` | `/patchbay/*`, `/api/v1/patchbay/*`, `/mcp/patchbay` | `formal/patchbay/models/BountyEscrowLifecycle.tla` | `platform/test/golden_paths/patchbay_bounty_escrow_e2e_test.exs` | `platform/test/golden_paths/patchbay_bounty_escrow_fuzz_test.exs` |
+| `keyfleet-workspace-loop` | `/keyfleet/*`, `/api/v1/keyfleet/*`, `/mcp/keyfleet`, `/mcp/workspace` | `formal/keyfleet/models/WorkspaceLifecycle.tla` | `platform/test/golden_paths/keyfleet_workspace_loop_e2e_test.exs` | `platform/test/golden_paths/keyfleet_workspace_loop_fuzz_test.exs` |
+| `autolaunch-clearing-loop` | `/autolaunch/*`, `/api/v1/autolaunch/*`, `/mcp/autolaunch` | `formal/autolaunch/models/ClearingLoop.tla` | `platform/test/golden_paths/autolaunch_clearing_loop_e2e_test.exs` | `platform/test/golden_paths/autolaunch_clearing_loop_fuzz_test.exs` |
+| `public-distribution-cloak-reading` | `/`, `/cloak*`, `/articles*`, `/paper-pro-daily*`, `/docs*`, `/llms.txt`, `/api/v1/health` | `formal/public_distribution/models/PublicContentNegotiation.tla` | `platform/test/golden_paths/public_distribution_cloak_reading_e2e_test.exs` | `platform/test/golden_paths/public_distribution_cloak_reading_fuzz_test.exs` |
+
+## Commands
+
+- `make check-guards` — Unbypassable ADR-0004 checks (`scripts/check-guards.py`, `ast-grep`, `sobelow_skip` ratchet, formal drift lock).
+- `make check-formal` — All 8 TLA+ specs, failing mutant configs, and conformance fixtures (`formal/check.sh`).
+- `make check-affected` — Path-scoped verification against `origin/main` (fast no-op when touching no golden paths; scoped proofs per path; full run on core/guard edits).
+- `make check-golden` — Full verification across all 8 golden paths (formal + seeded-DB E2E + fuzz + `mix precommit`).
+- `make check` — All repository component gates in parallel (`check-guards`, `check-formal`, `platform-precommit`, `platform-web`, `check-required-fixes`, `check-cli`, `check-siwa-latest`, `check-contracts`).
+- `make check-concurrency` — Real-commit PostgreSQL concurrency proofs on a throwaway local DB.
+
+## Core ADRs
+
+- [ADR-0001](docs/adr/0001-one-canonical-golden-path.md) — One canonical golden path per critical user flow.
+- [ADR-0002](docs/adr/0002-one-owner-per-concept.md) — One canonical owner per domain concept.
+- [ADR-0003](docs/adr/0003-golden-paths-require-living-proofs.md) — Golden paths change only with passing formal specs, mutants, conformance, E2E, and fuzz proofs.
+- [ADR-0004](docs/adr/0004-unbypassable-guards-and-lint.md) — Unbypassable lint, CI guards, and protected guard paths.
+
+## Layout & Custody
+
+- `platform/`: Phoenix/Ash app ([platform/AGENTS.md](platform/AGENTS.md) for product/Ash conventions and `usage_rules`).
+- `contracts/`: Solidity staking/distribution contracts and historical evidence.
+- `shared/`: 12 `elixir-utils` packages copied at `shared/SOURCE.json`; `siwa`, `regent_chain`, and `regent_ui` stay git-pinned in `platform/mix.exs`.
+- `formal/` & `guards/`: TLA+ specs, drift lock, `ast-grep` rules, and `sobelow_skip` ratchet baseline.
+- Public agent index: [platform/priv/public/llms.md](platform/priv/public/llms.md) (`/llms.txt`).
+- Custody laws: preserve uncommitted work and every distinct wallet press; never sign, publish, deploy, or touch production without founder authority; never read `.env`, `.env.local`, or `.envrc`.
 
 <!-- BEGIN REGENT ROLLOUT REVIEW -->
 ## Code Review Rules

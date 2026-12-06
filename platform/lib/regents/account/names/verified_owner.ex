@@ -7,7 +7,7 @@ defmodule Regents.Account.Names.VerifiedOwner do
 
     RegentIdentity.VerifiedActor.match?(actor, nil, []) and app == expected and
       is_list(wallets) and
-      Enum.all?(wallets, &(is_binary(&1) and Regex.match?(~r/^0x[0-9a-f]{40}$/, &1)))
+      Enum.all?(wallets, &(is_binary(&1) and Regex.match?(~r/\A0x[0-9a-f]{40}\z/, &1)))
   end
 
   def match?(_, _, _), do: false

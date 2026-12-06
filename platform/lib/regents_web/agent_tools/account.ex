@@ -10,23 +10,17 @@ defmodule RegentsWeb.AgentTools.Account do
     domain: RegentsWeb.AgentTools,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias RegentAgents.{Agent, Broker, HTTP, HumanBacking}
-  alias RegentPoints.{Rules, Seasons}
-  alias Regents.Account.{Accounts, AgentAccount, Names}
-  alias Regents.Account.Points.Board
+  alias RegentAgents.{Agent, Broker, Harness, HTTP, HumanBacking}
+  alias Regents.Account.{AgentAccount, Names}
   alias Regents.Messages
   alias Regents.Messages.Refused, as: MessageRefused
-  alias Regents.SharedReading
   alias Regents.Stake
   alias Regents.Stake.{Facts, SnapshotCache}
-  alias RegentsWeb.Account.PointsEntries
+  alias RegentsWeb.Account.AgentReadsController
+  alias RegentsWeb.AgentTools.{Portfolio, ReturnBrief}
   alias RegentsWeb.AgentTools.Public.Refused
   alias RegentsWeb.Chain.ReadBudget
   alias RegentsWeb.FormErrors
-
-  @points_off "Earning Points is off on this site."
-
-  alias RegentsWeb.AgentTools.{Portfolio, ReturnBrief}
 
   defmodule SignedIdentity do
     @moduledoc false
@@ -50,7 +44,7 @@ defmodule RegentsWeb.AgentTools.Account do
       argument :code, :string,
         allow_nil?: false,
         sensitive?: true,
-        constraints: [trim?: false, allow_empty?: true],
+        constraints: [max_length: 128, trim?: false, allow_empty?: true],
         description: "One-use pairing code from /account/agents (Pair New Agent)."
 
       argument :name, :string,
@@ -60,46 +54,18 @@ defmodule RegentsWeb.AgentTools.Account do
 
       argument :harness, :atom,
         allow_nil?: false,
-        constraints: [
-          one_of: [
-            :hermes,
-            :grok_bot,
-            :muse,
-            :openclaw,
-            :nemoclaw,
-            :ironclaw,
-            :pi,
-            :claude_code,
-            :codex,
-            :cursor,
-            :gemini_cli,
-            :dots,
-            :other
-          ]
-        ],
+        constraints: [one_of: Harness.values() -- Harness.hosted_runtimes()],
         description:
           "Agent runtime harness (pass \"other\" if yours is not listed). Note: OAuth Claude/ChatGPT connectors use pair_identity instead."
 
       run fn %{arguments: args}, %{actor: actor} ->
-        identity = %Agent{
-          wallet: actor.wallet_address,
-          chain_id: actor.chain_id,
-          registry_listing: actor.registry_url,
-          human_id: actor.human_id,
-          same_person_agent_count: actor.same_person_agent_count
-        }
+        identity = regent_agent(actor)
 
         with false <- Regents.read_only?(),
              {:ok, harness} <- HTTP.pair_harness(to_string(args.harness)),
              {:ok, paired} <-
                RegentAgents.pair_agent(args.code, args.name, harness, actor: identity) do
-          data =
-            paired
-            |> Map.take([:id, :name, :harness, :wallet, :paired_at, :last_contact_at])
-            |> Map.put(:registry_listing, actor.registry_url)
-            |> Map.merge(HumanBacking.describe(paired))
-
-          {:ok, %{data: data}}
+          {:ok, %{data: present_paired(paired, actor)}}
         else
           true -> Refused.error(403, "read_only", "Pairing is paused.", "Use the writable site.")
           {:error, :harness_unknown} -> pair_error("harness_unknown")
@@ -181,10 +147,7 @@ defmodule RegentsWeb.AgentTools.Account do
       description "Check your SIWA identity, pairing status, allowed actions, and next step."
 
       run fn _input, %{actor: actor} ->
-        regent_agent = %Agent{
-          wallet: actor.wallet_address,
-          chain_id: actor.chain_id || 8453
-        }
+        regent_agent = regent_agent(actor)
 
         case RegentAgents.current_pairing(actor: regent_agent) do
           {:ok, pairing} ->
@@ -218,30 +181,13 @@ defmodule RegentsWeb.AgentTools.Account do
       description "Check in as a paired agent and read the account you act for."
 
       run fn _input, %{actor: actor} ->
-        regent_agent = %Agent{
-          wallet: actor.wallet_address,
-          chain_id: actor.chain_id || 8453
-        }
+        regent_agent = regent_agent(actor)
 
         with {:ok, %{privy_user_id: privy_user_id}} <-
                RegentAgents.current_pairing(actor: regent_agent),
              %{} = account <- AgentAccount.account(privy_user_id),
              {:ok, paired} <- RegentAgents.check_in_agent(privy_user_id, actor: regent_agent) do
-          {:ok,
-           %{
-             data:
-               %{
-                 id: paired.id,
-                 name: paired.name,
-                 harness: paired.harness,
-                 wallet: paired.wallet,
-                 paired_at: DateTime.to_iso8601(paired.paired_at),
-                 last_contact_at: DateTime.to_iso8601(paired.last_contact_at),
-                 registry_listing: actor.registry_url,
-                 account: account
-               }
-               |> Map.merge(HumanBacking.describe(paired))
-           }}
+          {:ok, %{data: Map.put(present_paired(paired, actor), :account, account)}}
         else
           {:ok, nil} ->
             refused(
@@ -271,16 +217,11 @@ defmodule RegentsWeb.AgentTools.Account do
       description "Read the paired owner account display name and ENS name together with your pairing ID."
 
       run fn _input, %{actor: actor} ->
-        case Accounts.get_human_account(actor.human_account_id, actor: actor) do
-          {:ok, account} ->
-            {:ok,
-             %{
-               account: Map.take(account, [:id, :display_name, :ens_name]),
-               pairing_id: actor.pairing_id,
-               agent_wallet: actor.wallet_address
-             }}
+        case AgentReadsController.read_account(actor) do
+          {:ok, payload} ->
+            {:ok, payload}
 
-          {:error, _} ->
+          {:error, :unavailable} ->
             refused(
               "unavailable",
               "That could not be reached right now.",
@@ -366,14 +307,11 @@ defmodule RegentsWeb.AgentTools.Account do
       description "Read the paired owner's Regent Points summary and leaderboard."
 
       run fn _input, %{actor: actor} ->
-        with {:ok, summary} <- RegentPoints.summary(actor: actor),
-             {:ok, %{reading: %{} = board}} <- SharedReading.fetch(Board.key()) do
-          phase = Seasons.phase(Seasons.at(DateTime.utc_now()))
-          answer = PointsEntries.answer(summary, board, actor.human_account_id, phase)
-          note = if Rules.active() == [], do: @points_off, else: nil
-          {:ok, if(note, do: Map.put(answer, :note, note), else: answer)}
-        else
-          _not_read ->
+        case AgentReadsController.read_points(actor) do
+          {:ok, payload} ->
+            {:ok, payload}
+
+          {:error, :unavailable} ->
             refused(
               "unavailable",
               "That could not be reached right now.",
@@ -478,6 +416,29 @@ defmodule RegentsWeb.AgentTools.Account do
            ]) do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
     end
+  end
+
+  defp regent_agent(actor) do
+    %Agent{
+      wallet: actor.wallet_address,
+      chain_id: actor.chain_id || 8453,
+      registry_listing: actor.registry_url,
+      human_id: actor.human_id,
+      same_person_agent_count: actor.same_person_agent_count
+    }
+  end
+
+  defp present_paired(paired, actor) do
+    %{
+      id: paired.id,
+      name: paired.name,
+      harness: paired.harness,
+      wallet: paired.wallet,
+      paired_at: DateTime.to_iso8601(paired.paired_at),
+      last_contact_at: DateTime.to_iso8601(paired.last_contact_at),
+      registry_listing: actor.registry_url
+    }
+    |> Map.merge(HumanBacking.describe(paired))
   end
 
   defp pair_error(code) do

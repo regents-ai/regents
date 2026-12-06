@@ -1,0 +1,241 @@
+---- MODULE OrderPilotLifecycle ----
+(***************************************************************************)
+(* Techtree Uplift Factory managed pilot & skills-promo order lifecycle.   *)
+(*                                                                         *)
+(* Complements the signed `OrderLifecycle.tla` (kept byte-identical for    *)
+(* its hybrid Ed25519+ML-DSA-65 proof bundle in `priv/techtree/`).         *)
+(* Models `Regents.Techtree.Factory.Order` pilot intake, dual-approval     *)
+(* start gate (`approve_pilot_payment` + `approve_pilot_materials`, reset  *)
+(* on `save_pilot_materials`), founder review handoff (`stage_pilot` ->    *)
+(* `release_pilot`), and closed-state refund guards (`record_pilot_refund` *)
+(* / `record_skills_promo_refund`).                                        *)
+(*                                                                         *)
+(* Toggle the two boolean guard constants to reproduce each bug class:     *)
+(*   EnforceRefundClosedState = FALSE -> violates RefundOnlyWhenClosedAndPaid *)
+(*   EnforceStartApproval     = FALSE -> violates StartRequiresApprovals   *)
+(***************************************************************************)
+EXTENDS Naturals
+
+CONSTANTS
+  EnforceRefundClosedState,
+  EnforceStartApproval
+
+States == {
+  "intake", "awaiting_payment", "paid", "running",
+  "review", "delivered", "failed", "cancelled"
+}
+ClosedStates == {"delivered", "failed", "cancelled"}
+
+VARIABLES
+  orderState,                \* current AshStateMachine state of the pilot order
+  paid,                      \* TRUE once payment receipt is recorded
+  paymentApproved,           \* TRUE once founder approved verified payment
+  materialsApproved,         \* TRUE once founder approved current material_sha256
+  started,                   \* TRUE once start_pilot froze runbook & set started_at
+  refundDue,                 \* TRUE when failure/cancellation/diagnostic refund owed
+  refundCount,               \* count of recorded refunds (<= 1)
+  deliveredCount,            \* count of delivered projects (<= 1)
+  refundedWhileActiveOrUnpaid, \* ghost: TRUE if refund recorded on open or unpaid order
+  startedUnapproved          \* ghost: TRUE if start_pilot ran without both approvals
+
+vars == <<
+  orderState, paid, paymentApproved, materialsApproved, started,
+  refundDue, refundCount, deliveredCount,
+  refundedWhileActiveOrUnpaid, startedUnapproved
+>>
+
+TypeOK ==
+  /\ orderState \in States
+  /\ paid \in BOOLEAN
+  /\ paymentApproved \in BOOLEAN
+  /\ materialsApproved \in BOOLEAN
+  /\ started \in BOOLEAN
+  /\ refundDue \in BOOLEAN
+  /\ refundCount \in 0..2
+  /\ deliveredCount \in 0..2
+  /\ refundedWhileActiveOrUnpaid \in BOOLEAN
+  /\ startedUnapproved \in BOOLEAN
+
+Init ==
+  /\ orderState = "intake"
+  /\ paid = FALSE
+  /\ paymentApproved = FALSE
+  /\ materialsApproved = FALSE
+  /\ started = FALSE
+  /\ refundDue = FALSE
+  /\ refundCount = 0
+  /\ deliveredCount = 0
+  /\ refundedWhileActiveOrUnpaid = FALSE
+  /\ startedUnapproved = FALSE
+
+SendInvoice ==
+  /\ orderState = "intake"
+  /\ orderState' = "awaiting_payment"
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+RecordPayment ==
+  /\ orderState = "awaiting_payment"
+  /\ ~paid
+  /\ paid' = TRUE
+  /\ UNCHANGED <<orderState, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+CancelUnpaid ==
+  /\ orderState \in {"intake", "awaiting_payment"}
+  /\ ~paid
+  /\ orderState' = "cancelled"
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+RecordCancelledPayment ==
+  /\ orderState = "cancelled"
+  /\ ~paid
+  /\ paid' = TRUE
+  /\ refundDue' = TRUE
+  /\ UNCHANGED <<orderState, paymentApproved, materialsApproved, started,
+                 refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+ApprovePayment ==
+  /\ orderState \in {"awaiting_payment", "paid"}
+  /\ ~started
+  /\ paid
+  /\ ~paymentApproved
+  /\ paymentApproved' = TRUE
+  /\ UNCHANGED <<orderState, paid, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+ApproveMaterials ==
+  /\ orderState \in {"awaiting_payment", "paid"}
+  /\ ~started
+  /\ ~materialsApproved
+  /\ materialsApproved' = TRUE
+  /\ UNCHANGED <<orderState, paid, paymentApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+\* Uploading replacement materials clears prior materials_approved_at atomically.
+ReplaceMaterials ==
+  /\ orderState \in {"awaiting_payment", "paid"}
+  /\ ~started
+  /\ materialsApproved
+  /\ materialsApproved' = FALSE
+  /\ UNCHANGED <<orderState, paid, paymentApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+\* Founder starts pilot work; requires both payment and current materials approvals.
+StartPilot ==
+  /\ orderState \in {"awaiting_payment", "paid"}
+  /\ ~started
+  /\ paid
+  /\ (EnforceStartApproval => (paymentApproved /\ materialsApproved))
+  /\ orderState' = "paid"
+  /\ started' = TRUE
+  /\ startedUnapproved' = (startedUnapproved \/ ~(paymentApproved /\ materialsApproved))
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, refundDue,
+                 refundCount, deliveredCount, refundedWhileActiveOrUnpaid>>
+
+EndPrepaidPilot ==
+  /\ orderState \in {"awaiting_payment", "paid"}
+  /\ ~started
+  /\ paid
+  /\ orderState' = "cancelled"
+  /\ refundDue' = TRUE
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+Claim ==
+  /\ orderState = "paid"
+  /\ started
+  /\ orderState' = "running"
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+StagePilot ==
+  /\ orderState = "running"
+  /\ orderState' = "review"
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+FailOrder ==
+  /\ orderState \in {"paid", "running"}
+  /\ started
+  /\ orderState' = "failed"
+  /\ refundDue' = TRUE
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundCount, deliveredCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+ReleasePilot ==
+  /\ orderState = "review"
+  /\ deliveredCount = 0
+  /\ orderState' = "delivered"
+  /\ deliveredCount' = 1
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+ReleasePilotWithRefund ==
+  /\ orderState = "review"
+  /\ deliveredCount = 0
+  /\ orderState' = "delivered"
+  /\ deliveredCount' = 1
+  /\ refundDue' = TRUE
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundCount, refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+\* Refund may only be recorded once, on a paid order in a closed state.
+RecordRefund ==
+  /\ refundCount = 0
+  /\ paid
+  /\ (EnforceRefundClosedState => (orderState \in ClosedStates /\ refundDue))
+  /\ refundCount' = 1
+  /\ refundedWhileActiveOrUnpaid' =
+       (refundedWhileActiveOrUnpaid \/ (orderState \notin ClosedStates) \/ ~paid)
+  /\ UNCHANGED <<orderState, paid, paymentApproved, materialsApproved, started,
+                 refundDue, deliveredCount, startedUnapproved>>
+
+RejectNoOp ==
+  UNCHANGED vars
+
+Next ==
+  \/ SendInvoice
+  \/ RecordPayment
+  \/ CancelUnpaid
+  \/ RecordCancelledPayment
+  \/ ApprovePayment
+  \/ ApproveMaterials
+  \/ ReplaceMaterials
+  \/ StartPilot
+  \/ EndPrepaidPilot
+  \/ Claim
+  \/ StagePilot
+  \/ FailOrder
+  \/ ReleasePilot
+  \/ ReleasePilotWithRefund
+  \/ RecordRefund
+  \/ RejectNoOp
+
+Spec == Init /\ [][Next]_vars
+
+\* --- Safety Invariants ---
+
+RefundOnlyWhenClosedAndPaid ==
+  /\ ~refundedWhileActiveOrUnpaid
+  /\ refundCount <= 1
+
+StartRequiresApprovals ==
+  ~startedUnapproved
+
+SingleDelivery ==
+  deliveredCount <= 1
+====

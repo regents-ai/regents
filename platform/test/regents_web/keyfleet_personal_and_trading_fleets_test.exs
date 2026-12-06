@@ -275,7 +275,7 @@ defmodule RegentsWeb.KeyfleetPersonalAndTradingFleetsTest do
     end
 
     test "Trading.Answer strictly rejects live execution orders with 403" do
-      assert {403, %{error: "live_trading_forbidden"}} =
+      assert {403, %{error: %{code: "live_trading_forbidden"}}} =
                TradingAnswer.answer(
                  :paper_order,
                  %{

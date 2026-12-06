@@ -98,14 +98,15 @@ defmodule Regents.Autolaunch.LabProjection do
 
   defp settlement_attrs(cur, step, res, claim_next?) do
     next = settled_status(step, res, claim_next?)
+    status = if(Bid.forward?(cur.status, next), do: next, else: cur.status)
 
     cur
     |> Map.take(~w(bid_id auction_id owner_address amount max_price current_clearing_price
       estimated_tokens_if_end_now auction_address onchain_bid_id)a)
     |> Map.merge(%{
-      status: if(Bid.forward?(cur.status, next), do: next, else: cur.status),
+      status: status,
       exited_at: cur.exited_at || DateTime.utc_now(),
-      claimed_at: cur.claimed_at || if(step == "claim", do: DateTime.utc_now()),
+      claimed_at: cur.claimed_at || if(status == :claimed, do: DateTime.utc_now()),
       currency_refunded: res["currency_refunded_units"] || cur.currency_refunded,
       tokens_filled: res["tokens_filled_units"] || cur.tokens_filled,
       tokens_claimed: res["tokens_claimed_units"] || cur.tokens_claimed

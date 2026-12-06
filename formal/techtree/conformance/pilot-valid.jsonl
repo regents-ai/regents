@@ -1,0 +1,13 @@
+{"state":{"orderState":"intake","paid":false,"paymentApproved":false,"materialsApproved":false,"started":false,"refundCount":0}}
+{"action":"SendInvoice","state":{"orderState":"awaiting_payment"}}
+{"action":"RecordPayment","state":{"paid":true}}
+{"action":"ApprovePayment","state":{"paymentApproved":true}}
+{"action":"ApproveMaterials","state":{"materialsApproved":true}}
+{"action":"ReplaceMaterials","state":{"materialsApproved":false}}
+{"action":"ApproveMaterials","state":{"materialsApproved":true}}
+{"action":"StartPilot","state":{"orderState":"paid","started":true,"startedUnapproved":false}}
+{"action":"Claim","state":{"orderState":"running"}}
+{"action":"StagePilot","state":{"orderState":"review"}}
+{"action":"ReleasePilotWithRefund","state":{"orderState":"delivered","deliveredCount":1,"refundDue":true}}
+{"action":"RecordRefund","state":{"refundCount":1,"refundedWhileActiveOrUnpaid":false}}
+{"action":"RejectNoOp","state":{"orderState":"delivered","refundCount":1}}

@@ -3,6 +3,7 @@ defmodule Regents.Autolaunch.MarketIntelligence.Refresher do
   use GenServer
   require Logger
   alias Regents.Autolaunch.MarketIntelligence
+  alias Regents.Autolaunch.Stocks.MarketData
 
   @topic "autolaunch:agent_stream"
   @markets [
@@ -79,22 +80,19 @@ defmodule Regents.Autolaunch.MarketIntelligence.Refresher do
     now = System.system_time(:second)
 
     for row <- rows, at = observed_unix(row), remaining = at + 120 - now, remaining > 0 do
-      key = {:trade_spread, row.ticker}
-      ttl = :timer.seconds(remaining)
-
-      put_spread(
-        :autolaunch_stocks_assets,
-        key,
-        {abs(row.spread_bps), row.cheaper_chain, at},
-        ttl
+      MarketData.put_spread(
+        MarketData.spread_cache(),
+        {:trade_spread, row.ticker},
+        {row.spread_bps, row.cheaper_chain, at},
+        :timer.seconds(remaining)
       )
-
-      put_spread(:autolaunch_stock_market_data, key, {row.spread_bps, row.cheaper_chain, at}, ttl)
     end
 
-    for topic <- ["autolaunch:stock_spreads", "autolaunch:trade:spreads"] do
-      Phoenix.PubSub.local_broadcast(Regents.PubSub, topic, :stock_spreads_updated)
-    end
+    Phoenix.PubSub.local_broadcast(
+      Regents.PubSub,
+      MarketData.spread_topic(),
+      :stock_spreads_updated
+    )
   end
 
   defp observed_unix(%{base_block: %{timestamp: base}, robinhood_block: %{timestamp: rh}})
@@ -102,17 +100,4 @@ defmodule Regents.Autolaunch.MarketIntelligence.Refresher do
 
   defp observed_unix(%{observed_at: %DateTime{} = at}), do: DateTime.to_unix(at)
   defp observed_unix(_row), do: nil
-
-  defp put_spread(cache, key, reading, ttl) do
-    if Regents.Runtime.process_started?(cache) do
-      Cachex.transaction(cache, [key], &keep_latest(&1, key, reading, ttl))
-    end
-  end
-
-  defp keep_latest(cache, key, {_, _, at} = reading, ttl) do
-    case Cachex.get(cache, key) do
-      {:ok, {_, _, newer}} when newer > at -> :ok
-      _ -> Cachex.put(cache, key, reading, expire: ttl)
-    end
-  end
 end

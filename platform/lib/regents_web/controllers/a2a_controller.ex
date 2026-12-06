@@ -32,34 +32,15 @@ defmodule RegentsWeb.A2AController do
     params = Map.get(body, "params", %{})
     caller = conn.assigns.a2a_caller
 
-    if method in ["SendStreamingMessage", "message/stream"] do
-      stream_jsonrpc(conn, id, params, caller)
-    else
-      case dispatch_rpc(method, params, caller) do
-        {:ok, result} ->
-          json(conn, %{"jsonrpc" => "2.0", "id" => id, "result" => result})
+    cond do
+      not is_map(params) ->
+        json(conn, rpc_error(id, -32_602, "Request params must be a JSON object."))
 
-        {:auth_required, message} ->
-          conn
-          |> put_resp_header("www-authenticate", A2AAuth.challenge_header())
-          |> put_status(401)
-          |> json(rpc_error(id, -32_001, message))
+      method in ["SendStreamingMessage", "message/stream"] ->
+        stream_jsonrpc(conn, id, params, caller)
 
-        {:error, :method_not_found, message} ->
-          json(conn, rpc_error(id, -32_601, message))
-
-        {:error, :invalid_params, message} ->
-          json(conn, rpc_error(id, -32_602, message))
-
-        {:error, :task_not_found, message} ->
-          json(conn, rpc_error(id, -32_001, message))
-
-        {:error, :task_not_cancelable, message} ->
-          json(conn, rpc_error(id, -32_002, message))
-
-        {:error, _code, message} ->
-          json(conn, rpc_error(id, -32_603, message))
-      end
+      true ->
+        handle_rpc(conn, id, method, params, caller)
     end
   end
 
@@ -123,6 +104,9 @@ defmodule RegentsWeb.A2AController do
     end
   end
 
+  def get_task(conn, _params),
+    do: send_rest_error(conn, :invalid_params, "Task id must be a UUID string.")
+
   @doc "HTTP+JSON `CancelTask` at `POST /a2a/v1/tasks/:id:cancel`."
   def task_action(conn, %{"task_action" => segment}) when is_binary(segment) do
     case String.split(segment, ":", parts: 2) do
@@ -131,12 +115,18 @@ defmodule RegentsWeb.A2AController do
     end
   end
 
+  def task_action(conn, _params),
+    do: send_rest_error(conn, :task_not_found, "Unknown task action.")
+
   def cancel_task(conn, %{"id" => id}) do
     case Protocol.cancel_task(id, conn.assigns.a2a_caller) do
       {:ok, task} -> json(conn, task)
       {:error, code, message} -> send_rest_error(conn, code, message)
     end
   end
+
+  def cancel_task(conn, _params),
+    do: send_rest_error(conn, :invalid_params, "Task id must be a UUID string.")
 
   @doc "HTTP+JSON `GetExtendedAgentCard` at `GET /a2a/v1/extendedAgentCard`."
   def extended_agent_card(conn, _params) do
@@ -148,7 +138,35 @@ defmodule RegentsWeb.A2AController do
 
   # -- JSON-RPC Dispatch & SSE Helpers --------------------------------------
 
-  defp dispatch_rpc(method, params, caller) do
+  defp handle_rpc(conn, id, method, params, caller) do
+    case dispatch_rpc(method, params, caller) do
+      {:ok, result} ->
+        json(conn, %{"jsonrpc" => "2.0", "id" => id, "result" => result})
+
+      {:auth_required, message} ->
+        conn
+        |> put_resp_header("www-authenticate", A2AAuth.challenge_header())
+        |> put_status(401)
+        |> json(rpc_error(id, -32_001, message))
+
+      {:error, :method_not_found, message} ->
+        json(conn, rpc_error(id, -32_601, message))
+
+      {:error, :invalid_params, message} ->
+        json(conn, rpc_error(id, -32_602, message))
+
+      {:error, :task_not_found, message} ->
+        json(conn, rpc_error(id, -32_001, message))
+
+      {:error, :task_not_cancelable, message} ->
+        json(conn, rpc_error(id, -32_002, message))
+
+      {:error, _code, message} ->
+        json(conn, rpc_error(id, -32_603, message))
+    end
+  end
+
+  defp dispatch_rpc(method, params, caller) when is_map(params) do
     case method do
       m when m in ["SendMessage", "message/send"] ->
         Protocol.send_message(params, caller)
@@ -169,6 +187,9 @@ defmodule RegentsWeb.A2AController do
         {:error, :method_not_found, "Unsupported A2A method: #{other}"}
     end
   end
+
+  defp dispatch_rpc(_method, _params, _caller),
+    do: {:error, :invalid_params, "Request params must be a JSON object."}
 
   defp stream_jsonrpc(conn, id, params, caller) do
     conn =

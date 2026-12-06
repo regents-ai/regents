@@ -10,6 +10,7 @@ defmodule Regents.Products.AccountOverview.Summary do
 
   alias RegentAgents.{PairedAgent, Person}
   alias RegentChain.Address
+  alias RegentPoints.Amount
   alias Regents.Account.Accounts
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Autolaunch
@@ -166,7 +167,7 @@ defmodule Regents.Products.AccountOverview.Summary do
   defp read_points(actor) do
     case RegentPoints.summary(actor: actor) do
       {:ok, %{balance_micro: micro} = summary} when is_integer(micro) ->
-        {format_micro_points(micro), Regents.Products.AccountOverview.Points.overview(summary)}
+        {Amount.format(micro), Regents.Products.AccountOverview.Points.overview(summary)}
 
       _ ->
         {nil, %{status: "unavailable"}}
@@ -174,21 +175,6 @@ defmodule Regents.Products.AccountOverview.Summary do
   rescue
     _error in [Ash.Error.Unknown, DBConnection.ConnectionError, Postgrex.Error] ->
       {nil, %{status: "unavailable"}}
-  end
-
-  defp format_micro_points(micro) do
-    sign = if micro < 0, do: "-", else: ""
-    whole = div(abs(micro), 1_000_000)
-    frac = rem(abs(micro), 1_000_000)
-
-    if frac == 0 do
-      sign <> Integer.to_string(whole)
-    else
-      trimmed =
-        frac |> Integer.to_string() |> String.pad_leading(6, "0") |> String.trim_trailing("0")
-
-      "#{sign}#{whole}.#{trimmed}"
-    end
   end
 
   # --- Keyfleet ---

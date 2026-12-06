@@ -13,6 +13,9 @@ defmodule Regents.A2A.Protocol do
   alias Regents.A2A.{Card, Executor, Task}
   alias Regents.Account.Actors.System, as: SystemActor
 
+  @max_context_id_length 128
+  @max_skill_id_length 80
+
   @type caller :: %{
           required(:actor) => term(),
           required(:task_actor) => %{required(:a2a_owner_key) => String.t()},
@@ -29,7 +32,7 @@ defmodule Regents.A2A.Protocol do
           {:ok, map()} | {:auth_required, String.t()} | {:error, atom(), String.t()}
   def send_message(params, caller) when is_map(params) do
     with {:ok, req} <- parse_send_params(params),
-         skill_id = Executor.resolve_skill(req.message, req.metadata),
+         {:ok, skill_id} <- resolve_valid_skill(req.message, req.metadata),
          {:ok, task} <- open_task(req, skill_id, caller) do
       dispatch_send(task, skill_id, req, caller)
     end
@@ -50,7 +53,7 @@ defmodule Regents.A2A.Protocol do
   def stream_message(params, caller, acc, emit_fn)
       when is_map(params) and is_function(emit_fn, 2) do
     with {:ok, req} <- parse_send_params(params),
-         skill_id = Executor.resolve_skill(req.message, req.metadata),
+         {:ok, skill_id} <- resolve_valid_skill(req.message, req.metadata),
          {:ok, task} <- open_task(req, skill_id, caller) do
       run_stream(task, skill_id, req.message, caller, acc, emit_fn)
     end
@@ -61,7 +64,7 @@ defmodule Regents.A2A.Protocol do
 
   @doc "Handles `GetTask` (`GET /a2a/v1/tasks/:id` or JSON-RPC `GetTask`)."
   @spec get_task(String.t(), map(), caller()) :: {:ok, map()} | {:error, atom(), String.t()}
-  def get_task(id, opts, caller) when is_binary(id) do
+  def get_task(id, opts, caller) when is_binary(id) and is_map(opts) do
     history_length = parse_non_neg_int(opts["historyLength"])
 
     case A2A.get_task(id, actor: caller.task_actor) do
@@ -82,24 +85,9 @@ defmodule Regents.A2A.Protocol do
     limit = parse_limit(params["pageSize"] || params["limit"])
     history_length = parse_non_neg_int(params["historyLength"])
 
-    with {:ok, state} <- Task.parse_state(params["status"] || params["state"]),
-         {:ok, tasks} <-
-           A2A.list_tasks(
-             %{
-               context_id: params["contextId"],
-               state: state,
-               limit: limit
-             },
-             actor: caller.task_actor
-           ) do
-      {:ok,
-       %{
-         "tasks" => Enum.map(tasks, &Task.to_a2a_map(&1, history_length: history_length)),
-         "totalSize" => length(tasks)
-       }}
-    else
-      :error -> {:error, :invalid_params, "Invalid task status filter."}
-      {:error, _reason} -> {:error, :internal_error, "Could not list A2A tasks."}
+    with {:ok, state} <- parse_task_state(params["status"] || params["state"]),
+         {:ok, context_id} <- parse_optional_context_id(params["contextId"]) do
+      fetch_tasks(context_id, state, limit, history_length, caller)
     end
   end
 
@@ -367,31 +355,138 @@ defmodule Regents.A2A.Protocol do
 
   # -- Parsing & Formatting -------------------------------------------------
 
+  defp parse_task_state(value) do
+    case Task.parse_state(value) do
+      {:ok, state} -> {:ok, state}
+      :error -> {:error, :invalid_params, "Invalid task status filter."}
+    end
+  end
+
+  defp fetch_tasks(context_id, state, limit, history_length, caller) do
+    case A2A.list_tasks(
+           %{context_id: context_id, state: state, limit: limit},
+           actor: caller.task_actor
+         ) do
+      {:ok, tasks} ->
+        {:ok,
+         %{
+           "tasks" => Enum.map(tasks, &Task.to_a2a_map(&1, history_length: history_length)),
+           "totalSize" => length(tasks)
+         }}
+
+      {:error, _reason} ->
+        {:error, :internal_error, "Could not list A2A tasks."}
+    end
+  end
+
   defp parse_send_params(%{"message" => %{"parts" => [_ | _]} = message} = params) do
-    config = Map.get(params, "configuration", %{})
-    metadata = if is_map(params["metadata"]), do: params["metadata"], else: %{}
-
-    context_id =
-      message["contextId"] || params["contextId"] || "ctx-" <> Ash.UUIDv7.generate()
-
-    {:ok,
-     %{
-       message: message,
-       context_id: to_string(context_id),
-       metadata: metadata,
-       blocking?: Map.get(config, "blocking") != false,
-       history_length: parse_non_neg_int(Map.get(config, "historyLength"))
-     }}
+    with {:ok, config} <- parse_optional_map(params["configuration"], "configuration"),
+         {:ok, metadata} <- parse_optional_map(params["metadata"], "metadata"),
+         {:ok, context_id} <- parse_context_id(message, params) do
+      {:ok,
+       %{
+         message: message,
+         context_id: context_id,
+         metadata: metadata,
+         blocking?: Map.get(config, "blocking") != false,
+         history_length: parse_non_neg_int(Map.get(config, "historyLength"))
+       }}
+    end
   end
 
   defp parse_send_params(_other),
     do: {:error, :invalid_params, "Expected `message` object with a non-empty `parts` array."}
 
+  defp parse_optional_map(nil, _field), do: {:ok, %{}}
+  defp parse_optional_map(map, _field) when is_map(map), do: {:ok, map}
+
+  defp parse_optional_map(_other, field),
+    do: {:error, :invalid_params, "#{field} must be a JSON object."}
+
+  defp parse_context_id(message, params) do
+    case raw_context_id(message, params) do
+      nil -> {:ok, "ctx-" <> Ash.UUIDv7.generate()}
+      value -> validate_context_id(value)
+    end
+  end
+
+  defp raw_context_id(message, params) do
+    cond do
+      not is_nil(Map.get(message, "contextId")) -> Map.get(message, "contextId")
+      not is_nil(Map.get(params, "contextId")) -> Map.get(params, "contextId")
+      true -> nil
+    end
+  end
+
+  defp parse_optional_context_id(nil), do: {:ok, nil}
+  defp parse_optional_context_id(""), do: {:ok, nil}
+  defp parse_optional_context_id(value), do: validate_context_id(value)
+
+  defp validate_context_id(value) when is_binary(value) do
+    if String.length(value) in 1..@max_context_id_length and
+         byte_size(value) <= @max_context_id_length do
+      {:ok, value}
+    else
+      {:error, :invalid_params,
+       "contextId must be a non-empty string of at most #{@max_context_id_length} characters."}
+    end
+  end
+
+  defp validate_context_id(_other),
+    do: {:error, :invalid_params, "contextId must be a string."}
+
+  defp resolve_valid_skill(message, metadata) do
+    case explicit_skill_id(message, metadata) do
+      {:error, :invalid_params, _message} = error ->
+        error
+
+      :ok ->
+        message |> Executor.resolve_skill(metadata) |> validate_skill_id()
+    end
+  end
+
+  defp explicit_skill_id(message, metadata) do
+    message_meta = Map.get(message, "metadata")
+
+    candidates = [
+      Map.get(metadata, "skillId"),
+      if(is_map(message_meta), do: Map.get(message_meta, "skillId"))
+    ]
+
+    if Enum.any?(candidates, &(not is_nil(&1) and not is_binary(&1))) do
+      {:error, :invalid_params, "skillId must be a string."}
+    else
+      :ok
+    end
+  end
+
+  defp validate_skill_id(skill_id) when is_binary(skill_id) do
+    if String.length(skill_id) in 1..@max_skill_id_length and
+         byte_size(skill_id) <= @max_skill_id_length do
+      {:ok, skill_id}
+    else
+      {:error, :invalid_params,
+       "skillId must be a non-empty string of at most #{@max_skill_id_length} characters."}
+    end
+  end
+
   defp normalize_user_message(message, context_id) do
+    message_id =
+      case message["messageId"] do
+        id when is_binary(id) and id != "" -> id
+        _other -> Ash.UUIDv7.generate()
+      end
+
+    role =
+      case message["role"] do
+        r when is_binary(r) and r != "" -> r
+        _other -> "ROLE_USER"
+      end
+
     %{
-      "messageId" => message["messageId"] || Ash.UUIDv7.generate(),
+      "messageId" => message_id,
       "contextId" => context_id,
-      "role" => message["role"] || "ROLE_USER",
+      "role" => role,
       "parts" => Map.get(message, "parts", [])
     }
   end

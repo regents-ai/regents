@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "everystate_version": "0.4.4",
+  "specs": {
+    "auth-session": {
+      "title": "Human Auth, SessionAuthority & ETS Lease Cache",
+      "aliases": ["auth_session"],
+      "spec": "formal/auth_session/models/AuthSessionLifecycle.tla",
+      "hardened_cfg": "formal/auth_session/models/AuthSessionLifecycle.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/auth_session/models/AuthSessionUnsafeNoEpochFence.cfg",
+          "expected_invariant": "NoStaleLeaseAfterRevoke"
+        },
+        {
+          "cfg": "formal/auth_session/models/AuthSessionUnsafeDirectSwitch.cfg",
+          "expected_invariant": "NoCrossAccountLineageReuse"
+        },
+        {
+          "cfg": "formal/auth_session/models/AuthSessionUnsafeLapsedAdvance.cfg",
+          "expected_invariant": "NoLapsedAdvanceOrWrite"
+        },
+        {
+          "cfg": "formal/auth_session/models/AuthSessionUnsafeUnfencedWrite.cfg",
+          "expected_invariant": "NoPostRevocationWrite"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/auth_session/conformance/valid.jsonl",
+          "cfg": "formal/auth_session/models/AuthSessionLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/auth_session/conformance/stale-write-bug.jsonl",
+          "cfg": "formal/auth_session/models/AuthSessionLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/auth_session/conformance/stale-write-bug.jsonl",
+          "cfg": "formal/auth_session/models/AuthSessionUnsafeUnfencedWrite.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "NoPostRevocationWrite"
+        }
+      ],
+      "modeled_files": [
+        "platform/lib/regents/account/accounts/session_authority.ex",
+        "platform/lib/regents/account/accounts/verified_session.ex",
+        "platform/lib/regents/account/accounts/human_account.ex",
+        "platform/lib/regents/account/accounts/changes/refresh_wallet_evidence.ex",
+        "platform/lib/regents_web/account/privy_session_controller.ex",
+        "shared/privy/lib/regent_privy/session.ex",
+        "shared/privy/lib/regent_privy/owner_session.ex"
+      ]
+    },
+    "agent-onboarding-pairing": {
+      "title": "Agent Pairing, OAuth Delegation & A2A Task Lifecycle",
+      "aliases": ["agent_onboarding"],
+      "spec": "formal/agent_onboarding/models/AgentOnboardingLifecycle.tla",
+      "hardened_cfg": "formal/agent_onboarding/models/AgentOnboardingLifecycle.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingUnsafeDoubleCode.cfg",
+          "expected_invariant": "SingleUsePairingCode"
+        },
+        {
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingUnsafeUnpairedWrite.cfg",
+          "expected_invariant": "UnpairedAgentNeverWrites"
+        },
+        {
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingUnsafeA2ATerminal.cfg",
+          "expected_invariant": "A2ATerminalImmutable"
+        },
+        {
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingUnsafeRevokedOAuth.cfg",
+          "expected_invariant": "RevokedOAuthNeverActs"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/agent_onboarding/conformance/valid.jsonl",
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/agent_onboarding/conformance/terminal-resurrect-bug.jsonl",
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/agent_onboarding/conformance/terminal-resurrect-bug.jsonl",
+          "cfg": "formal/agent_onboarding/models/AgentOnboardingUnsafeA2ATerminal.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "A2ATerminalImmutable"
+        }
+      ],
+      "modeled_files": [
+        "shared/ash_components/agents/lib/regent_agents/pairing_code.ex",
+        "shared/ash_components/agents/lib/regent_agents/paired_agent.ex",
+        "shared/ash_components/agents/lib/regent_agents/require_pairing.ex",
+        "shared/ash_components/agents/lib/regent_agents/authority.ex",
+        "platform/lib/regents/account/agents/pairing.ex",
+        "platform/lib/regents_web/account/paired_agent.ex",
+        "platform/lib/regents_web/plugs/mcp_agent.ex",
+        "platform/lib/regents/oauth.ex",
+        "platform/lib/regents/a2a/task.ex",
+        "platform/lib/regents/a2a/task_lock.ex",
+        "platform/lib/regents/a2a/validations/not_terminal_state.ex"
+      ]
+    },
+    "staking-and-redemption": {
+      "title": "Free Name Claims & Staking ProtocolReading Snapshots",
+      "aliases": ["staking_redemption"],
+      "spec": "formal/staking_redemption/models/FreeNameAndSnapshotLifecycle.tla",
+      "hardened_cfg": "formal/staking_redemption/models/FreeNameAndSnapshotLifecycle.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/staking_redemption/models/FreeNameUnsafeNoAdvisoryLock.cfg",
+          "expected_invariant": "UniqueLabelClaim"
+        },
+        {
+          "cfg": "formal/staking_redemption/models/FreeNameUnsafeNonAtomicSpend.cfg",
+          "expected_invariant": "NoAllowanceOverspend"
+        },
+        {
+          "cfg": "formal/staking_redemption/models/FreeNameUnsafeBlockRollback.cfg",
+          "expected_invariant": "MonotonicBlockHead"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/staking_redemption/conformance/valid.jsonl",
+          "cfg": "formal/staking_redemption/models/FreeNameAndSnapshotLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/staking_redemption/conformance/overspend-bug.jsonl",
+          "cfg": "formal/staking_redemption/models/FreeNameAndSnapshotLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/staking_redemption/conformance/overspend-bug.jsonl",
+          "cfg": "formal/staking_redemption/models/FreeNameUnsafeNonAtomicSpend.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "NoAllowanceOverspend"
+        }
+      ],
+      "modeled_files": [
+        "platform/lib/regents/account/names/changes/claim_free.ex",
+        "platform/lib/regents/account/names/allowance.ex",
+        "platform/lib/regents/account/names/claim.ex",
+        "platform/lib/regents/account/names/validations/free_claim_left.ex",
+        "platform/lib/regents/stake/protocol_reading.ex",
+        "platform/lib/regents/stake/snapshot_refresh.ex",
+        "platform/lib/regents/stake/snapshot_cache.ex"
+      ]
+    },
+    "techtree-factory-billing": {
+      "title": "Techtree Uplift Factory Order & Pilot Lifecycles",
+      "aliases": ["techtree"],
+      "spec": "formal/techtree/models/OrderLifecycle.tla",
+      "hardened_cfg": "formal/techtree/models/OrderLifecycle.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeCancel.cfg",
+          "expected_invariant": "PaidOrderNeverCancelled"
+        },
+        {
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeQuoteExpiry.cfg",
+          "expected_invariant": "PaidQuoteNotExpired"
+        },
+        {
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeDeliver.cfg",
+          "expected_invariant": "SingleProjectPerOrder"
+        },
+        {
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeLane.cfg",
+          "expected_invariant": "ProjectMatchesOrderLane"
+        },
+        {
+          "spec": "formal/techtree/models/OrderPilotLifecycle.tla",
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeRefundActive.cfg",
+          "expected_invariant": "RefundOnlyWhenClosedAndPaid"
+        },
+        {
+          "spec": "formal/techtree/models/OrderPilotLifecycle.tla",
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeStartUnapproved.cfg",
+          "expected_invariant": "StartRequiresApprovals"
+        }
+      ],
+      "extra_specs": [
+        {
+          "name": "OrderPilotLifecycle",
+          "spec": "formal/techtree/models/OrderPilotLifecycle.tla",
+          "hardened_cfg": "formal/techtree/models/OrderPilotLifecycle.cfg"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/techtree/conformance/order-valid.jsonl",
+          "cfg": "formal/techtree/models/OrderLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/techtree/conformance/order-stale-cancel-bug.jsonl",
+          "cfg": "formal/techtree/models/OrderLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/techtree/conformance/order-stale-cancel-bug.jsonl",
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeCancel.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "PaidOrderNeverCancelled"
+        },
+        {
+          "spec": "formal/techtree/models/OrderPilotLifecycle.tla",
+          "trace": "formal/techtree/conformance/pilot-valid.jsonl",
+          "cfg": "formal/techtree/models/OrderPilotLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "spec": "formal/techtree/models/OrderPilotLifecycle.tla",
+          "trace": "formal/techtree/conformance/pilot-refund-active-bug.jsonl",
+          "cfg": "formal/techtree/models/OrderPilotLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "spec": "formal/techtree/models/OrderPilotLifecycle.tla",
+          "trace": "formal/techtree/conformance/pilot-refund-active-bug.jsonl",
+          "cfg": "formal/techtree/models/OrderLifecycleUnsafeRefundActive.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "RefundOnlyWhenClosedAndPaid"
+        }
+      ],
+      "modeled_files": [
+        "platform/lib/regents/techtree/factory/order.ex",
+        "platform/lib/regents/techtree/factory/order/deliver_package.ex",
+        "platform/lib/regents/techtree/factory/order/open_pilot.ex",
+        "platform/lib/regents/techtree/factory/skills_promo.ex",
+        "platform/lib/regents/techtree/projects/project.ex",
+        "platform/lib/regents_web/techtree/factory_orders_controller.ex"
+      ]
+    },
+    "patchbay-bounty-escrow": {
+      "title": "Patchbay Bounty Escrow & Priority Queue",
+      "aliases": ["patchbay"],
+      "spec": "formal/patchbay/models/BountyEscrowLifecycle.tla",
+      "hardened_cfg": "formal/patchbay/models/BountyEscrowLifecycle.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/patchbay/models/BountyEscrowUnsafeCreditOverwrite.cfg",
+          "expected_invariant": "TerminalNeverResurrected"
+        },
+        {
+          "cfg": "formal/patchbay/models/BountyEscrowUnsafeAcceptBeforeCredit.cfg",
+          "expected_invariant": "AcceptRequiresAwardableEscrow"
+        },
+        {
+          "cfg": "formal/patchbay/models/BountyEscrowUnsafeDropRefundFailed.cfg",
+          "expected_invariant": "PriorityQueueRetainsRefundFailed"
+        },
+        {
+          "cfg": "formal/patchbay/models/BountyEscrowUnsafeDoublePayout.cfg",
+          "expected_invariant": "AtMostOnePayout"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/patchbay/conformance/valid.jsonl",
+          "cfg": "formal/patchbay/models/BountyEscrowLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/patchbay/conformance/refund-failed-drop-bug.jsonl",
+          "cfg": "formal/patchbay/models/BountyEscrowLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/patchbay/conformance/refund-failed-drop-bug.jsonl",
+          "cfg": "formal/patchbay/models/BountyEscrowUnsafeDropRefundFailed.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "PriorityQueueRetainsRefundFailed"
+        }
+      ],
+      "modeled_files": [
+        "platform/lib/regents/patchbay/forum/report.ex",
+        "platform/lib/regents/patchbay/forum/types/escrow_status.ex",
+        "platform/lib/regents/patchbay/forum/priority_refund.ex",
+        "platform/lib/regents/patchbay/forum/release_accepted_bounty.ex",
+        "platform/lib/regents/patchbay/forum/validations/reply_can_be_accepted.ex",
+        "platform/lib/regents/patchbay/payments/credit_escrow_worker.ex",
+        "platform/lib/regents/patchbay/forum/feed.ex"
+      ]
+    },
+    "keyfleet-workspace-loop": {
+      "title": "Keyfleet Workspace Projects, Independent Review & Private Isolation",
+      "aliases": ["keyfleet"],
+      "spec": "formal/keyfleet/models/WorkspaceLifecycle.tla",
+      "hardened_cfg": "formal/keyfleet/models/WorkspaceLifecycle.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/keyfleet/models/WorkspaceUnsafeSecondActiveProject.cfg",
+          "expected_invariant": "AtMostOneActiveProjectPerKey"
+        },
+        {
+          "cfg": "formal/keyfleet/models/WorkspaceUnsafeNonCreatorDelete.cfg",
+          "expected_invariant": "OnlyCreatorDeletesProject"
+        },
+        {
+          "cfg": "formal/keyfleet/models/WorkspaceUnsafeSelfReview.cfg",
+          "expected_invariant": "NoSelfReview"
+        },
+        {
+          "cfg": "formal/keyfleet/models/WorkspaceUnsafePrivateOracle.cfg",
+          "expected_invariant": "NoPrivateFleetOracle"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/keyfleet/conformance/valid.jsonl",
+          "cfg": "formal/keyfleet/models/WorkspaceLifecycle.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/keyfleet/conformance/self-review-bug.jsonl",
+          "cfg": "formal/keyfleet/models/WorkspaceLifecycle.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/keyfleet/conformance/self-review-bug.jsonl",
+          "cfg": "formal/keyfleet/models/WorkspaceUnsafeSelfReview.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "NoSelfReview"
+        }
+      ],
+      "modeled_files": [
+        "platform/lib/regents/keyfleet/fleets/fleet.ex",
+        "platform/lib/regents/keyfleet/fleets/checks/fleet_visibility.ex",
+        "platform/lib/regents/keyfleet/fleets/changes/build_personal_fleet.ex",
+        "platform/lib/regents/keyfleet/fleets/changes/build_influencer_fleet.ex",
+        "platform/lib/regents/keyfleet/projects/project.ex",
+        "platform/lib/regents/keyfleet/projects/hold.ex",
+        "platform/lib/regents/keyfleet/graph/workspace.ex",
+        "platform/lib/regents/keyfleet/trading/validations/independent_reviewer.ex"
+      ]
+    },
+    "autolaunch-clearing-loop": {
+      "title": "Autolaunch Clearing Loop, Bid Settlement & Prelaunch Gate",
+      "aliases": ["autolaunch"],
+      "spec": "formal/autolaunch/models/ClearingLoop.tla",
+      "hardened_cfg": "formal/autolaunch/models/ClearingLoop.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/autolaunch/models/ClearingLoopUnsafeBidRank.cfg",
+          "expected_invariant": "ReturnedBidNeverClaimed"
+        },
+        {
+          "cfg": "formal/autolaunch/models/ClearingLoopUnsafeAuctionRegress.cfg",
+          "expected_invariant": "AuctionStateMonotonic"
+        },
+        {
+          "cfg": "formal/autolaunch/models/ClearingLoopUnsafeTokenBeforeGraduate.cfg",
+          "expected_invariant": "TokenRequiresGraduatedAuction"
+        },
+        {
+          "cfg": "formal/autolaunch/models/ClearingLoopUnsafePrelaunchWrite.cfg",
+          "expected_invariant": "NoWritesDuringPrelaunch"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/autolaunch/conformance/valid.jsonl",
+          "cfg": "formal/autolaunch/models/ClearingLoop.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/autolaunch/conformance/bid-returned-to-claimed-bug.jsonl",
+          "cfg": "formal/autolaunch/models/ClearingLoop.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/autolaunch/conformance/bid-returned-to-claimed-bug.jsonl",
+          "cfg": "formal/autolaunch/models/ClearingLoopUnsafeBidRank.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "ReturnedBidNeverClaimed"
+        }
+      ],
+      "modeled_files": [
+        "platform/lib/regents/autolaunch/stocks/launch_operation.ex",
+        "platform/lib/regents/autolaunch/auction.ex",
+        "platform/lib/regents/autolaunch/auction/market_state.ex",
+        "platform/lib/regents/autolaunch/token.ex",
+        "platform/lib/regents/autolaunch/bid.ex",
+        "platform/lib/regents/autolaunch/bid_settlement.ex",
+        "platform/lib/regents/autolaunch/launches_open.ex",
+        "platform/lib/regents_web/autolaunch/prelaunch.ex"
+      ]
+    },
+    "public-distribution-cloak-reading": {
+      "title": "Public Content Negotiation, Vary/ETag Cache Isolation & Paper Boundary",
+      "aliases": ["public_distribution"],
+      "spec": "formal/public_distribution/models/PublicContentNegotiation.tla",
+      "hardened_cfg": "formal/public_distribution/models/PublicContentNegotiation.cfg",
+      "mutant_cfgs": [
+        {
+          "cfg": "formal/public_distribution/models/PublicContentUnsafeVaryOverwrite.cfg",
+          "expected_invariant": "NegotiatedResponseIncludesVaryAccept"
+        },
+        {
+          "cfg": "formal/public_distribution/models/PublicContentUnsafeEtagCollision.cfg",
+          "expected_invariant": "NoCrossVariant304"
+        },
+        {
+          "cfg": "formal/public_distribution/models/PublicContentUnsafeFuturePaper.cfg",
+          "expected_invariant": "FuturePaperNeverVisible"
+        }
+      ],
+      "conformance": [
+        {
+          "trace": "formal/public_distribution/conformance/valid.jsonl",
+          "cfg": "formal/public_distribution/models/PublicContentNegotiation.cfg",
+          "expected_exit": 0,
+          "expected_status": "conforms"
+        },
+        {
+          "trace": "formal/public_distribution/conformance/vary-overwrite-bug.jsonl",
+          "cfg": "formal/public_distribution/models/PublicContentNegotiation.cfg",
+          "expected_exit": 20,
+          "expected_status": "mismatch"
+        },
+        {
+          "trace": "formal/public_distribution/conformance/vary-overwrite-bug.jsonl",
+          "cfg": "formal/public_distribution/models/PublicContentUnsafeVaryOverwrite.cfg",
+          "expected_exit": 12,
+          "expected_status": "invariant",
+          "expected_invariant": "NegotiatedResponseIncludesVaryAccept"
+        }
+      ],
+      "modeled_files": [
+        "shared/agent_access/lib/regent_agent_access.ex",
+        "shared/agent_access/lib/regent_agent_access/plug.ex",
+        "platform/lib/regents_web/plugs/markdown_twin.ex",
+        "platform/lib/regents_web/plugs/launch_gate.ex",
+        "platform/lib/regents_web/public_response.ex",
+        "platform/lib/regents/paper_pro_daily/paper.ex",
+        "platform/lib/regents/paper_pro_daily/publication.ex"
+      ]
+    }
+  }
+}

@@ -26,27 +26,40 @@ defmodule RegentsWeb.HealthController do
     |> send_resp(status, body)
   end
 
-  def status(conn, _params) do
-    conn = put_resp_header(conn, "cache-control", "no-store")
-
+  @doc "Canonical health payload for `/api/v1/health` and the `regents_health` MCP tool."
+  @spec read_status() :: {:ok, map()} | {:error, :unavailable}
+  def read_status do
     if Health.database_ready?() do
       products = Products.health()
 
-      json(conn, %{
-        status: if(Enum.all?(Map.values(products), &(&1 == "ok")), do: "ok", else: "degraded"),
-        migrations_applied: Health.migrations_applied?(Products.migration_areas()),
-        products: products
-      })
+      {:ok,
+       %{
+         status: if(Enum.all?(Map.values(products), &(&1 == "ok")), do: "ok", else: "degraded"),
+         migrations_applied: Health.migrations_applied?(Products.migration_areas()),
+         products: products
+       }}
     else
-      conn
-      |> put_status(:service_unavailable)
-      |> json(%{
-        error: %{
-          code: "unavailable",
-          message: "The site is up but its database is not answering.",
-          hint: "Try again in a minute."
-        }
-      })
+      {:error, :unavailable}
+    end
+  end
+
+  def status(conn, _params) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    case read_status() do
+      {:ok, payload} ->
+        json(conn, payload)
+
+      {:error, :unavailable} ->
+        conn
+        |> put_status(:service_unavailable)
+        |> json(%{
+          error: %{
+            code: "unavailable",
+            message: "The site is up but its database is not answering.",
+            hint: "Try again in a minute."
+          }
+        })
     end
   end
 end

@@ -512,6 +512,16 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Rooms.Answer do
   defp reviews("pf_" <> _id = fleet_id, 1, false, actor, within),
     do: Graph.review_queue(fleet_id, 1, 1, actor.wallet_address, within, actor: actor)
 
+  defp reviews("inf_" <> _id = fleet_id, token_id, false, actor, within) do
+    case Enum.find(Keys.held_keys(actor, fleet_id), &(&1.token_id == token_id)) do
+      %{ownership_epoch: epoch} ->
+        Graph.review_queue(fleet_id, token_id, epoch, actor.wallet_address, within, actor: actor)
+
+      nil ->
+        {:ok, %{results: [], count: 0}}
+    end
+  end
+
   defp reviews(fleet_id, token_id, false, actor, within) do
     case Keys.current_key(fleet_id, token_id, actor: actor) do
       {:ok, %{ownership_epoch: epoch}} ->

@@ -18,10 +18,9 @@ defmodule RegentsWeb.Plugs.A2AAuth do
 
   import Plug.Conn
 
-  alias Regents.Account.Actors.{Agent, ConnectedApp, Human}
-  alias Regents.Account.Agents.HostedAddress
-  alias RegentsWeb.Account.PairedAgent
+  alias Regents.Account.Actors.Agent
   alias RegentsWeb.ClientAddress
+  alias RegentsWeb.Plugs.AgentCaller
 
   @impl true
   def init(opts), do: opts
@@ -30,17 +29,17 @@ defmodule RegentsWeb.Plugs.A2AAuth do
   def call(conn, _opts) do
     conn = register_before_send(conn, &put_resp_header(&1, "cache-control", "private, no-store"))
 
-    case {Siwa.AgentAuthPlug.signed_request?(conn), get_req_header(conn, "authorization")} do
-      {true, [_ | _]} ->
+    case AgentCaller.classify(conn) do
+      :ambiguous ->
         refuse(conn, 401, "ambiguous_credentials", "Send SIWA headers or Bearer token, not both.")
 
-      {true, []} ->
+      :siwa ->
         verify_siwa(conn)
 
-      {false, [_ | _] = header} ->
+      {:authorization, header} ->
         verify_bearer(conn, header)
 
-      {false, []} ->
+      :none ->
         owner_key = "anon:" <> anonymous_key(conn)
 
         assign(conn, :a2a_caller, %{
@@ -56,39 +55,32 @@ defmodule RegentsWeb.Plugs.A2AAuth do
   @spec challenge_header() :: String.t()
   def challenge_header do
     if Regents.OAuth.enabled?() do
-      metadata_url = RegentOAuth.issuer() <> "/.well-known/oauth-protected-resource/a2a/v1"
-      scopes = Enum.join(RegentOAuth.scopes(), " ")
-      ~s(Bearer resource_metadata="#{metadata_url}", scope="#{scopes}")
+      AgentCaller.www_authenticate("/.well-known/oauth-protected-resource/a2a/v1")
     else
       ~s(SIWA realm="regents")
     end
   end
 
   defp verify_siwa(conn) do
-    conn = PairedAgent.call(conn, [])
+    case AgentCaller.verify_siwa(conn) do
+      {:halted, conn} ->
+        conn
 
-    if conn.halted do
-      conn
-    else
-      {actor, assigns} = Map.pop!(conn.assigns, :actor)
-      owner_key = siwa_owner_key(actor)
+      {:ok, conn, actor} ->
+        owner_key = siwa_owner_key(actor)
 
-      %{conn | assigns: assigns}
-      |> assign(:a2a_caller, %{
-        actor: actor,
-        task_actor: %{a2a_owner_key: owner_key},
-        authenticated?: true,
-        owner_key: owner_key
-      })
+        assign(conn, :a2a_caller, %{
+          actor: actor,
+          task_actor: %{a2a_owner_key: owner_key},
+          authenticated?: true,
+          owner_key: owner_key
+        })
     end
   end
 
   defp verify_bearer(conn, header) do
-    with true <- Regents.OAuth.enabled?(),
-         ["Bearer " <> bearer] <- header,
-         {:ok, principal} <-
-           RegentOAuth.verify(bearer, RegentOAuth.resource(), RegentMCPAgents.identity_scope()) do
-      actor = resolve_connected_actor(principal)
+    with {:ok, principal} <- AgentCaller.verify_oauth(header),
+         {:ok, conn, actor} <- AgentCaller.resolve_oauth_actor(conn, principal) do
       owner_key = "acct:" <> principal.subject
 
       assign(conn, :a2a_caller, %{
@@ -98,29 +90,18 @@ defmodule RegentsWeb.Plugs.A2AAuth do
         owner_key: owner_key
       })
     else
-      _invalid ->
+      {:error, :identity_unavailable} ->
+        refuse(
+          conn,
+          503,
+          "identity_unavailable",
+          "This connection's identity could not be read right now."
+        )
+
+      {:error, _invalid} ->
         conn
         |> put_resp_header("www-authenticate", challenge_header())
         |> refuse(401, "unauthorized", "Valid Regents OAuth Bearer token or SIWA proof required.")
-    end
-  end
-
-  defp resolve_connected_actor(%{subject: subject} = principal) do
-    connected = %ConnectedApp{principal: principal}
-
-    with true <- Regents.OAuth.agent_scope() in principal.scopes,
-         {:ok, address} <- HostedAddress.read(principal),
-         {:ok, %Agent{pairing: %Human{}, privy_user_id: ^subject} = agent} <-
-           Agent.with_pairing(%Agent{
-             wallet_address: address,
-             chain_id: 8453,
-             verification_method: :connected_app,
-             audience: "regents",
-             connection: principal
-           }) do
-      agent
-    else
-      _not_paired -> connected
     end
   end
 

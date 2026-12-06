@@ -1,0 +1,8 @@
+{"state":{"orderState":"intake","paid":false,"paymentApproved":false,"materialsApproved":false,"started":false,"refundCount":0}}
+{"action":"SendInvoice","state":{"orderState":"awaiting_payment"}}
+{"action":"RecordPayment","state":{"paid":true}}
+{"action":"ApprovePayment","state":{"paymentApproved":true}}
+{"action":"ApproveMaterials","state":{"materialsApproved":true}}
+{"action":"StartPilot","state":{"orderState":"paid","started":true}}
+{"action":"Claim","state":{"orderState":"running"}}
+{"action":"RecordRefund","state":{"orderState":"running","refundCount":1,"refundedWhileActiveOrUnpaid":true}}

@@ -35,7 +35,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.AgentRequest do
   @post_id_text ~S"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
   @post_id ~r"\A#{@post_id_text}\z"
   @wallet ~r"\A0x[0-9a-fA-F]{40}\z"
-  @project ~S"[a-z0-9]+(?:-[a-z0-9]+)*"
+  @project ~S"(?=[a-z0-9-]{1,32}(?:/|\z))[a-z0-9]+(?:-[a-z0-9]+)*"
   @publication ~S"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
   @notebook ~S"nb-[0-9a-z]{16}"
   @run ~S"run_[0-9A-HJKMNP-TV-Z]{26}"

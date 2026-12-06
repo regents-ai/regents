@@ -759,7 +759,7 @@ defmodule RegentsWeb.Cloak do
 
   defp valid_tag?(tag) when is_binary(tag) do
     tag != "" and String.downcase(tag) != "latest" and
-      Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/, tag)
+      Regex.match?(~r/\Av?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[A-Za-z0-9._-]+)?\z/, tag)
   end
 
   defp valid_tag?(_), do: false

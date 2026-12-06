@@ -609,7 +609,15 @@ defmodule Regents.Keyfleet.Keys do
   (`held_keys/2`). `opts` go with each read, such as a check's time limit.
   `{:ok, keys}` or `{:error, error}`.
   """
-  def agent_keys(%Agent{wallet_address: wallet} = actor, fleet_id, opts \\ []) do
+  def agent_keys(actor, fleet_id, opts \\ [])
+
+  def agent_keys(%Agent{} = actor, "pf_" <> _ = fleet_id, _opts),
+    do: {:ok, held_keys(actor, fleet_id)}
+
+  def agent_keys(%Agent{} = actor, "inf_" <> _ = fleet_id, _opts),
+    do: {:ok, held_keys(actor, fleet_id)}
+
+  def agent_keys(%Agent{wallet_address: wallet} = actor, fleet_id, opts) do
     case keys_held_in_fleet(fleet_id, [wallet], [actor: actor] ++ opts) do
       {:ok, []} -> delegated_keys(actor, fleet_id, opts)
       {:ok, own} -> {:ok, Enum.map(own, &agent_key(&1, wallet, false))}

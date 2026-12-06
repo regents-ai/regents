@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "description": "Single canonical registry of Regents golden user paths, their owners, formal TLA+ proofs, E2E/conformance suites, and fuzz suites (ADR-0001..ADR-0004).",
+  "adrs": [
+    "docs/adr/0001-one-canonical-golden-path.md",
+    "docs/adr/0002-one-owner-per-concept.md",
+    "docs/adr/0003-golden-paths-require-living-proofs.md",
+    "docs/adr/0004-unbypassable-guards-and-lint.md"
+  ],
+  "core_patterns": [
+    "golden-paths.json",
+    "formal/check_all.py",
+    "formal/check.sh",
+    "formal/drift-lock.json",
+    "platform/mix.exs",
+    "platform/mix.lock",
+    "platform/config/",
+    "platform/lib/regents.ex",
+    "platform/lib/regents/application.ex",
+    "platform/lib/regents/ash_domain.ex",
+    "platform/lib/regents/ets_owner.ex",
+    "platform/lib/regents/bounded_task.ex",
+    "platform/lib/regents/rate_limiter.ex",
+    "platform/lib/regents/limits.ex",
+    "platform/lib/regents/products.ex",
+    "platform/lib/regents/repo.ex",
+    "platform/lib/regents/release.ex",
+    "platform/lib/regents_web.ex",
+    "platform/lib/regents_web/endpoint.ex",
+    "platform/lib/regents_web/router.ex",
+    "platform/lib/mix/tasks/regents.precommit.ex",
+    "platform/lib/mix/tasks/regents.verify_contracts.ex",
+    "platform/lib/mix/tasks/regents.verify_contracts/",
+    "platform/test/support/",
+    "shared/"
+  ],
+  "protected_guards": [
+    "golden-paths.json",
+    "formal/drift-lock.json",
+    "formal/check_all.py",
+    "formal/check.sh",
+    "platform/.credo.exs",
+    "platform/credo_checks/",
+    "platform/lib/mix/tasks/regents.precommit.ex",
+    "guards/",
+    "scripts/check-guards.py",
+    "scripts/check-formal-drift.py",
+    "scripts/run-affected-tests.py",
+    "docs/adr/",
+    ".github/workflows/ci.yml"
+  ],
+  "paths": [
+    {
+      "id": "auth-session",
+      "title": "Signup, Sign-In, Session Lineage & Account Profile",
+      "entry_points": [
+        "GET /auth/csrf",
+        "POST /auth/privy/session",
+        "GET /auth/session",
+        "DELETE /auth/privy/session",
+        "GET|PATCH /api/v1/profile",
+        "GET /account",
+        "GET /account/wallets",
+        "GET /account/connections",
+        "RegentsWeb.Live.Session"
+      ],
+      "state_changed": [
+        "regent_names.platform_human_users",
+        "regents_app.session_authorities",
+        "regents_app.linked_identities",
+        "regents_app.account_ens_identities",
+        "regent_identity.profiles",
+        ":regents_session_lease_cache (ETS)"
+      ],
+      "owners": [
+        "platform/lib/regents/account/accounts.ex",
+        "platform/lib/regents/account/accounts/",
+        "platform/lib/regents/account/access_context.ex",
+        "platform/lib/regents/account/access_context/",
+        "platform/lib/regents/account/actors/human.ex",
+        "platform/lib/regents/account/public_identity.ex",
+        "platform/lib/regents/account/ens.ex",
+        "platform/lib/regents_web/account/privy_session_controller.ex",
+        "platform/lib/regents_web/account/privy_pair.ex",
+        "platform/lib/regents_web/account/profile_owner.ex",
+        "platform/lib/regents_web/account/person_or_agent.ex",
+        "platform/lib/regents_web/account/identity.ex",
+        "platform/lib/regents_web/account/pages.ex",
+        "platform/lib/regents_web/account/account_live.ex",
+        "platform/lib/regents_web/account/menu_live.ex",
+        "platform/lib/regents_web/live/session.ex",
+        "platform/lib/regents_web/errors_admin.ex",
+        "formal/auth_session/"
+      ],
+      "formal_spec": "formal/auth_session/models/AuthSessionLifecycle.tla",
+      "e2e_test": "platform/test/golden_paths/auth_session_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/auth_session_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/state_machine_invariants_property_test.exs",
+        "platform/test/regents/valim_core_wave1_test.exs",
+        "platform/test/regents_web/agent_account_authorization_test.exs"
+      ]
+    },
+    {
+      "id": "agent-onboarding-pairing",
+      "title": "Agent Onboarding, Pairing, OAuth & MCP/A2A Access",
+      "entry_points": [
+        "GET /start",
+        "GET /pair",
+        "GET /account/agents",
+        "GET|POST /api/agents/v1/*",
+        "GET /api/agent/v1/return-brief",
+        "GET|POST /oauth/*",
+        "POST /mcp",
+        "POST /mcp/:connector",
+        "POST /a2a/v1"
+      ],
+      "state_changed": [
+        "regent_agents.pairing_codes",
+        "regent_agents.paired_agents",
+        "regent_agents.pairing_history",
+        "regent_agents.agent_pictures",
+        "regents_app.oauth_*",
+        ":regents_a2a_tasks (ETS)"
+      ],
+      "owners": [
+        "platform/lib/regents/account/agents.ex",
+        "platform/lib/regents/account/agents/",
+        "platform/lib/regents/account/actors/agent.ex",
+        "platform/lib/regents/account/actors/connected_app.ex",
+        "platform/lib/regents/oauth.ex",
+        "platform/lib/regents/a2a.ex",
+        "platform/lib/regents/a2a/",
+        "platform/lib/regents_web/account/agent_start.ex",
+        "platform/lib/regents_web/account/agent_start_live.ex",
+        "platform/lib/regents_web/account/pair_live.ex",
+        "platform/lib/regents_web/account/pairing_box.ex",
+        "platform/lib/regents_web/account/paired_agent.ex",
+        "platform/lib/regents_web/account/agent_reads_controller.ex",
+        "platform/lib/regents_web/account/agent_body_reader.ex",
+        "platform/lib/regents_web/controllers/oauth_controller.ex",
+        "platform/lib/regents_web/controllers/a2a_controller.ex",
+        "platform/lib/regents_web/controllers/agent_capability_controller.ex",
+        "platform/lib/regents_web/plugs/mcp_agent.ex",
+        "platform/lib/regents_web/plugs/mcp_connector_router.ex",
+        "platform/lib/regents_web/plugs/a2a_auth.ex",
+        "platform/lib/regents_web/mcp_connectors.ex",
+        "platform/lib/regents_web/mcp_input_check.ex",
+        "platform/lib/regents_web/agent_tools.ex",
+        "platform/lib/regents_web/agent_tools/",
+        "formal/agent_onboarding/"
+      ],
+      "formal_spec": "formal/agent_onboarding/models/AgentOnboardingLifecycle.tla",
+      "e2e_test": "platform/test/golden_paths/agent_onboarding_pairing_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/agent_onboarding_pairing_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/state_machine_invariants_property_test.exs",
+        "platform/test/regents_web/security/fail_closed_boundaries_test.exs",
+        "platform/test/regents_web/agent_account_authorization_test.exs",
+        "platform/test/regents_web/return_brief_and_wallet_tools_test.exs",
+        "platform/test/regents_web/blind_agent_parity_test.exs"
+      ]
+    },
+    {
+      "id": "staking-and-redemption",
+      "title": "REGENT Staking, Free-Name Claims, NFT Redemption & Points",
+      "entry_points": [
+        "GET /stake",
+        "GET /redeem",
+        "GET /redeem/gallery",
+        "GET /account/names",
+        "GET /account/points",
+        "GET /api/v1/staking/summary",
+        "GET /api/v1/staking/position",
+        "POST /api/agent/v1/staking/prepare",
+        "POST /api/agent/v1/redeem/prepare",
+        "POST /api/agent/v1/names/claim-free"
+      ],
+      "state_changed": [
+        "public.staking_protocol_readings",
+        "regent_names.basenames_mints",
+        "regent_names.basenames_mint_allowances",
+        "regent_points.*",
+        ":regents_opensea_holdings_cache (ETS)"
+      ],
+      "owners": [
+        "platform/lib/regents/stake.ex",
+        "platform/lib/regents/stake/",
+        "platform/lib/regents/redeem.ex",
+        "platform/lib/regents/redeem/",
+        "platform/lib/regents/open_sea.ex",
+        "platform/lib/regents/open_sea/",
+        "platform/lib/regents/chain.ex",
+        "platform/lib/regents/chain/",
+        "platform/lib/regents/account/names.ex",
+        "platform/lib/regents/account/names/",
+        "platform/lib/regents/account/points.ex",
+        "platform/lib/regents/account/points/",
+        "platform/lib/regents/products/account_overview.ex",
+        "platform/lib/regents/products/account_overview/",
+        "platform/lib/regents_web/stake/",
+        "platform/lib/regents_web/redeem/",
+        "platform/lib/regents_web/chain/",
+        "platform/lib/regents_web/account/names.ex",
+        "platform/lib/regents_web/account/names_live.ex",
+        "platform/lib/regents_web/account/owned_claims_controller.ex",
+        "platform/lib/regents_web/account/points.ex",
+        "platform/lib/regents_web/account/points_live.ex",
+        "formal/staking_redemption/"
+      ],
+      "formal_spec": "formal/staking_redemption/models/FreeNameAndSnapshotLifecycle.tla",
+      "e2e_test": "platform/test/golden_paths/staking_and_redemption_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/staking_and_redemption_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/security/past_bug_immunity_property_test.exs",
+        "platform/test/regents_web/return_brief_and_wallet_tools_test.exs",
+        "platform/test/regents_web/agent_account_authorization_test.exs",
+        "platform/test/regents/valim_core_wave1_test.exs"
+      ]
+    },
+    {
+      "id": "techtree-factory-billing",
+      "title": "Techtree Uplift Factory Orders, Billing, Delivery & Refunds",
+      "entry_points": [
+        "GET /techtree/services/*",
+        "GET /techtree/account/orders",
+        "GET /techtree/account/projects",
+        "GET /admin/techtree/pilots",
+        "GET|POST /api/v1/techtree/account/orders*",
+        "GET|POST /api/v1/techtree/factory/orders*",
+        "GET /api/v1/techtree/experiments",
+        "POST /mcp/techtree"
+      ],
+      "state_changed": [
+        "techtree_app.job_orders",
+        "techtree_app.projects",
+        "techtree_app.enquiries",
+        "regents_app.oban_jobs (PilotPaymentWatch)"
+      ],
+      "owners": [
+        "platform/lib/regents/techtree.ex",
+        "platform/lib/regents/techtree/",
+        "platform/lib/regents_web/techtree.ex",
+        "platform/lib/regents_web/techtree/",
+        "platform/lib/regents_web/live/admin_pilots_live.ex",
+        "platform/lib/regents_web/live/admin_pilots_live.html.heex",
+        "platform/lib/regents_web/controllers/admin_pilot_files_controller.ex",
+        "formal/techtree/"
+      ],
+      "formal_spec": "formal/techtree/models/OrderLifecycle.tla",
+      "e2e_test": "platform/test/golden_paths/techtree_factory_billing_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/techtree_factory_billing_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/state_machine_invariants_property_test.exs",
+        "platform/test/regents_web/techtree/pilot_trace_and_adoption_parity_test.exs",
+        "platform/test/regents_web/techtree/runs_live_experiments_test.exs",
+        "platform/test/regents_web/techtree/valim_ash_liveview_refactor_test.exs"
+      ]
+    },
+    {
+      "id": "patchbay-bounty-escrow",
+      "title": "Patchbay Incident Reports, Bounty Escrow, Offers & Settlement",
+      "entry_points": [
+        "GET /patchbay/forum",
+        "GET /patchbay/priority",
+        "GET /patchbay/offers",
+        "GET /patchbay/wallet-bench",
+        "POST /api/v1/patchbay/payment_intents*",
+        "POST /api/v1/patchbay/forum/reports/:id/{accept,refund}",
+        "POST /api/agent/v1/patchbay/*",
+        "POST /mcp/patchbay"
+      ],
+      "state_changed": [
+        "patchbay_app.forum_reports",
+        "patchbay_app.forum_replies",
+        "patchbay_app.agent_offer_*",
+        "regent_payments.payment_intents",
+        "regent_payments.payment_receipts",
+        "regents_app.oban_jobs (CreditEscrowWorker, ReleaseAcceptedBounty, RefundRelayRecord)"
+      ],
+      "owners": [
+        "platform/lib/regents/patchbay.ex",
+        "platform/lib/regents/patchbay/",
+        "platform/lib/regents_web/patchbay.ex",
+        "platform/lib/regents_web/patchbay/",
+        "formal/patchbay/"
+      ],
+      "formal_spec": "formal/patchbay/models/BountyEscrowLifecycle.tla",
+      "e2e_test": "platform/test/golden_paths/patchbay_bounty_escrow_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/patchbay_bounty_escrow_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/state_machine_invariants_property_test.exs",
+        "platform/test/regents/patchbay/patchbay_invariants_property_test.exs",
+        "platform/test/regents/patchbay/offers_moonshot_property_test.exs",
+        "platform/test/regents/patchbay/offer_verifier_test.exs",
+        "platform/test/regents_web/patchbay/pairing_routes_test.exs"
+      ]
+    },
+    {
+      "id": "keyfleet-workspace-loop",
+      "title": "Keyfleet Fleets, Keys, Rooms, ActiveGraph, Projects & Notebooks",
+      "entry_points": [
+        "GET /keyfleet/app",
+        "GET /keyfleet/:fleet_group/:fleet_ref/*",
+        "GET /keyfleet/automations",
+        "GET /keyfleet/personal",
+        "GET /keyfleet/influencer",
+        "GET|POST /api/v1/keyfleet/*",
+        "POST /mcp/keyfleet",
+        "POST /mcp/workspace"
+      ],
+      "state_changed": [
+        "keyfleet_app.fleets",
+        "keyfleet_app.key_attachments",
+        "keyfleet_app.rooms",
+        "keyfleet_app.messages",
+        "keyfleet_app.projects",
+        "keyfleet_app.graph_*",
+        "keyfleet_app.notebook_handoffs",
+        "Regents.Keyfleet.AccessCache (ETS)"
+      ],
+      "owners": [
+        "platform/lib/regents/keyfleet.ex",
+        "platform/lib/regents/keyfleet/",
+        "platform/lib/regents_web/keyfleet.ex",
+        "platform/lib/regents_web/keyfleet/",
+        "formal/keyfleet/"
+      ],
+      "formal_spec": "formal/keyfleet/models/WorkspaceLifecycle.tla",
+      "e2e_test": "platform/test/golden_paths/keyfleet_workspace_loop_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/keyfleet_workspace_loop_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/keyfleet/caches_and_hygiene_test.exs",
+        "platform/test/regents/keyfleet/personal_fleet_access_test.exs",
+        "platform/test/regents_web/keyfleet_agent_access_test.exs",
+        "platform/test/regents_web/keyfleet_personal_routes_test.exs",
+        "platform/test/regents_web/keyfleet/work_brief_ui_test.exs"
+      ]
+    },
+    {
+      "id": "autolaunch-clearing-loop",
+      "title": "Autolaunch Launches, Clearing Auctions, Bids, Stocks & Custody",
+      "entry_points": [
+        "GET /autolaunch/app",
+        "GET /autolaunch/create",
+        "GET /autolaunch/auctions*",
+        "GET /autolaunch/tokens*",
+        "GET /autolaunch/stocks*",
+        "GET /autolaunch/trade",
+        "GET|POST /api/v1/autolaunch/*",
+        "GET|POST /api/agent/v1/autolaunch/*",
+        "POST /mcp/autolaunch"
+      ],
+      "state_changed": [
+        "autolaunch_app.launch_drafts",
+        "autolaunch_app.launch_operations",
+        "autolaunch_app.auctions",
+        "autolaunch_app.bids",
+        "autolaunch_app.tokens",
+        "autolaunch_app.stocks",
+        "autolaunch_app.covered_call_sales"
+      ],
+      "owners": [
+        "platform/lib/regents/autolaunch.ex",
+        "platform/lib/regents/autolaunch/",
+        "platform/lib/regents_web/autolaunch.ex",
+        "platform/lib/regents_web/autolaunch/",
+        "formal/autolaunch/"
+      ],
+      "formal_spec": "formal/autolaunch/models/ClearingLoop.tla",
+      "e2e_test": "platform/test/golden_paths/autolaunch_clearing_loop_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/autolaunch_clearing_loop_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents/autolaunch/valim_refactor_test.exs",
+        "platform/test/regents/autolaunch/live_streams_test.exs",
+        "platform/test/regents/autolaunch/prelaunch_policy_test.exs",
+        "platform/test/regents_web/autolaunch/signed_in_and_paired_agent_regression_test.exs"
+      ]
+    },
+    {
+      "id": "public-distribution-cloak-reading",
+      "title": "Public Entry, Cloak Distribution, Reading, Negotiation & Health",
+      "entry_points": [
+        "GET /",
+        "GET /cloak",
+        "GET /cloak/download/mac",
+        "GET /cloak/install",
+        "GET /articles*",
+        "GET /paper-pro-daily*",
+        "GET /docs*",
+        "GET /changelog*",
+        "GET /llms.txt",
+        "GET /healthz",
+        "GET /api/v1/health",
+        "GET /api/v1/reading/*"
+      ],
+      "state_changed": [
+        "regents_app.blog_posts",
+        "regents_app.paper_pro_daily_papers",
+        "regents_app.update_subscribers",
+        ":regents_public_read_cache (Cachex)",
+        "RegentsWeb.PaperProDaily.Feed (Nebulex)",
+        "RegentsWeb.VisitLog (_visit cookie + telemetry)"
+      ],
+      "owners": [
+        "platform/lib/regents/blog.ex",
+        "platform/lib/regents/blog/",
+        "platform/lib/regents/paper_pro_daily.ex",
+        "platform/lib/regents/paper_pro_daily/",
+        "platform/lib/regents/cloak.ex",
+        "platform/lib/regents/health.ex",
+        "platform/lib/regents/updates.ex",
+        "platform/lib/regents/updates/",
+        "platform/lib/regents_web/public_documents.ex",
+        "platform/lib/regents_web/public_response.ex",
+        "platform/lib/regents_web/cloak.ex",
+        "platform/lib/regents_web/cloak/",
+        "platform/lib/regents_web/changelog.ex",
+        "platform/lib/regents_web/changelog_page.ex",
+        "platform/lib/regents_web/docs.ex",
+        "platform/lib/regents_web/docs/",
+        "platform/lib/regents_web/visit_log.ex",
+        "platform/lib/regents_web/visit_log/",
+        "platform/lib/regents_web/paper_pro_daily/",
+        "platform/lib/regents_web/plugs/canonical_host.ex",
+        "platform/lib/regents_web/plugs/launch_gate.ex",
+        "platform/lib/regents_web/plugs/markdown_twin.ex",
+        "platform/lib/regents_web/plugs/no_trailing_slash.ex",
+        "platform/lib/regents_web/plugs/research_map_markdown.ex",
+        "platform/lib/regents_web/controllers/public_pages_controller.ex",
+        "platform/lib/regents_web/controllers/reading_controller.ex",
+        "platform/lib/regents_web/controllers/reading_feed_controller.ex",
+        "platform/lib/regents_web/controllers/health_controller.ex",
+        "platform/lib/regents_web/controllers/site_tools_controller.ex",
+        "platform/lib/regents_web/agent_tools/public.ex",
+        "formal/public_distribution/"
+      ],
+      "formal_spec": "formal/public_distribution/models/PublicContentNegotiation.tla",
+      "e2e_test": "platform/test/golden_paths/public_distribution_cloak_reading_e2e_test.exs",
+      "fuzz_test": "platform/test/golden_paths/public_distribution_cloak_reading_fuzz_test.exs",
+      "unit_tests": [
+        "platform/test/regents_web/cloak_hardening_test.exs",
+        "platform/test/regents_web/aeo_umbrella_fixes_test.exs",
+        "platform/test/regents_web/agent_readiness_routes_test.exs",
+        "platform/test/regents_web/plugs/trailing_slash_redirect_test.exs"
+      ]
+    }
+  ]
+}

@@ -17,6 +17,7 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   alias Regents.Patchbay.Commerce.AgenticMarketStore
   alias Regents.Patchbay.Commerce.Reviews402
   alias Regents.Patchbay.Commerce.Reviews402Store
+  alias Regents.Patchbay.Forum.Origin
   alias Regents.Patchbay.Probes.CatalogStore
 
   @data_path "priv/patchbay/data/commerce_services.json"
@@ -68,9 +69,16 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   def get(ref) when is_binary(ref) do
     needle = ref |> String.trim() |> String.downcase()
 
+    needle_domain =
+      case Origin.normalize(needle) do
+        {:ok, domain} -> domain
+        {:error, _reason} -> nil
+      end
+
     case Enum.find(merged_services(), fn s ->
            s["slug"] == needle or s["domain"] == needle or
-             registrable_domain(s["domain"]) == needle
+             registrable_domain(s["domain"]) == needle or
+             (not is_nil(needle_domain) and registrable_domain(s["domain"]) == needle_domain)
          end) do
       nil -> nil
       service -> attach_live_probe(service, CatalogStore.all_map())
@@ -306,16 +314,9 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   end
 
   defp registrable_domain(domain) when is_binary(domain) do
-    parts =
-      domain
-      |> String.trim()
-      |> String.downcase()
-      |> String.split(".", trim: true)
-
-    case parts do
-      [_, _] = pair -> Enum.join(pair, ".")
-      [_, _, _ | _] = list -> list |> Enum.take(-2) |> Enum.join(".")
-      other -> Enum.join(other, ".")
+    case Origin.normalize(domain) do
+      {:ok, registrable} -> registrable
+      {:error, _reason} -> normalize(domain)
     end
   end
 

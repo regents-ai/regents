@@ -22,6 +22,7 @@ defmodule Regents.Patchbay.Forum.PriorityRefund do
   alias Regents.Patchbay.Escrow
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.{RefundRelayRecord, Report}
+  alias Regents.Patchbay.Forum.Types.EscrowStatus
 
   require Logger
 
@@ -34,7 +35,7 @@ defmodule Regents.Patchbay.Forum.PriorityRefund do
   @spec run(String.t(), struct() | nil) :: {:ok, Report.t()} | {:error, term()}
   def run(report_id, actor) do
     with {:ok, uuid} <- uuid(report_id),
-         {:ok, report} <- found_or_missing(Forum.get_report(uuid)),
+         {:ok, report} <- Forum.found_or_missing(Forum.get_report(uuid)),
          {:ok, asked} <- Forum.request_refund(report, actor: actor) do
       send_back(asked)
     end
@@ -86,18 +87,9 @@ defmodule Regents.Patchbay.Forum.PriorityRefund do
     end
   end
 
-  defp found_or_missing({:ok, nil}), do: {:error, :not_found}
-  defp found_or_missing({:ok, record}), do: {:ok, record}
-
-  defp found_or_missing({:error, error}) do
-    if missing?(error), do: {:error, :not_found}, else: {:error, error}
-  end
-
   @doc "Whether an error means there is no such report."
   @spec missing?(term()) :: boolean()
-  def missing?(%Ash.Error.Query.NotFound{}), do: true
-  def missing?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &missing?/1)
-  def missing?(_error), do: false
+  defdelegate missing?(error), to: Forum
 
   # The money goes back to the payer the contract already recorded, so nothing
   # here says where it goes. The answer carries the transaction Base accepted,
@@ -142,12 +134,12 @@ defmodule Regents.Patchbay.Forum.PriorityRefund do
   """
   @spec refused(Report.t()) :: {:ok, Report.t()} | {:error, term()}
   def refused(%Report{} = asked) do
-    update_current(asked, fn
-      %Report{escrow_status: status} = current when status in [:credited, :refund_failed] ->
+    update_current(asked, fn current ->
+      if EscrowStatus.awardable?(current.escrow_status) do
         record_refund(current, :refund_failed, nil)
-
-      current ->
+      else
         {:ok, current}
+      end
     end)
   end
 end

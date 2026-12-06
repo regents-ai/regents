@@ -22,6 +22,7 @@ defmodule Regents.Patchbay.Commerce.Reviews402 do
   alias Regents.Patchbay.Commerce.AgenticMarketStore
   alias Regents.Patchbay.Commerce.Catalog
   alias Regents.Patchbay.Commerce.Reviews402Store
+  alias Regents.Patchbay.Forum.Origin
 
   require Logger
 
@@ -327,13 +328,14 @@ defmodule Regents.Patchbay.Commerce.Reviews402 do
 
   defp clean_domain(_other), do: ""
 
-  defp registrable_domain(host) do
-    case String.split(host, ".", trim: true) do
-      [_, _] = pair -> Enum.join(pair, ".")
-      [_, _, _ | _] = parts -> parts |> Enum.take(-2) |> Enum.join(".")
-      other -> Enum.join(other, ".")
+  defp registrable_domain(host) when is_binary(host) do
+    case Origin.normalize(host) do
+      {:ok, registrable} -> registrable
+      {:error, _reason} -> clean_domain(host)
     end
   end
+
+  defp registrable_domain(_other), do: ""
 
   defp normalize_verdict(val) when is_binary(val) do
     low = val |> String.trim() |> String.downcase()

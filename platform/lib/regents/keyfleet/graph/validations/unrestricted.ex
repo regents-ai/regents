@@ -19,8 +19,11 @@ defmodule Regents.Keyfleet.Graph.Validations.Unrestricted do
       {:ok, %{restricted?: true, token_id: token_id}} ->
         {:error, EditsRestrictedError.exception(fleet_id: fleet_id, token_id: token_id)}
 
-      _member_or_not ->
+      {:ok, _member_or_not} ->
         :ok
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 end

@@ -1,0 +1,7 @@
+id: adr-0004-no-js-lint-bypass
+language: JavaScript
+severity: error
+message: "[ADR-0004] JavaScript lint disable comments are forbidden. Fix: remove the disable directive and fix the underlying lint issue."
+rule:
+  kind: comment
+  regex: '(@ts-ignore|@ts-nocheck|@ts-expect-error|eslint-disable|oxlint-disable)'

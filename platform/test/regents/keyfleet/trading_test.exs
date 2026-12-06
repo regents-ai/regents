@@ -206,7 +206,7 @@ defmodule Regents.Keyfleet.TradingTest do
         assert Exception.message(falsify_err) =~ "rerun_refute"
 
         # Answer HTTP/MCP surface also rejects non-author revise & falsify
-        assert {422, %{error: "validation_failed", message: answer_msg}} =
+        assert {422, %{error: %{code: "validation_failed", message: answer_msg}}} =
                  Answer.answer(
                    :takes_revise,
                    %{
@@ -220,7 +220,7 @@ defmodule Regents.Keyfleet.TradingTest do
 
         assert answer_msg =~ "takes_fork"
 
-        assert {422, %{error: "validation_failed", message: falsify_answer_msg}} =
+        assert {422, %{error: %{code: "validation_failed", message: falsify_answer_msg}}} =
                  Answer.answer(
                    :takes_falsify,
                    %{

@@ -1,0 +1,12 @@
+{"state":{"allowanceUsed":0,"pairingActive":true,"blockHead":0,"readingRev":1,"blockRegressed":false}}
+{"action":"StartClaim","params":["C1","alpha"],"state":{"claimerState":{"C1":"checked","C2":"idle"}}}
+{"action":"CommitClaim","params":["C1"],"state":{"allowanceUsed":1,"labelClaims":{"alpha":1,"beta":0,"gamma":0}}}
+{"action":"StartClaim","params":["C1","beta"],"state":{"claimerState":{"C1":"checked","C2":"idle"}}}
+{"action":"StartClaim","params":["C2","gamma"],"state":{"claimerState":{"C1":"checked","C2":"checked"}}}
+{"action":"CommitClaim","params":["C1"],"state":{"allowanceUsed":2,"labelClaims":{"alpha":1,"beta":1,"gamma":0}}}
+{"action":"CommitClaim","params":["C2"],"state":{"allowanceUsed":2,"labelClaims":{"alpha":1,"beta":1,"gamma":0}}}
+{"action":"StartRefresh","params":["R1",2],"state":{"refreshSnapRev":{"R1":1,"R2":0}}}
+{"action":"CommitRefresh","params":["R1"],"state":{"blockHead":2,"readingRev":2,"blockRegressed":false}}
+{"action":"StartRefresh","params":["R2",1],"state":{"refreshSnapRev":{"R1":0,"R2":2}}}
+{"action":"CommitRefresh","params":["R2"],"state":{"blockHead":2,"readingRev":2,"blockRegressed":false}}
+{"action":"RejectNoOp","state":{"allowanceUsed":2,"blockHead":2}}

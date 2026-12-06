@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   use RegentsWeb, :live_view
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [stock_identity: 1]
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
-  alias Regents.Autolaunch.Stocks.{Directory, UpcomingCatalog}
+  alias Regents.Autolaunch.Stocks.{Directory, MarketData, UpcomingCatalog}
   alias Regents.Autolaunch.Trade.Catalog
   alias RegentsWeb.Autolaunch.{PublicDocuments, UsdValue}
   alias RegentsWeb.NotFoundError
@@ -190,16 +190,12 @@ defmodule RegentsWeb.Autolaunch.StockLive do
     rem_s = at + @fresh_seconds - now
 
     if rem_s > 0 do
-      key = {:trade_spread, row.ticker}
-      reading = {row.spread_bps, row.cheaper_chain, at}
-      Cachex.transaction(@stock_cache, [key], &keep_latest(&1, key, reading, rem_s))
-    end
-  end
-
-  defp keep_latest(cache, key, {_, _, at} = reading, rem_s) do
-    case Cachex.get(cache, key) do
-      {:ok, {_, _, newer}} when newer > at -> :ok
-      _ -> Cachex.put(cache, key, reading, expire: :timer.seconds(rem_s))
+      MarketData.put_spread(
+        @stock_cache,
+        {:trade_spread, row.ticker},
+        {row.spread_bps, row.cheaper_chain, at},
+        :timer.seconds(rem_s)
+      )
     end
   end
 

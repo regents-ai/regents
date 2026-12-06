@@ -20,10 +20,10 @@ defmodule RegentsWeb.Account.Identity do
   end
 
   @doc """
-  The signed-in account's main wallet, lowercased. `nil` signed out.
+  The signed-in account's main wallet, lowercased. `nil` signed out or without a wallet.
   """
-  def main_wallet(nil), do: nil
-  def main_wallet(account), do: String.downcase(account.wallet_address)
+  def main_wallet(%{wallet_address: wallet}) when is_binary(wallet), do: String.downcase(wallet)
+  def main_wallet(_account), do: nil
 
   @doc """
   The signed-in account's active linked wallet, with its main wallet as fallback.

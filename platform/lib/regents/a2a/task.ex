@@ -213,6 +213,10 @@ defmodule Regents.A2A.Task do
     end
   end
 
+  @doc "Returns the terminal A2A task states."
+  @spec terminal_states() :: [atom()]
+  def terminal_states, do: @terminal_states
+
   @doc "Whether an atom task state is terminal."
   @spec terminal?(atom()) :: boolean()
   def terminal?(state), do: state in @terminal_states

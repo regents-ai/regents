@@ -14,7 +14,6 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Answer do
   """
 
   alias Regents.Account.Actors.Agent
-  alias Regents.Account.Actors.System
   alias Regents.Keyfleet.{Code, Fleets, Graph, Notebooks, Projects}
   alias Regents.Keyfleet.Notebooks.HubClient
   alias RegentsWeb.Keyfleet.WorkspaceRefusal
@@ -26,7 +25,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Answer do
   def answer(:pin, %{"fleet_id" => fleet_id, "project" => name} = params, actor, _waiter) do
     place = Map.fetch!(@places, params["place"])
 
-    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: %System{}),
+    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: actor),
          {:ok, projects} <- Projects.projects(fleet_id, actor: actor),
          {:ok, project} <- shown(projects, name),
          {:ok, title, folder?} <- pinned(fleet_id, project, place, params["target"]),
@@ -57,7 +56,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Answer do
   def answer(:unpin, %{"fleet_id" => fleet_id, "project" => name} = params, actor, _waiter) do
     place = Map.fetch!(@places, params["place"])
 
-    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: %System{}),
+    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: actor),
          {:ok, pins} <- Graph.pins(fleet_id, place, name, actor: actor),
          {:pin, %{} = pin} <- {:pin, Enum.find(pins, &(&1.target == params["target"]))},
          {:yours, true} <- {:yours, pin.human_account_id == actor.human_account_id},
@@ -89,11 +88,12 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Answer do
   defp pinned(_fleet_id, _project, :docs, _id), do: :not_there
 
   defp pinned(_fleet_id, %{repository: repository}, :code, path) do
-    {parents, [name]} = path |> String.split("/") |> Enum.split(-1)
-
-    if Enum.any?([name | parents], &(&1 in ["", ".", ".."])),
-      do: :not_there,
-      else: in_folder(repository, Enum.join(parents, "/"), name, path)
+    if Code.code_path?(path) do
+      {parents, [name]} = path |> String.split("/") |> Enum.split(-1)
+      in_folder(repository, Enum.join(parents, "/"), name, path)
+    else
+      :not_there
+    end
   end
 
   defp in_folder(repository, folder, name, path) do

@@ -697,7 +697,8 @@ defmodule Regents.Keyfleet.Rooms.Message do
 
     publish :send_to_key, ["fleet", :fleet_id, "rooms"],
       event: "key_activity",
-      transform: &Regents.Keyfleet.Rooms.Message.key_activity/1
+      transform: &Regents.Keyfleet.Rooms.Message.key_activity/1,
+      filter: &Regents.Keyfleet.Rooms.Message.read_by_anyone?/1
   end
 
   @doc """

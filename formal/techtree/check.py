@@ -26,12 +26,18 @@ MODEL_CHECKS = [
     ("OrderLifecycle", "OrderLifecycleUnsafeQuoteExpiry", "invariant", "PaidQuoteNotExpired"),
     ("OrderLifecycle", "OrderLifecycleUnsafeDeliver", "invariant", "SingleProjectPerOrder"),
     ("OrderLifecycle", "OrderLifecycleUnsafeLane", "invariant", "ProjectMatchesOrderLane"),
+    ("OrderPilotLifecycle", "OrderPilotLifecycle", "ok", None),
+    ("OrderPilotLifecycle", "OrderLifecycleUnsafeRefundActive", "invariant", "RefundOnlyWhenClosedAndPaid"),
+    ("OrderPilotLifecycle", "OrderLifecycleUnsafeStartUnapproved", "invariant", "StartRequiresApprovals"),
 ]
 
 CONFORM_FIXTURES = [
-    ("order-valid.jsonl", "OrderLifecycle", 0, "ok"),
-    ("order-stale-cancel-bug.jsonl", "OrderLifecycle", 20, "non_conforming"),
-    ("order-stale-cancel-bug.jsonl", "OrderLifecycleUnsafeCancel", 12, "invariant"),
+    ("order-valid.jsonl", "OrderLifecycle", "OrderLifecycle", 0, "ok"),
+    ("order-stale-cancel-bug.jsonl", "OrderLifecycle", "OrderLifecycle", 20, "non_conforming"),
+    ("order-stale-cancel-bug.jsonl", "OrderLifecycle", "OrderLifecycleUnsafeCancel", 12, "invariant"),
+    ("pilot-valid.jsonl", "OrderPilotLifecycle", "OrderPilotLifecycle", 0, "ok"),
+    ("pilot-refund-active-bug.jsonl", "OrderPilotLifecycle", "OrderPilotLifecycle", 20, "non_conforming"),
+    ("pilot-refund-active-bug.jsonl", "OrderPilotLifecycle", "OrderLifecycleUnsafeRefundActive", 12, "invariant"),
 ]
 
 EXIT = {"ok": 0, "invariant": 12, "liveness": 13}
@@ -82,7 +88,7 @@ def check_models(bin_path: Path) -> list[str]:
 def check_conformance_fixtures(bin_path: Path) -> list[str]:
     failures: list[str] = []
     print("\nTechtree OrderLifecycle — Everystate trace conformance fixtures")
-    for fname, cfg, wanted_code, label in CONFORM_FIXTURES:
+    for fname, spec, cfg, wanted_code, label in CONFORM_FIXTURES:
         code, res, dt = run_cmd(
             [
                 str(bin_path),
@@ -92,7 +98,7 @@ def check_conformance_fixtures(bin_path: Path) -> list[str]:
                 str(CONFORMANCE / fname),
                 "-config",
                 str(MODELS / f"{cfg}.cfg"),
-                str(MODELS / "OrderLifecycle.tla"),
+                str(MODELS / f"{spec}.tla"),
             ],
             cwd=HERE,
         )

@@ -20,6 +20,7 @@ defmodule Regents.Patchbay.Offers.Safety do
   /imxu
   @embed ~r/!\s*\[|\]\(\s*<?(?:javascript|data|vbscript):|<(?!https:\/\/)\/?[a-z][a-z0-9:-]*(?:[\s\/>]|$)|<!--|\bon(?:error|load|click|focus|mouseover)\s*=/iu
   @unsafe_link_char ~r/[\s\x00-\x1f\x7f<>\\"\x27]/u
+  @blocked_host_suffixes [".localhost", ".local", ".internal", ".flycast", ".arpa"]
 
   @type violation :: %{code: atom(), field: atom(), detail: String.t()}
 
@@ -97,7 +98,7 @@ defmodule Regents.Patchbay.Offers.Safety do
 
       {:error, _} ->
         String.contains?(host, ".") and
-          not String.ends_with?(host, [".localhost", ".local", ".internal"]) and
+          not String.ends_with?(host, @blocked_host_suffixes) and
           not Regex.match?(~r/(?:\A|\.)(?:[0-9]+|0x[0-9a-f]+)\z/, host)
     end
   end

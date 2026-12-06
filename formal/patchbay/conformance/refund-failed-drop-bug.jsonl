@@ -1,0 +1,5 @@
+{"state":{"escrowStatus":"none","chainStatus":"none","everConfirmed":false,"acceptedReply":false,"inPriorityQueue":false,"payoutCount":0}}
+{"action":"SubmitCredit","state":{"escrowStatus":"credit_submitted","staleCreditSnap":true}}
+{"action":"ChainFund","state":{"chainStatus":"funded"}}
+{"action":"ConfirmCredit","state":{"escrowStatus":"credited","everConfirmed":true,"inPriorityQueue":true}}
+{"action":"RefuseRefund","state":{"escrowStatus":"refund_failed","inPriorityQueue":false}}

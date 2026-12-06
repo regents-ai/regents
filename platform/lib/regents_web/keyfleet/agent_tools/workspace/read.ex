@@ -4,8 +4,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
   as the calling agent, and answers what its signed request answers.
   """
 
-  alias Regents.Account.Actors.System
-  alias Regents.Keyfleet.{Code, Fleets, Graph, Notebooks, Projects, Rooms}
+  alias Regents.Keyfleet.{Access, Code, Fleets, Graph, Notebooks, Projects, Rooms}
 
   alias Regents.Keyfleet.Graph.Errors.{
     ComingSoonFleetError,
@@ -46,7 +45,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
         if args[:type], do: Map.put(f, :type, to_string(args[:type])), else: f
       end)
 
-    with :ok <- known_fleet(fleet_id),
+    with :ok <- known_fleet(fleet_id, opts[:actor]),
          {:ok, projects} <- Projects.projects(fleet_id, opts),
          {:ok, _shown} <- shown(projects, args[:project], fleet_id),
          {:ok, graph} <- Graph.workspace_graph(fleet_id, filter, opts) do
@@ -100,7 +99,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
   defp read(:board, %{fleet_id: fleet_id} = args, opts) do
     project = args[:project]
 
-    with :ok <- known_fleet(fleet_id),
+    with :ok <- known_fleet(fleet_id, opts[:actor]),
          {:ok, projects} <- Projects.projects(fleet_id, opts),
          {:ok, shown} <- shown(projects, project, fleet_id),
          {:ok, goals} <-
@@ -155,10 +154,13 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
   `:ok` for a fleet in the catalog that has opened; otherwise the error its
   workspace's reads answer, as `answer/2` takes it.
   """
-  def known_fleet(fleet_id) do
-    case Fleets.get_fleet(fleet_id, actor: %System{}) do
+  def known_fleet(fleet_id, actor \\ nil) do
+    with true <- Access.visible?(actor, fleet_id),
+         {:ok, %{} = fleet} <- Fleets.get_fleet(fleet_id, actor: actor) do
+      opened(fleet_id, fleet)
+    else
+      false -> {:error, UnknownFleetError.exception(fleet_id: fleet_id)}
       {:ok, nil} -> {:error, UnknownFleetError.exception(fleet_id: fleet_id)}
-      {:ok, fleet} -> opened(fleet_id, fleet)
       {:error, error} -> {:error, error}
     end
   end

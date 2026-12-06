@@ -645,7 +645,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
                  "unknown" => true
                })
 
-      assert {403, %{error: "forbidden"}} =
+      assert {403, %{error: %{code: "agent_not_paired"}}} =
                TradingAnswer.answer(:personal_fleets_create, %{"name" => "Anon"}, nil)
 
       cleanup_personal_fleets(owner.human_account_id)
@@ -663,7 +663,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
           assert String.starts_with?(pf.path, "/keyfleet/personal/")
         end
 
-        assert {:ok, %{status: 422, error: "validation_failed", message: msg}} =
+        assert {:ok, %{status: 422, error: %{code: "validation_failed", message: msg}}} =
                  TradingAnswer.mcp(
                    :personal_fleets_create,
                    %{name: "Agent Pod 4"},

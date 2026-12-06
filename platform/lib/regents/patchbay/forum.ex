@@ -268,6 +268,21 @@ defmodule Regents.Patchbay.Forum do
   @spec submit_changeset(Ash.Changeset.t()) :: {:ok, struct()} | {:error, term()}
   def submit_changeset(%Ash.Changeset{} = changeset), do: Ash.create(changeset)
 
+  @doc "Normalizes a single-record lookup result, folding missing records into `{:error, :not_found}`."
+  @spec found_or_missing({:ok, term()} | {:error, term()}) :: {:ok, term()} | {:error, term()}
+  def found_or_missing({:ok, nil}), do: {:error, :not_found}
+  def found_or_missing({:ok, record}), do: {:ok, record}
+
+  def found_or_missing({:error, error}) do
+    if missing?(error), do: {:error, :not_found}, else: {:error, error}
+  end
+
+  @doc "Whether an error means there is no such record."
+  @spec missing?(term()) :: boolean()
+  def missing?(%Ash.Error.Query.NotFound{}), do: true
+  def missing?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &missing?/1)
+  def missing?(_error), do: false
+
   delegate_interface(Regents.Patchbay.Forum.Hello, [
     {0..2, [:changeset_to_record_hello, :record_hello, :record_hello!]},
     {1..3, [:can_record_hello, :can_record_hello?]}

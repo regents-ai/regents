@@ -2808,6 +2808,20 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-7-0",
+          "date": "2026-12-06",
+          "version": "Mac 0.7.0 Beta (425)",
+          "title": "Surplus Intelligence Private Cloud, 120Hz Mac UI, Private Inbox, and Local Context API",
+          "summary": "Route Private Cloud prompts through Surplus Intelligence with keyless Base USDC x402 billing, enjoy a ~128 ms cold-start 120Hz Mac UI, capture into Private Inbox, and govern Connected App access through the Local Context API and Personal Permission Center.",
+          "improvements": [
+            "Added Surplus Intelligence (@AskSurplus) in Private Cloud on api.surplusintelligence.ai with either a Surplus buyer API key or keyless Base USDC x402 payments (gasless EIP-3009 exact billing and opt-in Permit2 upto exact-usage billing with bounded allowances), strict Zero Data Retention (:zdr) and privacy-level fail-closed enforcement, live per-turn routing and savings receipts, secret-free model-mismatch reports, and cross-platform Rust core parity.",
+            "Delivered a zero-wait 120Hz Mac interface with ~128 ms cold start-up to menu bar ready, ~8 ms/frame smooth streaming, ~14x faster switching across long rewritten threads via cached word diffs, and instant warm tab switches across Settings and Local AI & Data via AppKitPaneDeck.",
+            "Added Private Inbox (notes, clipboard, screenshots with Vision OCR, PDFs, documents, and offline voice notes), Unified Activity (local/cloud turns, Firewall blocks, and Context API grants with zero-network Test Secret Block verification), Local Context API & Personal Permission Center (floating Deny / Allow once / Allow for 1 hour prompts over local REST/MCP), and opt-in on-device macOS 26+ Apple Foundation Models for zero-download Library answers, Profile extraction, and Recipe drafting.",
+            "Verified 14 Everystate TLA+ state machines (61 configs) and 6 OpenShell Z3 checks covering SurplusPaymentAndPrivacy, SpendLedger, ArcBridgeJournal, SecurityProfileGate, and KeychainKeySafety, fixing every uncovered counterexample and integrating cross-platform Windows & Linux core parity."
+          ],
+          "fixes": []
+        },
+        {
           "id": "mac-0-6-13",
           "date": "2026-12-06",
           "version": "Mac 0.6.13 Beta (396)",

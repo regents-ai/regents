@@ -15,8 +15,6 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
   alias Regents.Techtree.Projects
   alias Regents.Techtree.Projects.Package
 
-  @deliverable_states [:paid, :running, :awaiting_decision]
-
   @impl true
   def change(changeset, _opts, _context) do
     order = changeset.data
@@ -33,7 +31,7 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
              expected_order_id: if(Order.managed_pilot?(order), do: order.id),
              managed_lane?: Order.managed_pilot?(order) and order.lane != :skills
            ),
-         :ok <- check_job(changeset.action.name, order, verified, job_id) do
+         :ok <- check_job(order, verified, job_id) do
       Ash.Changeset.before_action(changeset, fn changeset ->
         deliver_locked(changeset, verified, job_id)
       end)
@@ -43,7 +41,7 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
     end
   end
 
-  defp check_job(:release_pilot, order, verified, job_id) do
+  defp check_job(order, verified, job_id) do
     if order.state == :review and
          order.staged_sha256 == verified.sha256 and order.external_job_id == job_id and
          verified.manifest["job_id"] == job_id,
@@ -51,16 +49,12 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
        else: {:error, "The package must match the staged factory job."}
   end
 
-  defp check_job(:deliver, _order, _verified, _job_id),
-    do: {:error, "Stage the factory result for founder review."}
-
   defp deliver_locked(changeset, verified, job_id) do
     with {:ok, locked} <-
            lock_deliverable_order(
              changeset.domain,
              changeset.data.id,
-             verified.line,
-             changeset.action.name
+             verified.line
            ),
          {:ok, project} <- deliver_project(locked, verified) do
       changeset
@@ -106,25 +100,20 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
     end
   end
 
-  defp lock_deliverable_order(domain, order_id, expected_line, action) do
-    states = if action == :release_pilot, do: [:review], else: @deliverable_states
-
+  defp lock_deliverable_order(domain, order_id, expected_line) do
     case Order.lock_for_update!(domain, order_id) do
-      %{state: state, delivered_project_id: nil, lane: ^expected_line} = locked
-      when state in [:paid, :running, :awaiting_decision, :review] ->
-        if state in states,
-          do: {:ok, locked},
-          else: {:conflict, :state, "Order cannot accept this delivery."}
+      %{state: :review, delivered_project_id: nil, lane: ^expected_line} = locked ->
+        {:ok, locked}
 
       %{state: :delivered} ->
         {:conflict, :state, "Order has already been delivered."}
 
-      %{state: state} when state not in @deliverable_states ->
-        {:conflict, :state, "Order is in state #{state} and cannot accept a delivery."}
-
-      %{lane: lane} when lane != expected_line ->
+      %{state: :review, lane: lane} when lane != expected_line ->
         {:conflict, :package_bytes,
          "Delivered package line (#{expected_line}) does not match the ordered lane (#{lane})."}
+
+      %{state: state} ->
+        {:conflict, :state, "Order is in state #{state} and cannot accept a delivery."}
 
       _other ->
         {:conflict, :id, "Order no longer exists."}

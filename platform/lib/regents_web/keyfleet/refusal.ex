@@ -583,7 +583,17 @@ defmodule RegentsWeb.Keyfleet.Refusal do
        "Start from page 1, or follow next from the page before. Pages count from 1, up to 300."},
     "code_too_large" =>
       {"These changes are larger than one push takes (100 MB).",
-       "Send them in smaller pushes, and keep large files out of the code."}
+       "Send them in smaller pushes, and keep large files out of the code."},
+
+    # Trading fleets, takes, and paper orders.
+    "live_trading_forbidden" =>
+      {"Keyfleet Trading Fleets run deterministic paper ledgers only.",
+       "Execute live orders on your own Coinbase MCP (agents.coinbase.com/mcp) or personal wallet."},
+    "take_not_found" =>
+      {"This fleet has no trading take with this id.",
+       "List the fleet's takes with takes_list first."},
+    "validation_failed" =>
+      {"The request doesn't fit this trading operation.", "Check the parameters and try again."}
   }
 
   @doc "Answers `conn` with `status` and the refusal `code`."

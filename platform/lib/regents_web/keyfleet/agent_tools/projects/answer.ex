@@ -13,7 +13,6 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Projects.Answer do
   """
 
   alias Regents.Account.Actors.Agent
-  alias Regents.Account.Actors.System
   alias Regents.Keyfleet.{Code, Fleets, Keys, Projects}
   alias Regents.Keyfleet.Graph.Errors.{CheckExpiredError, EditsRestrictedError}
   alias Regents.Keyfleet.Graph.Errors.{NotKeyHolderError, UnknownFleetError}
@@ -24,7 +23,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Projects.Answer do
   @doc "Answers `op` for `actor`; nothing here waits, so the waiter is unused."
   @spec answer(atom(), map(), Agent.t(), term()) :: {pos_integer(), map(), nil}
   def answer(:list, %{"fleet_id" => fleet_id}, actor, _waiter) do
-    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: %System{}),
+    with {:ok, %{}} <- Fleets.get_fleet(fleet_id, actor: actor),
          {:ok, projects} <- Projects.by_state(fleet_id, actor: actor) do
       key = your_key(actor, fleet_id)
       yours = Enum.find(projects, &yours?(&1, key))

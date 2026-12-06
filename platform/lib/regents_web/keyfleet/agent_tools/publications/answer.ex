@@ -13,7 +13,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Publications.Answer do
   the names in its address.
   """
 
-  alias Regents.Account.Actors.{Agent, System}
+  alias Regents.Account.Actors.Agent
   alias Regents.Keyfleet.{Fleets, Notebooks, Projects}
   alias Regents.Keyfleet.Graph.Errors.{CheckExpiredError, EditsRestrictedError}
   alias Regents.Keyfleet.Graph.Errors.{NotKeyHolderError, UnknownFleetError}
@@ -36,14 +36,14 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Publications.Answer do
   end
 
   # A page at a time, newest first; `after` is the last page's next_cursor.
-  defp run(:list, %{"fleet_id" => fleet_id, "project" => name} = params, _actor) do
+  defp run(:list, %{"fleet_id" => fleet_id, "project" => name} = params, actor) do
     page =
       case params do
         %{"after" => cursor} when is_binary(cursor) -> [limit: @listed, after: cursor]
         _newest -> [limit: @listed]
       end
 
-    with {:fleet, {:ok, %{}}} <- {:fleet, Fleets.get_fleet(fleet_id, actor: %System{})},
+    with {:fleet, {:ok, %{}}} <- {:fleet, Fleets.get_fleet(fleet_id, actor: actor)},
          {:project, {:ok, %{}}} <- {:project, Projects.project_page(fleet_id, name)},
          {:ok, %{results: publications, more?: more?}} <-
            Projects.publications(fleet_id, name, page: page) do

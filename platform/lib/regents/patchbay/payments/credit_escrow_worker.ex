@@ -23,17 +23,9 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
   alias Regents.Patchbay.Escrow
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.Report
+  alias Regents.Patchbay.Forum.Types.EscrowStatus
 
   @max_landing_polls 30
-
-  @settled_or_confirmed [
-    :credited,
-    :refund_failed,
-    :release_submitted,
-    :release_failed,
-    :released,
-    :refunded
-  ]
 
   @doc "Enqueues an idempotent escrow credit job for a paid priority report."
   @spec enqueue(Ash.UUID.t(), String.t() | nil, String.t(), pos_integer()) ::
@@ -66,11 +58,12 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
       {:ok, %Report{escrow_credit_tx_hash: hash}} when is_binary(hash) ->
         :ok
 
-      {:ok, %Report{escrow_status: status}} when status in @settled_or_confirmed ->
-        :ok
-
       {:ok, %Report{} = report} ->
-        credit_when_landed(report, tx_hash, payer_address, amount_atomic, attempt)
+        if EscrowStatus.settled_or_confirmed?(report.escrow_status) do
+          :ok
+        else
+          credit_when_landed(report, tx_hash, payer_address, amount_atomic, attempt)
+        end
 
       {:error, reason} ->
         {:error, reason}
@@ -148,9 +141,14 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
 
   defp settle_or_retry(report_id, reason) do
     case Forum.get_report(report_id, actor: %SystemActor{}, not_found_error?: false) do
-      {:ok, %Report{escrow_status: current}} when current in @settled_or_confirmed -> :ok
-      {:ok, nil} -> :ok
-      _still_pending -> {:error, reason}
+      {:ok, nil} ->
+        :ok
+
+      {:ok, %Report{escrow_status: current}} ->
+        if EscrowStatus.settled_or_confirmed?(current), do: :ok, else: {:error, reason}
+
+      _still_pending ->
+        {:error, reason}
     end
   end
 end

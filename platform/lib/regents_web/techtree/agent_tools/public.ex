@@ -59,47 +59,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       argument :q, :string, allow_nil?: true, constraints: [max_length: 200]
 
       run fn %{arguments: args}, _context ->
-        params = %{
-          "lane" => Map.get(args, :lane),
-          "verdict" => Map.get(args, :verdict),
-          "track" => Map.get(args, :track),
-          "q" => Map.get(args, :q)
-        }
-
-        filtered =
-          Experiments.list()
-          |> Experiments.search(params)
-
-        origin = RegentsWeb.Endpoint.url()
-
-        q =
-          case Map.get(args, :q) do
-            val when is_binary(val) ->
-              case String.trim(val) do
-                "" -> nil
-                trimmed -> trimmed
-              end
-
-            _other ->
-              nil
-          end
-
-        {:ok,
-         %{
-           schema_version: "techtree.experiments.v1",
-           filters: %{
-             track: Experiments.normalize_track(Map.get(args, :track)),
-             lane: Experiments.normalize_lane(Map.get(args, :lane)),
-             verdict: Experiments.normalize_verdict(Map.get(args, :verdict)),
-             q: q
-           },
-           summary: Experiments.summarize(filtered),
-           lane_options:
-             Enum.map(Experiments.lane_options(), fn {slug, label} ->
-               %{slug: slug, label: label}
-             end),
-           experiments: Enum.map(filtered, &Experiments.to_api_map(&1, origin))
-         }}
+        {:ok, Experiments.api_payload(args, RegentsWeb.Endpoint.url())}
       end
     end
 
