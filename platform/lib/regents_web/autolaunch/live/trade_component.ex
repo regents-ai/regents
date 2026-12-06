@@ -4,13 +4,17 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   alias Phoenix.LiveView.JS
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Steps}
   alias RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentsWeb.Autolaunch.OnchainSteps
+  alias RegentsWeb.Autolaunch.{OnchainCalls, OnchainSteps}
 
   @impl true
-  def mount(socket), do: OnchainSteps.mount(socket, &take_account/2)
+  def mount(socket) do
+    {:ok, socket} = OnchainSteps.mount(socket, &take_account/2)
+    {:ok, OnchainCalls.init(socket)}
+  end
 
   @impl true
   def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
+  def update(%{recheck_onchain_calls: cid}, s), do: {:ok, OnchainCalls.recheck(s, cid)}
 
   def update(assigns, socket) do
     pair? = Enum.any?([:chain, :sell, :buy], &(socket.assigns[&1] not in [nil, assigns[&1]]))
@@ -34,6 +38,40 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   defp reset_on_change(s, false, false), do: s
 
   @impl true
+  def handle_event("onchain_atomic", p, s), do: {:noreply, OnchainCalls.atomic(s, p)}
+
+  def handle_event("calls_sent", p, s),
+    do: {:noreply, s |> OnchainCalls.sent(p, %{status_only: true}) |> assign(notice: nil)}
+
+  def handle_event("calls_landed", p, s), do: {:noreply, OnchainCalls.landed(s, p)}
+
+  def handle_event("calls_failed", p, s),
+    do:
+      {:noreply,
+       s
+       |> OnchainCalls.failed(p)
+       |> assign(press_note: "That bundled swap did not go through. Nothing was sent.")}
+
+  def handle_event("calls_unconfirmed", p, s),
+    do:
+      {:noreply,
+       s
+       |> OnchainCalls.unconfirmed(p)
+       |> assign(press_note: "Your wallet may have sent this bundle. Check your wallet activity.")}
+
+  def handle_event("check_again", %{"hash" => h} = p, s) do
+    if OnchainCalls.follows?(s.assigns.batches, h) do
+      {:noreply, OnchainCalls.check_again(s, h)}
+    else
+      OnchainSteps.step_event("check_again", p, s,
+        on_active: &sync_signer/1,
+        sent_if_new: true,
+        stalled_only: true,
+        network: if(c = s.assigns[:chain], do: Catalog.chain_name(c), else: "Base")
+      )
+    end
+  end
+
   def handle_event(ev, p, s)
       when ev in ~w(onchain_active_wallet step_sent step_failed check_again) do
     OnchainSteps.step_event(ev, p, s,
@@ -61,6 +99,9 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   @impl true
   def handle_async({:onchain_step, h}, res, s),
     do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
+
+  def handle_async({:onchain_calls, cid}, res, s),
+    do: {:noreply, OnchainCalls.checked(s, cid, res, &batch_confirmed/2, &step_reverted/2)}
 
   defp open_review(s) do
     case OnchainSteps.direct_signer(s) do
@@ -104,24 +145,32 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
   end
 
   defp confirmed(s, %{review: %{id: id}, name: n}),
-    do: OnchainSteps.land_step(s, id, n, &steps/1, &finished/1)
+    do: OnchainSteps.land_step(s, id, n, &base_steps/1, &finished/1)
+
+  defp batch_confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}}),
+    do: finished(s)
+
+  defp batch_confirmed(s, _), do: s
 
   defp step_reverted(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}} = e) do
     if MapSet.member?(s.assigns.landed, "swap_hop_1") do
-      buy = s.assigns.reviewed.quote.buy.symbol
+      q = s.assigns.reviewed.quote
+      mid = get_in(q, [:best, :params, :mid_symbol]) || "USDG"
+      buy = q.buy.symbol
 
       failed =
         Map.get(
           %{
             "usdg_approval" => "The USDG approval reverted.",
+            "usdc_approval" => "The USDC approval reverted.",
             "swap_hop_2" => "The second swap reverted."
           },
-          e.name,
+          Map.get(e, :name),
           "A repeat transaction reverted."
         )
 
       notice =
-        "The first swap settled into USDG. #{failed} Check your USDG balance and any pending transactions, then request a fresh USDG → #{buy} quote to resume."
+        "The first swap settled into #{mid}. #{failed} Check your #{mid} balance and any pending transactions, then request a fresh #{mid} → #{buy} quote to resume."
 
       s |> closed(s.assigns.landed) |> assign(notice: notice)
     else
@@ -167,37 +216,92 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
     |> assign(balance_wallet: w)
   end
 
-  defp steps(a),
+  defp base_steps(a),
     do: OnchainSteps.tracked_steps(a, ["token_approval"], &step_label(&1, a.reviewed.quote))
+
+  defp bundle?(a, [_, _ | _] = steps) do
+    OnchainCalls.offered?(a) and
+      (Enum.all?(steps, &(&1.state != :done)) or
+         not is_nil(OnchainCalls.newest(a.batches, a.review)))
+  end
+
+  defp bundle?(_, _), do: false
+
+  defp display_steps(a) do
+    raw = base_steps(a)
+
+    if bundle?(a, raw) do
+      batch = OnchainCalls.newest(a.batches, a.review)
+      state = OnchainCalls.state(batch)
+      {Enum.map(raw, &%{&1 | state: state, entry: batch}), true}
+    else
+      {raw, false}
+    end
+  end
 
   defp step_label("token_approval", q), do: "Approve #{q.sell.symbol}"
   defp step_label("usdg_approval", _), do: "Approve USDG"
+  defp step_label("usdc_approval", _), do: "Approve USDC"
+  defp step_label("wrap", _), do: "Wrap ETH → WETH"
+  defp step_label("unwrap", _), do: "Unwrap WETH → ETH"
   defp step_label("swap", q), do: "Swap via #{q.best.protocol}"
-  defp step_label("swap_hop_1", q), do: "Swap #{q.sell.symbol} → USDG"
-  defp step_label("swap_hop_2", q), do: "Swap USDG → #{q.buy.symbol}"
+
+  defp step_label("swap_hop_1", q),
+    do: "Swap #{q.sell.symbol} → #{Map.get(q.best.params, :mid_symbol, "USDG")}"
+
+  defp step_label("swap_hop_2", q),
+    do: "Swap #{Map.get(q.best.params, :mid_symbol, "USDG")} → #{q.buy.symbol}"
+
   defp step_label(n, _), do: n
 
-  defp facts(%{quote: q}),
-    do: [
+  defp facts(%{quote: q} = p) do
+    base = [
       ["Sell", "#{q.formatted_in} #{q.sell.symbol}"],
       ["Estimated receive", "#{q.best.formatted_out} #{q.buy.symbol}"],
       ["Minimum receive", "#{q.formatted_min_out} #{q.buy.symbol}"],
-      ["Route", q.best.label],
+      ["Route", route_fact(q.best)],
       ["Network", Catalog.chain_name(q.chain)]
     ]
 
+    case simulation_fact(Map.get(p, :simulation)) do
+      nil -> base
+      row -> base ++ [row]
+    end
+  end
+
+  defp route_fact(best) do
+    case Map.get(best.params, :path_symbols) do
+      [_, _, _ | _] = path -> "#{best.label} (#{Enum.join(path, " → ")})"
+      _ -> best.label
+    end
+  end
+
+  defp simulation_fact(%{status: "ok", gas_estimate: gas}) when is_integer(gas),
+    do: ["Preflight", "Passed (~#{RegentFormat.amount(gas)} gas)"]
+
+  defp simulation_fact(%{status: "reverted", reason: msg}) when is_binary(msg),
+    do: ["Preflight", "Warning: #{msg}"]
+
+  defp simulation_fact(_), do: nil
+
   @impl true
   def render(assigns) do
-    steps = steps(assigns)
+    {steps, bundle?} = display_steps(assigns)
+
+    next =
+      if assigns.review do
+        OnchainSteps.next_step(if(bundle?, do: Enum.take(steps, -1), else: steps))
+      end
 
     assigns =
       assign(assigns,
         steps: steps,
-        next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
+        bundle?: bundle?,
+        next_step: next
       )
 
     ~H"""
-    <section id={@id} class="trade-panel" phx-hook="OnchainSteps">
+    <section id={@id} class="trade-panel" phx-hook="OnchainSteps" data-onchain-bundle>
       <div
         id={"#{@id}-buttons"}
         class="token-swap__stack"
@@ -213,7 +317,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
             phx-click="review"
             phx-target={@myself}
           >Review swap steps</SwapForm.glint_button>
-          <SwapForm.sign_in_button
+          <SwapForm.connect_wallet_button
             :if={@linked == nil and @active == nil}
             label="Connect wallet to swap"
           />
@@ -221,7 +325,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
           <p :if={@notice && is_nil(@review)} class="token-swap__error" role="alert">{@notice}</p>
         </div>
 
-        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && "Swap #{@reviewed.quote.sell.symbol} → #{@reviewed.quote.buy.symbol}", facts: (@reviewed && facts(@reviewed)) || [])} />
+        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && "Swap #{@reviewed.quote.sell.symbol} → #{@reviewed.quote.buy.symbol}", facts: (@reviewed && facts(@reviewed)) || [], bundle: @bundle?)} />
       </div>
     </section>
     """

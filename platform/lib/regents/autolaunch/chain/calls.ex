@@ -26,7 +26,7 @@ defmodule Regents.Autolaunch.Chain.Calls do
 
     quantity(tx["chainId"]) == chain_id and
       (Address.equal?(tx["from"], signer) or String.contains?(input, bare(signer))) and
-      Enum.all?(steps, &(&1.value == "0x0" and String.contains?(input, bare(&1.to)))) and
+      Enum.all?(steps, &(is_binary(&1.value) and String.contains?(input, bare(&1.to)))) and
       in_order?(input, Enum.map(steps, &bare(BuilderCode.call(&1.data))))
   end
 
@@ -72,6 +72,8 @@ defmodule Regents.Autolaunch.Chain.Calls do
         nil
     end)
   end
+
+  defp proved(_logs, _signer, %{status_only: true}), do: {:ok, :confirmed}
 
   defp proved(logs, signer, %{emitter: emitter, event: event}) do
     topic = Abi.topic0(event)

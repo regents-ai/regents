@@ -260,7 +260,7 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
 
   test "popular chips patch to chain-specific stablecoin buys and retain amount and slippage" do
     for {chain, stable, symbols} <- [
-          {"base", "USDC", ~w(NVDAc PLTRc TSLAc AAPLc WETH)},
+          {"base", "USDC", ~w(ETH WETH cbBTC AERO NVDAc TSLAc)},
           {"robinhood", "USDG", ~w(NVDA PLTR TSLA AAPL SGOV SPY)}
         ] do
       socket = trade(%{"chain" => chain, "amount" => "25.75", "slippage" => "75"})
@@ -279,7 +279,8 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
 
   test "mount seeds ranked cached spreads, including parity without a trade link" do
     {:ok, _} = Application.ensure_all_started(:cachex)
-    start_supervised!({Cachex, name: @cache})
+    unless Process.whereis(@cache), do: start_supervised!({Cachex, name: @cache})
+    on_exit(fn -> Cachex.del(@cache, :snapshot) end)
     rows = [row("AAPL", 10, "robinhood"), row("PLTR", 0, "parity"), row("NVDA", -87, "base")]
     {:ok, true} = Cachex.put(@cache, :snapshot, %{spreads: rows})
     socket = trade(%{})

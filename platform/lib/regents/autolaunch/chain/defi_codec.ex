@@ -105,8 +105,11 @@ defmodule Regents.Autolaunch.Chain.DefiCodec do
   def approve_step(name, token, spender, amount),
     do: Review.step(name, token, Abi.encode_erc20("approve", [spender, amount]))
 
-  def call_step(name, to, sig, args),
-    do: Review.step(name, to, Call.encode(sig, args))
+  def call_step(name, to, sig, args, wei \\ 0),
+    do: Review.step(name, to, Call.encode(sig, args), wei)
+
+  def eth_balance_call(wallet),
+    do: {Multicall.address(), Call.encode("getEthBalance(address)", [wallet])}
 
   def block_summary(block) do
     %{

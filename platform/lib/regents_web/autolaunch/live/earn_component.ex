@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Amount, Answer, Catalog, SharedTerms}
   alias RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentsWeb.Autolaunch.OnchainSteps
+  alias RegentsWeb.Autolaunch.{OnchainCalls, OnchainSteps}
 
   @approvals ~w(usdc_approval asset_approval)
   @blocked_copy %{
@@ -19,20 +19,24 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
   @impl true
   def mount(socket) do
-    OnchainSteps.mount(socket, &take_account/2,
-      text: "",
-      max: false,
-      quote: nil,
-      quoted_for: nil,
-      refusal: nil,
-      held: nil,
-      held_for: nil,
-      held_reads: 0
-    )
+    {:ok, socket} =
+      OnchainSteps.mount(socket, &take_account/2,
+        text: "",
+        max: false,
+        quote: nil,
+        quoted_for: nil,
+        refusal: nil,
+        held: nil,
+        held_for: nil,
+        held_reads: 0
+      )
+
+    {:ok, OnchainCalls.init(socket)}
   end
 
   @impl true
   def update(%{recheck_onchain_step: h}, s), do: {:ok, OnchainSteps.recheck(s, h)}
+  def update(%{recheck_onchain_calls: cid}, s), do: {:ok, OnchainCalls.recheck(s, cid)}
 
   def update(assigns, socket) do
     changed? = socket.assigns[:kind] not in [nil, assigns.kind]
@@ -52,6 +56,42 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   end
 
   @impl true
+  def handle_event("onchain_atomic", p, s), do: {:noreply, OnchainCalls.atomic(s, p)}
+
+  def handle_event("calls_sent", p, s),
+    do: {:noreply, s |> OnchainCalls.sent(p, %{status_only: true}) |> assign(notice: nil)}
+
+  def handle_event("calls_landed", p, s), do: {:noreply, OnchainCalls.landed(s, p)}
+
+  def handle_event("calls_failed", p, s),
+    do:
+      {:noreply,
+       s
+       |> OnchainCalls.failed(p)
+       |> assign(press_note: "That bundled action did not go through. Nothing was sent.")}
+
+  def handle_event("calls_unconfirmed", p, s),
+    do:
+      {:noreply,
+       s
+       |> OnchainCalls.unconfirmed(p)
+       |> assign(press_note: "Your wallet may have sent this bundle. Check your wallet activity.")}
+
+  def handle_event("check_again", %{"hash" => h} = p, s) do
+    if OnchainCalls.follows?(s.assigns.batches, h) do
+      {:noreply, OnchainCalls.check_again(s, h)}
+    else
+      OnchainSteps.step_event("check_again", p, s,
+        on_active: &sync/1,
+        sent_if_new: true,
+        clear_notice: true,
+        stalled_only: true,
+        flow: :earn,
+        network: Catalog.chain_name(s.assigns.product)
+      )
+    end
+  end
+
   def handle_event(ev, p, s)
       when ev in ~w(onchain_active_wallet step_sent step_failed check_again close_review) do
     OnchainSteps.step_event(ev, p, s,
@@ -107,6 +147,9 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
   def handle_async({:onchain_step, h}, res, s),
     do: {:noreply, OnchainSteps.checked(s, h, res, &confirmed/2, &step_reverted/2)}
+
+  def handle_async({:onchain_calls, cid}, res, s),
+    do: {:noreply, OnchainCalls.checked(s, cid, res, &batch_confirmed/2, &step_reverted/2)}
 
   defp typed(s, t) when is_binary(t),
     do: if(t == s.assigns.text, do: s, else: assign(s, text: t, max: false))
@@ -190,8 +233,15 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
   defp confirmed(s, %{review: %{id: id}, name: n, hash: h}) do
     SharedTerms.changed(s.assigns.product.id, h)
-    OnchainSteps.land_step(s, id, n, &steps/1, &finished/1)
+    OnchainSteps.land_step(s, id, n, &base_steps/1, &finished/1)
   end
+
+  defp batch_confirmed(%{assigns: %{review: %{id: id}}} = s, %{review: %{id: id}, hash: h}) do
+    SharedTerms.changed(s.assigns.product.id, h)
+    finished(s)
+  end
+
+  defp batch_confirmed(s, _), do: s
 
   defp step_reverted(s, e),
     do:
@@ -234,9 +284,14 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
 
   @impl true
   def render(assigns) do
-    prep = OnchainSteps.current_quote(assigns, request(assigns))
+    prep = OnchainSteps.current_quote(assigns, request(assigns), &OnchainSteps.direct_signer/1)
     entry = if assigns.max, do: :empty, else: Amount.entry(assigns.text, assigns.decimals)
-    steps = steps(assigns)
+    {steps, bundle?} = display_steps(assigns)
+
+    next =
+      if assigns.review do
+        OnchainSteps.next_step(if(bundle?, do: Enum.take(steps, -1), else: steps))
+      end
 
     assigns =
       assign(assigns,
@@ -244,11 +299,18 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         refused: assigns.refusal && refusal_words(assigns.refusal, assigns.product),
         entry_problem: entry_words(entry, assigns.product, assigns.decimals),
         steps: steps,
-        next_step: if(assigns.review, do: OnchainSteps.next_step(steps))
+        bundle?: bundle?,
+        next_step: next
       )
 
     ~H"""
-    <section id={@id} class="earn-panel" phx-hook="OnchainSteps" data-refresh-funds>
+    <section
+      id={@id}
+      class="earn-panel"
+      phx-hook="OnchainSteps"
+      data-onchain-bundle
+      data-refresh-funds
+    >
       <div
         id={"#{@id}-buttons"}
         class="token-swap__stack"
@@ -314,7 +376,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
               disabled={@blocked != nil}
               aria-describedby={@blocked && "#{@id}-why"}
             >{action_label(@kind)}</SwapForm.glint_button>
-            <SwapForm.sign_in_button
+            <SwapForm.connect_wallet_button
               :if={@linked == nil and @active == nil}
               label="Connect wallet"
             />
@@ -324,7 +386,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
           </form>
         </div>
 
-        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && action_label(@reviewed.kind), facts: (@reviewed && facts(@reviewed, @decimals)) || [])} />
+        <SwapForm.review_panel {OnchainSteps.review_assigns(assigns, title: @reviewed && action_label(@reviewed.kind), facts: (@reviewed && facts(@reviewed, @decimals)) || [], bundle: @bundle?)} />
       </div>
 
       <SwapForm.lost_note class="earn-panel__problem" />
@@ -363,8 +425,30 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
   defp done_line(%{kind: :withdraw} = p, d),
     do: "#{exact(p.units, d, p.product.asset)} is back in your wallet."
 
-  defp steps(a), do: OnchainSteps.tracked_steps(a, @approvals, &step_label(&1, a.product))
+  defp base_steps(a), do: OnchainSteps.tracked_steps(a, @approvals, &step_label(&1, a.product))
+
+  defp bundle?(a, [_, _ | _] = steps) do
+    OnchainCalls.offered?(a) and
+      (Enum.all?(steps, &(&1.state != :done)) or
+         not is_nil(OnchainCalls.newest(a.batches, a.review)))
+  end
+
+  defp bundle?(_, _), do: false
+
+  defp display_steps(a) do
+    raw = base_steps(a)
+
+    if bundle?(a, raw) do
+      batch = OnchainCalls.newest(a.batches, a.review)
+      state = OnchainCalls.state(batch)
+      {Enum.map(raw, &%{&1 | state: state, entry: batch}), true}
+    else
+      {raw, false}
+    end
+  end
+
   defp step_label(n, p) when n in @approvals, do: "Approve #{p.asset}"
+  defp step_label("wrap_eth", _), do: "Wrap ETH → WETH"
   defp step_label("supply", _), do: "Confirm deposit"
   defp step_label("withdraw", _), do: "Confirm withdrawal"
   defp action_label(:deposit), do: "Deposit"

@@ -64,8 +64,15 @@ export async function sendsAtomically(
   provider: EthereumProvider,
 ): Promise<boolean> {
   try {
-    const capabilities = await getCapabilities(walletClient(provider, signer), {chainId: chain.chain_id})
-    return capabilities.atomic?.status === "supported" || capabilities.atomic?.status === "ready"
+    const capabilities = await getCapabilities(walletClient(provider, signer), {chainId: chain.chain_id}) as Record<
+      string,
+      {status?: string; supported?: boolean} | undefined
+    >
+    return (
+      capabilities.atomic?.status === "supported" ||
+      capabilities.atomic?.status === "ready" ||
+      capabilities.atomicBatch?.supported === true
+    )
   } catch {
     return false
   }

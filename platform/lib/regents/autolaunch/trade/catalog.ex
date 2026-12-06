@@ -59,8 +59,16 @@ end
 
 defmodule Regents.Autolaunch.Trade.Catalog do
   @moduledoc false
+  alias RegentChain.{Address, Call}
+  alias Regents.Autolaunch.Chain.{DefiCodec, Multicall}
   alias Regents.Autolaunch.Lab
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
+
+  @native_eth_address "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  @usdc_address "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+  @weth_address "0x4200000000000000000000000000000000000006"
+  @erc20_cache :autolaunch_stocks_assets
+  @erc20_ttl_ms :timer.minutes(10)
 
   @robinhood_path Application.app_dir(:regents, "priv/autolaunch/deployment/robinhood.json")
   @external_resource @robinhood_path
@@ -68,6 +76,7 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   @usdg_address @robinhood_manifest |> get_in(["addresses", "usdg"]) |> String.downcase()
 
   @base_routers %{
+    weth: @weth_address,
     uniswap_v3_quoter: "0x3d4e44eb1374240ce5f1b871ab261cd16335b76a",
     uniswap_v3_router: "0x2626664c2603336e57b271c5c0b26f421741e481",
     aerodrome_cl_quoter: "0x254cf9e1e6e233aa1ac962cb9b05b2cfeaae15b0",
@@ -80,14 +89,43 @@ defmodule Regents.Autolaunch.Trade.Catalog do
     aerodrome_v2_factory: "0x420dd381b31aef6683db6b902084cb0ffece40da"
   }
 
+  @base_native_eth %{
+    chain: :base,
+    chain_id: 8453,
+    symbol: "ETH",
+    name: "Ether",
+    address: @native_eth_address,
+    wrapped: @weth_address,
+    decimals: 18,
+    category: "crypto",
+    native?: true,
+    route: nil
+  }
+
+  # All Base mainnet ERC-20 addresses verified on-chain via symbol()/decimals()/name() on 2026-12-06.
   @base_seed [
-    {"USDC", "USD Coin", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", 6, "stablecoin"},
-    {"WETH", "Wrapped Ether", "0x4200000000000000000000000000000000000006", 18, "crypto"},
+    {"USDC", "USD Coin", @usdc_address, 6, "stablecoin"},
+    {"WETH", "Wrapped Ether", @weth_address, 18, "crypto"},
     {"cbBTC", "Coinbase Wrapped BTC", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", 8, "crypto"},
     {"cbETH", "Coinbase Wrapped Staked ETH", "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22", 18,
      "lst"},
     {"wstETH", "Wrapped stETH", "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452", 18, "lst"},
-    {"EURC", "Euro Coin", "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42", 6, "stablecoin"}
+    {"EURC", "Euro Coin", "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42", 6, "stablecoin"},
+    {"AERO", "Aerodrome", "0x940181a94a35a4569e4529a3cdfb74e38fd98631", 18, "defi"},
+    {"MORPHO", "Morpho Token", "0xbaa5cc21fd487b8fcc2f632f3f4e8d37262a0842", 18, "defi"},
+    {"WELL", "WELL", "0xa88594d404727625a9437c3f886c7643872296ae", 18, "defi"},
+    {"USDS", "USDS Stablecoin", "0x820c137fa70c8691f0e44dc420a5e53c168921dc", 18, "stablecoin"},
+    {"sUSDS", "Savings USDS", "0x5875eee11cf8398102fdad704c9e96607675467a", 18, "stablecoin"},
+    {"DAI", "Dai Stablecoin", "0x50c5725949a6f0c72e6c4a641f24049a917db0cb", 18, "stablecoin"},
+    {"USDT", "Tether USD", "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2", 6, "stablecoin"},
+    {"weETH", "Wrapped eETH", "0x04c0599ae5a44757c0af6f9ec3b93da8976c150a", 18, "lst"},
+    {"rETH", "Rocket Pool ETH", "0xb6fe221fe9eef5aba221c348ba20a1bf5e73624c", 18, "lst"},
+    {"tBTC", "Base tBTC v2", "0x236aa50979d5f3de3bd1eeb40e81137f22ab794b", 18, "crypto"},
+    {"VIRTUAL", "Virtual Protocol", "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", 18, "ai"},
+    {"ZORA", "Zora", "0x1111111111166b7fe7bd91427724b487980afc69", 18, "defi"},
+    {"DEGEN", "Degen", "0x4ed4e862860bed51a9570b96d89af5e1b0efefed", 18, "defi"},
+    {"CLANKER", "tokenbot", "0x1bc0c42215582d5a085795f4badbac3ff36d1bcb", 18, "ai"},
+    {"BNKR", "BankrCoin", "0x22af33fe49fd1fa80c7149773dde5890d3c76f3b", 18, "ai"}
   ]
 
   @stocks_path Application.app_dir(:regents, "priv/autolaunch/stocks/upcoming-2026-11-30.json")
@@ -99,19 +137,21 @@ defmodule Regents.Autolaunch.Trade.Catalog do
                      do: {row, pools}
   @stock_pools Map.new(Enum.flat_map(@routed_stocks, &elem(&1, 1)))
 
-  @base_assets for(
-                 {sym, name, addr, dec, cat} <- @base_seed,
-                 do: %{
-                   chain: :base,
-                   chain_id: 8453,
-                   symbol: sym,
-                   name: name,
-                   address: addr,
-                   decimals: dec,
-                   category: cat,
-                   route: nil
-                 }
-               ) ++
+  @base_assets [@base_native_eth] ++
+                 for(
+                   {sym, name, addr, dec, cat} <- @base_seed,
+                   do: %{
+                     chain: :base,
+                     chain_id: 8453,
+                     symbol: sym,
+                     name: name,
+                     address: addr,
+                     decimals: dec,
+                     category: cat,
+                     native?: false,
+                     route: nil
+                   }
+                 ) ++
                  for(
                    {row, _} <- @routed_stocks,
                    do: %{
@@ -122,6 +162,7 @@ defmodule Regents.Autolaunch.Trade.Catalog do
                      address: String.downcase(row["token_address"]),
                      decimals: 8,
                      category: "stock",
+                     native?: false,
                      route: nil
                    }
                  )
@@ -134,6 +175,7 @@ defmodule Regents.Autolaunch.Trade.Catalog do
     address: @usdg_address,
     decimals: 6,
     category: "stablecoin",
+    native?: false,
     route: nil
   }
 
@@ -148,6 +190,7 @@ defmodule Regents.Autolaunch.Trade.Catalog do
                         address: String.downcase(stock["address"]),
                         decimals: stock["decimals"] || 18,
                         category: "stock",
+                        native?: false,
                         route: String.downcase(stock["route"])
                       }
                     )
@@ -165,6 +208,13 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   def stock_pairs, do: @stock_pairs
   def enabled?, do: Lab.configured?() or RobinhoodLab.configured?()
   def base_routers, do: @base_routers
+  def native_address, do: @native_eth_address
+  def usdc_address, do: @usdc_address
+  def weth_address, do: @weth_address
+  def native?(%{native?: true}), do: true
+  def native?(_), do: false
+  def pool_address(%{native?: true, wrapped: wrapped}), do: wrapped
+  def pool_address(%{address: address}), do: address
   def stock_pool(pool), do: Map.merge(pool, Map.get(@stock_pools, pool["identifier"], %{}))
   def usdg, do: @usdg_asset
 
@@ -216,6 +266,122 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   end
 
   def find_asset(_, _), do: {:error, :unknown_asset}
+
+  def resolve_asset(chain, identifier, block \\ nil, opts \\ nil)
+
+  def resolve_asset(chain, identifier, block, opts) when is_binary(identifier) do
+    case find_asset(chain, identifier) do
+      {:ok, asset} ->
+        {:ok, asset}
+
+      {:error, :unknown_asset} when chain == :base ->
+        resolve_base_erc20(identifier, block, opts)
+
+      other ->
+        other
+    end
+  end
+
+  def resolve_asset(_, _, _, _), do: {:error, :unknown_asset}
+
+  defp resolve_base_erc20(identifier, block, opts) do
+    with {:ok, addr} <- Address.normalize(String.trim(identifier)),
+         true <- addr != @native_eth_address do
+      case cached_erc20(addr) do
+        {:ok, asset} -> {:ok, asset}
+        :miss -> fetch_base_erc20(addr, block, opts)
+      end
+    else
+      _ -> {:error, :unknown_asset}
+    end
+  end
+
+  defp fetch_base_erc20(addr, block, opts) do
+    with {:ok, {blk, rpc_opts}} <- resolve_block_opts(block, opts),
+         reads = [
+           {addr, Call.encode("symbol()", [])},
+           {addr, Call.encode("name()", [])},
+           {addr, Call.encode("decimals()", [])}
+         ],
+         {:ok, [raw_sym, raw_name, raw_dec]} <- Multicall.read(reads, blk, rpc_opts),
+         {:ok, dec} when dec in 0..18 <- DefiCodec.uint(raw_dec),
+         {:ok, sym} <- decode_token_text(raw_sym, 1..24) do
+      name =
+        case decode_token_text(raw_name, 1..64) do
+          {:ok, text} -> text
+          _ -> sym
+        end
+
+      asset = %{
+        chain: :base,
+        chain_id: 8453,
+        symbol: sym,
+        name: name,
+        address: addr,
+        decimals: dec,
+        category: "custom",
+        native?: false,
+        route: nil
+      }
+
+      put_cached_erc20(addr, asset)
+      {:ok, asset}
+    else
+      _ -> {:error, :unknown_asset}
+    end
+  end
+
+  defp resolve_block_opts(block, opts) when is_map(block) and is_list(opts),
+    do: {:ok, {block, opts}}
+
+  defp resolve_block_opts(_, _) do
+    with {:ok, lab} <- lab(:base),
+         opts = rpc_opts(:base, lab),
+         {:ok, blk} <- Regents.Autolaunch.Chain.Rpc.latest_block(opts) do
+      {:ok, {blk, opts}}
+    end
+  end
+
+  defp decode_token_text(raw, range) do
+    text =
+      case DefiCodec.string(raw) do
+        {:ok, str} ->
+          str
+
+        _ ->
+          if is_binary(raw) and byte_size(raw) == 32 do
+            raw |> String.trim_trailing(<<0>>)
+          end
+      end
+
+    with true <- is_binary(text) and String.valid?(text),
+         clean = String.trim(text),
+         true <- byte_size(clean) in range and String.printable?(clean) do
+      {:ok, clean}
+    else
+      _ -> :error
+    end
+  end
+
+  defp cached_erc20(addr) do
+    if Process.whereis(@erc20_cache) do
+      case Cachex.get(@erc20_cache, {:base_erc20, addr}) do
+        {:ok, %{} = asset} -> {:ok, asset}
+        _ -> :miss
+      end
+    else
+      :miss
+    end
+  end
+
+  defp put_cached_erc20(addr, asset) do
+    if Process.whereis(@erc20_cache) do
+      Cachex.put(@erc20_cache, {:base_erc20, addr}, asset, ttl: @erc20_ttl_ms)
+    end
+
+    :ok
+  end
+
   def lab(:base), do: unwrap_lab(Lab.current())
   def lab(:robinhood), do: unwrap_lab(RobinhoodLab.current())
   defp unwrap_lab({:ok, lab}), do: {:ok, lab}

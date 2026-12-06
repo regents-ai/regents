@@ -171,6 +171,15 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
     """
   end
 
+  attr :label, :string, default: "Connect wallet"
+  attr :class, :string, default: "token-swap__submit"
+
+  def connect_wallet_button(assigns) do
+    ~H"""
+    <Regent.Primitives.button type="button" class={@class} data-account-target="connect-wallet">{@label}</Regent.Primitives.button>
+    """
+  end
+
   attr :label, :string, required: true
 
   def idle_button(assigns) do

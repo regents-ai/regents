@@ -20,7 +20,27 @@ defmodule Regents.Autolaunch.StockTradeTest do
 
   setup do
     old = Req.default_options()
-    on_exit(fn -> Req.default_options(old) end)
+
+    settings = [
+      autolaunch_base_deployment:
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base.json"),
+      autolaunch_base_deployment_id: "base-mainnet"
+    ]
+
+    before = for {k, _} <- settings, do: {k, Application.fetch_env(:regents, k)}
+    Application.put_all_env(regents: settings)
+
+    on_exit(fn ->
+      Req.default_options(old)
+
+      for {k, prev} <- before do
+        case prev do
+          {:ok, v} -> Application.put_env(:regents, k, v)
+          :error -> Application.delete_env(:regents, k)
+        end
+      end
+    end)
+
     :ok
   end
 
@@ -176,6 +196,238 @@ defmodule Regents.Autolaunch.StockTradeTest do
     end
   end
 
+  test "native ETH <-> WETH wraps and unwraps 1:1 with zero approvals and wei value" do
+    mc = Multicall.address()
+    eth_bal = Call.encode("getEthBalance(address)", [@signer])
+    weth_bal = Call.encode("balanceOf(address)", [@signer])
+    weth = Catalog.weth_address()
+
+    rpc(fn
+      ^mc, ^eth_bal -> {true, <<2_000_000_000_000_000_000::256>>}
+      ^weth, ^weth_bal -> {true, <<2_000_000_000_000_000_000::256>>}
+      _other, _data -> {false, <<>>}
+    end)
+
+    assert {:ok, %{steps: [wrap], approved: true, quote: wrap_q}} =
+             Steps.prepare(%{chain: "base", sell: "ETH", buy: "WETH", amount: "1"}, @signer)
+
+    assert wrap_q.best.kind == :weth_wrap
+    assert wrap_q.best.formatted_out == "1"
+    assert wrap.step == "wrap"
+    assert wrap.to == weth
+    assert wrap.value == "0xde0b6b3a7640000"
+    assert wrap.data == BuilderCode.append(Call.encode("deposit()", []))
+
+    assert {:ok, %{steps: [unwrap], approved: true, quote: unwrap_q}} =
+             Steps.prepare(%{chain: "base", sell: "WETH", buy: "ETH", amount: "1"}, @signer)
+
+    assert unwrap_q.best.kind == :weth_unwrap
+    assert unwrap.step == "unwrap"
+    assert unwrap.to == weth
+    assert unwrap.value == "0x0"
+    assert unwrap.data == BuilderCode.append(Call.encode("withdraw(uint256)", [1_000_000_000_000_000_000]))
+  end
+
+  test "native ETH -> USDC prepares single-step swap with msg.value and zero approval, plus preflight gas simulation" do
+    routers = Catalog.base_routers()
+    {:ok, usdc} = Catalog.find_asset(:base, "USDC")
+    amt = 100_000_000_000_000_000
+    uni_quote =
+      Call.encode("quoteExactInputSingle((address,address,uint256,uint24,uint160))", [
+        {Catalog.weth_address(), usdc.address, amt, 500, 0}
+      ])
+
+    mc = Multicall.address()
+    eth_bal = Call.encode("getEthBalance(address)", [@signer])
+
+    rpc(fn
+      target, ^uni_quote when target == routers.uniswap_v3_quoter ->
+        {true, <<250_000_000::256, 0::256, 0::256, 120_000::256>>}
+
+      ^mc, ^eth_bal ->
+        {true, <<1_000_000_000_000_000_000::256>>}
+
+      _other, _data ->
+        {false, <<>>}
+    end)
+
+    assert {:ok, %{steps: [swap], approved: true, simulation: %{status: "ok", gas_estimate: 145_000}}} =
+             Steps.prepare(%{chain: "base", sell: "ETH", buy: "USDC", amount: "0.1"}, @signer)
+
+    assert swap.step == "swap"
+    assert swap.to == routers.uniswap_v3_router
+    assert swap.value == "0x16345785d8a0000"
+  end
+
+  test "USDC -> native ETH wraps exactInputSingle and unwrapWETH9 in router multicall" do
+    routers = Catalog.base_routers()
+    {:ok, usdc} = Catalog.find_asset(:base, "USDC")
+    amt = 100_000_000
+
+    uni_quote =
+      Call.encode("quoteExactInputSingle((address,address,uint256,uint24,uint160))", [
+        {usdc.address, Catalog.weth_address(), amt, 500, 0}
+      ])
+
+    bal = Call.encode("balanceOf(address)", [@signer])
+    allow = Call.encode("allowance(address,address)", [@signer, routers.uniswap_v3_router])
+
+    rpc(fn
+      target, ^uni_quote when target == routers.uniswap_v3_quoter ->
+        {true, <<40_000_000_000_000_000::256, 0::256, 0::256, 130_000::256>>}
+
+      target, ^bal when target == usdc.address ->
+        {true, <<amt::256>>}
+
+      target, ^allow when target == usdc.address ->
+        {true, <<0::256>>}
+
+      _other, _data ->
+        {false, <<>>}
+    end)
+
+    assert {:ok, %{steps: [approval, swap], approved: false, simulation: %{status: "pending_approval"}}} =
+             Steps.prepare(%{chain: "base", sell: "USDC", buy: "ETH", amount: "100"}, @signer)
+
+    assert approval.to == usdc.address
+    assert swap.to == routers.uniswap_v3_router
+    assert swap.value == "0x0"
+
+    swap_inner =
+      Call.encode("exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))", [
+        {usdc.address, Catalog.weth_address(), 500, routers.uniswap_v3_router, amt,
+         39_800_000_000_000_000, 0}
+      ])
+
+    unwrap_inner = Call.encode("unwrapWETH9(uint256,address)", [39_800_000_000_000_000, @signer])
+    expected_mc = BuilderCode.append(Call.encode("multicall(bytes[])", [[swap_inner, unwrap_inner]]))
+    assert swap.data == expected_mc
+  end
+
+  test "Uniswap V3 2-hop routes AERO -> WETH -> USDC when direct pool has no liquidity" do
+    routers = Catalog.base_routers()
+    {:ok, aero} = Catalog.find_asset(:base, "AERO")
+    {:ok, usdc} = Catalog.find_asset(:base, "USDC")
+    {:ok, ab} = RegentChain.Address.decode(aero.address)
+    {:ok, wb} = RegentChain.Address.decode(Catalog.weth_address())
+    {:ok, ub} = RegentChain.Address.decode(usdc.address)
+
+    path =
+      "0x" <>
+        Base.encode16(
+          <<ab::binary-size(20), 3000::24, wb::binary-size(20), 500::24, ub::binary-size(20)>>,
+          case: :lower
+        )
+
+    amt = 10_000_000_000_000_000_000
+    two_hop_call = Call.encode("quoteExactInput(bytes,uint256)", [path, amt])
+    bal = Call.encode("balanceOf(address)", [@signer])
+    allow = Call.encode("allowance(address,address)", [@signer, routers.uniswap_v3_router])
+
+    rpc(fn
+      target, ^two_hop_call when target == routers.uniswap_v3_quoter ->
+        {true, <<5_500_000::256, 128::256, 160::256, 185_000::256>>}
+
+      target, ^bal when target == aero.address ->
+        {true, <<amt::256>>}
+
+      target, ^allow when target == aero.address ->
+        {true, <<0::256>>}
+
+      _other, _data ->
+        {false, <<>>}
+    end)
+
+    assert {:ok, %{quote: q, steps: [_approval, swap]}} =
+             Steps.prepare(%{chain: "base", sell: "AERO", buy: "USDC", amount: "10"}, @signer)
+
+    assert q.best.kind == :uniswap_v3_two_hop
+    assert q.best.params.path_symbols == ["AERO", "WETH", "USDC"]
+    assert q.best.formatted_out == "5.5"
+
+    expected =
+      BuilderCode.append(
+        Call.encode("exactInput((bytes,address,uint256,uint256))", [
+          {path, @signer, amt, 5_472_500}
+        ])
+      )
+
+    assert swap.data == expected
+  end
+
+  test "Base cross-venue 2-hop routes native ETH -> USDC -> NVDAc" do
+    routers = Catalog.base_routers()
+    {:ok, usdc} = Catalog.find_asset(:base, "USDC")
+    {:ok, nvda} = Catalog.find_asset(:base, "NVDAc")
+    amt = 100_000_000_000_000_000
+    hop1_call =
+      Call.encode("quoteExactInputSingle((address,address,uint256,uint24,uint160))", [
+        {Catalog.weth_address(), usdc.address, amt, 500, 0}
+      ])
+
+    mc = Multicall.address()
+    hop2_call = quote_data("USDC", "NVDAc", 200_000_000, 10)
+    eth_bal = Call.encode("getEthBalance(address)", [@signer])
+
+    rpc(fn
+      target, ^hop1_call when target == routers.uniswap_v3_quoter ->
+        {true, <<200_000_000::256, 0::256, 0::256, 110_000::256>>}
+
+      @v3_quoter, ^hop2_call ->
+        {true, <<150_000_000::256, 0::256, 0::256, 120_000::256>>}
+
+      ^mc, ^eth_bal ->
+        {true, <<1_000_000_000_000_000_000::256>>}
+
+      _other, _data ->
+        {false, <<>>}
+    end)
+
+    assert {:ok, %{quote: q, steps: [hop1_swap, usdc_approval, hop2_swap]}} =
+             Steps.prepare(%{chain: "base", sell: "ETH", buy: "NVDAc", amount: "0.1"}, @signer)
+
+    assert q.best.kind == :base_cross_two_hop
+    assert q.best.params.path_symbols == ["ETH", "USDC", "NVDAc"]
+    assert hop1_swap.step == "swap_hop_1"
+    assert hop1_swap.value == "0x16345785d8a0000"
+    assert usdc_approval.step == "usdc_approval"
+    assert usdc_approval.to == usdc.address
+    assert hop2_swap.step == "swap_hop_2"
+    assert hop2_swap.to == @v3_router
+    assert nvda.decimals == 8
+  end
+
+  test "arbitrary Base ERC-20 address resolves on-chain via Multicall3 and quotes" do
+    routers = Catalog.base_routers()
+    {:ok, usdc} = Catalog.find_asset(:base, "USDC")
+    custom = "0x1111111111111111111111111111111111112222"
+    sym_call = Call.encode("symbol()", [])
+    name_call = Call.encode("name()", [])
+    dec_call = Call.encode("decimals()", [])
+    amt = 10_000_000
+
+    uni_quote =
+      Call.encode("quoteExactInputSingle((address,address,uint256,uint24,uint160))", [
+        {usdc.address, custom, amt, 3000, 0}
+      ])
+
+    rpc(fn
+      ^custom, ^sym_call -> {true, ABI.TypeEncoder.encode(["FOO"], [:string])}
+      ^custom, ^name_call -> {true, ABI.TypeEncoder.encode(["Foo Token"], [:string])}
+      ^custom, ^dec_call -> {true, <<18::256>>}
+      target, ^uni_quote when target == routers.uniswap_v3_quoter ->
+        {true, <<5_000_000_000_000_000_000::256, 0::256, 0::256, 110_000::256>>}
+      _other, _data -> {false, <<>>}
+    end)
+
+    assert {:ok, q} = Quote.quote(%{chain: "base", sell: "USDC", buy: custom, amount: "10"})
+    assert q.buy.symbol == "FOO"
+    assert q.buy.name == "Foo Token"
+    assert q.buy.decimals == 18
+    assert q.buy.category == "custom"
+    assert q.best.formatted_out == "5"
+  end
+
   defp meta_quote_data(sell, buy, amount, spacing) do
     {:ok, a} = Catalog.find_asset(:base, sell)
     {:ok, b} = Catalog.find_asset(:base, buy)
@@ -215,6 +467,7 @@ defmodule Regents.Autolaunch.StockTradeTest do
   end
 
   defp reply(%{"method" => "eth_chainId"}, _), do: "0x2105"
+  defp reply(%{"method" => "eth_estimateGas"}, _), do: "0x23668"
 
   defp reply(%{"method" => "eth_getBlockByNumber", "params" => ["latest", false]}, _) do
     %{number: "0x42", timestamp: "0x44c", hash: @hash}

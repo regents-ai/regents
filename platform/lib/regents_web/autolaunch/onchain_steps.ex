@@ -332,10 +332,12 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     end
   end
 
-  def current_quote(%{quote: {req, sig, prep}, linked: l, active: a}, {:ok, req}),
-    do: if(sig == signer(l, a), do: prep)
+  def current_quote(assigns, request, signer_fn \\ &signer/1)
 
-  def current_quote(_, _), do: nil
+  def current_quote(%{quote: {req, sig, prep}} = a, {:ok, req}, signer_fn),
+    do: if(sig == signer_fn.(%{assigns: a}), do: prep)
+
+  def current_quote(_, _, _), do: nil
 
   def review_assigns(a, opts) do
     %{

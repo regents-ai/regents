@@ -109,6 +109,7 @@ defmodule Regents.Autolaunch.Trade.Answer do
         allowance: Rpc.format_units(p.allowance, dec)
       },
       chain: p.chain,
+      simulation: Map.get(p, :simulation),
       steps: p.steps
     })
   end
@@ -125,12 +126,26 @@ defmodule Regents.Autolaunch.Trade.Answer do
       |> Map.take([:venue_id, :protocol, :label, :router, :bps_vs_best, :gas_estimate])
       |> Map.merge(%{
         amount_out_units: Integer.to_string(v.amount_out),
-        amount_out: v.formatted_out
+        amount_out: v.formatted_out,
+        path_symbols: Map.get(v.params, :path_symbols)
       })
 
-    if v.kind == :robinhood_two_hop,
-      do: Map.put(base, :intermediate, %{symbol: "USDG", amount: v.params.formatted_usdg_out}),
-      else: base
+    cond do
+      v.kind == :robinhood_two_hop ->
+        Map.put(base, :intermediate, %{symbol: "USDG", amount: v.params.formatted_usdg_out})
+
+      v.kind == :base_cross_two_hop ->
+        Map.put(base, :intermediate, %{
+          symbol: v.params.mid_symbol,
+          amount: v.params.formatted_mid_out
+        })
+
+      v.kind in [:uniswap_v3_two_hop, :aerodrome_v2_two_hop] ->
+        Map.put(base, :intermediate, %{symbol: v.params.mid_symbol})
+
+      true ->
+        base
+    end
   end
 
   defp format_blocked(nil, _), do: nil

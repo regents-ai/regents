@@ -39,7 +39,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   @stable %{base: "USDC", robinhood: "USDG"}
-  @popular %{base: ~w(NVDAc PLTRc TSLAc AAPLc WETH), robinhood: ~w(NVDA PLTR TSLA AAPL SGOV SPY)}
+  @popular %{
+    base: ~w(ETH WETH cbBTC AERO NVDAc TSLAc),
+    robinhood: ~w(NVDA PLTR TSLA AAPL SGOV SPY)
+  }
   @strategy_presets [
     {"idle_cash_to_tbill_sgov", "Park idle cash in SGOV",
      %{"amount" => "100", "preference" => "sgov"}},
@@ -156,7 +159,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   def handle_event("select_buy", %{"buy" => sym}, s), do: select_asset(s, "buy", sym)
 
   def handle_event("swap_direction", _, s),
-    do: change_pair(s, %{sell: s.assigns.buy, buy: s.assigns.sell})
+    do:
+      change_pair(s, %{
+        sell: asset_param(s.assigns.buy_asset),
+        buy: asset_param(s.assigns.sell_asset)
+      })
 
   def handle_event("change_amount", %{"amount" => amt}, s)
       when is_binary(amt) and byte_size(amt) <= 64 do
@@ -313,7 +320,16 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp freeze_background_quote(s), do: s
 
   defp fetch_quote(s, mode \\ :new) do
-    %{chain: ch, sell: sell, buy: buy, amount: amt, slippage_bps: bps} = s.assigns
+    %{
+      chain: ch,
+      sell_asset: sell_asset,
+      buy_asset: buy_asset,
+      amount: amt,
+      slippage_bps: bps
+    } = s.assigns
+
+    sell = asset_param(sell_asset)
+    buy = asset_param(buy_asset)
     trimmed = String.trim(amt)
     s = if mode == :new, do: s |> cancel_async(:counterpart) |> assign(counterpart: nil), else: s
     read = s.assigns.quote_reader
@@ -404,11 +420,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp normalize_chain(_), do: nil
 
   defp resolve_assets(ch, params) do
-    {ds, db} = if ch == :base, do: {"USDC", "WETH"}, else: {"USDG", "NVDA"}
+    {ds, db} = if ch == :base, do: {"USDC", "ETH"}, else: {"USDG", "NVDA"}
 
-    with {:ok, sell} <- Catalog.find_asset(ch, Map.get(params, "sell", ds)),
-         {:ok, buy} <- Catalog.find_asset(ch, Map.get(params, "buy", db)),
-         true <- sell.symbol != buy.symbol do
+    with {:ok, sell} <- Catalog.resolve_asset(ch, Map.get(params, "sell", ds)),
+         {:ok, buy} <- Catalog.resolve_asset(ch, Map.get(params, "buy", db)),
+         true <- sell.address != buy.address do
       {sell, buy}
     else
       _ ->
@@ -417,6 +433,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         {sell, buy}
     end
   end
+
+  defp asset_param(%{category: "custom", address: addr}), do: addr
+  defp asset_param(%{symbol: sym}), do: sym
 
   defp normalized_amount(amt, dec),
     do: if(valid_amount?(amt, dec), do: String.trim(amt), else: "100")
@@ -438,14 +457,24 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp dual_pair(ch, sym), do: Enum.find(Catalog.stock_pairs(), &(stock_symbol(&1, ch) == sym))
 
   defp select_asset(s, leg, req) when leg in ~w(sell buy) do
-    %{chain: ch, sell: sell, buy: buy} = s.assigns
+    %{chain: ch, sell_asset: sell_asset, buy_asset: buy_asset} = s.assigns
 
-    case Catalog.find_asset(ch, req) do
-      {:ok, %{symbol: sym}} ->
+    case Catalog.resolve_asset(ch, req) do
+      {:ok, picked} ->
+        picked_id = asset_param(picked)
+        sell_id = asset_param(sell_asset)
+        buy_id = asset_param(buy_asset)
+
         pair =
           if leg == "sell",
-            do: %{sell: sym, buy: if(sym == buy, do: sell, else: buy)},
-            else: %{buy: sym, sell: if(sym == sell, do: buy, else: sell)}
+            do: %{
+              sell: picked_id,
+              buy: if(picked.address == buy_asset.address, do: sell_id, else: buy_id)
+            },
+            else: %{
+              buy: picked_id,
+              sell: if(picked.address == sell_asset.address, do: buy_id, else: sell_id)
+            }
 
         change_pair(s, pair)
 
@@ -457,8 +486,16 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp select_asset(s, _, _), do: {:noreply, s}
 
   defp change_pair(s, changes, replace \\ false) do
-    p = Map.merge(s.assigns, changes)
-    {:ok, sell} = Catalog.find_asset(p.chain, p.sell)
+    base = %{
+      chain: s.assigns.chain,
+      sell: asset_param(s.assigns.sell_asset),
+      buy: asset_param(s.assigns.buy_asset),
+      amount: s.assigns.amount,
+      slippage_bps: s.assigns.slippage_bps
+    }
+
+    p = Map.merge(base, changes)
+    {:ok, sell} = Catalog.resolve_asset(p.chain, p.sell)
 
     params = %{
       "chain" => Atom.to_string(p.chain),
@@ -495,7 +532,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     if w,
       do:
         start_async(s, :balances, fn ->
-          {w, bounded_balances(ch, w, sell.address, buy.address)}
+          {w, bounded_balances(ch, w, sell, buy)}
         end),
       else: s
   end
@@ -517,12 +554,19 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   defp read_balances(ch, w, sell, buy) do
-    call = Abi.encode_erc20("balance_of", [w])
+    erc20_call = Abi.encode_erc20("balance_of", [w])
+    eth_call = {Multicall.address(), RegentChain.Call.encode("getEthBalance(address)", [w])}
+
+    call_for = fn asset ->
+      if Catalog.native?(asset),
+        do: eth_call,
+        else: {asset.address, erc20_call}
+    end
 
     with {:ok, lab} <- Catalog.lab(ch),
          opts = Catalog.rpc_opts(ch, lab),
          {:ok, head} <- Rpc.latest_block(opts),
-         {:ok, [s, b]} <- Multicall.read([{sell, call}, {buy, call}], head, opts) do
+         {:ok, [s, b]} <- Multicall.read([call_for.(sell), call_for.(buy)], head, opts) do
       %{sell: balance_units(s), buy: balance_units(b)}
     else
       _ -> @empty_balances
@@ -664,9 +708,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp popular_assets(ch, assets),
     do: for(sym <- @popular[ch], a <- assets, a.symbol == sym, do: a)
 
-  defp presets(s) when s in ~w(USDC USDG EURC), do: ~w(10 100 1000)
-  defp presets("cbBTC"), do: ~w(0.005 0.01 0.05)
-  defp presets(_), do: ~w(0.1 1 5)
+  defp presets(s) when s in ~w(USDC USDG EURC USDS sUSDS DAI USDT), do: ~w(10 100 1000)
+  defp presets(s) when s in ~w(cbBTC tBTC), do: ~w(0.005 0.01 0.05)
+  defp presets(s) when s in ~w(ETH WETH cbETH wstETH weETH rETH), do: ~w(0.05 0.25 1)
+  defp presets(_), do: ~w(1 10 100)
 
   defp slippage_options(bps),
     do:
@@ -680,8 +725,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       module: WalletPanel,
       id: "trade-wallet-panel",
       chain: assigns.chain,
-      sell: assigns.sell,
-      buy: assigns.buy,
+      sell: asset_param(assigns.sell_asset),
+      buy: asset_param(assigns.buy_asset),
       amount: assigns.amount,
       slippage_bps: assigns.slippage_bps,
       quote_ready?: assigns.quote.ok?,
@@ -769,6 +814,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <.asset_picker
             :if={@picker}
             leg={@picker}
+            chain={@chain}
             selected={if @picker == "sell", do: @sell, else: @buy}
             assets={@assets}
             search={@search}
@@ -924,6 +970,14 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                   <div>
                     <strong>{v.label}</strong>
                     <span :if={v.kind == :robinhood_two_hop} class="trade__muted">via {v.params.formatted_usdg_out} USDG</span>
+                    <span :if={v.kind == :base_cross_two_hop} class="trade__muted">{Enum.join(
+                      v.params.path_symbols,
+                      " → "
+                    )} (via {v.params.formatted_mid_out} {v.params.mid_symbol})</span>
+                    <span
+                      :if={v.kind in [:uniswap_v3_two_hop, :aerodrome_v2_two_hop]}
+                      class="trade__muted"
+                    >{Enum.join(v.params.path_symbols, " → ")}</span>
                   </div>
                   <div class="trade__venue-out">
                     <span>{v.formatted_out} {@quote.result.buy.symbol}</span>
@@ -1030,10 +1084,15 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     matches =
       Enum.filter(assigns.assets, fn a ->
         matches_category?(a.category, assigns.category) and
-          String.contains?(String.downcase("#{a.symbol} #{a.name} #{a.category}"), q)
+          String.contains?(String.downcase("#{a.symbol} #{a.name} #{a.category} #{a.address}"), q)
       end)
 
-    assigns = assign(assigns, :matches, matches)
+    custom_addr =
+      if assigns.chain == :base and matches == [] and Regex.match?(~r/\A0x[0-9a-f]{40}\z/, q) do
+        q
+      end
+
+    assigns = assign(assigns, matches: matches, custom_addr: custom_addr)
 
     ~H"""
     <section
@@ -1059,8 +1118,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           type="search"
           name="search"
           value={@search}
-          aria-label="Search by symbol, name or category"
-          placeholder="Search by symbol, name or category"
+          aria-label="Search by symbol, name, category or 0x token address"
+          placeholder="Search symbol, name, or paste Base 0x… address"
           maxlength="64"
           autocomplete="off"
           phx-mounted={JS.focus()}
@@ -1090,8 +1149,25 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             <span class="trade__category">{a.category}</span>
           </button>
         </li>
+        <li :if={@custom_addr}>
+          <button
+            type="button"
+            class="trade__option"
+            phx-click={picker_action("select_asset", @leg)}
+            phx-value-symbol={@custom_addr}
+          >
+            <span class="trade__coin" aria-hidden="true">0x</span>
+            <span class="trade__asset-copy">
+              <strong>Use custom Base token</strong>
+              <small>{RegentFormat.short_address(@custom_addr)}</small>
+            </span>
+            <span class="trade__category">custom</span>
+          </button>
+        </li>
       </ul>
-      <p :if={@matches == []} class="trade__empty" role="status">No matching assets.</p>
+      <p :if={@matches == [] and is_nil(@custom_addr)} class="trade__empty" role="status">
+        No matching assets.
+      </p>
     </section>
     """
   end
@@ -1113,9 +1189,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     """
   end
 
-  defp coin_mark(s) when s in ~w(USDC USDG), do: "$"
-  defp coin_mark(s) when s in ~w(WETH cbETH wstETH), do: "Ξ"
-  defp coin_mark("cbBTC"), do: "₿"
+  defp coin_mark(s) when s in ~w(USDC USDG USDS sUSDS DAI USDT), do: "$"
+  defp coin_mark(s) when s in ~w(ETH WETH cbETH wstETH weETH rETH), do: "Ξ"
+  defp coin_mark(s) when s in ~w(cbBTC tBTC), do: "₿"
   defp coin_mark("EURC"), do: "€"
   defp coin_mark(s), do: String.first(s)
   defp ranked(rows), do: Enum.sort_by(rows, &{-abs(&1.spread_bps), &1.ticker})
