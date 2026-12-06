@@ -70,7 +70,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Participation do
 
   defp open_or_repeat(session_id, draft, key, thread) do
     case repeated(key, draft, fn -> Forum.get_thread_for_request(session_id, key) end) do
-      :new -> Ash.create(thread)
+      :new -> Forum.submit_changeset(thread)
       answer -> answer
     end
   end
@@ -210,7 +210,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Participation do
   end
 
   defp reply_answer(:new, report, reply) do
-    with {:ok, reply} <- Ash.create(reply), do: {:ok, {report, reply}}
+    with {:ok, reply} <- Forum.submit_changeset(reply), do: {:ok, {report, reply}}
   end
 
   defp reply_answer({:repeated, reply}, report, _reply), do: {:repeated, {report, reply}}

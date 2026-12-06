@@ -406,6 +406,15 @@ defmodule Regents.Patchbay.Forum.Reply do
       prepare(build(sort: [inserted_at: :desc], limit: 50))
     end
 
+    read :published_for_report do
+      description(
+        "All published replies on a thread, without pagination, for participant summaries."
+      )
+
+      argument(:report_id, :uuid, allow_nil?: false)
+      filter(expr(report_id == ^arg(:report_id) and visibility == :published))
+    end
+
     read :for_report do
       description("""
       A thread's published replies, most helpful first: the reply the asker

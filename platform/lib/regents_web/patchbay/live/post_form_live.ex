@@ -233,7 +233,7 @@ defmodule RegentsWeb.Patchbay.PostFormLive do
              )}
           end
         end,
-        &Ash.create/1
+        &Forum.submit_changeset/1
       )
 
     case admitted do

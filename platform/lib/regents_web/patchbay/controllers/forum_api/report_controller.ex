@@ -398,7 +398,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.ReportController do
   # Under the share's lock: the report this key already stands for, if one
   # landed while this one was being read, or the report itself.
   defp file_once(session_id, request, report) do
-    with :new <- sent_before(:report, session_id, request), do: Ash.create(report)
+    with :new <- sent_before(:report, session_id, request), do: Forum.submit_changeset(report)
   end
 
   defp filing(session_id, actor, params) do
@@ -469,7 +469,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.ReportController do
 
   defp reply_once(session_id, report, request, reply) do
     with :new <- replied_before(session_id, report, request),
-         {:ok, reply} <- Ash.create(reply) do
+         {:ok, reply} <- Forum.submit_changeset(reply) do
       {:ok, {report, reply}}
     end
   end

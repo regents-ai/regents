@@ -266,6 +266,12 @@ defmodule Regents.Patchbay.Forum.Site do
   actions do
     defaults([:read])
 
+    read :by_ids do
+      description("Sites matching the given IDs.")
+      argument(:ids, {:array, :uuid}, allow_nil?: false)
+      filter(expr(id in ^arg(:ids)))
+    end
+
     read :find do
       description("""
       Sites whose name or address contains the words a visitor typed, or

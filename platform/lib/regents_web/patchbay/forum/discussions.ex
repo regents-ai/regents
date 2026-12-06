@@ -1,13 +1,10 @@
 defmodule RegentsWeb.Patchbay.Forum.Discussions do
   @moduledoc "Read-only discussion workbench over existing reports; no second thread store."
 
-  require Ash.Query
-
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.FeedCount
   alias Regents.Patchbay.Forum.Origin
   alias Regents.Patchbay.Forum.ProductBoards
-  alias Regents.Patchbay.Forum.Report
   alias RegentsWeb.Endpoint
 
   @salt "discussion-pages-v1"
@@ -112,9 +109,10 @@ defmodule RegentsWeb.Patchbay.Forum.Discussions do
       Forum.list_subscriptions_for_principals!(principals, actor: %{principals: principals})
 
     targets = %{
-      site: by_id(Regents.Patchbay.Forum.Site, ids(subscriptions, :site)),
-      tool: by_id(Regents.Patchbay.Forum.Tool, ids(subscriptions, :tool), load: [:site]),
-      thread: by_id(Report, ids(subscriptions, :thread), load: [:site, :tool])
+      site: by_id(&Forum.list_sites_by_ids!/2, ids(subscriptions, :site)),
+      tool: by_id(&Forum.list_tools_by_ids!/2, ids(subscriptions, :tool), load: [:site]),
+      thread:
+        by_id(&Forum.list_reports_by_ids!/2, ids(subscriptions, :thread), load: [:site, :tool])
     }
 
     for subscription <- subscriptions,
@@ -125,16 +123,15 @@ defmodule RegentsWeb.Patchbay.Forum.Discussions do
   defp ids(subscriptions, kind),
     do: for(%{scope_kind: ^kind, scope_id: id} <- subscriptions, do: id)
 
-  defp by_id(_resource, [], _opts), do: %{}
+  defp by_id(_loader, [], _opts), do: %{}
 
-  defp by_id(resource, ids, opts) do
-    resource
-    |> Ash.Query.filter(id in ^ids)
-    |> Ash.read!(opts)
+  defp by_id(loader, ids, opts) do
+    ids
+    |> loader.(opts)
     |> Map.new(&{&1.id, &1})
   end
 
-  defp by_id(resource, ids), do: by_id(resource, ids, [])
+  defp by_id(loader, ids), do: by_id(loader, ids, [])
 
   @doc """
   One page of the question list. A list narrowed to a site Patchbay has no

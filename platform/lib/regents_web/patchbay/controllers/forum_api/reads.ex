@@ -25,7 +25,6 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Reads do
   alias Regents.Patchbay.Forum.Origin
   alias Regents.Patchbay.Forum.Reply
   alias Regents.Patchbay.Forum.SearchUnavailable
-  alias Regents.Patchbay.Forum.Tool
   alias Regents.Patchbay.Members
   alias Regents.Patchbay.Payments
   alias RegentsWeb.Patchbay.AuthorJSON
@@ -432,12 +431,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Reads do
   end
 
   defp all_named(tool_name) do
-    Tool
-    |> Ash.Query.filter(name == ^tool_name)
-    |> Ash.Query.sort(last_seen_at: :desc, id: :asc)
-    |> Ash.Query.limit(@search_tool_limit)
-    |> Ash.Query.load(@tool_loads)
-    |> Ash.read!()
+    Forum.list_tools_by_name!(tool_name, query: [limit: @search_tool_limit], load: @tool_loads)
   end
 
   @thread_search_loads [
@@ -747,11 +741,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Reads do
   # rather than only the page being read. A reply with no profile still
   # counts, under the kind of writer it was.
   defp thread_participants(report, audience) do
-    with {:ok, replies} <-
-           Reply
-           |> Ash.Query.filter(report_id == ^report.id and visibility == :published)
-           |> Ash.Query.load(:author)
-           |> Ash.read() do
+    with {:ok, replies} <- Forum.list_published_replies_for_report(report.id, load: [:author]) do
       {:ok, participant_map(report, replies, audience)}
     end
   end

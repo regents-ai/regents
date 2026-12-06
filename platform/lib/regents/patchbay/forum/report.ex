@@ -1048,6 +1048,12 @@ defmodule Regents.Patchbay.Forum.Report do
       )
     end
 
+    read :by_ids do
+      description("Reports matching the given IDs.")
+      argument(:ids, {:array, :uuid}, allow_nil?: false)
+      filter(expr(id in ^arg(:ids)))
+    end
+
     read :for_techtree_digest do
       description("The discussion of a Techtree Result, if it has been opened.")
       argument(:techtree_digest, :string, allow_nil?: false)

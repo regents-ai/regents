@@ -203,6 +203,19 @@ defmodule Regents.Patchbay.Forum.Tool do
   actions do
     defaults([:read])
 
+    read :by_ids do
+      description("Tools matching the given IDs.")
+      argument(:ids, {:array, :uuid}, allow_nil?: false)
+      filter(expr(id in ^arg(:ids)))
+    end
+
+    read :by_name do
+      description("Tools with the exact given name, newest observations first.")
+      argument(:name, :string, allow_nil?: false)
+      filter(expr(name == ^arg(:name)))
+      prepare(build(sort: [last_seen_at: :desc, id: :asc]))
+    end
+
     read :for_site do
       argument(:site_id, :uuid, allow_nil?: false)
       filter(expr(site_id == ^arg(:site_id)))

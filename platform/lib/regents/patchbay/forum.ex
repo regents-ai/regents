@@ -30,6 +30,7 @@ defmodule Regents.Patchbay.Forum do
       define(:list_site_picture_states, action: :picture_states, args: [:domains])
       define(:list_site_kinds, action: :kinds, args: [:origins])
       define(:find_sites, action: :find, args: [:text])
+      define(:list_sites_by_ids, action: :by_ids, args: [:ids])
     end
 
     resource Regents.Patchbay.Forum.SiteScreenshot do
@@ -67,6 +68,8 @@ defmodule Regents.Patchbay.Forum do
       define(:find_tools, action: :find, args: [:text])
       define(:list_site_tools_named, action: :named, args: [:site_id, :names])
       define(:list_tools_for_sitemap, action: :for_sitemap)
+      define(:list_tools_by_ids, action: :by_ids, args: [:ids])
+      define(:list_tools_by_name, action: :by_name, args: [:name])
     end
 
     resource Regents.Patchbay.Forum.Report do
@@ -121,6 +124,7 @@ defmodule Regents.Patchbay.Forum do
 
       define(:list_quarantined_reports, action: :quarantined)
       define(:list_latest_published_reports, action: :latest_published)
+      define(:list_reports_by_ids, action: :by_ids, args: [:ids])
       define(:set_report_visibility, action: :set_visibility, args: [:visibility])
 
       define(:mark_report_solution,
@@ -182,6 +186,11 @@ defmodule Regents.Patchbay.Forum do
       )
 
       define(:list_replies_for_report, action: :for_report, args: [:report_id])
+
+      define(:list_published_replies_for_report,
+        action: :published_for_report,
+        args: [:report_id]
+      )
 
       define(:replies_posted_by_author,
         action: :posted_by_author,
@@ -490,4 +499,8 @@ defmodule Regents.Patchbay.Forum do
       _error -> MapSet.new()
     end
   end
+
+  @doc "Persists a pre-built Forum changeset admitted through `PostingBudget`."
+  @spec submit_changeset(Ash.Changeset.t()) :: {:ok, struct()} | {:error, term()}
+  def submit_changeset(%Ash.Changeset{} = changeset), do: Ash.create(changeset)
 end
