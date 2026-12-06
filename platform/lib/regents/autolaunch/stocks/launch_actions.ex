@@ -3,9 +3,11 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   import Regents.Autolaunch.Stocks.LaunchOperations,
     only: [address: 2, chain: 1, refusable: 1, unavailable: 1]
 
-  alias RegentChain.Review
-  alias Regents.Autolaunch.Chain.{Client, Rpc, StockVenue}
+  alias RegentChain.{Address, Review}
+  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc, StockVenue}
   alias Regents.Autolaunch.{LabAbi, LabRpc, LaunchChain, LaunchLinks}
+  alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
   alias Regents.Autolaunch.Stocks.{Amounts, Assets, FeeSchedule, Lab, LaunchDraft}
   alias Regents.Autolaunch.Stocks.LaunchOperations
@@ -102,6 +104,14 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
   def required_stock_raised, do: div(@auction_inventory * @floor_price_q96 + @q96 - 1, @q96)
   def minimum_raise, do: required_stock_raised() + 1
 
+  def prepare(:robinhood, draft_id, addr, opts) do
+    with {:ok, %{actor: actor, signer: signer}} <- LaunchOperations.signed_in_wallet(addr, opts),
+         {:ok, draft} <- owned_draft(draft_id, actor, :robinhood),
+         {:ok, rev} <- review(draft, signer),
+         {:ok, _} <- keep_robinhood(rev, actor),
+         do: {:ok, rev}
+  end
+
   def prepare(draft_id, addr, opts) do
     with {:ok, %{actor: actor, signer: signer, lease: lease}} <-
            LaunchOperations.signed_in_wallet(addr, opts),
@@ -113,18 +123,46 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
 
   def review(%{chain: :base} = draft, signer) do
     with {:ok, f} <- launchable(draft),
-         {:ok, c} <- stocks_lab(),
-         {:ok, snap} <- chain(snapshot(f.stock)),
+         {:ok, c} <- LaunchOperations.lab(Lab, :stocks_unavailable),
+         {:ok, snap} <- chain(snapshot(:base, f.stock)),
          {:ok, ex} <- executable(snap),
          do: {:ok, saved_review(draft, f, ex, signer, snap, c)}
   end
 
-  def current(%{facts: facts}) do
-    case chain(snapshot(facts["stock"])) do
+  def review(%{chain: :robinhood} = draft, signer) do
+    with {:ok, f} <- launchable(draft),
+         {:ok, c} <- LaunchOperations.lab(RobinhoodLab, :robinhood_unavailable),
+         {:ok, snap} <- chain(snapshot(:robinhood, f.stock)),
+         {:ok, ex} <- executable(snap),
+         do: {:ok, robinhood_review(draft, f, ex, signer, snap, c)}
+  end
+
+  def kept(%{signer: signer, facts: f}),
+    do: %{
+      chain_id: RobinhoodLab.chain_id(),
+      signer: signer,
+      name: f["name"],
+      symbol: f["symbol"],
+      stock: f["stock"],
+      telegram: f["telegram"],
+      discord: f["discord"],
+      links: f["links"]
+    }
+
+  def current(review, chain \\ :base)
+
+  def current(%{facts: facts}, ch) do
+    case chain(snapshot(ch, facts["stock"])) do
       {:ok, s} -> if standing?(s, facts), do: :current, else: :changed
       {:error, _} -> :unread
     end
   end
+
+  defp keep_robinhood(rev, %Human{human_account_id: id}),
+    do:
+      Regents.Autolaunch.record_robinhood_launch_review(Map.put(kept(rev), :human_account_id, id),
+        actor: %System{}
+      )
 
   def standing?(%{paused: p, admission: a} = s, f),
     do:
@@ -166,7 +204,51 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     end
   end
 
-  defp snapshot(stock),
+  def confirmed(%{signer: s, steps: [%{to: to, data: data}], facts: f}, hash) do
+    res =
+      with {:ok, c} <- RobinhoodLab.current(),
+           o = RobinhoodLab.rpc_opts(c),
+           {:ok, blk} <- Rpc.latest_block(o),
+           {:ok, out} <- Rpc.canonical_outcome(hash, s, to, data, blk, o) do
+        StockVenue.verify_launch(
+          %{
+            lab: RobinhoodLab,
+            launchpad_key: :stocks_launchpad,
+            event_sig: LabAbi.sig(:rh_created),
+            shape: fn _ -> LabAbi.memestock_shape(:robinhood, :v2) end,
+            record: &LabAbi.record/2,
+            stock_field: :currency
+          },
+          out,
+          s,
+          f,
+          c
+        )
+      end
+
+    chain(res)
+  end
+
+  def launches(addr, opts) do
+    with {:ok, %{signer: s}} <- LaunchOperations.signed_in_wallet(addr, opts),
+         {:ok, c} <- LaunchOperations.lab(RobinhoodLab, :robinhood_unavailable),
+         rpc = RobinhoodLab.rpc_opts(c),
+         {:ok, blk} <- chain(Rpc.latest_block(rpc)),
+         {:ok, logs} <-
+           chain(
+             StockVenue.address_logs(
+               RobinhoodLab.address!(c, :stocks_launchpad),
+               LabAbi.sig(:rh_created),
+               s,
+               blk,
+               rpc
+             )
+           ),
+         {:ok, ls} <- launch_records(logs, s, blk, c, rpc),
+         do: {:ok, %{block: blk, launches: ls}}
+  end
+
+  defp snapshot(:base, stock),
     do:
       StockVenue.launch_snapshot(%{
         lab: Lab,
@@ -174,6 +256,16 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
         hook_key: :hook,
         stock: stock,
         strict?: false
+      })
+
+  defp snapshot(:robinhood, stock),
+    do:
+      StockVenue.launch_snapshot(%{
+        lab: RobinhoodLab,
+        launchpad_key: :stocks_launchpad,
+        hook_key: :stocks_hook,
+        stock: stock,
+        strict?: true
       })
 
   defdelegate reviewed(op), to: LaunchOperations
@@ -286,5 +378,108 @@ defmodule Regents.Autolaunch.Stocks.LaunchActions do
     end
   end
 
-  defp stocks_lab, do: LaunchOperations.lab(Lab, :stocks_unavailable)
+  defp robinhood_review(draft, f, ex, signer, snap, c) do
+    sched = schedule(:robinhood)
+
+    price =
+      ex.floor_price_q96
+      |> Amounts.format_cca_price(ex.stock_decimals, @new_decimals)
+      |> Decimal.new(max_digits: :infinity)
+
+    step =
+      LabRpc.abi_step(
+        "launch",
+        snap.launchpad,
+        RobinhoodLab.abi!(c, :stocks_launchpad),
+        LabAbi.sig(:rh_launch),
+        [[[f.name, f.symbol, f.description, f.website, f.image], f.stock]]
+      )
+
+    %{
+      signer: signer,
+      chain: Client.chain(c),
+      steps: [step],
+      facts: base_facts(:robinhood, draft, f, ex, sched, snap, rh_risk_copy()),
+      review: [
+        ["Launch fee", "None"],
+        [
+          "Minimum raise",
+          "#{RegentFormat.token_amount(minimum_raise(), ex.stock_decimals)} #{f.stock_symbol}"
+        ],
+        [
+          "Bidding opens",
+          "#{schedule_copy(:robinhood, sched.opens)} after the launch is created"
+        ],
+        ["Auction length", schedule_copy(:robinhood, sched.length)],
+        [
+          "Starting price",
+          "#{RegentFormat.amount(price)} #{f.stock_symbol} per token, the lowest the auction accepts"
+        ]
+      ]
+    }
+  end
+
+  defp rh_risk_copy do
+    net =
+      if RobinhoodLab.test_chain?(),
+        do: "the local Robinhood lab with test assets and no mainnet value",
+        else: "Robinhood Chain (chain #{RobinhoodLab.chain_id()})"
+
+    "Your wallet creates this launch on #{net}. There is no launch fee."
+  end
+
+  defp launch_records(logs, signer, blk, c, rpc) do
+    lp = RobinhoodLab.address!(c, :stocks_launchpad)
+    abi = RobinhoodLab.abi!(c, :stocks_launchpad)
+    {sig, shape} = {LabAbi.sig(:rh_created), LabAbi.memestock_shape(:robinhood, :v2)}
+
+    LogScanner.map_ok(logs, fn log ->
+      with {:ok, cr} <- StockVenue.launch_created([log], abi, sig, lp),
+           true <- Address.equal?(cr.launcher, signer),
+           {:ok, ws} <-
+             LabRpc.abi_words(
+               lp,
+               abi,
+               "launches(uint256)",
+               [cr.launch_id],
+               shape.record_words,
+               blk,
+               rpc
+             ),
+           {:ok, l} <- launch_record(cr, LabAbi.record(shape, ws)) do
+        {:ok, l}
+      else
+        {:error, :chain_unavailable} -> unavailable(:chain_unavailable)
+        _ -> unavailable(:invalid_chain_response)
+      end
+    end)
+  end
+
+  defp launch_record(cr, r) do
+    with {:ok, lr} <- Abi.word_address(r.launcher),
+         {:ok, nt} <- Abi.word_address(r.new_token),
+         {:ok, stk} <- Abi.word_address(r.currency),
+         {:ok, a} <- Abi.word_address(r.auction),
+         true <-
+           Address.equal?(lr, cr.launcher) and Address.equal?(nt, cr.new_token) and
+             Address.equal?(stk, cr.stock) and Address.equal?(a, cr.auction) and
+             r.start_block == cr.start_block and r.end_block == cr.end_block,
+         {:ok, lc} <- LabAbi.lifecycle(r.lifecycle) do
+      {:ok,
+       %{
+         "launch_id" => "#{cr.launch_id}",
+         "launcher" => lr,
+         "new_token" => nt,
+         "stock" => stk,
+         "auction" => a,
+         "start_block" => "#{r.start_block}",
+         "end_block" => "#{r.end_block}",
+         "claim_block" => "#{r.claim_block}",
+         "migration_block" => "#{r.migration_block}",
+         "lifecycle" => "#{lc}"
+       }}
+    else
+      _ -> :error
+    end
+  end
 end

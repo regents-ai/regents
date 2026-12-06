@@ -92,8 +92,6 @@ defmodule Regents.Autolaunch do
       Robinhood.Launchpad,
       Robinhood.Positions,
       Robinhood.StockBidActions,
-      Robinhood.StockBidSettlementActions,
-      Robinhood.StocksLaunchActions,
       Search,
       ShareVideoRequest,
       Stocks.AdmissionBatch,
@@ -127,8 +125,7 @@ defmodule Regents.Autolaunch do
       Trade.Steps,
       Trade.Strategy,
       TreasurySecurity,
-      UnavailableError,
-      XOAuth
+      UnavailableError
     ]
 
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
@@ -518,27 +515,7 @@ defmodule Regents.Autolaunch do
     end
 
     resource AL.XConnection do
-      define :begin_x_connection_attempt, action: :begin_attempt
-      define :record_x_connection_intent, action: :record_intent
       define :list_my_x_connections, action: :mine
-
-      define :get_my_x_connection_for_update,
-        action: :mine_by_role_for_update,
-        args: [:role],
-        not_found_error?: false
-
-      define :list_public_x_connections, action: :public_for_humans, args: [:human_account_ids]
-      define :replace_x_connection_attempt, action: :replace_attempt
-      define :complete_x_connection_attempt, action: :complete_attempt
-      define :clear_x_connection_attempt, action: :clear_attempt
-
-      define :cancel_x_connection_attempt,
-        action: :cancel_attempt,
-        args: ~w(intent_sequence intent_generation)a
-
-      define :disconnect_x_connection,
-        action: :disconnect,
-        args: ~w(intent_sequence intent_generation)a
     end
   end
 

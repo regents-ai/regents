@@ -390,7 +390,6 @@ defmodule Regents.Autolaunch.LabAbi do
     do: @distribution_fields |> Enum.zip(words) |> Map.new()
 
   def swap_fee_settled_signature, do: @swap_fee_settled
-  def fees_deposited_signature, do: @fees_deposited
 
   def validate(abis, required \\ @required)
 

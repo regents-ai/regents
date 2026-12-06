@@ -19,7 +19,6 @@ defmodule Regents.Autolaunch.AgentLaunch do
 
   alias Regents.Autolaunch.AgentLaunch.Refused
   alias Regents.Autolaunch.Robinhood.LaunchReview
-  alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchDraft, as: StocksDraft
   alias Regents.Autolaunch.Stocks.LaunchOperation, as: StocksLaunchOperation
@@ -117,8 +116,8 @@ defmodule Regents.Autolaunch.AgentLaunch do
     do: prepare_op(StocksLaunchActions, StocksLaunchOperation, d, s, a)
 
   defp prepare(%StocksDraft{chain: :robinhood} = d, s, a) do
-    with {:ok, rev} <- RobinhoodLaunchActions.review(d, s),
-         {:ok, _} <- keep(LaunchReview, :agent_record, RobinhoodLaunchActions.kept(rev), a),
+    with {:ok, rev} <- StocksLaunchActions.review(d, s),
+         {:ok, _} <- keep(LaunchReview, :agent_record, StocksLaunchActions.kept(rev), a),
          do: {:ok, rev}
   end
 

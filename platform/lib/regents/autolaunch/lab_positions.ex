@@ -118,17 +118,12 @@ defmodule Regents.Autolaunch.LabPositions do
         do: Rpc.format_units(reading.tokens_filled, 18),
         else: position.tokens_filled
 
-    Bid
-    |> Ash.Changeset.for_create(
-      :project_lab,
-      %{
-        bid_id: position.bid_id,
-        auction_id: position.auction_id,
-        owner_address: position.owner_address,
-        amount: position.amount,
-        max_price: position.max_price,
-        current_clearing_price: position.current_clearing_price,
-        estimated_tokens_if_end_now: position.estimated_tokens_if_end_now,
+    attrs =
+      position
+      |> Map.take(
+        ~w(bid_id auction_id owner_address amount max_price current_clearing_price estimated_tokens_if_end_now auction_address onchain_bid_id currency_refunded tokens_claimed)a
+      )
+      |> Map.merge(%{
         status: status,
         exited_at:
           if(is_nil(position.exited_at) and reading.exited,
@@ -140,15 +135,11 @@ defmodule Regents.Autolaunch.LabPositions do
             do: DateTime.utc_now(),
             else: position.claimed_at
           ),
-        auction_address: position.auction_address,
-        onchain_bid_id: position.onchain_bid_id,
-        currency_refunded: position.currency_refunded,
-        tokens_filled: filled,
-        tokens_claimed: position.tokens_claimed
-      },
-      domain: @domain,
-      actor: @actor
-    )
+        tokens_filled: filled
+      })
+
+    Bid
+    |> Ash.Changeset.for_create(:project_lab, attrs, domain: @domain, actor: @actor)
     |> Ash.create()
   end
 

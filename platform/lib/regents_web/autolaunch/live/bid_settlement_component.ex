@@ -9,7 +9,6 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   alias Regents.Autolaunch.{BidActions, BidSettlementActions, LabProjection}
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.StockBidSettlementActions
   alias RegentsWeb.Autolaunch.{BidComponent, OnchainSteps, Paths, TokenDisplay, UsdValue}
   alias RegentsWeb.Autolaunch.Components.{AuctionBook, SwapForm}
 
@@ -600,7 +599,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   defp call_prepare(%{chain: :robinhood} = a, {sig, _, _, _}, opts),
-    do: StockBidSettlementActions.prepare(rh_request(a), sig, opts)
+    do: BidSettlementActions.prepare(rh_request(a), sig, opts)
 
   defp call_prepare(_, {sig, pos_id, _}, opts),
     do: BidSettlementActions.prepare(pos_id, sig, opts)
@@ -660,23 +659,23 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   defp start_early(%{assigns: a} = s) do
     {sig, off, opts} = {a.signer, if(a.review, do: :record), OnchainSteps.opts(s)}
 
-    {mod, arg, parg} =
+    {arg, parg} =
       if a.chain == :robinhood do
         req = Map.put(rh_request(a), :owner, a.bid["owner"])
-        {StockBidSettlementActions, req, req}
+        {req, req}
       else
-        {BidSettlementActions, a.position, a.position.id}
+        {a.position, a.position.id}
       end
 
     s
     |> assign(checking: true)
-    |> start_async(:early, fn -> {sig, early_offer(mod, arg, parg, sig, off, opts)} end)
+    |> start_async(:early, fn -> {sig, early_offer(arg, parg, sig, off, opts)} end)
   end
 
-  defp early_offer(mod, arg, parg, sig, off, opts) do
-    case mod.return_status(arg) do
+  defp early_offer(arg, parg, sig, off, opts) do
+    case BidSettlementActions.return_status(arg) do
       {:ok, st} when st in [:now, :record] and is_binary(sig) and st != off ->
-        {st, mod.prepare(parg, sig, opts)}
+        {st, BidSettlementActions.prepare(parg, sig, opts)}
 
       {:ok, st} ->
         {st, nil}
@@ -727,7 +726,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   end
 
   defp apply_settled(%{assigns: %{chain: :robinhood}} = s, ctx, n, logs) do
-    res = logs && StockBidSettlementActions.result(ctx, n, logs)
+    res = logs && BidSettlementActions.result(ctx, n, logs)
     send_update(BidComponent, id: s.assigns.parent_id, refresh_bids: true)
     assign(s, settled: res && Map.put(res, "step", n))
   end

@@ -17,28 +17,16 @@ defmodule Regents.Autolaunch.ImageColor do
     with {:ok, pixels} <- pixels(bytes), do: {:ok, pixels |> pick() |> hex()}
   end
 
-  def for_urls(urls) do
-    named =
-      for url <- Enum.uniq(urls),
-          is_binary(url),
-          {:ok, key} <- [StoredImage.key(url)],
-          do: {url, key}
-
-    colours =
-      named
-      |> Enum.group_by(fn {_url, {lane, _id, _digest}} -> lane end, fn {_url, {_, id, _}} ->
-        id
-      end)
-      |> Enum.flat_map(fn {lane, ids} -> stored(lane, ids) end)
-      |> Map.new(fn image -> {{image.id, image.digest}, image.color} end)
-
-    for {url, {_lane, id, digest}} <- named,
-        colour = colours[{id, digest}],
-        into: %{},
-        do: {url, colour}
+  def for_url(url) when is_binary(url) do
+    with {:ok, {lane, id, digest}} <- StoredImage.key(url),
+         %{color: c} <- Enum.find(stored(lane, [id]), &(&1.id == id and &1.digest == digest)) do
+      c
+    else
+      _ -> nil
+    end
   end
 
-  def for_url(url), do: for_urls([url])[url]
+  def for_url(_), do: nil
   defp stored("images", ids), do: Regents.Autolaunch.launch_draft_image_colors!(ids, actor: nil)
 
   defp stored("stock-images", ids),

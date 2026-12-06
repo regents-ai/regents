@@ -43,7 +43,6 @@ defmodule RegentsWeb.Autolaunch do
       ToolErrors,
       ToolManifest,
       TradeLive,
-      UpcomingLive,
-      XOAuthController
+      UpcomingLive
     ]
 end

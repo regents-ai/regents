@@ -11,9 +11,9 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
     domain: Regents.Autolaunch,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.AgentAction
+  alias Regents.Autolaunch.{AgentAction, BidSettlementActions}
   alias Regents.Autolaunch.AgentRobinhoodBid.Refused
-  alias Regents.Autolaunch.Robinhood.{Lab, StockBidActions, StockBidSettlementActions}
+  alias Regents.Autolaunch.Robinhood.{Lab, StockBidActions}
 
   @passthrough ~w(
     invalid_slippage invalid_decimal price_below_admissible_tick bidding_ended
@@ -111,7 +111,7 @@ defmodule Regents.Autolaunch.AgentRobinhoodBid do
     AgentAction.with_signer(actor, args[:signer], fn account, signer ->
       with {:ok, a, num} <- listed_bid(bid),
            {:ok, r} <-
-             StockBidSettlementActions.review(
+             BidSettlementActions.review(
                %{auction: a.auction_address, bid_id: num},
                signer,
                account.wallet_addresses

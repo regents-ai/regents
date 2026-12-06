@@ -43,9 +43,9 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
     with {:ok, head} <- Launchpad.head(),
          {:ok, as} <- Launchpad.auctions(head),
          v = Map.put(head, :abi, Lab.abi!(head.config, :auction)),
-         {:ok, pos} <- collect(as, &wallet_positions(&1, w, v)),
+         {:ok, pos} <- LogScanner.map_ok(as, &wallet_positions(&1, w, v)),
          {:ok, true} <- Rpc.canonical?(v.block, v.opts) do
-      {:ok, pos}
+      {:ok, List.flatten(pos)}
     else
       _ -> {:error, :invalid_chain_response}
     end
@@ -54,15 +54,6 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
   defp wallet_positions(a, w, v) do
     with {:ok, bs} <- wallet_bids(a.auction, w, v),
          do: LogScanner.map_ok(bs, &position(&1, a, w, v))
-  end
-
-  defp collect(items, read) do
-    Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
-      case read.(item) do
-        {:ok, list} -> {:cont, {:ok, acc ++ list}}
-        err -> {:halt, err}
-      end
-    end)
   end
 
   defp wallet_bids(a, w, v) do
@@ -78,21 +69,9 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
   end
 
   defp decode_wallet_bids(raws, w) do
-    raws
-    |> Enum.with_index()
-    |> Enum.reduce_while({:ok, []}, fn {raw, id}, {:ok, kept} ->
-      case decode_bid_record(raw, id) do
-        {:ok, %{owner: o} = b} ->
-          {:cont, {:ok, if(Address.equal?(o, w), do: [b | kept], else: kept)}}
-
-        err ->
-          {:halt, err}
-      end
-    end)
-    |> case do
-      {:ok, bs} -> {:ok, Enum.reverse(bs)}
-      err -> err
-    end
+    with {:ok, bs} <-
+           LogScanner.map_ok(Enum.with_index(raws), fn {raw, id} -> decode_bid_record(raw, id) end),
+         do: {:ok, Enum.filter(bs, &Address.equal?(&1.owner, w))}
   end
 
   defp decode_bid_record(raw, id) when is_binary(raw) and byte_size(raw) == 7 * 32 do

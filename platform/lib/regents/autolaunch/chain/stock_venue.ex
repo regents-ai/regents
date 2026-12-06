@@ -246,4 +246,15 @@ defmodule Regents.Autolaunch.Chain.StockVenue do
   end
 
   def decode_bid_words(_), do: {:error, :invalid_chain_response}
+
+  def stock_decimals(lp, abi, stk, blk, opts) do
+    with {:ok, [_, dec, _]} <-
+           LabRpc.abi_words(lp, abi, "stockAdmission(address)", [stk], 3, blk, opts),
+         true <- dec in 0..255 do
+      {:ok, dec}
+    else
+      {:error, r} -> {:error, r}
+      _ -> {:error, :invalid_chain_response}
+    end
+  end
 end

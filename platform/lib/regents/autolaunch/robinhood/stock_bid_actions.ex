@@ -247,13 +247,17 @@ defmodule Regents.Autolaunch.Robinhood.StockBidActions do
 
   defp stock_decimals(a, blk, c, rpc) do
     with {:ok, stk} <- LabRpc.abi_address(a, Lab.abi!(c, :auction), "currency()", [], blk, rpc),
-         {:ok, [_, dec, _]} <-
-           stock_admission(c, Lab.address!(c, :stocks_launchpad), stk, blk, rpc),
-         true <- dec in 0..255 do
+         {:ok, dec} <-
+           StockVenue.stock_decimals(
+             Lab.address!(c, :stocks_launchpad),
+             Lab.abi!(c, :stocks_launchpad),
+             stk,
+             blk,
+             rpc
+           ) do
       {:ok, stk, dec}
     else
       {:error, r} -> chain({:error, r})
-      _ -> unavailable(:invalid_chain_response)
     end
   end
 

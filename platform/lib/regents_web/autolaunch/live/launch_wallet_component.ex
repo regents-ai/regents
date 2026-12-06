@@ -6,7 +6,6 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
   alias RegentChain.Review
   alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft, LaunchReviews}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Robinhood.StocksLaunchActions, as: RobinhoodLaunchActions
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, CreateForm, MarketCard, SwapForm}
   alias RegentsWeb.Autolaunch.{OnchainSteps, Paths, TokenDisplay}
@@ -664,7 +663,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     case s.assigns.kind do
       :revstake -> LaunchActions.prepare(id, sig, opts)
       :base_stocks -> StocksLaunchActions.prepare(id, sig, opts)
-      :robinhood_stocks -> RobinhoodLaunchActions.prepare(id, sig, opts)
+      :robinhood_stocks -> StocksLaunchActions.prepare(:robinhood, id, sig, opts)
     end
     |> OnchainSteps.unwrap_prepare(&copy(s.assigns.kind, OnchainSteps.refusal(&1)))
   end
@@ -673,10 +672,12 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
     do: &LaunchActions.current(&1, OnchainSteps.opts(s))
 
   defp current(%{assigns: %{kind: :base_stocks}}), do: &StocksLaunchActions.current/1
-  defp current(%{assigns: %{kind: :robinhood_stocks}}), do: &RobinhoodLaunchActions.current/1
+
+  defp current(%{assigns: %{kind: :robinhood_stocks}}),
+    do: &StocksLaunchActions.current(&1, :robinhood)
 
   defp rh_launch_page(p, h) do
-    with {:ok, %{outcome: :confirmed, result: r}} <- RobinhoodLaunchActions.confirmed(p, h),
+    with {:ok, %{outcome: :confirmed, result: r}} <- StocksLaunchActions.confirmed(p, h),
          page when is_binary(page) <- Paths.robinhood_auction_page(r["auction"]),
          do: {:ok, page},
          else: (_ -> :not_yet)
@@ -692,7 +693,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
 
       s
       |> assign(listed_for: w)
-      |> start_async(:launches, fn -> {w, RobinhoodLaunchActions.launches(w, opts)} end)
+      |> start_async(:launches, fn -> {w, StocksLaunchActions.launches(w, opts)} end)
     end
   end
 
