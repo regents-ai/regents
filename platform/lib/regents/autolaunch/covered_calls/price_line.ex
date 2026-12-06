@@ -1,11 +1,11 @@
 defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   @moduledoc false
-  use GenServer
   import Bitwise
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.CoveredCalls.{Chain, Deployment}
-  alias Regents.{ProductActivity, SharedReading}
+  alias Regents.Autolaunch.SharedPoller
+  alias Regents.SharedReading
 
   @every_ms 300_000
   @month 30 * 86_400
@@ -18,7 +18,12 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   def children do
     case Deployment.current() do
       {:ok, %{markets: markets}} ->
-        for m <- markets, do: Supervisor.child_spec({__MODULE__, m}, id: {__MODULE__, m.symbol})
+        for m <- markets do
+          SharedPoller.child_spec({__MODULE__, m.symbol}, %{
+            key: key(m.symbol),
+            read: fn -> read(m) end
+          })
+        end
 
       {:error, _} ->
         []
@@ -39,41 +44,7 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
     end
   end
 
-  def start_link(market), do: GenServer.start_link(__MODULE__, market)
-
-  @impl true
-  def init(%{symbol: symbol} = market) do
-    SharedReading.register_producer(key(symbol), self(), :async)
-    :ok = ProductActivity.subscribe()
-    {:ok, %{market: market, active?: false, timer: nil}}
-  end
-
-  @impl true
-  def handle_cast(:wake, %{active?: true} = state), do: {:noreply, state}
-
-  def handle_cast(:wake, %{market: %{symbol: symbol}} = state) do
-    ProductActivity.touch(:autolaunch)
-    SharedReading.mark_loaded(key(symbol), true)
-    {:noreply, read(%{state | active?: true})}
-  end
-
-  @impl true
-  def handle_info({:product_idle, :autolaunch}, %{active?: true} = state),
-    do: {:noreply, sleep(state)}
-
-  def handle_info(:read, %{active?: true} = state),
-    do: {:noreply, if(ProductActivity.active?(:autolaunch), do: read(state), else: sleep(state))}
-
-  def handle_info(_other, state), do: {:noreply, state}
-
-  defp sleep(%{market: %{symbol: symbol}, timer: timer} = state) do
-    if timer, do: Process.cancel_timer(timer)
-    SharedReading.mark_loaded(key(symbol), false)
-    SharedReading.delete(key(symbol))
-    %{state | active?: false, timer: nil}
-  end
-
-  defp read(%{market: %{symbol: symbol, feed: feed}} = state) do
+  defp read(%{symbol: symbol, feed: feed}) do
     key = key(symbol)
 
     with {:ok, %{lab: lab}} <- Deployment.current(),
@@ -85,7 +56,7 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
       _ -> SharedReading.degraded(key)
     end
 
-    %{state | timer: Process.send_after(self(), :read, @every_ms)}
+    @every_ms
   end
 
   defp held(key) do

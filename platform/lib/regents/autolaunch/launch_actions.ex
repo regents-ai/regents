@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.LaunchActions do
   @moduledoc false
   alias RegentChain.Address
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, LaunchDraft, LaunchLinks, LaunchOperation}
   alias Regents.Autolaunch.{ReadFailure, TreasurySecurity}
   alias Regents.Autolaunch.Stocks.{Amounts, LaunchOperations}
@@ -336,14 +336,11 @@ defmodule Regents.Autolaunch.LaunchActions do
   defp chain_snapshot do
     with {:ok, c, b, o} <- LabRpc.current([:factory, :strategy, :regent]),
          {:ok, paused} <- LabRpc.bool(c, :factory, "launchesPaused()", [], b, o),
-         {:ok, st} <- LabRpc.address(c, :factory, "strategy()", [], b, o),
-         true <- Address.equal?(st, Lab.address!(c, :strategy)),
+         {:ok, st} <- checked_addr(c, :factory, "strategy()", :strategy, b, o),
          {:ok, sf} <- LabRpc.address(c, :strategy, "factory()", [], b, o),
-         {:ok, h} <- LabRpc.address(c, :strategy, "hook()", [], b, o),
-         true <- Address.equal?(h, Lab.address!(c, :hook)),
-         {:ok, lp} <- LabRpc.address(c, :strategy, "lpLocker()", [], b, o),
-         true <- Address.equal?(lp, Lab.address!(c, :lp_locker)),
-         {:ok, ts} <- read_terms(c, b, o) do
+         {:ok, h} <- checked_addr(c, :strategy, "hook()", :hook, b, o),
+         {:ok, lp} <- checked_addr(c, :strategy, "lpLocker()", :lp_locker, b, o),
+         {:ok, pairs} <- LogScanner.map_ok(@term_sigs, &read_term(c, b, o, &1)) do
       {:ok,
        %{
          factory: Lab.address!(c, :factory),
@@ -352,34 +349,32 @@ defmodule Regents.Autolaunch.LaunchActions do
          hook: h,
          lp_locker: lp,
          paused: paused,
-         terms: ts,
+         terms: Map.new(pairs),
          block: b,
          regent: Lab.address!(c, :regent)
        }}
     else
-      false -> {:error, :lab_contract_mismatch}
       {:error, r} -> {:error, r}
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp read_terms(c, b, o) do
-    Enum.reduce_while(@term_sigs, {:ok, %{}}, fn {k, sig}, {:ok, acc} ->
-      case LabRpc.uint(c, :strategy, sig, [], b, o) do
-        {:ok, v} -> {:cont, {:ok, Map.put(acc, k, v)}}
-        err -> {:halt, err}
-      end
-    end)
+  defp read_term(c, b, o, {k, sig}),
+    do: with({:ok, v} <- LabRpc.uint(c, :strategy, sig, [], b, o), do: {:ok, {k, v}})
+
+  defp checked_addr(c, mod, sig, key, b, o) do
+    with {:ok, addr} <- LabRpc.address(c, mod, sig, [], b, o) do
+      if Address.equal?(addr, Lab.address!(c, key)),
+        do: {:ok, addr},
+        else: {:error, :lab_contract_mismatch}
+    end
   end
 
   defp launch_created(logs, factory) do
     with {:ok, {[lid, lw, sw], [aw, ew, tw, s, e]}} when lid > 0 <-
            Abi.one_event(logs, @created_topic, factory, 3, 5),
-         {:ok, launcher} <- Abi.word_address(lw),
-         {:ok, subject} <- Abi.word_address(sw),
-         {:ok, auction} <- Abi.word_address(aw),
-         {:ok, escrow} <- Abi.word_address(ew),
-         {:ok, treasury} <- Abi.word_address(tw) do
+         {:ok, [launcher, subject, auction, escrow, treasury]} <-
+           LogScanner.map_ok([lw, sw, aw, ew, tw], &Abi.word_address/1) do
       {:ok,
        %{
          launch_id: lid,
@@ -432,8 +427,10 @@ defmodule Regents.Autolaunch.LaunchActions do
   defp record_matches?([_, _, _, _, _] = ws, ev) do
     Enum.zip(ws, [ev.launcher, ev.subject, ev.auction, ev.escrow, ev.treasury])
     |> Enum.all?(fn {w, tgt} ->
-      match?({:ok, a} when is_binary(a), Abi.word_address(w)) and
-        Address.equal?(elem(Abi.word_address(w), 1), tgt)
+      case Abi.word_address(w) do
+        {:ok, a} -> Address.equal?(a, tgt)
+        _ -> false
+      end
     end)
   end
 

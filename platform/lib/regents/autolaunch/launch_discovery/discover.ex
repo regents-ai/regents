@@ -321,10 +321,9 @@ end
 
 defmodule Regents.Autolaunch.LaunchDiscovery.Count do
   @moduledoc false
-  use GenServer
   alias Regents.Autolaunch.LaunchDiscovery.Discover
-  alias Regents.Chain.Refresh, as: ChainRefresh
-  alias Regents.{ProductActivity, SharedReading}
+  alias Regents.Autolaunch.SharedPoller
+  alias Regents.SharedReading
 
   @every_ms 300_000
   @retry_ms 60_000
@@ -344,70 +343,27 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
 
   def children do
     if !Regents.Autolaunch.Prelaunch.read_only?() and Discover.launchpads() != [] and
-         Application.get_env(:regents, :autolaunch_serving, false),
-       do: [__MODULE__],
-       else: []
-  end
-
-  def read_again, do: Phoenix.PubSub.broadcast(Regents.PubSub, @topic, :read_again)
-  def start_link(_), do: GenServer.start_link(__MODULE__, nil)
-
-  @impl true
-  def init(nil) do
-    SharedReading.register_producer(:launch_count, self(), :async)
-    :ok = ProductActivity.subscribe()
-    :ok = Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
-    {:ok, %{read_at: nil, timer: nil, active?: false}}
-  end
-
-  @impl true
-  def handle_cast(:wake, %{active?: true} = c), do: {:noreply, c}
-
-  def handle_cast(:wake, c) do
-    ProductActivity.touch(:autolaunch)
-    SharedReading.mark_loaded(:launch_count, true)
-    {:noreply, read(%{c | active?: true})}
-  end
-
-  @impl true
-  def handle_info({:product_idle, :autolaunch}, %{active?: true} = c), do: {:noreply, sleep(c)}
-  def handle_info({:product_idle, _}, c), do: {:noreply, c}
-  def handle_info({:product_active, _}, c), do: {:noreply, c}
-
-  def handle_info(:read, %{active?: true} = c),
-    do: {:noreply, if(ProductActivity.active?(:autolaunch), do: read(c), else: sleep(c))}
-
-  def handle_info(:read, c), do: {:noreply, c}
-  def handle_info(:read_again, %{active?: false} = c), do: {:noreply, c}
-  def handle_info(:read_again, %{read_at: nil} = c), do: {:noreply, read(c)}
-
-  def handle_info(:read_again, c) do
-    wait = max(c.read_at + ChainRefresh.gap_s() * 1_000 - now(), 0)
-    left = c.timer && Process.read_timer(c.timer)
-
-    if is_integer(left) and left <= wait do
-      {:noreply, c}
+         Application.get_env(:regents, :autolaunch_serving, false) do
+      [
+        SharedPoller.child_spec(__MODULE__, %{
+          key: :launch_count,
+          topic: @topic,
+          refresh: :read_again,
+          wake_on_refresh?: false,
+          clear_kind?: true,
+          read: &read/0
+        })
+      ]
     else
-      if is_integer(left), do: Process.cancel_timer(c.timer)
-      {:noreply, %{c | timer: Process.send_after(self(), :read, wait)}}
+      []
     end
   end
 
-  defp sleep(%{timer: t} = c) do
-    if t, do: Process.cancel_timer(t)
-    SharedReading.mark_loaded(:launch_count, false)
-    SharedReading.clear_kind(:launch_count)
-    %{c | active?: false, read_at: nil, timer: nil}
-  end
+  def read_again, do: Phoenix.PubSub.broadcast(Regents.PubSub, @topic, :read_again)
 
-  defp read(c) do
-    read_at = now()
-
-    next =
-      if Enum.all?(Enum.map(Discover.launchpads(), &read_one/1)), do: @every_ms, else: @retry_ms
-
-    %{c | read_at: read_at, timer: Process.send_after(self(), :read, next)}
-  end
+  defp read,
+    do:
+      if(Enum.all?(Enum.map(Discover.launchpads(), &read_one/1)), do: @every_ms, else: @retry_ms)
 
   defp read_one(pad) do
     k = key(pad.launchpad)
@@ -430,5 +386,4 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Count do
   end
 
   defp key(lp), do: {:launch_count, Atom.to_string(lp)}
-  defp now, do: System.monotonic_time(:millisecond)
 end

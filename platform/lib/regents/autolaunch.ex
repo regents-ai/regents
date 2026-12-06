@@ -166,7 +166,6 @@ defmodule Regents.Autolaunch do
     resource AL.BidActivity do
       define :auction_bids, action: :for_auction, args: [:auction_id]
       define :auction_bid, action: :for_bid, args: [:auction_id, :bid_id], not_found_error?: false
-      define :recent_bid_activity, action: :recent
     end
 
     resource AL.BidSettlement do
@@ -175,7 +174,6 @@ defmodule Regents.Autolaunch do
 
     resource AL.TokenTrade do
       define :token_trades, action: :for_token, args: [:token_id]
-      define :recent_token_trades, action: :recent
     end
 
     resource AL.TokenRevenue do

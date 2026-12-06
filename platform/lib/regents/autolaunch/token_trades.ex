@@ -27,9 +27,6 @@ defmodule Regents.Autolaunch.TokenTrades do
   @lookups_budget 60_000
   @lookup_timeout 5_000
   @token_decimals 18
-  @topic "token_trades"
-
-  def subscribe, do: Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"token_id" => id}}) do

@@ -4,7 +4,7 @@ defmodule Regents.Autolaunch.Supervisor do
   import Cachex.Spec, only: [expiration: 1, hook: 1]
 
   alias Regents.Autolaunch.{Chain, ChainHead, CoveredCalls, DexScreener, Earn}
-  alias Regents.Autolaunch.{LaunchDiscovery, MarketIntelligence, MarketTicker, RegentFacts}
+  alias Regents.Autolaunch.{LaunchDiscovery, MarketIntelligence, RegentFacts}
   alias Regents.Autolaunch.Stocks
 
   alias Regents.Autolaunch.StoredImage.{Resizer, SizeCache}
@@ -41,7 +41,6 @@ defmodule Regents.Autolaunch.Supervisor do
         Stocks.MarketData,
         RegentFacts,
         CoveredCalls.Book,
-        MarketTicker,
         Supervisor.child_spec({Cachex, name: Stocks.Assets.cache()},
           id: Stocks.Assets.cache()
         ),
