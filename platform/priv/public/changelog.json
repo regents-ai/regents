@@ -3610,6 +3610,23 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-16",
+          "date": "2026-12-06",
+          "version": "Internal TestFlight 16",
+          "title": "Home & Lock Screen Widgets, Dynamic Island Live Activities, Control Center, and Share Extension",
+          "summary": "Regents extends across iOS with Base Wallet widgets honoring Balance Privacy Shield, Dynamic Island progress for Inkling downloads and Coinbase transfers, Control Center shortcuts, and a private Share Extension.",
+          "improvements": [
+            "Added Home Screen and Lock Screen Widgets backed by App Group storage showing Base Smart Account USDC, Total (with Agents), pending agent requests, and on-device Inkling readiness while masking balances whenever Balance Privacy Shield is enabled.",
+            "Added Dynamic Island and Lock Screen Live Activities tracking Inkling 2 Mini 9.45 GB weight downloads, SHA-256 verification, and active Coinbase onramp/offramp settlements.",
+            "Added iOS 18 Control Center controls to open a fresh private Inkling chat or jump straight to pending agent payment requests.",
+            "Added a private Share Extension to hand off Safari links, text, images for on-device OCR, and PDFs from any app straight into an on-device Inkling chat."
+          ],
+          "fixes": [
+            "Ensured the Ask Regents shortcut opens an on-device Inkling chat rather than reusing an empty cloud thread.",
+            "Cleared all remaining mobile server Dependabot advisories and landed paired Mac screenshot search on Cloak main."
+          ]
+        },
+        {
           "id": "testflight-15",
           "date": "2026-12-06",
           "version": "Internal TestFlight 15",
