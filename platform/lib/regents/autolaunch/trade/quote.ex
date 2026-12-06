@@ -15,43 +15,43 @@ defmodule Regents.Autolaunch.Trade.Quote do
   @type result :: map()
 
   def quote(params) when is_map(params) do
-    with {:ok, chain} <- Catalog.normalize_chain(params[:chain]),
-         {:ok, sell} <- Catalog.find_asset(chain, params[:sell]),
-         {:ok, buy} <- Catalog.find_asset(chain, params[:buy]),
+    with {:ok, ch} <- Catalog.normalize_chain(params[:chain]),
+         {:ok, sell} <- Catalog.find_asset(ch, params[:sell]),
+         {:ok, buy} <- Catalog.find_asset(ch, params[:buy]),
          true <- sell.address != buy.address or {:error, :same_asset},
-         {:ok, amount_in} <- parse_amount(params[:amount], sell.decimals),
-         {:ok, slippage_bps} <- parse_slippage(params[:slippage_bps]),
-         {:ok, lab} <- Catalog.lab(chain),
-         opts = Catalog.rpc_opts(chain, lab),
-         {:ok, block} <- Rpc.latest_block(opts),
-         {:ok, quotes} <- fetch_quotes(chain, sell, buy, amount_in, block, opts) do
+         {:ok, amt_in} <- parse_amount(params[:amount], sell.decimals),
+         {:ok, slip} <- parse_slippage(params[:slippage_bps]),
+         {:ok, lab} <- Catalog.lab(ch),
+         opts = Catalog.rpc_opts(ch, lab),
+         {:ok, blk} <- Rpc.latest_block(opts),
+         {:ok, quotes} <- fetch_quotes(ch, sell, buy, amt_in, blk, opts) do
       best = hd(quotes)
-      min_out = div(best.amount_out * (10_000 - slippage_bps), 10_000)
+      min_out = div(best.amount_out * (10_000 - slip), 10_000)
 
       {:ok,
        %{
-         chain: chain,
+         chain: ch,
          lab: lab,
          rpc_opts: opts,
-         block: block,
+         block: blk,
          sell: sell,
          buy: buy,
-         amount_in: amount_in,
-         formatted_in: Rpc.format_units(amount_in, sell.decimals),
-         slippage_bps: slippage_bps,
+         amount_in: amt_in,
+         formatted_in: Rpc.format_units(amt_in, sell.decimals),
+         slippage_bps: slip,
          best: best,
          min_amount_out: min_out,
          formatted_min_out: Rpc.format_units(min_out, buy.decimals),
          quotes: quotes,
-         execution_price: ratio_string(best.amount_out, buy.decimals, amount_in, sell.decimals),
-         inverse_price: ratio_string(amount_in, sell.decimals, best.amount_out, buy.decimals)
+         execution_price: ratio_string(best.amount_out, buy.decimals, amt_in, sell.decimals),
+         inverse_price: ratio_string(amt_in, sell.decimals, best.amount_out, buy.decimals)
        }}
     end
   end
 
   defp parse_amount(amt, dec) when is_binary(amt) do
     case Amount.entry(amt, dec) do
-      {:valid, units} -> {:ok, units}
+      {:valid, u} -> {:ok, u}
       _ -> {:error, :invalid_amount}
     end
   end
@@ -69,113 +69,103 @@ defmodule Regents.Autolaunch.Trade.Quote do
 
   defp parse_slippage(_), do: {:error, :invalid_slippage}
 
-  defp fetch_quotes(:base, sell, buy, amount_in, block, opts) do
-    specs = base_venue_specs(sell, buy, amount_in)
+  defp fetch_quotes(:base, sell, buy, amt_in, blk, opts) do
+    specs = base_venue_specs(sell, buy, amt_in)
 
-    with {:ok, raws} <- Multicall.read(Enum.map(specs, & &1.call), block, opts) do
+    with {:ok, raws} <- Multicall.read(Enum.map(specs, & &1.call), blk, opts) do
       specs
       |> Enum.zip(raws)
-      |> Enum.flat_map(fn {spec, raw} -> decode_venue(spec, raw, buy.decimals) end)
+      |> Enum.flat_map(fn {s, r} -> decode_venue(s, r, buy.decimals) end)
       |> rank_quotes()
     end
   end
 
-  defp fetch_quotes(:robinhood, sell, buy, amount_in, block, opts) do
+  defp fetch_quotes(:robinhood, sell, buy, amt_in, blk, opts) do
     usdg = Catalog.usdg()
 
     cond do
       sell.address == usdg.address and is_binary(buy.route) ->
-        quote_rh_direct(buy.route, sell, buy, amount_in, block, opts)
+        quote_rh_direct(buy.route, sell, buy, amt_in, blk, opts)
 
       buy.address == usdg.address and is_binary(sell.route) ->
-        quote_rh_direct(sell.route, sell, buy, amount_in, block, opts)
+        quote_rh_direct(sell.route, sell, buy, amt_in, blk, opts)
 
       is_binary(sell.route) and is_binary(buy.route) ->
-        quote_rh_two_hop(sell, buy, usdg, amount_in, block, opts)
+        quote_rh_two_hop(sell, buy, usdg, amt_in, blk, opts)
 
       true ->
         {:error, :no_liquidity}
     end
   end
 
-  defp quote_rh_direct(route, sell, buy, amount_in, block, opts) do
+  defp quote_rh_direct(rt, sell, buy, amt_in, blk, opts) do
     data =
-      Call.encode("quoteExactIn(address,address,uint256)", [sell.address, buy.address, amount_in])
+      Call.encode("quoteExactIn(address,address,uint256)", [sell.address, buy.address, amt_in])
 
-    case Rpc.call_uint(route, data, block, opts) do
+    case Rpc.call_uint(rt, data, blk, opts) do
       {:ok, out} when out > 0 ->
-        {:ok,
-         [
-           venue_entry(
-             %{
-               venue_id: "robinhood-stock-route",
-               protocol: "Robinhood Stock Route",
-               label: "Robinhood 24/7 Stock Route",
-               kind: :robinhood_direct,
-               router: route,
-               params: %{hops: 1, route: route}
-             },
-             out,
-             nil,
-             buy.decimals
-           )
-         ]}
+        spec = %{
+          venue_id: "robinhood-stock-route",
+          protocol: "Robinhood Stock Route",
+          label: "Robinhood 24/7 Stock Route",
+          kind: :robinhood_direct,
+          router: rt,
+          params: %{hops: 1, route: rt}
+        }
+
+        {:ok, [venue_entry(spec, out, nil, buy.decimals)]}
 
       {:ok, 0} ->
         {:error, :no_liquidity}
 
-      error ->
-        error
+      err ->
+        err
     end
   end
 
-  defp quote_rh_two_hop(sell, buy, usdg, amount_in, block, opts) do
+  defp quote_rh_two_hop(sell, buy, usdg, amt_in, blk, opts) do
     sig = "quoteExactIn(address,address,uint256)"
 
-    with {:ok, usdg_out} when usdg_out > 0 <-
+    with {:ok, u_out} when u_out > 0 <-
            Rpc.call_uint(
              sell.route,
-             Call.encode(sig, [sell.address, usdg.address, amount_in]),
-             block,
+             Call.encode(sig, [sell.address, usdg.address, amt_in]),
+             blk,
              opts
            ),
          {:ok, out} when out > 0 <-
            Rpc.call_uint(
              buy.route,
-             Call.encode(sig, [usdg.address, buy.address, usdg_out]),
-             block,
+             Call.encode(sig, [usdg.address, buy.address, u_out]),
+             blk,
              opts
            ) do
-      {:ok,
-       [
-         venue_entry(
-           %{
-             venue_id: "robinhood-stock-route-2hop",
-             protocol: "Robinhood Stock Route",
-             label: "Robinhood 24/7 Stock Route (via USDG)",
-             kind: :robinhood_two_hop,
-             router: sell.route,
-             params: %{
-               hops: 2,
-               hop1_route: sell.route,
-               hop2_route: buy.route,
-               usdg_address: usdg.address,
-               usdg_out: usdg_out,
-               formatted_usdg_out: Rpc.format_units(usdg_out, usdg.decimals)
-             }
-           },
-           out,
-           nil,
-           buy.decimals
-         )
-       ]}
+      params = %{
+        hops: 2,
+        hop1_route: sell.route,
+        hop2_route: buy.route,
+        usdg_address: usdg.address,
+        usdg_out: u_out,
+        formatted_usdg_out: Rpc.format_units(u_out, usdg.decimals)
+      }
+
+      spec = %{
+        venue_id: "robinhood-stock-route-2hop",
+        protocol: "Robinhood Stock Route",
+        label: "Robinhood 24/7 Stock Route (via USDG)",
+        kind: :robinhood_two_hop,
+        router: sell.route,
+        params: params
+      }
+
+      {:ok, [venue_entry(spec, out, nil, buy.decimals)]}
     else
       {:ok, 0} -> {:error, :no_liquidity}
-      error -> error
+      err -> err
     end
   end
 
-  defp base_venue_specs(sell, buy, amount_in) do
+  defp base_venue_specs(sell, buy, amt_in) do
     r = Catalog.base_routers()
     stock? = sell.category == "stock" or buy.category == "stock"
 
@@ -191,7 +181,7 @@ defmodule Regents.Autolaunch.Trade.Quote do
           call:
             {r.uniswap_v3_quoter,
              Call.encode("quoteExactInputSingle((address,address,uint256,uint24,uint160))", [
-               {sell.address, buy.address, amount_in, fee, 0}
+               {sell.address, buy.address, amt_in, fee, 0}
              ])}
         }
       end
@@ -204,18 +194,18 @@ defmodule Regents.Autolaunch.Trade.Quote do
         )
 
     cl =
-      for {quoter, router, id, spacings} <- cl_deps, sp <- spacings do
+      for {q, rt, id, sps} <- cl_deps, sp <- sps do
         %{
           venue_id: "#{id}-#{sp}",
           protocol: "Aerodrome Slipstream",
           label: "Aerodrome Slipstream (tick #{sp})",
           kind: :aerodrome_cl,
-          router: router,
+          router: rt,
           params: %{tick_spacing: sp},
           call:
-            {quoter,
+            {q,
              Call.encode("quoteExactInputSingle((address,address,uint256,int24,uint160))", [
-               {sell.address, buy.address, amount_in, sp, 0}
+               {sell.address, buy.address, amt_in, sp, 0}
              ])}
         }
       end
@@ -237,7 +227,7 @@ defmodule Regents.Autolaunch.Trade.Quote do
                Call.encode("quoteExactInputSingleV3(address,address,uint256,uint160)", [
                  pool,
                  sell.address,
-                 amount_in,
+                 amt_in,
                  0
                ])}
           }
@@ -247,19 +237,19 @@ defmodule Regents.Autolaunch.Trade.Quote do
       end
 
     v2 =
-      for {stable, suffix, name} <- [{false, "volatile", "Volatile"}, {true, "stable", "Stable"}] do
+      for {st, suf, name} <- [{false, "volatile", "Volatile"}, {true, "stable", "Stable"}] do
         %{
-          venue_id: "aerodrome-v2-#{suffix}",
+          venue_id: "aerodrome-v2-#{suf}",
           protocol: "Aerodrome V2",
           label: "Aerodrome V2 (#{name})",
           kind: :aerodrome_v2,
           router: r.aerodrome_v2_router,
-          params: %{stable: stable, factory: r.aerodrome_v2_factory},
+          params: %{stable: st, factory: r.aerodrome_v2_factory},
           call:
             {r.aerodrome_v2_router,
              Call.encode("getAmountsOut(uint256,(address,address,bool,address)[])", [
-               amount_in,
-               [{sell.address, buy.address, stable, r.aerodrome_v2_factory}]
+               amt_in,
+               [{sell.address, buy.address, st, r.aerodrome_v2_factory}]
              ])}
         }
       end
@@ -269,46 +259,43 @@ defmodule Regents.Autolaunch.Trade.Quote do
 
   defp decode_venue(_, :reverted, _), do: []
 
-  defp decode_venue(%{quote_format: :metaquoter} = spec, <<out::256, sqrt::256, _::256>>, dec)
-       when out > 0 and sqrt > @min_sqrt_ratio_limit and sqrt < @max_sqrt_ratio_limit,
-       do: [venue_entry(spec, out, nil, dec)]
+  defp decode_venue(%{quote_format: :metaquoter} = s, <<out::256, sq::256, _::256>>, dec)
+       when out > 0 and sq > @min_sqrt_ratio_limit and sq < @max_sqrt_ratio_limit,
+       do: [venue_entry(s, out, nil, dec)]
 
-  defp decode_venue(%{kind: k} = spec, <<out::256, _::256, _::256, gas::256>>, dec)
+  defp decode_venue(%{kind: k} = s, <<out::256, _::256, _::256, gas::256>>, dec)
        when k in [:uniswap_v3, :aerodrome_cl] and out > 0,
-       do: [venue_entry(spec, out, gas, dec)]
+       do: [venue_entry(s, out, gas, dec)]
 
-  defp decode_venue(%{kind: :aerodrome_v2} = spec, <<32::256, 2::256, _::256, out::256>>, dec)
+  defp decode_venue(%{kind: :aerodrome_v2} = s, <<32::256, 2::256, _::256, out::256>>, dec)
        when out > 0,
-       do: [venue_entry(spec, out, nil, dec)]
+       do: [venue_entry(s, out, nil, dec)]
 
   defp decode_venue(_, _, _), do: []
 
-  defp venue_entry(spec, out, gas, dec) do
+  defp venue_entry(s, out, gas, dec) do
     %{
-      venue_id: spec.venue_id,
-      protocol: spec.protocol,
-      label: spec.label,
-      kind: spec.kind,
-      router: spec.router,
+      venue_id: s.venue_id,
+      protocol: s.protocol,
+      label: s.label,
+      kind: s.kind,
+      router: s.router,
       amount_out: out,
       formatted_out: Rpc.format_units(out, dec),
       gas_estimate: gas,
       bps_vs_best: 0,
-      params: spec.params
+      params: s.params
     }
   end
 
   defp rank_quotes([]), do: {:error, :no_liquidity}
 
-  defp rank_quotes(quotes) do
-    sorted = Enum.sort_by(quotes, &{-&1.amount_out, &1.gas_estimate || 0})
-    best_out = hd(sorted).amount_out
-
-    {:ok,
-     Enum.map(sorted, &%{&1 | bps_vs_best: div((&1.amount_out - best_out) * 10_000, best_out)})}
+  defp rank_quotes(qs) do
+    sorted = Enum.sort_by(qs, &{-&1.amount_out, &1.gas_estimate || 0})
+    best = hd(sorted).amount_out
+    {:ok, Enum.map(sorted, &%{&1 | bps_vs_best: div((&1.amount_out - best) * 10_000, best)})}
   end
 
-  defp ratio_string(num, num_dec, den, den_dec) when num > 0 and den > 0,
-    do:
-      Rpc.format_units(div(num * Integer.pow(10, den_dec + 8), den * Integer.pow(10, num_dec)), 8)
+  defp ratio_string(n, nd, d, dd) when n > 0 and d > 0,
+    do: Rpc.format_units(div(n * Integer.pow(10, dd + 8), d * Integer.pow(10, nd)), 8)
 end

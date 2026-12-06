@@ -11,81 +11,71 @@ defmodule Regents.Autolaunch.CoveredCalls.Book do
   @shown 50
   @table __MODULE__
 
-  def start_link(_options), do: GenServer.start_link(__MODULE__, :ok, name: __MODULE__)
+  def start_link(_), do: GenServer.start_link(__MODULE__, :ok, name: __MODULE__)
+  def read(sym), do: call_read(sym)
+  def one(sym, kind, id), do: call_read({sym, kind, id})
+  def expire(sym), do: GenServer.cast(__MODULE__, {:expire, sym})
+  def shown, do: @shown
 
-  def read(symbol) do
-    GenServer.call(__MODULE__, {:read, symbol}, @read_timeout)
+  defp call_read(key) do
+    GenServer.call(__MODULE__, {:read, key}, @read_timeout)
   catch
-    :exit, {:timeout, _call} -> {:error, :chain_unavailable}
+    :exit, {:timeout, _} -> {:error, :chain_unavailable}
   end
 
-  def expire(symbol), do: GenServer.cast(__MODULE__, {:expire, symbol})
-
   @impl Regents.Chain.Refresh
-  def refresh(chain_id) do
+  def refresh(cid) do
     case Deployment.current() do
-      {:ok, %{chain_id: ^chain_id}} -> GenServer.cast(__MODULE__, :refresh)
+      {:ok, %{chain_id: ^cid}} -> GenServer.cast(__MODULE__, :refresh)
       _ -> :ok
     end
   end
 
   def kept(contract, kind, id) do
     case :ets.lookup(@table, {contract, kind, id}) do
-      [{_, owner, state, record}] -> {owner, state, record}
+      [{_, owner, st, rec}] -> {owner, st, rec}
       [] -> nil
     end
   end
 
-  def shown, do: @shown
-
-  def one(symbol, kind, id) do
-    GenServer.call(__MODULE__, {:read, {symbol, kind, id}}, @read_timeout)
-  catch
-    :exit, {:timeout, _call} -> {:error, :chain_unavailable}
-  end
-
   def keep(contract, book) do
     rows =
-      for {kind, owner, records} <- [
-            {:listing, :seller, book.listings},
-            {:bid, :bidder, book.bids}
-          ],
-          record <- records,
-          do:
-            {{contract, kind, record.id}, Map.fetch!(record, owner), state(record, book.now),
-             record}
+      for {kind, owner, recs} <- [{:listing, :seller, book.listings}, {:bid, :bidder, book.bids}],
+          rec <- recs,
+          do: {{contract, kind, rec.id}, Map.fetch!(rec, owner), state(rec, book.now), rec}
 
     :ets.insert(@table, rows)
     :ok
   end
 
-  def settled(contract, kind, wallet),
-    do: :ets.select(@table, [{{{contract, kind, :_}, wallet, :settled, :"$1"}, [], [:"$1"]}])
+  def settled(c, kind, w),
+    do: :ets.select(@table, [{{{c, kind, :_}, w, :settled, :"$1"}, [], [:"$1"]}])
 
-  def bought(contract, wallet) do
+  def bought(c, w) do
     :ets.select(@table, [
-      {{{contract, :listing, :_}, :_, :settled, %{filled: :"$1"}}, [{:>, :"$1", 0}], [:"$_"]},
-      {{{contract, :listing, :_}, :"$2", :closed, %{filled: :"$1"}},
-       [{:>, :"$1", 0}, {:"=/=", :"$2", wallet}], [:"$_"]}
+      {{{c, :listing, :_}, :_, :settled, %{filled: :"$1"}}, [{:>, :"$1", 0}], [:"$_"]},
+      {{{c, :listing, :_}, :"$2", :closed, %{filled: :"$1"}},
+       [{:>, :"$1", 0}, {:"=/=", :"$2", w}], [:"$_"]}
     ])
     |> Enum.map(&elem(&1, 3))
   end
 
-  def reading(book, market) do
+  def reading(book, m) do
     spot =
-      case Quote.spot(book) do
-        {:ok, spot} -> spot
-        {:error, :price_unavailable} -> nil
-      end
+      case Quote.spot(book),
+        do: (
+          {:ok, s} -> s
+          _ -> nil
+        )
 
     offered = Terms.expiries(book.now)
 
-    listings =
+    ls =
       book.listings
       |> Enum.filter(&(Terms.stage(&1, book.now) == :open and on_offer?(&1, offered, book.unit)))
       |> Enum.sort_by(&Terms.for_buyers/1)
 
-    bids =
+    bs =
       book.bids
       |> Enum.filter(
         &(Terms.bid_stage(&1, book.now) == :open and on_offer?(&1, offered, book.unit))
@@ -93,19 +83,19 @@ defmodule Regents.Autolaunch.CoveredCalls.Book do
       |> Enum.sort_by(&Terms.for_sellers(&1, spot))
 
     Map.merge(book, %{
-      market: market,
+      market: m,
       read_at: DateTime.utc_now(),
-      listings: shown(listings),
-      listings_total: length(listings),
-      bids: shown(bids),
-      bids_total: length(bids)
+      listings: shown(ls),
+      listings_total: length(ls),
+      bids: shown(bs),
+      bids_total: length(bs)
     })
   end
 
   defp on_offer?(rec, offered, unit), do: rec.expiry in offered and not Terms.dust?(rec, unit)
 
-  defp shown(records),
-    do: records |> Enum.chunk_by(& &1.expiry) |> Enum.flat_map(&Enum.take(&1, @shown))
+  defp shown(recs),
+    do: recs |> Enum.chunk_by(& &1.expiry) |> Enum.flat_map(&Enum.take(&1, @shown))
 
   @impl GenServer
   def init(:ok) do
@@ -114,117 +104,116 @@ defmodule Regents.Autolaunch.CoveredCalls.Book do
   end
 
   @impl GenServer
-  def handle_cast(:refresh, state) do
+  def handle_cast(:refresh, st) do
     gap = Regents.Chain.Refresh.gap_s() * 1_000
-    kept = Map.new(state.kept, fn {k, {r, at, until}} -> {k, {r, at, min(until, at + gap)}} end)
-    {:noreply, %{state | kept: kept}}
+
+    {:noreply,
+     %{
+       st
+       | kept: Map.new(st.kept, fn {k, {r, at, until}} -> {k, {r, at, min(until, at + gap)}} end)
+     }}
   end
 
-  def handle_cast({:expire, symbol}, state),
-    do:
-      {:noreply,
-       %{state | kept: drop_market(state.kept, symbol), taking: drop_market(state.taking, symbol)}}
+  def handle_cast({:expire, sym}, st),
+    do: {:noreply, %{st | kept: drop_market(st.kept, sym), taking: drop_market(st.taking, sym)}}
 
-  defp drop_market(map, symbol), do: Map.reject(map, fn {k, _} -> market_key(k) == symbol end)
-  defp market_key({symbol, _, _}), do: symbol
-  defp market_key(symbol), do: symbol
+  defp drop_market(map, sym), do: Map.reject(map, fn {k, _} -> market_key(k) == sym end)
+  defp market_key({sym, _, _}), do: sym
+  defp market_key(sym), do: sym
 
   @impl GenServer
-  def handle_call({:read, key}, from, state) do
-    case state.kept do
-      %{^key => {reading, _, good_until}} ->
-        if good_until > now_ms(),
-          do: {:reply, {:ok, reading}, state},
-          else: {:noreply, wait(state, key, from)}
+  def handle_call({:read, key}, from, st) do
+    case st.kept do
+      %{^key => {r, _, until}} when until > 0 ->
+        if until > now_ms(), do: {:reply, {:ok, r}, st}, else: {:noreply, wait(st, key, from)}
 
       _ ->
-        {:noreply, wait(state, key, from)}
+        {:noreply, wait(st, key, from)}
     end
   end
 
   @impl GenServer
-  def handle_info({ref, result}, state) when is_map_key(state.waiting, ref) do
+  def handle_info({ref, res}, st) when is_map_key(st.waiting, ref) do
     Process.demonitor(ref, [:flush])
-    {:noreply, taken(state, ref, result)}
+    {:noreply, taken(st, ref, res)}
   end
 
-  def handle_info({:DOWN, ref, :process, _, _}, state) when is_map_key(state.waiting, ref),
-    do: {:noreply, taken(state, ref, {:error, :chain_unavailable})}
+  def handle_info({:DOWN, ref, :process, _, _}, st) when is_map_key(st.waiting, ref),
+    do: {:noreply, taken(st, ref, {:error, :chain_unavailable})}
 
-  def handle_info(_other, state), do: {:noreply, state}
+  def handle_info(_, st), do: {:noreply, st}
 
-  defp wait(state, key, from) do
+  defp wait(st, key, from) do
     ref =
-      state.taking[key] ||
+      st.taking[key] ||
         Task.Supervisor.async_nolink(Regents.Autolaunch.TaskSupervisor, fn -> take(key) end).ref
 
     %{
-      state
-      | taking: Map.put(state.taking, key, ref),
-        waiting: Map.update(state.waiting, ref, [from], &[from | &1])
+      st
+      | taking: Map.put(st.taking, key, ref),
+        waiting: Map.update(st.waiting, ref, [from], &[from | &1])
     }
   end
 
-  defp taken(state, ref, result) do
-    {waiting, others} = Map.pop(state.waiting, ref)
-    key = Enum.find_value(state.taking, fn {k, r} -> r == ref && k end)
-    {answer, kept} = store_result(state.kept, key, result)
-    Enum.each(waiting, &GenServer.reply(&1, answer))
-    %{state | kept: kept, taking: Map.delete(state.taking, key), waiting: others}
+  defp taken(st, ref, res) do
+    {waiting, others} = Map.pop(st.waiting, ref)
+    key = Enum.find_value(st.taking, fn {k, r} -> r == ref && k end)
+    {ans, kept} = store_result(st.kept, key, res)
+    Enum.each(waiting, &GenServer.reply(&1, ans))
+    %{st | kept: kept, taking: Map.delete(st.taking, key), waiting: others}
   end
 
-  defp store_result(kept, key, {:ok, reading}) do
-    taken_at = now_ms()
-    lifetime = reading_lifetime(reading)
+  defp store_result(kept, key, {:ok, r}) do
+    at = now_ms()
 
     next =
-      if key do
-        kept
-        |> Map.reject(fn {_, {_, _, until}} -> until <= taken_at end)
-        |> Map.put(key, {reading, taken_at, taken_at + lifetime})
-      else
-        kept
-      end
+      if key,
+        do:
+          kept
+          |> Map.reject(fn {_, {_, _, u}} -> u <= at end)
+          |> Map.put(key, {r, at, at + lifetime(r)}),
+        else: kept
 
-    {{:ok, reading}, next}
+    {{:ok, r}, next}
   end
 
-  defp store_result(kept, _key, {:error, _} = error), do: {error, kept}
+  defp store_result(kept, _, {:error, _} = err), do: {err, kept}
 
-  defp reading_lifetime(%{record: %{expiry: expiry}, now: now}) when expiry > now,
-    do: min(@kept_ms, (expiry - now) * 1_000)
+  defp lifetime(%{record: %{expiry: exp}, now: now}) when exp > now,
+    do: min(@kept_ms, (exp - now) * 1_000)
 
-  defp reading_lifetime(_), do: @kept_ms
+  defp lifetime(_), do: @kept_ms
 
-  defp take({symbol, kind, id}) do
-    with {:ok, config} <- Deployment.current(),
-         {:ok, %{contract: contract} = market} <- Deployment.market(symbol),
-         {:ok, block, opts} <- Chain.latest(config.lab),
-         {:ok, record} <- fetch_record(kind, market, id, block, opts) do
+  defp take({sym, kind, id}) do
+    with {:ok, cfg} <- Deployment.current(),
+         {:ok, %{contract: c} = m} <- Deployment.market(sym),
+         {:ok, blk, opts} <- Chain.latest(cfg.lab),
+         {:ok, rec} <-
+           if(kind == :listing,
+             do: Chain.listing(m, id, blk, opts),
+             else: Chain.bid(m, id, blk, opts)
+           ) do
       many = if kind == :listing, do: :listings, else: :bids
-      keep(contract, Map.put(%{listings: [], bids: [], now: block.timestamp}, many, [record]))
-      {:ok, %{record: record, now: block.timestamp, read_at: DateTime.utc_now()}}
+      keep(c, Map.put(%{listings: [], bids: [], now: blk.timestamp}, many, [rec]))
+      {:ok, %{record: rec, now: blk.timestamp, read_at: DateTime.utc_now()}}
     end
   end
 
-  defp take(symbol) do
-    with {:ok, config} <- Deployment.current(),
-         {:ok, %{contract: contract} = market} <- Deployment.market(symbol),
-         {:ok, block, opts} <- Chain.latest(config.lab),
-         offered = Terms.expiries(block.timestamp),
-         {:ok, book} <- Chain.book(market, block, opts, &read_again?(contract, offered, &1, &2)) do
-      keep(contract, book)
-      {:ok, reading(book, market)}
+  defp take(sym) do
+    with {:ok, cfg} <- Deployment.current(),
+         {:ok, %{contract: c} = m} <- Deployment.market(sym),
+         {:ok, blk, opts} <- Chain.latest(cfg.lab),
+         offered = Terms.expiries(blk.timestamp),
+         {:ok, book} <- Chain.book(m, blk, opts, &read_again?(c, offered, &1, &2)) do
+      keep(c, book)
+      {:ok, reading(book, m)}
     end
   end
 
-  defp fetch_record(:listing, market, id, block, opts), do: Chain.listing(market, id, block, opts)
-  defp fetch_record(:bid, market, id, block, opts), do: Chain.bid(market, id, block, opts)
-
-  defp read_again?(contract, offered, kind, id) do
-    case kept(contract, kind, id) do
+  defp read_again?(c, offered, kind, id) do
+    case kept(c, kind, id) do
       nil -> true
-      {_owner, state, rec} -> state == :live and rec.expiry in offered
+      {_, st, rec} -> st == :live and rec.expiry in offered
     end
   end
 

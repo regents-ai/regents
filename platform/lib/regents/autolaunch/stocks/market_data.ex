@@ -22,19 +22,19 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   @venue_limit 2
 
   def child_spec(_), do: Supervisor.child_spec({Cachex, name: @cache}, id: __MODULE__)
-  def overview(chain, stock), do: %{prices: prices(chain), venues: venues(chain, stock)}
+  def overview(ch, stk), do: %{prices: prices(ch), venues: venues(ch, stk)}
 
-  def prices(chain) do
+  def prices(ch) do
     feeds =
-      for %{symbol: symbol, feed: feed} <- Enum.sort_by(Assets.known(chain), & &1.admitted),
-          feed,
+      for %{symbol: s, feed: f} <- Enum.sort_by(Assets.known(ch), & &1.admitted),
+          f,
           into: %{},
-          do: {Assets.ticker(symbol), feed}
+          do: {Assets.ticker(s), f}
 
-    cached({:prices, chain, feeds}, fn -> read_prices(chain, feeds) end, %{})
+    cached({:prices, ch, feeds}, fn -> read_prices(ch, feeds) end, %{})
   end
 
-  def stock_price(chain, symbol), do: prices(chain)[Assets.ticker(symbol)]
+  def stock_price(ch, sym), do: prices(ch)[Assets.ticker(sym)]
   def regent_price, do: cached(:regent_price, &read_regent_price/0, nil)
 
   def reset do
@@ -43,44 +43,42 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   end
 
   defp venues(_, nil), do: []
-
-  defp venues(chain, stock),
-    do: cached({:venues, chain, stock.address}, fn -> read_venues(chain, stock) end, [])
+  defp venues(ch, stk), do: cached({:venues, ch, stk.address}, fn -> read_venues(ch, stk) end, [])
 
   defp cached(key, read, empty) do
     case Cachex.fetch(@cache, key, fn -> read_once(key, read, empty) end) do
-      {status, {:kept, value}} when status in [:ok, :commit] ->
-        value
+      {st, {:kept, v}} when st in [:ok, :commit] ->
+        v
 
-      {:error, reason} ->
-        Logger.warning("stock market data not read: #{inspect(reason)}")
+      {:error, r} ->
+        Logger.warning("stock market data not read: #{inspect(r)}")
         empty
     end
   end
 
   defp read_once(key, read, empty) do
     case read.() do
-      {:ok, value} ->
+      {:ok, v} ->
         {:ok, _} = Cachex.del(@cache, {:misses, key})
-        {:commit, {:kept, value}, expire: @ttl_ms}
+        {:commit, {:kept, v}, expire: @ttl_ms}
 
-      {:partial, value} ->
-        missed(key, value)
+      {:partial, v} ->
+        missed(key, v)
 
       :error ->
         missed(key, empty)
     end
   end
 
-  defp missed(key, value) do
-    {:ok, misses} = Cachex.incr(@cache, {:misses, key})
-    {:commit, {:kept, value}, expire: min(@first_retry_ms * Integer.pow(2, misses - 1), @ttl_ms)}
+  defp missed(key, v) do
+    {:ok, m} = Cachex.incr(@cache, {:misses, key})
+    {:commit, {:kept, v}, expire: min(@first_retry_ms * Integer.pow(2, m - 1), @ttl_ms)}
   end
 
-  defp read_prices(chain, feeds) do
-    prices =
+  defp read_prices(ch, feeds) do
+    ps =
       feeds
-      |> Task.async_stream(fn {t, f} -> {t, read_price(chain, f)} end,
+      |> Task.async_stream(fn {t, f} -> {t, read_price(ch, f)} end,
         max_concurrency: 4,
         timeout: 10_000,
         on_timeout: :kill_task
@@ -93,19 +91,19 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
 
     cond do
       feeds == %{} -> {:ok, %{}}
-      prices == %{} -> :error
-      map_size(prices) < map_size(feeds) -> {:partial, prices}
-      true -> {:ok, prices}
+      ps == %{} -> :error
+      map_size(ps) < map_size(feeds) -> {:partial, ps}
+      true -> {:ok, ps}
     end
   end
 
-  defp read_price(chain, feed) do
+  defp read_price(ch, feed) do
     now = System.os_time(:second)
 
     url =
       Application.fetch_env!(
         :regents,
-        if(chain == :base, do: :base_read_rpc_url, else: :robinhood_read_rpc_url)
+        if(ch == :base, do: :base_read_rpc_url, else: :robinhood_read_rpc_url)
       )
 
     with {:ok, "0x" <> hex} when byte_size(hex) == 320 <-
@@ -113,56 +111,51 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
              rpc_url: url,
              log_scope: "stocks market"
            ),
-         {:ok, <<_::256, answer::signed-256, _::256, updated::256, _::256>>} <-
+         {:ok, <<_::256, ans::signed-256, _::256, upd::256, _::256>>} <-
            Base.decode16(hex, case: :mixed),
-         true <-
-           answer > 0 and updated > 0 and updated <= now and
-             now - updated <= @feed_max_age_seconds do
-      {:ok, Decimal.div(Decimal.new(answer), Integer.pow(10, @feed_decimals))}
+         true <- ans > 0 and upd > 0 and upd <= now and now - upd <= @feed_max_age_seconds do
+      {:ok, Decimal.div(Decimal.new(ans), Integer.pow(10, @feed_decimals))}
     else
       _ -> :error
     end
   end
 
   defp read_regent_price do
-    with {:ok, %{"pairs" => [%{"baseToken" => %{"address" => token}, "priceUsd" => price} | _]}}
-         when is_binary(price) <- get("#{@dexscreener}/latest/dex/pairs/base/#{@regent_pool}"),
+    with {:ok, %{"pairs" => [%{"baseToken" => %{"address" => tok}, "priceUsd" => p} | _]}}
+         when is_binary(p) <-
+           get("#{@dexscreener}/latest/dex/pairs/base/#{@regent_pool}"),
          true <-
-           Address.equal?(token, Abi.regent_address()) and byte_size(price) <= 100 and
-             price =~ ~r/^\d+(?:\.\d+)?$/,
-         {decimal, ""} <- Decimal.parse(price, max_digits: :infinity),
-         true <- Decimal.gt?(decimal, 0) do
-      {:ok, decimal}
-    else
-      _ -> :error
-    end
+           Address.equal?(tok, Abi.regent_address()) and byte_size(p) <= 100 and
+             p =~ ~r/^\d+(?:\.\d+)?$/,
+         {d, ""} <- Decimal.parse(p, max_digits: :infinity),
+         true <- Decimal.gt?(d, 0),
+         do: {:ok, d},
+         else: (_ -> :error)
   end
 
-  defp read_venues(:base, stock) do
-    token = String.downcase(stock.address)
+  defp read_venues(:base, stk) do
+    tok = String.downcase(stk.address)
 
-    case get("#{@geckoterminal}/networks/base/tokens/#{token}/pools?page=1") do
+    case get("#{@geckoterminal}/networks/base/tokens/#{tok}/pools?page=1") do
       {:ok, %{"data" => pools}} when is_list(pools) ->
-        dollar_pools = Enum.filter(pools, &dollar_pool?(&1, token))
+        dp = Enum.filter(pools, &dollar_pool?(&1, tok))
 
         {:ok,
-         @base_venues
-         |> Enum.flat_map(&deepest_pool(dollar_pools, &1, stock.address))
-         |> deepest_venues()}
+         @base_venues |> Enum.flat_map(&deepest_pool(dp, &1, stk.address)) |> deepest_venues()}
 
       _ ->
         :error
     end
   end
 
-  defp read_venues(:robinhood, stock) do
-    with {:ok, config} <- RobinhoodLab.current(),
+  defp read_venues(:robinhood, stk) do
+    with {:ok, c} <- RobinhoodLab.current(),
          {:ok, pairs} when is_list(pairs) <-
-           get("#{@dexscreener}/token-pairs/v1/robinhood/#{String.downcase(stock.address)}") do
-      usdg = RobinhoodLab.address!(config, :usdg)
+           get("#{@dexscreener}/token-pairs/v1/robinhood/#{String.downcase(stk.address)}") do
+      usdg = RobinhoodLab.address!(c, :usdg)
 
       pairs
-      |> Enum.filter(&dollar_pair?(&1, stock.address, usdg))
+      |> Enum.filter(&dollar_pair?(&1, stk.address, usdg))
       |> Enum.flat_map(&pair_venue/1)
       |> Enum.group_by(& &1.name)
       |> Enum.map(fn {_, vs} -> Enum.max_by(vs, & &1.liquidity_usd, Decimal) end)
@@ -173,9 +166,9 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
     end
   end
 
-  defp deepest_venues(venues),
+  defp deepest_venues(vs),
     do:
-      venues
+      vs
       |> Enum.filter(&Decimal.gt?(&1.liquidity_usd, @venue_floor_usd))
       |> Enum.sort_by(& &1.liquidity_usd, {:desc, Decimal})
       |> Enum.take(@venue_limit)
@@ -186,13 +179,13 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
            "baseToken" => %{"address" => b},
            "quoteToken" => %{"address" => o}
          },
-         stock,
+         stk,
          usdg
        )
        when is_binary(b) and is_binary(o),
        do:
-         (Address.equal?(b, stock) and Address.equal?(o, usdg)) or
-           (Address.equal?(b, usdg) and Address.equal?(o, stock))
+         (Address.equal?(b, stk) and Address.equal?(o, usdg)) or
+           (Address.equal?(b, usdg) and Address.equal?(o, stk))
 
   defp dollar_pair?(_, _, _), do: false
 
@@ -211,24 +204,24 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
 
   defp pair_venue(_), do: []
 
-  defp dollar_pool?(%{"relationships" => rels}, token) do
+  defp dollar_pool?(%{"relationships" => rels}, tok) do
     sides =
       Enum.map(
         ~w(base_token quote_token),
         &(rels |> get_in([&1, "data", "id"]) |> to_string() |> String.downcase())
       )
 
-    Enum.sort(sides) == Enum.sort(["base_#{token}", "base_#{String.downcase(@usdc_base)}"])
+    Enum.sort(sides) == Enum.sort(["base_#{tok}", "base_#{String.downcase(@usdc_base)}"])
   end
 
   defp dollar_pool?(_, _), do: false
 
-  defp deepest_pool(pools, {dex, name}, stock) do
+  defp deepest_pool(pools, {dex, name}, stk) do
     url =
       if dex == "aerodrome",
-        do: "https://aerodrome.finance/swap?from=#{@usdc_base}&to=#{stock}",
+        do: "https://aerodrome.finance/swap?from=#{@usdc_base}&to=#{stk}",
         else:
-          "https://app.uniswap.org/swap?chain=base&inputCurrency=#{@usdc_base}&outputCurrency=#{stock}"
+          "https://app.uniswap.org/swap?chain=base&inputCurrency=#{@usdc_base}&outputCurrency=#{stk}"
 
     pools
     |> Enum.flat_map(&pool_reserve(&1, dex))
@@ -239,15 +232,15 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
 
   defp pool_reserve(
          %{
-           "relationships" => %{"dex" => %{"data" => %{"id" => p_dex}}},
-           "attributes" => %{"reserve_in_usd" => text}
+           "relationships" => %{"dex" => %{"data" => %{"id" => pd}}},
+           "attributes" => %{"reserve_in_usd" => txt}
          },
          dex
        )
-       when is_binary(p_dex) and is_binary(text) do
-    with true <- String.starts_with?(p_dex, dex),
-         {amount, ""} <- Float.parse(text),
-         do: [Decimal.from_float(amount)],
+       when is_binary(pd) and is_binary(txt) do
+    with true <- String.starts_with?(pd, dex),
+         {amt, ""} <- Float.parse(txt),
+         do: [Decimal.from_float(amt)],
          else: (_ -> [])
   end
 

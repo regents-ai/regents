@@ -13,199 +13,176 @@ defmodule Regents.Autolaunch.Earn.Chain do
   @type terms :: map()
   @type holding :: map()
 
-  def latest(product, lab) do
-    opts = Catalog.rpc_opts(product, lab)
-    with {:ok, block} <- Rpc.latest_block(opts), do: {:ok, block, opts}
+  def latest(p, lab) do
+    opts = Catalog.rpc_opts(p, lab)
+    with {:ok, blk} <- Rpc.latest_block(opts), do: {:ok, blk, opts}
   end
 
   def latest(lab), do: latest(%{chain_id: 8453}, lab)
 
-  def read(product, lab, wallet) do
-    case Catalog.kind(product) do
-      :aave_v3 -> read_aave_v3(product, lab, wallet)
-      :erc4626 -> read_erc4626(product, lab, wallet)
-      :compound_v3 -> read_compound_v3(product, lab, wallet)
+  def read(p, lab, w) do
+    case Catalog.kind(p) do
+      :aave_v3 -> read_aave_v3(p, lab, w)
+      :erc4626 -> read_erc4626(p, lab, w)
+      :compound_v3 -> read_compound_v3(p, lab, w)
     end
   end
 
-  defp read_aave_v3(product, lab, wallet) do
-    with {:ok, block, opts} <- latest(product, lab),
-         {:ok, reserve, index, available} <- reserve(product, block, opts),
-         {:ok, [supplied, scaled | held]} <-
-           DefiCodec.amounts(
-             [
-               {reserve.a_token, Call.encode("totalSupply()", [])},
-               {reserve.a_token, Call.encode("scaledTotalSupply()", [])}
-             ] ++ token_wallet_reads(reserve.a_token, product, wallet),
-             block,
-             opts
-           ) do
-      capacity =
+  defp read_aave_v3(p, lab, w) do
+    with {:ok, blk, opts} <- latest(p, lab),
+         {:ok, res, idx, avail} <- reserve(p, blk, opts),
+         reads =
+           [
+             {res.a_token, Call.encode("totalSupply()", [])},
+             {res.a_token, Call.encode("scaledTotalSupply()", [])}
+           ] ++ wallet_reads(res.a_token, p, w),
+         {:ok, [sup, scaled | held]} <- DefiCodec.amounts(reads, blk, opts) do
+      cap =
         States.capacity(%{
-          cap: reserve.cap,
-          decimals: product.decimals,
-          scaled: scaled + reserve.accrued_to_treasury,
-          index: index
+          cap: res.cap,
+          decimals: p.decimals,
+          scaled: scaled + res.accrued_to_treasury,
+          index: idx
         })
 
-      {:ok,
-       %{
-         block: block,
-         a_token: reserve.a_token,
-         status: States.status(reserve),
-         rate: reserve.rate,
-         supplied: supplied,
-         available: available,
-         cap: reserve.cap,
-         capacity: capacity
-       }, holding_map(wallet, held)}
+      {:ok, terms(blk, res.a_token, States.status(res), res.rate, sup, avail, res.cap, cap),
+       holding_map(w, held)}
     end
   end
 
-  defp reserve(product, block, opts) do
+  defp reserve(p, blk, opts) do
     reads =
       for sig <-
             ~w|getReserveData(address) getReserveNormalizedIncome(address) getVirtualUnderlyingBalance(address)|,
-          do: {product.pool, Call.encode(sig, [product.asset_address])}
+          do: {p.pool, Call.encode(sig, [p.asset_address])}
 
-    with {:ok, [raw_res, raw_idx, raw_avail]} <- Multicall.read(reads, block, opts),
-         {:ok, words} <- DefiCodec.words(raw_res, 15),
-         %{decimals: dec} = res <- decode(words),
-         true <- dec == product.decimals || {:error, :invalid_chain_response},
-         {:ok, index} <- DefiCodec.uint(raw_idx),
-         {:ok, available} <- DefiCodec.uint(raw_avail),
-         do: {:ok, res, index, available}
+    with {:ok, [raw_r, raw_i, raw_a]} <- Multicall.read(reads, blk, opts),
+         {:ok, ws} <- DefiCodec.words(raw_r, 15),
+         %{decimals: dec} = res <- decode(ws),
+         true <- dec == p.decimals || {:error, :invalid_chain_response},
+         {:ok, idx} <- DefiCodec.uint(raw_i),
+         {:ok, avail} <- DefiCodec.uint(raw_a),
+         do: {:ok, res, idx, avail}
   end
 
-  def decode([config, _index, rate, _, _, _, _, _, a_token, _, _, _, accrued, _, _]) do
+  def decode([cfg, _, rate, _, _, _, _, _, a_tok, _, _, _, accrued, _, _]) do
     %{
-      decimals: bits(config, 48, 8),
-      active: bits(config, 56, 1) == 1,
-      frozen: bits(config, 57, 1) == 1,
-      paused: bits(config, 60, 1) == 1,
-      cap: bits(config, 116, 36),
+      decimals: bits(cfg, 48, 8),
+      active: bits(cfg, 56, 1) == 1,
+      frozen: bits(cfg, 57, 1) == 1,
+      paused: bits(cfg, 60, 1) == 1,
+      cap: bits(cfg, 116, 36),
       rate: rate,
-      a_token: DefiCodec.word_address(a_token),
+      a_token: DefiCodec.word_address(a_tok),
       accrued_to_treasury: accrued
     }
   end
 
-  defp bits(word, from, count), do: word |> Bitwise.bsr(from) |> Bitwise.band(2 ** count - 1)
-  defp token_wallet_reads(_market_token, _product, nil), do: []
+  defp terms(blk, a_tok, st, rate, sup, avail, cap, capacity),
+    do: %{
+      block: blk,
+      a_token: a_tok,
+      status: st,
+      rate: rate,
+      supplied: sup,
+      available: avail,
+      cap: cap,
+      capacity: capacity
+    }
 
-  defp token_wallet_reads(market_token, product, wallet) do
+  defp bits(w, from, cnt), do: w |> Bitwise.bsr(from) |> Bitwise.band(2 ** cnt - 1)
+  defp wallet_reads(_, _, nil), do: []
+
+  defp wallet_reads(mtok, p, w) do
     [
-      {market_token, Call.encode("balanceOf(address)", [wallet])},
-      {product.asset_address, Call.encode("balanceOf(address)", [wallet])},
-      {product.asset_address, Call.encode("allowance(address,address)", [wallet, product.pool])}
+      {mtok, Call.encode("balanceOf(address)", [w])},
+      {p.asset_address, Call.encode("balanceOf(address)", [w])},
+      {p.asset_address, Call.encode("allowance(address,address)", [w, p.pool])}
     ]
   end
 
   defp holding_map(nil, []), do: nil
 
-  defp holding_map(wallet, [balance, usdc, allowance]),
-    do: %{
-      wallet: wallet,
-      balance: balance,
-      position: States.position(balance),
-      usdc: usdc,
-      allowance: allowance
-    }
+  defp holding_map(w, [bal, u, allow]),
+    do: %{wallet: w, balance: bal, position: States.position(bal), usdc: u, allowance: allow}
 
-  defp read_erc4626(product, lab, wallet) do
-    probe = wallet || @probe_address
+  defp read_erc4626(p, lab, w) do
+    probe = w || @probe_address
 
-    base_reads = [
-      {product.pool, Call.encode("asset()", [])},
-      {product.pool, Call.encode("totalAssets()", [])},
-      {product.pool, Call.encode("maxDeposit(address)", [probe])},
-      {product.pool, Call.encode("convertToAssets(uint256)", [Integer.pow(10, 18)])}
+    base = [
+      {p.pool, Call.encode("asset()", [])},
+      {p.pool, Call.encode("totalAssets()", [])},
+      {p.pool, Call.encode("maxDeposit(address)", [probe])},
+      {p.pool, Call.encode("convertToAssets(uint256)", [Integer.pow(10, 18)])}
     ]
 
-    wallet_reads =
-      if wallet do
-        [
-          {product.pool, Call.encode("balanceOf(address)", [wallet])},
-          {product.pool, Call.encode("maxWithdraw(address)", [wallet])},
-          {product.asset_address, Call.encode("balanceOf(address)", [wallet])},
-          {product.asset_address,
-           Call.encode("allowance(address,address)", [wallet, product.pool])}
-        ]
-      else
-        []
-      end
+    w_reads =
+      if w,
+        do: [{p.pool, Call.encode("maxWithdraw(address)", [w])} | wallet_reads(p.pool, p, w)],
+        else: []
 
-    with {:ok, block, opts} <- latest(product, lab),
-         {:ok, [asset_word, total_assets, max_dep, share_assets | wallet_words]} <-
-           DefiCodec.amounts(base_reads ++ wallet_reads, block, opts),
-         :ok <- verify_address(asset_word, product.asset_address),
-         {:ok, holding, available} <-
-           erc4626_holding(product, wallet, wallet_words, total_assets, block, opts) do
+    with {:ok, blk, opts} <- latest(p, lab),
+         {:ok, [asset_w, tot, max_dep, sh_a | w_words]} <-
+           DefiCodec.amounts(base ++ w_reads, blk, opts),
+         :ok <- verify_address(asset_w, p.asset_address),
+         {:ok, hold, avail} <- erc4626_holding(p, w, w_words, tot, blk, opts) do
+      st = if max_dep == 0 and tot == 0, do: :paused, else: :open
+
       {:ok,
-       %{
-         block: block,
-         a_token: product.pool,
-         status: if(max_dep == 0 and total_assets == 0, do: :paused, else: :open),
-         rate: erc4626_rate_ray(product, share_assets, block, opts),
-         supplied: total_assets,
-         available: available,
-         cap: 0,
-         capacity: erc4626_capacity(max_dep)
-       }, holding}
+       terms(
+         blk,
+         p.pool,
+         st,
+         erc4626_rate_ray(p, sh_a, blk, opts),
+         tot,
+         avail,
+         0,
+         erc4626_cap(max_dep)
+       ), hold}
     end
   end
 
-  defp erc4626_holding(_product, nil, [], total_assets, _block, _opts),
-    do: {:ok, nil, total_assets}
+  defp erc4626_holding(_, nil, [], tot, _, _), do: {:ok, nil, tot}
 
-  defp erc4626_holding(
-         product,
-         wallet,
-         [shares, max_w, asset_bal, allow],
-         total_assets,
-         block,
-         opts
-       ) do
-    with {:ok, balance} <- convert_shares(product, shares, block, opts) do
-      available = if shares > 0, do: max_w, else: total_assets
-      holding = wallet |> holding_map([balance, asset_bal, allow]) |> Map.put(:shares, shares)
-      {:ok, holding, available}
+  defp erc4626_holding(p, w, [max_w, sh, bal, allow], tot, blk, opts) do
+    with {:ok, assets} <- convert_shares(p, sh, blk, opts) do
+      {:ok, w |> holding_map([assets, bal, allow]) |> Map.put(:shares, sh),
+       if(sh > 0, do: max_w, else: tot)}
     end
   end
 
-  defp convert_shares(_product, 0, _block, _opts), do: {:ok, 0}
+  defp convert_shares(_, 0, _, _), do: {:ok, 0}
 
-  defp convert_shares(product, shares, block, opts),
-    do:
-      Rpc.call_uint(product.pool, Call.encode("convertToAssets(uint256)", [shares]), block, opts)
+  defp convert_shares(p, sh, blk, opts),
+    do: Rpc.call_uint(p.pool, Call.encode("convertToAssets(uint256)", [sh]), blk, opts)
 
-  defp erc4626_capacity(max_dep) when max_dep >= div(@max_uint256, 2), do: :uncapped
-  defp erc4626_capacity(0), do: :full
-  defp erc4626_capacity(left), do: {:left, left}
+  defp erc4626_cap(m) when m >= div(@max_uint256, 2), do: :uncapped
+  defp erc4626_cap(0), do: :full
+  defp erc4626_cap(l), do: {:left, l}
 
-  defp erc4626_rate_ray(product, now_assets, block, opts) do
-    case historical_share_rate_ray(product, now_assets, block, opts) do
+  defp erc4626_rate_ray(p, now_a, blk, opts) do
+    case historical_share_rate_ray(p, now_a, blk, opts) do
       {:ok, ray} -> ray
-      :unavailable -> morpho_api_rate_ray(product)
+      :unavailable -> morpho_api_rate_ray(p)
     end
   end
 
-  defp historical_share_rate_ray(product, now_assets, block, opts) when now_assets > 0 do
-    past_number = max(block.number - if(product.chain_id == 4663, do: 200_000, else: 43_200), 1)
+  defp historical_share_rate_ray(p, now_a, blk, opts) when now_a > 0 do
+    past_n = max(blk.number - if(p.chain_id == 4663, do: 200_000, else: 43_200), 1)
     data = Call.encode("convertToAssets(uint256)", [Integer.pow(10, 18)])
 
-    with {:ok, %{"timestamp" => "0x" <> ts_hex, "hash" => past_hash}} <-
+    with {:ok, %{"timestamp" => "0x" <> ts_hex, "hash" => ph}} <-
            Rpc.request(
              "eth_getBlockByNumber",
-             ["0x" <> Integer.to_string(past_number, 16), false],
+             ["0x" <> Integer.to_string(past_n, 16), false],
              opts
            ),
-         {past_ts, ""} <- Integer.parse(ts_hex, 16),
-         dt when dt > 60 <- block.timestamp - past_ts,
-         {:ok, past_assets} when past_assets > 0 <-
-           Rpc.call_uint(product.pool, data, %{number: past_number, hash: past_hash}, opts) do
-      if now_assets >= past_assets,
-        do: {:ok, div((now_assets - past_assets) * @seconds_per_year * @ray, past_assets * dt)},
+         {pts, ""} <- Integer.parse(ts_hex, 16),
+         dt when dt > 60 <- blk.timestamp - pts,
+         {:ok, past_a} when past_a > 0 <-
+           Rpc.call_uint(p.pool, data, %{number: past_n, hash: ph}, opts) do
+      if now_a >= past_a,
+        do: {:ok, div((now_a - past_a) * @seconds_per_year * @ray, past_a * dt)},
         else: {:ok, 0}
     else
       _ -> :unavailable
@@ -214,31 +191,31 @@ defmodule Regents.Autolaunch.Earn.Chain do
 
   defp historical_share_rate_ray(_, _, _, _), do: :unavailable
 
-  defp morpho_api_rate_ray(%{protocol: "Morpho", pool: pool, chain_id: chain_id}) do
-    cache_key = {:morpho_apy, chain_id, String.downcase(pool)}
+  defp morpho_api_rate_ray(%{protocol: "Morpho", pool: pool, chain_id: cid}) do
+    key = {:morpho_apy, cid, String.downcase(pool)}
     now_ms = System.monotonic_time(:millisecond)
 
-    case :persistent_term.get(cache_key, nil) do
-      {ray, expires_at} when expires_at > now_ms ->
+    case :persistent_term.get(key, nil) do
+      {ray, exp} when exp > now_ms ->
         ray
 
-      _stale ->
-        ray = fetch_morpho_apy_ray(pool, chain_id)
-        :persistent_term.put(cache_key, {ray, now_ms + @morpho_apy_ttl_ms})
+      _ ->
+        ray = fetch_morpho_apy_ray(pool, cid)
+        :persistent_term.put(key, {ray, now_ms + @morpho_apy_ttl_ms})
         ray
     end
   end
 
-  defp morpho_api_rate_ray(_product), do: 0
+  defp morpho_api_rate_ray(_), do: 0
 
-  defp fetch_morpho_apy_ray(pool, chain_id) do
+  defp fetch_morpho_apy_ray(pool, cid) do
     v2 =
       "query($addr: String!, $chain: Int!) { vaultV2ByAddress(address: $addr, chainId: $chain) { netApy avgNetApy } }"
 
     v1 =
       "query($addr: String!, $chain: Int!) { vaultByAddress(address: $addr, chainId: $chain) { state { netApy apy } } }"
 
-    case query_morpho_apy(v2, pool, chain_id, [
+    case query_morpho_apy(v2, pool, cid, [
            ["vaultV2ByAddress", "netApy"],
            ["vaultV2ByAddress", "avgNetApy"]
          ]) do
@@ -246,16 +223,16 @@ defmodule Regents.Autolaunch.Earn.Chain do
         ray
 
       _ ->
-        query_morpho_apy(v1, pool, chain_id, [
+        query_morpho_apy(v1, pool, cid, [
           ["vaultByAddress", "state", "netApy"],
           ["vaultByAddress", "state", "apy"]
         ])
     end
   end
 
-  defp query_morpho_apy(query, pool, chain_id, paths) do
+  defp query_morpho_apy(q, pool, cid, paths) do
     case Req.post(@morpho_api,
-           json: %{query: query, variables: %{addr: pool, chain: chain_id}},
+           json: %{query: q, variables: %{addr: pool, chain: cid}},
            receive_timeout: 4_000,
            retry: false
          ) do
@@ -267,52 +244,48 @@ defmodule Regents.Autolaunch.Earn.Chain do
         0
     end
   rescue
-    _error -> 0
+    _ -> 0
   end
 
-  defp read_compound_v3(product, lab, wallet) do
-    base_reads = [
-      {product.pool, Call.encode("baseToken()", [])},
-      {product.pool, Call.encode("totalSupply()", [])},
-      {product.pool, Call.encode("getUtilization()", [])},
-      {product.pool, Call.encode("isSupplyPaused()", [])},
-      {product.pool, Call.encode("isWithdrawPaused()", [])},
-      {product.asset_address, Call.encode("balanceOf(address)", [product.pool])}
+  defp read_compound_v3(p, lab, w) do
+    base = [
+      {p.pool, Call.encode("baseToken()", [])},
+      {p.pool, Call.encode("totalSupply()", [])},
+      {p.pool, Call.encode("getUtilization()", [])},
+      {p.pool, Call.encode("isSupplyPaused()", [])},
+      {p.pool, Call.encode("isWithdrawPaused()", [])},
+      {p.asset_address, Call.encode("balanceOf(address)", [p.pool])}
     ]
 
-    with {:ok, block, opts} <- latest(product, lab),
-         {:ok, [base_tok, total_supply, util, s_paused, w_paused, avail | held]} <-
-           DefiCodec.amounts(
-             base_reads ++ token_wallet_reads(product.pool, product, wallet),
-             block,
-             opts
-           ),
-         :ok <- verify_address(base_tok, product.asset_address),
-         {:ok, rate_per_sec} <-
-           Rpc.call_uint(product.pool, Call.encode("getSupplyRate(uint256)", [util]), block, opts) do
-      status =
+    with {:ok, blk, opts} <- latest(p, lab),
+         {:ok, [b_tok, sup, util, sp, wp, avail | held]} <-
+           DefiCodec.amounts(base ++ wallet_reads(p.pool, p, w), blk, opts),
+         :ok <- verify_address(b_tok, p.asset_address),
+         {:ok, rps} <-
+           Rpc.call_uint(p.pool, Call.encode("getSupplyRate(uint256)", [util]), blk, opts) do
+      st =
         cond do
-          s_paused != 0 and w_paused != 0 -> :paused
-          s_paused != 0 -> :frozen
+          sp != 0 and wp != 0 -> :paused
+          sp != 0 -> :frozen
           true -> :open
         end
 
       {:ok,
-       %{
-         block: block,
-         a_token: product.pool,
-         status: status,
-         rate: rate_per_sec * @seconds_per_year * Integer.pow(10, 9),
-         supplied: total_supply,
-         available: avail,
-         cap: 0,
-         capacity: :uncapped
-       }, holding_map(wallet, held)}
+       terms(
+         blk,
+         p.pool,
+         st,
+         rps * @seconds_per_year * Integer.pow(10, 9),
+         sup,
+         avail,
+         0,
+         :uncapped
+       ), holding_map(w, held)}
     end
   end
 
-  defp verify_address(word, expected) do
-    if String.downcase(DefiCodec.word_address(word)) == String.downcase(expected),
+  defp verify_address(w, exp) do
+    if String.downcase(DefiCodec.word_address(w)) == String.downcase(exp),
       do: :ok,
       else: {:error, :invalid_chain_response}
   end

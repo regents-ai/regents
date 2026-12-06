@@ -17,25 +17,26 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   @robinhood_beacon "e10b6f6b275de231345c20d14ab812db62151b00"
   @unfound %{token: nil, pool: nil, venue: nil, liquidity_usd: nil}
   @actor %Regents.Account.Actors.System{}
-  @impl true
-  def change(changeset, _opts, _context) do
-    Ash.Changeset.before_action(changeset, fn cs ->
-      if Regents.ProductActivity.active?(:autolaunch), do: read_candidate(cs), else: cs
-    end)
-  end
 
-  def issuer_token?(:base, token, sym, head, opts) do
-    if token =~ ~r/\A0xb20{20}[0-9a-f]{18}\z/ do
-      with {:ok, true} <- coinbase_stock_admin?(token, head, opts),
-           do: named?(token, sym, head, opts)
+  @impl true
+  def change(cs, _, _),
+    do:
+      Ash.Changeset.before_action(
+        cs,
+        &if(Regents.ProductActivity.active?(:autolaunch), do: read_candidate(&1), else: &1)
+      )
+
+  def issuer_token?(:base, tok, sym, head, opts) do
+    if tok =~ ~r/\A0xb20{20}[0-9a-f]{18}\z/ do
+      with {:ok, true} <- coinbase_stock_admin?(tok, head, opts), do: named?(tok, sym, head, opts)
     else
       {:ok, false}
     end
   end
 
-  def issuer_token?(:robinhood, token, sym, head, opts) do
-    with {:ok, true} <- behind_robinhood_beacon?(token, head, opts),
-         do: named?(token, sym, head, opts)
+  def issuer_token?(:robinhood, tok, sym, head, opts) do
+    with {:ok, true} <- behind_robinhood_beacon?(tok, head, opts),
+         do: named?(tok, sym, head, opts)
   end
 
   defp read_candidate(cs) do
@@ -73,7 +74,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
       {:ok, found(pool)}
     else
       {:ok, false} -> {:ok, Map.put(@unfound, :status, :feed_silent)}
-      {:error, r} -> {:error, r}
+      err -> err
     end
   end
 
@@ -89,19 +90,19 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
 
   defp feed_answers?(feed, head, opts) do
     with {:ok, [_, ans, _, upd, _]} <-
-           Rpc.call_words(feed, LabAbi.selector("latestRoundData()"), head, 5, opts) do
-      {:ok, ans > 0 and ans < @negative and head.timestamp - upd <= @feed_max_age_seconds}
-    end
+           Rpc.call_words(feed, LabAbi.selector("latestRoundData()"), head, 5, opts),
+         do: {:ok, ans > 0 and ans < @negative and head.timestamp - upd <= @feed_max_age_seconds}
   end
 
   defp dollar_pools(c) do
     {net, dollar} = GeckoTerminal.network(c.chain_id)
-    q = URI.encode_www_form(symbol(c))
 
-    case GeckoTerminal.get_once("/search/pools?query=#{q}&network=#{net}&page=1") do
-      {:ok, %{"data" => pools}} when is_list(pools) ->
+    case GeckoTerminal.get_once(
+           "/search/pools?query=#{URI.encode_www_form(symbol(c))}&network=#{net}&page=1"
+         ) do
+      {:ok, %{"data" => ps}} when is_list(ps) ->
         {:ok,
-         pools
+         ps
          |> Enum.flat_map(&dollar_pool(&1, net, dollar))
          |> Enum.sort_by(& &1.liquidity_usd, {:desc, Decimal})}
 
@@ -121,10 +122,11 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
          %{"address" => pa, "reserve_in_usd" => u} when is_binary(pa) and is_binary(u) <- attrs,
          true <- u =~ ~r/\A[0-9]{1,12}(\.[0-9]{1,18})?\z/ do
       venue =
-        case get_in(pool, ["relationships", "dex", "data", "id"]) do
-          v when is_binary(v) -> v
-          _ -> nil
-        end
+        case get_in(pool, ["relationships", "dex", "data", "id"]),
+          do: (
+            v when is_binary(v) -> v
+            _ -> nil
+          )
 
       [
         %{
@@ -142,8 +144,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   defp dollar_pool(_, _, _), do: []
 
   defp issuers_pool(pools, c, head, opts) do
-    chain = Map.fetch!(@chains, c.chain_id)
-    sym = symbol(c)
+    {chain, sym} = {Map.fetch!(@chains, c.chain_id), symbol(c)}
 
     pools
     |> Enum.uniq_by(& &1.token)
@@ -151,7 +152,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
       case issuer_token?(chain, pool.token, sym, head, opts) do
         {:ok, true} -> {:halt, {:ok, pool}}
         {:ok, false} -> {:cont, {:ok, nil}}
-        {:error, r} -> {:halt, {:error, r}}
+        err -> {:halt, err}
       end
     end)
   end
@@ -164,7 +165,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
     case Multicall.read([{tok, call}], head, opts) do
       {:ok, [<<1::256>>]} -> {:ok, true}
       {:ok, [_]} -> {:ok, false}
-      {:error, r} -> {:error, r}
+      err -> err
     end
   end
 
@@ -180,8 +181,8 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
       {:ok, _} ->
         {:error, :invalid_chain_response}
 
-      {:error, r} ->
-        {:error, r}
+      err ->
+        err
     end
   end
 

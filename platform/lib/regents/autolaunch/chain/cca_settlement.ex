@@ -9,7 +9,6 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
   @bid_record_words 7
   @bid_exited "BidExited(uint256,address,uint256,uint256)"
   @tokens_claimed "TokensClaimed(uint256,address,uint256)"
-
   @errors %{
     "AuctionIsNotOver()" => :auction_not_ended,
     "BidAlreadyExited()" => :already_exited,
@@ -29,90 +28,75 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
 
   def tokens_claimed_signature, do: @tokens_claimed
 
-  def bid(venue, auction, bid_id) do
-    with {:ok, next_bid_id} <-
-           Rpc.call_uint(auction, LabAbi.selector("nextBidId()"), venue.block, venue.opts),
-         :ok <- if(bid_id < next_bid_id, do: :ok, else: {:error, :bid_not_found}),
-         {:ok, [start_block, _, exited_block, max_price, owner_w, amount_q96, filled]} <-
-           call_words(venue, auction, "bids(uint256)", [bid_id], @bid_record_words),
-         {:ok, owner} <- Abi.word_address(owner_w) do
+  def bid(v, a, bid_id) do
+    with {:ok, next_id} <- Rpc.call_uint(a, LabAbi.selector("nextBidId()"), v.block, v.opts),
+         :ok <- if(bid_id < next_id, do: :ok, else: {:error, :bid_not_found}),
+         {:ok, [sb, _, eb, mp, o_w, amt_q96, filled]} <-
+           call_words(v, a, "bids(uint256)", [bid_id], @bid_record_words),
+         {:ok, owner} <- Abi.word_address(o_w) do
       {:ok,
        %{
          id: bid_id,
-         start_block: start_block,
-         exited_block: exited_block,
-         max_price_q96: max_price,
+         start_block: sb,
+         exited_block: eb,
+         max_price_q96: mp,
          owner: owner,
-         amount: div(amount_q96, @q96),
+         amount: div(amt_q96, @q96),
          tokens_filled: filled
        }}
     else
       :error -> {:error, :invalid_chain_response}
-      {:error, reason} -> {:error, reason}
+      err -> err
     end
   end
 
-  def graduated(auction, block, opts) do
+  def graduated(a, blk, opts) do
     calls = [
-      %{to: auction, data: LabAbi.selector("checkpoint()")},
-      %{to: auction, data: LabAbi.selector("isGraduated()")}
+      %{to: a, data: LabAbi.selector("checkpoint()")},
+      %{to: a, data: LabAbi.selector("isGraduated()")}
     ]
 
-    with {:ok, [_, graduated]} <- simulate_calls(%{rpc_url: opts[:rpc_url], block: block}, calls),
-         {:ok, word} <- returned_word(graduated),
-         do: {:ok, word != 0}
+    with {:ok, [_, g]} <- simulate_calls(%{rpc_url: opts[:rpc_url], block: blk}, calls),
+         {:ok, w} <- returned_word(g),
+         do: {:ok, w != 0}
   end
 
-  def simulate(venue, auction, bid, end_block) do
-    exit_data = LabAbi.encode(venue.abi, "exitBid(uint256)", [bid.id])
-    claim_data = LabAbi.encode(venue.abi, "claimTokens(uint256)", [bid.id])
+  def simulate(v, a, bid, end_blk) do
+    ex_d = LabAbi.encode(v.abi, "exitBid(uint256)", [bid.id])
+    cl_d = LabAbi.encode(v.abi, "claimTokens(uint256)", [bid.id])
 
-    calls = [
-      %{to: auction, data: LabAbi.encode(venue.abi, "checkpoint()", [])},
-      %{to: auction, data: LabAbi.encode(venue.abi, "isGraduated()", [])},
-      %{to: auction, data: LabAbi.encode(venue.abi, "clearingPrice()", [])},
-      %{to: auction, data: LabAbi.encode(venue.abi, "currencyRaised()", [])},
-      %{to: auction, data: exit_data, from: bid.owner},
-      %{to: auction, data: claim_data, from: bid.owner}
-    ]
+    calls =
+      for(
+        sig <- ~w[checkpoint() isGraduated() clearingPrice() currencyRaised()],
+        do: %{to: a, data: LabAbi.encode(v.abi, sig, [])}
+      ) ++
+        [%{to: a, data: ex_d, from: bid.owner}, %{to: a, data: cl_d, from: bid.owner}]
 
-    with {:ok, [_, grad_c, clear_c, raised_c, exit_c, claim_c]} <- simulate_calls(venue, calls),
-         {:ok, grad_w} <- returned_word(grad_c),
-         {:ok, clearing_price} <- returned_word(clear_c),
-         {:ok, currency_raised} <- returned_word(raised_c) do
-      graduated? = grad_w != 0
+    with {:ok, [_, g_c, clr_c, r_c, ex_c, cl_c]} <- simulate_calls(v, calls),
+         {:ok, g_w} <- returned_word(g_c),
+         {:ok, clr} <- returned_word(clr_c),
+         {:ok, raised} <- returned_word(r_c) do
+      grad? = g_w != 0
 
       base = %{
-        graduated?: graduated?,
-        final_clearing_price_q96: clearing_price,
-        currency_raised: currency_raised,
-        claim: claim_outcome(venue.abi, auction, claim_c, claim_data)
+        graduated?: grad?,
+        final_clearing_price_q96: clr,
+        currency_raised: raised,
+        claim: claim_outcome(v.abi, a, cl_c, cl_d)
       }
 
-      case exit_outcome(venue.abi, auction, exit_c) do
-        {:ok, event} ->
-          {:ok, Map.put(base, :exit, exit_step("exitBid(uint256)", exit_data, nil, event))}
+      case exit_outcome(v.abi, a, ex_c) do
+        {:ok, ev} ->
+          {:ok, Map.put(base, :exit, exit_step("exitBid(uint256)", ex_d, nil, ev))}
 
         {:refused, :bid_needs_partial_exit} ->
-          partial_exit(
-            venue,
-            auction,
-            bid,
-            %{clearing_price: clearing_price, final_block: end_block},
-            base
-          )
+          partial_exit(v, a, bid, %{clearing_price: clr, final_block: end_blk}, base)
 
-        {:refused, :auction_not_ended} when graduated? and clearing_price > bid.max_price_q96 ->
-          partial_exit(
-            venue,
-            auction,
-            bid,
-            %{clearing_price: clearing_price, final_block: nil},
-            base
-          )
+        {:refused, :auction_not_ended} when grad? and clr > bid.max_price_q96 ->
+          partial_exit(v, a, bid, %{clearing_price: clr, final_block: nil}, base)
 
-        {:refused, reason} ->
-          {:ok, Map.put(base, :exit, {:refused, reason})}
+        {:refused, r} ->
+          {:ok, Map.put(base, :exit, {:refused, r})}
       end
     end
   end
@@ -124,76 +108,65 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
         exit: {:refused, :auction_not_ended},
         graduated?: false,
         currency_raised: r
-      }),
-      do: {:minimum, r}
+      }), do: {:minimum, r}
 
   def return_status(%{
         exit: {:refused, :auction_not_ended},
         final_clearing_price_q96: p,
         bid: %{max_price_q96: p}
-      }),
-      do: :buying
+      }), do: :buying
 
   def return_status(%{exit: {:refused, :auction_not_ended}}), do: :in
-  def return_status(%{exit: {:refused, reason}}), do: {:refused, reason}
+  def return_status(%{exit: {:refused, r}}), do: {:refused, r}
 
-  def exited(abi, logs, auction, bid_id, owner),
+  def exited(abi, logs, a, id, owner),
     do:
-      decode_event(abi, @bid_exited, logs, auction, bid_id, owner, fn [filled, ref], b ->
-        %{tokens_filled: filled, currency_refunded: ref, block: b}
+      decode_event(abi, @bid_exited, logs, a, id, owner, fn [f, r], b ->
+        %{tokens_filled: f, currency_refunded: r, block: b}
       end)
 
-  def claimed(abi, logs, auction, bid_id, owner),
+  def claimed(abi, logs, a, id, owner),
     do:
-      decode_event(abi, @tokens_claimed, logs, auction, bid_id, owner, fn [tokens], b ->
-        %{tokens_claimed: tokens, block: b}
+      decode_event(abi, @tokens_claimed, logs, a, id, owner, fn [t], b ->
+        %{tokens_claimed: t, block: b}
       end)
 
-  defp decode_event(abi, sig, logs, auction, bid_id, owner, build) do
-    with {:ok, block} <- LabRpc.block_from_logs(logs),
-         {:ok, {[^bid_id, owner_w], data}} <- LabAbi.event_words(abi, sig, logs, auction),
-         {:ok, logged} <- Abi.word_address(owner_w),
+  defp decode_event(abi, sig, logs, a, id, owner, build) do
+    with {:ok, blk} <- LabRpc.block_from_logs(logs),
+         {:ok, {[^id, o_w], data}} <- LabAbi.event_words(abi, sig, logs, a),
+         {:ok, logged} <- Abi.word_address(o_w),
          true <- Address.equal?(logged, owner) do
-      {:ok, build.(data, block)}
+      {:ok, build.(data, blk)}
     else
-      {:error, reason} -> {:error, reason}
+      {:error, r} -> {:error, r}
       _ -> :unverified
     end
   end
 
-  defp partial_exit(venue, auction, bid, terms, base) do
-    claim_data = LabAbi.encode(venue.abi, "claimTokens(uint256)", [bid.id])
+  defp partial_exit(v, a, bid, terms, base) do
+    cl_d = LabAbi.encode(v.abi, "claimTokens(uint256)", [bid.id])
 
-    with {:ok, hints} <- checkpoint_hints(venue, auction, bid, terms),
+    with {:ok, hints} <- checkpoint_hints(v, a, bid, terms),
          data =
-           LabAbi.encode(venue.abi, "exitPartiallyFilledBid(uint256,uint64,uint64)", [
+           LabAbi.encode(v.abi, "exitPartiallyFilledBid(uint256,uint64,uint64)", [
              bid.id,
              hints.last_fully_filled_block,
              hints.outbid_block
            ]),
-         {:ok, [_, exit_c, claim_c]} <-
-           simulate_calls(venue, [
-             %{to: auction, data: LabAbi.encode(venue.abi, "checkpoint()", [])},
-             %{to: auction, data: data, from: bid.owner},
-             %{to: auction, data: claim_data, from: bid.owner}
+         {:ok, [_, ex_c, cl_c]} <-
+           simulate_calls(v, [
+             %{to: a, data: LabAbi.encode(v.abi, "checkpoint()", [])},
+             %{to: a, data: data, from: bid.owner},
+             %{to: a, data: cl_d, from: bid.owner}
            ]) do
-      exit =
-        case exit_outcome(venue.abi, auction, exit_c) do
-          {:ok, event} ->
-            exit_step("exitPartiallyFilledBid(uint256,uint64,uint64)", data, hints, event)
-
-          {:refused, :already_exited} ->
-            {:refused, :already_exited}
-
-          {:refused, _} ->
-            {:refused, :bid_needs_partial_exit_hints_unavailable}
+      ex =
+        case exit_outcome(v.abi, a, ex_c) do
+          {:ok, ev} -> exit_step("exitPartiallyFilledBid(uint256,uint64,uint64)", data, hints, ev)
+          {:refused, :already_exited} -> {:refused, :already_exited}
+          {:refused, _} -> {:refused, :bid_needs_partial_exit_hints_unavailable}
         end
 
-      {:ok,
-       Map.merge(base, %{
-         exit: exit,
-         claim: claim_outcome(venue.abi, auction, claim_c, claim_data)
-       })}
+      {:ok, Map.merge(base, %{exit: ex, claim: claim_outcome(v.abi, a, cl_c, cl_d)})}
     else
       {:error, r}
       when r in [
@@ -203,77 +176,70 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
            ] ->
         {:ok, Map.put(base, :exit, {:refused, r})}
 
-      {:error, reason} ->
-        {:error, reason}
+      err ->
+        err
     end
   end
 
-  defp checkpoint_hints(venue, auction, bid, terms) do
+  defp checkpoint_hints(v, a, bid, terms) do
     max = bid.max_price_q96
 
-    with {:ok, next_id} <-
-           Rpc.call_uint(auction, LabAbi.selector("nextBidId()"), venue.block, venue.opts),
+    with {:ok, next_id} <- Rpc.call_uint(a, LabAbi.selector("nextBidId()"), v.block, v.opts),
          reads = %{
            bid_start: fn id ->
-             with {:ok, [s | _]} <-
-                    call_words(venue, auction, "bids(uint256)", [id], @bid_record_words),
+             with {:ok, [s | _]} <- call_words(v, a, "bids(uint256)", [id], @bid_record_words),
                   do: {:ok, s}
            end,
            checkpoint: fn blk ->
-             with {:ok, [p, _, _, _, _, n]} <-
-                    call_words(venue, auction, "checkpoints(uint64)", [blk], 6),
+             with {:ok, [p, _, _, _, _, n]} <- call_words(v, a, "checkpoints(uint64)", [blk], 6),
                   do: {:ok, %{price: p, next: n}}
            end,
            last_bid: next_id - 1,
-           at: venue.block.number,
-           key: {:erlang.phash2(venue.rpc_url), auction}
+           at: v.block.number,
+           key: {:erlang.phash2(v.rpc_url), a}
          },
          {:ok, filled} <-
            CcaLists.crossing(%{reads | key: {reads.key, max, :filled}}, bid, &(&1 < max)),
-         {:ok, outbid_block} <- outbid_block(reads, filled, bid, terms) do
-      {:ok, %{last_fully_filled_block: filled.last, outbid_block: outbid_block}}
-    end
+         {:ok, outbid} <- outbid_block(reads, filled, bid, terms),
+         do: {:ok, %{last_fully_filled_block: filled.last, outbid_block: outbid}}
   end
 
   defp outbid_block(_, _, %{max_price_q96: p}, %{clearing_price: p}), do: {:ok, 0}
 
-  defp outbid_block(reads, filled, %{max_price_q96: max}, %{final_block: final_block}) do
+  defp outbid_block(reads, filled, %{max_price_q96: max}, %{final_block: final}) do
     case CcaLists.crossing(
            %{reads | key: {reads.key, max, :outbid}},
            %{id: filled.bid, start_block: filled.last},
            &(&1 <= max)
          ) do
-      {:ok, %{following: :final}} when is_nil(final_block) -> {:error, :price_not_recorded}
-      {:ok, %{following: :final}} -> {:ok, final_block}
+      {:ok, %{following: :final}} when is_nil(final) -> {:error, :price_not_recorded}
+      {:ok, %{following: :final}} -> {:ok, final}
       {:ok, %{following: outbid}} -> {:ok, outbid}
-      {:error, reason} -> {:error, reason}
+      err -> err
     end
   end
 
-  defp exit_step(sig, data, hints, event),
+  defp exit_step(sig, data, hints, ev),
     do: %{
       signature: sig,
       data: data,
       hints: hints,
-      tokens_filled: event.tokens_filled,
-      currency_refunded: event.currency_refunded
+      tokens_filled: ev.tokens_filled,
+      currency_refunded: ev.currency_refunded
     }
 
-  defp exit_outcome(abi, auction, %{"status" => "0x1", "logs" => logs}) do
-    case LabAbi.event_words(abi, @bid_exited, logs, auction) do
-      {:ok, {[_, _], [filled, refunded]}} ->
-        {:ok, %{tokens_filled: filled, currency_refunded: refunded}}
-
-      :error ->
-        {:refused, :invalid_chain_response}
+  defp exit_outcome(abi, a, %{"status" => "0x1", "logs" => logs}) do
+    case LabAbi.event_words(abi, @bid_exited, logs, a) do
+      {:ok, {[_, _], [f, r]}} -> {:ok, %{tokens_filled: f, currency_refunded: r}}
+      :error -> {:refused, :invalid_chain_response}
     end
   end
 
   defp exit_outcome(_, _, call), do: {:refused, reverted_reason(call)}
 
-  defp claim_outcome(abi, auction, %{"status" => "0x1", "logs" => logs}, data) do
-    case LabAbi.event_words(abi, @tokens_claimed, logs, auction) do
-      {:ok, {[_, _], [tokens]}} when tokens > 0 -> %{data: data, tokens_claimed: tokens}
+  defp claim_outcome(abi, a, %{"status" => "0x1", "logs" => logs}, data) do
+    case LabAbi.event_words(abi, @tokens_claimed, logs, a) do
+      {:ok, {[_, _], [t]}} when t > 0 -> %{data: data, tokens_claimed: t}
       _ -> {:refused, :nothing_to_claim}
     end
   end
@@ -281,49 +247,45 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
   defp claim_outcome(_, _, call, _), do: {:refused, reverted_reason(call)}
 
   defp reverted_reason(call) do
-    data = get_in(call, ["error", "data"]) || call["returnData"]
-
-    case data do
+    case get_in(call, ["error", "data"]) || call["returnData"] do
       "0x" <> sel when byte_size(sel) >= 8 ->
-        match_error_selector("0x" <> binary_part(sel, 0, 8))
+        pfx = "0x" <> binary_part(sel, 0, 8)
+
+        Enum.find_value(@errors, :settlement_reverted, fn {sig, r} ->
+          LabAbi.selector(sig) == pfx && r
+        end)
 
       _ ->
         :settlement_reverted
     end
   end
 
-  defp match_error_selector(prefix),
-    do:
-      Enum.find_value(@errors, :settlement_reverted, fn {sig, r} ->
-        LabAbi.selector(sig) == prefix && r
-      end)
-
   defp returned_word(%{"status" => "0x1", "returnData" => data}) do
-    with {:ok, [word]} <- LabAbi.decode_words(data), do: {:ok, word}
+    with {:ok, [w]} <- LabAbi.decode_words(data), do: {:ok, w}
   end
 
   defp returned_word(_), do: {:error, :invalid_chain_response}
 
-  defp simulate_calls(venue, calls) do
-    request = %{
+  defp simulate_calls(v, calls) do
+    req = %{
       jsonrpc: "2.0",
       id: 1,
       method: "eth_simulateV1",
       params: [
         %{blockStateCalls: [%{calls: calls}], validation: false, traceTransfers: false},
-        "0x" <> Integer.to_string(venue.block.number, 16)
+        "0x" <> Integer.to_string(v.block.number, 16)
       ]
     }
 
-    case Req.post(venue.rpc_url,
-           json: request,
+    case Req.post(v.rpc_url,
+           json: req,
            connect_options: [transport_opts: [inet6: true]],
            receive_timeout: @simulate_timeout,
            retry: false
          ) do
-      {:ok, %{status: 200, body: %{"result" => [%{"calls" => results}]}}}
-      when length(results) == length(calls) ->
-        {:ok, results}
+      {:ok, %{status: 200, body: %{"result" => [%{"calls" => res}]}}}
+      when length(res) == length(calls) ->
+        {:ok, res}
 
       _ ->
         {:error, :chain_unavailable}
@@ -332,7 +294,6 @@ defmodule Regents.Autolaunch.Chain.CcaSettlement do
     _ -> {:error, :chain_unavailable}
   end
 
-  defp call_words(venue, address, sig, args, count),
-    do:
-      Rpc.call_words(address, LabAbi.encode(venue.abi, sig, args), venue.block, count, venue.opts)
+  defp call_words(v, a, sig, args, n),
+    do: LabRpc.abi_words(a, v.abi, sig, args, n, v.block, v.opts)
 end

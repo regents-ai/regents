@@ -2,8 +2,8 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
   @moduledoc false
   alias RegentChain.Address
   alias Regents.Account.Actors.System
-  alias Regents.Autolaunch.{AuctionBook, LabAbi}
-  alias Regents.Autolaunch.Chain.{CcaSettlement, Multicall, Rpc, StockVenue}
+  alias Regents.Autolaunch.{AuctionBook, LabAbi, LabRpc}
+  alias Regents.Autolaunch.Chain.{CcaSettlement, LogScanner, Multicall, Rpc, StockVenue}
   alias Regents.Autolaunch.Robinhood.{Lab, Launchpad}
   alias Regents.Autolaunch.Stocks.Amounts
 
@@ -17,201 +17,170 @@ defmodule Regents.Autolaunch.Robinhood.Positions do
           | :filled
           | :claimable
           | :claimed
-
   @type position :: map()
 
-  def read_wallet(wallet) when is_binary(wallet) do
-    with {:ok, positions} <- if(Lab.configured?(), do: read_positions(wallet), else: {:ok, []}),
-         {:ok, listings} <- listings(positions) do
-      {:ok, Enum.map(positions, &Map.merge(&1, Map.fetch!(listings, &1.auction)))}
+  def read_wallet(w) when is_binary(w) do
+    with {:ok, pos} <- if(Lab.configured?(), do: read_positions(w), else: {:ok, []}),
+         {:ok, ls} <- listings(pos) do
+      {:ok, Enum.map(pos, &Map.merge(&1, Map.fetch!(ls, &1.auction)))}
     else
       _ -> {:error, :unavailable}
     end
   end
 
-  defp listings(positions) do
-    positions
+  defp listings(pos) do
+    pos
     |> Enum.map(& &1.auction)
     |> Enum.uniq()
-    |> Enum.reduce_while({:ok, %{}}, fn auction, {:ok, found} ->
-      with {:ok, listing} <-
-             Regents.Autolaunch.get_held_robinhood_auction(auction, actor: %System{}),
-           {:ok, token} <- listed_token(listing) do
-        {:cont, {:ok, Map.put(found, auction, %{listing: listing, token: token})}}
+    |> Enum.reduce_while({:ok, %{}}, fn a, {:ok, acc} ->
+      with {:ok, l} <- Regents.Autolaunch.get_held_robinhood_auction(a, actor: %System{}),
+           {:ok, t} <- listed_token(l) do
+        {:cont, {:ok, Map.put(acc, a, %{listing: l, token: t})}}
       else
-        error -> {:halt, error}
+        err -> {:halt, err}
       end
     end)
   end
 
   defp listed_token(%{hidden: true}), do: {:ok, nil}
 
-  defp listed_token(%{state: :graduated, token_address: token}),
-    do: Regents.Autolaunch.get_robinhood_token(token, actor: nil)
+  defp listed_token(%{state: :graduated, token_address: t}),
+    do: Regents.Autolaunch.get_robinhood_token(t, actor: nil)
 
   defp listed_token(_), do: {:ok, nil}
 
-  defp read_positions(wallet) do
+  defp read_positions(w) do
     with {:ok, head} <- Launchpad.head(),
-         {:ok, auctions} <- Launchpad.auctions(head),
-         venue = Map.put(head, :abi, Lab.abi!(head.config, :auction)),
-         {:ok, positions} <- collect(auctions, &wallet_positions(&1, wallet, venue)),
-         {:ok, true} <- Rpc.canonical?(venue.block, venue.opts) do
-      {:ok, positions}
+         {:ok, as} <- Launchpad.auctions(head),
+         v = Map.put(head, :abi, Lab.abi!(head.config, :auction)),
+         {:ok, pos} <- collect(as, &wallet_positions(&1, w, v)),
+         {:ok, true} <- Rpc.canonical?(v.block, v.opts) do
+      {:ok, pos}
     else
       _ -> {:error, :invalid_chain_response}
     end
   end
 
-  defp wallet_positions(auction, wallet, venue) do
-    with {:ok, bids} <- wallet_bids(auction.auction, wallet, venue),
-         do: collect(bids, &one_position(&1, auction, wallet, venue))
-  end
-
-  defp one_position(bid, auction, wallet, venue) do
-    with {:ok, pos} <- position(bid, auction, wallet, venue), do: {:ok, [pos]}
+  defp wallet_positions(a, w, v) do
+    with {:ok, bs} <- wallet_bids(a.auction, w, v),
+         do: LogScanner.map_ok(bs, &position(&1, a, w, v))
   end
 
   defp collect(items, read) do
     Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
       case read.(item) do
         {:ok, list} -> {:cont, {:ok, acc ++ list}}
-        error -> {:halt, error}
+        err -> {:halt, err}
       end
     end)
   end
 
-  defp wallet_bids(auction, wallet, venue) do
-    with {:ok, next_id} <-
-           Rpc.call_uint(
-             auction,
-             LabAbi.encode(venue.abi, "nextBidId()", []),
-             venue.block,
-             venue.opts
-           ) do
-      read_bids(auction, next_id, wallet, venue)
-    end
+  defp wallet_bids(a, w, v) do
+    with {:ok, n} <- LabRpc.abi_uint(a, v.abi, "nextBidId()", [], v.block, v.opts),
+         do: read_bids(a, n, w, v)
   end
 
-  defp read_bids(_auction, 0, _wallet, _venue), do: {:ok, []}
+  defp read_bids(_, 0, _, _), do: {:ok, []}
 
-  defp read_bids(auction, next_id, wallet, venue) do
-    reads =
-      for id <- 0..(next_id - 1), do: {auction, LabAbi.encode(venue.abi, "bids(uint256)", [id])}
-
-    with {:ok, raw_bids} <- Multicall.read(reads, venue.block, venue.opts),
-         do: decode_wallet_bids(raw_bids, wallet)
+  defp read_bids(a, n, w, v) do
+    reads = for id <- 0..(n - 1), do: {a, LabAbi.encode(v.abi, "bids(uint256)", [id])}
+    with {:ok, raws} <- Multicall.read(reads, v.block, v.opts), do: decode_wallet_bids(raws, w)
   end
 
-  defp decode_wallet_bids(raw_bids, wallet) do
-    raw_bids
+  defp decode_wallet_bids(raws, w) do
+    raws
     |> Enum.with_index()
-    |> Enum.reduce_while({:ok, []}, fn {raw, bid_id}, {:ok, kept} ->
-      case decode_bid_record(raw, bid_id) do
-        {:ok, %{owner: owner} = bid} ->
-          {:cont, {:ok, if(Address.equal?(owner, wallet), do: [bid | kept], else: kept)}}
+    |> Enum.reduce_while({:ok, []}, fn {raw, id}, {:ok, kept} ->
+      case decode_bid_record(raw, id) do
+        {:ok, %{owner: o} = b} ->
+          {:cont, {:ok, if(Address.equal?(o, w), do: [b | kept], else: kept)}}
 
-        error ->
-          {:halt, error}
+        err ->
+          {:halt, err}
       end
     end)
     |> case do
-      {:ok, bids} -> {:ok, Enum.reverse(bids)}
-      error -> error
+      {:ok, bs} -> {:ok, Enum.reverse(bs)}
+      err -> err
     end
   end
 
-  defp decode_bid_record(raw, bid_id) when is_binary(raw) and byte_size(raw) == 7 * 32 do
-    words = for <<word::256 <- raw>>, do: word
-
-    with {:ok, decoded} <- StockVenue.decode_bid_words(words),
-         do: {:ok, Map.put(decoded, :bid_id, bid_id)}
+  defp decode_bid_record(raw, id) when is_binary(raw) and byte_size(raw) == 7 * 32 do
+    with {:ok, dec} <- StockVenue.decode_bid_words(for(<<w::256 <- raw>>, do: w)),
+         do: {:ok, Map.put(dec, :bid_id, id)}
   end
 
-  defp decode_bid_record(:reverted, _bid_id), do: {:error, :chain_unavailable}
-  defp decode_bid_record(_raw, _bid_id), do: {:error, :invalid_chain_response}
+  defp decode_bid_record(:reverted, _), do: {:error, :chain_unavailable}
+  defp decode_bid_record(_, _), do: {:error, :invalid_chain_response}
 
-  defp position(bid, auction, wallet, venue) do
-    with {:ok, standing, refundable, claim_block} <- standing(bid, auction, venue) do
+  defp position(b, a, w, v) do
+    with {:ok, st, ref, cb} <- standing(b, a, v) do
       {:ok,
        %{
-         auction: auction.auction,
-         name: auction.name,
-         symbol: auction.symbol,
-         image: auction.image,
-         stock_symbol: auction.stock.symbol,
-         bid_id: Integer.to_string(bid.bid_id),
-         wallet: wallet,
-         committed: Rpc.format_units(bid.amount, auction.stock.decimals),
-         max_price:
-           Amounts.format_cca_price(bid.max_price_q96, auction.stock.decimals, @token_decimals),
-         standing: standing,
-         refundable: refundable && Rpc.format_units(refundable, auction.stock.decimals),
-         claim_block: claim_block
+         auction: a.auction,
+         name: a.name,
+         symbol: a.symbol,
+         image: a.image,
+         stock_symbol: a.stock.symbol,
+         bid_id: "#{b.bid_id}",
+         wallet: w,
+         committed: Rpc.format_units(b.amount, a.stock.decimals),
+         max_price: Amounts.format_cca_price(b.max_price_q96, a.stock.decimals, @token_decimals),
+         standing: st,
+         refundable: ref && Rpc.format_units(ref, a.stock.decimals),
+         claim_block: cb
        }}
     end
   end
 
-  defp standing(%{exited_block: 0} = bid, %{state: state} = auction, _venue)
-       when state in [:created, :active],
-       do:
-         {:ok,
-          AuctionBook.standing(bid.max_price_q96, %{clearing_q96: auction.clearing_price_q96}),
-          nil, nil}
+  defp standing(%{exited_block: 0} = b, %{state: s} = a, _) when s in [:created, :active],
+    do:
+      {:ok, AuctionBook.standing(b.max_price_q96, %{clearing_q96: a.clearing_price_q96}), nil,
+       nil}
 
-  defp standing(%{exited_block: 0}, %{state: :ended}, _venue), do: {:ok, :ended, nil, nil}
+  defp standing(%{exited_block: 0}, %{state: :ended}, _), do: {:ok, :ended, nil, nil}
 
-  defp standing(%{exited_block: 0, amount: amount}, %{state: :failed}, _venue),
-    do: {:ok, :refundable, amount, nil}
+  defp standing(%{exited_block: 0, amount: amt}, %{state: :failed}, _),
+    do: {:ok, :refundable, amt, nil}
 
-  defp standing(%{exited_block: 0}, %{state: :graduated}, _venue), do: {:ok, :graduated, nil, nil}
+  defp standing(%{exited_block: 0}, %{state: :graduated}, _), do: {:ok, :graduated, nil, nil}
 
-  defp standing(%{tokens_filled: 0} = bid, auction, venue) do
-    with {:ok, claimed?} <- claimed?(bid, auction.auction, venue),
-         do: {:ok, if(claimed?, do: :claimed, else: :returned), nil, nil}
+  defp standing(%{tokens_filled: 0} = b, a, v) do
+    with {:ok, cl?} <- claimed?(b, a.auction, v),
+         do: {:ok, if(cl?, do: :claimed, else: :returned), nil, nil}
   end
 
-  defp standing(_bid, auction, venue) do
-    with {:ok, claim_block} <-
-           Rpc.call_uint(
-             auction.auction,
-             LabAbi.encode(venue.abi, "claimBlock()", []),
-             venue.block,
-             venue.opts
-           ) do
-      {:ok, if(venue.clock >= claim_block, do: :claimable, else: :filled), nil, claim_block}
-    end
+  defp standing(_, a, v) do
+    with {:ok, cb} <- LabRpc.abi_uint(a.auction, v.abi, "claimBlock()", [], v.block, v.opts),
+         do: {:ok, if(v.clock >= cb, do: :claimable, else: :filled), nil, cb}
   end
 
-  defp claimed?(bid, auction, venue) do
+  defp claimed?(b, a, v) do
     topics = [
       LabAbi.topic(CcaSettlement.tokens_claimed_signature()),
-      "0x" <> String.pad_leading(Integer.to_string(bid.bid_id, 16), 64, "0"),
-      "0x" <> String.pad_leading(String.slice(bid.owner, 2..-1//1), 64, "0")
+      LogScanner.word_hex(b.bid_id),
+      LogScanner.address_topic(b.owner)
     ]
 
-    with {:ok, logs} <- Rpc.logs(auction, topics, 0, venue.block.number, venue.opts),
-         do: claimed_in?(logs, bid, auction, venue)
+    with {:ok, logs} <- Rpc.logs(a, topics, 0, v.block.number, v.opts),
+         do: claimed_in?(logs, b, a, v)
   end
 
-  defp claimed_in?(logs, bid, auction, venue) do
-    Enum.reduce_while(logs, {:ok, false}, fn log, {:ok, claimed?} ->
-      case claimed_log(log, bid, auction, venue) do
-        {:ok, tokens} -> {:cont, {:ok, claimed? or tokens > 0}}
-        error -> {:halt, error}
+  defp claimed_in?(logs, b, a, v) do
+    Enum.reduce_while(logs, {:ok, false}, fn log, {:ok, cl?} ->
+      case claimed_log(log, b, a, v) do
+        {:ok, t} -> {:cont, {:ok, cl? or t > 0}}
+        err -> {:halt, err}
       end
     end)
   end
 
-  defp claimed_log(log, bid, auction, venue) do
-    with %{"removed" => false, "blockNumber" => "0x" <> number} <- log,
-         {number, ""} <- Integer.parse(number, 16),
-         true <- number >= 0 and number <= venue.block.number,
-         {:ok, %{tokens_claimed: tokens}} <-
-           CcaSettlement.claimed(venue.abi, [log], auction, bid.bid_id, bid.owner) do
-      {:ok, tokens}
-    else
-      _ -> {:error, :invalid_chain_response}
-    end
+  defp claimed_log(log, b, a, v) do
+    with %{"removed" => false, "blockNumber" => "0x" <> n} <- log,
+         {n, ""} <- Integer.parse(n, 16),
+         true <- n >= 0 and n <= v.block.number,
+         {:ok, %{tokens_claimed: t}} <- CcaSettlement.claimed(v.abi, [log], a, b.bid_id, b.owner),
+         do: {:ok, t},
+         else: (_ -> {:error, :invalid_chain_response})
   end
 end

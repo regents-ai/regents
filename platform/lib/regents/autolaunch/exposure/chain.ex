@@ -14,7 +14,6 @@ defmodule Regents.Autolaunch.Exposure.Chain do
     4 => :missing_print
   }
   @record_delay 3_600
-
   @head_specs [
     {:asset, "asset()", :address},
     {:overnight, "overnight()", :address},
@@ -35,76 +34,70 @@ defmodule Regents.Autolaunch.Exposure.Chain do
 
   def latest(lab) do
     opts = Lab.rpc_opts(lab, "autolaunch exposure")
-    with {:ok, block} <- Rpc.latest_block(opts), do: {:ok, block, opts}
+    with {:ok, blk} <- Rpc.latest_block(opts), do: {:ok, blk, opts}
   end
 
-  def series(address, config, block, opts) do
-    with {:ok, head} <- read_head(address, block, opts),
-         {:ok, details} <- read_details(address, head, config, block, opts),
-         {:ok, prints, pools} <- read_prints_and_pools(head, details, config, block, opts) do
+  def series(addr, cfg, blk, opts) do
+    with {:ok, h} <- read_head(addr, blk, opts),
+         {:ok, d} <- read_details(addr, h, cfg, blk, opts),
+         {:ok, prints, pools} <- read_prints_and_pools(h, d, cfg, blk, opts) do
       terms =
-        head
+        h
         |> Map.take([:asset, :oracle, :feed_id, :terms_hash, :max_report_delay, :deposit_cap])
-        |> Map.merge(
-          Map.take(details, [:boundaries, :feed, :phase, :stock, :overnight, :session])
-        )
+        |> Map.merge(Map.take(d, [:boundaries, :feed, :phase, :stock, :overnight, :session]))
 
       state = %{
-        status: head.status,
-        end_reason: head.end_reason,
-        settled: head.settled,
-        price: head.price,
-        night: head.night,
-        day: head.price - head.night,
-        accounted: head.accounted,
-        held: details.held,
-        supply: %{overnight: details.overnight_supply, session: details.session_supply}
+        status: h.status,
+        end_reason: h.end_reason,
+        settled: h.settled,
+        price: h.price,
+        night: h.night,
+        day: h.price - h.night,
+        accounted: h.accounted,
+        held: d.held,
+        supply: %{overnight: d.overnight_supply, session: d.session_supply}
       }
 
       {:ok,
        terms
        |> Map.merge(state)
        |> Map.merge(%{
-         address: address,
-         block: block.number,
-         now: block.timestamp,
+         address: addr,
+         block: blk.number,
+         now: blk.timestamp,
          prints: prints,
-         next: next(terms, state, block),
+         next: next(terms, state, blk),
          pools: pools
        })}
     end
   end
 
-  defp read_head(address, block, opts) do
-    reads = for {_k, sig, _t} <- @head_specs, do: {address, Call.encode(sig, [])}
-    specs = for {k, _sig, t} <- @head_specs, do: {k, t}
+  defp read_head(addr, blk, opts) do
+    reads = for {_, sig, _} <- @head_specs, do: {addr, Call.encode(sig, [])}
+    specs = for {k, _, t} <- @head_specs, do: {k, t}
 
-    with {:ok, answers} <- Multicall.read(reads, block, opts),
-         do: DefiCodec.decode_map(answers, specs, :refused)
+    with {:ok, ans} <- Multicall.read(reads, blk, opts),
+         do: DefiCodec.decode_map(ans, specs, :refused)
   end
 
-  defp read_details(address, head, config, block, opts) do
-    boundary_reads =
-      for i <- 0..(head.boundary_count - 1)//1,
-          do: {address, Call.encode("boundaries(uint256)", [i])}
+  defp read_details(addr, h, cfg, blk, opts) do
+    b_reads =
+      for i <- 0..(h.boundary_count - 1)//1, do: {addr, Call.encode("boundaries(uint256)", [i])}
 
-    meta_reads =
-      [
-        {head.oracle, Call.encode("feed()", [])},
-        {head.oracle, Call.encode("phase()", [])}
-      ] ++
-        token_reads(head.asset) ++
-        token_reads(head.overnight) ++
-        token_reads(head.session) ++
+    m_reads =
+      [{h.oracle, Call.encode("feed()", [])}, {h.oracle, Call.encode("phase()", [])}] ++
+        token_reads(h.asset) ++
+        token_reads(h.overnight) ++
+        token_reads(h.session) ++
         [
-          {head.asset, Abi.encode_erc20("balance_of", [address])},
-          {head.overnight, Call.encode("totalSupply()", [])},
-          {head.session, Call.encode("totalSupply()", [])},
-          pool_call(config, head.overnight),
-          pool_call(config, head.session)
+          {h.asset, Abi.encode_erc20("balance_of", [addr])},
+          {h.overnight, Call.encode("totalSupply()", [])},
+          {h.session, Call.encode("totalSupply()", [])},
+          pool_call(cfg, h.overnight),
+          pool_call(cfg, h.session)
         ]
 
-    meta_specs = [
+    m_specs = [
       {:feed, :address},
       {:phase, :uint},
       {:s_sym, :string},
@@ -123,18 +116,18 @@ defmodule Regents.Autolaunch.Exposure.Chain do
       {:session_pool, :optional_address}
     ]
 
-    with {:ok, answers} <- Multicall.read(boundary_reads ++ meta_reads, block, opts),
-         {boundary_raws, meta_raws} = Enum.split(answers, head.boundary_count),
-         {:ok, boundaries} <- DefiCodec.each(boundary_raws, &DefiCodec.uint(&1, :refused)),
-         {:ok, m} <- DefiCodec.decode_map(meta_raws, meta_specs, :refused) do
+    with {:ok, ans} <- Multicall.read(b_reads ++ m_reads, blk, opts),
+         {b_raws, m_raws} = Enum.split(ans, h.boundary_count),
+         {:ok, bounds} <- DefiCodec.each(b_raws, &DefiCodec.uint(&1, :refused)),
+         {:ok, m} <- DefiCodec.decode_map(m_raws, m_specs, :refused) do
       {:ok,
        %{
-         boundaries: boundaries,
+         boundaries: bounds,
          feed: m.feed,
          phase: m.phase,
-         stock: %{address: head.asset, symbol: m.s_sym, name: m.s_name, decimals: m.s_dec},
-         overnight: %{address: head.overnight, symbol: m.o_sym, name: m.o_name, decimals: m.o_dec},
-         session: %{address: head.session, symbol: m.e_sym, name: m.e_name, decimals: m.e_dec},
+         stock: %{address: h.asset, symbol: m.s_sym, name: m.s_name, decimals: m.s_dec},
+         overnight: %{address: h.overnight, symbol: m.o_sym, name: m.o_name, decimals: m.o_dec},
+         session: %{address: h.session, symbol: m.e_sym, name: m.e_name, decimals: m.e_dec},
          held: m.held,
          overnight_supply: m.overnight_supply,
          session_supply: m.session_supply,
@@ -144,201 +137,170 @@ defmodule Regents.Autolaunch.Exposure.Chain do
     end
   end
 
-  defp token_reads(addr),
-    do: for(sig <- ~w|symbol() name() decimals()|, do: {addr, Call.encode(sig, [])})
+  defp token_reads(a),
+    do: for(sig <- ~w|symbol() name() decimals()|, do: {a, Call.encode(sig, [])})
 
-  defp pool_call(config, token),
-    do:
-      {config.pool_factory,
-       Call.encode("getPool(address,address,bool)", [token, config.usdc, false])}
+  defp pool_call(cfg, tok),
+    do: {cfg.pool_factory, Call.encode("getPool(address,address,bool)", [tok, cfg.usdc, false])}
 
-  defp read_prints_and_pools(head, details, config, block, opts) do
-    applied = details.boundaries |> Enum.take(head.settled) |> Enum.with_index()
+  defp read_prints_and_pools(h, d, cfg, blk, opts) do
+    applied = d.boundaries |> Enum.take(h.settled) |> Enum.with_index()
 
-    print_reads =
-      Enum.flat_map(applied, fn {at, index} ->
-        open? = rem(index, 2) == 1
+    p_reads =
+      Enum.flat_map(applied, fn {at, i} ->
+        open? = rem(i, 2) == 1
 
         [
-          {head.oracle, Call.encode("getPrint(bytes32,uint64,bool)", [head.feed_id, at, open?])},
-          {head.oracle, Call.encode("sourceOf(uint64,bool)", [at, open?])}
+          {h.oracle, Call.encode("getPrint(bytes32,uint64,bool)", [h.feed_id, at, open?])},
+          {h.oracle, Call.encode("sourceOf(uint64,bool)", [at, open?])}
         ]
       end)
 
-    pool_specs = [
-      {:overnight, details.overnight_pool, details.overnight},
-      {:session, details.session_pool, details.session}
-    ]
+    specs = [{:overnight, d.overnight_pool, d.overnight}, {:session, d.session_pool, d.session}]
+    existing = Enum.filter(specs, &(not is_nil(elem(&1, 1))))
+    r_reads = for {_, a, _} <- existing, do: {a, Call.encode("getReserves()", [])}
 
-    existing = Enum.filter(pool_specs, fn {_leg, addr, _tok} -> not is_nil(addr) end)
-
-    reserve_reads =
-      Enum.map(existing, fn {_leg, addr, _tok} -> {addr, Call.encode("getReserves()", [])} end)
-
-    with {:ok, answers} <- read_optional_batch(print_reads ++ reserve_reads, block, opts),
-         {print_raws, reserve_raws} = Enum.split(answers, length(print_reads)),
-         {:ok, recorded} <- decode_prints(applied, print_raws),
-         {:ok, prices} <- decode_pool_prices(existing, reserve_raws, config.usdc) do
-      steps = recorded |> Enum.map(& &1.price) |> Ledger.path()
-      prints = Enum.zip_with(recorded, steps, &Map.merge(&1, Map.take(&2, [:night, :day])))
-
-      pools =
-        Map.new(pool_specs, fn {leg, addr, _} ->
-          {leg, addr && %{address: addr, usdc_per_token: prices[leg]}}
-        end)
-
+    with {:ok, ans} <- read_optional_batch(p_reads ++ r_reads, blk, opts),
+         {p_raws, r_raws} = Enum.split(ans, length(p_reads)),
+         {:ok, rec} <- decode_prints(applied, p_raws),
+         {:ok, pools} <- build_pools(specs, existing, r_raws, cfg.usdc) do
+      steps = rec |> Enum.map(& &1.price) |> Ledger.path()
+      prints = Enum.zip_with(rec, steps, &Map.merge(&1, Map.take(&2, [:night, :day])))
       {:ok, prints, pools}
     end
   end
 
-  def recorded(terms, at, index, block, opts) do
-    open? = rem(index, 2) == 1
+  def recorded(terms, at, i, blk, opts) do
+    open? = rem(i, 2) == 1
 
     reads = [
       {terms.oracle, Call.encode("getPrint(bytes32,uint64,bool)", [terms.feed_id, at, open?])},
       {terms.oracle, Call.encode("sourceOf(uint64,bool)", [at, open?])}
     ]
 
-    with {:ok, [print_raw, source_raw]} <- Multicall.read(reads, block, opts),
-         do: decode_print({{at, index}, [print_raw, source_raw]})
+    with {:ok, [pr, sr]} <- Multicall.read(reads, blk, opts),
+         do: decode_print({{at, i}, [pr, sr]})
   end
 
-  defp next(_terms, %{status: :ended}, _block), do: nil
+  defp next(_, %{status: :ended}, _), do: nil
 
-  defp next(terms, state, block) do
-    at = Enum.at(terms.boundaries, state.settled)
+  defp next(t, s, blk) do
+    at = Enum.at(t.boundaries, s.settled)
 
     %{
-      index: state.settled,
+      index: s.settled,
       at: at,
-      open?: rem(state.settled, 2) == 1,
+      open?: rem(s.settled, 2) == 1,
       recordable_at: at + @record_delay,
-      deadline: at + terms.max_report_delay,
-      due?: block.timestamp >= at + @record_delay
+      deadline: at + t.max_report_delay,
+      due?: blk.timestamp >= at + @record_delay
     }
   end
 
-  def pools(terms, config, block, opts) do
-    reads = [pool_call(config, terms.overnight.address), pool_call(config, terms.session.address)]
+  def pools(terms, cfg, blk, opts) do
+    calls = [pool_call(cfg, terms.overnight.address), pool_call(cfg, terms.session.address)]
 
-    with {:ok, [on_raw, ses_raw]} <- Multicall.read(reads, block, opts),
-         {:ok, on_pool} <- DefiCodec.optional_address(on_raw, :refused),
-         {:ok, ses_pool} <- DefiCodec.optional_address(ses_raw, :refused) do
-      specs = [{:overnight, on_pool, terms.overnight}, {:session, ses_pool, terms.session}]
-      existing = Enum.filter(specs, fn {_leg, addr, _tok} -> not is_nil(addr) end)
+    with {:ok, [on_r, ses_r]} <- Multicall.read(calls, blk, opts),
+         {:ok, on_p} <- DefiCodec.optional_address(on_r, :refused),
+         {:ok, ses_p} <- DefiCodec.optional_address(ses_r, :refused),
+         specs = [{:overnight, on_p, terms.overnight}, {:session, ses_p, terms.session}],
+         existing = Enum.filter(specs, &(not is_nil(elem(&1, 1)))),
+         res_calls = Enum.map(existing, &{elem(&1, 1), Call.encode("getReserves()", [])}),
+         {:ok, raws} <- read_optional_batch(res_calls, blk, opts),
+         do: build_pools(specs, existing, raws, cfg.usdc)
+  end
 
-      res_reads =
-        Enum.map(existing, fn {_leg, addr, _tok} -> {addr, Call.encode("getReserves()", [])} end)
-
-      with {:ok, raws} <- read_optional_batch(res_reads, block, opts),
-           {:ok, prices} <- decode_pool_prices(existing, raws, config.usdc) do
-        {:ok,
-         Map.new(specs, fn {leg, addr, _} ->
-           {leg, addr && %{address: addr, usdc_per_token: prices[leg]}}
-         end)}
-      end
+  defp build_pools(specs, existing, raws, usdc) do
+    with {:ok, prices} <- decode_pool_prices(existing, raws, usdc) do
+      {:ok,
+       Map.new(specs, fn {leg, addr, _} ->
+         {leg, addr && %{address: addr, usdc_per_token: prices[leg]}}
+       end)}
     end
   end
 
-  defp read_optional_batch([], _block, _opts), do: {:ok, []}
-  defp read_optional_batch(reads, block, opts), do: Multicall.read(reads, block, opts)
+  defp read_optional_batch([], _, _), do: {:ok, []}
+  defp read_optional_batch(reads, blk, opts), do: Multicall.read(reads, blk, opts)
 
-  def holdings(series, wallet, block, opts) do
+  def holdings(s, wallet, blk, opts) do
     reads = [
-      {series.overnight.address, Abi.encode_erc20("balance_of", [wallet])},
-      {series.session.address, Abi.encode_erc20("balance_of", [wallet])},
-      {series.stock.address, Abi.encode_erc20("balance_of", [wallet])},
-      {series.stock.address, Abi.encode_erc20("allowance", [wallet, series.address])}
+      {s.overnight.address, Abi.encode_erc20("balance_of", [wallet])},
+      {s.session.address, Abi.encode_erc20("balance_of", [wallet])},
+      {s.stock.address, Abi.encode_erc20("balance_of", [wallet])},
+      {s.stock.address, Abi.encode_erc20("allowance", [wallet, s.address])}
     ]
 
-    with {:ok, [overnight, session, stock, allowance]} <-
-           DefiCodec.amounts(reads, block, opts, :refused) do
+    with {:ok, [on, ses, stk, allow]} <- DefiCodec.amounts(reads, blk, opts, :refused) do
       {:ok,
        %{
          wallet: wallet,
-         overnight: overnight,
-         session: session,
-         stock: stock,
-         allowance: allowance,
-         redeemable: redeemable(series, overnight, session)
+         overnight: on,
+         session: ses,
+         stock: stk,
+         allowance: allow,
+         redeemable: redeemable(s, on, ses)
        }}
     end
   end
 
-  def redeemable(%{status: :ended} = series, overnight, session),
-    do: %{overnight: overnight, session: session, paid: paid(series, overnight, session)}
+  def redeemable(%{status: :ended} = s, on, ses),
+    do: %{overnight: on, session: ses, paid: paid(s, on, ses)}
 
-  def redeemable(series, overnight, session) do
-    pairs = min(overnight, session)
-    %{overnight: pairs, session: pairs, paid: paid(series, pairs, pairs)}
+  def redeemable(s, on, ses) do
+    p = min(on, ses)
+    %{overnight: p, session: p, paid: paid(s, p, p)}
   end
 
-  def paid(series, overnight, session),
-    do: series |> owed(overnight, session) |> Ledger.paid(series.held, series.accounted)
+  def paid(s, on, ses), do: s |> owed(on, ses) |> Ledger.paid(s.held, s.accounted)
+  def owed(_, 0, 0), do: 0
+  def owed(%{status: :ended} = s, on, ses), do: Ledger.owed(on, ses, s.price, s.night)
+  def owed(_, p, p), do: p
 
-  def owed(_series, 0, 0), do: 0
-
-  def owed(%{status: :ended} = series, overnight, session),
-    do: Ledger.owed(overnight, session, series.price, series.night)
-
-  def owed(_series, pairs, pairs), do: pairs
-
-  def round_in_force(series, at, block, opts) do
-    with {:ok, high} <- upper(series, 1, block, opts),
-         {:ok, round} <- search(series, at, 0, high, block, opts),
+  def round_in_force(s, at, blk, opts) do
+    with {:ok, high} <- upper(s, 1, blk, opts),
+         {:ok, round} <- search(s, at, 0, high, blk, opts),
          true <- round > 0 || {:error, :no_round},
-         {:ok, updated_at} <- updated_at(series, round, block, opts),
-         do: {:ok, %{round: round, updated_at: updated_at}}
+         {:ok, upd} <- updated_at(s, round, blk, opts),
+         do: {:ok, %{round: round, updated_at: upd}}
   end
 
-  defp upper(series, high, block, opts) do
-    case updated_at(series, high, block, opts) do
+  defp upper(s, high, blk, opts) do
+    case updated_at(s, high, blk, opts) do
       {:ok, 0} -> {:ok, high}
-      {:ok, _} -> upper(series, high * 2, block, opts)
-      error -> error
+      {:ok, _} -> upper(s, high * 2, blk, opts)
+      err -> err
     end
   end
 
-  defp search(_series, _at, low, high, _block, _opts) when high - low <= 1, do: {:ok, low}
+  defp search(_, _, low, high, _, _) when high - low <= 1, do: {:ok, low}
 
-  defp search(series, at, low, high, block, opts) do
+  defp search(s, at, low, high, blk, opts) do
     mid = low + div(high - low, 2)
 
-    case updated_at(series, mid, block, opts) do
-      {:ok, updated} when updated != 0 and updated <= at ->
-        search(series, at, mid, high, block, opts)
-
-      {:ok, _} ->
-        search(series, at, low, mid, block, opts)
-
-      error ->
-        error
+    case updated_at(s, mid, blk, opts) do
+      {:ok, upd} when upd != 0 and upd <= at -> search(s, at, mid, high, blk, opts)
+      {:ok, _} -> search(s, at, low, mid, blk, opts)
+      err -> err
     end
   end
 
-  defp updated_at(series, round, block, opts) do
-    round_id = Bitwise.bsl(series.phase, 64) + round
+  defp updated_at(s, round, blk, opts) do
+    rid = Bitwise.bsl(s.phase, 64) + round
 
-    with {:ok, [_, _, _, updated_at, _]} <-
-           Rpc.call_words(
-             series.feed,
-             Call.encode("getRoundData(uint80)", [round_id]),
-             block,
-             5,
-             opts
-           ),
-         do: {:ok, updated_at}
+    with {:ok, [_, _, _, upd, _]} <-
+           Rpc.call_words(s.feed, Call.encode("getRoundData(uint80)", [rid]), blk, 5, opts),
+         do: {:ok, upd}
   end
 
-  def trade_position(series, config, leg, wallet, block, opts) do
-    token = Map.fetch!(series, leg).address
+  def trade_position(s, cfg, leg, w, blk, opts) do
+    tok = Map.fetch!(s, leg).address
 
     reads = [
-      pool_call(config, token),
-      {config.usdc, Abi.encode_erc20("balance_of", [wallet])},
-      {config.usdc, Abi.encode_erc20("allowance", [wallet, config.router])},
-      {token, Abi.encode_erc20("balance_of", [wallet])},
-      {token, Abi.encode_erc20("allowance", [wallet, config.router])}
+      pool_call(cfg, tok),
+      {cfg.usdc, Abi.encode_erc20("balance_of", [w])},
+      {cfg.usdc, Abi.encode_erc20("allowance", [w, cfg.router])},
+      {tok, Abi.encode_erc20("balance_of", [w])},
+      {tok, Abi.encode_erc20("allowance", [w, cfg.router])}
     ]
 
     specs = [
@@ -349,65 +311,65 @@ defmodule Regents.Autolaunch.Exposure.Chain do
       {:leg_allowance, :uint}
     ]
 
-    with {:ok, answers} <- Multicall.read(reads, block, opts),
-         do: DefiCodec.decode_map(answers, specs, :refused)
+    with {:ok, ans} <- Multicall.read(reads, blk, opts),
+         do: DefiCodec.decode_map(ans, specs, :refused)
   end
 
-  def amount_out(pool, amount, token_in, block, opts) do
+  def amount_out(pool, amt, tok_in, blk, opts) do
     with {:ok, [r0, r1, _]} <-
-           Rpc.call_words(pool, Call.encode("getReserves()", []), block, 3, opts) do
+           Rpc.call_words(pool, Call.encode("getReserves()", []), blk, 3, opts) do
       if r0 == 0 or r1 == 0,
         do: {:ok, nil},
         else:
           Rpc.call_uint(
             pool,
-            Call.encode("getAmountOut(uint256,address)", [amount, token_in]),
-            block,
+            Call.encode("getAmountOut(uint256,address)", [amt, tok_in]),
+            blk,
             opts
           )
     end
   end
 
-  def token_balance(token, holder, block, opts),
-    do: Rpc.call_uint(token, Abi.encode_erc20("balance_of", [holder]), block, opts)
+  def token_balance(tok, h, blk, opts),
+    do: Rpc.call_uint(tok, Abi.encode_erc20("balance_of", [h]), blk, opts)
 
-  defp decode_prints(applied, print_raws),
-    do: applied |> Enum.zip(Enum.chunk_every(print_raws, 2)) |> DefiCodec.each(&decode_print/1)
+  defp decode_prints(app, raws),
+    do: app |> Enum.zip(Enum.chunk_every(raws, 2)) |> DefiCodec.each(&decode_print/1)
 
-  defp decode_print({{at, index}, [print_raw, source_raw]}) do
-    with {:ok, [price, observed_at, finalized_at]} <- DefiCodec.words(print_raw, 3, :refused),
-         {:ok, [round_id, updated_at]} <- DefiCodec.words(source_raw, 2, :refused) do
+  defp decode_print({{at, i}, [pr, sr]}) do
+    with {:ok, [p, obs, fin]} <- DefiCodec.words(pr, 3, :refused),
+         {:ok, [rid, upd]} <- DefiCodec.words(sr, 2, :refused) do
       {:ok,
        %{
-         index: index,
+         index: i,
          at: at,
-         open?: rem(index, 2) == 1,
-         price: price,
-         observed_at: observed_at,
-         finalized_at: finalized_at,
-         round_id: round_id,
-         updated_at: updated_at
+         open?: rem(i, 2) == 1,
+         price: p,
+         observed_at: obs,
+         finalized_at: fin,
+         round_id: rid,
+         updated_at: upd
        }}
     end
   end
 
-  defp decode_pool_prices(existing, reserve_raws, usdc) do
+  defp decode_pool_prices(existing, raws, usdc) do
     existing
-    |> Enum.zip(reserve_raws)
-    |> DefiCodec.each(fn {{leg, _addr, token}, raw} ->
+    |> Enum.zip(raws)
+    |> DefiCodec.each(fn {{leg, _, tok}, raw} ->
       with {:ok, [r0, r1, _]} <- DefiCodec.words(raw, 3, :refused),
-           do: {:ok, {leg, pool_price(token, usdc, r0, r1)}}
+           do: {:ok, {leg, pool_price(tok, usdc, r0, r1)}}
     end)
     |> case do
-      {:ok, pairs} -> {:ok, Map.new(pairs)}
-      error -> error
+      {:ok, ps} -> {:ok, Map.new(ps)}
+      err -> err
     end
   end
 
-  defp pool_price(token, usdc, r0, r1) do
-    {held, dollars} =
-      if String.downcase(token.address) < String.downcase(usdc), do: {r0, r1}, else: {r1, r0}
+  defp pool_price(tok, usdc, r0, r1) do
+    {held, d} =
+      if String.downcase(tok.address) < String.downcase(usdc), do: {r0, r1}, else: {r1, r0}
 
-    if held > 0 and dollars > 0, do: div(dollars * Integer.pow(10, token.decimals), held)
+    if held > 0 and d > 0, do: div(d * Integer.pow(10, tok.decimals), held)
   end
 end

@@ -17,114 +17,114 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
   def available?, do: not Prelaunch.read_only?() and Lab.test_chain?()
   def stocks, do: Assets.all(:base)
 
-  def regent(wallet) do
+  def regent(w) do
     with :ok <- admitted(),
-         {:ok, wallet} <- address(wallet),
-         {:ok, config} <- agent_lab() do
-      grant(%{
-        rpc: rpc(),
-        holder: Lab.address!(config, :governance_safe),
-        token: Lab.address!(config, :regent),
-        data: Call.encode("transfer(address,uint256)", [wallet, @regent_amount]),
-        wallet: wallet,
-        symbol: "REGENT",
-        amount: @regent_amount,
-        decimals: 18
-      })
+         {:ok, w} <- address(w),
+         {:ok, c} <- lab(Lab, "The fork is not available"),
+         do:
+           grant(
+             Lab.address!(c, :governance_safe),
+             Lab.address!(c, :regent),
+             "transfer(address,uint256)",
+             w,
+             "REGENT",
+             @regent_amount,
+             18
+           )
+  end
+
+  def stock(w, addr) do
+    with :ok <- admitted(),
+         {:ok, w} <- address(w),
+         {:ok, c} <- lab(StocksLab, "Stock test funds are not available"),
+         {:ok, a} <- lab(Lab, "The fork is not available"),
+         {:ok, stk} <- lab_stock(addr),
+         {:ok, amt} <- stock_amount(c, stk),
+         do:
+           grant(
+             Lab.address!(a, :governance_safe),
+             stk.address,
+             "mint(address,uint256)",
+             w,
+             stk.symbol,
+             amt,
+             stk.decimals
+           )
+  end
+
+  def usdc(w) do
+    with :ok <- admitted(),
+         {:ok, w} <- address(w),
+         {:ok, c} <- lab(StocksLab, "Stock test funds are not available") do
+      amt = String.to_integer(c.faucet["usdc_amount"])
+
+      grant(
+        c.faucet["usdc_holder"],
+        StocksLab.address!(c, :usdc),
+        "transfer(address,uint256)",
+        w,
+        "USDC",
+        amt,
+        6
+      )
     end
   end
 
-  def stock(wallet, stock_address) do
-    with :ok <- admitted(),
-         {:ok, wallet} <- address(wallet),
-         {:ok, config} <- stocks_lab(),
-         {:ok, agent} <- agent_lab(),
-         {:ok, stock} <- lab_stock(stock_address),
-         {:ok, amount} <- stock_amount(config, stock) do
-      grant(%{
-        rpc: rpc(),
-        holder: Lab.address!(agent, :governance_safe),
-        token: stock.address,
-        data: Call.encode("mint(address,uint256)", [wallet, amount]),
-        wallet: wallet,
-        symbol: stock.symbol,
-        amount: amount,
-        decimals: stock.decimals
-      })
-    end
-  end
-
-  def usdc(wallet) do
-    with :ok <- admitted(),
-         {:ok, wallet} <- address(wallet),
-         {:ok, config} <- stocks_lab() do
-      amount = String.to_integer(config.faucet["usdc_amount"])
-
-      grant(%{
-        rpc: rpc(),
-        holder: config.faucet["usdc_holder"],
-        token: StocksLab.address!(config, :usdc),
-        data: Call.encode("transfer(address,uint256)", [wallet, amount]),
-        wallet: wallet,
-        symbol: "USDC",
-        amount: amount,
-        decimals: 6
-      })
-    end
-  end
-
-  defp lab_stock(address) do
-    case Assets.fetch(Assets.chain_id(:base), address) do
-      {:ok, stock} -> {:ok, stock}
+  defp lab_stock(addr) do
+    case Assets.fetch(Assets.chain_id(:base), addr) do
+      {:ok, s} -> {:ok, s}
       {:error, _} -> {:error, "That stock token is not part of this lab."}
     end
   end
 
-  defp stock_amount(config, stock) do
-    case Amounts.parse_units(config.faucet["stock_amount_units"], stock.decimals) do
-      {:ok, amount} -> {:ok, amount}
-      {:error, reason} -> {:error, "The configured faucet amount is invalid: #{reason}."}
+  defp stock_amount(c, s) do
+    case Amounts.parse_units(c.faucet["stock_amount_units"], s.decimals) do
+      {:ok, a} -> {:ok, a}
+      {:error, r} -> {:error, "The configured faucet amount is invalid: #{r}."}
     end
   end
 
-  defp grant(%{rpc: rpc, holder: holder, token: token, data: data, wallet: wallet} = order) do
+  defp grant(holder, tok, sig, w, sym, amt, dec) do
+    rpc = rpc()
+    data = Call.encode(sig, [w, amt])
+
     with :ok <- fund_gas(rpc, holder),
          {:ok, _} <- rpc.("anvil_impersonateAccount", [holder]),
          {:ok, hash} when is_binary(hash) <-
-           rpc.("eth_sendTransaction", [%{from: holder, to: token, data: data}]),
+           rpc.("eth_sendTransaction", [%{from: holder, to: tok, data: data}]),
          _ <- rpc.("anvil_stopImpersonatingAccount", [holder]),
          :ok <- receipt(rpc, hash, @receipt_attempts),
-         {:ok, balance} <- balance(rpc, token, wallet) do
+         {:ok, bal} <- balance(rpc, tok, w) do
       {:ok,
        %{
-         symbol: order.symbol,
-         amount: Rpc.format_units(order.amount, order.decimals),
-         balance: Rpc.format_units(balance, order.decimals),
+         symbol: sym,
+         amount: Rpc.format_units(amt, dec),
+         balance: Rpc.format_units(bal, dec),
          hash: hash
        }}
     else
       {:ok, other} -> {:error, "The lab answered unexpectedly: #{inspect(other)}"}
-      {:error, message} -> {:error, message}
+      {:error, msg} -> {:error, msg}
     end
   end
 
   defp fund_gas(rpc, holder) do
     case rpc.("eth_getBalance", [holder, "latest"]) do
       {:ok, "0x" <> hex} -> top_up(rpc, holder, String.to_integer(hex, 16))
-      {:error, message} -> {:error, message}
+      {:error, msg} -> {:error, msg}
       _ -> {:error, "The lab did not report the holder's balance."}
     end
   end
 
-  defp top_up(_rpc, _holder, balance) when balance >= @gas_floor_wei, do: :ok
+  defp top_up(_, _, bal) when bal >= @gas_floor_wei, do: :ok
 
-  defp top_up(rpc, holder, _balance) do
+  defp top_up(rpc, holder, _) do
     with {:ok, _} <-
            rpc.("anvil_setBalance", [holder, "0x" <> Integer.to_string(@gas_grant_wei, 16)]),
          do: :ok
   end
 
-  defp receipt(rpc, hash, attempts) when attempts > 0 do
+  defp receipt(rpc, hash, n) when n > 0 do
     case rpc.("eth_getTransactionReceipt", [hash]) do
       {:ok, %{"status" => "0x1"}} ->
         :ok
@@ -132,28 +132,26 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
       {:ok, %{"status" => "0x0"}} ->
         {:error, "The transaction #{hash} reverted on the lab."}
 
-      {:ok, nil} when attempts == 1 ->
+      {:ok, nil} when n == 1 ->
         {:error, "The transaction was sent but no receipt arrived yet."}
 
       {:ok, nil} ->
         Process.sleep(@receipt_wait_ms)
-        receipt(rpc, hash, attempts - 1)
+        receipt(rpc, hash, n - 1)
 
-      {:error, message} ->
-        {:error, message}
+      {:error, msg} ->
+        {:error, msg}
 
       {:ok, _} ->
         {:error, "The lab returned an unreadable receipt."}
     end
   end
 
-  defp balance(rpc, token, wallet) do
-    data = Call.encode("balanceOf(address)", [wallet])
-
-    case rpc.("eth_call", [%{to: token, data: data}, "latest"]) do
+  defp balance(rpc, tok, w) do
+    case rpc.("eth_call", [%{to: tok, data: Call.encode("balanceOf(address)", [w])}, "latest"]) do
       {:ok, "0x" <> hex} when hex != "" -> {:ok, String.to_integer(hex, 16)}
       {:ok, _} -> {:error, "The lab did not report the new balance."}
-      {:error, message} -> {:error, message}
+      {:error, msg} -> {:error, msg}
     end
   end
 
@@ -167,14 +165,14 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
              receive_timeout: @timeout,
              retry: false
            ) do
-        {:ok, %{status: 200, body: %{"result" => result}}} ->
-          {:ok, result}
+        {:ok, %{status: 200, body: %{"result" => res}}} ->
+          {:ok, res}
 
         {:ok, %{body: %{"error" => %{"message" => msg}}}} when is_binary(msg) ->
           {:error, "#{method}: #{msg}"}
 
-        {:ok, %{status: status}} ->
-          {:error, "#{method}: the lab answered with status #{status}."}
+        {:ok, %{status: st}} ->
+          {:error, "#{method}: the lab answered with status #{st}."}
 
         {:error, %{__exception__: true} = e} ->
           {:error, "#{method}: #{Exception.message(e)}"}
@@ -188,23 +186,16 @@ defmodule Regents.Autolaunch.Stocks.Faucet do
   defp admitted,
     do: if(available?(), do: :ok, else: {:error, "Test funds are not available on this site."})
 
-  defp agent_lab do
-    case Lab.current() do
-      {:ok, config} -> {:ok, config}
-      {:error, reason} -> {:error, "The fork is not available: #{reason}."}
+  defp lab(mod, msg) do
+    case mod.current() do
+      {:ok, c} -> {:ok, c}
+      {:error, r} -> {:error, "#{msg}: #{r}."}
     end
   end
 
-  defp stocks_lab do
-    case StocksLab.current() do
-      {:ok, config} -> {:ok, config}
-      {:error, reason} -> {:error, "Stock test funds are not available: #{reason}."}
-    end
-  end
-
-  defp address(value) do
-    case Address.normalize(value) do
-      {:ok, addr} -> {:ok, addr}
+  defp address(v) do
+    case Address.normalize(v) do
+      {:ok, a} -> {:ok, a}
       :error -> {:error, "Choose a wallet on this account first."}
     end
   end
