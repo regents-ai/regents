@@ -3503,6 +3503,22 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-14",
+          "date": "2026-12-05",
+          "version": "Internal TestFlight 14",
+          "title": "Instant launch, 120Hz responsiveness, and Venice wallet bridge",
+          "summary": "Cold startup and tab switches run without main-thread stalls, every view uses canonical design tokens, and Venice top-ups can fund the signing wallet in one tap.",
+          "improvements": [
+            "Deferred wallet SDK setup, encrypted chat hydration, and Keychain reads off app startup and isolated per-tab theme state for smooth 120Hz switching and typing.",
+            "Added a Venice signer balance readout and one-tap Smart Account funding bridge inside Top Up Venice.",
+            "Brought shared Tweet Writer orders, Mac download handoff, paired Mac search cancellation, regents.sh Universal Links, and chapter-matched app icons into the beta."
+          ],
+          "fixes": [
+            "Unified all 209 style overrides onto canonical design tokens and fixed Wallet address wrapping at Accessibility text sizes.",
+            "Cleared mobile server dependency vulnerabilities and remaining Swift 6 concurrency warnings."
+          ]
+        },
+        {
           "id": "testflight-13",
           "date": "2026-12-05",
           "version": "Internal TestFlight 13",

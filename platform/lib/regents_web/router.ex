@@ -583,6 +583,11 @@ defmodule RegentsWeb.Router do
     get "/mcp/server-card", PublicPagesController, :mcp_server_card
     get "/mcp/:connector/server-card", PublicPagesController, :scoped_mcp_server_card
     get "/.well-known/security.txt", PublicPagesController, :security
+
+    get "/.well-known/apple-app-site-association",
+        PublicPagesController,
+        :apple_app_site_association
+
     get "/.well-known/api-catalog", PublicPagesController, :api_catalog
     get "/.well-known/ard.json", PublicPagesController, :ard_catalog
     get "/.well-known/ai-catalog.json", PublicPagesController, :ai_catalog

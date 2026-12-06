@@ -559,6 +559,25 @@ defmodule RegentsWeb.PublicDocuments do
     """
   end
 
+  @doc "Apple Universal Links association for Regents Mobile (iOS)."
+  def apple_app_site_association do
+    %{
+      "applinks" => %{
+        "details" => [
+          %{
+            "appIDs" => ["367G3Z7G3J.com.regentslabs.mobile"],
+            "components" => [
+              %{"/" => "/techtree/writing/orders*"},
+              %{"/" => "/mobile/*"},
+              %{"/" => "/onramp-return"},
+              %{"/" => "/offramp-return"}
+            ]
+          }
+        ]
+      }
+    }
+  end
+
   # The HTML is MDEx-sanitized from the committed public markdown.
   # sobelow_skip ["XSS.Raw"]
   def html(markdown) do

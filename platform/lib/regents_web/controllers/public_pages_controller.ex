@@ -213,6 +213,14 @@ defmodule RegentsWeb.PublicPagesController do
       |> put_resp_content_type("text/plain")
       |> send_resp(200, PublicDocuments.security_txt())
 
+  def apple_app_site_association(conn, _params) do
+    send_cached(
+      conn,
+      "application/json",
+      Jason.encode!(PublicDocuments.apple_app_site_association())
+    )
+  end
+
   # The body is JSON built from this site's own addresses, sent as a linkset with
   # the RFC 9727 profile and RFC 8288 discovery Link headers.
   def api_catalog(conn, _params) do
