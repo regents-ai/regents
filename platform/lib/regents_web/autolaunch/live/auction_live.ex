@@ -8,14 +8,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   import RegentsWeb.Autolaunch.Components.MarketCard, only: [detail_card: 1, finished_auction: 1]
   alias Phoenix.LiveView.AsyncResult
 
-  alias Regents.Autolaunch.{
-    AuctionBook,
-    AuctionSnapshot,
-    AuctionStage,
-    BidReceipt,
-    ChainHead,
-    Lab
-  }
+  alias Regents.Autolaunch.{AuctionBook, AuctionSnapshot, ChainHead, Lab}
 
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
@@ -799,7 +792,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   defp check_bid_reader(%{chain: :robinhood, auction: addr, launch: l}, num) do
     fn ->
       with {:ok, id} <- bid_number(num),
-           {:ok, r} <- BidReceipt.robinhood(addr, l.quote_token_decimals, id),
+           {:ok, r} <- AuctionSnapshot.robinhood_receipt(addr, l.quote_token_decimals, id),
            do: {:ok, %{checked_bid: r}}
     end
   end
@@ -808,7 +801,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
     fn ->
       with {:ok, bid_id} <- bid_number(num),
            {:ok, %Regents.Autolaunch.Auction{} = a} <- Regents.Autolaunch.get_public_auction(id),
-           {:ok, r} <- BidReceipt.base(a, bid_id),
+           {:ok, r} <- AuctionSnapshot.base_receipt(a, bid_id),
            do: {:ok, %{checked_bid: r}}
     end
   end
@@ -856,7 +849,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
 
   defp read_receipts(a, bids) do
     Enum.reduce_while(bids, {:ok, []}, fn bid, {:ok, found} ->
-      with {:ok, id} <- bid_number(bid), {:ok, r} <- BidReceipt.base(a, id) do
+      with {:ok, id} <- bid_number(bid), {:ok, r} <- AuctionSnapshot.base_receipt(a, id) do
         {:cont, {:ok, found ++ [r]}}
       else
         err -> {:halt, err}
@@ -979,7 +972,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
           else: {:error, :not_graduated}
 
       stage =
-        AuctionStage.read(l.state, snap, String.to_integer(l.required_currency_raised), pool)
+        AuctionSnapshot.stage(l.state, snap, String.to_integer(l.required_currency_raised), pool)
 
       {:ok, %{snapshot: Map.put(snap, :stage, stage)}}
     end
@@ -1063,8 +1056,8 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   @moduledoc false
   use RegentsWeb, :live_component
   alias RegentChain.Review
+  alias Regents.Autolaunch.AgentFinish
   alias Regents.Autolaunch.Chain.Client
-  alias Regents.Autolaunch.FinishActions
   alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.OnchainSteps
 
@@ -1176,16 +1169,16 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
 
   defp read(s) do
     a = s.assigns.auction
-    start_async(s, :launch, fn -> FinishActions.read(a) end)
+    start_async(s, :launch, fn -> AgentFinish.read(a) end)
   end
 
   defp reread(s, _), do: read(s)
 
   defp read_now(%{assigns: %{launch: %{blocked: :finish_not_open}}} = s),
-    do: took(s, FinishActions.read(s.assigns.auction))
+    do: took(s, AgentFinish.read(s.assigns.auction))
 
   defp read_now(%{assigns: %{launch: l}} = s) when is_map(l) or l == :no_launch, do: s
-  defp read_now(s), do: took(s, FinishActions.read(s.assigns.auction))
+  defp read_now(s), do: took(s, AgentFinish.read(s.assigns.auction))
   defp took(s, {:ok, l}), do: s |> assign(launch: l, unread: false) |> reviewed()
 
   defp took(s, {:error, :launch_not_found}),

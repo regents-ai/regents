@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
   @moduledoc false
   use Ash.Resource.Change
-  alias Regents.Autolaunch.Stocks.GeckoTerminal
+  alias Regents.Autolaunch.Stocks.Stock
 
   @page_size 20
   @last_free_page 10
@@ -30,7 +30,7 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
   end
 
   defp volume(chain_id, token, through) do
-    {net, dollar} = GeckoTerminal.network(chain_id)
+    {net, dollar} = Stock.gecko_network(chain_id)
     first = Date.add(through, -6)
 
     with {:ok, pools, complete?} <- dollar_pools(net, token, dollar, 1, []),
@@ -40,10 +40,10 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
   end
 
   defp dollar_pools(net, token, dollar, page, found) do
-    case GeckoTerminal.get("/networks/#{net}/tokens/#{token}/pools?page=#{page}") do
+    case Stock.gecko_get("/networks/#{net}/tokens/#{token}/pools?page=#{page}") do
       {:ok, %{"data" => pools}} when is_list(pools) ->
         pair = Enum.sort(["#{net}_#{token}", "#{net}_#{dollar}"])
-        found = found ++ Enum.filter(pools, &(GeckoTerminal.pair(&1) == pair))
+        found = found ++ Enum.filter(pools, &(Stock.gecko_pair(&1) == pair))
 
         cond do
           length(pools) < @page_size ->
@@ -80,9 +80,9 @@ defmodule Regents.Autolaunch.Stocks.Stock.ReadWeeklyVolume do
   defp pool_volume(_, _, _, _), do: {:error, :malformed_pool}
 
   defp pool_candles(net, pool, first, through) do
-    case GeckoTerminal.get(
-           "/networks/#{net}/pools/#{pool}/ohlcv/day?aggregate=1&limit=8&currency=usd"
-         ) do
+    path = "/networks/#{net}/pools/#{pool}/ohlcv/day?aggregate=1&limit=8&currency=usd"
+
+    case Stock.gecko_get(path) do
       {:ok, %{"data" => %{"attributes" => %{"ohlcv_list" => cs}}}} when is_list(cs) ->
         if Enum.all?(cs, &candle?/1),
           do: {:ok, week_volume(cs, first, through)},
@@ -177,7 +177,7 @@ defmodule Regents.Autolaunch.Stocks.Stock do
 
         where expr(
                 admitted == true and
-                  chain_id in ^Regents.Autolaunch.Stocks.GeckoTerminal.chain_ids() and
+                  chain_id in [8453, 4663] and
                   (is_nil(weekly_volume_through) or
                      weekly_volume_through < fragment("(now() AT TIME ZONE 'UTC')::date - 1"))
               )
@@ -283,5 +283,48 @@ defmodule Regents.Autolaunch.Stocks.Stock do
 
   identities do
     identity :chain_address, [:chain_id, :address]
+  end
+
+  @gecko_api "https://api.geckoterminal.com/api/v2"
+  @gecko_nets %{
+    8453 => {"base", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"},
+    4663 => {"robinhood", "0x5fc5360d0400a0fd4f2af552add042d716f1d168"}
+  }
+
+  def gecko_network(cid), do: Map.fetch!(@gecko_nets, cid)
+
+  def gecko_pair(%{"relationships" => r}) do
+    ~w(base_token quote_token)
+    |> Enum.map(&(r |> get_in([&1, "data", "id"]) |> to_string() |> String.downcase()))
+    |> Enum.sort()
+  end
+
+  def gecko_pair(_), do: nil
+
+  def gecko_get(path),
+    do:
+      gecko_req(path,
+        retry: :transient,
+        retry_delay: &(&1 * 30_000 + 30_000),
+        max_retries: 2,
+        retry_log_level: false
+      )
+
+  def gecko_get_once(path), do: gecko_req(path, retry: false)
+
+  defp gecko_req(path, retry) do
+    opts =
+      [
+        headers: [accept: "application/json"],
+        redirect: false,
+        connect_options: [timeout: 5_000],
+        receive_timeout: 15_000
+      ] ++ retry
+
+    case Req.get(@gecko_api <> path, opts) do
+      {:ok, %{status: 200, body: body}} -> {:ok, body}
+      {:ok, %{status: s}} -> {:error, {:status, s}}
+      {:error, e} -> {:error, Exception.message(e)}
+    end
   end
 end

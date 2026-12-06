@@ -39,18 +39,6 @@ defmodule Regents.Autolaunch.TokenTrade do
     read :projection
     destroy :purge
 
-    read :by_pool_log do
-      get? true
-      argument :token_id, :uuid, allow_nil?: false
-      argument :transaction_hash, :string, allow_nil?: false
-      argument :log_index, :integer, allow_nil?: false
-
-      filter expr(
-               token_id == ^arg(:token_id) and transaction_hash == ^arg(:transaction_hash) and
-                 log_index == ^arg(:log_index)
-             )
-    end
-
     create :record do
       accept @accept
       upsert? true
@@ -81,7 +69,7 @@ defmodule Regents.Autolaunch.TokenTrade do
   policies do
     policy action(~w(recent for_token)a), do: authorize_if(always())
 
-    policy action(~w(record by_pool_log projection purge)a),
+    policy action(~w(record projection purge)a),
       do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 

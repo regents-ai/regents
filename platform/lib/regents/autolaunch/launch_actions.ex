@@ -2,20 +2,35 @@ defmodule Regents.Autolaunch.LaunchActions do
   @moduledoc false
   alias RegentChain.Address
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Autolaunch.Chain.{Abi, Client, LaunchAbi, Rpc}
-
-  alias Regents.Autolaunch.{
-    Lab,
-    LabRpc,
-    LaunchDraft,
-    LaunchLinks,
-    LaunchOperation,
-    ReadFailure,
-    TreasurySecurity
-  }
-
+  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
+  alias Regents.Autolaunch.{Lab, LabRpc, LaunchDraft, LaunchLinks, LaunchOperation}
+  alias Regents.Autolaunch.{ReadFailure, TreasurySecurity}
   alias Regents.Autolaunch.Stocks.{Amounts, LaunchOperations}
 
+  @factory_abi Application.app_dir(
+                 :regents,
+                 "priv/autolaunch/abi/regents-autolaunch-factory-v3.json"
+               )
+  @strategy_abi Application.app_dir(:regents, "priv/autolaunch/abi/regent-lbp-strategy-v3.json")
+  @external_resource @factory_abi
+  @external_resource @strategy_abi
+  @created_sig "LaunchCreated(uint256,address,address,address,address,address,uint64,uint64)"
+  @created_topic "0x98bf615dd919b6d317dc5bb1beac4c0f8b834256c7076d92cabb8a7e32136ce8"
+  @term_sigs [
+    start_delay_blocks: "START_DELAY_BLOCKS()",
+    auction_duration_blocks: "AUCTION_DURATION_BLOCKS()",
+    claim_delay_blocks: "CLAIM_DELAY_BLOCKS()",
+    migration_delay_blocks: "MIGRATION_DELAY_BLOCKS()",
+    auction_allocation: "AUCTION_ALLOCATION()",
+    reserve_allocation: "RESERVE_ALLOCATION()",
+    pending_allocation: "PENDING_ALLOCATION()",
+    floor_price_q96: "FLOOR_PRICE_Q96()",
+    bid_tick_q96: "BID_TICK_SPACING_Q96()",
+    required_regent_raised: "REQUIRED_REGENT_RAISED()",
+    pool_fee: "POOL_FEE()",
+    pool_tick_spacing: "POOL_TICK_SPACING()"
+  ]
+  @term_keys Keyword.keys(@term_sigs)
   @metadata [name: 64, symbol: 16, description: 512, website: 256]
   @frozen_refused_treasuries [
     "0x498581fF718922c3f8e6A244956aF099B2652b2b",
@@ -25,6 +40,19 @@ defmodule Regents.Autolaunch.LaunchActions do
   @floor_price_q96 4_294_967_300
   @decimals 18
   @total_supply 100_000_000_000
+
+  @after_compile __MODULE__
+  # sobelow_skip ["Traversal.FileModule"]
+  def __after_compile__(_env, _bc) do
+    fac = @factory_abi |> File.read!() |> Jason.decode!()
+    str = @strategy_abi |> File.read!() |> Jason.decode!()
+    Abi.declared!(fac, "event", @created_sig)
+
+    for s <- ["factory()", "hook()", "lpLocker()" | Keyword.values(@term_sigs)],
+        do: Abi.declared!(str, "function", s)
+  end
+
+  def launch_created_topic, do: @created_topic
 
   def prepare(draft_id, addr, opts) do
     with {:ok, %{actor: actor, signer: signer, lease: lease}} <-
@@ -87,7 +115,7 @@ defmodule Regents.Autolaunch.LaunchActions do
   end
 
   defdelegate reviewed(op), to: LaunchOperations
-  def terms, do: Enum.map(LaunchAbi.terms(), &Atom.to_string/1)
+  def terms, do: Enum.map(@term_keys, &Atom.to_string/1)
   def schedule(:v2), do: %{opens: 300, length: 86_401, claim: 64, pool: 128}
   def schedule(:v3), do: %{opens: 3_000, length: 864_001, claim: 640, pool: 1_280}
   def schedule, do: schedule(Lab.current!().version)
@@ -222,7 +250,7 @@ defmodule Regents.Autolaunch.LaunchActions do
     ok? =
       is_boolean(p) and is_integer(n) and
         Enum.all?([f, st, b, h, lp], &match?({:ok, _}, Address.normalize(&1))) and
-        Enum.sort(Map.keys(ts)) == Enum.sort(LaunchAbi.terms()) and
+        Enum.sort(Map.keys(ts)) == Enum.sort(@term_keys) and
         Enum.all?(Map.values(ts), &is_integer/1)
 
     if ok?, do: {:ok, s}, else: unavailable(:launch_snapshot_incomplete)
@@ -367,12 +395,36 @@ defmodule Regents.Autolaunch.LaunchActions do
   end
 
   defp read_terms(c, b, o) do
-    Enum.reduce_while(LaunchAbi.terms(), {:ok, %{}}, fn k, {:ok, acc} ->
-      case LabRpc.uint(c, :strategy, LaunchAbi.term_signature(k), [], b, o) do
+    Enum.reduce_while(@term_sigs, {:ok, %{}}, fn {k, sig}, {:ok, acc} ->
+      case LabRpc.uint(c, :strategy, sig, [], b, o) do
         {:ok, v} -> {:cont, {:ok, Map.put(acc, k, v)}}
         err -> {:halt, err}
       end
     end)
+  end
+
+  defp launch_created(logs, factory) do
+    with {:ok, {[lid, lw, sw], [aw, ew, tw, s, e]}} when lid > 0 <-
+           Abi.one_event(logs, @created_topic, factory, 3, 5),
+         {:ok, launcher} <- Abi.word_address(lw),
+         {:ok, subject} <- Abi.word_address(sw),
+         {:ok, auction} <- Abi.word_address(aw),
+         {:ok, escrow} <- Abi.word_address(ew),
+         {:ok, treasury} <- Abi.word_address(tw) do
+      {:ok,
+       %{
+         launch_id: lid,
+         launcher: launcher,
+         subject: subject,
+         auction: auction,
+         escrow: escrow,
+         treasury: treasury,
+         start_block: s,
+         end_block: e
+       }}
+    else
+      _ -> :error
+    end
   end
 
   defp settled(st, _, _, _) when st in [:pending, :reverted], do: {:ok, %{outcome: st}}
@@ -381,7 +433,7 @@ defmodule Regents.Autolaunch.LaunchActions do
     o = LabRpc.opts(c)
 
     with {:ok, blk} <- LabRpc.block_from_logs(logs),
-         {:ok, ev} <- LaunchAbi.launch_created(logs, Lab.address!(c, :factory)),
+         {:ok, ev} <- launch_created(logs, Lab.address!(c, :factory)),
          true <-
            Address.equal?(ev.launcher, signer) and Address.equal?(ev.treasury, facts["treasury"]),
          {:ok, ws} <- LabRpc.words(c, :factory, "launches(uint256)", [ev.launch_id], 5, blk, o),

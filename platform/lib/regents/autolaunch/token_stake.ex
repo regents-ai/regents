@@ -19,12 +19,6 @@ defmodule Regents.Autolaunch.TokenStake do
   end
 
   actions do
-    read :by_id do
-      get? true
-      argument :id, :uuid, allow_nil?: false
-      filter expr(id == ^arg(:id))
-    end
-
     create :record do
       accept @accept
       upsert? true
@@ -50,8 +44,7 @@ defmodule Regents.Autolaunch.TokenStake do
   end
 
   policies do
-    policy action(~w(record by_id)a),
-      do: authorize_if(actor_attribute_equals(:__struct__, System))
+    policy action(:record), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 
   attributes do

@@ -1,8 +1,8 @@
 defmodule Regents.Autolaunch.SubjectWalletActions do
   @moduledoc false
-  alias RegentChain.{Address, Review}
+  alias RegentChain.{Address, Call, Review}
   alias Regents.Autolaunch.{Auction, BidActions, Lab, LabRpc, Pool}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc, SubjectAbi}
+  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
   alias Regents.Autolaunch.Stocks.LaunchOperations
 
   @chain_id 8453
@@ -13,7 +13,42 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   @kinds [:pay, :sweep]
   @sweep_reference "0x" <> String.duplicate("0", 64)
   @assets [:subject, :usdc, :regent]
+  @decimals %{subject: 18, regent: 18, usdc: 6}
   @transient ~w[chain_unavailable invalid_chain_response invalid_block_header transaction_missing]a
+  @splitter_abi_path Application.app_dir(:regents, "priv/autolaunch/abi/subject-splitter-v1.json")
+  @receiver_abi_path Application.app_dir(:regents, "priv/autolaunch/abi/payment-receiver-v1.json")
+  @external_resource @splitter_abi_path
+  @external_resource @receiver_abi_path
+  @pay_sig "pay(address,uint256,bytes32)"
+  @sweep_sig "sweep(address)"
+  @routed_sig "PaymentRouted(bytes32,bytes32,address,uint256,uint256,uint256)"
+  @routed_topic "0x5f0ce8735b079c7c808fbe22a1dfe2481245f57da458da9cba18c7fd52f612e8"
+  @splitter_reads %{
+    subject: {"subject()", "0x0a59a98c"},
+    usdc: {"usdc()", "0x3e413bee"},
+    regent: {"regent()", "0x35cd696e"},
+    treasury: {"treasury()", "0x61d027b3"},
+    total_staked: {"totalStaked()", "0x817b1cd2"}
+  }
+  @receiver_reads %{
+    splitter: {"splitter()", "0x3cd8045e"},
+    beneficiary: {"beneficiary()", "0x38af3eed"},
+    referral_bps: {"referralBps()", "0x1fbb6ff0"},
+    note_editor: {"noteEditor()", "0xb73598e7"},
+    receiver_note: {"receiverNote()", "0xe5738587"}
+  }
+  @reads Map.merge(@splitter_reads, @receiver_reads)
+
+  @after_compile __MODULE__
+  # sobelow_skip ["Traversal.FileModule"]
+  def __after_compile__(_env, _bc) do
+    sp = @splitter_abi_path |> File.read!() |> Jason.decode!()
+    rc = @receiver_abi_path |> File.read!() |> Jason.decode!()
+    for {_, {s, _}} <- @splitter_reads, do: Abi.declared!(sp, "function", s)
+    for s <- [@pay_sig, @sweep_sig], do: Abi.declared!(rc, "function", s)
+    for {k, {s, _}} <- @reads, k != :total_staked, do: Abi.declared!(rc, "function", s)
+    Abi.declared!(rc, "event", @routed_sig)
+  end
 
   def wallet_state(aid, addr) do
     with {:ok, signer} <- LaunchOperations.address(addr, :invalid_address, Auction),
@@ -75,26 +110,30 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
 
   def review(_, _, _, _), do: unavailable(:unknown_action)
   def units(amt, asset) when is_binary(amt), do: amt |> String.to_integer() |> units(asset)
-  def units(amt, asset), do: Rpc.format_units(amt, SubjectAbi.decimals(asset))
+  def units(amt, asset), do: Rpc.format_units(amt, Map.fetch!(@decimals, asset))
 
   def result(%{kind: k, amount_atomic: rev} = f, logs) do
-    case SubjectAbi.payment_routed(logs, f.receiver, f.payment_reference, f.token) do
-      {:ok, %{gross: g}} when k == :sweep or g == rev -> units(g, f.asset)
+    with {:ok, {[ref_w, _note_w, tok_w], [g, 0, g]}} when g > 0 <-
+           Abi.one_event(logs, @routed_topic, f.receiver, 3, 3),
+         {:ok, tok} <- Abi.word_address(tok_w),
+         true <- tok == f.token and word_hex(ref_w) == String.downcase(f.payment_reference),
+         true <- k == :sweep or g == rev do
+      units(g, f.asset)
+    else
       _ -> nil
     end
   end
 
+  defp word_hex(v),
+    do: "0x" <> (v |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0"))
+
+  defp read_sel(id), do: @reads |> Map.fetch!(id) |> elem(1)
+
   defp planned(:pay, asset, amt, snap) do
     if amt <= snap.balances[asset] do
       ref = "0x" <> (32 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower))
-
-      {:ok,
-       %{
-         amount: amt,
-         spender: snap.receiver.address,
-         payment_reference: ref,
-         data: SubjectAbi.encode_pay(snap.splitter[asset], amt, ref)
-       }}
+      data = Call.encode(@pay_sig, [snap.splitter[asset], amt, ref])
+      {:ok, %{amount: amt, spender: snap.receiver.address, payment_reference: ref, data: data}}
     else
       unavailable(:amount_above_balance)
     end
@@ -103,15 +142,12 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   defp planned(:sweep, asset, _, snap) do
     held = snap.receiver.balances[asset]
 
-    if held > 0,
-      do:
-        {:ok,
-         %{
-           amount: held,
-           payment_reference: @sweep_reference,
-           data: SubjectAbi.encode_sweep(snap.splitter[asset])
-         }},
-      else: unavailable(:nothing_to_sweep)
+    if held > 0 do
+      data = Call.encode(@sweep_sig, [snap.splitter[asset]])
+      {:ok, %{amount: held, payment_reference: @sweep_reference, data: data}}
+    else
+      unavailable(:nothing_to_sweep)
+    end
   end
 
   defp steps(plan, snap, tok) do
@@ -267,12 +303,10 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
   defp selected_asset(_), do: unavailable(:unsupported_asset)
   defp typed_amount(:sweep, _, _), do: {:ok, nil}
 
-  defp typed_amount(:pay, params, asset),
-    do:
-      LaunchOperations.refusable(
-        BidActions.atomic_amount(params["amount"], SubjectAbi.decimals(asset)),
-        Auction
-      )
+  defp typed_amount(:pay, params, asset) do
+    amt = BidActions.atomic_amount(params["amount"], Map.fetch!(@decimals, asset))
+    LaunchOperations.refusable(amt, Auction)
+  end
 
   defp subject_asset_address(s, :subject), do: s.token_address
   defp subject_asset_address(_, :usdc), do: Abi.usdc_address()
@@ -292,26 +326,20 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
 
   defp rpc_splitter(addr, blk, o) do
     with {:ok, b} <- addresses(addr, [:subject, :usdc, :regent, :treasury], blk, o),
-         {:ok, st} <- Rpc.call_uint(addr, SubjectAbi.encode_read(:total_staked, []), blk, o),
+         {:ok, st} <- Rpc.call_uint(addr, read_sel(:total_staked), blk, o),
          do: {:ok, Map.put(b, :total_staked, st)}
   end
 
   defp rpc_receiver(nil, _, _, _), do: {:ok, nil}
 
   defp rpc_receiver(addr, sp, blk, o) do
-    with {:ok, b} <-
-           addresses(
-             addr,
-             [:splitter, :subject, :usdc, :regent, :treasury, :beneficiary, :note_editor],
-             blk,
-             o
-           ),
-         {:ok, bps} <- Rpc.call_uint(addr, SubjectAbi.encode_read(:referral_bps, []), blk, o),
-         {:ok, [note]} <-
-           Rpc.call_words(addr, SubjectAbi.encode_read(:receiver_note, []), blk, 1, o),
+    keys = [:splitter, :subject, :usdc, :regent, :treasury, :beneficiary, :note_editor]
+
+    with {:ok, b} <- addresses(addr, keys, blk, o),
+         {:ok, bps} <- Rpc.call_uint(addr, read_sel(:referral_bps), blk, o),
+         {:ok, [note]} <- Rpc.call_words(addr, read_sel(:receiver_note), blk, 1, o),
          {:ok, bals} <- per_asset(sp, &balance_of(&1, addr, blk, o)) do
-      hex = note |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0")
-      {:ok, Map.merge(b, %{referral_bps: bps, note: "0x" <> hex, balances: bals})}
+      {:ok, Map.merge(b, %{referral_bps: bps, note: word_hex(note), balances: bals})}
     end
   end
 
@@ -325,7 +353,7 @@ defmodule Regents.Autolaunch.SubjectWalletActions do
 
   defp addresses(c, reads, blk, o) do
     Enum.reduce_while(reads, {:ok, %{}}, fn r, {:ok, acc} ->
-      case Rpc.call_address(c, SubjectAbi.encode_read(r, []), blk, o) do
+      case Rpc.call_address(c, read_sel(r), blk, o) do
         {:ok, a} -> {:cont, {:ok, Map.put(acc, r, String.downcase(a))}}
         err -> {:halt, err}
       end

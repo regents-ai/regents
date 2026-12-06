@@ -24,13 +24,11 @@ defmodule Regents.Autolaunch do
       AuctionFigures,
       AuctionReading,
       AuctionSnapshot,
-      AuctionStage,
       AuctionStats,
       Automations,
       Bid,
       BidActions,
       BidPrice,
-      BidReceipt,
       BidSettlementActions,
       BidSlippage,
       Chain.Abi,
@@ -70,7 +68,6 @@ defmodule Regents.Autolaunch do
       Exposure.Ledger,
       Exposure.Series,
       Exposure.Steps,
-      FinishActions,
       HomeMarket,
       ImageColor,
       Lab,
@@ -90,7 +87,6 @@ defmodule Regents.Autolaunch do
       MemestockLanes,
       Opportunities,
       Pool,
-      PoolFees,
       Prelaunch,
       PriceFeedHistory,
       PublicIdentity,
@@ -123,7 +119,6 @@ defmodule Regents.Autolaunch do
       Stocks.UpcomingCatalog,
       StoredImage,
       Subject,
-      SubjectIdentity,
       SubjectWalletActions,
       Supervisor,
       SwapActions,
@@ -147,104 +142,94 @@ defmodule Regents.Autolaunch do
 
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
 
-  tools do
-    tool :prepare_swap, Regents.Autolaunch.AgentSwap, :prepare do
-      title("Prepare a Base swap")
-
-      description "Review one exact-input buy or sell of a listed token on Base mainnet and return unsigned wallet steps. Only the person's verified linked wallet signs and sends each step."
-
-      annotations(
-        read_only_hint: true,
-        destructive_hint: false,
-        idempotent_hint: true,
-        open_world_hint: true
-      )
-    end
-
-    tool :prepare_payment, Regents.Autolaunch.AgentPayment, :prepare do
-      title("Prepare a Base revenue payment")
-
-      description "Review one payment or sweep into a listed Revstake token's revenue split on Base mainnet and return unsigned wallet steps. Only the person's verified linked wallet signs and sends each step."
-
-      annotations(
-        read_only_hint: true,
-        destructive_hint: false,
-        idempotent_hint: true,
-        open_world_hint: true
-      )
-    end
-  end
-
-  alias Regents.Autolaunch.{Lab, Robinhood, Stocks}
-
+  @tool_opts [
+    read_only_hint: true,
+    destructive_hint: false,
+    idempotent_hint: true,
+    open_world_hint: true
+  ]
+  @bulk_atomic [bulk_options: [strategy: :atomic, return_errors?: true]]
   @payment_link_resource Module.concat(__MODULE__, "PaymentLink")
   @launch_draft_image_resource Module.concat(__MODULE__, "LaunchDraftImage")
   @launch_operation Module.concat(__MODULE__, "LaunchOperation")
 
+  alias __MODULE__, as: AL
+  alias Regents.Autolaunch.{Lab, Robinhood, Stocks}
+
+  tools do
+    tool :prepare_swap, AL.AgentSwap, :prepare do
+      title("Prepare a Base swap")
+
+      description "Review one exact-input buy or sell of a listed token on Base mainnet and return unsigned wallet steps. Only the person's verified linked wallet signs and sends each step."
+
+      annotations(@tool_opts)
+    end
+
+    tool :prepare_payment, AL.AgentPayment, :prepare do
+      title("Prepare a Base revenue payment")
+
+      description "Review one payment or sweep into a listed Revstake token's revenue split on Base mainnet and return unsigned wallet steps. Only the person's verified linked wallet signs and sends each step."
+
+      annotations(@tool_opts)
+    end
+  end
+
   resources do
-    resource Regents.Autolaunch.BidActivity do
+    resource AL.BidActivity do
       define :auction_bids, action: :for_auction, args: [:auction_id]
       define :auction_bid, action: :for_bid, args: [:auction_id, :bid_id], not_found_error?: false
       define :recent_bid_activity, action: :recent
     end
 
-    resource Regents.Autolaunch.BidSettlement do
+    resource AL.BidSettlement do
       define :bid_settlements, action: :for_bid, args: [:auction_id, :bid_id]
     end
 
-    resource Regents.Autolaunch.TokenTrade do
+    resource AL.TokenTrade do
       define :token_trades, action: :for_token, args: [:token_id]
-
-      define :get_token_trade,
-        action: :by_pool_log,
-        args: [:token_id, :transaction_hash, :log_index],
-        not_found_error?: false
-
       define :recent_token_trades, action: :recent
     end
 
-    resource Regents.Autolaunch.TokenRevenue do
+    resource AL.TokenRevenue do
       define :token_revenue, action: :for_token, args: [:token_id]
     end
 
-    resource Regents.Autolaunch.TokenStake do
-      define :get_token_stake, action: :by_id, args: [:id], not_found_error?: false
-    end
+    resource AL.TokenStake
 
-    resource Regents.Autolaunch.ShareVideoRequest do
+    resource AL.ShareVideoRequest do
       define :request_share_video, action: :request
       define :latest_share_video_request, action: :latest, args: [:key], not_found_error?: false
 
       define :own_share_video_requests,
         action: :own,
-        args: [:human_account_id, :auction_id, :kind, :wallet]
+        args: ~w(human_account_id auction_id kind wallet)a
 
       define :own_market_share_video_requests,
         action: :own_market,
-        args: [:human_account_id, :subject, :kind, :wallet]
+        args: ~w(human_account_id subject kind wallet)a
 
       define :share_video_mp4, action: :video, args: [:id]
       define :share_video_room, action: :room, args: [:bytes]
       define :hand_over_share_video, action: :hand_over
     end
 
-    resource Regents.Autolaunch.AuctionReading do
+    resource AL.AuctionReading do
       define :get_auction_reading, action: :read, get_by: [:auction_id], not_found_error?: false
       define :record_auction_reading, action: :record
       define :refresh_auction_reading, action: :refresh
       define :degrade_auction_reading, action: :degrade
     end
 
-    resource Regents.Autolaunch.AuctionPricePoint do
+    resource AL.AuctionPricePoint do
       define :auction_price_points, action: :for_auction, args: [:auction_id]
 
       define :latest_price_point_before,
         action: :latest_before,
-        args: [:auction_id, :block_number],
+        args: ~w(auction_id block_number)a,
         not_found_error?: false
     end
 
-    resource Regents.Autolaunch.LaunchDraft do
+    resource AL.LaunchDraft do
       define :create_launch_draft, action: :create_for_owner
       define :list_my_launch_drafts, action: :mine
       define :get_my_account_launch_draft, action: :mine_account_owned, not_found_error?: false
@@ -262,38 +247,36 @@ defmodule Regents.Autolaunch do
 
       define :launch_draft_naming_listed_launch,
         action: :naming_listed_launch,
-        args: [:human_account_id, :name, :symbol],
+        args: ~w(human_account_id name symbol)a,
         functions: [:subject]
 
-      define :clear_launch_draft,
-        action: :clear,
-        default_options: [bulk_options: [strategy: :atomic, return_errors?: true]]
+      define :clear_launch_draft, action: :clear, default_options: @bulk_atomic
     end
 
     resource @launch_draft_image_resource do
       define :create_launch_draft_image,
         action: :store_for_owner,
-        args: [:bytes, :content_type, :original_filename, :launch_draft_id]
+        args: ~w(bytes content_type original_filename launch_draft_id)a
 
       define :get_my_launch_draft_image_for_reuse,
         action: :mine_for_reuse,
-        args: [:launch_draft_id, :digest],
+        args: ~w(launch_draft_id digest)a,
         not_found_error?: false
 
       define :get_my_launch_draft_image_by_id,
         action: :mine_by_id,
-        args: [:launch_draft_id, :id],
+        args: ~w(launch_draft_id id)a,
         not_found_error?: false
 
       define :get_public_launch_draft_image,
         action: :public_by_id_and_digest,
-        args: [:id, :digest],
+        args: ~w(id digest)a,
         not_found_error?: false
 
       define :launch_draft_image_colors, action: :public_colors, args: [:ids]
     end
 
-    resource Regents.Autolaunch.Auction do
+    resource AL.Auction do
       define :auction_counts, action: :counts
       define :list_my_auctions, action: :by_creator
       define :sitemap_auctions, action: :sitemap
@@ -314,23 +297,9 @@ defmodule Regents.Autolaunch do
       define :list_path_peers, action: :path_peers, args: [:symbols]
       define :record_launch_auction, action: :record_launch
 
-      define :set_auction_bid_terms,
-        action: :set_bid_terms,
-        args: [
-          :auction_address,
-          :quote_token_address,
-          :quote_token_symbol,
-          :quote_token_decimals,
-          :current_clearing_price
-        ]
-
-      define :set_auction_treasury_security_report,
-        action: :set_treasury_security_report,
-        args: [:treasury_security_report_id]
-
       define :get_auction_by_chain_address,
         action: :by_chain_address,
-        args: [:chain_id, :auction_address],
+        args: ~w(chain_id auction_address)a,
         not_found_error?: false
 
       define :get_lab_market_auction_for_update,
@@ -340,11 +309,9 @@ defmodule Regents.Autolaunch do
 
       define :refresh_lab_market_auction,
         action: :refresh_lab_market,
-        args: [:state, :current_clearing_price]
+        args: ~w(state current_clearing_price)a
 
       define :bid_position, action: :bid_position, args: [:auction_id, :expected_signer]
-      define :hide_auction, action: :hide
-      define :show_auction, action: :show
     end
 
     resource @launch_operation do
@@ -361,7 +328,7 @@ defmodule Regents.Autolaunch do
       define :verify_launch_review, action: :verify
     end
 
-    resource Regents.Autolaunch.Stocks.LaunchDraft do
+    resource Stocks.LaunchDraft do
       define :create_stocks_launch_draft, action: :create_for_owner
       define :get_my_stocks_launch_draft, action: :mine_account_owned, not_found_error?: false
 
@@ -385,18 +352,16 @@ defmodule Regents.Autolaunch do
 
       define :stocks_launch_draft_naming_listed_launch,
         action: :naming_listed_launch,
-        args: [:human_account_id, :name, :symbol],
+        args: ~w(human_account_id name symbol)a,
         functions: [:subject]
 
-      define :clear_stocks_launch_draft,
-        action: :clear,
-        default_options: [bulk_options: [strategy: :atomic, return_errors?: true]]
+      define :clear_stocks_launch_draft, action: :clear, default_options: @bulk_atomic
     end
 
-    resource Regents.Autolaunch.Stocks.LaunchDraftImage do
+    resource Stocks.LaunchDraftImage do
       define :create_stock_launch_draft_image,
         action: :store_for_owner,
-        args: [:bytes, :content_type, :original_filename, :stock_launch_draft_id]
+        args: ~w(bytes content_type original_filename stock_launch_draft_id)a
 
       define :get_my_stock_launch_draft_image,
         action: :mine,
@@ -405,23 +370,23 @@ defmodule Regents.Autolaunch do
 
       define :get_my_stock_launch_draft_image_for_reuse,
         action: :mine_for_reuse,
-        args: [:stock_launch_draft_id, :digest],
+        args: ~w(stock_launch_draft_id digest)a,
         not_found_error?: false
 
       define :get_my_stock_launch_draft_image_by_id,
         action: :mine_by_id,
-        args: [:stock_launch_draft_id, :id],
+        args: ~w(stock_launch_draft_id id)a,
         not_found_error?: false
 
       define :get_public_stock_launch_draft_image,
         action: :public_by_id_and_digest,
-        args: [:id, :digest],
+        args: ~w(id digest)a,
         not_found_error?: false
 
       define :stock_launch_draft_image_colors, action: :public_colors, args: [:ids]
     end
 
-    resource Regents.Autolaunch.Stocks.LaunchOperation do
+    resource Stocks.LaunchOperation do
       define :get_stocks_launch_review_by_action_id,
         action: :by_action_id,
         args: [:action_id],
@@ -439,36 +404,32 @@ defmodule Regents.Autolaunch do
       define :verify_stocks_launch_review, action: :verify
     end
 
-    resource Regents.Autolaunch.Stocks.Stock do
+    resource Stocks.Stock do
       define :chain_stocks, action: :on_chain, args: [:chain_id]
       define :launch_currency_stocks, action: :launch_currencies, args: [:chain_id]
       define :record_stock_admission, action: :record_admission
       define :withdraw_stock_admission, action: :withdraw_admission
     end
 
-    resource Regents.Autolaunch.Stocks.AdmissionScan do
+    resource Stocks.AdmissionScan do
       define :stock_admission_scan,
         action: :of_launchpad,
-        args: [:chain_id, :launchpad, :run_id],
+        args: ~w(chain_id launchpad run_id)a,
         not_found_error?: false
 
       define :advance_stock_admission_scan, action: :advance
     end
 
-    resource Regents.Autolaunch.Stocks.StockCandidate do
+    resource Stocks.StockCandidate do
       define :chain_stock_candidates, action: :on_chain, args: [:chain_id]
-      define :eligible_stock_candidates, action: :eligible
       define :list_stock_candidate, action: :list
       define :unlist_stock_candidate, action: :unlist
       define :mark_stock_candidate_tried, action: :mark_tried
     end
 
-    resource Regents.Autolaunch.Token do
+    resource AL.Token do
       define :list_tokens, action: :list_public
       define :list_listed_tokens, action: :listed
-      define :sitemap_tokens, action: :sitemap
-      define :list_top_tokens, action: :top_public
-      define :list_recently_graduated_tokens, action: :recently_graduated_public
       define :get_public_token, action: :public_by_id, args: [:id], not_found_error?: false
       define :get_listed_token, action: :listed_by_id, args: [:id], not_found_error?: false
 
@@ -482,39 +443,21 @@ defmodule Regents.Autolaunch do
         args: [:auction_id],
         not_found_error?: false
 
-      define :project_lab_token, action: :project_lab
-
       define :get_token_for_projection,
         action: :projection_by_auction,
         args: [:auction_id],
         not_found_error?: false
 
-      define :get_latest_subject_token_price,
-        action: :latest_price_for_subject,
-        args: [:subject_id],
-        not_found_error?: false
-
       define :set_subject_token_price,
         action: :set_price_snapshot,
-        args: [:price_quote, :price_source, :price_updated_at]
+        args: ~w(price_quote price_source price_updated_at)a
     end
 
-    resource Regents.Autolaunch.Subject do
-      define :get_public_subject,
-        action: :public_by_id,
-        args: [:subject_id],
-        not_found_error?: false
-
-      define :project_lab_subject, action: :project_lab
-    end
-
+    resource AL.Subject
     resource @payment_link_resource
+    resource AL.LaunchJob
 
-    resource Regents.Autolaunch.LaunchJob do
-      define :project_lab_launch, action: :project_lab
-    end
-
-    resource Regents.Autolaunch.Bid do
+    resource AL.Bid do
       define :list_wallet_bid_positions, action: :mine_by_wallets, args: [:wallet_addresses]
 
       define :list_agent_wallet_bid_positions,
@@ -528,67 +471,51 @@ defmodule Regents.Autolaunch do
         action: :agent_by_bid_id,
         args: [:bid_id],
         not_found_error?: false
-
-      define :get_bid_position, action: :by_id, args: [:id], not_found_error?: false
     end
 
-    resource Regents.Autolaunch.TreasurySecurityReport do
+    resource AL.TreasurySecurityReport do
       define :list_treasury_security_reports, action: :for_address, args: [:address]
       define :get_treasury_security_report, action: :by_id, args: [:id], not_found_error?: false
     end
 
-    resource Regents.Autolaunch.AgentBid do
+    resource AL.AgentBid do
       define :prepare_bid, action: :prepare
       define :prepare_bid_settlement, action: :settle
     end
 
-    resource Regents.Autolaunch.AgentRobinhoodBid do
+    resource AL.AgentRobinhoodBid do
       define :prepare_robinhood_bid, action: :prepare
       define :prepare_robinhood_bid_settlement, action: :settle
     end
 
-    resource Regents.Autolaunch.AgentLaunch do
-      define :prepare_launch, action: :prepare
-    end
+    resource(AL.AgentLaunch, do: define(:prepare_launch, action: :prepare))
+    resource(AL.AgentFinish, do: define(:prepare_finish, action: :prepare))
+    resource(AL.AgentSwap, do: define(:prepare_swap, action: :prepare))
+    resource(AL.AgentPayment, do: define(:prepare_payment, action: :prepare))
+    resource(AL.AgentStake, do: define(:prepare_stake, action: :prepare))
 
-    resource Regents.Autolaunch.AgentFinish do
-      define :prepare_finish, action: :prepare
-    end
-
-    resource Regents.Autolaunch.AgentSwap do
-      define :prepare_swap, action: :prepare
-    end
-
-    resource Regents.Autolaunch.AgentPayment do
-      define :prepare_payment, action: :prepare
-    end
-
-    resource Regents.Autolaunch.AgentStake do
-      define :prepare_stake, action: :prepare
-    end
-
-    resource Regents.Autolaunch.Robinhood.LaunchReview do
+    resource Robinhood.LaunchReview do
       define :record_robinhood_launch_review, action: :record
 
       define :matching_robinhood_launch_review,
         action: :matching,
-        args: [:chain_id, :signer, :name, :symbol, :stock],
+        args: ~w(chain_id signer name symbol stock)a,
         not_found_error?: false
 
       define :adopt_robinhood_launch_review, action: :adopt
     end
 
-    resource Regents.Autolaunch.LaunchDiscovery do
+    resource AL.LaunchDiscovery do
       define :record_launch_discovery, action: :record
       define :recorded_launch_discoveries, action: :recorded, args: [:chain_id, :contract]
     end
 
-    resource Regents.Autolaunch.AuctionFinish do
+    resource AL.AuctionFinish do
       define :record_auction_finish, action: :record
       define :recorded_auction_finishes, action: :recorded, args: [:chain_id, :contract]
     end
 
-    resource Regents.Autolaunch.AuctionFinish.Transaction do
+    resource AL.AuctionFinish.Transaction do
       define :record_auction_finish_transaction, action: :record
 
       define :unsettled_auction_finish_transaction,
@@ -604,7 +531,7 @@ defmodule Regents.Autolaunch do
       define :settle_auction_finish_transaction, action: :settle, args: [:outcome]
     end
 
-    resource Regents.Autolaunch.XConnection do
+    resource AL.XConnection do
       define :begin_x_connection_attempt, action: :begin_attempt
       define :record_x_connection_intent, action: :record_intent
       define :list_my_x_connections, action: :mine
@@ -616,46 +543,39 @@ defmodule Regents.Autolaunch do
         not_found_error?: false
 
       define :list_public_x_connections, action: :public_for_humans, args: [:human_account_ids]
-
-      define :get_connected_x_profile,
-        action: :connected_profile,
-        args: [:x_user_id],
-        not_found_error?: false
-
-      define :x_profiles_connected_before, action: :profiles_connected_before, args: [:at]
       define :replace_x_connection_attempt, action: :replace_attempt
       define :complete_x_connection_attempt, action: :complete_attempt
       define :clear_x_connection_attempt, action: :clear_attempt
 
       define :cancel_x_connection_attempt,
         action: :cancel_attempt,
-        args: [:intent_sequence, :intent_generation]
+        args: ~w(intent_sequence intent_generation)a
 
       define :disconnect_x_connection,
         action: :disconnect,
-        args: [:intent_sequence, :intent_generation]
+        args: ~w(intent_sequence intent_generation)a
     end
   end
 
   def count_my_auctions!(opts),
     do:
-      Regents.Autolaunch.Auction
+      AL.Auction
       |> Ash.Query.for_read(:by_creator, %{}, opts)
       |> Ash.Query.unset([:limit, :sort])
       |> Ash.count!()
 
-  def sketch_launch_draft(%Regents.Autolaunch.LaunchDraft{} = draft, action, values)
-      when action in [:autosave_token_details, :autosave_treasury],
-      do: sketch_draft(draft, action, values)
+  def sketch_launch_draft(%AL.LaunchDraft{} = d, act, vals)
+      when act in [:autosave_token_details, :autosave_treasury],
+      do: sketch_draft(d, act, vals)
 
-  def sketch_stocks_launch_draft(%Regents.Autolaunch.Stocks.LaunchDraft{} = draft, action, values)
-      when action in [:autosave_token_details, :autosave_terms, :choose_chain],
-      do: sketch_draft(draft, action, values)
+  def sketch_stocks_launch_draft(%Stocks.LaunchDraft{} = d, act, vals)
+      when act in [:autosave_token_details, :autosave_terms, :choose_chain],
+      do: sketch_draft(d, act, vals)
 
-  defp sketch_draft(draft, action, values) do
-    case draft |> Ash.Changeset.for_update(action, values) |> Ash.Changeset.apply_attributes() do
-      {:ok, sketch} -> {:ok, sketch}
-      {:error, changeset} -> {:error, Ash.Error.to_error_class(changeset.errors)}
+  defp sketch_draft(d, act, vals) do
+    case d |> Ash.Changeset.for_update(act, vals) |> Ash.Changeset.apply_attributes() do
+      {:ok, sk} -> {:ok, sk}
+      {:error, cs} -> {:error, Ash.Error.to_error_class(cs.errors)}
     end
   end
 
@@ -667,16 +587,16 @@ defmodule Regents.Autolaunch do
   end
 
   def observe_treasury_security(addr, ev, opts \\ []),
-    do: Regents.Autolaunch.TreasurySecurity.observe(addr, ev, Keyword.get(opts, :actor))
+    do: AL.TreasurySecurity.observe(addr, ev, Keyword.get(opts, :actor))
 
   def current_treasury_security(addr, opts \\ []) do
     with {:ok, addr} <- RegentChain.Address.normalize(addr),
-         {:ok, reports} <- list_treasury_security_reports(addr, opts),
-         do: {:ok, List.first(reports)}
+         {:ok, reps} <- list_treasury_security_reports(addr, opts),
+         do: {:ok, List.first(reps)}
   end
 
   def quote_auction_bid(id, amt, max_p, opts \\ []),
-    do: Regents.Autolaunch.BidActions.quote(id, amt, max_p, opts)
+    do: AL.BidActions.quote(id, amt, max_p, opts)
 
   def site_url, do: Application.get_env(:regents, :site_origin, "http://localhost:4000")
 
@@ -685,8 +605,8 @@ defmodule Regents.Autolaunch do
           autolaunch_base_deployment: Lab,
           autolaunch_base_stocks_deployment: Stocks.Lab,
           autolaunch_robinhood_deployment: Robinhood.Lab,
-          autolaunch_base_covered_calls_deployment: Regents.Autolaunch.CoveredCalls.Deployment,
-          autolaunch_base_exposure_deployment: Regents.Autolaunch.Exposure.Deployment
+          autolaunch_base_covered_calls_deployment: AL.CoveredCalls.Deployment,
+          autolaunch_base_exposure_deployment: AL.Exposure.Deployment
         ],
         {:ok, path} <- [Application.fetch_env(:regents, setting)],
         do: Lab.loaded!(loader, path)

@@ -81,8 +81,7 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage do
   @moduledoc false
   use Ash.Resource.Change
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.ImageColor
-  alias Regents.Autolaunch.LaunchDraft.ImageValidator
+  alias Regents.Autolaunch.{ImageColor, LaunchDraftImageStorage}
 
   @impl true
   def change(cs, opts, %{actor: %Human{} = actor}) do
@@ -94,7 +93,7 @@ defmodule Regents.Autolaunch.LaunchDraftImage.Changes.PrepareImmutableImage do
 
     with {:ok, %{id: ^draft_id}} <- fetch.(draft_id, actor: actor) |> tag(:draft_unavailable),
          :ok <- validate_filename(fname),
-         {:ok, _} <- ImageValidator.validate(bytes, ctype),
+         {:ok, _} <- LaunchDraftImageStorage.validate_image(bytes, ctype),
          {:ok, color} <- ImageColor.dominant(bytes) do
       digest = :sha256 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
 

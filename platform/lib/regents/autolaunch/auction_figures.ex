@@ -1,6 +1,19 @@
 defmodule Regents.Autolaunch.AuctionFigures do
   @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
+  alias Regents.Autolaunch.LabAbi
+
+  def read_terms(%{floor_price: f, token_supply: %Decimal{} = s}, _, _, _) when is_binary(f),
+    do: {:ok, %{floor_price: f, token_supply: s}}
+
+  def read_terms(%{auction_address: a}, price, block, opts) do
+    with {:ok, floor} <- Rpc.call_uint(a, LabAbi.selector("floorPrice()"), block, opts),
+         {:ok, tok} <- Rpc.call_address(a, LabAbi.selector("token()"), block, opts),
+         {:ok, sup} <- Rpc.call_uint(tok, LabAbi.selector("totalSupply()"), block, opts) do
+      {:ok,
+       %{floor_price: price.(floor), token_supply: sup |> Rpc.format_units(18) |> Decimal.new()}}
+    end
+  end
 
   def minimum(auction), do: auction |> minimum_units() |> Decimal.new()
 

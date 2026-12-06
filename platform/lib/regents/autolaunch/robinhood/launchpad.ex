@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.Robinhood.Launchpad do
   @moduledoc false
   alias Regents.Autolaunch.Auction.MarketState
-  alias Regents.Autolaunch.{AuctionTerms, LabAbi}
+  alias Regents.Autolaunch.{AuctionFigures, LabAbi}
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Lifecycle, Rpc}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Robinhood.LabAbi, as: RobinhoodLabAbi
@@ -17,7 +17,7 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
 
   def next_launch_id(h), do: launchpad_uint(h, current(h), "nextLaunchId()", [])
   def launch(h, id), do: read_launch(h, current(h), id)
-  def terms(h, auction, price), do: AuctionTerms.read(auction, price, h.block, h.opts)
+  def terms(h, auction, price), do: AuctionFigures.read_terms(auction, price, h.block, h.opts)
 
   def auctions(h) do
     Enum.reduce_while(Lab.versions(h.config), {:ok, []}, fn ver, {:ok, acc} ->

@@ -256,9 +256,6 @@ defmodule Regents.Autolaunch.LabAbi do
   def validate_v2(abis),
     do: validate(abis, Map.take(@required, ~w(factory strategy hook lp_locker)))
 
-  def declared?(abi, signature) when is_list(abi) and is_binary(signature),
-    do: Enum.any?(abi, &(canonical_signature(&1) == signature))
-
   def encode(abi, signature, arguments) when is_list(arguments) do
     inputs = function!(abi, signature)["inputs"] || []
 

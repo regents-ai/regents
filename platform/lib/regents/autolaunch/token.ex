@@ -29,7 +29,7 @@ defmodule Regents.Autolaunch.Token do
 
   require Ash.Query
 
-  @public_reads ~w(read listed sitemap list_public home_market top_public recently_graduated_public public_by_id listed_by_id robinhood_by_address public_by_auction latest_price_for_subject)a
+  @public_reads ~w(read listed list_public home_market public_by_id listed_by_id robinhood_by_address public_by_auction)a
   @system_actions ~w(market project_lab projection_by_auction set_price_snapshot trades refresh_trades)a
   @project_accept ~w(auction_id subject_id name symbol summary graduated_at top_rank treasury_address)a
   @str100 [max_length: 100, trim?: true]
@@ -51,17 +51,6 @@ defmodule Regents.Autolaunch.Token do
     read :listed do
       prepare {Visibility, mode: :listed, path: [:auction]}
       prepare build(sort: [graduated_at: :desc, id: :asc], load: [:auction])
-    end
-
-    read :sitemap do
-      prepare {Visibility, mode: :listed, path: [:auction]}
-      prepare {Visibility, mode: :shown, path: [:auction]}
-
-      prepare build(
-                sort: [graduated_at: :desc, id: :asc],
-                limit: 5_000,
-                load: [auction: [:path_tail]]
-              )
     end
 
     read :list_public do
@@ -98,27 +87,6 @@ defmodule Regents.Autolaunch.Token do
           |> Ash.Query.load([:treasury_security_report, :auction])
           |> Regents.Autolaunch.Search.rank(q.arguments.query, graduated_at: :desc, id: :asc)
       end
-    end
-
-    read :top_public do
-      filter expr(not is_nil(top_rank))
-      prepare {Visibility, mode: :base_only, path: [:auction]}
-
-      prepare build(
-                sort: [top_rank: :asc, id: :asc],
-                limit: 12,
-                load: [:treasury_security_report, :auction]
-              )
-    end
-
-    read :recently_graduated_public do
-      prepare {Visibility, mode: :base_only, path: [:auction]}
-
-      prepare build(
-                sort: [graduated_at: :desc, id: :asc],
-                limit: 12,
-                load: [:treasury_security_report, :auction]
-              )
     end
 
     read :robinhood_by_address do
@@ -165,14 +133,6 @@ defmodule Regents.Autolaunch.Token do
       argument :auction_id, :uuid, allow_nil?: false
       filter expr(auction_id == ^arg(:auction_id))
       prepare {Visibility, mode: :base_only, path: [:auction]}
-    end
-
-    read :latest_price_for_subject do
-      get? true
-      argument :subject_id, :string, allow_nil?: false, constraints: SubjectIdentity.constraints()
-      filter expr(subject_id == ^arg(:subject_id) and not is_nil(price_quote))
-      prepare {Visibility, mode: :base_only, path: [:auction]}
-      prepare build(sort: [price_updated_at: :desc, id: :desc], limit: 1)
     end
 
     create :project_lab do

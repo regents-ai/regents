@@ -114,7 +114,7 @@ defmodule Regents.Autolaunch.Auction do
   @str256 [max_length: 256, trim?: true]
   @str100 [max_length: 100, trim?: true]
   @public_reads ~w(read listed listed_by_id sitemap robinhood_by_address by_path path_peers home_market public_by_id by_chain_address)a
-  @system_actions ~w(activity refresh_activity record_launch robinhood_held_by_address market lab_by_id_for_update refresh_lab_market set_bid_terms hide show set_treasury_security_report)a
+  @system_actions ~w(activity refresh_activity record_launch robinhood_held_by_address market lab_by_id_for_update refresh_lab_market set_bid_terms)a
 
   postgres do
     table "auctions"
@@ -333,22 +333,6 @@ defmodule Regents.Autolaunch.Auction do
       change JoinMarketState
     end
 
-    update :hide,
-      accept: [],
-      atomic_upgrade_with: :market,
-      do: change(set_attribute(:hidden, true))
-
-    update :show,
-      accept: [],
-      atomic_upgrade_with: :market,
-      do: change(set_attribute(:hidden, false))
-
-    update :set_treasury_security_report do
-      require_atomic? false
-      accept [:treasury_security_report_id]
-      change fn cs, _ -> TreasurySecurity.associate_report_address(cs) end
-    end
-
     action :counts, :map do
       description "Live and graduated auctions for Revstake on Base and Memestock on Base and Robinhood."
       run fn _, _ -> Regents.Autolaunch.AuctionStats.by_chain() end
@@ -393,9 +377,6 @@ defmodule Regents.Autolaunch.Auction do
       end
 
     publish :set_bid_terms, "listings"
-    publish :set_treasury_security_report, "listings"
-    publish :hide, "listings"
-    publish :show, "listings"
 
     publish :refresh_lab_market, "listings",
       filter: fn %{changeset: %{data: before}, data: after_r} ->

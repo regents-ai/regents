@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   import RegentsWeb.Autolaunch.Components.LaunchTrust
   import RegentsWeb.Autolaunch.Components.PriceChart
   import RegentsWeb.Autolaunch.Components.TokenTrade
-  alias Regents.Autolaunch.{Lab, Pool, PoolFees, TreasurySecurity}
+  alias Regents.Autolaunch.{Lab, Pool, TreasurySecurity}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
   alias Regents.Autolaunch.Trade.Catalog
@@ -534,7 +534,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
       [:pool, :fee_totals],
       fn ->
         with {:ok, f} <- RobinhoodPool.read(t.auction),
-             do: {:ok, %{pool: f, fee_totals: PoolFees.totals(f, t)}}
+             do: {:ok, %{pool: f, fee_totals: Pool.fee_totals(f, t)}}
       end,
       reset: reset?
     )
@@ -552,7 +552,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
   defp read_base_pool(id) do
     with {:ok, %{page: %{record: %{auction: a} = t}}} when is_map(a) <- load_token_page(id),
          {:ok, f} <- Pool.read(a) do
-      {:ok, %{pool: f, fee_totals: PoolFees.totals(f, t)}}
+      {:ok, %{pool: f, fee_totals: Pool.fee_totals(f, t)}}
     else
       {:ok, _} -> {:error, :not_graduated}
       {:error, r} -> {:error, r}

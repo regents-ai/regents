@@ -152,12 +152,6 @@ defmodule Regents.Autolaunch.Bid do
       prepare build(load: [:auction])
     end
 
-    read :by_id do
-      get? true
-      argument :id, :uuid, allow_nil?: false
-      filter expr(id == ^arg(:id))
-    end
-
     create :project_lab do
       accept [:bid_id | @proj_upsert]
       change NormalizeOwnerAddress
@@ -198,7 +192,7 @@ defmodule Regents.Autolaunch.Bid do
     policy action(@human_reads), do: authorize_if(actor_attribute_equals(:__struct__, Human))
     policy action(@human_reads), do: authorize_if(VerifiedWalletOwner)
 
-    policy action([:project_lab, :record_from_chain, :by_id]),
+    policy action([:project_lab, :record_from_chain]),
       do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 

@@ -1,49 +1,146 @@
 defmodule Regents.Autolaunch.AuctionSnapshot do
   @moduledoc false
-  alias Regents.Autolaunch.{AuctionBook, AuctionStage, BidPrice, LabAbi}
-  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
+  alias Regents.Autolaunch.{AuctionBook, BidPrice, LabAbi}
+  alias Regents.Autolaunch.Chain.{Abi, CcaSettlement, DefiCodec, Rpc}
   alias Regents.Autolaunch.Robinhood.BlockClock
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
   @q96 Integer.pow(2, 96)
+  @q192 Integer.pow(2, 192)
   @mps 10_000_000
   @no_tick Integer.pow(2, 256) - 1
   @max_ticks 1_000
   @listed 100
   @walk_budget_ms 3_000
-  @book [
-    :block,
-    :clearing_q96,
-    :clearing,
-    :decimals,
-    :tick_spacing_q96,
-    :max_bid_price_q96,
-    :price_to_beat_q96,
-    :price_to_beat
-  ]
+  @book ~w(block clearing_q96 clearing decimals tick_spacing_q96 max_bid_price_q96 price_to_beat_q96 price_to_beat)a
 
-  def page(
-        %{auction_address: addr, quote_token_decimals: dec} = auction,
-        state,
-        pool,
-        block,
-        opts,
-        held
-      )
+  def page(%{auction_address: addr, quote_token_decimals: dec} = a, state, pool, blk, opts, held)
       when is_binary(addr) and is_integer(dec) do
-    with {:ok, snap} <- read(addr, dec, {block, block.number}, opts, held) do
-      req = String.to_integer(auction.required_currency_raised)
-
-      {:ok,
-       Map.merge(snap, %{
-         stage: AuctionStage.read(state, snap, req, pool),
-         raised: Rpc.format_units(snap.blocks.raised, dec)
-       })}
+    with {:ok, snap} <- read(addr, dec, {blk, blk.number}, opts, held) do
+      req = String.to_integer(a.required_currency_raised)
+      st = stage(state, snap, req, pool)
+      {:ok, Map.merge(snap, %{stage: st, raised: Rpc.format_units(snap.blocks.raised, dec)})}
     end
   end
 
   def page(_, _, _, _, _, _), do: {:error, :no_auction_contract}
   def book(snapshot), do: Map.take(snapshot, @book)
+
+  def stage(state, %{clock: clk, blocks: blks}, req, pool) do
+    st = stage_name(state, clk, blks, pool)
+    locked = if st == :pool_ready, do: positions_locked?(pool)
+
+    facts = %{
+      minimum_reached: blks.raised >= req,
+      claims_open: st == :pool_ready and clk >= blks.claim,
+      refunds_open: st == :failed,
+      liquidity_locked: locked
+    }
+
+    %{stage: st, facts: facts}
+  end
+
+  defp stage_name(:failed, _, _, _), do: :failed
+  defp stage_name(_, clk, %{start: s}, _) when clk < s, do: :created
+  defp stage_name(_, clk, %{end: e}, _) when clk < e, do: :open
+  defp stage_name(:graduated, _, _, {:ok, _}), do: :pool_ready
+  defp stage_name(_, _, _, _), do: :finishing
+  defp positions_locked?({:ok, %{positions: ps}}), do: ps != [] and Enum.all?(ps, & &1.locked?)
+  defp positions_locked?(_), do: nil
+
+  def base_receipt(%{auction_address: addr, quote_token_decimals: dec} = a, bid_id)
+      when is_binary(addr) and is_integer(bid_id) and bid_id >= 0 do
+    with {:ok, opts} <- AuctionBook.base_opts(a),
+         {:ok, blk} <- Rpc.latest_block(opts),
+         do: read_receipt(addr, dec, bid_id, blk, opts)
+  end
+
+  def robinhood_receipt(addr, dec, bid_id)
+      when is_binary(addr) and is_integer(bid_id) and bid_id >= 0 do
+    with {:ok, cfg} <- RobinhoodLab.current(),
+         opts = RobinhoodLab.rpc_opts(cfg),
+         {:ok, blk} <- Rpc.latest_block(opts),
+         do: read_receipt(addr, dec, bid_id, blk, opts)
+  end
+
+  defp read_receipt(addr, dec, bid_id, blk, opts) do
+    with {:ok, next_id} <- uint(addr, "nextBidId()", blk, opts),
+         :ok <- if(bid_id < next_id, do: :ok, else: {:error, :bid_not_found}),
+         {:ok, bid} <- read_bid(addr, bid_id, blk, opts),
+         {:ok, now} <- checkpoint(addr, LabAbi.selector("checkpoint()"), blk, opts),
+         cp_data =
+           LabAbi.selector("checkpoints(uint64)") <> DefiCodec.hex_pad(bid.start_block, 64),
+         {:ok, start} <- checkpoint(addr, cp_data, blk, opts),
+         {:ok, fin} <- uint(addr, "endBlock()", blk, opts),
+         {:ok, grad?} <- CcaSettlement.graduated(addr, blk, opts) do
+      out = receipt_outcome(grad?, blk.number >= fin)
+
+      meta = %{
+        id: bid_id,
+        block: blk.number,
+        bidding_ended?: blk.number >= fin,
+        outcome: out,
+        deposited: Rpc.format_units(div(bid.amount_q96, @q96), dec),
+        max_price: BidPrice.decimal(bid.max_price_q96, dec),
+        standing: AuctionBook.standing(bid.max_price_q96, %{clearing_q96: now.clearing})
+      }
+
+      {:ok, bid |> Map.merge(meta) |> Map.merge(bid_use(bid, out, start, now, dec))}
+    end
+  end
+
+  defp receipt_outcome(true, _), do: :graduated
+  defp receipt_outcome(false, true), do: :failed
+  defp receipt_outcome(false, false), do: :open
+
+  defp read_bid(addr, id, blk, opts) do
+    data = LabAbi.selector("bids(uint256)") <> DefiCodec.hex_pad(id, 64)
+
+    with {:ok, [sb, sm, ex, mp, ow, aq, fl]} <- Rpc.call_words(addr, data, blk, 7, opts),
+         {:ok, owner} <- word_address(ow) do
+      {:ok,
+       %{
+         start_block: sb,
+         start_mps: sm,
+         exited_block: if(ex > 0, do: ex),
+         max_price_q96: mp,
+         owner: owner,
+         amount_q96: aq,
+         tokens_filled: fl
+       }}
+    end
+  end
+
+  defp checkpoint(addr, data, blk, opts) do
+    with {:ok, [cl, _, pp, cm, _, _]} <- Rpc.call_words(addr, data, blk, 6, opts),
+         do: {:ok, %{clearing: cl, per_price: pp, cumulative_mps: cm}}
+  end
+
+  defp bid_use(%{exited_block: e}, _, _, _, _) when is_integer(e), do: %{state: :withdrawn}
+  defp bid_use(_, :failed, _, _, _), do: %{state: :refund}
+
+  defp bid_use(%{max_price_q96: max} = b, _, st, %{clearing: cl} = now, dec) when max > cl do
+    rem_mps = @mps - b.start_mps
+
+    spent =
+      b.amount_q96
+      |> Kernel.*(now.cumulative_mps - st.cumulative_mps)
+      |> ceil_div(rem_mps)
+      |> ceil_div(@q96)
+
+    toks = div(b.amount_q96 * (now.per_price - st.per_price), @q192 * rem_mps)
+    unspent = max(div(b.amount_q96, @q96) - spent, 0)
+
+    %{
+      state: :buying,
+      used: Rpc.format_units(spent, dec),
+      unspent: Rpc.format_units(unspent, dec),
+      tokens: Rpc.format_units(toks, 18)
+    }
+  end
+
+  defp bid_use(%{max_price_q96: max}, _, _, %{clearing: max}, _), do: %{state: :sharing}
+  defp bid_use(_, _, _, _, _), do: %{state: :stopped}
 
   def robinhood(addr) when is_binary(addr) do
     with {:ok, cfg} <- RobinhoodLab.current(),

@@ -179,15 +179,6 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
       prepare build(sort: [ticker: :asc])
     end
 
-    read :eligible do
-      filter expr(status == :qualifies)
-
-      prepare build(
-                sort: [liquidity_usd: :desc, ticker: :asc],
-                select: [:chain_id, :ticker, :liquidity_usd]
-              )
-    end
-
     create :list do
       accept [:chain_id, :ticker, :feed]
       upsert? true
@@ -215,7 +206,6 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
            ],
            do: authorize_if(always())
 
-    bypass action(:eligible), do: authorize_if(always())
     policy always(), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 

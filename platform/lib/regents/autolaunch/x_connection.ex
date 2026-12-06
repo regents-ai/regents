@@ -13,7 +13,7 @@ end
 defmodule Regents.Autolaunch.XConnection do
   @moduledoc false
   alias Regents.Account.Accounts.HumanAccount
-  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Account.Actors.Human
   alias Regents.Autolaunch.XConnection.Changes.AssignOwner
 
   use Ash.Resource,
@@ -76,42 +76,39 @@ defmodule Regents.Autolaunch.XConnection do
       prepare build(sort: [human_account_id: :asc, role: :asc], select: @public_fields)
     end
 
-    read :connected_profile do
-      get? true
-      argument :x_user_id, :string, allow_nil?: false
-      filter expr(role == :profile and x_user_id == ^arg(:x_user_id) and not is_nil(verified_at))
-      prepare build(sort: [verified_at: :asc, id: :asc], limit: 1)
-    end
-
-    read :profiles_connected_before do
-      argument :at, :utc_datetime_usec, allow_nil?: false
-      filter expr(role == :profile and not is_nil(x_user_id) and verified_at < ^arg(:at))
-
-      prepare build(
-                sort: [verified_at: :asc, id: :asc],
-                select: [:x_user_id, :human_account_id, :verified_at]
-              )
-    end
-
     update :replace_attempt, accept: @attempt_fields, require_atomic?: false
 
     update :complete_attempt do
       accept ~w(x_user_id username display_name avatar_url verified_at)a
       argument :next_generation, :uuid, allow_nil?: false
       require_atomic? false
-      change set_attribute(:attempt_state, nil)
-      change set_attribute(:attempt_verifier, nil)
-      change set_attribute(:attempt_generation, arg(:next_generation))
-      change set_attribute(:attempt_expires_at, nil)
+
+      change fn cs, _ ->
+        gen = Ash.Changeset.get_argument(cs, :next_generation)
+
+        clear = %{
+          attempt_state: nil,
+          attempt_verifier: nil,
+          attempt_generation: gen,
+          attempt_expires_at: nil
+        }
+
+        Ash.Changeset.change_attributes(cs, clear)
+      end
     end
 
     update :clear_attempt do
       accept []
       require_atomic? false
-      change set_attribute(:attempt_state, nil)
-      change set_attribute(:attempt_verifier, nil)
-      change set_attribute(:attempt_generation, nil)
-      change set_attribute(:attempt_expires_at, nil)
+
+      change fn cs, _ ->
+        Ash.Changeset.change_attributes(cs, %{
+          attempt_state: nil,
+          attempt_verifier: nil,
+          attempt_generation: nil,
+          attempt_expires_at: nil
+        })
+      end
     end
 
     update :cancel_attempt do
@@ -119,12 +116,17 @@ defmodule Regents.Autolaunch.XConnection do
       argument :intent_sequence, :integer, allow_nil?: false
       argument :intent_generation, :uuid, allow_nil?: false
       require_atomic? false
-      change set_attribute(:attempt_state, nil)
-      change set_attribute(:attempt_verifier, nil)
-      change set_attribute(:attempt_generation, nil)
-      change set_attribute(:attempt_expires_at, nil)
-      change set_attribute(:intent_sequence, arg(:intent_sequence))
-      change set_attribute(:intent_generation, arg(:intent_generation))
+
+      change fn cs, _ ->
+        Ash.Changeset.change_attributes(cs, %{
+          attempt_state: nil,
+          attempt_verifier: nil,
+          attempt_generation: nil,
+          attempt_expires_at: nil,
+          intent_sequence: Ash.Changeset.get_argument(cs, :intent_sequence),
+          intent_generation: Ash.Changeset.get_argument(cs, :intent_generation)
+        })
+      end
     end
 
     update :disconnect do
@@ -132,27 +134,28 @@ defmodule Regents.Autolaunch.XConnection do
       argument :intent_sequence, :integer, allow_nil?: false
       argument :intent_generation, :uuid, allow_nil?: false
       require_atomic? false
-      change set_attribute(:x_user_id, nil)
-      change set_attribute(:username, nil)
-      change set_attribute(:display_name, nil)
-      change set_attribute(:avatar_url, nil)
-      change set_attribute(:verified_at, nil)
-      change set_attribute(:attempt_state, nil)
-      change set_attribute(:attempt_verifier, nil)
-      change set_attribute(:attempt_generation, nil)
-      change set_attribute(:attempt_expires_at, nil)
-      change set_attribute(:intent_sequence, arg(:intent_sequence))
-      change set_attribute(:intent_generation, arg(:intent_generation))
+
+      change fn cs, _ ->
+        Ash.Changeset.change_attributes(cs, %{
+          x_user_id: nil,
+          username: nil,
+          display_name: nil,
+          avatar_url: nil,
+          verified_at: nil,
+          attempt_state: nil,
+          attempt_verifier: nil,
+          attempt_generation: nil,
+          attempt_expires_at: nil,
+          intent_sequence: Ash.Changeset.get_argument(cs, :intent_sequence),
+          intent_generation: Ash.Changeset.get_argument(cs, :intent_generation)
+        })
+      end
     end
   end
 
   policies do
     policy action(:related_public), do: authorize_if(expr(not is_nil(verified_at)))
     policy action(:public_for_humans), do: authorize_if(always())
-
-    policy action([:connected_profile, :profiles_connected_before]),
-      do: authorize_if(actor_attribute_equals(:__struct__, System))
-
     policy action(@human_actions), do: authorize_if(actor_attribute_equals(:__struct__, Human))
 
     policy action(@owned_actions),

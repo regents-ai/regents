@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   use RegentsWeb, :html
   alias RegentChain.Address
   alias Regents.Account.Actors.Human
-  alias Regents.Autolaunch.{Lab, Token, TreasurySecurity}
+  alias Regents.Autolaunch.{Lab, TreasurySecurity}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.Assets
   alias RegentsWeb.Stake.TokenLinks, as: SharedTokenLinks
@@ -78,8 +78,6 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     do: Map.get(grouped, id, %{})
 
   def connections_for(_, _), do: %{}
-  def robinhood?(%Token{auction: a}), do: robinhood?(a)
-  def robinhood?(%{chain_id: c}), do: RobinhoodLab.chain?(c)
   def report(%{treasury_security_report: %Ash.NotLoaded{}}), do: nil
   def report(%{treasury_security_report: r}), do: r
   def report(_), do: nil

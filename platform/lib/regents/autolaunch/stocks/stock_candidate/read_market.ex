@@ -6,7 +6,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   alias Regents.Autolaunch.AuctionFinish.Launchpads
   alias Regents.Autolaunch.Chain.{Multicall, Rpc}
   alias Regents.Autolaunch.LabAbi
-  alias Regents.Autolaunch.Stocks.GeckoTerminal
+  alias Regents.Autolaunch.Stocks.Stock
 
   @minimum_usd 10_000
   @feed_max_age_seconds 7 * 24 * 60 * 60
@@ -95,11 +95,10 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   end
 
   defp dollar_pools(c) do
-    {net, dollar} = GeckoTerminal.network(c.chain_id)
+    {net, dollar} = Stock.gecko_network(c.chain_id)
+    path = "/search/pools?query=#{URI.encode_www_form(symbol(c))}&network=#{net}&page=1"
 
-    case GeckoTerminal.get_once(
-           "/search/pools?query=#{URI.encode_www_form(symbol(c))}&network=#{net}&page=1"
-         ) do
+    case Stock.gecko_get_once(path) do
       {:ok, %{"data" => ps}} when is_list(ps) ->
         {:ok,
          ps
@@ -115,7 +114,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ReadMarket do
   end
 
   defp dollar_pool(%{"attributes" => attrs} = pool, net, dollar) do
-    with [_, _] = pair <- GeckoTerminal.pair(pool),
+    with [_, _] = pair <- Stock.gecko_pair(pool),
          [tok] <- pair -- ["#{net}_#{dollar}"],
          [^net, addr] <- String.split(tok, "_", parts: 2),
          true <- addr =~ ~r/\A0x[0-9a-f]{40}\z/,

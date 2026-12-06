@@ -24,13 +24,6 @@ defmodule Regents.Autolaunch.Subject do
   actions do
     read :read, primary?: true
 
-    read :public_by_id do
-      get? true
-      argument :subject_id, :string, allow_nil?: false, constraints: SubjectIdentity.constraints()
-      filter expr(subject_id == ^arg(:subject_id))
-      prepare build(load: [:treasury_security_report])
-    end
-
     create :project_lab do
       accept @project_accept
       upsert? true
@@ -40,7 +33,7 @@ defmodule Regents.Autolaunch.Subject do
   end
 
   policies do
-    policy action([:read, :public_by_id]), do: authorize_if(always())
+    policy action(:read), do: authorize_if(always())
     policy action(:project_lab), do: authorize_if(actor_attribute_equals(:__struct__, System))
   end
 

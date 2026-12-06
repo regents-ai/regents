@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.SwapActions do
   @moduledoc false
   import Regents.Autolaunch.Stocks.LaunchOperations, only: [chain: 1, unavailable: 1]
   alias RegentChain.{Address, Call, Review}
-  alias Regents.Autolaunch.Chain.{Abi, Client, Permit2Abi, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, Rpc}
   alias Regents.Autolaunch.{Lab, LabRpc, Pool}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Pool, as: RobinhoodPool
@@ -11,6 +11,14 @@ defmodule Regents.Autolaunch.SwapActions do
 
   @base_router "0x6ff5693b99212da76ad316178a184ab56d299b43"
   @base_quoter "0x0d5e0f971ed27fbff6c2837bf31316121532048d"
+  @permit2_addr "0x000000000022d473030f116ddee9f6b43ac78ba3"
+  @permit2_abi_path Application.app_dir(:regents, "priv/autolaunch/abi/permit2.json")
+  @external_resource @permit2_abi_path
+  @permit2_abi @permit2_abi_path |> File.read!() |> Jason.decode!()
+  @p2_approve "approve(address,address,uint160,uint48)"
+  @p2_allowance "allowance(address,address,address)"
+  @uint48_max Integer.pow(2, 48) - 1
+  @uint160_max Integer.pow(2, 160) - 1
   @commands "0x10"
   @v4_actions "0x060c0f"
   @protection_range 100..1_000
@@ -22,6 +30,12 @@ defmodule Regents.Autolaunch.SwapActions do
   @transient [:chain_unavailable, :invalid_chain_response, :transaction_missing]
   @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
   @pool_key_sig "(address,address,uint24,int24,address)"
+
+  @after_compile __MODULE__
+  def __after_compile__(_env, _bc) do
+    Abi.declared!(@permit2_abi, "function", @p2_approve)
+    Abi.declared!(@permit2_abi, "function", @p2_allowance)
+  end
 
   def prepare(%{launch: _, amount: _, direction: dir, protection: prot} = req, addr, opts)
       when dir in [:buy, :sell] do
@@ -134,17 +148,17 @@ defmodule Regents.Autolaunch.SwapActions do
 
   defp venue(_), do: unavailable(:swap_unavailable)
 
-  defp base_venue({:ok, c}, rpc),
-    do:
-      {:ok,
-       %{
-         chain: :base,
-         network: Client.chain(c),
-         rpc: rpc.(c),
-         router: @base_router,
-         quoter: @base_quoter,
-         permit2: Permit2Abi.address()
-       }}
+  defp base_venue({:ok, c}, rpc) do
+    {:ok,
+     %{
+       chain: :base,
+       network: Client.chain(c),
+       rpc: rpc.(c),
+       router: @base_router,
+       quoter: @base_quoter,
+       permit2: @permit2_addr
+     }}
+  end
 
   defp base_venue({:error, _}, _), do: unavailable(:swap_unavailable)
 
@@ -224,7 +238,7 @@ defmodule Regents.Autolaunch.SwapActions do
            chain(
              Rpc.call_words(
                v.permit2,
-               Permit2Abi.encode_allowance(signer, tok, v.router),
+               Call.encode(@p2_allowance, [signer, tok, v.router]),
                blk,
                3,
                rpc
@@ -236,12 +250,10 @@ defmodule Regents.Autolaunch.SwapActions do
     end
   end
 
-  defp decode_permit2(ws) do
-    case Permit2Abi.decode_allowance(ws) do
-      {:ok, p} -> {:ok, p}
-      :error -> unavailable(:invalid_chain_response)
-    end
-  end
+  defp decode_permit2([a, exp, _]) when a in 0..@uint160_max and exp in 0..@uint48_max,
+    do: {:ok, %{amount: a, expiration: exp}}
+
+  defp decode_permit2(_), do: unavailable(:invalid_chain_response)
 
   defp deployed(addr, blk, rpc) do
     case LabRpc.ensure_contract(addr, blk, rpc) do
@@ -329,14 +341,8 @@ defmodule Regents.Autolaunch.SwapActions do
 
         _ ->
           u = System.os_time(:second) + @permit2_seconds
-
-          [
-            Review.step(
-              "permit2_approval",
-              v.permit2,
-              Permit2Abi.encode_approve(t.sell.address, v.router, a_in, u)
-            )
-          ]
+          data = Call.encode(@p2_approve, [t.sell.address, v.router, a_in, u])
+          [Review.step("permit2_approval", v.permit2, data)]
       end
 
     tok_step ++ p2_step ++ [Review.step("swap", v.router, swap_data(v, t, a_in, min_o, deadline))]

@@ -3,15 +3,8 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
   require Logger
   alias Regents.Autolaunch.Auction.MarketState
 
-  alias Regents.Autolaunch.{
-    AuctionSnapshot,
-    AuctionTerms,
-    Lab,
-    LabAbi,
-    LabPositions,
-    LabRpc,
-    Pool
-  }
+  alias Regents.Autolaunch.{AuctionFigures, AuctionSnapshot, Lab, LabAbi, LabPositions}
+  alias Regents.Autolaunch.{LabRpc, Pool}
 
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
@@ -62,7 +55,7 @@ defmodule Regents.Autolaunch.AuctionMarket.Read do
     with {:ok, pad} <- launchpad(v, cfg, auction),
          :ok <- LabRpc.ensure_contract(addr, block, opts),
          {:ok, f} <- figures(abi, addr, block, opts),
-         {:ok, terms} <- AuctionTerms.read(auction, price, block, opts),
+         {:ok, terms} <- AuctionFigures.read_terms(auction, price, block, opts),
          {:ok, lc, pq} <- launch(pad, cfg, auction, block, opts),
          state = MarketState.observed(lc, block.number, f.start_block, f.end_block),
          {:ok, pos} <- positions(abi, auction, f, block, opts),

@@ -4,8 +4,8 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   require Logger
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.Launchpads
-  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, LaunchAbi, Rpc}
-  alias Regents.Autolaunch.LabAbi
+  alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
+  alias Regents.Autolaunch.{LabAbi, LaunchActions}
   alias Regents.Autolaunch.LaunchDiscovery.Count
   alias Regents.Autolaunch.Stocks.LabAbi, as: StocksLabAbi
   alias Regents.Autolaunch.Stocks.LaunchActions, as: StocksLaunchActions
@@ -141,7 +141,7 @@ defmodule Regents.Autolaunch.LaunchDiscovery.Discover do
   defp creation_tx(pad, id, blk) do
     topic0 =
       if pad.launchpad == :base_revstake,
-        do: LaunchAbi.selector(:launch_created),
+        do: LaunchActions.launch_created_topic(),
         else: Abi.topic0(StocksLabAbi.launch_created_signature())
 
     q = "0x" <> String.downcase(Integer.to_string(blk, 16))
