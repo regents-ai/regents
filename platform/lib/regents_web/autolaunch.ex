@@ -40,6 +40,7 @@ defmodule RegentsWeb.Autolaunch do
       ToolErrors,
       ToolManifest,
       TradeLive,
-      UpcomingLive
+      UpcomingLive,
+      WalletController
     ]
 end

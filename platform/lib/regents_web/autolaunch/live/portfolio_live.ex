@@ -20,14 +20,32 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Account.Accounts.SessionAuthority
-  alias Regents.Autolaunch.{AuctionBook, ChainHead, Earn, StoredImage, Token, TokenHoldings}
+
+  alias Regents.Autolaunch.{
+    AuctionBook,
+    ChainHead,
+    Earn,
+    StoredImage,
+    Token,
+    TokenHoldings,
+    WalletXray
+  }
+
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Robinhood.Positions, as: RobinhoodPositions
   alias RegentsWeb.Autolaunch.Components.AuctionBook, as: AuctionBookComponent
-  alias RegentsWeb.Autolaunch.Components.ShareDialog
+  alias RegentsWeb.Autolaunch.Components.{ShareDialog, SwapForm}
 
-  alias RegentsWeb.Autolaunch.{BidComponent, BidSettlementComponent, EarnComponent, LabMarket}
-  alias RegentsWeb.Autolaunch.{Paths, TokenDisplay, UsdValue}
+  alias RegentsWeb.Autolaunch.{
+    BidComponent,
+    BidSettlementComponent,
+    EarnComponent,
+    LabMarket,
+    Paths,
+    RevokeComponent,
+    TokenDisplay,
+    UsdValue
+  }
 
   alias RegentsWeb.Read
 
@@ -36,13 +54,24 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   @chain_reads [:token_holdings, :robinhood_positions, :books]
   @launch_reads [:created_auctions, :agent_drafts, :stocks_draft]
 
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
+    initial_wallet =
+      case params["wallet"] do
+        w when is_binary(w) and w != "" -> String.trim(w)
+        _ -> signed_in_wallet(socket.assigns)
+      end
+
     {:ok,
      socket
      |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/portfolio"))
      |> assign(
        robinhood_swap?: RobinhoodLab.swap_configured?(),
-       robinhood_clock: ChainHead.block("robinhood")
+       robinhood_clock: ChainHead.block("robinhood"),
+       xray_query: initial_wallet || "",
+       xray: AsyncResult.ok(nil),
+       xray_error: nil,
+       revoke_target: nil,
+       revoke_done: nil
      )
      |> LabMarket.subscribe_heads()
      |> LabMarket.subscribe_wallet_bids()
@@ -50,15 +79,55 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
      |> clear_wallet_state()
      |> assign_figure_rates()
      |> read_holdings()
-     |> read_earn()}
+     |> read_earn()
+     |> maybe_scan_xray(initial_wallet)}
+  end
+
+  def handle_params(%{"wallet" => w}, _uri, socket) when is_binary(w) and w != "" do
+    trimmed = String.trim(w)
+
+    if trimmed == socket.assigns[:xray_query] and socket.assigns.xray.ok? and
+         not is_nil(socket.assigns.xray.result) do
+      {:noreply, socket}
+    else
+      {:noreply, socket |> assign(xray_query: trimmed) |> maybe_scan_xray(trimmed)}
+    end
   end
 
   def handle_params(_, _, socket), do: {:noreply, socket}
 
+  def handle_event("scan_wallet", %{"wallet" => w}, socket) when is_binary(w) do
+    trimmed = String.slice(String.trim(w), 0, 128)
+
+    {:noreply,
+     socket |> assign(xray_query: trimmed, revoke_target: nil) |> maybe_scan_xray(trimmed, true)}
+  end
+
+  def handle_event("open_revoke", %{"token" => tok, "spender" => sp}, socket) do
+    target =
+      case socket.assigns.xray do
+        %AsyncResult{ok?: true, result: %{approvals: list}} when is_list(list) ->
+          Enum.find(list, &(&1.token_address == tok and &1.spender_address == sp))
+
+        _ ->
+          nil
+      end
+
+    {:noreply, assign(socket, revoke_target: target)}
+  end
+
+  def handle_event("close_revoke", _, socket), do: {:noreply, assign(socket, revoke_target: nil)}
+  def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, revoke_done: nil)}
+
   def handle_event("refresh", _, socket) do
     read_covered_calls(socket, [])
     read_exposure(socket)
-    {:noreply, socket |> request_reads() |> read_earn()}
+
+    {:noreply,
+     socket
+     |> request_reads()
+     |> read_earn()
+     |> maybe_scan_xray(socket.assigns.xray_query, true)}
   end
 
   def handle_event("open_bid", %{"id" => id}, s),
@@ -110,6 +179,35 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
   def handle_info(:reload_pool, s), do: {:noreply, request_reads(s)}
 
+  def handle_info(:close_revoke, s), do: {:noreply, assign(s, revoke_target: nil)}
+
+  def handle_info({:revoke_done, done}, s) do
+    {:noreply,
+     s
+     |> assign(revoke_target: nil, revoke_done: done)
+     |> maybe_scan_xray(s.assigns.xray_query, true)}
+  end
+
+  def handle_async(:wallet_xray, {:ok, {:ok, snapshot}}, s),
+    do: {:noreply, assign(s, xray: AsyncResult.ok(snapshot), xray_error: nil)}
+
+  def handle_async(:wallet_xray, {:ok, {:error, reason}}, s) do
+    {_, msg} = WalletXray.refusal(reason)
+
+    {:noreply,
+     assign(s, xray: AsyncResult.failed(AsyncResult.loading(), reason), xray_error: msg)}
+  end
+
+  def handle_async(:wallet_xray, {:exit, {:shutdown, :cancel}}, s), do: {:noreply, s}
+
+  def handle_async(:wallet_xray, {:exit, _}, s),
+    do:
+      {:noreply,
+       assign(s,
+         xray: AsyncResult.failed(AsyncResult.loading(), :chain_unavailable),
+         xray_error: "Could not scan that Base wallet right now. Try again shortly."
+       )}
+
   def handle_async(k, {:ok, {:ok, rows}}, s) when k in [:token_holdings, :robinhood_positions],
     do: {:noreply, s |> read_ok(k, rows) |> read_queued()}
 
@@ -153,6 +251,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     assigns =
       assigns
       |> assign_new(:earn_positions, fn -> %AsyncResult{} end)
+      |> assign_new(:xray_query, fn -> "" end)
+      |> assign_new(:xray, fn -> AsyncResult.ok(nil) end)
+      |> assign_new(:xray_error, fn -> nil end)
+      |> assign_new(:revoke_target, fn -> nil end)
+      |> assign_new(:revoke_done, fn -> nil end)
       |> assign_portfolio_reads(reads)
       |> assign(
         positions: pos,
@@ -170,11 +273,17 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
     ~H"""
     <section id="autolaunch-holdings" class="portfolio">
+      <SwapForm.toast
+        :if={@revoke_done}
+        id="portfolio-revoke-done"
+        title={@revoke_done.title}
+        lines={[@revoke_done.line]}
+      />
       <header class="portfolio__header">
         <div class="portfolio__intro">
-          <h1>Portfolio</h1>
-          <p :if={@opens && @account_control.kind != :sign_in} class="portfolio__hint">
-            Bidding and trading open {@opens}.
+          <h1>Wallet &amp; Portfolio</h1>
+          <p class="portfolio__hint">
+            Inspect any Base wallet’s spot balances, lending yields, Aave health factor, and token approvals — no sign-in required.
           </p>
         </div>
         <div :if={@account_control.kind != :sign_in} class="portfolio__refresh">
@@ -191,6 +300,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           </p>
         </div>
       </header>
+      <.wallet_xray_panel
+        query={@xray_query}
+        xray={@xray}
+        error={@xray_error}
+        revoke_target={@revoke_target}
+        auth={@auth}
+      />
       <%= if @account_control.kind == :sign_in do %>
         <section class="rg-panel rg-panel--surface portfolio__sign-in">
           <h2>Sign in to see your portfolio</h2>
@@ -1147,6 +1263,273 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp dollar_asset?(%{asset: "USDC", chain_id: 8453}), do: !Regents.Autolaunch.Lab.test_chain?()
   defp dollar_asset?(%{asset: "USDG", chain_id: 4663}), do: !RobinhoodLab.test_chain?()
   defp dollar_asset?(_), do: false
+
+  defp maybe_scan_xray(socket, query, fresh? \\ false)
+
+  defp maybe_scan_xray(socket, query, fresh?) when is_binary(query) do
+    trimmed = String.trim(query)
+
+    if trimmed == "" do
+      socket
+      |> cancel_async(:wallet_xray)
+      |> assign(xray: AsyncResult.ok(nil), xray_error: nil)
+    else
+      socket
+      |> cancel_async(:wallet_xray)
+      |> assign(xray: AsyncResult.loading(), xray_error: nil)
+      |> start_async(:wallet_xray, fn -> WalletXray.scan(trimmed, fresh: fresh?) end)
+    end
+  end
+
+  defp maybe_scan_xray(socket, _, _), do: socket
+
+  defp wallet_xray_panel(assigns) do
+    ~H"""
+    <section
+      id="wallet-xray"
+      class="rg-panel rg-panel--surface portfolio__xray"
+      aria-labelledby="wallet-xray-title"
+    >
+      <div class="portfolio__xray-head">
+        <div>
+          <h2 id="wallet-xray-title" class="portfolio__title">Base Wallet X-Ray</h2>
+          <p class="portfolio__hint">
+            One Base block read for spot tokens, Earn yield, Aave V3 Health Factor, and ERC-20 approvals.
+          </p>
+        </div>
+        <form id="wallet-xray-form" class="portfolio__xray-form" phx-submit="scan_wallet">
+          <label for="wallet-xray-input" class="visually-hidden">Base wallet address or ENS name</label>
+          <input
+            id="wallet-xray-input"
+            name="wallet"
+            type="text"
+            value={@query}
+            placeholder="0x…, name.base.eth, or name.eth"
+            maxlength="128"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <Regent.Primitives.button type="submit" id="wallet-xray-submit">
+            Scan Base wallet
+          </Regent.Primitives.button>
+        </form>
+      </div>
+
+      <p :if={@xray.loading} class="portfolio__hint" role="status" aria-busy="true">
+        Reading Base spot balances, lending vaults, Aave health, and token approvals…
+      </p>
+      <p :if={@error} class="token-swap__error" role="alert">{@error}</p>
+
+      <div :if={@xray.ok? and is_map(@xray.result)} class="portfolio__xray-body">
+        <% data = @xray.result %>
+        <dl class="portfolio__xray-metrics">
+          <div>
+            <dt>Base net worth</dt>
+            <dd>${data.summary.net_worth_usd}</dd>
+          </div>
+          <div>
+            <dt>Idle cash</dt>
+            <dd>${data.summary.idle_cash_usd}</dd>
+          </div>
+          <div>
+            <dt>Earn supplied</dt>
+            <dd>${data.summary.earn_usd}</dd>
+          </div>
+          <div>
+            <dt>Aave health factor</dt>
+            <dd class={"portfolio__hf portfolio__hf--#{data.summary.health_status}"}>
+              {data.summary.health_factor || "No debt"}
+            </dd>
+          </div>
+          <div>
+            <dt>Active approvals</dt>
+            <dd>
+              {data.summary.active_approvals}
+              <span :if={data.summary.unlimited_approvals > 0} class="portfolio__hint">
+                ({data.summary.unlimited_approvals} unlimited)
+              </span>
+            </dd>
+          </div>
+        </dl>
+
+        <div
+          :if={data.recommendations != []}
+          class="portfolio__xray-recs"
+          aria-label="Recommendations"
+        >
+          <article
+            :for={rec <- data.recommendations}
+            class={"portfolio__rec portfolio__rec--#{rec.severity}"}
+          >
+            <div>
+              <strong>{rec.title}</strong>
+              <p class="portfolio__hint">{rec.detail}</p>
+            </div>
+            <.link
+              :if={String.starts_with?(rec.action_url, "/")}
+              navigate={rec.action_url}
+              class="rg-button rg-button--secondary"
+            >{rec.action_label}</.link>
+            <a
+              :if={String.starts_with?(rec.action_url, "#")}
+              href={rec.action_url}
+              class="rg-button rg-button--secondary"
+            >{rec.action_label}</a>
+          </article>
+        </div>
+
+        <div :if={data.spot_balances != []} class="portfolio__section">
+          <h3 class="portfolio__subtitle">Spot balances</h3>
+          <div class="market-list__scroll">
+            <table class="market-list__table portfolio__table">
+              <thead>
+                <tr>
+                  <th scope="col">Asset</th>
+                  <th scope="col">Balance</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={row <- data.spot_balances} class="market-list__row">
+                  <td>
+                    <strong>{row.symbol}</strong> <small class="portfolio__hint">{row.name}</small>
+                  </td>
+                  <td class="portfolio__num">{row.balance}</td>
+                  <td class="portfolio__num">
+                    {if row.usd_value, do: "$#{row.usd_value}", else: "—"}
+                  </td>
+                  <td class="portfolio__action">
+                    <.link navigate={row.trade_url} class="rg-button rg-button--secondary">Swap</.link>
+                    <.link
+                      :if={row.earn_url}
+                      navigate={row.earn_url}
+                      class="rg-button rg-button--quiet"
+                    >Earn</.link>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div
+          :if={
+            data.earn_positions != [] or data.borrow_positions.aave_v3.status != "no_debt" or
+              data.borrow_positions.compound_v3 != []
+          }
+          class="portfolio__section"
+        >
+          <h3 class="portfolio__subtitle">Earn &amp; borrow positions</h3>
+          <div class="market-list__scroll">
+            <table class="market-list__table portfolio__table">
+              <thead>
+                <tr>
+                  <th scope="col">Protocol</th>
+                  <th scope="col">Position</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={pos <- data.earn_positions} class="market-list__row">
+                  <td><strong>{pos.market}</strong></td>
+                  <td class="portfolio__num">
+                    {pos.balance} {pos.asset}
+                    <small :if={pos.apy_percent} class="portfolio__hint">
+                      ({:erlang.float_to_binary(pos.apy_percent, decimals: 2)}% APY)
+                    </small>
+                  </td>
+                  <td class="portfolio__num">
+                    {if pos.usd_value, do: "$#{pos.usd_value}", else: "—"}
+                  </td>
+                  <td class="portfolio__action">
+                    <.link navigate={pos.manage_url} class="rg-button rg-button--secondary">Manage</.link>
+                  </td>
+                </tr>
+                <tr :if={data.borrow_positions.aave_v3.status != "no_debt"} class="market-list__row">
+                  <td><strong>Aave V3 Borrow (Base)</strong></td>
+                  <td class="portfolio__num">
+                    Debt ${data.borrow_positions.aave_v3.debt_usd} · HF {data.borrow_positions.aave_v3.health_factor}
+                  </td>
+                  <td class="portfolio__num">
+                    Collateral ${data.borrow_positions.aave_v3.collateral_usd}
+                  </td>
+                  <td class="portfolio__action">
+                    <.link navigate="/autolaunch/earn" class="rg-button rg-button--secondary">Repay</.link>
+                  </td>
+                </tr>
+                <tr :for={cb <- data.borrow_positions.compound_v3} class="market-list__row">
+                  <td><strong>{cb.market} Borrow</strong></td>
+                  <td class="portfolio__num">{cb.debt} {cb.asset}</td>
+                  <td class="portfolio__num">{if cb.usd_value, do: "$#{cb.usd_value}", else: "—"}</td>
+                  <td class="portfolio__action">
+                    <.link navigate="/autolaunch/earn" class="rg-button rg-button--secondary">Manage</.link>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="wallet-xray-approvals" class="portfolio__section">
+          <h3 class="portfolio__subtitle">Base token approvals</h3>
+          <p :if={data.approvals == []} class="portfolio__hint">
+            No active allowances found across known Base routers and lending pools.
+          </p>
+          <.live_component
+            :if={@revoke_target}
+            module={RevokeComponent}
+            id="portfolio-revoke-panel"
+            token_symbol={@revoke_target.token_symbol}
+            token_address={@revoke_target.token_address}
+            spender_label={@revoke_target.spender_label}
+            spender_address={@revoke_target.spender_address}
+            allowance={@revoke_target.allowance}
+            session_lease={@auth.session_lease}
+            current_human_id={@auth.current_human_id}
+          />
+          <div :if={data.approvals != []} class="market-list__scroll">
+            <table class="market-list__table portfolio__table">
+              <thead>
+                <tr>
+                  <th scope="col">Token</th>
+                  <th scope="col">Spender</th>
+                  <th scope="col">Allowance</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={row <- data.approvals} class="market-list__row">
+                  <td><strong>{row.token_symbol}</strong></td>
+                  <td>{row.spender_label}</td>
+                  <td class="portfolio__num">
+                    <span class={
+                      if row.unlimited?,
+                        do: "portfolio__tag portfolio__tag--warn",
+                        else: "portfolio__tag"
+                    }>
+                      {row.allowance}
+                    </span>
+                  </td>
+                  <td class="portfolio__action">
+                    <Regent.Primitives.button
+                      type="button"
+                      variant="secondary"
+                      phx-click="open_revoke"
+                      phx-value-token={row.token_address}
+                      phx-value-spender={row.spender_address}
+                    >Revoke</Regent.Primitives.button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+    """
+  end
 end
 
 defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do

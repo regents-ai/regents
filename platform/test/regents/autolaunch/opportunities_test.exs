@@ -71,7 +71,7 @@ defmodule Regents.Autolaunch.OpportunitiesTest do
     assert {:ok, %{timezone: "UTC", automations: jobs}} = Automations.list()
 
     assert Enum.sort(Enum.map(jobs, & &1.id)) ==
-             ~w(after-hours-exposure-watch auction-and-launch-scout auction-graduation-scout base-robinhood-stock-monitor covered-call-friday-roll cross-chain-stock-spread-watch daily-yield-rebalance sgov-treasury-park)
+             ~w(after-hours-exposure-watch auction-and-launch-scout auction-graduation-scout base-robinhood-stock-monitor base-wallet-health-and-yield-watch covered-call-friday-roll cross-chain-stock-spread-watch daily-yield-rebalance sgov-treasury-park)
 
     assert Enum.all?(jobs, &(length(String.split(&1.cron)) == 5 and &1.cadence != ""))
     assert Enum.find(jobs, &(&1.id == "covered-call-friday-roll")).cron == "0 17 * * 5"

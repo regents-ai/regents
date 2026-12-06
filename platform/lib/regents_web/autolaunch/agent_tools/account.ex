@@ -5,10 +5,24 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
     domain: RegentsWeb.Autolaunch.AgentTools,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{AgentBid, AgentFinish, AgentLaunch, AgentRobinhoodBid, AgentStake}
-  alias Regents.Autolaunch.Exposure
+  alias Regents.Autolaunch.{
+    AgentBid,
+    AgentFinish,
+    AgentLaunch,
+    AgentRobinhoodBid,
+    AgentStake,
+    Exposure,
+    WalletXray
+  }
 
-  alias RegentsWeb.Autolaunch.{AccountAnswer, ApiError, ExposureAnswer, Prelaunch, TradeAnswer}
+  alias RegentsWeb.Autolaunch.{
+    AccountAnswer,
+    ApiError,
+    ExposureAnswer,
+    Prelaunch,
+    Refusal,
+    TradeAnswer
+  }
 
   @text [allow_empty?: true, trim?: false]
   @raw [trim?: false]
@@ -155,6 +169,23 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
         TradeAnswer.prepare(args, a)
       end
     end
+
+    action :prepare_revoke, :map do
+      argument :token, :string, allow_nil?: false, constraints: @raw
+      argument :spender, :string, allow_nil?: false, constraints: @raw
+      argument :signer, :string, constraints: @raw
+
+      run fn %{arguments: args}, %{actor: a} ->
+        case WalletXray.prepare_revoke_for_actor(args, a) do
+          {:ok, prepared} ->
+            {:ok, prepared}
+
+          {:error, reason} ->
+            {status, msg} = WalletXray.refusal(reason)
+            {:error, Refusal.new(status, Atom.to_string(reason), msg)}
+        end
+      end
+    end
   end
 
   def save(kind, arguments, actor),
@@ -210,7 +241,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
   defp drop_nils(map), do: Map.reject(map, fn {_, v} -> is_nil(v) end)
 
   policies do
-    policy action(:trade_prepare) do
+    policy action([:trade_prepare, :prepare_revoke]) do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
       authorize_if actor_attribute_equals(:role, :public)
     end

@@ -93,7 +93,9 @@ defmodule RegentsWeb.Autolaunch.AgentTools do
     {:autolaunch_trade_quote, @market, :trade_quote, @ro_open},
     {:autolaunch_trade_spreads, @market, :trade_spreads, @ro_open},
     {:autolaunch_strategy_plan, @market, :strategy_plan, @ro_closed},
-    {:autolaunch_trade_prepare, @account, :trade_prepare, @ro_open}
+    {:autolaunch_trade_prepare, @account, :trade_prepare, @ro_open},
+    {:autolaunch_wallet_xray, @market, :wallet_xray, @ro_open},
+    {:autolaunch_prepare_revoke, @account, :prepare_revoke, @ro_open}
   ]
 
   resources do

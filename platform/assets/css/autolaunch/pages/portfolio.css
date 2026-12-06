@@ -78,6 +78,67 @@
 .portfolio__draft-label { display: grid; gap: .125rem; min-width: 0; }
 .portfolio__draft-label strong { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
 .portfolio__draft-label small { color: var(--color-fg-muted); font-size: .75rem; }
+.portfolio__xray { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.portfolio__xray-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.portfolio__xray-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: 1 1 20rem; justify-content: flex-end; }
+.portfolio__xray-form input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-family-mono);
+  font-size: .875rem;
+}
+.portfolio__xray-body { display: grid; gap: var(--space-4); }
+.portfolio__xray-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--hairline);
+}
+.portfolio__xray-metrics > div { display: grid; gap: var(--space-1); min-width: 0; }
+.portfolio__xray-metrics dt { color: var(--color-fg-muted); font-size: .75rem; }
+.portfolio__xray-metrics dd { margin: 0; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.portfolio__xray-recs { display: grid; gap: var(--space-2); }
+.portfolio__rec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+.portfolio__rec strong { font-size: .875rem; }
+.portfolio__rec--high { border-color: var(--color-danger); }
+.portfolio__subtitle { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
+.portfolio__num { font-variant-numeric: tabular-nums; }
+.portfolio__hf--at_risk { color: var(--color-danger); }
+.portfolio__hf--watch { color: var(--orange-ink); }
+.portfolio__tag {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  font-size: .75rem;
+}
+.portfolio__tag--warn { border-color: var(--color-danger); color: var(--color-danger); }
+.portfolio-revoke {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+.portfolio-revoke__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 @media (max-width: 42rem) {
   /* On a phone a bid shows its token, amount and action; a token its holding and stake; a launch shows all three columns. */
   .portfolio__table:not(.portfolio__table--tokens):not(.portfolio__table--launches) :is(thead th, .market-list__row > td):is(:nth-child(3), :nth-child(5)),

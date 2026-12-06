@@ -378,6 +378,115 @@
       "request": {
         "path": "/api/v1/autolaunch/strategies/plan"
       }
+    },
+    {
+      "name": "autolaunch_wallet_xray",
+      "title": "Scan any Base wallet for spot balances, Earn positions, Aave health factor, and token approvals",
+      "description": "Scan any Base 0x address, .eth name, or .base.eth Basename at one pinned block via Multicall3. Returns spot crypto and tokenized stock balances priced via live Base Chainlink feeds, active Aave/Morpho/Spark/Compound Earn positions, Aave V3 Health Factor and Compound III borrow balances, active ERC-20 allowances (flagging unlimited approvals), and ranked idle-cash / yield-rebalance / safety recommendations. Reads only; needs no sign-in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Base 0x wallet address, .eth ENS name, or .base.eth Basename."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Bypass the 15-second cache and read the latest Base block."
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/autolaunch/wallet/{address}",
+      "scope": "site",
+      "authentication": "public",
+      "availability": "available",
+      "pairing_required": false,
+      "effect": "read",
+      "interfaces": {
+        "mcp": "autolaunch_wallet_xray",
+        "webmcp": "autolaunch_wallet_xray",
+        "http": "GET /api/v1/autolaunch/wallet/{address}",
+        "cli": {
+          "command": "wallet xray"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/autolaunch/wallet/{address}",
+        "accept": "application/json"
+      },
+      "request": {
+        "path": "/api/v1/autolaunch/wallet/{address}"
+      }
+    },
+    {
+      "name": "autolaunch_prepare_revoke",
+      "title": "Prepare unsigned Base ERC-20 approval revoke calldata",
+      "description": "Build one unsigned ERC-20 approve(spender, 0) transaction on Base with Regents' ERC-8021 Builder Code appended so the signer can revoke a stale or unlimited router or lending-pool allowance. Stateless and non-custodial; pass signer as a 0x address when calling anonymously.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Base ERC-20 token contract address (0x...)."
+          },
+          "spender": {
+            "type": "string",
+            "description": "Approved spender contract address to revoke (0x...)."
+          },
+          "signer": {
+            "type": "string",
+            "description": "Signer Base 0x wallet address (required for unauthenticated calls)."
+          }
+        },
+        "required": [
+          "token",
+          "spender"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "POST /api/v1/autolaunch/wallet/revoke/steps",
+      "scope": "site",
+      "authentication": "public",
+      "availability": "available",
+      "pairing_required": false,
+      "effect": "read",
+      "interfaces": {
+        "mcp": "autolaunch_prepare_revoke",
+        "webmcp": "autolaunch_prepare_revoke",
+        "http": "POST /api/v1/autolaunch/wallet/revoke/steps",
+        "cli": {
+          "command": "wallet revoke"
+        }
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/autolaunch/wallet/revoke/steps",
+        "accept": "application/json"
+      },
+      "request": {
+        "path": "/api/v1/autolaunch/wallet/revoke/steps"
+      }
     }
   ]
 }

@@ -12,7 +12,8 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     RegentsWeb.Autolaunch.TokensLive => ~w(filter load-more retry),
     RegentsWeb.Autolaunch.MarketPageLive =>
       ~w(retry retry_history scrub scrub_now price_handle check_bid),
-    RegentsWeb.Autolaunch.PortfolioLive => ~w(refresh),
+    RegentsWeb.Autolaunch.PortfolioLive =>
+      ~w(refresh scan_wallet open_revoke close_revoke dismiss_done),
     RegentsWeb.Autolaunch.CoveredCallsLive =>
       ~w(refresh sell sell_expiry sell_strike sell_suggested bid bid_expiry bid_strike bid_suggested buy sale mode dismiss_done),
     RegentsWeb.Autolaunch.ExposureLive => ~w(refresh tab leg dismiss_done),
@@ -53,6 +54,9 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
 
   defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "trade", "steps"]),
     do: Regents.Autolaunch.Trade.Catalog.enabled?()
+
+  defp public_quote?("POST", ["api", "v1", "autolaunch", "wallet", "revoke", "steps"]),
+    do: Regents.Autolaunch.Lab.configured?()
 
   defp public_quote?(_, _), do: false
 

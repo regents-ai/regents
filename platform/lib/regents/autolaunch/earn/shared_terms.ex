@@ -8,6 +8,19 @@ defmodule Regents.Autolaunch.Earn.SharedTerms do
 
   def cache, do: @cache
 
+  def peek(product_id) when is_binary(product_id) do
+    if Process.whereis(@cache) do
+      with {:ok, landed} <- landed(product_id),
+           {:ok, %{} = terms} <- Cachex.get(@cache, {product_id, landed}) do
+        {:ok, terms}
+      else
+        _ -> :miss
+      end
+    else
+      :miss
+    end
+  end
+
   def read(product, lab) do
     case Application.fetch_env!(:regents, :earn_terms_kept_ms) do
       0 -> latest(product, lab)

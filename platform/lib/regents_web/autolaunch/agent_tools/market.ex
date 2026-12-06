@@ -5,8 +5,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
     domain: RegentsWeb.Autolaunch.AgentTools,
     authorizers: [Ash.Policy.Authorizer]
 
-  alias Regents.Autolaunch.{Automations, Exposure, Opportunities}
-  alias RegentsWeb.Autolaunch.{ApiError, ExposureAnswer, MarketAnswer, TradeAnswer}
+  alias Regents.Autolaunch.{Automations, Exposure, Opportunities, WalletXray}
+  alias RegentsWeb.Autolaunch.{ApiError, ExposureAnswer, MarketAnswer, Refusal, TradeAnswer}
 
   @text [allow_empty?: true, trim?: false]
   @raw [trim?: false]
@@ -140,6 +140,22 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
 
       argument :slippage_bps, :integer, constraints: [min: 1, max: 1000]
       run fn %{arguments: args}, _ -> TradeAnswer.quote(args) end
+    end
+
+    action :wallet_xray, :map do
+      argument :address, :string, allow_nil?: false, constraints: @raw
+      argument :fresh, :boolean
+
+      run fn %{arguments: args}, _ ->
+        case WalletXray.scan(args.address, fresh: args[:fresh] == true) do
+          {:ok, snapshot} ->
+            {:ok, snapshot}
+
+          {:error, reason} ->
+            {status, msg} = WalletXray.refusal(reason)
+            {:error, Refusal.new(status, Atom.to_string(reason), msg)}
+        end
+      end
     end
   end
 

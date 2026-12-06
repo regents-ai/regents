@@ -1562,6 +1562,8 @@ defmodule RegentsWeb.Router do
     get "/strategies/plan", MarketApiController, :trade_plan
     get "/trade/assets", MarketApiController, :trade_assets
     get "/trade/quote", MarketApiController, :trade_quote
+    get "/wallet/:address", WalletController, :show
+    post "/wallet/revoke/steps", WalletController, :revoke_steps
     get "/covered-calls/:symbol", MarketApiController, :covered_calls_book
     post "/covered-calls/:symbol/quote", MarketApiController, :covered_calls_quote
   end

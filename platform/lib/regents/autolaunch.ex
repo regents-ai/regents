@@ -118,6 +118,7 @@ defmodule Regents.Autolaunch do
       TokenHoldings,
       TokenTrade,
       TokenTrades,
+      WalletXray,
       Trade.Answer,
       Trade.Catalog,
       Trade.Quote,
