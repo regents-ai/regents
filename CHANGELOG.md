@@ -9427,3 +9427,16 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - Read back live, signed out, one request each: /techtree/services/skills (page and Markdown) shows the upload, the card terms, the keep-your-original line and the adoption card; /techtree/pricing names the promotion; /changelog/techtree carries the note; /techtree/account/orders asks for sign-in; `/healthz` answers `ok`. Sentinel's read after the switch shows no new crash; one proxy line at 17:33 UTC from the machine being replaced.
 - Uplift Factory main moved from `51e756e1` to `7f49b7b5` the same day (the Skills pilot and card promotion commits plus "Keep what the work cost out of every customer package"). It runs on the founder's Mac and is not deployed; its dependency audit fails as it did on `51e756e1`.
 - Rollback: the v548 image, `main-dcbf0ac33d07` (`dcbf0ac3`). The new columns stay in place and the older code ignores them.
+
+## 2026-12-05 — Regents release 550: :has() cleanup, responsive polish, live crash fixes, Wallet Bench JS, and Techtree trace/R17 parity
+
+- Web v550 runs `93ac0c54`, image `registry.fly.io/regents-sh-web:main-93ac0c5452a7`, switched at 02:37 UTC (bluegreen, zero downtime). Bundles six commits after v549 (`81ec4373`):
+  - `688cb706`: Patchbay Wallet Bench board script and dialog history (`wallet_bench.ts`).
+  - `09a17958`: `VisitLog.first_arrival/2` and `Stake` `parse_amount` live crash fixes.
+  - `e467d69e`: `regent_ui` `1606b8a` and replacement of all remaining root/html/body `:has()` rules across workspace, Harbour sea, market ticker, marketing bar/dialog, Patchbay dialog, and showcase, plus opaque no-JS marketing bar (`@media (scripting: none)`).
+  - `95e95898`: `review-animations` & `emil-design-eng` journey polish, responsive fixes (`/techtree/services/environments`, Swarm Verify tabs, `.mk-contact`, `/redeem`, `/siwa`, Keyfleet activation), Techtree markdown `:machine` preload drop and `Timeline` heading, Patchbay Wallet Bench diff formatting and `BoardHTML` inline excerpt spacing, and `Web v550` changelog notes.
+  - `83ed2ecd`: Techtree customer run trace cost stripping and R17 agent parity for Skills orders and adoption.
+  - `93ac0c54`: Techtree Factory Experiments CU removal (in lockstep with `uplift-factory` `2781a7a9`), optional `ADOPTION.md` acceptance, `/admin/techtree/pilots` radius fix, `mix regents.check_links` `.md` matching, and unified `Web v550` changelog alignment.
+- No database migration since v549; local Docker `--no-cache` rehearsal against throwaway PostgreSQL 17.7 (`scripts/release.sh`) ran clean on `93ac0c54`.
+- Read back live, signed out: `/healthz` answers `ok`; `/api/v1/health` reports all 6 products `ok` and `migrations_applied: true`; live `/assets/js/app-caa2e7a85e3263cb4d3ec72ee740bb6f.css` has 0 root/html/body `:has()` rules; headless Chromium across 14 live checks (`/`, `/patchbay`, `/techtree`, `/techtree/services/environments` 320px, `/techtree/services/swarm-verify` 320px, `/techtree/services/skills` 1080px, `/redeem` 820px, `/siwa` 320px, `/docs`, `/keyfleet/classic/1`, `/changelog`, `/changelog/techtree`, `/changelog/patchbay`) showed 0 console errors and 0 horizontal overflow, with all responsive controls and `Web v550` notes verified.
+- Rollback: v549 image, `registry.fly.io/regents-sh-web:main-81ec4373e48f` (`81ec4373`).
