@@ -32,12 +32,39 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .agent-return__choices button[aria-pressed]:hover {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  .agent-return__choices button[aria-pressed]:active {
+    transform: scale(var(--active-scale));
   }
 
   .agent-return__choices button[aria-pressed="true"] {
     border-color: color-mix(in oklab, var(--color-link) 45%, transparent);
     background: var(--color-accent-tint);
     color: var(--color-link);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .agent-return__choices button[aria-pressed] {
+      transition:
+        background-color var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out),
+        color var(--duration-fast) var(--ease-out);
+    }
+    .agent-return__choices button[aria-pressed]:active {
+      transform: none;
+    }
   }
 
   .agent-return__methods {

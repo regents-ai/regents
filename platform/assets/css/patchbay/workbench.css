@@ -54,6 +54,13 @@
    such as a question page that did not match its list. */
 .pb-flash {
   margin: 0 0 .75rem; padding: .75rem 1rem; border-radius: var(--radius-md); background: var(--color-error-tint); color: var(--color-error); font-size: .875rem;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+@starting-style {
+  .pb-flash {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .pb-section-unavailable {
   margin: .75rem 0; font-size: .875rem;
@@ -312,6 +319,20 @@
 @media (prefers-reduced-motion: reduce) {
   .pb-workbench *, .pb-thread-page * {
     scroll-behavior: auto;
+  }
+  .pb-flash {
+    transition: opacity 180ms var(--ease-out);
+  }
+  @starting-style {
+    .pb-flash {
+      transform: none;
+    }
+  }
+  .pb-quiet-button {
+    transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  }
+  .pb-quiet-button:not(:disabled):active {
+    transform: none;
   }
 }
 @media (forced-colors: active) {

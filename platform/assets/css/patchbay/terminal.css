@@ -829,8 +829,7 @@
     cursor: pointer;
     transition:
       color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out),
-      transform var(--duration-fast) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -840,7 +839,6 @@
     color: var(--pbt-cobalt);
     background: color-mix(in srgb, var(--pbt-cobalt) 14%, transparent);
   }
-  .pbt-tab:active { transform: scale(var(--active-scale)); }
 
   .pbt-tab__count {
     font-size: 0.7rem;
@@ -1167,7 +1165,18 @@
     color: var(--pbt-critical);
   }
 
-  .pbt-probe-result { display: flex; flex-direction: column; gap: 0.9rem; }
+  .pbt-probe-result {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+  }
+  @starting-style {
+    .pbt-probe-result {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+  }
   .pbt-probe-summary {
     display: flex;
     align-items: center;
@@ -2145,8 +2154,7 @@
     cursor: pointer;
     transition:
       color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out),
-      transform var(--duration-fast) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -2165,8 +2173,6 @@
     color: var(--pbt-good);
     background: color-mix(in srgb, var(--pbt-good) 14%, transparent);
   }
-
-  .pbt-utab:active { transform: scale(var(--active-scale)); }
 
   .pbt-utab__count {
     font-family: var(--pbt-mono);
@@ -2426,5 +2432,24 @@
     .pbt-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pbt-playbook-grid, .pbt-fix-grid, .pbt-diag-grid { grid-template-columns: minmax(0, 1fr); }
     .pbt-probe-form { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pbt-btn,
+    .pbt-copy-pill {
+      transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+    }
+    .pbt-btn:active:not(:disabled),
+    .pbt-copy-pill:active {
+      transform: none;
+    }
+    .pbt-probe-result {
+      transition: opacity 200ms var(--ease-out);
+    }
+    @starting-style {
+      .pbt-probe-result {
+        transform: none;
+      }
+    }
   }
 }

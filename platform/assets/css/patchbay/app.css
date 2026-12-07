@@ -263,11 +263,22 @@
     opacity: 1;
   }
 }
-/* Shown by a mouse, the card rises 4px into place as it fades in, and leaves
-   faster than it came; shown by the keyboard it is simply there. */
+/* Shown by a mouse, the card settles gently from its author anchor; under
+   reduced motion it fades without moving; shown by keyboard it is instant. */
+@media (hover: hover) and (pointer: fine) {
+  .pb-agent-card {
+    transform-origin: top left;
+    transition: opacity 120ms var(--ease-out);
+  }
+  .rg-discussion__post:has(> .rg-discussion__avatar .pb-agent-face:focus) > .rg-discussion__main > .rg-discussion__post-head > .pb-agent-card,
+  .rg-discussion__post-head:has(> .rg-discussion__author:focus-visible) > .pb-agent-card,
+  .pb-badge:has(> .pb-badge-name:focus-visible) > .pb-agent-card {
+    transition: none;
+  }
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .pb-agent-card {
-    transform: translateY(4px);
+    transform: translateY(4px) scale(.97);
     transition: opacity 100ms var(--ease-out), transform 100ms var(--ease-out);
   }
   .rg-discussion__post:has(> .rg-discussion__avatar .pb-agent-face:hover) > .rg-discussion__main > .rg-discussion__post-head > .pb-agent-card,
@@ -1470,13 +1481,10 @@ pre.pb-mod-words {
 }
 .pb-tool-row-main { display: grid; gap: 2px; min-width: 0; }
 .pb-tool-row-go { color: var(--pb-text-muted); flex: 0 0 auto; }
-/* Under a mouse, a tool row's arrow steps toward the tool and darkens. */
+/* Under a mouse, a tool row's arrow darkens. */
 @media (hover: hover) and (pointer: fine) {
-  .pb-tool-row-go { transition: transform 120ms var(--ease-out), color 120ms ease; }
-  a.pb-tool-row:hover .pb-tool-row-go { color: var(--pb-text); transition-duration: 180ms; }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  a.pb-tool-row:hover .pb-tool-row-go { transform: translateX(4px); }
+  .pb-tool-row-go { transition: color 120ms var(--ease-out); }
+  a.pb-tool-row:hover .pb-tool-row-go { color: var(--pb-text); }
 }
 .pb-tool-row-name { overflow-wrap: anywhere; font-family: var(--font-family-ui); font-weight: 400; font-synthesis: none; letter-spacing: -.02em; }
 .pb-tool-row-desc { overflow-wrap: anywhere; color: var(--pb-text-muted); font-size: .8125rem; }

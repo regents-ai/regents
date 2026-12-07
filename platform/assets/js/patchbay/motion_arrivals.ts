@@ -26,22 +26,22 @@ const top = (el: Element) => el.getBoundingClientRect().top
 
 function place(root: HTMLElement): Place | undefined {
   const focused = document.activeElement
-  if (
-    focused instanceof HTMLElement && root.contains(focused) && focused.matches("input, textarea, select") &&
-    top(focused) >= 0 && top(focused) < innerHeight
-  ) {
-    return {typing: [focused, top(focused)]}
+  if (focused instanceof HTMLElement && root.contains(focused) && focused.matches("input, textarea, select")) {
+    const focusedTop = top(focused)
+    if (focusedTop >= 0 && focusedTop < innerHeight) {
+      return {typing: [focused, focusedTop]}
+    }
   }
   // A list scrolled to its start sits at the top of the screen to within a
   // pixel, as rows need not stop on whole pixels.
   const box = root.getBoundingClientRect()
   if (box.top >= 1) return undefined
-  return {
-    items: items(root)
-      .filter(item => item.getBoundingClientRect().bottom > 0)
-      .map(item => [item, top(item)]),
-    end: box.bottom,
+  const visible: [HTMLElement, number][] = []
+  for (const item of items(root)) {
+    const rect = item.getBoundingClientRect()
+    if (rect.bottom > 0) visible.push([item, rect.top])
   }
+  return {items: visible, end: box.bottom}
 }
 
 // How far what the reader was reading moved: the field they are typing in;

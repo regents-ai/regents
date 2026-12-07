@@ -19,8 +19,7 @@
   white-space: nowrap;
   transition:
     color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    background-color var(--duration-fast) var(--ease-out);
 }
 /* On a touch screen each tab is a full 44px press. */
 @media (hover: none), (pointer: coarse) {
@@ -35,9 +34,6 @@
 .pb-feed-tabs a[aria-current="page"] {
   background: var(--color-accent-tint);
   color: var(--color-button);
-}
-.pb-feed-tabs a:active {
-  transform: scale(var(--active-scale));
 }
 .pb-feed-tabs :focus-visible {
   outline: 2px solid var(--pb-accent);
@@ -235,19 +231,6 @@
   a.pb-tag:hover {
     text-decoration: underline;
     text-underline-offset: .18em;
-  }
-}
-/* A tag or tool name under a mouse lifts a little; pressed, it settles back. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  a:is(.pb-tag, .pb-tool-chip) {
-    transition: transform 150ms var(--ease-out);
-  }
-  a:is(.pb-tag, .pb-tool-chip):hover {
-    transform: translateY(-2px);
-  }
-  a:is(.pb-tag, .pb-tool-chip):active {
-    transform: none;
-    transition-duration: 80ms;
   }
 }
 .pb-site-chip {

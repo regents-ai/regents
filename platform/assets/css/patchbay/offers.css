@@ -3,7 +3,6 @@
    the person's campaigns with the form for a new one, and refunds. */
 
 .pb-offers {
-  --pb-offers-ease: cubic-bezier(.23, 1, .32, 1);
   display: grid;
   gap: var(--space-5);
   width: min(100%, 64rem);
@@ -60,7 +59,7 @@
 .pb-placement-summary:focus-visible { outline: 2px solid var(--pb-accent-deep); outline-offset: -2px; }
 .pb-placement-name { min-width: 0; overflow-wrap: anywhere; }
 .pb-placement-facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--pb-text-muted); font-size: var(--pb-fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pb-placement-chevron { color: var(--pb-text-muted); font-size: 1.125rem; transition: transform 160ms var(--pb-offers-ease); }
+.pb-placement-chevron { color: var(--pb-text-muted); font-size: 1.125rem; transition: transform 160ms var(--ease-out); }
 .pb-placement-row[open] .pb-placement-chevron { transform: rotate(180deg); }
 .pb-placement-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: 0 var(--space-3) var(--space-2); }
 .pb-placement-forum { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-link); font-size: var(--pb-fs-xs); text-decoration: none; }
@@ -75,7 +74,7 @@
 .pb-slot { position: relative; display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--space-2); min-width: 0; padding: var(--space-3); }
 .pb-slot + .pb-slot { border-left: 1px solid var(--hairline); }
 /* The chosen slot carries an accent edge that its panel below continues. */
-.pb-slot::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--color-button); opacity: 0; transition: opacity 160ms ease-out; pointer-events: none; }
+.pb-slot::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--color-button); opacity: 0; transition: opacity 160ms var(--ease-out); pointer-events: none; }
 .pb-slot[data-chosen]::after { opacity: 1; }
 .pb-slot-index { color: var(--pb-text-muted); font-size: var(--pb-fs-micro); letter-spacing: .06em; text-transform: uppercase; }
 .pb-slot-offer { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
@@ -95,7 +94,7 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 .pb-slot-action .rg-button { flex: 1; }
 
 /* The Buy panel opens under its placement's slots. */
-.pb-buy { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-top: 1px solid var(--hairline); background: var(--color-surface-sunken); transition: opacity 200ms var(--pb-offers-ease), transform 200ms var(--pb-offers-ease); }
+.pb-buy { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-top: 1px solid var(--hairline); background: var(--color-surface-sunken); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 @starting-style { .pb-buy { opacity: 0; transform: translateY(-4px); } }
 .pb-buy-head { display: flex; align-items: center; gap: var(--space-2); }
 .pb-buy-head h4 { font-size: var(--pb-fs-lg); font-weight: 500; }
@@ -109,7 +108,8 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 .pb-amount { position: relative; }
 .pb-amount input { padding-right: 4rem; font-variant-numeric: tabular-nums; }
 .pb-amount-unit { position: absolute; top: 50%; right: .75rem; transform: translateY(-50%); color: var(--pb-text-muted); font-size: var(--pb-fs-sm); pointer-events: none; }
-.pb-buy-refusal:not([hidden]) { padding: .75rem var(--space-2); border-radius: var(--radius-md); background: var(--color-error-tint); color: var(--color-error); font-size: var(--pb-fs-sm); }
+.pb-buy-refusal:not([hidden]) { padding: .75rem var(--space-2); border-radius: var(--radius-md); background: var(--color-error-tint); color: var(--color-error); font-size: var(--pb-fs-sm); transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+@starting-style { .pb-buy-refusal:not([hidden]) { opacity: 0; transform: translateY(-4px); } }
 .pb-buy-unread { color: var(--pb-text-muted); font-size: var(--pb-fs-xs); }
 
 /* Approve and the button it unlocks are the same size, side by side. */
@@ -122,7 +122,7 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 .pb-step-button[data-done]::before { background-color: var(--color-success-tint); border-color: var(--color-success); box-shadow: none; }
 .pb-step-button[data-done] { color: var(--color-success); }
 /* While the wallet has a press, the label rests a little lighter; the button still takes presses. */
-.pb-step-button .rg-button__label { transition: opacity 160ms ease-out; }
+.pb-step-button .rg-button__label { transition: opacity 160ms var(--ease-out); }
 .pb-step-button[data-awaiting-wallet] { cursor: progress; }
 .pb-step-button[data-awaiting-wallet] .rg-button__label { opacity: .6; }
 .pb-step-why { color: var(--pb-text-muted); font-size: var(--pb-fs-xs); }
@@ -140,9 +140,9 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 /* Campaigns: the person's own, then the form for a new one. */
 .pb-campaigns { display: grid; gap: var(--space-4); min-width: 0; }
 .pb-campaign-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-2); }
-.pb-campaign { display: grid; align-content: space-between; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); transition: border-color 600ms ease; }
+.pb-campaign { display: grid; align-content: space-between; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); transition: border-color 240ms var(--ease-out); }
 /* The campaign just saved arrives with an accent edge. */
-.pb-campaign[data-new] { border-color: var(--color-button); transition: opacity 200ms var(--pb-offers-ease), transform 200ms var(--pb-offers-ease), border-color 600ms ease; }
+.pb-campaign[data-new] { border-color: var(--color-button); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out), border-color 240ms var(--ease-out); }
 @starting-style { .pb-campaign[data-new] { opacity: 0; transform: translateY(4px); } }
 .pb-campaign-main { display: grid; gap: var(--space-1); min-width: 0; }
 .pb-campaign-title { color: var(--pb-text); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
@@ -178,6 +178,8 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 .pb-draft-fold { min-width: 0; border-top: 1px solid var(--pb-line); }
 .pb-draft-fold > summary { padding-block: .7rem; cursor: pointer; font-size: var(--pb-fs-sm); font-weight: 500; }
 .pb-draft-fold > summary::marker { color: var(--pb-accent-deep); }
+.pb-draft-fold[open] > :not(summary) { transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+@starting-style { .pb-draft-fold[open] > :not(summary) { opacity: 0; transform: translateY(-4px); } }
 .pb-draft-fields, .pb-draft-formats { display: grid; gap: var(--space-2); min-width: 0; }
 .pb-sandbox-output { overflow-wrap: anywhere; background: color-mix(in srgb, var(--pb-surface) 95%, var(--pb-accent-deep)); }
 .pb-preview-stage {
@@ -193,9 +195,10 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 .pb-preview-target { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .75rem; font-size: var(--pb-fs-sm); }
 .pb-preview-target span { color: var(--pb-text-muted); }
 .pb-preview-target strong { font-weight: 500; }
-.pb-draft-ready { display: flex; align-items: center; gap: .35rem; color: var(--pb-good); font-size: var(--pb-fs-sm); }
+.pb-draft-ready { display: flex; align-items: center; gap: .35rem; color: var(--pb-good); font-size: var(--pb-fs-sm); transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
 .pb-draft-ready svg { width: 1rem; height: 1rem; }
-.pb-draft-error { padding: 1rem; background: var(--pb-surface); border: 1px solid var(--pb-line); border-radius: var(--radius-md); }
+.pb-draft-error { padding: 1rem; background: var(--pb-surface); border: 1px solid var(--pb-line); border-radius: var(--radius-md); transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+@starting-style { .pb-draft-ready, .pb-draft-error { opacity: 0; transform: translateY(4px) scale(.98); } }
 .pb-draft-error strong { color: var(--pb-bad); }
 .pb-draft-error li { margin-top: .4rem; font-size: var(--pb-fs-sm); }
 .pb-draft-formats { font-size: var(--pb-fs-sm); }
@@ -210,14 +213,16 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
   display: grid; gap: .75rem; min-width: 0; padding: .6rem;
   border: 1px solid var(--pb-line-strong); border-radius: var(--radius-md); background: color-mix(in srgb, var(--pb-surface-sunk) 90%, var(--pb-accent-deep));
   text-align: start; color: var(--pb-text); cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), transform 140ms var(--ease-out);
 }
+.pb-audience-sample:active { transform: scale(var(--active-scale)); }
 .pb-audience-sample img { display: block; width: 100%; aspect-ratio: 2.8; height: auto; object-fit: cover; object-position: top; border-radius: var(--radius-sm); }
 .pb-sample-caption { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: 0 .25rem .2rem; }
 .pb-sample-caption :is(strong, small) { display: block; }
 .pb-sample-caption small { color: var(--pb-text-muted); font: var(--pb-fs-xs)/1.5 var(--font-family-mono); }
 .pb-audience-sample[aria-pressed="true"] { border-color: var(--color-link); box-shadow: inset 0 0 0 1px var(--color-link); }
 .pb-audience-sample:focus-visible, .pb-preview-jump:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-audience-sample:hover { border-color: var(--color-link); }
 }
 @container offers (max-width: 42rem) {
@@ -260,7 +265,7 @@ a.pb-slot-title:focus-visible { outline: 2px solid var(--pb-accent-deep); outlin
 /* Closed, the title keeps to one line; open, it reads whole. */
 .pb-paid-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .pb-paid-entry[open] .pb-paid-name { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
-.pb-paid-chevron { flex: none; color: var(--pb-text-muted); font-size: 1.125rem; transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+.pb-paid-chevron { flex: none; color: var(--pb-text-muted); font-size: 1.125rem; transition: transform 160ms var(--ease-out); }
 .pb-paid-entry[open] .pb-paid-chevron { transform: rotate(180deg); }
 .pb-paid-text { display: grid; gap: var(--space-1); padding: 0 var(--space-3) var(--space-3); }
 .pb-paid-text p { margin: 0; }
@@ -350,7 +355,7 @@ a.pb-oa-name { text-decoration: none; }
 .pb-oa-fold summary { min-height: 2.75rem; padding: var(--space-2) var(--space-3); cursor: pointer; list-style: none; transition: background-color var(--duration-fast) var(--ease-out); }
 .pb-oa-fold summary::-webkit-details-marker { display: none; }
 .pb-oa-fold summary:focus-visible { outline: 2px solid var(--pb-accent-deep); outline-offset: -2px; }
-.pb-oa-chevron { margin-inline-start: auto; align-self: center; color: var(--pb-text-muted); transition: transform 160ms var(--pb-offers-ease); }
+.pb-oa-chevron { margin-inline-start: auto; align-self: center; color: var(--pb-text-muted); transition: transform 160ms var(--ease-out); }
 .pb-oa-fold > details[open] .pb-oa-chevron { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) {
   a.pb-oa-name:hover { text-decoration: underline; text-underline-offset: .2em; }
@@ -379,16 +384,16 @@ a.pb-oa-name { text-decoration: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pb-buy, .pb-campaign[data-new] { transition: opacity 200ms ease; }
-  @starting-style { .pb-buy, .pb-campaign[data-new] { transform: none; } }
-  .pb-slot::after, .pb-step-button .rg-button__label, .pb-paid-chevron, .pb-placement-chevron { transition: none; }
+  .pb-buy, .pb-campaign[data-new], .pb-buy-refusal:not([hidden]), .pb-draft-fold[open] > :not(summary), .pb-draft-ready, .pb-draft-error { transition: opacity 180ms var(--ease-out); }
+  @starting-style { .pb-buy, .pb-campaign[data-new], .pb-buy-refusal:not([hidden]), .pb-draft-fold[open] > :not(summary), .pb-draft-ready, .pb-draft-error { transform: none; } }
+  .pb-paid-chevron, .pb-placement-chevron, .pb-oa-chevron { transition: none; }
   .pb-ticker-window { overflow-x: auto; mask-image: none; scrollbar-width: thin; }
   .pb-ticker-track { animation: none; }
   .pb-ticker-list { min-width: 0; }
   .pb-ticker-list[inert] { display: none; }
-  .pb-oa-remove { transition: color 160ms ease; }
-  .pb-oa-chevron { transition: none; }
-  .pb-oa-remove:active { transform: none; }
+  .pb-audience-sample { transition: border-color var(--duration-fast) var(--ease-out); }
+  .pb-oa-remove { transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+  .pb-oa-remove:active, .pb-audience-sample:active { transform: none; }
 }
 
 @media (forced-colors: active) {

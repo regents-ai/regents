@@ -152,10 +152,12 @@
 .pb-fix-site-found, .pb-fix-tools-found { display: contents; }
 .pb-fix-site-check, .pb-fix-directory { order: 1; }
 .pb-fix-directory[hidden] { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .pb-fix-directory[data-pb-arrived] { animation: pb-fix-directory-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
+.pb-fix-directory[data-pb-arrived] { transform-origin: top left; animation: pb-fix-directory-in 200ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .pb-fix-directory[data-pb-arrived] { animation: pb-fix-directory-fade 160ms var(--ease-out) both; }
 }
-@keyframes pb-fix-directory-in { from { opacity: 0; transform: translateY(.4rem) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes pb-fix-directory-in { from { opacity: 0; transform: translateY(.3rem) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes pb-fix-directory-fade { from { opacity: 0; } to { opacity: 1; } }
 @container pb-page (max-width: 30rem) {
   .pb-hero-actions .rg-button { flex: 1 1 100%; }
   .pb-fix-site-check { min-height: 2lh; }
@@ -191,7 +193,12 @@
 .pb-fix-line--jev { color: color-mix(in srgb, var(--pb-human-edge) 50%, var(--pb-text)); }
 .pb-fix-line--done { color: var(--pb-good); }
 .pb-fix-line--wait, .pb-fix-line--fail { color: var(--pb-bad); }
-.pb-fix-answer { overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.pb-fix-answer { overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+@starting-style { .pb-fix-answer { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .pb-fix-answer { transition: opacity 200ms var(--ease-out); }
+  @starting-style { .pb-fix-answer { transform: none; } }
+}
 .pb-fix-answer-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--hairline); }
 .pb-fix-answer-head h2 { margin: 0; font-family: var(--font-family-title); font-weight: 400; font-size: 1rem; }
 .pb-fix-answer-head .rg-button { flex: none; font-size: .8125rem; white-space: nowrap; }

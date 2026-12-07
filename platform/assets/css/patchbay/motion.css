@@ -4,7 +4,7 @@
    for a moment, so the eye finds it, then fades back. The presses and the
    headline's rise are the site's own (`assets/js/motion.ts`). */
 [data-glow] [data-arrived]::before {
-  animation: pb-arrived 900ms ease;
+  animation: pb-arrived 750ms var(--ease-out);
 }
 @keyframes pb-arrived {
   from, 20% { opacity: 1; }
