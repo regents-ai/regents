@@ -333,10 +333,11 @@ defmodule Regents.Autolaunch.GrowthAdmissionTest do
     earn = AsyncResult.ok([position({:held, 2_500_000})])
     result = summary(holdings, earn)
     assert result =~ "$20.50"
-    refute result =~ "portfolio__activation"
+    assert result =~ ~s(inert class="portfolio__activation")
 
-    assert summary(holdings, AsyncResult.ok([position({:held, 1}, 100)])) =~
-             "portfolio__activation"
+    active = summary(holdings, AsyncResult.ok([position({:held, 1}, 100)]))
+    assert active =~ ~s(<p class="portfolio__activation">)
+    refute active =~ ~s(inert class="portfolio__activation")
   end
 
   test "repeated vault observations count the newest wallet cash once and preserve both deposits" do
@@ -345,7 +346,8 @@ defmodule Regents.Autolaunch.GrowthAdmissionTest do
     newer = {%{@product | id: "another-vault"}, {:ok, put_in(reading.terms.block.number, 2)}}
     result = summary(AsyncResult.ok([]), AsyncResult.ok([older, newer]))
     assert result =~ "$6.00"
-    assert result =~ "portfolio__activation"
+    assert result =~ ~s(<p class="portfolio__activation">)
+    refute result =~ ~s(inert class="portfolio__activation")
   end
 
   test "loading, failed and unpriced reads cannot imply zero USD or an empty Earn account" do
@@ -357,7 +359,7 @@ defmodule Regents.Autolaunch.GrowthAdmissionTest do
       result = summary(holdings, earn)
       assert result =~ label
       refute result =~ "$0"
-      refute result =~ "portfolio__activation"
+      assert result =~ ~s(inert class="portfolio__activation")
     end
   end
 
@@ -371,7 +373,8 @@ defmodule Regents.Autolaunch.GrowthAdmissionTest do
 
     signed_in = html(PortfolioLive.render(%{assigns | account_control: %{kind: :signed_in}}))
     assert signed_in =~ "portfolio__summary"
-    assert signed_in =~ "portfolio__activation"
+    assert signed_in =~ ~s(<p class="portfolio__activation">)
+    refute signed_in =~ ~s(inert class="portfolio__activation")
     assert signed_in =~ ~s(href="/autolaunch/earn")
 
     assert signed_in =~

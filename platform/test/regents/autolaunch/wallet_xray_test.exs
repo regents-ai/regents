@@ -14,6 +14,8 @@ defmodule Regents.Autolaunch.WalletXrayTest do
   alias RegentsWeb.Endpoint
 
   @wallet "0x0000000000000000000000000000000000000042"
+  @aero "0x940181a94a35a4569e4529a3cdfb74e38fd98631"
+  @uni_quoter "0x3d4e44eb1374240ce5f1b871ab261cd16335b76a"
   @ausdc "0x4e65fe4dba92790696d040ac24aa414708f5c0ab"
   @aave_pool "0xa238dd80c259a72e81d7e4664a9801593f98d1c5"
   @uni_router "0x2626664c2603336e57b271c5c0b26f421741e481"
@@ -452,6 +454,30 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     assert snap.summary.health_factor == "1.25"
   end
 
+  test "prices nonzero non-Chainlink Base tokens via on-chain DEX spot quotes at the pinned block" do
+    stub_wallet_rpc(
+      @wallet,
+      %{},
+      aero_balance: 100_000_000_000_000_000_000,
+      aero_usdc_quote: 500_000
+    )
+
+    assert {:ok, snap} = WalletXray.scan(@wallet, fresh: true)
+
+    assert Enum.any?(
+             snap.spot_balances,
+             &(&1.symbol == "AERO" and &1.balance == "100" and &1.usd_value == "50.00")
+           )
+
+    assert snap.summary.spot_usd == "3050.00"
+    assert snap.summary.earn_usd == "1000.00"
+    assert snap.summary.debt_usd == "400.00"
+    assert snap.summary.net_worth_usd == "3650.00"
+    assert snap.summary.totals_complete? == true
+    assert snap.summary.incomplete_reads == []
+    assert snap.summary.warning == nil
+  end
+
   defp render_xray_ui(snap) do
     socket = %Phoenix.LiveView.Socket{
       endpoint: Endpoint,
@@ -503,7 +529,9 @@ defmodule Regents.Autolaunch.WalletXrayTest do
       fail_eth_feed?: Keyword.get(opts, :fail_eth_feed?, false),
       zero_eth?: Keyword.get(opts, :zero_eth?, false),
       comet_weth_borrow: Keyword.get(opts, :comet_weth_borrow, 0),
-      comet_aero_borrow: Keyword.get(opts, :comet_aero_borrow, 0)
+      comet_aero_borrow: Keyword.get(opts, :comet_aero_borrow, 0),
+      aero_balance: Keyword.get(opts, :aero_balance, 0),
+      aero_usdc_quote: Keyword.get(opts, :aero_usdc_quote, 0)
     }
   end
 
@@ -544,6 +572,12 @@ defmodule Regents.Autolaunch.WalletXrayTest do
 
   defp stub_answer(@ausdc, data, %{erc20_bal: data}),
     do: {true, <<1_000_000_000::256>>}
+
+  defp stub_answer(@aero, data, %{erc20_bal: data, aero_balance: bal}) when bal > 0,
+    do: {true, <<bal::256>>}
+
+  defp stub_answer(@uni_quoter, "0xc6a5026a" <> _rest, %{aero_usdc_quote: q}) when q > 0,
+    do: {true, <<q::256, 0::256, 0::256, 120_000::256>>}
 
   defp stub_answer(@comet_weth, data, %{comet_borrow: data, comet_weth_borrow: amt}),
     do: {true, <<amt::256>>}

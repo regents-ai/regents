@@ -7,6 +7,7 @@ defmodule RegentsWeb.Autolaunch.UiAuditRegressionTest do
   alias Regents.Autolaunch.Stocks.UpcomingCatalog
   alias RegentsWeb.Autolaunch.Components.{LearnNavigation, StockSelect}
   alias RegentsWeb.Autolaunch.{PortfolioLive, StakeComponent}
+  alias RegentsWeb.Read
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -103,8 +104,9 @@ defmodule RegentsWeb.Autolaunch.UiAuditRegressionTest do
       __changed__: %{},
       access_context: nil,
       account_control: %{kind: :signed_in, label: "AG-Test"},
-      created_auctions: [graduated, failed],
-      launch_drafts: [agent_draft, stocks_draft],
+      created_auctions: %Read{state: :ready, value: [graduated, failed], read_at: now},
+      agent_drafts: %Read{state: :ready, value: [agent_draft], read_at: now},
+      stocks_draft: %Read{state: :ready, value: [stocks_draft], read_at: now},
       bids: AsyncResult.ok([]),
       token_holdings: AsyncResult.ok([]),
       robinhood_positions: AsyncResult.ok([]),
@@ -187,7 +189,9 @@ defmodule RegentsWeb.Autolaunch.UiAuditRegressionTest do
       read_only?: false
     }
 
-    signed_in_html = render_html(StakeComponent.render(Map.put(base_assigns, :authenticated, true)))
+    signed_in_html =
+      render_html(StakeComponent.render(Map.put(base_assigns, :authenticated, true)))
+
     assert signed_in_html =~ "Link a wallet on your account to see your rewards."
     refute signed_in_html =~ "Sign in to see your rewards."
 

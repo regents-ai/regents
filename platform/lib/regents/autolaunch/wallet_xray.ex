@@ -7,6 +7,7 @@ defmodule Regents.Autolaunch.WalletXray do
   alias Regents.Autolaunch.Earn.{Catalog, SharedTerms}
   alias Regents.Autolaunch.Stocks.MarketData
   alias Regents.Autolaunch.Trade.Catalog, as: TradeCatalog
+  alias Regents.Autolaunch.Trade.Quote, as: TradeQuote
 
   @cache :autolaunch_stocks_assets
   @ttl_ms :timer.seconds(15)
@@ -236,10 +237,23 @@ defmodule Regents.Autolaunch.WalletXray do
       {comet_raws, approval_raws} = Enum.split(rest, length(comet_reads))
 
       prices = decode_prices(feed_keys, feed_raws)
-      {spot, spot_failed} = decode_spot(base_assets, spot_raws, prices, base_products)
-      {earn, earn_failed} = decode_earn(base_products, earn_raws, prices, blk, rpc_opts)
+      {spot_pos, spot_failed} = positive_spot_rows(base_assets, spot_raws)
+      {earn_pos, earn_bal_failed} = positive_earn_rows(base_products, earn_raws)
+      {comet_pos, comet_failed} = positive_comet_rows(@compound_comets, comet_raws)
+
+      prices =
+        enrich_dex_prices(
+          prices,
+          unpriced_dex_assets(spot_pos, earn_pos, comet_pos, base_assets, prices),
+          blk,
+          rpc_opts
+        )
+
+      spot = format_spot_rows(spot_pos, prices, base_products)
+      {earn, earn_conv_failed} = finish_earn_rows(earn_pos, prices, blk, rpc_opts)
+      earn_failed = earn_bal_failed + earn_conv_failed
       aave = decode_aave(aave_raw)
-      {comets, comet_failed} = decode_comet_borrows(@compound_comets, comet_raws, prices)
+      comets = Enum.map(comet_pos, fn {comet, debt} -> format_comet_row(comet, debt, prices) end)
       {approvals, approval_failed} = decode_approvals(approval_pairs, approval_raws)
 
       reads = %{
@@ -335,8 +349,8 @@ defmodule Regents.Autolaunch.WalletXray do
     end)
   end
 
-  defp asset_usd_price(%{symbol: sym, category: "stock"}, _prices) do
-    MarketData.stock_price(:base, sym)
+  defp asset_usd_price(%{symbol: sym, category: "stock"}, prices) do
+    MarketData.stock_price(:base, sym) || get_in(prices, [:dex, sym])
   end
 
   defp asset_usd_price(%{symbol: sym}, prices) when sym in ~w(USDC USDS sUSDS DAI USDT) do
@@ -354,7 +368,70 @@ defmodule Regents.Autolaunch.WalletXray do
     do: prices[:eth_usd]
 
   defp asset_usd_price(%{symbol: sym}, prices) when sym in ~w(cbBTC tBTC), do: prices[:btc_usd]
+  defp asset_usd_price(%{symbol: sym}, %{dex: dex}) when is_map(dex), do: Map.get(dex, sym)
   defp asset_usd_price(_, _), do: nil
+
+  @chainlink_covered_symbols ~w(USDC USDS sUSDS DAI USDT EURC cbETH ETH WETH wstETH weETH rETH cbBTC tBTC)
+
+  defp unpriced_dex_assets(spot_pos, earn_pos, comet_pos, base_assets, prices) do
+    by_symbol = Map.new(base_assets, &{&1.symbol, &1})
+
+    symbols =
+      Enum.map(spot_pos, fn {a, _} -> a.symbol end) ++
+        Enum.map(earn_pos, fn {p, _} -> p.asset end) ++
+        Enum.map(comet_pos, fn {{_, sym, _, _}, _} -> sym end)
+
+    symbols
+    |> Enum.uniq()
+    |> Enum.reject(&(&1 in @chainlink_covered_symbols))
+    |> Enum.map(&Map.get(by_symbol, &1))
+    |> Enum.filter(&(is_map(&1) and is_nil(asset_usd_price(&1, prices))))
+  end
+
+  defp enrich_dex_prices(prices, [], _blk, _rpc_opts), do: prices
+
+  defp enrich_dex_prices(prices, assets, blk, rpc_opts) do
+    case TradeCatalog.find_asset(:base, "USDC") do
+      {:ok, usdc} ->
+        usdc_usd = prices[:usdc_usd] || Decimal.new(1)
+
+        dex =
+          assets
+          |> Task.async_stream(
+            &quote_token_usd(&1, usdc, usdc_usd, blk, rpc_opts),
+            max_concurrency: 6,
+            timeout: 5_000,
+            on_timeout: :kill_task
+          )
+          |> Enum.reduce(%{}, fn
+            {:ok, {sym, %Decimal{} = usd}}, acc -> Map.put(acc, sym, usd)
+            _, acc -> acc
+          end)
+
+        Map.put(prices, :dex, dex)
+
+      _ ->
+        prices
+    end
+  end
+
+  defp quote_token_usd(asset, usdc, usdc_usd, blk, rpc_opts) do
+    one_unit = Integer.pow(10, asset.decimals)
+
+    case TradeQuote.quote_base_spot(asset, usdc, one_unit, blk, rpc_opts) do
+      {:ok, %{amount_out: out}} when is_integer(out) and out > 0 ->
+        price =
+          out
+          |> Decimal.new()
+          |> Decimal.div(Decimal.new(Integer.pow(10, usdc.decimals)))
+          |> Decimal.mult(usdc_usd)
+
+        {asset.symbol, price}
+
+      _ ->
+        {asset.symbol, nil}
+    end
+  end
 
   defp usd_value(units, decimals, %Decimal{} = price) when units > 0 do
     units
@@ -365,26 +442,27 @@ defmodule Regents.Autolaunch.WalletXray do
 
   defp usd_value(_, _, _), do: Decimal.new(0)
 
-  defp decode_spot(assets, raws, prices, base_products) do
-    earn_assets = MapSet.new(base_products, & &1.asset)
-
+  defp positive_spot_rows(assets, raws) do
     {rows, failed} =
       assets
       |> Enum.zip(raws)
       |> Enum.reduce({[], 0}, fn {asset, raw}, {acc, err_count} ->
         case DefiCodec.uint(raw) do
-          {:ok, 0} ->
-            {acc, err_count}
-
-          {:ok, bal} ->
-            {[format_spot_row(asset, bal, prices, earn_assets) | acc], err_count}
-
-          {:error, _} ->
-            {acc, err_count + 1}
+          {:ok, 0} -> {acc, err_count}
+          {:ok, bal} -> {[{asset, bal} | acc], err_count}
+          {:error, _} -> {acc, err_count + 1}
         end
       end)
 
-    {Enum.sort_by(rows, fn row -> {-Decimal.to_float(row.usd_dec), row.symbol} end), failed}
+    {Enum.reverse(rows), failed}
+  end
+
+  defp format_spot_rows(spot_pos, prices, base_products) do
+    earn_assets = MapSet.new(base_products, & &1.asset)
+
+    spot_pos
+    |> Enum.map(fn {asset, bal} -> format_spot_row(asset, bal, prices, earn_assets) end)
+    |> Enum.sort_by(fn row -> {-Decimal.to_float(row.usd_dec), row.symbol} end)
   end
 
   defp format_spot_row(asset, bal, prices, earn_assets) do
@@ -409,8 +487,7 @@ defmodule Regents.Autolaunch.WalletXray do
     }
   end
 
-  defp decode_earn(products, raws, prices, blk, rpc_opts) do
-    {non_zero, bal_failed} = positive_earn_rows(products, raws)
+  defp finish_earn_rows(non_zero, prices, blk, rpc_opts) do
     {converted, conv_failed} = convert_erc4626_shares(non_zero, blk, rpc_opts)
 
     rows =
@@ -418,7 +495,7 @@ defmodule Regents.Autolaunch.WalletXray do
       |> Enum.map(&format_earn_row(&1, converted, prices))
       |> Enum.sort_by(fn row -> {-Decimal.to_float(row.usd_dec), row.product_id} end)
 
-    {rows, bal_failed + conv_failed}
+    {rows, conv_failed}
   end
 
   defp positive_earn_rows(products, raws) do
@@ -546,14 +623,14 @@ defmodule Regents.Autolaunch.WalletXray do
     }
   end
 
-  defp decode_comet_borrows(comets, raws, prices) do
+  defp positive_comet_rows(comets, raws) do
     {rows, failed} =
       comets
       |> Enum.zip(raws)
       |> Enum.reduce({[], 0}, fn {comet, raw}, {acc, err_count} ->
         case DefiCodec.uint(raw) do
           {:ok, 0} -> {acc, err_count}
-          {:ok, debt} -> {[format_comet_row(comet, debt, prices) | acc], err_count}
+          {:ok, debt} -> {[{comet, debt} | acc], err_count}
           {:error, _} -> {acc, err_count + 1}
         end
       end)

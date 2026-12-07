@@ -56,6 +56,13 @@ defmodule Regents.Autolaunch.Trade.Quote do
     end
   end
 
+  def quote_base_spot(sell, buy, amt_in, blk, opts) when is_integer(amt_in) and amt_in > 0 do
+    case fetch_base_swap_quotes(sell, buy, amt_in, blk, opts) do
+      {:ok, [best | _]} -> {:ok, best}
+      err -> err
+    end
+  end
+
   defp resolve_pair_and_block(ch, params) do
     case {Catalog.find_asset(ch, params[:sell]), Catalog.find_asset(ch, params[:buy])} do
       {{:ok, sell}, {:ok, buy}} ->
