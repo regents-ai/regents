@@ -1058,6 +1058,59 @@
     block-size: 14px;
   }
 
+  .ttj-ledger {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+  .ttj-ledger__head {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .ttj-ledger__head h3 {
+    margin: 0;
+    font-family: var(--font-family-title);
+    font-size: 1.2rem;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+  .ttj-ledger__scope,
+  .ttj-ledger__footnote {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .ttj-ledger__footnote {
+    font-size: 0.8125rem;
+  }
+  .ttj-ledger__table-wrap {
+    overflow-x: auto;
+  }
+  .ttj-ledger__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+  }
+  .ttj-ledger__table th,
+  .ttj-ledger__table td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    border-block-end: 1px solid var(--hairline);
+  }
+  .ttj-ledger__table th {
+    color: var(--color-fg-muted);
+    font-weight: 500;
+  }
+  .ttj-ledger__table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
   @media (max-width: 64rem) {
     .ttj-board {
       grid-template-columns: minmax(0, 1fr);

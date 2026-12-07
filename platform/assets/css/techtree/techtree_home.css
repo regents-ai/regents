@@ -242,6 +242,24 @@
 .mk-demos__verdict { display: grid; justify-items: start; gap: var(--space-1); margin-top: var(--space-2); text-wrap: pretty; }
 .mk-demos > section > .mk-links { margin-top: var(--space-1); }
 
+.mk-ledger {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.mk-ledger h3 { margin: 0; font-family: var(--font-family-title); font-size: 1.2rem; font-weight: 400; }
+.mk-ledger p { margin: 0; color: var(--color-fg-muted); font-size: .9rem; line-height: 1.5; }
+.mk-ledger__footnote { font-size: .8125rem; }
+.mk-ledger__table-wrap { overflow-x: auto; }
+.mk-ledger__table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; text-align: start; }
+.mk-ledger__table th, .mk-ledger__table td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-block-end: 1px solid var(--hairline); }
+.mk-ledger__table th { color: var(--color-fg-muted); font-weight: 500; }
+.mk-ledger__table tbody tr:last-child td { border-block-end: 0; }
+
 /* A way on, as a card: its name, its line and a quiet arrow. */
 .mk-tile {
   position: relative; display: grid; align-content: start; gap: .375rem; width: 100%; height: 100%; min-height: 10rem;

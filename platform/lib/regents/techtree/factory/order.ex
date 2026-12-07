@@ -313,6 +313,10 @@ defmodule Regents.Techtree.Factory.Order do
       argument :material_sha256, :string, allow_nil?: false
       argument :material_size, :integer, allow_nil?: false
 
+      validate present(:human_account_id),
+        message:
+          "a verified recipient account is required before creating a paid Skill Uplift order"
+
       change fn changeset, _context ->
         now = DateTime.utc_now()
         payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()

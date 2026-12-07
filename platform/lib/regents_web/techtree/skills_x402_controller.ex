@@ -22,12 +22,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   use RegentsWeb, :controller
 
   alias RegentPayments.USDC
+  alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Chain.Address
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Offer, Order, PaymentRails, PilotInvoice}
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.ClientAddress
-  alias RegentsWeb.Techtree.{ExactResponse, Outage}
+  alias RegentsWeb.Techtree.{ExactResponse, Outage, ProjectPackageController}
   alias X402.Extensions.Bazaar
   alias X402.Extensions.PaymentIdentifier.ETSCache
   alias X402.PaymentRequired
@@ -51,7 +52,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   @sha256_pattern ~r/\A[0-9a-fA-F]{64}\z/
   @nonce_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
   @hex_sig_pattern ~r/\A0x[0-9a-fA-F]{2,}\z/
-  @expose_headers "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, WWW-Authenticate, Payment-Receipt"
+  @expose_headers "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, WWW-Authenticate, Payment-Receipt, X-Package-SHA256"
   @description "Techtree Call-Less Skill Uplift ($149 USDC max; $20 diagnostic cap / $129 refund if no verified gain)"
 
   @optional_text_limits [
@@ -81,7 +82,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     |> put_resp_header("access-control-allow-methods", "GET, POST, OPTIONS")
     |> put_resp_header(
       "access-control-allow-headers",
-      "Payment-Signature, X-Payment, Authorization, X-Arc-Tx-Hash, X-Order-Status-Token, Content-Type"
+      "Payment-Signature, X-Payment, Authorization, X-Arc-Tx-Hash, X-Order-Status-Token, Signature, Signature-Input, Content-Digest, X-CSRF-Token, Content-Type"
     )
     |> put_resp_header("access-control-max-age", "600")
     |> put_resp_header("vary", "Origin, Access-Control-Request-Headers")
@@ -106,6 +107,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       signing_domain: USDC.signing_domain(),
       max_timeout_seconds: @max_timeout_seconds,
       endpoint: endpoint,
+      recipient_account_required: true,
+      authentication: %{
+        required: true,
+        reason:
+          "Verified recipient account is required before HTTP 402 or payment settlement so delivered packages bind to an account and are guaranteed downloadable.",
+        methods: ["paired_siwa_agent", "signed_in_session"]
+      },
       rails: PaymentRails.discovery_rails(treasury),
       archive_requirements: archive_requirements(),
       refund_policy: refund_policy(),
@@ -115,13 +123,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           method: "POST",
           url: endpoint,
           description:
-            "Send JSON with material_archive_base64 (and optional material_sha256, title, success) without payment headers to validate the Skill archive at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base & Arc x402 v2) and WWW-Authenticate: Payment (Tempo & Arc MPP) challenges."
+            "Authenticate as a paired SIWA agent (or signed-in Regents account) and send JSON with material_archive_base64 (and optional material_sha256, title, success) without payment headers to validate the Skill archive at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base & Arc x402 v2) and WWW-Authenticate: Payment (Tempo & Arc MPP) challenges."
         },
         step_2: %{
           method: "POST",
           url: endpoint,
           description:
-            "Retry the same POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453) or Arc USDC (eip155:5042) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217) or Arc USDC (eip155:5042) MPP charge (type: hash or transaction); or (c) X-Arc-Tx-Hash / JSON arc_tx_hash for direct Arc Mainnet USDC transfers. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, and status_token."
+            "Retry the same authenticated POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453) or Arc USDC (eip155:5042) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217) or Arc USDC (eip155:5042) MPP charge (type: hash or transaction); or (c) X-Arc-Tx-Hash / JSON arc_tx_hash for direct Arc Mainnet USDC transfers. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, and status_token."
+        },
+        step_3: %{
+          method: "GET",
+          url: "#{endpoint}/:id/package",
+          description:
+            "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token). Once state is delivered, download the verified .tar.gz package from delivery.package_download_url (using status_token) or from your account's Projects endpoint."
         }
       }
     }
@@ -142,7 +156,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury} <- fetch_treasury(),
          {:ok, material} <- validate_archive(params),
-         {:ok, buyer_attrs} <- validate_buyer_fields(params) do
+         {:ok, buyer_attrs} <- validate_buyer_fields(params),
+         {:ok, conn, human_account_id} <- resolve_recipient_account(conn) do
+      buyer_attrs = Map.put(buyer_attrs, :human_account_id, human_account_id)
       x402_requirements = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
       payment_required = build_payment_required(conn, x402_requirements)
 
@@ -212,6 +228,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       {:unprocessable, code, message, hint} ->
         ExactResponse.send_error(conn, 422, code, message, hint)
+
+      :recipient_account_required ->
+        ExactResponse.send_error(
+          conn,
+          401,
+          :recipient_account_required,
+          "A verified Regents recipient account is required before payment can be challenged or settled.",
+          "Sign in on regents.sh or sign this request with a paired SIWA agent so Techtree can bind and deliver your Skill Uplift package before any $149.00 USDC payment is settled."
+        )
     end
   end
 
@@ -221,6 +246,57 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       |> ExactResponse.put_api_headers()
       |> put_cors_headers()
 
+    with {:ok, order} <- authorize_status_order(conn, id) do
+      conn
+      |> put_resp_header("cache-control", "no-store")
+      |> json(serialize_status(order, conn))
+    else
+      error -> send_status_auth_error(conn, error)
+    end
+  end
+
+  def package(conn, %{"id" => id}) do
+    conn =
+      conn
+      |> ExactResponse.put_api_headers()
+      |> put_cors_headers()
+
+    with {:ok, order} <- authorize_status_order(conn, id),
+         {:ok, project_id, owner_id} <- deliverable_project_owner(order),
+         {:ok, %{} = project} <-
+           Outage.read(fn ->
+             ProjectPackageController.read_package(project_id,
+               actor: %Human{human_account_id: owner_id}
+             )
+           end) do
+      conn
+      |> put_resp_header("x-package-sha256", project.package_sha256)
+      |> ProjectPackageController.send_package(project)
+    else
+      {:not_delivered, state} ->
+        ExactResponse.send_error(
+          conn,
+          409,
+          :package_not_delivered,
+          "This Skill Uplift order is currently #{state}; the package is not ready to download yet.",
+          "Poll status_url until state is delivered, then retry GET #{package_url(conn, id)}."
+        )
+
+      {:ok, nil} ->
+        ExactResponse.send_error(
+          conn,
+          404,
+          :package_not_found,
+          "The delivered package for this order could not be found.",
+          "Check your account Projects page or contact build@regents.sh with your order_id."
+        )
+
+      error ->
+        send_status_auth_error(conn, error)
+    end
+  end
+
+  defp authorize_status_order(conn, id) do
     with {:ok, token} <- extract_status_token(conn),
          {:ok, %{order_id: token_order_id, payer_wallet: token_payer}} <-
            verify_status_token(token),
@@ -230,41 +306,51 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          true <-
            is_binary(order.payer_wallet) and
              String.downcase(token_payer) == String.downcase(order.payer_wallet) do
-      conn
-      |> put_resp_header("cache-control", "no-store")
-      |> json(serialize_status(order))
-    else
-      :unauthorized ->
-        ExactResponse.send_error(
-          conn,
-          401,
-          :unauthorized,
-          "A valid order status token is required.",
-          "Send Authorization: Bearer <status_token> or x-order-status-token from your 201 Created receipt."
-        )
-
-      false ->
-        ExactResponse.send_error(
-          conn,
-          401,
-          :unauthorized,
-          "That status token does not authorize this order.",
-          "Use the status_token returned when this order was created."
-        )
-
-      :not_found ->
-        ExactResponse.send_error(
-          conn,
-          404,
-          :order_not_found,
-          "No Skill Uplift order has that id.",
-          "Check the order_id returned in your 201 Created receipt."
-        )
-
-      :database_down ->
-        unavailable(conn)
+      {:ok, order}
     end
   end
+
+  defp deliverable_project_owner(%{
+         state: :delivered,
+         delivered_project_id: project_id,
+         human_account_id: owner_id
+       })
+       when is_binary(project_id) and is_integer(owner_id),
+       do: {:ok, project_id, owner_id}
+
+  defp deliverable_project_owner(%{state: state}), do: {:not_delivered, state}
+
+  defp send_status_auth_error(conn, :unauthorized) do
+    ExactResponse.send_error(
+      conn,
+      401,
+      :unauthorized,
+      "A valid order status token is required.",
+      "Send Authorization: Bearer <status_token> or x-order-status-token from your 201 Created receipt."
+    )
+  end
+
+  defp send_status_auth_error(conn, false) do
+    ExactResponse.send_error(
+      conn,
+      401,
+      :unauthorized,
+      "That status token does not authorize this order.",
+      "Use the status_token returned when this order was created."
+    )
+  end
+
+  defp send_status_auth_error(conn, :not_found) do
+    ExactResponse.send_error(
+      conn,
+      404,
+      :order_not_found,
+      "No Skill Uplift order has that id.",
+      "Check the order_id returned in your 201 Created receipt."
+    )
+  end
+
+  defp send_status_auth_error(conn, :database_down), do: unavailable(conn)
 
   # --- x402 v2 payment pipeline (Base & Arc) ---
 
@@ -1288,16 +1374,30 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
      "Pass a valid UUID string or omit request_id."}
   end
 
+  defp resolve_recipient_account(conn) do
+    case recipient_human_account_id(conn.assigns) do
+      id when is_integer(id) -> {:ok, conn, id}
+      nil -> :recipient_account_required
+    end
+  end
+
+  defp recipient_human_account_id(assigns) do
+    case assigns do
+      %{actor: %Human{human_account_id: id}} when is_integer(id) -> id
+      %{actor: %Agent{human_account_id: id}} when is_integer(id) -> id
+      %{current_human_account: %{id: id}} when is_integer(id) -> id
+      %{current_human: %{id: id}} when is_integer(id) -> id
+      _ -> nil
+    end
+  end
+
+  defp maybe_put_signed_in_human(%{human_account_id: id} = attrs, _conn) when is_integer(id),
+    do: attrs
+
   defp maybe_put_signed_in_human(attrs, conn) do
-    case conn.assigns do
-      %{actor: %{human_account_id: id}} when is_integer(id) ->
-        Map.put(attrs, :human_account_id, id)
-
-      %{current_human: %{id: id}} when is_integer(id) ->
-        Map.put(attrs, :human_account_id, id)
-
-      _ ->
-        attrs
+    case recipient_human_account_id(conn.assigns) do
+      id when is_integer(id) -> Map.put(attrs, :human_account_id, id)
+      nil -> attrs
     end
   end
 
@@ -1439,7 +1539,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     )
   end
 
-  defp serialize_status(order) do
+  defp serialize_status(order, conn) do
     refund_info = PilotInvoice.refund(order)
 
     refund_status =
@@ -1458,6 +1558,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         recipient: order.payer_wallet
       }
       |> maybe_put_refund_rail(refund_info)
+
+    delivered? = order.state == :delivered and is_binary(order.delivered_project_id)
 
     %{
       order_id: order.id,
@@ -1483,7 +1585,18 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         verdict: customer_verdict(order),
         handoff_explanation: if(order.state == :delivered, do: order.handoff_explanation),
         delivered_project_id: order.delivered_project_id,
-        delivered_at: order.delivered_at
+        delivered_at: order.delivered_at,
+        package_download_url: if(delivered?, do: package_url(conn, order.id)),
+        account_package_url:
+          if(delivered?,
+            do:
+              "#{RegentsWeb.Endpoint.url()}/api/v1/techtree/account/projects/#{order.delivered_project_id}/package"
+          ),
+        browser_download_url:
+          if(delivered?,
+            do:
+              "#{RegentsWeb.Endpoint.url()}/techtree/account/projects/#{order.delivered_project_id}/package"
+          )
       },
       refund: refund_map,
       refund_policy: refund_policy()
@@ -1563,10 +1676,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp status_url(conn, order_id) do
-    if String.ends_with?(conn.request_path || "", "/uplift") do
+    if String.ends_with?(conn.request_path || "", "/uplift") or
+         String.contains?(conn.request_path || "", "/uplift/#{order_id}") do
       url(~p"/api/v1/techtree/skills/uplift/#{order_id}")
     else
       url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}")
+    end
+  end
+
+  defp package_url(conn, order_id) do
+    if String.contains?(conn.request_path || "", "/uplift/x402") do
+      url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}/package")
+    else
+      url(~p"/api/v1/techtree/skills/uplift/#{order_id}/package")
     end
   end
 

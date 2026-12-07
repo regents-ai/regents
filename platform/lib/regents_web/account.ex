@@ -21,6 +21,7 @@ defmodule RegentsWeb.Account do
       PairLive,
       PairedAgent,
       PairingBox,
+      PersonOrAgent,
       Points,
       PointsEntries,
       PointsLive,

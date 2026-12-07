@@ -101,11 +101,10 @@ defmodule RegentsWeb.Techtree.HomeLive do
                    "4B tool-using coding/ops 7.5× on unseen episodes (p = 2.97e-04)."
   @factory_note "Techtree is independent of Prime Intellect and builds natively on its open tools."
   @model_factory "https://www.primeintellect.ai/model-factory"
-  @demonstrations_line "Runs Techtree did itself on public Skills, not customer work. Each compares " <>
-                         "the Skill as published with the version chosen to improve it, on " <>
-                         "final-test cases kept apart from the improvement. When the test does " <>
-                         "not establish a difference between the two versions, we report the " <>
-                         "result as inconclusive."
+  @demonstrations_line "Diagnostic accuracy proofs Techtree ran on public Skills, not customer work. Each compares " <>
+                         "the Skill as published with the version chosen to improve it on " <>
+                         "held-out final-test cases (pass rate only — see the paired Cost per Successful Task ledger below). " <>
+                         "When the test does not establish a difference, we report the result as inconclusive."
   @process_line "Every project runs in the same six steps."
   @process [
     {"Intake", "You bring real examples of the work, and the failures you already know about."},
@@ -371,12 +370,63 @@ defmodule RegentsWeb.Techtree.HomeLive do
         aria-labelledby="demonstration-title"
       >
         <header class="mk-section__head">
-          <h2 id="demonstration-title">Demonstrations</h2>
+          <h2 id="demonstration-title">Held-out Skill diagnostics</h2>
           <p>{@demonstrations_line}</p>
         </header>
         <div id="demonstration-list" class="mk-offer mk-offer--three mk-demos">
           <.demonstration :for={comparison <- @comparisons} comparison={comparison} />
         </div>
+        <aside
+          id="demonstration-cost-ledger"
+          class="mk-ledger"
+          aria-labelledby="demonstration-cost-ledger-title"
+        >
+          <h3 id="demonstration-cost-ledger-title">
+            Cost per Successful Task accounting (paired workflow ledger)
+          </h3>
+          <p>
+            Public Skill demonstrations above verify held-out diagnostic accuracy. Customer pilots
+            separately measure ongoing execution cost across passes, failures, and retries divided
+            by distinct successful original tasks (<strong>undefined</strong> when 0 tasks succeed,
+            never $0):
+          </p>
+          <div class="mk-ledger__table-wrap">
+            <table class="mk-ledger__table">
+              <thead>
+                <tr>
+                  <th scope="col">Paired run (illustrative)</th>
+                  <th scope="col">Execution spend (incl. retries)</th>
+                  <th scope="col">Distinct successful tasks</th>
+                  <th scope="col">Cost per successful task</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Baseline workflow (100 tasks)</td>
+                  <td>$4.00</td>
+                  <td>80</td>
+                  <td><strong>$0.05</strong></td>
+                </tr>
+                <tr>
+                  <td>Lower-spend / lower-pass candidate (−25% spend)</td>
+                  <td>$3.00</td>
+                  <td>50</td>
+                  <td><strong>$0.06</strong> (+20% worse)</td>
+                </tr>
+                <tr>
+                  <td>Zero-success failure run</td>
+                  <td>$3.00</td>
+                  <td>0</td>
+                  <td><strong>undefined</strong> (never $0)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mk-ledger__footnote">
+            Illustrative accounting example. One-time pilot fees are separated from ongoing
+            execution spend, with provider pricing dated 2026-12-07.
+          </p>
+        </aside>
       </section>
 
       <section id="process" class="mk-section" aria-labelledby="process-title">

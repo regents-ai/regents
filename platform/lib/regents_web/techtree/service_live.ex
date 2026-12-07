@@ -186,7 +186,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     ## Call-less API (x402 & MPP)
 
-    Developers and agents can submit directly without a sales call via `POST /api/v1/techtree/skills/uplift` (or `POST /api/v1/techtree/skills/uplift/x402`) paying **$149 max** over **Base USDC (x402)**, **Tempo USDC.e (MPP)**, or **Arc USDC** ($20 diagnostic cap and $129 refund if there is no verified held-out gain, or full $149 refund on failure). Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
+    Developers and agents with a signed-in Regents account or paired SIWA agent can submit directly without a sales call via `POST /api/v1/techtree/skills/uplift` (or `POST /api/v1/techtree/skills/uplift/x402`) paying **$149 max** over **Base USDC (x402)**, **Tempo USDC.e (MPP)**, or **Arc USDC** ($20 diagnostic cap and $129 refund if there is no verified held-out gain, or full $149 refund on failure). Recipient account verification runs before payment settlement so delivered packages are guaranteed downloadable. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
     ## Past experiments
 
@@ -708,13 +708,15 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         <div id="skills-x402-callout" class="skills-promo__upload">
           <h3>Call-less API (Base x402, Tempo MPP, Arc USDC)</h3>
           <p>
-            Buying directly from a developer CLI or AI agent? Submit over HTTP at
+            Buying directly from a developer CLI or paired AI agent? Authenticate with your
+            Regents account or paired SIWA signer and submit over HTTP at
             <code>POST /api/v1/techtree/skills/uplift</code>
             (or <code>/api/v1/techtree/skills/uplift/x402</code>) using <strong>Base USDC (x402)</strong>, <strong>Tempo USDC.e (MPP)</strong>, or
             <strong>Arc USDC</strong>
             —
             $149 max, $20 diagnostic cap ($129 refund if no verified held-out gain), full $149
-            refund on failure.
+            refund on failure. Account ownership is verified before payment settles so delivered
+            packages are guaranteed downloadable.
           </p>
           <p>
             <a class="text-link" href="/api/v1/techtree/skills/uplift">

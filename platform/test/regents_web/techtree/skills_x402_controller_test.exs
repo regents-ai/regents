@@ -5,9 +5,10 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   import Plug.Test
 
   alias RegentPayments.USDC
+  alias Regents.Account.Actors.{Admin, Human}
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Patchbay.Probes.PaymentEndpoint
-  alias Regents.Techtree.Factory
+  alias Regents.Techtree.{Factory, Projects}
   alias Regents.Techtree.Factory.{Order, PaymentRails, PilotInvoice, PilotTrace}
   alias Regents.Techtree.Projects.Package
   alias Regents.Test.GoldenPathDB
@@ -17,6 +18,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   alias X402.PaymentRequired
   alias X402.PaymentResponse
 
+  @founder_did "did:privy:skills-x402-founder"
   @treasury "0x9999999999999999999999999999999999999999"
   @payer "0x1111111111111111111111111111111111111111"
   @operator_token "skills-x402-test-operator-secret"
@@ -139,14 +141,19 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       Process.unlink(pid)
     end
 
-    :ok
+    recipient = GoldenPathDB.seed_human_account(wallet_address: @payer)
+
+    {:ok, recipient: recipient}
   end
 
-  setup do
+  setup %{recipient: recipient} do
     FakeFacilitator.start_state()
     FakeEvmRpc.start_state()
+    Process.put(:skills_x402_default_actor, Human.for_account(recipient))
 
     overrides = [
+      admins: [@founder_did],
+      techtree_pilot_founder_privy_id: @founder_did,
       techtree_pilot_treasury: @treasury,
       techtree_factory_operator_token: @operator_token,
       techtree_x402_facilitator: FakeFacilitator,
@@ -169,6 +176,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       end)
     end
 
+    on_exit(fn -> Process.delete(:skills_x402_default_actor) end)
+
     :ok
   end
 
@@ -185,10 +194,13 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert expose =~ "X-PAYMENT-RESPONSE"
       assert expose =~ "WWW-Authenticate"
       assert expose =~ "Payment-Receipt"
+      assert expose =~ "X-Package-SHA256"
 
       body = Jason.decode!(conn.resp_body)
       assert body["available"] == true
       assert body["offer"] == "skills-pilot-x402-v1"
+      assert body["recipient_account_required"] == true
+      assert body["authentication"]["required"] == true
       assert body["price_usdc"] == "149.00"
       assert body["price_atomic"] == @price_atomic
       assert body["network"] == USDC.network()
@@ -224,6 +236,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert is_map(body["bazaar"]["schema"])
       assert is_map(body["instructions"]["step_1"])
       assert is_map(body["instructions"]["step_2"])
+      assert is_map(body["instructions"]["step_3"])
       assert_no_internal_cost_keys(body)
     end
 
@@ -465,7 +478,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert Order.managed_pilot?(db_order)
         assert Order.pilot?(db_order)
         assert Order.skills_pilot?(db_order)
-        assert is_nil(db_order.human_account_id)
+        assert is_integer(db_order.human_account_id)
 
         {:ok, failed} =
           Factory.fail_order(db_order, %{external_job_id: "job-x402-fail-1"},
@@ -1397,6 +1410,252 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     end
   end
 
+  describe "10. Recipient account release gate & end-to-end package delivery" do
+    test "rejects unauthenticated / wallet-only POST before 402 or settlement across all rails with zero facilitator and RPC calls" do
+      tgz = valid_skills_pilot_tgz("no-account-gate")
+      sha = Package.sha256(tgz)
+      payload = %{"material_archive_base64" => Base.encode64(tgz), "material_sha256" => sha}
+
+      # 1. Unpaid request without a verified recipient account -> 401 (no 402 challenge headers)
+      conn_unpaid = call_json(:post, "/api/v1/techtree/skills/uplift", payload, [], actor: :none)
+      assert conn_unpaid.status == 401
+      assert Jason.decode!(conn_unpaid.resp_body)["error"]["code"] == "recipient_account_required"
+      assert get_resp_header(conn_unpaid, "payment-required") == []
+      assert get_resp_header(conn_unpaid, "www-authenticate") == []
+
+      # 2. Signed Base x402 PAYMENT-SIGNATURE without a recipient account -> 401 + 0 facilitator calls
+      sig_header = build_payment_header(unique_nonce())
+
+      conn_x402 =
+        call_json(
+          :post,
+          "/api/v1/techtree/skills/uplift/x402",
+          payload,
+          [{"payment-signature", sig_header}],
+          actor: :none
+        )
+
+      assert conn_x402.status == 401
+      assert Jason.decode!(conn_x402.resp_body)["error"]["code"] == "recipient_account_required"
+
+      # 3. Tempo MPP Authorization: Payment without a recipient account -> 401 + 0 RPC calls
+      challenge = fetch_mpp_challenge(tgz, "tempo")
+
+      mpp_header =
+        build_mpp_auth_header(challenge, %{
+          "type" => "hash",
+          "hash" => unique_tx_hash("no-acct-tempo")
+        })
+
+      conn_mpp =
+        call_json(
+          :post,
+          "/api/v1/techtree/skills/uplift",
+          payload,
+          [{"authorization", mpp_header}],
+          actor: :none
+        )
+
+      assert conn_mpp.status == 401
+      assert Jason.decode!(conn_mpp.resp_body)["error"]["code"] == "recipient_account_required"
+
+      # 4. Direct X-Arc-Tx-Hash without a recipient account -> 401 + 0 RPC calls
+      conn_arc =
+        call_json(
+          :post,
+          "/api/v1/techtree/skills/uplift",
+          payload,
+          [{"x-arc-tx-hash", unique_tx_hash("no-acct-arc")}],
+          actor: :none
+        )
+
+      assert conn_arc.status == 401
+      assert Jason.decode!(conn_arc.resp_body)["error"]["code"] == "recipient_account_required"
+
+      assert FakeFacilitator.counts() == %{verify: 0, settle: 0}
+      assert FakeEvmRpc.calls() == []
+
+      # 5. Ash domain defense-in-depth: cannot create an x402 skills order without human_account_id
+      GoldenPathDB.in_rollback(fn ->
+        assert {:error, _} =
+                 Factory.open_x402_skills_order(%{
+                   payer_wallet: @payer,
+                   treasury_wallet: @treasury,
+                   payment_transaction_hash: unique_tx_hash("no-acct-domain"),
+                   payment_log_index: 0,
+                   payment_reference: "base:x402:usdc:" <> unique_tx_hash("no-acct-ref"),
+                   material_archive: tgz,
+                   material_sha256: sha,
+                   material_size: byte_size(tgz)
+                 })
+      end)
+    end
+
+    test "linked account settles once, completes DeliverPackage handoff, and downloads verified package with matching SHA-256" do
+      GoldenPathDB.in_rollback(fn ->
+        recipient = GoldenPathDB.seed_human_account(wallet_address: @payer)
+        actor = Human.for_account(recipient)
+        founder = %Admin{privy_user_id: @founder_did}
+
+        tgz = valid_skills_pilot_tgz("linked-deliver")
+        sha = Package.sha256(tgz)
+        sig_header = build_payment_header(unique_nonce())
+
+        create_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "material_sha256" => sha,
+              "title" => "Linked Account Skill Uplift",
+              "success" => "Raise held-out exact-match pass rate"
+            },
+            [{"payment-signature", sig_header}],
+            actor: actor
+          )
+
+        assert create_conn.status == 201
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+
+        receipt = Jason.decode!(create_conn.resp_body)
+        order_id = receipt["order_id"]
+        status_token = receipt["status_token"]
+
+        # Package download before delivery fails cleanly with 409 package_not_delivered
+        pre_dl_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/#{order_id}/package",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert pre_dl_conn.status == 409
+        assert Jason.decode!(pre_dl_conn.resp_body)["error"]["code"] == "package_not_delivered"
+
+        # Claim -> Stage -> Handoff (DeliverPackage) succeeds because human_account_id is linked
+        {:ok, db_order} = Factory.get_bridge_order(order_id, actor: %SystemActor{})
+        assert db_order.human_account_id == recipient.id
+
+        {:ok, claimed} = Factory.claim_order(db_order, actor: %SystemActor{})
+        job_id = Ecto.UUID.generate()
+        pkg_bytes = build_skills_delivery_package(claimed.id, job_id)
+        pkg_sha = Package.sha256(pkg_bytes)
+
+        {:ok, staged} =
+          Factory.stage_pilot(
+            claimed,
+            %{
+              job_id: job_id,
+              sha256: pkg_sha,
+              bytes: pkg_bytes,
+              run_status: %{
+                "cap_cents" => 1_000,
+                "reserved_cents" => 600,
+                "accounted_cents" => 420,
+                "stop_reason" => "completed",
+                "restarts" => 0,
+                "sessions" => [
+                  %{
+                    "index" => 0,
+                    "reserved_cents" => 600,
+                    "accounted_cents" => 420,
+                    "seconds" => 180,
+                    "stop_confirmed" => true
+                  }
+                ]
+              }
+            },
+            actor: %SystemActor{}
+          )
+
+        assert staged.state == :review
+
+        {:ok, delivered} =
+          Factory.handoff_pilot(
+            staged,
+            %{
+              handoff_explanation: "Verified +33 pp uplift on held-out cases.",
+              include_trace: false
+            },
+            actor: founder
+          )
+
+        assert delivered.state == :delivered
+        assert delivered.amount_due_cents == 14_900
+        assert delivered.refund_cents == 0
+        assert is_binary(delivered.delivered_project_id)
+
+        # Status endpoint exposes package_download_url, account_package_url, and browser_download_url
+        status_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/#{order_id}",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert status_conn.status == 200
+        status_body = Jason.decode!(status_conn.resp_body)
+        assert status_body["state"] == "delivered"
+        assert status_body["delivery"]["verdict"] == "improved"
+        assert status_body["delivery"]["delivered_project_id"] == delivered.delivered_project_id
+
+        assert status_body["delivery"]["package_download_url"] =~
+                 "/api/v1/techtree/skills/uplift/#{order_id}/package"
+
+        assert status_body["delivery"]["account_package_url"] =~
+                 "/api/v1/techtree/account/projects/#{delivered.delivered_project_id}/package"
+
+        assert status_body["delivery"]["browser_download_url"] =~
+                 "/techtree/account/projects/#{delivered.delivered_project_id}/package"
+
+        assert_no_internal_cost_keys(status_body)
+
+        # Unauthenticated or bad-token package downloads fail closed with 401
+        assert call_endpoint(:get, "/api/v1/techtree/skills/uplift/#{order_id}/package").status ==
+                 401
+
+        assert call_endpoint(
+                 :get,
+                 "/api/v1/techtree/skills/uplift/#{order_id}/package",
+                 [{"authorization", "Bearer invalid.token"}]
+               ).status == 401
+
+        # Authenticated status_token download streams the exact verified gzip archive + SHA-256
+        dl_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/#{order_id}/package",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert dl_conn.status == 200
+        assert [ct] = get_resp_header(dl_conn, "content-type")
+        assert String.starts_with?(ct, "application/gzip")
+        assert get_resp_header(dl_conn, "x-package-sha256") == [pkg_sha]
+        assert dl_conn.resp_body == pkg_bytes
+        assert Package.sha256(dl_conn.resp_body) == pkg_sha
+
+        # x402 alias + x-order-status-token header also downloads the identical package
+        dl_alias =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}/package",
+            [{"x-order-status-token", status_token}]
+          )
+
+        assert dl_alias.status == 200
+        assert get_resp_header(dl_alias, "x-package-sha256") == [pkg_sha]
+        assert Package.sha256(dl_alias.resp_body) == pkg_sha
+
+        # Linked human account also owns the delivered project directly
+        owned_pkg = Projects.get_my_package!(delivered.delivered_project_id, actor: actor)
+        assert owned_pkg.package_sha256 == pkg_sha
+        assert owned_pkg.package == pkg_bytes
+      end)
+    end
+  end
+
   # Helpers
 
   defp call_endpoint(method, path, headers \\ []) do
@@ -1409,7 +1668,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     Endpoint.call(conn, Endpoint.init([]))
   end
 
-  defp call_json(method, path, body, headers \\ []) do
+  defp call_json(method, path, body, headers \\ [], opts \\ []) do
     conn =
       conn(method, path, Jason.encode!(body))
       |> Map.put(:remote_ip, unique_remote_ip())
@@ -1420,6 +1679,21 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       Enum.reduce(headers, conn, fn {k, v}, acc ->
         put_req_header(acc, k, v)
       end)
+
+    conn =
+      case Keyword.get(opts, :actor, :default) do
+        :none ->
+          conn
+
+        :default ->
+          case Process.get(:skills_x402_default_actor) do
+            nil -> conn
+            actor -> assign(conn, :actor, actor)
+          end
+
+        actor ->
+          assign(conn, :actor, actor)
+      end
 
     Endpoint.call(conn, Endpoint.init([]))
   end
@@ -1599,6 +1873,98 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       {"skill-pack/cases/c3.json",
        ~s({"prompt":"case 3 #{version}","answer":"epsilon","wrong":"zeta"})}
     ]
+
+    entries |> make_raw_tar() |> :zlib.gzip()
+  end
+
+  defp build_skills_delivery_package(order_id, job_id) do
+    files_map = %{
+      "cases/final/c1.json" => ~s({"prompt":"case 1","answer":"alpha","wrong":"beta"}),
+      "original/SKILL.md" => "# Triage Skill\nReturn exact JSON.\n",
+      "report.md" => "# Skill Uplift Report\n\nSelected skill improved held-out pass rate.\n",
+      "rerun/README.md" => "Run rerun checks against cases/final.\n",
+      "rerun/order.json" => Jason.encode!(%{"order_id" => order_id, "job_id" => job_id}),
+      "rerun/qualification.json" =>
+        Jason.encode!(%{
+          "scope" => "working",
+          "solved" => 5,
+          "attempts" => 9,
+          "threshold_percent" => 90,
+          "case_ids" => ["c1", "c2", "c3"]
+        }),
+      "selected/SKILL.md" => "# Triage Skill (Revised)\nReturn exact JSON with schema checks.\n"
+    }
+
+    sorted_files = Enum.sort_by(files_map, &elem(&1, 0))
+
+    manifest_files =
+      Enum.map(sorted_files, fn {path, content} ->
+        %{
+          "path" => path,
+          "sha256" => Package.sha256(content),
+          "size_bytes" => byte_size(content)
+        }
+      end)
+
+    manifest = %{
+      "schema" => "uplift-package/1",
+      "line" => "skills",
+      "title" => "Linked Account Skill Uplift",
+      "job_id" => job_id,
+      "created_at" => "2026-12-07T21:00:00Z",
+      "success" => "Raise held-out exact-match pass rate",
+      "verdict" => "improved",
+      "summary" => %{
+        "repeats" => 3,
+        "final_cases" => 3,
+        "original" => %{"solved" => 5, "attempts" => 9},
+        "selected" => %{"candidate" => "rewrite", "solved" => 8, "attempts" => 9},
+        "difference" => 3,
+        "p_value" => 0.04,
+        "pass_bar" => 0.8,
+        "pass_bar_met" => true,
+        "regressions" => 0,
+        "attempts" => 18,
+        "retries" => 0
+      },
+      "selection" => [
+        %{
+          "candidate" => "original",
+          "solved" => 5,
+          "attempts" => 9,
+          "refused" => false,
+          "selected" => false
+        },
+        %{
+          "candidate" => "rewrite",
+          "solved" => 8,
+          "attempts" => 9,
+          "refused" => false,
+          "selected" => true
+        }
+      ],
+      "cases" => [
+        %{"id" => "c1", "original_solved" => 2, "selected_solved" => 3, "repeats" => 3},
+        %{"id" => "c2", "original_solved" => 2, "selected_solved" => 3, "repeats" => 3},
+        %{"id" => "c3", "original_solved" => 1, "selected_solved" => 2, "repeats" => 3}
+      ],
+      "setup" => %{
+        "model" => "Qwen3-14B",
+        "tools" => [%{"name" => "scorer", "maker" => "techtree", "version" => "1.0.0"}],
+        "limits" => %{"timeout_s" => 30},
+        "split" => %{
+          "working" => 3,
+          "selection" => 3,
+          "final" => 3,
+          "digest" => Package.sha256("split-seed-1")
+        }
+      },
+      "files" => manifest_files
+    }
+
+    entries =
+      [{"skills-delivery/manifest.json", Jason.encode!(manifest)}] ++
+        Enum.map(sorted_files, fn {path, content} -> {"skills-delivery/" <> path, content} end)
 
     entries |> make_raw_tar() |> :zlib.gzip()
   end

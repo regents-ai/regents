@@ -52,9 +52,10 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
     ~H"""
     <section id={@id} class="section journey ttj-palette ttj-demo" aria-labelledby={"#{@id}-title"}>
       <div class="shead">
-        <h2 class="shead__title" id={"#{@id}-title"}>Demonstrations</h2>
+        <h2 class="shead__title" id={"#{@id}-title"}>Held-out Skill diagnostics</h2>
         <p class="shead__lede">
-          See how revised public Skills performed on cases we held back for the final test.
+          Diagnostic accuracy proof on public Skills using cases held back for the final test
+          (held-out pass rate only — end-to-end Cost per Successful Task accounting is shown below).
         </p>
         <p class="ttj-eval-meta">
           <span>
@@ -268,6 +269,64 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
           </a>
         </div>
       </div>
+
+      <aside
+        id={"#{@id}-cost-ledger"}
+        class="ttj-ledger"
+        aria-labelledby={"#{@id}-cost-ledger-title"}
+      >
+        <div class="ttj-ledger__head">
+          <h3 id={"#{@id}-cost-ledger-title"}>
+            How pilots report Cost per Successful Task (paired workflow ledger)
+          </h3>
+          <p class="ttj-ledger__scope">
+            The public Skill runs above measure held-out diagnostic accuracy. Customer pilots also
+            report a paired end-to-end execution ledger using the exact denominator rule below:
+            <code>
+              Total execution spend (including failed &amp; retried attempts) ÷ Distinct successful original tasks
+            </code>
+            — reported as <strong>undefined</strong>
+            (never $0) when distinct successes are 0.
+          </p>
+        </div>
+        <div class="ttj-ledger__table-wrap">
+          <table class="ttj-ledger__table">
+            <thead>
+              <tr>
+                <th scope="col">Paired run (illustrative)</th>
+                <th scope="col">Execution spend (incl. retries)</th>
+                <th scope="col">Distinct successful tasks</th>
+                <th scope="col">Cost per successful task</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Baseline workflow (100 tasks)</td>
+                <td>$4.00</td>
+                <td>80</td>
+                <td><strong>$0.05</strong></td>
+              </tr>
+              <tr>
+                <td>Lower-spend / lower-pass candidate (−25% spend)</td>
+                <td>$3.00</td>
+                <td>50</td>
+                <td><strong>$0.06</strong> (+20% worse)</td>
+              </tr>
+              <tr>
+                <td>Zero-success failure run</td>
+                <td>$3.00</td>
+                <td>0</td>
+                <td><strong>undefined</strong> (never $0)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="ttj-ledger__footnote">
+          Illustrative accounting example (not a customer claim). Ongoing execution spend is
+          reported separately from any one-time pilot fee, pinned to provider list pricing dated
+          2026-12-07.
+        </p>
+      </aside>
     </section>
     """
   end

@@ -7,6 +7,7 @@ defmodule RegentsWeb.Techtree.UpliftProcessUiTest do
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Techtree.Components.UpliftProcess
   alias RegentsWeb.Techtree.HomeLive
+  alias RegentsWeb.Techtree.Journey.Demo
 
   test "HomeLive renders the UpliftProcess workbench with real Skill runs and Factory lanes" do
     {:ok, socket} = HomeLive.mount(%{}, %{"client_tag" => "test"}, %Phoenix.LiveView.Socket{})
@@ -80,5 +81,32 @@ defmodule RegentsWeb.Techtree.UpliftProcessUiTest do
     project_model = UpliftProcess.from_project(project)
     assert project_model.counts.total == 3
     assert project_model.counts.flagged == 1
+  end
+
+  test "Techtree public demonstrations separate diagnostic pass rate from Cost per Successful Task accounting" do
+    {:ok, socket} = HomeLive.mount(%{}, %{"client_tag" => "test"}, %Phoenix.LiveView.Socket{})
+    app_html = render_component(&HomeLive.render/1, socket.assigns)
+
+    assert app_html =~ ~s(id="demonstration-cost-ledger")
+    assert app_html =~ "Held-out Skill diagnostics"
+    assert app_html =~ "Cost per Successful Task"
+    assert app_html =~ "$0.05"
+    assert app_html =~ "$0.06"
+    assert app_html =~ "undefined"
+    assert app_html =~ "2026-12-07"
+
+    comps = Comparisons.list()
+
+    marketing_html =
+      render_component(Demo,
+        id: "demonstrations",
+        reading: %{comparisons: comps, told: hd(comps)}
+      )
+
+    assert marketing_html =~ ~s(id="demonstrations-cost-ledger")
+    assert marketing_html =~ "Held-out Skill diagnostics"
+    assert marketing_html =~ "Cost per Successful Task"
+    assert marketing_html =~ "never $0"
+    assert marketing_html =~ "2026-12-07"
   end
 end

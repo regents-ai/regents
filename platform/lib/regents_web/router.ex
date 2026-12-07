@@ -172,6 +172,16 @@ defmodule RegentsWeb.Router do
     plug RegentsWeb.Plugs.ReadOnly
   end
 
+  # Optional recipient resolution for call-less Skill Uplift POSTs: verifies a
+  # signed SIWA agent (via PairedAgent) or a signed-in browser session + CSRF
+  # token (via PersonOrAgent) without halting anonymous callers, so the
+  # controller can still validate archives (422 at $0) before enforcing 401
+  # recipient_account_required ahead of 402 or payment settlement.
+  pipeline :techtree_skills_x402_auth do
+    plug RegentsWeb.Plugs.ReadOnly
+    plug :resolve_optional_person_or_agent
+  end
+
   # The profile API's owner: the person signed in here, with the forms token on a
   # change, or the person a paired agent acts for (RegentsWeb.Account.ProfileOwner).
   pipeline :profile_owner do
@@ -486,6 +496,23 @@ defmodule RegentsWeb.Router do
 
   def enforce_session_authority(conn, _opts) do
     RegentsWeb.Account.PrivySessionController.enforce_authority(conn)
+  end
+
+  defp resolve_optional_person_or_agent(%{assigns: %{actor: actor}} = conn, _opts)
+       when not is_nil(actor),
+       do: conn
+
+  defp resolve_optional_person_or_agent(conn, _opts) do
+    cond do
+      Siwa.AgentAuthPlug.signed_request?(conn) ->
+        RegentsWeb.Account.PersonOrAgent.call(conn, [])
+
+      is_function(conn.private[:plug_session_fetch], 1) ->
+        RegentsWeb.Account.PersonOrAgent.call(conn, [])
+
+      true ->
+        conn
+    end
   end
 
   defp private_response(conn, _opts),
@@ -824,7 +851,9 @@ defmodule RegentsWeb.Router do
     options "/skills/uplift", SkillsX402Controller, :preflight
     get "/skills/uplift/x402", SkillsX402Controller, :discovery
     options "/skills/uplift/x402", SkillsX402Controller, :preflight
+    get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/x402/:id", SkillsX402Controller, :show
+    get "/skills/uplift/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/:id", SkillsX402Controller, :show
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
@@ -832,11 +861,17 @@ defmodule RegentsWeb.Router do
     post "/upload-preflight", AccountOrdersController, :upload_preflight
   end
 
-  # Permissionless formal proof submission & call-less x402 Skill Uplift:
-  # refused automatically on the read-only preview venue by :read_only.
+  # Permissionless formal proof submission: refused automatically on the
+  # read-only preview venue by :read_only.
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :read_only]
     post "/formal-proofs", FormalProofsController, :create
+  end
+
+  # Call-less x402 / MPP / Arc Skill Uplift: resolves paired SIWA agent or
+  # signed-in human session before the controller issues 402 or settles funds.
+  scope "/api/v1/techtree", RegentsWeb.Techtree do
+    pipe_through [:api, :techtree_skills_x402_auth]
     post "/skills/uplift", SkillsX402Controller, :create
     post "/skills/uplift/x402", SkillsX402Controller, :create
   end
