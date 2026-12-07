@@ -39,12 +39,12 @@
     border-radius: var(--radius-full);
     background: var(--rg-post-math-surface);
     color: var(--rg-post-math);
-    font-family: var(--font-family-mono);
-    font-size: 0.6875rem;
-    font-weight: 400;
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
     line-height: 1.4;
-    letter-spacing: var(--tracking-microlabel, 0.08em);
-    text-transform: uppercase;
+    letter-spacing: normal;
+    text-transform: none;
     text-decoration: none;
     white-space: nowrap;
     transition:
@@ -86,12 +86,12 @@
     border-radius: var(--radius-full);
     background: var(--rg-post-math-dark-surface);
     color: var(--rg-post-math-dark-ink);
-    font-family: var(--font-family-mono);
-    font-size: 0.625rem;
-    font-weight: 400;
+    font-family: var(--font-family-ui);
+    font-size: 0.6875rem;
+    font-weight: 500;
     line-height: 1.35;
-    letter-spacing: var(--tracking-microlabel, 0.08em);
-    text-transform: uppercase;
+    letter-spacing: normal;
+    text-transform: none;
     pointer-events: none;
   }
 

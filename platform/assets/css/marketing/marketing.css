@@ -356,10 +356,11 @@
   }
   .lines__index {
     padding-block-start: 3px;
-    color: var(--color-link);
-    font-family: var(--font-family-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
 
   .prompt {

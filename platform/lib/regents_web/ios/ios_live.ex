@@ -48,10 +48,7 @@ defmodule RegentsWeb.Ios.IosLive do
           <article class="ios-bento-card ios-hero-card ios-hero-card--intro">
             <div class="ios-hero-intro__top">
               <.app_icon size="lg" />
-              <span class="ios-build-pill">
-                <span class="ios-build-pill__dot" aria-hidden="true"></span>
-                <span>{@build_label}</span>
-              </span>
+              <span class="ios-build-pill">{@build_label}</span>
             </div>
 
             <div class="ios-hero-intro__copy">
@@ -116,16 +113,12 @@ defmodule RegentsWeb.Ios.IosLive do
               class="ios-shader-canvas"
               phx-update="ignore"
               aria-hidden="true"
-            >
-            </canvas>
+            ></canvas>
 
             <div class="ios-card-foreground ios-companion-shell">
               <div class="ios-companion-head">
                 <span class="ios-kicker-tag">Cloak Mac Companion</span>
-                <span class="ios-live-pill">
-                  <span class="ios-live-pill__dot" aria-hidden="true"></span>
-                  LAN · 4ms
-                </span>
+                <span class="ios-live-pill">LAN · 4ms</span>
               </div>
 
               <div class="ios-companion-panel">
@@ -142,8 +135,6 @@ defmodule RegentsWeb.Ios.IosLive do
                 <ul class="ios-vault-list" aria-label="Cloak Mac local wallets">
                   <li :for={wallet <- @companion_wallets} class="ios-vault-row">
                     <div class="ios-vault-row__meta">
-                      <span class={["ios-vault-dot", "ios-vault-dot--#{wallet.accent}"]} aria-hidden="true">
-                      </span>
                       <div>
                         <p class="ios-vault-row__name">{wallet.name}</p>
                         <p class="ios-vault-row__rail">{wallet.rail}</p>
@@ -182,8 +173,7 @@ defmodule RegentsWeb.Ios.IosLive do
               class="ios-shader-canvas"
               phx-update="ignore"
               aria-hidden="true"
-            >
-            </canvas>
+            ></canvas>
 
             <div class="ios-card-foreground ios-phone-stage">
               <div class="ios-phone-frame" aria-label="Interactive Regents iPhone preview">
@@ -383,7 +373,6 @@ defmodule RegentsWeb.Ios.IosLive do
         <div class="ios-bento-card ios-story-card">
           <div class="ios-story-top">
             <div class="ios-story-copy">
-              <p class="ios-eyebrow">60-Second First Dollar</p>
               <h2 id="ios-story-heading" class="ios-section-title">
                 <span>From TestFlight to funded Base USDC in under a minute.</span>
                 <span class="ios-section-title__muted">
@@ -399,7 +388,6 @@ defmodule RegentsWeb.Ios.IosLive do
               data-ios-motion-toggle
               aria-pressed="false"
             >
-              <span class="ios-motion-btn__dot" aria-hidden="true"></span>
               <span data-ios-motion-label>Pause motion</span>
             </button>
           </div>
@@ -421,7 +409,6 @@ defmodule RegentsWeb.Ios.IosLive do
       <section class="ios-section ios-accordion-section" aria-labelledby="ios-accordion-heading">
         <div class="ios-bento-card ios-accordion-card">
           <div class="ios-accordion-card__head">
-            <p class="ios-eyebrow">Command Deck in Your Pocket</p>
             <h2 id="ios-accordion-heading" class="ios-section-title">
               <span>An iPhone built to drive your agents and Cloak on Mac.</span>
             </h2>
@@ -442,9 +429,6 @@ defmodule RegentsWeb.Ios.IosLive do
                   aria-expanded={if(item.index == 0, do: "true", else: "false")}
                   aria-controls={"ios-acc-body-#{item.index}"}
                 >
-                  <span class="ios-acc-trigger__num">
-                    {String.pad_leading(Integer.to_string(item.index + 1), 2, "0")}
-                  </span>
                   <span class="ios-acc-trigger__title">{item.title}</span>
                   <span class="ios-acc-trigger__chevron" aria-hidden="true">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -477,8 +461,7 @@ defmodule RegentsWeb.Ios.IosLive do
                 class="ios-shader-canvas"
                 phx-update="ignore"
                 aria-hidden="true"
-              >
-              </canvas>
+              ></canvas>
 
               <div class="ios-card-foreground ios-stage-viewport">
                 <%!-- Stage 0: Slide-to-Sign --%>
@@ -612,7 +595,6 @@ defmodule RegentsWeb.Ios.IosLive do
                   <span class="ios-stage-badge">iOS 18+ System Extensions</span>
                   <div class="ios-stage-card">
                     <div class="ios-island-preview">
-                      <span class="ios-island-preview__dot" aria-hidden="true"></span>
                       <span class="ios-island-preview__name">Inkling 2 Mini</span>
                       <code class="ios-island-preview__val">SHA-256 ✓</code>
                     </div>
@@ -635,7 +617,6 @@ defmodule RegentsWeb.Ios.IosLive do
         <div class="ios-pair-row">
           <%!-- Left Card: Surface Switcher --%>
           <article class="ios-bento-card ios-surfaces-card">
-            <p class="ios-eyebrow">Apple Ecosystem Depth</p>
             <h2 class="ios-card-heading">Made for every surface you carry.</h2>
 
             <div class="ios-surface-tabs" role="tablist" aria-label="Apple surfaces">
@@ -688,12 +669,10 @@ defmodule RegentsWeb.Ios.IosLive do
               class="ios-shader-canvas"
               phx-update="ignore"
               aria-hidden="true"
-            >
-            </canvas>
+            ></canvas>
 
             <div class="ios-card-foreground ios-stack-foreground">
               <div class="ios-stack-head">
-                <p class="ios-eyebrow">Defense in Depth</p>
                 <h2 class="ios-card-heading">Four layers of hardware-bound security.</h2>
               </div>
 
@@ -719,7 +698,6 @@ defmodule RegentsWeb.Ios.IosLive do
       <section class="ios-section ios-capsules-section" aria-labelledby="ios-privacy-heading">
         <div class="ios-bento-card ios-capsules-card">
           <div class="ios-capsules-head">
-            <p class="ios-eyebrow">Open Protocol Stack</p>
             <h2 id="ios-privacy-heading" class="ios-section-title">
               <span>Built on open rails.</span>
               <span class="ios-section-title__muted">Shielded at the hardware boundary.</span>
@@ -731,7 +709,6 @@ defmodule RegentsWeb.Ios.IosLive do
               :for={cap <- @capsules}
               class={["ios-capsule", "ios-capsule--#{cap.accent}"]}
             >
-              <span class="ios-capsule__dot" aria-hidden="true"></span>
               <span>{cap.label}</span>
             </li>
           </ul>
@@ -750,7 +727,6 @@ defmodule RegentsWeb.Ios.IosLive do
       <section class="ios-section ios-features-section" aria-labelledby="ios-features-heading">
         <div class="ios-bento-card ios-features-card">
           <div class="ios-features-head">
-            <p class="ios-eyebrow">Apple-Native Craft</p>
             <h2 id="ios-features-heading" class="ios-section-title">
               <span>Every detail tuned for iPhone.</span>
             </h2>
@@ -776,7 +752,9 @@ defmodule RegentsWeb.Ios.IosLive do
       >
         <div class="ios-bento-card ios-cta">
           <.app_icon size="md" />
-          <p class="ios-eyebrow">{@latest_release.version} · {Date.to_iso8601(@latest_release.date)}</p>
+          <p class="ios-eyebrow">
+            {@latest_release.version} · {Date.to_iso8601(@latest_release.date)}
+          </p>
           <h2 id="ios-cta-heading" class="ios-cta__title">Try Regents iOS on TestFlight</h2>
           <p class="ios-cta__lead">
             Requires iOS 18 or later. Offline Inkling 2 Mini requires an 8 GB+ RAM iPhone (iPhone 15 Pro / 16 series or newer) and 13 GB free storage.
@@ -857,7 +835,14 @@ defmodule RegentsWeb.Ios.IosLive do
     <span class={["ios-app-icon", "ios-app-icon--#{@size}"]} aria-hidden="true">
       <svg viewBox="0 0 88 88" fill="none" focusable="false">
         <defs>
-          <linearGradient id={"ios-icon-bg-#{@size}"} x1="12" y1="6" x2="76" y2="84" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id={"ios-icon-bg-#{@size}"}
+            x1="12"
+            y1="6"
+            x2="76"
+            y2="84"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop offset="0%" class="ios-icon-stop-a" />
             <stop offset="52%" class="ios-icon-stop-b" />
             <stop offset="100%" class="ios-icon-stop-c" />
@@ -895,7 +880,13 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp apple_glyph(assigns) do
     ~H"""
-    <svg class="ios-glyph" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+    <svg
+      class="ios-glyph"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path d="M16.365 1.43c0 1.14-.465 2.21-1.225 3.01-.785.83-2.065 1.47-3.175 1.38-.14-1.1.415-2.26 1.15-3.01.79-.82 2.14-1.43 3.25-1.38zm3.315 16.09c-.525 1.16-.775 1.68-1.45 2.71-.94 1.42-2.265 3.19-3.905 3.21-1.46.02-1.835-.95-3.815-.94-1.98.01-2.395.96-3.855.94-1.64-.02-2.895-1.62-3.835-3.04-2.63-3.99-2.905-8.68-1.285-11.17 1.15-1.77 2.97-2.81 4.68-2.81 1.74 0 2.835.96 4.275.96 1.395 0 2.245-.96 4.26-.96 1.52 0 3.13.83 4.28 2.26-3.76 2.06-3.15 7.42.655 8.84z" />
     </svg>
     """
@@ -945,7 +936,10 @@ defmodule RegentsWeb.Ios.IosLive do
   defp phone_tab_icon(%{id: "agents"} = assigns) do
     ~H"""
     <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-      <path d="M9 2.5 14.5 5v4.3c0 3.2-2.2 5.3-5.5 6.2-3.3-.9-5.5-3-5.5-6.2V5L9 2.5Z" stroke-linejoin="round" />
+      <path
+        d="M9 2.5 14.5 5v4.3c0 3.2-2.2 5.3-5.5 6.2-3.3-.9-5.5-3-5.5-6.2V5L9 2.5Z"
+        stroke-linejoin="round"
+      />
     </svg>
     """
   end
@@ -962,7 +956,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(%{kind: "swiftui"} = assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <rect x="6" y="2.5" width="12" height="19" rx="3" />
       <path d="M10 5.5h4M10.5 18.5h3" />
     </svg>
@@ -971,7 +972,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(%{kind: "metal"} = assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
       <path d="M4 7.5 12 12l8-4.5M12 12v9" />
     </svg>
@@ -980,7 +988,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(%{kind: "inkling"} = assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <rect x="5" y="5" width="14" height="14" rx="3" />
       <path d="M9 9h6v6H9zM9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5" />
     </svg>
@@ -989,7 +1004,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(%{kind: "coinbase"} = assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <circle cx="12" cy="12" r="9" />
       <path d="M14.8 9.2a4 4 0 1 0 0 5.6" />
     </svg>
@@ -1004,7 +1026,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(%{kind: "island"} = assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <rect x="3" y="4.5" width="18" height="6" rx="3" />
       <circle cx="7.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
       <rect x="3" y="13.5" width="8" height="6" rx="2" />
@@ -1015,7 +1044,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(%{kind: "cloak"} = assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <rect x="3" y="5" width="14" height="10" rx="2" />
       <path d="M2 18h16" />
       <rect x="15" y="10" width="6" height="10" rx="1.5" />
@@ -1025,7 +1061,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
   defp craft_icon(assigns) do
     ~H"""
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.35"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
       <circle cx="12" cy="8.5" r="3.5" />
       <path d="M5 19.5a7 7 0 0 1 14 0" />
     </svg>

@@ -42,9 +42,9 @@
 
 .motion-lab__kicker {
   color: var(--color-fg-muted);
-  font: 0.72rem/1 var(--font-family-ui);
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font: 500 0.8125rem/1.3 var(--font-family-ui);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .motion-lab__kicker a {
@@ -108,9 +108,9 @@
   padding: 0.15em 0.5em;
   border: 1px solid currentColor;
   border-radius: var(--radius-full);
-  font: 0.625rem/1 var(--font-family-ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 500 0.6875rem/1.1 var(--font-family-ui);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* A segmented control: a sunken track, the chosen version raised on a card. */
@@ -162,9 +162,9 @@
 
 .motion-lab__pickers dt {
   color: var(--color-fg-muted);
-  font: 0.72rem/1 var(--font-family-ui);
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font: 500 0.8125rem/1.2 var(--font-family-ui);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .motion-lab__pickers dd {

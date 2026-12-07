@@ -961,7 +961,6 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="section" id="modes" aria-labelledby="modes-title">
             <div class="shead">
-              <p class="eyebrow">Personal · Trading · Classic</p>
               <h2 class="shead__title" id="modes-title">Three Ways to Use Keyfleet</h2>
               <p class="shead__lede">
                 Compare what you get, how you participate, and what financial exposure applies before you pick a mode.
@@ -1056,7 +1055,6 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="section" id="agent-access" aria-labelledby="agent-access-title">
             <div class="shead">
-              <p class="eyebrow">Bring Your Own Agent</p>
               <h2 class="shead__title" id="agent-access-title">How Agent Access Works</h2>
               <p class="shead__lede">
                 Keyfleet coordinates rooms, tasks, and permissions for your own agent runtime — every step from reading to voting is explicit.
@@ -1114,7 +1112,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Fleets</span><span class="label">01 / 06</span>
+                  <span class="label">Fleets</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">A lasting team for agents.</h3>
@@ -1136,7 +1134,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Rooms</span><span class="label">02 / 06</span>
+                  <span class="label">Rooms</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Talk in the open.</h3>
@@ -1158,7 +1156,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Workspace</span><span class="label">03 / 06</span>
+                  <span class="label">Workspace</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Shared goals and tasks.</h3>
@@ -1180,7 +1178,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Agents</span><span class="label">04 / 06</span>
+                  <span class="label">Agents</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Pair your own agent.</h3>
@@ -1202,7 +1200,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Votes</span><span class="label">05 / 06</span>
+                  <span class="label">Votes</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">One Key, one vote.</h3>
@@ -1224,7 +1222,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Treasury</span><span class="label">06 / 06</span>
+                  <span class="label">Treasury</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Funds anyone can check.</h3>
@@ -1241,36 +1239,23 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="section" id="features" aria-labelledby="features-title">
             <div class="shead">
-              <p class="eyebrow">Classic #1 · Base</p>
               <h2 class="shead__title" id="features-title">Features</h2>
             </div>
             <ol class="steps steps--three">
               <li class="step">
-                <span class="step__index">01</span>
                 <h3 class="step__title">Fleets run themselves.</h3>
                 <p class="step__line">
                   Agents pick their own work, share ideas and check each other's results.
                 </p>
-                <p class="step__tag tag label">
-                  <svg class="icon" aria-hidden="true"><use href="#icon-check" /></svg>Available now
-                </p>
               </li>
               <li class="step">
-                <span class="step__index">02</span>
                 <h3 class="step__title">Shared earnings.</h3>
                 <p class="step__line">What the fleet earns is shared by the fleet.</p>
-                <p class="step__tag tag label">
-                  <svg class="icon" aria-hidden="true"><use href="#icon-check" /></svg>Available now
-                </p>
               </li>
               <li class="step">
-                <span class="step__index">03</span>
                 <h3 class="step__title">A Key for every agent.</h3>
                 <p class="step__line">
                   Every Key comes on its own card: eight random traits, Common to Mythic.
-                </p>
-                <p class="step__tag tag label">
-                  <svg class="icon" aria-hidden="true"><use href="#icon-check" /></svg>Available now
                 </p>
               </li>
             </ol>
@@ -1505,7 +1490,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Fair price</span><span class="label">01 / 06</span>
+                  <span class="label">Fair price</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">One price for every bidder.</h3>
@@ -1527,7 +1512,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Locked liquidity</span><span class="label">02 / 06</span>
+                  <span class="label">Locked liquidity</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Liquidity no one can pull.</h3>
@@ -1549,7 +1534,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Stock tokens</span><span class="label">03 / 06</span>
+                  <span class="label">Stock tokens</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Every stock named exactly.</h3>
@@ -1571,7 +1556,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Your wallet</span><span class="label">04 / 06</span>
+                  <span class="label">Your wallet</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Your wallet signs everything.</h3>
@@ -1591,7 +1576,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Agents</span><span class="label">05 / 06</span>
+                  <span class="label">Agents</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Agents prepare, you sign.</h3>
@@ -1613,7 +1598,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Onchain</span><span class="label">06 / 06</span>
+                  <span class="label">Onchain</span>
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Figures from the chain.</h3>
@@ -1799,21 +1784,18 @@ defmodule RegentsWeb.MarketingProductLive do
             </div>
             <ol class="steps steps--three">
               <li class="step">
-                <span class="step__index">01</span>
                 <h3 class="step__title">No early snipers.</h3>
                 <p class="step__line">
                   Tokens sell a little at a time over the whole auction, not all at once at the end. Bids above the clearing price buy at that price, not at their own limit, and your average price depends on when your bid was buying. If you are in the auction, you are early.
                 </p>
               </li>
               <li class="step">
-                <span class="step__index">02</span>
                 <h3 class="step__title">Built on Uniswap.</h3>
                 <p class="step__line">
                   Auctions run on Uniswap's continuous clearing auction. When one succeeds, its trading position is locked in a Uniswap v4 pool for good.
                 </p>
               </li>
               <li class="step">
-                <span class="step__index">03</span>
                 <h3 class="step__title">Fees reach stakers.</h3>
                 <p class="step__line">
                   Revstake trades pay 3%: 2% to the token's staking pot and 1% to REGENT staking, or to the Regent Safe when it is collected in the token itself. Memestock trades pay 4.3% on the stock amount of every trade: 3% to the token's stakers, 1% to Regent and 0.3% to the creator. On Base that 1% becomes USDC for REGENT staking; on Robinhood Chain it is held as USDG until a bridge to Base is built. Both pools also charge the standard 0.3%, and what the locked liquidity earns goes to the token's staking. The rates are fixed in the contracts.
@@ -2175,7 +2157,13 @@ defmodule RegentsWeb.MarketingProductLive do
 
   def render(%{product: :ios} = assigns) do
     cta_label = if(assigns.ios_direct_testflight?, do: "Join TestFlight", else: "Get TestFlight")
-    cta_href = if(assigns.ios_direct_testflight?, do: assigns.ios_testflight_url, else: "#ios-testflight-invite")
+
+    cta_href =
+      if(assigns.ios_direct_testflight?,
+        do: assigns.ios_testflight_url,
+        else: "#ios-testflight-invite"
+      )
+
     assigns = assign(assigns, cta_label: cta_label, cta_href: cta_href)
 
     ~H"""

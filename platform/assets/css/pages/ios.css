@@ -183,60 +183,39 @@
   z-index: var(--rg-layer-card);
 }
 
-/* Rich multi-layer still gradients so every card looks flagship before WebGPU or in reduced motion */
+/* Calm solid/tonal still surfaces before WebGPU mounts or in reduced motion */
 .ios-shader-still--companion {
-  background:
-    radial-gradient(85% 75% at 18% 12%, color-mix(in srgb, var(--ios-lilac) 46%, transparent) 0%, transparent 62%),
-    radial-gradient(70% 70% at 88% 85%, color-mix(in srgb, var(--ios-mint) 30%, transparent) 0%, transparent 60%),
-    radial-gradient(60% 55% at 75% 20%, color-mix(in srgb, var(--ios-base) 26%, transparent) 0%, transparent 64%),
-    linear-gradient(155deg, var(--rg-pbt-panel-dark) 0%, var(--rg-overlay-midnight) 55%, var(--rg-cloak-panel-b) 100%);
+  background: linear-gradient(155deg, var(--rg-pbt-panel-dark) 0%, var(--rg-overlay-midnight) 100%);
 }
 
 .ios-shader-still--phone {
-  background:
-    radial-gradient(80% 72% at 22% 16%, color-mix(in srgb, var(--ios-lime) 34%, transparent) 0%, transparent 58%),
-    radial-gradient(75% 70% at 82% 84%, color-mix(in srgb, var(--ios-lilac) 42%, transparent) 0%, transparent 62%),
-    radial-gradient(58% 58% at 80% 22%, color-mix(in srgb, var(--ios-coral) 22%, transparent) 0%, transparent 60%),
-    linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 52%, var(--rg-pbt-bg-dark) 100%);
+  background: linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 100%);
 }
 
 .ios-shader-host[data-ios-chapter="lilac"] .ios-shader-still--phone {
-  background:
-    radial-gradient(85% 75% at 24% 18%, color-mix(in srgb, var(--ios-lilac) 48%, transparent) 0%, transparent 62%),
-    radial-gradient(72% 68% at 80% 82%, color-mix(in srgb, var(--ios-base) 30%, transparent) 0%, transparent 64%),
-    linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 56%, var(--rg-pbt-bg-dark) 100%);
+  background: linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 100%);
 }
 
 .ios-shader-host[data-ios-chapter="coral"] .ios-shader-still--phone {
-  background:
-    radial-gradient(85% 75% at 24% 18%, color-mix(in srgb, var(--ios-coral) 40%, transparent) 0%, transparent 62%),
-    radial-gradient(72% 68% at 80% 82%, color-mix(in srgb, var(--ios-lilac) 34%, transparent) 0%, transparent 64%),
-    linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 56%, var(--rg-pbt-bg-dark) 100%);
+  background: linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 100%);
 }
 
 .ios-shader-still--matrix {
   background-color: var(--rg-overlay-midnight);
-  background-image:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ios-lilac) 26%, transparent) 1px, transparent 0),
-    radial-gradient(80% 60% at 50% 35%, color-mix(in srgb, var(--ios-lilac) 22%, transparent) 0%, transparent 70%);
-  background-size: 18px 18px, 100% 100%;
 }
 
 .ios-shader-still--sheen {
-  background:
-    radial-gradient(75% 65% at 80% 15%, color-mix(in srgb, var(--ios-lilac) 34%, transparent) 0%, transparent 62%),
-    radial-gradient(65% 65% at 15% 88%, color-mix(in srgb, var(--ios-mint) 22%, transparent) 0%, transparent 64%),
-    linear-gradient(145deg, var(--rg-pbt-panel-dark) 0%, var(--rg-overlay-midnight) 100%);
+  background: linear-gradient(145deg, var(--rg-pbt-panel-dark) 0%, var(--rg-overlay-midnight) 100%);
 }
 
 /* ---- Shared Typography & Pills ---- */
 .ios-eyebrow {
-  font-family: var(--ios-mono);
-  font-size: 0.75rem;
-  font-weight: 400;
-  line-height: 1.3;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--ios-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--ios-accent-lilac-text);
 }
 
@@ -405,22 +384,12 @@
 .ios-build-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 1px solid var(--ios-border-strong);
-  border-radius: var(--radius-full);
-  background: var(--ios-surface-alt);
   color: var(--ios-fg-muted);
-  font-family: var(--ios-mono);
-  font-size: 0.75rem;
-  line-height: 1;
-}
-
-.ios-build-pill__dot {
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 50%;
-  background: var(--ios-lime);
+  font-family: var(--ios-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .ios-hero-intro__copy {
@@ -505,37 +474,21 @@
 .ios-kicker-tag {
   display: inline-flex;
   align-items: center;
-  padding: 5px 10px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: var(--radius-full);
-  background: var(--ios-glass-bg);
   color: var(--ios-glass-fg);
-  font-family: var(--ios-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  backdrop-filter: blur(12px);
+  font-family: var(--ios-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .ios-live-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: var(--radius-full);
-  background: var(--ios-glass-bg);
-  color: var(--ios-glass-fg);
+  color: var(--ios-glass-muted);
   font-family: var(--ios-mono);
-  font-size: 0.6875rem;
-  backdrop-filter: blur(12px);
-}
-
-.ios-live-pill__dot {
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 50%;
-  background: var(--rg-cloak-live-dot);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .ios-companion-panel {
@@ -544,9 +497,8 @@
   padding: 16px;
   border: 1px solid var(--ios-glass-border);
   border-radius: var(--radius-lg);
-  background: var(--ios-glass-bg-strong);
-  backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-lg);
+  background: var(--rg-overlay-midnight);
+  box-shadow: var(--shadow-md);
 }
 
 .ios-companion-panel__top {
@@ -591,7 +543,7 @@
 
 .ios-vault-list {
   display: grid;
-  gap: 8px;
+  gap: 0;
 }
 
 .ios-vault-row {
@@ -599,10 +551,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--palette-white) 9%, transparent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--palette-white) 4%, transparent);
+  padding: 10px 0;
+  border-block-end: 1px solid color-mix(in srgb, var(--palette-white) 9%, transparent);
+}
+
+.ios-vault-row:last-child {
+  border-block-end: 0;
+  padding-block-end: 2px;
 }
 
 .ios-vault-row__meta {
@@ -610,25 +565,6 @@
   align-items: center;
   gap: 10px;
   min-inline-size: 0;
-}
-
-.ios-vault-dot {
-  inline-size: 8px;
-  block-size: 8px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.ios-vault-dot--lilac {
-  background: var(--ios-lilac);
-}
-
-.ios-vault-dot--lime {
-  background: var(--ios-lime);
-}
-
-.ios-vault-dot--coral {
-  background: var(--ios-coral);
 }
 
 .ios-vault-row__name {
@@ -812,10 +748,11 @@
 }
 
 .ios-screen-kicker {
-  font-family: var(--ios-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--ios-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--ios-glass-muted);
 }
 
@@ -965,10 +902,11 @@
 .ios-chat-msg__badge {
   display: inline-block;
   margin-block-end: 4px;
-  font-family: var(--ios-mono);
-  font-size: 0.625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--ios-sans);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--ios-lilac-soft);
 }
 
@@ -1321,17 +1259,6 @@
   }
 }
 
-.ios-motion-btn__dot {
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 50%;
-  background: var(--ios-lilac);
-}
-
-.ios-motion-btn[aria-pressed="true"] .ios-motion-btn__dot {
-  background: var(--ios-fg-subtle);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .ios-motion-btn:hover {
     background: var(--ios-surface-raised);
@@ -1341,36 +1268,35 @@
 .ios-flow-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .ios-flow-step {
   display: grid;
   align-content: start;
   gap: 10px;
-  padding: var(--space-3);
-  border: 1px solid var(--ios-border);
-  border-radius: var(--radius-lg);
-  background: var(--ios-surface-alt);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--ios-hairline);
 }
 
 .ios-flow-step__head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
 .ios-flow-step__num {
-  font-family: var(--ios-mono);
-  font-size: 0.75rem;
+  font-family: var(--ios-sans);
+  font-size: 0.8125rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--ios-accent-lilac-text);
 }
 
 .ios-flow-step__kicker {
-  font-family: var(--ios-mono);
-  font-size: 0.6875rem;
+  font-family: var(--ios-sans);
+  font-size: 0.75rem;
   color: var(--ios-fg-subtle);
 }
 
@@ -1423,7 +1349,7 @@
 .ios-acc-trigger {
   inline-size: 100%;
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-block-size: 3.5rem;
@@ -1453,17 +1379,6 @@
   }
 }
 
-.ios-acc-trigger__num {
-  font-family: var(--ios-mono);
-  font-size: 0.75rem;
-  color: var(--ios-fg-subtle);
-}
-
-.ios-acc-row[data-active="true"] .ios-acc-trigger__num,
-.ios-acc-trigger[aria-expanded="true"] .ios-acc-trigger__num {
-  color: var(--ios-accent-lilac-text);
-}
-
 .ios-acc-trigger__title {
   font-size: 1.0625rem;
   font-weight: 600;
@@ -1490,7 +1405,7 @@
 }
 
 .ios-acc-body {
-  padding: 0 8px 16px calc(2rem + 20px);
+  padding: 0 8px 16px 8px;
   color: var(--ios-fg-muted);
   font-size: 0.90625rem;
   line-height: 1.55;
@@ -1524,15 +1439,12 @@
 
 .ios-stage-badge {
   justify-self: start;
-  padding: 5px 10px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: var(--radius-full);
-  background: var(--ios-glass-bg);
   color: var(--ios-lilac-soft);
-  font-family: var(--ios-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--ios-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .ios-stage-card {
@@ -1541,16 +1453,16 @@
   padding: 20px;
   border: 1px solid var(--ios-glass-border);
   border-radius: var(--radius-lg);
-  background: var(--ios-glass-bg-strong);
-  backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-lg);
+  background: var(--rg-overlay-midnight);
+  box-shadow: var(--shadow-md);
 }
 
 .ios-stage-card__kicker {
-  font-family: var(--ios-mono);
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--ios-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--ios-glass-muted);
 }
 
@@ -1683,13 +1595,6 @@
   border: 1px solid color-mix(in srgb, var(--palette-white) 14%, transparent);
 }
 
-.ios-island-preview__dot {
-  inline-size: 8px;
-  block-size: 8px;
-  border-radius: 50%;
-  background: var(--ios-lilac);
-}
-
 .ios-island-preview__name {
   font-size: 0.8125rem;
   font-weight: 600;
@@ -1774,19 +1679,18 @@
   flex-direction: column;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--ios-border);
-  border-radius: var(--radius-lg);
-  background: var(--ios-surface-alt);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--ios-hairline);
   transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
 .ios-surface-panel__eyebrow {
-  font-family: var(--ios-mono);
-  font-size: 0.71875rem;
+  font-family: var(--ios-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--ios-accent-lilac-text);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .ios-surface-panel__title {
@@ -1816,10 +1720,11 @@
 }
 
 .ios-surface-metric dt {
-  font-family: var(--ios-mono);
-  font-size: 0.65625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--ios-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--ios-fg-subtle);
 }
 
@@ -1869,9 +1774,8 @@
   padding: 14px 16px;
   border: 1px solid var(--ios-glass-border);
   border-radius: var(--radius-lg);
-  background: var(--ios-glass-bg-strong);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-md);
+  background: var(--rg-overlay-midnight);
+  box-shadow: var(--shadow-sm);
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
@@ -1905,10 +1809,11 @@
 }
 
 .ios-stack-layer__badge {
-  font-family: var(--ios-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--ios-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--ios-lilac-soft);
 }
 
@@ -1948,36 +1853,13 @@
 .ios-capsule {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border: 1px solid var(--ios-border-strong);
+  padding: 8px 14px;
+  border: 1px solid var(--ios-border);
   border-radius: var(--radius-full);
   background: var(--ios-surface-alt);
   color: var(--ios-fg);
   font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.ios-capsule__dot {
-  inline-size: 8px;
-  block-size: 8px;
-  border-radius: 50%;
-}
-
-.ios-capsule--base .ios-capsule__dot {
-  background: var(--ios-base);
-}
-
-.ios-capsule--lilac .ios-capsule__dot {
-  background: var(--ios-lilac);
-}
-
-.ios-capsule--lime .ios-capsule__dot {
-  background: var(--ios-lime);
-}
-
-.ios-capsule--coral .ios-capsule__dot {
-  background: var(--ios-coral);
+  font-weight: 500;
 }
 
 .ios-privacy-grid {
@@ -2024,27 +1906,20 @@
 .ios-craft-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .ios-craft-item {
   display: grid;
   align-content: start;
-  gap: 10px;
-  padding: var(--space-3);
-  border: 1px solid var(--ios-border);
-  border-radius: var(--radius-lg);
-  background: var(--ios-surface-alt);
+  gap: 8px;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--ios-hairline);
 }
 
 .ios-craft-item__icon {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border: 1px solid var(--ios-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--ios-surface);
+  display: inline-flex;
+  align-items: center;
   color: var(--ios-accent-lilac-text);
 }
 
@@ -2076,9 +1951,7 @@
   justify-items: center;
   text-align: center;
   gap: var(--space-2);
-  background:
-    radial-gradient(65% 75% at 50% 0%, color-mix(in srgb, var(--ios-lilac) 16%, transparent) 0%, transparent 65%),
-    var(--ios-surface);
+  background: var(--ios-surface);
 }
 
 .ios-cta__title {

@@ -69,11 +69,7 @@
   }
   .phero--patchbay-gpu .phero__still {
     z-index: 0;
-    background:
-      radial-gradient(58% 66% at 50% 49%, color-mix(in oklab, var(--pb-hero-ground) 96%, transparent) 0%, transparent 76%),
-      radial-gradient(52% 48% at 14% 16%, color-mix(in oklab, var(--pb-hero-accent) 20%, transparent) 0%, transparent 66%),
-      radial-gradient(48% 44% at 88% 82%, color-mix(in oklab, var(--pb-hero-sheen) 14%, transparent) 0%, transparent 68%),
-      linear-gradient(148deg, var(--pb-hero-depth) 0%, var(--pb-hero-ground) 48%, var(--pb-hero-depth) 100%);
+    background: linear-gradient(148deg, var(--pb-hero-depth) 0%, var(--pb-hero-ground) 52%, var(--pb-hero-depth) 100%);
   }
   .phero--patchbay-gpu .phero__stage {
     z-index: 0;
@@ -315,11 +311,12 @@
     border-radius: var(--radius-full);
     background: var(--color-surface-sunken);
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.6875rem;
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
     line-height: 1;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: normal;
+    text-transform: none;
     white-space: nowrap;
   }
   .chip--on {
@@ -376,8 +373,10 @@
     line-height: 1.5;
   }
   .tools dt {
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
   }
   .tools dd {
     display: flex;
@@ -490,15 +489,13 @@
   }
   .facts {
     margin-block-start: var(--space-2);
-    overflow: hidden;
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-md);
+    border-block-start: 1px solid var(--hairline);
   }
   .facts > div {
     display: grid;
     grid-template-columns: 7.5rem minmax(0, 1fr);
     gap: var(--space-2);
-    padding: 12px 16px;
+    padding: 10px 0;
   }
   .facts > div + div {
     border-block-start: 1px solid var(--hairline);

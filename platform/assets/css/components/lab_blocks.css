@@ -289,10 +289,11 @@
   display: block;
   margin-bottom: .25rem;
   color: var(--color-fg);
-  font-family: var(--font-family-mono);
-  font-size: .6875rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-family: var(--font-family-ui);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* The narrow composition, for a stage under 30rem across. */

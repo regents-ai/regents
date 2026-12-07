@@ -37,11 +37,11 @@
 
 .rg-paid-offers__badge {
   justify-self: start;
-  font-family: var(--font-family-mono, monospace);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
   padding: 0.12rem 0.5rem;
   border-radius: var(--radius-full);
   background: var(--color-accent-tint);

@@ -29,9 +29,10 @@
 .regent-profile-slug,
 .regent-profile-record dt {
   font-family: var(--font-family-ui);
-  font-size: 0.75rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .regent-profile-slug { font-family: var(--font-family-ui); }
