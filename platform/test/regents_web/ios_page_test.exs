@@ -50,12 +50,17 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.status == 200
       body = conn.resp_body
 
-      # Core heading & Build 18 metadata
+      # Core heading & Build 20 metadata
       assert body =~ ~s(id="ios-page")
       assert body =~ ~s(id="ios-hero-heading")
       assert body =~ "Meet Regents for iPhone."
-      assert body =~ "Private AI, Base USDC, and your Mac in your pocket."
+      assert body =~ "Private AI, Base USDC, and Cloak Desktop in your pocket."
+      assert body =~ "Internal TestFlight 20"
       assert body =~ Ios.latest_release().version
+      assert body =~ "Cloak Desktop Companion"
+      assert body =~ "RAILGUN"
+      assert body =~ "Darkbloom"
+      assert body =~ "Antseed"
 
       # Exact hook mount points coordinated with vgpu 0.6.0 & animejs 5.0.0 layer
       assert body =~ ~s(phx-hook="IosSplashInteractive")

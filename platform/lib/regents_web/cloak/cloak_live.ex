@@ -147,7 +147,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <div class="cloak-popover__section">
                 <div class="cloak-popover__label-row">
                   <span class="cloak-num cloak-num--pin cloak-num--left">3</span>
-                  <span class="cloak-popover__label">3 modes</span>
+                  <span class="cloak-popover__label">4 pillars</span>
                 </div>
                 <div :for={mode <- @menubar_modes} class="cloak-popover__row">
                   <div class="cloak-popover__row-main">
@@ -172,6 +172,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </div>
         </div>
         <nav class="cloak-hero__links cloak-stage__links" aria-label="Cloak resources">
+          <.link navigate={~p"/cloak/download"}>macOS, Windows &amp; Linux</.link>
+          <span aria-hidden="true">·</span>
+          <.link navigate={~p"/ios"}>iPhone Companion</.link>
+          <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
           <span aria-hidden="true">·</span>
           <a href={Cloak.docs_path()}>Docs</a>
@@ -188,13 +192,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </nav>
       </section>
 
-      <%!-- Three modes --%>
+      <%!-- Four pillars --%>
       <section id="modes" class="cloak-section" aria-labelledby="cloak-modes-heading">
         <div class="cloak-section__head">
-          <h2 id="cloak-modes-heading">Three modes, one Mac app</h2>
+          <h2 id="cloak-modes-heading">Four pillars, one desktop app</h2>
           <p>
-            Start free and offline on any M1 Mac or newer. Turn on private cloud or Darkbloom Earn
-            whenever you want.
+            Free and open source across macOS, Windows, and Linux — paired with
+            <.link navigate={~p"/ios"}>Regents Mobile on iPhone</.link> for Face ID approvals,
+            Base USDC, and pocket control.
           </p>
         </div>
 
@@ -211,11 +216,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <div class="cloak-links-row">
           <a class="cloak-text-link" href={Cloak.docs_path()}>
-            Compare all 3 modes in Docs →
+            Compare all 4 pillars in Docs →
           </a>
           <a class="cloak-text-link" href={Cloak.claude_code_docs_path()}>
             Claude Code &amp; coding agents guide →
           </a>
+          <.link class="cloak-text-link" navigate={~p"/ios"}>
+            Regents for iPhone companion →
+          </.link>
           <a class="cloak-text-link" href={Cloak.trust_boundaries_path()}>
             Trust boundaries →
           </a>
@@ -290,8 +298,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <div class="cloak-shared-bar" aria-label={Cloak.ecosystem_heading()}>
           <div class="cloak-shared-bar__lead">
-            <strong>One Mac app</strong>
-            <span>· local models, four private cloud providers, and Darkbloom Earn</span>
+            <strong>One desktop app</strong>
+            <span>· offline local AI, private cloud, private money, and Darkbloom &amp; Antseed earn</span>
           </div>
           <ul class="cloak-shared-bar__partners">
             <li :for={group <- @ecosystem} class="cloak-partner-chip">

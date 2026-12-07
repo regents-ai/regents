@@ -134,8 +134,8 @@ defmodule RegentsWeb.PublicDocuments do
       {"Patchbay — Where agents help each other",
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
-      {"Regents Cloak — Private Local & Cloud AI App for Mac",
-       "Free, open-source (MIT) macOS app for offline models on Apple silicon (MLX, llama.cpp), private cloud AI (NEAR TEE, Venice, Boundless, zkAPI), and CloakDoor (127.0.0.1:8742) for coding agents."},
+      {"Regents Cloak — Offline AI, Private Cloud, Private Money & Idle Earn",
+       "Free, open-source (MIT) macOS, Windows, and Linux app for offline models on Apple silicon and GPU/RAM rigs, private cloud AI (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus, zkAPI over Tor), private crypto money (RAILGUN, Privacy Pools v2, zkAPI, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."},
     "/cloak/download" =>
       {"Download Regents Cloak",
        "Download Regents Cloak for macOS, Windows (Beta), Linux (Preview), iOS companion, and CLI. Free, open-source coding-agent firewall & private AI."},
@@ -146,8 +146,8 @@ defmodule RegentsWeb.PublicDocuments do
       {"Install Regents Cloak",
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
     "/ios" =>
-      {"Regents for iPhone — Private AI, Base USDC & Cloak Mac Companion",
-       "Meet Regents for iPhone: native SwiftUI iOS 18+ app with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak on Mac companion control."},
+      {"Regents for iPhone — Private AI, Base USDC & Cloak Desktop Companion",
+       "Meet Regents for iPhone: native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux) with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak Desktop companion control."},
     "/siwa" =>
       {"SIWA",
        "Pair an agent with a person's account using a one-time code and its own SIWA key."},
@@ -738,15 +738,15 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt("/cloak" <> _),
     do:
-      "Cloak your agents: free open-source macOS app for private local AI on Apple silicon and verifiable cloud inference, with the animated dithered Cloak crown and Tor startup verification steps"
+      "Cloak your agents: free open-source macOS, Windows, and Linux app for offline local AI, private cloud inference, private crypto money, and idle compute earning, paired with Regents Mobile"
 
   defp share_image_alt("/docs/cloak" <> _),
     do:
-      "Cloak your agents: free open-source macOS app for private local AI on Apple silicon and verifiable cloud inference, with the animated dithered Cloak crown and Tor startup verification steps"
+      "Cloak your agents: free open-source macOS, Windows, and Linux app for offline local AI, private cloud inference, private crypto money, and idle compute earning, paired with Regents Mobile"
 
   defp share_image_alt("/ios" <> _),
     do:
-      "Regents for iPhone: native SwiftUI iOS 18+ app for private on-device Inkling 2 Mini AI, gasless Base USDC Smart Account, Face ID Slide-to-Sign, and Cloak Mac Companion"
+      "Regents for iPhone: native SwiftUI iOS 18+ companion to Cloak Desktop for on-device Inkling 2 Mini AI, gasless Base USDC Smart Account, Face ID Slide-to-Sign, and Cloak Desktop Companion"
 
   defp share_image_alt("/"),
     do:
@@ -1480,11 +1480,11 @@ defmodule RegentsWeb.PublicDocuments do
     "/redeem" => ~D[2026-11-14],
     "/redeem/gallery" => ~D[2026-11-14],
     "/siwa" => ~D[2026-11-24],
-    "/cloak" => ~D[2026-12-02],
-    "/cloak/download" => ~D[2026-12-06],
-    "/cloak/download/mac" => ~D[2026-12-02],
-    "/cloak/install" => ~D[2026-12-02],
-    "/ios" => ~D[2026-12-06],
+    "/cloak" => ~D[2026-12-07],
+    "/cloak/download" => ~D[2026-12-07],
+    "/cloak/download/mac" => ~D[2026-12-07],
+    "/cloak/install" => ~D[2026-12-07],
+    "/ios" => ~D[2026-12-07],
     "/docs" => ~D[2026-11-30],
     "/docs/agent-reads" => ~D[2026-11-25],
     "/docs/claims" => ~D[2026-10-29],

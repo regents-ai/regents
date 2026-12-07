@@ -206,7 +206,7 @@ defmodule RegentsWeb.CloakHardeningTest do
   end
 
   describe "A3 & A5: Shared Cloak taxonomy, version sync, and honest privacy boundaries" do
-    test "/api/v1/products/cloak derives the 3 pillars and live version from RegentsWeb.Cloak and conforms to OpenAPI Product schema" do
+    test "/api/v1/products/cloak derives the 4 pillars and live version from RegentsWeb.Cloak and conforms to OpenAPI Product schema" do
       rel = Cloak.release_checksums()
       {:ok, entry} = ProductDirectory.fetch("cloak")
 
@@ -217,9 +217,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(entry.launch_notice, rel.tag)
 
       assert Enum.map(entry.cards, & &1.name) == [
-               "Local AI",
-               "Private Cloud",
-               "Darkbloom Earn"
+               "Offline, local AI",
+               "Private cloud AI aggregator",
+               "Private money for you and your agents",
+               "Earn when your computer is idle"
              ]
 
       schema =
@@ -244,9 +245,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       product_json = Map.fetch!(body, "product")
 
       assert Enum.map(product_json["cards"], & &1["name"]) == [
-               "Local AI",
-               "Private Cloud",
-               "Darkbloom Earn"
+               "Offline, local AI",
+               "Private cloud AI aggregator",
+               "Private money for you and your agents",
+               "Earn when your computer is idle"
              ]
 
       assert String.contains?(product_json["kicker"], Cloak.version_label(rel))
@@ -337,10 +339,14 @@ defmodule RegentsWeb.CloakHardeningTest do
       page_down = String.downcase(page_html)
 
       for required <- [
-            "Private AI for your Mac.",
+            "Private AI for your computer.",
             "Grok Build",
             "Qwen 3.8 Flash Next",
             "Darkbloom Earn",
+            "Antseed",
+            "RAILGUN",
+            "Privacy Pools v2",
+            "LeanSPHINCS",
             "Private Cloud",
             "Anthropic &amp; OpenAI",
             "Claude Code",
@@ -353,7 +359,8 @@ defmodule RegentsWeb.CloakHardeningTest do
             "Trust &amp; Proofs",
             "Local Voice Notes",
             ".cloakvault",
-            "Private AI starts here"
+            "Private AI starts here",
+            ~s(href="/ios")
           ] do
         assert String.contains?(page_html, required), "missing #{inspect(required)} on /cloak"
       end
@@ -416,7 +423,7 @@ defmodule RegentsWeb.CloakHardeningTest do
              )
 
       assert Keyword.fetch!(meta, :page_title) ==
-               "Regents Cloak — Private Local & Cloud AI App for Mac"
+               "Regents Cloak — Offline AI, Private Cloud, Private Money & Idle Earn"
 
       # Canonical Security Profiles only; zero legacy profile drift
       for text <- [page_html, Cloak.markdown(), ref_md, about_md, llms_md] do

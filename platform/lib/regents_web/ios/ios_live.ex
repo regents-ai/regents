@@ -57,7 +57,7 @@ defmodule RegentsWeb.Ios.IosLive do
                 <span class="ios-hero-title__muted">{Ios.heading_muted()}</span>
               </h1>
               <p class="ios-hero-lead">
-                On-device Inkling 2 Mini chat, gasless Base USDC, Face ID Slide-to-Sign, and zero-config Cloak on Mac companion control in one native SwiftUI app.
+                Complementary to Regents Cloak on macOS, Windows, and Linux: on-device Inkling 2 Mini chat, gasless Base USDC, Face ID Slide-to-Sign, and zero-config Cloak Desktop companion control in one native SwiftUI app.
               </p>
             </div>
 
@@ -117,14 +117,14 @@ defmodule RegentsWeb.Ios.IosLive do
 
             <div class="ios-card-foreground ios-companion-shell">
               <div class="ios-companion-head">
-                <span class="ios-kicker-tag">Cloak Mac Companion</span>
+                <span class="ios-kicker-tag">Cloak Desktop Companion</span>
                 <span class="ios-live-pill">LAN · 4ms</span>
               </div>
 
               <div class="ios-companion-panel">
                 <div class="ios-companion-panel__top">
                   <div>
-                    <p class="ios-companion-panel__title">MacBook Pro · M4 Max</p>
+                    <p class="ios-companion-panel__title">Cloak Desktop · macOS / Win / Linux</p>
                     <p class="ios-companion-panel__sub">
                       <code>_cloak-handoff._tcp</code> · Tailscale failover ready
                     </p>
@@ -132,7 +132,7 @@ defmodule RegentsWeb.Ios.IosLive do
                   <span class="ios-mini-chip ios-mini-chip--lilac">Paired</span>
                 </div>
 
-                <ul class="ios-vault-list" aria-label="Cloak Mac local wallets">
+                <ul class="ios-vault-list" aria-label="Cloak Desktop local wallets">
                   <li :for={wallet <- @companion_wallets} class="ios-vault-row">
                     <div class="ios-vault-row__meta">
                       <div>
@@ -150,7 +150,7 @@ defmodule RegentsWeb.Ios.IosLive do
                 <div class="ios-companion-refill">
                   <div class="ios-companion-refill__text">
                     <span class="ios-companion-refill__label">1-tap iPhone refill</span>
-                    <span class="ios-companion-refill__sub">Base Smart Account → Cloak Mac</span>
+                    <span class="ios-companion-refill__sub">Base Smart Account → Cloak Desktop</span>
                   </div>
                   <span class="ios-refill-chip">Refill · Gasless</span>
                 </div>
@@ -294,7 +294,7 @@ defmodule RegentsWeb.Ios.IosLive do
                       </div>
                       <div class="ios-agent-mini">
                         <div>
-                          <p class="ios-agent-mini__name">Cloak Mac</p>
+                          <p class="ios-agent-mini__name">Cloak Desktop</p>
                           <p class="ios-agent-mini__sub">Bonjour LAN · $4.80 today</p>
                         </div>
                         <span class="ios-kill-pill">Pause</span>
@@ -410,7 +410,7 @@ defmodule RegentsWeb.Ios.IosLive do
         <div class="ios-bento-card ios-accordion-card">
           <div class="ios-accordion-card__head">
             <h2 id="ios-accordion-heading" class="ios-section-title">
-              <span>An iPhone built to drive your agents and Cloak on Mac.</span>
+              <span>An iPhone built to drive your agents and Cloak Desktop.</span>
             </h2>
           </div>
 
@@ -505,7 +505,7 @@ defmodule RegentsWeb.Ios.IosLive do
                     </div>
                     <ul class="ios-stage-list">
                       <li><span>regents.sh Web Sign-In</span><code>Passkey</code></li>
-                      <li><span>Cloak Mac Companion</span><code>LAN / TS</code></li>
+                      <li><span>Cloak Desktop Companion</span><code>LAN / TS</code></li>
                       <li><span>Agent Pairing</span><code>SIWA</code></li>
                       <li><span>Base Payment URI</span><code>EIP-681</code></li>
                     </ul>
@@ -522,7 +522,7 @@ defmodule RegentsWeb.Ios.IosLive do
                   <span class="ios-stage-badge">Bonjour LAN · Tailscale Failover</span>
                   <div class="ios-stage-card">
                     <p class="ios-stage-card__kicker">Connected Vaults</p>
-                    <h3 class="ios-stage-card__title">Cloak on MacBook Pro</h3>
+                    <h3 class="ios-stage-card__title">Cloak Desktop (macOS / Win / Linux)</h3>
                     <ul class="ios-stage-list">
                       <li><span>Boundless Tempo</span><code>$84.20</code></li>
                       <li><span>Surplus Base</span><code>$312.00</code></li>
@@ -574,7 +574,7 @@ defmodule RegentsWeb.Ios.IosLive do
                       </div>
                       <div class="ios-stage-meter">
                         <div class="ios-stage-meter__row">
-                          <span>Cloak Mac Gateway</span>
+                          <span>CloakDoor Gateway</span>
                           <code>$4.80 / $20</code>
                         </div>
                         <div class="ios-meter-track">
@@ -814,7 +814,7 @@ defmodule RegentsWeb.Ios.IosLive do
           <nav class="ios-cta__links" aria-label="Regents iOS resources">
             <a href={Ios.changelog_path()}>iOS Changelog</a>
             <span aria-hidden="true">·</span>
-            <a href={Ios.cloak_path()}>Cloak for Mac</a>
+            <a href={Ios.cloak_path()}>Cloak Desktop</a>
             <span aria-hidden="true">·</span>
             <a href={Ios.docs_path()}>iPhone Docs</a>
             <span aria-hidden="true">·</span>

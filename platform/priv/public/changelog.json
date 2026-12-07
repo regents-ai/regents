@@ -3677,6 +3677,22 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-20",
+          "date": "2026-12-07",
+          "version": "Internal TestFlight 20",
+          "title": "46% Leaner Swift Architecture, 2.3x-4.7x Faster Transitions, and RegentSheetPresenter",
+          "summary": "Cuts non-kernel Swift code by 46.2% (keeping LookAtMyQuantInkling MLX Metal kernels 100% untouched), splits AppModel into isolated @Observable domain stores, moves Keychain/QR/ImageIO/Markdown work off the main thread, and introduces a custom 140ms RegentSheetPresenter for 2.30x-4.68x faster runtime transitions.",
+          "improvements": [
+            "Reduced non-kernel Swift LOC from 35,065 to 18,863 (-46.21%) across RegentsMobile, Extensions, and RegentsKit while preserving all 4,600 lines of LookAtMyQuantInkling Metal kernels untouched.",
+            "Split AppModel (2,989 -> 91 LOC) into isolated @Observable stores (NavigationRouter, WalletStore, ChatStore, AgentsStore, CloakCompanionStore, RegentPreferences) and consolidated funding, ramp, transfer, and approval sheets.",
+            "Introduced RegentSheetPresenter (140ms cubic ease-out present, 100ms dismiss, automatic keyboard resignation) and CapabilityCache / shared JSON codecs for 2.30x cold and 4.68x warm runtime transition speedups (6.27x warm on sheets and modals)."
+          ],
+          "fixes": [
+            "Eliminated all 15 main-thread performance hazards (0 PERF_HAZARDS, 0 design-token violations, 0 first-party compiler warnings) and expanded RegentsKitTests to 85/85 green tests across 12 suites.",
+            "Completed 5-stage motion refinement and verified 12/12 Standard and 12/12 AX3 Dynamic Type screens with zero clipping or truncation."
+          ]
+        },
+        {
           "id": "testflight-19",
           "date": "2026-12-07",
           "version": "Internal TestFlight 19",

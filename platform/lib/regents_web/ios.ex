@@ -1,6 +1,6 @@
 defmodule RegentsWeb.Ios do
   @moduledoc """
-  Regents for iPhone's shared metadata, TestFlight link resolver, live Build 18
+  Regents for iPhone's shared metadata, TestFlight link resolver, live TestFlight
   changelog metadata, Schema.org JSON-LD graph, and Markdown mirror for `/ios`.
 
   The landing page (`RegentsWeb.Ios.IosLive`), its Markdown representation
@@ -18,13 +18,13 @@ defmodule RegentsWeb.Ios do
   @cloak_path "/cloak"
 
   @heading_lead "Meet Regents for iPhone."
-  @heading_muted "Private AI, Base USDC, and your Mac in your pocket."
-  @subtitle "Native SwiftUI iOS 18+ app uniting on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign agent approvals, and zero-config Cloak on Mac companion control."
+  @heading_muted "Private AI, Base USDC, and Cloak Desktop in your pocket."
+  @subtitle "Native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux): on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
 
   @capabilities [
     "iOS 18+",
     "Inkling 2 Mini",
-    "Cloak Mac",
+    "Cloak Desktop",
     "Base USDC",
     "Face ID"
   ]
@@ -33,7 +33,7 @@ defmodule RegentsWeb.Ios do
     %{
       id: "boundless",
       name: "Boundless Tempo",
-      rail: "Tempo USDC.e · MPP",
+      rail: "Tempo USDC.e · MPP channels",
       balance: "$84.20",
       status: "Synced",
       accent: "lilac"
@@ -41,7 +41,7 @@ defmodule RegentsWeb.Ios do
     %{
       id: "surplus",
       name: "Surplus Base",
-      rail: "Base USDC · x402",
+      rail: "Base x402 USDC · :zdr",
       balance: "$312.00",
       status: "1-tap refill",
       accent: "lime"
@@ -56,8 +56,8 @@ defmodule RegentsWeb.Ios do
     },
     %{
       id: "shielded",
-      name: "Shielded",
-      rail: "zkAPI · Tor circuits",
+      name: "Private Money",
+      rail: "RAILGUN · Privacy Pools v2 · zkAPI",
       balance: "0.14 ETH",
       status: "Isolated",
       accent: "coral"
@@ -93,7 +93,7 @@ defmodule RegentsWeb.Ios do
       daily_cap: "$50.00",
       agents: [
         %{name: "Hermes Coder", rail: "Venice x402", spent: "$9.40", state: "Active"},
-        %{name: "Cloak Mac", rail: "Bonjour LAN", spent: "$4.80", state: "Active"}
+        %{name: "Cloak Desktop", rail: "Bonjour LAN", spent: "$4.80", state: "Active"}
       ]
     },
     %{
@@ -127,7 +127,7 @@ defmodule RegentsWeb.Ios do
       kicker: "Ready · 60 sec",
       title: "Gasless Base USDC Smart Account",
       body:
-        "Your first dollar settles directly into your non-custodial Base Smart Account, ready to send, top up Venice x402, pay agent requests, or refill Cloak on Mac."
+        "Your first dollar settles directly into your non-custodial Base Smart Account, ready to send, top up Venice x402, pay agent requests, or refill Cloak Desktop."
     }
   ]
 
@@ -138,7 +138,7 @@ defmodule RegentsWeb.Ios do
       eyebrow: "Biometric authorization",
       title: "Slide-to-Sign with Face ID",
       summary:
-        "Deliberate drag-to-confirm physics backed by Face ID and Secure Enclave hardware keys. Every Base USDC send, agent payment, and remote Cloak Mac co-sign requires explicit human intent.",
+        "Deliberate drag-to-confirm physics backed by Face ID and Secure Enclave hardware keys. Every Base USDC send, agent payment, and remote Cloak Desktop co-sign requires explicit human intent.",
       stage_badge: "Face ID · Hardware Key",
       stage_title: "Venice x402 Top-Up",
       stage_amount: "12.00 USDC",
@@ -151,12 +151,12 @@ defmodule RegentsWeb.Ios do
       eyebrow: "4 protocols · 1 viewfinder",
       title: "Universal 4-in-1 QR Scanner",
       summary:
-        "Point your camera once. Regents automatically detects regents.sh web passkey sign-in challenges, Cloak Mac LAN/Tailscale v2 pairing invites, Agent SIWA pairing codes, and Base EIP-681 USDC payment URIs.",
+        "Point your camera once. Regents automatically detects regents.sh web passkey sign-in challenges, Cloak Desktop (macOS, Windows, Linux) LAN/Tailscale pairing invites, Agent SIWA pairing codes, and Base EIP-681 USDC payment URIs.",
       stage_badge: "Auto-Detect Viewfinder",
       stage_title: "Four instant camera routes",
       stage_routes: [
         %{label: "regents.sh Web Sign-In", tag: "Passkey Challenge"},
-        %{label: "Cloak Mac Companion", tag: "LAN + Tailscale v2"},
+        %{label: "Cloak Desktop Companion", tag: "LAN + Tailscale v2"},
         %{label: "Agent Pairing", tag: "SIWA Key"},
         %{label: "Base Payment", tag: "EVM / EIP-681 USDC"}
       ]
@@ -164,12 +164,12 @@ defmodule RegentsWeb.Ios do
     %{
       index: 2,
       id: "cloak-pocket",
-      eyebrow: "Zero-config Bonjour + Tailscale",
-      title: "Cloak Local Wallets in Your Pocket",
+      eyebrow: "macOS · Windows · Linux Companion",
+      title: "Cloak Desktop in Your Pocket",
       summary:
-        "Discovers Cloak on your Mac over local Bonjour (_cloak-handoff._tcp) with automatic Tailscale failover. Inspect Connected Vaults, route threads to your Mac's local models, and refill Tempo or Venice rails in one tap.",
+        "Pairs with Cloak on macOS, Windows, or Linux over local Bonjour (_cloak-handoff._tcp) with automatic Tailscale failover. Inspect Connected Vaults, route chats to your computer's offline models, refill Base x402 or Tempo rails, and keep tabs on Darkbloom and Antseed idle earning.",
       stage_badge: "_cloak-handoff._tcp · 4ms",
-      stage_title: "Connected Mac Vaults",
+      stage_title: "Connected Desktop Vaults",
       stage_detail: "Encrypted .cloakvault recovery guardian synced to Secure Enclave"
     },
     %{
@@ -193,12 +193,12 @@ defmodule RegentsWeb.Ios do
       eyebrow: "Per-agent policy limits",
       title: "Spend Guardrails & Kill Switch",
       summary:
-        "Set per-transaction and daily USD ceilings for every paired agent and Cloak Mac instance. Watch live spend meters fill in real time and freeze any agent immediately with a single tap.",
+        "Set per-transaction and daily USD ceilings for every paired agent and Cloak Desktop instance. Watch live spend meters fill in real time and pause CloakDoor connected coding agents immediately with a single tap.",
       stage_badge: "Fail-Closed Policy",
       stage_title: "Live Daily Budget Meters",
       stage_meters: [
         %{name: "Hermes Coder", used: "$9.40", cap: "$30.00", pct: "31%"},
-        %{name: "Cloak Mac Gateway", used: "$4.80", cap: "$20.00", pct: "24%"}
+        %{name: "CloakDoor Gateway", used: "$4.80", cap: "$20.00", pct: "24%"}
       ]
     },
     %{
@@ -261,14 +261,14 @@ defmodule RegentsWeb.Ios do
     },
     %{
       id: "mac",
-      label: "Cloak Mac",
-      eyebrow: "LAN Bonjour + Tailscale Companion",
-      headline: "Your Mac's private AI and vaults, from anywhere.",
+      label: "Cloak Desktop",
+      eyebrow: "macOS · Windows · Linux Companion",
+      headline: "Your computer's four Cloak pillars, controlled from anywhere.",
       body:
-        "Pairs via one QR scan over _cloak-handoff._tcp with seamless Tailscale failover. Continue local Mac chats on the couch, co-sign CloakDoor spend approvals with Face ID, and protect encrypted .cloakvault backups in Secure Enclave.",
+        "Pairs via one QR scan over _cloak-handoff._tcp with seamless Tailscale failover. Continue offline local AI chats (Qwen 3.5/3.8, Inkling 2 Mini) on the couch, co-sign CloakDoor and private-money actions with Face ID, protect .cloakvault backups in Secure Enclave, and monitor Darkbloom & Antseed idle earning.",
       metrics: [
-        %{label: "Discovery", value: "Bonjour LAN · 4ms"},
-        %{label: "Failover", value: "Tailscale WireGuard"},
+        %{label: "Platforms", value: "macOS · Win · Linux"},
+        %{label: "Transport", value: "LAN + Tailscale"},
         %{label: "Recovery", value: ".cloakvault Guardian"}
       ]
     }
@@ -292,7 +292,7 @@ defmodule RegentsWeb.Ios do
       index: 2,
       badge: "Layer 03",
       title: ".cloakvault Guardian",
-      detail: "Encrypted wallet recovery guardian protecting your Mac's Cloak local vaults."
+      detail: "Encrypted wallet recovery guardian protecting Cloak Desktop's local and private-money vaults."
     },
     %{
       index: 3,
@@ -303,14 +303,14 @@ defmodule RegentsWeb.Ios do
   ]
 
   @capsules [
-    %{label: "Base", accent: "base"},
+    %{label: "Base x402", accent: "base"},
     %{label: "Coinbase App2App", accent: "base"},
     %{label: "Privy Passkeys", accent: "lilac"},
-    %{label: "MLX Inkling", accent: "lilac"},
-    %{label: "Cloak Mac", accent: "lime"},
-    %{label: "Keyfleet", accent: "lime"},
-    %{label: "Venice", accent: "coral"},
-    %{label: "Boundless", accent: "lilac"}
+    %{label: "Inkling 2 Mini MLX", accent: "lilac"},
+    %{label: "Cloak Desktop", accent: "lime"},
+    %{label: "RAILGUN & Privacy Pools", accent: "coral"},
+    %{label: "Venice & NEAR TEE", accent: "coral"},
+    %{label: "Darkbloom & Antseed", accent: "lime"}
   ]
 
   @privacy_pillars [
@@ -357,7 +357,7 @@ defmodule RegentsWeb.Ios do
       icon: "faceid",
       title: "Face ID Slide-to-Sign",
       body:
-        "Deliberate tactile drag confirmation paired with Face ID for every Base USDC send, agent request, and remote Cloak Mac co-sign."
+        "Deliberate tactile drag confirmation paired with Face ID for every Base USDC send, agent request, and remote Cloak Desktop co-sign."
     },
     %{
       icon: "island",
@@ -367,9 +367,9 @@ defmodule RegentsWeb.Ios do
     },
     %{
       icon: "cloak",
-      title: "Cloak Mac Companion",
+      title: "Cloak Desktop Companion",
       body:
-        "Zero-config Bonjour LAN discovery with Tailscale failover to view Mac vaults, continue local chats, and co-sign desktop spend from your pocket."
+        "Zero-config Bonjour LAN discovery with Tailscale failover across macOS, Windows, and Linux to monitor vaults, continue local chats, and co-sign desktop spend."
     },
     %{
       icon: "account",
@@ -380,13 +380,13 @@ defmodule RegentsWeb.Ios do
   ]
 
   @fallback_release %{
-    id: "testflight-18",
-    date: ~D[2026-12-06],
-    version: "Internal TestFlight 18",
+    id: "testflight-20",
+    date: ~D[2026-12-07],
+    version: "Internal TestFlight 20",
     title:
-      "60-Second Onboarding, Universal QR Scanner, Cloak Mac Companion, and Unified Regents Account",
+      "46% Leaner Swift Architecture, 2.3x-4.7x Faster Transitions, and RegentSheetPresenter",
     summary:
-      "Regents iOS 3.0 delivers 1-tap Apple/Passkey onboarding with express first-dollar funding, a Universal QR scanner for web sign-in, Cloak Mac pairing, agents, and Base USDC payments, a zero-config Cloak Mac companion with Connected Vaults and Face ID co-signing, plus a unified Regents Account card, per-agent Spend Guardrails, Unified Activity ledger, and Universal Privacy Mode.",
+      "Cuts non-kernel Swift code by 46.2% (keeping LookAtMyQuantInkling MLX Metal kernels 100% untouched), splits AppModel into isolated @Observable domain stores, moves Keychain/QR/ImageIO/Markdown work off the main thread, and introduces a custom 140ms RegentSheetPresenter for 2.30x-4.68x faster runtime transitions.",
     improvements: [],
     fixes: []
   }
@@ -551,21 +551,30 @@ defmodule RegentsWeb.Ios do
     - [Get TestFlight](#{tf_url})
     - [iOS Changelog (#{rel.version})](#{RegentsWeb.PublicDocuments.url(@changelog_path)})
     - [iPhone Installation & Compatibility Docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
-    - [Regents Cloak for Mac](#{RegentsWeb.PublicDocuments.url(@cloak_path)})
+    - [Regents Cloak Desktop (macOS, Windows, Linux)](#{RegentsWeb.PublicDocuments.url(@cloak_path)})
     - [iOS Source on GitHub](#{@source_url})
+
+    ## Complementary to Regents Cloak Desktop (4 Pillars)
+
+    Regents Mobile pairs with Regents Cloak on macOS, Windows, and Linux:
+
+    - **Offline, local AI:** Inkling 2 Mini on iPhone (Apple MLX, $0, 0 bytes out) complements Cloak Desktop's matched local models (Qwen 3.5 4B, Inkling 2 Mini at ~74 tok/s on M4 Max, vision GGUFs & DFlash 2, Qwen 3.8 27B, Qwen 3.8 Flash Next, Ollama & LM Studio).
+    - **Private cloud AI aggregator & CloakDoor:** Venice and Boundless on iPhone complement Cloak Desktop's NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks and CloakDoor (127.0.0.1:8742).
+    - **Private money for you and your agents:** Gasless Base Smart Account, Coinbase App2App / Apple Pay funding, Face ID Slide-to-Sign co-signing, and `.cloakvault` Secure Enclave recovery complement Cloak Desktop's RAILGUN, Privacy Pools v2 (Base ppUSDC -> x402), one-time zkAPI anonymous credentials, Base x402 USDC, Tempo MPP channels, and post-quantum LeanSPHINCS / EIP-8141 Frames bounded by Spend Guardrails and 15-19 TLA+ verified formal models.
+    - **Earn when your computer is idle:** Companion visibility for native Darkbloom (0% Regents cut) and Antseed (peer-to-peer USDC inference marketplace) compute serving on your desktop.
 
     ## Compatibility
 
     | Capability | Requirement | What works |
     | --- | --- | --- |
-    | **App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & Face ID Slide-to-Sign payment review, gasless Base USDC Smart Account, Cloak Mac Companion |
+    | **App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & Face ID Slide-to-Sign payment review, gasless Base USDC Smart Account, Cloak Desktop Companion (macOS, Windows, Linux) |
     | **Offline Inkling compatible** | **iOS 18+**, at least **8 GB RAM** (iPhone 15 Pro / iPhone 16 series or newer), and **13 GB free storage** | Local on-device Inkling 2 Mini MLX chat (9.45 GB SHA-256 verified weights) without network access after downloading in Control Deck |
 
     ## 60-Second First Dollar
 
     #{steps_md}
 
-    ## Built to Drive Your Agents and Cloak on Mac
+    ## Built to Drive Your Agents and Cloak Desktop
 
     #{accordion_md}
 

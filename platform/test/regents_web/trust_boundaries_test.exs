@@ -50,20 +50,20 @@ defmodule RegentsWeb.TrustBoundariesTest do
   end
 
   describe "/cloak download-focused hero, above-the-fold showcase, and Docs handoff" do
-    test "leads with Private AI for your Mac, keeps blue showcase directly after hero, and moves verbose firewall/boundary specs to Docs" do
+    test "leads with Private AI for your computer, keeps blue showcase directly after hero, and moves verbose firewall/boundary specs to Docs" do
       resp = call_get("/cloak", "text/html", 10)
       assert resp.status == 200
       html = resp.resp_body
 
       for required <- [
-            "Private AI for your Mac.",
+            "Private AI for your computer.",
             "Download for Mac",
             "Watch the intro",
             ~s(class="cloak-stage"),
             "127.0.0.1:8742",
             ~s(href="/docs/cloak/claude-code"),
             ~s(href="/docs/trust-boundaries"),
-            "Three modes, one Mac app",
+            "Four pillars, one desktop app",
             "Cost &amp; payment methods"
           ] do
         assert String.contains?(html, required), "missing #{inspect(required)} on /cloak"
@@ -111,7 +111,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       assert ref_docs_md =~ "Local Rewriter"
 
       md = Cloak.markdown()
-      assert md =~ "Private AI for your Mac."
+      assert md =~ "Private AI for your computer."
       assert md =~ "## Your first 5 minutes"
       assert md =~ "/docs/trust-boundaries"
     end
