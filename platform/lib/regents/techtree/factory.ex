@@ -65,8 +65,9 @@ defmodule Regents.Techtree.Factory do
       end
 
     sha = field(attrs, :material_sha256)
+    log_index = field(attrs, :payment_log_index) || 0
 
-    case find_existing_x402_order(tx_hash, payer, sha) do
+    case find_existing_x402_order(tx_hash, log_index, payer, sha) do
       {:ok, existing} ->
         {:ok, existing}
 
@@ -79,7 +80,7 @@ defmodule Regents.Techtree.Factory do
             {:ok, order}
 
           {:error, _} = error ->
-            case find_existing_x402_order(tx_hash, payer, sha) do
+            case find_existing_x402_order(tx_hash, log_index, payer, sha) do
               {:ok, existing} -> {:ok, existing}
               _ -> error
             end
@@ -87,8 +88,10 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  defp find_existing_x402_order(tx_hash, payer, sha) when is_binary(tx_hash) do
-    case read_x402_skills_order_by_tx(tx_hash, actor: %SystemActor{}) do
+  defp find_existing_x402_order(tx_hash, log_index, payer, sha) when is_binary(tx_hash) do
+    case read_x402_skills_order_by_tx(tx_hash, %{payment_log_index: log_index},
+           actor: %SystemActor{}
+         ) do
       {:ok, %{__struct__: Order} = existing} ->
         if existing.payer_wallet == payer and existing.material_sha256 == sha,
           do: {:ok, existing},
@@ -99,7 +102,7 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  defp find_existing_x402_order(_tx_hash, _payer, _sha), do: :none
+  defp find_existing_x402_order(_tx_hash, _log_index, _payer, _sha), do: :none
 
   def open_skills_promo(input, actor: %{human_account_id: owner_id} = actor)
       when is_integer(owner_id) do

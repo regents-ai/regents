@@ -820,10 +820,13 @@ defmodule RegentsWeb.Router do
     get "/publications/:bundle_digest", PublicationController, :show
     get "/publications/:bundle_digest/bundle", PublicationController, :bundle
     get "/publication-keys/:key_id", PublicationKeyController, :show
-    get "/skills/:root_digest", PublishedSkillController, :show
+    get "/skills/uplift", SkillsX402Controller, :discovery
+    options "/skills/uplift", SkillsX402Controller, :preflight
     get "/skills/uplift/x402", SkillsX402Controller, :discovery
     options "/skills/uplift/x402", SkillsX402Controller, :preflight
     get "/skills/uplift/x402/:id", SkillsX402Controller, :show
+    get "/skills/uplift/:id", SkillsX402Controller, :show
+    get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
     post "/upload-preflight", AccountOrdersController, :upload_preflight
@@ -834,6 +837,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :read_only]
     post "/formal-proofs", FormalProofsController, :create
+    post "/skills/uplift", SkillsX402Controller, :create
     post "/skills/uplift/x402", SkillsX402Controller, :create
   end
 

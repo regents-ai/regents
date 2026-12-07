@@ -307,6 +307,8 @@ defmodule Regents.Techtree.Factory.Order do
       argument :payer_wallet, :string, allow_nil?: false
       argument :treasury_wallet, :string, allow_nil?: false
       argument :payment_transaction_hash, :string, allow_nil?: false
+      argument :payment_log_index, :integer, default: 0, constraints: [min: 0]
+      argument :payment_reference, :string, constraints: [max_length: 120]
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
       argument :material_sha256, :string, allow_nil?: false
       argument :material_size, :integer, allow_nil?: false
@@ -318,6 +320,14 @@ defmodule Regents.Techtree.Factory.Order do
 
         tx_hash =
           changeset |> Ash.Changeset.get_argument(:payment_transaction_hash) |> String.downcase()
+
+        log_index = Ash.Changeset.get_argument(changeset, :payment_log_index) || 0
+
+        payment_ref =
+          case Ash.Changeset.get_argument(changeset, :payment_reference) do
+            ref when is_binary(ref) and ref != "" -> ref
+            _ -> "base:x402:usdc:" <> tx_hash
+          end
 
         bytes = Ash.Changeset.get_argument(changeset, :material_archive)
         sha = Ash.Changeset.get_argument(changeset, :material_sha256)
@@ -371,7 +381,17 @@ defmodule Regents.Techtree.Factory.Order do
         |> Ash.Changeset.force_change_attribute(:agent_wallet, payer)
         |> Ash.Changeset.force_change_attribute(:treasury_wallet, treasury)
         |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
-        |> Ash.Changeset.force_change_attribute(:payment_log_index, 0)
+        |> Ash.Changeset.force_change_attribute(:payment_log_index, log_index)
+        |> Ash.Changeset.force_change_attribute(:quote_amount, 149_000_000)
+        |> Ash.Changeset.force_change_attribute(
+          :quote_scope,
+          "Call-less Skill Uplift ($149.00 USDC)"
+        )
+        |> Ash.Changeset.force_change_attribute(
+          :quote_expires_at,
+          DateTime.add(now, 300, :second)
+        )
+        |> Ash.Changeset.force_change_attribute(:payment_reference, payment_ref)
         |> Ash.Changeset.force_change_attribute(:paid_at, now)
         |> Ash.Changeset.force_change_attribute(:started_at, now)
         |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
@@ -760,7 +780,8 @@ defmodule Regents.Techtree.Factory.Order do
 
     read :x402_skills_order_by_tx do
       get? true
-      filter expr(offer == ^@skills_x402 and payment_log_index == 0)
+      argument :payment_log_index, :integer, default: 0
+      filter expr(offer == ^@skills_x402 and payment_log_index == ^arg(:payment_log_index))
       prepare build(select: @public_fields)
     end
 

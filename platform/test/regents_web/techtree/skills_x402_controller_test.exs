@@ -6,8 +6,9 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
   alias RegentPayments.USDC
   alias Regents.Account.Actors.System, as: SystemActor
+  alias Regents.Patchbay.Probes.PaymentEndpoint
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Order, PilotInvoice, PilotTrace}
+  alias Regents.Techtree.Factory.{Order, PaymentRails, PilotInvoice, PilotTrace}
   alias Regents.Techtree.Projects.Package
   alias Regents.Test.GoldenPathDB
   alias RegentsWeb.Endpoint
@@ -20,6 +21,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   @payer "0x1111111111111111111111111111111111111111"
   @operator_token "skills-x402-test-operator-secret"
   @price_atomic "149000000"
+  @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
   defmodule FakeFacilitator do
     @agent_key :skills_x402_fake_facilitator
@@ -60,13 +62,16 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       end)
     end
 
-    def settle(payment, _requirement) do
+    def settle(payment, requirement) do
       Agent.get_and_update(@agent_key, fn s ->
         result =
           case s.settle_result do
             nil ->
               nonce = get_in(payment, ["payload", "authorization", "nonce"]) || "0x0"
-              tx = "0x" <> Base.encode16(:crypto.hash(:sha256, "tx:" <> nonce), case: :lower)
+              net = requirement["network"] || USDC.network()
+
+              tx =
+                "0x" <> Base.encode16(:crypto.hash(:sha256, "tx:#{net}:#{nonce}"), case: :lower)
 
               {:ok,
                %{
@@ -74,7 +79,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                  body: %{
                    "success" => true,
                    "transaction" => tx,
-                   "network" => USDC.network(),
+                   "network" => net,
                    "payer" => get_in(payment, ["payload", "authorization", "from"])
                  }
                }}
@@ -86,6 +91,42 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         {result, %{s | settle_calls: s.settle_calls + 1}}
       end)
     end
+  end
+
+  defmodule FakeEvmRpc do
+    @agent_key :skills_x402_fake_evm_rpc
+
+    def start_state(handler \\ nil) do
+      state = %{calls: [], handler: handler || (&default_handler/3)}
+
+      case Agent.start_link(fn -> state end, name: @agent_key) do
+        {:ok, _pid} ->
+          :ok
+
+        {:error, {:already_started, _pid}} ->
+          Agent.update(@agent_key, fn _ -> state end)
+          :ok
+      end
+    end
+
+    def set_handler(handler) when is_function(handler, 3) do
+      Agent.update(@agent_key, &%{&1 | handler: handler})
+    end
+
+    def calls do
+      Agent.get(@agent_key, fn s -> Enum.reverse(s.calls) end)
+    end
+
+    def call(url, method, params) do
+      handler =
+        Agent.get_and_update(@agent_key, fn s ->
+          {s.handler, %{s | calls: [{url, method, params} | s.calls]}}
+        end)
+
+      handler.(url, method, params)
+    end
+
+    defp default_handler(_url, _method, _params), do: {:error, :rpc_unavailable}
   end
 
   setup_all do
@@ -103,11 +144,16 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
   setup do
     FakeFacilitator.start_state()
+    FakeEvmRpc.start_state()
 
     overrides = [
       techtree_pilot_treasury: @treasury,
       techtree_factory_operator_token: @operator_token,
       techtree_x402_facilitator: FakeFacilitator,
+      techtree_arc_x402_facilitator: FakeFacilitator,
+      techtree_evm_rpc: FakeEvmRpc,
+      techtree_rpc_poll_attempts: 3,
+      techtree_rpc_poll_interval_ms: 0,
       read_only: false
     ]
 
@@ -137,6 +183,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert expose =~ "PAYMENT-REQUIRED"
       assert expose =~ "PAYMENT-RESPONSE"
       assert expose =~ "X-PAYMENT-RESPONSE"
+      assert expose =~ "WWW-Authenticate"
+      assert expose =~ "Payment-Receipt"
 
       body = Jason.decode!(conn.resp_body)
       assert body["available"] == true
@@ -148,6 +196,22 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert body["pay_to"] == @treasury
       assert body["x402_version"] == 2
       assert body["scheme"] == "exact"
+      assert is_list(body["rails"])
+      rail_ids = Enum.map(body["rails"], & &1["id"])
+      assert rail_ids == ["base_x402", "tempo_mpp", "arc_usdc"]
+
+      tempo_rail = Enum.find(body["rails"], &(&1["id"] == "tempo_mpp"))
+      assert tempo_rail["network"] == "eip155:4217"
+      assert tempo_rail["asset"] == PaymentRails.tempo_asset()
+      assert tempo_rail["price_atomic"] == @price_atomic
+
+      arc_rail = Enum.find(body["rails"], &(&1["id"] == "arc_usdc"))
+      assert arc_rail["network"] == "eip155:5042"
+      assert arc_rail["asset"] == PaymentRails.arc_asset()
+      assert arc_rail["circle_domain"] == 26
+      assert arc_rail["price_atomic"] == @price_atomic
+      assert arc_rail["price_native_wei"] == "149000000000000000000"
+
       assert is_map(body["archive_requirements"])
       assert body["archive_requirements"]["max_bytes"] == 5_242_880
 
@@ -160,6 +224,19 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert is_map(body["bazaar"]["schema"])
       assert is_map(body["instructions"]["step_1"])
       assert is_map(body["instructions"]["step_2"])
+      assert_no_internal_cost_keys(body)
+    end
+
+    test "clean alias GET /api/v1/techtree/skills/uplift returns identical multi-rail discovery with zero COGS keys" do
+      conn = call_endpoint(:get, "/api/v1/techtree/skills/uplift")
+
+      assert conn.status == 200
+      body = Jason.decode!(conn.resp_body)
+      assert body["available"] == true
+      assert body["offer"] == "skills-pilot-x402-v1"
+      assert body["endpoint"] =~ "/api/v1/techtree/skills/uplift"
+      refute body["endpoint"] =~ "/uplift/x402"
+      assert Enum.map(body["rails"], & &1["id"]) == ["base_x402", "tempo_mpp", "arc_usdc"]
       assert_no_internal_cost_keys(body)
     end
 
@@ -216,8 +293,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     end
   end
 
-  describe "3. POST valid archive unpaid -> 402 with decodable PAYMENT-REQUIRED" do
-    test "returns 402 Payment Required with canonical x402 v2 PAYMENT-REQUIRED header and Bazaar metadata" do
+  describe "3. POST valid archive unpaid -> 402 with PAYMENT-REQUIRED + WWW-Authenticate (dual-rail)" do
+    test "returns 402 with Base + Arc x402 accepts, Tempo + Arc MPP challenges, and passes PaymentEndpoint.analyze_wire/1" do
       tgz = valid_skills_pilot_tgz("unpaid")
       sha = Package.sha256(tgz)
 
@@ -230,21 +307,71 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
       assert conn.status == 402
       assert get_resp_header(conn, "access-control-allow-origin") == ["*"]
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert [vary] = get_resp_header(conn, "vary")
+      assert vary =~ "Authorization"
       assert [expose] = get_resp_header(conn, "access-control-expose-headers")
       assert expose =~ "PAYMENT-REQUIRED"
+      assert expose =~ "WWW-Authenticate"
+      assert expose =~ "Payment-Receipt"
 
       [encoded_required] = get_resp_header(conn, "payment-required")
       assert {:ok, decoded} = PaymentRequired.decode(encoded_required)
       assert decoded["x402Version"] == 2
-      assert [accept] = decoded["accepts"]
-      assert accept["scheme"] == "exact"
-      assert accept["network"] == USDC.network()
-      assert accept["asset"] == USDC.asset()
-      assert accept["payTo"] == @treasury
-      assert accept["amount"] == @price_atomic
-      assert accept["maxTimeoutSeconds"] == 300
-      assert accept["extra"] == USDC.signing_domain()
+      assert [base_accept, arc_accept] = decoded["accepts"]
+
+      assert base_accept["scheme"] == "exact"
+      assert base_accept["network"] == USDC.network()
+      assert base_accept["asset"] == USDC.asset()
+      assert base_accept["payTo"] == @treasury
+      assert base_accept["amount"] == @price_atomic
+      assert base_accept["maxTimeoutSeconds"] == 300
+      assert base_accept["extra"] == USDC.signing_domain()
+
+      assert arc_accept["scheme"] == "exact"
+      assert arc_accept["network"] == "eip155:5042"
+      assert arc_accept["asset"] == PaymentRails.arc_asset()
+      assert arc_accept["payTo"] == @treasury
+      assert arc_accept["amount"] == @price_atomic
+      assert arc_accept["maxTimeoutSeconds"] == 300
+      assert arc_accept["extra"] == %{"name" => "USDC", "version" => "2"}
       assert is_map(decoded["extensions"]["bazaar"])
+
+      www_auth_headers = get_resp_header(conn, "www-authenticate")
+      assert length(www_auth_headers) == 2
+
+      assert Enum.any?(
+               www_auth_headers,
+               &(&1 =~ ~s(method="tempo") and &1 =~ ~s(intent="charge"))
+             )
+
+      assert Enum.any?(www_auth_headers, &(&1 =~ ~s(method="arc") and &1 =~ ~s(intent="charge")))
+
+      # Run Patchbay's live wire conformance analyzer against this exact 402 + OPTIONS capture
+      pf_conn = call_endpoint(:options, "/api/v1/techtree/skills/uplift")
+      assert pf_conn.status == 204
+
+      analysis =
+        PaymentEndpoint.analyze_wire(%{
+          url: "https://regents.sh/api/v1/techtree/skills/uplift",
+          method: "POST",
+          status: conn.status,
+          headers: conn.resp_headers,
+          body: conn.resp_body,
+          preflight: %{status: pf_conn.status, headers: pf_conn.resp_headers}
+        })
+
+      assert analysis.verdict == :pass
+      assert analysis.detected_protocols == ["x402", "mpp"]
+      assert analysis.x402.accepts_valid? == true
+      assert analysis.x402.accepts_count == 2
+      assert analysis.mpp.valid? == true
+      assert analysis.mpp.count == 2
+      assert Enum.all?(analysis.mpp.challenges, & &1.valid?)
+      assert analysis.cors.preflight_ok == true
+      assert Enum.any?(analysis.checks, &(&1.code == "dual_protocol" and &1.level == :pass))
+      refute Enum.any?(analysis.checks, &(&1.code == "dual_price_mismatch"))
+      refute Enum.any?(analysis.checks, &(&1.level == :fail))
 
       body = Jason.decode!(conn.resp_body)
       assert body["status"] == "payment_required"
@@ -252,12 +379,14 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert body["price_usdc"] == "149.00"
       assert body["material_sha256"] == sha
       assert body["material_size"] == byte_size(tgz)
+      assert length(body["mpp_challenges"]) == 2
       assert body["refund_policy"]["diagnostic_fee_usdc"] == "20.00"
       assert body["refund_policy"]["no_gain_refund_usdc"] == "129.00"
       assert body["refund_policy"]["failure_refund_usdc"] == "149.00"
       assert_no_internal_cost_keys(body)
 
       assert FakeFacilitator.counts() == %{verify: 0, settle: 0}
+      assert FakeEvmRpc.calls() == []
     end
   end
 
@@ -612,6 +741,662 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     end
   end
 
+  describe "8. Tempo Mainnet (eip155:4217) MPP USDC.e rail" do
+    test "settles via Authorization: Payment (type: hash) on /api/v1/techtree/skills/uplift, returns Payment-Receipt, OrderBridge visibility, and Tempo refund metadata" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("tempo-hash")
+        sha = Package.sha256(tgz)
+        tx_hash = unique_tx_hash("tempo-hash-1")
+        now_ts = System.system_time(:second)
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 4217,
+            block_timestamp: now_ts - 15,
+            receipts: %{
+              tx_hash =>
+                erc20_receipt(
+                  tx_hash,
+                  PaymentRails.tempo_asset(),
+                  @payer,
+                  @treasury,
+                  149_000_000,
+                  3
+                )
+            }
+          })
+        )
+
+        challenge = fetch_mpp_challenge(tgz, "tempo")
+        auth_header = build_mpp_auth_header(challenge, %{"type" => "hash", "hash" => tx_hash})
+
+        conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "material_sha256" => sha,
+              "title" => "Tempo MPP Skill Uplift"
+            },
+            [{"authorization", auth_header}]
+          )
+
+        assert conn.status == 201
+        assert [encoded_receipt] = get_resp_header(conn, "payment-receipt")
+        receipt = decode_b64url_json!(encoded_receipt)
+        assert receipt["status"] == "success"
+        assert receipt["method"] == "tempo"
+        assert receipt["reference"] == tx_hash
+        assert receipt["challengeId"] == challenge["id"]
+        assert receipt["network"] == "eip155:4217"
+        assert receipt["asset"] == PaymentRails.tempo_asset()
+        assert receipt["amount"] == @price_atomic
+        assert receipt["payer"] == @payer
+        assert is_binary(receipt["timestamp"])
+
+        body = Jason.decode!(conn.resp_body)
+        assert body["state"] == "paid"
+        assert body["payment_rail"] == "tempo_mpp"
+        assert body["payment_network"] == "eip155:4217"
+        assert body["payment_reference"] == "tempo:mpp:usdc_e:" <> tx_hash
+        assert body["payment_transaction_hash"] == tx_hash
+        assert body["payer_wallet"] == @payer
+        assert body["status_url"] =~ "/api/v1/techtree/skills/uplift/#{body["order_id"]}"
+        assert_no_internal_cost_keys(body)
+
+        # Status read works on clean alias /api/v1/techtree/skills/uplift/:id
+        status_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/#{body["order_id"]}",
+            [{"authorization", "Bearer #{body["status_token"]}"}]
+          )
+
+        assert status_conn.status == 200
+        status_body = Jason.decode!(status_conn.resp_body)
+        assert status_body["payment_reference"] == "tempo:mpp:usdc_e:" <> tx_hash
+
+        # OrderBridge sees the Tempo-paid order immediately
+        bridge_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/factory/orders?state=paid",
+            [{"authorization", "Bearer #{@operator_token}"}]
+          )
+
+        assert bridge_conn.status == 200
+        %{"orders" => bridge_orders} = Jason.decode!(bridge_conn.resp_body)
+        assert Enum.any?(bridge_orders, &(&1["id"] == body["order_id"]))
+
+        # PilotInvoice.refund/1 carries exact Tempo rail metadata on terminal failure
+        {:ok, db_order} = Factory.get_bridge_order(body["order_id"], actor: %SystemActor{})
+        assert db_order.payment_reference == "tempo:mpp:usdc_e:" <> tx_hash
+        assert db_order.payment_log_index == 3
+
+        {:ok, failed} =
+          Factory.fail_order(db_order, %{external_job_id: "job-tempo-fail"},
+            actor: %SystemActor{}
+          )
+
+        refund = PilotInvoice.refund(failed)
+        assert refund.status == "due"
+        assert refund.rail == "tempo_mpp"
+        assert refund.network == "eip155:4217"
+        assert refund.chain_id == 4217
+        assert refund.asset == PaymentRails.tempo_asset()
+        assert refund.from == @treasury
+        assert refund.to == @payer
+        assert refund.amount_usdc_micro == 149_000_000
+
+        # Replay of the same Tempo tx hash is rejected with 409
+        replay_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"authorization", auth_header}]
+          )
+
+        assert replay_conn.status == 409
+        assert Jason.decode!(replay_conn.resp_body)["error"]["code"] == "payment_replayed"
+      end)
+    end
+
+    test "broadcasts and verifies Tempo MPP (type: transaction) and blocks replay via both transaction and resulting hash" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("tempo-rawtx")
+        tx_hash = unique_tx_hash("tempo-rawtx-1")
+        raw_tx = "0x02f870" <> String.duplicate("ab", 40)
+        now_ts = System.system_time(:second)
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 4217,
+            block_timestamp: now_ts - 5,
+            broadcast_tx_hash: tx_hash,
+            receipts: %{
+              tx_hash =>
+                erc20_receipt(
+                  tx_hash,
+                  PaymentRails.tempo_asset(),
+                  @payer,
+                  @treasury,
+                  149_000_000,
+                  1
+                )
+            }
+          })
+        )
+
+        challenge = fetch_mpp_challenge(tgz, "tempo")
+
+        # Also exercise top-level method/payload tolerance with valid HMAC challenge
+        top_level_cred =
+          %{
+            "id" => challenge["id"],
+            "method" => "tempo",
+            "intent" => "charge",
+            "expires" => challenge["expires"],
+            "request" => challenge["request_base64url"],
+            "payload" => %{"type" => "transaction", "signature" => raw_tx}
+          }
+          |> Jason.encode!()
+          |> Base.url_encode64(padding: false)
+
+        conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"authorization", "Payment " <> top_level_cred}]
+          )
+
+        assert conn.status == 201
+        assert [encoded_receipt] = get_resp_header(conn, "payment-receipt")
+        receipt = decode_b64url_json!(encoded_receipt)
+        assert receipt["method"] == "tempo"
+        assert receipt["reference"] == tx_hash
+
+        assert Enum.any?(FakeEvmRpc.calls(), fn {_url, method, params} ->
+                 method == "eth_sendRawTransaction" and params == [raw_tx]
+               end)
+
+        # Replaying the resulting hash is blocked with 409
+        hash_header = build_mpp_auth_header(challenge, %{"type" => "hash", "hash" => tx_hash})
+
+        replay_hash =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"authorization", hash_header}]
+          )
+
+        assert replay_hash.status == 409
+      end)
+    end
+
+    test "fails closed on forged challenge ID, expired challenge, wrong chain ID, wrong token, underpayment, and stale block" do
+      tgz = valid_skills_pilot_tgz("tempo-neg")
+      payload = %{"material_archive_base64" => Base.encode64(tgz)}
+      challenge = fetch_mpp_challenge(tgz, "tempo")
+      tx_hash = unique_tx_hash("tempo-neg-1")
+      now_ts = System.system_time(:second)
+
+      # 1. Forged challenge ID fails closed before touching RPC
+      forged = Map.put(challenge, "id", "mpp_forged_challenge_id")
+
+      conn_forged =
+        call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+          {"authorization", build_mpp_auth_header(forged, %{"type" => "hash", "hash" => tx_hash})}
+        ])
+
+      assert conn_forged.status == 402
+      assert FakeEvmRpc.calls() == []
+
+      # 2. Expired challenge (valid HMAC but past expires) fails closed before touching RPC
+      secret = Application.fetch_env!(:regents, Endpoint)[:secret_key_base]
+
+      past_expires =
+        DateTime.add(DateTime.utc_now(), -60, :second)
+        |> DateTime.truncate(:second)
+        |> DateTime.to_iso8601()
+
+      expired_id =
+        PaymentRails.compute_challenge_id(
+          secret,
+          "tempo",
+          "charge",
+          past_expires,
+          challenge["request_base64url"]
+        )
+
+      expired_ch = Map.merge(challenge, %{"id" => expired_id, "expires" => past_expires})
+
+      conn_expired =
+        call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+          {"authorization",
+           build_mpp_auth_header(expired_ch, %{"type" => "hash", "hash" => tx_hash})}
+        ])
+
+      assert conn_expired.status == 402
+      assert FakeEvmRpc.calls() == []
+
+      auth_header = build_mpp_auth_header(challenge, %{"type" => "hash", "hash" => tx_hash})
+
+      # 3. Wrong chain ID (Base 8453 instead of Tempo 4217)
+      FakeEvmRpc.set_handler(
+        mock_rpc_handler(%{
+          chain_id: 8453,
+          block_timestamp: now_ts - 10,
+          receipts: %{
+            tx_hash =>
+              erc20_receipt(
+                tx_hash,
+                PaymentRails.tempo_asset(),
+                @payer,
+                @treasury,
+                149_000_000,
+                0
+              )
+          }
+        })
+      )
+
+      assert call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+               {"authorization", auth_header}
+             ]).status == 402
+
+      # 4. Wrong token address
+      FakeEvmRpc.set_handler(
+        mock_rpc_handler(%{
+          chain_id: 4217,
+          block_timestamp: now_ts - 10,
+          receipts: %{
+            tx_hash => erc20_receipt(tx_hash, USDC.asset(), @payer, @treasury, 149_000_000, 0)
+          }
+        })
+      )
+
+      assert call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+               {"authorization", auth_header}
+             ]).status == 402
+
+      # 5. Insufficient amount
+      FakeEvmRpc.set_handler(
+        mock_rpc_handler(%{
+          chain_id: 4217,
+          block_timestamp: now_ts - 10,
+          receipts: %{
+            tx_hash =>
+              erc20_receipt(
+                tx_hash,
+                PaymentRails.tempo_asset(),
+                @payer,
+                @treasury,
+                148_999_999,
+                0
+              )
+          }
+        })
+      )
+
+      assert call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+               {"authorization", auth_header}
+             ]).status == 402
+
+      # 6. Stale block (> 24 hours old)
+      FakeEvmRpc.set_handler(
+        mock_rpc_handler(%{
+          chain_id: 4217,
+          block_timestamp: now_ts - 90_000,
+          receipts: %{
+            tx_hash =>
+              erc20_receipt(
+                tx_hash,
+                PaymentRails.tempo_asset(),
+                @payer,
+                @treasury,
+                149_000_000,
+                0
+              )
+          }
+        })
+      )
+
+      assert call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+               {"authorization", auth_header}
+             ]).status == 402
+
+      # 7. Self-payment (from == treasury)
+      FakeEvmRpc.set_handler(
+        mock_rpc_handler(%{
+          chain_id: 4217,
+          block_timestamp: now_ts - 10,
+          receipts: %{
+            tx_hash =>
+              erc20_receipt(
+                tx_hash,
+                PaymentRails.tempo_asset(),
+                @treasury,
+                @treasury,
+                149_000_000,
+                0
+              )
+          }
+        })
+      )
+
+      assert call_json(:post, "/api/v1/techtree/skills/uplift", payload, [
+               {"authorization", auth_header}
+             ]).status == 402
+
+      # 8. Invalid archive fails with 422 BEFORE touching RPC even when MPP Authorization is present
+      FakeEvmRpc.start_state()
+
+      conn_bad_archive =
+        call_json(:post, "/api/v1/techtree/skills/uplift", %{}, [{"authorization", auth_header}])
+
+      assert conn_bad_archive.status == 422
+      assert FakeEvmRpc.calls() == []
+    end
+  end
+
+  describe "9. Circle Arc Mainnet (eip155:5042) USDC rails (MPP ERC-20, native 18-dec, direct header/body, and x402)" do
+    test "verifies Arc MPP ERC-20 6-dec Transfer, native 18-dec transfer, X-Arc-Tx-Hash, and blocks Arc Testnet (5042002) & replays" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("arc-rails")
+        now_ts = System.system_time(:second)
+        erc20_tx = unique_tx_hash("arc-erc20-1")
+        native_tx = unique_tx_hash("arc-native-1")
+        direct_tx = unique_tx_hash("arc-direct-1")
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 5042,
+            block_timestamp: now_ts - 20,
+            receipts: %{
+              erc20_tx =>
+                erc20_receipt(
+                  erc20_tx,
+                  PaymentRails.arc_asset(),
+                  @payer,
+                  @treasury,
+                  149_000_000,
+                  2
+                ),
+              native_tx => empty_logs_receipt(native_tx),
+              direct_tx =>
+                erc20_receipt(
+                  direct_tx,
+                  PaymentRails.arc_asset(),
+                  @payer,
+                  @treasury,
+                  149_000_000,
+                  0
+                )
+            },
+            transactions: %{
+              native_tx => %{
+                "hash" => native_tx,
+                "from" => @payer,
+                "to" => @treasury,
+                "value" => "0x" <> Integer.to_string(149_000_000_000_000_000_000, 16)
+              }
+            }
+          })
+        )
+
+        # Path B1: Authorization: Payment (method="arc", ERC-20 6-dec Transfer)
+        arc_challenge = fetch_mpp_challenge(tgz, "arc")
+
+        arc_erc20_auth =
+          build_mpp_auth_header(arc_challenge, %{"type" => "hash", "hash" => erc20_tx})
+
+        conn_erc20 =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"authorization", arc_erc20_auth}]
+          )
+
+        assert conn_erc20.status == 201
+        assert [encoded_receipt] = get_resp_header(conn_erc20, "payment-receipt")
+        receipt = decode_b64url_json!(encoded_receipt)
+        assert receipt["status"] == "success"
+        assert receipt["method"] == "arc"
+        assert receipt["network"] == "eip155:5042"
+        assert receipt["asset"] == PaymentRails.arc_asset()
+        assert receipt["reference"] == erc20_tx
+        assert receipt["payer"] == @payer
+
+        erc20_body = Jason.decode!(conn_erc20.resp_body)
+        assert erc20_body["payment_rail"] == "arc_usdc"
+        assert erc20_body["payment_reference"] == "arc:usdc:" <> erc20_tx
+        assert_no_internal_cost_keys(erc20_body)
+
+        # Cross-path replay via X-Arc-Tx-Hash is rejected with 409
+        cross_replay =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"x-arc-tx-hash", erc20_tx}]
+          )
+
+        assert cross_replay.status == 409
+
+        # Path B2: Authorization: Payment (method="arc", native 18-dec Arc USDC transfer)
+        arc_native_auth =
+          build_mpp_auth_header(arc_challenge, %{"type" => "hash", "hash" => native_tx})
+
+        conn_native =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"authorization", arc_native_auth}]
+          )
+
+        assert conn_native.status == 201
+        native_body = Jason.decode!(conn_native.resp_body)
+        assert native_body["payment_rail"] == "arc_usdc"
+        assert native_body["payment_transaction_hash"] == native_tx
+        assert native_body["payment_reference"] == "arc:usdc:" <> native_tx
+
+        # OrderBridge sees native Arc order & PilotInvoice.refund/1 carries Arc rail metadata
+        {:ok, db_native} =
+          Factory.get_bridge_order(native_body["order_id"], actor: %SystemActor{})
+
+        {:ok, failed_arc} =
+          Factory.fail_order(db_native, %{external_job_id: "job-arc-fail"}, actor: %SystemActor{})
+
+        refund = PilotInvoice.refund(failed_arc)
+        assert refund.rail == "arc_usdc"
+        assert refund.network == "eip155:5042"
+        assert refund.chain_id == 5042
+        assert refund.asset == PaymentRails.arc_asset()
+        assert refund.to == @payer
+
+        # Path B3: Direct JSON arc_tx_hash
+        conn_direct =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "arc_tx_hash" => direct_tx
+            }
+          )
+
+        assert conn_direct.status == 201
+        assert [_] = get_resp_header(conn_direct, "payment-receipt")
+
+        # Arc Testnet (chain_id 5042002) is strictly rejected!
+        testnet_tx = unique_tx_hash("arc-testnet-1")
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 5_042_002,
+            block_timestamp: now_ts - 5,
+            receipts: %{
+              testnet_tx =>
+                erc20_receipt(
+                  testnet_tx,
+                  PaymentRails.arc_asset(),
+                  @payer,
+                  @treasury,
+                  149_000_000,
+                  0
+                )
+            }
+          })
+        )
+
+        conn_testnet =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"x-arc-tx-hash", testnet_tx}]
+          )
+
+        assert conn_testnet.status == 402
+        assert Jason.decode!(conn_testnet.resp_body)["error"]["message"] =~ "chain ID"
+
+        # Underpaid native Arc USDC (< 149 * 10^18 wei) is rejected with 402
+        underpaid_native_tx = unique_tx_hash("arc-native-underpaid")
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 5042,
+            block_timestamp: now_ts - 5,
+            receipts: %{underpaid_native_tx => empty_logs_receipt(underpaid_native_tx)},
+            transactions: %{
+              underpaid_native_tx => %{
+                "hash" => underpaid_native_tx,
+                "from" => @payer,
+                "to" => @treasury,
+                "value" => "0x" <> Integer.to_string(148_000_000_000_000_000_000, 16)
+              }
+            }
+          })
+        )
+
+        assert call_json(
+                 :post,
+                 "/api/v1/techtree/skills/uplift",
+                 %{"material_archive_base64" => Base.encode64(tgz)},
+                 [{"x-arc-tx-hash", underpaid_native_tx}]
+               ).status == 402
+
+        # Arc MPP (type: transaction) broadcasts and settles cleanly
+        arc_raw_tx = "0x02f871" <> String.duplicate("cd", 40)
+        arc_bcast_tx = unique_tx_hash("arc-bcast-1")
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 5042,
+            block_timestamp: now_ts - 5,
+            broadcast_tx_hash: arc_bcast_tx,
+            receipts: %{
+              arc_bcast_tx =>
+                erc20_receipt(
+                  arc_bcast_tx,
+                  PaymentRails.arc_asset(),
+                  @payer,
+                  @treasury,
+                  149_000_000,
+                  0
+                )
+            }
+          })
+        )
+
+        arc_tx_auth =
+          build_mpp_auth_header(arc_challenge, %{
+            "type" => "transaction",
+            "signature" => arc_raw_tx
+          })
+
+        conn_arc_bcast =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"authorization", arc_tx_auth}]
+          )
+
+        assert conn_arc_bcast.status == 201
+        assert [bcast_receipt_b64] = get_resp_header(conn_arc_bcast, "payment-receipt")
+        assert decode_b64url_json!(bcast_receipt_b64)["reference"] == arc_bcast_tx
+      end)
+    end
+
+    test "settles Arc USDC via x402 PAYMENT-SIGNATURE (eip155:5042) with PAYMENT-RESPONSE and arc:x402:usdc payment_reference" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("arc-x402")
+        nonce = unique_nonce()
+
+        sig_header =
+          build_payment_header(nonce,
+            network: "eip155:5042",
+            asset: PaymentRails.arc_asset(),
+            extra: PaymentRails.arc_signing_domain()
+          )
+
+        conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"payment-signature", sig_header}]
+          )
+
+        assert conn.status == 201
+        assert [encoded_response] = get_resp_header(conn, "payment-response")
+        assert {:ok, payment_resp} = PaymentResponse.decode(encoded_response)
+        assert payment_resp["success"] == true
+        assert payment_resp["network"] == "eip155:5042"
+
+        body = Jason.decode!(conn.resp_body)
+        assert body["payment_rail"] == "arc_x402"
+        assert body["payment_network"] == "eip155:5042"
+
+        assert body["payment_reference"] ==
+                 "arc:x402:usdc:" <> String.downcase(payment_resp["transaction"])
+
+        assert_no_internal_cost_keys(body)
+
+        {:ok, db_order} = Factory.get_bridge_order(body["order_id"], actor: %SystemActor{})
+
+        {:ok, failed} =
+          Factory.fail_order(db_order, %{external_job_id: "job-arc-x402-fail"},
+            actor: %SystemActor{}
+          )
+
+        refund = PilotInvoice.refund(failed)
+        assert refund.rail == "arc_x402"
+        assert refund.network == "eip155:5042"
+        assert refund.chain_id == 5042
+        assert refund.asset == PaymentRails.arc_asset()
+
+        # Replay of the same Arc x402 signature is blocked with 409
+        replay_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"payment-signature", sig_header}]
+          )
+
+        assert replay_conn.status == 409
+      end)
+    end
+  end
+
   # Helpers
 
   defp call_endpoint(method, path, headers \\ []) do
@@ -619,6 +1404,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       Enum.reduce(headers, conn(method, path), fn {k, v}, acc ->
         put_req_header(acc, k, v)
       end)
+      |> Map.put(:remote_ip, unique_remote_ip())
 
     Endpoint.call(conn, Endpoint.init([]))
   end
@@ -626,6 +1412,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   defp call_json(method, path, body, headers \\ []) do
     conn =
       conn(method, path, Jason.encode!(body))
+      |> Map.put(:remote_ip, unique_remote_ip())
       |> put_req_header("content-type", "application/json")
       |> put_req_header("accept", "application/json")
 
@@ -637,22 +1424,30 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     Endpoint.call(conn, Endpoint.init([]))
   end
 
+  defp unique_remote_ip do
+    n = System.unique_integer([:positive])
+    {198, 51, rem(div(n, 250), 250) + 1, rem(n, 250) + 1}
+  end
+
   defp build_payment_header(nonce, opts \\ []) do
     now = System.system_time(:second)
     from = Keyword.get(opts, :from, @payer)
     to = Keyword.get(opts, :to, @treasury)
     value = Keyword.get(opts, :value, @price_atomic)
+    network = Keyword.get(opts, :network, USDC.network())
+    asset = Keyword.get(opts, :asset, USDC.asset())
+    extra = Keyword.get(opts, :extra, USDC.signing_domain())
 
     payment = %{
       "x402Version" => 2,
       "accepted" => %{
         "scheme" => "exact",
-        "network" => USDC.network(),
+        "network" => network,
         "amount" => @price_atomic,
-        "asset" => USDC.asset(),
+        "asset" => asset,
         "payTo" => @treasury,
         "maxTimeoutSeconds" => 300,
-        "extra" => USDC.signing_domain()
+        "extra" => extra
       },
       "payload" => %{
         "signature" => "0x" <> String.duplicate("a", 130),
@@ -668,6 +1463,108 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     }
 
     payment |> Jason.encode!() |> Base.encode64()
+  end
+
+  defp fetch_mpp_challenge(tgz, method) do
+    conn =
+      call_json(:post, "/api/v1/techtree/skills/uplift", %{
+        "material_archive_base64" => Base.encode64(tgz)
+      })
+
+    assert conn.status == 402
+    body = Jason.decode!(conn.resp_body)
+    Enum.find(body["mpp_challenges"], &(&1["method"] == method))
+  end
+
+  defp build_mpp_auth_header(challenge, payload) do
+    cred = %{
+      "challenge" => %{
+        "id" => challenge["id"],
+        "method" => challenge["method"],
+        "intent" => challenge["intent"],
+        "expires" => challenge["expires"],
+        "request" => challenge["request_base64url"]
+      },
+      "payload" => payload
+    }
+
+    "Payment " <> (cred |> Jason.encode!() |> Base.url_encode64(padding: false))
+  end
+
+  defp decode_b64url_json!(encoded) do
+    {:ok, raw} = Base.url_decode64(encoded, padding: false)
+    Jason.decode!(raw)
+  end
+
+  defp unique_tx_hash(label) do
+    "0x" <>
+      Base.encode16(
+        :crypto.hash(:sha256, label <> ":" <> Base.encode16(:crypto.strong_rand_bytes(8))),
+        case: :lower
+      )
+  end
+
+  defp mock_rpc_handler(config) do
+    chain_hex = "0x" <> Integer.to_string(config.chain_id, 16)
+    block_ts_hex = "0x" <> Integer.to_string(config.block_timestamp, 16)
+    receipts = Map.get(config, :receipts, %{})
+    transactions = Map.get(config, :transactions, %{})
+    broadcast_tx_hash = Map.get(config, :broadcast_tx_hash)
+
+    fn _url, method, params ->
+      case {method, params} do
+        {"eth_chainId", []} ->
+          {:ok, chain_hex}
+
+        {"eth_sendRawTransaction", [_raw]} when is_binary(broadcast_tx_hash) ->
+          {:ok, broadcast_tx_hash}
+
+        {"eth_getTransactionReceipt", [hash]} ->
+          {:ok, Map.get(receipts, String.downcase(hash))}
+
+        {"eth_getTransactionByHash", [hash]} ->
+          {:ok, Map.get(transactions, String.downcase(hash))}
+
+        {"eth_getBlockByNumber", [_block, false]} ->
+          {:ok, %{"timestamp" => block_ts_hex}}
+
+        _ ->
+          {:error, :rpc_unavailable}
+      end
+    end
+  end
+
+  defp erc20_receipt(tx_hash, token, from, to, amount, log_index) do
+    %{
+      "status" => "0x1",
+      "transactionHash" => tx_hash,
+      "blockNumber" => "0x100",
+      "logs" => [
+        %{
+          "address" => token,
+          "topics" => [
+            @transfer_topic,
+            pad_topic_address(from),
+            pad_topic_address(to)
+          ],
+          "data" => "0x" <> String.pad_leading(Integer.to_string(amount, 16), 64, "0"),
+          "logIndex" => "0x" <> Integer.to_string(log_index, 16)
+        }
+      ]
+    }
+  end
+
+  defp empty_logs_receipt(tx_hash) do
+    %{
+      "status" => "0x1",
+      "transactionHash" => tx_hash,
+      "blockNumber" => "0x100",
+      "logs" => []
+    }
+  end
+
+  defp pad_topic_address("0x" <> hex) do
+    "0x" <> String.duplicate("0", 24) <> String.downcase(hex)
   end
 
   defp unique_nonce do

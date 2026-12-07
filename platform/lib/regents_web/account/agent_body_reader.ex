@@ -128,6 +128,12 @@ defmodule RegentsWeb.Account.AgentBodyReader do
        }),
        do: true
 
+  defp techtree_x402_skills_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "skills", "uplift"]
+       }),
+       do: true
+
   defp techtree_x402_skills_post?(_conn), do: false
 
   # Verify the operator Bearer token before raising a result's body limit,

@@ -1,0 +1,849 @@
+defmodule Regents.Techtree.Factory.PaymentRails do
+  @moduledoc """
+  Multi-rail settlement configuration, MPP HMAC-bound challenge/credential
+  helpers, and EVM JSON-RPC verification for Techtree's call-less $149 Skill
+  Uplift service across:
+
+  1. Base Mainnet (`eip155:8453`) — x402 v2 `USDC` (`0x8335...2913`, 6 decimals)
+  2. Tempo Mainnet (`eip155:4217`) — MPP `USDC.e` (`0x20c0...8b50`, 6 decimals)
+  3. Circle Arc Mainnet (`eip155:5042`, domain `26`) — `USDC`
+     (`0x3600...0000`, 6-decimal ERC-20 / 18-decimal native gas) via x402 v2 or
+     direct on-chain proof / MPP `method="arc"`.
+  """
+
+  alias RegentPayments.USDC
+  alias Regents.Chain.Address
+
+  @price_usdc "149.00"
+  @price_atomic "149000000"
+  @price_atomic_int 149_000_000
+  @arc_native_wei 149_000_000_000_000_000_000
+
+  @tempo_chain_id 4217
+  @tempo_network "eip155:4217"
+  @tempo_asset "0x20c000000000000000000000b9537d11c60e8b50"
+  @default_tempo_rpc_url "https://rpc.tempo.xyz"
+
+  @arc_chain_id 5042
+  @arc_network "eip155:5042"
+  @arc_circle_domain 26
+  @arc_asset "0x3600000000000000000000000000000000000000"
+  @arc_signing_domain %{"name" => "USDC", "version" => "2"}
+  @default_arc_rpc_url "https://rpc.mainnet.arc.io"
+
+  @realm "regents.sh"
+  @mpp_hmac_prefix "techtree-skills-mpp-v1"
+  @default_ttl_seconds 300
+  @max_block_age_seconds 86_400
+  @max_future_skew_seconds 300
+  @max_raw_tx_hex_bytes 131_072
+  @max_credential_bytes 16_384
+
+  # keccak256("Transfer(address,address,uint256)")
+  @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+  @zero_address "0x" <> String.duplicate("0", 40)
+  @tx_hash_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
+  @raw_tx_pattern ~r/\A0x(?:[0-9a-fA-F]{2})+\z/
+  @topic_addr_pattern ~r/\A0x0{24}([0-9a-fA-F]{40})\z/
+
+  defmodule HTTPRpc do
+    @moduledoc false
+
+    @timeout_ms 8_000
+
+    @spec call(String.t(), String.t(), list()) :: {:ok, term()} | {:error, term()}
+    def call(url, method, params) when is_binary(url) and is_binary(method) and is_list(params) do
+      case Req.post(url,
+             json: %{jsonrpc: "2.0", id: 1, method: method, params: params},
+             finch: [pool_timeout: 3_000, conn_opts: [transport_opts: [timeout: 3_000]]],
+             receive_timeout: @timeout_ms,
+             retry: false
+           ) do
+        {:ok, %{status: 200, body: %{"result" => result}}} ->
+          {:ok, result}
+
+        {:ok, %{status: 200, body: %{"error" => error}}} ->
+          {:error, {:rpc_error, error}}
+
+        {:ok, %{status: status}} ->
+          {:error, {:rpc_http_status, status}}
+
+        {:error, _reason} ->
+          {:error, :rpc_unavailable}
+      end
+    rescue
+      _ -> {:error, :rpc_unavailable}
+    end
+  end
+
+  # --- Constants & config ---
+
+  def price_usdc, do: @price_usdc
+  def price_atomic, do: @price_atomic
+  def price_atomic_int, do: @price_atomic_int
+  def arc_native_wei, do: @arc_native_wei
+
+  def base_network, do: USDC.network()
+  def base_chain_id, do: USDC.chain_id()
+  def base_asset, do: USDC.asset()
+  def base_signing_domain, do: USDC.signing_domain()
+
+  def tempo_network, do: @tempo_network
+  def tempo_chain_id, do: @tempo_chain_id
+  def tempo_asset, do: @tempo_asset
+
+  def tempo_rpc_url do
+    case Application.get_env(:regents, :techtree_tempo_rpc_url) do
+      url when is_binary(url) and url != "" -> url
+      _ -> @default_tempo_rpc_url
+    end
+  end
+
+  def arc_network, do: @arc_network
+  def arc_chain_id, do: @arc_chain_id
+  def arc_circle_domain, do: @arc_circle_domain
+  def arc_asset, do: @arc_asset
+  def arc_signing_domain, do: @arc_signing_domain
+
+  def arc_rpc_url do
+    case Application.get_env(:regents, :techtree_arc_rpc_url) do
+      url when is_binary(url) and url != "" -> url
+      _ -> @default_arc_rpc_url
+    end
+  end
+
+  def evm_rpc_module do
+    Application.get_env(:regents, :techtree_evm_rpc, HTTPRpc)
+  end
+
+  # --- Discovery & x402 terms ---
+
+  @spec discovery_rails(String.t() | nil) :: [map()]
+  def discovery_rails(treasury) do
+    [
+      %{
+        id: "base_x402",
+        label: "Base Mainnet USDC (x402 v2)",
+        protocol: "x402",
+        x402_version: 2,
+        scheme: "exact",
+        network: base_network(),
+        chain_id: base_chain_id(),
+        asset: base_asset(),
+        symbol: "USDC",
+        decimals: 6,
+        price_usdc: @price_usdc,
+        price_atomic: @price_atomic,
+        pay_to: treasury,
+        signing_domain: base_signing_domain(),
+        request_headers: ["PAYMENT-SIGNATURE", "X-PAYMENT"],
+        response_headers: ["PAYMENT-REQUIRED", "PAYMENT-RESPONSE"]
+      },
+      %{
+        id: "tempo_mpp",
+        label: "Tempo Mainnet USDC.e (MPP charge)",
+        protocol: "mpp",
+        method: "tempo",
+        intent: "charge",
+        network: @tempo_network,
+        chain_id: @tempo_chain_id,
+        asset: @tempo_asset,
+        symbol: "USDC.e",
+        decimals: 6,
+        price_usdc: @price_usdc,
+        price_atomic: @price_atomic,
+        pay_to: treasury,
+        payload_types: ["hash", "transaction"],
+        request_headers: ["Authorization: Payment <base64url-credential>"],
+        response_headers: ["WWW-Authenticate", "Payment-Receipt"]
+      },
+      %{
+        id: "arc_usdc",
+        label: "Circle Arc Mainnet USDC (x402 v2 & MPP / direct on-chain)",
+        protocol: "x402+mpp",
+        protocols: ["x402", "mpp", "direct_tx"],
+        x402_version: 2,
+        scheme: "exact",
+        method: "arc",
+        intent: "charge",
+        network: @arc_network,
+        chain_id: @arc_chain_id,
+        circle_domain: @arc_circle_domain,
+        asset: @arc_asset,
+        symbol: "USDC",
+        decimals: 6,
+        native_decimals: 18,
+        price_usdc: @price_usdc,
+        price_atomic: @price_atomic,
+        price_native_wei: Integer.to_string(@arc_native_wei),
+        pay_to: treasury,
+        signing_domain: @arc_signing_domain,
+        payload_types: ["hash", "transaction"],
+        request_headers: [
+          "PAYMENT-SIGNATURE",
+          "Authorization: Payment <base64url-credential>",
+          "X-Arc-Tx-Hash"
+        ],
+        response_headers: [
+          "PAYMENT-REQUIRED",
+          "PAYMENT-RESPONSE",
+          "WWW-Authenticate",
+          "Payment-Receipt"
+        ]
+      }
+    ]
+  end
+
+  @spec x402_requirements(String.t(), pos_integer()) :: [map()]
+  def x402_requirements(treasury, max_timeout_seconds \\ @default_ttl_seconds) do
+    [
+      base_x402_requirement(treasury, max_timeout_seconds),
+      arc_x402_requirement(treasury, max_timeout_seconds)
+    ]
+  end
+
+  @spec base_x402_requirement(String.t(), pos_integer()) :: map()
+  def base_x402_requirement(treasury, max_timeout_seconds \\ @default_ttl_seconds) do
+    %{
+      "scheme" => "exact",
+      "network" => base_network(),
+      "amount" => @price_atomic,
+      "asset" => base_asset(),
+      "payTo" => treasury,
+      "maxTimeoutSeconds" => max_timeout_seconds,
+      "extra" => base_signing_domain()
+    }
+  end
+
+  @spec arc_x402_requirement(String.t(), pos_integer()) :: map()
+  def arc_x402_requirement(treasury, max_timeout_seconds \\ @default_ttl_seconds) do
+    %{
+      "scheme" => "exact",
+      "network" => @arc_network,
+      "amount" => @price_atomic,
+      "asset" => @arc_asset,
+      "payTo" => treasury,
+      "maxTimeoutSeconds" => max_timeout_seconds,
+      "extra" => @arc_signing_domain
+    }
+  end
+
+  # --- Payment references & rail decoding ---
+
+  @spec payment_reference(:base_x402 | :tempo_mpp | :arc_x402 | :arc_usdc, String.t()) ::
+          String.t()
+  def payment_reference(:base_x402, tx_hash), do: "base:x402:usdc:" <> String.downcase(tx_hash)
+  def payment_reference(:tempo_mpp, tx_hash), do: "tempo:mpp:usdc_e:" <> String.downcase(tx_hash)
+  def payment_reference(:arc_x402, tx_hash), do: "arc:x402:usdc:" <> String.downcase(tx_hash)
+  def payment_reference(:arc_usdc, tx_hash), do: "arc:usdc:" <> String.downcase(tx_hash)
+
+  @spec parse_rail_from_reference(String.t() | nil) ::
+          {:tempo, map()} | {:arc, map()} | :base
+  def parse_rail_from_reference("tempo:mpp:usdc_e:" <> _tx) do
+    {:tempo,
+     %{
+       rail: "tempo_mpp",
+       network: @tempo_network,
+       chain_id: @tempo_chain_id,
+       asset: @tempo_asset
+     }}
+  end
+
+  def parse_rail_from_reference("arc:x402:usdc:" <> _tx) do
+    {:arc,
+     %{
+       rail: "arc_x402",
+       network: @arc_network,
+       chain_id: @arc_chain_id,
+       asset: @arc_asset
+     }}
+  end
+
+  def parse_rail_from_reference("arc:usdc:" <> _tx) do
+    {:arc,
+     %{
+       rail: "arc_usdc",
+       network: @arc_network,
+       chain_id: @arc_chain_id,
+       asset: @arc_asset
+     }}
+  end
+
+  def parse_rail_from_reference(_other), do: :base
+
+  # --- MPP Challenge generation & credential verification ---
+
+  @spec build_mpp_challenges(String.t(), String.t(), keyword()) :: [map()]
+  def build_mpp_challenges(treasury, secret, opts \\ [])
+      when is_binary(treasury) and is_binary(secret) do
+    now = Keyword.get(opts, :now) || DateTime.utc_now()
+    ttl = Keyword.get(opts, :ttl_seconds, @default_ttl_seconds)
+    description = Keyword.get(opts, :description, "Techtree Call-Less Skill Uplift ($149 USDC)")
+
+    expires =
+      now |> DateTime.add(ttl, :second) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    tempo_request = %{
+      "amount" => @price_atomic,
+      "currency" => @tempo_asset,
+      "recipient" => treasury,
+      "network" => @tempo_network,
+      "description" => description,
+      "methodDetails" => %{"chainId" => @tempo_chain_id}
+    }
+
+    arc_request = %{
+      "amount" => @price_atomic,
+      "currency" => @arc_asset,
+      "recipient" => treasury,
+      "network" => @arc_network,
+      "description" => description,
+      "methodDetails" => %{
+        "chainId" => @arc_chain_id,
+        "nativeDecimals" => 18,
+        "erc20Decimals" => 6
+      }
+    }
+
+    [
+      sign_mpp_challenge("tempo", "charge", expires, tempo_request, secret),
+      sign_mpp_challenge("arc", "charge", expires, arc_request, secret)
+    ]
+  end
+
+  defp sign_mpp_challenge(method, intent, expires, request_map, secret) do
+    request_b64 = request_map |> Jason.encode!() |> Base.url_encode64(padding: false)
+    id = compute_challenge_id(secret, method, intent, expires, request_b64)
+
+    header =
+      ~s(Payment id="#{id}", realm="#{@realm}", method="#{method}", intent="#{intent}", expires="#{expires}", request="#{request_b64}")
+
+    %{
+      id: id,
+      realm: @realm,
+      method: method,
+      intent: intent,
+      expires: expires,
+      request_b64: request_b64,
+      request: request_map,
+      header: header
+    }
+  end
+
+  @spec compute_challenge_id(String.t(), String.t(), String.t(), String.t(), String.t()) ::
+          String.t()
+  def compute_challenge_id(secret, method, intent, expires, request_b64) do
+    data = "#{@mpp_hmac_prefix}|#{method}|#{intent}|#{expires}|#{request_b64}"
+    mac = :crypto.mac(:hmac, :sha256, secret, data)
+    "mpp_" <> Base.url_encode64(mac, padding: false)
+  end
+
+  @spec decode_and_verify_mpp_credential(String.t(), String.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, String.t()}
+  def decode_and_verify_mpp_credential(raw_token, treasury, secret, opts \\ [])
+
+  def decode_and_verify_mpp_credential(raw_token, treasury, secret, opts)
+      when is_binary(raw_token) and is_binary(treasury) and is_binary(secret) do
+    now = Keyword.get(opts, :now) || DateTime.utc_now()
+    trimmed = String.trim(raw_token)
+
+    with :ok <- check_credential_size(trimmed),
+         {:ok, decoded} <- decode_b64_json(trimmed),
+         {:ok, challenge} <- extract_mpp_challenge(decoded),
+         {:ok, method, expected_network, expected_currency} <- validate_mpp_method(challenge),
+         :ok <- verify_challenge_hmac(challenge, secret),
+         :ok <- verify_challenge_not_expired(challenge["expires"], now),
+         {:ok, req} <- decode_b64_json(challenge["request"]),
+         :ok <- verify_challenge_request(req, treasury, expected_network, expected_currency),
+         {:ok, payload} <- validate_mpp_payload(decoded["payload"]) do
+      {:ok,
+       Map.merge(payload, %{
+         method: method,
+         challenge_id: challenge["id"],
+         network: expected_network,
+         asset: expected_currency
+       })}
+    end
+  end
+
+  def decode_and_verify_mpp_credential(_, _, _, _),
+    do: {:error, "Malformed MPP Authorization: Payment credential."}
+
+  defp check_credential_size(token) when byte_size(token) in 1..@max_credential_bytes, do: :ok
+  defp check_credential_size(_), do: {:error, "MPP Payment credential is empty or too large."}
+
+  defp extract_mpp_challenge(decoded) when is_map(decoded) do
+    ch = if is_map(decoded["challenge"]), do: decoded["challenge"], else: %{}
+
+    merged = %{
+      "id" => ch["id"] || decoded["id"],
+      "method" => ch["method"] || decoded["method"],
+      "intent" => ch["intent"] || decoded["intent"],
+      "expires" => ch["expires"] || decoded["expires"],
+      "request" => ch["request"] || decoded["request"]
+    }
+
+    if Enum.all?(~w(id method intent expires request), fn k ->
+         is_binary(merged[k]) and merged[k] != ""
+       end) do
+      {:ok, merged}
+    else
+      {:error, "MPP credential must include challenge id, method, intent, expires, and request."}
+    end
+  end
+
+  defp validate_mpp_method(%{"method" => "tempo", "intent" => "charge"}),
+    do: {:ok, "tempo", @tempo_network, @tempo_asset}
+
+  defp validate_mpp_method(%{"method" => "arc", "intent" => "charge"}),
+    do: {:ok, "arc", @arc_network, @arc_asset}
+
+  defp validate_mpp_method(%{"intent" => intent}) when intent != "charge",
+    do: {:error, "Unsupported MPP intent; only intent=\"charge\" is accepted."}
+
+  defp validate_mpp_method(_),
+    do: {:error, "Unsupported MPP method; expected \"tempo\" or \"arc\"."}
+
+  defp verify_challenge_hmac(challenge, secret) do
+    expected =
+      compute_challenge_id(
+        secret,
+        challenge["method"],
+        challenge["intent"],
+        challenge["expires"],
+        challenge["request"]
+      )
+
+    if byte_size(challenge["id"]) == byte_size(expected) and
+         Plug.Crypto.secure_compare(challenge["id"], expected) do
+      :ok
+    else
+      {:error, "Invalid or tampered MPP challenge id."}
+    end
+  end
+
+  defp verify_challenge_not_expired(expires, now) do
+    case DateTime.from_iso8601(expires) do
+      {:ok, exp_dt, _offset} ->
+        if DateTime.diff(exp_dt, now, :second) > 0,
+          do: :ok,
+          else: {:error, "MPP payment challenge has expired."}
+
+      _ ->
+        {:error, "MPP challenge expires timestamp is not valid ISO-8601."}
+    end
+  end
+
+  defp verify_challenge_request(req, treasury, expected_network, expected_currency)
+       when is_map(req) do
+    with true <- req["amount"] == @price_atomic,
+         currency when is_binary(currency) <- req["currency"],
+         true <- String.downcase(String.trim(currency)) == expected_currency,
+         {:ok, recipient} <- Address.normalize(req["recipient"]),
+         true <- recipient == treasury,
+         true <- req["network"] == expected_network do
+      :ok
+    else
+      _ ->
+        {:error, "MPP challenge request does not match current $149.00 payment terms."}
+    end
+  end
+
+  defp validate_mpp_payload(%{"type" => "hash", "hash" => hash}) do
+    if valid_tx_hash?(hash) do
+      {:ok, %{payload_type: :hash, tx_hash: String.downcase(hash)}}
+    else
+      {:error, "MPP hash payload must carry a 0x-prefixed 32-byte transaction hash."}
+    end
+  end
+
+  defp validate_mpp_payload(%{"type" => "transaction", "signature" => raw_tx}) do
+    if valid_raw_tx?(raw_tx) do
+      {:ok, %{payload_type: :transaction, raw_tx: raw_tx}}
+    else
+      {:error, "MPP transaction payload must carry a 0x-prefixed signed raw transaction."}
+    end
+  end
+
+  defp validate_mpp_payload(_),
+    do: {:error, "MPP payload must have type \"hash\" or \"transaction\"."}
+
+  # --- On-chain RPC verification (Tempo & Arc) ---
+
+  @spec broadcast_and_fetch_receipt(String.t(), pos_integer(), String.t(), keyword()) ::
+          {:ok, String.t(), map()} | {:error, atom() | tuple()}
+  def broadcast_and_fetch_receipt(rpc_url, expected_chain_id, raw_tx, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+
+    poll_attempts =
+      Keyword.get(
+        opts,
+        :poll_attempts,
+        Application.get_env(:regents, :techtree_rpc_poll_attempts, 20)
+      )
+
+    poll_interval_ms =
+      Keyword.get(
+        opts,
+        :poll_interval_ms,
+        Application.get_env(:regents, :techtree_rpc_poll_interval_ms, 500)
+      )
+
+    with :ok <- verify_chain_id(rpc, rpc_url, expected_chain_id),
+         {:ok, tx_hash} <- send_raw_transaction(rpc, rpc_url, raw_tx),
+         {:ok, receipt} <-
+           poll_receipt(rpc, rpc_url, tx_hash, poll_attempts, poll_interval_ms) do
+      {:ok, tx_hash, receipt}
+    end
+  end
+
+  @spec verify_tempo_hash(String.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, atom() | tuple()}
+  def verify_tempo_hash(tx_hash, treasury, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+    rpc_url = Keyword.get(opts, :rpc_url, tempo_rpc_url())
+
+    with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
+         :ok <- verify_chain_id(rpc, rpc_url, @tempo_chain_id),
+         {:ok, receipt} <- fetch_receipt(rpc, rpc_url, normalized_hash) do
+      verify_tempo_receipt(
+        normalized_hash,
+        receipt,
+        treasury,
+        Keyword.merge(opts, rpc: rpc, rpc_url: rpc_url)
+      )
+    end
+  end
+
+  @spec verify_tempo_receipt(String.t(), map(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, atom() | tuple()}
+  def verify_tempo_receipt(tx_hash, receipt, treasury, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+    rpc_url = Keyword.get(opts, :rpc_url, tempo_rpc_url())
+    now = Keyword.get(opts, :now, System.system_time(:second))
+
+    with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
+         :ok <- verify_receipt_status(receipt, normalized_hash),
+         :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
+         {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount}} <-
+           find_erc20_transfer(receipt["logs"], @tempo_asset, treasury, @price_atomic_int) do
+      {:ok,
+       %{
+         rail: :tempo_mpp,
+         method: "tempo",
+         network: @tempo_network,
+         asset: @tempo_asset,
+         tx_hash: normalized_hash,
+         log_index: log_index,
+         payer: payer,
+         amount_atomic: amount,
+         payment_reference: payment_reference(:tempo_mpp, normalized_hash)
+       }}
+    end
+  end
+
+  @spec verify_arc_hash(String.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, atom() | tuple()}
+  def verify_arc_hash(tx_hash, treasury, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+    rpc_url = Keyword.get(opts, :rpc_url, arc_rpc_url())
+
+    with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
+         :ok <- verify_chain_id(rpc, rpc_url, @arc_chain_id),
+         {:ok, receipt} <- fetch_receipt(rpc, rpc_url, normalized_hash) do
+      verify_arc_receipt(
+        normalized_hash,
+        receipt,
+        treasury,
+        Keyword.merge(opts, rpc: rpc, rpc_url: rpc_url)
+      )
+    end
+  end
+
+  @spec verify_arc_receipt(String.t(), map(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, atom() | tuple()}
+  def verify_arc_receipt(tx_hash, receipt, treasury, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+    rpc_url = Keyword.get(opts, :rpc_url, arc_rpc_url())
+    now = Keyword.get(opts, :now, System.system_time(:second))
+
+    with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
+         :ok <- verify_receipt_status(receipt, normalized_hash),
+         :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
+         {:ok, transfer} <-
+           match_arc_transfer(rpc, rpc_url, normalized_hash, receipt["logs"], treasury) do
+      {:ok,
+       %{
+         rail: :arc_usdc,
+         method: "arc",
+         network: @arc_network,
+         asset: @arc_asset,
+         tx_hash: normalized_hash,
+         log_index: transfer.log_index,
+         payer: transfer.payer,
+         amount_atomic: transfer.amount_atomic,
+         transfer_kind: transfer.transfer_kind,
+         payment_reference: payment_reference(:arc_usdc, normalized_hash)
+       }}
+    end
+  end
+
+  defp match_arc_transfer(rpc, rpc_url, tx_hash, logs, treasury) do
+    case find_erc20_transfer(logs, @arc_asset, treasury, @price_atomic_int) do
+      {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount}} ->
+        {:ok,
+         %{
+           payer: payer,
+           log_index: log_index,
+           amount_atomic: amount,
+           transfer_kind: :erc20
+         }}
+
+      {:error, :transfer_not_found} ->
+        verify_arc_native_transfer(rpc, rpc_url, tx_hash, treasury)
+    end
+  end
+
+  defp verify_arc_native_transfer(rpc, rpc_url, tx_hash, treasury) do
+    case rpc.call(rpc_url, "eth_getTransactionByHash", [tx_hash]) do
+      {:ok, %{} = tx} ->
+        with hash when is_binary(hash) <- tx["hash"],
+             true <- String.downcase(hash) == tx_hash,
+             {:ok, to} <- Address.normalize(tx["to"]),
+             true <- to == treasury,
+             {:ok, from} <- Address.normalize(tx["from"]),
+             true <- from != @zero_address and from != treasury,
+             {:ok, value_wei} <- parse_hex_quantity(tx["value"]),
+             true <- value_wei >= @arc_native_wei do
+          {:ok,
+           %{
+             payer: from,
+             log_index: 0,
+             amount_atomic: @price_atomic_int,
+             transfer_kind: :native
+           }}
+        else
+          _ -> {:error, :transfer_not_found}
+        end
+
+      {:ok, nil} ->
+        {:error, :transfer_not_found}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  # --- Payment-Receipt encoding ---
+
+  @spec encode_payment_receipt(map()) :: String.t()
+  def encode_payment_receipt(
+        %{
+          method: method,
+          tx_hash: tx_hash,
+          network: network,
+          asset: asset,
+          payer: payer
+        } = attrs
+      ) do
+    timestamp =
+      case Map.get(attrs, :timestamp) do
+        %DateTime{} = dt -> dt |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        iso when is_binary(iso) -> iso
+        _ -> DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      end
+
+    payload =
+      %{
+        "status" => "success",
+        "method" => method,
+        "reference" => String.downcase(tx_hash),
+        "timestamp" => timestamp,
+        "network" => network,
+        "asset" => asset,
+        "amount" => @price_atomic,
+        "payer" => String.downcase(payer)
+      }
+      |> maybe_put("challengeId", Map.get(attrs, :challenge_id))
+
+    payload |> Jason.encode!() |> Base.url_encode64(padding: false)
+  end
+
+  defp maybe_put(map, _key, nil), do: map
+  defp maybe_put(map, key, value), do: Map.put(map, key, value)
+
+  # --- Low-level RPC & ABI helpers ---
+
+  defp verify_chain_id(rpc, rpc_url, expected_chain_id) do
+    case rpc.call(rpc_url, "eth_chainId", []) do
+      {:ok, raw_chain_id} ->
+        case parse_hex_quantity(raw_chain_id) do
+          {:ok, ^expected_chain_id} -> :ok
+          {:ok, _other} -> {:error, :wrong_chain_id}
+          :error -> {:error, :invalid_rpc_response}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp send_raw_transaction(rpc, rpc_url, raw_tx) do
+    case rpc.call(rpc_url, "eth_sendRawTransaction", [raw_tx]) do
+      {:ok, tx_hash} ->
+        case normalize_tx_hash(tx_hash) do
+          {:ok, normalized} -> {:ok, normalized}
+          {:error, _} -> {:error, :invalid_rpc_response}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp poll_receipt(rpc, rpc_url, tx_hash, attempts, interval_ms) when attempts >= 1 do
+    case rpc.call(rpc_url, "eth_getTransactionReceipt", [tx_hash]) do
+      {:ok, %{} = receipt} ->
+        {:ok, receipt}
+
+      {:ok, nil} when attempts > 1 ->
+        if interval_ms > 0, do: Process.sleep(interval_ms)
+        poll_receipt(rpc, rpc_url, tx_hash, attempts - 1, interval_ms)
+
+      {:ok, nil} ->
+        {:error, :receipt_timeout}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp fetch_receipt(rpc, rpc_url, tx_hash) do
+    case rpc.call(rpc_url, "eth_getTransactionReceipt", [tx_hash]) do
+      {:ok, %{} = receipt} -> {:ok, receipt}
+      {:ok, nil} -> {:error, :tx_not_found}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp verify_receipt_status(%{"status" => "0x1"} = receipt, expected_hash) do
+    with tx_hash when is_binary(tx_hash) <- receipt["transactionHash"],
+         true <- String.downcase(tx_hash) == expected_hash,
+         {:ok, _block_num} <- parse_hex_quantity(receipt["blockNumber"]) do
+      :ok
+    else
+      _ -> {:error, :invalid_receipt}
+    end
+  end
+
+  defp verify_receipt_status(%{"status" => "0x0"}, _expected_hash), do: {:error, :tx_reverted}
+  defp verify_receipt_status(_, _expected_hash), do: {:error, :invalid_receipt}
+
+  defp verify_block_recency(rpc, rpc_url, block_number_hex, now) do
+    case rpc.call(rpc_url, "eth_getBlockByNumber", [block_number_hex, false]) do
+      {:ok, %{"timestamp" => ts_hex}} ->
+        with {:ok, block_ts} <- parse_hex_quantity(ts_hex) do
+          cond do
+            now - block_ts > @max_block_age_seconds -> {:error, :block_too_old}
+            block_ts > now + @max_future_skew_seconds -> {:error, :invalid_block_timestamp}
+            true -> :ok
+          end
+        else
+          :error -> {:error, :invalid_block_timestamp}
+        end
+
+      {:ok, _other} ->
+        {:error, :invalid_block_timestamp}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp find_erc20_transfer(logs, token_address, treasury, min_amount) when is_list(logs) do
+    expected_token = String.downcase(token_address)
+
+    Enum.find_value(logs, {:error, :transfer_not_found}, fn log ->
+      with %{"address" => addr, "topics" => [topic0, topic_from, topic_to], "data" => data} <-
+             log,
+           true <- is_binary(addr) and String.downcase(addr) == expected_token,
+           true <- is_binary(topic0) and String.downcase(topic0) == @transfer_topic,
+           {:ok, from} <- decode_topic_address(topic_from),
+           {:ok, to} <- decode_topic_address(topic_to),
+           true <- to == treasury,
+           true <- from != @zero_address and from != treasury,
+           {:ok, value} <- parse_hex_quantity(data),
+           true <- value >= min_amount,
+           {:ok, log_index} <- parse_hex_quantity(log["logIndex"]) do
+        {:ok, %{payer: from, log_index: log_index, amount_atomic: value}}
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  defp find_erc20_transfer(_, _, _, _), do: {:error, :transfer_not_found}
+
+  defp decode_topic_address(topic) when is_binary(topic) do
+    case Regex.run(@topic_addr_pattern, topic) do
+      [_, addr_hex] -> Address.normalize("0x" <> addr_hex)
+      _ -> :error
+    end
+  end
+
+  defp decode_topic_address(_), do: :error
+
+  defp parse_hex_quantity("0x" <> hex) when byte_size(hex) in 1..64 do
+    case Integer.parse(hex, 16) do
+      {n, ""} when n >= 0 -> {:ok, n}
+      _ -> :error
+    end
+  end
+
+  defp parse_hex_quantity(_), do: :error
+
+  @spec valid_tx_hash?(term()) :: boolean()
+  def valid_tx_hash?(hash) when is_binary(hash), do: Regex.match?(@tx_hash_pattern, hash)
+  def valid_tx_hash?(_), do: false
+
+  defp normalize_tx_hash(hash) when is_binary(hash) do
+    trimmed = String.trim(hash)
+
+    if valid_tx_hash?(trimmed),
+      do: {:ok, String.downcase(trimmed)},
+      else: {:error, :invalid_tx_hash}
+  end
+
+  defp normalize_tx_hash(_), do: {:error, :invalid_tx_hash}
+
+  defp valid_raw_tx?(raw_tx)
+       when is_binary(raw_tx) and byte_size(raw_tx) in 4..@max_raw_tx_hex_bytes do
+    Regex.match?(@raw_tx_pattern, raw_tx)
+  end
+
+  defp valid_raw_tx?(_), do: false
+
+  defp decode_b64_json(raw) when is_binary(raw) do
+    with {:ok, bytes} <- decode_b64_any(raw),
+         {:ok, decoded} when is_map(decoded) <- Jason.decode(bytes) do
+      {:ok, decoded}
+    else
+      _ -> {:error, "Invalid base64url JSON payload."}
+    end
+  end
+
+  defp decode_b64_json(_), do: {:error, "Invalid base64url JSON payload."}
+
+  defp decode_b64_any(raw) do
+    case Base.url_decode64(raw, padding: false) do
+      {:ok, bytes} ->
+        {:ok, bytes}
+
+      :error ->
+        case Base.url_decode64(raw) do
+          {:ok, bytes} -> {:ok, bytes}
+          :error -> Base.decode64(raw, ignore: :whitespace)
+        end
+    end
+  end
+end

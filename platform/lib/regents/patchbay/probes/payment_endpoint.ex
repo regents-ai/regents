@@ -47,6 +47,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
     "eip155:8453" => "Base Mainnet",
     "eip155:84532" => "Base Sepolia",
     "eip155:4217" => "Tempo Mainnet",
+    "eip155:5042" => "Arc Mainnet",
     "eip155:1" => "Ethereum Mainnet",
     "eip155:10" => "Optimism",
     "eip155:42161" => "Arbitrum One",
@@ -66,6 +67,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
                         "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
                         "0x20c000000000000000000000b9537d11c60e8b50",
                         "0x20c0000000000000000000000000000000000000",
+                        "0x3600000000000000000000000000000000000000",
                         "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
                         "epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v",
                         "usdc",
@@ -568,10 +570,14 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
   defp decode_mpp_pricing(_other), do: nil
 
   defp default_mpp_network("tempo"), do: "eip155:4217"
+  defp default_mpp_network("arc"), do: "eip155:5042"
   defp default_mpp_network(_method), do: nil
 
   defp mpp_rail_label("tempo", network),
     do: "Tempo (#{Map.get(@known_networks, network, network || "eip155:4217")})"
+
+  defp mpp_rail_label("arc", network),
+    do: "Arc (#{Map.get(@known_networks, network, network || "eip155:5042")})"
 
   defp mpp_rail_label(method, _network) when is_binary(method),
     do: "MPP (#{String.capitalize(method)})"
@@ -585,6 +591,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
       lower in [
         @base_usdc,
         "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+        "0x3600000000000000000000000000000000000000",
         "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
         "epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v"
       ] ->
@@ -691,6 +698,9 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
 
   defp validate_mpp_recipient(addr, network, "tempo"),
     do: validate_recipient(addr, network || "eip155:4217")
+
+  defp validate_mpp_recipient(addr, network, "arc"),
+    do: validate_recipient(addr, network || "eip155:5042")
 
   defp validate_mpp_recipient(_addr, _network, _method), do: :ok
 

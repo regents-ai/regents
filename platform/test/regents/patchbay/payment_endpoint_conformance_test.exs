@@ -435,5 +435,60 @@ defmodule Regents.Patchbay.Probes.PaymentEndpointConformanceTest do
 
       assert Enum.any?(result.checks, &(&1.code == "dual_price_mismatch" and &1.level == :warn))
     end
+
+    test "Arc Mainnet (eip155:5042) USDC is recognized in x402 and MPP pricing summaries" do
+      x402_payload = %{
+        "x402Version" => 2,
+        "accepts" => [
+          %{
+            "scheme" => "exact",
+            "network" => "eip155:5042",
+            "asset" => "0x3600000000000000000000000000000000000000",
+            "payTo" => "0x1111111111111111111111111111111111111111",
+            "amount" => "10000"
+          }
+        ]
+      }
+
+      mpp_req =
+        encode_b64_json(%{
+          "amount" => "10000",
+          "currency" => "0x3600000000000000000000000000000000000000",
+          "network" => "eip155:5042",
+          "recipient" => "0x1111111111111111111111111111111111111111"
+        })
+
+      result =
+        PaymentEndpoint.analyze_wire(%{
+          url: "https://arc.example.com/api",
+          method: "POST",
+          status: 402,
+          headers: %{
+            "payment-required" => [encode_b64_json(x402_payload)],
+            "www-authenticate" => [
+              mpp_header(%{
+                "id" => "mpp_arc_test",
+                "method" => "arc",
+                "intent" => "charge",
+                "expires" => "2026-11-26T20:10:00Z",
+                "request" => mpp_req
+              })
+            ],
+            "cache-control" => ["no-store"],
+            "vary" => ["Authorization"],
+            "access-control-expose-headers" => ["PAYMENT-REQUIRED, WWW-Authenticate"]
+          },
+          body: "",
+          latency_ms: 25,
+          now: @now
+        })
+
+      assert result.verdict == :pass
+      assert result.pricing.x402.rail_label == "Arc Mainnet"
+      assert result.pricing.x402.amount_display == "$0.01 USDC"
+      assert result.pricing.mpp.rail_label == "Arc (Arc Mainnet)"
+      assert result.pricing.mpp.amount_display == "$0.01 USDC"
+      refute Enum.any?(result.checks, &(&1.code == "dual_price_mismatch"))
+    end
   end
 end

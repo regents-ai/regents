@@ -35,6 +35,7 @@ defmodule Regents.Techtree do
       Factory.Offer,
       Factory.Order,
       Factory.Outreach,
+      Factory.PaymentRails,
       Factory.PilotInvoice,
       Factory.Runbook,
       ModelClimb,

@@ -7,7 +7,7 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
   alias RegentChain.{Abi, Event}
   alias Regents.Chain.Abi, as: ChainAbi
   alias Regents.Chain.{Address, Rpc}
-  alias Regents.Techtree.Factory.Order
+  alias Regents.Techtree.Factory.{Order, PaymentRails}
 
   @domain_types Enum.map(
                   [
@@ -66,18 +66,90 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
       when state in [:delivered, :failed, :cancelled] and not is_nil(paid_at) and
              is_integer(cents) and cents > 0 do
     if Order.pilot?(order) and not Order.skills_promo?(order) do
-      terms(
-        order,
-        :refund,
-        order.treasury_wallet,
-        order.payer_wallet,
-        cents,
-        if(order.refunded_at, do: "refunded", else: "due")
-      )
+      status = if(order.refunded_at, do: "refunded", else: "due")
+
+      case PaymentRails.parse_rail_from_reference(Map.get(order, :payment_reference)) do
+        {:tempo, rail_meta} ->
+          rail_refund_terms(order, cents, status, rail_meta, nil)
+
+        {:arc, rail_meta} ->
+          rail_refund_terms(
+            order,
+            cents,
+            status,
+            rail_meta,
+            PaymentRails.arc_signing_domain()
+          )
+
+        :base ->
+          terms(
+            order,
+            :refund,
+            order.treasury_wallet,
+            order.payer_wallet,
+            cents,
+            status
+          )
+      end
     end
   end
 
   def refund(_), do: nil
+
+  defp rail_refund_terms(order, cents, status, rail_meta, signing_domain) do
+    nonce =
+      "0x" <>
+        Base.encode16(:crypto.hash(:sha256, "#{order.offer}:#{order.id}:refund"),
+          case: :lower
+        )
+
+    amount = cents * 10_000
+    from = order.treasury_wallet
+    to = order.payer_wallet
+
+    typed =
+      if is_map(signing_domain) do
+        expiry =
+          DateTime.utc_now() |> DateTime.to_unix() |> div(3600) |> then(&((&1 + 24) * 3600))
+
+        %{
+          "domain" => %{
+            "name" => signing_domain["name"],
+            "version" => signing_domain["version"],
+            "chainId" => rail_meta.chain_id,
+            "verifyingContract" => rail_meta.asset
+          },
+          "primaryType" => "TransferWithAuthorization",
+          "types" => %{
+            "EIP712Domain" => @domain_types,
+            "TransferWithAuthorization" => @transfer_types
+          },
+          "message" => %{
+            "from" => from,
+            "to" => to,
+            "value" => Integer.to_string(amount),
+            "validAfter" => "0",
+            "validBefore" => Integer.to_string(expiry),
+            "nonce" => nonce
+          }
+        }
+      end
+
+    %{
+      status: status,
+      from: from,
+      to: to,
+      nonce: nonce,
+      reference: nonce,
+      amount_usdc_micro: amount,
+      rail: rail_meta.rail,
+      network: rail_meta.network,
+      chain_id: rail_meta.chain_id,
+      asset: rail_meta.asset,
+      usdc: rail_meta.asset,
+      typed_data: typed
+    }
+  end
 
   defp terms(order, direction, from, to, cents, status) do
     nonce =

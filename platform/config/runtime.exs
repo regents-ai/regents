@@ -153,6 +153,18 @@ factory_operator_token =
 # Public address of the refundable Skills pilot treasury.
 config :regents, :techtree_pilot_treasury, System.get_env("TECHTREE_SKILLS_PILOT_TREASURY")
 
+# Optional EVM JSON-RPC overrides for Tempo (eip155:4217) and Circle Arc (eip155:5042)
+# call-less Skill Uplift settlement rails; safe public defaults live in PaymentRails.
+if tempo_rpc = System.get_env("TECHTREE_TEMPO_RPC_URL") do
+  trimmed = String.trim(tempo_rpc)
+  if trimmed != "", do: config(:regents, :techtree_tempo_rpc_url, trimmed)
+end
+
+if arc_rpc = System.get_env("TECHTREE_ARC_RPC_URL") do
+  trimmed = String.trim(arc_rpc)
+  if trimmed != "", do: config(:regents, :techtree_arc_rpc_url, trimmed)
+end
+
 if is_binary(factory_operator_token) and factory_operator_token != "" do
   config :regents, :techtree_factory_operator_token, factory_operator_token
 end
