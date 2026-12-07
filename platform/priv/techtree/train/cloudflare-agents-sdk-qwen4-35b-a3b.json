@@ -1,0 +1,247 @@
+{
+  "schema_version": "techtree.train.v1alpha3",
+  "kind": "Comparison",
+  "date": "2026-12-06",
+  "skill": {
+    "name": "Cloudflare Agents SDK",
+    "maker": "Cloudflare",
+    "collection": "skills",
+    "license": "Apache-2.0",
+    "summary": "Cloudflare Agents SDK guidelines covering wrangler.jsonc SQLite migrations, Durable Object Agent routing, state/SQL, @callable RPC, scheduling, FIFO queues, retries, durable fibers, AgentWorkflow, AIChatAgent autonomous turns, MCP, email routing, webhooks, and observability.",
+    "github_url": "https://github.com/cloudflare/skills/tree/47dfc2ce969bf62acf8bc231198ade4bb02712e0/skills/agents-sdk",
+    "skills_sh_url": "https://skills.sh/cloudflare/skills/agents-sdk"
+  },
+  "task": "Given a realistic Cloudflare Agents SDK TypeScript, TSX, or wrangler.jsonc snippet and 5 candidate rule IDs, reply with the exact single violated Cloudflare Agents SDK rule ID and nothing else; an answer counts only when it matches exactly.",
+  "agent": {
+    "maker": "Alibaba Cloud",
+    "name": "Qwen4 35B A3B (FP8)",
+    "model": "Qwen/Qwen4-35B-A3B-FP8"
+  },
+  "scorer": {
+    "maker": "Prime Intellect",
+    "name": "Verifiers",
+    "version": "0.5.0"
+  },
+  "checker": {
+    "maker": "NVIDIA",
+    "name": "SkillEvaluator",
+    "version": "1.3.1"
+  },
+  "rewriter": {
+    "maker": "Google DeepMind",
+    "name": "Gemini 3.1 Pro"
+  },
+  "reviser": {
+    "maker": "Techtree",
+    "name": "Colab Skills Loop"
+  },
+  "proposer": {
+    "maker": "Google DeepMind",
+    "name": "Gemini 3.1 Pro"
+  },
+  "selected": "revision",
+  "repeats": 3,
+  "cases": {
+    "working": 26,
+    "choosing": 21,
+    "final": 37
+  },
+  "start": {
+    "no_skill": 59,
+    "original": 46
+  },
+  "choosing": {
+    "original": 32,
+    "rewrite": 52,
+    "revision": 61
+  },
+  "final": [
+    {
+      "case": "alert-trigger-uses-persist-messages-expecting-llm-reply",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "analytics-tsconfig-legacy-decorators",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "approvals-email-unsigned-outbound-with-secure-resolver",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "billing-email-enqueues-ooo-replies",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "billing-ledger-plain-do-migration",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "chat-agent-assumes-resumable-stream-survives-do-eviction",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "cli-script-leaks-agent-client-socket",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "clinic-rewrite-initial-tag-for-voice",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "codemode-script-assumes-outbound-fetch-allowed-by-default",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "crawler-fiber-overwrites-cursor-checkpoint",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "crm-edit-existing-v1-migration",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "cron-note-uses-save-messages-expecting-silent-store",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "delayed-schedule-attempts-non-retryable-predicate-option",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "editor-agent-legacy-decorator-flag",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "etl-fiber-assumes-stash-shallow-merges",
+      "original": 0,
+      "improved": 3
+    },
+    {
+      "case": "incident-room-camel-url-path",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "inventory-overwrite-v2-tag",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "iot-telemetry-archive-in-synced-state",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "ledger-assumes-builtin-dead-letter-queue",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "multi-fiber-agent-ignores-ctx-name-on-recovery",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "new-docs-mcp-server-subclasses-deprecated-mcpagent",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "partner-webhook-raw-do-id-bypass",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "portal-monorepo-decorator-override",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "procurement-uses-fiber-for-multiday-approval-and-retries",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "queue-passes-should-retry-function",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "report-builder-fiber-missing-name-dispatch",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "report-stream-continues-after-error",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "sales-inbox-replies-to-vacation-responders",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "scheduled-digest-reads-messages-without-wait-until-stable",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "search-stream-wrong-param-order",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "shipping-webhook-expects-exhausted-items-preserved",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "support-email-reply-omits-hmac-secret",
+      "original": 1,
+      "improved": 3
+    },
+    {
+      "case": "ticker-client-blocks-on-ready-without-identity",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "voice-agent-ignores-barge-in-abort-signal",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "workflow-assumes-report-progress-is-exactly-once",
+      "original": 3,
+      "improved": 3
+    },
+    {
+      "case": "workflow-executes-wire-transfer-after-approval-timeout",
+      "original": 2,
+      "improved": 3
+    },
+    {
+      "case": "workflow-non-idempotent-email-step-and-unpersisted-local",
+      "original": 3,
+      "improved": 3
+    }
+  ],
+  "p_value": 0.0003848878012656886,
+  "chance_level": 0.05
+}

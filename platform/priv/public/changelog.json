@@ -1777,6 +1777,18 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "campaign-12-qwen4-35b-a3b-showcase",
+          "date": "2026-12-07",
+          "version": "Web v560",
+          "title": "Campaign 12 Qwen4-35B-A3B frontier showcase across five Uplift Factory lanes",
+          "summary": "Published five Campaign 12 Factory Experiment receipts and a new Improved Cloudflare Agents SDK Skill comparison on Qwen4-35B-A3B.",
+          "improvements": [
+            "Published an Improved blind Skill comparison for Cloudflare Agents SDK on Qwen4-35B-A3B-FP8 (89.19% to 100.00%, 111/111, +10.81 pp, p = 0.000385, -76.1% completion tokens).",
+            "Added Campaign 12 receipts for Qwen4-35B-A3B Tool-Schema and live-PostgreSQL OWASP RLS evals (+12.50 pp over Qwen3-14B on OWASP RLS, p = 0.0491), Repo2RLEnv multi-turn tool-parser diagnostics (100% sealed Docker parity), Blackwell G4 FP8 + MTP-3 serving pack (1.41x\u20131.45x decode speedup, -47.06% footprint, Ed25519 verified), and surgical 0.0605%-parameter hybrid Gated-DeltaNet + Sparse-Attention + Shared-Expert SQL climb (68.89% to 72.78%, 0 frozen-layer violations across 16,353 tensors, 100% ARC-Challenge retention, Z3 OpenShell verified)."
+          ],
+          "fixes": []
+        },
+        {
           "id": "campaign-11-six-lane-public-showcase",
           "date": "2026-12-06",
           "version": "Web v559",

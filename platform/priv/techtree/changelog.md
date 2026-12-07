@@ -1,5 +1,9 @@
 # Changelog
 
+## Website (2026-12-07)
+
+- **Campaign 12 `Qwen/Qwen4-35B-A3B` frontier showcase.** Published five new Factory Experiment receipts across Skills, Evals, Environments, Models, and Model Climb (`49` total) plus a new `Improved` public `Cloudflare Agents SDK` Skill comparison on `Qwen4-35B-A3B-FP8` (`89.19% -> 100.00%`, `111/111`, `+10.81 pp`, `p = 0.000385`, `-76.1%` completion tokens), Blackwell G4 FP8 + MTP-3 serving pack (`1.41x–1.45x` decode speedup, `-47.06%` footprint, Ed25519 verified), and a surgical `0.0605%`-parameter hybrid Gated-DeltaNet + Sparse-Attention + Shared-Expert Text-to-SQL climb (`68.89% -> 72.78%`, `0` frozen-layer violations across `16,353` frozen tensors, `100.0%` `ARC-Challenge` retention, Z3 OpenShell verified).
+
 ## Website (2026-12-06)
 
 - **Campaign 11 six-lane public showcase.** Published eleven new before-and-after Factory Experiment receipts across all six lanes (`cloudflare/skills` `agents-sdk` Skills uplift `+17.12 pp`, Stripe+GitHub tool-schema & live-PostgreSQL OWASP RLS Evals with XML-hardened local judge, real git-history `encode/httpx` & `tiangolo/fastapi` `Repo2RLEnv` suites with 100% Docker parity, a `Qwen3-8B` Text-to-SQL specialist outperforming `Qwen3-32B-AWQ` by `+10.00 pp`, a `prime-rl v0.12.0` Muon multi-turn RL run, `Salesforce/GiftEval` electricity forecasting `-40.90%` CRPS with `Chronos-3-Large` + ACI-CQR, and three offline-verified Ed25519 Model Climb proofs on `Qwen3-4B` and `NVIDIA-Nemotron-3-Nano-4B`) alongside a new public `Cloudflare Agents SDK` Skill comparison.

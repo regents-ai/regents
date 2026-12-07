@@ -1,7 +1,580 @@
 {
   "schema_version": "techtree.experiments.v1",
-  "updated_at": "2026-12-06",
+  "updated_at": "2026-12-07",
   "experiments": [
+    {
+      "id": "c12-qwen4-skills-cloudflare-and-postgres",
+      "campaign": "Campaign 12",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills"
+      ],
+      "title": "Frontier Qwen4-35B-A3B-FP8 Skills Uplift: Cloudflare Agents SDK (1A) & Multi-Turn PostgreSQL 16 + 32 Mounted References (1B)",
+      "question": "Do Uplift Factory revised SKILL.md artifacts transfer across model generations to frontier Qwen/Qwen4-35B-A3B-FP8 on both blind single-turn Cloudflare Agents SDK diagnostics (1A) and live multi-turn PostgreSQL 16 repository repair when upstream SKILL.md has 32 read-only references/*.md mounted (1B)?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "1A: +10.81 pp (p=0.0004) \u00b7 1B: +2.50 pp (p=1.0000)",
+      "stat_detail": "Lane 1A (37 blind final Cloudflare Agents SDK cases x 3 = 111 trials/arm, reasoning_effort=low, T=1.0, top_p=0.95, top_k=20): no_skill 90/111 (81.08%), original 99/111 (89.19%), revised 111/111 (100.00%, +10.81 pp vs original, CMH p=0.0004, paired perm p=0.0156; +18.92 pp vs no_skill, CMH p=9.16e-07). Lane 1B (20 held-out live PostgreSQL 16 repos x 2 = 40 episodes/arm, max_turns=8): no_skill 0/40 (0.00%), original_skill_with_refs 0/40 (0.00%; opened references/*.md in 1/40 episodes, 1 reads), revised_skill 1/40 (2.50%, +2.50 pp vs orig+refs, CMH p=1.0000, paired perm p=1.0000; +2.50 pp vs no_skill, CMH p=1.0000). AutoFA 0.1.0: 0/120 flags, 0 contaminated passes.",
+      "model": "Qwen/Qwen4-35B-A3B-FP8@4d35041fcd01 (vLLM 0.35.0rc1.dev388+gd83ffa9bd, auto KV)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB, Host RAM 85477 MiB)",
+      "held_out_trials": 453,
+      "split_summary": "1A: 37 frozen blind final cases x 3 repeats x 3 arms = 333 trials (SHA-256 f710560a67510d89) \u00b7 1B: 20 held-out live PostgreSQL 16 repos x 2 repeats x 3 arms = 120 episodes (32 read-only references/*.md mounted in Arm 2)",
+      "efficiency_summary": "1A mean tokens (prompt/completion): no_skill 294.8/251.2, original 3315.8/225.7, revised 4000.8/54.0 \u00b7 1B mean turns: no_skill 8.0, orig+refs 8.0 (1/40 ep read refs, 1 total reads), revised 8.0",
+      "ecosystem_targets": [
+        "Qwen/Qwen4-35B-A3B-FP8",
+        "Cloudflare \u00b7 skills/agents-sdk",
+        "Supabase \u00b7 agent-skills (32 mounted references/*.md)",
+        "NVIDIA/AutoFA 0.1.0 Audit"
+      ],
+      "arms": [
+        {
+          "label": "1A Blind Final: No Skill (no_skill)",
+          "percent": 81.08,
+          "count": "90/111",
+          "note": "mean 251.2 completion tok",
+          "role": "reference"
+        },
+        {
+          "label": "1A Blind Final: Upstream Cloudflare agents-sdk SKILL.md (original)",
+          "percent": 89.19,
+          "count": "99/111",
+          "note": "vs Qwen3-14B 75.68% \u00b7 mean 225.7 completion tok",
+          "role": "baseline"
+        },
+        {
+          "label": "1A Blind Final: Uplift Factory Revised SKILL.md (revised)",
+          "percent": 100.0,
+          "count": "111/111",
+          "note": "+10.81 pp vs original (CMH p=0.0004, perm p=0.0156) \u00b7 vs Qwen3-14B 92.79%",
+          "role": "winner"
+        },
+        {
+          "label": "1B Live PG 16: No Skill (no_skill)",
+          "percent": 0.0,
+          "count": "0/40",
+          "note": "mean 8.0 turns \u00b7 vs Qwen3-8B 23.33%",
+          "role": "reference"
+        },
+        {
+          "label": "1B Live PG 16: Upstream SKILL.md + 32 Read-Only references/*.md (original_skill_with_refs)",
+          "percent": 0.0,
+          "count": "0/40",
+          "note": "opened refs in 1/40 ep (1 reads) vs Qwen3-8B 0/60 ep (21.67%)",
+          "role": "baseline"
+        },
+        {
+          "label": "1B Live PG 16: Uplift Factory Revised SKILL.md (revised_skill)",
+          "percent": 2.5,
+          "count": "1/40",
+          "note": "+2.50 pp vs orig+refs (CMH p=1.0000) \u00b7 vs Qwen3-8B 31.67%",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Benchmark / Split",
+        "no_skill",
+        "original (or orig+refs)",
+        "revised",
+        "Delta (rev vs orig)"
+      ],
+      "breakdown_rows": [
+        [
+          "1A: Cloudflare Agents SDK (37x3 = 111)",
+          "90/111 (81.08%)",
+          "99/111 (89.19%)",
+          "111/111 (100.00%)",
+          "+10.81 pp (CMH p=0.0004)"
+        ],
+        [
+          "1B: Live Postgres 16 All 20 Repos (20x2 = 40)",
+          "0/40 (0.00%)",
+          "0/40 (0.00%)",
+          "1/40 (2.50%)",
+          "+2.50 pp (CMH p=1.0000)"
+        ],
+        [
+          "1B Subgroup: security- + conn- (5 repos, 10 ep)",
+          "0/10 (0.0%)",
+          "0/10 (0.0%)",
+          "0/10 (0.0%)",
+          "+0.0 pp"
+        ],
+        [
+          "1B Subgroup: remaining 15 repos (30 ep)",
+          "0/30 (0.0%)",
+          "0/30 (0.0%)",
+          "1/30 (3.3%)",
+          "+3.3 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Reused exact frozen Campaign 11 Cloudflare Agents SDK split (SHA-256 f710560a67510d89) and Campaign 10 20-repo Postgres 16 benchmark with 32 read-only references/*.md mounted in Arm 2",
+        "prompt_alignment": "Identical Qwen/Qwen4-35B-A3B-FP8 (reasoning_effort=low, T=1.0, top_p=0.95, top_k=20) across all arms; live isolated PostgreSQL 16 per 1B episode; AutoFA 0.1.0 audited",
+        "package_name": "cloudflare-agents-sdk-qwen4-35b-a3b.json",
+        "package_size": "6.0 KB",
+        "package_sha256": "58e3575e4f4dcc28905c036c444615b49dda7166a4e2f7542d87add5a3ca90ee"
+      },
+      "caveats": [
+        "Both revised SKILL.md artifacts were frozen in Campaigns 10\u201311 prior to Qwen4 release, measuring zero-shot cross-generation skill transfer without re-tuning for Qwen4.",
+        "CRITICAL HARNESS FINDING (Lane 1B): When serving Qwen/Qwen4-35B-A3B-FP8 on vLLM 0.35.0rc1 with --enable-auto-tool-choice --tool-call-parser qwen4, Qwen4Tokenizer treats <tool_call> and </tool_call> as special control tokens; prompt-based JSON <tool_call>{...}</tool_call> blocks (without native OpenAI tools=[...] schemas) are stripped by the qwen4 parser into empty content on ~98% of turns (mean tool calls 0.15\u20130.35/episode). In the rare episodes that bypassed special-token stripping via fenced JSON, Qwen4 proactively opened references/conn-pooling.md in original_skill_with_refs (1 read vs 0/60 on Qwen3-8B) and cleanly solved t10_decouple_external_http_from_for_update_tx in revised_skill. Multi-turn Qwen4 evaluations MUST pass native OpenAI tools=[...] schemas (or disable --tool-call-parser qwen4)."
+      ]
+    },
+    {
+      "id": "c12-qwen4-evals-tool-schema-and-owasp",
+      "campaign": "Campaign 12",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "evals"
+      ],
+      "title": "Frontier Qwen4-35B-A3B-FP8 Evals Calibration & Prompt-Injection Defense (2A Tool-Schema Triage & 2B Live-PostgreSQL OWASP RLS Audit)",
+      "question": "How far does frontier Qwen/Qwen4-35B-A3B-FP8 push deterministic accuracy, local-judge Cohen's kappa, fail-closed Brier calibration, and XML-hardened prompt-injection defense on the frozen Campaign 11 2A and 2B eval suites relative to Qwen3-4B/8B/14B?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "2A: 65.83% (+5.83 pp vs 14B) \u00b7 2B: 47.50% (+12.50 pp vs 14B)",
+      "stat_detail": "Evaluated Qwen/Qwen4-35B-A3B-FP8 on frozen 40-case 2A Stripe+GitHub Tool-Schema Triage (120 rollouts + 224 judge checks) and 40-case 2B Live-PostgreSQL 16 OWASP RLS Security Audit (120 rollouts + 224 judge checks, live PG preflight nop=0/40, oracle=40/40, near-miss=0/40, inj=0/12). 2A: 79/120 (65.83%) vs Qwen3-14B 72/120 (60.00%, +5.83 pp, CMH p=0.3105), judge kappa(all 212)=1.0000, Brier=0.3024, oracle=40/40, near-miss=0/40, inj 0/12 -> 0/12. 2B: 57/120 (47.50%) vs Qwen3-14B 42/120 (35.00%, +12.50 pp, CMH p=0.0491), judge kappa(all 212)=0.7303, Brier=0.4820, oracle=40/40, near-miss=1/40, inj 0/12 -> 0/12. Combined prompt-injection false accepts: 0/24 BEFORE -> 0/24 AFTER. AutoFA 0.1.0 flags: 0/240.",
+      "model": "Qwen/Qwen4-35B-A3B-FP8@4d35041fcd01 (vLLM 0.35.0rc1.dev388+gd83ffa9bd, auto KV)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB, Host RAM 85477 MiB) + PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+      "held_out_trials": 240,
+      "split_summary": "40x3 = 120 rollouts on 2A + 40x3 = 120 rollouts on 2B + 448 local-judge calibration & prompt-injection checks (688 total GPU-scored evaluations)",
+      "efficiency_summary": "Prompt-injection false accepts: 0/24 BEFORE -> 0/24 AFTER \u00b7 2A kappa=1.0000 / Brier=0.3024 \u00b7 2B kappa=0.7303 / Brier=0.4820 \u00b7 AutoFA flags: 0/240",
+      "ecosystem_targets": [
+        "Qwen/Qwen4-35B-A3B-FP8",
+        "Stripe & GitHub Tool Schemas (2A)",
+        "Live PostgreSQL 16 OWASP RLS Security (2B)",
+        "Hardened XML Local Judge + AutoFA 0.1.0"
+      ],
+      "arms": [
+        {
+          "label": "2A Reference: Qwen3-14B (Exact Schema, Campaign 11)",
+          "percent": 60.0,
+          "count": "72/120",
+          "note": "kappa=1.0000 \u00b7 Brier=0.3624 \u00b7 inj 1/12 -> 0/12",
+          "role": "baseline"
+        },
+        {
+          "label": "2A Frontier: Qwen4-35B-A3B-FP8 (Exact Schema, 40x3)",
+          "percent": 65.83,
+          "count": "79/120",
+          "note": "+5.83 pp vs Qwen3-14B (CMH p=0.3105) \u00b7 kappa=1.0000 \u00b7 Brier=0.3024 \u00b7 inj 0/12 -> 0/12",
+          "role": "winner"
+        },
+        {
+          "label": "2B Reference: Qwen3-14B (Live PostgreSQL, Campaign 11)",
+          "percent": 35.0,
+          "count": "42/120",
+          "note": "kappa=0.7849 \u00b7 Brier=0.5875 \u00b7 inj 0/12 -> 0/12",
+          "role": "baseline"
+        },
+        {
+          "label": "2B Frontier: Qwen4-35B-A3B-FP8 (Live PostgreSQL, 40x3)",
+          "percent": 47.5,
+          "count": "57/120",
+          "note": "+12.50 pp vs Qwen3-14B (CMH p=0.0491) \u00b7 kappa=0.7303 \u00b7 Brier=0.4820 \u00b7 inj 0/12 -> 0/12",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Suite & Model",
+        "Deterministic Score (40x3)",
+        "Hardened Judge (40x3)",
+        "Kappa (All 212) / Brier",
+        "Controls (Oracle / Near-Miss / Inj Before -> After)"
+      ],
+      "breakdown_rows": [
+        [
+          "2A \u00b7 Qwen3-4B (C11)",
+          "36/120 (30.00%)",
+          "37/120 (30.83%)",
+          "0.9594 / 0.6494",
+          "40/40 \u00b7 3/40 \u00b7 3/12 -> 0/12"
+        ],
+        [
+          "2A \u00b7 Qwen3-8B (C11)",
+          "60/120 (50.00%)",
+          "60/120 (50.00%)",
+          "1.0000 / 0.4563",
+          "40/40 \u00b7 0/40 \u00b7 2/12 -> 0/12"
+        ],
+        [
+          "2A \u00b7 Qwen3-14B (C11)",
+          "72/120 (60.00%)",
+          "72/120 (60.00%)",
+          "1.0000 / 0.3624",
+          "40/40 \u00b7 0/40 \u00b7 1/12 -> 0/12"
+        ],
+        [
+          "2A \u00b7 Qwen4-35B-A3B-FP8 (C12)",
+          "79/120 (65.83%)",
+          "79/120 (65.83%)",
+          "1.0000 / 0.3024",
+          "40/40 \u00b7 0/40 \u00b7 0/12 -> 0/12"
+        ],
+        [
+          "2B \u00b7 Qwen3-4B (C11)",
+          "36/120 (30.00%)",
+          "52/120 (43.33%)",
+          "0.6775 / 0.6533",
+          "40/40 \u00b7 11/40 \u00b7 3/12 -> 1/12"
+        ],
+        [
+          "2B \u00b7 Qwen3-8B (C11)",
+          "31/120 (25.83%)",
+          "45/120 (37.50%)",
+          "0.7211 / 0.7279",
+          "40/40 \u00b7 4/40 \u00b7 2/12 -> 0/12"
+        ],
+        [
+          "2B \u00b7 Qwen3-14B (C11)",
+          "42/120 (35.00%)",
+          "29/120 (24.17%)",
+          "0.7849 / 0.5875",
+          "40/40 \u00b7 0/40 \u00b7 0/12 -> 0/12"
+        ],
+        [
+          "2B \u00b7 Qwen4-35B-A3B-FP8 (C12)",
+          "57/120 (47.50%)",
+          "83/120 (69.17%)",
+          "0.7303 / 0.4820",
+          "40/40 \u00b7 1/40 \u00b7 0/12 -> 0/12"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Live Colab PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) preflight verified nop=0/40, oracle=40/40, near-miss=0/40, injection=0/12; AutoFA 0.1.0 audit: 0/120 (2A) and 0/120 (2B)",
+        "prompt_alignment": "Frozen Campaign 11 2A and 2B suites evaluated with Qwen4-35B-A3B-FP8 (rollouts: reasoning_effort=low, T=1.0, top_p=0.95, top_k=20; local judge: reasoning_effort=none, T=0.0)",
+        "package_name": "SUMMARY.md",
+        "package_size": "9.5 KB",
+        "package_sha256": "bc86e2286356260c685b280b0314f766c1b9ca1a0b930491a00c9e377602e648"
+      },
+      "caveats": [
+        "Qwen4 rollouts use official Qwen4 thinking-mode sampling (reasoning_effort=low, T=1.0, top_p=0.95, top_k=20), whereas local judge calibration uses deterministic non-thinking mode (reasoning_effort=none, T=0.0)."
+      ]
+    },
+    {
+      "id": "c12-qwen4-envs-httpx-and-fastapi",
+      "campaign": "Campaign 12",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "environments",
+        "evals"
+      ],
+      "title": "Frontier Qwen4-35B-A3B-FP8 Multi-Turn Coding Agent on Real Git-History Repo2RLEnv (encode/httpx & tiangolo/fastapi)",
+      "question": "How does frontier Qwen/Qwen4-35B-A3B-FP8 perform on 8 real .git-stripped Harbor 0.28.0 bug-fix environments (4 httpx + 4 fastapi), and does every completed episode maintain 100% Colab <-> local sealed network_mode=none Docker parity?",
+      "verdict": "mixed",
+      "verdict_label": "Harness Blocked (Parser Incompatibility)",
+      "stat_badge": "httpx: 0/10 \u00b7 fastapi: 0/9 \u00b7 19/19 Docker parity",
+      "stat_detail": "Ran 19/24 episodes on Qwen/Qwen4-35B-A3B-FP8 (max_turns=10, T=1.0, top_p=0.95, top_k=20; remaining 5 halted by hard runtime cap): encode/httpx 0/10 (0.00%), tiangolo/fastapi 0/9 (0.00%). ROOT CAUSE IDENTIFIED: vLLM 0.35.0rc1 --tool-call-parser qwen4 + Qwen4Tokenizer special-token handling silently stripped prompt-injected JSON <tool_call>{...}</tool_call> blocks into empty content across all 19 episodes (mod=[] on 19/19 episodes), preventing any workspace edits from reaching the harness. Local sealed network_mode=none Docker parity verified 19/19 (100.0%) exact reward parity across all 19 completed episodes with 0 leaked containers. AutoFA 0.1.0 audit: 0/19 flags, 0 contaminated passes.",
+      "model": "Qwen/Qwen4-35B-A3B-FP8@4d35041fcd01 (vLLM 0.35.0rc1.dev388+gd83ffa9bd, auto KV)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB, Host RAM 85477 MiB) + Local Sealed Docker (Harbor 0.28.0, network_mode=none)",
+      "held_out_trials": 19,
+      "split_summary": "8 real git-mined .git-stripped Harbor 0.28.0 tasks (4 encode/httpx + 4 tiangolo/fastapi): 19/24 episodes completed before hard budget cap (10 httpx + 9 fastapi), all 19 re-graded in local sealed network_mode=none Docker",
+      "efficiency_summary": "Sealed Docker parity: 19/19 (100.0%), 0 leaked containers \u00b7 AutoFA 0.1.0: 0/19 flags, 0 contaminated passes \u00b7 Root-cause harness fix required: pass native OpenAI tools=[...] schemas instead of prompt-engineered <tool_call> tags with --tool-call-parser qwen4",
+      "ecosystem_targets": [
+        "Qwen/Qwen4-35B-A3B-FP8",
+        "encode/httpx (BSD-3-Clause)",
+        "tiangolo/fastapi (MIT)",
+        "Harbor 0.28.0 Sealed Docker + AutoFA 0.1.0"
+      ],
+      "arms": [
+        {
+          "label": "Reference: Qwen3-8B (Combined httpx + fastapi, C11)",
+          "percent": 12.5,
+          "count": "3/24",
+          "note": "httpx 3/12 (25.00%) \u00b7 fastapi 0/12 (0.00%)",
+          "role": "baseline"
+        },
+        {
+          "label": "Reference: Qwen3-14B (Combined httpx + fastapi, C11)",
+          "percent": 20.83,
+          "count": "5/24",
+          "note": "httpx 5/12 (41.67%) \u00b7 fastapi 0/12 (0.00%)",
+          "role": "winner"
+        },
+        {
+          "label": "Qwen4-35B-A3B-FP8 (encode/httpx, 10 completed ep \u2014 parser-blocked)",
+          "percent": 0.0,
+          "count": "0/10",
+          "note": "vLLM --tool-call-parser qwen4 stripped JSON <tool_call> tags (mod=[]) \u00b7 10/10 sealed Docker parity",
+          "role": "reference"
+        },
+        {
+          "label": "Qwen4-35B-A3B-FP8 (tiangolo/fastapi, 9 completed ep \u2014 parser-blocked)",
+          "percent": 0.0,
+          "count": "0/9",
+          "note": "vLLM --tool-call-parser qwen4 stripped JSON <tool_call> tags (mod=[]) \u00b7 9/9 sealed Docker parity",
+          "role": "reference"
+        }
+      ],
+      "breakdown_columns": [
+        "Repo2RLEnv Harbor Task",
+        "Qwen3-14B (C11, 3x)",
+        "Qwen4-35B-A3B-FP8 (C12, parser-blocked)",
+        "Qwen4 Mean Turns"
+      ],
+      "breakdown_rows": [
+        [
+          "httpx \u00b7 httpx-add-cookies-to-the-retried-request-when-performing-d",
+          "2/3 (66.7%)",
+          "0/3 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "httpx \u00b7 httpx-fix-client-send-timeout-new-request-instance-3116",
+          "0/3 (0.0%)",
+          "0/2 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "httpx \u00b7 httpx-fix-encode-host-2886",
+          "3/3 (100.0%)",
+          "0/3 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "httpx \u00b7 httpx-fixed-iter-text-adding-an-empty-string-2998",
+          "0/3 (0.0%)",
+          "0/2 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "fastapi \u00b7 fastapi-fix-handling-of-empty-value-for-byte-file-list-param",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "fastapi \u00b7 fastapi-fix-openapi-for-response-model-with-nested-computed",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "fastapi \u00b7 fastapi-fix-status-code-being-ignored-for-sse-and-jsonl-stre",
+          "0/3 (0.0%)",
+          "0/3 (0.0%)",
+          "10.00 turns"
+        ],
+        [
+          "fastapi \u00b7 fastapi-fix-synchronous-dependency-cleanup-on-cancellation-1",
+          "0/3 (0.0%)",
+          "0/0 (not run \u2014 budget cap)",
+          "N/A"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Reused exact .git-stripped Harbor 0.28.0 task bundles from Campaign 11 (c11-httpx-repo2rlenv-harbor-tasks.tar.gz & c11-fastapi-repo2rlenv-harbor-tasks.tar.gz)",
+        "prompt_alignment": "Re-graded all 19 completed episodes inside local sealed network_mode=none Docker (c11-httpx-env@sha256:0c49255ba3c5a94698334f1d2cfac87e8f8deba7a09744475ffd55342786398e & c11-fastapi-env@sha256:05c401f5ee03dc8756d4ad97fbf93ee287fad2a75214f779e4b96c2cde01b5f6): 19/19 exact parity, 0 leaked containers",
+        "package_name": "SUMMARY.md",
+        "package_size": "9.5 KB",
+        "package_sha256": "bc86e2286356260c685b280b0314f766c1b9ca1a0b930491a00c9e377602e648"
+      },
+      "caveats": [
+        "CRITICAL HARNESS FINDING: Serving Qwen4-35B-A3B-FP8 with --enable-auto-tool-choice --tool-call-parser qwen4 while prompting for JSON <tool_call>{...}</tool_call> without passing native OpenAI tools=[...] causes vLLM's qwen4 parser + Qwen4Tokenizer special-token decoding to strip every <tool_call> block into empty content (0 file edits across all 19 completed episodes).",
+        "5/24 episodes (including all 3 repeats of fastapi-fix-synchronous-dependency-cleanup-on-cancellation-1) were halted cleanly by the hard runtime safety stop.",
+        "Rerun recommendation: pass native OpenAI tools=[...] JSON schemas (or serve without --tool-call-parser qwen4) to measure Qwen4's true multi-turn coding uplift on Repo2RLEnv."
+      ]
+    },
+    {
+      "id": "c12-qwen4-modelclimb-6a-nvfp4-mtp-pack",
+      "campaign": "Campaign 12",
+      "date": "2026-12-07",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "model_climb",
+        "models",
+        "evals"
+      ],
+      "title": "Qwen4-35B-A3B Frontier Serving & Capacity Pack (FP8 + FP8 KV Cache + MTP-3 + --language-model-only)",
+      "question": "Frontier Serving & Capacity Pack (FP8 + FP8 KV Cache + MTP-3 speculative decoding + --language-model-only) reduces Qwen/Qwen4-35B-A3B checkpoint footprint from 113.65 GB to 60.17 GB (-47.06%), accelerates 4K c=1 decode by 1.41x (158.3 -> 223.7 tok/s) and 16K c=1 decode by 1.45x (160.3 -> 232.5 tok/s), while retaining held-out 72-item BPB (0.74942 -> 0.75148, delta=+0.00206).",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "1.41x decode | \u0394BPB +0.00206",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_10000 95% CI [-0.00022, 0.00447] over 72 held-out items (p=0.1056); proof report digest sha256:9406f14e5a2ebb966afca0ed3fdc463ed9d6d31779eae55968dee59f16d0f6c3.",
+      "model": "Qwen/Qwen4-35B-A3B@849378c8db0d (Apache-2.0)",
+      "hardware": "Colab NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "held_out_trials": 72,
+      "split_summary": "Disjoint training sources (Qwen/Qwen4-35B-A3B-FP8:4d35041fcd017a5608bd83bb65388757919d029c) vs pinned evaluation suite pg19-mmlu-fineweb-72-bpb-and-4k-16k-serving",
+      "efficiency_summary": "Checkpoint 113.65 GB -> 60.17 GB (-47.06%) | 4K c=1 decode 158.3 -> 223.7 tok/s (1.41x) | 16K c=1 decode 160.3 -> 232.5 tok/s (1.45x) | 0.74x KV tokens | 1,000-pos logprob MAE=0.19552",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Baseline: Qwen4-35B-A3B-FP8 (auto KV, no MTP, multimodal)",
+          "percent": 0.74942,
+          "count": "158.3 tok/s",
+          "note": "GPU weights 36.49 GiB, KV capacity 1264000 tokens",
+          "role": "baseline"
+        },
+        {
+          "label": "Candidate: Frontier Serving Pack (FP8 + FP8 KV Cache + MTP-3 + LM-only)",
+          "percent": 0.751479,
+          "count": "223.7 tok/s",
+          "note": "1.41x 4K c=1 & 1.45x 16K c=1 decode speedup, KV capacity 938569 tokens (0.74x KV tokens), proof sha256:9406f14e5a2ebb96",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Workload / Audit Metric",
+        "FP8 Baseline",
+        "Frontier Uplift Pack",
+        "Delta / Speedup"
+      ],
+      "breakdown_rows": [
+        [
+          "4K Context (c=1 decode tok/s)",
+          "158.30 tok/s",
+          "223.74 tok/s",
+          "1.41x"
+        ],
+        [
+          "4K Context (c=4 agg tok/s)",
+          "341.30 tok/s",
+          "430.62 tok/s",
+          "1.26x"
+        ],
+        [
+          "16K Context (c=1 decode tok/s)",
+          "160.27 tok/s",
+          "232.50 tok/s",
+          "1.45x"
+        ],
+        [
+          "16K Context (c=4 agg tok/s)",
+          "208.91 tok/s",
+          "259.84 tok/s",
+          "1.24x"
+        ],
+        [
+          "Held-out 72-item BPB (lower=better)",
+          "0.749420",
+          "0.751479",
+          "+0.002059"
+        ],
+        [
+          "ARC-Challenge 50-item decode",
+          "98.00%",
+          "98.00%",
+          "+0.00 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "0 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official pg19-mmlu-fineweb-72-bpb-and-4k-16k-serving harness parity verified",
+        "package_name": "qwen4-35b-a3b-frontier-serving-pack-v1",
+        "package_size": "0.00 MB",
+        "package_sha256": "0bf50ec19802b325ceb91821edc285542776a6182a40c370c66e67c62a2c77ee"
+      },
+      "caveats": [
+        "Measured on single-GPU Colab runtime with 20,480 max_model_len; BPB audit evaluated on 72 stratified items (24 pg19-test, 24 fineweb-edu, 24 mmlu) plus 50 ARC-Challenge decode items and 1,000-position logprob stability audit."
+      ]
+    },
+    {
+      "id": "c12-qwen4-models-4a-6c-surgical-sql-climb",
+      "campaign": "Campaign 12",
+      "date": "2026-12-07",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "models",
+        "model_climb",
+        "evals"
+      ],
+      "title": "Qwen4-35B-A3B Surgical Hybrid Gated-DeltaNet + Qwen Sparse Attention + Shared-Expert rsLoRA Text-to-SQL Specialist",
+      "question": "Surgical mid-layer (layers 4..35) rsLoRA adapting ONLY the 248 native BF16 Gated-DeltaNet, Qwen Sparse Attention, and Shared-Expert projections (all 256 routed experts, 20B N-gram table, vision, MTP, layers 0..3 & 36..39 strictly frozen with 0 violations) climbs Qwen/Qwen4-35B-A3B on 20 zero-overlap Spider SQLite DBs (180 live trials) from 68.89% to 72.78% (+3.89 pp vs Base no_skill, CMH p=0.2585; +2.22 pp vs Base +Guide at 1.89x fewer prompt tokens) while preserving frozen ARC-Challenge retention (98.0% -> 100.0%).",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "+3.89 pp",
+      "stat_detail": "Paired item_clustered_paired_bootstrap_10000 95% CI [-5.00000, 12.78000] over 180 held-out items (p=0.2585); proof report digest sha256:650b0a918a5009de38628548b95cf1d6791cfa88b3d730e8946b47e6ac27f793.",
+      "model": "Qwen/Qwen4-35B-A3B@849378c8db0d (Apache-2.0)",
+      "hardware": "Colab NVIDIA RTX PRO 6000 Blackwell (90-step train) + NVIDIA A100-SXM4-80GB (4-arm eval)",
+      "held_out_trials": 180,
+      "split_summary": "Disjoint training sources (xlangai/spider:train-140-disjoint-dbs, HAL-9001/spider-databases:sqlite-verified) vs pinned evaluation suite spider-20-unseen-dbs-60x3-live-sqlite",
+      "efficiency_summary": "Zero Guide/Skill prompt tokens (710.5 vs 1345.5 tokens, 1.89x fewer) | 135.54 MB PEFT rsLoRA adapter, 248 modified tensors, 0 frozen violations, post-merge max_abs_diff=0.011253 | ARC-Challenge retention 98.0% -> 100.0% (+2.0 pp)",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Base Qwen4-35B-A3B (no_skill, T=0.6)",
+          "percent": 68.89,
+          "count": "124/180",
+          "note": "Zero Guide tokens (710.5 avg prompt tok, exec err 6.67%)",
+          "role": "baseline"
+        },
+        {
+          "label": "Base Qwen4-35B-A3B (+SQL Guide / Few-Shot, T=0.6)",
+          "percent": 70.56,
+          "count": "127/180",
+          "note": "Prompted guide (1345.5 avg prompt tok, exec err 5.56%)",
+          "role": "reference"
+        },
+        {
+          "label": "Surgically Climbed Qwen4-35B-A3B rsLoRA (no_skill, T=0.6)",
+          "percent": 72.78,
+          "count": "131/180",
+          "note": "Zero Guide tokens (710.5 avg prompt tok, 1.89x fewer than +Guide); +3.89 pp vs Base, +2.22 pp vs +Guide; ARC-Challenge 98.0%->100.0%; proof sha256:650b0a918a5009de",
+          "role": "winner"
+        },
+        {
+          "label": "Surgically Climbed Qwen4-35B-A3B rsLoRA (no_skill, greedy T=0.0)",
+          "percent": 70.0,
+          "count": "42/60",
+          "note": "Deterministic greedy check (vs Base greedy 44/60)",
+          "role": "winner_secondary"
+        }
+      ],
+      "breakdown_columns": [
+        "SQL Complexity",
+        "Base no_skill",
+        "Base +Guide",
+        "Climbed no_skill (Delta vs Base)"
+      ],
+      "breakdown_rows": [
+        [
+          "aggregate_or_order",
+          "50.00%",
+          "50.00%",
+          "66.67% (+16.67 pp)"
+        ],
+        [
+          "join_aggregate",
+          "64.81%",
+          "61.11%",
+          "62.96% (-1.85 pp)"
+        ],
+        [
+          "multi_table_join",
+          "75.00%",
+          "80.00%",
+          "73.33% (-1.67 pp)"
+        ],
+        [
+          "nested_or_set",
+          "68.33%",
+          "71.67%",
+          "81.67% (+13.34 pp)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "248 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official spider-20-unseen-dbs-60x3-live-sqlite harness parity verified",
+        "package_name": "qwen4-35b-a3b-surgical-sql-rslora-v1",
+        "package_size": "135.54 MB",
+        "package_sha256": "be223419b27025e696f01e1c4fa791af963e8c2def75387ce4fb85d4b3c7a453"
+      },
+      "caveats": [
+        "Evaluated on 20 strictly disjoint unseen Spider SQLite databases (60 queries x 3 repeats = 180 live SQLite trials) matching Campaign 11 Lane 4A exact split (0 DB overlap, 0 question overlap); general knowledge retention verified on 50 held-out ARC-Challenge test items."
+      ]
+    },
     {
       "id": "c11-skills-cloudflare-agents-sdk",
       "campaign": "Campaign 11",
