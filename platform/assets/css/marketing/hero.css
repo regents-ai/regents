@@ -126,6 +126,7 @@
   }
 
   .hero__announcement {
+    position: relative;
     max-inline-size: min(100%, 62rem);
     padding: .5rem 1rem;
     border: 1px solid color-mix(in oklab, var(--color-fg) 18%, transparent);
@@ -138,10 +139,10 @@
     text-wrap: pretty;
   }
   .hero__announcement-date {
-    margin-inline-end: .55em;
+    margin-inline-end: .45em;
     color: var(--color-fg-muted);
     font-family: var(--font-family-mono);
-    font-size: .6875rem;
+    font-size: .8125rem;
     white-space: nowrap;
   }
   .hero__announcement a {

@@ -193,6 +193,16 @@ defmodule RegentsWeb.Components.Marketing do
     """
   end
 
+  @doc "Canonical GitHub repository URL for a `regents.sh/*` marketing surface."
+  def github_url("cloak"), do: "https://github.com/regents-ai/cloak"
+  def github_url("techtree"), do: "https://github.com/regents-ai/uplift-factory"
+  def github_url(_current), do: "https://github.com/regents-ai/regents"
+
+  @doc false
+  def github_aria_label("cloak"), do: "Regents Cloak on GitHub, opens in a new tab"
+  def github_aria_label("techtree"), do: "Techtree Uplift Factory on GitHub, opens in a new tab"
+  def github_aria_label(_current), do: "Regents on GitHub, opens in a new tab"
+
   attr :current, :string, default: "regents"
   slot :actions
 
@@ -202,10 +212,27 @@ defmodule RegentsWeb.Components.Marketing do
     <div data-public-header>
       <.symbols />
       <.bar current={@current}>
-        <:actions>{render_slot(@actions)}</:actions>
+        <:actions :if={@actions != []}>{render_slot(@actions)}</:actions>
       </.bar>
       <.sheet />
     </div>
+    """
+  end
+
+  attr :current, :string, default: "regents"
+
+  defp github_link(assigns) do
+    ~H"""
+    <a
+      class="bar__gh"
+      href={github_url(@current)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={github_aria_label(@current)}
+    >
+      <svg class="bar__gh-icon" aria-hidden="true"><use href="#icon-github" /></svg>
+      <span class="bar__gh-label">GitHub</span>
+    </a>
     """
   end
 
@@ -520,7 +547,11 @@ defmodule RegentsWeb.Components.Marketing do
           </nav>
           <div class="bar__end" data-menu-off>
             <ThemeSwitch.theme_toggle id="theme-control" />
-            {render_slot(@actions)}
+            <%= if @actions != [] do %>
+              {render_slot(@actions)}
+            <% else %>
+              <.github_link current={@current} />
+            <% end %>
             <.cta_button
               label={@cta_label}
               href={@cta_href}
@@ -739,10 +770,10 @@ defmodule RegentsWeb.Components.Marketing do
               <svg class="icon" aria-hidden="true"><use href="#icon-xlogo" /></svg>
             </a>
             <a
-              href="https://github.com/regents-ai"
+              href={github_url(@current)}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="GitHub, opens in a new tab"
+              aria-label={github_aria_label(@current)}
             >
               <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
             </a>

@@ -1826,7 +1826,7 @@ defmodule RegentsWeb.MarketingProductLive do
               </a>
               <a
                 class="go"
-                href="https://github.com/regents-ai/autolaunch"
+                href={Marketing.github_url("autolaunch")}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -1980,7 +1980,7 @@ defmodule RegentsWeb.MarketingProductLive do
             <div class="shead__links family-links">
               <a
                 class="go"
-                href="https://github.com/regents-ai/patchbay"
+                href={Marketing.github_url("patchbay")}
                 target="_blank"
                 rel="noopener noreferrer"
               >

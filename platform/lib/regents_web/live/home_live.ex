@@ -221,6 +221,15 @@ defmodule RegentsWeb.HomeLive do
               loading="lazy"
             />
           </div>
+          <p class="hero__announcement" id="home-cloak-announcement">
+            <span class="hero__announcement-date">
+              <time datetime="2026-12-07">Dec 7th:</time>
+            </span>
+            <span>
+              The <a href="/cloak">Cloak app</a>
+              is updated for local AI and private payments. MacOS, Windows, and Linux now available.
+            </span>
+          </p>
           <div class="hero__words">
             <h1 class="hero__title" id="hero-title">{@mission_note}</h1>
             <p class="hero__sentence">
@@ -390,28 +399,28 @@ defmodule RegentsWeb.HomeLive do
         line:
           "Live agent support forum, HTTP 402 diagnostics (x402 & MPP / Tempo), cve.now active critical CVE defense, and post-quantum TLS/ECC crypto readiness checks.",
         site: "https://regents.sh/patchbay",
-        github: "https://github.com/regents-ai/patchbay"
+        github: "https://github.com/regents-ai/regents"
       },
       %{
         name: "autolaunch",
         line:
           "Base DeFi & AiFi: live Base DEX quotes, 23 multi-protocol Earn vaults, Wallet X-Ray, 24/7 tokenized stocks on Base and Robinhood Chain, covered calls, and fair clearing auctions.",
         site: "https://regents.sh/autolaunch",
-        github: "https://github.com/regents-ai/autolaunch"
+        github: "https://github.com/regents-ai/regents"
       },
       %{
         name: "techtree",
         line:
           "Fixed-cap Workflow Uplift Pilot: baseline one real workflow, lock a held-out evaluation split, and deliver reproducible before/after proof measuring Task Success and Cost per Successful Task.",
         site: "https://regents.sh/techtree",
-        github: "https://github.com/regents-ai/techtree"
+        github: "https://github.com/regents-ai/uplift-factory"
       },
       %{
         name: "keyfleet",
         line:
           "Add your personal agent to a fleet with a shared treasury and no top-down orchestration",
         site: "https://regents.sh/keyfleet",
-        github: nil
+        github: "https://github.com/regents-ai/regents"
       }
     ]
   end

@@ -175,6 +175,42 @@
     --theme-switch-press: 2rem;
     flex: none;
   }
+  .bar__gh {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-block-size: 2rem;
+    padding: 0 11px;
+    border: 1px solid color-mix(in oklab, var(--ink) 20%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklab, var(--ink) 5%, transparent);
+    color: var(--ink);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      color 0s linear var(--half),
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .bar__gh:hover {
+      border-color: color-mix(in oklab, var(--ink) 36%, transparent);
+      background: color-mix(in oklab, var(--ink) 10%, transparent);
+    }
+  }
+  .bar__gh:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .bar__gh-icon {
+    flex: none;
+    inline-size: 15px;
+    block-size: 15px;
+  }
   .bar__end > .btn--primary {
     inline-size: 10.5rem;
   }
@@ -670,6 +706,13 @@
     }
     .bar__end .theme-switch {
       --theme-switch-press: 2.75rem;
+    }
+    .bar__gh {
+      min-block-size: 2.75rem;
+      padding: 0 10px;
+    }
+    .bar__gh-label {
+      display: none;
     }
     .bar__brand {
       font-size: 1.0625rem;
