@@ -177,8 +177,13 @@ defmodule Regents.SiteTools do
       cmd ->
         cli_entry =
           case Map.get(interfaces, "cli") do
-            %{} = existing -> Map.put(existing, "command", cmd)
-            _other -> %{"command" => cmd}
+            %{} = existing ->
+              existing
+              |> Map.delete("descriptor")
+              |> Map.put("command", cmd)
+
+            _other ->
+              %{"command" => cmd}
           end
 
         Map.put(interfaces, "cli", cli_entry)

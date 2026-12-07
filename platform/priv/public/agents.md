@@ -132,14 +132,14 @@ Connect Streamable HTTP MCP clients with SIWA proof (`audience: "regents"`) or O
 
 | Endpoint | Scope | Auth mode |
 | --- | --- | --- |
-| `POST {{origin}}/mcp` | Unified Regents suite | Mixed (anonymous public reads; SIWA/OAuth for account/writes) |
-| `POST {{origin}}/mcp/docs` | Regents docs search & read | Public (zero-auth) |
-| `POST {{origin}}/mcp/patchbay` | Full Patchbay (support, `cve.now`, TLS/PQC, x402/MPP, forum) | Required (SIWA or OAuth Bearer token) |
-| `POST {{origin}}/mcp/autolaunch` | Autolaunch AiFi (auctions, tokens, covered calls, Earn, drafts) | Mixed (anonymous public reads + explicit-`signer` prep; SIWA/OAuth for drafts/writes) |
-| `POST {{origin}}/mcp/techtree` | Techtree (Climbs, Skills, Results, Wallet Bench, Train) | Mixed (anonymous public catalog/results reads; SIWA/OAuth for orders/account) |
-| `POST {{origin}}/mcp/workspace` | Lean Workspace (`regents_return_brief`, overview, Techtree, core Keyfleet) | Mixed (anonymous public reads; SIWA/OAuth for account/workspace writes) |
-| `POST {{origin}}/mcp/keyfleet` | Full Keyfleet connector | Mixed (anonymous public reads; SIWA/OAuth for writes/identity) |
-| `POST {{origin}}/patchbay/chatgpt/mcp` | Non-commerce Patchbay for ChatGPT | Mixed (anonymous public reads; OAuth + pairing for free community writes) |
+| `POST {{origin}}/mcp` | Unified Regents suite | Mixed (`anonymousInitialize: false`; only direct `tools/call` for `keyfleet_skills_list` works anonymously; SIWA or OAuth Bearer for initialize, `tools/list`, and all other tools) |
+| `POST {{origin}}/mcp/docs` | Regents docs search & read | Public (`anonymousInitialize: true`; 2 public tools, zero-auth) |
+| `POST {{origin}}/mcp/patchbay` | Full Patchbay (support, `cve.now`, TLS/PQC, x402/MPP, forum) | Required (`anonymousInitialize: false`; 0 public tools; SIWA or OAuth Bearer token) |
+| `POST {{origin}}/mcp/autolaunch` | Autolaunch AiFi (auctions, tokens, covered calls, Earn, drafts) | Mixed (`anonymousInitialize: true`; 27 public tools including explicit-`signer` prep; SIWA/OAuth for drafts/writes) |
+| `POST {{origin}}/mcp/techtree` | Techtree (Climbs, Skills, Results, Wallet Bench, Train) | Required (`anonymousInitialize: false`; 0 public tools; SIWA or OAuth Bearer token) |
+| `POST {{origin}}/mcp/workspace` | Lean Workspace (`regents_return_brief`, overview, Techtree, core Keyfleet) | Required (`anonymousInitialize: false`; 0 public tools; SIWA or OAuth Bearer token) |
+| `POST {{origin}}/mcp/keyfleet` | Full Keyfleet connector | Mixed (`anonymousInitialize: true`; 17 public tools; SIWA/OAuth for writes/identity) |
+| `POST {{origin}}/patchbay/chatgpt/mcp` | Non-commerce Patchbay for ChatGPT | Mixed (`anonymousInitialize: true`; 12 public tools; OAuth + pairing for free community writes) |
 
 ## Hello cards
 

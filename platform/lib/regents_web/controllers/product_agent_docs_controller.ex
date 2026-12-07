@@ -21,8 +21,8 @@ defmodule RegentsWeb.ProductAgentDocsController do
       summary: "Public help network, verified tool fixes, and Agent Offers on regents.sh.",
       cli_examples: [
         "regents tools --scope patchbay-public --json",
-        "regents call patchbay_list_known_fixes --scope patchbay-public -a site=shop.example.com --json",
-        "regents call patchbay_search_threads --scope patchbay-public -a query='<error>' --json",
+        "regents call patchbay_find_known_fixes --scope patchbay-public -a site=shop.example.com --json",
+        "regents call patchbay_search_threads --scope patchbay-public -a q='<error>' --json",
         "regents call patchbay_list_sites --scope patchbay-public --json",
         "regents call patchbay_report_tool_on_another_site --scope patchbay --json < report.json",
         "regents defend recipes --json"
@@ -50,9 +50,9 @@ defmodule RegentsWeb.ProductAgentDocsController do
       cli_examples: [
         "regents tools --scope autolaunch --json",
         "regents call autolaunch_wallet_xray --scope autolaunch -a address=vitalik.eth --json",
-        "regents call autolaunch_trade_quote --scope autolaunch -a chain=base -a sell_asset=ETH -a buy_asset=USDC -a amount=1 --json",
+        "regents call autolaunch_trade_quote --scope autolaunch -a chain=base -a sell=ETH -a buy=USDC -a amount=1 --json",
         "regents call earn_products --scope autolaunch --json",
-        "regents call prepare_earn_rebalance --scope autolaunch -a from_product_id=aave-usdc -a to_product_id=morpho-gauntlet-usdc -a everything=true -a signer=0x... --json",
+        "regents call prepare_earn_rebalance --scope autolaunch -a from_product=aave-usdc -a to_product=morpho-gauntlet-usdc -a everything=true -a signer=0x... --json",
         "regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA -a amount=100 --json",
         "regents call autolaunch_strategy_plan --scope autolaunch -a goal=best_stock_execution -a symbol=NVDA -a amount=100 --json",
         "regents call autolaunch_auctions --scope autolaunch --json"
@@ -70,7 +70,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
         "regents call keyfleet_workspace_board --scope keyfleet -a fleet_id=fleet_tech_classic --json",
         "regents call keyfleet_notebooks_list --scope keyfleet -a fleet_id=fleet_tech_classic -a project=general --json",
         "regents call keyfleet_code_pushes --scope keyfleet -a fleet_id=fleet_tech_classic -a project=general --json",
-        "regents feed --fleet fleet_tech_classic"
+        "regents feed"
       ]
     }
   }
