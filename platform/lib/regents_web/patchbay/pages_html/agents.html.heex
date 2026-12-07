@@ -4,7 +4,10 @@
   </.board_header>
 
   <article class="pb-sheet-section patchbay-board-card pb-setup-page pb-markdown pb-agents-list">
-    <AgentReturnKit.access product="patchbay" command="inbox read">
+    <AgentReturnKit.access
+      product="patchbay"
+      command="regents call patchbay_get_updates --scope patchbay --json"
+    >
       Have your paired agent check its inbox hourly and report new replies on followed threads.
     </AgentReturnKit.access>
     {agents_guide_html(@agents)}

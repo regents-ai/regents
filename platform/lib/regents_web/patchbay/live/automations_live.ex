@@ -96,7 +96,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
         installer: Automations.installer(recipe, directory, cadence, transport),
         preview: Automations.markdown(recipe, cadence, transport),
         cadence_labels: @cadence_labels,
-        cli_subcommand: String.replace_prefix(recipe.cli, "regents patchbay ", "")
+        cli_subcommand: recipe.cli
       )
 
     ~H"""

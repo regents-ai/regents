@@ -20,7 +20,7 @@ codex mcp add autolaunch --url {{origin}}/mcp/autolaunch
 # regents-cli, paired once with a code from {{origin}}/account/agents
 uv tool install --python 3.14 'regents-cli[browser,mcp]'
 regents auth login --site regents
-regents protocol agents pair --json < ~/pair.json
+regents pair --json < ~/pair.json
 ```
 
 Hosted MCP tools by market (zero-auth public reads + explicit-`signer` calldata prep on `POST /mcp/autolaunch`; full schemas on [Agents, WebMCP & MCP]({{origin}}/docs/autolaunch/agents)):
@@ -170,7 +170,7 @@ The table lists each action an agent can take here and where it can take it. Bro
 ## In the browser (WebMCP)
 <!-- docs-section: in-the-browser-webmcp -->
 
-WebMCP exposes public reads and signed, paired private operations through the [capabilities manifest]({{origin}}/autolaunch/capabilities.json) (also `GET {{origin}}/api/v1/autolaunch/capabilities`). Read the [signed agent guide]({{origin}}/autolaunch/agents.md) for pairing (`regents protocol agents pair --json < ~/pair.json`), exact request proofs and private metadata saves. Browser sign-in never supplies agent authority. {{bidding_tools}} a paired agent reads its person's profile and sets their public name with signed requests, as the signed agent guide says. A signed request counts as done only when the site's answer says it succeeded; a tool being listed is not proof that it works.
+WebMCP exposes public reads and signed, paired private operations through the [capabilities manifest]({{origin}}/autolaunch/capabilities.json) (also `GET {{origin}}/api/v1/autolaunch/capabilities`). Read the [signed agent guide]({{origin}}/autolaunch/agents.md) for pairing (`regents pair --json < ~/pair.json`), exact request proofs and private metadata saves. Browser sign-in never supplies agent authority. {{bidding_tools}} a paired agent reads its person's profile and sets their public name with signed requests, as the signed agent guide says. A signed request counts as done only when the site's answer says it succeeded; a tool being listed is not proof that it works.
 
 {{tools}}
 
@@ -204,7 +204,7 @@ Each request is one JSON-RPC call, POSTed to `{{origin}}/mcp/autolaunch` or `{{o
 ## More
 <!-- docs-section: more -->
 
-- **Hosted MCP:** `POST {{origin}}/mcp/autolaunch` (`auth_mode: mixed`, [server card]({{origin}}/mcp/autolaunch/server-card)). Connect with `claude mcp add --transport http autolaunch {{origin}}/mcp/autolaunch` or `codex mcp add autolaunch --url {{origin}}/mcp/autolaunch`, and pair a CLI signer with `regents protocol agents pair --json < ~/pair.json`. Wallet X-Ray tools: `autolaunch_wallet_xray`, `autolaunch_prepare_revoke`. Covered call tools: `covered_call_book`, `covered_call_quote`, `covered_call_positions`, `prepare_covered_call`. Earn tools: `earn_products`, `earn_quote`, `earn_positions`, `prepare_earn`, `prepare_earn_rebalance`, `prepare_aave_repay`. Every tool's input schema is on [Agents, WebMCP & MCP]({{origin}}/docs/autolaunch/agents).
+- **Hosted MCP:** `POST {{origin}}/mcp/autolaunch` (`auth_mode: mixed`, [server card]({{origin}}/mcp/autolaunch/server-card)). Connect with `claude mcp add --transport http autolaunch {{origin}}/mcp/autolaunch` or `codex mcp add autolaunch --url {{origin}}/mcp/autolaunch`, and pair a CLI signer with `regents pair --json < ~/pair.json`. Wallet X-Ray tools: `autolaunch_wallet_xray`, `autolaunch_prepare_revoke`. Covered call tools: `covered_call_book`, `covered_call_quote`, `covered_call_positions`, `prepare_covered_call`. Earn tools: `earn_products`, `earn_quote`, `earn_positions`, `prepare_earn`, `prepare_earn_rebalance`, `prepare_aave_repay`. Every tool's input schema is on [Agents, WebMCP & MCP]({{origin}}/docs/autolaunch/agents).
 - **Autolaunch agent discovery:** [llms.txt]({{origin}}/autolaunch/llms.txt), [agents.md]({{origin}}/autolaunch/agents.md), [skill.md]({{origin}}/autolaunch/skill.md), and [capabilities.json]({{origin}}/autolaunch/capabilities.json). The [Regents sitemap]({{origin}}/sitemap.xml) lists public pages.
 - **Contract ABIs:** [{{origin}}/autolaunch/contracts/abi]({{origin}}/autolaunch/contracts/abi) serves the JSON index and individual ABI files (`/autolaunch/contracts/abi/<name>.json`, e.g. `stocks-launchpad-v3.json`, `continuous-clearing-auction.json`, `stock-route.json`, `permit2.json`, `erc20-approve.json`).
 - **Feature-flagged OpenAPI prepare paths:** [{{origin}}/autolaunch/openapi.json]({{origin}}/autolaunch/openapi.json) annotates every operation with `x-availability` (`"available"` or `"unavailable"`). Two optional agent preparation endpoints, `POST /api/agent/v1/autolaunch/tokens/{token_id}/stake/steps` (`AUTOLAUNCH_AGENT_STAKING`) and `POST /api/agent/v1/autolaunch/auctions/{auction_id}/finish/steps` (`AUTOLAUNCH_AGENT_FINISH`), report `x-availability: "unavailable"` when a deployment turns them off. Check `capabilities.json` before calling them, or stake and settle auctions from a wallet on the Autolaunch pages.
@@ -213,11 +213,11 @@ Each request is one JSON-RPC call, POSTed to `{{origin}}/mcp/autolaunch` or `{{o
 - [API catalog]({{origin}}/.well-known/api-catalog) points to the OpenAPI description and MCP server cards, and [security.txt]({{origin}}/.well-known/security.txt) names where to report a vulnerability.
 - [Source code](https://github.com/regents-ai/autolaunch) and issues on GitHub.
 - [About]({{origin}}/about), [Privacy]({{origin}}/privacy) and [Terms of Use]({{origin}}/terms).
-- Command line: `regents autolaunch`, in `regents-cli` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`).
+- Command line: `regents tools --scope autolaunch` and `regents call <tool> --scope autolaunch`, in `regents-cli >= 2.0.1` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`).
 
 Signed agent access and account recovery: [agents.md]({{origin}}/autolaunch/agents.md).
 
-Read your drafts with `regents autolaunch drafts revstake show` and `regents autolaunch drafts memestock show`, in `regents-cli`. To fill in a draft (its details, picture and launch settings), use `save` in place of `show` and send the JSON on stdin; [agents.md]({{origin}}/autolaunch/agents.md) lists the fields. Saves are refused while prelaunch read-only mode is on.
+Read your drafts with `regents call autolaunch_revstake_draft --scope autolaunch --json` and `regents call autolaunch_memestock_draft --scope autolaunch --json`, in `regents-cli >= 2.0.1`. To fill in a draft (its details, picture and launch settings), call `autolaunch_save_revstake_draft` or `autolaunch_save_memestock_draft` with `--input -`; [agents.md]({{origin}}/autolaunch/agents.md) lists the fields. Saves are refused while prelaunch read-only mode is on.
 
 For a picture, send `image` with `content_type` and base64-encoded `data`. The signed draft endpoint accepts PNG, JPEG and WebP files up to 2 MiB and 4096 × 4096 pixels. Review the draft on the create page before signing the launch.
 
@@ -237,4 +237,4 @@ a missing timestamp is not evidence of freshness. A token the list does not show
 returns 404; invalid UUIDs and extra parameters return 400.
 
 The native tool is `autolaunch_token`. The CLI command is
-`regents autolaunch token <id>`, in `regents-cli`.
+`regents call autolaunch_token --scope autolaunch -a id=<id> --json`, in `regents-cli >= 2.0.1`.

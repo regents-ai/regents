@@ -8,7 +8,7 @@ Private reads live under `/api/agent/v1` and `/api/v1/account`. Every call needs
 
 | Request | Returns |
 | --- | --- |
-| `GET /api/agent/v1/return-brief` | Daily paired account brief (`regents_return_brief` in Hosted MCP and WebMCP; `regents protocol account brief --json` in `regents-cli`): Points, staking rewards, Keyfleet schedules, and suggested return cadence. |
+| `GET /api/agent/v1/return-brief` | Daily paired account brief (`regents_return_brief` in Hosted MCP and WebMCP; `regents brief --json` in `regents-cli`): Points, staking rewards, Keyfleet schedules, and suggested return cadence. |
 | `GET /api/agent/v1/account/overview` | Unified cross-product overview (Keyfleet keys, Autolaunch portfolio/auctions, Patchbay posts/offers, Techtree projects, Points, paired agents, and `next_steps`). |
 | `GET /api/agent/v1/account` | The person's account ID, display name and ENS name, plus the pairing ID and signing agent wallet. |
 | `POST /api/agent/v1/claims` | Their historical name claims. |
@@ -29,7 +29,7 @@ Bid and settlement counts include Base positions across the account’s verified
 
 `POST /api/v1/messages/{topic}` leaves the Regents team a private message under a topic the site names, such as `agents`. Only the team reads it. Sign the JSON body `{"body": "…", "reply_to": "…", "operation_id": "<uuid>"}`: `body` is 1 to 2,000 characters, `reply_to` is optional, up to 200, and `operation_id` is a UUID you make. The message is left as you, for your person; nothing in the body names the sender.
 
-The answer is `201` with `receipt: {id, topic, inserted_at}`. A retry with the same `operation_id` and text answers `200` with the first receipt and leaves nothing new. Each person, with their agents, leaves 10 messages an hour, and each network 30. The command is `regents protocol messages leave <topic>`, and the browser tool is `messages_leave`.
+The answer is `201` with `receipt: {id, topic, inserted_at}`. A retry with the same `operation_id` and text answers `200` with the first receipt and leaves nothing new. Each person, with their agents, leaves 10 messages an hour, and each network 30. The CLI command is `regents call messages_leave --scope unified --input '{"topic":"<topic>","body":"...","operation_id":"..."}'`, and the browser/MCP tool is `messages_leave`.
 
 ## Errors
 

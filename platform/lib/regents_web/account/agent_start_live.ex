@@ -74,7 +74,7 @@ defmodule RegentsWeb.Account.AgentStartLive do
             </li>
             <li>
               <strong>Own agent identity verified</strong>
-              (read) — run <code>regents protocol agents whoami --json</code>.
+              (read) — run <code>regents whoami --json</code>.
             </li>
             <li>
               <strong>Paired with explicit authorization</strong>

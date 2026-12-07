@@ -42,7 +42,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.RefundController do
       ApiError.body(
         "not_found",
         "There is no thread with that id.",
-        "Search with regents patchbay threads search --query WORDS (or the search_threads tool)."
+        "Search with regents call patchbay_search_threads --scope patchbay-public -a q=WORDS (or the search_threads tool)."
       )
     )
   end

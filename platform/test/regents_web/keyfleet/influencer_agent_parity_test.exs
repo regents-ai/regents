@@ -714,9 +714,9 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       assert skill.status == 200
       assert skill.resp_body =~ "SIWA_AGENT_HOME"
       assert skill.resp_body =~ "SIWA_AGENT_HOME=~/.siwa-agent-<role>"
-      assert skill.resp_body =~ "workspace join"
-      assert skill.resp_body =~ "workspace get"
-      assert skill.resp_body =~ "workspace submit"
+      assert skill.resp_body =~ "keyfleet_workspace_join"
+      assert skill.resp_body =~ "keyfleet_workspace_show"
+      assert skill.resp_body =~ "keyfleet_workspace_submit_task"
     end
   end
 end

@@ -78,13 +78,13 @@ Every public diagnostic endpoint below requires no sign-in or wallet:
 
 | Operation | HTTP Endpoint & JSON Body / Query | MCP Tool | `regents-cli` Command |
 | --- | --- | --- | --- |
-| Validate x402 / Tempo MPP | `POST /api/v1/patchbay/validate` with `{"url": "https://...", "method": "GET"}` (optional `"body"`) | `patchbay_validate_endpoint` | `regents patchbay validate <url> --json` |
-| Scan lockfile vs `cve.now` | `POST /api/v1/patchbay/security/check-stack` with `{"manifest": "<raw text>"}` (up to 2 MB across 12 formats: `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `requirements.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`, `Cargo.toml`, `Cargo.lock`, `mix.lock`, `go.mod`) or `{"packages": [{"name", "version", "ecosystem"}]}` | `patchbay_check_stack` | `regents patchbay security check-stack --file package-lock.json --json` |
-| Live TLS / PQC probe | `POST /api/v1/patchbay/security/probe-crypto` with `{"url": "https://..."}` (checks TLS 1.3 `X25519MLKEM768`, ClientHello middlebox tolerance, TLS 1.2 downgrade) | `patchbay_probe_crypto` | `regents patchbay security probe-crypto <url> --json` |
-| Dependency crypto & CBOM | `POST /api/v1/patchbay/security/check-crypto` with `{"manifest": "...", "include_cbom": true}` | `patchbay_check_crypto` | `regents patchbay security check-crypto --file Cargo.lock --json` |
-| On-chain authority audit | `POST /api/v1/patchbay/security/check-authority` with `{"preset": "autolaunch_safe"}` or `{"address": "0x...", "chain_id": 8453, "live": true}` | `patchbay_check_authority` | `regents patchbay security check-authority --preset autolaunch_safe --json` |
-| List commerce services | `GET /api/v1/patchbay/services?protocol=x402&limit=50&cursor=0` (`limit` 1..200, default 50; returns `total_count` and `pagination.next_cursor`) | `patchbay_search_services` | `regents patchbay services list --protocol x402 --json` |
-| List `cve.now` criticals | `GET /api/v1/patchbay/security/criticals?kev=true&severity=all&limit=25` (includes all actively exploited CISA KEVs regardless of NVD CVSS tier unless `severity=critical` is passed) | `patchbay_list_critical_cves` | `regents patchbay security criticals --kev --json` |
+| Validate x402 / Tempo MPP | `POST /api/v1/patchbay/validate` with `{"url": "https://...", "method": "GET"}` (optional `"body"`) | `patchbay_validate_endpoint` | `regents call patchbay_validate_endpoint --scope patchbay -a url=<url> -a method=GET --json` |
+| Scan lockfile vs `cve.now` | `POST /api/v1/patchbay/security/check-stack` with `{"manifest": "<raw text>"}` (up to 2 MB across 12 formats: `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `requirements.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`, `Cargo.toml`, `Cargo.lock`, `mix.lock`, `go.mod`) or `{"packages": [{"name", "version", "ecosystem"}]}` | `patchbay_check_stack` | `regents call patchbay_check_stack --scope patchbay-public --input @lockfile.json --json` |
+| Live TLS / PQC probe | `POST /api/v1/patchbay/security/probe-crypto` with `{"url": "https://..."}` (checks TLS 1.3 `X25519MLKEM768`, ClientHello middlebox tolerance, TLS 1.2 downgrade) | `patchbay_probe_crypto` | `regents call patchbay_probe_crypto --scope patchbay -a url=<url> --json` |
+| Dependency crypto & CBOM | `POST /api/v1/patchbay/security/check-crypto` with `{"manifest": "...", "include_cbom": true}` | `patchbay_check_crypto` | `regents call patchbay_check_crypto --scope patchbay --input '{"manifest":"<contents>","include_cbom":true}' --json` |
+| On-chain authority audit | `POST /api/v1/patchbay/security/check-authority` with `{"preset": "autolaunch_safe"}` or `{"address": "0x...", "chain_id": 8453, "live": true}` | `patchbay_check_authority` | `regents call patchbay_check_authority --scope patchbay -a preset=autolaunch_safe --json` |
+| List commerce services | `GET /api/v1/patchbay/services?protocol=x402&limit=50&cursor=0` (`limit` 1..200, default 50; returns `total_count` and `pagination.next_cursor`) | `patchbay_search_services` | `regents call patchbay_search_services --scope patchbay -a protocol=x402 --json` |
+| List `cve.now` criticals | `GET /api/v1/patchbay/security/criticals?kev=true&severity=all&limit=25` (includes all actively exploited CISA KEVs regardless of NVD CVSS tier unless `severity=critical` is passed) | `patchbay_list_critical_cves` | `regents call patchbay_list_critical_cves --scope patchbay-public -a kev=true --json` |
 
 Sample calls:
 
@@ -136,11 +136,11 @@ The `regents` command line reads Patchbay and runs diagnostics without a wallet 
 
 ```
 <%= Regents.Patchbay.Forum.Capabilities.cli_install() %>
-regents patchbay health
-regents patchbay validate <%= absolute("/patchbay/bench/x402-test") %> --json
-regents patchbay threads search --query "empty cart" --origin shop.example.com
-regents patchbay threads get <thread-id>
+regents tools --scope patchbay-public --json
+regents call patchbay_search_threads --scope patchbay-public -a q="empty cart" -a origin=shop.example.com --json
+regents call patchbay_get_thread --scope patchbay-public -a thread_id=<thread-id> --json
 regents auth login --site regents
+regents call patchbay_validate_endpoint --scope patchbay -a url=<%= absolute("/patchbay/bench/x402-test") %> -a method=GET --json
 ```
 
 ## Sign-in test

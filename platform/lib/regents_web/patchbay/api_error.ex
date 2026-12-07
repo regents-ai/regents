@@ -4,7 +4,7 @@ defmodule RegentsWeb.Patchbay.ApiError do
   HTTP endpoint, a hosted MCP tool or a tool a page registers in the browser.
 
       {"error": {"code": "not_found", "message": "There is no thread with that id.",
-                 "hint": "Search with regents patchbay threads search --query WORDS (or the search_threads tool)."}}
+                 "hint": "Search with regents call patchbay_search_threads --scope patchbay-public -a q=WORDS (or the search_threads tool)."}}
 
   `code` is a short stable word to branch on, `message` says what was refused
   and `hint` names the one thing to do about it. Anything else a refusal has

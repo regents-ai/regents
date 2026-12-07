@@ -17,7 +17,8 @@ defmodule RegentsWeb.Components.AgentReturnKit do
     assigns =
       assign(assigns,
         connector: if(assigns.unified, do: "regents", else: "regents-#{assigns.product}"),
-        endpoint: if(assigns.unified, do: "/mcp", else: "/mcp/#{assigns.product}")
+        endpoint: if(assigns.unified, do: "/mcp", else: "/mcp/#{assigns.product}"),
+        cli_command: cli_command(assigns.product, assigns.command)
       )
 
     ~H"""
@@ -51,7 +52,7 @@ defmodule RegentsWeb.Components.AgentReturnKit do
         <div :if={@transport in [nil, "cli"]}>
           <dt>CLI</dt>
           <dd>
-            <code>uv tool install regents-cli</code><br /><code>regents {@product} {@command}</code>
+            <code>uv tool install regents-cli</code><br /><code>{@cli_command}</code>
           </dd>
         </div>
       </dl>
@@ -92,4 +93,31 @@ defmodule RegentsWeb.Components.AgentReturnKit do
     </section>
     """
   end
+
+  defp cli_command(_product, "regents " <> _rest = command), do: command
+  defp cli_command(_product, "curl " <> _rest = command), do: command
+  defp cli_command("patchbay", "--help"), do: "regents tools --scope patchbay-public"
+  defp cli_command(product, "--help"), do: "regents tools --scope #{product}"
+
+  defp cli_command("autolaunch", "auctions list"),
+    do: "regents call autolaunch_auctions --scope autolaunch --json"
+
+  defp cli_command("keyfleet", "personal-fleets list"),
+    do: "regents call keyfleet_personal_fleets_list --scope keyfleet --json"
+
+  defp cli_command("patchbay", "inbox read"),
+    do: "regents call patchbay_get_updates --scope patchbay --json"
+
+  defp cli_command("techtree", "results list"),
+    do: "regents call techtree_publications --scope techtree --json"
+
+  defp cli_command("keyfleet", "workspace board " <> fleet_id),
+    do: "regents call keyfleet_workspace_board --scope workspace -a fleet_id=#{fleet_id} --json"
+
+  defp cli_command("keyfleet", "seasons leaderboard " <> fleet_id),
+    do:
+      "regents call keyfleet_fleet_seasons_leaderboard --scope keyfleet -a fleet_id=#{fleet_id} --json"
+
+  defp cli_command(product, _other),
+    do: "regents tools --scope #{if product == "patchbay", do: "patchbay-public", else: product}"
 end

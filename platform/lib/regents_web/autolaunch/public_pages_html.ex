@@ -49,7 +49,7 @@ defmodule RegentsWeb.Autolaunch.PublicPagesHTML do
       <AgentReturnKit.access
         :if={@current_path == "/autolaunch/agents"}
         product="autolaunch"
-        command="auctions list"
+        command="regents call autolaunch_auctions --scope autolaunch --json"
       >
         Schedule an hourly auction read. Report changes to the auctions you follow.
       </AgentReturnKit.access>

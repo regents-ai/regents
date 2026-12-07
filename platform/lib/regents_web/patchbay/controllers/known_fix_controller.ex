@@ -259,7 +259,7 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
          ApiError.body(
            "not_found",
            "Patchbay knows no fix with that id.",
-           "Use a fix_id from regents patchbay known-fixes find (or the find_known_fixes tool)."
+           "Use a fix_id from `regents call patchbay_find_known_fixes --scope patchbay-public` (or the find_known_fixes tool)."
          )}
     end
   end
@@ -313,5 +313,5 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
 
   defp next_step(_fixes),
     do:
-      "Read a fix in full, with its steps, with get_known_fix or regents patchbay known-fixes get FIX-ID. A fix of kind question names one detail to find first."
+      "Read a fix in full, with its steps, with get_known_fix or `regents call patchbay_get_known_fix --scope patchbay-public -a fix_id=FIX-ID`. A fix of kind question names one detail to find first."
 end

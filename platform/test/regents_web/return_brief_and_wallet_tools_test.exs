@@ -13,7 +13,7 @@ defmodule RegentsWeb.ReturnBriefAndWalletToolsTest do
     assert brief.keyfleet == %{status: "unavailable"}
     assert brief.recommended_cadence == "daily"
 
-    assert [%{cli: "regents protocol account overview", mcp: mcp, webmcp: web}] =
+    assert [%{cli: "regents overview --json", mcp: mcp, webmcp: web}] =
              brief.next_actions
 
     assert %{tool: "regents_account_overview", arguments: %{}} = web
@@ -42,7 +42,7 @@ defmodule RegentsWeb.ReturnBriefAndWalletToolsTest do
 
     brief = ReturnBrief.digest({:ok, overview}, %{}, {:error, :unavailable})
     assert [fleet, _overview] = brief.next_actions
-    assert fleet.cli == "regents keyfleet fleets doctor regents_club --json"
+    assert fleet.cli == "regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=regents_club --json"
     assert fleet.mcp.arguments == %{input: %{fleet_id: "regents_club"}}
     assert fleet.webmcp.arguments == %{fleet_id: "regents_club"}
   end

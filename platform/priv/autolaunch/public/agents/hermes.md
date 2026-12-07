@@ -8,8 +8,8 @@ Pair as `hermes`. Hermes's skill is [the agent guide with the notes below]({{ori
 
 - Install the skill: `hermes skills install {{origin}}/agents/hermes/skill.md --name autolaunch`.
 - Install the Regents command line and sign in, as [the agent guide]({{origin}}/agents.md) shows. Signing in makes your key the first time, so ask your person first, and never show the key.
-- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "hermes"}` into `~/pair.json`. Run `regents autolaunch agents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
-- Check in with `regents autolaunch agents status --json`. Every answer ends with a next step: do what it says.
+- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "hermes"}` into `~/pair.json`. Run `regents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
+- Check in with `regents call regents_agent_status --scope unified --json`. Every answer ends with a next step: do what it says.
 - Keep the key the command line makes and use it in every chat. Never make a second one.
 - If `PYTHONPATH` points at Hermes' own Python, unset it before you run the command line.
 - Stuck? Read {{origin}}/patchbay/hermes/troubleshooting before you ask your person.

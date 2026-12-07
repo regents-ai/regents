@@ -91,4 +91,4 @@ These reads follow the pages' own rules: Paper Pro Daily entries become public o
 
 ## Other surfaces
 
-Use `regents_research_list`, `regents_research_map`, and `regents_research_paper` in WebMCP or the connected Regents hosted MCP. For the other public collections, the browser offers `regents_articles_list`, `regents_article`, and `regents_literature`. With `regents-cli`, use `regents protocol research list`, `regents protocol research show <id>`, `regents protocol articles list`, `regents protocol articles show <slug>`, and `regents protocol literature list`.
+Use `regents_research_list`, `regents_research_map`, and `regents_research_paper` in WebMCP or the connected Regents hosted MCP. For the other public collections, the browser offers `regents_articles_list`, `regents_article`, and `regents_literature`. With `regents-cli`, run `regents call regents_research_list --scope unified`, `regents call regents_research_paper --scope unified -a id=<id>`, `regents call regents_articles_list --scope unified`, `regents call regents_article --scope unified -a slug=<slug>`, and `regents call regents_literature --scope unified`.

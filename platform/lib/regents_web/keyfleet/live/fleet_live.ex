@@ -443,7 +443,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
         <RegentsWeb.Components.AgentReturnKit.access
           :if={@place == :fleet and (@personal? or @influencer? or @fleet.layout == :classic)}
           product="keyfleet"
-          command={"workspace board #{@fleet.fleet_id}"}
+          command={"regents call keyfleet_workspace_board --scope workspace -a fleet_id=#{@fleet.fleet_id} --json"}
         >
           Sync your rooms, review assigned ActiveGraph tasks and read the latest Marimo results. <a href={"/keyfleet/automations?pack=" <> schedule_pack(@personal?, @influencer?)}>Choose a check-in schedule</a>.
           <a href="/keyfleet/automations.md">Scheduler handbook</a>

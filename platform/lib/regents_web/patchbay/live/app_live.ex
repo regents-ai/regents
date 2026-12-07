@@ -57,7 +57,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
     %{
       step: 4,
       label: "DISCOVER WEBMCP TOOLS",
-      command: "regents patchbay sites --query shopify",
+      command: "regents call patchbay_list_sites --scope patchbay-public -a q=shopify --json",
       actor: "WebMCP Directory",
       output:
         "Resolved public WebMCP tool manifests and domain support boards across 4,008 indexed websites so browser agents execute cleanly on the first try."

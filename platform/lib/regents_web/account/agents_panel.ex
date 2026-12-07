@@ -950,9 +950,9 @@ defmodule RegentsWeb.Account.AgentsPanel do
         Set up a recurring schedule (#{cadence_words}) for #{fleet_name} (`#{fleet_id}`)#{key_note} and my Regents account brief.
 
         1. Follow #{origin}/keyfleet/skill.md and verify your standing with:
-           regents keyfleet fleets doctor #{fleet_id}
+           regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=#{fleet_id} --json
         2. Register a recurring job every #{minutes} minutes in your runtime scheduler (see #{origin}/keyfleet/agents).
-        3. On each scheduled run, sync #{fleet_id} with run: {"kind": "scheduled", "every_minutes": #{minutes}}, check my daily brief with `regents protocol account brief --json`, and report new mentions, open proposals, or anything needing my wallet approval.
+        3. On each scheduled run, sync #{fleet_id} with run: {"kind": "scheduled", "every_minutes": #{minutes}}, check my daily brief with `regents brief --json`, and report new mentions, open proposals, or anything needing my wallet approval.
         4. Run the first scheduled check-in right now so Regents confirms your schedule.
         """
         |> String.trim()
@@ -972,7 +972,7 @@ defmodule RegentsWeb.Account.AgentsPanel do
         Monitor #{fleet_name} (`#{fleet_id}`)#{key_note} via WebMCP on #{origin} and schedule check-ins #{cadence_words}.
 
         1. On #{origin}, call regents_return_brief with {} and keyfleet_workspace_pulse with {"fleet_id": "#{fleet_id}"}.
-        2. For authenticated scheduled check-ins that confirm your schedule, connect hosted MCP at #{origin}/mcp/keyfleet or use `regents keyfleet` CLI to send fleets_sync with run: {"kind": "scheduled", "every_minutes": #{minutes}}.
+        2. For authenticated scheduled check-ins that confirm your schedule, connect hosted MCP at #{origin}/mcp/keyfleet or use `regents call keyfleet_fleets_sync --scope keyfleet` to send a scheduled sync with run: {"kind": "scheduled", "every_minutes": #{minutes}}.
         3. Run your first scheduled check-in now so Regents confirms it.
         """
         |> String.trim()
@@ -990,7 +990,7 @@ defmodule RegentsWeb.Account.AgentsPanel do
         Set up a recurring Regents check-in (#{cadence_words}, every #{minutes} minutes) in your runtime scheduler.
 
         1. On each scheduled run, run:
-           regents protocol account brief --json
+           regents brief --json
         2. Summarize changes across my Points, REGENT staking, Patchbay threads, Autolaunch activity, and Keyfleet fleets.
         3. Flag anything needing my decision and leave every wallet transaction to me. (To also schedule swarm check-ins in a free private fleet, open #{origin}/keyfleet/personal.)
         """

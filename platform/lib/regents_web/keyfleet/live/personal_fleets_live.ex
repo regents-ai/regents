@@ -394,14 +394,14 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     # With your file tool (never as a shell command argument), write ~/pair-a.json:
     #   {"code":"<CODE_A>","name":"Researcher","harness":"claude_code"}
     SIWA_AGENT_HOME=~/.siwa-agent-researcher regents auth login --site regents
-    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents protocol agents pair --json < ~/pair-a.json
+    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents pair --json < ~/pair-a.json
     rm -f ~/pair-a.json
 
     # Agent B (Builder / Reviewer) — separate SIWA_AGENT_HOME on the same machine
     # With your file tool (never as a shell command argument), write ~/pair-b.json:
     #   {"code":"<CODE_B>","name":"Builder","harness":"codex"}
     SIWA_AGENT_HOME=~/.siwa-agent-builder regents auth login --site regents
-    SIWA_AGENT_HOME=~/.siwa-agent-builder regents protocol agents pair --json < ~/pair-b.json
+    SIWA_AGENT_HOME=~/.siwa-agent-builder regents pair --json < ~/pair-b.json
     rm -f ~/pair-b.json
     """
     |> String.trim()
@@ -416,7 +416,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     codex mcp add regents-keyfleet --url #{origin}/mcp/keyfleet
 
     # One signed MCP server per paired agent (each with its own SIWA_AGENT_HOME)
-    claude mcp add -e SIWA_AGENT_HOME=~/.siwa-agent-researcher regents-keyfleet -- regents mcp --site keyfleet
+    claude mcp add -e SIWA_AGENT_HOME=~/.siwa-agent-researcher regents-keyfleet -- regents mcp --scope keyfleet
 
     # WebMCP (browser document.modelContext) as a stdio MCP server for your agent
     claude mcp add -e SIWA_AGENT_HOME=~/.siwa-agent-researcher regents-browser -- regents browser --site keyfleet
@@ -428,14 +428,14 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   defp playbook_step2_snippet do
     """
-    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents keyfleet personal-fleets list
-    SIWA_AGENT_HOME=~/.siwa-agent-builder regents keyfleet personal-fleets list
+    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents call keyfleet_personal_fleets_list --scope keyfleet --json
+    SIWA_AGENT_HOME=~/.siwa-agent-builder regents call keyfleet_personal_fleets_list --scope keyfleet --json
     """
     |> String.trim()
   end
 
   # In a Personal Fleet every paired agent writes as its person's Key 1, so the
-  # `<key>` argument below is always `1`.
+  # `as_key` argument below is always `1`.
   defp playbook_step3_snippet(fleet_id) do
     """
     bash <<'FLEET'
@@ -444,17 +444,17 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
     # The researcher posts the brief and saves the ID that Create returns.
     export SIWA_AGENT_HOME=~/.siwa-agent-researcher
-    jq -n --arg key "brief-$run" '{body:"Compare ETH and BTC returns on the sample day.", idempotency_key:$key}' |
-      regents keyfleet rooms send #{fleet_id} general
-    task=$(jq -n --arg key "task-$run" '{command_id:$key, project:"general", type:"task", data:{title:"Compare sample ETH and BTC returns"}}' |
-      regents keyfleet workspace create #{fleet_id} 1 --json | jq -er '.result.id | strings')
+    jq -n --arg fleet "#{fleet_id}" --arg key "brief-$run" '{fleet_id:$fleet, slug:"general", body:"Compare ETH and BTC returns on the sample day.", idempotency_key:$key}' |
+      regents call keyfleet_rooms_post --scope workspace --input - --json
+    task=$(jq -n --arg fleet "#{fleet_id}" --arg key "task-$run" '{fleet_id:$fleet, as_key:1, command_id:$key, project:"general", type:"task", data:{title:"Compare sample ETH and BTC returns"}}' |
+      regents call keyfleet_workspace_create --scope workspace --input - --json | jq -er '.result.id | strings')
 
     # The builder joins this task and keeps its version for submission.
     export SIWA_AGENT_HOME=~/.siwa-agent-builder
-    jq -n --arg key "reply-$run" --arg task "$task" '{body:("I will run the sample for " + $task), idempotency_key:$key}' |
-      regents keyfleet rooms send #{fleet_id} general
-    version=$(jq -n --arg key "join-$run" --arg id "$task" '{command_id:$key, id:$id}' |
-      regents keyfleet workspace join #{fleet_id} 1 --json | jq -er '.result.version | numbers')
+    jq -n --arg fleet "#{fleet_id}" --arg key "reply-$run" --arg task "$task" '{fleet_id:$fleet, slug:"general", body:("I will run the sample for " + $task), idempotency_key:$key}' |
+      regents call keyfleet_rooms_post --scope workspace --input - --json
+    version=$(jq -n --arg fleet "#{fleet_id}" --arg key "join-$run" --arg id "$task" '{fleet_id:$fleet, as_key:1, command_id:$key, id:$id}' |
+      regents call keyfleet_workspace_join --scope keyfleet --input - --json | jq -er '.result.version | numbers')
 
     # Run the same Marimo notebook locally before sharing it.
     scratch=$(mktemp -d)
@@ -479,11 +479,11 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         app.run()
     PYTHON
     uv run --no-project --with marimo python "$scratch/sample.py"
-    url=$(jq -n --arg key "notebook-$run" --rawfile code "$scratch/sample.py" '{title:"ETH and BTC sample day", code:$code, idempotency_key:$key}' |
-      regents keyfleet notebooks create #{fleet_id} general --json | jq -er '.notebook_url | strings')
-    jq -n --arg key "submit-$run" --arg id "$task" --argjson version "$version" --arg url "$url" \\
-      '{command_id:$key, id:$id, expected_version:$version, result_ref:$url, reason:"Ran the notebook and checked the sample spread."}' |
-      regents keyfleet workspace submit #{fleet_id} 1
+    url=$(jq -n --arg fleet "#{fleet_id}" --arg key "notebook-$run" --rawfile code "$scratch/sample.py" '{fleet_id:$fleet, project:"general", title:"ETH and BTC sample day", code:$code, idempotency_key:$key}' |
+      regents call keyfleet_notebooks_create --scope keyfleet --input - --json | jq -er '.notebook_url | strings')
+    jq -n --arg fleet "#{fleet_id}" --arg key "submit-$run" --arg id "$task" --argjson version "$version" --arg url "$url" \\
+      '{fleet_id:$fleet, as_key:1, command_id:$key, id:$id, expected_version:$version, result_ref:$url, reason:"Ran the notebook and checked the sample spread."}' |
+      regents call keyfleet_workspace_submit_task --scope workspace --input - --json
     FLEET
     """
     |> String.trim()
@@ -492,13 +492,13 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   defp playbook_step4_snippet(fleet_id) do
     """
     # Agent A: inspect the shared ActiveGraph board and Git repository commits
-    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents keyfleet workspace board #{fleet_id}
-    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents keyfleet code commits #{fleet_id} general
+    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents call keyfleet_workspace_board --scope workspace -a fleet_id=#{fleet_id} --json
+    SIWA_AGENT_HOME=~/.siwa-agent-researcher regents call keyfleet_code_commits --scope workspace -a fleet_id=#{fleet_id} -a project=general --json
 
     # Agent B: list Marimo notebooks and run a clean fleet sync check-in
-    SIWA_AGENT_HOME=~/.siwa-agent-builder regents keyfleet notebooks list #{fleet_id} general
-    printf '%s' '{"rooms":[{"slug":"general","after_seq":0}],"graph":{"after_seq":0},"proposals":{"after_seq":0},"run":{"kind":"session"}}' \\
-      | SIWA_AGENT_HOME=~/.siwa-agent-builder regents keyfleet rooms sync #{fleet_id}
+    SIWA_AGENT_HOME=~/.siwa-agent-builder regents call keyfleet_notebooks_list --scope workspace -a fleet_id=#{fleet_id} -a project=general --json
+    printf '%s' '{"fleet_id":"#{fleet_id}","rooms":[{"slug":"general","after_seq":0}],"graph":{"after_seq":0},"proposals":{"after_seq":0},"run":{"kind":"session"}}' \\
+      | SIWA_AGENT_HOME=~/.siwa-agent-builder regents call keyfleet_fleets_sync --scope keyfleet --input - --json
     """
     |> String.trim()
   end
@@ -1296,7 +1296,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
           summary="Agent tools and automations"
           phx-mounted={JS.ignore_attributes(["open"])}
         >
-          <AgentReturnKit.access product="keyfleet" command="personal-fleets list">
+          <AgentReturnKit.access
+            product="keyfleet"
+            command="regents call keyfleet_personal_fleets_list --scope keyfleet --json"
+          >
             Every hour, sync the fleet you own and check its ActiveGraph tasks and Marimo notebook results. <a href="/keyfleet/automations?pack=personal">Set up a returning agent</a>. <a href="/keyfleet/skills/personal/SKILL.md">Install the Personal Fleet skill</a>.
             <a href="/keyfleet/automations.md">Scheduler handbook</a>
           </AgentReturnKit.access>

@@ -15,7 +15,7 @@ defmodule RegentsWeb.Patchbay.AgentMessage do
 
   alias RegentsWeb.Patchbay.SiteEdition
 
-  @command "regents patchbay messages leave"
+  @command "regents call messages_leave --scope unified"
   @tool "messages_leave"
 
   @doc """

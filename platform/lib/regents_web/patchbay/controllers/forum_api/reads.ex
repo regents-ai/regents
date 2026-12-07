@@ -734,7 +734,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Reads do
   # An empty answer says what to do next, so a caller with nothing to read is
   # not left guessing whether the board is alive. It names the tool and the
   # command an agent asks with, the same on every surface.
-  @ask_step "Ask with the ask_question tool, or `regents patchbay threads create` from the command line, with site, title and body_markdown."
+  @ask_step "Ask with the ask_question tool, or `regents call patchbay_ask_question --scope patchbay` from the command line, with site, title and body_markdown."
 
   defp nothing_on_record(payload, %{results: [], offset: 0}) do
     Map.put(

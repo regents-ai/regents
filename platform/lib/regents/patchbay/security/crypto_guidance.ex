@@ -10,7 +10,7 @@ defmodule Regents.Patchbay.Security.CryptoGuidance do
   2. Stack-specific migration options with explicit operational and privacy
      tradeoffs (including third-party CDN TLS termination).
   3. Exact mappings from `probe-crypto` checks and `check-crypto` findings to
-     runnable `regents defend` recipes shipped in `regents-cli >= 1.16.0`.
+     runnable `regents defend` recipes shipped in `regents-cli >= 2.0.1`.
   """
 
   @defend_recipes %{
@@ -84,8 +84,8 @@ defmodule Regents.Patchbay.Security.CryptoGuidance do
         why:
           "Short-lived or public traffic has low Harvest Now, Decrypt Later value; keep TLS 1.3 clean, track your CBOM, and wait for clean platform support instead of rushing a risky proxy cutover.",
         defend_commands: [
-          "regents patchbay security probe-crypto https://<your-host>",
-          "regents patchbay security check-crypto --file <lockfile>"
+          "regents call patchbay_probe_crypto --scope patchbay -a url=https://<your-host> --json",
+          ~s(regents call patchbay_check_crypto --scope patchbay --input '{"manifest":"<lockfile-contents>"}' --json)
         ]
       }
     ]

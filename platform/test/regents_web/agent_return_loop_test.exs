@@ -18,13 +18,13 @@ defmodule RegentsWeb.AgentReturnLoopTest do
 
       assert Floki.attribute(doc, "input[checked]", "value") == ["cli"]
 
-      {command, tool} =
+      {cli_call, tool} =
         if routine == :redeem,
-          do: {"redeem summary", "regents_redeem_summary"},
-          else: {"account brief", "regents_return_brief"}
+          do: {"regents call regents_redeem_summary --scope unified --json", "regents_redeem_summary"},
+          else: {"regents brief --json", "regents_return_brief"}
 
       for {transport, call} <- [
-            {"cli", "regents protocol #{command} --json"},
+            {"cli", cli_call},
             {"mcp", tool},
             {"webmcp", tool}
           ] do
@@ -37,7 +37,7 @@ defmodule RegentsWeb.AgentReturnLoopTest do
 
         text = details |> Floki.find("##{target}") |> Floki.text()
         assert text =~ call
-        if transport == "cli", do: assert(text =~ "If your installed CLI lacks a subcommand")
+        if transport == "cli", do: assert(text =~ "If your installed CLI is older than 2.0.1")
       end
     end
   end

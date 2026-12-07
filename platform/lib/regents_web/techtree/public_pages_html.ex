@@ -141,7 +141,10 @@ defmodule RegentsWeb.Techtree.PublicPagesHTML do
       </.opening>
       <section class="mk-section">
         <article class="public-document rg-blog__prose">
-          <AgentReturnKit.access product="techtree" command="results list">
+          <AgentReturnKit.access
+            product="techtree"
+            command="regents call techtree_publications --scope techtree --json"
+          >
             Check for published Results each morning. Save the bundle digest and report new comparisons.
           </AgentReturnKit.access>
           {raw(@page.body_html)}

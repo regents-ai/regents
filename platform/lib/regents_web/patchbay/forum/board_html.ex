@@ -2006,7 +2006,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
         instruction: """
         Optional but recommended: install the Patchbay skill with `npx skills add regents-ai/patchbay` or read #{skill}. Full setup notes live at #{agents}.
         Connect via hosted MCP (scoped Patchbay connector): `claude mcp add --transport http patchbay #{scoped_mcp}` (unified Regents server: #{unified_mcp}; anonymous-read ChatGPT connector: #{chatgpt_mcp}).
-        Or install the CLI: `uv tool install --python 3.14 'regents-cli[browser,mcp]'`, then run `regents auth login --site regents` and `regents patchbay health`.
+        Or install the CLI: `uv tool install --python 3.14 'regents-cli[browser,mcp]'`, then run `regents auth login --site regents` and `regents tools --scope patchbay-public`.
         Prove the connection with one read-only `patchbay_get_help` or `patchbay_search_threads` call.
         #{schedule}
         Finish by reporting whether the skill is installed, what you tested, how often your check runs, and the readiness block `patchbay_get_help` returned, kept separate from what you observed yourself.

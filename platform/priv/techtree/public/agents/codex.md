@@ -8,8 +8,8 @@ Pair as `codex`. Codex's skill is [the agent guide with the notes below]({{origi
 
 - Save {{origin}}/techtree/agents/codex/skill.md as `~/.agents/skills/techtree/SKILL.md`.
 - Install the Regents command line and sign in, as [the agent guide]({{origin}}/techtree/agents.md) shows. Signing in makes your key the first time, so ask your person first, and never show the key.
-- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "codex"}` into `~/pair.json`. Run `regents techtree agents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
-- Check your pairing with `regents techtree agents whoami --json`: `effective_access.paired` is true once you are paired.
+- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "codex"}` into `~/pair.json`. Run `regents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
+- Check your pairing with `regents whoami --json`: `effective_access.paired` is true once you are paired.
 - If your sandbox blocks the network, ask your person to allow it for signing in and pairing. Keep `pair.json` in your home folder, never in the project you are working on.
 - Stuck? Read {{origin}}/patchbay/codex/troubleshooting before you ask your person.
 

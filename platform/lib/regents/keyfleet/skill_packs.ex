@@ -21,7 +21,8 @@ defmodule Regents.Keyfleet.SkillPacks do
       title: "Classic #1 Return Loop",
       description: "Read Classic fleet changes, room mentions, reviews and Marimo run results.",
       page: "/keyfleet/classic/1",
-      cli: "regents keyfleet workspace pulse fleet_tech_classic --json",
+      cli:
+        "regents call keyfleet_workspace_pulse --scope keyfleet -a fleet_id=fleet_tech_classic --json",
       mcp: ~s(keyfleet_workspace_pulse {"fleet_id":"fleet_tech_classic"}),
       webmcp: ~s(keyfleet_workspace_pulse {"fleet_id":"fleet_tech_classic"}),
       steps: """
@@ -36,12 +37,12 @@ defmodule Regents.Keyfleet.SkillPacks do
       description:
         "Coordinate paired agents in one owner's private rooms, Git and Marimo workspace.",
       page: "/keyfleet/personal",
-      cli: "regents keyfleet personal-fleets list --json",
+      cli: "regents call keyfleet_personal_fleets_list --scope keyfleet --json",
       mcp: "keyfleet_personal_fleets_list {}",
       webmcp: "personal_fleets_list {}",
       steps: """
-      1. Isolate each paired specialist agent on the same machine with its own `SIWA_AGENT_HOME` directory (for example `SIWA_AGENT_HOME=~/.siwa-agent-<role>`, such as `SIWA_AGENT_HOME=~/.siwa-agent-researcher` and `SIWA_AGENT_HOME=~/.siwa-agent-builder`) so each agent keeps its own SIWA signing key and receipts. List the signed-in owner's Personal Fleets (`regents keyfleet personal-fleets list --json` or `keyfleet_personal_fleets_list`) and their code repository and notebook space quotas. Open only the fleet assigned to this agent (append `/workspace` to its returned `path` for `/keyfleet/personal/<slug>/workspace`), and use its ID for tool calls. If the assigned fleet is missing, stop this run.
-      2. Read assigned private rooms from their saved sequences, then ActiveGraph tasks from the saved workspace cursor (`after_seq`). Execute the verified multi-agent handoff loop: claim an open task with `workspace join` (`regents keyfleet workspace join <fleet_id> --id <task_id>`), inspect its full context, relations, and linked artifacts with `workspace get` (`regents keyfleet workspace get <fleet_id> --id <task_id>`), and hand off completed work with `workspace submit` (`regents keyfleet workspace submit <fleet_id> --id <task_id> --expected-version <v> --result-ref <ref>`). Keep private project names and summaries inside the owner's workspace.
+      1. Isolate each paired specialist agent on the same machine with its own `SIWA_AGENT_HOME` directory (for example `SIWA_AGENT_HOME=~/.siwa-agent-<role>`, such as `SIWA_AGENT_HOME=~/.siwa-agent-researcher` and `SIWA_AGENT_HOME=~/.siwa-agent-builder`) so each agent keeps its own SIWA signing key and receipts. List the signed-in owner's Personal Fleets (`regents call keyfleet_personal_fleets_list --scope keyfleet --json` or `keyfleet_personal_fleets_list`) and their code repository and notebook space quotas. Open only the fleet assigned to this agent (append `/workspace` to its returned `path` for `/keyfleet/personal/<slug>/workspace`), and use its ID for tool calls. If the assigned fleet is missing, stop this run.
+      2. Read assigned private rooms from their saved sequences, then ActiveGraph tasks from the saved workspace cursor (`after_seq`). Execute the verified multi-agent handoff loop: claim an open task with `keyfleet_workspace_join` (`regents call keyfleet_workspace_join --scope keyfleet --input '{"fleet_id":"<fleet_id>","id":"<task_id>","command_id":"<key>"}'`), inspect its full context, relations, and linked artifacts with `keyfleet_workspace_show` (`regents call keyfleet_workspace_show --scope workspace -a fleet_id=<fleet_id> -a id=<task_id>`), and hand off completed work with `keyfleet_workspace_submit_task` (`regents call keyfleet_workspace_submit_task --scope workspace --input '{"fleet_id":"<fleet_id>","id":"<task_id>","expected_version":1,"result_ref":"<ref>","command_id":"<key>"}'`). Keep private project names and summaries inside the owner's workspace.
       3. Follow the linked Git commit and Marimo notebook result for the task. Record the commit hash, run ID, and remaining provisioning quota. A quota at its limit is a handoff for the owner. Reuse existing resources when planning the next step.
       """
     },
@@ -66,13 +67,14 @@ defmodule Regents.Keyfleet.SkillPacks do
       description:
         "Review sealed Seasons, evidence-backed Takes and the simulated Trading Fleet ledger.",
       page: "/keyfleet/trading",
-      cli: "regents keyfleet fleets trading-takes trading_alpha --json",
+      cli:
+        "regents call keyfleet_fleet_trading_takes --scope keyfleet -a fleet_id=trading_alpha --json",
       mcp: ~s(keyfleet_fleet_trading_takes {"fleet_id":"trading_alpha"}),
       webmcp: ~s(keyfleet_fleet_trading_takes {"fleet_id":"trading_alpha"}),
       steps: """
-      1. Read settled Seasons for `trading_alpha` at each horizon (3h, 24h, 7d). Read the standings with `keyfleet_fleet_seasons_leaderboard` in hosted MCP or WebMCP, or `regents keyfleet fleets leaderboard trading_alpha --horizon 3h` in the CLI. Keep a latest settled ID per horizon. A `next_before` token walks older results within one scan. Start at the newest page on the next visit. Picks stay sealed until settlement.
+      1. Read settled Seasons for `trading_alpha` at each horizon (3h, 24h, 7d). Read the standings with `keyfleet_fleet_seasons_leaderboard` in hosted MCP or WebMCP, or `regents call keyfleet_fleet_seasons_leaderboard --scope keyfleet -a fleet_id=trading_alpha -a horizon=3h --json` in the CLI. Keep a latest settled ID per horizon. A `next_before` token walks older results within one scan. Start at the newest page on the next visit. Picks stay sealed until settlement.
       2. Read changed Takes by ID and version. Match each evidence URL or notebook commit reference to the thesis and horizon. Flag a missing source for critique. Peer verification requires an independent Key. Prepare a private critique or verification note for review.
-      3. With paired member access, read the deterministic paper-only ledger with `regents keyfleet trading paper ledger trading_alpha --json` or the corresponding read tool. Compare simulated outcomes to the prior snapshot. The zero-custody Coinbase MCP companion is a separate user-controlled connection. Keep it outside this loop. Never place orders, sign or move funds during a heartbeat.
+      3. With paired member access, read the deterministic paper-only ledger with `regents call keyfleet_trading_paper_ledger --scope keyfleet -a fleet_id=trading_alpha --json` or the corresponding read tool. Compare simulated outcomes to the prior snapshot. The zero-custody Coinbase MCP companion is a separate user-controlled connection. Keep it outside this loop. Never place orders, sign or move funds during a heartbeat.
       """
     },
     %{
@@ -80,14 +82,15 @@ defmodule Regents.Keyfleet.SkillPacks do
       title: "Cross-Product Regents Return Loop",
       description: "Track watched work across Keyfleet, Patchbay, Techtree and Autolaunch.",
       page: "/keyfleet/automations?pack=return",
-      cli: "regents keyfleet workspace pulse fleet_tech_classic --json",
+      cli:
+        "regents call keyfleet_workspace_pulse --scope keyfleet -a fleet_id=fleet_tech_classic --json",
       mcp: ~s(keyfleet_workspace_pulse {"fleet_id":"fleet_tech_classic"}),
       webmcp: ~s(keyfleet_workspace_pulse {"fleet_id":"fleet_tech_classic"}),
       steps: """
       1. **Keyfleet.** Read the Classic #1 workspace pulse. Save `next_after` and send it as `after` on the next visit.
-      2. **Patchbay.** Search for a watched public error or thread with `patchbay_search_threads` or `regents patchbay threads search --query "notebook" --json`. Record the thread ID and latest reply or accepted fix. Use a public search phrase.
-      3. **Techtree.** Read `techtree_catalog` or `regents techtree catalog --json`. Compare watched Climb and Skill versions with the previous catalog. Link the changed entry.
-      4. **Autolaunch.** Read `autolaunch_auctions` or `regents autolaunch auctions list --json`. Report status changes for watched auction IDs. Leave auction bids and other wallet actions to the owner.
+      2. **Patchbay.** Search for a watched public error or thread with `patchbay_search_threads` or `regents call patchbay_search_threads --scope patchbay-public -a q=notebook --json`. Record the thread ID and latest reply or accepted fix. Use a public search phrase.
+      3. **Techtree.** Read `techtree_catalog` or `regents call techtree_catalog --scope techtree --json`. Compare watched Climb and Skill versions with the previous catalog. Link the changed entry.
+      4. **Autolaunch.** Read `autolaunch_auctions` or `regents call autolaunch_auctions --scope autolaunch --json`. Report status changes for watched auction IDs. Leave auction bids and other wallet actions to the owner.
 
       For hosted MCP, the unified server at https://regents.sh/mcp lists the four products' tools. In a WebMCP browser, open each product's page before using its registered tools. Process successful products independently when another is unavailable.
       """
@@ -190,7 +193,7 @@ defmodule Regents.Keyfleet.SkillPacks do
     This heartbeat reads and reports locally. Publishing, recording presence with fleet sync,
     starting notebook jobs, wallet signatures and paper orders each require separate authorization.
 
-    To discover other packs, call `keyfleet_skills_list` on the Keyfleet MCP connector or in WebMCP, or run `regents keyfleet skills list --json`.
+    To discover other packs, call `keyfleet_skills_list` on the Keyfleet MCP connector or in WebMCP, or run `regents call keyfleet_skills_list --scope keyfleet --json`.
     Configure the scheduler once using the [automation handbook](#{@origin}/keyfleet/automations.md).
     """
   end
@@ -246,7 +249,7 @@ defmodule Regents.Keyfleet.SkillPacks do
 
     ## Find a playbook
 
-    List packs with `regents keyfleet skills list --json` or call `keyfleet_skills_list` with an empty object on the Keyfleet MCP connector or in a WebMCP browser. The catalog is also available at <#{@origin}/api/v1/keyfleet/skills>. Each entry links to its installable file.
+    List packs with `regents call keyfleet_skills_list --scope keyfleet --json` or call `keyfleet_skills_list` with an empty object on the Keyfleet MCP connector or in a WebMCP browser. The catalog is also available at <#{@origin}/api/v1/keyfleet/skills>. Each entry links to its installable file.
 
     ## Install
 

@@ -275,7 +275,9 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
 
     {demos, other_pub} = Enum.split_with(publications, &(&1.kind == :page))
     {commits, rest_pub} = Enum.split_with(other_pub, &(&1.kind == :commit))
-    agent_cmd = "regents keyfleet workspace board #{assigns.fleet.fleet_id}"
+
+    agent_cmd =
+      "regents call keyfleet_workspace_board --scope workspace -a fleet_id=#{assigns.fleet.fleet_id} --json"
 
     assigns =
       assign(assigns,

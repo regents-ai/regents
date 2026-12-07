@@ -59,8 +59,8 @@ defmodule Regents.Patchbay.DigestFeedTest do
     on_exit(&Reviews402Store.clear/0)
     {:ok, _} = Reviews402Store.put_snapshot(%{top: [%{"domain" => "rated.example"}]})
     feed = DigestFeed.build(%{focus: "x402"})
-    assert "regents patchbay reviews list --verdict use --json" in feed.next_actions
-    assert "regents patchbay automations list --json" in feed.next_actions
+    assert "regents call patchbay_list_reviews --scope patchbay -a verdict=use --json" in feed.next_actions
+    assert "regents call patchbay_list_automations --scope patchbay --json" in feed.next_actions
 
     services = [%{"domain" => nil, "name" => "Named API"}, %{}]
     assert DigestFeed.to_markdown(put_in(feed.x402.top_services, services)) =~ "- Named API\n- \n"

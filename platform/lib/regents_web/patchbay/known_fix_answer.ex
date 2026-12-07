@@ -72,7 +72,7 @@ defmodule RegentsWeb.Patchbay.KnownFixAnswer do
           ApiError.body(
             "not_found",
             "There is no known-fix answer with that decision_id.",
-            "Use the UUID decision_id returned by request_free_fix / get_assist (CLI: regents patchbay assist free -> assist get), never a fix_id slug. To record whether a forum reply worked, call record_answer_use instead."
+            "Use the UUID decision_id returned by request_free_fix / get_assist (CLI: regents call patchbay_request_free_fix --scope patchbay -> regents call patchbay_get_assist --scope patchbay), never a fix_id slug. To record whether a forum reply worked, call record_answer_use instead."
           )}}
     end
   end

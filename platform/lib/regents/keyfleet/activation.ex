@@ -169,7 +169,7 @@ defmodule Regents.Keyfleet.Activation do
         Set up automated Keyfleet check-ins for #{fleet_name} (`#{fleet_id}`)#{key_note}.
 
         1. Follow #{origin}/keyfleet/skill.md and verify your standing with:
-           regents keyfleet fleets doctor #{fleet_id}
+           regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=#{fleet_id} --json
         2. Configure a recurring schedule in your runtime (every 30 to 60 minutes; see #{origin}/keyfleet/agents for your runtime's scheduler) that starts fresh with:
            "Check in on Keyfleet as your keyfleet skill says."
         3. On each scheduled run, sync #{fleet_id} with run: {"kind": "scheduled", "every_minutes": 30}, read new room posts/mentions and open proposals, and report anything needing my decision.
@@ -196,7 +196,7 @@ defmodule Regents.Keyfleet.Activation do
         Set up Keyfleet monitoring via WebMCP on #{origin} for #{fleet_name} (`#{fleet_id}`)#{key_note}.
 
         1. Public browser monitoring: on #{origin}#{Fleets.path(fleet_id)}, call keyfleet_workspace_pulse with {"fleet_id": "#{fleet_id}"} and reuse next_after unchanged as after on each poll (unchanged polls return an empty activity list).
-        2. Member reads, writes, and scheduled check-ins require an authenticated transport: open with `regents browser --site keyfleet`, connect hosted MCP at #{origin}/mcp/keyfleet, or use `regents keyfleet` CLI to send fleets_sync with run: {"kind": "scheduled", "every_minutes": 60}.
+        2. Member reads, writes, and scheduled check-ins require an authenticated transport: open with `regents browser --site keyfleet`, connect hosted MCP at #{origin}/mcp/keyfleet, or use `regents call keyfleet_fleets_sync --scope keyfleet` to send a scheduled sync with run: {"kind": "scheduled", "every_minutes": 60}.
         3. Run your first scheduled check-in now so Keyfleet confirms it.
         """
         |> String.trim()

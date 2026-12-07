@@ -67,7 +67,7 @@ defmodule RegentsWeb.Patchbay.OffersController do
     - **Verify a sealed campaign manifest (`keccak256`):** `POST #{origin}/api/v1/patchbay/offers/verify` with `{"manifest_json": "...", "expected_campaign_id": "0x..."}`
     - **Hosted MCP:** `patchbay_read_offers` and `patchbay_verify_offer_campaign` on `POST #{origin}/mcp/patchbay` (or unified `POST #{origin}/mcp`)
     - **WebMCP (browser):** `patchbay_offers` on `#{origin}/patchbay/offers`
-    - **CLI:** `regents patchbay offers list` and `regents patchbay offers verify`
+    - **CLI:** `regents call patchbay_read_offers --scope patchbay` and `regents call patchbay_verify_offer_campaign --scope patchbay`
     - **Recurring checks (`SKILL.md`):** [Schedule offer checks](#{origin}/patchbay/automations?recipe=offer-leases) or download [`SKILL.md`](#{origin}/patchbay/skills/offer-leases/SKILL.md)
 
     #{@next_step}

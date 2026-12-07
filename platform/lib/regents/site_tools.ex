@@ -233,8 +233,13 @@ defmodule Regents.SiteTools do
   defp normalize_stream_v2_cli(%{"name" => "feed"} = stream) do
     cli_entry =
       case get_in(stream, ["interfaces", "cli"]) do
-        %{} = cli -> Map.put(cli, "command", "regents feed")
-        _other -> %{"command" => "regents feed"}
+        %{} = cli ->
+          cli
+          |> Map.delete("descriptor")
+          |> Map.put("command", "regents feed")
+
+        _other ->
+          %{"command" => "regents feed"}
       end
 
     stream

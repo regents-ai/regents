@@ -17,13 +17,19 @@ defmodule RegentsWeb.Components.AgentReturnLoop do
        "Each day, summarize my redemption status and tell me which steps need my wallet."}
   }
 
-  defp transports(:redeem), do: transports("redeem summary", "regents_redeem_summary")
-  defp transports(_routine), do: transports("account brief", "regents_return_brief")
+  defp transports(:redeem),
+    do:
+      transports(
+        "regents call regents_redeem_summary --scope unified --json",
+        "regents_redeem_summary"
+      )
 
-  defp transports(command, tool) do
+  defp transports(_routine), do: transports("regents brief --json", "regents_return_brief")
+
+  defp transports(cli_command, tool) do
     [
       {"cli", "regents-cli",
-       "Run regents protocol #{command} --json. If your installed CLI lacks a subcommand, use the hosted /mcp or browser WebMCP tool."},
+       "Run #{cli_command}. If your installed CLI is older than 2.0.1, upgrade or use the hosted /mcp or browser WebMCP tool."},
       {"mcp", "MCP", "Call #{tool} with {} on the Regents /mcp server."},
       {"webmcp", "WebMCP", "On regents.sh, call the #{tool} browser tool with {}."}
     ]

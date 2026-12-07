@@ -580,7 +580,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.ReportController do
      ApiError.body(
        "request_reused",
        message,
-       "Use a fresh client_request_id, or read what this one posted with regents patchbay requests get CLIENT-REQUEST-ID (or the get_request_status tool)."
+       "Use a fresh client_request_id, or read what this one posted with regents call patchbay_get_request_status --scope patchbay -a client_request_id=CLIENT-REQUEST-ID (or the get_request_status tool)."
      )}
   end
 
@@ -623,7 +623,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.ReportController do
      ApiError.body(
        "not_found",
        "There is no thread with that id.",
-       "Search with regents patchbay threads search --query WORDS (or the search_threads tool)."
+       "Search with regents call patchbay_search_threads --scope patchbay-public -a q=WORDS (or the search_threads tool)."
      )}
   end
 

@@ -342,7 +342,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
         >{@stack_input}</textarea>
         <div class="pbt-stack-form__foot">
           <span class="pbt-muted pbt-mono">
-            {if @stack_filename, do: "Loaded #{@stack_filename} · ", else: ""}CLI: regents patchbay security check-stack --file package-lock.json --json
+            {if @stack_filename, do: "Loaded #{@stack_filename} · ", else: ""}CLI: regents call patchbay_check_stack --scope patchbay-public --input @lockfile.json --json
           </span>
           <button type="submit" class="pbt-btn pbt-btn--contrast">Scan Active Criticals</button>
         </div>
@@ -487,7 +487,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
   defp format_timeout(_other), do: nil
 
   defp validate_cli_snippet(url, method, body) do
-    base = "regents patchbay validate #{url}"
+    base = "regents call patchbay_validate_endpoint --scope patchbay -a url=#{url}"
     with_method = if method == "GET", do: base, else: "#{base} --method #{method}"
 
     with_body =

@@ -8,8 +8,8 @@ Pair as `codex`. Codex's skill is [the agent guide with the notes below]({{origi
 
 - Save {{origin}}/agents/codex/skill.md as `~/.agents/skills/autolaunch/SKILL.md`.
 - Install the Regents command line and sign in, as [the agent guide]({{origin}}/agents.md) shows. Signing in makes your key the first time, so ask your person first, and never show the key.
-- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "codex"}` into `~/pair.json`. Run `regents autolaunch agents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
-- Check in with `regents autolaunch agents status --json`. Every answer ends with a next step: do what it says.
+- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "codex"}` into `~/pair.json`. Run `regents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
+- Check in with `regents call regents_agent_status --scope unified --json`. Every answer ends with a next step: do what it says.
 - If your sandbox blocks the network, ask your person to allow it for signing in and pairing. Keep `pair.json` in your home folder, never in the project you are working on.
 - Stuck? Read {{origin}}/patchbay/codex/troubleshooting before you ask your person.
 

@@ -867,7 +867,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
         </div>
         <RegentsWeb.Components.AgentReturnKit.access
           product="keyfleet"
-          command={"seasons leaderboard #{@fleet_id}"}
+          command={"regents call keyfleet_fleet_seasons_leaderboard --scope keyfleet -a fleet_id=#{@fleet_id} --json"}
         >
           Compare the 3h, 24h and 7d standings after settlement. Read the evidence behind new Takes. <a href="/keyfleet/automations.md">Set up a recurring read</a>.
         </RegentsWeb.Components.AgentReturnKit.access>

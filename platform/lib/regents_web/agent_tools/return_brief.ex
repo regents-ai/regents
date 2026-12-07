@@ -22,15 +22,25 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
     actions =
       List.flatten([
         if(staking[:claimable?],
-          do: action("Review claimable balances", "staking position", "regents_stake_position"),
+          do:
+            action(
+              "Review claimable balances",
+              "regents call regents_stake_position --scope unified --json",
+              "regents_stake_position"
+            ),
           else: []
         ),
         if(points[:open_daily_actions] in [nil, []],
           do: [],
-          else: action("Review open Points actions", "account points", "account_points")
+          else:
+            action(
+              "Review open Points actions",
+              "regents call account_points --scope unified --json",
+              "account_points"
+            )
         ),
         fleet_follow_up(overview),
-        action("Review account highlights", "account overview", "regents_account_overview")
+        action("Review account highlights", "regents overview --json", "regents_account_overview")
       ])
 
     %{
@@ -54,7 +64,7 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
       [
         %{
           reason: "Check the paired agent’s standing and next check-in for #{id}",
-          cli: "regents keyfleet fleets doctor #{id} --json",
+          cli: "regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=#{id} --json",
           mcp: %{
             endpoint: "/mcp/keyfleet",
             tool: "keyfleet_fleets_doctor",
@@ -70,10 +80,10 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
 
   defp fleet_follow_up(_overview), do: []
 
-  defp action(reason, command, tool) do
+  defp action(reason, cli, tool) do
     %{
       reason: reason,
-      cli: "regents protocol " <> command,
+      cli: cli,
       mcp: %{endpoint: "/mcp", tool: tool, arguments: %{}},
       webmcp: %{tool: tool, arguments: %{}}
     }

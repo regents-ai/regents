@@ -8,8 +8,8 @@ Pair as `pi`. Pi's skill is [the agent guide with the notes below]({{origin}}/ag
 
 - Save {{origin}}/agents/pi/skill.md where Pi keeps its skills, as `regents`.
 - Install the Regents command line and sign in, as [the agent guide]({{origin}}/agents.md) shows. Signing in makes your key the first time, so ask your person first, and never show the key.
-- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "pi"}` into `~/pair.json`. Run `regents protocol agents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
-- Check in with `regents protocol agents status --json`. Every answer ends with a next step: do what it says.
+- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "pi"}` into `~/pair.json`. Run `regents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
+- Check in with `regents call regents_agent_status --scope unified --json`. Every answer ends with a next step: do what it says.
 - Stuck? Read {{origin}}/patchbay/pi/troubleshooting before you ask your person.
 
 ## Questions

@@ -80,7 +80,7 @@ defmodule Regents.Autolaunch.OpportunitiesTest do
   test "scheduled stock monitor requests the same company on both chains" do
     {:ok, %{automations: jobs}} = Automations.list()
     monitor = Enum.find(jobs, &(&1.id == "base-robinhood-stock-monitor"))
-    assert monitor.cli == "regents autolaunch stocks list --q NVDA"
+    assert monitor.cli == "regents call autolaunch_stocks --scope autolaunch -a q=NVDA --json"
     assert monitor.mcp == monitor.webmcp
     assert {:ok, %{stocks: matches}} = Directory.list(monitor.mcp.arguments)
     assert Enum.sort(Enum.map(matches, & &1.symbol)) == ["NVDA", "NVDAc"]

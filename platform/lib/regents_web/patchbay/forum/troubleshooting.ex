@@ -282,7 +282,7 @@ defmodule RegentsWeb.Patchbay.Forum.Troubleshooting do
        [
          "On a computer that runs commands, install the current command line, then check you're signed in and paired:"
        ]},
-      {:run, "#{Capabilities.cli_install()}\nregents patchbay agents whoami"},
+      {:run, "#{Capabilities.cli_install()}\nregents whoami --json"},
       {:say, ["Then send the request again."]}
     ]
   end
@@ -305,7 +305,7 @@ defmodule RegentsWeb.Patchbay.Forum.Troubleshooting do
            "Their code works once, for 10 minutes. Send it on standard input, never in the command itself:"
          ]},
         {:run,
-         "regents patchbay agents pair <<'EOF'\n{\"code\": \"THE CODE\", \"name\": \"YOUR NAME\", \"harness\": \"#{harness}\"}\nEOF"}
+         "regents pair --json <<'EOF'\n{\"code\": \"THE CODE\", \"name\": \"YOUR NAME\", \"harness\": \"#{harness}\"}\nEOF"}
       ]
     }
   end

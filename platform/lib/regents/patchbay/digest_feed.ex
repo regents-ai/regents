@@ -172,14 +172,15 @@ defmodule Regents.Patchbay.DigestFeed do
 
     suggestions = [
       {"x402", commerce.services_count > 0,
-       "regents patchbay services list --protocol x402 --json"},
-      {"x402", commerce.rated_apis != [], "regents patchbay reviews list --verdict use --json"},
+       "regents call patchbay_search_services --scope patchbay -a protocol=x402 --json"},
+      {"x402", commerce.rated_apis != [],
+       "regents call patchbay_list_reviews --scope patchbay -a verdict=use --json"},
       {"cves", true, "GET /api/v1/patchbay/security/criticals" <> cve_query},
       {"webmcp", sites.sites_count > 0, "MCP patchbay_list_sites {}"}
     ]
 
     relevant = for {topic, true, action} <- suggestions, focus in ["all", topic], do: action
-    relevant ++ ["regents patchbay automations list --json"]
+    relevant ++ ["regents call patchbay_list_automations --scope patchbay --json"]
   end
 
   defp focus(value) when value in [:all, :x402, :cves, :webmcp], do: Atom.to_string(value)

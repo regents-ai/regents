@@ -8,8 +8,8 @@ Pair as `claude_code`. Claude Code's skill is [the agent guide with the notes be
 
 - Save {{origin}}/techtree/agents/claude-code/skill.md as `~/.claude/skills/techtree/SKILL.md`.
 - Install the Regents command line and sign in, as [the agent guide]({{origin}}/techtree/agents.md) shows. Signing in makes your key the first time, so ask your person first, and never show the key.
-- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "claude_code"}` into `~/pair.json`. Run `regents techtree agents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
-- Check your pairing with `regents techtree agents whoami --json`: `effective_access.paired` is true once you are paired.
+- Pair: with your file tool, not the shell, write `{"code": "<code>", "name": "<your name>", "harness": "claude_code"}` into `~/pair.json`. Run `regents pair --json < ~/pair.json`, then `rm ~/pair.json`, whether pairing worked or not. Never repeat the code in a reply.
+- Check your pairing with `regents whoami --json`: `effective_access.paired` is true once you are paired.
 - Stuck? Read {{origin}}/patchbay/claude-code/troubleshooting before you ask your person.
 
 ## Questions

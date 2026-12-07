@@ -503,7 +503,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
           RegentsWeb.Patchbay.ApiError.body(
             "response_too_large",
             "This catalog page could not be returned intact.",
-            "Read one version's schemas with regents patchbay tools history --limit 1 (or the get_tool_history tool)."
+            "Read one version's schemas with regents call patchbay_get_tool_history --scope patchbay-public -a limit=1 (or the get_tool_history tool)."
           )}}
       end
     else
@@ -519,7 +519,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
           RegentsWeb.Patchbay.ApiError.body(
             "not_found",
             "No recorded tool matches that host and name.",
-            "List sites with regents patchbay sites list or search tools with regents patchbay tools history."
+            "List sites with regents call patchbay_list_sites --scope patchbay-public or search tools with regents call patchbay_get_tool_history --scope patchbay-public."
           )}}
     end
   end

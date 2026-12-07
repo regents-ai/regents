@@ -19,7 +19,7 @@ defmodule Regents.Autolaunch.Opportunities do
         "stock_spreads",
         "/autolaunch/trade#spreads",
         Catalog.stock_pairs(),
-        "trade spreads --amount 100",
+        ~s(regents call autolaunch_trade_spreads --scope autolaunch --input '{"amount":"100"}' --json),
         "autolaunch_trade_spreads",
         %{amount: "100"}
       ),
@@ -27,7 +27,7 @@ defmodule Regents.Autolaunch.Opportunities do
         "strategies",
         "/autolaunch/trade#strategy",
         Strategy.goals(),
-        "strategies plan --goal optimize_yield --amount 100",
+        ~s(regents call autolaunch_strategy_plan --scope autolaunch --input '{"goal":"optimize_yield","amount":"100"}' --json),
         "autolaunch_strategy_plan",
         %{goal: "optimize_yield", amount: "100"}
       ),
@@ -60,7 +60,7 @@ defmodule Regents.Autolaunch.Opportunities do
       "automations",
       "/autolaunch/trade#automations",
       links,
-      "automations list",
+      "regents call autolaunch_automations --scope autolaunch --json",
       "autolaunch_automations",
       %{}
     )
@@ -73,7 +73,14 @@ defmodule Regents.Autolaunch.Opportunities do
         &Map.take(&1, [:id, :chain_id, :asset, :market, :protocol])
       )
 
-    item("earn", "/autolaunch/earn", products, "earn list", "earn_products", %{})
+    item(
+      "earn",
+      "/autolaunch/earn",
+      products,
+      "regents call earn_products --scope autolaunch --json",
+      "earn_products",
+      %{}
+    )
     |> availability(EarnCatalog.enabled?())
   end
 
@@ -87,7 +94,7 @@ defmodule Regents.Autolaunch.Opportunities do
       "trade_" <> chain,
       "/autolaunch/trade?chain=" <> chain,
       assets,
-      "trade assets --chain " <> chain,
+      "regents call autolaunch_trade_assets --scope autolaunch -a chain=" <> chain <> " --json",
       "autolaunch_trade_assets",
       %{chain: chain}
     )
@@ -108,7 +115,14 @@ defmodule Regents.Autolaunch.Opportunities do
         }
       end
 
-    item("stock_pairs", "/autolaunch/stocks", pairs, "stocks list", "autolaunch_stocks", %{})
+    item(
+      "stock_pairs",
+      "/autolaunch/stocks",
+      pairs,
+      "regents call autolaunch_stocks --scope autolaunch --json",
+      "autolaunch_stocks",
+      %{}
+    )
   end
 
   defp covered_calls(stocks) do
@@ -120,7 +134,7 @@ defmodule Regents.Autolaunch.Opportunities do
           "covered_calls",
           "/autolaunch/stock/covered-call",
           markets,
-          "covered-calls book " <> symbol,
+          "regents call covered_call_book --scope autolaunch -a symbol=" <> symbol <> " --json",
           "covered_call_book",
           %{symbol: symbol}
         )
@@ -130,7 +144,7 @@ defmodule Regents.Autolaunch.Opportunities do
           "covered_calls",
           "/autolaunch/stocks?chain=base",
           [],
-          "stocks list --chain base",
+          "regents call autolaunch_stocks --scope autolaunch -a chain=base --json",
           "autolaunch_stocks",
           %{chain: "base"}
         )
@@ -149,7 +163,7 @@ defmodule Regents.Autolaunch.Opportunities do
       "exposure",
       "/autolaunch/stock/isolated-afters",
       series,
-      "after-hours list",
+      "regents call autolaunch_after_hour_stocks_list --scope autolaunch --json",
       "autolaunch_after_hour_stocks_list",
       %{}
     )
@@ -171,19 +185,19 @@ defmodule Regents.Autolaunch.Opportunities do
       "auctions",
       "/autolaunch/auctions?state=active",
       rows,
-      "auctions list --state active --sort ending",
+      "regents call autolaunch_auctions --scope autolaunch -a state=active -a sort=ending --json",
       "autolaunch_auctions",
       filter
     )
   end
 
-  defp item(category, url, entries, command, tool, args) do
+  defp item(category, url, entries, cli, tool, args) do
     %{
       category: category,
       url: url,
       entries: entries,
       status: status(entries),
-      cli: "regents autolaunch " <> command,
+      cli: cli,
       mcp: %{name: tool, arguments: args}
     }
   end
