@@ -3638,6 +3638,23 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-18",
+          "date": "2026-12-06",
+          "version": "Internal TestFlight 18",
+          "title": "60-Second Onboarding, Universal QR Scanner, Cloak Mac Companion, and Unified Regents Account",
+          "summary": "Regents iOS 3.0 delivers 1-tap Apple/Passkey onboarding with express first-dollar funding, a Universal QR scanner for web sign-in, Cloak Mac pairing, agents, and Base USDC payments, a zero-config Cloak Mac companion with Connected Vaults and Face ID co-signing, plus a unified Regents Account card, per-agent Spend Guardrails, Unified Activity ledger, and Universal Privacy Mode.",
+          "improvements": [
+            "Added 60-second onboarding with Continue with Apple, Passkey sign-in, Express Coinbase App2App or Apple Pay first-dollar funding, and an inline Just-in-Time Funding Waterfall across Send USDC, Venice x402 Top-Up, and Agent Payment Requests.",
+            "Added a single Universal QR scanner handling regents.sh web sign-in and device linking, Cloak Mac LAN/Tailscale v2 pairing invites, Agent SIWA pairing codes, and Base EVM/EIP-681 USDC payment URIs.",
+            "Added zero-config Cloak Mac Companion discovery (_cloak-handoff._tcp Bonjour LAN with automatic Tailscale failover), a collapsible Connected Vaults drawer beneath the single Base Smart Account hero balance, Remote Face ID Slide-to-Sign co-signing, encrypted .cloakvault Secure Enclave recovery guardian, and Cloak on Mac chat routing and thread continuity.",
+            "Added the Unified Regents Account identity card, Face ID hardware-passkey QR sign-in approval sheet, per-agent and Cloak Mac Spend Guardrails with live daily meters and pause kill-switches, Unified Activity ledger with BaseScan receipts and formula-safe CSV/JSON export, and a synchronized Universal Privacy Mode toggle."
+          ],
+          "fixes": [
+            "Consolidated root modal routing and verified 70/70 RegentsKit Swift tests, 77/77 mobile server tests, 14/14 Cloak companion Swift + Go tests, and 9/9 regents.sh Ash bridge ExUnit tests with 0 Regents Swift warnings and 0 design-token violations.",
+            "Fixed AX3 Dynamic Type wrapping and Face ID slider clearance across Spend Guardrails, Regents Account Card, Connected Vaults, Cloak Continuity, and Remote Approval sheets."
+          ]
+        },
+        {
           "id": "testflight-17",
           "date": "2026-12-06",
           "version": "Internal TestFlight 17",
