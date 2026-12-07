@@ -43,7 +43,7 @@ defmodule RegentsWeb.Plugs.LaunchGate do
   defp public_read?([]), do: true
 
   defp public_read?([page])
-       when page in ~w(privacy terms articles blog staking products security literature about contact pricing agents changelog start paper-pro-daily cloak siwa autolaunch keyfleet patchbay techtree),
+       when page in ~w(privacy terms articles blog staking products security literature about contact pricing agents changelog start paper-pro-daily cloak ios siwa autolaunch keyfleet patchbay techtree),
        do: true
 
   defp public_read?([collection, _entry])

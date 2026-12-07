@@ -34,6 +34,10 @@
   --id-tile: var(--rg-tile-cloak);
   --id-mark: var(--rg-tile-mark-cloak);
 }
+:is(:root[data-marketing], [data-public-header]) [data-id="ios"] {
+  --id-tile: var(--palette-cloak-violet);
+  --id-mark: var(--palette-white);
+}
 
 /* Buttons take the product's fill; step numbers take a tint of it and eyebrow dots
    its link colour, or the brand's own highlight where the brand has one. */

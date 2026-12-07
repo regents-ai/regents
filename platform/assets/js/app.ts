@@ -36,6 +36,7 @@ import {MotionPanels} from "./hooks/motion/slides"
 import {MotionTravel} from "./hooks/motion/travel"
 import {WorkspaceSearch} from "./hooks/workspace_search"
 import {InfoDialog} from "./hooks/info_dialog"
+import {IosHeroShader, IosMatrixShader, IosSplashInteractive} from "./hooks/ios_splash"
 import {LabBlocks} from "./hooks/lab_blocks"
 import {OnchainSteps} from "./hooks/onchain_steps"
 import {PaperPicks} from "./hooks/paper_picks"
@@ -225,6 +226,9 @@ const hooks = {
   HeroChevron,
   InfiniteScroll,
   InfoDialog,
+  IosHeroShader,
+  IosMatrixShader,
+  IosSplashInteractive,
   KeyfleetShell,
   LabBlocks,
   MarketingPage,

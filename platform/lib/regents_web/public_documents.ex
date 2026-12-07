@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -143,6 +143,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/install" =>
       {"Install Regents Cloak",
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
+    "/ios" =>
+      {"Regents for iPhone — Private AI, Base USDC & Cloak Mac Companion",
+       "Meet Regents for iPhone: native SwiftUI iOS 18+ app with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak on Mac companion control."},
     "/siwa" =>
       {"SIWA",
        "Pair an agent with a person's account using a one-time code and its own SIWA key."},
@@ -203,6 +206,7 @@ defmodule RegentsWeb.PublicDocuments do
   def document("/cloak/download"), do: %{markdown: RegentsWeb.Cloak.download_hub_markdown()}
   def document("/cloak/download/mac"), do: %{markdown: RegentsWeb.Cloak.download_markdown()}
   def document("/cloak/install"), do: %{markdown: RegentsWeb.Cloak.install_markdown()}
+  def document("/ios"), do: %{markdown: RegentsWeb.Ios.markdown()}
   def document("/siwa"), do: %{markdown: RegentsWeb.SiwaLive.markdown()}
   def document("/articles"), do: %{markdown: articles_markdown()}
   def document("/articles/" <> slug), do: article_document(slug)
@@ -719,6 +723,10 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image_alt("/docs/cloak" <> _),
     do:
       "Cloak your agents: free open-source macOS app for private local AI on Apple silicon and verifiable cloud inference, with the animated dithered Cloak crown and Tor startup verification steps"
+
+  defp share_image_alt("/ios"),
+    do:
+      "Regents for iPhone: native SwiftUI iOS 18+ app for private on-device Inkling 2 Mini AI, gasless Base USDC Smart Account, Face ID Slide-to-Sign, and Cloak Mac Companion"
 
   defp share_image_alt("/"),
     do:
@@ -1396,7 +1404,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /privacy /terms /start /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /siwa
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /ios /siwa
           /techtree /techtree/app /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/influencer /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1455,6 +1463,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/download" => ~D[2026-12-06],
     "/cloak/download/mac" => ~D[2026-12-02],
     "/cloak/install" => ~D[2026-12-02],
+    "/ios" => ~D[2026-12-06],
     "/docs" => ~D[2026-11-30],
     "/docs/agent-reads" => ~D[2026-11-25],
     "/docs/claims" => ~D[2026-10-29],
@@ -1546,6 +1555,7 @@ defmodule RegentsWeb.PublicDocuments do
   """
   def structured_data(path) when is_binary(path) do
     cond do
+      path == "/ios" -> RegentsWeb.Ios.structured_data()
       keyfleet_path?(path) -> keyfleet_structured_data()
       autolaunch_path?(path) -> autolaunch_structured_data()
       patchbay_path?(path) -> patchbay_structured_data()

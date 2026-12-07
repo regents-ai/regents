@@ -1,0 +1,596 @@
+defmodule RegentsWeb.Ios do
+  @moduledoc """
+  Regents for iPhone's shared metadata, TestFlight link resolver, live Build 18
+  changelog metadata, Schema.org JSON-LD graph, and Markdown mirror for `/ios`.
+
+  The landing page (`RegentsWeb.Ios.IosLive`), its Markdown representation
+  (`markdown/0`), and its structured data (`structured_data/0`) all read from
+  this single source of truth.
+  """
+  use Boundary, deps: [RegentsWeb], exports: [IosLive]
+
+  alias RegentsWeb.Changelog
+
+  @fallback_testflight_url "https://apps.apple.com/app/testflight/id899247664"
+  @source_url "https://github.com/regents-ai/ios"
+  @changelog_path "/changelog/ios"
+  @docs_path "/docs/iphone"
+  @cloak_path "/cloak"
+
+  @heading_lead "Meet Regents for iPhone."
+  @heading_muted "Private AI, Base USDC, and your Mac in your pocket."
+  @subtitle "Native SwiftUI iOS 18+ app uniting on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign agent approvals, and zero-config Cloak on Mac companion control."
+
+  @capabilities [
+    "iOS 18+",
+    "Inkling 2 Mini",
+    "Cloak Mac",
+    "Base USDC",
+    "Face ID"
+  ]
+
+  @companion_wallets [
+    %{
+      id: "boundless",
+      name: "Boundless Tempo",
+      rail: "Tempo USDC.e · MPP",
+      balance: "$84.20",
+      status: "Synced",
+      accent: "lilac"
+    },
+    %{
+      id: "surplus",
+      name: "Surplus Base",
+      rail: "Base USDC · x402",
+      balance: "$312.00",
+      status: "1-tap refill",
+      accent: "lime"
+    },
+    %{
+      id: "venice",
+      name: "Venice DIEM",
+      rail: "Private TEE inference",
+      balance: "42.8 DIEM",
+      status: "Active",
+      accent: "lilac"
+    },
+    %{
+      id: "shielded",
+      name: "Shielded",
+      rail: "zkAPI · Tor circuits",
+      balance: "0.14 ETH",
+      status: "Isolated",
+      accent: "coral"
+    }
+  ]
+
+  @phone_tabs [
+    %{
+      id: "wallet",
+      label: "Wallet",
+      chapter: "lime",
+      title: "Base Smart Account",
+      balance: "1,248.50",
+      unit: "USDC",
+      subtitle: "Gasless on Base · Connected vaults"
+    },
+    %{
+      id: "chat",
+      label: "Chat",
+      chapter: "lilac",
+      title: "Inkling 2 Mini",
+      badge: "Offline · MLX",
+      prompt: "Summarize Q4 treasury spend across our paired Base agents.",
+      reply:
+        "Across 3 paired agents, Base USDC spend totaled $142.80 this week — 68% under your daily guardrails with zero rejected signatures."
+    },
+    %{
+      id: "agents",
+      label: "Agents",
+      chapter: "coral",
+      title: "Spend Guardrails",
+      daily_used: "$14.20",
+      daily_cap: "$50.00",
+      agents: [
+        %{name: "Hermes Coder", rail: "Venice x402", spent: "$9.40", state: "Active"},
+        %{name: "Cloak Mac", rail: "Bonjour LAN", spent: "$4.80", state: "Active"}
+      ]
+    },
+    %{
+      id: "requests",
+      label: "Requests",
+      chapter: "lilac",
+      title: "Approval Queue",
+      merchant: "Venice x402 Top-Up",
+      amount: "12.00 USDC",
+      network: "Base · Gasless · Face ID"
+    }
+  ]
+
+  @onboarding_steps [
+    %{
+      step: "01",
+      kicker: "Identity · 10 sec",
+      title: "Passkey or Sign in with Apple",
+      body:
+        "No 24-word seed phrases to lose. Create a hardware-bound Privy passkey inside Apple's Secure Enclave or continue with Sign in with Apple."
+    },
+    %{
+      step: "02",
+      kicker: "Express funding · 35 sec",
+      title: "Coinbase App2App or Guest Apple Pay",
+      body:
+        "Jump straight into Coinbase via Apple App Attest verified App2App handoff, or fund in one sheet with Guest Apple Pay — no exchange tabs or copy-pasted addresses."
+    },
+    %{
+      step: "03",
+      kicker: "Ready · 60 sec",
+      title: "Gasless Base USDC Smart Account",
+      body:
+        "Your first dollar settles directly into your non-custodial Base Smart Account, ready to send, top up Venice x402, pay agent requests, or refill Cloak on Mac."
+    }
+  ]
+
+  @accordion_items [
+    %{
+      index: 0,
+      id: "slide-to-sign",
+      eyebrow: "Biometric authorization",
+      title: "Slide-to-Sign with Face ID",
+      summary:
+        "Deliberate drag-to-confirm physics backed by Face ID and Secure Enclave hardware keys. Every Base USDC send, agent payment, and remote Cloak Mac co-sign requires explicit human intent.",
+      stage_badge: "Face ID · Hardware Key",
+      stage_title: "Venice x402 Top-Up",
+      stage_amount: "12.00 USDC",
+      stage_meta: "Base Smart Account · Gasless · $0.00 fee",
+      stage_detail: "Remote co-sign verified by Secure Enclave"
+    },
+    %{
+      index: 1,
+      id: "universal-qr",
+      eyebrow: "4 protocols · 1 viewfinder",
+      title: "Universal 4-in-1 QR Scanner",
+      summary:
+        "Point your camera once. Regents automatically detects regents.sh web passkey sign-in challenges, Cloak Mac LAN/Tailscale v2 pairing invites, Agent SIWA pairing codes, and Base EIP-681 USDC payment URIs.",
+      stage_badge: "Auto-Detect Viewfinder",
+      stage_title: "Four instant camera routes",
+      stage_routes: [
+        %{label: "regents.sh Web Sign-In", tag: "Passkey Challenge"},
+        %{label: "Cloak Mac Companion", tag: "LAN + Tailscale v2"},
+        %{label: "Agent Pairing", tag: "SIWA Key"},
+        %{label: "Base Payment", tag: "EVM / EIP-681 USDC"}
+      ]
+    },
+    %{
+      index: 2,
+      id: "cloak-pocket",
+      eyebrow: "Zero-config Bonjour + Tailscale",
+      title: "Cloak Local Wallets in Your Pocket",
+      summary:
+        "Discovers Cloak on your Mac over local Bonjour (_cloak-handoff._tcp) with automatic Tailscale failover. Inspect Connected Vaults, route threads to your Mac's local models, and refill Tempo or Venice rails in one tap.",
+      stage_badge: "_cloak-handoff._tcp · 4ms",
+      stage_title: "Connected Mac Vaults",
+      stage_detail: "Encrypted .cloakvault recovery guardian synced to Secure Enclave"
+    },
+    %{
+      index: 3,
+      id: "jit-waterfall",
+      eyebrow: "Zero failed checkouts",
+      title: "Just-in-Time Funding Waterfall",
+      summary:
+        "Short a few USDC when approving an agent request or sending to a friend? Regents opens an inline funding waterfall right inside Send, Venice x402 Top-Up, and Agent Requests without losing your screen.",
+      stage_badge: "Inline Waterfall",
+      stage_title: "Auto-bridges shortfall in place",
+      stage_steps: [
+        %{name: "Base Smart Account", value: "$8.50 available", state: "Used"},
+        %{name: "Coinbase App2App", value: "+$10.00 express", state: "Top-up"},
+        %{name: "Agent Request #418", value: "12.00 USDC settled", state: "Complete"}
+      ]
+    },
+    %{
+      index: 4,
+      id: "spend-guardrails",
+      eyebrow: "Per-agent policy limits",
+      title: "Spend Guardrails & Kill Switch",
+      summary:
+        "Set per-transaction and daily USD ceilings for every paired agent and Cloak Mac instance. Watch live spend meters fill in real time and freeze any agent immediately with a single tap.",
+      stage_badge: "Fail-Closed Policy",
+      stage_title: "Live Daily Budget Meters",
+      stage_meters: [
+        %{name: "Hermes Coder", used: "$9.40", cap: "$30.00", pct: "31%"},
+        %{name: "Cloak Mac Gateway", used: "$4.80", cap: "$20.00", pct: "24%"}
+      ]
+    },
+    %{
+      index: 5,
+      id: "apple-surfaces",
+      eyebrow: "System-native iOS 18+",
+      title: "Widgets, Dynamic Island & Action Button",
+      summary:
+        "Track 9.45 GB Inkling weight verification and Coinbase settlements in Dynamic Island, check masked USDC balances on your Lock Screen, launch private Inkling chats from Control Center or Action Button, and hand off Safari links via Share Extension.",
+      stage_badge: "WidgetKit · ActivityKit",
+      stage_title: "Always one glance away",
+      stage_chips: [
+        "Dynamic Island Live Activity",
+        "Home & Lock Screen Widgets",
+        "Control Center + Action Button",
+        "Private Share Extension"
+      ]
+    }
+  ]
+
+  @surfaces [
+    %{
+      id: "iphone",
+      label: "iPhone",
+      eyebrow: "iOS 18+ Native App",
+      headline: "Built for one-handed speed and ⌘K keyboard reach.",
+      body:
+        "Navigate Wallet, Private Chat, Paired Agents, and Approval Requests at 120Hz. Pull up the Spotlight-style ⌘K Quick Actions palette, use Home Screen 3D-Touch shortcuts, or lock behind Face ID with an instant App Switcher privacy curtain.",
+      metrics: [
+        %{label: "Shortcuts", value: "⌘1–4 · ⌘K · ⌘N"},
+        %{label: "Offline MLX", value: "8 GB+ RAM · 13 GB free"},
+        %{label: "Ledger", value: "BaseScan + CSV/JSON"}
+      ]
+    },
+    %{
+      id: "island",
+      label: "Dynamic Island",
+      eyebrow: "ActivityKit Live Activities",
+      headline: "Live progress while you stay in other apps.",
+      body:
+        "Follow 9.45 GB Inkling 2 Mini model downloads, SHA-256 weight verification, and active Coinbase onramp or offramp settlements right in the Dynamic Island and Lock Screen without babysitting a spinner.",
+      metrics: [
+        %{label: "Inkling 2 Mini", value: "9.45 GB · SHA-256"},
+        %{label: "Coinbase Flow", value: "Live settlement state"},
+        %{label: "Cellular Guard", value: "Low Data Mode aware"}
+      ]
+    },
+    %{
+      id: "widgets",
+      label: "Widgets",
+      eyebrow: "Home Screen · Lock Screen · Control Center",
+      headline: "Glanceable balances that respect Privacy Mode.",
+      body:
+        "Backed by App Group storage, Regents widgets show Base Smart Account USDC, Total with Agents, pending payment requests, and Inkling offline readiness — automatically masking every figure when Universal Privacy Mode is enabled.",
+      metrics: [
+        %{label: "App Group", value: "PrivacyInfo.xcprivacy"},
+        %{label: "Privacy Mode", value: "Instant mask sync"},
+        %{label: "Control Center", value: "New Chat & Requests"}
+      ]
+    },
+    %{
+      id: "mac",
+      label: "Cloak Mac",
+      eyebrow: "LAN Bonjour + Tailscale Companion",
+      headline: "Your Mac's private AI and vaults, from anywhere.",
+      body:
+        "Pairs via one QR scan over _cloak-handoff._tcp with seamless Tailscale failover. Continue local Mac chats on the couch, co-sign CloakDoor spend approvals with Face ID, and protect encrypted .cloakvault backups in Secure Enclave.",
+      metrics: [
+        %{label: "Discovery", value: "Bonjour LAN · 4ms"},
+        %{label: "Failover", value: "Tailscale WireGuard"},
+        %{label: "Recovery", value: ".cloakvault Guardian"}
+      ]
+    }
+  ]
+
+  @security_layers [
+    %{
+      index: 0,
+      badge: "Layer 01",
+      title: "Secure Enclave",
+      detail: "Hardware passkeys & Face ID co-signing keys never leave Apple silicon."
+    },
+    %{
+      index: 1,
+      badge: "Layer 02",
+      title: "Apple App Attest",
+      detail: "Cryptographic device & binary attestation on Coinbase App2App and session handoffs."
+    },
+    %{
+      index: 2,
+      badge: "Layer 03",
+      title: ".cloakvault Guardian",
+      detail: "Encrypted wallet recovery guardian protecting your Mac's Cloak local vaults."
+    },
+    %{
+      index: 3,
+      badge: "Layer 04",
+      title: "Inkling 2 Mini MLX",
+      detail: "9.45 GB SHA-256 verified weights running 100% offline on 8 GB+ iPhones."
+    }
+  ]
+
+  @capsules [
+    %{label: "Base", accent: "base"},
+    %{label: "Coinbase App2App", accent: "base"},
+    %{label: "Privy Passkeys", accent: "lilac"},
+    %{label: "MLX Inkling", accent: "lilac"},
+    %{label: "Cloak Mac", accent: "lime"},
+    %{label: "Keyfleet", accent: "lime"},
+    %{label: "Venice", accent: "coral"},
+    %{label: "Boundless", accent: "lilac"}
+  ]
+
+  @privacy_pillars [
+    %{
+      eyebrow: "Zero-leak boundaries",
+      title: "Hardware-Grade Privacy",
+      body:
+        "An App Switcher Privacy Curtain shields balances before iOS captures a snapshot, optional Face ID App Lock adds a 30-second background grace window, and validated PrivacyInfo.xcprivacy manifests cover the main app, WidgetKit extension, and private Share Extension."
+    },
+    %{
+      eyebrow: "Synchronized across surfaces",
+      title: "One Universal Privacy Mode",
+      body:
+        "Flip one switch to mask sensitive figures everywhere at once — Wallet hero balance, Connected Vaults, Unified Activity ledger, Home & Lock Screen Widgets, and Dynamic Island — and switch any cloud thread to Offline Inkling in one tap."
+    }
+  ]
+
+  @craft_grid [
+    %{
+      icon: "swiftui",
+      title: "100% Native SwiftUI",
+      body:
+        "Pure Swift and SwiftUI across iPhone, WidgetKit, ActivityKit, and Share Extension — zero webview chrome and full AX3 Dynamic Type support."
+    },
+    %{
+      icon: "metal",
+      title: "120Hz Metal & Canvas",
+      body:
+        "ProMotion-tuned springs, Reduce-Motion-safe settlement shimmers, and hardware Metal acceleration for smooth scrolling and local MLX inference."
+    },
+    %{
+      icon: "inkling",
+      title: "On-Device Inkling",
+      body:
+        "Run Inkling 2 Mini completely offline on 8 GB+ iPhones (13 GB free storage) with live NWPathMonitor offline posture and cellular download guards."
+    },
+    %{
+      icon: "coinbase",
+      title: "Coinbase App2App",
+      body:
+        "Express first-dollar funding via Apple App Attest verified Coinbase handoff or Guest Apple Pay straight into your gasless Base Smart Account."
+    },
+    %{
+      icon: "faceid",
+      title: "Face ID Slide-to-Sign",
+      body:
+        "Deliberate tactile drag confirmation paired with Face ID for every Base USDC send, agent request, and remote Cloak Mac co-sign."
+    },
+    %{
+      icon: "island",
+      title: "Dynamic Island & Widgets",
+      body:
+        "Live Activities for Inkling weight verification and Coinbase transfers, plus Lock Screen widgets, Control Center controls, and Share Extension."
+    },
+    %{
+      icon: "cloak",
+      title: "Cloak Mac Companion",
+      body:
+        "Zero-config Bonjour LAN discovery with Tailscale failover to view Mac vaults, continue local chats, and co-sign desktop spend from your pocket."
+    },
+    %{
+      icon: "account",
+      title: "Unified Regents Account",
+      body:
+        "One Regents identity card, QR web sign-in approval, Unified Activity ledger with BaseScan receipts, and formula-safe CSV/JSON export."
+    }
+  ]
+
+  @fallback_release %{
+    id: "testflight-18",
+    date: ~D[2026-12-06],
+    version: "Internal TestFlight 18",
+    title:
+      "60-Second Onboarding, Universal QR Scanner, Cloak Mac Companion, and Unified Regents Account",
+    summary:
+      "Regents iOS 3.0 delivers 1-tap Apple/Passkey onboarding with express first-dollar funding, a Universal QR scanner for web sign-in, Cloak Mac pairing, agents, and Base USDC payments, a zero-config Cloak Mac companion with Connected Vaults and Face ID co-signing, plus a unified Regents Account card, per-agent Spend Guardrails, Unified Activity ledger, and Universal Privacy Mode.",
+    improvements: [],
+    fixes: []
+  }
+
+  def heading_lead, do: @heading_lead
+  def heading_muted, do: @heading_muted
+  def subtitle, do: @subtitle
+  def capabilities, do: @capabilities
+  def companion_wallets, do: @companion_wallets
+  def phone_tabs, do: @phone_tabs
+  def onboarding_steps, do: @onboarding_steps
+  def accordion_items, do: @accordion_items
+  def surfaces, do: @surfaces
+  def security_layers, do: @security_layers
+  def capsules, do: @capsules
+  def privacy_pillars, do: @privacy_pillars
+  def craft_grid, do: @craft_grid
+  def source_url, do: @source_url
+  def changelog_path, do: @changelog_path
+  def docs_path, do: @docs_path
+  def cloak_path, do: @cloak_path
+  def fallback_testflight_url, do: @fallback_testflight_url
+
+  @doc """
+  Resolves the TestFlight URL from `IOS_TESTFLIGHT_URL` or `:ios_testflight_url`
+  config, falling back cleanly to Apple's official TestFlight App Store listing.
+  """
+  @spec testflight_url() :: String.t()
+  def testflight_url do
+    configured_testflight_url() || @fallback_testflight_url
+  end
+
+  @doc """
+  Returns true when an explicit direct TestFlight join URL is configured via
+  `IOS_TESTFLIGHT_URL` or application config.
+  """
+  @spec direct_testflight_invite?() :: boolean()
+  def direct_testflight_invite? do
+    not is_nil(configured_testflight_url())
+  end
+
+  defp configured_testflight_url do
+    raw =
+      System.get_env("IOS_TESTFLIGHT_URL") ||
+        Application.get_env(:regents, :ios_testflight_url)
+
+    case raw do
+      url when is_binary(url) ->
+        trimmed = String.trim(url)
+
+        if trimmed != "" and String.starts_with?(trimmed, "https://") do
+          trimmed
+        else
+          nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc "Latest published iOS TestFlight release metadata from `RegentsWeb.Changelog`."
+  @spec latest_release() :: map()
+  def latest_release do
+    case Changelog.releases("ios") do
+      [latest | _] -> latest
+      [] -> @fallback_release
+    end
+  end
+
+  @doc "Concise build pill label derived from the latest iOS changelog release."
+  @spec build_label() :: String.t()
+  def build_label do
+    rel = latest_release()
+    "iOS 3.0 · #{rel.version}"
+  end
+
+  @doc """
+  Schema.org JSON-LD graph for `/ios`. Extends the site's `Organization` and
+  `WebSite` graph with a dedicated `SoftwareApplication` node for Regents for
+  iPhone (iOS 18+).
+  """
+  @spec structured_data() :: map()
+  def structured_data do
+    base = RegentsWeb.PublicDocuments.structured_data()
+    rel = latest_release()
+
+    software = %{
+      "@type" => "SoftwareApplication",
+      "@id" => RegentsWeb.PublicDocuments.url("/ios#software"),
+      "name" => "Regents for iPhone",
+      "alternateName" => ["Regents iOS", "Regents Mobile"],
+      "applicationCategory" => "FinanceApplication",
+      "applicationSubCategory" => "UtilitiesApplication",
+      "operatingSystem" => "iOS 18.0 or later",
+      "softwareVersion" => rel.version,
+      "datePublished" => Date.to_iso8601(rel.date),
+      "url" => RegentsWeb.PublicDocuments.url("/ios"),
+      "downloadUrl" => testflight_url(),
+      "installUrl" => RegentsWeb.PublicDocuments.url(@docs_path),
+      "softwareHelp" => RegentsWeb.PublicDocuments.url(@docs_path),
+      "isAccessibleForFree" => true,
+      "author" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
+      "publisher" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
+      "description" => @subtitle,
+      "sameAs" => [@source_url],
+      "offers" => %{
+        "@type" => "Offer",
+        "price" => "0",
+        "priceCurrency" => "USD",
+        "description" =>
+          "Free native SwiftUI iOS 18+ app on TestFlight with gasless Base USDC Smart Account and optional offline Inkling 2 Mini MLX chat."
+      }
+    }
+
+    Map.update!(base, "@graph", &(&1 ++ [software]))
+  end
+
+  @doc "The `/ios` page as canonical Markdown when `Accept: text/markdown` is requested."
+  @spec markdown() :: String.t()
+  def markdown do
+    rel = latest_release()
+    tf_url = testflight_url()
+
+    steps_md =
+      Enum.map_join(@onboarding_steps, "\n", fn step ->
+        "- **#{step.step} · #{step.title} (#{step.kicker}):** #{step.body}"
+      end)
+
+    accordion_md =
+      Enum.map_join(@accordion_items, "\n", fn item ->
+        "- **#{item.title}:** #{item.summary}"
+      end)
+
+    surfaces_md =
+      Enum.map_join(@surfaces, "\n", fn s ->
+        "- **#{s.label} (#{s.eyebrow}):** #{s.headline} #{s.body}"
+      end)
+
+    layers_md =
+      Enum.map_join(@security_layers, "\n", fn layer ->
+        "- **#{layer.badge} · #{layer.title}:** #{layer.detail}"
+      end)
+
+    craft_md =
+      Enum.map_join(@craft_grid, "\n", fn card ->
+        "- **#{card.title}:** #{card.body}"
+      end)
+
+    privacy_md =
+      Enum.map_join(@privacy_pillars, "\n\n", fn pillar ->
+        "### #{pillar.title}\n\n#{pillar.body}"
+      end)
+
+    """
+    # #{@heading_lead} #{@heading_muted}
+
+    #{build_label()} · #{Date.to_iso8601(rel.date)}
+
+    #{@subtitle}
+
+    - [Get TestFlight](#{tf_url})
+    - [iOS Changelog (#{rel.version})](#{RegentsWeb.PublicDocuments.url(@changelog_path)})
+    - [iPhone Installation & Compatibility Docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
+    - [Regents Cloak for Mac](#{RegentsWeb.PublicDocuments.url(@cloak_path)})
+    - [iOS Source on GitHub](#{@source_url})
+
+    ## Compatibility
+
+    | Capability | Requirement | What works |
+    | --- | --- | --- |
+    | **App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & Face ID Slide-to-Sign payment review, gasless Base USDC Smart Account, Cloak Mac Companion |
+    | **Offline Inkling compatible** | **iOS 18+**, at least **8 GB RAM** (iPhone 15 Pro / iPhone 16 series or newer), and **13 GB free storage** | Local on-device Inkling 2 Mini MLX chat (9.45 GB SHA-256 verified weights) without network access after downloading in Control Deck |
+
+    ## 60-Second First Dollar
+
+    #{steps_md}
+
+    ## Built to Drive Your Agents and Cloak on Mac
+
+    #{accordion_md}
+
+    ## Made for Every Surface You Carry
+
+    #{surfaces_md}
+
+    ## Four Layers of Hardware-Bound Security
+
+    #{layers_md}
+
+    ## Ecosystem & Privacy
+
+    Integrates with #{Enum.map_join(@capsules, ", ", & &1.label)}.
+
+    #{privacy_md}
+
+    ## Apple-Native Engineering
+
+    #{craft_md}
+
+    ## Latest Release: #{rel.version} (#{Date.to_iso8601(rel.date)})
+
+    **#{rel.title}**
+
+    #{rel.summary}
+    """
+  end
+end

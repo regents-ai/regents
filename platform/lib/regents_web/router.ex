@@ -477,6 +477,11 @@ defmodule RegentsWeb.Router do
     plug :put_marketing_page, "product"
   end
 
+  pipeline :marketing_ios do
+    plug :put_product, "regents"
+    plug :put_marketing_page, "product"
+  end
+
   def put_marketing_page(conn, page), do: assign(conn, :marketing_page, page)
 
   def enforce_session_authority(conn, _opts) do
@@ -1027,6 +1032,14 @@ defmodule RegentsWeb.Router do
       live "/cloak/download", MarketingProductLive, :cloak_download_hub
       live "/cloak/download/mac", MarketingProductLive, :cloak_download
       live "/cloak/install", MarketingProductLive, :cloak_install
+    end
+  end
+
+  scope "/", RegentsWeb do
+    pipe_through [:browser, :marketing_ios]
+
+    live_session :marketing_ios, session: {RegentsWeb.Live.Session, :render_context, []} do
+      live "/ios", MarketingProductLive, :ios
     end
   end
 

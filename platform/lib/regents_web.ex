@@ -37,6 +37,7 @@ defmodule RegentsWeb do
       AgentContract,
       AgentTools,
       Capabilities,
+      Changelog,
       ClientAddress,
       Components.AgentReturnKit,
       Components.AgentReturnLoop,

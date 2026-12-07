@@ -13,6 +13,8 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Cloak.CloakLive
   alias RegentsWeb.Components.Marketing
   alias RegentsWeb.Components.PatchbayHero
+  alias RegentsWeb.Ios
+  alias RegentsWeb.Ios.IosLive
   alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
   alias RegentsWeb.PublicDocuments
@@ -23,6 +25,7 @@ defmodule RegentsWeb.MarketingProductLive do
     product = socket.assigns.live_action
     cloak_route? = product in [:cloak, :cloak_download_hub, :cloak_download, :cloak_install]
     cloak_checksums = if cloak_route?, do: Cloak.release_checksums(), else: nil
+    ios_route? = product == :ios
 
     socket =
       socket
@@ -37,7 +40,10 @@ defmodule RegentsWeb.MarketingProductLive do
         cloak_hub_platform: nil,
         cloak_github_stars: if(cloak_route?, do: Cloak.github_stars(), else: 0),
         cloak_checksums: cloak_checksums,
-        cloak_release_tag: cloak_checksums && cloak_checksums.tag
+        cloak_release_tag: cloak_checksums && cloak_checksums.tag,
+        ios_testflight_url: if(ios_route?, do: Ios.testflight_url(), else: nil),
+        ios_direct_testflight?: if(ios_route?, do: Ios.direct_testflight_invite?(), else: false),
+        ios_latest_release: if(ios_route?, do: Ios.latest_release(), else: nil)
       )
       |> assign(PublicDocuments.page(product_path(product)))
       |> maybe_assign_patchbay_journey(product)
@@ -174,6 +180,9 @@ defmodule RegentsWeb.MarketingProductLive do
   defp maybe_assign_product_structured_data(socket, :autolaunch, _checksums),
     do: assign(socket, :structured_data, PublicDocuments.structured_data("/autolaunch"))
 
+  defp maybe_assign_product_structured_data(socket, :ios, _checksums),
+    do: assign(socket, :structured_data, Ios.structured_data())
+
   defp maybe_assign_product_structured_data(socket, _product, nil), do: socket
 
   defp maybe_assign_product_structured_data(socket, _product, checksums),
@@ -268,6 +277,14 @@ defmodule RegentsWeb.MarketingProductLive do
   end
 
   def handle_event("subscribe_cloak_updates", %{"email" => raw_email}, socket) do
+    handle_updates_subscription(raw_email, socket)
+  end
+
+  def handle_event("subscribe_ios_testflight", %{"email" => raw_email}, socket) do
+    handle_updates_subscription(raw_email, socket)
+  end
+
+  defp handle_updates_subscription(raw_email, socket) do
     email = String.trim(raw_email)
 
     case Regents.Updates.subscribe_to_updates(
@@ -2078,6 +2095,48 @@ defmodule RegentsWeb.MarketingProductLive do
         <CloakLive.install release_tag={@cloak_release_tag} />
         <div class="frame cloak-marketing-footer">
           <Marketing.footer current="cloak" huge="Cloak" />
+        </div>
+      </main>
+      <div class="visually-hidden" id="announce" role="status"></div>
+    </div>
+    """
+  end
+
+  def render(%{product: :ios} = assigns) do
+    cta_label = if(assigns.ios_direct_testflight?, do: "Join TestFlight", else: "Get TestFlight")
+    cta_href = if(assigns.ios_direct_testflight?, do: assigns.ios_testflight_url, else: "#ios-testflight-invite")
+    assigns = assign(assigns, cta_label: cta_label, cta_href: cta_href)
+
+    ~H"""
+    <div id="marketing-ios" data-marketing-page phx-hook="MarketingPage">
+      <Marketing.symbols />
+      <a class="skip" href="#main">Skip to content</a>
+
+      <Marketing.bar
+        current="ios"
+        cta_label={@cta_label}
+        cta_href={@cta_href}
+        cta_external={@ios_direct_testflight?}
+        cta_brand
+      />
+      <Marketing.sheet
+        cta_label={@cta_label}
+        cta_href={@cta_href}
+        cta_external={@ios_direct_testflight?}
+        cta_brand
+      />
+
+      <main id="main" class="product-main ios-marketing-main">
+        <IosLive.page
+          testflight_url={@ios_testflight_url}
+          direct_testflight?={@ios_direct_testflight?}
+          latest_release={@ios_latest_release}
+          subscribe_status={@subscribe_status}
+          subscribe_error={@subscribe_error}
+          subscribe_email={@subscribe_email}
+        />
+        <div class="frame ios-marketing-footer">
+          <Marketing.footer current="ios" huge="iPhone" />
         </div>
       </main>
       <div class="visually-hidden" id="announce" role="status"></div>

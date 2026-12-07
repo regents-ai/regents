@@ -52,6 +52,7 @@
 @import "./patchbay/index.css";
 @import "./marketing/index.css";
 @import "./pages/cloak.css";
+@import "./pages/ios.css";
 @import "./components/interactions.css";
 
 /* The page itself and its height are regents.sh's only on its own pages
