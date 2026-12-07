@@ -1374,8 +1374,8 @@ defmodule RegentsWeb.PublicDocuments do
     When a playbook takes arguments, pass them under `input` in Hosted MCP and directly in WebMCP.
     Fetch each checklist and its Markdown skill at the `bundle_url` returned by `GET /api/v1/autolaunch/automations`.
     Subscribe at `/autolaunch/feed.xml` (RSS 2.0), `/api/v1/autolaunch/feed.json` (JSON Feed 1.1), or `GET /api/v1/autolaunch/stream` (live SSE with `topics=spreads,earn,auctions,covered_calls`, `min_spread_bps`, `once=true`, and `Last-Event-ID`).
-    Compare markets with `regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA -a amount=100 --json` or preview a plan with
-    `regents call autolaunch_strategy_plan --scope autolaunch -a goal=optimize_yield -a amount=100 --json`.
+    Compare markets with `regents call autolaunch_trade_spreads --scope autolaunch --input '{"symbols":"NVDA","amount":"100"}' --json` or preview a plan with
+    `regents call autolaunch_strategy_plan --scope autolaunch --input '{"goal":"optimize_yield","amount":"100"}' --json`.
     For CLI versions that lack a listed command, use the matching HTTP operation in
     `#{url("/autolaunch/openapi.json")}` or call the named MCP tool on `POST #{url("/mcp/autolaunch")}`.
     """

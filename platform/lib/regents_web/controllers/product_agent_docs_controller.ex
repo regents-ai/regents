@@ -50,11 +50,11 @@ defmodule RegentsWeb.ProductAgentDocsController do
       cli_examples: [
         "regents tools --scope autolaunch --json",
         "regents call autolaunch_wallet_xray --scope autolaunch -a address=vitalik.eth --json",
-        "regents call autolaunch_trade_quote --scope autolaunch -a chain=base -a sell=ETH -a buy=USDC -a amount=1 --json",
+        "regents call autolaunch_trade_quote --scope autolaunch --input '{\"chain\":\"base\",\"sell\":\"ETH\",\"buy\":\"USDC\",\"amount\":\"1\"}' --json",
         "regents call earn_products --scope autolaunch --json",
-        "regents call prepare_earn_rebalance --scope autolaunch -a from_product=aave-usdc -a to_product=morpho-gauntlet-usdc -a everything=true -a signer=0x... --json",
-        "regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA -a amount=100 --json",
-        "regents call autolaunch_strategy_plan --scope autolaunch -a goal=best_stock_execution -a symbol=NVDA -a amount=100 --json",
+        "regents call prepare_earn_rebalance --scope autolaunch --input '{\"from_product\":\"aave-usdc\",\"to_product\":\"morpho-gauntlet-usdc\",\"everything\":true,\"signer\":\"0x...\"}' --json",
+        "regents call autolaunch_trade_spreads --scope autolaunch --input '{\"symbols\":\"NVDA\",\"amount\":\"100\"}' --json",
+        "regents call autolaunch_strategy_plan --scope autolaunch --input '{\"goal\":\"best_stock_execution\",\"symbol\":\"NVDA\",\"amount\":\"100\"}' --json",
         "regents call autolaunch_auctions --scope autolaunch --json"
       ]
     },
