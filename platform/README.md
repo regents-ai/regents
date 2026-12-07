@@ -87,7 +87,10 @@ development and from the deployment's secret store in production.
 | `SIWA_AUDIENCE` | For signed agent requests | Audience value required for agent request verification. |
 | `SIWA_ACTIVITY_READ_TOKEN` | No | The reader key for the sign-in service's agent activity, which gives the account menu each agent's last active site and the Agents page each agent's sites by day. `Regents.Account.Agents.ActivityReading` keeps each agent's reading for five minutes. Unset means neither shows activity. |
 | `SPRITES_TOKEN` | For Formation | Server-only token used to provision and inspect Formation runtimes. |
-| `BASE_READ_RPC_URL` | Yes in production | Base mainnet JSON-RPC endpoint the Stake and Redeem pages read. Development falls back to a public endpoint. |
+| `BASE_READ_RPC_URL` | Yes in production | Base mainnet JSON-RPC endpoint for Stake, Redeem and the Patchbay Offers market reader. Development falls back to a public endpoint. |
+| `PATCHBAY_OFFERS_MARKET` | No | Patchbay publisher's market address on Base. Leave unset for the free sandbox only. |
+| `PATCHBAY_OFFERS_FROM_BLOCK` | With `PATCHBAY_OFFERS_MARKET` | Decimal block number from the factory's `MarketCreated` receipt for this market. The reader includes this block. |
+| `PATCHBAY_OFFERS_PUBLISHER_KEY` | Only to open buying | Publisher signing key for purchase admissions. Leave unset to keep buying closed. |
 | `REGENTS_APP_SURFACES` | Yes in production | `on` opens the product surfaces. Anything else keeps them closed, so a typo closes rather than opens. Boot fails in production if unset. |
 | `PHX_HOST` | Yes in production | Public hostname the endpoint builds URLs from. |
 | `SECRET_KEY_BASE` | Yes in production | Session signing secret; must be at least 64 bytes. |

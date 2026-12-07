@@ -378,8 +378,14 @@ case System.get_env("PATCHBAY_OFFERS_MARKET") do
     unless Regex.match?(~r/\A0x[0-9a-f]{40}\z/, market),
       do: raise("PATCHBAY_OFFERS_MARKET must be an Ethereum address")
 
+    from_block = System.fetch_env!("PATCHBAY_OFFERS_FROM_BLOCK") |> String.trim()
+
+    unless Regex.match?(~r/\A[0-9]+\z/, from_block),
+      do: raise("PATCHBAY_OFFERS_FROM_BLOCK must be a non-negative decimal block number")
+
     config :regents, Regents.Patchbay.Offers,
       market_address: market,
+      from_block: String.to_integer(from_block),
       publisher_private_key: System.get_env("PATCHBAY_OFFERS_PUBLISHER_KEY")
 end
 

@@ -87,7 +87,7 @@ defmodule Regents.Patchbay.Offers.Scanner do
   # Reads on from the cursor to the head, a stretch at a time; each piece
   # moves the cursor past itself as it is recorded.
   defp read_forward(client, %{cursor: cursor} = reading, head) do
-    from = cursor.next_block
+    from = max(Offers.from_block(), cursor.next_block)
     to = min(head.number, from + @max_range - 1)
 
     read = fn piece_from, piece_to, rows, reading ->
