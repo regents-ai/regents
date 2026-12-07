@@ -585,6 +585,7 @@ defmodule RegentsWeb.Stake.StakeActions do
         <Regent.Primitives.button
           type="button"
           class="stake-submit"
+          data-tour-clear
           data-account-target={if @signed_in, do: "connect-wallet", else: "sign-in"}
         >
           Connect wallet

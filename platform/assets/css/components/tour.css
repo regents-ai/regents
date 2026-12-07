@@ -1,15 +1,19 @@
 @layer regents-product {
-/* The guided tour (`RegentsWeb.Components.Tour`, hooks/tour.ts): a layer
-   over the whole screen, in the tip's place, that takes no presses; only its
-   card does. The dimming and the ring are lines one pixel square that the
-   script moves and stretches, and corners it only moves, all by transform
-   alone. The script sets how round the hole's corners are, --tour-r, once a
-   step. */
+/* The guided tour (`RegentsWeb.Components.Tour`, `RegentsWeb.Keyfleet.Components.Tour`,
+   hooks/tour.ts): a seamless full-viewport SVG spotlight cutout, site-colored
+   ring, long sweeping curved connector arrow from the prior button/step, and
+   floating step card. Takes no presses except on the card itself. */
 .tour {
-  /* How thick the ring is: EDGE in tour/place.ts. */
   --tour-edge: 2px;
-  /* Half the blend across a corner's curved edge: one screen pixel. */
-  --tour-soft: 0.5px;
+  --tour-accent: var(--ash-signal);
+  --tour-scrim: light-dark(
+    color-mix(in oklab, var(--palette-charcoal) 32%, transparent),
+    color-mix(in oklab, var(--palette-charcoal) 64%, transparent)
+  );
+  --tour-arrow-casing: light-dark(
+    color-mix(in oklab, var(--palette-paper) 78%, transparent),
+    color-mix(in oklab, var(--palette-obsidian) 82%, transparent)
+  );
   position: fixed;
   inset: 0;
   z-index: var(--rg-layer-tip);
@@ -17,94 +21,112 @@
   pointer-events: none;
 }
 
-@media (min-resolution: 2dppx) {
-  .tour {
-    --tour-soft: 0.25px;
-  }
+/* Site-matched tour accent colors across every Regents product. */
+:root[data-product="keyfleet"] .tour {
+  --tour-accent: var(--ash-accent-warm);
+  --tour-scrim: color-mix(in oklab, var(--ash-scrim) 64%, transparent);
+}
+
+:root[data-product="autolaunch"] .tour {
+  --tour-accent: var(--product-autolaunch);
+}
+
+:root[data-product="patchbay"] .tour {
+  --tour-accent: var(--color-focus);
+}
+
+:root[data-product="techtree"] .tour {
+  --tour-accent: var(--color-button);
 }
 
 .tour__stage,
-.tour__shade,
-.tour__edge {
+.tour__overlay {
   position: absolute;
   inset: 0;
 }
 
-/* Only the script moves the pieces and the card, so none of them takes the
-   brief transition the site gives every change when less motion is asked
-   for: the ring is where its part is on the frame it gets there. */
-.tour__piece,
+.tour__overlay {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
 .tour__spot {
   transition-property: none;
 }
 
-.tour__piece {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  transform-origin: 0 0;
+/* Seamless evenodd spotlight scrim. */
+.tour__shade-path {
+  fill: var(--tour-scrim);
+  fill-rule: evenodd;
 }
 
-/* The page dims toward charcoal, as it does behind an open window. */
-.tour__shade > .tour__piece {
-  background: light-dark(
-    color-mix(in oklab, var(--palette-charcoal) 32%, transparent),
-    color-mix(in oklab, var(--palette-charcoal) 64%, transparent)
-  );
+/* Quiet dashed frame around the prior button/step that anchors the curved arrow. */
+.tour__prior-ghost {
+  fill: none;
+  stroke: color-mix(in oklab, var(--tour-accent) 52%, transparent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 4;
 }
 
-.tour__edge > .tour__piece {
-  background: var(--color-focus);
+/* Soft outer luminous halo + crisp 2px site-colored spotlight ring. */
+.tour__ring-halo {
+  fill: none;
+  stroke: color-mix(in oklab, var(--tour-accent) 24%, transparent);
+  stroke-width: 6px;
 }
 
-/* A corner takes its colour from the lines' own rule and its shape from a
-   mask round the corner's centre, which never changes while it moves. A
-   corner of the dimming is the hole's radius square, with a quarter circle
-   taken out toward the hole; its edge lies under the middle of the ring, so
-   the ring's inner edge meets the page alone. A corner of the ring is as
-   much larger as the ring is thick: a quarter ring round the same centre. */
-.tour__piece.tour__corner {
-  width: var(--tour-r);
-  height: var(--tour-r);
-  mask-image: radial-gradient(
-    circle at var(--tour-at),
-    transparent calc(var(--tour-r) + var(--tour-edge) / 2 - var(--tour-soft)),
-    var(--rg-mask-opaque) calc(var(--tour-r) + var(--tour-edge) / 2 + var(--tour-soft))
-  );
+.tour__ring-stroke {
+  fill: none;
+  stroke: var(--tour-accent);
+  stroke-width: var(--tour-edge);
 }
 
-.tour__edge > .tour__corner {
-  width: calc(var(--tour-r) + var(--tour-edge));
-  height: calc(var(--tour-r) + var(--tour-edge));
-  mask-image: radial-gradient(
-    circle at var(--tour-at),
-    transparent calc(var(--tour-r) - var(--tour-soft)),
-    var(--rg-mask-opaque) calc(var(--tour-r) + var(--tour-soft)),
-    var(--rg-mask-opaque) calc(var(--tour-r) + var(--tour-edge) - var(--tour-soft)),
-    transparent calc(var(--tour-r) + var(--tour-edge) + var(--tour-soft))
-  );
+/* Long, sweeping curved connector arrow from prior button -> current step. */
+.tour__arrow[hidden] {
+  display: none;
 }
 
-.tour__corner[data-corner="top-left"] {
-  --tour-at: 100% 100%;
+.tour__arrow-casing,
+.tour__arrow-head-casing {
+  fill: none;
+  stroke: var(--tour-arrow-casing);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.tour__corner[data-corner="top-right"] {
-  --tour-at: 0 100%;
+.tour__arrow-casing {
+  stroke-width: 5.5px;
 }
 
-.tour__corner[data-corner="bottom-right"] {
-  --tour-at: 0 0;
+.tour__arrow-head-casing {
+  stroke-width: 5.5px;
 }
 
-.tour__corner[data-corner="bottom-left"] {
-  --tour-at: 100% 0;
+.tour__arrow-line,
+.tour__arrow-head {
+  fill: none;
+  stroke: var(--tour-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* The light round the ring shows once a first frame of it has really been
-   drawn; until then, and without it, the ring is the lines above. */
+.tour__arrow-line {
+  stroke-width: 2.25px;
+}
+
+.tour__arrow-head {
+  stroke-width: 2.25px;
+}
+
+.tour__arrow-origin {
+  fill: var(--tour-accent);
+  stroke: var(--tour-arrow-casing);
+  stroke-width: 2px;
+}
+
+/* Optional WebGPU spark canvas sits over the dimming and under the crisp ring. */
 .tour__light {
   position: absolute;
   inset: 0;
@@ -123,18 +145,18 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: min(17.5rem, calc(100% - 2 * var(--space-2)));
+  width: min(18rem, calc(100% - 2 * var(--space-2)));
 }
 
 .tour__card {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-surface-elevated, var(--color-surface));
   color: var(--color-fg);
-  box-shadow: var(--rg-layer-tip-shadow);
+  box-shadow: var(--rg-layer-tip-shadow, var(--shadow-md));
   font-family: var(--font-family-ui);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
@@ -148,6 +170,7 @@
 
 .tour__dots {
   display: flex;
+  align-items: center;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -158,15 +181,17 @@
   width: 6px;
   height: 6px;
   border-radius: var(--radius-full);
-  background: var(--color-border);
+  background: var(--hairline-strong);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .tour__dots > [data-current] {
-  background: var(--color-button);
+  background: var(--tour-accent);
 }
 
 .tour__words {
   display: grid;
+  gap: 0.25rem;
 }
 
 .tour__title {
@@ -179,6 +204,13 @@
 
 .tour__text {
   margin: 0;
+  color: var(--color-fg-muted);
+  text-wrap: pretty;
+}
+
+.tour__copy {
+  justify-self: start;
+  margin-block-start: var(--space-1);
 }
 
 .tour__actions {
@@ -192,6 +224,42 @@
   margin-inline-end: auto;
 }
 
+/* Quiet, consistent in-app Tour button across both light and dark themes. */
+.tour-start.rg-button--quiet {
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--color-fg-muted);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tour-start.rg-button--quiet:hover:not(:disabled) {
+    border-color: var(--hairline-strong);
+    background: var(--color-surface-hover);
+    color: var(--color-fg);
+  }
+}
+
+.tour-start.rg-button--quiet:active:not(:disabled) {
+  transform: scale(var(--active-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-start.rg-button--quiet {
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+  .tour-start.rg-button--quiet:active:not(:disabled) {
+    transform: none;
+  }
+}
+
 @media (max-width: 47.99rem) {
   .tour__spot {
     width: calc(100% - 2 * var(--space-2));
@@ -199,14 +267,39 @@
 }
 
 @media (forced-colors: active) {
-  .tour__shade {
+  .tour__shade-path,
+  .tour__ring-halo,
+  .tour__arrow-casing,
+  .tour__arrow-head-casing {
     display: none;
   }
 
-  .tour__edge > .tour__piece,
+  .tour__ring-stroke,
+  .tour__arrow-line,
+  .tour__arrow-head,
+  .tour__prior-ghost {
+    stroke: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .tour__arrow-origin,
   .tour__dots > [data-current] {
+    fill: Highlight;
     background: Highlight;
     forced-color-adjust: none;
   }
 }
+}
+
+/* Keep the card's quiet Skip button flush with the text above it on every product. */
+.tour__card .rg-button--quiet {
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  color: var(--color-fg-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tour__card .rg-button--quiet:hover {
+    color: var(--color-fg);
+  }
 }

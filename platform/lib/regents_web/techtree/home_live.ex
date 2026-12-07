@@ -26,9 +26,41 @@ defmodule RegentsWeb.Techtree.HomeLive do
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, price: 1]
 
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Components.Tour
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry}
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
+
+  @tour [
+    %{
+      target: "#pilot-scope-cta",
+      title: "Pilot",
+      text:
+        "Scope one production workflow in 15 minutes and lock a held-out benchmark and fixed cap upfront."
+    },
+    %{
+      target: "#demonstration-title",
+      title: "Proof",
+      text: "Inspect reproducible before-and-after runs on public Skills with honest verdicts."
+    },
+    %{
+      target: "#process-steps",
+      title: "Process",
+      text:
+        "Every project follows the same six measured stages from intake to reproducible handover."
+    },
+    %{
+      target: "#services-title",
+      title: "Levers",
+      text:
+        "After your baseline, Techtree pulls only the smallest lever that pays back—Skill, Eval, Env, or Model."
+    },
+    %{
+      target: "#factory-steps",
+      title: "Factory",
+      text: "See the four open-stack assets ready for vLLM or Prime Intellect Model Factory."
+    }
+  ]
 
   @title "Evaluate and improve one agent workflow."
   @promise "Bring one production agent workflow and 20–100 real examples. We run a multi-repeat " <>
@@ -121,7 +153,8 @@ defmodule RegentsWeb.Techtree.HomeLive do
        status_line: Services.status_line(),
        makers: makers(),
        closing: @closing,
-       mailto: @mailto
+       mailto: @mailto,
+       tour: @tour
      )}
   end
 
@@ -313,6 +346,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
               <a href="#demonstration" class="rg-button rg-button--secondary">
                 See Reproducible Before/After Proof
               </a>
+              <Tour.start_button for="techtree-tour" />
             </div>
             <p class="mk-pilot__trust">
               <a href="/docs/trust-boundaries" class="text-link">
@@ -523,6 +557,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
           />
         </div>
       </section>
+      <Tour.tour id="techtree-tour" name="techtree-app" steps={@tour} />
     </Layouts.page>
     """
   end

@@ -129,6 +129,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
       <div class="home-command__cards" data-count={length(@cards)}>
         <.link
           :for={{card, idx} <- @cards}
+          id={"autolaunch-card-#{card.id}"}
           navigate={card.navigate}
           class={["home-command__card", card.primary? && "home-command__card--primary"]}
         >
@@ -146,7 +147,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           </span>
         </.link>
       </div>
-      <div class="home-command__mcp" aria-label="Zero-auth AI agent MCP setup">
+      <div id="autolaunch-mcp-bar" class="home-command__mcp" aria-label="Zero-auth AI agent MCP setup">
         <div class="home-command__mcp-copy">
           <span class="home-command__mcp-title">
             <Regent.Icons.icon name="terminal" />
@@ -156,11 +157,11 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
         </div>
         <div class="home-command__mcp-cmd">
           <code class="home-command__cmd">claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch</code>
-          <Regent.Primitives.copy_button
+          <Regent.Primitives.copy_icon
             id="home-copy-mcp"
             text="claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch"
-            variant="secondary"
-          >Copy</Regent.Primitives.copy_button>
+            label="Copy Autolaunch MCP command"
+          />
         </div>
       </div>
     </section>

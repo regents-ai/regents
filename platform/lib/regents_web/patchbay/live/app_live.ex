@@ -21,8 +21,42 @@ defmodule RegentsWeb.Patchbay.AppLive do
   alias Regents.Patchbay.Playbooks
   alias Regents.Patchbay.Probes.CatalogStore
   alias Regents.Patchbay.TelemetryBoard
+  alias RegentsWeb.Components.Tour
   alias RegentsWeb.Patchbay.AppDashboard
   alias RegentsWeb.Patchbay.Forum.Discussions
+
+  @tour [
+    %{
+      target: "#pbt-mode-x402",
+      title: "x402",
+      text:
+        "Inspect paid agentic APIs, HTTP 402 price terms, and MPP payment rails before spending a cent."
+    },
+    %{
+      target: "#pbt-mode-cves",
+      title: "CVEs",
+      text:
+        "Track live critical vulnerabilities, CISA KEV flags, and affected agent-stack packages."
+    },
+    %{
+      target: "#pbt-mode-webmcp",
+      title: "WebMCP",
+      text:
+        "Browse indexed browser-tool manifests so agents call structured site actions cleanly."
+    },
+    %{
+      target: "#pbt-bento-hero",
+      title: "Telemetry",
+      text:
+        "Switch live breakdowns, watch ranked leaderboards, or copy the zero-auth skill and MCP setup."
+    },
+    %{
+      target: "#pbt-directory",
+      title: "Directory",
+      text:
+        "Filter live services, endpoints, vulnerabilities, and verified community fixes in one table."
+    }
+  ]
 
   @modes ~w(x402 cves webmcp)
   @chart_views ~w(primary rails wallets ecosystems status)
@@ -367,6 +401,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
       assigns
       |> assign(:ecosystems, available_ecosystems(assigns.snap.cves))
       |> assign(:directory_path, webmcp_directory_path(assigns.webmcp_page))
+      |> assign(:tour, @tour)
 
     ~H"""
     <div
@@ -418,6 +453,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
 
       <AppDashboard.automations_section mode={@mode} automations={@automations} />
       <AppDashboard.playbooks_section mode={@mode} playbooks={@playbooks} />
+      <Tour.tour id="patchbay-tour" name="patchbay-app" steps={@tour} />
 
       <%!-- Interactive Get Started Terminal Modal --%>
       <div

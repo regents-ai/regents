@@ -1,25 +1,15 @@
 defmodule RegentsWeb.Keyfleet.Components.Tour do
   @moduledoc """
-  The guided tour of a fleet's page: a ring round one part of the page at a
-  time, the rest of the page gently dimmed, and a small card beside the ring
-  that says what the part is, with Back, Next and Skip.
+  The guided tour of a fleet's page: a seamless SVG spotlight cutout and
+  site-colored ring round one part of the page at a time, a long sweeping curved
+  arrow linking each step to its prior button, and a small card beside the ring
+  with Back, Next, Skip, and Copy for the agent skill prompt.
 
   A visitor's tour ends at creating an account and buying a Key. A holder's
   goes on from their Key to pairing an agent, giving it the Keyfleet skill,
   setting its daily run and having it introduce itself. Neither opens by
   itself: a press on the Tour button in the fleet's bar plays the reader's
-  own, every time. The tour only points: the dimming takes no presses, so Buy
-  Key and every wallet button work while it shows.
-
-  Both lists are drawn here for the browser's `KeyfleetTour` hook
-  (`assets/js/keyfleet/hooks/tour.ts`), which keeps them as they were first drawn: a
-  visitor who buys a Key while on the page goes on to the holder's tour
-  without the page being drawn again. Nothing about the tour is kept on the
-  server. A step names its part as a CSS selector; a step whose part is not on
-  the page is left out, and one that names no part shows its card in the
-  middle of the screen. A step may carry a message to copy, which its card's
-  Copy button copies: the skill's step carries the one a person pastes to
-  their agent.
+  own, every time.
   """
   use RegentsWeb, :html
 
@@ -54,19 +44,12 @@ defmodule RegentsWeb.Keyfleet.Components.Tour do
     }
   ]
 
-  # The hole's corners, in the order tour/place.ts places them.
-  @corners ~w(top-left top-right bottom-right bottom-left)
-
   attr :holder, :boolean,
     required: true,
     doc: "whether the reader holds a Key in this fleet, which makes the holder's tour theirs"
 
   def tour(assigns) do
-    assigns =
-      assign(assigns,
-        tours: [visitor: steps(:visitor), holder: steps(:holder)],
-        corners: @corners
-      )
+    assigns = assign(assigns, tours: [visitor: steps(:visitor), holder: steps(:holder)])
 
     ~H"""
     <div
@@ -91,15 +74,20 @@ defmodule RegentsWeb.Keyfleet.Components.Tour do
         <div class="tour">
           <p class="visually-hidden" role="status" data-tour-say></p>
           <div class="tour__stage" data-tour-stage hidden>
-            <div class="tour__shade" aria-hidden="true">
-              <span :for={_ <- 1..4} class="tour__piece"></span>
-              <span :for={corner <- @corners} class="tour__piece tour__corner" data-corner={corner}></span>
-            </div>
+            <svg class="tour__overlay" data-tour-svg aria-hidden="true">
+              <path class="tour__shade-path" data-tour-shade />
+              <rect class="tour__prior-ghost" data-tour-prior />
+              <rect class="tour__ring-halo" data-tour-halo />
+              <rect class="tour__ring-stroke" data-tour-ring />
+              <g class="tour__arrow" data-tour-arrow hidden>
+                <path class="tour__arrow-casing" data-tour-arrow-casing />
+                <path class="tour__arrow-line" data-tour-arrow-line />
+                <path class="tour__arrow-head-casing" data-tour-arrow-head-casing />
+                <path class="tour__arrow-head" data-tour-arrow-head />
+                <circle class="tour__arrow-origin" data-tour-arrow-origin r="4" />
+              </g>
+            </svg>
             <canvas class="tour__light" data-tour-canvas aria-hidden="true"></canvas>
-            <div class="tour__edge" aria-hidden="true">
-              <span :for={_ <- 1..4} class="tour__piece"></span>
-              <span :for={corner <- @corners} class="tour__piece tour__corner" data-corner={corner}></span>
-            </div>
             <div class="tour__spot">
               <section
                 class="tour__card"
@@ -148,6 +136,7 @@ defmodule RegentsWeb.Keyfleet.Components.Tour do
       id="fleet-tour-start"
       variant="quiet"
       arrow={false}
+      class="tour-start"
       phx-click={JS.dispatch("keyfleet:tour", to: "#fleet-tour")}
     >
       Tour
@@ -199,11 +188,6 @@ defmodule RegentsWeb.Keyfleet.Components.Tour do
       ]
   end
 
-  # What the skill's step copies for the person to paste to their agent, true
-  # for any agent: where the Keyfleet skill is, to save it as its `keyfleet`
-  # skill (or its runtime's own copy, as the skill's Installation says), and to
-  # follow it. Each runtime's own setup is in the pairing message
-  # (`RegentsWeb.Keyfleet.PairingBox`).
   defp skill_message do
     """
     Install the Keyfleet skill: save #{PublicDocuments.url("/keyfleet/skill.md")} as your keyfleet skill, or your runtime's own copy if #{PublicDocuments.url("/keyfleet/agents")} lists one, and reinstall it when its version changes. \

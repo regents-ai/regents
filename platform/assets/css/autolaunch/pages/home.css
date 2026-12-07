@@ -120,8 +120,9 @@
 #home-explore .home-command__mcp-title svg { width: 0.9rem; height: 0.9rem; color: var(--product-autolaunch); flex: none; }
 #home-explore .home-command__radar { color: var(--color-fg-muted); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 0.18em; transition: color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { #home-explore .home-command__radar:hover { color: var(--color-fg); } }
-#home-explore .home-command__mcp-cmd { display: flex; flex: 1 1 28rem; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; max-width: 100%; }
-#home-explore .home-command__cmd { flex: 1 1 auto; display: block; min-width: 0; max-width: 100%; overflow-x: auto; box-sizing: border-box; padding: 0.45rem 0.7rem; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-fg); font-family: var(--font-family-mono); font-size: 0.78rem; white-space: nowrap; }
+#home-explore .home-command__mcp-cmd { display: flex; flex: 1 1 30rem; align-items: center; justify-content: flex-end; gap: var(--space-1); min-width: 0; max-width: 100%; }
+#home-explore .home-command__mcp-cmd > .rg-copy--icon { flex: none; inline-size: 2.25rem; block-size: 2.25rem; border-color: var(--hairline); background: var(--color-surface); }
+#home-explore .home-command__cmd { flex: 1 1 auto; display: block; min-width: 0; max-width: 100%; overflow-x: auto; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-fg); font-family: var(--font-family-mono); font-size: 0.75rem; white-space: nowrap; }
 #home-explore .home-market-head { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; }
 #home-explore .home-market-head > h2 { margin: 0; font-size: 1.125rem; font-weight: 500; letter-spacing: -0.015em; }
 #home-explore .home-launches-quiet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin: var(--space-4) 0; padding: 1rem 1.15rem; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); }
@@ -317,6 +318,8 @@
 /* Phones: the tabs and a search take a row each, and the backed row shows two and a half pictures so it reads as a row that scrolls, and never narrower than a short name and its symbol need. */
 @media (max-width: 42rem) {
   #home-explore .home-hero { padding: 1rem; gap: var(--space-3); margin-bottom: var(--space-4); }
+  #home-explore .home-command__mcp-cmd { flex-wrap: wrap; justify-content: flex-start; }
+  #home-explore .home-command__cmd { flex: 1 1 100%; }
   #home-explore .home-coin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
   #home-explore .home-backed { margin-bottom: 28px; }
   #home-explore .home-backed__row { grid-auto-columns: max(40%, 8rem); gap: 12px; }

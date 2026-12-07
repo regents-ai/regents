@@ -1,48 +1,31 @@
 /**
- * The guided tour of a fleet's page (`KeyfleetWeb.Components.Tour`).
+ * The guided tour of a fleet's page (`RegentsWeb.Keyfleet.Components.Tour`).
  *
- * The server draws both tours' steps and the tour's layer into templates; this
- * hook copies the layer to the end of the document's body, outside the live
- * page, so nothing the page redraws or moves (a view gliding in, the fleet
- * bar's own stacking) carries it off. The layer covers the screen and takes no
- * presses; only its card does, and the card keeps off Buy Key and every wallet
- * step first, then off the part it points at. Every button on the page, every
- * wallet button above all, stays in reach while the tour shows, and nothing
- * here waits on, stops or changes a press on the page.
- *
- * The dimming is four boxes round a hole with rounded corners, and the ring
- * four lines and four quarter rings at the hole's edge, placed by transform
- * alone (tour/place.ts); the corners follow the round of the part on show,
- * set once a step as --tour-r on the layer. Anime.js carries the
- * hole from one part to the next, fades the dimming in and drops the card in,
- * as a tip arrives; a step chosen from the keyboard, a tour a key started and
- * less motion asked for are simply there. The light round the ring is a vgpu
- * picture inside the shared canvas island (tour/renderer.ts), drawn only while
- * a tour shows and only when the ring moves; without WebGPU, or with less
- * motion, the ring is the page's own lines alone.
- *
- * A tour never opens by itself: a press on the Tour button in the fleet's bar
- * opens it, every time, and plays the reader's own tour, the holder's once
- * they hold a Key here and the visitor's before that.
+ * Uses the shared seamless SVG overlay (`tour/overlay.ts`) and curved connector
+ * arrow engine (`tour/connector.ts`) so Keyfleet's spotlight cutout, ring,
+ * card placement, and sweeping arrows match every other Regents surface, while
+ * preserving Keyfleet's visitor/holder step lists and skill-prompt copy button.
  */
 import {animate, createScope, type JSAnimation, type Scope} from "animejs"
 
 import {createCanvasIsland} from "../../canvas_island"
 import {watchTheme} from "../../theme"
+import {createTourOverlay, type PriorFrame} from "../../tour/overlay"
 import {
   cardSpot,
+  contentBounds,
   EDGE,
+  elementBox,
   grow,
   holeAround,
   holeRadius,
   mixBox,
   mixSpot,
   noHole,
-  pieces,
   ROOM,
+  stickyTopClearance,
   underFoot,
   type Box,
-  type Piece,
   type Spot,
 } from "../../tour/place"
 import type {TourPicture, TourRenderer} from "../../tour/renderer"
@@ -59,7 +42,6 @@ import {
   rest,
   still,
 } from "../../hooks/motion/shared"
-import {backdrop} from "../../hooks/motion/slides"
 import {colourReader} from "../../hooks/theme_switch"
 
 type Kind = "visitor" | "holder"
@@ -67,42 +49,24 @@ type Step = {target?: string; title: string; text: string; copy?: string}
 type Run = {kind: Kind; steps: Step[]; at: number; opener: Element | null}
 type Frame = {hole: Box; card: Spot}
 
-// A phone docks the card along the foot of the screen (components/tour.css).
 const PHONE = "(max-width: 47.99rem)"
+const KEEP_CLEAR = "#fleet-get-key, #shell-get-key, [data-onchain-step], [data-toast], .toast"
+const OPENING = 20
 
-// What the card keeps off wherever there is room, so it stays in reach: Buy
-// Key, every wallet step and the notices.
-const KEEP_CLEAR = "#fleet-get-key, #shell-get-key, [data-onchain-step], .toast"
-
-// How far beyond its part a ring starts as a tour opens, before it closes in.
-const OPENING = 24
-
-/** The part a step points at, if it is on the page and drawn. */
-function partFor(step: Step) {
-  const part = step.target ? document.querySelector(step.target) : null
+function partFor(step: Step | undefined) {
+  const part = step?.target ? document.querySelector(step.target) : null
   return part && part.getClientRects().length > 0 ? part : null
 }
 
-/** A part's box on the screen. A heading is ringed round its words, not its whole line. */
-function boxOf(part: Element): Box {
-  let rect = part.getBoundingClientRect()
-  if (/^H[1-6]$/.test(part.tagName)) {
-    const words = document.createRange()
-    words.selectNodeContents(part)
-    rect = words.getBoundingClientRect()
-  }
-  return {x: rect.left, y: rect.top, w: rect.width, h: rect.height}
-}
-
-/**
- * Scrolls a part into view with room round it for its ring, which would
- * otherwise be cut off where the part meets the screen's edge. The part's
- * own style is as it was once the scroll is set.
- */
 function bringIntoView(part: Element, block: ScrollLogicalPosition) {
   const styled = part as HTMLElement | SVGElement
   const style = styled.getAttribute("style")
-  styled.style.scrollMargin = `${ROOM + EDGE}px`
+  const topPad = stickyTopClearance({w: window.innerWidth, h: window.innerHeight}) + ROOM + EDGE + 24
+  const sidePad = ROOM + EDGE + 20
+  styled.style.scrollMarginTop = `${topPad}px`
+  styled.style.scrollMarginBottom = `${sidePad}px`
+  styled.style.scrollMarginLeft = `${sidePad}px`
+  styled.style.scrollMarginRight = `${sidePad}px`
   styled.scrollIntoView({block, inline: "nearest"})
   if (style === null) styled.removeAttribute("style")
   else styled.setAttribute("style", style)
@@ -121,7 +85,6 @@ function stepsOf(root: HTMLElement, kind: Kind): Step[] {
 }
 
 export type TourController = {
-  /** Places the ring and the card again after the server changed the page. */
   update(): void
   destroy(): void
 }
@@ -133,10 +96,7 @@ export function createTour(root: HTMLElement): TourController {
 
   const find = <T extends Element = HTMLElement>(selector: string) => layer.querySelector<T>(selector)!
   const stage = find("[data-tour-stage]")
-  const shade = find(".tour__shade")
-  const edge = find(".tour__edge")
-  const shadePieces = [...shade.children] as HTMLElement[]
-  const ringPieces = [...edge.children] as HTMLElement[]
+  const overlay = createTourOverlay(stage)
   const spot = find(".tour__spot")
   const card = find(".tour__card")
   const canvas = find<HTMLCanvasElement>("[data-tour-canvas]")
@@ -157,71 +117,95 @@ export function createTour(root: HTMLElement): TourController {
   const readColour = colourReader()
 
   let run: Run | undefined
-  // What is on the screen now, and where the move to the next step set off from.
   let shown: Frame | undefined
   let from: Frame | undefined
-  // How far the ring has moved from `from` to its part, from 0 to 1.
   const move = {t: 1}
+  const arrow = {t: 1}
   let moving: JSAnimation | undefined
-  // How round the hole's corners are for the step on show, and as drawn now.
+  let drawingArrow: JSAnimation | undefined
   let radius = 0
-  let drawn = 0
   let colours: TourPicture["colours"] | undefined
   let draw = () => {}
 
-  const view = () => ({w: layer.clientWidth, h: layer.clientHeight})
+  const view = () => ({
+    w: Math.min(layer.clientWidth || window.innerWidth, window.visualViewport?.width ?? window.innerWidth),
+    h: Math.min(layer.clientHeight || window.innerHeight, window.visualViewport?.height ?? window.innerHeight),
+  })
   const cardSize = () => ({w: spot.offsetWidth, h: spot.offsetHeight})
 
-  // Where the hole and the card belong for the step on show, as the page stands now.
-  const aim = (): Frame => {
-    const size = view()
-    const part = partFor(run!.steps[run!.at])
-    const hole = part ? holeAround(boxOf(part)) : noHole(size)
-    const clear = [...document.querySelectorAll(KEEP_CLEAR)]
-      .filter(control => control.getClientRects().length > 0)
-      .map(boxOf)
-    return {hole, card: cardSpot(part ? hole : undefined, cardSize(), size, phone.matches, clear)}
+  const priorElement = (): Element | null => {
+    if (!run) return null
+    const currentPart = partFor(run.steps[run.at])
+    if (!currentPart) return null
+
+    if (run.at === 0) {
+      const startBtn = document.getElementById("fleet-tour-start")
+      return startBtn && startBtn !== currentPart && startBtn.getClientRects().length > 0 ? startBtn : null
+    }
+
+    for (let i = run.at - 1; i >= 0; i--) {
+      const candidate = partFor(run.steps[i])
+      if (candidate && candidate !== currentPart) return candidate
+    }
+    return null
   }
 
-  const put = (element: HTMLElement, {x, y, sx, sy}: Piece) => {
-    element.style.transform = `translate(${x}px, ${y}px) scale(${sx}, ${sy})`
+  const priorFrame = (size: {w: number; h: number}): PriorFrame | undefined => {
+    const el = priorElement()
+    if (!el) return undefined
+    const raw = elementBox(el)
+    const topClear = stickyTopClearance(size)
+    if (raw.y < topClear + 2 || raw.y + raw.h > size.h - 4 || raw.x < 0 || raw.x + raw.w > size.w) {
+      return undefined
+    }
+    const box = holeAround(raw, size)
+    return {box, radius: holeRadius(el, box)}
+  }
+
+  const aim = (): Frame => {
+    const size = view()
+    const currentPart = partFor(run!.steps[run!.at])
+    const hole = currentPart ? holeAround(elementBox(currentPart), size) : noHole(size)
+    const clear = [...document.querySelectorAll(KEEP_CLEAR)]
+      .filter(control => control.getClientRects().length > 0 && (!currentPart || !currentPart.contains(control)))
+      .map(elementBox)
+    const bounds = contentBounds(size)
+    return {hole, card: cardSpot(currentPart ? hole : undefined, cardSize(), size, phone.matches, clear, bounds)}
   }
 
   const render = () => {
     if (!run) return
+    const size = view()
     const to = aim()
     shown =
       from && move.t < 1 ? {hole: mixBox(from.hole, to.hole, move.t), card: mixSpot(from.card, to.card, move.t)} : to
-    const placed = pieces(shown.hole, view(), radius)
-    placed.shade.forEach((piece, i) => put(shadePieces[i], piece))
-    placed.ring.forEach((piece, i) => put(ringPieces[i], piece))
-    drawn = placed.radius
+    const cSize = cardSize()
+    const cardBox: Box = {x: shown.card.x, y: shown.card.y, w: cSize.w, h: cSize.h}
+    overlay.sync(shown.hole, radius, size, priorFrame(size), cardBox, arrow.t)
     spot.style.transform = `translate(${Math.round(shown.card.x)}px, ${Math.round(shown.card.y)}px)`
     draw()
   }
 
-  // The page is the first box round the fleet's page that paints a solid
-  // background; the ring's colour is its lines' own.
   const readColours = (): TourPicture["colours"] => {
     let page: TourPicture["colours"]["page"] | undefined
     for (let el: Element | null = root; el && !page; el = el.parentElement) {
       const found = readColour(getComputedStyle(el).backgroundColor)
       if (found?.opaque) page = found.rgb
     }
-    return {page: page!, ring: readColour(getComputedStyle(ringPieces[0]).backgroundColor)!.rgb}
+    const ring = readColour(getComputedStyle(overlay.ringElement()).stroke)?.rgb ?? [255, 108, 36]
+    return {page: page ?? [12, 12, 12], ring}
   }
 
   const picture = (): TourPicture => {
     colours ??= readColours()
     const hole = shown && shown.hole.w > 0 ? shown.hole : undefined
-    return {width: canvas.clientWidth, height: canvas.clientHeight, hole, radius: drawn, run: move.t, colours}
+    return {width: canvas.clientWidth, height: canvas.clientHeight, hole, radius, run: move.t, colours}
   }
 
   const island = createCanvasIsland<TourRenderer>(layer, {}, {
     canvasSelector: "[data-tour-canvas]",
     readyFlag: "tourReady",
     motionSensitive: true,
-    // Drawn only when the ring moves or the screen changes; nothing moves between.
     continuous: false,
     browserLoad: async (surface, size, lost) => {
       const {createTourRenderer} = await import("../../tour/renderer")
@@ -243,19 +227,24 @@ export function createTour(root: HTMLElement): TourController {
 
   const scope: Scope = createScope({root: layer})
   scope.add(() => {
-    // The ring and the card go from where they are to the step's part. A
-    // tour opening has its ring close in on the first part as the dimming
-    // fades in and the card drops in.
     scope.add("glide", (opening: boolean) => {
       moving?.cancel()
+      drawingArrow?.cancel()
       moving = animate(move, {
         t: [0, 1],
         duration: SLOW,
         ease: opening ? EASE_OUT : EASE_IN_OUT,
         onUpdate: render,
       })
+      drawingArrow = animate(arrow, {
+        t: [0, 1],
+        duration: 340,
+        delay: opening ? 60 : 90,
+        ease: EASE_OUT,
+        onUpdate: render,
+      })
       if (opening) {
-        backdrop(shade)
+        play(overlay.fadeTargets(), {opacity: {from: 0}, duration: BASE, ease: EASE_OUT})
         play(card, {y: {from: -6}, opacity: {from: 0}, duration: BASE, ease: EASE_OUT})
       } else {
         play(words, {opacity: {from: 0}, duration: FAST, ease: EASE_OUT})
@@ -264,23 +253,24 @@ export function createTour(root: HTMLElement): TourController {
 
     scope.add("leave", () => {
       stage.dataset.leaving = ""
-      play([shade, edge, card], {opacity: {to: 0}, duration: FAST, ease: EASE_OUT}).then(() => {
+      play([...overlay.fadeTargets(), card], {opacity: {to: 0}, duration: FAST, ease: EASE_OUT}).then(() => {
         if (!run) hide()
       })
     })
   })
 
   const hide = () => {
-    stage.hidden = true
     delete stage.dataset.leaving
-    shown = undefined
-    from = undefined
+    stage.hidden = true
+    overlay.reset()
+    rest([...overlay.fadeTargets(), card])
   }
 
-  const resized = new ResizeObserver(() => render())
+  const resized = new ResizeObserver(render)
+
   const onKey = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented || !run || windowOpen()) return
-    if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return
+    if (!run || event.key !== "Escape" || windowOpen()) return
+    event.preventDefault()
     finish(false)
   }
 
@@ -297,8 +287,6 @@ export function createTour(root: HTMLElement): TourController {
     resized.disconnect()
   }
 
-  // The card, the fleet's page and the part on show: a change in any of their
-  // sizes can move the part or the card.
   const observe = (part: Element | null) => {
     resized.disconnect()
     resized.observe(spot)
@@ -306,7 +294,6 @@ export function createTour(root: HTMLElement): TourController {
     if (part) resized.observe(part)
   }
 
-  // Shows step `at`, moving to it when `moves`.
   const go = (at: number, moves: boolean, opening = false) => {
     const current = run!
     current.at = at
@@ -316,31 +303,28 @@ export function createTour(root: HTMLElement): TourController {
     copy.hidden = !step.copy
     copy.dataset.copyText = step.copy ?? ""
     back.hidden = at === 0
-    // Back pressed on the second step hides itself: focus stays in the card.
-    if (back.hidden && document.activeElement === back) next.focus({preventScroll: true})
+    if (back.hidden && document.activeElement === back) next.focus({preventScroll: true, focusVisible: lastInputByKey()})
     nextLabel.textContent = at === current.steps.length - 1 ? "Done" : "Next"
     ;[...dots.children].forEach((dot, i) => dot.toggleAttribute("data-current", i === at))
     if (!opening) say.textContent = `${step.title}. ${step.text} Step ${at + 1} of ${current.steps.length}.`
 
     const part = partFor(step)
     if (part) bringIntoView(part, "nearest")
-    // A phone's card docks along the screen's foot: a part it would lie over
-    // is brought up to the middle of the screen.
-    if (part && phone.matches && underFoot(holeAround(boxOf(part)), cardSize(), view())) {
+    if (part && phone.matches && underFoot(holeAround(elementBox(part), view()), cardSize(), view())) {
       bringIntoView(part, "center")
     }
     observe(part)
-    // The corners take the new part's round as the ring sets off for it; a
-    // step that points at nothing keeps them as they were while the hole closes.
-    if (part) radius = holeRadius(part, holeAround(boxOf(part)))
-    layer.style.setProperty("--tour-r", `${radius}px`)
+    if (part) radius = holeRadius(part, holeAround(elementBox(part), view()))
 
     moving?.cancel()
+    drawingArrow?.cancel()
     move.t = 1
+    arrow.t = 1
     if (moves && (opening || shown)) {
       const to = aim()
       from = opening ? {hole: part ? grow(to.hole, OPENING) : to.hole, card: to.card} : shown
       move.t = 0
+      arrow.t = 0
       scope.methods.glide(opening)
     }
     render()
@@ -348,8 +332,10 @@ export function createTour(root: HTMLElement): TourController {
 
   const start = (kind: Kind, moves: boolean) => {
     const opener = run ? run.opener : document.activeElement
-    run = {kind, steps: tours[kind].filter(step => !step.target || partFor(step)), at: 0, opener}
-    rest([shade, edge, card])
+    const liveSteps = tours[kind].filter(step => !step.target || partFor(step))
+    if (liveSteps.length === 0) return
+    run = {kind, steps: liveSteps, at: 0, opener}
+    rest([...overlay.fadeTargets(), card])
     hide()
     stage.hidden = false
     dots.replaceChildren(...run.steps.map(() => document.createElement("li")))
@@ -357,7 +343,6 @@ export function createTour(root: HTMLElement): TourController {
     watch()
     if (!still(layer) && !forced.matches) island.mount()
     go(0, moves, true)
-    // Next takes focus, so Enter goes on, with its ring only after a key press.
     next.focus({preventScroll: true, focusVisible: lastInputByKey()})
   }
 
@@ -368,6 +353,7 @@ export function createTour(root: HTMLElement): TourController {
     unwatch()
     island.destroy()
     moving?.cancel()
+    drawingArrow?.cancel()
     if (layer.contains(document.activeElement)) {
       const home = opener instanceof HTMLElement && opener.isConnected && opener !== document.body ? opener : null
       ;(home ?? document.getElementById("fleet-tour-start"))?.focus({focusVisible: lastInputByKey()})
@@ -401,7 +387,6 @@ export function createTour(root: HTMLElement): TourController {
 
   return {
     update() {
-      // A visitor who buys a Key mid-tour is past its last step, so it closes.
       if (run?.kind === "visitor" && root.dataset.tour === "holder") finish(false)
       render()
     },

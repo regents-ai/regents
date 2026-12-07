@@ -35,6 +35,14 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       </div>
 
       <nav class="pbt-topbar__actions" aria-label="Patchbay terminal actions">
+        <button
+          id="patchbay-tour-start"
+          type="button"
+          class="pbt-btn pbt-btn--ghost"
+          phx-click={JS.dispatch("tour:play", to: "#patchbay-tour")}
+        >
+          Tour
+        </button>
         <button type="button" class="pbt-btn pbt-btn--ghost" phx-click="open_onboarding">
           Get started
         </button>
@@ -211,7 +219,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       |> assign(:max_bar, max_bar_value(meta.bars))
 
     ~H"""
-    <section class="pbt-bento" aria-label="Live telemetry and leaderboard">
+    <section id="pbt-bento-hero" class="pbt-bento" aria-label="Live telemetry and leaderboard">
       <div class="pbt-bento__left">
         <div class="pbt-chart-section">
           <div class="pbt-hero-kpis">
@@ -629,7 +637,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     assigns = assign(assigns, :tabs, directory_tabs(assigns.mode, assigns.snap.kpis))
 
     ~H"""
-    <section class="pbt-directory" aria-label="Patchbay live directory">
+    <section id="pbt-directory" class="pbt-directory" aria-label="Patchbay live directory">
       <div class="pbt-dir-head">
         <div class="pbt-underline-tabs" role="tablist" aria-label="Directory view">
           <button

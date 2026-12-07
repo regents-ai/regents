@@ -20,6 +20,37 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   alias Regents.Autolaunch.Lab
   alias RegentsWeb.Autolaunch.Components.HomeProducts
   alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, Paths, PublicDocuments, UsdValue}
+  alias RegentsWeb.Components.Tour
+
+  @tour [
+    %{
+      target: "#autolaunch-card-trade",
+      title: "Trade",
+      text: "Compare Uniswap V3 and Aerodrome routes on Base in one quote, signed by your wallet."
+    },
+    %{
+      target: "#autolaunch-card-earn",
+      title: "Earn",
+      text: "Compare live Aave V3, Morpho, Compound III, and Spark lending yields on Base."
+    },
+    %{
+      target: "#autolaunch-card-wallet",
+      title: "Wallet X-Ray",
+      text: "Paste any 0x or .eth address to inspect balances, Aave health, and token approvals."
+    },
+    %{
+      target: "#autolaunch-mcp-bar",
+      title: "Agents",
+      text:
+        "Plug Claude or any MCP client into zero-auth Base reads, or pull the live Radar JSON."
+    },
+    %{
+      target: "#home-lists",
+      title: "Markets",
+      text:
+        "Switch between graduated Base tokens and fair-price auctions, then filter by chain or creator."
+    }
+  ]
 
   @lists [tokens: "Tokens", auctions: "Auctions"]
   @earn_leader_refresh_ms :timer.minutes(1)
@@ -350,6 +381,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     assigns =
       assign(assigns,
         spread_leader: assigns[:spread_leader],
+        tour: assigns[:tour] || @tour,
         collapse_empty_launches?:
           assigns.tab == :new and assigns.records == [] and not assigns.market_loading and
             not assigns.market_failed and not assigns.filtered?
@@ -385,6 +417,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
               navigate="/autolaunch/stock/isolated-afters"
               class="rg-button rg-button--secondary"
             >After-hours</.link>
+            <Tour.start_button for="autolaunch-tour" />
           </div>
         </header>
         <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
@@ -633,6 +666,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         <h2 id="home-values-title">Principles</h2>
         <.value_cards id="cards-row" label="Principles" cards={@values} />
       </section>
+      <Tour.tour id="autolaunch-tour" name="autolaunch-home" steps={@tour} />
     </div>
     """
   end

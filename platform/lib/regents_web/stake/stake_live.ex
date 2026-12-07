@@ -246,7 +246,7 @@ defmodule RegentsWeb.Stake.StakeLive do
       </Regent.Primitives.disclosure>
 
       <RegentsWeb.Components.AgentReturnLoop.return_loop routine={:stake} />
-      <Tour.tour id="staking-tour" name="stake" steps={@tour} />
+      <Tour.tour id="staking-tour" name="stake" auto={true} steps={@tour} />
     </section>
     """
   end

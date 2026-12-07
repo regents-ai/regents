@@ -564,7 +564,7 @@
 
   /* Quiet open bottom telemetry strip (zero overlap with Ch 6 pack). */
   .alj-readout {
-    inset-block-end: 20px;
+    inset-block-end: 30px;
     inset-inline: 40px;
     block-size: 54px;
     border-block-start: 1px solid color-mix(in srgb, var(--journey-ink) 14%, transparent);
@@ -745,7 +745,7 @@
       font-size: 11px;
     }
     .alj-readout {
-      inset-block-end: 16px;
+      inset-block-end: 24px;
       inset-inline: 14px;
       block-size: 46px;
       transition: opacity 160ms var(--ease-out);

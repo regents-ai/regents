@@ -5,6 +5,21 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "guided-tours-visual-pass-and-curved-connectors",
+          "date": "2026-12-07",
+          "version": "Web v557",
+          "title": "Seamless guided Tours with site-colored curved connector arrows",
+          "summary": "Upgraded guided Tours across Regents and added on-demand Tours to Autolaunch, Patchbay, and Techtree with seamless SVG spotlight cutouts, product-matched accents, and sweeping curved arrows linking each step to its prior control.",
+          "improvements": [
+            "Replaced the legacy multi-div Tour scrim with a single full-viewport SVG cutout and animated site-colored cubic-Bezier connector arrows from each prior step or Tour trigger to the active spotlight.",
+            "Added on-demand guided Tours to Autolaunch, Patchbay, and Techtree apps alongside unified Stake and Keyfleet Tours."
+          ],
+          "fixes": [
+            "Fixed spotlight corner seams, list-marker clipping on Stake payouts, sidebar card overlap on Keyfleet, double focus rings on auto-start, and sticky header occlusion when scrolling between Tour steps.",
+            "Raised marketing scroll journey footer captions on Patchbay, Autolaunch, and Keyfleet clear of the bottom progress track."
+          ]
+        },
+        {
           "id": "design-tokens-security-and-agent-parity",
           "date": "2026-12-06",
           "version": "Web v553\u2013v556",
