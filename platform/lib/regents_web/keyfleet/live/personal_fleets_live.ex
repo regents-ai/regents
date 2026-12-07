@@ -388,7 +388,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   defp cli_pairing_snippet do
     """
     # Install regents-cli (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras)
-    uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'
+    uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.1'
 
     # Agent A (Researcher) — isolated SIWA_AGENT_HOME
     # With your file tool (never as a shell command argument), write ~/pair-a.json:

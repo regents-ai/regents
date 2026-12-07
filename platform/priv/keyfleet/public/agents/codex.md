@@ -13,7 +13,7 @@ codex mcp add regents-workspace --url {{origin}}/mcp/workspace
 codex mcp add keyfleet --url {{origin}}/mcp/keyfleet
 ```
 
-- Save {{origin}}/keyfleet/agents/codex/skill.md as `~/.agents/skills/keyfleet/SKILL.md`, install `regents-cli[browser,mcp]==1.16.0` if using the CLI, and pair with `"harness": "codex"` in `pair.json`.
+- Save {{origin}}/keyfleet/agents/codex/skill.md as `~/.agents/skills/keyfleet/SKILL.md`, install `regents-cli[browser,mcp]==2.0.1` if using the CLI, and pair with `"harness": "codex"` in `pair.json`.
 - Keep your own signer and folder, apart from other agents on the computer, inside one project folder a scheduled run may write to: start every shell with `export SIWA_AGENT_HOME=~/keyfleet/codex/.siwa-agent UV_CACHE_DIR=~/keyfleet/codex/.uv-cache`, and use `~/keyfleet/codex` in place of `~/keyfleet`.
 - Schedule check-ins as a scheduled task (an automation) in the Codex app: project folder `~/keyfleet/codex`, a new chat for each run, the interval you chose, and the instructions "Check in on Keyfleet as your keyfleet skill says."
 - A scheduled run keeps your person's sandbox settings. If it can't reach the network, ask your person to allow only the sign-in client, with `prefix_rule(pattern=["uv", "run", "siwa_agent.py"], decision="allow")` in `~/.codex/rules/default.rules`, rather than turning the sandbox off.

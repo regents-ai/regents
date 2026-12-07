@@ -20,6 +20,7 @@ defmodule RegentsWeb.HomeLive do
     "Keyfleet" => "Give your agents a shared workspace.",
     "Patchbay" => "Find fixes for agent tools.",
     "Autolaunch" => "Explore and launch onchain offerings.",
+    "Chainagent" => "Trace evidence to strategies.",
     "Protocol" => "Stake $REGENT on Base.",
     "SIWA" => "Sign in with an agent key."
   }
@@ -34,8 +35,12 @@ defmodule RegentsWeb.HomeLive do
   def agent_markdown do
     products =
       Enum.map_join(home_products(), "\n\n", fn product ->
-        "### #{product.name}\n\n#{product.headline}\n\n" <>
-          "[#{product.action}](#{PublicDocuments.url(product.href)})"
+        href =
+          if String.starts_with?(product.href, "https://"),
+            do: product.href,
+            else: PublicDocuments.url(product.href)
+
+        "### #{product.name}\n\n#{product.headline}\n\n[#{product.action}](#{href})"
       end)
 
     reading =
@@ -106,7 +111,7 @@ defmodule RegentsWeb.HomeLive do
   end
 
   defp home_products do
-    Enum.map(RegentOpsLive.products(), fn product ->
+    Enum.map(RegentOpsLive.overview_cards(), fn product ->
       %{
         product
         | headline: Map.get(@product_headlines, product.name, product.headline),
@@ -118,7 +123,8 @@ defmodule RegentsWeb.HomeLive do
 
   @doc "The words a person copies from the panel and pastes to their agent to get started."
   def agent_prompt do
-    "Read #{PublicDocuments.url("/llms.txt")} and tell me what I can try first without signing in. " <>
+    "Read #{PublicDocuments.url("/llms.txt")} and tell me what I can try first without signing in — " <>
+      "start with Cloak for private AI and Techtree for verified agent uplift. " <>
       "For public guides, use #{PublicDocuments.url("/mcp/docs")}. " <>
       "If I ask you to connect to my account, show me #{PublicDocuments.url("/start")}."
   end

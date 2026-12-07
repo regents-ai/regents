@@ -218,13 +218,13 @@
     font-size: 1.25rem;
   }
 
-  /* Second row (Protocol, SIWA, Cloak): wide animated vgpu strip, keeping the
-     square canvas and still centered behind a 2:1 window like patchbay.help. */
+  /* Second row (Autolaunch, Chainagent, Protocol, SIWA): wide animated vgpu strip,
+     keeping the square canvas and still centered behind a 2:1 window like patchbay.help. */
   .home-ecosystem-grid {
     margin-block-start: var(--space-3);
   }
   .home-ecosystem-grid .value-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .home-ecosystem-grid .value-card__panel {
     aspect-ratio: 2 / 1;

@@ -283,11 +283,10 @@ defmodule RegentsWeb.AeoUmbrellaFixesTest do
       assert md =~ "/articles/feed.xml"
     end
 
-    test "/docs/cli and /docs/agent-reads cover return-brief, doctor variants, and clean table header" do
+    test "/docs/cli and /docs/agent-reads cover return-brief, doctor, and clean table header" do
       cli = PublicDocuments.document("/docs/cli").markdown
-      assert cli =~ "regents protocol account brief --json"
+      assert cli =~ "regents brief --json"
       assert cli =~ "regents doctor"
-      assert cli =~ "regents protocol doctor"
       assert cli =~ "| Command | Purpose |"
       refute cli =~ "| Command | What it does |"
 
@@ -341,6 +340,8 @@ defmodule RegentsWeb.AeoUmbrellaFixesTest do
 
       home = call_get("/", [{"accept", "text/html"}])
       assert home.resp_body =~ ~s(href="/start">Connect an Agent</a>)
+      assert home.resp_body =~ ~s(href="https://chainagent.ai")
+      assert home.resp_body =~ "Chainagent"
     end
 
     test "/api/v1/products summaries are rich for Keyfleet, Patchbay, and Cloak" do

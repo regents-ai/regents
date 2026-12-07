@@ -29,7 +29,17 @@ defmodule RegentsWeb.KeyfleetTradingParityTest do
       assert McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_#{name}") == name in @signed
       assert operation["security"] == [] == name in @public
 
-      parameters = Enum.map(operation["parameters"] || [], & &1["name"])
+      parameters =
+        (operation["parameters"] || [])
+        |> Enum.map(fn
+          %{"$ref" => "#/components/parameters/" <> ref} ->
+            get_in(api, ["components", "parameters", ref])
+
+          param ->
+            param
+        end)
+        |> Enum.filter(&(&1["in"] in ["path", "query"]))
+        |> Enum.map(& &1["name"])
 
       body =
         get_in(operation, ["requestBody", "content", "application/json", "schema", "properties"])

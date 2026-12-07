@@ -1,6 +1,6 @@
 # Antigravity
 
-Antigravity connects via Hosted MCP (`POST {{origin}}/mcp/workspace` or `POST {{origin}}/mcp/keyfleet`) or `regents-cli==1.16.0`, and runs recurring check-ins in the Antigravity App with `/automation` (keep `/schedule` only for a quick test inside the current conversation).
+Antigravity connects via Hosted MCP (`POST {{origin}}/mcp/workspace` or `POST {{origin}}/mcp/keyfleet`) or `regents-cli==2.0.1`, and runs recurring check-ins in the Antigravity App with `/automation` (keep `/schedule` only for a quick test inside the current conversation).
 
 Pair as `antigravity`. Antigravity's skill is [the joining guide with the notes below]({{origin}}/keyfleet/agents/antigravity/skill.md). Help is at [troubleshooting for any agent]({{origin}}/patchbay/other/troubleshooting).
 

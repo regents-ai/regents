@@ -456,8 +456,9 @@ defmodule RegentsWeb.PublicDocuments do
 
         {embedded, indexed} =
           Enum.split_with(all_pages, fn page ->
-            page.product == "regents" and page.key not in ["changes", "webmcp"] and
-              not String.starts_with?(page.path, "/docs/cloak/")
+            page.product == "regents" and
+              page.key not in ["mcp", "changes", "webmcp", "reading", "contracts", "iphone"] and
+              page.path != "/docs/cloak" and not String.starts_with?(page.path, "/docs/cloak/")
           end)
 
         docs_sections =
@@ -471,11 +472,11 @@ defmodule RegentsWeb.PublicDocuments do
 
           Fetch per-product guides or individual Markdown documentation pages directly:
 
-          - Keyfleet guide: #{origin}/keyfleet/llms.txt
-          - Autolaunch guide: #{origin}/autolaunch/llms.txt
-          - Patchbay guide: #{origin}/patchbay/llms.txt
+          - Regents Cloak guide & reference: #{origin}/docs/cloak.md · #{origin}/docs/cloak/reference.md
           - Techtree guide: #{origin}/techtree/llms.txt
-          - Regents Cloak architecture & reference: #{origin}/docs/cloak/reference.md
+          - Keyfleet guide: #{origin}/keyfleet/llms.txt
+          - Patchbay guide: #{origin}/patchbay/llms.txt
+          - Autolaunch guide: #{origin}/autolaunch/llms.txt
           - Product changelog: #{origin}/changelog.md
           - API and contract change history: #{origin}/docs/changes.md
 
