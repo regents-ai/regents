@@ -690,8 +690,15 @@ defmodule RegentsWeb.Router do
     get "/claims", RegentsWeb.Account.OwnedClaimsController, :index
     get "/staking/position", RegentsWeb.Stake.StakingPositionController, :show
     get "/mobile/account", RegentsWeb.Account.MobileAccountController, :show
-    post "/mobile/qr-auth/challenges", RegentsWeb.Account.MobileAccountController, :create_challenge
-    get "/mobile/qr-auth/:challenge_id", RegentsWeb.Account.MobileAccountController, :show_challenge
+
+    post "/mobile/qr-auth/challenges",
+         RegentsWeb.Account.MobileAccountController,
+         :create_challenge
+
+    get "/mobile/qr-auth/:challenge_id",
+        RegentsWeb.Account.MobileAccountController,
+        :show_challenge
+
     post "/mobile/qr-auth/confirm", RegentsWeb.Account.MobileAccountController, :confirm_challenge
   end
 

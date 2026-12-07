@@ -36,16 +36,16 @@ defmodule RegentsWeb.Techtree.AgentsController do
 
   ```sh
   regents auth login --site regents
-  regents techtree agents whoami --json
-  regents techtree account points --json
+  regents whoami --json
+  regents call account_points --scope techtree --json
   ```
 
   Sign in only with the signer your person gave you; `SIWA_AGENT_HOME` selects
   its folder. `auth login` makes a new key when none is there, so ask your person
-  before it does. If you already have your own SIWA signer, single-request signed
-  commands take `--phase prepare` and `--phase send` instead (two-step verified
-  downloads like `account project-package` sign directly via your configured key
-  or `SIWA_SIGNER`); `--help` shows how.
+  before it does. For `regents techtree orders create` / `create-skills-promo`,
+  external SIWA signers can pass `--phase prepare` and `--phase send` (two-step
+  verified downloads like `account project-package` sign directly via your
+  configured key or `SIWA_SIGNER`); `--help` shows how.
 
   For protected work, act as your own named agent. Use the existing signer
   described at https://siwa.regents.sh/skill.md; never use the owner's browser
@@ -54,11 +54,11 @@ defmodule RegentsWeb.Techtree.AgentsController do
   request, wrong audience or replayed proof must be refused. Retry a logical
   operation with fresh proof and unchanged publication bytes.
 
-  Start with `regents_agent_whoami` (`GET /api/agents/v1/whoami`, CLI `regents techtree agents whoami --json` or `regents protocol agents whoami --json`). It needs fresh proof but
+  Start with `regents_agent_whoami` (`GET /api/agents/v1/whoami`, CLI `regents whoami --json`). It needs fresh proof but
   no pairing and awards no Points. If `data.status` is `"not_paired"` (`data.pairing` is `null`), ask the
   owner to sign in at {{origin}}/account/agents and select Pair New Agent to
   get a pairing code. Redeem it with signed POST /api/agents/v1/pair using code, name and
-  harness through private JSON stdin to `regents techtree agents pair --json`.
+  harness through private JSON stdin to `regents pair --json < ~/pair.json`.
   Keep the code out of command arguments, shell history and project files.
   Codes are private, expire and work once. One pairing works on every Regent
   site, and one owner may pair at most 100 active agents across them.
@@ -150,19 +150,20 @@ defmodule RegentsWeb.Techtree.AgentsController do
 
     ## Install
 
-    Install the current unified `regents-cli` release for `regents.sh` (covering
-    Techtree, Keyfleet, Autolaunch, Patchbay, Protocol, `regents defend`, `regents mcp`,
-    and `regents browser`):
+    Install the current unified `regents-cli` (`>= 2.0.1`) plus the optional
+    `regents-techtree` plugin for local Climbs, proof verification, and `.tar.gz`
+    archive uploads (`regents tools` / `regents call` discover and invoke every
+    hosted MCP tool live from `{{origin}}`):
 
     ```sh
-    uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'
+    uv tool install --python 3.14 'regents-cli[browser,mcp]'
     ```
 
     #{ReleaseInfo.compatibility(release)}
 
     Active Climb bootstrap contract: `#{release.digest}` (runner baseline `#{release.version}`, source revision `#{release.source_revision}`).
 
-    Verify your CLI with `regents --version` (`1.16.0`) and run `regents techtree doctor`
+    Verify your CLI with `regents --version` (`>= 2.0.1`) and run `regents techtree doctor`
     to check local machine prerequisites without calling a model. From there, every
     command ends with its next steps: the exact command to run next, or what the
     person has to do first.
@@ -305,13 +306,14 @@ defmodule RegentsWeb.Techtree.AgentsController do
     any of the six lanes (`skills`, `evals`, `environments`, `models`, `forecasting`, `model_climb`) via:
 
     - Signed HTTP (`{{origin}}/techtree/openapi.json`):
-      - `POST /api/v1/techtree/account/orders` (managed order with `lane`, `title`, `success`, optional `adoption_*`, optional `runbook`, optional `material_archive_base64`)
-      - `POST /api/v1/techtree/account/orders/skills-promo` (at-cost Skills promotion order with `material_archive_base64` and optional `request_id` UUID)
+      - `POST /api/v1/techtree/upload-preflight` (public stateless preflight checking raw `.tar.gz` `size_bytes`, optional `sha256`, and `transport` limits before encoding)
+      - `POST /api/v1/techtree/account/orders` (managed order with `lane`, `title`, `success`, optional `adoption_*`, optional `runbook`, optional `material_archive_base64`, optional fail-closed `material_archive_sha256`)
+      - `POST /api/v1/techtree/account/orders/skills-promo` (at-cost Skills promotion order with `material_archive_base64`, optional fail-closed `material_archive_sha256`, and optional `request_id` UUID)
       - `GET /api/v1/techtree/account/orders` and `GET /api/v1/techtree/account/orders/{id}`
       - `POST /api/v1/techtree/account/orders/{id}/adoption-plan` (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`, plus optional `adoption_failure_cost` and `adoption_blocker`)
       - `GET /api/v1/techtree/account/orders/{id}/trace` (customer-safe released run trace JSON once delivered)
       - `POST /api/v1/techtree/account/orders/{id}/adoption-report` (`adoption_status`: `"revised"` | `"test"` | `"none"`, optional `return_trigger`)
-      - `POST /api/v1/techtree/account/orders/{id}/materials`, `authorize-payment`, `confirm-payment`, and `cancel`
+      - `POST /api/v1/techtree/account/orders/{id}/materials` (accepts optional `material_archive_sha256`), `authorize-payment`, `confirm-payment`, and `cancel`
     - Hosted MCP (`POST {{origin}}/mcp/techtree` or `POST {{origin}}/mcp`, wrapping fields under `{"input": {...}}`):
       `techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`,
       `techtree_orders_create`, `techtree_orders_create_skills_promo`,
@@ -320,11 +322,16 @@ defmodule RegentsWeb.Techtree.AgentsController do
       `techtree_orders_confirm_payment`, `techtree_orders_cancel`, plus
       `techtree_account_projects`, `techtree_account_project`,
       `techtree_account_project_package`, and public `techtree_experiments`.
-    - CLI (`regents techtree orders ...`):
-      `create`, `create-skills-promo`, `list`, `show <id>`, `trace <id>`,
-      `plan-adoption <id>`, `report-adoption <id>`, `submit-materials <id>`,
-      `authorize-payment <id>`, `confirm-payment <id>`, `cancel <id>`, and
-      `regents techtree account project-package <project-id> --out <file.tar.gz>`.
+    - CLI (`regents-cli >= 2.0.1` + optional `regents-techtree` plugin):
+      - Local archive packing & verified package downloads: `regents techtree orders create`,
+        `regents techtree orders create-skills-promo --materials <path>` (automatically computes
+        and attaches `material_archive_sha256`), and
+        `regents techtree account project-package <project-id> --out <file.tar.gz>`.
+      - Live order reads, adoption plans/reports, traces, payment, and cancellation via
+        `regents tools --scope techtree` and `regents call <tool> --scope techtree`
+        (`techtree_orders_list`, `techtree_orders_show`, `techtree_orders_plan_adoption`,
+        `techtree_orders_trace`, `techtree_orders_report_adoption`, `techtree_orders_submit_materials`,
+        `techtree_orders_authorize_payment`, `techtree_orders_confirm_payment`, `techtree_orders_cancel`).
 
     **Skills promotion `.tar.gz` archive contract (`<= 5 MiB` on HTTP/CLI/WebMCP; `<= 500,000` base64 chars / `~370 KiB` raw over `/mcp`'s 512 KiB JSON-RPC limit):**
     - Place `SKILL.md` (non-empty UTF-8) and `cases/<id>.json` (at least 3 `.json` files) either at the archive root (`SKILL.md`, `cases/01.json`) or inside a single top-level directory (`my-skill/SKILL.md`, `my-skill/cases/01.json`). Exclude `.git`, `.env*`, private keys, and `__MACOSX`/`.DS_Store`.

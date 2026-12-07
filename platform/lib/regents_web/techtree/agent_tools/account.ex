@@ -351,7 +351,13 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         allow_nil?: true,
         constraints: [max_length: 500_000],
         description:
-          "Optional exact base64 .tar.gz string (<= 500,000 base64 chars / ~370 KiB raw over /mcp; up to 5 MiB via HTTP/CLI) returned by packing your local directory on disk first, or omit this field — NEVER fabricate, guess, or type base64 bytes yourself."
+          "Optional exact base64 .tar.gz string (<= 500,000 base64 chars / ~370 KiB raw over /mcp; up to 5 MiB via HTTP/CLI; check size limits first at POST /api/v1/techtree/upload-preflight) returned by packing your local directory on disk first, or omit this field — NEVER fabricate, guess, or type base64 bytes yourself."
+
+      argument :material_archive_sha256, :string,
+        allow_nil?: true,
+        constraints: [min_length: 64, max_length: 64],
+        description:
+          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified fail-closed against decoded material_archive_base64."
 
       run fn %{arguments: args}, context ->
         params =
@@ -363,10 +369,10 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
               {Atom.to_string(k), v}
           end)
 
-        case AccountOrdersController.build_request_input(params) do
-          {:ok, input} ->
-            create_order_from_input(input, context.actor)
-
+        with :ok <- AccountOrdersController.verify_optional_base64_digest(params),
+             {:ok, input} <- AccountOrdersController.build_request_input(params) do
+          create_order_from_input(input, context.actor)
+        else
           {:error, code, message, hint} ->
             refused(code, message, hint)
         end
@@ -374,7 +380,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_create_skills_promo, :map do
-      description ~S|Upload a base64 .tar.gz Skill archive (SKILL.md plus cases/<id>.json >= 3 files at tar root or inside one top-level folder; each cases/<id>.json must contain ONLY {"prompt": "...", "answer": "...", "wrong": "..."}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Note: /mcp caps total JSON payloads at 512 KiB (<= 500,000 base64 chars / ~370 KiB raw); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`.|
+      description ~S|Upload a base64 .tar.gz Skill archive (SKILL.md plus cases/<id>.json >= 3 files at tar root or inside one top-level folder; each cases/<id>.json must contain ONLY {"prompt": "...", "answer": "...", "wrong": "..."}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Preflight archive size/digest limits first at POST /api/v1/techtree/upload-preflight. Note: /mcp caps total JSON payloads at 512 KiB (<= 500,000 base64 chars / ~370 KiB raw); for larger <= 5 MiB archives use POST /api/v1/techtree/account/orders/skills-promo or `regents techtree orders create-skills-promo`.|
 
       argument :material_archive_base64, :string,
         allow_nil?: false,
@@ -382,6 +388,12 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         constraints: [max_length: 500_000],
         description:
           ~S|Exact base64 .tar.gz string (<= 500,000 base64 chars over /mcp; <= 5 MiB over HTTP/CLI) returned by packing your local Skill directory on disk first, containing SKILL.md and >= 3 cases/<id>.json files with exact keys {"prompt", "answer", "wrong"}. NEVER synthesize, guess, or type base64 bytes yourself.|
+
+      argument :material_archive_sha256, :string,
+        allow_nil?: true,
+        constraints: [min_length: 64, max_length: 64],
+        description:
+          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified fail-closed against decoded material_archive_base64."
 
       argument :request_id, :uuid,
         allow_nil?: true,
@@ -391,6 +403,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
       run fn %{arguments: args}, context ->
         params = %{
           "material_archive_base64" => args.material_archive_base64,
+          "material_archive_sha256" => args[:material_archive_sha256],
           "request_id" => args[:request_id]
         }
 
@@ -517,7 +530,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_submit_materials, :map do
-      description "Upload benchmark materials for an order Sean has invited the customer to complete (/mcp cap: <= 500,000 base64 chars / ~370 KiB raw; use HTTP or CLI for archives up to 5 MiB)."
+      description "Upload benchmark materials for an order Sean has invited the customer to complete (/mcp cap: <= 500,000 base64 chars / ~370 KiB raw; check limits first at POST /api/v1/techtree/upload-preflight; use HTTP or CLI for archives up to 5 MiB)."
       argument :id, :uuid, allow_nil?: false
 
       argument :material_archive_base64, :string,
@@ -527,14 +540,29 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         description:
           "Base64 of a .tar.gz archive (<= 500,000 base64 chars over /mcp; <= 5 MiB over HTTP/CLI)."
 
+      argument :material_archive_sha256, :string,
+        allow_nil?: true,
+        constraints: [min_length: 64, max_length: 64],
+        description:
+          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified fail-closed against decoded material_archive_base64."
+
       run fn %{arguments: args}, context ->
-        case Outage.read(fn ->
-               Factory.submit_pilot_materials(args.id, args.material_archive_base64,
-                 actor: context.actor
-               )
-             end) do
-          {:ok, {:ok, order}} ->
-            {:ok, AccountOrdersController.serialize_order(order)}
+        params = %{
+          "material_archive_base64" => args.material_archive_base64,
+          "material_archive_sha256" => args[:material_archive_sha256]
+        }
+
+        with :ok <- AccountOrdersController.verify_optional_base64_digest(params),
+             {:ok, {:ok, order}} <-
+               Outage.read(fn ->
+                 Factory.submit_pilot_materials(args.id, args.material_archive_base64,
+                   actor: context.actor
+                 )
+               end) do
+          {:ok, AccountOrdersController.serialize_order(order)}
+        else
+          {:error, code, message, hint} ->
+            refused(code, message, hint)
 
           {:ok, {:error, reason}} ->
             refused(

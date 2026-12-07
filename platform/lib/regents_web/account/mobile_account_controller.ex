@@ -48,25 +48,29 @@ defmodule RegentsWeb.Account.MobileAccountController do
       with {:ok, target} <- parse_target(params["target"]),
            {:ok, origin} <- parse_origin(params["origin"]),
            {:ok, extra_attrs} <- parse_issue_attrs(params) do
-        case Accounts.issue_mobile_qr_challenge(target, origin, extra_attrs, actor: human) do
-          {:ok, challenge} ->
-            conn
-            |> put_status(:created)
-            |> json(%{challenge: MobileQrChallenge.present(challenge)})
-
-          {:error, %{class: :forbidden}} ->
-            error(conn, "forbidden")
-
-          {:error, %{class: :invalid}} ->
-            error(conn, "invalid_challenge_request")
-
-          {:error, _reason} ->
-            error(conn, "qr_auth_unavailable")
-        end
+        issue_and_render_challenge(conn, target, origin, extra_attrs, human)
       else
         {:error, :invalid} -> error(conn, "invalid_challenge_request")
       end
     end)
+  end
+
+  defp issue_and_render_challenge(conn, target, origin, extra_attrs, human) do
+    case Accounts.issue_mobile_qr_challenge(target, origin, extra_attrs, actor: human) do
+      {:ok, challenge} ->
+        conn
+        |> put_status(:created)
+        |> json(%{challenge: MobileQrChallenge.present(challenge)})
+
+      {:error, %{class: :forbidden}} ->
+        error(conn, "forbidden")
+
+      {:error, %{class: :invalid}} ->
+        error(conn, "invalid_challenge_request")
+
+      {:error, _reason} ->
+        error(conn, "qr_auth_unavailable")
+    end
   end
 
   def show_challenge(conn, %{"challenge_id" => challenge_id}) do
@@ -93,23 +97,48 @@ defmodule RegentsWeb.Account.MobileAccountController do
            {:ok, decision} <- parse_decision(params["decision"]),
            {:ok, biometric_verified} <- parse_boolean(params["biometricVerified"]),
            {:ok, extra_attrs} <- parse_confirm_attrs(params) do
-        case Accounts.get_mobile_qr_challenge(challenge_id, actor: human) do
-          {:ok, %MobileQrChallenge{} = challenge} ->
-            confirm_loaded_challenge(conn, challenge, decision, biometric_verified, extra_attrs, human)
-
-          {:ok, nil} ->
-            error(conn, "challenge_not_found")
-
-          {:error, %{class: :forbidden}} ->
-            error(conn, "forbidden")
-
-          {:error, _reason} ->
-            error(conn, "qr_auth_unavailable")
-        end
+        load_and_confirm_challenge(
+          conn,
+          challenge_id,
+          decision,
+          biometric_verified,
+          extra_attrs,
+          human
+        )
       else
         {:error, :invalid} -> error(conn, "invalid_confirm_request")
       end
     end)
+  end
+
+  defp load_and_confirm_challenge(
+         conn,
+         challenge_id,
+         decision,
+         biometric_verified,
+         extra_attrs,
+         human
+       ) do
+    case Accounts.get_mobile_qr_challenge(challenge_id, actor: human) do
+      {:ok, %MobileQrChallenge{} = challenge} ->
+        confirm_loaded_challenge(
+          conn,
+          challenge,
+          decision,
+          biometric_verified,
+          extra_attrs,
+          human
+        )
+
+      {:ok, nil} ->
+        error(conn, "challenge_not_found")
+
+      {:error, %{class: :forbidden}} ->
+        error(conn, "forbidden")
+
+      {:error, _reason} ->
+        error(conn, "qr_auth_unavailable")
+    end
   end
 
   defp confirm_loaded_challenge(conn, challenge, decision, biometric_verified, extra_attrs, human) do
@@ -276,8 +305,7 @@ defmodule RegentsWeb.Account.MobileAccountController do
     "authentication_required" =>
       {401, "Sign in to access your Regents mobile account.",
        "Send the Privy access token as a Bearer token and the identity token in privy-id-token."},
-    "auth_unconfigured" =>
-      {503, "Sign-in checks are not set up here.", "Try again later."},
+    "auth_unconfigured" => {503, "Sign-in checks are not set up here.", "Try again later."},
     "account_not_found" =>
       {404, "No Regents account exists for this sign-in yet.", "Sign in on regents.sh first."},
     "account_unavailable" =>

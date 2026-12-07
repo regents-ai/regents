@@ -677,7 +677,7 @@ defmodule RegentsWeb.McpConnectors do
           "nonceUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/nonce",
           "verifyUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/verify",
           "cliLogin" => "regents auth login --site regents",
-          "cliStdioProxy" => "regents mcp --site regents"
+          "cliStdioProxy" => cli_stdio_proxy(id)
         }
       },
       "remotes" => [
@@ -694,6 +694,9 @@ defmodule RegentsWeb.McpConnectors do
       ]
     }
   end
+
+  defp cli_stdio_proxy(:patchbay_chatgpt), do: "regents mcp --scope patchbay-public"
+  defp cli_stdio_proxy(id), do: "regents mcp --scope #{fetch!(id).slug}"
 
   @doc "Remote entries for the unified MCP Server Card and `/server.json`."
   @spec all_remotes() :: [map()]

@@ -382,7 +382,7 @@
     {
       "name": "autolaunch_wallet_xray",
       "title": "Scan any Base wallet for spot balances, Earn positions, Aave health factor, and token approvals",
-      "description": "Scan any Base 0x address, .eth name, or .base.eth Basename at one pinned block via Multicall3. Returns spot crypto and tokenized stock balances priced via live Base Chainlink feeds, active Aave/Morpho/Spark/Compound Earn positions, Aave V3 Health Factor and Compound III borrow balances, active ERC-20 allowances (flagging unlimited approvals), and ranked idle-cash / yield-rebalance / safety recommendations. Reads only; needs no sign-in.",
+      "description": "Scan any Base 0x address, .eth name, or .base.eth Basename at one pinned block via Multicall3. Returns spot crypto and tokenized stock balances priced via live Base Chainlink feeds, active Aave/Morpho/Spark/Compound Earn positions, Aave V3 Health Factor and Compound III borrow balances, active ERC-20 allowances (flagging unlimited approvals), and ranked idle-cash / yield-rebalance / safety recommendations. Fails closed on partial RPC or price-feed failures: affected USD totals return null (never 0) with totals_complete?: false and incomplete_reads listing the degraded sources (e.g., prices, aave, allowances). Reads only; needs no sign-in.",
       "input_schema": {
         "type": "object",
         "properties": {

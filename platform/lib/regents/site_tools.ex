@@ -88,13 +88,128 @@ defmodule Regents.SiteTools do
     end
   end
 
-  @doc "The full decoded canonical `priv/<product>/tool_manifest.json` map (including split feature manifests)."
+  @doc "The full decoded canonical `priv/<product>/tool_manifest.json` map (including split feature manifests), normalized to regents-cli v2.0.1 invocations."
   @spec manifest(String.t()) :: {:ok, map()} | {:error, :unknown_site | :unreachable}
   def manifest(site) do
     case Map.fetch(@manifests, site) do
-      {:ok, manifest} -> {:ok, manifest}
+      {:ok, manifest} -> {:ok, normalize_v2_cli(site, manifest)}
       :error -> {:error, :unknown_site}
     end
+  end
+
+  @v2_core_cli %{
+    "regents_agent_whoami" => "regents whoami",
+    "regents_agent_pair" => "regents pair",
+    "regents_return_brief" => "regents brief",
+    "regents_account_overview" => "regents overview",
+    "techtree_orders_create" => "regents techtree orders create",
+    "techtree_orders_create_skills_promo" => "regents techtree orders create-skills-promo",
+    "techtree_account_project_package" => "regents techtree account project-package"
+  }
+
+  @doc """
+  Normalizes a product WebMCP capability manifest's `cli` metadata and per-tool
+  `interfaces.cli` / `streams[].cli` commands to live `regents-cli >= 2.0.1`
+  invocations (`regents call <mcp_tool> --scope <scope>` plus the 13 core
+  commands and optional `regents-techtree` archive commands).
+  """
+  @spec normalize_v2_cli(String.t(), map()) :: map()
+  def normalize_v2_cli(site, manifest) when is_map(manifest) do
+    scope = if site == "regents", do: "unified", else: site
+
+    cli_meta = %{
+      "package" => "regents-cli",
+      "release" => "2.0.1",
+      "scope" => scope,
+      "invocation_rule" =>
+        "regents-cli >= 2.0.1 discovers and calls tools live via `regents tools --scope #{scope}` and `regents call <mcp_tool> --scope #{scope}`, alongside core commands (`auth`, `whoami`, `pair`, `brief`, `overview`, `feed`, `doctor`, `tools`, `call`, `mcp`, `browser`, `tx`, `defend`)."
+    }
+
+    manifest
+    |> Map.put("cli", cli_meta)
+    |> Map.update("tools", [], fn tools ->
+      Enum.map(tools, &normalize_tool_v2_cli(&1, scope))
+    end)
+    |> normalize_streams_v2_cli()
+  end
+
+  defp normalize_tool_v2_cli(tool, scope) when is_map(tool) do
+    mcp_name = tool_mcp_name(tool)
+
+    v2_cmd =
+      cond do
+        is_binary(mcp_name) and Map.has_key?(@v2_core_cli, mcp_name) ->
+          Map.fetch!(@v2_core_cli, mcp_name)
+
+        mcp_name == "messages_leave" ->
+          "regents call messages_leave --scope unified"
+
+        is_binary(mcp_name) ->
+          "regents call #{mcp_name} --scope #{scope}"
+
+        true ->
+          nil
+      end
+
+    tool =
+      case v2_cmd do
+        nil -> Map.delete(tool, "cli")
+        cmd -> Map.put(tool, "cli", cmd)
+      end
+
+    Map.update(tool, "interfaces", %{}, fn interfaces ->
+      normalize_interfaces_v2_cli(interfaces, mcp_name, v2_cmd)
+    end)
+  end
+
+  defp normalize_interfaces_v2_cli(interfaces, mcp_name, v2_cmd) when is_map(interfaces) do
+    interfaces =
+      if mcp_name == "messages_leave" do
+        Map.put(interfaces, "mcp_connectors", ["/mcp", "/mcp/workspace"])
+      else
+        interfaces
+      end
+
+    case v2_cmd do
+      nil ->
+        Map.delete(interfaces, "cli")
+
+      cmd ->
+        cli_entry =
+          case Map.get(interfaces, "cli") do
+            %{} = existing -> Map.put(existing, "command", cmd)
+            _other -> %{"command" => cmd}
+          end
+
+        Map.put(interfaces, "cli", cli_entry)
+    end
+  end
+
+  defp normalize_interfaces_v2_cli(other, _mcp_name, _v2_cmd), do: other
+
+  defp normalize_streams_v2_cli(%{"streams" => streams} = manifest) when is_list(streams) do
+    Map.put(manifest, "streams", Enum.map(streams, &normalize_stream_v2_cli/1))
+  end
+
+  defp normalize_streams_v2_cli(manifest), do: manifest
+
+  defp normalize_stream_v2_cli(%{"name" => "feed"} = stream) do
+    cli_entry =
+      case get_in(stream, ["interfaces", "cli"]) do
+        %{} = cli -> Map.put(cli, "command", "regents feed")
+        _other -> %{"command" => "regents feed"}
+      end
+
+    stream
+    |> Map.put("cli", "regents feed")
+    |> put_in(["interfaces", "cli"], cli_entry)
+  end
+
+  defp normalize_stream_v2_cli(other), do: other
+
+  defp tool_mcp_name(tool) do
+    get_in(tool, ["interfaces", "mcp"]) ||
+      if tool["hosted"] == true, do: tool["hosted_name"] || tool["name"]
   end
 
   @doc "The product's tools, loaded from its committed manifest."

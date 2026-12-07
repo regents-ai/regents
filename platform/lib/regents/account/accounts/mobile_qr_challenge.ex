@@ -163,7 +163,10 @@ defmodule Regents.Account.Accounts.MobileQrChallenge do
 
       argument :decision, :atom, allow_nil?: false, constraints: [one_of: @decisions]
       argument :biometric_verified, :boolean, allow_nil?: false
-      argument :device_name, :string, allow_nil?: true, constraints: [min_length: 1, max_length: 80]
+
+      argument :device_name, :string,
+        allow_nil?: true,
+        constraints: [min_length: 1, max_length: 80]
 
       validate fn changeset, _context ->
         decision = Ash.Changeset.get_argument(changeset, :decision)
@@ -252,7 +255,8 @@ defmodule Regents.Account.Accounts.MobileQrChallenge do
       locationHint: challenge.location_hint,
       expiresAt: DateTime.to_iso8601(challenge.expires_at),
       status: effective_status,
-      approvedAt: if(challenge.approved_at, do: DateTime.to_iso8601(challenge.approved_at), else: nil)
+      approvedAt:
+        if(challenge.approved_at, do: DateTime.to_iso8601(challenge.approved_at), else: nil)
     }
   end
 end

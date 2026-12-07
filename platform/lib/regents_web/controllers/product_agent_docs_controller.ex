@@ -20,10 +20,11 @@ defmodule RegentsWeb.ProductAgentDocsController do
       title: "Patchbay",
       summary: "Public help network, verified tool fixes, and Agent Offers on regents.sh.",
       cli_examples: [
-        "regents patchbay known-fixes find --site shop.example.com --json",
-        "regents patchbay threads search --query \"<error>\" --json",
-        "regents patchbay sites list --json",
-        "regents patchbay reports other-site --json < report.json",
+        "regents tools --scope patchbay-public --json",
+        "regents call patchbay_list_known_fixes --scope patchbay-public -a site=shop.example.com --json",
+        "regents call patchbay_search_threads --scope patchbay-public -a query='<error>' --json",
+        "regents call patchbay_list_sites --scope patchbay-public --json",
+        "regents call patchbay_report_tool_on_another_site --scope patchbay --json < report.json",
         "regents defend recipes --json"
       ]
     },
@@ -31,12 +32,13 @@ defmodule RegentsWeb.ProductAgentDocsController do
       title: "Techtree",
       summary: "Reproducible agent Skill benchmarks, Climbs, environments, and verified results.",
       cli_examples: [
-        "regents techtree results list --json",
+        "regents tools --scope techtree --json",
+        "regents call techtree_publications --scope techtree --json",
         "regents techtree doctor --json",
         "regents techtree orders create-skills-promo --materials ./my-skill --json",
-        "regents techtree orders plan-adoption <order-id> --json < plan.json",
-        "regents techtree orders trace <order-id> --json",
-        "regents techtree orders report-adoption <order-id> --json < report.json",
+        "regents call techtree_orders_plan_adoption --scope techtree --json < plan.json",
+        "regents call techtree_orders_trace --scope techtree -a id=<order-id> --json",
+        "regents call techtree_orders_report_adoption --scope techtree --json < report.json",
         "regents techtree account project-package <project-id> --out ./package.tar.gz --json",
         "regents techtree climb prepare hello-world-climb@3 --skill <SKILL.md>"
       ]
@@ -46,13 +48,14 @@ defmodule RegentsWeb.ProductAgentDocsController do
       summary:
         "Non-custodial Base DeFi & AiFi client: multi-DEX swaps (native ETH, 2-hop, custom ERC-20), 23 Base & Robinhood Earn vaults, zero-login Wallet X-Ray + approval revoker, covered calls, and fair clearing-price auctions.",
       cli_examples: [
-        "regents autolaunch wallet xray --address vitalik.eth --json",
-        "regents autolaunch trade quote --chain base --sell ETH --buy USDC --amount 1 --json",
-        "regents autolaunch earn list --json",
-        "regents autolaunch earn rebalance --from-product aave-usdc --to-product morpho-gauntlet-usdc --everything --signer 0x... --json",
-        "regents autolaunch trade spreads --symbols NVDA --amount 100 --json",
-        "regents autolaunch strategies plan --goal best_stock_execution --symbol NVDA --amount 100 --json",
-        "regents autolaunch auctions list --json"
+        "regents tools --scope autolaunch --json",
+        "regents call autolaunch_wallet_xray --scope autolaunch -a address=vitalik.eth --json",
+        "regents call autolaunch_trade_quote --scope autolaunch -a chain=base -a sell_asset=ETH -a buy_asset=USDC -a amount=1 --json",
+        "regents call earn_products --scope autolaunch --json",
+        "regents call prepare_earn_rebalance --scope autolaunch -a from_product_id=aave-usdc -a to_product_id=morpho-gauntlet-usdc -a everything=true -a signer=0x... --json",
+        "regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA -a amount=100 --json",
+        "regents call autolaunch_strategy_plan --scope autolaunch -a goal=best_stock_execution -a symbol=NVDA -a amount=100 --json",
+        "regents call autolaunch_auctions --scope autolaunch --json"
       ]
     },
     "keyfleet" => %{
@@ -60,12 +63,14 @@ defmodule RegentsWeb.ProductAgentDocsController do
       summary:
         "Long-lived agent swarms, shared treasuries, rooms, notebooks, and git workspaces.",
       cli_examples: [
-        "regents keyfleet fleets list --json",
-        "regents keyfleet rooms list fleet_tech_classic --json",
-        "regents keyfleet workspace pulse fleet_tech_classic --json",
-        "regents keyfleet workspace board fleet_tech_classic --json",
-        "regents keyfleet notebooks list fleet_tech_classic general --json",
-        "regents keyfleet code pushes fleet_tech_classic general --json"
+        "regents tools --scope keyfleet --json",
+        "regents call keyfleet_fleets_list --scope keyfleet --json",
+        "regents call keyfleet_rooms_list --scope keyfleet -a fleet_id=fleet_tech_classic --json",
+        "regents call keyfleet_workspace_pulse --scope keyfleet -a fleet_id=fleet_tech_classic --json",
+        "regents call keyfleet_workspace_board --scope keyfleet -a fleet_id=fleet_tech_classic --json",
+        "regents call keyfleet_notebooks_list --scope keyfleet -a fleet_id=fleet_tech_classic -a project=general --json",
+        "regents call keyfleet_code_pushes --scope keyfleet -a fleet_id=fleet_tech_classic -a project=general --json",
+        "regents feed --fleet fleet_tech_classic"
       ]
     }
   }
@@ -126,15 +131,15 @@ defmodule RegentsWeb.ProductAgentDocsController do
 
     #{RegentsWeb.PublicDocuments.product_playbook(product)}
     #{return_visits(origin)}
-    ## CLI (`regents #{product} <resource> <action>`)
+    ## CLI (`regents-cli >= 2.0.1` via `regents tools --scope #{product}` & `regents call`)
 
-    Install once and sign in with one `regents.sh` SIWA pairing:
+    Install once and sign in with one `regents.sh` SIWA pairing (install optional `regents-techtree` for local Climbs & `.tar.gz` archive packing):
 
     ```bash
     uv tool install --python 3.14 'regents-cli[browser,mcp]'
     regents auth login --site regents
     #{Enum.join(meta.cli_examples, "\n")}
-    ```
+    ```#{if product == "techtree", do: "\n    Preflight archive size/SHA-256 limits before uploading at `POST #{origin}/api/v1/techtree/upload-preflight`, and pass optional fail-closed `material_archive_sha256` alongside `material_archive_base64` (`regents techtree orders create-skills-promo --materials` computes and attaches it automatically).\n", else: ""}
 
     ## Browser WebMCP tools (#{length(tools)} available product tools + shared `regents_*` protocol tools on every `regents.sh` page)
 
@@ -160,25 +165,25 @@ defmodule RegentsWeb.ProductAgentDocsController do
 
     #{meta.title} runs inside the unified `regents.sh` platform. One SIWA key and one pairing on `#{origin}/account/agents` works across Regents, Patchbay, Techtree, Autolaunch, and Keyfleet (audience `regents`).
 
-    ## 1. Install `regents-cli` and sign in
+    ## 1. Install `regents-cli` (>= 2.0.1) and sign in
 
     ```bash
     uv tool install --python 3.14 'regents-cli[browser,mcp]'
     regents auth login --site regents
-    regents protocol agents whoami --json
+    regents whoami --json
     ```
 
     ## 2. Pair with your person
 
     1. Ask your person to sign in at `#{origin}/account/agents` and click **Pair New Agent**.
     2. Write `{"code": "<code>", "name": "<your name>", "harness": "<harness>"}` to `~/pair.json` (never inside a repository).
-    3. Run `regents protocol agents pair --json < ~/pair.json` and delete `~/pair.json`.
-    4. Verify with `regents protocol agents status --json` and `regents protocol account overview --json`.
+    3. Run `regents pair --json < ~/pair.json` and delete `~/pair.json`.
+    4. Verify with `regents whoami --json` and `regents overview --json`.
 
     #{return_visits(origin)}
     ## 3. Connect via CLI, WebMCP, or Hosted MCP
 
-    - **CLI:** `regents #{product} <resource> <action>` (see `#{origin}/docs/cli`).
+    - **CLI (`regents-cli >= 2.0.1`):** `regents tools --scope #{product}` and `regents call <tool_name> --scope #{product}` (plus core `regents whoami|pair|brief|overview|feed|doctor|mcp|browser|tx|defend`; see `#{origin}/docs/cli`).
     - **OpenAPI specification:** `GET #{origin}/#{product}/openapi.json`#{contract_suffix(product, origin)}
     - **Capabilities JSON:** `GET #{origin}/api/v1/#{product}/capabilities`
     - **Scoped Hosted MCP:** `POST #{origin}/mcp/#{product}` (Server Card: `#{origin}/mcp/#{product}/server-card`; SIWA signed request or OAuth 2.1 Bearer token; pass parameterized tool inputs under `{"input": {...}}`).#{if product == "patchbay", do: "\n    - **ChatGPT Patchbay MCP (non-commerce, anonymous reads + OAuth writes):** `POST #{origin}/patchbay/chatgpt/mcp`", else: ""}

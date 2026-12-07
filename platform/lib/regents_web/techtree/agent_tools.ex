@@ -402,7 +402,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_create do
       title("Request a Techtree Uplift Factory order")
 
-      description "Request a managed Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), forecasting ($1,790 USDC), or model_climb ($2,490 USDC). Accepts optional base64 .tar.gz material_archive_base64 and optional pre-run adoption_* fields."
+      description "Request a managed Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), forecasting ($1,790 USDC), or model_climb ($2,490 USDC). Accepts optional base64 .tar.gz material_archive_base64, optional fail-closed material_archive_sha256 (preflight size/digest at POST /api/v1/techtree/upload-preflight), and optional pre-run adoption_* fields."
 
       annotations(
         read_only_hint: false,
@@ -417,7 +417,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_create_skills_promo do
       title("Start a Skills promotion order")
 
-      description ~s[Upload a base64 .tar.gz Skill archive (<folder>/SKILL.md plus >= 3 <folder>/cases/<id>.json files with {"prompt","answer","wrong"}) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Card payment happens on the returned order_url.]
+      description ~s[Upload a base64 .tar.gz Skill archive (<folder>/SKILL.md plus >= 3 <folder>/cases/<id>.json files with {"prompt","answer","wrong"}) plus optional fail-closed material_archive_sha256 (preflight limits at POST /api/v1/techtree/upload-preflight) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Card payment happens on the returned order_url.]
 
       annotations(
         read_only_hint: false,
@@ -462,7 +462,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_submit_materials do
       title("Submit pilot materials")
 
-      description "Upload or replace the paying customer's benchmark materials before the run starts."
+      description "Upload or replace the paying customer's benchmark materials before the run starts (accepts optional fail-closed material_archive_sha256; preflight size/digest limits at POST /api/v1/techtree/upload-preflight)."
 
       annotations(
         read_only_hint: false,

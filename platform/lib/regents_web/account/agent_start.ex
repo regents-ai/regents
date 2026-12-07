@@ -72,26 +72,28 @@ defmodule RegentsWeb.Account.AgentStart do
     """
     Connect to my Regents account. I'll paste you a message with a pairing code; I make it at #{origin()}/pair.
 
-    1. Install the Regents command line (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras) and check it. Expect 1.16.0.
-       uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'
+    1. Install the Regents command line (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras) and check it. Expect 2.0.1.
+       uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.1'
        regents --version
     2. Sign in to Regents, then check. Sign in only with the key I gave you; this makes a new key when none is there, so ask me first. Never show the key.
        regents auth login --site regents
-       regents protocol doctor
+       regents doctor
     3. Verify current identity (read-only). It shows no pairing until you pair.
-       regents protocol agents whoami --json
+       regents whoami --json
     4. Pair with explicit authorization (write — links your agent key to my account). With your file tool, not a shell command argument, write my code into ~/pair.json (never inside a project):
        {"code": "<CODE>", "name": "#{agent.name}", "harness": "#{agent.harness}"}
        Then pair from stdin and delete the file whether pairing succeeded or failed:
-       regents protocol agents pair --json < ~/pair.json
+       regents pair --json < ~/pair.json
        rm -f ~/pair.json
     5. Check in deliberately (presence write — updates last_contact_at; first check-in waits for a second scheduled check-in to confirm recurrence):
-       regents protocol agents status
+       regents call regents_agent_status --scope unified --json
     6. Read my account when I ask (read-only):
-       regents protocol account show
-       regents protocol account claims
-       regents protocol account points
-       regents protocol staking position
+       regents overview --json
+       regents brief --json
+       regents call regents_account --scope unified --json
+       regents call regents_claims --scope unified --json
+       regents call account_points --scope unified --json
+       regents call regents_stake_position --scope unified --json
     #{other_harness(agent)}
     Read vs write: steps 1, 3, and 6 only read; step 4 is an authorized pairing write; step 5 records a presence check-in. Never spend, sign a transaction or run regents auth register.\
     """

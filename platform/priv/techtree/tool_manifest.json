@@ -1188,6 +1188,13 @@
           "material_archive_base64": {
             "type": "string",
             "description": "Optional base64-encoded .tar.gz material archive (up to 5 MiB via HTTP/CLI/WebMCP; /mcp requests are capped at 512 KiB total JSON, <= 500,000 base64 chars / ~370 KiB raw archive)."
+          },
+          "material_archive_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz archive bytes before base64 encoding; verified fail-closed against decoded material_archive_base64. Preflight archive size and digest format first at POST /api/v1/techtree/upload-preflight."
           }
         },
         "required": [
@@ -1242,6 +1249,13 @@
             "type": "string",
             "format": "uuid",
             "description": "Optional client UUID for idempotent retries."
+          },
+          "material_archive_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz archive bytes before base64 encoding; verified fail-closed against decoded material_archive_base64. Preflight archive size and digest format first at POST /api/v1/techtree/upload-preflight."
           }
         },
         "required": [
@@ -1441,6 +1455,13 @@
             "type": "string",
             "maxLength": 6990508,
             "description": "Base64 of a .tar.gz archive up to 5 MiB."
+          },
+          "material_archive_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz archive bytes before base64 encoding; verified fail-closed against decoded material_archive_base64. Preflight archive size and digest format first at POST /api/v1/techtree/upload-preflight."
           }
         },
         "required": [

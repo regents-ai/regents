@@ -526,8 +526,9 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
      "Send base64 of a .tar.gz archive up to 5 MiB holding SKILL.md and cases/."}
   end
 
-  defp verify_optional_base64_digest(%{"material_archive_sha256" => expected} = params)
-       when is_binary(expected) and expected != "" do
+  @doc false
+  def verify_optional_base64_digest(%{"material_archive_sha256" => expected} = params)
+      when is_binary(expected) and expected != "" do
     case params["material_archive_base64"] do
       encoded when is_binary(encoded) and encoded != "" ->
         with {:ok, bytes} <- decode_promo_archive(encoded) do
@@ -541,7 +542,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     end
   end
 
-  defp verify_optional_base64_digest(_params), do: :ok
+  def verify_optional_base64_digest(_params), do: :ok
 
   defp verify_bytes_digest(_bytes, nil), do: :ok
   defp verify_bytes_digest(_bytes, ""), do: :ok

@@ -3783,7 +3783,7 @@
           "release_status": "released",
           "descriptor": "cli/patchbay/commands.json",
           "command": "regents patchbay sites list",
-          "note": "CLI `regents patchbay sites list` returns JSON from GET /api/v1/patchbay/sites; use HTTP GET /patchbay/sites for Markdown."
+          "note": "CLI `regents call patchbay_list_sites --scope patchbay-public` returns JSON from GET /api/v1/patchbay/sites; use HTTP GET /patchbay/sites for Markdown."
         }
       },
       "webmcp_name": "patchbay_sites_markdown"

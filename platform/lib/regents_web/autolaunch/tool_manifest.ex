@@ -56,7 +56,14 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
   end
 
   def tools, do: current()["tools"]
-  def catalog, do: %{@manifest | "tools" => @manifest["tools"] ++ feature_tools(:catalog)}
+
+  def catalog do
+    Regents.SiteTools.normalize_v2_cli(
+      "autolaunch",
+      %{@manifest | "tools" => @manifest["tools"] ++ feature_tools(:catalog)}
+    )
+  end
+
   def page_tools, do: feature_tools(:active)
 
   defp feature_tools(mode) do

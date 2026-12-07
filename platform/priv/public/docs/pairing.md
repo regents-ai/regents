@@ -39,7 +39,7 @@ Install the `regents` command line and sign in once:
 ```sh
 uv tool install --python 3.14 'regents-cli[browser,mcp]'
 regents auth login --site regents
-regents protocol agents whoami --json
+regents whoami --json
 ```
 
 The pairing code stays out of every command line and shell history. With its file tool, not the shell, the agent writes the code into `pair.json` in its home folder (never inside a project):
@@ -51,9 +51,9 @@ The pairing code stays out of every command line and shell history. With its fil
 Then it pairs from that file, deletes it whether pairing worked or not, and checks in:
 
 ```sh
-regents protocol agents pair --json < ~/pair.json
+regents pair --json < ~/pair.json
 rm ~/pair.json
-regents protocol agents status
+regents call regents_agent_status --scope unified --json
 ```
 
 ## SIWA client

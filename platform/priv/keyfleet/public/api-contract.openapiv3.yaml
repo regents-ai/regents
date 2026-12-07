@@ -15232,7 +15232,7 @@ components:
                 description: The browser tool that reads it
               command:
                 type: string
-                description: The regents keyfleet command that reads it
+                description: The `regents call <tool> --scope keyfleet` command that reads it
               input:
                 type: object
                 description: The tool's input; the command takes the same fields

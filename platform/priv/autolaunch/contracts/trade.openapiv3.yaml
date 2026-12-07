@@ -442,6 +442,12 @@ paths:
     get:
       operationId: autolaunch_wallet_xray
       summary: Scan any Base wallet for spot balances, Earn positions, Aave health factor, and token approvals
+      description: >
+        Scans any Base 0x address, .eth ENS name, or .base.eth Basename at one pinned block via Multicall3.
+        Fails closed on partial RPC or Chainlink price-feed failures: any affected USD total is returned as
+        `null` (never coerced to `0`), `totals_complete?` is set to `false`, and `incomplete_reads` lists
+        each degraded source (for example `prices`, `aave`, or `allowances`) while preserving readable raw
+        balances and Aave V3 health metrics.
       parameters:
       - name: address
         in: path
@@ -457,7 +463,7 @@ paths:
           type: boolean
       responses:
         '200':
-          description: Base Wallet X-Ray snapshot at one pinned block.
+          description: Base Wallet X-Ray snapshot at one pinned block (fails closed with null USD totals and incomplete_reads on partial RPC/price reads).
           content:
             application/json:
               schema:
@@ -467,6 +473,16 @@ paths:
                 properties:
                   data:
                     type: object
+                    properties:
+                      totals_complete?:
+                        type: boolean
+                        description: False whenever any nonzero balance or borrow lacks a USD price or a sub-read failed.
+                      incomplete_reads:
+                        type: array
+                        items:
+                          type: string
+                        description: Degraded read domains (e.g., prices, aave, allowances) when partial failures occur.
+                    additionalProperties: true
         '422':
           description: Invalid address or unresolvable ENS/Basename.
       security: []

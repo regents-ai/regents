@@ -11,10 +11,10 @@ codex mcp add autolaunch --url {{origin}}/mcp/autolaunch
 
 # Pair your CLI signer once, with a one-time code from {{origin}}/account/agents
 regents auth login --site regents
-regents protocol agents pair --json < ~/pair.json
+regents pair --json < ~/pair.json
 
-# Or run a local stdio server that signs each call to the unified {{origin}}/mcp with your paired SIWA key
-regents mcp --site regents
+# Or run a local stdio server that signs each call to {{origin}}/mcp/autolaunch (or omit --scope for unified /mcp)
+regents mcp --scope autolaunch
 ```
 
 Project `.mcp.json`:

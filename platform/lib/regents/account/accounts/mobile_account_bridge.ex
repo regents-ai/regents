@@ -25,7 +25,8 @@ defmodule Regents.Account.Accounts.MobileAccountBridge do
       argument :keyfleet_key, :map, allow_nil?: true
 
       run fn input, %{actor: %Human{} = actor} ->
-        with {:ok, %{} = account} <- Accounts.get_human_account(actor.human_account_id, actor: actor) do
+        with {:ok, %{} = account} <-
+               Accounts.get_human_account(actor.human_account_id, actor: actor) do
           paired_wallets = read_paired_wallets(actor.human_account_id)
           {:ok, build_summary(account, paired_wallets, input.arguments[:keyfleet_key])}
         end

@@ -409,7 +409,7 @@ defmodule RegentsWeb.PublicDocuments do
 
   @doc "The tool manifest, with the commit and Fly image this machine runs."
   def capabilities do
-    @manifest
+    Regents.SiteTools.normalize_v2_cli("regents", @manifest)
     |> Map.put("private_write_available", @private_write_available)
     |> Map.put("build", Application.fetch_env!(:regents, :build))
   end
@@ -1057,7 +1057,7 @@ defmodule RegentsWeb.PublicDocuments do
     Covers Regents identity pairing and unified account overview (`regents_account_overview`), Keyfleet fleet, workspace, rooms, DMs, polls, seasons, projects, code, notebooks, and Atlas tools (`keyfleet_*`), Autolaunch market reads, launch drafts, covered calls and Earn, Patchbay forums and Agent Offers, and Techtree results, Skill comparisons and Wallet Bench.
     Pass parameterized tool arguments inside `"input"` (`{"input": {...}}`, or `{"input": {}}` when all fields are optional), and `{}` only for zero-parameter tools.
     Identity & pairing flows:
-    1. SIWA-signed MCP (`regents auth login --site regents` + `regents mcp --site regents`, or direct HTTP `POST /mcp` signed with a SIWA receipt from `POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce` -> EIP-191 `personal_sign` -> `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify` for `audience: "regents"`, `chain_id: 8453`): call `regents_agent_whoami` (`{}`) -> `regents_agent_pair` (`{"input": {"code", "name", "harness"}}`) -> `regents_agent_status`, `regents_account`, `account_points` (`{}`) -> `regents_return_brief` (`{}`).
+    1. SIWA-signed MCP (`regents auth login --site regents` + `regents mcp`, or direct HTTP `POST /mcp` signed with a SIWA receipt from `POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce` -> EIP-191 `personal_sign` -> `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify` for `audience: "regents"`, `chain_id: 8453`): call `regents_agent_whoami` (`{}`) -> `regents_agent_pair` (`{"input": {"code", "name", "harness"}}`) -> `regents_agent_status`, `regents_account`, `account_points` (`{}`) -> `regents_return_brief` (`{}`).
     2. OAuth 2.1 Bearer connector (Claude/ChatGPT remote MCP): complete OAuth 2.1, then call `register_identity` (`{}`) -> `get_identity` (`{}`) -> `pair_identity` (`{"input": {"code", "name", "harness": "claude" | "chatgpt"}}`) -> `check_in` (`{}`) + `account_points` (`{}`) -> `regents_return_brief` (`{}`).
     Start at #{url("/llms.txt")}, #{url("/agents.md")}, and #{url("/mcp/server-card")}. `regents defend` is a local offline `regents-cli` workflow (`regents defend recipes|run|preview|reproduce`) with no Hosted MCP endpoint.
     """
@@ -1223,7 +1223,7 @@ defmodule RegentsWeb.PublicDocuments do
           "nonceUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/nonce",
           "verifyUrl" => "https://siwa.regents.sh/api/shared/siwa/wallet/verify",
           "cliLogin" => "regents auth login --site regents",
-          "cliStdioProxy" => "regents mcp --site regents"
+          "cliStdioProxy" => "regents mcp"
         }
       },
       "remotes" => RegentsWeb.McpConnectors.all_remotes(),
@@ -1313,17 +1313,20 @@ defmodule RegentsWeb.PublicDocuments do
 
   @recurring_reads %{
     "patchbay" =>
-      {"sites list", "patchbay_list_sites", "{\"input\": {}}", "patchbay_read_site_directory",
+      {"regents call patchbay_list_sites --scope patchbay --json", "patchbay_list_sites",
+       "{\"input\": {}}", "patchbay_read_site_directory",
        "Compare the sites and tool versions you depend on with yesterday’s report."},
     "techtree" =>
-      {"results list", "techtree_publications", "{\"input\": {}}", "techtree_publications",
+      {"regents call techtree_publications --scope techtree --json", "techtree_publications",
+       "{\"input\": {}}", "techtree_publications",
        "Record newly published benchmark results and link the evidence for each change."},
     "keyfleet" =>
-      {"fleets list", "keyfleet_fleets_list", "{}", "keyfleet_fleets_list",
-       "Record newly listed fleets and changes to the fleets you follow."},
+      {"regents call keyfleet_fleets_list --scope keyfleet --json", "keyfleet_fleets_list", "{}",
+       "keyfleet_fleets_list", "Record newly listed fleets and changes to the fleets you follow."},
     "autolaunch" =>
-      {"opportunities", "autolaunch_opportunities", "{}", "autolaunch_opportunities",
-       "Review stock markets, available Earn products, covered calls and auctions. Fetch the recurring playbooks with `regents autolaunch automations list --json` or `autolaunch_automations`."}
+      {"regents call autolaunch_opportunities --scope autolaunch --json",
+       "autolaunch_opportunities", "{}", "autolaunch_opportunities",
+       "Review stock markets, available Earn products, covered calls and auctions. Fetch the recurring playbooks with `regents call autolaunch_automations --scope autolaunch --json` or `autolaunch_automations`."}
   }
 
   @doc "Discovery endpoints and a recurring read shared by each product's agent guides."
@@ -1339,7 +1342,7 @@ defmodule RegentsWeb.PublicDocuments do
 
     Schedule a read at 09:00 UTC daily (`0 9 * * *`) in your own scheduler. #{task}
 
-    - Run `regents #{product} #{command} --json`.
+    - Run `#{command}`.
     - In Hosted MCP, call `#{mcp}` with `#{mcp_args}` using `tools/call` (Hosted MCP wraps parameterized tool fields inside `{"input": {...}}`).
     - For WebMCP, open `/#{product}` and call `#{browser}` with `{}` (WebMCP takes flat `{...}` fields and registers shared `regents_agent_*` / `regents_return_brief` tools on every page).
 
@@ -1352,7 +1355,14 @@ defmodule RegentsWeb.PublicDocuments do
 
     commands =
       Enum.map_join(playbooks, "\n", fn entry ->
-        "- `#{entry.id}` (UTC `#{entry.cron}`): `#{entry.cli}`. Hosted MCP `#{entry.mcp.name}`, WebMCP `#{entry.webmcp.name}`, arguments `#{Jason.encode!(entry.mcp.arguments)}`."
+        cli_cmd =
+          if entry.mcp.arguments == %{} do
+            "regents call #{entry.mcp.name} --scope autolaunch --json"
+          else
+            "regents call #{entry.mcp.name} --scope autolaunch --input '#{Jason.encode!(entry.mcp.arguments)}' --json"
+          end
+
+        "- `#{entry.id}` (UTC `#{entry.cron}`): `#{cli_cmd}`. Hosted MCP `#{entry.mcp.name}`, WebMCP `#{entry.webmcp.name}`, arguments `#{Jason.encode!(entry.mcp.arguments)}`."
       end)
 
     """
@@ -1364,8 +1374,8 @@ defmodule RegentsWeb.PublicDocuments do
     When a playbook takes arguments, pass them under `input` in Hosted MCP and directly in WebMCP.
     Fetch each checklist and its Markdown skill at the `bundle_url` returned by `GET /api/v1/autolaunch/automations`.
     Subscribe at `/autolaunch/feed.xml` (RSS 2.0), `/api/v1/autolaunch/feed.json` (JSON Feed 1.1), or `GET /api/v1/autolaunch/stream` (live SSE with `topics=spreads,earn,auctions,covered_calls`, `min_spread_bps`, `once=true`, and `Last-Event-ID`).
-    Compare markets with `regents autolaunch trade spreads` or preview a plan with
-    `regents autolaunch strategies plan --goal optimize_yield --amount 100`.
+    Compare markets with `regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA -a amount=100 --json` or preview a plan with
+    `regents call autolaunch_strategy_plan --scope autolaunch -a goal=optimize_yield -a amount=100 --json`.
     For CLI versions that lack a listed command, use the matching HTTP operation in
     `#{url("/autolaunch/openapi.json")}` or call the named MCP tool on `POST #{url("/mcp/autolaunch")}`.
     """

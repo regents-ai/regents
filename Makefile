@@ -72,20 +72,20 @@ check-required-fixes:
 # autolaunch, and keyfleet (docs/one-site-standard.md).
 check-alignment:
 	elixir scripts/check-one-site-alignment.exs
-# The command description check is regents-cli's own checker at the commit pinned
-# here, run by uv straight from GitHub. Move the pin in a commit.
-REGENTS_CLI_REV := 9d3bd2b93e8def68242b67847392b54ee63ca3ab
+# Live CLI surface check against regents-cli v2+ at the commit pinned here,
+# run by uv straight from GitHub. Move the pin in a commit.
+REGENTS_CLI_REV := 921c42498e5c51a6990ad49521988a78b2acf4ff
 check-cli:
-	uv run --no-project --with "regents-cli[check] @ git+https://github.com/regents-ai/regents-cli@$(REGENTS_CLI_REV)" \
-	  python -c "import glob, sys; from regents_cli.check_commands import main; \
-	  checks = [ \
-	    ['cli/regents/commands.json', 'platform/priv/public/openapi.json', 'platform/priv/static/api-contract.openapiv3.yaml'], \
-	    ['cli/autolaunch/commands.json', *sorted(glob.glob('platform/priv/autolaunch/contracts/*.openapiv3.yaml'))], \
-	    ['cli/keyfleet/commands.json', 'platform/priv/keyfleet/public/openapi.json', 'platform/priv/keyfleet/public/api-contract.openapiv3.yaml'], \
-	    ['cli/patchbay/commands.json', 'platform/priv/patchbay/public/openapi.json'], \
-	    ['cli/techtree/commands.json', 'platform/priv/techtree/openapi.json'], \
-	  ]; \
-	  sys.exit(max(main(args) for args in checks))"
+	uv run --no-project --with "regents-cli @ git+https://github.com/regents-ai/regents-cli@$(REGENTS_CLI_REV)" \
+	  python -c "from regents_cli.app import root; from regents_cli.site import MCP_SCOPES; \
+	  cmds = set(root().commands); \
+	  required_cmds = {'auth','brief','browser','call','defend','doctor','feed','mcp','overview','pair','tools','tx','whoami'}; \
+	  missing_cmds = sorted(required_cmds - cmds); \
+	  required_scopes = {'unified','docs','autolaunch','keyfleet','patchbay','patchbay-public','techtree','workspace'}; \
+	  missing_scopes = sorted(required_scopes - set(MCP_SCOPES)); \
+	  assert not missing_cmds, f'missing commands: {missing_cmds}'; \
+	  assert not missing_scopes, f'missing scopes: {missing_scopes}'; \
+	  print('check-cli: OK', len(cmds), 'core commands,', len(MCP_SCOPES), 'scopes')"
 # Every site is on the newest SIWA: the newest regents-cli release on PyPI (the pin
 # above, the agent guide and the install lines) and the newest change to the SIWA
 # library in elixir-utils. Needs `gh auth login`.

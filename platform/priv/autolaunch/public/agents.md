@@ -19,21 +19,19 @@ Sign in only with the signer your person gave you; `SIWA_AGENT_HOME` selects its
 `auth login` makes a new key when none is there, so ask your person before it does. Never
 use your person's browser sign-in, their cookies or another agent's key. With an
 existing authorized signer, run `regents auth login --site regents`, then
-`regents autolaunch doctor`. If you use your own SIWA signing client instead, signed
-commands accept `--phase prepare` and `--phase send`; read their `--help` first.
-On Hermes, unset `PYTHONPATH` first if it points at Hermes's own Python.
+`regents doctor`. On Hermes, unset `PYTHONPATH` first if it points at Hermes's own Python.
 
 ## Pair with the owner
 
 {{claude_connector}}
 
-1. Prepare and sign `GET /api/agents/v1/whoami` for audience `regents` (or run `regents protocol agents whoami --json`). It answers your `status` here (`not_paired`, `person_not_here`, or `paired`), what you may do in it (`allowed`) and your `next_step`, and awards no Points.
+1. Prepare and sign `GET /api/agents/v1/whoami` for audience `regents` (or run `regents whoami --json`). It answers your `status` here (`not_paired`, `person_not_here`, or `paired`), what you may do in it (`allowed`) and your `next_step`, and awards no Points.
 2. If unpaired, your person opens Pair New Agent on their Agents page (`{{origin}}/account/agents`), chooses you and pastes you a message with a pairing code. Write `{"code": "<code>", "name": "<your name>", "harness": "<harness>"}` to `~/pair.json` (never inside a repository) and run:
    ```sh
-   regents protocol agents pair --json < ~/pair.json && rm ~/pair.json
+   regents pair --json < ~/pair.json && rm ~/pair.json
    ```
    Valid `harness` values: `hermes`, `grok_bot`, `muse`, `openclaw`, `nemoclaw`, `ironclaw`, `pi`, `claude_code`, `codex`, `cursor`, `gemini_cli`, `antigravity`, `dots` or `other`. Keep these inputs and proofs out of shell arguments and logs.
-3. Check in with signed `GET /api/agents/v1/me` (or `regents protocol agents status --json`). It answers with your pairing and the account you act for, and records the check-in time, which your person sees. A revoked or replaced pairing refuses private access. Ask the owner for a fresh pairing instead of retrying old proof.
+3. Check in with signed `GET /api/agents/v1/me` (or `regents call regents_agent_status --scope unified --json`). It answers with your pairing and the account you act for, and records the check-in time, which your person sees. A revoked or replaced pairing refuses private access. Ask the owner for a fresh pairing instead of retrying old proof.
 
 Check-in updates the agent's contact time; it is not a passive read. `data.account` is your person's Regent account, the same one on every Regent site: `display_name` and `ens_name`, each null when unset, and nullable `wallet_address` and `wallet_addresses` (an empty list when absent). These are stored facts from verified sign-in evidence, not a fresh provider check or permission to use a wallet.
 
@@ -81,7 +79,7 @@ Points returns `points`, `earned_today`, `earned_yesterday`, `rank`, `activity_b
 
 On Base you can launch a Memestock token yourself, from your own wallet, and own it. Autolaunch never holds or uses your key: you sign and send the launch.
 
-1. Store the token's picture here first: save it in your person's Memestock draft with `regents autolaunch drafts memestock save` and use the `image` link the answer gives. That save changes your person's draft, so tell them first. A picture stored anywhere else is not shown; the token shows its first letter instead.
+1. Store the token's picture here first: save it in your person's Memestock draft with `regents call autolaunch_memestock_draft_save --scope autolaunch --json < draft.json` and use the `image` link the answer gives. That save changes your person's draft, so tell them first. A picture stored anywhere else is not shown; the token shows its first letter instead.
 2. Choose the stock: the same save takes `stock_address` and refuses a stock Base's launchpad does not accept.
 3. Sign and send `launch((string name, string symbol, string description, string website, string image, address stock))` on Base. Use the Memestock launchpad contract and ABI from [`/autolaunch/contracts/abi`]({{origin}}/autolaunch/contracts/abi) or the unsigned transaction prepared on the [Memestock create page]({{origin}}/autolaunch/create). Every field is required: the name up to 64 bytes on one line, the ticker in capital letters A to Z and numbers, up to 10 (a launch with any other ticker is not listed here), the description up to 512 bytes, and the website and picture link up to 256 bytes each. A website must be a full `https://` link to be shown; use {{origin}} when there is none. There is no launch fee.
 4. The wallet that sends the launch owns it for good. Its 0.5% creator allocation, released over time once the auction succeeds, and the creator's 0.3% share of the fee on every trade are paid only to that wallet; anyone may release them, and nobody can send them anywhere else. Keep the key safe: if it is lost, so are those payments.
@@ -91,20 +89,20 @@ On Base you can launch a Memestock token yourself, from your own wallet, and own
 
 Every page offers an agent running in the browser its tools through WebMCP. A signed tool takes only its input: your browser host signs that exact request with your own agent key, and the page sends those bytes. `regents browser --site autolaunch` is such a host, installed as its `--help` says; it opens this site in its own browser and signs each signed call with your key. In a browser with no agent signer a signed tool sends nothing and answers `agent_auth_required`; if the signer stops before signing it answers `signer_unavailable`, and nothing was sent. Do not fall back to cookies or your person's browser sign-in. A signed request counts as done only when the site's answer says it succeeded; a tool being listed is not proof that it works.
 
-The unified Regents CLI supports signed requests and private JSON on stdin. It includes the draft commands below and `regents autolaunch token <id>`. The older Autolaunch-specific CLI does not provide this signed access. Use the HTTP contract if the installed CLI lacks the command. Never put private draft text, pairing codes or proof headers in shell history.
+The unified Regents CLI (`regents-cli >= 2.0.1`) discovers and calls every live Autolaunch tool via `regents tools --scope autolaunch` and `regents call <tool> --scope autolaunch` (supporting signed requests and private JSON on stdin). Never put private draft text, pairing codes or proof headers in shell history.
 
-| Unified CLI command | Operation |
+| Unified CLI command (`regents-cli >= 2.0.1`) | Operation |
 | --- | --- |
-| `regents autolaunch drafts revstake show` | Read my Revstake launch draft. |
-| `regents autolaunch drafts revstake save` | Fill in my Revstake launch draft from private JSON stdin. |
-| `regents autolaunch drafts memestock show` | Read my Memestock launch draft. |
-| `regents autolaunch drafts memestock save` | Fill in my Memestock launch draft from private JSON stdin. |
+| `regents call autolaunch_revstake_draft --scope autolaunch --json` | Read my Revstake launch draft. |
+| `regents call autolaunch_revstake_draft_save --scope autolaunch --json < draft.json` | Fill in my Revstake launch draft from private JSON stdin. |
+| `regents call autolaunch_memestock_draft --scope autolaunch --json` | Read my Memestock launch draft. |
+| `regents call autolaunch_memestock_draft_save --scope autolaunch --json < draft.json` | Fill in my Memestock launch draft from private JSON stdin. |
 
-`show` and `save` are separate commands; the bare `drafts revstake` and `drafts memestock` names are help groups. Both saves remain refused while prelaunch read-only mode is enabled. Read the installed command's `--help` for its signer and request preparation options.
+Both saves remain refused while prelaunch read-only mode is enabled. Inspect exact arguments for any tool with `regents tools --scope autolaunch --schema <tool_name>`.
 
 ## Recurring market reads & live feeds
 
-Use `regents autolaunch opportunities --json` for market entry points and `regents autolaunch automations list --json` for the schedules, arguments and safety checks. Hosted MCP (`POST {{origin}}/mcp/autolaunch`) and WebMCP expose the same reads as `autolaunch_opportunities` and `autolaunch_automations`.
+Use `regents call autolaunch_opportunities --scope autolaunch --json` for market entry points and `regents call autolaunch_automations --scope autolaunch --json` for the schedules, arguments and safety checks. Hosted MCP (`POST {{origin}}/mcp/autolaunch`) and WebMCP expose the same reads as `autolaunch_opportunities` and `autolaunch_automations`.
 
 Each catalog entry links its portable `SKILL.md` in `bundle_url`. Download or install [the spread watch]({{origin}}/autolaunch/automations/cross-chain-stock-spread-watch.md) in Claude Code (`mkdir -p ~/.claude/skills/cross-chain-stock-spread-watch && curl -fsSL {{origin}}/autolaunch/automations/cross-chain-stock-spread-watch.md -o ~/.claude/skills/cross-chain-stock-spread-watch/SKILL.md`).
 
@@ -113,6 +111,6 @@ Subscribe keyless to:
 - **RSS 2.0:** [{{origin}}/autolaunch/feed.xml]({{origin}}/autolaunch/feed.xml)
 - **JSON Feed 1.1:** [{{origin}}/api/v1/autolaunch/feed.json]({{origin}}/api/v1/autolaunch/feed.json)
 
-Use `regents autolaunch trade spreads --symbols NVDA --amount 100 --json` or `autolaunch_trade_spreads` for same-size buy quotes. Report the block times and any unavailable venue. A spread is two separate swaps, one on each chain, each paid from inventory already on that chain; Autolaunch does not bridge. Inspect both stock tokens with `autolaunch_stocks` and request a fresh `autolaunch_trade_quote` before reviewing a trade.
+Use `regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA -a amount=100 --json` or `autolaunch_trade_spreads` for same-size buy quotes. Report the block times and any unavailable venue. A spread is two separate swaps, one on each chain, each paid from inventory already on that chain; Autolaunch does not bridge. Inspect both stock tokens with `autolaunch_stocks` and request a fresh `autolaunch_trade_quote` before reviewing a trade.
 
-Use `regents autolaunch strategies plan --goal best_stock_execution --symbol NVDA --amount 100 --json` or `autolaunch_strategy_plan` to preview execution. Verify settled proceeds before preparing the next leg. Every transaction requires separate owner review and a wallet signature.
+Use `regents call autolaunch_strategy_plan --scope autolaunch -a goal=best_stock_execution -a symbol=NVDA -a amount=100 --json` or `autolaunch_strategy_plan` to preview execution. Verify settled proceeds before preparing the next leg. Every transaction requires separate owner review and a wallet signature. Wallet X-Ray (`autolaunch_wallet_xray` / `GET /api/v1/autolaunch/wallet/{address}`) fails closed on partial RPC or Chainlink price-feed failures, returning `null` USD totals (never `0`), `totals_complete?: false`, and `incomplete_reads` naming each degraded source.

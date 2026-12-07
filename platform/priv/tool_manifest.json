@@ -1,7 +1,7 @@
 {
   "cli": {
     "package": "regents-cli",
-    "release": "1.16.0",
+    "release": "2.0.1",
     "namespace": "protocol"
   },
   "tools": [

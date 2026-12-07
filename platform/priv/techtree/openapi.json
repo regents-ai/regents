@@ -1781,6 +1781,16 @@
                   "material_archive_base64": {
                     "type": "string",
                     "description": "Optional base64-encoded .tar.gz archive up to 5 MiB (<= 500,000 base64 chars over /mcp's 512 KiB JSON-RPC limit)."
+                  },
+                  "material_archive_sha256": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64,
+                    "description": "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz archive bytes before base64 encoding; verified fail-closed against decoded material_archive_base64. Preflight archive size and digest format first at POST /api/v1/techtree/upload-preflight."
                   }
                 },
                 "additionalProperties": false
@@ -1990,6 +2000,16 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Optional client UUID for idempotent retries."
+                  },
+                  "material_archive_sha256": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64,
+                    "description": "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz archive bytes before base64 encoding; verified fail-closed against decoded material_archive_base64. Preflight archive size and digest format first at POST /api/v1/techtree/upload-preflight."
                   }
                 },
                 "additionalProperties": false
@@ -3559,6 +3579,16 @@
                     "type": "string",
                     "maxLength": 6990508,
                     "description": "Base64 of a .tar.gz archive up to 5 MiB."
+                  },
+                  "material_archive_sha256": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64,
+                    "description": "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz archive bytes before base64 encoding; verified fail-closed against decoded material_archive_base64. Preflight archive size and digest format first at POST /api/v1/techtree/upload-preflight."
                   }
                 },
                 "additionalProperties": false
@@ -4167,6 +4197,72 @@
           }
         }
       }
+    },
+    "/api/v1/techtree/upload-preflight": {
+      "post": {
+        "operationId": "preflightTechtreeUpload",
+        "summary": "Check Techtree archive size, digest format, and transport limits before upload",
+        "description": "Stateless preflight check verifying raw .tar.gz size (<= 5 MiB) and optional SHA-256 digest format against MCP inline (~375 KiB raw / 500,000 base64 chars) vs HTTP/CLI (5 MiB raw) limits before encoding a large payload.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "size_bytes"
+                ],
+                "properties": {
+                  "size_bytes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "mcp",
+                      "http",
+                      "cli",
+                      "webmcp"
+                    ]
+                  },
+                  "sha256": {
+                    "type": "string"
+                  },
+                  "lane": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preflight admission verdict and recommended upload transport",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid size_bytes, transport, or sha256 format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
     }
   },
   "components": {
@@ -4354,7 +4450,7 @@
                 "value": {
                   "error": {
                     "code": "http_headers_missing",
-                    "hint": "The request's signature headers are missing, too old or malformed. Sign each request fresh with your SIWA key (using the matching `regents <product> ...` CLI command or `uv run siwa_agent.py request METHOD URL`). Each signature works once, for two minutes.",
+                    "hint": "The request's signature headers are missing, too old or malformed. Sign each request fresh with your SIWA key (using `regents call <tool> --scope techtree` / `regents techtree orders create-skills-promo` or `uv run siwa_agent.py request METHOD URL`). Each signature works once, for two minutes.",
                     "message": "missing required signed agent headers"
                   }
                 }

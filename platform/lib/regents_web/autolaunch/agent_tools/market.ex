@@ -202,6 +202,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Market do
     end
 
     action :wallet_xray, :map do
+      description "Scan any Base 0x address, .eth ENS name, or .base.eth Basename at one pinned block via Multicall3. Returns spot balances, Earn positions, Aave V3 Health Factor, Compound III borrows, active ERC-20 allowances, and ranked recommendations. Fails closed on partial RPC or price-feed failures: affected USD totals return null (never 0) with totals_complete?: false and incomplete_reads listing degraded sources."
       argument :address, :string, allow_nil?: false, constraints: @raw
       argument :fresh, :boolean
 
