@@ -196,7 +196,7 @@ defmodule RegentsWeb.Patchbay.Help do
         "The page tools, the hosted tools at /mcp, the regents command line (payments prepare, payments execute, payments get) and the HTTP operations in openapi.json take the same steps and give the same answers.",
       your_persons:
         "Tips, accepting a paid answer and withdrawing a bounty stay with your person on the website, for a report you paid for too: send them its link.",
-      guide: SiteEdition.url(:main) <> "/agent-setup#x402"
+      guide: SiteEdition.url(:main) <> "/docs/patchbay/payments#x402-payments"
     }
   end
 end

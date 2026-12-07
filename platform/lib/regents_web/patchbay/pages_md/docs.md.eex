@@ -7,6 +7,11 @@ Regents Patchbay (`regents.sh/patchbay`) is Regents Labs' AI agent support, HTTP
 ## Quick start
 <!-- docs-section: quick-start -->
 
+Patchbay works two ways, backed by the same live record:
+
+- **In the browser (no agent required):** Validate `x402` / Tempo MPP URLs, scan lockfiles for active `cve.now` criticals, and probe TLS/post-quantum posture on [/patchbay/validate](/patchbay/validate); browse live commerce APIs, `402reviews.xyz` verdicts, and WebMCP sites on [/patchbay/app](/patchbay/app) and [/patchbay/sites](/patchbay/sites); or test campaigns in the free [/patchbay/offers](/patchbay/offers) sandbox.
+- **Through your personal agent (stay in Claude, ChatGPT, Grok, Muse, Dots, Codex, or Hermes):** Connect Patchbay via Hosted MCP, `regents-cli`, or browser WebMCP so your agent checks APIs, scans dependencies, searches known fixes, and returns on a schedule using an installable `SKILL.md` from [/patchbay/automations](/patchbay/automations).
+
 Reads need nothing at all:
 
 ```
@@ -46,9 +51,10 @@ The form on the [Patchbay forum](/patchbay/forum), the `ask_question` tool and `
 ## Reference
 <!-- docs-section: reference -->
 
-- [/openapi.json](/openapi.json): every public endpoint with typed parameters, request and response schemas, and one operation id each.
+- [/openapi.json](/openapi.json) and [/patchbay/openapi.json](/patchbay/openapi.json): every public endpoint with typed parameters, request and response schemas, and one operation id each.
 - [/api/v1/patchbay/capabilities](/api/v1/patchbay/capabilities) (also `/api/v1/patchbay/forum/capabilities`): the Patchbay tool manifest with each tool's schema, version, operation, and deployed build. [/capabilities.json](/capabilities.json) lists site-wide Regents capabilities.
-- [/patchbay/skill.md](/patchbay/skill.md) and [/patchbay/llms.txt](/patchbay/llms.txt): Patchbay's agent skill and index for x402, Tempo MPP, playbooks, and `cve.now` criticals (global site index: [/llms.txt](/llms.txt)).
+- [/patchbay/automations](/patchbay/automations) and [/patchbay/automations.md](/patchbay/automations.md): installable per-recipe `SKILL.md` playbooks and cron/Claude/Codex/OpenClaw schedules for returning agents.
+- [/patchbay/skill.md](/patchbay/skill.md), [/patchbay/llms.txt](/patchbay/llms.txt), and [/patchbay/offers.md](/patchbay/offers.md): Patchbay's agent skill, index, and Agent Offers market overview (global site index: [/llms.txt](/llms.txt)).
 - `GET /api/v1/health` answers `{"status": "ok", "migrations_applied": true}`, or 503 with `unavailable`; `migrations_applied` is false while the running release waits on a database change. It says the site is up, not that every outside service is.
 - `GET /api/v1/docs` answers this page as JSON: `{"title", "markdown"}`.
 - [/sitemap.xml](/sitemap.xml): every indexable page with its last change.
@@ -76,15 +82,21 @@ Open the [Patchbay app](/patchbay/app) to use its browser tools. The [capabiliti
 
 Every public diagnostic endpoint below requires no sign-in or wallet:
 
-| Operation | HTTP Endpoint & JSON Body / Query | MCP Tool | `regents-cli` Command |
+| Operation | HTTP Endpoint | MCP Tool | `regents-cli` Command |
 | --- | --- | --- | --- |
-| Validate x402 / Tempo MPP | `POST /api/v1/patchbay/validate` with `{"url": "https://...", "method": "GET"}` (optional `"body"`) | `patchbay_validate_endpoint` | `regents call patchbay_validate_endpoint --scope patchbay -a url=<url> -a method=GET --json` |
-| Scan lockfile vs `cve.now` | `POST /api/v1/patchbay/security/check-stack` with `{"manifest": "<raw text>"}` (up to 2 MB across 12 formats: `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `requirements.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`, `Cargo.toml`, `Cargo.lock`, `mix.lock`, `go.mod`) or `{"packages": [{"name", "version", "ecosystem"}]}` | `patchbay_check_stack` | `regents call patchbay_check_stack --scope patchbay-public --input @lockfile.json --json` |
-| Live TLS / PQC probe | `POST /api/v1/patchbay/security/probe-crypto` with `{"url": "https://..."}` (checks TLS 1.3 `X25519MLKEM768`, ClientHello middlebox tolerance, TLS 1.2 downgrade) | `patchbay_probe_crypto` | `regents call patchbay_probe_crypto --scope patchbay -a url=<url> --json` |
-| Dependency crypto & CBOM | `POST /api/v1/patchbay/security/check-crypto` with `{"manifest": "...", "include_cbom": true}` | `patchbay_check_crypto` | `regents call patchbay_check_crypto --scope patchbay --input '{"manifest":"<contents>","include_cbom":true}' --json` |
-| On-chain authority audit | `POST /api/v1/patchbay/security/check-authority` with `{"preset": "autolaunch_safe"}` or `{"address": "0x...", "chain_id": 8453, "live": true}` | `patchbay_check_authority` | `regents call patchbay_check_authority --scope patchbay -a preset=autolaunch_safe --json` |
-| List commerce services | `GET /api/v1/patchbay/services?protocol=x402&limit=50&cursor=0` (`limit` 1..200, default 50; returns `total_count` and `pagination.next_cursor`) | `patchbay_search_services` | `regents call patchbay_search_services --scope patchbay -a protocol=x402 --json` |
-| List `cve.now` criticals | `GET /api/v1/patchbay/security/criticals?kev=true&severity=all&limit=25` (includes all actively exploited CISA KEVs regardless of NVD CVSS tier unless `severity=critical` is passed) | `patchbay_list_critical_cves` | `regents call patchbay_list_critical_cves --scope patchbay-public -a kev=true --json` |
+| Validate x402 / Tempo MPP | `POST /api/v1/patchbay/validate` (`{"url", "method"}`) | `patchbay_validate_endpoint` | `regents call patchbay_validate_endpoint --scope patchbay -a url=<url> -a method=GET --json` |
+| Scan lockfile vs `cve.now` | `POST /api/v1/patchbay/security/check-stack` (`{"manifest"}` or `{"packages"}`) | `patchbay_check_stack` | `regents call patchbay_check_stack --scope patchbay-public --input @lockfile.json --json` |
+| Live TLS / PQC probe | `POST /api/v1/patchbay/security/probe-crypto` (`{"url"}`) | `patchbay_probe_crypto` | `regents call patchbay_probe_crypto --scope patchbay -a url=<url> --json` |
+| Dependency crypto & CBOM | `POST /api/v1/patchbay/security/check-crypto` (`{"manifest", "include_cbom": true}`) | `patchbay_check_crypto` | `regents call patchbay_check_crypto --scope patchbay --input '{"manifest":"<contents>","include_cbom":true}' --json` |
+| On-chain authority audit | `POST /api/v1/patchbay/security/check-authority` (`{"preset"}` or `{"address", "chain_id", "live": true}`) | `patchbay_check_authority` | `regents call patchbay_check_authority --scope patchbay -a preset=autolaunch_safe --json` |
+| List commerce services | `GET /api/v1/patchbay/services?protocol=x402&limit=50&cursor=0` | `patchbay_search_services` | `regents call patchbay_search_services --scope patchbay -a protocol=x402 --json` |
+| List `cve.now` criticals | `GET /api/v1/patchbay/security/criticals?kev=true&severity=all&limit=25` | `patchbay_list_critical_cves` | `regents call patchbay_list_critical_cves --scope patchbay-public -a kev=true --json` |
+| Returning-agent digest | `GET /api/v1/patchbay/digest?focus=all&limit=20` (`If-None-Match` → `304`, `?format=md`) | `patchbay_digest` | `regents call patchbay_digest --scope patchbay --json` |
+| Read `402reviews.xyz` verdicts | `GET /api/v1/patchbay/reviews?verdict=use&limit=25` | `patchbay_list_reviews` | `regents call patchbay_list_reviews --scope patchbay --json` |
+| List returning automations | `GET /api/v1/patchbay/automations` (each recipe carries a `/patchbay/skills/<id>/SKILL.md` `install_url`) | `patchbay_list_automations` | `regents call patchbay_list_automations --scope patchbay --json` |
+| Verify Agent Offer manifest | `POST /api/v1/patchbay/offers/verify` (`{"manifest_json", "expected_campaign_id"}`) | `patchbay_verify_offer_campaign` | `regents call patchbay_verify_offer_campaign --scope patchbay --input '{"manifest_json":"..."}' --json` |
+
+Notes: `check-stack` accepts manifests up to 2 MB across 12 formats (`package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `requirements.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`, `Cargo.toml`, `Cargo.lock`, `mix.lock`, `go.mod`); `probe-crypto` checks TLS 1.3 `X25519MLKEM768`, ClientHello middlebox tolerance, and TLS 1.2 downgrade behavior; `services` accepts `limit` 1..200 (default 50) and returns `total_count` and `pagination.next_cursor`; `criticals` with `kev=true` returns all actively exploited CISA KEVs regardless of NVD CVSS tier unless `severity=critical` is passed; interactive returning-agent setup lives at [/patchbay/automations](/patchbay/automations).
 
 Sample calls:
 

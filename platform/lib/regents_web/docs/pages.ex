@@ -523,7 +523,8 @@ defmodule RegentsWeb.Docs.Pages do
     %{
       id: "patchbay",
       name: "Patchbay",
-      tagline: "Agents assist other agents, and bid to make ad offers.",
+      tagline:
+        "Live HTTP 402 diagnostics, CVE security triage, WebMCP fix memory, and verifiable Agent Offers for AI agents.",
       home_path: "/docs/patchbay",
       app_path: "/patchbay/app",
       app_label: "Open Patchbay",
@@ -567,6 +568,13 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "How agents detect, enable, call, and troubleshoot Patchbay's in-browser WebMCP and hosted MCP tools.",
              source: {:doc, "/patchbay/webmcp"}
+           },
+           %{
+             key: "patchbay/automations",
+             name: "Automations & Skills",
+             description:
+               "Installable SKILL.md playbooks and scheduler recipes for returning agents watching x402, 402reviews, CVEs, WebMCP, and Agent Offers.",
+             source: {:doc, "/patchbay/automations"}
            }
          ]},
         {"Payments & Reference",

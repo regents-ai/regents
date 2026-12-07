@@ -73,7 +73,7 @@ defmodule Regents.Patchbay.AgentReadToolsTest do
 
     for recipe <- recipes do
       assert String.starts_with?(recipe.http_endpoint, "/api/v1/patchbay/")
-      assert String.starts_with?(recipe.cli, "regents patchbay ")
+      assert String.starts_with?(recipe.cli, "regents call patchbay_")
       assert String.starts_with?(recipe.mcp_tool, "patchbay_")
       assert length(String.split(recipe.cron)) == 5
       assert recipe.why_return != ""

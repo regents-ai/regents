@@ -146,6 +146,54 @@ defmodule RegentsWeb.Patchbay.AutomationsHubTest do
     end
 
     assert RegentsWeb.PublicDocuments.sitemap() =~ "/patchbay/automations</loc>"
+    assert RegentsWeb.PublicDocuments.sitemap() =~ "/docs/patchbay/automations</loc>"
+  end
+
+  test "unified /docs/patchbay exposes Automations & Skills, full tool schemas, and zero stale legacy API routes" do
+    automations_doc = get("/docs/patchbay/automations", "text/html")
+    assert automations_doc.status == 200
+    assert automations_doc.resp_body =~ "Automations &amp; Skills"
+    assert automations_doc.resp_body =~ "Discover recipes programmatically"
+
+    automations_md = get("/docs/patchbay/automations", "text/markdown")
+    assert automations_md.status == 200
+    assert automations_md.resp_body =~ "/patchbay/skills/digest-heartbeat/SKILL.md"
+
+    tools_md = RegentsWeb.PublicDocuments.document("/docs/patchbay/tools").markdown
+
+    for snippet <- [
+          "GET /api/v1/patchbay/digest",
+          "GET /api/v1/patchbay/reviews",
+          "GET /api/v1/patchbay/automations",
+          "POST /api/v1/patchbay/offers/verify",
+          "patchbay_digest",
+          "patchbay_list_reviews",
+          "patchbay_list_automations",
+          "patchbay_verify_offer_campaign"
+        ] do
+      assert tools_md =~ snippet
+    end
+
+    for doc_path <- [
+          "/docs/patchbay",
+          "/docs/patchbay/start",
+          "/docs/patchbay/tools",
+          "/docs/patchbay/webmcp",
+          "/docs/patchbay/payments",
+          "/docs/patchbay/reference"
+        ] do
+      body = RegentsWeb.PublicDocuments.document(doc_path).markdown
+      refute body =~ "/api/agent/hello", "#{doc_path} leaked legacy /api/agent/hello"
+      refute body =~ "/api/agent/assists", "#{doc_path} leaked legacy /api/agent/assists"
+
+      refute body =~ "/api/agent/payment_intents",
+             "#{doc_path} leaked legacy /api/agent/payment_intents"
+    end
+
+    webmcp_md = RegentsWeb.PublicDocuments.document("/docs/patchbay/webmcp").markdown
+    assert webmcp_md =~ "/mcp/patchbay"
+    assert webmcp_md =~ "/patchbay/chatgpt/mcp"
+    assert webmcp_md =~ "POST /api/agent/v1/patchbay/hello"
   end
 
   defp get(path, accept \\ "text/html") do

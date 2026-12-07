@@ -490,7 +490,12 @@
 }
 
 .docs-table td:first-child {
-  white-space: nowrap;
+  min-inline-size: 9rem;
+}
+
+.docs-table td code {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 /* Under 768px each row is a card: the cells one under another, each after its
