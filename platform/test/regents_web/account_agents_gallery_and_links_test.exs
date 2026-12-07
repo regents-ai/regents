@@ -180,10 +180,10 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       html = render_component(&HomeLive.render/1, socket.assigns)
 
-      assert html =~ "Personal agents upgrade here"
+      assert html =~ "Built for people running coding and work agents every day"
 
       assert html =~
-               "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."
+               "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."
 
       assert html =~ ~s(href="/app")
       assert html =~ "Enter App"

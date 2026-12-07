@@ -305,6 +305,136 @@
   transition: text-decoration-color var(--duration-fast) ease;
 }
 
+.cloak-hero__subtitle code {
+  padding: 2px 7px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-fg) 7%, var(--color-bg));
+  font-family: var(--cloak-mono);
+  font-size: 0.88em;
+  color: var(--color-fg);
+}
+
+.cloak-hero__trust {
+  margin: var(--space-3) 0 0;
+}
+
+.cloak-trust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--cloak-highlight-border);
+  border-radius: var(--radius-full);
+  background: var(--cloak-highlight-soft);
+  color: var(--color-fg);
+  font-size: 0.84375rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-trust-badge:hover {
+    border-color: var(--cloak-highlight);
+    background: color-mix(in srgb, var(--cloak-highlight) 18%, transparent);
+  }
+}
+
+.cloak-proof-strip {
+  max-width: var(--cloak-max);
+  margin: 34px auto 0;
+}
+
+.cloak-proof-strip__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-block-end: 16px;
+}
+
+.cloak-proof-strip__title {
+  margin: 0;
+  color: var(--color-fg);
+  font-family: var(--cloak-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.cloak-proof-strip__grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cloak-proof-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cloak-proof-step__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cloak-proof-step__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--cloak-highlight-border);
+  border-radius: var(--radius-full);
+  background: var(--cloak-highlight-soft);
+  color: var(--cloak-highlight);
+  font-family: var(--cloak-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cloak-proof-step__head h3 {
+  margin: 0;
+  font-family: var(--cloak-sans);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--color-fg);
+}
+
+.cloak-proof-step__detail {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.cloak-proof-step__code {
+  display: block;
+  margin-block-start: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--cloak-card-border);
+  border-radius: var(--radius-sm);
+  background: var(--cloak-card-inner);
+  color: var(--color-fg);
+  font-family: var(--cloak-mono);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-x: auto;
+}
+
+.cloak-go-further {
+  border-block-start: 1px solid var(--hairline);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .cloak-hero__subtitle a:hover {
     text-decoration-color: var(--color-fg);

@@ -137,13 +137,14 @@ defmodule RegentsWeb.ProductDirectory do
       github: "https://github.com/regents-ai/regents-cli",
       execution_location: execution_location("defend"),
       kicker: "regents defend · Local CLI-only capability",
-      headline: "Deterministic local security repairs without uploading source code.",
+      headline:
+        "Deterministic offline local security repairs via regents-cli (zero Regents egress).",
       summary:
         "Local offline security-repair and clean-room reproduction workflow in regents-cli (regents defend), discovered through Patchbay and evaluated through Techtree, with zero HTTP, Hosted MCP, or WebMCP upload endpoints.",
       cards: [
         %{
           name: "Local Execution Only",
-          headline: "Source code never leaves your machine",
+          headline: "Offline local execution (pair with CloakDoor for agent egress control)",
           line:
             "Run regents defend recipes, run, preview, and reproduce strictly offline on a local repository via regents-cli.",
           action: "Read CLI guide",
@@ -176,7 +177,7 @@ defmodule RegentsWeb.ProductDirectory do
       ],
       about: [
         "Regents Defend ships inside regents-cli (`uvx regents-cli defend ...`) as a local machine capability.",
-        "Execution always runs on the user's machine so private source code and secrets stay local; only optional scrubbed receipts are ever shared."
+        "Defend itself executes strictly offline with zero Regents network egress; to also control and redact what a cloud coding agent sends to its LLM provider while invoking Defend, run the coding agent through CloakDoor (127.0.0.1:8742)."
       ],
       audience: [
         "Engineers and local coding agents (Claude Code, Codex, local terminal harnesses) repairing CVEs and security findings without uploading repositories.",

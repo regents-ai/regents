@@ -353,7 +353,9 @@ defmodule RegentsWeb.MarketingProductLive do
               Techtree
             </a>
             <ul class="subbar__links">
-              <li><a href="#services">Services</a></li>
+              <li><a href="#demonstrations">Proof</a></li>
+              <li><a href="#process">Process</a></li>
+              <li><a href="#services">Delivery levers</a></li>
               <li><a href="/techtree/pricing">Pricing</a></li>
               <li><a href="/techtree/results">Results</a></li>
               <li><a href="/techtree/wallet-bench">Wallet Bench</a></li>
@@ -366,35 +368,86 @@ defmodule RegentsWeb.MarketingProductLive do
           <section class="phero section" aria-labelledby="techtree-title">
             <Marketing.motif product="techtree" id_prefix="hero-motif" />
             <div class="phero__words">
-              <p class="phero__kicker label">regents.sh/techtree</p>
-              <h1 class="phero__title" id="techtree-title">Techtree</h1>
-              <p class="phero__lead">
-                Improve how your agent handles one task and measure the difference.
+              <p class="phero__kicker label">
+                regents.sh/techtree · Workflow Uplift Pilot · 5 Founding Pilot Slots
               </p>
-              <div class="actions">
-                <Marketing.cta_button label="Explore services" href="#services" brand />
-                <a
-                  class="btn btn--secondary"
-                  href={@book_call_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Book Call<span class="visually-hidden">, opens in a new tab</span>
-                  <svg class="btn__out" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M5 11 11 5" />
-                    <path d="M6.5 5H11v4.5" />
-                  </svg>
-                </a>
-              </div>
+              <h1 class="phero__title" id="techtree-title">
+                Evaluate and improve one agent workflow.
+              </h1>
+              <p class="phero__lead">
+                Bring one production agent workflow and 20–100 real examples. We run a multi-repeat
+                baseline, lock a held-out evaluation split, deliver reproducible before/after proof
+                measuring Task Success and Cost per Successful Task, and hand over an adoption and
+                rollback kit with one local rerun command.
+              </p>
+              <article
+                id="pilot-offer"
+                class="pilot-card"
+                aria-labelledby="pilot-offer-heading"
+              >
+                <div class="pilot-card__head">
+                  <h2 id="pilot-offer-heading" class="pilot-card__title">
+                    Workflow Uplift Pilot · Fixed Cap Quoted Upfront
+                  </h2>
+                  <span class="chip chip--on">5 Founding Pilot Slots · Quote-Only</span>
+                </div>
+                <dl class="pilot-card__terms">
+                  <div>
+                    <dt>Primary metrics</dt>
+                    <dd>
+                      Task Success and Cost per Successful Task on a frozen held-out split.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Honest verdict guarantee</dt>
+                    <dd>
+                      If a cheaper model, Skill edit, or your current baseline wins, we report that
+                      verdict directly—never hype.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>100% artifact ownership</dt>
+                    <dd>
+                      Keep every Skill, Verifiers suite, Dockerfile, PEFT adapter, rollback kit, and
+                      one local rerun command. Fixed cap agreed upfront on the call before work begins.
+                    </dd>
+                  </div>
+                </dl>
+                <div class="actions">
+                  <Marketing.cta_button
+                    label="Scope a Pilot (15 min)"
+                    href={@book_call_url}
+                    external
+                    brand
+                  />
+                  <a class="btn btn--secondary" href="#demonstrations">
+                    See Reproducible Before/After Proof
+                  </a>
+                </div>
+                <p class="pilot-card__note">
+                  <a class="go" href="/docs/trust-boundaries">
+                    Read Trust Boundaries &amp; Evidence Taxonomy
+                    <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
+                  </a>
+                </p>
+              </article>
             </div>
           </section>
 
-          <TechtreeJourney.story reading={@journey} />
           <.live_component module={TechtreeJourney.Demo} id="demonstrations" reading={@journey} />
+          <TechtreeJourney.story reading={@journey} />
 
           <section class="section" id="services" aria-labelledby="services-title">
             <div class="shead">
-              <h2 class="shead__title" id="services-title">Services</h2>
+              <p class="label">Under the hood</p>
+              <h2 class="shead__title" id="services-title">
+                Under the hood: delivery levers we choose from after your baseline
+              </h2>
+              <p class="shead__lede">
+                Every pilot starts from the same baseline and held-out benchmark. After measuring
+                where your workflow actually fails or overspends, we pull the smallest lever that
+                pays back—Skill, Eval, Environment, or open-weight specialist.
+              </p>
             </div>
             <ul class="cards cards--services">
               <li class="card-slot">
@@ -434,7 +487,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   <div class="card__body">
                     <h3 class="card__name">Environments</h3>
                     <span class="card__line">
-                      Give your agent a safe, repeatable place to practice.
+                      Give your agent a sealed, soundness-screened place to practice.
                     </span>
                   </div>
                   <div class="card__foot">
@@ -448,13 +501,33 @@ defmodule RegentsWeb.MarketingProductLive do
                   <div class="card__body">
                     <h3 class="card__name">Models</h3>
                     <span class="card__line">
-                      Train a smaller model for a task you run often.
+                      Train a smaller open-weight specialist for a task you run often.
                     </span>
                   </div>
                   <div class="card__foot">
                     <.price_marks filled={4} />
                     <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                   </div>
+                </a>
+              </li>
+            </ul>
+            <ul class="plates pilot-specialist-levers" aria-label="Specialist delivery levers">
+              <li class="card-slot">
+                <a class="plate" href="/techtree/services/security">
+                  <span class="plate__name">Security</span>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
+                </a>
+              </li>
+              <li class="card-slot">
+                <a class="plate" href="/techtree/services/forecasting">
+                  <span class="plate__name">Forecasting</span>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
+                </a>
+              </li>
+              <li class="card-slot">
+                <a class="plate" href="/techtree/services/swarm-verify">
+                  <span class="plate__name">Swarm Verify</span>
+                  <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
             </ul>

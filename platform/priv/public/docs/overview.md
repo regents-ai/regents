@@ -132,5 +132,6 @@ For a stable Markdown URL, use [index.md]({{origin}}/index.md) or follow the Mar
 - [Claims]({{origin}}/docs/claims): owner-authorized historical name claims.
 - [Staking]({{origin}}/docs/staking): owner-authorized staking position and wallet flows.
 - [Contracts]({{origin}}/docs/contracts): OpenAPI, YAML contract, and versioning/deprecation policy.
+- [Trust boundaries]({{origin}}/docs/trust-boundaries): canonical evidence taxonomy, threat-model boundary matrix, and reproducible verification commands.
 - [Product changelog]({{origin}}/changelog) — improvements and fixes by product.
 - [API and contract change history]({{origin}}/docs/changes) — dated notices and earlier updates.

@@ -12,18 +12,44 @@ defmodule RegentsWeb.Cloak do
   # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;
   # change it there too.
   @heading [
-    "Private AI for your Mac."
+    "Stop coding agents from leaking secrets."
   ]
-  @subtitle "Free, open-source (MIT) native macOS menu bar app for offline Local AI (Apple MLX / llama.cpp), Private Cloud inference (NEAR AI TEE, Venice AI, Boundless, unlinkable zkAPI over Tor), CloakDoor localhost gateway (127.0.0.1:8742) with enforceable Security Profiles, and Darkbloom Earn."
+  @subtitle "Free, open-source (MIT) macOS menu bar firewall and CloakDoor localhost gateway (127.0.0.1:8742) for Claude Code, Codex, OpenCode, Grok Build, and Goose. Connect in 60 seconds, block leaked credentials before a byte leaves your Mac, and inspect every outbound prompt—with offline Local AI, private cloud rails, and Darkbloom Earn built in when you want them."
 
   @hero_compact [
+    {:text, "Connect Claude Code, Codex, OpenCode, Grok Build, or Goose to "},
+    {:code, "127.0.0.1:8742"},
     {:text,
-     "Regents Cloak lets you chat with offline models on Apple silicon or switch to private cloud AI per thread. Inspired by Vitalik's anon "},
-    {:link, "'paranoid mode'", "https://x.com/VitalikButerin/status/2111046730959433793"},
-    {:text, "."}
+     " in five minutes: trigger a synthetic secret check, watch Cloak hard-block it before transmission, and inspect the exact redacted payload sent onward. Offline Local AI, TEE/Tor cloud rails, and Darkbloom Earn stay one click away after setup."}
   ]
 
-  @pill "Regents Cloak · macOS app · Local AI & private cloud"
+  @pill "Regents Cloak · Free MIT macOS app · Localhost firewall for coding agents"
+
+  @trust_boundaries_path "/docs/trust-boundaries"
+
+  @proof_strip [
+    %{
+      step: "01",
+      title: "Connect",
+      detail:
+        "Copy the 3-line env snippet for Claude Code, Codex, OpenCode, Grok Build, or Goose (127.0.0.1:8742) — no wallet, VM, or account required.",
+      code: "BASE_URL=http://127.0.0.1:8742"
+    },
+    %{
+      step: "02",
+      title: "Intercept",
+      detail:
+        "Trigger a synthetic Stripe/AWS credential leak and watch Cloak hard-block it pre-send with the Privacy Tripwire HUD.",
+      code: "400 secret_blocked · 0 bytes sent"
+    },
+    %{
+      step: "03",
+      title: "Inspect",
+      detail:
+        "View the exact masked outbound prompt (with local PII redaction) vs. locally restored reply in CloudRequestInspectorSheet.",
+      code: "Original vs. Sent · audit receipt"
+    }
+  ]
 
   @watch_label "Watch the intro"
   @watch_time "0:35"
@@ -40,21 +66,21 @@ defmodule RegentsWeb.Cloak do
   @menubar_callouts [
     %{
       n: 1,
-      title: "Chat offline or in private cloud",
+      title: "Connect your coding agent in 60 seconds",
       body:
-        "Starts as a ~26 MB download with on-demand runtime packs. Chat offline on Apple silicon with Inkling 2 Mini, Qwen 3.8 Flash Next, Local Voice Notes, or your own Ollama / LM Studio server, summon the Floating Quick Bar from any app, or switch per thread across Boundless, NEAR AI, Venice, and zkAPI with opt-in Smart Failover."
+        "Wire Claude Code, Codex, OpenCode, Goose, or Grok Build to CloakDoor (127.0.0.1:8742) with one click. Cloak intercepts API keys, PEM keys, JWTs, and .env secrets pre-send with an interactive Privacy Tripwire HUD, masks PII and private terms with reversible aliases, and enforces daily & monthly spend caps."
     },
     %{
       n: 2,
-      title: "One local endpoint for coding apps",
+      title: "Inspect exactly what leaves your Mac",
       body:
-        "Wire Claude Code, OpenCode, Goose, Codex, or Grok Build in 1 click to 127.0.0.1:8742. Cloak translates Anthropic and OpenAI requests with local PII redaction, stops leaked secrets with an interactive Privacy Tripwire HUD, streams live traffic in your menu bar, and enforces daily & monthly spend caps."
+        "Run the built-in 10-second synthetic secret check on first launch, then open Live Traffic to inspect every outbound request, redaction diff, active security profile, and exported redacted audit receipt—with a 1-click menu bar cloud kill switch per connected app."
     },
     %{
       n: 3,
-      title: "Clear boundaries you control",
+      title: "Add offline models & private cloud rails when ready",
       body:
-        "Choose what Cloak is allowed to connect to (Local Mac only, zkAPI only, or Cloud allowed). Review exact cloud prompts before they send, inspect live TEE attestations and export redacted audit receipts in Trust & Proofs, unload local models from RAM in 1 click, and keep local files, photos, voice, and memory strictly offline."
+        "Start with a ~26 MB download—no crypto wallet, VM, or account required. Whenever you want to go further, enable offline Apple Silicon MLX models, hardware-attested TEE / Tor / zkAPI cloud rails behind 3-tier Security Profiles, or Darkbloom Earn."
     }
   ]
 
@@ -135,15 +161,6 @@ defmodule RegentsWeb.Cloak do
   # and intentionally does not claim capabilities belonging to another layer.
   @privacy_layers [
     %{
-      id: "local-rewriter",
-      name: "Local Rewriter",
-      scope: "Private Cloud (Venice, Boundless, zkAPI) · Pi Agent · Connected Apps",
-      does:
-        "Paraphrases user writing style, filler, and irrelevant personal framing on-device with Qwen 3.5 9B before prompts leave; fails closed if rewriting errors.",
-      limit:
-        "Does not redact secrets or PII on its own — preserves names, identifiers, file paths, URLs, numbers, code, and exact quotes verbatim so technical prompts stay accurate."
-    },
-    %{
       id: "privacy-shield",
       name: "Universal Privacy Shield",
       scope: "All 4 Chat cloud rails · CloakDoor (127.0.0.1:8742) · Guest Agent Box",
@@ -153,9 +170,19 @@ defmodule RegentsWeb.Cloak do
         "Neural PII is opt-in; when enabled, inspection errors or an unloaded model block cloud sends by default (503 neural_pii_unavailable) unless you explicitly select Degraded (regex-only) in Settings → Connected Apps → Privacy Shield (responses are tagged X-Cloak-Privacy-Mode: degraded-regex-only). Aliases restore only in human-facing reply text, never in tool-call arguments."
     },
     %{
+      id: "local-rewriter",
+      name: "Local Rewriter",
+      scope: "Private Cloud (Venice, Boundless, zkAPI) · Pi Agent · Connected Apps",
+      does:
+        "Paraphrases user writing style, filler, and irrelevant personal framing on-device with Qwen 3.5 9B before prompts leave; fails closed if rewriting errors.",
+      limit:
+        "Does not redact secrets or PII on its own — preserves names, identifiers, file paths, URLs, numbers, code, and exact quotes verbatim so technical prompts stay accurate."
+    },
+    %{
       id: "local-access",
       name: "Local Access",
-      scope: "Local Mode only (100% offline)",
+      scope:
+        "Local Mode only (offline after explicit model/pack downloads; zero cloud-inference code path)",
       does:
         "Injects opt-in Saved Project Profile folders, PDFs, image OCR, on-device Local Voice, Hermes USER.md/MEMORY.md memory, and macOS Calendar/Reminders/Contacts strictly inside Local Mode.",
       limit:
@@ -815,6 +842,8 @@ defmodule RegentsWeb.Cloak do
   def source_url, do: @source_url
   def docs_path, do: @docs_path
   def claude_code_docs_path, do: @claude_code_docs_path
+  def trust_boundaries_path, do: @trust_boundaries_path
+  def proof_strip, do: @proof_strip
   def cost_rows, do: @cost_rows
   def menubar_callouts, do: @menubar_callouts
   def menubar_modes, do: @menubar_modes
@@ -885,7 +914,7 @@ defmodule RegentsWeb.Cloak do
       "author" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
       "publisher" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
       "description" =>
-        "Regents Cloak is a free, open-source (MIT) macOS menu bar app for Apple silicon combining offline local AI (Apple MLX, llama.cpp), zero-telemetry CloakDoor (127.0.0.1:8742) secret redaction for Claude Code, Codex, Grok Build, OpenCode, Goose, and any OpenAI/Anthropic coding agent, and optional hardware-attested TEE, Tor, and zkAPI cloud rails.",
+        "Regents Cloak is a free, open-source (MIT) macOS menu bar firewall and localhost gateway (127.0.0.1:8742) for Claude Code, Codex, OpenCode, Grok Build, and Goose—blocking leaked secrets pre-send with reversible PII masking and spend caps, plus offline Local AI (Apple MLX, llama.cpp) and optional TEE, Tor, and zkAPI cloud rails.",
       "sameAs" => [
         @source_url,
         @releases_url
@@ -935,7 +964,7 @@ defmodule RegentsWeb.Cloak do
       domain: "regents.sh/cloak",
       site: page_url,
       github: @source_url,
-      kicker: "regents.sh/cloak · #{version} · Private AI for macOS",
+      kicker: "regents.sh/cloak · #{version} · Localhost firewall & private AI for macOS",
       headline: Enum.join(@heading, " "),
       summary: @subtitle,
       cards: cards,
@@ -969,7 +998,7 @@ defmodule RegentsWeb.Cloak do
       ],
       audience: [
         "Mac users who want fast offline Local AI (Qwen 3.5 4B, Inkling 2 Mini, Qwen 3.8 27B, Qwen 3.8 Flash Next) or loopback local server discovery with Saved Project Profiles, Local Voice, and offline Local Access that never touches a cloud provider.",
-        "Developers and researchers who want Private Cloud across Boundless, NEAR AI, Venice, and zkAPI with hardware-verified TEEs, per-chat Tor circuits, local style paraphrasing, unlinkable zkAPI payments, or Arc/CCTP V2 + .cloakvault recovery.",
+        "Developers and researchers who want Private Cloud across Boundless, NEAR AI, Venice, and zkAPI with hardware-verified TEEs, per-chat Tor circuits, local style paraphrasing, one-time per-turn zkAPI spend credentials over Tor (see Wallet Security for on-chain deposit correlation limits), or Arc/CCTP V2 + .cloakvault recovery.",
         "Teams running Claude Code, OpenCode, Goose, Grok Build, or OpenAI/Anthropic SDKs who want one localhost endpoint (127.0.0.1:8742) with PII redaction, fail-closed Privacy Shield, and Spend Guardrails, or Darkbloom Earn on Apple silicon."
       ],
       family:
@@ -1052,6 +1081,11 @@ defmodule RegentsWeb.Cloak do
         "### #{doc.summary}\n\n#{doc.body}"
       end)
 
+    proof_steps =
+      Enum.map_join(@proof_strip, "\n", fn item ->
+        "- **#{item.step} #{item.title}:** #{item.detail} (`#{item.code}`)"
+      end)
+
     film = RegentsWeb.Endpoint.static_url() <> RegentsWeb.Endpoint.static_path(@film)
     checksums = release_checksums()
     dl_url = download_url(checksums)
@@ -1061,46 +1095,26 @@ defmodule RegentsWeb.Cloak do
 
     #{@pill}
 
-    Regents Cloak lets you chat with offline models on Apple silicon or switch to private cloud AI per thread. Inspired by Vitalik's anon ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793).
+    #{@subtitle}
 
-    - Local, offline models just had an upgrade. Run Qwen 3.5 4B (8 GB+), Inkling 2 Mini on MLX (~74 tok/s on M4 Max), Ora Computing 2.6/2.4bpw vision GGUFs, or nanoattention with vision and DFlash 2 (16–32 GB+), Qwen 3.8 27B (36 GB+), and Qwen 3.8 Flash Next for coding (64 GB+), or connect Ollama and LM Studio.
-    - Private cloud LLMs are the safer way to use AI. Cloak gives you four independent providers—Boundless, NEAR AI, Venice, and zkAPI—behind clear Allowed connections rules (`Local Mac only`, `zkAPI only`, or `Cloud allowed`), fail-closed Privacy Shield (with opt-in on-device Neural PII), and Spend Guardrails.
-
-    - [Download for Mac (#{checksums.dmg_filename})](#{dl_url})
+    - [Download for Mac (~26 MB, #{checksums.dmg_filename})](#{dl_url})
+    - [5-Minute Claude Code / Codex Setup](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
+    - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
     - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
     - Homebrew Cask: `#{@brew_command}`
     - [#{@watch_label} (#{@watch_time})](#{film})
     - [Install & checksums](#{RegentsWeb.PublicDocuments.url(@install_path)})
     - [Release #{checksums.tag}](#{checksums.release_url})
     - [Read docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
-    - [Claude Code & CloakDoor quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Pricing](#{RegentsWeb.PublicDocuments.url("/pricing")})
     - [#{@forum_label}](#{RegentsWeb.PublicDocuments.url(@forum_path)})
     - [View source](#{@source_url})
 
     #{facts(checksums)}
 
-    ## #{@ecosystem_heading}
+    ## Your first 5 minutes
 
-    #{ecosystem}
-
-    ## #{@modes_title}
-
-    | Mode | Where the prompt is handled | What you need |
-    | --- | --- | --- |
-    #{modes}
-
-    ## Cost & payment methods
-
-    | Rail / Feature | Cost | Payment method |
-    | --- | --- | --- |
-    #{cost_table}
-
-    Full platform pricing: [regents.sh/pricing](#{RegentsWeb.PublicDocuments.url("/pricing")}).
-
-    ## Privacy boundaries (what each layer actually does)
-
-    #{privacy_layers}
+    #{proof_steps}
 
     ## #{@agent.title}
 
@@ -1109,6 +1123,35 @@ defmodule RegentsWeb.Cloak do
     #{Enum.map_join(@agent.bullets, "\n", &"- #{&1}")}
 
     [#{@agent.docs_label}](#{RegentsWeb.PublicDocuments.url(@docs_path)})
+
+    ## Privacy boundaries (what each layer actually does)
+
+    #{privacy_layers}
+
+    See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}) for the full evidence taxonomy and threat-model matrix.
+
+    ## Go further after setup
+
+    - Local, offline models on Apple silicon: run Qwen 3.5 4B (8 GB+), Inkling 2 Mini on MLX (~74 tok/s on M4 Max), Ora Computing 2.6/2.4bpw vision GGUFs, or nanoattention with vision and DFlash 2 (16–32 GB+), Qwen 3.8 27B (36 GB+), and Qwen 3.8 Flash Next for coding (64 GB+), or connect Ollama and LM Studio.
+    - Four optional private cloud rails—Boundless, NEAR AI, Venice, and zkAPI—behind clear Allowed connections rules (`Local Mac only`, `zkAPI only`, or `Cloud allowed`), fail-closed Privacy Shield (with opt-in on-device Neural PII), and Spend Guardrails.
+
+    ## #{@modes_title}
+
+    | Mode | Where the prompt is handled | What you need |
+    | --- | --- | --- |
+    #{modes}
+
+    ## #{@ecosystem_heading}
+
+    #{ecosystem}
+
+    ## Cost & payment methods
+
+    | Rail / Feature | Cost | Payment method |
+    | --- | --- | --- |
+    #{cost_table}
+
+    Full platform pricing: [regents.sh/pricing](#{RegentsWeb.PublicDocuments.url("/pricing")}).
 
     ## Example: Original → Sent
 

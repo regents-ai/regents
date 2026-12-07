@@ -413,7 +413,7 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
       cloak_html = call_endpoint(:get, "/cloak", [{"accept", "text/html"}])
       assert cloak_html.status == 200
       assert cloak_html.resp_body =~ "Regents Cloak"
-      assert cloak_html.resp_body =~ "Private AI for your Mac."
+      assert cloak_html.resp_body =~ "Stop coding agents from leaking secrets."
       assert vary_has_accept?(cloak_html.resp_headers)
 
       changelog_html = call_endpoint(:get, "/changelog/cloak", [{"accept", "text/html"}])

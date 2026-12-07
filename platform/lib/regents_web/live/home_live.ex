@@ -11,14 +11,14 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.Live.Session
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
 
-  @mission "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."
-  @mission_note "Personal agents upgrade here"
+  @mission "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."
+  @mission_note "Built for people running coding and work agents every day"
 
   @product_headlines %{
-    "Cloak" => "Private local and cloud AI.",
-    "Techtree" => "Test and improve your agents.",
+    "Cloak" => "Block leaked secrets from Claude Code & Codex.",
+    "Techtree" => "Improve one agent workflow with before/after proof.",
     "Keyfleet" => "Give your agents a shared workspace.",
-    "Patchbay" => "Find fixes for agent tools.",
+    "Patchbay" => "Diagnose agent tools & hand off local security fixes.",
     "Autolaunch" => "Explore and launch onchain offerings.",
     "Chainagent" => "Trace evidence to strategies.",
     "Protocol" => "Stake $REGENT on Base.",
@@ -87,6 +87,7 @@ defmodule RegentsWeb.HomeLive do
     ## Public resources
 
     - Developer docs: #{PublicDocuments.url("/docs")} · [Markdown directory](#{PublicDocuments.url("/docs/llms.txt")})
+    - Trust boundaries & evidence taxonomy: #{PublicDocuments.url("/docs/trust-boundaries")}
     - Agent authentication and local testing: #{PublicDocuments.url("/auth.md")}
     - Documentation MCP server: #{PublicDocuments.url("/mcp/docs")}
     - OpenAPI specification: #{PublicDocuments.url("/openapi.json")}
@@ -400,7 +401,7 @@ defmodule RegentsWeb.HomeLive do
       %{
         name: "techtree",
         line:
-          "Custom Skills, evaluations, training environments, and open-weight models, built around your workflows, with results you can measure.",
+          "Fixed-cap Workflow Uplift Pilot: baseline one real workflow, lock a held-out evaluation split, and deliver reproducible before/after proof measuring Task Success and Cost per Successful Task.",
         site: "https://regents.sh/techtree",
         github: "https://github.com/regents-ai/techtree"
       },
@@ -487,7 +488,7 @@ defmodule RegentsWeb.HomeLive do
         index: "03",
         anchor: "techtree",
         eyebrow: "Techtree — Uplift",
-        title: "Own your agent uplift.",
+        title: "Evaluate and improve one agent workflow.",
         description: summaries["techtree"],
         action: "uplift",
         supporting: nil,
@@ -506,7 +507,7 @@ defmodule RegentsWeb.HomeLive do
           %{
             title: "Sealed Docker environments & Evals.",
             copy:
-              "Multi-repeat Verifiers suites and offline Harbor Docker sandboxes (oracle=1.0, nop=0.0) verified hack-free and ready for Prime Intellect’s Model Factory.",
+              "Multi-repeat Verifiers suites and offline Harbor Docker sandboxes (network_mode=none, oracle=1.0, nop=0.0) screened with AutoFA against grader-tampering and git-history cheats and ready for Prime Intellect’s Model Factory.",
             status: :live,
             link: %{label: "See Environments", href: "/techtree/services/environments"}
           },

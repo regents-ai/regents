@@ -14,9 +14,9 @@ defmodule RegentsWeb.RegentOpsLive do
     %{
       id: "compare",
       name: "Techtree",
-      headline: "Uplift your agents and evals.",
+      headline: "Improve one agent workflow—with proof.",
       line:
-        "Custom Skills, evaluations, training environments, and open-weight models for live business workflows.",
+        "Fixed-cap pilot: baseline one real workflow, run a held-out evaluation, and get reproducible before/after results + rollback kit.",
       access_badge: "No account",
       first_safe_action: "Inspect verified runs",
       tint: "#2fa866",
@@ -80,11 +80,11 @@ defmodule RegentsWeb.RegentOpsLive do
     %{
       id: "cloak/rewrite",
       name: "Cloak",
-      headline: "Private AI for your Mac.",
+      headline: "Localhost firewall for coding agents.",
       line:
-        "macOS menu bar app for Local AI, Private Cloud (Boundless, NEAR AI, Venice, zkAPI), coding tools, and Darkbloom Earn.",
+        "Connect Claude Code or Codex to 127.0.0.1:8742 in 5 minutes to block leaked secrets, inspect outbound prompts, and add offline/private rails.",
       access_badge: "No account",
-      first_safe_action: "Install on Mac",
+      first_safe_action: "Protect Claude Code / Codex",
       tint: "#a97bf0",
       action: "Open Cloak"
     }
@@ -239,7 +239,7 @@ defmodule RegentsWeb.RegentOpsLive do
     """
     # Regents Labs — App Overview
 
-    Personal agents upgrade here. Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+    Built for people running coding and work agents every day. Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
 
     ## Try without signing in
 
@@ -314,9 +314,11 @@ defmodule RegentsWeb.RegentOpsLive do
         <header class="regent-ops-heading rg-panel rg-panel--surface rg-panel__body">
           <div class="regent-ops-intro">
             <p class="regent-ops-kicker">Regents Labs</p>
-            <h1 id="regent-ops-heading" tabindex="-1">Personal agents upgrade here</h1>
+            <h1 id="regent-ops-heading" tabindex="-1">
+              Built for people running coding and work agents every day
+            </h1>
             <p class="regent-ops-lede">
-              Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+              Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
             </p>
             <div class="regent-ops-cta">
               <a href="/cloak" class="rg-button rg-button--primary">

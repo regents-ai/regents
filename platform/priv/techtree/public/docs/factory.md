@@ -2,7 +2,7 @@
 
 Own your agent intelligence instead of renting slow, expensive frontier reasoning calls on the workflows your business repeats every day.
 
-Prime Intellect's Model Factory gives companies the GPU infrastructure and control plane frontier labs run: train a custom open-weight model on your tasks, deploy it, and use production failures to train the next version. **Techtree is the applied uplift and verification team built natively on Prime Intellect's open stack (`Verifiers`, `Harbor`, and `prime-rl`)** — so you get non-leaky evals, hack-free Docker environments, model-tuned Skills, and proven 3B–14B open-weight specialists fast, with **100% artifact ownership and zero vendor lock-in**. Techtree is independent of Prime Intellect.
+Prime Intellect's Model Factory gives companies the GPU infrastructure and control plane frontier labs run: train a custom open-weight model on your tasks, deploy it, and use production failures to train the next version. **Techtree is the applied uplift and verification team built natively on Prime Intellect's open stack (`Verifiers`, `Harbor`, and `prime-rl`)** — so you get held-out-split-isolated evals, soundness-screened offline Docker environments (`network_mode=none`, `oracle=1.0`, `nop=0.0`, AutoFA tamper checks), model-tuned Skills, and proven 3B–14B open-weight specialists fast, with **100% artifact ownership and zero vendor lock-in**. Techtree is independent of Prime Intellect.
 
 ## 1. Qualify first (Gate 0)
 
@@ -22,7 +22,7 @@ Measure your current production setup and the candidate open model on the exact 
 
 ## 5. Train with `prime-rl`
 
-Start with LoRA supervised fine-tuning on accepted examples (or zero-leakage frontier synthetic distillation when examples are sparse), then add verifiable-reward single-turn or multi-turn RL once scoring is verified. Agree a hard compute cap upfront.
+Start with LoRA supervised fine-tuning on accepted examples (or held-out-split-isolated frontier synthetic distillation checked by digest when examples are sparse), then add verifiable-reward single-turn or multi-turn RL once scoring is verified. Agree a hard compute cap upfront.
 
 In our [16,126-trial four-lane proof](/techtree/blog/uplift-factory-four-lanes-proof) (9 live `prime-rl v0.11.0` runs), frontier-distilled 4B specialists beat 8× larger `Qwen3-32B-AWQ (Thinking)` on two benchmarks (`98.4%` vs `97.4%` and `82.5%` vs `78.1%`) with zero Skill prompt, `12×` fewer tokens, and `23×` lower latency, while pure single-turn GRPO RL with zero gold labels lifted held-out accuracy `+21.9 pp` (`p = 1.22e-4`).
 

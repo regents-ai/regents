@@ -10,6 +10,7 @@
     position: relative;
     isolation: isolate;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     margin-block-start: var(--space-2);
     padding: var(--space-8) var(--space-6) calc(var(--space-8) + var(--space-2));
@@ -40,8 +41,11 @@
     position: relative;
     z-index: var(--rg-layer-card);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: var(--space-3);
+    inline-size: 100%;
+    min-inline-size: 0;
     max-inline-size: 60rem;
   }
 
@@ -100,6 +104,9 @@
   }
   .phero__kicker {
     color: var(--color-link);
+    max-inline-size: 100%;
+    white-space: normal;
+    text-wrap: balance;
   }
   .phero__title {
     font-size: clamp(2.5rem, 7.4vw, 6.25rem);
@@ -124,6 +131,80 @@
   .phero .actions {
     justify-content: center;
     margin-block-start: var(--space-1);
+  }
+  .pilot-card {
+    display: grid;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 52rem;
+    margin-block-start: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--hairline-strong, var(--hairline));
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    text-align: start;
+  }
+  .pilot-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .pilot-card__head .pill {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  .pilot-card__title {
+    font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .pilot-card__terms {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .pilot-card__terms > div {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+  }
+  .pilot-card__terms dt {
+    color: var(--color-fg);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .pilot-card__terms dd {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .pilot-card .actions {
+    justify-content: flex-start;
+    margin-block-start: 0;
+  }
+  .pilot-card__note {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+  .pilot-specialist-levers {
+    margin-block-start: var(--space-3);
+  }
+  @media (max-width: 48rem) {
+    .pilot-card {
+      padding: var(--space-3);
+    }
+    .pilot-card__terms {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .phero .btn,
   .band .btn {

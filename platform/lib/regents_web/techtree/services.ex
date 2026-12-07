@@ -483,7 +483,7 @@ defmodule RegentsWeb.Techtree.Services do
         icon: "boxes",
         line: "Sealed offline Docker sandboxes for eval & RL",
         promise:
-          "Build resettable, offline Docker environments verified hack-free (oracle passes, empty attempts score zero) for testing and RL-training agents.",
+          "Build resettable, offline Docker environments screened for soundness (network_mode=none, oracle=1.0, nop=0.0, and AutoFA tamper checks) for testing and RL-training agents.",
         price: 3,
         call:
           "Bring the workflow, Skill, or repository. We’ll agree the task set, offline image dependencies, and soundness bar before building.",
@@ -583,7 +583,7 @@ defmodule RegentsWeb.Techtree.Services do
         promise:
           "Replace slow, expensive frontier calls on your #1 repeated workflow with a fast open-weight specialist you own — proven on unseen cases first.",
         more:
-          "We qualify cheaper existing models and Skills first, then train a narrow 3B–14B specialist (LoRA SFT, zero-leakage distillation, or single- and multi-turn verifier-reward RL) on prime-rl. You own the PEFT weights, the Verifiers test suite, the Prompt Alignment receipt, the bundled serve/ deploy pack, and the prime-rl recipe — deploy Monday morning on vLLM or scale directly onto Prime Intellect’s Model Factory with zero lock-in.",
+          "We qualify cheaper existing models and Skills first, then train a narrow 3B–14B specialist (LoRA SFT, held-out-split-isolated distillation (train/val/held-out overlap checked by digest), or single- and multi-turn verifier-reward RL) on prime-rl. You own the PEFT weights, the Verifiers test suite, the Prompt Alignment receipt, the bundled serve/ deploy pack, and the prime-rl recipe — deploy Monday morning on vLLM or scale directly onto Prime Intellect’s Model Factory with zero lock-in.",
         price: 4,
         call:
           "Bring one repeated workflow, your current monthly volume/cost, and real examples. We can start with a fast Gate 0 diagnostic before any GPU training.",
@@ -638,7 +638,7 @@ defmodule RegentsWeb.Techtree.Services do
         fit: %{
           best: [
             "One narrow, high-volume repeated workflow currently hitting slow or expensive frontier calls.",
-            "Teams that want to own open-weight 3B–14B specialists (LoRA SFT, zero-leakage distillation, or single- and multi-turn verifier-reward RL) and deploy on vLLM or Prime Intellect.",
+            "Teams that want to own open-weight 3B–14B specialists (LoRA SFT, held-out-split-isolated distillation (train/val/held-out overlap checked by digest), or single- and multi-turn verifier-reward RL) and deploy on vLLM or Prime Intellect.",
             "Workflows with a verified scorer (or Gate 0 qualification) and clear held-out success criteria."
           ],
           not_fit: [

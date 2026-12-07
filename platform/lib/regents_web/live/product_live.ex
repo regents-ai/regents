@@ -16,13 +16,13 @@ defmodule RegentsWeb.ProductLive do
       name: "Techtree",
       domain: "regents.sh/techtree",
       about: [
-        "Techtree is for a team that runs an agent workflow that matters. It puts the open tools NVIDIA, Prime Intellect, Microsoft, Hugging Face and others publish for agent Skills, evals, environments and model training to work on your workflow, in a small paid project that ends on a final test on cases the work never saw.",
-        "Its open tools also run on your own computer: the Hello World Climb runs one agent without a Skill and with one, and a signed Result can be checked offline. Practice tasks from your own code history and NVIDIA NeMo support are planned."
+        "Techtree runs one focused, fixed-cap Workflow Uplift Pilot (quoted upfront before work begins) for a team with a production agent workflow and 20–100 real examples. We establish a multi-repeat baseline, freeze a held-out evaluation split, choose the smallest delivery lever that pays back (Skill, Eval, Environment, or open-weight specialist), and report Task Success and Cost per Successful Task with an honest verdict guarantee, 100% artifact ownership, and one local rerun command.",
+        "Its open tools also run on your own computer: the Hello World Climb runs one agent without a Skill and with one, and a signed Result can be verified offline."
       ],
       audience: [
-        "Teams that run an agent workflow that matters and have no time to learn new open-source systems.",
-        "Teams that want one Skill, one eval suite, one environment or one smaller model built around their work.",
-        "Owners who want an application reviewed for security once, or their sites watched every month."
+        "Engineering teams running a production agent workflow who want reproducible before/after proof on Task Success and Cost per Successful Task.",
+        "Teams that want a single fixed-cap pilot with 100% artifact ownership and an adoption & rollback kit rather than an open-ended consulting retainer.",
+        "Owners who also need targeted Security, Forecasting, or Swarm Verify checks once a workflow baseline is in place."
       ],
       family:
         "Techtree is where a Regent proves an edge. Local runs and offline checks need no Techtree account, and model calls go to the provider you configure and may cost money there.",

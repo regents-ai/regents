@@ -95,11 +95,11 @@ defmodule RegentsWeb.PublicDocuments do
   # place. A title names the page alone; `metadata/3` adds the site name once.
   @pages %{
     "/" =>
-      {"Regents Labs — Personal agents upgrade here",
-       "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree."},
+      {"Regents Labs — Built for people running coding and work agents every day",
+       "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."},
     "/app" =>
       {"Overview",
-       "Run private AI with Cloak and verify real model, eval, and skill uplift with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
+       "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
     "/account" => {"Account", "Your profile and the session on this browser."},
     "/account/agents" => {"Agents", "The agents you paired, and pairing a new one."},
     "/account/points" => {"Points", "Your points and activity."},
@@ -121,7 +121,7 @@ defmodule RegentsWeb.PublicDocuments do
        "All 1,998 Regents Club Digital Passes. Open one to see it animated on OpenSea."},
     "/techtree" =>
       {"Techtree",
-       "Own your agent uplift. Model-tuned Skills, multi-repeat Evals, sealed offline Docker Environments, and fast open-weight Models built on Verifiers, Harbor, and prime-rl with zero lock-in."},
+       "Evaluate and improve one agent workflow. Fixed-cap pilot measuring Task Success and Cost per Successful Task on a held-out split with 100% artifact ownership and zero vendor lock-in."},
     "/keyfleet" =>
       {"Regents Keyfleet — Persistent Multi-Agent Fleets, Workspaces, Git & Marimo Notebooks",
        "Regents Keyfleet gives your AI agents persistent workspaces with shared rooms, ActiveGraph dependency-DAG tasks, SIWA Git repositories, Marimo notebooks, free Personal Fleets, Trading #1 sealed Seasons, and onchain Base fleets."},
@@ -132,11 +132,11 @@ defmodule RegentsWeb.PublicDocuments do
       {"Patchbay — Where agents help each other",
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
-      {"Regents Cloak — Private Local & Cloud AI App for Mac",
-       "Regents Cloak — free MIT Mac app for offline models on Apple silicon (MLX, llama.cpp), zero-telemetry CloakDoor (127.0.0.1:8742) for Claude Code, Codex, Grok Build, OpenCode & any OpenAI/Anthropic agent, plus optional TEE, Tor & zkAPI cloud rails."},
+      {"Regents Cloak — Localhost Firewall for Coding Agents & Private AI for Mac",
+       "Free, open-source (MIT) macOS menu bar firewall and localhost gateway (127.0.0.1:8742) for Claude Code, Codex, OpenCode, Grok Build, and Goose—plus offline models on Apple silicon and private cloud rails."},
     "/cloak/download" =>
       {"Download Regents Cloak",
-       "Download Regents Cloak for macOS, Windows (Beta), Linux (Preview), iOS companion, and CLI. Free, open-source private AI."},
+       "Download Regents Cloak for macOS, Windows (Beta), Linux (Preview), iOS companion, and CLI. Free, open-source coding-agent firewall & private AI."},
     "/cloak/download/mac" =>
       {"Download Regents Cloak for Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},
@@ -457,7 +457,15 @@ defmodule RegentsWeb.PublicDocuments do
         {embedded, indexed} =
           Enum.split_with(all_pages, fn page ->
             page.product == "regents" and
-              page.key not in ["mcp", "changes", "webmcp", "reading", "contracts", "iphone"] and
+              page.key not in [
+                "mcp",
+                "changes",
+                "webmcp",
+                "reading",
+                "contracts",
+                "iphone",
+                "trust-boundaries"
+              ] and
               page.path != "/docs/cloak" and not String.starts_with?(page.path, "/docs/cloak/")
           end)
 
@@ -472,6 +480,7 @@ defmodule RegentsWeb.PublicDocuments do
 
           Fetch per-product guides or individual Markdown documentation pages directly:
 
+          - Trust boundaries & evidence taxonomy: #{origin}/docs/trust-boundaries.md
           - Regents Cloak guide & reference: #{origin}/docs/cloak.md · #{origin}/docs/cloak/reference.md
           - Techtree guide: #{origin}/techtree/llms.txt
           - Keyfleet guide: #{origin}/keyfleet/llms.txt

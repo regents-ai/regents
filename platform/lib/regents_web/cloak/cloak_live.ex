@@ -22,6 +22,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
       assign(assigns,
         ecosystem: Cloak.ecosystem(),
         window: Cloak.window(),
+        proof_strip: Cloak.proof_strip(),
         menubar_callouts: Cloak.menubar_callouts(),
         menubar_modes: Cloak.menubar_modes(),
         boundaries: Cloak.boundaries(),
@@ -60,6 +61,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <%= case part do %>
               <% {:text, text} -> %>
                 {text}
+              <% {:code, text} -> %>
+                <code>{text}</code>
               <% {:link, label, href} -> %>
                 <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
             <% end %>
@@ -72,8 +75,15 @@ defmodule RegentsWeb.Cloak.CloakLive do
             navigate={~p"/cloak/download/mac"}
           >
             <.apple_mark />
-            <span>Download for Mac</span>
+            <span>Download for Mac (~26 MB)</span>
           </.link>
+          <a
+            id="cloak-setup-quickstart"
+            class="cloak-button"
+            href={Cloak.claude_code_docs_path()}
+          >
+            <span>5-Minute Claude Code / Codex Setup</span>
+          </a>
           <button
             id="cloak-watch"
             class="cloak-button"
@@ -96,54 +106,230 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <span class="cloak-button__time">{Cloak.watch_time()}</span>
           </button>
         </div>
+        <p class="cloak-hero__trust">
+          <a
+            id="cloak-trust-boundaries-badge"
+            class="cloak-trust-badge"
+            href={Cloak.trust_boundaries_path()}
+          >
+            Explicit evidence &amp; threat-model limits · Read Trust Boundaries →
+          </a>
+        </p>
         <p class="cloak-hero__facts">{@facts}</p>
         <p class="cloak-hero__facts">
           Invited to test Regents on iPhone? <a href="/docs/iphone">Install the beta</a>.
         </p>
       </header>
 
-      <%!-- Integrations banner: logos + company names for Cloak's modes --%>
-      <section class="cloak-integrations" aria-labelledby="cloak-integrations-heading">
-        <div class="cloak-integrations__head">
-          <h2 id="cloak-integrations-heading" class="cloak-integrations__title">Integrations</h2>
+      <%!-- Section 2: Immediate Proof Strip ("Your first 5 minutes") --%>
+      <section
+        id="first-five-minutes"
+        class="cloak-proof-strip"
+        aria-labelledby="cloak-proof-strip-heading"
+      >
+        <div class="cloak-proof-strip__head">
+          <h2 id="cloak-proof-strip-heading" class="cloak-proof-strip__title">
+            Your first 5 minutes
+          </h2>
+          <a class="cloak-text-link" href={Cloak.trust_boundaries_path()}>
+            Trust boundaries &amp; verification →
+          </a>
         </div>
-        <ul class="cloak-integrations__grid">
-          <li :for={group <- @ecosystem} class="cloak-integrations__card">
-            <span class="cloak-integrations__mode">{group.mode}</span>
-            <div class="cloak-integrations__logos">
-              <%= for {partner, idx} <- Enum.with_index(group.partners) do %>
-                <span :if={idx > 0} class="cloak-integrations__plus" aria-hidden="true">+</span>
-                <a
-                  class="cloak-integrations__partner"
-                  href={partner.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={"Open #{partner.name} in a new tab"}
-                >
-                  <.partner_mark id={partner.id} />
-                  <span class={if Map.get(partner, :wordmark), do: "cloak-sr-only"}>
-                    {partner.name}
-                  </span>
-                </a>
-              <% end %>
+        <ol class="cloak-mode-grid cloak-proof-strip__grid">
+          <li :for={item <- @proof_strip} class="cloak-card cloak-proof-step">
+            <div class="cloak-proof-step__head">
+              <span class="cloak-proof-step__num">{item.step}</span>
+              <h3>{item.title}</h3>
             </div>
-            <%= if note_href = Map.get(group, :note_href) do %>
-              <a
-                class="cloak-integrations__note cloak-integrations__note-link"
-                href={note_href}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {group.note}
-              </a>
-            <% else %>
-              <span class="cloak-integrations__note">{group.note}</span>
-            <% end %>
+            <p class="cloak-proof-step__detail">{item.detail}</p>
+            <code class="cloak-proof-step__code">{item.code}</code>
           </li>
-        </ul>
+        </ol>
       </section>
 
-      <%!-- Section 1: Menu-bar app callout card (llama.app showcase) --%>
+      <%!-- Section 3: Connected Apps & Firewall (promoted above Local AI / Private Cloud rails) --%>
+      <section id="agent" class="cloak-section" aria-labelledby="cloak-build-heading">
+        <div class="cloak-section__head">
+          <h2 id="cloak-build-heading">Connected Apps &amp; Localhost Firewall</h2>
+          <p>
+            Give Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, Cline, Aider, and your own scripts one
+            localhost Anthropic &amp; OpenAI API at <code>127.0.0.1:8742</code>
+            with Universal Privacy Shield,
+            Spend Guardrails, and enforceable Security Profiles.
+          </p>
+        </div>
+
+        <div class="cloak-dev">
+          <div class="cloak-dev__copy">
+            <h3>Anthropic &amp; OpenAI local API</h3>
+            <p>
+              Point Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, or any Anthropic/OpenAI SDK at
+              CloakDoor. Route across all 5 rails with fail-closed Privacy Shield, Spend Guardrails, and local rephrasing.
+            </p>
+            <ul class="cloak-checks">
+              <li :for={bullet <- @api_bullets}>
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>{bullet}</span>
+              </li>
+            </ul>
+            <div class="cloak-links-row cloak-links-row--inline">
+              <a class="cloak-text-link" href={Cloak.claude_code_docs_path()}>Claude Code quickstart →</a>
+              <a class="cloak-text-link" href={Cloak.trust_boundaries_path()}>Trust boundaries →</a>
+              <a class="cloak-text-link" href={Cloak.docs_path()}>API &amp; agent reference →</a>
+              <.link navigate={~p"/cloak/install"} class="cloak-text-link">Install &amp; checksums →</.link>
+            </div>
+          </div>
+
+          <div class="cloak-dev__terminals">
+            <div class="cloak-terminal">
+              <div class="cloak-terminal__bar">
+                <div class="cloak-terminal__dots" aria-hidden="true">
+                  <i></i><i></i><i></i>
+                </div>
+                <span class="cloak-terminal__label">Claude Code · Anthropic API</span>
+                <button
+                  id="cloak-copy-claude"
+                  type="button"
+                  class="cloak-copy-btn"
+                  phx-hook="CopyCommand"
+                  data-copy={@claude_code_example}
+                  aria-label="Copy Claude Code command"
+                >
+                  Copy
+                </button>
+              </div>
+              <pre class="cloak-terminal__code"><code><span class="cloak-tok-cmd">ANTHROPIC_BASE_URL</span>=<span class="cloak-tok-str">http://127.0.0.1:8742</span> \
+    <span class="cloak-tok-cmd">ANTHROPIC_API_KEY</span>=<span class="cloak-tok-str">cloak-...</span> \
+    <span class="cloak-tok-cmd">CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</span>=<span class="cloak-tok-str">1</span> \
+    <span class="cloak-tok-cmd">claude</span></code></pre>
+            </div>
+
+            <div class="cloak-terminal">
+              <div class="cloak-terminal__bar">
+                <div class="cloak-terminal__dots" aria-hidden="true">
+                  <i></i><i></i><i></i>
+                </div>
+                <span class="cloak-terminal__label">OpenAI API · curl / SDKs</span>
+                <button
+                  id="cloak-copy-curl"
+                  type="button"
+                  class="cloak-copy-btn"
+                  phx-hook="CopyCommand"
+                  data-copy={@curl_example}
+                  aria-label="Copy curl command"
+                >
+                  Copy
+                </button>
+              </div>
+              <pre class="cloak-terminal__code"><code><span class="cloak-tok-prompt">$</span> <span class="cloak-tok-cmd">curl</span> http://127.0.0.1:8742/v1/chat/completions \
+      -H <span class="cloak-tok-str">"Authorization: Bearer cloak-..."</span> \
+      -H <span class="cloak-tok-str">"Content-Type: application/json"</span> \
+      -d <span class="cloak-tok-str">'&#123;</span>
+    <span class="cloak-tok-str">    "model": "auto",</span>
+    <span class="cloak-tok-str">    "messages": [&#123;"role": "user", "content": "Review PR #418."&#125;]</span>
+    <span class="cloak-tok-str">  &#125;'</span></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="cloak-compare-wrap">
+          <h3>Privacy Boundaries: separate secrets, style, and local files</h3>
+          <p class="cloak-compare-wrap__sub">
+            Instead of sending your IP address, account key, and raw credentials to every cloud model, Cloak splits protection into three explicit layers: Universal Privacy Shield (pre-send secret tripwire, reversible aliases, and opt-in fail-closed NewmeanPII with explicit Degraded regex-only mode), Local Rewriter (paraphrases user style), and Local Access (Local Mode only). Read the full <a
+              class="cloak-text-link"
+              href={Cloak.trust_boundaries_path()}
+            >Trust Boundaries matrix</a>.
+          </p>
+
+          <div class="cloak-mode-grid cloak-layers-grid" aria-label="Privacy layer boundaries">
+            <article
+              :for={layer <- @privacy_layers}
+              class="cloak-card cloak-mode-card cloak-layer-card"
+              data-layer={layer.id}
+            >
+              <span class="cloak-mode-card__ram">{layer.scope}</span>
+              <h4>{layer.name}</h4>
+              <p>{layer.does}</p>
+              <p class="cloak-layer-card__limit"><strong>Boundary:</strong> {layer.limit}</p>
+            </article>
+          </div>
+
+          <figure class="cloak-compare">
+            <div class="cloak-card cloak-compare__side">
+              <div class="cloak-compare__top">
+                <span>Direct cloud AI</span>
+                <span>IP + account + style</span>
+              </div>
+              <div class="cloak-compare__apps">
+                <span>Chat app</span>
+                <span>Coding agent</span>
+                <span>Your app</span>
+              </div>
+              <div class="cloak-compare__stacks">
+                <div class="cloak-compare__box">
+                  <span>Raw prompt</span>
+                  <hr />
+                  <span class="cloak-compare__muted">Account key + IP</span>
+                </div>
+                <div class="cloak-compare__box">
+                  <span>Raw prompt</span>
+                  <hr />
+                  <span class="cloak-compare__muted">Account key + IP</span>
+                </div>
+                <div class="cloak-compare__box">
+                  <span>Raw prompt</span>
+                  <hr />
+                  <span class="cloak-compare__muted">Account key + IP</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="cloak-card cloak-compare__side">
+              <div class="cloak-compare__top">
+                <span>With Cloak</span>
+                <span>Shield · Rewritten · Tor</span>
+              </div>
+              <div class="cloak-compare__apps">
+                <span>Chat</span>
+                <span>Pi VM agent</span>
+                <span>CloakDoor API</span>
+              </div>
+              <div class="cloak-compare__cloak">
+                <div class="cloak-compare__brand">
+                  <img src={~p"/images/cloak/icon.png"} width="18" height="18" alt="" />
+                  <strong>Cloak</strong>
+                </div>
+                <div class="cloak-compare__pipe">
+                  <div>
+                    <span>Universal Privacy Shield (tripwire + aliases + opt-in NewmeanPII)</span>
+                    <span class="cloak-compare__tag">Fail-closed</span>
+                  </div>
+                  <hr />
+                  <div>
+                    <span>Local Rewriter (Qwen 3.5 9B style paraphrase)</span>
+                    <span class="cloak-compare__tag">On-device</span>
+                  </div>
+                  <hr />
+                  <div>
+                    <span>NIC-less VM · Per-chat Tor · 5 rails · Spend Guardrails</span>
+                    <span class="cloak-compare__tag">Isolated</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <%!-- Menu-bar app callout card --%>
       <section class="cloak-stage" aria-label="Cloak in the menu bar">
         <div class="cloak-stage__panel">
           <ol class="cloak-callouts">
@@ -233,6 +419,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <nav class="cloak-hero__links cloak-stage__links" aria-label="Cloak resources">
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
           <span aria-hidden="true">·</span>
+          <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>
+          <span aria-hidden="true">·</span>
           <a href={Cloak.docs_path()}>Docs</a>
           <span aria-hidden="true">·</span>
           <a id="cloak-forum-link" href={~p"/patchbay/cloak"}>{Cloak.forum_label()}</a>
@@ -243,18 +431,23 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </nav>
       </section>
 
-      <%!-- Section 2: 3 modes for every Mac (exact llama.app 3-card grid) --%>
-      <section id="modes" class="cloak-section" aria-labelledby="cloak-modes-heading">
+      <%!-- Section 4: Go further after setup (Progressive Disclosure: Local AI, Private Cloud rails, Integrations, Cost, Darkbloom Earn) --%>
+      <section
+        id="go-further"
+        class="cloak-section cloak-go-further"
+        aria-labelledby="cloak-go-further-heading"
+      >
         <div class="cloak-section__head">
-          <h2 id="cloak-modes-heading">Three modes. Usable on any Mac with an M1 or better.</h2>
+          <span class="cloak-eyebrow">Optional after coding-agent setup</span>
+          <h2 id="cloak-go-further-heading">Go further after setup</h2>
           <p>
-            Choose what Cloak can connect to (Local Mac only, zkAPI only, or Cloud allowed) across
-            Local AI, four Private Cloud providers (Boundless, NEAR AI, Venice, and zkAPI), and
-            Darkbloom Earn.
+            Start with CloakDoor as a free localhost firewall for Claude Code and Codex. Whenever you
+            want more, turn on offline Apple silicon models, four private cloud rails behind 3-tier
+            Security Profiles, or Darkbloom Earn.
           </p>
         </div>
 
-        <div class="cloak-mode-grid">
+        <div id="modes" class="cloak-mode-grid">
           <article :for={card <- @mode_cards} class="cloak-card cloak-mode-card" data-mode={card.id}>
             <span class="cloak-mode-card__ram">{card.ram}</span>
             <h3>{card.name}</h3>
@@ -279,10 +472,13 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <a class="cloak-text-link" href="/docs/cloak/wallets">
             Wallet security &amp; 30-day zkAPI limit →
           </a>
+          <a class="cloak-text-link" href={Cloak.trust_boundaries_path()}>
+            Trust boundaries &amp; audit status →
+          </a>
         </div>
       </section>
 
-      <%!-- Section 3: Chat + API comparison with connected ecosystem bar --%>
+      <%!-- Chat + API comparison with connected ecosystem bar --%>
       <section class="cloak-section" aria-labelledby="cloak-dual-heading">
         <div class="cloak-section__head">
           <h2 id="cloak-dual-heading">Chat locally, or cloak your cloud</h2>
@@ -389,15 +585,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
-      <%!-- Section 3: Zero-config privacy boundaries (llama.app "Nothing to set up") --%>
+      <%!-- Zero-config privacy boundaries & verified startup checklist --%>
       <section class="cloak-section cloak-split" aria-labelledby="cloak-boundaries-heading">
         <div class="cloak-split__copy">
-          <h2 id="cloak-boundaries-heading">A hedge against a more-dangerous future</h2>
+          <h2 id="cloak-boundaries-heading">Enforceable boundaries you control</h2>
           <p>
-            Private cloud LLMs are the safer way to use AI — Cloak aggregates 4 of them. Your
-            personal and business info is being tracked and logged across mainstream AI tools, and
-            the future usage of your most important personal information is unknown and historically
-            dangerous for some groups of people.
+            Private cloud LLMs are the safer way to use AI — Cloak aggregates 4 of them behind
+            explicit 3-tier Security Profiles (<code>Local Mac only</code>, <code>zkAPI only</code>,
+            or <code>Cloud allowed</code>) enforced inside Supervisor itself.
           </p>
           <p class="cloak-split__aside">
             Cloak enforces 3-tier Security Profiles, Universal Privacy Shield (with opt-in
@@ -452,10 +647,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
-      <%!-- Section 4: Built for Apple silicon (llama.app 3-card bento) --%>
+      <%!-- Built for Apple silicon (3-card bento) --%>
       <section class="cloak-section" aria-labelledby="cloak-silicon-heading">
         <div class="cloak-section__head">
-          <h2 id="cloak-silicon-heading">Local, offline models just had an upgrade</h2>
+          <h2 id="cloak-silicon-heading">Local, offline models on Apple silicon</h2>
           <p>
             Your MacBook can run Inkling 2 Mini and it
             <a
@@ -546,183 +741,48 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
-      <%!-- Section 6: Build on Cloak (llama.app "Build on Llama" + comparison diagram) --%>
-      <section id="agent" class="cloak-section" aria-labelledby="cloak-build-heading">
-        <div class="cloak-section__head">
-          <h2 id="cloak-build-heading">Build on Cloak</h2>
-          <p>
-            Give Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, Cline, Aider, and your own scripts one
-            localhost Anthropic &amp; OpenAI API with Universal Privacy Shield, Spend Guardrails, and Tor routing.
-          </p>
+      <%!-- Integrations banner: logos + company names for Cloak's optional rails --%>
+      <section class="cloak-integrations" aria-labelledby="cloak-integrations-heading">
+        <div class="cloak-integrations__head">
+          <h2 id="cloak-integrations-heading" class="cloak-integrations__title">Integrations</h2>
         </div>
-
-        <div class="cloak-dev">
-          <div class="cloak-dev__copy">
-            <h3>Anthropic &amp; OpenAI local API</h3>
-            <p>
-              Point Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, or any Anthropic/OpenAI SDK at
-              CloakDoor. Route across all 5 rails with fail-closed Privacy Shield, Spend Guardrails, and local rephrasing.
-            </p>
-            <ul class="cloak-checks">
-              <li :for={bullet <- @api_bullets}>
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  aria-hidden="true"
+        <ul class="cloak-integrations__grid">
+          <li :for={group <- @ecosystem} class="cloak-integrations__card">
+            <span class="cloak-integrations__mode">{group.mode}</span>
+            <div class="cloak-integrations__logos">
+              <%= for {partner, idx} <- Enum.with_index(group.partners) do %>
+                <span :if={idx > 0} class="cloak-integrations__plus" aria-hidden="true">+</span>
+                <a
+                  class="cloak-integrations__partner"
+                  href={partner.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={"Open #{partner.name} in a new tab"}
                 >
-                  <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span>{bullet}</span>
-              </li>
-            </ul>
-            <div class="cloak-links-row cloak-links-row--inline">
-              <a class="cloak-text-link" href={Cloak.claude_code_docs_path()}>Claude Code quickstart →</a>
-              <a class="cloak-text-link" href={Cloak.docs_path()}>API &amp; agent reference →</a>
-              <.link navigate={~p"/cloak/install"} class="cloak-text-link">Install &amp; checksums →</.link>
+                  <.partner_mark id={partner.id} />
+                  <span class={if Map.get(partner, :wordmark), do: "cloak-sr-only"}>
+                    {partner.name}
+                  </span>
+                </a>
+              <% end %>
             </div>
-          </div>
-
-          <div class="cloak-dev__terminals">
-            <div class="cloak-terminal">
-              <div class="cloak-terminal__bar">
-                <div class="cloak-terminal__dots" aria-hidden="true">
-                  <i></i><i></i><i></i>
-                </div>
-                <span class="cloak-terminal__label">Claude Code · Anthropic API</span>
-                <button
-                  id="cloak-copy-claude"
-                  type="button"
-                  class="cloak-copy-btn"
-                  phx-hook="CopyCommand"
-                  data-copy={@claude_code_example}
-                  aria-label="Copy Claude Code command"
-                >
-                  Copy
-                </button>
-              </div>
-              <pre class="cloak-terminal__code"><code><span class="cloak-tok-cmd">ANTHROPIC_BASE_URL</span>=<span class="cloak-tok-str">http://127.0.0.1:8742</span> \
-    <span class="cloak-tok-cmd">ANTHROPIC_API_KEY</span>=<span class="cloak-tok-str">cloak-...</span> \
-    <span class="cloak-tok-cmd">CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</span>=<span class="cloak-tok-str">1</span> \
-    <span class="cloak-tok-cmd">claude</span></code></pre>
-            </div>
-
-            <div class="cloak-terminal">
-              <div class="cloak-terminal__bar">
-                <div class="cloak-terminal__dots" aria-hidden="true">
-                  <i></i><i></i><i></i>
-                </div>
-                <span class="cloak-terminal__label">OpenAI API · curl / SDKs</span>
-                <button
-                  id="cloak-copy-curl"
-                  type="button"
-                  class="cloak-copy-btn"
-                  phx-hook="CopyCommand"
-                  data-copy={@curl_example}
-                  aria-label="Copy curl command"
-                >
-                  Copy
-                </button>
-              </div>
-              <pre class="cloak-terminal__code"><code><span class="cloak-tok-prompt">$</span> <span class="cloak-tok-cmd">curl</span> http://127.0.0.1:8742/v1/chat/completions \
-      -H <span class="cloak-tok-str">"Authorization: Bearer cloak-..."</span> \
-      -H <span class="cloak-tok-str">"Content-Type: application/json"</span> \
-      -d <span class="cloak-tok-str">'&#123;</span>
-    <span class="cloak-tok-str">    "model": "auto",</span>
-    <span class="cloak-tok-str">    "messages": [&#123;"role": "user", "content": "Review PR #418."&#125;]</span>
-    <span class="cloak-tok-str">  &#125;'</span></code></pre>
-            </div>
-          </div>
-        </div>
-
-        <div class="cloak-compare-wrap">
-          <h3>Separate style, secrets, and local files</h3>
-          <p class="cloak-compare-wrap__sub">
-            Instead of sending your IP address, account key, and raw writing style to every cloud model, Cloak splits protection into three explicit layers: Local Rewriter (paraphrases user style), Universal Privacy Shield (pre-send secret tripwire, reversible aliases, and opt-in fail-closed NewmeanPII with explicit Degraded regex-only mode), and Local Access (Local Mode only).
-          </p>
-
-          <div class="cloak-mode-grid cloak-layers-grid" aria-label="Privacy layer boundaries">
-            <article
-              :for={layer <- @privacy_layers}
-              class="cloak-card cloak-mode-card cloak-layer-card"
-              data-layer={layer.id}
-            >
-              <span class="cloak-mode-card__ram">{layer.scope}</span>
-              <h4>{layer.name}</h4>
-              <p>{layer.does}</p>
-              <p class="cloak-layer-card__limit"><strong>Boundary:</strong> {layer.limit}</p>
-            </article>
-          </div>
-
-          <figure class="cloak-compare">
-            <div class="cloak-card cloak-compare__side">
-              <div class="cloak-compare__top">
-                <span>Direct cloud AI</span>
-                <span>IP + account + style</span>
-              </div>
-              <div class="cloak-compare__apps">
-                <span>Chat app</span>
-                <span>Coding agent</span>
-                <span>Your app</span>
-              </div>
-              <div class="cloak-compare__stacks">
-                <div class="cloak-compare__box">
-                  <span>Raw prompt</span>
-                  <hr />
-                  <span class="cloak-compare__muted">Account key + IP</span>
-                </div>
-                <div class="cloak-compare__box">
-                  <span>Raw prompt</span>
-                  <hr />
-                  <span class="cloak-compare__muted">Account key + IP</span>
-                </div>
-                <div class="cloak-compare__box">
-                  <span>Raw prompt</span>
-                  <hr />
-                  <span class="cloak-compare__muted">Account key + IP</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="cloak-card cloak-compare__side">
-              <div class="cloak-compare__top">
-                <span>With Cloak</span>
-                <span>Shield · Rewritten · Tor</span>
-              </div>
-              <div class="cloak-compare__apps">
-                <span>Chat</span>
-                <span>Pi VM agent</span>
-                <span>CloakDoor API</span>
-              </div>
-              <div class="cloak-compare__cloak">
-                <div class="cloak-compare__brand">
-                  <img src={~p"/images/cloak/icon.png"} width="18" height="18" alt="" />
-                  <strong>Cloak</strong>
-                </div>
-                <div class="cloak-compare__pipe">
-                  <div>
-                    <span>Universal Privacy Shield (tripwire + aliases + opt-in NewmeanPII)</span>
-                    <span class="cloak-compare__tag">Fail-closed</span>
-                  </div>
-                  <hr />
-                  <div>
-                    <span>Local Rewriter (Qwen 3.5 9B style paraphrase)</span>
-                    <span class="cloak-compare__tag">On-device</span>
-                  </div>
-                  <hr />
-                  <div>
-                    <span>NIC-less VM · Per-chat Tor · 5 rails · Spend Guardrails</span>
-                    <span class="cloak-compare__tag">Isolated</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </figure>
-        </div>
+            <%= if note_href = Map.get(group, :note_href) do %>
+              <a
+                class="cloak-integrations__note cloak-integrations__note-link"
+                href={note_href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {group.note}
+              </a>
+            <% else %>
+              <span class="cloak-integrations__note">{group.note}</span>
+            <% end %>
+          </li>
+        </ul>
       </section>
 
-      <%!-- Section 6.5: Plain-text Cost & payment methods breakdown --%>
+      <%!-- Plain-text Cost & payment methods breakdown --%>
       <section id="pricing" class="cloak-section" aria-labelledby="cloak-pricing-heading">
         <div class="cloak-card cloak-pricing-card">
           <div class="cloak-verify__head">
@@ -832,16 +892,16 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
-      <%!-- Section 8: Closing CTA (llama.app "Local AI starts here") --%>
+      <%!-- Section 8: Closing CTA --%>
       <section class="cloak-closing" aria-labelledby="cloak-closing-heading">
-        <h2 id="cloak-closing-heading">Private AI starts here</h2>
+        <h2 id="cloak-closing-heading">Protect your coding agents in 5 minutes</h2>
         <p class="cloak-closing__sub">
-          Open source, signed and notarized, and zero telemetry.
+          Open source (MIT), signed and notarized, zero telemetry, and explicit trust boundaries.
         </p>
         <div class="cloak-closing__actions">
           <.link class="cloak-cta" navigate={~p"/cloak/download/mac"}>
             <.apple_mark />
-            <span>Download for Mac</span>
+            <span>Download for Mac (~26 MB)</span>
           </.link>
         </div>
 
@@ -883,7 +943,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <p class="cloak-closing__note">
           {Cloak.caution()}
-          <a href="/docs/cloak/wallets">Wallet security</a>
+          <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>
+          · <a href="/docs/cloak/wallets">Wallet security</a>
           · <.link navigate={~p"/cloak/install"}>Install guide</.link>
           · <a href={Cloak.feedback().href} target="_blank" rel="noopener noreferrer">Cloak Forum</a>
           ·

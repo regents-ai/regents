@@ -327,7 +327,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       page_down = String.downcase(page_html)
 
       for required <- [
-            "Private AI for your Mac.",
+            "Stop coding agents from leaking secrets.",
             "Grok Build",
             "PII redaction",
             "Qwen 3.8 Flash Next",
@@ -392,7 +392,7 @@ defmodule RegentsWeb.CloakHardeningTest do
              )
 
       assert Keyword.fetch!(meta, :page_title) ==
-               "Regents Cloak — Private Local & Cloud AI App for Mac"
+               "Regents Cloak — Localhost Firewall for Coding Agents & Private AI for Mac"
 
       # Canonical Security Profiles only; zero legacy profile drift
       for text <- [page_html, Cloak.markdown(), ref_md, about_md, llms_md] do

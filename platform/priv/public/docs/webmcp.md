@@ -14,4 +14,4 @@ Docs and `/capabilities.json` publish stable machine tool names (for example `re
 
 ## Local offline CLI workflows (`regents defend`)
 
-`regents defend` (`regents defend recipes`, `run`, `preview`, `reproduce`) is intentionally a local offline `regents-cli` security-repair workflow so private repository source files never leave your machine; it exposes zero Browser WebMCP, Hosted MCP, or HTTP endpoints. See [CLI guide]({{origin}}/docs/cli).
+`regents defend` (`regents defend recipes`, `run`, `preview`, `reproduce`) executes strictly offline in `regents-cli` with zero Regents network egress (it exposes zero Browser WebMCP, Hosted MCP, or HTTP endpoints). To also control what a cloud coding agent sends to its LLM provider while invoking Defend, route the agent through CloakDoor (`127.0.0.1:8742`). See [CLI guide]({{origin}}/docs/cli) and [Trust boundaries]({{origin}}/docs/trust-boundaries).

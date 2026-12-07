@@ -153,6 +153,14 @@ defmodule RegentsWeb.Docs.Pages do
         {"Reference",
          [
            %{
+             key: "trust-boundaries",
+             name: "Trust boundaries",
+             title: "Trust boundaries · Docs",
+             description:
+               "Canonical evidence taxonomy, threat-model boundary matrix, and reproducible verification commands for CloakDoor, regents defend, SIWA, and Techtree.",
+             source: {:regents_file, "trust-boundaries"}
+           },
+           %{
              key: "contracts",
              name: "Contracts",
              description:

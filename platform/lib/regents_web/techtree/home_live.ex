@@ -31,14 +31,23 @@ defmodule RegentsWeb.Techtree.HomeLive do
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
-  @title "Own your agent uplift."
-  @promise "Stop renting slow, unpredictable frontier calls for the workflows you repeat every day. " <>
-             "Techtree builds model-tuned Skills, multi-repeat Evals, sealed offline Docker Environments, " <>
-             "and fast open-weight specialists on Prime Intellect’s Verifiers, Harbor, and prime-rl — " <>
-             "proven on unseen held-out cases, with 100% artifact ownership and zero vendor lock-in."
-  @services_line "One compounding uplift ladder from Regents Labs — start with a fast Gate 0 baseline " <>
-                   "or Skill, reuse the exact same Verifiers suite in sealed Docker Environments, and " <>
-                   "train open-weight specialists only when the numbers prove payback."
+  @title "Evaluate and improve one agent workflow."
+  @promise "Bring one production agent workflow and 20–100 real examples. We run a multi-repeat " <>
+             "baseline, lock a held-out evaluation split, deliver a reproducible before/after " <>
+             "improvement measuring Task Success and Cost per Successful Task, and hand over " <>
+             "an adoption and rollback kit with one local rerun command—100% artifact ownership, " <>
+             "zero vendor lock-in."
+  @services_line "Every pilot starts from the same baseline and held-out benchmark. After measuring " <>
+                   "where your workflow actually fails or overspends, we pull the smallest lever " <>
+                   "that pays back—Skill, Eval, Environment, or open-weight specialist."
+  @pilot_highlights [
+    {"Measures",
+     "Task Success and Cost per Successful Task across multi-repeat baseline and frozen held-out test splits."},
+    {"Honest verdict guarantee",
+     "If a cheaper model, a Skill edit, or your existing baseline wins, we report the honest verdict and stop—never hype."},
+    {"Ownership & fixed cap",
+     "100% artifact ownership, rollback kit, and one local rerun command. Fixed cap quoted upfront on a 15-minute call before work begins."}
+  ]
   @factory_line "Prime Intellect’s Model Factory gives companies the GPU infrastructure and control " <>
                   "plane frontier labs run. Techtree is the applied uplift and verification team " <>
                   "built natively on its open stack: we deliver the four assets your first run needs — " <>
@@ -46,13 +55,13 @@ defmodule RegentsWeb.Techtree.HomeLive do
   # What the first factory run needs, in order, and the service that delivers each.
   @factory [
     {"Test", :evals,
-     "A blind, multi-repeat Verifiers suite on unseen cases (with verified, injection-tested scoring). It governs every prompt, Skill, and model release."},
+     "A multi-repeat Verifiers suite on held-out cases, screened with AutoFA and NeMo-Relay for scoring variance and prompt-injection failure modes."},
     {"Tasks", :environments,
-     "Sealed offline Docker tasks (network_mode=none, oracle=1.0, nop=0.0) in Verifiers or Harbor format — verified hack-free before training touches them."},
+     "Sealed offline Docker tasks in Verifiers or Harbor format, screened against network_mode=none, oracle=1.0, nop=0.0, reward-hacking, git-history lookup, and AutoFA tamper checks before training touches them."},
     {"Baseline", :skills,
      "Multi-repeat scores for what you run today, plus model-tuned Skills gated against cross-size regressions. If a cheaper model or Skill wins, we say so."},
     {"Recipe & Weights", :models,
-     "PEFT LoRA specialists (3B–14B SFT, zero-leakage distillation, or single- and multi-turn verifier-reward RL) plus bundled serve/ configs and native prime-rl recipes ready for vLLM or Prime Intellect."}
+     "PEFT LoRA specialists (3B–14B SFT, held-out-split-isolated distillation (train/val/held-out overlap checked by digest), or single- and multi-turn verifier-reward RL) plus bundled serve/ configs and native prime-rl recipes ready for vLLM or Prime Intellect."}
   ]
   @factory_after "Once live, real production failures convert into reviewed tasks and rerun against " <>
                    "the exact same test — compounding your edge every release. Across our stress tests " <>
@@ -81,17 +90,22 @@ defmodule RegentsWeb.Techtree.HomeLive do
      "You keep the result, a report of what changed and what it costs to run, and one command that reruns the test."}
   ]
   @stack_line "Tools we’ve tested and integrations we’re planning."
-  @closing "Bring one repeated workflow and 20–100 examples. Start with a scoped Gate 0 diagnostic or jump straight into a lane."
+  @closing "Bring one production workflow and 20–100 real examples. Agree a fixed cap upfront on a 15-minute scoping call before work begins."
   @mailto "mailto:build@regents.sh"
 
   @impl true
   def mount(_params, session, socket) do
+    book_call_url = BookCall.address()
+
     {:ok,
      assign(socket,
-       page_title: "Own your agent uplift",
+       page_title: "Evaluate and improve one agent workflow",
        client_key: session["client_tag"],
        title: @title,
        promise: @promise,
+       pilot_highlights: @pilot_highlights,
+       pilot_cta_href: book_call_url || "#begin",
+       pilot_cta_external: is_binary(book_call_url),
        services_line: @services_line,
        services: Services.all(),
        other_services: Services.others(),
@@ -154,14 +168,29 @@ defmodule RegentsWeb.Techtree.HomeLive do
           end)
       end)
 
+    pilot_md =
+      Enum.map_join(@pilot_highlights, "\n", fn {label, detail} ->
+        "- **#{label}:** #{detail}"
+      end)
+
     """
-    # Techtree
+    # Techtree — #{@title}
 
-    Improve how your agent handles one task and measure the difference.
+    #{@promise}
 
-    [Explore services](/techtree#services) · [See pricing](/techtree/pricing)
+    ## Workflow Uplift Pilot (5 Founding Pilot Slots · Fixed Cap Quoted Upfront)
 
-    ## Services
+    #{pilot_md}
+
+    - [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
+    #{demonstrations_markdown(Comparisons.list())}
+    ## Process
+
+    #{@process_line}
+
+    #{process}
+
+    ## Under the hood: delivery levers we choose from after your baseline
 
     #{@services_line}
 
@@ -179,12 +208,6 @@ defmodule RegentsWeb.Techtree.HomeLive do
     #{@factory_note}
 
     [16,126-trial proof](/techtree/blog/uplift-factory-four-lanes-proof) · [Building on Prime Intellect](/techtree/building-on-primeintellect) · [Building on NVIDIA](/techtree/building-on-nvidia) · [Factory guide](/techtree/docs/factory) · [Model Factory](#{@model_factory})
-    #{demonstrations_markdown(Comparisons.list())}
-    ## Process
-
-    #{@process_line}
-
-    #{process}
 
     ## Built on
 
@@ -201,6 +224,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
     - [Pricing](/techtree/pricing): free local tools, the Skills promotion, and managed projects.
     - [Results](/techtree/results): published Results and comparisons, each with how to check it.
     - [Docs](/techtree/docs): run Techtree locally, check a Result and publish one.
+    - [Trust boundaries](/docs/trust-boundaries): evidence taxonomy and threat-model matrix.
     - [About](/techtree/about), [Changelog](/techtree/changelog), [Privacy](/privacy) and [Terms](/terms)
 
     ## Agents
@@ -254,23 +278,89 @@ defmodule RegentsWeb.Techtree.HomeLive do
       <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title" data-entrance>
         <.field id="hero-field" scene="glow" class="mk-hero__field" />
         <div class="mk-hero__copy">
+          <p class="mk-eyebrow" data-entrance-part>Workflow Uplift Pilot · 5 Founding Pilot Slots</p>
           <h1 id="hero-title" class="mk-hero__display" phx-update="ignore" data-entrance-display>
             {@title}
           </h1>
           <p class="mk-hero__lede" data-entrance-part>{@promise}</p>
-          <div class="mk-hero__actions" data-entrance-part>
-            <BookCall.book_call />
-            <a href="#services" class="rg-button rg-button--secondary">Services</a>
-            <.link navigate={~p"/techtree/pricing"} class="rg-button rg-button--secondary">
-              Pricing
-            </.link>
-          </div>
+          <article
+            id="pilot-offer"
+            class="mk-pilot"
+            aria-labelledby="pilot-offer-title"
+            data-entrance-part
+          >
+            <div class="mk-pilot__head">
+              <h2 id="pilot-offer-title" class="mk-pilot__title">
+                One Focused Pilot · Fixed Cap Quoted Upfront
+              </h2>
+              <span class="mk-pilot__badge">Quote-only · 100% artifact ownership</span>
+            </div>
+            <dl class="mk-pilot__grid">
+              <div :for={{label, detail} <- @pilot_highlights}>
+                <dt>{label}</dt>
+                <dd>{detail}</dd>
+              </div>
+            </dl>
+            <div class="mk-hero__actions">
+              <a
+                id="pilot-scope-cta"
+                class="rg-button rg-button--primary"
+                href={@pilot_cta_href}
+                target={if @pilot_cta_external, do: "_blank"}
+                rel={if @pilot_cta_external, do: "noopener"}
+              >
+                Scope a Pilot (15 min)
+                <span :if={@pilot_cta_external} class="visually-hidden">, opens in a new tab</span>
+              </a>
+              <a href="#demonstration" class="rg-button rg-button--secondary">
+                See Reproducible Before/After Proof
+              </a>
+            </div>
+            <p class="mk-pilot__trust">
+              <a href="/docs/trust-boundaries" class="text-link">
+                Evidence taxonomy &amp; trust boundaries <span aria-hidden="true">→</span>
+              </a>
+            </p>
+          </article>
         </div>
+      </section>
+
+      <section
+        :if={@comparisons != []}
+        id="demonstration"
+        class="mk-section"
+        aria-labelledby="demonstration-title"
+      >
+        <header class="mk-section__head">
+          <p class="mk-eyebrow">Before / after proof</p>
+          <h2 id="demonstration-title">Demonstrations</h2>
+          <p>{@demonstrations_line}</p>
+        </header>
+        <div id="demonstration-list" class="mk-offer mk-offer--three mk-demos">
+          <.demonstration :for={comparison <- @comparisons} comparison={comparison} />
+        </div>
+      </section>
+
+      <section id="process" class="mk-section" aria-labelledby="process-title">
+        <header class="mk-section__head">
+          <h2 id="process-title">Process</h2>
+          <p>{@process_line}</p>
+        </header>
+        <ol class="mk-sequence" phx-hook="MarketingStagger" phx-update="ignore" id="process-steps">
+          <li :for={{{name, line}, index} <- Enum.with_index(@process, 1)} data-stagger>
+            <span class="mk-sequence__index">0{index}</span>
+            <h3>{name}</h3>
+            <p>{line}</p>
+          </li>
+        </ol>
       </section>
 
       <section id="services" class="mk-section" aria-labelledby="services-title">
         <header class="mk-section__head">
-          <h2 id="services-title">Services</h2>
+          <p class="mk-eyebrow">Under the hood</p>
+          <h2 id="services-title">
+            Under the hood: delivery levers we choose from after your baseline
+          </h2>
           <p>{@services_line}</p>
         </header>
         <ul class="mk-services" phx-hook="MarketingStagger" phx-update="ignore" id="services-list">
@@ -330,7 +420,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
               </h3>
               <p>{service.promise}</p>
               <div class="mk-service__foot">
-                <span class="mk-service__tool">Specialist service</span>
+                <span class="mk-service__tool">Specialist lever</span>
                 <Regent.Icons.icon name="arrow-right" class="mk-service__arrow" />
               </div>
             </div>
@@ -383,36 +473,6 @@ defmodule RegentsWeb.Techtree.HomeLive do
             </a>
           </p>
         </div>
-      </section>
-
-      <section
-        :if={@comparisons != []}
-        id="demonstration"
-        class="mk-section"
-        aria-labelledby="demonstration-title"
-      >
-        <header class="mk-section__head">
-          <p class="mk-eyebrow">Skills</p>
-          <h2 id="demonstration-title">Demonstrations</h2>
-          <p>{@demonstrations_line}</p>
-        </header>
-        <div id="demonstration-list" class="mk-offer mk-offer--three mk-demos">
-          <.demonstration :for={comparison <- @comparisons} comparison={comparison} />
-        </div>
-      </section>
-
-      <section id="process" class="mk-section" aria-labelledby="process-title">
-        <header class="mk-section__head">
-          <h2 id="process-title">Process</h2>
-          <p>{@process_line}</p>
-        </header>
-        <ol class="mk-sequence" phx-hook="MarketingStagger" phx-update="ignore" id="process-steps">
-          <li :for={{{name, line}, index} <- Enum.with_index(@process, 1)} data-stagger>
-            <span class="mk-sequence__index">0{index}</span>
-            <h3>{name}</h3>
-            <p>{line}</p>
-          </li>
-        </ol>
       </section>
 
       <section id="stack" class="mk-section mk-stack" aria-labelledby="stack-title">
