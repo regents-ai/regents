@@ -20,6 +20,8 @@ the repository's own `../shared` folders, named by path in `mix.exs`; `siwa`,
 library commit the copies come from; a newer one is taken in by copying the packages
 again from it and moving that commit.
 
+- **Locked homepage hero title:** Do NOT change the hero section title `"Personal agents upgrade here"` in `lib/regents_web/live/home_live.ex` (`@mission_note`), `lib/regents_web/public_documents.ex` (`"/"`), or `lib/regents_web/live/regent_ops_live.ex` (`#regent-ops-heading`) without explicit founder approval.
+
 ## Adding a product
 
 - Add one entry to the list in `products/0` in `lib/regents/products.ex`, the one list of

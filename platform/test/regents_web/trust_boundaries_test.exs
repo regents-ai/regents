@@ -122,7 +122,9 @@ defmodule RegentsWeb.TrustBoundariesTest do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       home_html = render_component(&HomeLive.render/1, socket.assigns)
 
-      assert home_html =~ "Built for people running coding and work agents every day"
+      assert home_html =~ "Personal agents upgrade here"
+      assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) ==
+               "Regents Labs — Personal agents upgrade here"
 
       assert home_html =~
                "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."

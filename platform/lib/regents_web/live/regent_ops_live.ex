@@ -239,7 +239,7 @@ defmodule RegentsWeb.RegentOpsLive do
     """
     # Regents Labs — App Overview
 
-    Built for people running coding and work agents every day. Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+    Personal agents upgrade here. Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
 
     ## Try without signing in
 
@@ -313,8 +313,9 @@ defmodule RegentsWeb.RegentOpsLive do
       <div class="regent-ops-top">
         <header class="regent-ops-heading rg-panel rg-panel--surface rg-panel__body">
           <div class="regent-ops-intro">
+            <%!-- LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval. --%>
             <h1 id="regent-ops-heading" tabindex="-1">
-              Built for people running coding and work agents every day
+              Personal agents upgrade here
             </h1>
             <p class="regent-ops-lede">
               Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.

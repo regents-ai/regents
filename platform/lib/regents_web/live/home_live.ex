@@ -12,7 +12,8 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
 
   @mission "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."
-  @mission_note "Built for people running coding and work agents every day"
+  # LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval.
+  @mission_note "Personal agents upgrade here"
 
   @product_headlines %{
     "Cloak" => "Block leaked secrets from Claude Code & Codex.",

@@ -121,7 +121,7 @@ defmodule RegentsWeb.NewUserClarityTest do
 
     assert html =~ "id=\"regent-ops-start-here\""
     assert html =~ "Pick what you want to do first"
-    assert html =~ "Built for people running coding and work agents every day"
+    assert html =~ "Personal agents upgrade here"
     assert html =~ "Try Cloak"
     assert html =~ ~s(href="/cloak")
     assert html =~ "Open Techtree"

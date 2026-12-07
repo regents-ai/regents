@@ -94,8 +94,10 @@ defmodule RegentsWeb.PublicDocuments do
   # The browser-tab title and search description of every page, kept in one
   # place. A title names the page alone; `metadata/3` adds the site name once.
   @pages %{
+    # LOCKED COPY (Sean, 2026-12-07): Do NOT change the homepage hero/page title
+    # ("Personal agents upgrade here") without explicit founder approval.
     "/" =>
-      {"Regents Labs — Built for people running coding and work agents every day",
+      {"Regents Labs — Personal agents upgrade here",
        "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."},
     "/app" =>
       {"Overview",

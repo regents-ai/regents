@@ -48,6 +48,7 @@ Canonical machine-readable registry: [golden-paths.json](golden-paths.json) · D
 - `formal/` & `guards/`: TLA+ specs, drift lock, `ast-grep` rules, and `sobelow_skip` ratchet baseline.
 - Public agent index: [platform/priv/public/llms.md](platform/priv/public/llms.md) (`/llms.txt`).
 - Custody laws: preserve uncommitted work and every distinct wallet press; never sign, publish, deploy, or touch production without founder authority; never read `.env`, `.env.local`, or `.envrc`.
+- **Locked homepage hero title:** The Regents hero section title MUST remain `"Personal agents upgrade here"` (`platform/lib/regents_web/live/home_live.ex` `@mission_note`, `platform/lib/regents_web/public_documents.ex` `"/"` title, and `platform/lib/regents_web/live/regent_ops_live.ex` `#regent-ops-heading`). Do not change this title without explicit founder approval.
 
 <!-- BEGIN REGENT ROLLOUT REVIEW -->
 ## Code Review Rules
