@@ -375,7 +375,8 @@ defmodule RegentsWeb.Patchbay.Journey do
           </span>
         </span>
         <span class="pbj-meter">
-          <span class="pbj-meter__fill pbj-meter__fill--status"></span>
+          <span class="pbj-meter__fill pbj-meter__fill--blind"></span>
+          <span class="pbj-meter__fill pbj-meter__fill--ok"></span>
         </span>
       </div>
 

@@ -72,7 +72,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     runRim(tl, blindCart, back, l * 0.2)
     tl.add(blindCart.querySelector(".journey-lit")!, {opacity: [0, 1], duration: l * 0.12}, back)
     tl.add(one(".pbj-gauge--status"), {opacity: [0, 1], duration: l * 0.14, ease: EASE_OUT}, back + l * 0.02)
-    tl.add(one(".pbj-meter__fill--status"), {scaleX: [0, 0.28], duration: l * 0.22, ease: EASE_OUT}, back + l * 0.04)
+    tl.add(one(".pbj-meter__fill--blind"), {scaleX: [0, 0.28], duration: l * 0.22, ease: EASE_OUT}, back + l * 0.04)
   }
 
   // 2. Price terms (x402): x402 tile bank enters cleanly (one container entrance), tiles flash in a weighted wave,
@@ -90,7 +90,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     })
     const toCube = sendComet(tl, cometOf(pic, "feed-x402"), c2.start + l * 0.22, l * 0.2, l * 0.08)
     const atPrism = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
-    tl.add(one('.pbj-tier[data-mode="x402"]'), {opacity: [0.28, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
+    tl.add(one('.pbj-tier[data-mode="x402"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
     showScreen(2, c2.start + l * 0.2, c2)
   }
 
@@ -109,7 +109,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     })
     const toCube = sendComet(tl, cometOf(pic, "feed-cves"), c3.start + l * 0.24, l * 0.18, l * 0.08)
     const atPrism = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
-    tl.add(one('.pbj-tier[data-mode="cves"]'), {opacity: [0.28, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
+    tl.add(one('.pbj-tier[data-mode="cves"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
     showScreen(3, c3.start + l * 0.2, c3)
   }
 
@@ -122,7 +122,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     bankCounts.webmcp?.count(tl, c4.start + l * 0.08, l * 0.28)
     const toCube = sendComet(tl, cometOf(pic, "feed-webmcp"), c4.start + l * 0.22, l * 0.2, l * 0.08)
     const atPrism = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
-    tl.add(one('.pbj-tier[data-mode="webmcp"]'), {opacity: [0.28, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
+    tl.add(one('.pbj-tier[data-mode="webmcp"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
     showScreen(4, c4.start + l * 0.2, c4)
   }
 
@@ -146,10 +146,11 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     // Heal vulnerable CVE tiles cleanly in one crisp transition.
     tl.add(all(pic, ".pbj-tile__healed"), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, outTop)
 
-    // Non-overlapping 402 -> 200 figure swap (completes cleanly before mid-chapter rest).
+    // Non-overlapping 402 -> 200 figure + crimson-to-emerald meter swap before mid-chapter rest.
     tl.add(one(".pbj-gauge__figure--blind"), {opacity: [1, 0], duration: l * 0.04, ease: EASE_IN_OUT}, outTop - l * 0.04)
     tl.add(one(".pbj-gauge__figure--ok"), {opacity: [0, 1], duration: l * 0.06, ease: EASE_OUT}, outTop)
-    tl.add(one(".pbj-meter__fill--status"), {scaleX: [0.28, 1], duration: l * 0.16, ease: EASE_OUT}, outTop)
+    tl.add(one(".pbj-meter__fill--blind"), {opacity: [1, 0], duration: l * 0.05, ease: EASE_IN_OUT}, outTop - l * 0.03)
+    tl.add(one(".pbj-meter__fill--ok"), {opacity: [0, 1], scaleX: [0.28, 1], duration: l * 0.16, ease: EASE_OUT}, outTop)
 
     tl.add(one(".pbj-gauge--fixes"), {opacity: [0, 1], duration: l * 0.08, ease: EASE_OUT}, outTop)
     fixesGaugeCount?.count(tl, outTop, l * 0.14)
@@ -167,11 +168,19 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
   {
     const c6 = chapter(6)
     const l = c6.length
-    tl.add(
-      [one(".pbj-tray"), one(".pbj-cube"), okCart, one(".pbj-agent"), gate, one(".pbj-gate-name"), ...drawn(".journey-wire")],
-      {opacity: [1, 0.25], duration: l * 0.16, ease: EASE_IN_OUT},
-      c6.start + l * 0.04,
-    )
+    const dimTargets: Element[] = [
+      one(".pbj-tray"),
+      one(".pbj-cube"),
+      okCart,
+      one(".pbj-agent"),
+      gate,
+      one(".pbj-gate-name"),
+      ...drawn(".journey-wire"),
+    ]
+    if (pic.clientWidth < 520) {
+      dimTargets.push(one(".pbj-gauge--status"), one(".pbj-gauge--fixes"), one(".pbj-verdict"))
+    }
+    tl.add(dimTargets, {opacity: [1, 0.25], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.04)
     tl.add(pack, {opacity: [0, 1], y: [10, 0], duration: l * 0.2, ease: EASE_OUT}, c6.start + l * 0.14)
     tl.add(key, {opacity: [0, 1], y: [8, 0], duration: l * 0.18, ease: EASE_OUT}, c6.start + l * 0.22)
     runRim(tl, pack, c6.start + l * 0.34, l * 0.2)

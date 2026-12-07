@@ -751,31 +751,39 @@
     .kfj-pip { inline-size: 8px; block-size: 8px; }
     .kfj-pack {
       inset-inline-start: 14px;
-      inset-block-start: 220px;
-      inline-size: 232px;
-      block-size: 114px;
-      padding: 8px 10px;
+      inset-block-start: 224px;
+      z-index: var(--rg-layer-panel);
+      inline-size: 236px;
+      block-size: 106px;
+      padding: 8px 9px;
+      overflow: hidden;
+      background: var(--journey-panel);
     }
-    .kfj-pack__body { gap: 10px; }
-    .kfj-crown { grid-template-columns: repeat(5, 11px); grid-template-rows: repeat(3, 11px); gap: 3px; }
-    .kfj-crown__cell { inline-size: 11px; block-size: 11px; }
-    .kfj-pack__title { font-size: 12.5px; }
-    .kfj-tiers { gap: 3px; }
-    .kfj-tier { font-size: 8px; padding: 1px 4px; }
+    .kfj-pack__body { gap: 8px; }
+    .kfj-pack__meta { min-inline-size: 0; }
+    .kfj-crown { grid-template-columns: repeat(5, 9px); grid-template-rows: repeat(3, 9px); gap: 2.5px; }
+    .kfj-crown__cell { inline-size: 9px; block-size: 9px; }
+    .kfj-pack__title { font-size: 12px; }
+    .kfj-tiers { gap: 2px; flex-wrap: nowrap; }
+    .kfj-tier { font-size: 7px; padding: 1px 3px; }
     .kfj-key {
-      inset-inline-start: 258px;
+      inset-inline-start: 260px;
       inset-block-start: 294px;
+      z-index: var(--rg-layer-panel);
       min-block-size: 32px;
       padding: 0 9px;
       font-size: 11px;
     }
     .kfj-readout {
-      inset-block-end: 10px;
+      inset-block-end: 16px;
       inset-inline: 14px;
-      block-size: 52px;
+      block-size: 46px;
+      transition: opacity 160ms var(--ease-out);
     }
+    .kfj[data-chapter="6"] .kfj-readout { opacity: 0; }
+    .kfj-screen { gap: 2px; padding-block-start: 4px; }
     .kfj-screen--pack { display: none; }
-    .kfj-screen__copy { font-size: 11px; }
+    .kfj-screen__copy { font-size: 10.5px; line-height: 1.25; }
     .kfj-line { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .kfj-line__note { display: none; }
     .kfj-line__title { font-size: 11px; }

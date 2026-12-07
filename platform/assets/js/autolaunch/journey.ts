@@ -127,16 +127,16 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     // Phase A: bids rise with diminishing gaps (organic wave, not uniform metronome).
     bids.forEach((bid, i) => {
       const h = limits[i]!
-      const offset = (i * 0.018 - i * i * 0.0007) * l
+      const offset = (i * 0.014 - i * i * 0.0005) * l
       if (bid.dataset.win !== undefined) {
-        tl.add(ghosts[i]!, {scaleY: [0, h], opacity: [0, 0.34], duration: l * 0.14, ease: EASE_OUT}, c4.start + l * 0.12 + offset)
+        tl.add(ghosts[i]!, {scaleY: [0, h], opacity: [0, 0.34], duration: l * 0.12, ease: EASE_OUT}, c4.start + l * 0.08 + offset)
       }
-      tl.add(bars[i]!, {scaleY: [0, h], duration: l * 0.16, ease: EASE_OUT}, c4.start + l * 0.12 + offset)
+      tl.add(bars[i]!, {scaleY: [0, h], duration: l * 0.14, ease: EASE_OUT}, c4.start + l * 0.08 + offset)
     })
 
     // Phase B: Laser sweep and winning bid compression locked to the exact same start, duration, and curve.
-    const lockAt = c4.start + l * 0.36
-    const lockDur = l * 0.22
+    const lockAt = c4.start + l * 0.24
+    const lockDur = l * 0.16
     tl.add(one(".alj-cca__laser"), {opacity: [0, 1], y: [-34, 0], duration: lockDur, ease: EASE_IN_OUT}, lockAt)
     bids.forEach((bid, i) => {
       const h = limits[i]!
@@ -147,10 +147,10 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
       }
     })
 
-    const outHit = sendComet(tl, cometOf(pic, "out-clear"), lockAt + lockDur * 0.7, l * 0.14, l * 0.06)
-    tl.add(one(".alj-gauge--clear"), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, outHit)
-    tl.add(one(".alj-meter__fill--clear"), {scaleX: [0, 0.92], duration: l * 0.2, ease: EASE_OUT}, outHit + l * 0.02)
-    showScreen(4, c4.start + l * 0.24, c4)
+    const outHit = sendComet(tl, cometOf(pic, "out-clear"), lockAt + lockDur * 0.5, l * 0.1, l * 0.05)
+    tl.add(one(".alj-gauge--clear"), {opacity: [0, 1], duration: l * 0.1, ease: EASE_OUT}, outHit)
+    tl.add(one(".alj-meter__fill--clear"), {scaleX: [0, 0.92], duration: l * 0.16, ease: EASE_OUT}, outHit + l * 0.01)
+    showScreen(4, c4.start + l * 0.2, c4)
   }
 
   // 5. Locked pools: Signer cartridge swaps to Onchain Settled, padlock shackle draws closed,
@@ -182,11 +182,19 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
   {
     const c6 = chapter(6)
     const l = c6.length
-    tl.add(
-      [one(".alj-tray"), one(".alj-cube"), settledCart, one(".alj-signer-name"), cca, one(".alj-cca-name"), ...drawn(".journey-wire")],
-      {opacity: [1, 0.25], duration: l * 0.16, ease: EASE_IN_OUT},
-      c6.start + l * 0.04,
-    )
+    const dimTargets: Element[] = [
+      one(".alj-tray"),
+      one(".alj-cube"),
+      settledCart,
+      one(".alj-signer-name"),
+      cca,
+      one(".alj-cca-name"),
+      ...drawn(".journey-wire"),
+    ]
+    if (pic.clientWidth < 520) {
+      dimTargets.push(one(".alj-gauge--clear"), one(".alj-gauge--vault"), one(".alj-verdict"))
+    }
+    tl.add(dimTargets, {opacity: [1, 0.25], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.04)
     tl.add(pack, {opacity: [0, 1], y: [10, 0], duration: l * 0.2, ease: EASE_OUT}, c6.start + l * 0.14)
     tl.add(key, {opacity: [0, 1], y: [8, 0], duration: l * 0.18, ease: EASE_OUT}, c6.start + l * 0.22)
     packStocks?.count(tl, c6.start + l * 0.18, l * 0.26)

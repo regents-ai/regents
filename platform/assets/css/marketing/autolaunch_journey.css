@@ -725,28 +725,35 @@
     .alj-lock-svg { inline-size: 15px; block-size: 15px; }
     .alj-pack {
       inset-inline-start: 14px;
-      inset-block-start: 222px;
-      inline-size: 226px;
-      block-size: 112px;
+      inset-block-start: 224px;
+      z-index: var(--rg-layer-panel);
+      inline-size: 228px;
+      block-size: 106px;
       padding: 8px 10px;
+      background: var(--journey-panel);
     }
     .alj-pack__body { gap: 12px; }
     .alj-pack__cube { --journey-cube-size: 28px; }
     .alj-pack__title { font-size: 13px; }
     .alj-pack__sub { font-size: 9.5px; }
     .alj-key {
-      inset-inline-start: 252px;
+      inset-inline-start: 254px;
       inset-block-start: 294px;
+      z-index: var(--rg-layer-panel);
       min-block-size: 32px;
       padding: 0 9px;
       font-size: 11px;
     }
     .alj-readout {
-      inset-block-end: 10px;
+      inset-block-end: 16px;
       inset-inline: 14px;
-      block-size: 52px;
+      block-size: 46px;
+      transition: opacity 160ms var(--ease-out);
     }
+    .alj[data-chapter="6"] .alj-readout { opacity: 0; }
+    .alj-screen { gap: 2px; padding-block-start: 4px; }
     .alj-screen--pack { display: none; }
+    .alj-screen__copy { font-size: 10.5px; line-height: 1.25; }
     .alj-screen__copy { font-size: 11px; }
     .alj-line { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .alj-line__note { display: none; }

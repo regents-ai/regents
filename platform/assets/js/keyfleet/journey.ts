@@ -166,25 +166,27 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
   {
     const c6 = chapter(6)
     const l = c6.length
-    tl.add(
-      [
-        one(".kfj-ring"),
-        one(".kfj-ring-head"),
-        one(".kfj-ring-cap"),
-        packCart,
-        one(".kfj-dag"),
-        one(".kfj-dag-name"),
-        gate,
-        one(".kfj-gate-name"),
-        ...drawn(".journey-wire"),
-      ],
-      {opacity: [1, 0.25], duration: l * 0.16, ease: EASE_IN_OUT},
-      c6.start + l * 0.04,
-    )
-    tl.add(drawn(".kfj-w-keys"), {opacity: [0, 0.4], duration: l * 0.1}, c6.start + l * 0.08)
-    tl.add(one(".kfj-gauge--keys"), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, c6.start + l * 0.12)
-    gaugeKeysCount?.count(tl, c6.start + l * 0.14, l * 0.26)
-    tl.add(one(".kfj-meter__fill--keys"), {scaleX: [0, 0.88], duration: l * 0.24, ease: EASE_OUT}, c6.start + l * 0.14)
+    const dimTargets: Element[] = [
+      one(".kfj-ring"),
+      one(".kfj-ring-head"),
+      one(".kfj-ring-cap"),
+      packCart,
+      one(".kfj-dag"),
+      one(".kfj-dag-name"),
+      gate,
+      one(".kfj-gate-name"),
+      ...drawn(".journey-wire"),
+    ]
+    if (pic.clientWidth < 520) {
+      dimTargets.push(one(".kfj-gauge--check"), one(".kfj-verdict"))
+    }
+    tl.add(dimTargets, {opacity: [1, 0.25], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.04)
+    if (pic.clientWidth >= 520) {
+      tl.add(drawn(".kfj-w-keys"), {opacity: [0, 0.4], duration: l * 0.1}, c6.start + l * 0.08)
+      tl.add(one(".kfj-gauge--keys"), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, c6.start + l * 0.12)
+      gaugeKeysCount?.count(tl, c6.start + l * 0.14, l * 0.26)
+      tl.add(one(".kfj-meter__fill--keys"), {scaleX: [0, 0.88], duration: l * 0.24, ease: EASE_OUT}, c6.start + l * 0.14)
+    }
 
     tl.add(pack, {opacity: [0, 1], y: [10, 0], duration: l * 0.2, ease: EASE_OUT}, c6.start + l * 0.14)
     tl.add(key, {opacity: [0, 1], y: [8, 0], duration: l * 0.18, ease: EASE_OUT}, c6.start + l * 0.22)
