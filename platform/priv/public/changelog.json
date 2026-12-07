@@ -3638,6 +3638,20 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-19",
+          "date": "2026-12-07",
+          "version": "Internal TestFlight 19",
+          "title": "AppIntent Siri Compliance and TestFlight Packaging Update",
+          "summary": "Updates Siri and Shortcuts AppIntent metadata across the app and widget extension to satisfy App Store Connect ITMS-90626 rules while shipping the full Regents iOS 3.0 release.",
+          "improvements": [
+            "Renamed the screenshot search shortcut to Find Paired Screenshots with clean, platform-neutral Siri phrases and descriptions."
+          ],
+          "fixes": [
+            "Removed Apple platform and hardware trademark terms from all AppIntent titles, descriptions, short titles, phrases, and intent identifiers across RegentsMobile and RegentsWidgets (ITMS-90626).",
+            "Added a static unit test in RegentsKitTests (71/71 passing) enforcing ITMS-90626 compliance across all AppIntent and AppShortcutsProvider definitions."
+          ]
+        },
+        {
           "id": "testflight-18",
           "date": "2026-12-06",
           "version": "Internal TestFlight 18",
