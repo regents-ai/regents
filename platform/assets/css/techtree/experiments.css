@@ -37,9 +37,7 @@
   transition: color var(--duration-fast) var(--ease-out);
 }
 .exp-kpi__label {
-  font: .6875rem/1.3 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  font: 500 .8125rem/1.3 var(--font-family-ui);
   color: var(--color-fg-muted);
 }
 .exp-kpi__value {
@@ -153,9 +151,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   color: var(--color-fg);
-  font: .75rem/1.2 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 .8125rem/1.2 var(--font-family-ui);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out), scale var(--duration-popover-out) var(--ease-out);
 }
@@ -195,9 +191,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: .375rem .75rem;
-  font: .6875rem/1.4 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  font: .8125rem/1.4 var(--font-family-ui);
   color: var(--color-fg-muted);
 }
 .exp-card__track--post-crypto {

@@ -389,7 +389,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   <h2 id="pilot-offer-heading" class="pilot-card__title">
                     Workflow Uplift Pilot · Fixed Cap Quoted Upfront
                   </h2>
-                  <span class="chip chip--on">5 Founding Pilot Slots · Quote-Only</span>
+                  <span class="pilot-card__status">5 Founding Pilot Slots · Quote-Only</span>
                 </div>
                 <dl class="pilot-card__terms">
                   <div>
@@ -439,7 +439,6 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="section" id="services" aria-labelledby="services-title">
             <div class="shead">
-              <p class="label">Under the hood</p>
               <h2 class="shead__title" id="services-title">
                 Under the hood: delivery levers we choose from after your baseline
               </h2>
@@ -862,7 +861,6 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="band band--motif" aria-labelledby="band-title">
             <Marketing.motif product="techtree" id_prefix="band-motif" />
-            <p class="band__label label">Contact</p>
             <h2 class="band__line" id="band-title">
               Tell us about the workflow you want to improve.
             </h2>

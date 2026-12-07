@@ -1019,7 +1019,6 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     <section id="contact" class="mk-band mk-dark mk-contact" aria-labelledby="contact-title">
       <.field id="contact-field" scene="glow" class="mk-band__field" />
       <div class="mk-band__copy">
-        <p class="mk-eyebrow">Start</p>
         <h2 id="contact-title">Contact</h2>
         <p class="mk-band__line">{@service.call}</p>
         <div class="mk-band__actions">

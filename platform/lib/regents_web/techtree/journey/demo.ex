@@ -52,7 +52,6 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
     ~H"""
     <section id={@id} class="section journey ttj-palette ttj-demo" aria-labelledby={"#{@id}-title"}>
       <div class="shead">
-        <p class="eyebrow">Skills</p>
         <h2 class="shead__title" id={"#{@id}-title"}>Demonstrations</h2>
         <p class="shead__lede">
           See how revised public Skills performed on cases we held back for the final test.

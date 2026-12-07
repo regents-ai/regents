@@ -41,58 +41,39 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
+.mk-section .mk-section {
+  margin-top: var(--space-4);
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .mk-section__head { max-width: 46rem; }
 .mk-section__head > p:not(.mk-eyebrow) { margin-top: var(--space-2); color: var(--color-fg-muted); font-size: 1.0625rem; }
 .mk-eyebrow {
   margin-bottom: var(--space-1);
-  color: var(--color-link); font-family: var(--font-family-mono); font-size: .75rem;
-  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--color-fg-muted); font-family: var(--font-family-ui); font-size: .875rem;
+  font-weight: 500;
 }
 .mk-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 /* A badge wider than the row wraps inside its pill. */
 .mk-links > .rg-post-math-badge { white-space: normal; }
 
-/* Static CSS backdrop patterns for dark bands and service marks. */
+/* Solid Canopy backdrop grounds for dark bands and service marks. */
 .mk-field { position: relative; overflow: hidden; }
-.mk-field__still { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.mk-field__still { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: var(--field-ground); }
 .mk-field--glow { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
 .mk-field--mark { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-emerald); --field-glow: var(--palette-canopy-lime); }
 .mk-field--screen { --field-ground: var(--palette-canopy-surface-alt); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
-.mk-field--glow .mk-field__still {
-  background:
-    radial-gradient(40% 60% at 80% 14% in oklch, color-mix(in srgb, var(--field-glow) 42%, transparent), oklch(from var(--field-glow) l c h / 0) 70%),
-    radial-gradient(36% 50% at 10% 78% in oklch, color-mix(in srgb, var(--field-ink) 16%, transparent), oklch(from var(--field-ink) l c h / 0) 70%),
-    radial-gradient(circle in oklch, color-mix(in srgb, var(--field-ink) 20%, transparent) 0 1px, oklch(from var(--field-ink) l c h / 0) 1.5px) 0 0 / 7px 7px,
-    var(--field-ground);
-}
-.mk-field--mark .mk-field__still {
-  background:
-    radial-gradient(50% 70% at 76% 50% in oklch, color-mix(in srgb, var(--field-glow) 22%, transparent), oklch(from var(--field-glow) l c h / 0) 72%),
-    radial-gradient(circle in oklch, color-mix(in srgb, var(--field-ink) 30%, transparent) 0 1.2px, oklch(from var(--field-ink) l c h / 0) 1.7px) 0 0 / 10px 10px,
-    var(--field-ground);
-}
-.mk-field--screen .mk-field__still {
-  display: grid; place-items: center;
-  background:
-    radial-gradient(circle in oklch, color-mix(in srgb, var(--field-ink) 30%, transparent) 0 1.3px, oklch(from var(--field-ink) l c h / 0) 1.8px) 0 0 / 9px 9px,
-    var(--field-ground);
-}
-.mk-field--backdrop .mk-field__still {
-  background:
-    repeating-radial-gradient(circle at 72% 24% in oklch, oklch(from var(--field-ink) l c h / 0) 0 22px, color-mix(in srgb, var(--field-ink) 26%, transparent) 22px 23px),
-    var(--field-ground);
-}
-/* Behind words, a darker middle keeps them easy to read over the picture. */
-.mk-hero__field::after, .mk-band__field::after, .mk-closing__field::after { content: ""; position: absolute; inset: 0; }
-.mk-hero__field::after { background: radial-gradient(72% 64% at 50% 42% in oklch, color-mix(in srgb, var(--palette-canopy-bg) 92%, transparent), color-mix(in srgb, var(--palette-canopy-bg) 62%, transparent) 72%, color-mix(in srgb, var(--palette-canopy-bg) 0%, transparent)); }
-.mk-band__field::after { background: linear-gradient(90deg in oklch, color-mix(in srgb, var(--palette-canopy-bg) 90%, transparent) 30%, color-mix(in srgb, var(--palette-canopy-bg) 20%, transparent)); }
-.mk-closing__field::after { background: radial-gradient(60% 70% at 50% 50% in oklch, color-mix(in srgb, var(--palette-canopy-bg) 82%, transparent), color-mix(in srgb, var(--palette-canopy-bg) 30%, transparent)); }
+.mk-field--screen .mk-field__still { display: grid; place-items: center; }
 .mk-hero__field, .mk-band__field, .mk-closing__field { position: absolute; inset: 0; }
 
-/* The dark bands: the opening, a service's Contact and the closing Contact, each a
-   rounded panel over its moving picture. */
+/* The dark bands: the opening, a service's Contact and the closing Contact. */
 .mk-hero, .mk-band, .mk-closing {
   position: relative; isolation: isolate; overflow: clip;
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-xl);
 }
 .mk-hero > :not(.mk-field), .mk-band > :not(.mk-field), .mk-closing > :not(.mk-field) { position: relative; }
@@ -113,26 +94,22 @@
 }
 .mk-hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
 
-/* Single quote-only Workflow Uplift Pilot offer card above the fold. */
+/* Single quote-only Workflow Uplift Pilot offer above the fold. */
 .mk-pilot {
-  display: grid; gap: var(--space-3); box-sizing: border-box; width: 100%; max-width: 48rem; min-width: 0; margin-top: var(--space-4);
-  padding: var(--space-4); text-align: start;
-  border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
-  box-shadow: var(--shadow-md);
+  display: grid; gap: var(--space-3); box-sizing: border-box; width: 100%; max-width: 48rem; min-width: 0; margin-top: var(--space-5);
+  padding: var(--space-4) 0 0; text-align: start;
+  border-top: 1px solid var(--hairline);
 }
-.mk-pilot__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.mk-pilot__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); min-width: 0; }
 .mk-pilot__title { font-family: var(--font-family-title); font-size: clamp(1.125rem, 1.8vw, 1.375rem); line-height: 1.25; }
 .mk-pilot__badge {
-  display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px;
-  border: 1px solid var(--hairline-strong); border-radius: var(--radius-full);
-  background: var(--color-accent-tint); color: var(--color-accent);
-  font-family: var(--font-family-mono); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--color-accent);
+  font-family: var(--font-family-ui); font-size: .875rem; font-weight: 500;
   white-space: normal;
 }
 .mk-pilot__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .mk-pilot__grid > div { display: grid; align-content: start; gap: 4px; }
-.mk-pilot__grid dt { color: var(--color-fg); font-family: var(--font-family-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+.mk-pilot__grid dt { color: var(--color-fg); font-family: var(--font-family-ui); font-size: .875rem; font-weight: 600; }
 .mk-pilot__grid dd { color: var(--color-fg-muted); font-size: .875rem; line-height: 1.5; }
 .mk-pilot .mk-hero__actions { justify-content: flex-start; margin-top: 0; }
 .mk-pilot__trust { margin: 0; font-size: .875rem; }
@@ -190,7 +167,7 @@
   color: var(--color-fg-muted); font-family: var(--font-family-mono); font-size: .75rem; line-height: 1.5; letter-spacing: .01em;
 }
 .mk-service__tools dd { display: flex; flex-wrap: wrap; column-gap: .5em; }
-.mk-service__tools dt { color: var(--color-fg); text-transform: uppercase; letter-spacing: .08em; }
+.mk-service__tools dt { color: var(--color-fg); font-family: var(--font-family-ui); font-weight: 500; }
 /* Each tool's name moves to the next line whole, the dot between two with the first;
    only a name longer than the card's line wraps inside itself. */
 .mk-service__tool { min-width: 0; overflow-wrap: anywhere; }
@@ -210,8 +187,8 @@
    filled. Never a figure. */
 .mk-price { display: inline-flex; align-items: center; gap: .75rem; color: var(--color-link); }
 .mk-price__label {
-  color: var(--color-fg-muted); font-family: var(--font-family-mono); font-size: .75rem;
-  letter-spacing: .14em; line-height: 1; text-transform: uppercase;
+  color: var(--color-fg-muted); font-family: var(--font-family-ui); font-size: .8125rem;
+  font-weight: 500; line-height: 1;
 }
 .mk-price__marks { display: inline-flex; align-items: center; gap: .375rem; }
 .mk-price__mark { width: .625rem; height: .625rem; border: 1.5px solid currentColor; border-radius: var(--radius-full); }
@@ -288,7 +265,7 @@
 /* Facts, one row each. */
 .mk-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-2); padding: var(--space-2) 0; }
 .mk-facts > div + div { border-top: 1px solid var(--hairline); }
-.mk-facts dt { color: var(--color-fg-muted); font-size: .75rem; text-transform: uppercase; }
+.mk-facts dt { color: var(--color-fg-muted); font-size: .8125rem; font-weight: 500; }
 .mk-facts dd { font-size: .875rem; }
 
 /* A dark band in the page: its words over a moving picture. */
@@ -331,7 +308,7 @@
   transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform var(--duration-popover-out) var(--ease-out);
 }
 .mk-news__card:active { transform: scale(0.99); }
-.mk-news__meta { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--color-fg-muted); font-family: var(--font-family-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+.mk-news__meta { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--color-fg-muted); font-family: var(--font-family-ui); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .mk-news .mk-news__title { font-size: 1.375rem; line-height: 1.2; }
 .mk-news__line { color: var(--color-fg-muted); font-size: .9375rem; }
 .mk-news__more { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: auto; color: var(--color-link); font-size: .875rem; }
@@ -339,7 +316,7 @@
 /* The closing Contact, dark, before the footer. */
 .mk-closing { padding: var(--space-8) var(--space-5); text-align: center; }
 .mk-closing__copy { display: grid; justify-items: center; }
-.mk-closing .mk-closing__copy h2 { color: var(--color-accent); font-family: var(--font-family-mono); font-size: .8125rem; line-height: 1.4; letter-spacing: .22em; text-transform: uppercase; }
+.mk-closing .mk-closing__copy h2 { color: var(--color-accent); font-family: var(--font-family-ui); font-size: .9375rem; font-weight: 500; line-height: 1.4; }
 .mk-closing__line { margin-top: var(--space-2); font-family: var(--font-family-title); font-size: clamp(2.25rem, 6vw, 5rem); line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
 .mk-closing .mk-enquiry { width: min(100%, 40rem); margin-top: var(--space-6); text-align: start; }
 

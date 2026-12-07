@@ -338,7 +338,6 @@ defmodule RegentsWeb.Techtree.FormalLive do
         aria-labelledby="formal-registry-title"
       >
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Public Verification Registry</p>
           <h2 id="formal-registry-title">
             <PostMath.mark size={14} /> Verified d/acc Proof Bundles
           </h2>
@@ -441,7 +440,6 @@ defmodule RegentsWeb.Techtree.FormalLive do
         aria-labelledby="formal-submit-bundle-title"
       >
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Permissionless Verification</p>
           <h2 id="formal-submit-bundle-title">Verify &amp; Register a Proof Bundle</h2>
           <p>
             Paste any <code>techtree.post-math.proof.v1alpha1</code>
@@ -530,7 +528,6 @@ defmodule RegentsWeb.Techtree.FormalLive do
 
       <section class="mk-section mk-split" aria-labelledby="formal-basics-title">
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Plain words</p>
           <h2 id="formal-basics-title">Basics</h2>
           <p>A test tries the inputs someone picked. A proof covers every input the model allows.</p>
         </header>
@@ -552,7 +549,6 @@ defmodule RegentsWeb.Techtree.FormalLive do
 
       <section class="mk-section mk-split" aria-labelledby="formal-limits-title">
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Honest scope</p>
           <h2 id="formal-limits-title">Limits</h2>
           <p>
             A proof covers the property as written and the model as built, under the assumptions it states.
@@ -575,7 +571,6 @@ defmodule RegentsWeb.Techtree.FormalLive do
 
       <section class="mk-section" aria-labelledby="formal-frontier-title">
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Recent advances</p>
           <h2 id="formal-frontier-title">Frontier</h2>
         </header>
         <ol class="formal-frontier__list">
@@ -593,7 +588,6 @@ defmodule RegentsWeb.Techtree.FormalLive do
       <section id="submit" class="mk-band mk-dark" aria-labelledby="submit-title">
         <.field id="submit-field" scene="glow" class="mk-band__field" />
         <div class="mk-band__copy">
-          <p class="mk-eyebrow">Submit</p>
           <h2 id="submit-title">Submit Code</h2>
           <ul class="mk-status">
             <li>The code, or a link to its repository.</li>

@@ -139,25 +139,24 @@
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 52rem;
-    margin-block-start: var(--space-2);
-    padding: var(--space-4);
-    border: 1px solid var(--hairline-strong, var(--hairline));
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
+    margin-block-start: var(--space-3);
+    padding: var(--space-4) 0 0;
+    border-top: 1px solid var(--hairline);
     text-align: start;
   }
   .pilot-card__head {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-3);
     min-inline-size: 0;
   }
-  .pilot-card__head .pill {
-    max-inline-size: 100%;
-    white-space: normal;
+  .pilot-card__status {
+    color: var(--color-link);
+    font-family: var(--font-family-ui);
+    font-size: 0.875rem;
+    font-weight: 500;
   }
   .pilot-card__title {
     font-size: clamp(1.125rem, 1.8vw, 1.375rem);
@@ -176,10 +175,9 @@
   }
   .pilot-card__terms dt {
     color: var(--color-fg);
-    font-family: var(--font-family-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.875rem;
+    font-weight: 600;
   }
   .pilot-card__terms dd {
     margin: 0;
@@ -200,7 +198,7 @@
   }
   @media (max-width: 48rem) {
     .pilot-card {
-      padding: var(--space-3);
+      padding: var(--space-3) 0 0;
     }
     .pilot-card__terms {
       grid-template-columns: minmax(0, 1fr);

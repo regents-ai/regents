@@ -14,11 +14,9 @@
   position: relative; z-index: var(--rg-layer-card); isolation: isolate;
   display: grid; align-items: center; gap: var(--space-5) var(--rg-track-gap);
   padding: clamp(3rem, 8vh, 5rem) var(--space-5);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-xl);
-  background:
-    radial-gradient(60% 90% at 100% 0% in oklch, color-mix(in srgb, var(--palette-canopy-emerald) 18%, transparent), color-mix(in srgb, var(--palette-canopy-emerald) 0%, transparent) 70%),
-    radial-gradient(circle in oklch, color-mix(in srgb, var(--palette-canopy-lime) 9%, transparent) 0 1px, color-mix(in srgb, var(--palette-canopy-lime) 0%, transparent) 1.5px) 0 0 / 9px 9px,
-    var(--color-bg);
+  background: var(--color-bg);
 }
 .mk-opening--picture { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .mk-opening__copy { display: grid; justify-items: start; min-width: 0; max-width: 46rem; }
@@ -44,10 +42,10 @@
 .mk-opening__copy > .mk-links { margin-top: var(--space-3); color: var(--color-fg-muted); font-size: .875rem; line-height: 1.5rem; }
 /* The tools line runs the width of the page's column; the Copy page menu hangs from its start. */
 .mk-opening__tools { position: relative; justify-self: stretch; margin-top: var(--space-3); }
-/* A service's price level and the one line on money, in a card under its actions. */
+/* A service's price level and the one line on money, ruled under its actions. */
 .mk-opening__price {
-  display: grid; justify-items: start; gap: var(--space-1); margin-top: var(--space-4); padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface);
+  display: grid; justify-items: start; gap: var(--space-1); margin-top: var(--space-4); padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--hairline);
 }
 .mk-opening__price > p { color: var(--color-fg-muted); font-size: .875rem; }
 
@@ -98,20 +96,18 @@
 .mk-paths .mk-tile { min-height: 11rem; }
 .mk-paths .badge { justify-self: start; }
 
-/* Steps in order, each a rounded tile with its number in a tinted badge: three to
-   a row in a wide section, so the two rows are even; two or one on a phone. */
-.mk-sequence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+/* Steps in order, separated by crisp top hairlines rather than nested boxes. */
+.mk-sequence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-4) var(--space-3); margin-top: var(--space-4); }
 @container (min-width: 40rem) { .mk-sequence { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mk-sequence > li {
-  display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3);
-  border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface-sunken);
+  display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--hairline);
 }
 .mk-sequence__index, .mk-steps__index {
-  display: inline-grid; place-items: center; justify-self: start; min-width: 2rem; height: 2rem; padding-inline: var(--space-1);
-  border-radius: var(--radius-full); background: var(--color-accent-tint); color: var(--color-link);
-  font-family: var(--font-family-mono); font-size: .75rem; letter-spacing: .06em; font-variant-numeric: tabular-nums;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono); font-size: .8125rem; font-variant-numeric: tabular-nums;
 }
-.mk-sequence__index { margin-bottom: var(--space-1); }
+.mk-sequence__index { margin-bottom: 2px; }
 .mk-sequence h3 { font-size: 1.25rem; line-height: 1.25; }
 .mk-sequence p { margin-top: 0; color: var(--color-fg-muted); font-size: .875rem; }
 /* Swarm Verify's five stages: one row in a wide section, where three to a row
@@ -152,23 +148,20 @@
   line-height: 1.35; letter-spacing: -.01em;
 }
 
-/* A service's process: one rounded row a step, its number, its name with its
-   status, and what happens in it. On a phone the words go under the name. */
-.mk-steps { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+/* A service's process: hairline-separated rows, each with its numeral, name, and description. */
+.mk-steps { display: grid; margin-top: var(--space-4); border-top: 1px solid var(--hairline); }
 .mk-steps > li {
-  display: grid; grid-template-columns: 2.5rem minmax(0, 15rem) minmax(0, 1fr); gap: var(--space-1) var(--space-3);
-  align-items: start; padding: var(--space-3);
-  border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface-sunken);
+  display: grid; grid-template-columns: 2.25rem minmax(0, 15rem) minmax(0, 1fr); gap: var(--space-1) var(--space-3);
+  align-items: baseline; padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--hairline);
 }
-.mk-steps__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; min-height: 2rem; }
+.mk-steps__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
 .mk-steps h3 { font-size: 1.25rem; line-height: 1.25; }
-.mk-steps__words { max-width: 44rem; margin: 0; padding-top: .25rem; color: var(--color-fg-muted); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
+.mk-steps__words { max-width: 44rem; margin: 0; color: var(--color-fg-muted); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
 
-/* A status in its one word (Tested, Planned): a small pill beside what it marks.
-   Delivered keeps its tone's colour. */
+/* A status in its one word (Tested, Planned), calm beside what it marks. */
 .mk-status-word {
-  flex: none; font-family: var(--font-family-mono); font-size: .6875rem; line-height: 1.4;
-  letter-spacing: .08em; text-transform: uppercase;
+  flex: none; font-family: var(--font-family-ui); font-size: .75rem; font-weight: 500; line-height: 1.4;
 }
 
 /* The open-source tools a service uses, grouped under their status: each
@@ -223,13 +216,13 @@
 .mk-opening .account-shell__tabs { margin-top: var(--space-4); }
 .account-shell__body { padding-block: var(--space-2) var(--space-6); }
 
-/* Large summary figures: each in a rounded sunken tile. */
+/* Large summary figures: hairline-separated without inner card chrome. */
 .mk-tallies {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2); margin-top: var(--space-4);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin-top: var(--space-4);
 }
 .mk-tallies > div {
-  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3);
-  border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken);
+  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--hairline);
 }
 .mk-tallies dd {
   order: -1; font-family: var(--font-family-ui); font-size: clamp(2.25rem, 4vw, 3.5rem);
@@ -255,13 +248,13 @@
 @media (max-width: 47.99rem) {
   .mk-opening { padding-inline: var(--space-3); }
   .mk-paths, .mk-offer { grid-template-columns: minmax(0, 1fr); }
-  .mk-steps > li { grid-template-columns: 2rem minmax(0, 1fr); padding: var(--space-2); }
+  .mk-steps > li { grid-template-columns: 2rem minmax(0, 1fr); padding: var(--space-2) 0; }
   .mk-steps__words { grid-column: 2; }
 }
 @media (max-width: 36rem) {
   .mk-opening { padding-inline: var(--space-2); border-radius: var(--radius-lg); }
   .mk-tools > div { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-2); }
-  .mk-offer > section, .mk-sequence > li { padding: var(--space-2); }
+  .mk-offer > section { padding: var(--space-2); }
 }
 @media (max-width: 24rem) {
   /* Keep single-word titles such as "Environments" whole on 320-350px phones. */

@@ -364,7 +364,6 @@ defmodule RegentsWeb.Techtree.HomeLive do
         aria-labelledby="demonstration-title"
       >
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Before / after proof</p>
           <h2 id="demonstration-title">Demonstrations</h2>
           <p>{@demonstrations_line}</p>
         </header>
@@ -389,7 +388,6 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
       <section id="services" class="mk-section" aria-labelledby="services-title">
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Under the hood</p>
           <h2 id="services-title">
             Under the hood: delivery levers we choose from after your baseline
           </h2>

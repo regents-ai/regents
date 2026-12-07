@@ -12,7 +12,7 @@
 .formal-frontier__list { margin-top: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
 .formal-frontier__list > li { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); }
 .formal-frontier__list > li + li { border-top: 1px solid var(--hairline); }
-.formal-frontier__list time { font: .75rem/1.6 var(--font-family-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--color-fg-muted); }
+.formal-frontier__list time { font: .8125rem/1.6 var(--font-family-ui); font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
 .formal-frontier__list strong { display: block; font-family: var(--font-family-ui); font-size: 1.125rem; font-weight: 400; line-height: 1.3; }
 .formal-frontier__list p { max-width: 72ch; margin-block: var(--space-1); font-size: .875rem; color: var(--color-fg-muted); }
 .formal-frontier__list .text-link { font-size: .8125rem; }
@@ -57,7 +57,7 @@
 .results-ledger th, .results-ledger td { padding: .75rem var(--space-2); border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: middle; }
 .results-ledger :where(th, td):first-child { padding-inline-start: var(--space-3); }
 .results-ledger :where(th, td):last-child { padding-inline-end: var(--space-3); }
-.results-ledger thead th { background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: .6875rem; font-weight: 400; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
+.results-ledger thead th { background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: .75rem; font-weight: 500; white-space: nowrap; }
 .results-ledger .results-ledger__skill { width: 30%; min-width: 13rem; }
 .results-ledger .results-ledger__skill > a { display: inline-flex; align-items: center; min-height: 1.5rem; text-decoration: none; }
 .results-ledger small { display: block; font-size: .6875rem; font-weight: 400; color: var(--color-fg-muted); }
@@ -95,7 +95,7 @@
 .task-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--rg-track-gap); margin-top: var(--space-3); }
 .task-example { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); }
 .task-example__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
-.task-example__outcome { padding: .0625rem .5rem; border-radius: var(--radius-full); background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: .6875rem; letter-spacing: .04em; text-transform: uppercase; }
+.task-example__outcome { padding: .0625rem .5rem; border-radius: var(--radius-full); background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: .75rem; font-weight: 500; }
 .task-example__outcome--better { background: var(--color-success-tint); color: var(--color-success); }
 .task-example__outcome--worse { background: var(--color-error-tint); color: var(--color-error); }
 .task-example__scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-1); }

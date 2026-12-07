@@ -14,8 +14,8 @@
 
 .regent-footer__title {
   margin-bottom: var(--space-1);
-  color: var(--color-fg-muted); font-family: var(--font-family-mono); font-size: .6875rem;
-  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--color-fg-muted); font-family: var(--font-family-ui); font-size: .8125rem;
+  font-weight: 500;
 }
 
 /* The directory spans the footer above the shared actions and product links. */
