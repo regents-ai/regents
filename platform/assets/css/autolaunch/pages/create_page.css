@@ -23,7 +23,7 @@
 .create-page__check { min-block-size: 1.5em; }
 .create-page__hint a { color: var(--color-link, var(--brand-accent)); }
 .create-page .autolaunch-draft-error { margin: 0; font-size: .8125rem; }
-.create-page__section { margin: var(--space-2) 0 calc(var(--space-2) * -1); color: var(--color-fg-muted); font-size: .6875rem; letter-spacing: .1em; text-transform: uppercase; }
+.create-page__section { margin: var(--space-2) 0 calc(var(--space-2) * -1); color: var(--color-fg-muted); font-size: .8125rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
 
 /* The picture beside the name, ticker and chain. */
 .create-page__identity { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: var(--space-4); align-items: start; }

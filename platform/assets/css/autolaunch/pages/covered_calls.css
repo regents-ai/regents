@@ -128,7 +128,7 @@
 
 /* The calls for sale, and a portfolio's rows. */
 .covered-calls__table small { color: var(--color-fg-muted); }
-.covered-calls .covered-calls__table thead th { color: var(--color-fg-muted); font-size: .6875rem; letter-spacing: var(--tracking-microlabel, .08em); text-transform: uppercase; }
+.covered-calls .covered-calls__table thead th { color: var(--color-fg-muted); font-size: .75rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 .covered-calls__table tbody td { font-variant-numeric: tabular-nums; }
 .covered-calls__table tr.covered-calls__chosen > td { background: var(--color-accent-tint); }
 .covered-calls__table tr.covered-calls__chosen > td:first-child { box-shadow: inset 3px 0 0 var(--color-fg); }

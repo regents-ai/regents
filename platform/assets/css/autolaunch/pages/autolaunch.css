@@ -7,7 +7,7 @@
 .autolaunch-heading .rg-section-bar { border: 0; padding: 0; min-block-size: 0; }
 .autolaunch-heading :is(.rg-section-bar__diamond, .rg-section-bar__leader) { display: none; }
 .autolaunch-heading h1 { font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; letter-spacing: -.035em; }
-.autolaunch-kicker, .autolaunch-micro { display: block; color: var(--rg-local-ink, var(--color-fg-muted)); font-family: var(--font-family-ui); font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; }
+.autolaunch-kicker, .autolaunch-micro { display: block; color: var(--rg-local-ink, var(--color-fg-muted)); font-family: var(--font-family-ui); font-size: .8125rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 .autolaunch-lab-warning { position: sticky; inset-block-start: 0; z-index: var(--rg-layer-header); align-content: center; box-sizing: border-box; min-block-size: 2.5rem; margin: 0; padding: var(--space-1) var(--space-3); overflow: hidden; border-bottom: 1px solid var(--hairline-strong); background: var(--support-band-surface); color: var(--support-band-ink); font-size: .875rem; line-height: 1.25; }
 .regent-token-links__note, .regent-scope { margin: 0; color: var(--color-fg-muted); font-size: .875rem; }
 .regent-token-links__note { flex-basis: 100%; }
@@ -28,7 +28,7 @@
 }
 :where(.bid-panel, .subject-wallet, .launch-wallet, .treasury-security) dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap: 0; margin-block: var(--space-2); }
 :where(.bid-panel, .subject-wallet, .launch-wallet, .treasury-security) dl > div { min-width: 0; padding: var(--space-2); border-bottom: 1px solid var(--hairline); }
-:where(.bid-panel, .subject-wallet, .launch-wallet, .treasury-security) dt { color: var(--rg-local-ink, var(--color-fg-muted)); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
+:where(.bid-panel, .subject-wallet, .launch-wallet, .treasury-security) dt { color: var(--rg-local-ink, var(--color-fg-muted)); font-size: .8125rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 :where(.bid-panel, .subject-wallet, .launch-wallet, .treasury-security) dd { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 /* The launch review's heading sits over its facts at the review's own gap: no
    browser margin around it, and the list under it drops its top margin. */

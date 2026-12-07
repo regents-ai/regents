@@ -120,7 +120,6 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
         }
       ]
       |> Enum.filter(& &1)
-      |> Enum.with_index(1)
 
     assigns = assign(assigns, :cards, cards)
 
@@ -128,7 +127,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     <section class="home-command" aria-label="Base DeFi command bar">
       <div class="home-command__cards" data-count={length(@cards)}>
         <.link
-          :for={{card, idx} <- @cards}
+          :for={card <- @cards}
           id={"autolaunch-card-#{card.id}"}
           navigate={card.navigate}
           class={["home-command__card", card.primary? && "home-command__card--primary"]}
@@ -138,7 +137,6 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
               <Regent.Icons.icon name={card.icon} />
             </span>
             <span class="home-command__kicker">{card.kicker}</span>
-            <span class="home-command__index" aria-hidden="true">{two(idx)}</span>
           </div>
           <strong>{card.title}</strong>
           <small>{card.detail}</small>
@@ -248,7 +246,6 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     <div class="home-product__words">
       <div class="home-product__meta">
         <h2 class="home-product__title">{@product.title}</h2>
-        <span :if={@product.place} class="home-product__place" aria-hidden="true">{@product.place}</span>
       </div>
       <p class="home-product__headline">{@product.headline}</p>
       <p class="home-product__line">{@product.line}</p>
@@ -260,14 +257,9 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   end
 
   defp placed(list) do
-    count = length(list)
-    shape = if count > 2, do: "square", else: "broad"
-
-    for {p, n} <- Enum.with_index(list, 1),
-        do: Map.merge(p, %{place: count > 1 && "#{two(n)} / #{two(count)}", shape: shape})
+    shape = if length(list) > 2, do: "square", else: "broad"
+    Enum.map(list, &Map.put(&1, :shape, shape))
   end
-
-  defp two(n), do: n |> Integer.to_string() |> String.pad_leading(2, "0")
 
   defp products(only) do
     [

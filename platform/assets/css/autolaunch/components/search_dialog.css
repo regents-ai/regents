@@ -30,7 +30,7 @@
 
 .search-dialog__section { display: grid; gap: 4px; }
 .search-dialog__section header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.search-dialog__section h2 { margin: 0 0 4px; color: var(--color-fg-muted); font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; }
+.search-dialog__section h2 { margin: 0 0 4px; color: var(--color-fg-muted); font-size: .8125rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
 .search-dialog__clear { padding: 4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-fg-muted); font: inherit; font-size: .8125rem; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .search-dialog__clear:hover { color: var(--color-fg); } }
 .search-dialog__note { margin: 0; color: var(--color-fg-muted); font-size: .875rem; }

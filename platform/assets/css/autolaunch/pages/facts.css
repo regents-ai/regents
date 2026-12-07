@@ -35,7 +35,7 @@
   .fact-table :is(th, td) { padding: 0; border: 0; }
   .fact-table__amount { text-align: left; }
   .fact-table td.fact-table__amount { white-space: normal; }
-  .fact-table td::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; }
+  .fact-table td::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: .75rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 }
 /* Developer guide, About, Contact and Privacy: committed Markdown shown as a page. */
 .document-page { gap: var(--space-3); max-width: 820px; }

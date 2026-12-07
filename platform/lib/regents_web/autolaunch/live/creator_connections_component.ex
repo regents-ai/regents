@@ -102,7 +102,6 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
     >
       <header :if={!@bare}>
         <div>
-          <p class="autolaunch-kicker">Start Here</p>
           <Regent.Structure.section_bar>
             <h2 class="rg-section-bar__label">Creator connections</h2>
           </Regent.Structure.section_bar>

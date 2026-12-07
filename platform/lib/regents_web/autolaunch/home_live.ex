@@ -392,9 +392,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       <section class="home-hero" aria-labelledby="autolaunch-explore-title">
         <header class="home-intro">
           <div class="home-intro__copy">
-            <p class="home-intro__kicker">
-              <span class="home-intro__dot" aria-hidden="true"></span>Autolaunch · Base DeFi &amp; AiFi
-            </p>
+            <p class="home-intro__kicker">Autolaunch · Base DeFi &amp; AiFi</p>
             <h1 id="autolaunch-explore-title">Base swaps, lending yield, and wallet X-Ray</h1>
             <p class="home-intro__lede">
               Compare live Base DEX routes and lending yields, inspect any Base wallet without signing in, or plug AI agents straight into zero-auth MCP — your wallet signs every transaction.
