@@ -191,9 +191,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <div class="cloak-dev__terminals">
             <div class="cloak-terminal">
               <div class="cloak-terminal__bar">
-                <div class="cloak-terminal__dots" aria-hidden="true">
-                  <i></i><i></i><i></i>
-                </div>
                 <span class="cloak-terminal__label">Claude Code · Anthropic API</span>
                 <button
                   id="cloak-copy-claude"
@@ -214,9 +211,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
             <div class="cloak-terminal">
               <div class="cloak-terminal__bar">
-                <div class="cloak-terminal__dots" aria-hidden="true">
-                  <i></i><i></i><i></i>
-                </div>
                 <span class="cloak-terminal__label">OpenAI API · curl / SDKs</span>
                 <button
                   id="cloak-copy-curl"
@@ -374,9 +368,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <div class="cloak-popover">
               <div class="cloak-popover__head">
                 <div class="cloak-popover__title-row">
-                  <span class="cloak-popover__name">
-                    Cloak <i class="cloak-popover__dot"></i>
-                  </span>
+                  <span class="cloak-popover__name">Cloak</span>
                   <span class="cloak-popover__chat-wrap">
                     <span class="cloak-popover__link">Open chat</span>
                     <span class="cloak-num cloak-num--pin cloak-num--right">1</span>
@@ -438,7 +430,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
         aria-labelledby="cloak-go-further-heading"
       >
         <div class="cloak-section__head">
-          <span class="cloak-eyebrow">Optional after coding-agent setup</span>
           <h2 id="cloak-go-further-heading">Go further after setup</h2>
           <p>
             Start with CloakDoor as a free localhost firewall for Claude Code and Codex. Whenever you
@@ -521,31 +512,19 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </h3>
             <div class="cloak-app-rows">
               <div class="cloak-app-row">
-                <span class="cloak-app-row__left">
-                  <span class="cloak-app-row__icon" aria-hidden="true">&gt;_</span>
-                  <span>Built-in Pi agent</span>
-                </span>
+                <span class="cloak-app-row__left">Built-in Pi agent</span>
                 <span class="cloak-app-row__right">NIC-less Linux VM</span>
               </div>
               <div class="cloak-app-row">
-                <span class="cloak-app-row__left">
-                  <span class="cloak-app-row__icon" aria-hidden="true">&lt;/&gt;</span>
-                  <span>Coding agents &amp; editors</span>
-                </span>
+                <span class="cloak-app-row__left">Coding agents &amp; editors</span>
                 <span class="cloak-app-row__right">Claude Code, Codex, Grok Build, OpenCode + any SDK</span>
               </div>
               <div class="cloak-app-row">
-                <span class="cloak-app-row__left">
-                  <span class="cloak-app-row__icon" aria-hidden="true">[]</span>
-                  <span>Universal Privacy Shield</span>
-                </span>
+                <span class="cloak-app-row__left">Universal Privacy Shield</span>
                 <span class="cloak-app-row__right">Tripwire + opt-in fail-closed Neural PII</span>
               </div>
               <div class="cloak-app-row">
-                <span class="cloak-app-row__left">
-                  <span class="cloak-app-row__icon" aria-hidden="true">&#123;&#125;</span>
-                  <span>Spend Guardrails &amp; 5 rails</span>
-                </span>
+                <span class="cloak-app-row__left">Spend Guardrails &amp; 5 rails</span>
                 <span class="cloak-app-row__right">$0 Local → zkAPI Anon</span>
               </div>
             </div>
@@ -554,11 +533,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <code>127.0.0.1:8742</code>
             </p>
           </article>
-        </div>
-
-        <div class="cloak-connectors" aria-hidden="true">
-          <span></span>
-          <span></span>
         </div>
 
         <div class="cloak-shared-bar" aria-label={Cloak.ecosystem_heading()}>
@@ -674,7 +648,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </p>
             <div class="cloak-sizes">
               <div class="cloak-sizes__row">
-                <span class="cloak-sizes__icon" aria-hidden="true">M</span>
                 <div>
                   <strong>Inkling 2 Mini</strong>
                   <span>Apple MLX · ~5.6 GB RAM</span>
@@ -682,7 +655,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 <code>10.21 GB</code>
               </div>
               <div class="cloak-sizes__row">
-                <span class="cloak-sizes__icon" aria-hidden="true">R</span>
                 <div>
                   <strong>Qwen 3.5 9B</strong>
                   <span>Prompt rewriter</span>
@@ -1510,19 +1482,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <section class="cloak-dl__loop" aria-labelledby="cloak-dl-loop-heading">
           <div class="cloak-dl__loop-info">
-            <span class="cloak-dl__mail-badge" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-            </span>
             <div>
               <h2 id="cloak-dl-loop-heading">Stay in the loop</h2>
               <p>
