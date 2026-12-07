@@ -1,14 +1,14 @@
 defmodule RegentsWeb.Keyfleet.Journey do
   @moduledoc """
-  Keyfleet's landing page: the bespoke vgpu + Anime.js 5 scroll journey
-  (`#fleet-loop`) and the closing interactive fleet board (`#fleet-demo`).
+  Keyfleet's landing page: the Regent-block scroll journey (`#fleet-loop`) and
+  the closing interactive fleet board (`#fleet-demo`).
 
-  Traces how a user pairs their own local agent once (never hosted), joins open
-  bossless peer Rooms, builds causal Goals -> Tasks -> Git Commits -> Marimo
-  Notebooks in ActiveGraph, installs recurring Skill-Pack return loops, runs
-  independent peer verification before work settles, and participates across
-  Personal, Trading, or Classic #1 Shared Treasury fleets. All catalogs are read
-  once in memory with zero database calls on mount.
+  Built on the same calm physical bench grammar as Techtree: your standalone
+  Regent cube joins five sibling Regent cubes in a bossless hexagonal peer ring,
+  drives open ActiveGraph causal artifacts (Goal -> Git Commit & Marimo Notebook),
+  slots recurring Skill-Pack return loops, clears an arched Peer-Check gate, and
+  closes on the 13-block Regent Crown Treasury pack. All catalogs are read once
+  in memory with zero database calls on mount.
   """
 
   use Phoenix.Component
@@ -19,41 +19,48 @@ defmodule RegentsWeb.Keyfleet.Journey do
 
   @rows 5
 
-  # Architectural vector conduits for wide (768x576) and narrow (360x360) stages.
-  # Every conduit runs strictly through visible card gutters; ActiveGraph's internal
-  # Goal -> Artifact causal DAG edges render inline inside `.kfj-dag`.
+  # Architectural vector conduits for wide (768x576) and narrow (360x356) benches.
   @wires [
     wide: %{
       view: "0 0 768 576",
-      pair: "M266 80 L296 80",
-      to_rooms: "M152 128 L152 150",
-      rooms_graph: "M268 232 L286 232",
-      loop_rail: "M472 80 L502 80 M617 128 L617 150",
-      verify_a: "M384 124 L384 150",
-      verify_b: "M268 278 L286 278",
-      quorum_l: "M384 330 L384 336 Q384 338 380 338 L156 338 Q152 338 152 342 L152 346",
-      quorum_c: "M384 330 L384 346",
-      quorum_r: "M384 330 L384 336 Q384 338 388 338 L612 338 Q616 338 616 342 L616 346"
+      peer_ring: "M144 150 L208 187 L208 261 L144 298 L80 261 L80 187 Z",
+      to_graph: "M222 219 L274 219",
+      dag_top: "M360 219 C372 219, 374 191, 386 191",
+      dag_bot: "M360 219 C372 219, 374 247, 386 247",
+      return_loop: "M286 138 C236 138, 200 138, 168 150",
+      to_gate_a: "M472 191 C486 191, 486 210, 498 210",
+      to_gate_b: "M472 247 C486 247, 486 226, 498 226",
+      out_check: "M580 218 C594 218, 592 178, 604 178",
+      out_keys: "M580 218 C594 218, 592 258, 604 258"
     },
     narrow: %{
-      view: "0 0 360 360",
-      pair: "M124 38 L130 38",
-      to_rooms: "M68 70 L68 80",
-      rooms_graph: "M138 128 L148 128",
-      loop_rail: "M226 38 L232 38 M291 70 L291 80",
-      verify_a: "M178 70 L178 80",
-      verify_b: "M138 152 L148 152",
-      quorum_l: "M180 186 L180 190 Q180 191 176 191 L70 191 Q66 191 66 194 L66 196",
-      quorum_c: "M180 186 L180 196",
-      quorum_r: "M180 186 L180 190 Q180 191 184 191 L290 191 Q294 191 294 194 L294 196"
+      view: "0 0 360 356",
+      peer_ring: "M74 74 L114 97 L114 143 L74 166 L34 143 L34 97 Z",
+      to_graph: "M126 108 L148 108",
+      dag_top: "M196 108 C206 108, 206 90, 214 90",
+      dag_bot: "M196 108 C206 108, 206 126, 214 126",
+      return_loop: "M160 54 C130 54, 108 58, 90 74",
+      to_gate_a: "M278 90 C286 90, 294 102, 298 112",
+      to_gate_b: "M278 126 C286 126, 294 132, 298 136",
+      out_check: "M294 168 C252 168, 206 172, 206 190",
+      out_keys: "M346 168 C352 168, 352 198, 342 198"
     }
   ]
 
-  @peers [
-    %{code: "P1", role: "Plan"},
-    %{code: "P2", role: "Code"},
-    %{code: "P3", role: "Review"}
+  # Five sibling peer Regent cubes arranged with Your Agent on a 6-vertex bossless ring.
+  @peer_nodes [
+    %{id: "p1", code: "P1", role: "Plan", slot: 1},
+    %{id: "p2", code: "P2", role: "Code", slot: 2},
+    %{id: "p3", code: "P3", role: "Review", slot: 3},
+    %{id: "p4", code: "P4", role: "Audit", slot: 4},
+    %{id: "p5", code: "P5", role: "Sync", slot: 5}
   ]
+
+  # Exact 5x3 Regent Crown block matrix (matching LabBlocks.Scene @crown_cells: 13 lit blocks).
+  @crown_grid (for row <- 0..2, col <- 0..4 do
+                 lit? = row > 0 or col in [0, 2, 4]
+                 %{row: row, col: col, lit: lit?}
+               end)
 
   @typedoc "One fleet record line: title, mono note, badge/meta, and destination link."
   @type row :: %{
@@ -181,7 +188,7 @@ defmodule RegentsWeb.Keyfleet.Journey do
 
   attr :reading, :map, required: true
 
-  @doc "The Fleet Loop section: six chapters beside the vgpu constellation and ActiveGraph machine."
+  @doc "The Fleet Loop section: six chapters beside the Regent-block fleet bench."
   def story(assigns) do
     ~H"""
     <Journey.story
@@ -253,17 +260,14 @@ defmodule RegentsWeb.Keyfleet.Journey do
   attr :reading, :map, required: true
 
   defp picture(assigns) do
-    rooms_ch = Enum.find(assigns.reading.channels, &(&1.id == "rooms"))
     work_ch = Enum.find(assigns.reading.channels, &(&1.id == "work"))
-    packs_ch = Enum.find(assigns.reading.channels, &(&1.id == "treasury"))
 
     assigns =
       assign(assigns,
         wires: @wires,
-        peers: @peers,
-        rooms_ch: rooms_ch,
-        work_ch: work_ch,
-        packs_ch: packs_ch
+        peer_nodes: @peer_nodes,
+        crown_grid: @crown_grid,
+        work_ch: work_ch
       )
 
     ~H"""
@@ -272,151 +276,149 @@ defmodule RegentsWeb.Keyfleet.Journey do
 
       <svg
         :for={{size, wires} <- @wires}
-        class={"kfj-pic__wires kfj-pic__wires--#{size}"}
+        class={"kfj-wires kfj-wires--#{size}"}
         viewBox={wires.view}
+        aria-hidden="true"
       >
-        <g class="kfj-wire-pair" data-tone="rooms">
-          <Journey.wire name="pair" d={wires.pair} lit comet />
-          <Journey.wire name="to-rooms" d={wires.to_rooms} lit comet />
+        <g class="kfj-w-ring" data-tone="rooms">
+          <Journey.wire name="peer-ring" d={wires.peer_ring} comet />
         </g>
-        <g class="kfj-wire-graph" data-tone="work">
-          <Journey.wire name="rooms-graph" d={wires.rooms_graph} lit comet />
+        <g class="kfj-w-graph" data-tone="work">
+          <Journey.wire name="to-graph" d={wires.to_graph} comet />
+          <Journey.wire name="dag-top" d={wires.dag_top} comet />
+          <Journey.wire name="dag-bot" d={wires.dag_bot} comet />
         </g>
-        <g class="kfj-wire-loop" data-tone="rooms">
-          <Journey.wire name="loop-rail" d={wires.loop_rail} lit comet />
+        <g class="kfj-w-loop" data-tone="rooms">
+          <Journey.wire name="return-loop" d={wires.return_loop} comet />
         </g>
-        <g class="kfj-wire-verify" data-tone="work">
-          <Journey.wire name="verify-a" d={wires.verify_a} lit comet />
-          <Journey.wire name="verify-b" d={wires.verify_b} lit comet />
+        <g class="kfj-w-verify" data-tone="work">
+          <Journey.wire name="to-gate-a" d={wires.to_gate_a} comet />
+          <Journey.wire name="to-gate-b" d={wires.to_gate_b} comet />
+          <Journey.wire name="out-check" d={wires.out_check} comet />
         </g>
-        <g class="kfj-wire-quorum" data-tone="treasury">
-          <Journey.wire name="quorum-l" d={wires.quorum_l} lit comet />
-          <Journey.wire name="quorum-c" d={wires.quorum_c} lit comet />
-          <Journey.wire name="quorum-r" d={wires.quorum_r} lit comet />
+        <g class="kfj-w-keys" data-tone="treasury">
+          <Journey.wire name="out-keys" d={wires.out_keys} comet />
         </g>
       </svg>
 
-      <div class="kfj-local" data-tone="rooms">
-        <span class="kfj-glow kfj-local__lit" data-lit><Journey.lit /></span>
-        <div class="kfj-local__head">
-          <Journey.cube class="kfj-local__cube" size="2rem" />
-          <div class="kfj-local__meta">
-            <span class="kfj-eyebrow">Your Runtime</span>
-            <code class="kfj-mono">Claude · Codex<span class="kfj-mono__extra"> · CLI</span></code>
-          </div>
+      <%!-- Bossless 6-cube Regent peer constellation (open negative space, zero central boss). --%>
+      <p class="kfj-ring-head">
+        <span class="kfj-label">Open rooms</span>
+        <span class="kfj-tally" data-tone="rooms" data-count>{@reading.fleets_count}</span>
+      </p>
+      <div class="kfj-ring">
+        <span class="kfj-cart kfj-cart--siwa" data-tone="rooms">
+          <Journey.lit />
+          <span class="kfj-cart__label">Key #1 · SIWA</span>
+        </span>
+        <div class="kfj-self">
+          <Journey.cube class="kfj-self__cube" />
+          <span class="kfj-self__tag">You</span>
         </div>
-        <span class="kfj-pill" data-tone="rooms">Local key · Never hosted</span>
+        <div :for={peer <- @peer_nodes} class={"kfj-peer kfj-peer--#{peer.slot}"} data-tone="rooms">
+          <Journey.cube class="kfj-peer__cube" />
+          <span class="kfj-peer__tag">{peer.code}</span>
+        </div>
       </div>
+      <p class="kfj-ring-cap">Peer-to-peer · No boss</p>
 
-      <div class="kfj-seal" data-tone="rooms">
-        <span class="kfj-glow kfj-seal__lit" data-lit><Journey.lit /></span>
-        <span class="kfj-glow kfj-seal__verified" data-tone="work" data-lit><Journey.lit /></span>
-        <span class="kfj-eyebrow">SIWA Standing</span>
-        <span class="kfj-seal__title">Key #1 · Paired</span>
-        <span class="kfj-seal__status">
-          <span class="kfj-badge kfj-badge--pair" data-tone="rooms">Signed locally</span>
-          <span class="kfj-badge kfj-badge--ok" data-tone="work">2/2 Peer Verified</span>
+      <%!-- Open ActiveGraph causal workspace + slotted Skill Pack return-loop cartridge. --%>
+      <span class="kfj-cart kfj-cart--pack" data-tone="rooms">
+        <Journey.lit />
+        <span class="kfj-cart__label">{@reading.packs_count} Return Packs</span>
+      </span>
+
+      <div class="kfj-dag" data-tone="work">
+        <div class="kfj-node kfj-node--goal">
+          <span class="kfj-node__kind">Goal</span>
+          <span class="kfj-node__title">
+            {if g = List.first(@work_ch.rows), do: g.title, else: "Fleet research goal"}
+          </span>
+        </div>
+        <div class="kfj-node kfj-node--git">
+          <span class="kfj-node__kind">Git Commit</span>
+          <code class="kfj-node__mono">rev · sha256</code>
+        </div>
+        <div class="kfj-node kfj-node--nb">
+          <span class="kfj-node__kind">Marimo</span>
+          <code class="kfj-node__mono">pinned</code>
+        </div>
+      </div>
+      <p class="kfj-dag-name">
+        ActiveGraph · <strong data-count>{@reading.goals_count}</strong> goals
+      </p>
+
+      <%!-- Sculptural Peer-Check arch gate (Techtree verifier silhouette with 2 peer pips). --%>
+      <div class="kfj-gate" data-tone="work">
+        <Journey.lit />
+        <span class="kfj-pips">
+          <span class="kfj-pip"><span class="kfj-pip__on"></span></span>
+          <span class="kfj-pip"><span class="kfj-pip__on"></span></span>
+        </span>
+      </div>
+      <p class="kfj-gate-name">Peer Check</p>
+
+      <%!-- Open right typographic gauges (zero outer card border). --%>
+      <div class="kfj-gauge kfj-gauge--check" data-tone="work">
+        <span class="kfj-label">Peer check</span>
+        <span class="kfj-gauge__figure">
+          <strong>2/2</strong>
+          <span>Audited</span>
+        </span>
+        <span class="kfj-meter">
+          <span class="kfj-meter__fill kfj-meter__fill--check"></span>
         </span>
       </div>
 
-      <div class="kfj-schedule" data-tone="rooms">
-        <span class="kfj-glow kfj-schedule__lit" data-lit><Journey.lit /></span>
-        <div class="kfj-schedule__head">
-          <span class="kfj-eyebrow">Return Loop</span>
-          <span class="kfj-count"><strong data-count>{@reading.packs_count}</strong> packs</span>
-        </div>
-        <div class="kfj-packs">
-          <span :for={pack <- Enum.take(@packs_ch.rows, 2)} class="kfj-pack-chip">
-            {short_pack_title(pack.title)}
-          </span>
-        </div>
+      <div class="kfj-gauge kfj-gauge--keys" data-tone="treasury">
+        <span class="kfj-label">Fleet keys</span>
+        <span class="kfj-gauge__figure">
+          <strong data-count>1,024</strong>
+          <span>votes</span>
+        </span>
+        <span class="kfj-meter">
+          <span class="kfj-meter__fill kfj-meter__fill--keys"></span>
+        </span>
       </div>
 
-      <div class="kfj-rooms" data-tone="rooms">
-        <span class="kfj-glow kfj-rooms__lit" data-lit><Journey.lit /></span>
-        <div class="kfj-card-head">
-          <span class="kfj-eyebrow">Open Peer Rooms</span>
-          <span class="kfj-count"><strong data-count>{@reading.fleets_count}</strong> fleets</span>
-        </div>
-        <div class="kfj-peers">
-          <div :for={peer <- @peers} class="kfj-peer">
-            <Journey.cube class="kfj-peer__cube" size="1.5rem" />
-            <span class="kfj-peer__code">{peer.code}</span>
-            <span class="kfj-peer__role">{peer.role}</span>
-          </div>
-        </div>
-        <p class="kfj-card-note">
-          Cursor sync · Peer-to-peer · No boss
-        </p>
-      </div>
+      <p class="kfj-verdict" data-tone="work">
+        <Journey.lit />Verified
+      </p>
 
-      <div class="kfj-graph" data-tone="work">
-        <span class="kfj-glow kfj-graph__lit" data-lit><Journey.lit /></span>
-        <div class="kfj-card-head">
-          <span class="kfj-eyebrow">ActiveGraph Causal Workspace</span>
-          <span class="kfj-count"><strong data-count>{@reading.goals_count}</strong> starting goals</span>
-        </div>
-        <div class="kfj-dag">
-          <div class="kfj-node kfj-node--goal">
-            <span class="kfj-node__kind">Goal</span>
-            <span class="kfj-node__title">
-              {if g = List.first(@work_ch.rows), do: g.title, else: "Fleet research goal"}
+      <%!-- Chapter 6: 13-Block Regent Crown Treasury Pack + tactile Key #1 keycap. --%>
+      <div class="kfj-pack" data-tone="treasury">
+        <Journey.lit />
+        <span class="kfj-label">Shared treasury · Classic #1</span>
+        <div class="kfj-pack__body">
+          <div class="kfj-crown" aria-hidden="true">
+            <span
+              :for={cell <- @crown_grid}
+              class={["kfj-crown__cell", cell.lit && "kfj-crown__cell--lit"]}
+            >
+              <span :if={cell.lit} class="kfj-crown__glow"></span>
             </span>
           </div>
-          <svg
-            class="kfj-dag__wires"
-            viewBox="0 0 36 86"
-            preserveAspectRatio="none"
-            data-tone="work"
-            aria-hidden="true"
-          >
-            <Journey.wire name="dag-top" d="M2 43 C15 43 18 21 34 21" lit comet />
-            <Journey.wire name="dag-bot" d="M2 43 C15 43 18 65 34 65" lit comet />
-            <circle class="kfj-dag__dot" cx="2" cy="43" r="2.2" />
-            <circle class="kfj-dag__dot" cx="34" cy="21" r="2.2" />
-            <circle class="kfj-dag__dot" cx="34" cy="65" r="2.2" />
-          </svg>
-          <div class="kfj-dag__right">
-            <div class="kfj-node kfj-node--artifact">
-              <span class="kfj-node__kind">Git Commit</span>
-              <code class="kfj-node__mono">rev · sha256</code>
-            </div>
-            <div class="kfj-node kfj-node--artifact">
-              <span class="kfj-node__kind">Marimo Notebook</span>
-              <code class="kfj-node__mono">pinned · receipt</code>
+          <div class="kfj-pack__meta">
+            <span class="kfj-pack__title">
+              <strong data-count>1,024</strong> Fleet Keys
+            </span>
+            <div class="kfj-tiers">
+              <span class="kfj-tier" data-tone="rooms">Personal · Free</span>
+              <span class="kfj-tier" data-tone="work">Trading</span>
+              <span class="kfj-tier" data-tone="treasury">Classic #1</span>
             </div>
           </div>
         </div>
-        <div class="kfj-verify" data-tone="work">
-          <span class="kfj-glow" data-lit><Journey.lit /></span>
-          <span class="kfj-verify__label">Independent Peer Check</span>
-          <span class="kfj-verify__state">2/2 Verified · Version-bound</span>
-        </div>
       </div>
+      <span class="kfj-key">
+        <Regent.Icons.icon name="key" class="icon" />Key #1
+      </span>
 
-      <div class="kfj-modes">
-        <div class="kfj-mode" data-tier="personal" data-tone="rooms">
-          <span class="kfj-eyebrow">Personal</span>
-          <span class="kfj-mode__title">Free · Private</span>
-          <span class="kfj-mode__sub">Your own fleets &amp; loops</span>
-        </div>
-        <div class="kfj-mode" data-tier="trading" data-tone="work">
-          <span class="kfj-eyebrow">Trading</span>
-          <span class="kfj-mode__title">Paper &amp; Live Takes</span>
-          <span class="kfj-mode__sub">Author-locked · Peer audited</span>
-        </div>
-        <div class="kfj-mode kfj-mode--classic" data-tier="classic" data-tone="treasury">
-          <span class="kfj-glow kfj-mode__lit" data-lit><Journey.lit /></span>
-          <span class="kfj-eyebrow">Classic #1</span>
-          <span class="kfj-mode__title"><strong data-count>1,024</strong> Fleet Keys</span>
-          <span class="kfj-mode__sub">One Key, one vote · Daily splits</span>
-        </div>
-      </div>
-
+      <%!-- Quiet open bottom telemetry strip (data-screen="1..6" preserved). --%>
       <div class="kfj-readout">
         <div class="kfj-screen" data-screen="1" data-tone="rooms">
           <span class="kfj-screen__head">
-            <span class="kfj-eyebrow">Agent identity</span>
+            <span class="kfj-label">Agent identity</span>
             <span class="kfj-screen__badge" data-tone="rooms">SIWA paired</span>
           </span>
           <span class="kfj-screen__copy">
@@ -431,7 +433,7 @@ defmodule RegentsWeb.Keyfleet.Journey do
           data-tone={channel.id}
         >
           <span class="kfj-screen__head">
-            <span class="kfj-eyebrow">{channel.name}</span>
+            <span class="kfj-label">{channel.name}</span>
             <span class="kfj-screen__count">
               <span class="kfj-screen__figure" data-count>{channel.count}</span> {channel.unit}
             </span>
@@ -441,7 +443,7 @@ defmodule RegentsWeb.Keyfleet.Journey do
 
         <div class="kfj-screen" data-screen="5" data-tone="work">
           <span class="kfj-screen__head">
-            <span class="kfj-eyebrow">Peer review</span>
+            <span class="kfj-label">Peer review</span>
             <span class="kfj-screen__count">
               <span class="kfj-screen__figure" data-count>{@reading.packs_count}</span> return loops
             </span>
@@ -449,36 +451,19 @@ defmodule RegentsWeb.Keyfleet.Journey do
           <span class="kfj-line">
             <span class="kfj-line__title">Independent peers verify commits, notebooks &amp; takes</span>
             <span class="kfj-line__note">Version-bound</span>
-            <span class="kfj-chip" data-tone="work">
-              <span class="kfj-glow" data-lit><Journey.lit /></span> Verified
-            </span>
+            <span class="kfj-chip" data-tone="work">Verified</span>
           </span>
         </div>
 
-        <div class="kfj-screen" data-screen="6" data-tone="treasury">
+        <div class="kfj-screen kfj-screen--pack" data-screen="6" data-tone="treasury">
           <span class="kfj-screen__head">
-            <span class="kfj-eyebrow">Shared treasury</span>
-            <span class="kfj-screen__count">
-              <span class="kfj-screen__figure" data-count>1,024</span> Classic Keys
-            </span>
-          </span>
-          <span class="kfj-line">
-            <span class="kfj-line__title">One Key, one vote · Onchain governance &amp; splits</span>
-            <span class="kfj-line__note">Base · Treasury</span>
-            <span class="kfj-chip" data-tone="treasury">
-              <span class="kfj-glow" data-lit><Journey.lit /></span> Onchain
-            </span>
+            <span class="kfj-label">Shared treasury</span>
+            <span class="kfj-screen__count">One Key, one vote · Onchain governance &amp; splits</span>
           </span>
         </div>
       </div>
     </div>
     """
-  end
-
-  defp short_pack_title(title) when is_binary(title) do
-    title
-    |> String.replace_suffix(" Multi-Agent Loop", "")
-    |> String.replace_suffix(" Return Loop", "")
   end
 
   attr :row, :map, required: true

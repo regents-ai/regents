@@ -39,15 +39,15 @@ export function railDemoHook({prefix, modes}: RailDemoConfig) {
           const nodes = all<SVGCircleElement>(root, `.${prefix}-demo__node`)
           const length = rail.getTotalLength()
           const end = rail.getPointAtLength(length).y
-          const run = 640
-          const passes = (y: number) => (run * ((1 - (end - y) / length) * 100 + 4)) / 128
+          const run = 240
+          const passes = (y: number) => Math.min(110, (run * ((1 - (end - y) / length) * 100 + 4)) / 128)
 
           flight = createTimeline({onComplete: self => self.revert()})
-          sendComet(flight, cometOf(root, `rail-${mode}`), 0, run, 240)
+          sendComet(flight, cometOf(root, `rail-${mode}`), 0, run, 140)
           rows.forEach((row, i) => {
-            const at = passes(Number(nodes[i]?.getAttribute("cy") ?? end))
-            flight!.add(row, {opacity: {from: 0}, x: {from: -8}, duration: 260, ease: EASE_OUT}, at)
-            if (nodes[i]) flight!.add(nodes[i], {opacity: [0.4, 1, 0.4], duration: 360}, at)
+            const at = Math.min(90, passes(Number(nodes[i]?.getAttribute("cy") ?? end)))
+            flight!.add(row, {opacity: {from: 0}, x: {from: -6}, duration: 180, ease: EASE_OUT}, at)
+            if (nodes[i]) flight!.add(nodes[i], {opacity: [0.4, 1, 0.4], duration: 220, ease: EASE_OUT}, at)
           })
         })
 

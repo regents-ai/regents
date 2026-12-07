@@ -1,13 +1,13 @@
 defmodule RegentsWeb.Autolaunch.Journey do
   @moduledoc """
-  Autolaunch's landing page: the bespoke vgpu + Anime.js 5 scroll journey
-  (`#clearing`) and the interactive closing market desk (`#markets-demo`).
+  Autolaunch's landing page: the Regent-block scroll journey (`#clearing`) and
+  the interactive closing market desk (`#markets-demo`).
 
-  Traces an order from a local non-custodial key signature across Base tokenized
-  stocks, 24/7 Robinhood Chain equities (compared side by side with zero bridge),
-  Uniswap v4 Continuous Clearing Auctions (where every winning bid pays one fair
-  uniform price), locked onchain liquidity routing fees back to stakers, and
-  autonomous agent MCP/SSE quoting. All counts and stock rows come from compiled
+  Built on the same calm physical bench grammar as Techtree: a standalone hero
+  Regent signer cube with a swappable settlement cartridge, open Base and 24/7
+  Robinhood equity block trays, a synchronized Uniswap v4 Continuous Clearing
+  chamber, open typographic gauges with an onchain padlock, and a closing Agent
+  Desk pack with a companion Regent agent cube. All counts and rows come from
   in-memory catalogs with zero database calls on mount.
   """
 
@@ -20,44 +20,39 @@ defmodule RegentsWeb.Autolaunch.Journey do
 
   @rows 5
 
-  # Architectural vector conduits for wide (768x576) and narrow (360x360) stages.
-  # Every wire routes strictly through clean horizontal/vertical gutters so no conduit
-  # ever crosses a card surface or label.
+  # Architectural vector conduits for wide (768x576) and narrow (360x356) benches.
   @wires [
     wide: %{
       view: "0 0 768 576",
-      sign_base: "M164 130 L164 158",
-      sign_rh: "M240 130 L240 138 Q240 144 246 144 L548 144 Q554 144 554 150 L554 158",
-      spread: "M326 220 L442 220",
-      to_cca: "M196 282 L196 288 Q196 293 201 293 L257 293 Q262 293 262 298 L262 304",
-      to_vault: "M488 372 L506 372",
-      agent_bus: "M604 130 L604 158",
-      agent_cca: "M554 282 L554 288 Q554 293 549 293 L424 293 Q418 293 418 298 L418 304"
+      feed_base: "M228 110 C264 110, 286 206, 314 206",
+      feed_rh: "M228 286 C264 286, 286 228, 314 228",
+      to_cca: "M388 218 L468 218",
+      out_clear: "M590 212 C602 212, 598 178, 608 178",
+      out_vault: "M590 218 C602 218, 598 258, 608 258"
     },
     narrow: %{
-      view: "0 0 360 360",
-      sign_base: "M80 72 L80 84",
-      sign_rh: "M140 72 L140 75 Q140 78 144 78 L256 78 Q260 78 260 81 L260 84",
-      spread: "M142 124 L218 124",
-      to_cca: "M80 166 L80 170 Q80 172 84 172 L114 172 Q118 172 118 175 L118 178",
-      to_vault: "M216 220 L224 220",
-      agent_bus: "M284 72 L284 84",
-      agent_cca: "M284 166 L284 170 Q284 172 280 172 L182 172 Q178 172 178 175 L178 178"
+      view: "0 0 360 356",
+      feed_base: "M140 72 C164 72, 168 64, 184 64",
+      feed_rh: "M140 166 C166 166, 170 76, 184 76",
+      to_cca: "M206 88 L206 106",
+      out_clear: "M206 184 L206 194",
+      out_vault: "M206 184 C206 190, 298 188, 298 194"
     }
   ]
 
+  @order_tiles Enum.to_list(1..12)
+
   # Eight limit-bid columns for the Chapter 4 Continuous Clearing Auction chamber.
-  # The six bids above 0.56 (the uniform clearing threshold) compress cleanly to 0.56
-  # as the clearing laser descends; the two bids below stay unfilled and dim.
+  # The six bids above 0.56 compress in lockstep with the clearing laser down to 0.56.
   @cca_bids [
-    %{id: 1, limit: "0.94", win: true, label: "$1.42"},
-    %{id: 2, limit: "0.86", win: true, label: "$1.36"},
-    %{id: 3, limit: "0.80", win: true, label: "$1.31"},
-    %{id: 4, limit: "0.73", win: true, label: "$1.25"},
-    %{id: 5, limit: "0.66", win: true, label: "$1.19"},
-    %{id: 6, limit: "0.59", win: true, label: "$1.14"},
-    %{id: 7, limit: "0.38", win: false, label: "$0.92"},
-    %{id: 8, limit: "0.24", win: false, label: "$0.81"}
+    %{id: 1, limit: "0.94", win: true},
+    %{id: 2, limit: "0.86", win: true},
+    %{id: 3, limit: "0.80", win: true},
+    %{id: 4, limit: "0.73", win: true},
+    %{id: 5, limit: "0.66", win: true},
+    %{id: 6, limit: "0.59", win: true},
+    %{id: 7, limit: "0.38", win: false},
+    %{id: 8, limit: "0.24", win: false}
   ]
 
   @typedoc "One market line: symbol/title, route note in mono, chain or venue meta, and link."
@@ -177,7 +172,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
 
   attr :reading, :map, required: true
 
-  @doc "The Clearing section: six chapters beside the vgpu clearing instrument."
+  @doc "The Clearing section: six chapters beside the Regent-block clearing bench."
   def story(assigns) do
     ~H"""
     <Journey.story
@@ -248,14 +243,13 @@ defmodule RegentsWeb.Autolaunch.Journey do
   defp picture(assigns) do
     base_rail = Enum.find(assigns.reading.rails, &(&1.id == "base"))
     rh_rail = Enum.find(assigns.reading.rails, &(&1.id == "robinhood"))
-    spread_rail = Enum.find(assigns.reading.rails, &(&1.id == "auction"))
 
     assigns =
       assign(assigns,
         wires: @wires,
         base_rail: base_rail,
         rh_rail: rh_rail,
-        spread_rail: spread_rail,
+        order_tiles: @order_tiles,
         cca_bids: @cca_bids
       )
 
@@ -265,159 +259,155 @@ defmodule RegentsWeb.Autolaunch.Journey do
 
       <svg
         :for={{size, wires} <- @wires}
-        class={"alj-pic__wires alj-pic__wires--#{size}"}
+        class={"alj-wires alj-wires--#{size}"}
         viewBox={wires.view}
+        aria-hidden="true"
       >
-        <g class="alj-wire-base" data-tone="base">
-          <Journey.wire name="sign-base" d={wires.sign_base} lit comet />
+        <g class="alj-w-base" data-tone="base">
+          <Journey.wire name="feed-base" d={wires.feed_base} comet />
         </g>
-        <g class="alj-wire-rh" data-tone="robinhood">
-          <Journey.wire name="sign-rh" d={wires.sign_rh} lit comet />
+        <g class="alj-w-rh" data-tone="robinhood">
+          <Journey.wire name="feed-rh" d={wires.feed_rh} comet />
         </g>
-        <g class="alj-wire-spread" data-tone="auction">
-          <Journey.wire name="spread" d={wires.spread} lit comet />
-          <Journey.wire name="to-cca" d={wires.to_cca} lit comet />
+        <g class="alj-w-cca" data-tone="auction">
+          <Journey.wire name="to-cca" d={wires.to_cca} comet />
+          <Journey.wire name="out-clear" d={wires.out_clear} comet />
         </g>
-        <g class="alj-wire-vault" data-tone="vault">
-          <Journey.wire name="to-vault" d={wires.to_vault} lit comet />
-        </g>
-        <g class="alj-wire-agent" data-tone="auction">
-          <Journey.wire name="agent-bus" d={wires.agent_bus} lit comet />
-          <Journey.wire name="agent-cca" d={wires.agent_cca} lit comet />
+        <g class="alj-w-vault" data-tone="vault">
+          <Journey.wire name="out-vault" d={wires.out_vault} comet />
         </g>
       </svg>
 
-      <div class="alj-signer">
-        <span class="alj-glow alj-signer__lit" data-tone="auction" data-lit><Journey.lit /></span>
-        <span class="alj-glow alj-signer__settled" data-tone="vault" data-lit><Journey.lit /></span>
-        <div class="alj-signer__head">
-          <Journey.cube class="alj-signer__cube" size="2rem" />
-          <div class="alj-signer__meta">
-            <span class="alj-eyebrow">Non-Custodial Signer</span>
-            <code class="alj-mono">Wallet / SIWA Key</code>
+      <%!-- Open left dual-chain equity trays (zero card walls, pure tactile blocks). --%>
+      <div class="alj-tray">
+        <div class="alj-bank alj-bank--base" data-tone="base">
+          <p class="alj-bank__head">
+            <span class="alj-label">Base · 8453</span>
+            <span class="alj-tally" data-count>{@base_rail.count}</span>
+          </p>
+          <div class="alj-tile-grid">
+            <span :for={_idx <- @order_tiles} class="alj-tile">
+              <span class="alj-tile__flash"></span>
+            </span>
           </div>
+          <p class="alj-bank__tickers">
+            {Enum.map_join(Enum.take(@base_rail.rows, 3), " · ", & &1.note)}
+          </p>
         </div>
-        <div class="alj-signer__pills">
-          <span class="alj-pill" data-tone="auction">You sign locally</span>
-          <span class="alj-pill alj-pill--vault" data-tone="vault">Onchain settled</span>
+
+        <p class="alj-spread-note" data-tone="auction">
+          <strong data-count>{@reading.pairs_count}</strong> pairs · 2 swaps, no bridge
+        </p>
+
+        <div class="alj-bank alj-bank--rh" data-tone="robinhood">
+          <p class="alj-bank__head">
+            <span class="alj-label">Robinhood · 24/7</span>
+            <span class="alj-tally" data-count>{@rh_rail.count}</span>
+          </p>
+          <div class="alj-tile-grid">
+            <span :for={_idx <- @order_tiles} class="alj-tile">
+              <span class="alj-tile__flash"></span>
+            </span>
+          </div>
+          <p class="alj-bank__tickers">
+            {Enum.map_join(Enum.take(@rh_rail.rows, 3), " · ", & &1.note)}
+          </p>
         </div>
       </div>
 
-      <div class="alj-mcp" data-tone="auction">
-        <span class="alj-glow alj-mcp__lit" data-lit><Journey.lit /></span>
-        <div class="alj-mcp__head">
-          <span class="alj-eyebrow">Agent Desk</span>
-          <span class="alj-count"><strong data-count>{@reading.stocks_total}</strong> listed</span>
-        </div>
-        <code class="alj-mono">/mcp · /stream · CLI</code>
-        <div class="alj-mcp__tags">
-          <span class="alj-tag-sm">27 MCP tools</span>
-          <span class="alj-tag-sm">Unsigned tx</span>
-        </div>
-      </div>
+      <%!-- Hero Regent logo cube + swappable non-custodial key cartridge. --%>
+      <Journey.cube class="alj-cube" />
+      <span class="alj-cart alj-cart--local" data-tone="auction">
+        <Journey.lit />
+        <span class="alj-cart__label">Wallet / SIWA Key</span>
+      </span>
+      <span class="alj-cart alj-cart--settled" data-tone="vault">
+        <Journey.lit />
+        <span class="alj-cart__label">Onchain Settled</span>
+      </span>
+      <p class="alj-signer-name">
+        <span class="alj-signer-name__title">Your Signer</span>
+        <span class="alj-signer-name__sub">Non-custodial</span>
+      </p>
 
-      <div class="alj-rails">
-        <div class="alj-rail alj-rail--base" data-mode="base" data-tone="base">
-          <span class="alj-glow alj-rail__lit" data-lit><Journey.lit /></span>
-          <div class="alj-rail__head">
-            <span class="alj-eyebrow">Base · 8453</span>
-            <span class="alj-count">
-              <strong data-count>{@base_rail.count}</strong> stocks
-            </span>
-          </div>
-          <div class="alj-tickers">
-            <span :for={row <- Enum.take(@base_rail.rows, 3)} class="alj-ticker">
-              <span class="alj-ticker__sym">{row.note}</span>
-              <span class="alj-ticker__venue">DEX</span>
-            </span>
-          </div>
-          <span class="alj-rail__foot">Aerodrome · Uniswap v4 · Verified issuers</span>
-        </div>
-
-        <div class="alj-bridge" data-tone="auction">
-          <span class="alj-bridge__num"><strong data-count>{@reading.pairs_count}</strong> pairs</span>
-          <span class="alj-bridge__sub">2 swaps · no bridge</span>
-        </div>
-
-        <div class="alj-rail alj-rail--rh" data-mode="robinhood" data-tone="robinhood">
-          <span class="alj-glow alj-rail__lit" data-lit><Journey.lit /></span>
-          <div class="alj-rail__head">
-            <span class="alj-eyebrow">Robinhood · 24/7</span>
-            <span class="alj-count">
-              <strong data-count>{@rh_rail.count}</strong> stocks
-            </span>
-          </div>
-          <div class="alj-tickers">
-            <span :for={row <- Enum.take(@rh_rail.rows, 3)} class="alj-ticker">
-              <span class="alj-ticker__sym">{row.note}</span>
-              <span class="alj-ticker__venue">24/7</span>
-            </span>
-          </div>
-          <span class="alj-rail__foot">Continuous trading · Equal-notional spreads</span>
-        </div>
-      </div>
-
+      <%!-- Open sculptural Uniswap v4 Continuous Clearing Auction chamber. --%>
       <div class="alj-cca" data-tone="auction">
-        <span class="alj-glow alj-cca__lit" data-lit><Journey.lit /></span>
-        <div class="alj-cca__head">
-          <span class="alj-eyebrow">Uniswap v4 · Continuous Clearing</span>
-          <span class="alj-cca__tag">One uniform clearing price</span>
+        <Journey.lit />
+        <div class="alj-cca__laser">
+          <span class="alj-cca__laser-tag">1 Price</span>
         </div>
-        <div class="alj-cca__chamber">
-          <div class="alj-cca__laser">
-            <span class="alj-cca__laser-label">Clearing · Zero MEV</span>
-          </div>
-          <div class="alj-cca__bars">
-            <div
-              :for={bid <- @cca_bids}
-              class="alj-bid"
-              data-win={bid.win}
-              style={"--bid-h: #{bid.limit}"}
-            >
-              <span class="alj-bid__ghost"></span>
-              <span class="alj-bid__bar"></span>
-            </div>
+        <div class="alj-cca__bars">
+          <div
+            :for={bid <- @cca_bids}
+            class="alj-bid"
+            data-win={bid.win}
+            style={"--bid-h: #{bid.limit}"}
+          >
+            <span class="alj-bid__ghost"></span>
+            <span class="alj-bid__bar"></span>
           </div>
         </div>
       </div>
+      <p class="alj-cca-name">v4 CCA Clearing</p>
 
-      <div class="alj-vault" data-tone="vault">
-        <span class="alj-glow alj-vault__lit" data-lit><Journey.lit /></span>
-        <div class="alj-vault__head">
-          <span class="alj-eyebrow">Locked LP Vault</span>
-          <span class="alj-count"><strong data-count>{@reading.vaults_count}</strong> vaults</span>
-        </div>
-        <div class="alj-vault__lock">
-          <svg class="alj-lock-svg" viewBox="0 0 36 36" aria-hidden="true">
+      <%!-- Open right typographic gauges + animated padlock (zero heavy boxes). --%>
+      <div class="alj-gauge alj-gauge--clear" data-tone="auction">
+        <span class="alj-label">Clearing</span>
+        <span class="alj-gauge__figure">
+          <strong>1 Price</strong>
+          <span>Zero MEV</span>
+        </span>
+        <span class="alj-meter">
+          <span class="alj-meter__fill alj-meter__fill--clear"></span>
+        </span>
+      </div>
+
+      <div class="alj-gauge alj-gauge--vault" data-tone="vault">
+        <span class="alj-label">Locked LP</span>
+        <span class="alj-gauge__figure">
+          <svg class="alj-lock-svg" viewBox="0 0 24 24" aria-hidden="true">
             <path
               class="alj-lock__shackle"
               data-lock-part="shackle"
-              d="M11 16 V11 C11 7.1 14.1 4 18 4 C21.9 4 25 7.1 25 11 V16"
+              d="M7 11 V8 C7 5.2 9.2 3 12 3 C14.8 3 17 5.2 17 8 V11"
             />
-            <rect class="alj-lock__body" x="7" y="16" width="22" height="16" rx="3" />
-            <circle class="alj-lock__dot" cx="18" cy="24" r="2.5" />
+            <rect class="alj-lock__body" x="4.5" y="11" width="15" height="10" rx="2.5" />
           </svg>
-          <div class="alj-vault__meters">
-            <div class="alj-meter">
-              <span class="alj-meter__label">Staker fees</span>
-              <span class="alj-meter__track">
-                <span class="alj-meter__fill alj-meter__fill--fees"></span>
-              </span>
-            </div>
-            <div class="alj-meter">
-              <span class="alj-meter__label">LP locked · 0% Earn fee</span>
-              <span class="alj-meter__track">
-                <span class="alj-meter__fill alj-meter__fill--lp"></span>
-              </span>
-            </div>
+          <strong data-count>{@reading.vaults_count}</strong>
+          <span>vaults</span>
+        </span>
+        <span class="alj-meter">
+          <span class="alj-meter__fill alj-meter__fill--vault"></span>
+        </span>
+      </div>
+
+      <p class="alj-verdict" data-tone="vault">
+        <Journey.lit />Locked
+      </p>
+
+      <%!-- Chapter 6: Agent Desk pack with companion Regent agent cube + tactile /mcp keycap. --%>
+      <div class="alj-pack" data-tone="auction">
+        <Journey.lit />
+        <span class="alj-label">Agent desk</span>
+        <div class="alj-pack__body">
+          <Journey.cube class="alj-pack__cube" />
+          <div class="alj-pack__meta">
+            <span class="alj-pack__title">
+              <strong data-count>{@reading.stocks_total}</strong> listed stocks
+            </span>
+            <span class="alj-pack__sub">27 MCP tools · Unsigned tx · SSE stream</span>
           </div>
         </div>
       </div>
+      <span class="alj-key">
+        <Regent.Icons.icon name="terminal" class="icon" />/mcp
+      </span>
 
+      <%!-- Quiet open bottom telemetry strip (data-screen="1..6" preserved). --%>
       <div class="alj-readout">
         <div class="alj-screen" data-screen="1" data-tone="auction">
           <span class="alj-screen__head">
-            <span class="alj-eyebrow">Custody model</span>
+            <span class="alj-label">Custody model</span>
             <span class="alj-screen__badge" data-tone="auction">Non-custodial</span>
           </span>
           <span class="alj-screen__copy">
@@ -432,7 +422,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
           data-tone={rail.id}
         >
           <span class="alj-screen__head">
-            <span class="alj-eyebrow">{rail.name} rail</span>
+            <span class="alj-label">{rail.name} rail</span>
             <span class="alj-screen__count">
               <span class="alj-screen__figure" data-count>{rail.count}</span> {rail.unit}
             </span>
@@ -442,7 +432,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
 
         <div class="alj-screen" data-screen="5" data-tone="vault">
           <span class="alj-screen__head">
-            <span class="alj-eyebrow">Locked liquidity</span>
+            <span class="alj-label">Locked liquidity</span>
             <span class="alj-screen__count">
               <span class="alj-screen__figure" data-count>{@reading.vaults_count}</span>
               Earn vaults · v4 LP locked
@@ -451,25 +441,14 @@ defmodule RegentsWeb.Autolaunch.Journey do
           <span class="alj-line">
             <span class="alj-line__title">Graduated pools lock liquidity &amp; route fees to stakers</span>
             <span class="alj-line__note">0% Earn fee</span>
-            <span class="alj-chip" data-tone="vault">
-              <span class="alj-glow" data-lit><Journey.lit /></span> Locked
-            </span>
+            <span class="alj-chip" data-tone="vault">Locked</span>
           </span>
         </div>
 
-        <div class="alj-screen" data-screen="6" data-tone="auction">
+        <div class="alj-screen alj-screen--pack" data-screen="6" data-tone="auction">
           <span class="alj-screen__head">
-            <span class="alj-eyebrow">Agent execution</span>
-            <span class="alj-screen__count">
-              <span class="alj-screen__figure" data-count>{@reading.stocks_total}</span> listed stocks
-            </span>
-          </span>
-          <span class="alj-line">
-            <span class="alj-line__title">Hosted MCP, CLI &amp; public SSE stream</span>
-            <span class="alj-line__note">Unsigned tx</span>
-            <span class="alj-chip" data-tone="auction">
-              <span class="alj-glow" data-lit><Journey.lit /></span> Verified
-            </span>
+            <span class="alj-label">Agent execution</span>
+            <span class="alj-screen__count">Hosted MCP, CLI &amp; SSE · Unsigned tx</span>
           </span>
         </div>
       </div>
