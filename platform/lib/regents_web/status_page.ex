@@ -1,9 +1,21 @@
 defmodule RegentsWeb.StatusPage do
-  @moduledoc "Read-only public system status page for `regents.sh/status`."
+  @moduledoc """
+  Full read-only live telemetry and system status board for `regents.sh/status`.
+
+  Renders 24-hour multi-service CPU, Memory, and Traffic SVG charts, live
+  service cards with request sparklines and site health signals, server headroom
+  bars, database & security guard posture, recent releases, alerts, and
+  secret-scrubbed error telemetry — all server-rendered with zero JavaScript.
+  """
 
   use Phoenix.Component
 
   alias RegentsWeb.StatusFeed
+
+  @day 86_400
+  @gap 900
+  @plot_height 200
+  @series_vars ~w(--status-s0 --status-s1 --status-s2 --status-s3 --status-s4 --status-s5 --status-s6 --status-s7)
 
   attr :feed, :any, required: true
 
@@ -28,39 +40,120 @@ defmodule RegentsWeb.StatusPage do
             </ol>
           </nav>
 
-          <a
-            class="status-page__mirror"
-            href={@fallback_url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Regent.Icons.icon name="globe" />
-            <span>Independent mirror</span>
-          </a>
+          <div class="status-page__actions">
+            <a
+              class="status-page__mirror"
+              href={@fallback_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Regent.Icons.icon name="globe" />
+              <span>sentinel.regents.sh</span>
+            </a>
+            <a
+              class="status-page__mirror status-page__mirror--mono"
+              href={@json_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>JSON API</span>
+            </a>
+          </div>
         </div>
 
         <h1 id="status-title">System Status</h1>
-        <p>Live uptime across Regents Labs services, monitored independently.</p>
+        <p>
+          Live server telemetry, 24-hour resource and traffic graphs, releases, and scrubbed error
+          visibility across Regents Labs infrastructure.
+        </p>
       </header>
 
       <%= case @feed do %>
         <% {:ok, status} -> %>
-          <section
-            class={"status-banner status-banner--#{status.status}"}
-            aria-live="polite"
-          >
-            <span class={"status-dot status-dot--lg status-dot--#{status.status}"} aria-hidden="true"></span>
-            <div class="status-banner__copy">
-              <h2>{status.label}</h2>
-              <p>
-                Last checked {format_checked_at(status.checked_at)} · Updated every minute
-              </p>
+          <% fleet = status.fleet %>
+          <% charts = status.charts %>
+
+          <section class={"status-banner status-banner--#{status.status}"} aria-live="polite">
+            <div class="status-banner__top">
+              <div class="status-banner__headline">
+                <span
+                  class={"status-dot status-dot--lg status-dot--#{status.status}"}
+                  aria-hidden="true"
+                ></span>
+                <div class="status-banner__copy">
+                  <h2>{status.label}</h2>
+                  <p>
+                    Last checked {format_checked_at(status.checked_at)} · Updated every minute ·
+                    Read-only public telemetry
+                  </p>
+                </div>
+              </div>
             </div>
+
+            <dl :if={fleet} class="status-kpis">
+              <div class="status-kpi">
+                <dt>Apps running</dt>
+                <dd class={
+                  if(fleet.apps_attention > 0, do: "status-tone--warning", else: "status-tone--ok")
+                }>
+                  {fleet.apps_running}/{fleet.apps_total}
+                </dd>
+              </div>
+              <div class="status-kpi">
+                <dt>Machines</dt>
+                <dd>{fleet.machines_started}/{fleet.machines_total}</dd>
+              </div>
+              <div class="status-kpi">
+                <dt>Live traffic</dt>
+                <dd>{format_rate(fleet.requests_per_second)}<small>/s</small></dd>
+              </div>
+              <div class="status-kpi">
+                <dt>24h requests</dt>
+                <dd>{format_whole(fleet.requests_24h)}</dd>
+              </div>
+              <div class="status-kpi">
+                <dt>24h 5xx errors</dt>
+                <dd class={
+                  if(fleet.server_errors_24h > 0, do: "status-tone--warning", else: "status-tone--ok")
+                }>
+                  {format_whole(fleet.server_errors_24h)}
+                  <small>({fleet.error_rate_percent}%)</small>
+                </dd>
+              </div>
+              <div class="status-kpi">
+                <dt>Databases</dt>
+                <dd class={
+                  if(fleet.databases_ready == fleet.databases_total,
+                    do: "status-tone--ok",
+                    else: "status-tone--warning"
+                  )
+                }>
+                  {fleet.databases_ready}/{fleet.databases_total}
+                </dd>
+              </div>
+              <div class="status-kpi">
+                <dt>Boundary probes</dt>
+                <dd class={
+                  if(fleet.boundary_total > 0 and fleet.boundary_ok == fleet.boundary_total,
+                    do: "status-tone--ok",
+                    else: "status-tone--warning"
+                  )
+                }>
+                  {fleet.boundary_ok}/{fleet.boundary_total}
+                </dd>
+              </div>
+              <div :if={fleet.db_guarded_tables} class="status-kpi">
+                <dt>DB trigger guards</dt>
+                <dd class="status-tone--ok">
+                  {fleet.db_guarded_tables} <small>({fleet.db_guard_triggers})</small>
+                </dd>
+              </div>
+            </dl>
           </section>
 
-          <section class="status-panel" aria-label="Service availability">
+          <section class="status-panel" aria-label="24-hour service uptime">
             <header class="status-panel__head">
-              <h2>Services</h2>
+              <h2>Core Service Uptime</h2>
               <span>Last {status.window_hours} hours</span>
             </header>
 
@@ -114,25 +207,390 @@ defmodule RegentsWeb.StatusPage do
               <span>Now</span>
             </div>
           </section>
+
+          <section
+            :if={charts && charts.until}
+            class="status-charts-grid"
+            aria-label="24-hour performance graphs"
+          >
+            <.line_chart
+              id="status-cpu-chart"
+              title="CPU (% of steady allowance · 24h)"
+              verdict={charts.cpu_verdict}
+              max_val={200}
+              ticks={[0, 50, 100, 150, 200]}
+              unit="%"
+              marks={[
+                %{at: 80, label: "80%", tone: "warning"},
+                %{at: 100, label: "Allowance", tone: "critical"}
+              ]}
+              series={charts.cpu}
+              until={charts.until}
+              mode={:percent}
+            />
+
+            <.line_chart
+              id="status-memory-chart"
+              title="Memory (% used · 24h)"
+              verdict={charts.memory_verdict}
+              max_val={100}
+              ticks={[0, 25, 50, 75, 100]}
+              unit="%"
+              marks={[%{at: 90, label: "90%", tone: "critical"}]}
+              series={charts.memory}
+              until={charts.until}
+              mode={:percent}
+            />
+
+            <% {traffic_max, traffic_ticks} = traffic_scale(charts.traffic) %>
+            <.line_chart
+              id="status-traffic-chart"
+              title="HTTP Traffic (requests/sec · 24h)"
+              verdict={charts.traffic_verdict}
+              max_val={traffic_max}
+              ticks={traffic_ticks}
+              unit=""
+              marks={[]}
+              series={charts.traffic}
+              until={charts.until}
+              mode={:traffic}
+              wide?={true}
+            />
+          </section>
+
+          <section
+            :if={status.telemetry_services != []}
+            class="status-telemetry-section"
+            aria-label="Live service telemetry"
+          >
+            <header class="status-section-head">
+              <h2>Service Telemetry &amp; Latency</h2>
+              <span>Prometheus 5m / 1h / 24h windows</span>
+            </header>
+
+            <div class="status-tiles">
+              <article
+                :for={svc <- status.telemetry_services}
+                class={"status-tile status-tile--#{svc.status}"}
+              >
+                <header class="status-tile__head">
+                  <i class="status-tile__swatch" style={"background: var(#{series_var(svc.index)})"}></i>
+                  <div class="status-tile__title">
+                    <h3>
+                      <a :if={svc.url} href={svc.url} rel="noopener noreferrer">{svc.name}</a>
+                      <span :if={!svc.url}>{svc.name}</span>
+                    </h3>
+                    <small>
+                      {svc.machines_started}/{svc.machines_total} running{if svc.regions != [],
+                        do: " · #{Enum.join(svc.regions, ", ")}"}
+                    </small>
+                  </div>
+                  <span class={"status-dot status-dot--#{tile_dot(svc.status)}"} aria-hidden="true"></span>
+                </header>
+
+                <dl class="status-tile__stats">
+                  <div class="status-tile__stat">
+                    <dt>Requests</dt>
+                    <dd>{format_rate(svc.requests.per_second)}<small>/s</small></dd>
+                    <svg
+                      class="status-spark"
+                      viewBox="0 0 120 24"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <polyline
+                        :if={svc.requests.trend != []}
+                        points={spark_points(svc.requests.trend)}
+                        stroke={"var(#{series_var(svc.index)})"}
+                        vector-effect="non-scaling-stroke"
+                      />
+                    </svg>
+                  </div>
+                  <div class="status-tile__stat">
+                    <dt>Latency p50 / p95</dt>
+                    <dd>
+                      {format_ms(svc.response.p50_ms)}
+                      <small>/ {format_ms(svc.response.p95_ms)}</small>
+                    </dd>
+                    <small class="status-tile__sub">
+                      Edge p95 {format_ms(svc.response.edge_p95_ms)}
+                    </small>
+                  </div>
+                </dl>
+
+                <p :for={note <- svc.notes} class="status-tile__alert">{note}</p>
+                <p :if={svc.requests.server_errors > 0} class="status-tile__alert">
+                  {format_whole(svc.requests.server_errors)} server error(s) (5xx) in 24h
+                </p>
+
+                <dl class="status-facts">
+                  <div>
+                    <dt>24h traffic</dt>
+                    <dd>
+                      {format_whole(svc.requests.day)} req · {format_whole(svc.requests.not_found)} 404
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>CPU allowance</dt>
+                    <dd>
+                      {format_percent(svc.cpu.allowance_now)} now · {format_percent(
+                        svc.cpu.allowance_peak
+                      )} peak
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Memory</dt>
+                    <dd>{format_memory_line(svc.memory)}</dd>
+                  </div>
+                  <div :if={svc.machine_size}>
+                    <dt>Machines</dt>
+                    <dd>{svc.machine_size}</dd>
+                  </div>
+                  <div :if={svc.engine}>
+                    <dt>BEAM VM</dt>
+                    <dd>
+                      {svc.engine.total_mb} MB · {format_whole(svc.engine.process_count)} procs · q {svc.engine.run_queue}
+                    </dd>
+                  </div>
+                </dl>
+
+                <details class="status-more">
+                  <summary>
+                    <span>Deep telemetry &amp; health signals</span>
+                    <Regent.Icons.icon name="chevron-down" />
+                  </summary>
+                  <dl class="status-facts status-facts--inner">
+                    <div>
+                      <dt>Response p99</dt><dd>{format_ms(svc.response.p99_ms)}</dd>
+                    </div>
+                    <div>
+                      <dt>CPU busy</dt><dd>{format_percent(svc.cpu.now_percent)}</dd>
+                    </div>
+                    <div :if={svc.memory.change_mb}>
+                      <dt>Memory 24h delta</dt>
+                      <dd>{format_change_mb(svc.memory.change_mb)}</dd>
+                    </div>
+                    <div>
+                      <dt>Network I/O</dt>
+                      <dd>
+                        {format_bytes(svc.network.in_bps)} in · {format_bytes(svc.network.out_bps)} out
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Concurrency hits</dt>
+                      <dd>
+                        {format_whole(svc.limits.soft)} soft · {format_whole(svc.limits.hard)} hard
+                      </dd>
+                    </div>
+                    <div :if={svc.engine}>
+                      <dt>BEAM breakdown</dt>
+                      <dd>
+                        procs {svc.engine.processes_mb} MB · bin {svc.engine.binary_mb} MB · ets {svc.engine.ets_mb} MB
+                      </dd>
+                    </div>
+                    <div :for={sig <- svc.health_signals}>
+                      <dt>{sig.title}</dt>
+                      <dd class={"status-tone--#{sig.status}"}>{sig.value}</dd>
+                    </div>
+                  </dl>
+                </details>
+              </article>
+            </div>
+          </section>
+
+          <section :if={status.servers.active != []} class="status-panel" aria-label="Server headroom">
+            <header class="status-panel__head">
+              <h2>Server Headroom</h2>
+              <span>{length(status.servers.active)} active · {status.servers.stopped_count} standby</span>
+            </header>
+
+            <div class="status-headroom">
+              <div class="status-headroom__row status-headroom__row--head" aria-hidden="true">
+                <span>Server</span>
+                <span>Machine Size</span>
+                <span>Now</span>
+                <span>24h Peak</span>
+              </div>
+              <div :for={row <- status.servers.active} class="status-headroom__row">
+                <div class="status-headroom__name">
+                  <strong>{row.name}</strong>
+                  <small :if={row.regions != []}>{Enum.join(row.regions, ", ")}</small>
+                </div>
+                <span class="status-headroom__size">{row.size}</span>
+                <.headroom_bar label="Now" reading={row.now} />
+                <.headroom_bar label="24h Peak" reading={row.day} />
+              </div>
+            </div>
+          </section>
+
+          <div class="status-two-col">
+            <section class="status-panel" aria-label="Errors and crashes">
+              <header class="status-panel__head">
+                <h2>Errors &amp; Crashes (24h · scrubbed)</h2>
+                <span
+                  :if={fleet}
+                  class={"status-pill status-pill--#{if(fleet.unresolved_crashes > 0, do: "outage", else: "operational")}"}
+                >
+                  {fleet.unresolved_crashes} unresolved crashes
+                </span>
+              </header>
+
+              <div class="status-panel__body">
+                <div :if={status.errors.log_counts_24h != []} class="status-err-counts">
+                  <% max_c = max_error_count(status.errors.log_counts_24h) %>
+                  <div :for={row <- status.errors.log_counts_24h} class="status-err-row">
+                    <span>{row.service}</span>
+                    <span class="status-meter-track">
+                      <i
+                        class="status-meter-fill status-meter-fill--warning"
+                        style={"transform: scaleX(#{fill(row.count / max_c)})"}
+                      ></i>
+                    </span>
+                    <strong>{format_whole(row.count)}</strong>
+                  </div>
+                </div>
+
+                <h3 class="status-subhead">
+                  Open Error Signatures ({length(status.errors.open_items)})
+                </h3>
+                <div class="status-scroll">
+                  <p :if={status.errors.open_items == []} class="status-empty">
+                    No open error signatures.
+                  </p>
+                  <div :for={item <- status.errors.open_items} class="status-event">
+                    <time>{format_clock(item.since)}</time>
+                    <span class="status-chip">{item.kind}</span>
+                    <span class="status-event__site">{item.site}</span>
+                    <span class="status-event__msg">{item.message}</span>
+                  </div>
+                </div>
+
+                <h3 class="status-subhead">Recent Site Crashes</h3>
+                <div class="status-scroll status-scroll--sm">
+                  <p :if={status.errors.crashes == []} class="status-empty">No recent crashes.</p>
+                  <div :for={crash <- status.errors.crashes} class="status-event status-event--crash">
+                    <time>{format_clock(crash.last_occurrence_at)}</time>
+                    <span class="status-event__site">{crash.site}</span>
+                    <span class="status-event__msg">
+                      <strong>{crash.kind}</strong> · {crash.source_function}
+                    </span>
+                    <span class={"status-pill status-pill--#{pill_tone(crash.status)}"}>
+                      {crash.status}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="status-panel" aria-label="Recent alerts and recoveries">
+              <header class="status-panel__head">
+                <h2>Recent Alerts &amp; Recoveries</h2>
+                <span>{length(status.alerts)} events</span>
+              </header>
+              <div class="status-panel__body">
+                <div class="status-scroll status-scroll--tall">
+                  <p :if={status.alerts == []} class="status-empty">No recent alerts.</p>
+                  <div :for={a <- status.alerts} class="status-event status-event--crash">
+                    <time>{format_clock(a.at)}</time>
+                    <span class="status-event__site">{a.source}</span>
+                    <span class="status-event__msg">{a.title}</span>
+                    <span class={"status-pill status-pill--#{pill_tone(a.severity)}"}>
+                      {a.severity}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="status-two-col">
+            <section class="status-panel" aria-label="Databases and security guards">
+              <header class="status-panel__head">
+                <h2>Databases &amp; Security Guards</h2>
+                <span :if={fleet}>
+                  {fleet.databases_ready}/{fleet.databases_total} clusters · {fleet.boundary_ok}/{fleet.boundary_total} probes
+                </span>
+              </header>
+              <div class="status-panel__body">
+                <ul class="status-db-list">
+                  <li :for={db <- status.databases} class="status-db-item">
+                    <span class={"status-dot status-dot--#{tile_dot(db.status)}"} aria-hidden="true"></span>
+                    <strong>{db.name}</strong>
+                    <small>
+                      {db.state}{if db.region, do: " · #{db.region}"}{if db.attached_count > 0,
+                        do: " · #{db.attached_count} attached"}
+                    </small>
+                  </li>
+                </ul>
+
+                <div :if={fleet && fleet.db_guarded_tables} class="status-guard-box">
+                  <span class="status-dot status-dot--operational" aria-hidden="true"></span>
+                  <span>
+                    PostgreSQL trigger guards active: <strong>{fleet.db_guarded_tables}</strong>
+                    guarded tables · <strong>{fleet.db_guard_triggers}</strong>
+                    triggers
+                  </span>
+                </div>
+
+                <h3 :if={status.boundary_probes != []} class="status-subhead">
+                  Live Boundary Security Probes
+                </h3>
+                <div :if={status.boundary_probes != []} class="status-probes">
+                  <span
+                    :for={p <- status.boundary_probes}
+                    class={"status-probe #{if(p.ok, do: "status-probe--ok", else: "status-probe--bad")}"}
+                    title={"HTTP #{p.status} in #{p.latency_ms} ms"}
+                  >
+                    {p.id} · {p.latency_ms}ms
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <section class="status-panel" aria-label="Recent releases">
+              <header class="status-panel__head">
+                <h2>Recent Releases (24h)</h2>
+                <span>{length(status.releases)} deploys</span>
+              </header>
+              <div class="status-panel__body">
+                <div class="status-scroll status-scroll--tall">
+                  <p :if={status.releases == []} class="status-empty">No releases in last 24h.</p>
+                  <div :for={rel <- status.releases} class="status-event status-event--release">
+                    <time>{format_clock(rel.out_at)}</time>
+                    <span class="status-event__msg">
+                      <strong>{rel.app}</strong> v{rel.version}
+                      <small :if={rel.summary != ""}> · {rel.summary}</small>
+                    </span>
+                    <span class={"status-pill status-pill--#{pill_tone(rel.status)}"}>
+                      {rel.status}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
         <% {:error, :unavailable} -> %>
           <section class="status-banner status-banner--checking" aria-live="polite">
-            <span class="status-dot status-dot--lg status-dot--checking" aria-hidden="true"></span>
-            <div class="status-banner__copy">
-              <h2>Live status feed temporarily unavailable</h2>
-              <p>
-                Check the independent mirror directly at
-                <a href={@fallback_url} target="_blank" rel="noopener noreferrer">
-                  sentinel.regents.sh/status
-                </a>
-                while the feed reconnects.
-              </p>
+            <div class="status-banner__headline">
+              <span class="status-dot status-dot--lg status-dot--checking" aria-hidden="true"></span>
+              <div class="status-banner__copy">
+                <h2>Live telemetry feed temporarily unavailable</h2>
+                <p>
+                  Open the independent mirror directly at
+                  <a href={@fallback_url} target="_blank" rel="noopener noreferrer">
+                    sentinel.regents.sh/status
+                  </a>
+                  while the feed reconnects.
+                </p>
+              </div>
             </div>
           </section>
       <% end %>
 
       <footer class="status-page__note">
         <p>
-          Read-only public availability · Independent fallback hosted separately at
+          Completely read-only public observability · Secrets, private IPs, and user PII scrubbed ·
+          Independent mirror at
           <a href={@fallback_url} target="_blank" rel="noopener noreferrer">
             sentinel.regents.sh/status
           </a>
@@ -143,11 +601,216 @@ defmodule RegentsWeb.StatusPage do
           target="_blank"
           rel="noopener noreferrer"
         >
-          JSON feed <Regent.Icons.icon name="arrow-right" />
+          status.json <Regent.Icons.icon name="arrow-right" />
         </a>
       </footer>
     </main>
     """
+  end
+
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :verdict, :map, required: true
+  attr :max_val, :any, required: true
+  attr :ticks, :list, required: true
+  attr :unit, :string, required: true
+  attr :marks, :list, default: []
+  attr :series, :list, required: true
+  attr :until, :integer, required: true
+  attr :mode, :atom, required: true
+  attr :wide?, :boolean, default: false
+
+  defp line_chart(assigns) do
+    ~H"""
+    <section class={["status-panel status-chart", @wide? && "status-chart--wide"]} id={@id}>
+      <header class="status-panel__head">
+        <h2>{@title}</h2>
+        <span class={"status-pill status-pill--#{pill_tone(@verdict.tone)}"}>
+          {@verdict.text}
+        </span>
+      </header>
+
+      <div class="status-chart__body">
+        <div class="status-plot">
+          <div class="status-yaxis" aria-hidden="true">
+            <span :for={tick <- @ticks} style={"bottom: #{tick / @max_val * 100}%"}>
+              {tick}{@unit}
+            </span>
+          </div>
+          <div class="status-canvas">
+            <svg
+              viewBox={"0 0 1000 #{plot_height()}"}
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={@title}
+            >
+              <line
+                :for={tick <- @ticks}
+                class="status-grid-line"
+                x1="0"
+                x2="1000"
+                y1={y(tick, @max_val)}
+                y2={y(tick, @max_val)}
+                vector-effect="non-scaling-stroke"
+              />
+              <line
+                :for={mark <- @marks}
+                class={"status-mark status-mark--#{mark.tone}"}
+                x1="0"
+                x2="1000"
+                y1={y(mark.at, @max_val)}
+                y2={y(mark.at, @max_val)}
+                vector-effect="non-scaling-stroke"
+              />
+              <path
+                :for={s <- @series}
+                class="status-line"
+                data-s={s.index}
+                d={trace(s.points, @until, @max_val)}
+                stroke={"var(#{series_var(s.index)})"}
+                vector-effect="non-scaling-stroke"
+              >
+                <title>{s.name}</title>
+              </path>
+            </svg>
+            <span
+              :for={mark <- @marks}
+              class={"status-mark-label status-tone--#{mark.tone}"}
+              style={"bottom: #{mark.at / @max_val * 100}%"}
+            >
+              {mark.label}
+            </span>
+          </div>
+          <div class="status-xaxis" aria-hidden="true">
+            <span :for={{label, left} <- hours(@until)} style={"left: #{left}%"}>{label}</span>
+          </div>
+        </div>
+
+        <ul class="status-chart__legend">
+          <li :for={s <- @series} data-s={s.index}>
+            <i style={"background: var(#{series_var(s.index)})"}></i>
+            <span>{s.name}</span>
+            <strong :if={@mode == :percent} class={"status-tone--#{s.tone}"}>
+              {format_percent(s.now)}
+            </strong>
+            <strong :if={@mode == :traffic}>
+              {format_rate(s.now)}/s · {format_whole(s.day)}
+            </strong>
+          </li>
+        </ul>
+      </div>
+    </section>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :reading, :map, default: nil
+
+  defp headroom_bar(assigns) do
+    ~H"""
+    <div class="status-headroom__cell">
+      <span class="status-headroom__mobile-label">{@label}</span>
+      <strong :if={@reading} class={"status-tone--#{@reading.tone}"}>
+        {@reading.measure} {format_percent(@reading.percent)}
+      </strong>
+      <span :if={!@reading} class="status-headroom__none">—</span>
+      <span class="status-meter-track">
+        <i
+          class={"status-meter-fill status-meter-fill--#{(@reading && @reading.tone) || "idle"}"}
+          style={"transform: scaleX(#{fill(((@reading && @reading.percent) || 0) / 100)})"}
+        ></i>
+      </span>
+    </div>
+    """
+  end
+
+  defp series_var(idx), do: Enum.at(@series_vars, rem(idx || 0, length(@series_vars)))
+  defp plot_height, do: @plot_height
+
+  defp y(value, max_val) when max_val > 0 do
+    clamped = value |> max(0) |> min(max_val)
+    Float.round(@plot_height - clamped / max_val * (@plot_height - 2) - 1, 2)
+  end
+
+  defp y(_val, _max), do: @plot_height - 1.0
+
+  defp x(at, until),
+    do: Float.round(min(max((at - (until - @day)) / @day, 0.0), 1.0) * 1000, 1)
+
+  defp trace(points, until, max_val) when is_list(points) and is_integer(until) and max_val > 0 do
+    points
+    |> Enum.chunk_while(
+      [],
+      fn
+        [at, _v] = pt, [[prev, _] | _] = run when at - prev > @gap ->
+          {:cont, Enum.reverse(run), [pt]}
+
+        pt, run ->
+          {:cont, [pt | run]}
+      end,
+      fn
+        [] -> {:cont, []}
+        run -> {:cont, Enum.reverse(run), []}
+      end
+    )
+    |> Enum.map_join(" ", fn
+      [[at, val]] ->
+        "M#{x(at, until)},#{y(val, max_val)} h3"
+
+      [[at, val] | rest] ->
+        "M#{x(at, until)},#{y(val, max_val)} " <>
+          Enum.map_join(rest, " ", fn [t, v] -> "L#{x(t, until)},#{y(v, max_val)}" end)
+    end)
+  end
+
+  defp trace(_, _, _), do: ""
+
+  defp hours(until) when is_integer(until) do
+    for back <- [24, 18, 12, 6, 0] do
+      at = DateTime.from_unix!(until - back * 3_600)
+      {if(back == 0, do: "now", else: Calendar.strftime(at, "%H:%M")), (24 - back) / 24 * 100}
+    end
+  end
+
+  defp traffic_scale(series) do
+    peak =
+      series
+      |> Enum.flat_map(& &1.points)
+      |> Enum.map(fn [_at, v] -> v end)
+      |> Enum.max(fn -> 1.0 end)
+
+    max_val =
+      cond do
+        peak <= 1 -> 1
+        peak <= 2 -> 2
+        peak <= 5 -> 5
+        peak <= 10 -> 10
+        peak <= 20 -> 20
+        peak <= 50 -> 50
+        peak <= 100 -> 100
+        true -> ceil(peak / 50) * 50
+      end
+
+    step = max_val / 4
+
+    ticks =
+      for i <- 0..4 do
+        val = i * step
+        if val == trunc(val), do: trunc(val), else: Float.round(val, 2)
+      end
+
+    {max_val, ticks}
+  end
+
+  defp spark_points(points) do
+    top = points |> Enum.map(fn [_at, v] -> v end) |> Enum.max() |> max(1.0e-9)
+    [[first, _] | _] = points
+    [last, _] = List.last(points)
+    span = max(last - first, 1)
+
+    Enum.map_join(points, " ", fn [at, val] ->
+      "#{Float.round((at - first) / span * 120, 1)},#{Float.round(23 - val / top * 22, 1)}"
+    end)
   end
 
   defp format_checked_at(nil), do: "recently"
@@ -159,11 +822,100 @@ defmodule RegentsWeb.StatusPage do
     end
   end
 
+  defp format_clock(nil), do: "—"
+
+  defp format_clock(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, dt, 0} -> Calendar.strftime(dt, "%d %b %H:%M")
+      _ -> "—"
+    end
+  end
+
   defp format_uptime(nil), do: "Collecting"
 
   defp format_uptime(pct) when is_number(pct) do
     :erlang.float_to_binary(pct * 1.0, decimals: 1) <> "% uptime"
   end
+
+  defp format_percent(nil), do: "—"
+
+  defp format_percent(v) when is_number(v) do
+    if v >= 10,
+      do: "#{round(v)}%",
+      else: "#{:erlang.float_to_binary(v * 1.0, decimals: 1)}%"
+  end
+
+  defp format_rate(nil), do: "—"
+
+  defp format_rate(v) when is_number(v) do
+    cond do
+      v == 0 -> "0"
+      v >= 10 -> :erlang.float_to_binary(v * 1.0, decimals: 1)
+      v >= 0.1 -> :erlang.float_to_binary(v * 1.0, decimals: 2)
+      true -> :erlang.float_to_binary(v * 1.0, decimals: 3)
+    end
+  end
+
+  defp format_ms(nil), do: "—"
+
+  defp format_ms(ms) when is_number(ms) do
+    cond do
+      ms >= 1000 -> "#{:erlang.float_to_binary(ms / 1000.0, decimals: 2)} s"
+      ms >= 10 -> "#{round(ms)} ms"
+      true -> "#{:erlang.float_to_binary(ms * 1.0, decimals: 1)} ms"
+    end
+  end
+
+  defp format_whole(nil), do: "—"
+
+  defp format_whole(n) when is_number(n) do
+    n
+    |> round()
+    |> Integer.to_string()
+    |> String.reverse()
+    |> String.replace(~r/(\d{3})(?=\d)/, "\\1,")
+    |> String.reverse()
+  end
+
+  defp format_bytes(nil), do: "—"
+
+  defp format_bytes(bps) when is_number(bps) do
+    cond do
+      bps >= 1_048_576 -> "#{:erlang.float_to_binary(bps / 1_048_576.0, decimals: 1)} MB/s"
+      bps >= 1024 -> "#{:erlang.float_to_binary(bps / 1024.0, decimals: 1)} KB/s"
+      true -> "#{round(bps)} B/s"
+    end
+  end
+
+  defp format_memory_line(%{used_mb: used, total_mb: total, percent: pct})
+       when is_integer(used) and is_integer(total) do
+    "#{format_whole(used)} / #{format_whole(total)} MB (#{format_percent(pct)})"
+  end
+
+  defp format_memory_line(_), do: "—"
+
+  defp format_change_mb(n) when is_integer(n) and n > 0, do: "+#{format_whole(n)} MB"
+  defp format_change_mb(n) when is_integer(n) and n < 0, do: "-#{format_whole(abs(n))} MB"
+  defp format_change_mb(0), do: "0 MB"
+  defp format_change_mb(_), do: nil
+
+  defp fill(ratio) when is_number(ratio), do: ratio |> max(0.0) |> min(1.0) |> Float.round(3)
+
+  defp max_error_count(counts),
+    do: counts |> Enum.map(& &1.count) |> Enum.max(fn -> 1 end) |> max(1)
+
+  defp tile_dot("ok"), do: "operational"
+  defp tile_dot("warning"), do: "degraded"
+  defp tile_dot("critical"), do: "outage"
+  defp tile_dot(_), do: "checking"
+
+  defp pill_tone("ok"), do: "operational"
+  defp pill_tone("recovered"), do: "operational"
+  defp pill_tone("warning"), do: "degraded"
+  defp pill_tone("critical"), do: "outage"
+  defp pill_tone("unresolved"), do: "outage"
+  defp pill_tone("resolved"), do: "checking"
+  defp pill_tone(_), do: "checking"
 
   defp bucket_title(%{hour: iso, status: status}) do
     label =

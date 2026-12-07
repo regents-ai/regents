@@ -1,11 +1,11 @@
 defmodule RegentsWeb.StatusFeed do
   @moduledoc """
-  Read-only public status client for `regents.sh/status`, backed by the
+  Read-only live telemetry client for `regents.sh/status`, backed by the
   independent status mirror at `https://sentinel.regents.sh/status.json`.
 
-  Caches responses in `:regents_public_read_cache` (30s fresh, 10m stale
-  fallback with background refresh) and strictly allowlists/sanitizes every
-  field so upstream anomalies never crash or leak raw markup onto `regents.sh`.
+  Caches responses in `:regents_public_read_cache` (20s fresh, 10m stale
+  fallback with non-blocking refresh) and strictly validates/sanitizes every
+  field so upstream anomalies never crash or leak unsafe content onto `regents.sh`.
   """
 
   require Logger
@@ -16,13 +16,14 @@ defmodule RegentsWeb.StatusFeed do
   @cache_key :public_status_feed
   @refresh_key {__MODULE__, :last_refresh_attempt_ms}
 
-  @fresh_ttl_ms 30_000
+  @fresh_ttl_ms 20_000
   @stale_ttl_ms 600_000
   @miss_ttl_ms 5_000
-  @refresh_throttle_ms 10_000
+  @refresh_throttle_ms 8_000
 
   @allowed_statuses ~w(operational degraded outage checking)
   @allowed_bucket_statuses ~w(operational degraded outage no_data)
+  @allowed_tones ~w(ok warning critical unknown idle)
   @allowed_service_ids ~w(regents siwa media mobile chainagent)
 
   @doc "Independent fallback status page URL hosted outside `regents.sh`."
@@ -99,8 +100,18 @@ defmodule RegentsWeb.StatusFeed do
          status: status,
          label: overall_label(status),
          checked_at: parse_timestamp(payload["checked_at"]),
+         generated_at: parse_timestamp(payload["generated_at"]),
          window_hours: window_hours,
-         services: sanitized_services
+         services: sanitized_services,
+         fleet: parse_fleet(payload["fleet"]),
+         charts: parse_charts(payload["charts"]),
+         telemetry_services: parse_telemetry_services(payload["telemetry_services"]),
+         servers: parse_servers(payload["servers"]),
+         databases: parse_databases(payload["databases"]),
+         errors: parse_errors(payload["errors"]),
+         alerts: parse_alerts(payload["alerts"]),
+         releases: parse_releases(payload["releases"]),
+         boundary_probes: parse_boundary_probes(payload["boundary_probes"])
        }}
     end
   end
@@ -132,6 +143,394 @@ defmodule RegentsWeb.StatusFeed do
 
   defp parse_service(_other, _window_hours), do: []
 
+  defp parse_fleet(%{} = f) do
+    %{
+      apps_running: parse_non_neg_int(f["apps_running"], 0),
+      apps_total: parse_non_neg_int(f["apps_total"], 0),
+      apps_attention: parse_non_neg_int(f["apps_attention"], 0),
+      machines_started: parse_non_neg_int(f["machines_started"], 0),
+      machines_total: parse_non_neg_int(f["machines_total"], 0),
+      databases_ready: parse_non_neg_int(f["databases_ready"], 0),
+      databases_total: parse_non_neg_int(f["databases_total"], 0),
+      requests_per_second: parse_non_neg_float(f["requests_per_second"], 0.0, 2),
+      requests_24h: parse_non_neg_int(f["requests_24h"], 0),
+      server_errors_24h: parse_non_neg_int(f["server_errors_24h"], 0),
+      not_found_24h: parse_non_neg_int(f["not_found_24h"], 0),
+      error_rate_percent: parse_non_neg_float(f["error_rate_percent"], 0.0, 3),
+      boundary_ok: parse_non_neg_int(f["boundary_ok"], 0),
+      boundary_total: parse_non_neg_int(f["boundary_total"], 0),
+      db_guarded_tables: parse_opt_int(f["db_guarded_tables"]),
+      db_guard_triggers: parse_opt_int(f["db_guard_triggers"]),
+      open_issues: parse_non_neg_int(f["open_issues"], 0),
+      unresolved_crashes: parse_non_neg_int(f["unresolved_crashes"], 0)
+    }
+  end
+
+  defp parse_fleet(_), do: nil
+
+  defp parse_charts(%{} = c) do
+    %{
+      until: parse_opt_int(c["until"]),
+      cpu_verdict: parse_verdict(c["cpu_verdict"]),
+      memory_verdict: parse_verdict(c["memory_verdict"]),
+      traffic_verdict: parse_verdict(c["traffic_verdict"]),
+      cpu: parse_series_list(c["cpu"]),
+      memory: parse_series_list(c["memory"]),
+      traffic: parse_series_list(c["traffic"])
+    }
+  end
+
+  defp parse_charts(_), do: nil
+
+  defp parse_verdict(%{"tone" => tone, "text" => text}) when is_binary(text) do
+    %{tone: parse_tone(tone), text: sanitize_text(text, 80)}
+  end
+
+  defp parse_verdict(_), do: %{tone: "unknown", text: "Waiting for metrics"}
+
+  defp parse_series_list(list) when is_list(list) do
+    list
+    |> Enum.take(12)
+    |> Enum.with_index()
+    |> Enum.flat_map(fn
+      {%{"name" => name} = s, fallback_idx} when is_binary(name) ->
+        [
+          %{
+            index: parse_non_neg_int(s["index"], fallback_idx),
+            key: sanitize_text(s["key"] || name, 40),
+            name: sanitize_text(name, 48),
+            now: parse_opt_float(s["now"], 3),
+            peak: parse_opt_float(s["peak"], 1),
+            day: parse_opt_int(s["day"]),
+            tone: parse_tone(s["tone"]),
+            points: parse_points(s["points"])
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_series_list(_), do: []
+
+  defp parse_points(points) when is_list(points) do
+    points
+    |> Enum.take(200)
+    |> Enum.flat_map(fn
+      [at, val] when is_number(at) and is_number(val) and at > 0 and val >= 0 ->
+        [[trunc(at), Float.round(val * 1.0, 3)]]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_points(_), do: []
+
+  defp parse_telemetry_services(list) when is_list(list) do
+    list
+    |> Enum.take(12)
+    |> Enum.with_index()
+    |> Enum.flat_map(fn
+      {%{"name" => name} = svc, fallback_idx} when is_binary(name) ->
+        req = if is_map(svc["requests"]), do: svc["requests"], else: %{}
+        resp = if is_map(svc["response"]), do: svc["response"], else: %{}
+        cpu = if is_map(svc["cpu"]), do: svc["cpu"], else: %{}
+        mem = if is_map(svc["memory"]), do: svc["memory"], else: %{}
+        lim = if is_map(svc["limits"]), do: svc["limits"], else: %{}
+        net = if is_map(svc["network"]), do: svc["network"], else: %{}
+
+        [
+          %{
+            index: parse_non_neg_int(svc["index"], fallback_idx),
+            key: sanitize_text(svc["key"] || name, 40),
+            name: sanitize_text(name, 48),
+            url: sanitize_url(svc["url"]),
+            status: parse_tone(svc["status"]),
+            regions:
+              svc["regions"]
+              |> List.wrap()
+              |> Enum.take(8)
+              |> Enum.map(&sanitize_text(&1, 12))
+              |> Enum.reject(&(&1 == "")),
+            machines_started: parse_non_neg_int(svc["machines_started"], 0),
+            machines_total: parse_non_neg_int(svc["machines_total"], 0),
+            machine_size: svc["machine_size"] && sanitize_text(svc["machine_size"], 80),
+            requests: %{
+              per_second: parse_opt_float(req["per_second"], 3),
+              day: parse_non_neg_int(req["day"], 0),
+              not_found: parse_non_neg_int(req["not_found"], 0),
+              server_errors: parse_non_neg_int(req["server_errors"], 0),
+              trend: parse_points(req["trend"])
+            },
+            response: %{
+              p50_ms: parse_opt_float(resp["p50_ms"], 1),
+              p95_ms: parse_opt_float(resp["p95_ms"], 1),
+              p99_ms: parse_opt_float(resp["p99_ms"], 1),
+              edge_p95_ms: parse_opt_float(resp["edge_p95_ms"], 1)
+            },
+            cpu: %{
+              now_percent: parse_opt_float(cpu["now_percent"], 1),
+              allowance_now: parse_opt_float(cpu["allowance_now"], 1),
+              allowance_peak: parse_opt_float(cpu["allowance_peak"], 1),
+              throttled_day: parse_non_neg_float(cpu["throttled_day"], 0.0, 1)
+            },
+            memory: %{
+              used_mb: parse_opt_int(mem["used_mb"]),
+              total_mb: parse_opt_int(mem["total_mb"]),
+              percent: parse_opt_float(mem["percent"], 1),
+              peak_percent: parse_opt_float(mem["peak_percent"], 1),
+              change_mb: parse_opt_signed_int(mem["change_mb"])
+            },
+            limits: %{
+              soft: parse_non_neg_int(lim["soft"], 0),
+              hard: parse_non_neg_int(lim["hard"], 0)
+            },
+            network: %{
+              in_bps: parse_opt_int(net["in_bps"]),
+              out_bps: parse_opt_int(net["out_bps"])
+            },
+            engine: parse_engine(svc["engine"]),
+            notes:
+              svc["notes"]
+              |> List.wrap()
+              |> Enum.take(6)
+              |> Enum.map(&sanitize_text(&1, 120))
+              |> Enum.reject(&(&1 == "")),
+            health_signals: parse_health_signals(svc["health_signals"])
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_telemetry_services(_), do: []
+
+  defp parse_engine(%{} = e) do
+    %{
+      total_mb: parse_opt_int(e["total_mb"]),
+      processes_mb: parse_opt_int(e["processes_mb"]),
+      binary_mb: parse_opt_int(e["binary_mb"]),
+      ets_mb: parse_opt_int(e["ets_mb"]),
+      code_mb: parse_opt_int(e["code_mb"]),
+      process_count: parse_opt_int(e["process_count"]),
+      run_queue: parse_opt_int(e["run_queue"])
+    }
+  end
+
+  defp parse_engine(_), do: nil
+
+  defp parse_health_signals(list) when is_list(list) do
+    list
+    |> Enum.take(24)
+    |> Enum.flat_map(fn
+      %{"title" => title, "value" => value} = sig when is_binary(title) and is_binary(value) ->
+        [
+          %{
+            title: sanitize_text(title, 80),
+            value: sanitize_text(value, 60),
+            status: parse_tone(sig["status"]),
+            detail: sig["detail"] && sanitize_text(sig["detail"], 80)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_health_signals(_), do: []
+
+  defp parse_servers(%{"active" => active} = s) when is_list(active) do
+    rows =
+      active
+      |> Enum.take(40)
+      |> Enum.flat_map(fn
+        %{"name" => name} = r when is_binary(name) ->
+          [
+            %{
+              name: sanitize_text(name, 64),
+              state: sanitize_text(r["state"] || "Running", 24),
+              regions:
+                r["regions"]
+                |> List.wrap()
+                |> Enum.take(6)
+                |> Enum.map(&sanitize_text(&1, 12))
+                |> Enum.reject(&(&1 == "")),
+              size: sanitize_text(r["size"] || "", 80),
+              now: parse_headroom_reading(r["now"]),
+              day: parse_headroom_reading(r["day"])
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    %{active: rows, stopped_count: parse_non_neg_int(s["stopped_count"], 0)}
+  end
+
+  defp parse_servers(_), do: %{active: [], stopped_count: 0}
+
+  defp parse_headroom_reading(%{"measure" => measure, "percent" => pct} = r)
+       when is_binary(measure) and is_number(pct) and pct >= 0 do
+    %{
+      measure: sanitize_text(measure, 24),
+      percent: Float.round(pct * 1.0, 1),
+      tone: parse_tone(r["tone"])
+    }
+  end
+
+  defp parse_headroom_reading(_), do: nil
+
+  defp parse_databases(list) when is_list(list) do
+    list
+    |> Enum.take(16)
+    |> Enum.flat_map(fn
+      %{"name" => name} = db when is_binary(name) ->
+        [
+          %{
+            name: sanitize_text(name, 64),
+            status: parse_tone(db["status"]),
+            state: sanitize_text(db["state"] || "unknown", 24),
+            region: db["region"] && sanitize_text(db["region"], 16),
+            attached_count: parse_non_neg_int(db["attached_count"], 0)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_databases(_), do: []
+
+  defp parse_errors(%{} = e) do
+    log_counts =
+      e["log_counts_24h"]
+      |> List.wrap()
+      |> Enum.take(12)
+      |> Enum.flat_map(fn
+        %{"service" => svc, "count" => count}
+        when is_binary(svc) and is_integer(count) and count > 0 ->
+          [%{service: sanitize_text(svc, 64), count: count}]
+
+        _ ->
+          []
+      end)
+
+    open_items =
+      e["open_items"]
+      |> List.wrap()
+      |> Enum.take(20)
+      |> Enum.flat_map(fn
+        %{"site" => site, "message" => msg} = item when is_binary(site) and is_binary(msg) ->
+          [
+            %{
+              kind: sanitize_text(item["kind"] || "Error", 24),
+              site: sanitize_text(site, 64),
+              message: sanitize_text(msg, 140),
+              since: parse_timestamp(item["since"])
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    crashes =
+      e["crashes"]
+      |> List.wrap()
+      |> Enum.take(15)
+      |> Enum.flat_map(fn
+        %{"site" => site, "kind" => kind} = c when is_binary(site) and is_binary(kind) ->
+          [
+            %{
+              site: sanitize_text(site, 64),
+              kind: sanitize_text(kind, 64),
+              source_function: sanitize_text(c["source_function"] || "", 96),
+              status: sanitize_text(c["status"] || "unresolved", 20),
+              last_occurrence_at: parse_timestamp(c["last_occurrence_at"])
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    %{log_counts_24h: log_counts, open_items: open_items, crashes: crashes}
+  end
+
+  defp parse_errors(_), do: %{log_counts_24h: [], open_items: [], crashes: []}
+
+  defp parse_alerts(list) when is_list(list) do
+    list
+    |> Enum.take(25)
+    |> Enum.flat_map(fn
+      %{"title" => title} = a when is_binary(title) ->
+        [
+          %{
+            at: parse_timestamp(a["at"]),
+            severity: sanitize_text(a["severity"] || "warning", 20),
+            source: sanitize_text(a["source"] || "Platform", 48),
+            title: sanitize_text(title, 150)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_alerts(_), do: []
+
+  defp parse_releases(list) when is_list(list) do
+    list
+    |> Enum.take(20)
+    |> Enum.flat_map(fn
+      %{"app" => app, "version" => ver} = r when is_binary(app) and is_integer(ver) ->
+        [
+          %{
+            app: sanitize_text(app, 64),
+            version: ver,
+            out_at: parse_timestamp(r["out_at"]),
+            status: sanitize_text(r["status"] || "ok", 20),
+            summary: sanitize_text(r["summary"] || "", 80)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_releases(_), do: []
+
+  defp parse_boundary_probes(list) when is_list(list) do
+    list
+    |> Enum.take(30)
+    |> Enum.flat_map(fn
+      %{"id" => id} = p when is_binary(id) ->
+        [
+          %{
+            id: sanitize_text(id, 64),
+            service: sanitize_text(p["service"] || "", 48),
+            ok: p["ok"] == true,
+            status: parse_opt_int(p["status"]),
+            latency_ms: parse_non_neg_int(p["latency_ms"], 0)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_boundary_probes(_), do: []
+
   defp parse_bucket(%{"hour" => hour, "status" => status})
        when is_binary(hour) and status in @allowed_bucket_statuses do
     case DateTime.from_iso8601(hour) do
@@ -157,8 +556,31 @@ defmodule RegentsWeb.StatusFeed do
 
   defp parse_percent(_other), do: nil
 
+  defp parse_tone(t) when t in @allowed_tones, do: t
+  defp parse_tone(_), do: "unknown"
+
+  defp parse_non_neg_int(v, _default) when is_integer(v) and v >= 0, do: v
+  defp parse_non_neg_int(_v, default), do: default
+
+  defp parse_opt_int(v) when is_integer(v) and v >= 0, do: v
+  defp parse_opt_int(_), do: nil
+
+  defp parse_opt_signed_int(v) when is_integer(v), do: v
+  defp parse_opt_signed_int(_), do: nil
+
+  defp parse_non_neg_float(v, _default, dec) when is_number(v) and v >= 0,
+    do: Float.round(v * 1.0, dec)
+
+  defp parse_non_neg_float(_v, default, _dec), do: default
+
+  defp parse_opt_float(v, dec) when is_number(v) and v >= 0, do: Float.round(v * 1.0, dec)
+  defp parse_opt_float(_, _dec), do: nil
+
   defp sanitize_text(value, max_len) when is_binary(value) do
     value
+    |> String.replace(~r/\bfdaa:[0-9a-f:]{4,}\b/i, "[private-net]")
+    |> String.replace(~r/(?:postgres|postgresql|rediss?):\/\/[^\s"'<>]+/i, "[redacted-uri]")
+    |> String.replace(~r/\b[a-z0-9-]+\.fly\.dev\b/i, "[internal-host]")
     |> String.replace(~r/[\x00-\x1F\x7F]/u, " ")
     |> String.trim()
     |> String.slice(0, max_len)
@@ -216,13 +638,11 @@ defmodule RegentsWeb.StatusFeed do
     fetcher = Keyword.get(opts, :fetcher) || Keyword.get(config, :fetcher)
 
     result =
-      cond do
-        is_function(fetcher, 0) ->
-          fetcher.()
-
-        true ->
-          url = Keyword.get(opts, :url, Keyword.get(config, :url, @default_url))
-          http_get(url)
+      if is_function(fetcher, 0) do
+        fetcher.()
+      else
+        url = Keyword.get(opts, :url, Keyword.get(config, :url, @default_url))
+        http_get(url)
       end
 
     case result do
@@ -246,7 +666,7 @@ defmodule RegentsWeb.StatusFeed do
              {"accept", "application/json"}
            ],
            connect_options: [timeout: 1_500],
-           receive_timeout: 2_500,
+           receive_timeout: 3_000,
            retry: false
          ) do
       {:ok, %{status: 200, body: body}} when is_map(body) ->
