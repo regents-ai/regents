@@ -5,6 +5,21 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "worker-rate-limit-and-multi-market-resilience",
+          "date": "2026-12-07",
+          "version": "Web v558",
+          "title": "GeckoTerminal pacing, HTTP 429 cooldowns, and background worker resilience",
+          "summary": "Added shared GeckoTerminal pacing and rate-limit cooldowns, per-run volume budgets, multi-market covered-call reads, and cleaner retry handling across Autolaunch, Keyfleet, and Patchbay workers.",
+          "improvements": [
+            "Shared a single sequential GeckoTerminal queue and lock-free cooldown window across background stock volume/candidate jobs and interactive market-data reads, with 12-minute volume budgets that save lower-bound floors instead of timing out empty.",
+            "Expanded Autolaunch market intelligence and stock directory lookups to read and expose every deployed covered-call market with partial-failure retention."
+          ],
+          "fixes": [
+            "Honored HTTP Retry-After headers on 429/503 responses in RegentHttp, GeckoTerminal, Chainlink feed discovery, and Patchbay AnswerWatch snoozing, and degraded transient GeckoTerminal/RPC unavailability cleanly instead of paging on early retry attempts.",
+            "Wrapped Keyfleet Atlas hub reads in HubClient.wait_while_away/2 and suppressed premature early-attempt error logs on retryable AshOban triggers."
+          ]
+        },
+        {
           "id": "guided-tours-visual-pass-and-curved-connectors",
           "date": "2026-12-07",
           "version": "Web v557",

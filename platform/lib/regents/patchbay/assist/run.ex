@@ -78,6 +78,8 @@ defmodule Regents.Patchbay.Assist.Run do
 
         max_attempts(3)
         on_error(:fee_not_forwarded)
+        # Transient chain errors retry silently; only the final attempt logs an error.
+        log_errors?(false)
         lock_for_update?(false)
         scheduler_cron("0 * * * *")
         worker_module_name(Regents.Patchbay.Assist.Run.Workers.ForwardFee)

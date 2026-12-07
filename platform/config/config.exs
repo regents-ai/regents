@@ -537,6 +537,7 @@ config :regents, Oban,
     autolaunch_launch_listing: 1,
     autolaunch_outside_calls: 2,
     autolaunch_stock_volume: 1,
+    # Kept to drain any pre-deploy jobs; StockCandidate.read_market shares :autolaunch_stock_volume.
     autolaunch_stock_candidates: 1,
     autolaunch_stock_admissions: 1,
     autolaunch_share_videos: 1,

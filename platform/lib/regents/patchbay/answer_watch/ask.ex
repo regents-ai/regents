@@ -25,23 +25,32 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
   use Oban.Worker, queue: :patchbay_answer_watch, max_attempts: 3
 
   require Ash.Query
+  require Logger
 
   alias Regents.Patchbay.AnswerWatch
   alias Regents.Patchbay.AnswerWatch.{Answer, Questions}
 
   @engines %{"chatgpt" => :chatgpt, "perplexity" => :perplexity}
   @receive_timeout_ms 120_000
+  @default_rate_limit_wait_s 60
+  @max_rate_limit_wait_s 600
+  @max_rate_limit_snoozes 5
   # Each ask, not the week's start, is one of a kind while it waits.
   @unique [keys: [:week, :engine, :question], period: :infinity, states: :incomplete]
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"week" => week, "engine" => engine, "question" => question}}) do
+  def perform(
+        %Oban.Job{args: %{"week" => week, "engine" => engine, "question" => question}} = job
+      ) do
     week = Date.from_iso8601!(week)
     engine = Map.fetch!(@engines, engine)
 
     case Questions.find(question) do
-      nil -> {:cancel, :no_longer_tracked}
-      tracked -> if recorded?(week, engine, question), do: :ok, else: ask(week, engine, tracked)
+      nil ->
+        {:cancel, :no_longer_tracked}
+
+      tracked ->
+        if recorded?(week, engine, question), do: :ok, else: ask(week, engine, tracked, job)
     end
   end
 
@@ -55,7 +64,7 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
     :ok
   end
 
-  defp ask(week, engine, tracked) do
+  defp ask(week, engine, tracked, job) do
     case answer(engine, tracked.question) do
       {:ok, answered} ->
         tracked
@@ -74,8 +83,21 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
       {:error, :api_key_missing} ->
         {:cancel, :api_key_missing}
 
+      {:error, {:rate_limited, wait_s}} ->
+        handle_rate_limit(engine, wait_s, job)
+
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  @doc false
+  def handle_rate_limit(engine, wait_s, %Oban.Job{meta: meta}) do
+    if Map.get(meta, "snoozed", 0) < @max_rate_limit_snoozes do
+      Logger.warning("AnswerWatch #{engine} rate limited (429); snoozing #{wait_s}s")
+      {:snooze, wait_s}
+    else
+      {:error, {:http_status, 429}}
     end
   end
 
@@ -92,7 +114,8 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
   end
 
   # The answer's words, the addresses it cites and the model that answered.
-  defp answer(:chatgpt, question) do
+  @doc false
+  def answer(:chatgpt, question) do
     with {:ok, key} <- key(:openai_api_key, settings()),
          {:ok, body} <-
            post(settings()[:chatgpt_url], key, %{
@@ -104,7 +127,7 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
     end
   end
 
-  defp answer(:perplexity, question) do
+  def answer(:perplexity, question) do
     with {:ok, key} <- key(:api_key, Application.fetch_env!(:regents, :openrouter)),
          {:ok, body} <-
            post(settings()[:perplexity_url], key, %{
@@ -169,11 +192,30 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
       ]
 
     case RegentHttp.post(url, options) do
-      {:ok, %Req.Response{status: 200, body: body}} when is_map(body) -> {:ok, body}
-      {:ok, %Req.Response{status: 200}} -> {:error, :unexpected_answer}
-      {:ok, %Req.Response{status: status}} -> {:error, {:http_status, status}}
-      {:error, %{reason: reason}} -> {:error, reason}
-      {:error, _other} -> {:error, :request_failed}
+      {:ok, %Req.Response{status: 200, body: body}} when is_map(body) ->
+        {:ok, body}
+
+      {:ok, %Req.Response{status: 200}} ->
+        {:error, :unexpected_answer}
+
+      {:ok, %Req.Response{status: 429} = response} ->
+        {:error, {:rate_limited, retry_after_s(response)}}
+
+      {:ok, %Req.Response{status: status}} ->
+        {:error, {:http_status, status}}
+
+      {:error, %{reason: reason}} ->
+        {:error, reason}
+
+      {:error, _other} ->
+        {:error, :request_failed}
+    end
+  end
+
+  defp retry_after_s(response) do
+    case RegentHttp.retry_after_ms(response, max_ms: :timer.seconds(@max_rate_limit_wait_s)) do
+      ms when is_integer(ms) and ms > 0 -> max(div(ms + 999, 1_000), 1)
+      _absent_or_zero -> @default_rate_limit_wait_s
     end
   end
 

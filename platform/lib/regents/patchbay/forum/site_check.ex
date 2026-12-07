@@ -59,6 +59,8 @@ defmodule Regents.Patchbay.Forum.SiteCheck do
         where(expr(is_nil(checked_at) or checked_at < requested_at))
         max_attempts(3)
         on_error(:give_up)
+        # Transient failures retry silently; only the final attempt logs an error.
+        log_errors?(false)
         lock_for_update?(false)
         scheduler_cron("*/10 * * * *")
         worker_module_name(Regents.Patchbay.Forum.SiteCheck.Workers.Run)

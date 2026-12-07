@@ -28,6 +28,18 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
     end
   end
 
+  defmodule BookStub do
+    use GenServer
+
+    @impl true
+    def init(agent), do: {:ok, agent}
+
+    @impl true
+    def handle_call({:read, symbol}, _from, agent) do
+      {:reply, Agent.get(agent, &Map.fetch!(&1, symbol)), agent}
+    end
+  end
+
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
     {:ok, _} = Application.ensure_all_started(:cachex)
@@ -91,6 +103,141 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
     assert reading.earn_leaders == []
     assert reading.covered_calls == []
     assert MarketIntelligence.snapshot(live?: false) == reading
+  end
+
+  test "read_snapshot reads covered-call books across all configured markets and retains fresh rows only for failed markets" do
+    configure(
+      :autolaunch_base_deployment,
+      Application.app_dir(:regents, "priv/autolaunch/deployment/base.json")
+    )
+
+    configure(:autolaunch_base_deployment_id, "base-mainnet")
+    configure(:autolaunch_robinhood_deployment, :unset)
+    configure(:earn, :off)
+    configure(:covered_calls, :on)
+    start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+
+    path =
+      Path.join(
+        System.tmp_dir!(),
+        "mi-covered-calls-multi-#{System.unique_integer([:positive])}.json"
+      )
+
+    amzn_market = %{
+      symbol: "AMZNc",
+      chain_id: 8453,
+      stock: "0xb200000000000000000000d9192b6b456483c2e8",
+      contract: "0xee5b494b7974fea38add81a92ea3c794adb8dde6",
+      feed: "0x06a8e4b3abb3b7543d8396fb2b763d22820cb295"
+    }
+
+    nvda_market = %{
+      symbol: "NVDAc",
+      chain_id: 8453,
+      stock: "0xb200000000000000000000000000000000000009",
+      contract: "0x1111111111111111111111111111111111111111",
+      feed: "0x2222222222222222222222222222222222222222"
+    }
+
+    File.write!(
+      path,
+      Jason.encode!(%{
+        chain_id: 8453,
+        markets: [
+          Map.take(amzn_market, [:symbol, :stock, :contract, :feed]),
+          Map.take(nvda_market, [:symbol, :stock, :contract, :feed])
+        ]
+      })
+    )
+
+    on_exit(fn -> File.rm(path) end)
+    configure(:autolaunch_base_covered_calls_deployment, path)
+
+    now = DateTime.utc_now(:second)
+    unix = DateTime.to_unix(now)
+
+    book_for = fn market, id ->
+      {:ok,
+       %{
+         market: market,
+         block: 100,
+         now: unix,
+         read_at: now,
+         unit: 100_000_000,
+         multiplier: 1_000_000,
+         effective_at: 0,
+         price: 200_000_000,
+         listings: [
+           %{
+             id: id,
+             seller: "0x3333333333333333333333333333333333333333",
+             expiry: unix + 86_400,
+             amount: 100_000_000,
+             filled: 0,
+             exercised: 0,
+             strike_per_token: 210_000_000,
+             premium_per_token: 5_000_000,
+             stock_returned: false,
+             strike_paid: 0,
+             strike_collected: 0
+           }
+         ],
+         listings_total: 1,
+         bids: [],
+         bids_total: 0
+       }}
+    end
+
+    book_stub =
+      start_supervised!(
+        {Agent,
+         fn ->
+           %{
+             "AMZNc" => book_for.(amzn_market, 101),
+             "NVDAc" => {:error, :chain_unavailable}
+           }
+         end},
+        id: :covered_calls_book_state
+      )
+
+    _book_pid =
+      start_supervised!(%{
+        id: Regents.Autolaunch.CoveredCalls.Book,
+        start:
+          {GenServer, :start_link,
+           [
+             BookStub,
+             book_stub,
+             [name: Regents.Autolaunch.CoveredCalls.Book]
+           ]}
+      })
+
+    stale = DateTime.add(now, -301)
+
+    Cachex.put!(@market, :snapshot, %{
+      sample()
+      | covered_calls: [
+          %{id: 1, symbol: "AMZNc", observed_at: now},
+          %{id: 2, symbol: "NVDAc", observed_at: now},
+          %{id: 3, symbol: "NVDAc", observed_at: stale}
+        ]
+    })
+
+    partial = MarketIntelligence.read_snapshot()
+
+    assert Enum.map(partial.covered_calls, &{&1.symbol, &1.id}) == [
+             {"AMZNc", 101},
+             {"NVDAc", 2}
+           ]
+
+    Agent.update(book_stub, &Map.put(&1, "NVDAc", book_for.(nvda_market, 202)))
+
+    full = MarketIntelligence.read_snapshot()
+
+    assert Enum.map(full.covered_calls, &{&1.symbol, &1.id}) == [
+             {"AMZNc", 101},
+             {"NVDAc", 202}
+           ]
   end
 
   test "the stock page reads the signed spread at the older block on the canonical cache and topic" do

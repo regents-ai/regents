@@ -138,6 +138,8 @@ defmodule Regents.Keyfleet.Keys.KeyPicture do
         worker_priority(3)
         max_attempts(20)
         on_error(:close_up_failed)
+        # Transient IPFS/Lighthouse failures retry silently; only the final attempt logs an error.
+        log_errors?(false)
         lock_for_update?(false)
         scheduler_module_name(Regents.Keyfleet.Keys.KeyPicture.Workers.CloseUpScheduler)
         worker_module_name(Regents.Keyfleet.Keys.KeyPicture.Workers.CloseUp)
@@ -151,6 +153,8 @@ defmodule Regents.Keyfleet.Keys.KeyPicture do
         worker_priority(3)
         max_attempts(20)
         on_error(:small_card_failed)
+        # Transient IPFS/Lighthouse failures retry silently; only the final attempt logs an error.
+        log_errors?(false)
         lock_for_update?(false)
         scheduler_module_name(Regents.Keyfleet.Keys.KeyPicture.Workers.SmallCardScheduler)
         worker_module_name(Regents.Keyfleet.Keys.KeyPicture.Workers.SmallCard)

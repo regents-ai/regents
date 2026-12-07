@@ -4,7 +4,7 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Stocks.Assets
+  alias Regents.Autolaunch.Stocks.{Assets, Stock}
 
   @cache :autolaunch_stock_market_data
   @spread_topic "autolaunch:trade:spreads"
@@ -16,7 +16,6 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   @usdc_base "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
   @dexscreener "https://api.dexscreener.com"
   @dexscreener_pages "https://dexscreener.com"
-  @geckoterminal "https://api.geckoterminal.com/api/v2"
   @regent_pool "0x4ed3b69ac263ad86482f609b2c2105f64bcfd3a7e02e8e078ec9fec1f0324bed"
   @base_venues [{"aerodrome", "Aerodrome"}, {"uniswap", "Uniswap"}]
   @venue_floor_usd 10_000
@@ -81,6 +80,9 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
 
       {:partial, v} ->
         missed(key, v)
+
+      {:cooldown, wait_ms} ->
+        {:commit, {:kept, empty}, expire: min(max(wait_ms, @first_retry_ms), @ttl_ms)}
 
       :error ->
         missed(key, empty)
@@ -153,12 +155,15 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   defp read_venues(:base, stk) do
     tok = String.downcase(stk.address)
 
-    case get("#{@geckoterminal}/networks/base/tokens/#{tok}/pools?page=1") do
+    case Stock.gecko_get_for_page("/networks/base/tokens/#{tok}/pools?page=1") do
       {:ok, %{"data" => pools}} when is_list(pools) ->
         dp = Enum.filter(pools, &dollar_pool?(&1, tok))
 
         {:ok,
          @base_venues |> Enum.flat_map(&deepest_pool(dp, &1, stk.address)) |> deepest_venues()}
+
+      {:error, {:rate_limited, wait_ms}} ->
+        {:cooldown, wait_ms}
 
       _ ->
         :error
@@ -221,17 +226,10 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
 
   defp pair_venue(_), do: []
 
-  defp dollar_pool?(%{"relationships" => rels}, tok) do
-    sides =
-      Enum.map(
-        ~w(base_token quote_token),
-        &(rels |> get_in([&1, "data", "id"]) |> to_string() |> String.downcase())
-      )
-
-    Enum.sort(sides) == Enum.sort(["base_#{tok}", "base_#{String.downcase(@usdc_base)}"])
+  defp dollar_pool?(pool, tok) do
+    {net, dollar} = Stock.gecko_network(8453)
+    Stock.gecko_pair(pool) == Enum.sort(["#{net}_#{tok}", "#{net}_#{dollar}"])
   end
-
-  defp dollar_pool?(_, _), do: false
 
   defp deepest_pool(pools, {dex, name}, stk) do
     url =

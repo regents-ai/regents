@@ -15,6 +15,7 @@ defmodule Regents.Autolaunch.Stocks.DirectoryTest do
       set(key, Application.app_dir(:regents, "priv/autolaunch/deployment/#{file}.json"))
     end
 
+    set(:autolaunch_base_deployment_id, "base-mainnet")
     set(:prelaunch_read_only, true)
     set(:covered_calls, :on)
     :ok
@@ -258,6 +259,45 @@ defmodule Regents.Autolaunch.Stocks.DirectoryTest do
     assert {:ok, %{covered_calls_available: false}} = Directory.show("AAPLc")
     Application.put_env(:regents, :covered_calls, :off)
     assert {:ok, %{covered_calls_available: false}} = Directory.show("AMZNc")
+  end
+
+  test "covered call access recognizes every deployed market, not only the first" do
+    {:ok, amzn} = Directory.show("AMZNc")
+    {:ok, nvda} = Directory.show("NVDAc")
+
+    path =
+      Path.join(
+        System.tmp_dir!(),
+        "covered-calls-multi-#{System.unique_integer([:positive])}.json"
+      )
+
+    File.write!(
+      path,
+      Jason.encode!(%{
+        chain_id: 8453,
+        markets: [
+          %{
+            symbol: "AMZNc",
+            stock: amzn.token_address,
+            contract: "0xee5b494b7974fea38add81a92ea3c794adb8dde6",
+            feed: "0x06a8e4b3abb3b7543d8396fb2b763d22820cb295"
+          },
+          %{
+            symbol: "NVDAc",
+            stock: nvda.token_address,
+            contract: "0x1111111111111111111111111111111111111111",
+            feed: "0x2222222222222222222222222222222222222222"
+          }
+        ]
+      })
+    )
+
+    on_exit(fn -> File.rm(path) end)
+    set(:autolaunch_base_covered_calls_deployment, path)
+
+    assert {:ok, %{covered_calls_available: true}} = Directory.show("AMZNc")
+    assert {:ok, %{covered_calls_available: true}} = Directory.show("NVDAc")
+    assert {:ok, %{covered_calls_available: false}} = Directory.show("AAPLc")
   end
 
   test "prelaunch mode closes creation links even for listed stocks" do

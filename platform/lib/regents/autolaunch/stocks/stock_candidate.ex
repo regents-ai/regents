@@ -10,6 +10,8 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ListFeeds do
   }
   @most_stock_feeds 200
   @most_bytes 4_000_000
+  @default_retry_base_ms 30_000
+  @default_max_retry_after_ms 120_000
   @actor %Regents.Account.Actors.System{}
 
   def run do
@@ -46,14 +48,18 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ListFeeds do
     end
   end
 
-  defp stock_feeds(file, issuer) do
+  @doc false
+  def stock_feeds(file, issuer) do
     case Req.get("#{@directory}/#{file}",
            headers: [accept: "application/json"],
            redirect: false,
            connect_options: [timeout: 5_000],
            receive_timeout: 15_000,
-           retry: :transient,
-           retry_delay: &(&1 * 30_000 + 30_000),
+           retry:
+             RegentHttp.transient_retry(
+               base_ms: retry_base_ms(),
+               max_ms: @default_max_retry_after_ms
+             ),
            max_retries: 2,
            retry_log_level: false,
            compressed: false,
@@ -119,6 +125,11 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate.ListFeeds do
   end
 
   defp plain(t), do: if(t =~ ~r/\A[A-Z0-9.]{1,12}\z/, do: t)
+
+  defp retry_base_ms do
+    Application.get_env(:regents, __MODULE__, [])
+    |> Keyword.get(:retry_base_ms, @default_retry_base_ms)
+  end
 end
 
 defmodule Regents.Autolaunch.Stocks.StockCandidate do
@@ -149,7 +160,8 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
         action :read_market
         read_action :read
         worker_read_action(:read)
-        queue(:autolaunch_stock_candidates)
+        # Share the single GeckoTerminal queue (limit: 1) with Stock.read_weekly_volume.
+        queue(:autolaunch_stock_volume)
         scheduler_queue(:autolaunch_default)
         scheduler_cron("5,15,25,35,45,55 * * * *")
         sort tried_at: :asc_nils_first

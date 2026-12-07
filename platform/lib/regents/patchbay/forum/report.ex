@@ -120,6 +120,8 @@ defmodule Regents.Patchbay.Forum.Report do
 
         max_attempts(5)
         on_error(:give_up_on_jev)
+        # Transient provider hiccups retry silently; only the final attempt logs an error.
+        log_errors?(false)
         lock_for_update?(false)
         worker_module_name(Regents.Patchbay.Forum.Report.Workers.ReadByJev)
         scheduler_module_name(Regents.Patchbay.Forum.Report.Schedulers.ReadByJev)
@@ -137,6 +139,10 @@ defmodule Regents.Patchbay.Forum.Report do
         where(expr(escrow_status in ^@terminal_statuses and is_nil(escrow_revenue_pushed_at)))
 
         max_attempts(5)
+        # EscrowRevenuePush logs an error only when the final attempt fails,
+        # so transient RPC hiccups on early retries do not page operators.
+        log_errors?(false)
+        log_final_error?(false)
         lock_for_update?(false)
         worker_module_name(Regents.Patchbay.Forum.Report.Workers.PushEscrowRevenue)
         scheduler_module_name(Regents.Patchbay.Forum.Report.Schedulers.PushEscrowRevenue)

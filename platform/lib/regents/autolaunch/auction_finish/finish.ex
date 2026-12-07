@@ -96,6 +96,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
   @moduledoc false
   use Ash.Resource.Change
   require Logger
+  alias Ash.Error.Unknown.UnknownError
   alias RegentChain.BuilderCode
   alias Regents.Account.Actors.System
   alias Regents.Autolaunch.AuctionFinish.{Launchpads, Wallet}
@@ -110,21 +111,34 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
   defp finish(%{data: fin} = cs) do
     pad = Launchpads.for_launch!(fin)
 
-    with {:ok, :clear} <- settle(pad, fin),
-         {:ok, blk} <- Rpc.latest_block(pad.opts),
-         {:ok, now} <- Launchpads.clock(pad, blk),
-         {:ok, out} <- step(pad, fin, blk, now) do
-      apply_outcome(cs, out)
-    else
-      {:ok, :waiting} ->
-        cs
+    result =
+      with {:ok, :clear} <- settle(pad, fin),
+           {:ok, blk} <- Rpc.latest_block(pad.opts),
+           {:ok, now} <- Launchpads.clock(pad, blk),
+           do: step(pad, fin, blk, now)
 
-      {:error, r} ->
-        Ash.Changeset.add_error(
-          cs,
-          "could not finish #{fin.launchpad} launch #{fin.launch_id}: #{inspect(r)}"
-        )
-    end
+    handle_result(cs, result)
+  end
+
+  @doc false
+  def handle_result(cs, {:ok, :waiting}), do: cs
+  def handle_result(cs, {:ok, out}), do: apply_outcome(cs, out)
+
+  def handle_result(%{data: fin} = cs, {:error, :chain_unavailable}) do
+    Logger.warning(
+      "auction finisher skipped #{fin.launchpad} launch #{fin.launch_id}: chain unavailable"
+    )
+
+    cs
+  end
+
+  def handle_result(%{data: fin} = cs, {:error, r}) do
+    Ash.Changeset.add_error(
+      cs,
+      UnknownError.exception(
+        error: "could not finish #{fin.launchpad} launch #{fin.launch_id}: #{inspect(r)}"
+      )
+    )
   end
 
   defp step(_, %{migration_block: mb}, _, now) when now < mb, do: {:ok, :not_yet}

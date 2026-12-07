@@ -179,12 +179,33 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   end
 
   defp read_calls do
-    with {:ok, %{markets: [m | _]}} <- CoveredCalls.Deployment.current(),
-         {:ok, book} <- CoveredCalls.covered_call_book(m.symbol, actor: nil) do
-      Enum.map(book.listings, &Map.merge(&1, %{symbol: m.symbol, observed_at: book.read_at}))
-    else
-      {:error, :covered_calls_off} -> []
-      _ -> :unavailable
+    case CoveredCalls.Deployment.current() do
+      {:ok, %{markets: markets}} ->
+        {groups, failed} = Enum.reduce(markets, {[], []}, &read_market_call/2)
+        rows = groups |> Enum.reverse() |> List.flatten()
+        {:partial, rows, :symbol, Enum.reverse(failed)}
+
+      {:error, :covered_calls_off} ->
+        []
+
+      _unavailable ->
+        :unavailable
+    end
+  end
+
+  defp read_market_call(market, {acc_groups, acc_failed}) do
+    case CoveredCalls.covered_call_book(market.symbol, actor: nil) do
+      {:ok, book} ->
+        listings =
+          Enum.map(
+            book.listings,
+            &Map.merge(&1, %{symbol: market.symbol, observed_at: book.read_at})
+          )
+
+        {[listings | acc_groups], acc_failed}
+
+      _unavailable ->
+        {acc_groups, [market.symbol | acc_failed]}
     end
   end
 

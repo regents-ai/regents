@@ -25,7 +25,20 @@ defmodule Regents.Patchbay.Forum.EscrowRevenuePush do
 
   @impl true
   def update(%{context: %{ash_oban: %{job: %Oban.Job{} = job}}, data: report}, _opts, _context) do
-    advance(report, job, job.meta[@hash_key])
+    case advance(report, job, job.meta[@hash_key]) do
+      {:error, %SnoozeJob{}} = snoozed ->
+        snoozed
+
+      {:error, reason} = failed when job.attempt >= job.max_attempts ->
+        Logger.error(
+          "Patchbay fee push failed on final attempt for report #{report.id}: #{inspect(reason)}"
+        )
+
+        failed
+
+      other ->
+        other
+    end
   end
 
   def update(_changeset, _opts, _context), do: {:error, :fee_job_required}

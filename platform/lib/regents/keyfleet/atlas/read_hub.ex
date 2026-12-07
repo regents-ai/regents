@@ -35,12 +35,15 @@ defmodule Regents.Keyfleet.Atlas.ReadHub do
   @tables [Projects.Project, Atlas.Notebook, Atlas.Thing, Atlas.Bucket]
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"fleet_id" => fleet_id}}) do
-    with {:ok, spaces} <- Notebooks.spaces(fleet_id),
-         :ok <- read_spaces(fleet_id, spaces) do
-      Atlas.changed(fleet_id)
-      :ok
-    end
+  def perform(%Oban.Job{args: %{"fleet_id" => fleet_id}} = job) do
+    result =
+      with {:ok, spaces} <- Notebooks.spaces(fleet_id),
+           :ok <- read_spaces(fleet_id, spaces) do
+        Atlas.changed(fleet_id)
+        :ok
+      end
+
+    HubClient.wait_while_away(result, job)
   end
 
   defp read_spaces(fleet_id, spaces) do

@@ -127,7 +127,7 @@ defmodule Regents.Autolaunch.Stocks.Directory do
 
     markets =
       case Deployment.current() do
-        {:ok, %{chain_id: id, markets: [m | _]}} -> MapSet.new([{id, m.stock}])
+        {:ok, %{chain_id: id, markets: markets}} -> MapSet.new(markets, &{id, &1.stock})
         _ -> MapSet.new()
       end
 
