@@ -42,7 +42,7 @@
     {
       "name": "regents_about",
       "title": "Read a Regents page",
-      "description": "Read a regents.sh page as Markdown, exactly as the site serves it. page chooses which one: about says what Regents Labs does and how it differs, who uses it, the team, key facts and common questions, and how to reach us for help, privacy, legal and security questions; docs is the docs overview and its list of pages, and each of these is one docs page: docs-limits (request limits), docs-errors (refusal shape and codes), docs-products, docs-siwa, docs-mcp, docs-cli, docs-reading (papers, Articles, books), docs-profiles, docs-pairing (pairing an agent and checking in), docs-agent-reads (a paired agent reading its person's account), docs-webmcp (these browser tools), docs-claims, docs-staking, docs-contracts (OpenAPI) and docs-changes; docs-cloak, docs-cloak-reference, docs-cloak-install and docs-cloak-wallets cover Cloak; start is how a person pairs their agent; privacy and terms are the Privacy Policy and Terms of Use. Product guides and the cutover guide are included.",
+      "description": "Read a regents.sh page as Markdown, exactly as the site serves it. page chooses which one: about says what Regents Labs does and how it differs, who uses it, the team, key facts and common questions, and how to reach us for help, privacy, legal and security questions; docs is the docs overview and its list of pages, and each of these is one docs page: docs-limits (request limits), docs-errors (refusal shape and codes), docs-products, docs-siwa, docs-mcp, docs-cli, docs-reading (papers, Articles, books), docs-profiles, docs-pairing (pairing an agent and checking in), docs-agent-reads (a paired agent reading its person's account), docs-webmcp (these browser tools), docs-claims, docs-staking, docs-contracts (OpenAPI), docs-changes and docs-trust-boundaries (explicit trust boundaries and threat model); docs-cloak, docs-cloak-reference, docs-cloak-install and docs-cloak-wallets cover Cloak; start is how a person pairs their agent; privacy and terms are the Privacy Policy and Terms of Use. Product guides and the cutover guide are included.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -71,6 +71,7 @@
               "docs-staking",
               "docs-contracts",
               "docs-changes",
+              "docs-trust-boundaries",
               "start",
               "privacy",
               "terms",
@@ -80,7 +81,7 @@
               "docs-techtree",
               "docs-autolaunch"
             ],
-            "description": "about for /about, contact for /contact, docs for /docs, docs-limits for /docs/limits and the same for each docs page (docs-errors, docs-products, docs-siwa, docs-mcp, docs-cli, docs-reading, docs-profiles, docs-pairing, docs-agent-reads, docs-webmcp, docs-claims, docs-staking, docs-contracts, docs-changes, docs-cloak, docs-cloak-reference, docs-cloak-install, docs-cloak-wallets, docs-cutover, docs-keyfleet, docs-patchbay, docs-techtree, docs-autolaunch), start for /start, privacy for /privacy, terms for /terms."
+            "description": "about for /about, contact for /contact, docs for /docs, docs-limits for /docs/limits and the same for each docs page (docs-errors, docs-products, docs-siwa, docs-mcp, docs-cli, docs-reading, docs-profiles, docs-pairing, docs-agent-reads, docs-webmcp, docs-claims, docs-staking, docs-contracts, docs-changes, docs-trust-boundaries, docs-cloak, docs-cloak-reference, docs-cloak-install, docs-cloak-wallets, docs-cutover, docs-keyfleet, docs-patchbay, docs-techtree, docs-autolaunch), start for /start, privacy for /privacy, terms for /terms."
           }
         },
         "required": [
@@ -96,7 +97,7 @@
       "requires": "none",
       "state_changing": false,
       "payment": "none",
-      "route": "GET /about, GET /contact, GET /docs, GET /docs/cloak, GET /docs/cloak/reference, GET /docs/cloak/install, GET /docs/cloak/wallets, GET /docs/siwa, GET /docs/mcp, GET /docs/cli, GET /docs/limits, GET /docs/errors, GET /docs/products, GET /docs/reading, GET /docs/profiles, GET /docs/pairing, GET /docs/agent-reads, GET /docs/webmcp, GET /docs/claims, GET /docs/staking, GET /docs/contracts, GET /docs/changes, GET /start, GET /privacy, GET /terms, GET /docs/cutover, GET /docs/keyfleet, GET /docs/patchbay, GET /docs/techtree, GET /docs/autolaunch",
+      "route": "GET /about, GET /contact, GET /docs, GET /docs/cloak, GET /docs/cloak/reference, GET /docs/cloak/install, GET /docs/cloak/wallets, GET /docs/siwa, GET /docs/mcp, GET /docs/cli, GET /docs/limits, GET /docs/errors, GET /docs/products, GET /docs/reading, GET /docs/profiles, GET /docs/pairing, GET /docs/agent-reads, GET /docs/webmcp, GET /docs/claims, GET /docs/staking, GET /docs/contracts, GET /docs/changes, GET /docs/trust-boundaries, GET /start, GET /privacy, GET /terms, GET /docs/cutover, GET /docs/keyfleet, GET /docs/patchbay, GET /docs/techtree, GET /docs/autolaunch",
       "scope": "site",
       "authentication": "public",
       "availability": "available",
@@ -104,7 +105,7 @@
       "effect": "read",
       "interfaces": {
         "webmcp": "regents_about",
-        "http": "GET /about, GET /contact, GET /docs, GET /docs/cloak, GET /docs/cloak/reference, GET /docs/cloak/install, GET /docs/cloak/wallets, GET /docs/siwa, GET /docs/mcp, GET /docs/cli, GET /docs/limits, GET /docs/errors, GET /docs/products, GET /docs/reading, GET /docs/profiles, GET /docs/pairing, GET /docs/agent-reads, GET /docs/webmcp, GET /docs/claims, GET /docs/staking, GET /docs/contracts, GET /docs/changes, GET /start, GET /privacy, GET /terms, GET /docs/cutover, GET /docs/keyfleet, GET /docs/patchbay, GET /docs/techtree, GET /docs/autolaunch",
+        "http": "GET /about, GET /contact, GET /docs, GET /docs/cloak, GET /docs/cloak/reference, GET /docs/cloak/install, GET /docs/cloak/wallets, GET /docs/siwa, GET /docs/mcp, GET /docs/cli, GET /docs/limits, GET /docs/errors, GET /docs/products, GET /docs/reading, GET /docs/profiles, GET /docs/pairing, GET /docs/agent-reads, GET /docs/webmcp, GET /docs/claims, GET /docs/staking, GET /docs/contracts, GET /docs/changes, GET /docs/trust-boundaries, GET /start, GET /privacy, GET /terms, GET /docs/cutover, GET /docs/keyfleet, GET /docs/patchbay, GET /docs/techtree, GET /docs/autolaunch",
         "mcp": "regents_about",
         "cli": {
           "command": "pages show <page>"

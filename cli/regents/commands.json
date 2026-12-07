@@ -432,7 +432,7 @@
           "type": "string",
           "in": "path",
           "field": "page",
-          "description": "Page slug: about, contact, docs, docs-cloak, docs-cloak-reference, docs-cloak-install, docs-cloak-wallets, docs-siwa, docs-mcp, docs-cli, docs-limits, docs-errors, docs-products, docs-reading, docs-profiles, docs-pairing, docs-agent-reads, docs-webmcp, docs-claims, docs-staking, docs-contracts, docs-changes, start, privacy, or terms. Includes docs-cutover, docs-keyfleet, docs-patchbay, docs-techtree, docs-autolaunch."
+          "description": "Page slug: about, contact, docs, docs-cloak, docs-cloak-reference, docs-cloak-install, docs-cloak-wallets, docs-siwa, docs-mcp, docs-cli, docs-limits, docs-errors, docs-products, docs-reading, docs-profiles, docs-pairing, docs-agent-reads, docs-webmcp, docs-claims, docs-staking, docs-contracts, docs-changes, docs-trust-boundaries, start, privacy, or terms. Includes docs-cutover, docs-keyfleet, docs-patchbay, docs-techtree, docs-autolaunch."
         }
       ]
     },

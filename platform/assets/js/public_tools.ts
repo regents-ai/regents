@@ -63,6 +63,7 @@ const pages: Record<string, string> = {
   "docs-staking": "/docs/staking",
   "docs-contracts": "/docs/contracts",
   "docs-changes": "/docs/changes",
+  "docs-trust-boundaries": "/docs/trust-boundaries",
   "docs-cloak": "/docs/cloak",
   "docs-cloak-reference": "/docs/cloak/reference",
   "docs-cloak-install": "/docs/cloak/install",
