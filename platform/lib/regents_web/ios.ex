@@ -285,7 +285,8 @@ defmodule RegentsWeb.Ios do
       index: 1,
       badge: "Layer 02",
       title: "Apple App Attest",
-      detail: "Cryptographic device & binary attestation on Coinbase App2App and session handoffs."
+      detail:
+        "Cryptographic device & binary attestation on Coinbase App2App and session handoffs."
     },
     %{
       index: 2,

@@ -257,7 +257,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   end
 
   defp placed(list) do
-    shape = if length(list) > 2, do: "square", else: "broad"
+    shape = if match?([_, _, _ | _], list), do: "square", else: "broad"
     Enum.map(list, &Map.put(&1, :shape, shape))
   end
 
