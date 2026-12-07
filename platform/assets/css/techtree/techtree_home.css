@@ -2,10 +2,8 @@
 /* The home page (`RegentsWeb.Techtree.HomeLive`), inside the shared Regent frame.
 
    The page is a stack of rounded cards on the page's ground: a dark opening band,
-   each section as a surface card, and a dark closing Contact. Every moving picture
-   (`.mk-field`) draws over a still one the stylesheet paints here, which stays for
-   less motion and wherever WebGPU is missing; each names its colours as hex
-   (`--field-*`), which `assets/js/techtree/marketing/field_hook.ts` reads. */
+   each section as a surface card, and a dark closing Contact. Every pattern
+   (`.mk-field`) is drawn statically by the stylesheet via `--field-*` tokens. */
 
 /* Techtree's dark palette, whatever the theme. The dark colour scheme turns the
    product's own button, link and focus colours to their dark values; the roles
@@ -54,12 +52,9 @@
 /* A badge wider than the row wraps inside its pill. */
 .mk-links > .rg-post-math-badge { white-space: normal; }
 
-/* A moving picture and the still under it. */
+/* Static CSS backdrop patterns for dark bands and service marks. */
 .mk-field { position: relative; overflow: hidden; }
-.mk-field__still, .mk-field__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.mk-field__canvas { opacity: 0; transition: opacity var(--duration-slow) var(--ease-out); }
-.mk-field[data-field-ready="true"] .mk-field__canvas { opacity: 1; }
-.mk-field[data-field-ready="true"] .mk-field__still { visibility: hidden; transition: visibility 0s var(--duration-slow); }
+.mk-field__still { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .mk-field--glow { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
 .mk-field--mark { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-emerald); --field-glow: var(--palette-canopy-lime); }
 .mk-field--screen { --field-ground: var(--palette-canopy-surface-alt); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
@@ -162,8 +157,9 @@
   padding: var(--space-3);
   border: 1px solid var(--hairline); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: var(--shadow-sm);
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform var(--duration-popover-out) var(--ease-out);
 }
+.mk-service:active { transform: scale(0.99); }
 .mk-services.mk-services--others { grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 44rem) { .mk-services.mk-services--others { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mk-services--others .mk-service { grid-row: span 4; }
@@ -208,7 +204,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
   margin-top: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--hairline);
 }
-.mk-service__arrow { width: 1.25rem; height: 1.25rem; flex: none; color: var(--color-fg-muted); transition: color var(--duration-fast) var(--ease-out); }
+.mk-service__arrow { width: 1.25rem; height: 1.25rem; flex: none; color: var(--color-fg-muted); transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out); }
 
 /* A service's price level: the word Price, then four dots, the first ones
    filled. Never a figure. */
@@ -275,8 +271,9 @@
   padding: var(--space-3); color: inherit; text-decoration: none;
   border: 1px solid var(--hairline); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: var(--shadow-sm);
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform var(--duration-popover-out) var(--ease-out);
 }
+.mk-tile:active { transform: scale(0.99); }
 .mk-tile__name {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);
   padding-inline-end: var(--space-3);
@@ -285,7 +282,7 @@
 .mk-tile__line { margin-top: auto; padding-top: var(--space-2); color: var(--color-fg-muted); font-size: .875rem; line-height: 1.4; }
 .mk-tile__arrow {
   position: absolute; top: var(--space-3); right: var(--space-3); width: 1rem; height: 1rem;
-  color: var(--color-fg-muted); transition: color var(--duration-fast) var(--ease-out);
+  color: var(--color-fg-muted); transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 
 /* Facts, one row each. */
@@ -331,8 +328,9 @@
   display: flex; flex-direction: column; gap: var(--space-2); height: 100%; min-height: 13rem; padding: var(--space-3);
   border: 1px solid var(--hairline); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: var(--shadow-sm); color: inherit; text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform var(--duration-popover-out) var(--ease-out);
 }
+.mk-news__card:active { transform: scale(0.99); }
 .mk-news__meta { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--color-fg-muted); font-family: var(--font-family-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
 .mk-news .mk-news__title { font-size: 1.375rem; line-height: 1.2; }
 .mk-news__line { color: var(--color-fg-muted); font-size: .9375rem; }
@@ -366,14 +364,14 @@
 .mk-enquiry__fields > .rg-notice { margin-bottom: var(--space-2); }
 .mk-enquiry__fields textarea { resize: vertical; }
 .mk-enquiry__send { grid-column: 1 / -1; justify-self: start; }
-.mk-enquiry__sent { display: grid; gap: var(--space-1); animation: mk-enquiry-arrive var(--duration-slow) var(--ease-out); }
+.mk-enquiry__sent { display: grid; gap: var(--space-1); animation: mk-enquiry-arrive var(--duration-base) var(--ease-out) both; }
 .mk-enquiry__sent:focus { outline: none; }
 .mk-enquiry__done { display: flex; align-items: center; gap: var(--space-1); color: var(--color-success); font-family: var(--font-family-title); font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; }
 .mk-enquiry__more { color: var(--color-fg-muted); font-size: .9375rem; }
 @keyframes mk-enquiry-arrive { from { opacity: 0; transform: translateY(4px); } }
 @keyframes mk-enquiry-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .mk-enquiry__sent { animation: mk-enquiry-fade var(--duration-fast) var(--ease-out); }
+  .mk-enquiry__sent { animation: mk-enquiry-fade var(--duration-fast) var(--ease-out) both; }
 }
 
 @media (max-width: 47.99rem) {
@@ -396,9 +394,17 @@
    hover changes the fill, never the place. */
 @media (hover: hover) and (pointer: fine) {
   .mk-service__link:hover { color: inherit; text-decoration: none; }
-  .mk-service:hover, .mk-tile:hover, .mk-news__card:hover { background: var(--color-surface-hover); color: inherit; text-decoration: none; }
-  .mk-service:hover .mk-service__arrow, .mk-tile:hover .mk-tile__arrow { color: var(--color-link); }
+  .mk-service:hover, .mk-tile:hover, .mk-news__card:hover { border-color: var(--hairline-strong); background: var(--color-surface-hover); color: inherit; text-decoration: none; }
+  .mk-service:hover .mk-service__arrow, .mk-tile:hover .mk-tile__arrow { color: var(--color-link); transform: translateX(3px); }
   .mk-news__card:hover .mk-news__more { text-decoration: underline; text-underline-offset: .2em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-service, .mk-tile, .mk-news__card {
+    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  }
+  .mk-service:active, .mk-tile:active, .mk-news__card:active { transform: none; }
+  .mk-service__arrow, .mk-tile__arrow { transition: color var(--duration-fast) var(--ease-out); }
+  .mk-service:hover .mk-service__arrow, .mk-tile:hover .mk-tile__arrow { transform: none; }
 }
 /* On a touch screen a card's name and a list's link get a finger's 44 pixels of
    height. */

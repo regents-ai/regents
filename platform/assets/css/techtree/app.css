@@ -100,6 +100,7 @@ code { font-size: .9em; }
   border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm);
   text-decoration: none; transition: background-color var(--duration-fast) var(--ease-out);
 }
+.docs-index__link > span { transition: color var(--duration-fast) var(--ease-out); }
 .docs-index__link small { color: var(--color-fg-muted); font-size: .875rem; }
 .docs-index__link:focus-visible span { text-decoration: underline; text-underline-offset: .25em; }
 @media (hover: hover) and (pointer: fine) {
@@ -156,6 +157,8 @@ code { font-size: .9em; }
   border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-sm);
   cursor: pointer; list-style: none; transition: background-color var(--duration-fast) var(--ease-out);
 }
+.pagecopy summary > span { display: inline-block; transform: rotate(0); transition: transform var(--duration-popover-in) var(--ease-out); }
+.pagecopy details[open] > summary > span { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) {
   .pagecopy summary:hover { background: var(--color-surface-hover); }
 }
@@ -170,10 +173,22 @@ code { font-size: .9em; }
 .pagecopy__item small { display: block; font-size: .8125rem; font-weight: 400; white-space: normal; }
 /* "Copy page" holds the width of its widest word, so its answer never moves the menu beside it. */
 .pagecopy__words { display: inline-grid; }
-.pagecopy__words > * { grid-area: 1 / 1; }
+.pagecopy__words > * {
+  grid-area: 1 / 1;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    visibility var(--duration-fast) allow-discrete;
+}
 .pagecopy__words:not([data-copy-state]) > :not(.pagecopy__idle),
 .pagecopy__words[data-copy-state="copied"] > :not(.pagecopy__copied),
-.pagecopy__words[data-copy-state="failed"] > :not(.pagecopy__failed) { visibility: hidden; }
+.pagecopy__words[data-copy-state="failed"] > :not(.pagecopy__failed) {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(2px);
+}
 
 /* Catalog contracts, verification and read-only evidence. */
 .page-heading { padding-bottom: var(--space-4); }
@@ -222,7 +237,7 @@ section.section:not(.doc-section) {
 .tasks__filter {
   min-height: 2.25rem; padding: 0 var(--space-2); border: 1px solid var(--hairline-strong); border-radius: var(--radius-full);
   background: var(--color-surface); color: var(--color-fg); font-size: .875rem; cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .tasks__filter[aria-pressed="true"] { border-color: color-mix(in oklab, var(--color-link) 45%, var(--color-surface)); background: var(--color-accent-tint); color: var(--color-link); }
 @media (hover: hover) and (pointer: fine) {
@@ -252,7 +267,17 @@ section.section:not(.doc-section) {
   .facts__term:not(:first-of-type) + .facts__value { border-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  /* Disable smooth scrolling globally; individual components strip spatial motion
+     while keeping gentle opacity and colour fades that aid comprehension. */
+  *, *::before, *::after { scroll-behavior: auto !important; }
+  .pagecopy summary > span { transition: none; }
+  .pagecopy__words > * {
+    transform: none;
+    transition: opacity var(--duration-fast) var(--ease-out), visibility var(--duration-fast) allow-discrete;
+  }
+  .pagecopy__words:not([data-copy-state]) > :not(.pagecopy__idle),
+  .pagecopy__words[data-copy-state="copied"] > :not(.pagecopy__copied),
+  .pagecopy__words[data-copy-state="failed"] > :not(.pagecopy__failed) { transform: none; }
 }
 @media (forced-colors: active) {
   body { background: Canvas; color: CanvasText; }

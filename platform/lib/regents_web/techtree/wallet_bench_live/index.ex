@@ -450,6 +450,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
       aria-labelledby="result-title"
       phx-hook="InfoDialog"
       data-open
+      data-motion="css"
       data-close-event="close_result"
     >
       <header class="wallet-bench__window-head">

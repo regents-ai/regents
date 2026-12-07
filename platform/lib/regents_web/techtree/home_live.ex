@@ -15,9 +15,8 @@ defmodule RegentsWeb.Techtree.HomeLive do
   Book Call and an email.
 
   The page's own parts read no database; only the header reads the visitor's
-  account (`RegentsWeb.Live.Session`). The moving parts are the hooks in
-  `assets/js/techtree/marketing`; every one of them starts from the page as
-  the server drew it, which is whole and still.
+  account (`RegentsWeb.Live.Session`). The page renders whole and still as the
+  server draws it.
   """
 
   use RegentsWeb, :live_view
@@ -275,19 +274,18 @@ defmodule RegentsWeb.Techtree.HomeLive do
   def render(assigns) do
     ~H"""
     <Layouts.page wide flush>
-      <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title" data-entrance>
+      <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title">
         <.field id="hero-field" scene="glow" class="mk-hero__field" />
         <div class="mk-hero__copy">
-          <p class="mk-eyebrow" data-entrance-part>Workflow Uplift Pilot · 5 Founding Pilot Slots</p>
-          <h1 id="hero-title" class="mk-hero__display" phx-update="ignore" data-entrance-display>
+          <p class="mk-eyebrow">Workflow Uplift Pilot · 5 Founding Pilot Slots</p>
+          <h1 id="hero-title" class="mk-hero__display">
             {@title}
           </h1>
-          <p class="mk-hero__lede" data-entrance-part>{@promise}</p>
+          <p class="mk-hero__lede">{@promise}</p>
           <article
             id="pilot-offer"
             class="mk-pilot"
             aria-labelledby="pilot-offer-title"
-            data-entrance-part
           >
             <div class="mk-pilot__head">
               <h2 id="pilot-offer-title" class="mk-pilot__title">
@@ -346,8 +344,8 @@ defmodule RegentsWeb.Techtree.HomeLive do
           <h2 id="process-title">Process</h2>
           <p>{@process_line}</p>
         </header>
-        <ol class="mk-sequence" phx-hook="MarketingStagger" phx-update="ignore" id="process-steps">
-          <li :for={{{name, line}, index} <- Enum.with_index(@process, 1)} data-stagger>
+        <ol class="mk-sequence" id="process-steps">
+          <li :for={{{name, line}, index} <- Enum.with_index(@process, 1)}>
             <span class="mk-sequence__index">0{index}</span>
             <h3>{name}</h3>
             <p>{line}</p>
@@ -363,12 +361,11 @@ defmodule RegentsWeb.Techtree.HomeLive do
           </h2>
           <p>{@services_line}</p>
         </header>
-        <ul class="mk-services" phx-hook="MarketingStagger" phx-update="ignore" id="services-list">
+        <ul class="mk-services" id="services-list">
           <li
             :for={service <- @services}
             id={"service-#{service.id}"}
             class={"mk-service mk-service--#{service.id}"}
-            data-stagger
           >
             <div class="mk-service__mark">
               <.field id={"service-#{service.id}-field"} scene="backdrop" class="mk-service__field" />
@@ -436,13 +433,10 @@ defmodule RegentsWeb.Techtree.HomeLive do
         <ol
           id="factory-steps"
           class="mk-sequence mk-sequence--four"
-          phx-hook="MarketingStagger"
-          phx-update="ignore"
         >
           <li
             :for={{step, index} <- Enum.with_index(@factory, 1)}
             id={"factory-#{step.id}"}
-            data-stagger
           >
             <span class="mk-sequence__index">0{index}</span>
             <h3>{step.label}</h3>
@@ -480,8 +474,8 @@ defmodule RegentsWeb.Techtree.HomeLive do
           <h2 id="stack-title">Built on</h2>
           <p>{@stack_line} {@status_line}</p>
         </header>
-        <ul id="stack-list" class="mk-stack__list" phx-hook="MarketingStagger" phx-update="ignore">
-          <li :for={maker <- @makers} id={"maker-#{maker.id}"} class="mk-maker" data-stagger>
+        <ul id="stack-list" class="mk-stack__list">
+          <li :for={maker <- @makers} id={"maker-#{maker.id}"} class="mk-maker">
             <h3 :if={maker.logo} class="mk-maker__plate" aria-label={maker.name}>
               <span class="offscreen">{maker.name}</span>
               <img
@@ -551,16 +545,14 @@ defmodule RegentsWeb.Techtree.HomeLive do
       <dl
         id={"demonstration-#{@comparison.slug}-figures"}
         class="mk-tallies"
-        phx-hook="MarketingTally"
-        phx-update="ignore"
       >
         <div>
           <dt>Original</dt>
-          <dd data-tally>{Copy.percent(@comparison.final.original)}</dd>
+          <dd>{Copy.percent(@comparison.final.original)}</dd>
         </div>
         <div>
           <dt>Revised</dt>
-          <dd data-tally>{Copy.percent(@comparison.final.improved)}</dd>
+          <dd>{Copy.percent(@comparison.final.improved)}</dd>
         </div>
       </dl>
       <p class="mk-demos__verdict">

@@ -13,8 +13,9 @@
   .sv-tabs button {
     min-height: 2.5rem; padding-inline: var(--space-2); border: 0; border-radius: calc(var(--radius-md) - 3px);
     background: transparent; color: var(--color-fg-muted); cursor: pointer; white-space: nowrap;
-    transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+    transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), scale var(--duration-popover-out) var(--ease-out);
   }
+  .sv-tabs button:active { scale: var(--active-scale); }
   .sv-tabs [aria-selected="true"] { background: var(--color-chosen); color: var(--color-fg-on-chosen); box-shadow: var(--shadow-sm); }
   @media (hover: hover) and (pointer: fine) {
     .sv-tabs [aria-selected="false"]:hover { color: var(--color-fg); }
@@ -53,7 +54,10 @@
   .sv-output { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
   #sv-status { font-size: .8125rem; color: var(--color-fg-muted); }
   /* The run's answer as a tinted pill. */
-  #sv-status[data-tone] { padding: .125rem .625rem; border-radius: var(--radius-full); overflow-wrap: anywhere; }
+  #sv-status[data-tone] {
+    padding: .125rem .625rem; border-radius: var(--radius-full); overflow-wrap: anywhere;
+    animation: sv-arrive var(--duration-fast) var(--ease-out) both;
+  }
   #sv-status[data-tone="good"] { background: var(--color-success-tint); color: var(--color-success); }
   #sv-status[data-tone="bad"] { background: var(--color-error-tint); color: var(--color-error); }
   /* Each measurement on its own sunken tile. */
@@ -80,7 +84,21 @@
   .sv-trace-controls input { accent-color: var(--color-chosen); }
   .sv-steps code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
   .sv-before { color: var(--color-fg-muted); }
-  #sv-proof { border-top: 1px solid var(--hairline); margin-top: var(--space-3); padding-top: var(--space-3); }
+  #sv-proof {
+    border-top: 1px solid var(--hairline); margin-top: var(--space-3); padding-top: var(--space-3);
+    opacity: 1; transform: translateY(0);
+    transition:
+      opacity var(--duration-popover-out) var(--ease-out),
+      transform var(--duration-popover-out) var(--ease-out),
+      display var(--duration-popover-out) allow-discrete;
+  }
+  #sv-proof:not([hidden]) { transition-duration: var(--duration-base); }
+  #sv-proof[hidden] { display: none; opacity: 0; transform: translateY(4px); }
+  @starting-style {
+    #sv-proof:not([hidden]) { opacity: 0; transform: translateY(4px); }
+  }
+  @keyframes sv-arrive { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes sv-fade { from { opacity: 0; } }
   #sv-proof h4 code { font-size: .8125rem; overflow-wrap: anywhere; }
   #sv-proof a { display: inline-block; margin-top: var(--space-2); }
   .sv-cli { margin-top: var(--space-3); border-top: 1px solid var(--hairline); }
@@ -103,6 +121,19 @@
     .sv-tabs { display: flex; flex-wrap: wrap; container-type: inline-size; }
     .sv-tabs button { flex: 1 1 0; min-width: 0; padding-inline: var(--space-1); line-height: 1.2; white-space: normal; }
     @container (inline-size < 17em) { .sv-tabs button { flex-basis: 100%; } }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sv-tabs button { transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+    .sv-tabs button:active { scale: none; }
+    #sv-status[data-tone] { animation: sv-fade var(--duration-fast) var(--ease-out) both; }
+    #sv-proof {
+      transform: none;
+      transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete;
+    }
+    #sv-proof[hidden] { transform: none; }
+    @starting-style {
+      #sv-proof:not([hidden]) { opacity: 0; transform: none; }
+    }
   }
   @media (forced-colors: active) {
     .sv-tabs [aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }

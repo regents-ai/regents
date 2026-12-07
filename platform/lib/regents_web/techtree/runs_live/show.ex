@@ -54,7 +54,6 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   alias Regents.Techtree.Catalog.Query, as: Catalog
   alias Regents.Techtree.Network.AgentVersions
   alias Regents.Techtree.Network.Query
-  alias RegentsWeb.Motion
   alias RegentsWeb.Techtree.CampaignFacts
   alias RegentsWeb.Techtree.ClimbCopy
   alias RegentsWeb.Techtree.Layouts
@@ -414,18 +413,11 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
             <p :if={@filtered_tasks == []} class="empty-state tasks__empty">
               {empty_filter_words(@task_filter)}
             </p>
-            <ol
-              id="task-list"
-              phx-hook="MotionList"
-              data-layout-id="task-list"
-              data-children="[data-task]"
-              data-variant={Motion.standard("list")}
-            >
+            <ol id="task-list">
               <li
                 :for={task <- @filtered_tasks}
                 class="tasks__row"
                 data-task
-                data-layout-id={"task-#{task.hash}"}
               >
                 <span class="tasks__task" title={task.hash}>
                   <strong>{task.label}</strong>

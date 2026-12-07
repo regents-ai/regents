@@ -1,12 +1,10 @@
 defmodule RegentsWeb.Techtree.Components.Marketing do
   @moduledoc """
-  The marketing site's shared pieces: the dark opening band every inner page
-  starts with, a moving picture over the still the stylesheet draws, and a
-  service's price level. The
-  home page and the inner pages use the same ones; their styles are in
-  `assets/css/techtree/techtree_home.css` and
-  `assets/css/techtree/techtree_marketing.css`, and their motion is the hooks
-  in `assets/js/techtree/marketing`.
+  The shared pieces for Techtree pages: the dark opening band every inner page
+  starts with, the still geometric pattern painted by the stylesheet, and a
+  service's price level. The home page and inner pages use the same ones; their
+  styles are in `assets/css/techtree/techtree_home.css` and
+  `assets/css/techtree/techtree_marketing.css`.
   """
 
   use RegentsWeb, :html
@@ -37,10 +35,8 @@ defmodule RegentsWeb.Techtree.Components.Marketing do
 
   @doc """
   The dark band that opens an inner page: an eyebrow, the page's name, its
-  promise in one sentence, its primary action beside Book Call, and a moving
-  picture of the page's own: a dot screen drawing the page's shape, or a
-  service's contour lines. The parts settle in once as the site first opens
-  (`mountEntrance` in `assets/js/techtree/marketing/reveal.ts`).
+  promise in one sentence, its primary action beside Book Call, and a still
+  pattern of the page's own.
   """
   def opening(assigns) do
     assigns = assign(assigns, :picture?, assigns.shape != nil or assigns.service != nil)
@@ -50,16 +46,13 @@ defmodule RegentsWeb.Techtree.Components.Marketing do
       id={@id}
       class={["mk-opening", "mk-dark", @picture? && "mk-opening--picture"]}
       aria-labelledby={"#{@id}-title"}
-      data-entrance
     >
       <div class="mk-opening__copy">
-        <p class="mk-eyebrow" data-entrance-part data-markdown-skip>{@eyebrow}</p>
+        <p class="mk-eyebrow" data-markdown-skip>{@eyebrow}</p>
         <h1
           :if={@rise}
           id={"#{@id}-title"}
           class="mk-opening__title"
-          phx-update="ignore"
-          data-entrance-display
         >
           {@title}
         </h1>
@@ -71,12 +64,11 @@ defmodule RegentsWeb.Techtree.Components.Marketing do
         >
           {@title}
         </h1>
-        <p class="mk-opening__line" data-entrance-part>{@line}</p>
-        <p :if={@more} class="mk-opening__more" data-entrance-part>{@more}</p>
+        <p class="mk-opening__line">{@line}</p>
+        <p :if={@more} class="mk-opening__more">{@more}</p>
         <div
           :if={@actions != [] or @book_call}
           class="mk-opening__actions"
-          data-entrance-part
           data-markdown-skip
         >
           {render_slot(@actions)}
@@ -123,22 +115,16 @@ defmodule RegentsWeb.Techtree.Components.Marketing do
   slot :inner_block
 
   @doc """
-  A moving picture (`assets/js/techtree/marketing/field_hook.ts`) over the still the
-  stylesheet draws, which stays for less motion and where WebGPU is missing.
+  The static CSS pattern (`mk-field__still`) backing dark bands and service marks.
   """
   def field(assigns) do
     ~H"""
     <div
       id={@id}
       class={["mk-field", "mk-field--#{@scene}", @class]}
-      phx-hook="MarketingField"
-      phx-mounted={JS.ignore_attributes(["data-field-ready"])}
-      data-field={@scene}
-      data-field-shape={@shape}
       aria-hidden="true"
     >
       <div class="mk-field__still">{render_slot(@inner_block)}</div>
-      <canvas id={"#{@id}-canvas"} class="mk-field__canvas" phx-update="ignore" data-field-canvas></canvas>
     </div>
     """
   end

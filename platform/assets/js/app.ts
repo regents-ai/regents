@@ -62,13 +62,11 @@ import {arriveAt, installShellPanels} from "./shell_panels"
 import {VerifiedConnections} from "./hooks/verified_connections"
 import {installVisitLog} from "./visit_log"
 import {installThemeSwitchFallback, syncTheme} from "./theme"
-// Techtree's pages (`RegentsWeb.Techtree`): their moving pictures, rows that rise
-// in and figures that count up, the Docs' Copy page control, the Results page's
-// agent-version strip, and the Services panel in Techtree's row under the bar.
+// Techtree's pages (`RegentsWeb.Techtree`): the Docs' Copy page control, the
+// Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
 import {EnquiryForm} from "./techtree/enquiry_form"
 import {TechtreeDemo, TechtreeJourney} from "./techtree/journey"
-import {marketingHooks, mountEntrance} from "./techtree/marketing"
 import {CopyCommandPage, CopyCommandPageView} from "./techtree/page_copy"
 // Keyfleet's pages (`RegentsWeb.Keyfleet`): their frame, with its phone menu and the
 // bar while the next page loads, and the hooks their markup names.
@@ -211,7 +209,6 @@ const hooks = {
   ...showcaseHooks,
   ...labHooks,
   ...colocatedHooks,
-  ...marketingHooks,
   ...keyfleetHooks,
   ...autolaunchHooks,
   WorkspaceSearch,
@@ -325,6 +322,5 @@ if (isErrorPage) {
   mountWalletBench()
   mountWebMCPStatus()
   mountMotion(document)
-  mountEntrance(document)
   window.liveSocket = liveSocket
 }

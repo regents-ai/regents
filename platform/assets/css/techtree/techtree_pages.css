@@ -41,7 +41,7 @@
   display: inline-flex; align-items: center; gap: var(--space-1); flex-shrink: 0; min-height: 2.25rem; max-width: min(32rem, 100%); padding: .25rem var(--space-2);
   border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); background: var(--color-surface);
   color: var(--color-fg); font-size: .8125rem; text-decoration: none; overflow-wrap: anywhere;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .results-filter-choices .result-choice[aria-current="page"] { border-color: color-mix(in oklab, var(--color-link) 45%, var(--color-surface)); background: var(--color-accent-tint); color: var(--color-link); }
 .result-choice__digest { color: var(--color-fg-muted); font: .6875rem var(--font-family-ui); }
@@ -169,7 +169,15 @@
 @starting-style {
   .watchdog-add > .rg-notice:not([hidden]) { opacity: 0; transform: translateY(5px); }
 }
-@media (prefers-reduced-motion: reduce) { .watchdog-add > .rg-notice { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .watchdog-add > .rg-notice {
+    transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete;
+  }
+  .watchdog-add > .rg-notice[hidden] { transform: none; }
+  @starting-style {
+    .watchdog-add > .rg-notice:not([hidden]) { transform: none; }
+  }
+}
 .watchdog .watchdog-add { margin-block: var(--space-4); }
 .watchdog .watchdog-add h2 { margin-bottom: var(--space-3); font-size: 1.5rem; }
 .watchdog-form { display: grid; gap: var(--space-3); max-width: 34rem; }
@@ -182,7 +190,7 @@
 .watchdog-method label {
   display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: var(--space-3);
   border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); background: var(--color-surface); cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .watchdog-method label:has(input:checked) { border-color: color-mix(in oklab, var(--color-link) 45%, var(--color-surface)); background: var(--color-accent-tint); color: var(--color-link); }
 @media (hover: hover) and (pointer: fine) {

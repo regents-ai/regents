@@ -16,7 +16,7 @@
 .wallet-bench__switch a, .wallet-bench__tests a, .wallet-bench__soon {
   display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.25rem; padding-inline: .875rem;
   font-size: .875rem; text-decoration: none; color: var(--color-fg-muted);
-  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .wallet-bench__switch a { border-radius: calc(var(--radius-md) - 3px); }
 .wallet-bench__switch a[aria-current="page"] { background: var(--color-chosen); color: var(--color-fg-on-chosen); box-shadow: var(--shadow-sm); }
@@ -70,20 +70,77 @@ a.wallet-bench__none:focus-visible { color: var(--color-fg); text-decoration-sty
   inline-size: min(52rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain;
   padding: clamp(1rem, 4vw, var(--space-4)); border: 1px solid var(--hairline);
   background: var(--color-surface-elevated); color: var(--color-fg); box-shadow: var(--shadow-lg);
+  transform-origin: center;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    transform var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
 }
 /* A window over the page has rounded corners; on a phone it fills the screen. */
-@media (min-width: 48rem) { .wallet-bench__window { border-radius: var(--radius-xl); } }
-.wallet-bench__window::backdrop { background: color-mix(in oklab, var(--color-fg) 30%, transparent); }
-.wallet-bench__window[open] { display: grid; gap: var(--space-3); }
+@media (min-width: 48rem) {
+  .wallet-bench__window { border-radius: var(--radius-xl); transform: scale(0.97) translateY(6px); }
+}
+.wallet-bench__window::backdrop {
+  background: color-mix(in oklab, var(--color-fg) 30%, transparent);
+  opacity: 0;
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+.wallet-bench__window[open] {
+  display: grid; gap: var(--space-3);
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--duration-base);
+}
+.wallet-bench__window[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--duration-base);
+}
+@starting-style {
+  .wallet-bench__window[open] { opacity: 0; transform: translateY(16px); }
+  .wallet-bench__window[open]::backdrop { opacity: 0; }
+}
+@media (min-width: 48rem) {
+  @starting-style {
+    .wallet-bench__window[open] { opacity: 0; transform: scale(0.97) translateY(6px); }
+  }
+}
 .wallet-bench__window-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .wallet-bench__window-head h2 { overflow-wrap: anywhere; }
 .wallet-bench__window-head form { margin: 0; }
 .wallet-bench__close {
   display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem;
   border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-fg);
-  font-size: 1.25rem; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), scale 120ms var(--ease-out);
+  font-size: 1.25rem; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), scale var(--duration-popover-out) var(--ease-out);
 }
 .wallet-bench__close:active { scale: var(--active-scale); }
+@media (prefers-reduced-motion: reduce) {
+  .wallet-bench__close { transition: background-color var(--duration-fast) var(--ease-out); }
+  .wallet-bench__close:active { scale: none; }
+  .wallet-bench__window {
+    transform: none;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      overlay var(--duration-fast) allow-discrete,
+      display var(--duration-fast) allow-discrete;
+  }
+  .wallet-bench__window::backdrop {
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      overlay var(--duration-fast) allow-discrete,
+      display var(--duration-fast) allow-discrete;
+  }
+  .wallet-bench__window[open],
+  .wallet-bench__window[open]::backdrop { transition-duration: var(--duration-fast); }
+  @starting-style {
+    .wallet-bench__window[open] { opacity: 0; transform: none; }
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .wallet-bench__close:hover { background: var(--color-surface-hover); }
 }

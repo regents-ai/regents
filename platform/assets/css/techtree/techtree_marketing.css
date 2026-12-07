@@ -223,8 +223,7 @@
 .mk-opening .account-shell__tabs { margin-top: var(--space-4); }
 .account-shell__body { padding-block: var(--space-2) var(--space-6); }
 
-/* Figures that count up the first time they are seen (`MarketingTally`): each a
-   rounded tile, its figure large. */
+/* Large summary figures: each in a rounded sunken tile. */
 .mk-tallies {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2); margin-top: var(--space-4);
 }

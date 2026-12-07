@@ -474,14 +474,11 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         <div
           id="options-list"
           class="mk-offer"
-          phx-hook="MarketingStagger"
-          phx-update="ignore"
         >
           <section
             :for={option <- @service.options}
             id={option.id}
             aria-labelledby={"#{option.id}-title"}
-            data-stagger
           >
             <h3 id={"#{option.id}-title"}>{option.name}</h3>
             <p>{option.line}</p>
@@ -538,13 +535,10 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         <ol
           id="workflow-stages"
           class="mk-sequence mk-sequence--five"
-          phx-hook="MarketingStagger"
-          phx-update="ignore"
         >
           <li
             :for={{stage, index} <- Enum.with_index(@service.workflow.stages, 1)}
             id={"stage-#{index}"}
-            data-stagger
           >
             <span class="mk-sequence__index" aria-hidden="true">
               {String.pad_leading(Integer.to_string(index), 2, "0")}
@@ -766,7 +760,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             Email us
           </a>
         </:actions>
-        <div class="mk-opening__price" data-entrance-part>
+        <div class="mk-opening__price">
           <p>{factory_offer(@service.id)}</p>
           <p>{@quoted}</p>
         </div>
@@ -903,8 +897,8 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   # its status where it runs something, and what happens in it.
   defp steps(assigns) do
     ~H"""
-    <ol id="steps" class="mk-steps" phx-hook="MarketingStagger" phx-update="ignore">
-      <li :for={{step, index} <- Enum.with_index(@steps, 1)} id={"step-#{index}"} data-stagger>
+    <ol id="steps" class="mk-steps">
+      <li :for={{step, index} <- Enum.with_index(@steps, 1)} id={"step-#{index}"}>
         <span class="mk-steps__index" aria-hidden="true">
           {String.pad_leading(Integer.to_string(index), 2, "0")}
         </span>

@@ -20,8 +20,8 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
-  transition: border-color 150ms cubic-bezier(.23, 1, .32, 1),
-    background-color 150ms cubic-bezier(.23, 1, .32, 1);
+  transition: border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 .bo-tally__value {
   margin: 0;
@@ -64,11 +64,9 @@
   letter-spacing: .03em;
   text-decoration: none;
   box-shadow: var(--shadow-sm);
-  transition: opacity 120ms cubic-bezier(.23, 1, .32, 1),
-    transform 120ms cubic-bezier(.23, 1, .32, 1),
-    border-color 120ms cubic-bezier(.23, 1, .32, 1),
-    color 120ms cubic-bezier(.23, 1, .32, 1),
-    background-color 120ms cubic-bezier(.23, 1, .32, 1);
+  transition: border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 .bo-tally__cta:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -84,13 +82,22 @@
     opacity: 0;
     transform: translateY(3px);
     pointer-events: none;
+    transition: opacity var(--duration-popover-out) var(--ease-out),
+      transform var(--duration-popover-out) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
   }
   .bo-tally:hover .bo-tally__cta,
   .bo-tally:focus-within .bo-tally__cta {
     opacity: 1;
     transform: translateY(0);
     pointer-events: auto;
-    transition-duration: 160ms;
+    transition: opacity var(--duration-popover-in) var(--ease-out),
+      transform var(--duration-popover-in) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
   }
   .bo-tally__cta:hover {
     border-color: color-mix(in oklab, var(--color-link) 55%, var(--color-surface));
@@ -99,10 +106,17 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bo-tally,
-  .bo-tally__cta {
-    transition: none;
+  .bo-tally__cta,
+  .bo-tally:hover .bo-tally__cta,
+  .bo-tally:focus-within .bo-tally__cta {
     transform: none;
+    transition: opacity var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+  .bo-drawer {
+    animation: bo-drawer-fade var(--duration-fast) var(--ease-out) both;
   }
 }
 
@@ -315,6 +329,13 @@
   gap: var(--space-3);
   padding-top: var(--space-2);
   border-top: 1px solid var(--hairline);
+  animation: bo-drawer-arrive var(--duration-base) var(--ease-out) both;
+}
+@keyframes bo-drawer-arrive {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes bo-drawer-fade {
+  from { opacity: 0; }
 }
 .bo-receipt-meta {
   display: grid;

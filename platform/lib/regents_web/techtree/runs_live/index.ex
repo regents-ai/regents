@@ -579,19 +579,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
                 <th scope="col">Evidence</th>
               </tr>
             </thead>
-            <tbody
-              id="results-rows"
-              phx-hook="MotionList"
-              data-layout-id="results-rows"
-              data-children="[data-result-row]"
-              data-variant={RegentsWeb.Motion.standard("list")}
-            >
+            <tbody id="results-rows">
               <tr
                 :for={entry <- @entries}
                 id={"run-entry-#{entry.log_sequence}"}
                 class={["results-ledger__row", entry.withdrawn_at && "is-withdrawn"]}
                 data-result-row
-                data-layout-id={"run-entry-#{entry.log_sequence}"}
               >
                 <th scope="row" class="results-ledger__skill">
                   <a href={entry_url(entry, @results_query_params)}>{ResultNames.skill(entry)}</a>

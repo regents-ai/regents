@@ -48,7 +48,7 @@ export function mountMotion(doc: Document) {
   // Routine product/docs headings appear immediately; only explicit marketing
   // heroes carrying `data-hero-reveal` animate word-by-word.
   const headline = main.querySelector<HTMLElement>("h1[data-hero-reveal]")
-  if (headline !== null && headline.closest("[data-entrance]") === null) rise(headline)
+  if (headline !== null) rise(headline)
 
   for (const list of main.querySelectorAll<HTMLElement>("[data-cascade]"))
     onFirstSight(list, () => GRIDS.cascade([...list.children].slice(0, CASCADE)))
@@ -116,7 +116,10 @@ function toggle(event: Event) {
 }
 
 function open(target: HTMLElement) {
-  if (target instanceof HTMLDialogElement) return sheet(target)
+  if (target instanceof HTMLDialogElement) {
+    if (target.dataset.motion === "css") return
+    return sheet(target)
+  }
   const panel = detailsPanel(target)
   if (panel?.dataset.panel === "menu") return menu(panel)
   if (panel?.dataset.panel === "list") return list(panel)
