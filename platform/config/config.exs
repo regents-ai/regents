@@ -733,7 +733,9 @@ config :regents, :limits,
   # per client address.
   techtree_enquiries: [limit: 5, window_seconds: 3600],
   # Permissionless Post-Math formal proof submissions across HTTP, LiveView and MCP.
-  techtree_formal_proof_submits: [limit: 30, window_seconds: 60]
+  techtree_formal_proof_submits: [limit: 30, window_seconds: 60],
+  # Call-less x402 v2 Skill Uplift order submissions per client address.
+  techtree_skills_x402: [limit: 30, window_seconds: 60]
 
 # Patchbay domain configuration (OpenRouter, AnswerWatch, Offers, Incidents, WalletBench, Assist).
 config :regents, :openrouter,

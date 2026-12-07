@@ -113,6 +113,10 @@ defmodule Regents.Techtree.Factory.Offer do
       " An accepted delivery costs #{money(price)}. A valid diagnostic without an accepted deliverable costs #{money(fee)} and returns #{money(price - fee)}. Failure before a valid report returns the full #{money(price)}."
   end
 
+  def skills_x402_terms do
+    "Call-less x402 v2 Skill Uplift on Base USDC. " <> terms(:skills, 14_900, 2_000)
+  end
+
   defp money(cents) when rem(cents, 100) == 0, do: "$#{div(cents, 100)}"
 
   defp money(cents),

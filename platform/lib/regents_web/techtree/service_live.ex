@@ -184,6 +184,10 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     [Upload a Skill](/techtree/services/skills#service-enquiry-skills)
 
+    ## Call-less x402 API
+
+    Developers and agents with a Base USDC `x402` wallet can submit directly without a sales call via `POST /api/v1/techtree/skills/uplift/x402` ($149 USDC max on Base; $20 diagnostic cap and $129 refund if there is no verified held-out gain, or full $149 refund on failure). Read terms and schema at [GET /api/v1/techtree/skills/uplift/x402](/api/v1/techtree/skills/uplift/x402).
+
     ## Past experiments
 
     #{comparisons}
@@ -700,6 +704,23 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             Send files
           </Primitives.button>
         </form>
+
+        <div id="skills-x402-callout" class="skills-promo__upload">
+          <h3>Call-less x402 API</h3>
+          <p>
+            Buying directly from a developer CLI or AI agent? Submit over HTTP with a Base USDC
+            <code>x402</code>
+            wallet at <code>POST /api/v1/techtree/skills/uplift/x402</code>
+            —
+            $149 USDC max, $20 diagnostic cap ($129 refund if no verified held-out gain), full $149
+            refund on failure.
+          </p>
+          <p>
+            <a class="text-link" href="/api/v1/techtree/skills/uplift/x402">
+              Inspect x402 discovery metadata <span aria-hidden="true">→</span>
+            </a>
+          </p>
+        </div>
       </section>
 
       <section

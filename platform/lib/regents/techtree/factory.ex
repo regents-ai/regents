@@ -28,6 +28,79 @@ defmodule Regents.Techtree.Factory do
   @spec skills_promo_terms() :: String.t()
   defdelegate skills_promo_terms, to: SkillsPromo, as: :terms
 
+  @doc """
+  Reads a call-less x402 Skills Uplift order by `id`, returning only customer-safe
+  public fields (never `@staff_fields` or internal COGS keys).
+  """
+  @spec get_x402_skills_order(Ecto.UUID.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  def get_x402_skills_order(id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> read_x402_skills_order(uuid, actor: %SystemActor{})
+      :error -> {:ok, nil}
+    end
+  end
+
+  def get_x402_skills_order(_id), do: {:ok, nil}
+
+  @doc """
+  Creates an immediately `:paid` `skills-pilot-x402-v1` order, idempotently
+  keyed on `payment_transaction_hash` (at `payment_log_index: 0`).
+  """
+  @spec open_x402_skills_order(map()) :: {:ok, Order.t()} | {:error, term()}
+  def open_x402_skills_order(attrs) when is_map(attrs) do
+    tx_hash =
+      attrs
+      |> field(:payment_transaction_hash)
+      |> case do
+        hash when is_binary(hash) -> String.downcase(hash)
+        other -> other
+      end
+
+    payer =
+      attrs
+      |> field(:payer_wallet)
+      |> case do
+        wallet when is_binary(wallet) -> String.downcase(wallet)
+        other -> other
+      end
+
+    sha = field(attrs, :material_sha256)
+
+    case find_existing_x402_order(tx_hash, payer, sha) do
+      {:ok, existing} ->
+        {:ok, existing}
+
+      :conflict ->
+        {:error, "This payment transaction hash is already recorded for another order."}
+
+      :none ->
+        case create_x402_skills_order(attrs, actor: %SystemActor{}) do
+          {:ok, order} ->
+            {:ok, order}
+
+          {:error, _} = error ->
+            case find_existing_x402_order(tx_hash, payer, sha) do
+              {:ok, existing} -> {:ok, existing}
+              _ -> error
+            end
+        end
+    end
+  end
+
+  defp find_existing_x402_order(tx_hash, payer, sha) when is_binary(tx_hash) do
+    case read_x402_skills_order_by_tx(tx_hash, actor: %SystemActor{}) do
+      {:ok, %{__struct__: Order} = existing} ->
+        if existing.payer_wallet == payer and existing.material_sha256 == sha,
+          do: {:ok, existing},
+          else: :conflict
+
+      _ ->
+        :none
+    end
+  end
+
+  defp find_existing_x402_order(_tx_hash, _payer, _sha), do: :none
+
   def open_skills_promo(input, actor: %{human_account_id: owner_id} = actor)
       when is_integer(owner_id) do
     case Regents.Limits.spend(:techtree_enquiries, {:skills_promo, owner_id}) do
@@ -639,6 +712,7 @@ defmodule Regents.Techtree.Factory do
        :form_to_authorization_order,
        :form_to_create_pilot,
        :form_to_create_skills_promo,
+       :form_to_create_x402_skills_order,
        :form_to_get_admin_pilot,
        :form_to_get_bridge_materials,
        :form_to_get_bridge_order,
@@ -654,17 +728,22 @@ defmodule Regents.Techtree.Factory do
        :form_to_read_pilot_materials,
        :form_to_read_pilot_stage,
        :form_to_read_released_trace,
+       :form_to_read_x402_skills_order,
+       :form_to_read_x402_skills_order_by_tx,
        :form_to_request_order
      ]},
     {0..2,
      [
        :changeset_to_create_pilot,
        :changeset_to_create_skills_promo,
+       :changeset_to_create_x402_skills_order,
        :changeset_to_request_order,
        :create_pilot,
        :create_pilot!,
        :create_skills_promo,
        :create_skills_promo!,
+       :create_x402_skills_order,
+       :create_x402_skills_order!,
        :list_admin_pilots,
        :list_admin_pilots!,
        :list_bridge_orders,
@@ -728,6 +807,8 @@ defmodule Regents.Techtree.Factory do
        :can_create_pilot?,
        :can_create_skills_promo,
        :can_create_skills_promo?,
+       :can_create_x402_skills_order,
+       :can_create_x402_skills_order?,
        :can_list_admin_pilots,
        :can_list_admin_pilots?,
        :can_list_bridge_orders,
@@ -810,6 +891,8 @@ defmodule Regents.Techtree.Factory do
        :query_to_read_pilot_materials,
        :query_to_read_pilot_stage,
        :query_to_read_released_trace,
+       :query_to_read_x402_skills_order,
+       :query_to_read_x402_skills_order_by_tx,
        :quote_order,
        :quote_order!,
        :read_founder_trace,
@@ -820,6 +903,10 @@ defmodule Regents.Techtree.Factory do
        :read_pilot_stage!,
        :read_released_trace,
        :read_released_trace!,
+       :read_x402_skills_order,
+       :read_x402_skills_order!,
+       :read_x402_skills_order_by_tx,
+       :read_x402_skills_order_by_tx!,
        :record_cancelled_payment,
        :record_cancelled_payment!,
        :record_handling,
@@ -909,6 +996,10 @@ defmodule Regents.Techtree.Factory do
        :can_read_pilot_stage?,
        :can_read_released_trace,
        :can_read_released_trace?,
+       :can_read_x402_skills_order,
+       :can_read_x402_skills_order?,
+       :can_read_x402_skills_order_by_tx,
+       :can_read_x402_skills_order_by_tx?,
        :can_record_cancelled_payment,
        :can_record_cancelled_payment?,
        :can_record_handling,

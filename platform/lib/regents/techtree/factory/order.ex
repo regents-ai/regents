@@ -30,7 +30,8 @@ defmodule Regents.Techtree.Factory.Order do
   @pilot "skills-pilot-v2"
   @managed "skills-pilot-v3"
   @skills_promo "skills-pilot-card-v1"
-  @managed_offers ~w(skills-pilot-v3 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
+  @skills_x402 "skills-pilot-x402-v1"
+  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
   @base_pilots [@pilot | @managed_offers]
   @pilots [@skills_promo | @base_pilots]
   @lanes [:skills, :evals, :environments, :models, :forecasting, :model_climb]
@@ -193,7 +194,7 @@ defmodule Regents.Techtree.Factory.Order do
   end
 
   state_machine do
-    initial_states([:requested, :awaiting_payment, :intake])
+    initial_states([:requested, :awaiting_payment, :intake, :paid])
     default_initial_state(:requested)
     extra_states([:awaiting_decision, :accepted])
 
@@ -284,6 +285,107 @@ defmodule Regents.Techtree.Factory.Order do
       change set_attribute(:request_id, arg(:request_id))
       change &SkillsPromo.prepare/2
       change transition_state(:intake)
+    end
+
+    create :create_x402_skills_order do
+      accept [
+        :title,
+        :success,
+        :customer_company,
+        :customer_contact_name,
+        :customer_contact_email,
+        :adoption_workflow,
+        :adoption_setup,
+        :adoption_owner,
+        :adoption_target,
+        :adoption_failure_cost,
+        :adoption_blocker,
+        :request_id,
+        :human_account_id
+      ]
+
+      argument :payer_wallet, :string, allow_nil?: false
+      argument :treasury_wallet, :string, allow_nil?: false
+      argument :payment_transaction_hash, :string, allow_nil?: false
+      argument :material_archive, :binary, allow_nil?: false, sensitive?: true
+      argument :material_sha256, :string, allow_nil?: false
+      argument :material_size, :integer, allow_nil?: false
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()
+        treasury = changeset |> Ash.Changeset.get_argument(:treasury_wallet) |> String.downcase()
+
+        tx_hash =
+          changeset |> Ash.Changeset.get_argument(:payment_transaction_hash) |> String.downcase()
+
+        bytes = Ash.Changeset.get_argument(changeset, :material_archive)
+        sha = Ash.Changeset.get_argument(changeset, :material_sha256)
+        size = Ash.Changeset.get_argument(changeset, :material_size)
+
+        title =
+          case Ash.Changeset.get_attribute(changeset, :title) do
+            value when is_binary(value) ->
+              trimmed = String.trim(value)
+              if trimmed == "", do: "Improve a Skill (x402)", else: trimmed
+
+            _ ->
+              "Improve a Skill (x402)"
+          end
+
+        success =
+          case Ash.Changeset.get_attribute(changeset, :success) do
+            value when is_binary(value) ->
+              trimmed = String.trim(value)
+
+              if trimmed == "",
+                do: "A verified improvement on held-out Skill examples.",
+                else: trimmed
+
+            _ ->
+              "A verified improvement on held-out Skill examples."
+          end
+
+        project_name =
+          "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
+        |> Ash.Changeset.force_change_attribute(:lane, :skills)
+        |> Ash.Changeset.force_change_attribute(:title, title)
+        |> Ash.Changeset.force_change_attribute(:success, success)
+        |> Ash.Changeset.force_change_attribute(:project_name, project_name)
+        |> Ash.Changeset.force_change_attribute(:accepted_max_cents, @pilot_cents)
+        |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, 2_000)
+        |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, @cogs_max_cents)
+        |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @cogs_max_cents)
+        |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
+          mode: :auto,
+          auto_deliver: false,
+          max_gpu_cents: @cogs_max_cents,
+          default_gpu: :auto,
+          default_learning_rate: 0.0002,
+          default_training_mode: :sft
+        })
+        |> Ash.Changeset.force_change_attribute(:payer_wallet, payer)
+        |> Ash.Changeset.force_change_attribute(:agent_wallet, payer)
+        |> Ash.Changeset.force_change_attribute(:treasury_wallet, treasury)
+        |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
+        |> Ash.Changeset.force_change_attribute(:payment_log_index, 0)
+        |> Ash.Changeset.force_change_attribute(:paid_at, now)
+        |> Ash.Changeset.force_change_attribute(:started_at, now)
+        |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
+        |> Ash.Changeset.force_change_attribute(:materials_approved_at, now)
+        |> Ash.Changeset.force_change_attribute(:material_archive, bytes)
+        |> Ash.Changeset.force_change_attribute(:material_sha256, sha)
+        |> Ash.Changeset.force_change_attribute(:material_size, size)
+        |> Ash.Changeset.force_change_attribute(
+          :commercial_terms,
+          Regents.Techtree.Factory.Offer.skills_x402_terms()
+        )
+      end
+
+      change transition_state(:paid)
     end
 
     update :adopt_pilot do
@@ -650,6 +752,18 @@ defmodule Regents.Techtree.Factory.Order do
       prepare build(select: @public_fields)
     end
 
+    read :x402_skills_order do
+      get? true
+      filter expr(offer == ^@skills_x402)
+      prepare build(select: @public_fields)
+    end
+
+    read :x402_skills_order_by_tx do
+      get? true
+      filter expr(offer == ^@skills_x402 and payment_log_index == 0)
+      prepare build(select: @public_fields)
+    end
+
     read :delivery_order_for_project do
       get? true
       argument :project_id, :uuid, allow_nil?: false
@@ -929,6 +1043,9 @@ defmodule Regents.Techtree.Factory.Order do
 
   policies do
     policy action([
+             :create_x402_skills_order,
+             :x402_skills_order,
+             :x402_skills_order_by_tx,
              :bridge_list,
              :bridge_get,
              :authorize_payment,
@@ -1180,15 +1297,23 @@ defmodule Regents.Techtree.Factory.Order do
   def pilot_offer, do: @pilot
   def managed_offer, do: @managed
   def skills_promo_offer, do: @skills_promo
+  def skills_x402_offer, do: @skills_x402
   def managed_pilot?(%{offer: offer}) when offer in [@skills_promo | @managed_offers], do: true
   def managed_pilot?(_), do: false
   def pilot?(%{offer: offer}) when offer in @pilots, do: true
   def pilot?(_), do: false
-  def skills_pilot?(%{offer: offer}) when offer in [@pilot, @managed, @skills_promo], do: true
+
+  def skills_pilot?(%{offer: offer})
+      when offer in [@pilot, @managed, @skills_promo, @skills_x402],
+      do: true
+
   def skills_pilot?(_), do: false
 
   def skills_promo?(%{offer: @skills_promo}), do: true
   def skills_promo?(_), do: false
+
+  def skills_x402?(%{offer: @skills_x402}), do: true
+  def skills_x402?(_), do: false
 
   @doc "True once an order is delivered, failed, refused, expired or cancelled."
   def closed?(%{state: state}), do: state in @closed_states
@@ -1316,6 +1441,24 @@ defmodule Regents.Techtree.Factory.Order do
 
     define :create_skills_promo,
       action: :request_skills_promo,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :create_x402_skills_order,
+      action: :create_x402_skills_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_x402_skills_order,
+      action: :x402_skills_order,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_x402_skills_order_by_tx,
+      action: :x402_skills_order_by_tx,
+      get_by: [:payment_transaction_hash],
+      get?: true,
+      not_found_error?: false,
       functions: [:subject, :can, :can?, :action, :action!]
 
     define :get_skills_promo_request,

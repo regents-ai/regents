@@ -821,16 +821,20 @@ defmodule RegentsWeb.Router do
     get "/publications/:bundle_digest/bundle", PublicationController, :bundle
     get "/publication-keys/:key_id", PublicationKeyController, :show
     get "/skills/:root_digest", PublishedSkillController, :show
+    get "/skills/uplift/x402", SkillsX402Controller, :discovery
+    options "/skills/uplift/x402", SkillsX402Controller, :preflight
+    get "/skills/uplift/x402/:id", SkillsX402Controller, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
     post "/upload-preflight", AccountOrdersController, :upload_preflight
   end
 
-  # Permissionless formal proof submission: refused automatically on the
-  # read-only preview venue by :read_only.
+  # Permissionless formal proof submission & call-less x402 Skill Uplift:
+  # refused automatically on the read-only preview venue by :read_only.
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :read_only]
     post "/formal-proofs", FormalProofsController, :create
+    post "/skills/uplift/x402", SkillsX402Controller, :create
   end
 
   # Techtree's signed publication and withdrawal endpoint: paired agent only,

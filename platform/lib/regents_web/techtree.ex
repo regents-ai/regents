@@ -15,7 +15,7 @@ defmodule RegentsWeb.Techtree do
   agent's reads of them under `/api/v1/techtree/account`.
   """
   use Boundary,
-    deps: [Regents, RegentsWeb, Regents.Techtree],
+    deps: [Regents, Regents.Chain, RegentsWeb, Regents.Techtree],
     exports: [
       AccountOrdersController,
       AgentAccountController,
@@ -56,6 +56,7 @@ defmodule RegentsWeb.Techtree do
       RunsLive.Index,
       RunsLive.Show,
       ServiceLive,
+      SkillsX402Controller,
       Supervisor,
       TddShowcaseLive,
       TrainController,

@@ -38,6 +38,9 @@ defmodule RegentsWeb.Account.AgentBodyReader do
       techtree_order_post?(conn) ->
         Siwa.AgentAuthPlug.read_body(conn, opts, @techtree_order_limit)
 
+      techtree_x402_skills_post?(conn) ->
+        read_bounded_body(conn, opts, @techtree_order_limit, [])
+
       limit = techtree_factory_result_limit(conn) ->
         read_bounded_body(conn, opts, limit, [])
 
@@ -118,6 +121,14 @@ defmodule RegentsWeb.Account.AgentBodyReader do
        do: true
 
   defp techtree_order_post?(_conn), do: false
+
+  defp techtree_x402_skills_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "skills", "uplift", "x402"]
+       }),
+       do: true
+
+  defp techtree_x402_skills_post?(_conn), do: false
 
   # Verify the operator Bearer token before raising a result's body limit,
   # so unauthenticated or invalid requests are cut off at @limit (8 KiB).
