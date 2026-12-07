@@ -1048,7 +1048,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <div class="cloak-hub__meta">
               <h3>
                 <span class="cloak-hub__os-glyph" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
                     <rect x="2.2" y="2.8" width="11.6" height="9.4" rx="1.8" />
                     <path d="M5 6.4l1.9 1.6L5 9.6M8.2 9.6H11" />
                   </svg>
@@ -1091,7 +1098,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
           <article class="cloak-hub__card">
             <div class="cloak-hub__outline-icon" aria-hidden="true">
-              <svg viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 36 32"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <rect x="3" y="4" width="20" height="24" rx="3" />
                 <rect x="19" y="10" width="14" height="18" rx="2.5" fill="var(--cloak-hub-tile)" />
                 <line x1="24.5" y1="25" x2="27.5" y2="25" />
@@ -1120,7 +1134,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
           <article class="cloak-hub__card">
             <div class="cloak-hub__outline-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 32"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <rect x="4" y="3" width="16" height="26" rx="3" />
                 <line x1="10" y1="25.5" x2="14" y2="25.5" />
               </svg>
@@ -1210,7 +1231,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <p>Apple notarized · SHA-256 · 19 formal models</p>
             </div>
             <div class="cloak-hub__actions">
-              <.link navigate={~p"/cloak/install#verify"} class="cloak-hub__action cloak-hub__action--primary">
+              <.link
+                navigate={~p"/cloak/install#verify"}
+                class="cloak-hub__action cloak-hub__action--primary"
+              >
                 <span>Checksums</span>
                 <span aria-hidden="true">→</span>
               </.link>
@@ -1254,7 +1278,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </svg>
           </div>
           <h2 id="cloak-hub-qr-title" class="cloak-hub__qr-title">Scan with iPhone</h2>
-          <p class="cloak-hub__qr-note">Opens the Regents iOS companion guide at regents.sh/docs/iphone</p>
+          <p class="cloak-hub__qr-note">
+            Opens the Regents iOS companion guide at regents.sh/docs/iphone
+          </p>
           <div class="cloak-hub__qr-actions">
             <.link navigate={~p"/docs/iphone"} class="cloak-hub__qr-link">Open guide ↗</.link>
             <button
