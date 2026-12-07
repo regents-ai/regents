@@ -68,6 +68,7 @@ import {AgentVersions} from "./techtree/agent_versions"
 import {EnquiryForm} from "./techtree/enquiry_form"
 import {TechtreeDemo, TechtreeJourney} from "./techtree/journey"
 import {CopyCommandPage, CopyCommandPageView} from "./techtree/page_copy"
+import {UpliftProcess, UpliftProcessField} from "./techtree/uplift_process"
 // Keyfleet's pages (`RegentsWeb.Keyfleet`): their frame, with its phone menu and the
 // bar while the next page loads, and the hooks their markup names.
 import {keyfleetHooks, installKeyfleet} from "./keyfleet"
@@ -263,6 +264,8 @@ const hooks = {
   ShellBehavior: composeHooks(shellBehavior, ShellViews),
   ThemeSwitch,
   Tour,
+  UpliftProcess,
+  UpliftProcessField,
   ValueCard,
   VerifiedConnections,
   WatchdogSites: MotionList,

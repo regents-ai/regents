@@ -24,6 +24,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   alias Regents.Techtree.Factory.{Order, PilotInvoice, Runbook}
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.FormErrors
+  alias RegentsWeb.Techtree.Components.UpliftProcess
   alias RegentsWeb.Techtree.{Layouts, Outage, Services}
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
@@ -721,6 +722,15 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           <dd><.day at={timestamp} /></dd>
         </div>
       </dl>
+    </section>
+
+    <section class="account-panel" aria-labelledby="order-uplift-process-title">
+      <h2 id="order-uplift-process-title">Uplift process</h2>
+      <UpliftProcess.workbench
+        id={"order-uplift-#{@order.id}"}
+        model={UpliftProcess.from_order(@order)}
+        compact
+      />
     </section>
 
     <section

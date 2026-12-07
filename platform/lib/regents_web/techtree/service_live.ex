@@ -33,7 +33,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.Order
   alias Regents.Techtree.Train.Comparisons
-  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, SwarmVerifyPlayground}
+  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, SwarmVerifyPlayground, UpliftProcess}
   alias RegentsWeb.Techtree.Services
 
   @quoted "Contact us for a managed project quote."
@@ -814,6 +814,24 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   # fits, the terms, the methods and tools behind a disclosure, and the contact.
   defp body(assigns) do
     ~H"""
+    <section
+      :if={@service.id in [:skills, :evals, :environments, :models]}
+      id="lane-uplift-process"
+      class="mk-section"
+      aria-labelledby="lane-uplift-process-title"
+    >
+      <header class="mk-section__head">
+        <p class="mk-eyebrow">Live uplift workflow</p>
+        <h2 id="lane-uplift-process-title">How {@service.name} runs</h2>
+        <p>Inspect every stage from frozen baseline split through verified handover.</p>
+      </header>
+      <UpliftProcess.workbench
+        id={"service-uplift-#{@service.id}"}
+        model={UpliftProcess.from_lane(@service.id)}
+        compact
+      />
+    </section>
+
     <section id="receive" class="mk-section mk-split" aria-labelledby="receive-title">
       <header class="mk-section__head">
         <h2 id="receive-title">Deliverables</h2>

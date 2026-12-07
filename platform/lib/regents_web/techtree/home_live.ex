@@ -27,7 +27,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Components.Tour
-  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry}
+  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
@@ -127,6 +127,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
   @impl true
   def mount(_params, session, socket) do
     book_call_url = BookCall.address()
+    comparisons = Comparisons.list()
 
     {:ok,
      assign(socket,
@@ -145,7 +146,9 @@ defmodule RegentsWeb.Techtree.HomeLive do
        factory_after: @factory_after,
        factory_note: @factory_note,
        model_factory: @model_factory,
-       comparisons: Comparisons.list(),
+       comparisons: comparisons,
+       uplift_targets: UpliftProcess.home_targets(comparisons),
+       uplift_model: UpliftProcess.resolve_home_model(nil, comparisons),
        demonstrations_line: @demonstrations_line,
        process_line: @process_line,
        process: @process,
@@ -299,8 +302,12 @@ defmodule RegentsWeb.Techtree.HomeLive do
     """
   end
 
-  # The page takes no presses; one sent by hand changes nothing.
   @impl true
+  def handle_event("select_uplift_target", %{"target" => key}, socket) do
+    model = UpliftProcess.resolve_home_model(key, socket.assigns.comparisons)
+    {:noreply, assign(socket, :uplift_model, model)}
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -374,9 +381,16 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
       <section id="process" class="mk-section" aria-labelledby="process-title">
         <header class="mk-section__head">
+          <p class="mk-eyebrow">Live uplift workflow</p>
           <h2 id="process-title">Process</h2>
           <p>{@process_line}</p>
         </header>
+        <UpliftProcess.workbench
+          id="home-uplift-process"
+          model={@uplift_model}
+          targets={@uplift_targets}
+          select_event="select_uplift_target"
+        />
         <ol class="mk-sequence" id="process-steps">
           <li :for={{{name, line}, index} <- Enum.with_index(@process, 1)}>
             <span class="mk-sequence__index">0{index}</span>

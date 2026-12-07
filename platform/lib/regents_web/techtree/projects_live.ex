@@ -37,6 +37,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regents.Limits
   alias Regents.Techtree.{Factory, Projects}
   alias RegentsWeb.Account.Identity
+  alias RegentsWeb.Techtree.Components.UpliftProcess
   alias RegentsWeb.Techtree.{AdoptionCard, Layouts, Outage, Services}
 
   @impl true
@@ -275,6 +276,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         original: is_map(summary) && summary["original"],
         selected: is_map(summary) && summary["selected"],
         adoption: AdoptionCard.rows(assigns.project),
+        uplift_model: UpliftProcess.from_project(assigns.project),
         report: report_html(assigns.project.report_md)
       )
 
@@ -306,6 +308,20 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
           <dd class="project-goal">{@manifest["success"]}</dd>
         </div>
       </dl>
+    </section>
+
+    <section
+      :if={@uplift_model}
+      id="project-uplift-process"
+      class="account-panel"
+      aria-labelledby="project-uplift-process-title"
+    >
+      <h2 id="project-uplift-process-title">Uplift process</h2>
+      <UpliftProcess.workbench
+        id={"project-uplift-#{@project.id}"}
+        model={@uplift_model}
+        compact
+      />
     </section>
 
     <section

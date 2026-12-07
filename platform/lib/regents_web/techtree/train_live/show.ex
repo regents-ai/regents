@@ -15,6 +15,7 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
   alias RegentsWeb.Techtree.Layouts
 
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Techtree.Components.UpliftProcess
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
   @impl true
@@ -109,6 +110,15 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
             </div>
           </dl>
           <p class="train-note">{Copy.verdict(@comparison)} {Copy.chance(@comparison)}</p>
+        </section>
+
+        <section id="uplift-process" class="section" aria-labelledby="uplift-process-title">
+          <h2 id="uplift-process-title">Uplift process</h2>
+          <UpliftProcess.workbench
+            id={"train-uplift-#{@comparison.slug}"}
+            model={UpliftProcess.from_comparison(@comparison)}
+            compact
+          />
         </section>
 
         <section id="method" class="section" aria-labelledby="method-title">
