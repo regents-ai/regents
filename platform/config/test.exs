@@ -12,3 +12,4 @@ config :regents, :event_secret_keyring,
 config :phoenix, :plug_init_mode, :runtime
 config :regents, :fleets_cache_ttl_ms, 0
 config :regents, :earn_external_rewards, false
+config :regents, RegentsWeb.StatusFeed, url: nil

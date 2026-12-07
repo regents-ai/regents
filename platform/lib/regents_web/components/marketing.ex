@@ -487,6 +487,9 @@ defmodule RegentsWeb.Components.Marketing do
                     <a class="menu__link" href="/changelog">
                       <span class="menu__words"><span class="menu__name">Changelog</span></span>
                     </a>
+                    <a class="menu__link" href="/status">
+                      <span class="menu__words"><span class="menu__name">System Status</span></span>
+                    </a>
                     <div class="menu__icons">
                       <a
                         class="menu__icon-link"
@@ -636,6 +639,7 @@ defmodule RegentsWeb.Components.Marketing do
           <a class="sheet__link" href="/literature">AI &amp; SCIFI</a>
           <a class="sheet__link" href="/about">About</a>
           <a class="sheet__link" href="/changelog">Changelog</a>
+          <a class="sheet__link" href="/status">System Status</a>
           <div class="sheet__icons">
             <a
               class="menu__icon-link"
@@ -782,6 +786,7 @@ defmodule RegentsWeb.Components.Marketing do
           <a href="/paper-pro-daily">Daily Research</a>
           <a href="/literature">AI &amp; SCIFI</a>
           <a href="/about">About</a>
+          <a href="/status">System Status</a>
           <a href="/contact">Contact</a>
         </nav>
       </div>

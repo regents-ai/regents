@@ -664,6 +664,7 @@ defmodule RegentsWeb.Router do
 
     get "/changelog", PublicPagesController, :changelog
     get "/changelog/:product", PublicPagesController, :changelog
+    get "/status", PublicPagesController, :status
     get "/agents", PublicPagesController, :show
     get "/agents/:agent", PublicPagesController, :show
   end

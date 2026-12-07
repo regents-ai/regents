@@ -34,6 +34,14 @@ defmodule RegentsWeb.PublicPagesController do
     end
   end
 
+  def status(conn, _params) do
+    feed = RegentsWeb.StatusFeed.read()
+
+    conn
+    |> put_resp_header("cache-control", "public, max-age=15, stale-while-revalidate=60")
+    |> render(:status, [feed: feed] ++ PublicDocuments.page("/status"))
+  end
+
   @static_page_paths %{
     "about" => "/about",
     "contact" => "/contact",
@@ -336,6 +344,13 @@ defmodule RegentsWeb.PublicPagesHTML do
     ~H"""
     <Shell.site_bar product="regents" current_path={@conn.request_path} />
     <RegentsWeb.ChangelogPage.page product={@product} />
+    """
+  end
+
+  def status(assigns) do
+    ~H"""
+    <Shell.site_bar product="regents" current_path={@conn.request_path} />
+    <RegentsWeb.StatusPage.page feed={@feed} />
     """
   end
 

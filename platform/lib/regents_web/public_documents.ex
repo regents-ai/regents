@@ -160,6 +160,9 @@ defmodule RegentsWeb.PublicDocuments do
       {"Pricing",
        "Pricing and payment methods across Regents Labs products, including Regents Cloak ($0 MIT local Mac app and optional pay-as-you-go Private Cloud rails), Autolaunch, Keyfleet, Patchbay, Techtree, and REGENT staking."},
     "/changelog" => {"Changelog", "Changes to Regents Labs, newest first."},
+    "/status" =>
+      {"System Status",
+       "Live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent."},
     "/start" =>
       {"Connect your agent",
        "Pair your agent with your Regents account so it can read your account, names, Points and staking for you."},
@@ -536,7 +539,7 @@ defmodule RegentsWeb.PublicDocuments do
 
   def site_type(_), do: "business"
 
-  @content_exact ~w(/docs /about /contact /pricing /changelog /privacy /terms /articles /paper-pro-daily /literature /agents /autolaunch/agents /patchbay/incidents)
+  @content_exact ~w(/docs /about /contact /pricing /changelog /status /privacy /terms /articles /paper-pro-daily /literature /agents /autolaunch/agents /patchbay/incidents)
   @content_prefixes ~w(/changelog/ /docs/ /articles/ /paper-pro-daily/ /agents/ /patchbay/incidents/)
   @content_suffixes ~w(/docs /about)
   @content_segments ~w(/docs/ /blog)
@@ -1418,7 +1421,7 @@ defmodule RegentsWeb.PublicDocuments do
   def sitemap do
     paths =
       ~w(
-          / /about /contact /pricing /privacy /terms /start /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
+          / /about /contact /pricing /status /privacy /terms /start /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
           /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /ios /siwa
           /techtree /techtree/app /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/influencer /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
@@ -1464,6 +1467,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/patchbay/wallet-bench" => ~D[2026-12-05],
     "/patchbay/wallet-bench/how-it-works" => ~D[2026-12-05],
     "/pricing" => ~D[2026-12-01],
+    "/status" => ~D[2026-12-07],
     "/privacy" => ~D[2026-11-03],
     "/terms" => ~D[2026-11-03],
     "/start" => ~D[2026-12-01],
