@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Geist"; src: url("../../platform/priv/static/fonts/cloak/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../platform/priv/static/fonts/cloak/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Geist Mono"; src: url("../../platform/priv/static/fonts/regent-ui/GeistMono-Regular.woff2") format("woff2"); font-weight: 400; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body {
+  position: relative;
+  background: #070709;
+  color: #F4F4F6;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle architectural bento grid */
+.grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.028) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Ambient aurora glows matching /ios hero shaders */
+.glow-lilac {
+  position: absolute;
+  left: -80px;
+  top: -60px;
+  width: 680px;
+  height: 540px;
+  background: radial-gradient(circle, rgba(169, 123, 240, 0.20) 0%, rgba(189, 168, 255, 0.06) 42%, transparent 70%);
+  pointer-events: none;
+}
+.glow-lime {
+  position: absolute;
+  right: -60px;
+  bottom: -90px;
+  width: 700px;
+  height: 560px;
+  background: radial-gradient(circle, rgba(200, 242, 92, 0.14) 0%, rgba(169, 123, 240, 0.14) 44%, transparent 72%);
+  pointer-events: none;
+}
+.glow-base {
+  position: absolute;
+  right: 220px;
+  top: -80px;
+  width: 480px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(41, 112, 255, 0.14) 0%, transparent 66%);
+  pointer-events: none;
+}
+
+/* Bento outer frame */
+.frame {
+  position: absolute;
+  inset: 22px;
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 24px;
+  background: rgba(12, 12, 15, 0.52);
+  pointer-events: none;
+}
+
+/* Two-column editorial dark bento layout */
+.layout {
+  position: absolute;
+  inset: 22px;
+  padding: 40px 44px 40px 52px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 38px;
+}
+
+/* Left column */
+.left {
+  width: 616px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+
+.top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.app-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(189, 168, 255, 0.35),
+    0 0 36px rgba(169, 123, 240, 0.28);
+  flex-shrink: 0;
+}
+
+.brand-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.url-hero {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: rgba(244, 244, 246, 0.56);
+  line-height: 1.1;
+}
+.url-hero strong {
+  font-weight: 400;
+  color: #FFFFFF;
+}
+
+.brand-sub {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #BDA8FF;
+}
+
+.build-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 13px;
+  color: #E4E4EA;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.build-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #C8F25C;
+  box-shadow: 0 0 12px rgba(200, 242, 92, 0.75);
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.headline {
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 0.99;
+  letter-spacing: -0.044em;
+  color: #FFFFFF;
+}
+
+.subhead {
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.24;
+  letter-spacing: -0.024em;
+  color: #C4C4CC;
+  max-width: 580px;
+}
+.subhead strong {
+  font-weight: 600;
+  color: #F4F4F6;
+}
+
+.detail-line {
+  font-size: 16.5px;
+  line-height: 1.48;
+  color: #8B8B98;
+  max-width: 560px;
+}
+
+.cap-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 9px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.cap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #121216;
+  border: 1px solid #262630;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  color: #D4D4DC;
+  white-space: nowrap;
+}
+.cap-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.cap-dot--lilac { background: #BDA8FF; }
+.cap-dot--lime { background: #C8F25C; }
+.cap-dot--mint { background: #82EAD2; }
+.cap-dot--blue { background: #2970FF; }
+
+/* Right column: glowing dark bento phone stage */
+.right {
+  width: 406px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.phone-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background:
+    radial-gradient(85% 70% at 20% 14%, rgba(200, 242, 92, 0.24) 0%, transparent 58%),
+    radial-gradient(80% 72% at 84% 84%, rgba(169, 123, 240, 0.36) 0%, transparent 62%),
+    radial-gradient(60% 54% at 84% 18%, rgba(41, 112, 255, 0.20) 0%, transparent 60%),
+    linear-gradient(160deg, #0D0E16 0%, #0C0C0F 54%, #070709 100%);
+  padding: 20px 26px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 255, 255, 0.12) inset;
+}
+
+/* Crisp Titanium iPhone frame */
+.iphone {
+  width: 332px;
+  height: 484px;
+  border-radius: 40px 40px 0 0;
+  border: 3px solid #2A2A35;
+  border-bottom: none;
+  background: linear-gradient(180deg, #0E0F14 0%, #09090C 100%);
+  padding: 13px 16px 0;
+  box-shadow:
+    0 20px 56px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.10) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #F4F4F6;
+}
+
+.island {
+  width: 92px;
+  height: 24px;
+  border-radius: 999px;
+  background: #020203;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+}
+.island-lens {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #4A5B8C 0%, #111524 65%, #05060A 100%);
+}
+
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11px;
+  color: rgba(244, 244, 246, 0.84);
+}
+.battery {
+  width: 21px;
+  height: 10px;
+  border: 1.3px solid rgba(255,255,255,0.65);
+  border-radius: 3px;
+  padding: 1.5px;
+  display: flex;
+}
+.battery i {
+  display: block;
+  width: 82%;
+  height: 100%;
+  border-radius: 1.2px;
+  background: #C8F25C;
+}
+
+.screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.screen-kicker {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9C9CA8;
+}
+.gasless-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(200, 242, 92, 0.14);
+  border: 1px solid rgba(200, 242, 92, 0.36);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  color: #C8F25C;
+}
+
+.wallet-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.balance {
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF;
+}
+.balance span {
+  font-size: 16px;
+  font-weight: 400;
+  color: #9C9CA8;
+  letter-spacing: 0;
+  margin-left: 3px;
+}
+.wallet-sub {
+  font-size: 11.5px;
+  color: #8B8B98;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: 1.15fr 0.9fr 1fr;
+  gap: 7px;
+}
+.action-btn {
+  height: 33px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: #17171E;
+  border: 1px solid #2A2A36;
+  color: #ECECF2;
+}
+.action-btn--primary {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: #09090C;
+}
+
+/* Cloak Mac Connected Vaults Drawer */
+.vault-card {
+  background: rgba(20, 20, 26, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.vault-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vault-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #F4F4F6;
+}
+.lan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  color: #82EAD2;
+}
+.lan-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #82EAD2;
+  display: inline-block;
+}
+
+.vault-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.vault-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #D4D4DC;
+}
+.vdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.vdot--lilac { background: #A97BF0; }
+.vdot--lime { background: #C8F25C; }
+.vdot--mint { background: #82EAD2; }
+.vault-val {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slide-to-Sign Bar */
+.slide-bar {
+  margin-top: 2px;
+  height: 44px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(169, 123, 240, 0.24) 0%, rgba(18, 18, 24, 0.96) 55%);
+  border: 1px solid rgba(189, 168, 255, 0.34);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.slide-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #BDA8FF 0%, #A97BF0 60%, #794ABA 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(169, 123, 240, 0.55);
+}
+.slide-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #E8E4FF;
+  letter-spacing: -0.01em;
+}
+.slide-sub {
+  margin-left: auto;
+  margin-right: 12px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  color: #BDA8FF;
+}
+
+.home-indicator {
+  width: 112px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  margin: auto auto 14px;
+}
+</style>
+</head>
+<body>
+<div class="grid"></div>
+<div class="glow-lilac"></div>
+<div class="glow-lime"></div>
+<div class="glow-base"></div>
+<div class="frame"></div>
+
+<main class="layout">
+  <section class="left">
+    <div class="top-row">
+      <header class="brand">
+        <div class="app-icon">
+          <svg viewBox="0 0 88 88" width="72" height="72" fill="none">
+            <defs>
+              <linearGradient id="ios-icon-bg" x1="12" y1="6" x2="76" y2="84" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#BDA8FF" />
+                <stop offset="52%" stop-color="#A97BF0" />
+                <stop offset="100%" stop-color="#794ABA" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="84" height="84" rx="20" fill="url(#ios-icon-bg)" />
+            <rect x="2.75" y="2.75" width="82.5" height="82.5" rx="19.25" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" />
+            <g transform="translate(18 29) scale(0.29)" fill="#FFFFFF">
+              <rect x="0" y="0" width="34" height="34" rx="4" />
+              <rect x="72" y="0" width="34" height="34" rx="4" />
+              <rect x="144" y="0" width="34" height="34" rx="4" />
+              <rect x="0" y="36" width="34" height="34" rx="4" />
+              <rect x="36" y="36" width="34" height="34" rx="4" />
+              <rect x="72" y="36" width="34" height="34" rx="4" />
+              <rect x="108" y="36" width="34" height="34" rx="4" />
+              <rect x="144" y="36" width="34" height="34" rx="4" />
+              <rect x="0" y="72" width="34" height="34" rx="4" />
+              <rect x="36" y="72" width="34" height="34" rx="4" />
+              <rect x="72" y="72" width="34" height="34" rx="4" />
+              <rect x="108" y="72" width="34" height="34" rx="4" />
+              <rect x="144" y="72" width="34" height="34" rx="4" />
+            </g>
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <div class="url-hero">regents.sh/<strong>ios</strong></div>
+          <div class="brand-sub">Native SwiftUI · iOS 18+</div>
+        </div>
+      </header>
+
+      <div class="build-pill">
+        <span class="build-dot"></span>
+        <span>TestFlight · Build 18</span>
+      </div>
+    </div>
+
+    <div class="hero-copy">
+      <h1 class="headline">Regents for iPhone.</h1>
+      <p class="subhead"><strong>Private AI, Base USDC &amp; Cloak on Mac.</strong></p>
+      <p class="detail-line">On-device Inkling 2 Mini MLX chat, gasless Base Smart Account, Coinbase App2App &amp; Apple Pay funding, and Face ID Slide-to-Sign.</p>
+    </div>
+
+    <div class="cap-row">
+      <span class="cap-pill"><i class="cap-dot cap-dot--lilac"></i>Inkling 2 Mini</span>
+      <span class="cap-pill"><i class="cap-dot cap-dot--lime"></i>Base USDC</span>
+      <span class="cap-pill"><i class="cap-dot cap-dot--mint"></i>Cloak Mac LAN</span>
+      <span class="cap-pill"><i class="cap-dot cap-dot--blue"></i>Face ID Passkey</span>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="phone-stage">
+      <div class="iphone">
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="island"><span class="island-lens"></span></div>
+          <div class="status-right">
+            <span>5G</span>
+            <span class="battery"><i></i></span>
+          </div>
+        </div>
+
+        <div class="screen-head">
+          <span class="screen-kicker">Base Smart Account</span>
+          <span class="gasless-pill">Gasless</span>
+        </div>
+
+        <div class="wallet-block">
+          <div class="balance">1,248.50<span>USDC</span></div>
+          <div class="wallet-sub">Unified Regents Account · Base Mainnet</div>
+        </div>
+
+        <div class="action-row">
+          <div class="action-btn action-btn--primary">Add Funds</div>
+          <div class="action-btn">Send</div>
+          <div class="action-btn">Scan QR</div>
+        </div>
+
+        <div class="vault-card">
+          <div class="vault-head">
+            <span class="vault-title">Cloak Mac · M4 Max</span>
+            <span class="lan-badge"><i></i>LAN · 4ms</span>
+          </div>
+          <div class="vault-row">
+            <span class="vault-name"><i class="vdot vdot--lilac"></i>Boundless Tempo</span>
+            <span class="vault-val">$84.20</span>
+          </div>
+          <div class="vault-row">
+            <span class="vault-name"><i class="vdot vdot--lime"></i>Surplus Base</span>
+            <span class="vault-val">$312.00</span>
+          </div>
+          <div class="vault-row">
+            <span class="vault-name"><i class="vdot vdot--mint"></i>Venice x402</span>
+            <span class="vault-val">42.8 DIEM</span>
+          </div>
+        </div>
+
+        <div class="slide-bar">
+          <div class="slide-thumb">
+            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6.5V4.5A1.5 1.5 0 0 1 4.5 3h2" />
+              <path d="M13.5 3h2A1.5 1.5 0 0 1 17 4.5v2" />
+              <path d="M17 13.5v2a1.5 1.5 0 0 1-1.5 1.5h-2" />
+              <path d="M6.5 17h-2A1.5 1.5 0 0 1 3 15.5v-2" />
+              <path d="M7.5 7.5v1.2M12.5 7.5v1.2M10 8v2.5h-.8M7.5 12.6a3.4 3.4 0 0 0 5 0" />
+            </svg>
+          </div>
+          <span class="slide-text">Slide to Sign</span>
+          <span class="slide-sub">Face ID</span>
+        </div>
+
+        <div class="home-indicator"></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

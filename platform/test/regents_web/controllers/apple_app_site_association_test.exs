@@ -6,7 +6,7 @@ defmodule RegentsWeb.AppleAppSiteAssociationTest do
 
   @endpoint_opts Endpoint.init([])
 
-  test "GET /.well-known/apple-app-site-association returns valid iOS Universal Links JSON" do
+  test "GET /.well-known/apple-app-site-association returns valid iOS Universal Links and Passkeys JSON" do
     conn =
       conn(:get, "/.well-known/apple-app-site-association")
       |> Endpoint.call(@endpoint_opts)
@@ -22,5 +22,8 @@ defmodule RegentsWeb.AppleAppSiteAssociationTest do
     assert "/mobile/*" in paths
     assert "/onramp-return" in paths
     assert "/offramp-return" in paths
+
+    assert %{"apps" => webcred_apps} = body["webcredentials"]
+    assert "367G3Z7G3J.com.regentslabs.mobile" in webcred_apps
   end
 end

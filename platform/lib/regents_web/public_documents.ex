@@ -568,7 +568,7 @@ defmodule RegentsWeb.PublicDocuments do
     """
   end
 
-  @doc "Apple Universal Links association for Regents Mobile (iOS)."
+  @doc "Apple Universal Links and Passkeys (webcredentials) association for Regents Mobile (iOS)."
   def apple_app_site_association do
     %{
       "applinks" => %{
@@ -583,6 +583,9 @@ defmodule RegentsWeb.PublicDocuments do
             ]
           }
         ]
+      },
+      "webcredentials" => %{
+        "apps" => ["367G3Z7G3J.com.regentslabs.mobile"]
       }
     }
   end
@@ -699,6 +702,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp static_share_image("/literature"), do: "/images/literature/share.png"
   defp static_share_image("/cloak" <> _), do: "/images/share/cloak.gif"
   defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.gif"
+  defp static_share_image("/ios" <> _), do: "/images/share/ios.png"
 
   defp static_share_image(path) when is_map_key(@share_cards, path),
     do: "/images/share/#{@share_cards[path]}.png"
@@ -708,6 +712,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image_size("/literature"), do: {2048, 1024}
   defp share_image_size("/cloak" <> _), do: {1200, 630}
   defp share_image_size("/docs/cloak" <> _), do: {1200, 630}
+  defp share_image_size("/ios" <> _), do: {1200, 630}
   defp share_image_size("/paper-pro-daily"), do: {1200, 630}
   defp share_image_size(path) when is_map_key(@share_cards, path), do: {1200, 630}
   defp share_image_size(_path), do: {1024, 512}
@@ -724,7 +729,7 @@ defmodule RegentsWeb.PublicDocuments do
     do:
       "Cloak your agents: free open-source macOS app for private local AI on Apple silicon and verifiable cloud inference, with the animated dithered Cloak crown and Tor startup verification steps"
 
-  defp share_image_alt("/ios"),
+  defp share_image_alt("/ios" <> _),
     do:
       "Regents for iPhone: native SwiftUI iOS 18+ app for private on-device Inkling 2 Mini AI, gasless Base USDC Smart Account, Face ID Slide-to-Sign, and Cloak Mac Companion"
 

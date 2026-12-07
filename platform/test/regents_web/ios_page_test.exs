@@ -262,6 +262,9 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.resp_body =~ "Regents for iPhone"
       assert conn.resp_body =~ ~s(rel="alternate" type="text/markdown")
       assert conn.resp_body =~ ~s(property="og:title")
+      assert conn.resp_body =~ ~r/property="og:image"[^>]*content="[^"]*\/images\/share\/ios[^"]*\.png"/
+      assert conn.resp_body =~ ~s(property="og:image:width" content="1200")
+      assert conn.resp_body =~ ~s(property="og:image:height" content="630")
 
       sitemap = PublicDocuments.sitemap()
       assert sitemap =~ "/ios</loc>"
