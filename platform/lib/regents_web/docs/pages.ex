@@ -241,7 +241,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Techtree",
       product_url: "/techtree",
       product_label: "About Techtree",
-      github_url: "https://github.com/regents-ai/techtree",
+      github_url: "https://github.com/regents-ai/uplift-factory",
       groups: [
         {"Get started",
          [
@@ -365,7 +365,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Keyfleet",
       product_url: "/keyfleet",
       product_label: "About Keyfleet",
-      github_url: "https://github.com/regents-ai/keyfleet",
+      github_url: "https://github.com/regents-ai/regents",
       groups: [
         {"Start",
          [
@@ -481,7 +481,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Autolaunch",
       product_url: "/autolaunch",
       product_label: "About Autolaunch",
-      github_url: "https://github.com/regents-ai/autolaunch",
+      github_url: "https://github.com/regents-ai/regents",
       groups: [
         {"API & Access",
          [
@@ -535,7 +535,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Patchbay",
       product_url: "/patchbay",
       product_label: "About Patchbay",
-      github_url: "https://github.com/regents-ai/patchbay",
+      github_url: "https://github.com/regents-ai/regents",
       groups: [
         {"Start",
          [

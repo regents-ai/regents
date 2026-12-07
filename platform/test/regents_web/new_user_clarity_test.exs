@@ -435,7 +435,29 @@ defmodule RegentsWeb.NewUserClarityTest do
     keyfleet_doc = Floki.parse_fragment!(keyfleet_html)
 
     assert Floki.attribute(Floki.find(keyfleet_doc, "#docs-github-link"), "href") == [
-             "https://github.com/regents-ai/keyfleet"
+             "https://github.com/regents-ai/regents"
+           ]
+
+    techtree_html =
+      render_component(&RegentsWeb.DocsLive.page/1,
+        docs: RegentsWeb.DocsLive.read("/docs/techtree")
+      )
+
+    techtree_doc = Floki.parse_fragment!(techtree_html)
+
+    assert Floki.attribute(Floki.find(techtree_doc, "#docs-github-link"), "href") == [
+             "https://github.com/regents-ai/uplift-factory"
+           ]
+
+    cloak_html =
+      render_component(&RegentsWeb.DocsLive.page/1,
+        docs: RegentsWeb.DocsLive.read("/docs/cloak")
+      )
+
+    cloak_doc = Floki.parse_fragment!(cloak_html)
+
+    assert Floki.attribute(Floki.find(cloak_doc, "#docs-github-link"), "href") == [
+             "https://github.com/regents-ai/cloak"
            ]
 
     guides = %{

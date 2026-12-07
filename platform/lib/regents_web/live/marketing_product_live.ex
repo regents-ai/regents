@@ -363,7 +363,7 @@ defmodule RegentsWeb.MarketingProductLive do
               <li>
                 <a
                   class="subbar__icon"
-                  href="https://github.com/regents-ai/techtree"
+                  href={Marketing.github_url("techtree")}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Techtree on GitHub, opens in a new tab"
@@ -925,7 +925,7 @@ defmodule RegentsWeb.MarketingProductLive do
               <li>
                 <a
                   class="subbar__icon"
-                  href="https://github.com/regents-ai/keyfleet"
+                  href={Marketing.github_url("keyfleet")}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Keyfleet on GitHub, opens in a new tab"
@@ -1452,7 +1452,7 @@ defmodule RegentsWeb.MarketingProductLive do
               <li>
                 <a
                   class="subbar__icon"
-                  href="https://github.com/regents-ai/autolaunch"
+                  href={Marketing.github_url("autolaunch")}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Autolaunch on GitHub, opens in a new tab"
@@ -1950,7 +1950,7 @@ defmodule RegentsWeb.MarketingProductLive do
               <li>
                 <a
                   class="subbar__icon"
-                  href="https://github.com/regents-ai/patchbay"
+                  href={Marketing.github_url("patchbay")}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Patchbay on GitHub, opens in a new tab"
