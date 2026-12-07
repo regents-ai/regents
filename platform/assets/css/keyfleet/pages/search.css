@@ -107,9 +107,10 @@
 .search-match__kind {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .search-match__place {

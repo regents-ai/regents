@@ -445,9 +445,10 @@ li:is([data-trail="workspace"], [data-trail="code"], [data-trail="notebooks"]) .
 
 .worldline-focus__what {
   color: var(--color-fg-muted);
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .worldline-focus__title {
@@ -483,9 +484,10 @@ li:is([data-trail="workspace"], [data-trail="code"], [data-trail="notebooks"]) .
   left: 0;
   translate: -50% calc(-100% - 1.25rem);
   color: var(--worldline-line);
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -639,9 +641,10 @@ li:is([data-trail="workspace"], [data-trail="code"], [data-trail="notebooks"]) .
   gap: 0.45rem;
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .worldline-event__what::before {

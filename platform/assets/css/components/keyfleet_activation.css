@@ -29,11 +29,11 @@
   .kf-activate-banner__kicker {
     margin: 0;
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .kf-activate-banner__headline {
@@ -74,11 +74,11 @@
   .account-site-paired__kicker {
     margin: 0;
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.72rem;
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .account-site-paired__title {
@@ -281,11 +281,11 @@
   .kf-activate__kicker {
     margin: 0;
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .kf-activate__head h1 {
@@ -352,11 +352,11 @@
 
   .kf-activate__stats dt {
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.72rem;
-    font-weight: 400;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .kf-activate__stats dd {
@@ -439,11 +439,11 @@
     border-radius: var(--radius-full);
     background: var(--color-surface-sunken);
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.72rem;
-    font-weight: 400;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .kf-activate__badge--done {
@@ -597,10 +597,11 @@
 
   .admin-outreach__table th {
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .admin-outreach__handles {
@@ -736,10 +737,8 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    padding: var(--space-2) 0 0;
+    border-block-start: 1px solid var(--hairline);
   }
 
   .kf-influencer__quote h3 {
@@ -804,11 +803,12 @@
     padding: 0.65rem var(--space-2);
     border-block-end: 1px solid var(--hairline);
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.05em;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
     text-align: start;
-    text-transform: uppercase;
+    text-transform: none;
   }
 
   .kf-influencer__table th,
@@ -825,10 +825,11 @@
 
   .kf-influencer__table th {
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .kf-influencer__table td {

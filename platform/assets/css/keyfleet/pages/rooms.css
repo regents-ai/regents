@@ -125,9 +125,10 @@
   padding: 0.0625rem 0.4rem;
   border-radius: var(--radius-xs);
   background: var(--color-info-tint);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .rooms-posts {

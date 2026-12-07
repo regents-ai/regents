@@ -91,9 +91,10 @@
   gap: 0.5rem;
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .workspace-counts dt::before {
@@ -210,9 +211,10 @@
   justify-content: space-between;
   gap: 0.25rem 1rem;
   font-family: var(--font-family-ui);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .workspace-stage-live {
@@ -222,16 +224,9 @@
   gap: 0.25rem 0.6rem;
 }
 
-.workspace-stage-live > span:not(:first-child, :nth-child(2))::before {
+.workspace-stage-live > span:not(:first-child)::before {
   content: "· ";
   color: var(--color-fg-muted);
-}
-
-.workspace-stage-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--color-error);
 }
 
 /* The step card: which goal of how many, its title, its tasks, and the way
@@ -363,9 +358,10 @@
 
 .workspace-instrument h3 {
   font-family: var(--font-family-ui);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .workspace-instrument ol {

@@ -102,9 +102,10 @@
 
 .member-card__face-label {
   color: var(--color-fg-muted);
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* On a phone each connection is a full finger's height. */

@@ -490,9 +490,10 @@
   padding-inline: 0.5rem;
   color: var(--color-fg-muted);
   font-family: inherit;
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .fleet-channels__group {

@@ -301,7 +301,6 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
       <div id="workspace-stage" class="workspace-stage">
         <header class="workspace-stage-head">
           <p class="workspace-stage-live">
-            <span class="workspace-stage-dot" aria-hidden="true"></span>
             <span>Live</span>
             <span>{@board.fleet_name}</span>
             <span :if={@filter.project}>{Shared.title(@board.projects, @filter.project)}</span>

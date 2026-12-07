@@ -36,10 +36,10 @@
 .workspace-kind {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .workspace-heading {
@@ -168,10 +168,8 @@
   align-content: start;
   gap: 0.5rem;
   min-width: 0;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--hairline);
 }
 
 .work-goal-card__top,
@@ -244,9 +242,10 @@ a.work-brief__item-title:hover {
 .work-brief__subhead {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.72rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .work-brief__list {
@@ -538,9 +537,10 @@ a.work-brief__item-title:hover {
 .obs-lineage__col-label {
   fill: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 10px;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .obs-edge {
@@ -595,9 +595,10 @@ a.work-brief__item-title:hover {
 .obs-node__kind {
   fill: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .obs-node__title {
@@ -653,10 +654,8 @@ a.work-brief__item-title:hover {
 .obs-goal-highlight {
   display: grid;
   gap: 0.25rem;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
+  padding: 0.15rem 0 0.15rem 0.75rem;
+  border-inline-start: 2px solid var(--hairline-strong);
 }
 
 .obs-goal-actors {
@@ -670,9 +669,10 @@ a.work-brief__item-title:hover {
 
 .obs-goal-actors__label {
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-microlabel);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 .obs-actor-tag a {
@@ -738,10 +738,8 @@ a.work-brief__item-title:hover {
 .obs-contributor {
   display: grid;
   gap: 0.35rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding: 0.7rem 0 0;
+  border-top: 1px solid var(--hairline);
 }
 
 .obs-contributor__top {
@@ -982,9 +980,10 @@ a.work-brief__item-title:hover {
 .workspace-project-archive > h3 {
   margin: 0;
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .workspace-project-actions {
@@ -1146,9 +1145,10 @@ a.work-brief__item-title:hover {
   background: var(--color-surface-sunken);
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .workspace-gist {
@@ -1294,7 +1294,8 @@ a.work-brief__item-title:hover {
 
 .workspace-places > h2.workspace-kicker {
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -1374,9 +1375,9 @@ a.work-brief__item-title:hover {
 
 .workspace-place-tool {
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--color-fg-muted);
 }
 

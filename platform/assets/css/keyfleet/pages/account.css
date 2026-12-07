@@ -34,18 +34,18 @@
 .account-details dt {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .account-identity .rg-account-identity__kicker {
   color: color-mix(in srgb, var(--rg-holo-ink) 70%, transparent);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* Panels */
@@ -386,9 +386,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--hairline);
 }
 
 .verified-connections__list li > div {

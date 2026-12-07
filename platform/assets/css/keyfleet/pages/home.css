@@ -77,7 +77,7 @@
   }
   .rl-steps > li {
     counter-increment: rl-step; display: grid; align-content: start; gap: .25rem; min-width: 0;
-    padding: var(--space-2); border: 1px solid var(--rl-line); border-radius: var(--radius-md); background: var(--rl-panel);
+    padding: var(--space-2) 0 0; border-block-start: 1px solid var(--rl-line);
   }
   .rl-steps__title { display: flex; align-items: baseline; gap: .5rem; font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); line-height: 1.2; }
   .rl-steps__title::before { content: counter(rl-step) / ""; color: var(--rl-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
@@ -350,8 +350,9 @@
     color: var(--rl-muted);
     font-family: var(--font-family-ui);
     font-size: .75rem;
-    letter-spacing: .06em;
-    text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .rl-fleet-card[data-live="true"] .rl-fleet-card__status {

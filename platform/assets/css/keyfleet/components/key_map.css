@@ -313,9 +313,10 @@
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-fg-muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .km-level[data-level="on-sale"] {

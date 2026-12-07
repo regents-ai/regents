@@ -152,9 +152,10 @@
   border-radius: var(--radius-full);
   background: var(--color-surface-hover);
   font-family: var(--font-family-ui);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .code-status--added {

@@ -57,9 +57,9 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   color: var(--color-fg);
-  font: 0.68rem/1.2 var(--font-family-ui);
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font: 500 0.75rem/1.2 var(--font-family-ui);
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -328,9 +328,9 @@ body.harbour-sea-page[data-sea-lifted] #app-shell {
 .harbour-card time {
   margin: 0;
   color: var(--color-fg-muted);
-  font: 0.72rem/1.4 var(--font-family-ui);
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font: 500 0.75rem/1.4 var(--font-family-ui);
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
 }
 

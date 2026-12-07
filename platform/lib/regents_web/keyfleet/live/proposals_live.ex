@@ -1510,7 +1510,6 @@ defmodule RegentsWeb.Keyfleet.ProposalsLive do
     ~H"""
     <article id={@id} class="proposals-page">
       <header class="proposals-heading">
-        <p class="proposals-kicker">Fleet</p>
         <h1 tabindex="-1">Keyfleet</h1>
       </header>
 
@@ -1528,7 +1527,6 @@ defmodule RegentsWeb.Keyfleet.ProposalsLive do
     ~H"""
     <article id={@id} class="proposals-page">
       <header class="proposals-heading">
-        <p class="proposals-kicker">Fleet</p>
         <h1 tabindex="-1">Keyfleet</h1>
       </header>
 

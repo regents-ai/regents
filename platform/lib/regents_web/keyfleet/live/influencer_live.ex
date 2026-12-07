@@ -743,7 +743,6 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
         >
           <div class="kf-activate__step-head">
             <div>
-              <p class="kf-activate__kicker">1-Click On-Chain Deploy · Zero Custody</p>
               <h2 id="influencer-deploy-title">Deploy an Influencer Fleet on Base</h2>
             </div>
             <span class="kf-activate__badge kf-activate__badge--done">Base Mainnet · CREATE2 Ready</span>

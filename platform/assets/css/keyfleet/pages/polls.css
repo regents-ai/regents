@@ -35,10 +35,10 @@
 .polls-kicker {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .polls-heading {
@@ -145,9 +145,10 @@
   background: var(--color-surface-sunken);
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .polls-badge[data-open="true"] {
@@ -171,9 +172,8 @@
   display: grid;
   gap: 0.5rem;
   min-width: 0;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--hairline);
 }
 
 .polls-card h3 {

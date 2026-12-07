@@ -545,7 +545,6 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
     ~H"""
     <article id={@id} class="polls-page">
       <header class="polls-heading">
-        <p class="polls-kicker">Keyfleet</p>
         <h1 tabindex="-1">Polls</h1>
       </header>
       <section class="polls-panel">
@@ -561,7 +560,6 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
     ~H"""
     <article id={@id} class="polls-page">
       <header class="polls-heading">
-        <p class="polls-kicker">Keyfleet</p>
         <h1 tabindex="-1">Polls</h1>
       </header>
       <section class="polls-panel">
