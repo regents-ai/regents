@@ -6,7 +6,9 @@ defmodule RegentsWeb.Cloak do
   `/api/v1/products/cloak`), and Cloak docs version placeholders all read from
   this single source of truth.
   """
-  use Boundary, deps: [RegentsWeb], exports: [CloakLive]
+  use Boundary,
+    deps: [Regents.Cloak, RegentsWeb],
+    exports: [CloakLive, Guides, GuidesLive, GuidesController]
 
   # The heading's two lines (the second is set smaller) and the subtitle: change their words here.
   # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;

@@ -1036,11 +1036,20 @@ defmodule RegentsWeb.Router do
   scope "/", RegentsWeb do
     pipe_through [:browser, :marketing_cloak]
 
+    get "/cloak/guides.md", Cloak.GuidesController, :index_md
+
+    get "/cloak/guides/privacy-pools-v2-per-tx-tor.md", Cloak.GuidesController, :show_md,
+      private: %{slug: "privacy-pools-v2-per-tx-tor"}
+
+    get "/cloak/guides/:slug/index.md", Cloak.GuidesController, :show_md
+
     live_session :marketing_cloak, session: {RegentsWeb.Live.Session, :render_context, []} do
       live "/cloak", MarketingProductLive, :cloak
       live "/cloak/download", MarketingProductLive, :cloak_download_hub
       live "/cloak/download/mac", MarketingProductLive, :cloak_download
       live "/cloak/install", MarketingProductLive, :cloak_install
+      live "/cloak/guides", Cloak.GuidesLive, :index
+      live "/cloak/guides/:slug", Cloak.GuidesLive, :show
     end
   end
 
