@@ -198,9 +198,12 @@
     color: var(--color-fg);
     text-decoration: underline;
     text-underline-offset: 0.2em;
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
-  .hero__note a:hover {
-    opacity: 0.85;
+  @media (hover: hover) and (pointer: fine) {
+    .hero__note a:hover {
+      opacity: 0.85;
+    }
   }
   .hero .btn {
     --press: 2.5rem;

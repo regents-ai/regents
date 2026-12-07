@@ -174,10 +174,13 @@
   color: var(--color-fg);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.regent-ops-note a:hover {
-  opacity: 0.85;
+@media (hover: hover) and (pointer: fine) {
+  .regent-ops-note a:hover {
+    opacity: 0.85;
+  }
 }
 
 /* Product cards on /app mirror the `/` homepage's 4-across rhythm:
@@ -242,14 +245,16 @@
 
 /* Only a pointer that hovers marks the link it rests on; on a phone a tap would
    leave the mark. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .regent-ops-actions a:hover {
     background: var(--color-surface-hover);
   }
 }
 
-.regent-ops-actions a:active {
-  transform: scale(var(--active-scale));
+@media (prefers-reduced-motion: no-preference) {
+  .regent-ops-actions a:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 /* Orientation strip: clear plain-English starting points for first-time visitors. */
@@ -307,8 +312,10 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
-.regent-ops-guide__item:active {
-  transform: scale(var(--active-scale));
+@media (prefers-reduced-motion: no-preference) {
+  .regent-ops-guide__item:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .regent-ops-guide__label {

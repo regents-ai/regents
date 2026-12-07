@@ -73,7 +73,7 @@
 
 .value-card .value-card__stage {
   opacity: 0;
-  transition: opacity 420ms var(--ease-out);
+  transition: opacity 280ms var(--ease-out);
 }
 
 .value-card[data-value-card-ready="true"] .value-card__stage {
@@ -195,10 +195,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .value-card,
   .value-card .value-card__face > *,
-  .value-card .value-card__stage,
-  .value-card .value-card__action,
   .value-card .value-card__arrow {
     transition: none;
   }

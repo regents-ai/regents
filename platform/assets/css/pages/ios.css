@@ -11,8 +11,6 @@
 }
 
 .ios-page {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ios-sans: var(--font-family-sans, "Geist Sans", system-ui, sans-serif);
   --ios-mono: var(--font-family-mono, "Geist Mono", ui-monospace, monospace);
   --ios-max: 80rem;
@@ -200,7 +198,6 @@
     radial-gradient(75% 70% at 82% 84%, color-mix(in srgb, var(--ios-lilac) 42%, transparent) 0%, transparent 62%),
     radial-gradient(58% 58% at 80% 22%, color-mix(in srgb, var(--ios-coral) 22%, transparent) 0%, transparent 60%),
     linear-gradient(160deg, var(--rg-overlay-midnight) 0%, var(--rg-pbt-panel-dark) 52%, var(--rg-pbt-bg-dark) 100%);
-  transition: background 240ms var(--ease-out);
 }
 
 .ios-shader-host[data-ios-chapter="lilac"] .ios-shader-still--phone {
@@ -330,14 +327,16 @@
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform 160ms var(--ease-out),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease;
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
-.ios-pill-btn:active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  .ios-pill-btn:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .ios-pill-btn--primary {
@@ -1180,23 +1179,25 @@
   color: var(--rg-cloak-fg-light);
   cursor: grab;
   touch-action: none;
-  transition: background-color 160ms ease;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .ios-slide-thumb .ios-glyph {
-  transition: transform 140ms var(--ease-out);
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
 .ios-slide-thumb:active {
   cursor: grabbing;
 }
 
-.ios-slide-thumb:not(:disabled):active .ios-glyph {
-  transform: scale(0.92);
+@media (prefers-reduced-motion: no-preference) {
+  .ios-slide-thumb:not(:disabled):active .ios-glyph {
+    transform: scale(0.92);
+  }
 }
 
 .ios-slide-demo[data-dragging="true"] .ios-slide-thumb {
-  transition: background-color 160ms ease;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .ios-slide-demo[data-signed="true"] .ios-slide-thumb {
@@ -1241,9 +1242,9 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    transform 140ms var(--ease-out),
-    background-color 160ms ease,
-    color 160ms ease;
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .ios-phone-tab svg {
@@ -1251,8 +1252,10 @@
   block-size: 16px;
 }
 
-.ios-phone-tab:active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  .ios-phone-tab:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .ios-phone-tab[data-active="true"],
@@ -1307,13 +1310,15 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    transform 140ms var(--ease-out),
-    background-color 160ms ease,
-    border-color 160ms ease;
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 
-.ios-motion-btn:active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  .ios-motion-btn:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .ios-motion-btn__dot {
@@ -1431,13 +1436,15 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    transform 140ms var(--ease-out),
-    color 160ms ease,
-    background-color 160ms ease;
+    transform var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
-.ios-acc-trigger:active {
-  transform: scale(0.985);
+@media (prefers-reduced-motion: no-preference) {
+  .ios-acc-trigger:active {
+    transform: scale(0.985);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1466,7 +1473,9 @@
 .ios-acc-trigger__chevron {
   display: inline-flex;
   color: var(--ios-fg-subtle);
-  transition: transform 180ms var(--ease-out), color 160ms ease;
+  transition:
+    transform 180ms var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .ios-acc-trigger__chevron svg {
@@ -1732,13 +1741,15 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    transform 140ms var(--ease-out),
-    background-color 160ms ease,
-    color 160ms ease;
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
-.ios-surface-tab:active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  .ios-surface-tab:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .ios-surface-tab[data-active="true"],
@@ -1861,7 +1872,7 @@
   background: var(--ios-glass-bg-strong);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow-md);
-  transition: border-color 160ms ease;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 .ios-stack-layer--0 {
@@ -2122,7 +2133,7 @@
   background: var(--ios-surface-alt);
   color: var(--ios-fg);
   font-size: 0.9375rem;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 .ios-cta__input::placeholder {
@@ -2164,7 +2175,7 @@
 .ios-cta__links a {
   color: var(--ios-fg-muted);
   text-decoration: none;
-  transition: color 140ms ease;
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2256,10 +2267,10 @@
 
 /* Reduced motion & explicit user pause */
 @media (prefers-reduced-motion: reduce) {
-  .ios-page *,
-  .ios-page *::before,
-  .ios-page *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .ios-page .ios-phone-panel,
+  .ios-page .ios-stage-panel,
+  .ios-page .ios-surface-panel,
+  .ios-page .ios-acc-trigger__chevron {
+    transition-property: opacity, color;
   }
 }

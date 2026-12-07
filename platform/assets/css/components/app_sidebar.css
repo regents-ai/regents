@@ -182,6 +182,12 @@ body.workspace-page.workspace-collapsed {
   block-size: .875rem;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-product__chevron {
+    transition: rotate var(--duration-fast) var(--ease-out);
+  }
+}
+
 .workspace-product[open] .workspace-product__chevron {
   rotate: 180deg;
 }
@@ -452,6 +458,7 @@ body.workspace-page.workspace-collapsed {
 @media (prefers-reduced-motion: reduce) {
   .workspace-toggle__line,
   .workspace-toggle > .rg-icon {
-    transition: none;
+    translate: none;
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
 }

@@ -92,7 +92,7 @@
   transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .gallery-toggle:not(:disabled):hover {
     background: var(--color-surface-hover);
   }
@@ -236,7 +236,7 @@
 
 /* Only a pointer that hovers marks the pass it rests on; on a phone a tap would
    leave the mark. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .gallery-pass a:hover {
     border-color: var(--color-link);
   }

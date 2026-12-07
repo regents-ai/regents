@@ -63,16 +63,10 @@ a.rg-discussion__author {
     transform var(--duration-fast) var(--ease-out);
 }
 
-.bar__brand,
-.bar__trigger,
-.bar__link,
-.bar__menu-button,
-.menu__link,
 .sheet__link {
   transition:
     color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
 }
 
@@ -283,23 +277,18 @@ a.wallet-bench__score {
     background: color-mix(in oklch, var(--color-fg) 8%, transparent);
   }
 
-  /* Marketing nav & dropdown items */
+  /* Marketing nav & dropdown items (bar triggers/links & menu links keep
+     their own rules in marketing/bar.css without opacity/delay conflicts). */
   .copy:hover {
     border-color: var(--color-fg);
     background: color-mix(in oklch, var(--color-fg) 8%, transparent);
   }
 
-  .bar__trigger:hover,
-  .bar__link:hover,
   .bar__brand:hover,
   .bar__menu-button:hover,
   .sheet__link:hover,
   .footer__icons a:hover {
     opacity: 0.78;
-  }
-
-  .menu__link:hover {
-    background: color-mix(in oklch, currentColor 7%, transparent);
   }
 
   .card:hover {
@@ -430,9 +419,8 @@ a.wallet-bench__score {
     transform: scale(var(--active-scale));
   }
 
-  /* Subtle press on interactive cards, tabs, pills & rows */
-  .card:active,
-  .plate:active,
+  /* Subtle press on interactive cards, tabs, pills & rows (`.card` and `.plate`
+     keep their own `:active` scale in marketing/marketing.css). */
   .rg-blog__entry > a:active,
   .fleet-entry__card:active,
   .hall-proposal:active,

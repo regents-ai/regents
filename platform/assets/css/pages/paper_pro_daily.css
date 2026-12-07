@@ -114,7 +114,7 @@
 
 /* Only a pointer that hovers marks the pick it rests on; on a phone a tap would
    leave the mark. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .paper-daily__pick:hover {
     background: var(--color-surface-hover);
   }

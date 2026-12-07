@@ -164,8 +164,8 @@
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -302,7 +302,7 @@
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-color: color-mix(in srgb, var(--color-fg) 48%, transparent);
-  transition: text-decoration-color var(--duration-fast) ease;
+  transition: text-decoration-color var(--duration-fast) var(--ease-out);
 }
 
 .cloak-hero__subtitle code {
@@ -332,8 +332,8 @@
   font-weight: 500;
   text-decoration: none;
   transition:
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -471,11 +471,13 @@
   -webkit-user-select: none;
   transition:
     transform var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) ease;
+    background-color var(--duration-fast) var(--ease-out);
 }
 
-.cloak-button:active {
-  transform: scale(var(--active-scale));
+@media (prefers-reduced-motion: no-preference) {
+  .cloak-button:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 /* The main button is the page's opposite: light on the dark page, dark on the
@@ -534,7 +536,7 @@
 .cloak-hero__links a {
   color: var(--color-fg-muted);
   text-decoration: none;
-  transition: color var(--duration-fast) ease;
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -604,8 +606,8 @@
   background: var(--cloak-card-bg);
   text-align: center;
   transition:
-    border-color var(--duration-fast) ease,
-    background-color var(--duration-fast) ease;
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -644,7 +646,7 @@
   letter-spacing: -0.015em;
   text-decoration: none;
   white-space: nowrap;
-  transition: opacity var(--duration-fast) ease;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .cloak-integrations__partner:focus-visible {
@@ -669,7 +671,7 @@
 
 .cloak-integrations__note-link {
   text-decoration: none;
-  transition: color var(--duration-fast) ease;
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
 .cloak-integrations__card .cloak-ecosystem__mark {
@@ -1354,7 +1356,7 @@
   font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
-  transition: opacity var(--duration-fast) ease;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1753,7 +1755,7 @@
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-color: color-mix(in srgb, var(--color-fg) 40%, transparent);
-  transition: text-decoration-color var(--duration-fast) ease;
+  transition: text-decoration-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1874,7 +1876,7 @@
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color var(--duration-fast) ease;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2126,7 +2128,7 @@
   font-weight: 600;
   text-decoration: none;
   transition:
-    opacity var(--duration-fast) ease,
+    opacity var(--duration-fast) var(--ease-out),
     transform var(--duration-fast) var(--ease-out);
 }
 
@@ -2136,8 +2138,10 @@
   }
 }
 
-.cloak-cta:active {
-  transform: translateY(1px);
+@media (prefers-reduced-motion: no-preference) {
+  .cloak-cta:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .cloak-cta svg {
@@ -2254,7 +2258,7 @@
   font-weight: 600;
   letter-spacing: -0.015em;
   text-decoration: none;
-  transition: opacity var(--duration-fast) ease;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .cloak-ecosystem__partner:focus-visible {
@@ -3421,7 +3425,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity var(--duration-fast) ease;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -4064,10 +4068,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cloak-button:active {
-    transform: none;
-  }
-
   @starting-style {
     .cloak-intro[open] {
       transform: none;

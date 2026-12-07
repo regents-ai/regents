@@ -21,23 +21,31 @@
 details:not([open]):has(> [data-panel="list"][data-leaving])::details-content { content-visibility: visible; }
 details:not([open]) > [data-panel="list"][data-leaving] { pointer-events: none; }
 
+/* Anchor dropdown menu scale motion to its top trigger edge by default. */
+[data-panel="menu"] {
+  transform-origin: top center;
+}
+
 /* Copy button word/icon state swap across all surfaces. */
 @media (prefers-reduced-motion: no-preference) {
   .rg-copy :is(.rg-copy__idle, .rg-copy__copied, .rg-copy__selected, .rg-copy__failed) {
-    transition: opacity 140ms var(--ease-out), transform 160ms var(--ease-out), visibility 140ms;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out),
+      visibility var(--duration-fast);
   }
   .rg-copy:not([data-copy-state]) :is(.rg-copy__copied, .rg-copy__selected, .rg-copy__failed),
   .rg-copy[data-copy-state="copied"] :is(.rg-copy__idle, .rg-copy__selected, .rg-copy__failed),
   .rg-copy[data-copy-state="selected"] :is(.rg-copy__idle, .rg-copy__copied, .rg-copy__failed),
   .rg-copy[data-copy-state="failed"] :is(.rg-copy__idle, .rg-copy__copied, .rg-copy__selected) {
     opacity: 0;
-    transform: translateY(.35em);
+    transform: translateY(.25em);
   }
   .rg-copy--icon:not([data-copy-state]) :is(.rg-copy__copied, .rg-copy__selected, .rg-copy__failed),
   .rg-copy--icon[data-copy-state="copied"] :is(.rg-copy__idle, .rg-copy__selected, .rg-copy__failed),
   .rg-copy--icon[data-copy-state="selected"] :is(.rg-copy__idle, .rg-copy__copied, .rg-copy__failed),
   .rg-copy--icon[data-copy-state="failed"] :is(.rg-copy__idle, .rg-copy__copied, .rg-copy__selected) {
-    transform: scale(.5);
+    transform: scale(0.9);
   }
 }
 

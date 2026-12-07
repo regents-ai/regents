@@ -750,9 +750,9 @@
   line-height: 1.2;
   cursor: pointer;
   transition:
-    background-color var(--duration-fast, 150ms) var(--ease-out, ease-out),
-    border-color var(--duration-fast, 150ms) var(--ease-out, ease-out),
-    color var(--duration-fast, 150ms) var(--ease-out, ease-out);
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .account-agent-card__calendar-btn {
@@ -917,8 +917,8 @@
   color: var(--color-fg);
   text-decoration: none;
   transition:
-    border-color var(--duration-fast, 150ms) var(--ease-out, ease-out),
-    background-color var(--duration-fast, 150ms) var(--ease-out, ease-out);
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .account-agents-logo:focus-visible {
@@ -1145,9 +1145,9 @@
   font-weight: 400;
   cursor: pointer;
   transition:
-    background-color var(--duration-fast, 150ms) var(--ease-out, ease-out),
-    border-color var(--duration-fast, 150ms) var(--ease-out, ease-out),
-    color var(--duration-fast, 150ms) var(--ease-out, ease-out);
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .account-schedule-dialog__pill[aria-pressed="true"] {

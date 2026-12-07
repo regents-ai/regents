@@ -47,14 +47,16 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .account-auth-status .account-auth-retry:hover {
     background: var(--color-surface-hover);
   }
 }
 
-.account-auth-status .account-auth-retry:active {
-  transform: scale(var(--active-scale));
+@media (prefers-reduced-motion: no-preference) {
+  .account-auth-status .account-auth-retry:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 .account-auth-status .account-auth-retry:focus-visible {

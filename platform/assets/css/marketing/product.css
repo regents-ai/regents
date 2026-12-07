@@ -82,7 +82,7 @@
   .phero--patchbay-gpu .phero__canvas {
     display: block;
     opacity: 0;
-    transition: opacity 420ms var(--ease-out, ease);
+    transition: opacity 280ms var(--ease-out);
   }
   .phero--patchbay-gpu[data-patchbay-hero-ready="true"] .phero__canvas {
     opacity: 1;

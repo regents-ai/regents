@@ -19,14 +19,16 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .agent-tools-button:hover {
     background: var(--color-surface-hover);
   }
 }
 
-.agent-tools-button:active {
-  transform: scale(var(--active-scale));
+@media (prefers-reduced-motion: no-preference) {
+  .agent-tools-button:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 @media (max-width: 47.99rem) {
@@ -114,7 +116,7 @@
   color: var(--color-fg-muted);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .agent-tools__close:hover {
     background: var(--color-surface-hover);
     color: var(--color-fg);

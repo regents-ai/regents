@@ -167,7 +167,7 @@
   color: var(--color-fg-muted);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .docs-menu a:hover {
     background: var(--color-surface-hover);
   }
@@ -281,7 +281,7 @@
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .docs-hub__card:hover {
     border-color: var(--hairline-strong);
   }
@@ -361,7 +361,7 @@
   color: var(--color-link);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .docs-toc__list a:hover {
     color: var(--color-fg);
   }
@@ -564,7 +564,7 @@
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .docs-pager a:hover {
     border-color: var(--hairline-strong);
   }
@@ -693,8 +693,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .docs-toc-phone summary::after,
-  .docs-hub__card {
+  .docs-toc-phone summary::after {
     transition: none;
   }
 }

@@ -128,14 +128,16 @@
   padding-block: 0.35rem;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .account-chip:hover {
     background: var(--color-surface-hover);
   }
 }
 
-button.account-chip:active {
-  transform: scale(var(--active-scale));
+@media (prefers-reduced-motion: no-preference) {
+  button.account-chip:active {
+    transform: scale(var(--active-scale));
+  }
 }
 
 /* The theme switch has a row of the account menu to itself, its words at the

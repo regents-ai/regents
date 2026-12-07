@@ -59,7 +59,7 @@
   z-index: var(--rg-layer-card);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 480ms var(--ease-out);
+  transition: opacity 280ms var(--ease-out);
 }
 
 .lab-blocks[data-lab-blocks-ready="true"] .lab-blocks__canvas {
@@ -68,7 +68,7 @@
 
 .lab-blocks[data-lab-blocks-ready="true"] .lab-blocks__art {
   visibility: hidden;
-  transition: visibility 0s 480ms;
+  transition: visibility 0s 280ms;
 }
 
 /* The still picture. A crown block takes its colour by its place along the

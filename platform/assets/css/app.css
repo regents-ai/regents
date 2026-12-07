@@ -152,7 +152,6 @@ h6 {
     transition:
       background-color var(--duration-fast) var(--ease-out),
       border-color var(--duration-fast) var(--ease-out),
-      box-shadow var(--duration-fast) var(--ease-out),
       transform var(--duration-fast) var(--ease-out);
   }
 
@@ -172,14 +171,16 @@ h6 {
     cursor: pointer;
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     :is(button:not(.rg-button), select):not(:disabled):hover {
       background: var(--color-surface-hover);
     }
   }
 
-  button:not(.rg-button):not(:disabled):active {
-    transform: scale(var(--active-scale));
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(.rg-button):not(:disabled):active {
+      transform: scale(var(--active-scale));
+    }
   }
 
   /* Any bare <select> outside a custom wrapper still gets an inset chevron so
@@ -291,7 +292,7 @@ input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [typ
    they share its line and on a line of their own on a phone. */
 .regent-footer__legal { display: flex; column-gap: var(--space-3); }
 .regent-footer :is(a, .regent-footer__guide) { transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   :where(.regent-footer :is(a, .regent-footer__guide)):hover { color: var(--color-fg); }
   :where(.regent-footer__social > a):hover { background: var(--color-surface-hover); }
 }
