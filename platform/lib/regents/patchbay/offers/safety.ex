@@ -80,7 +80,8 @@ defmodule Regents.Patchbay.Offers.Safety do
   defp check_link(value) do
     # Public.uri excludes fragments for HTTP requests. A browser may follow a
     # fragment, so validate the whole link's syntax and its network part separately.
-    with false <- Regex.match?(@unsafe_link_char, value),
+    with true <- String.valid?(value),
+         false <- Regex.match?(@unsafe_link_char, value),
          {:ok, _uri} <- URI.new(value),
          [address | _] <- String.split(value, "#", parts: 2),
          {:ok, %{host: host}} <- Public.uri(address),

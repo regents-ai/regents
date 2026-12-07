@@ -137,7 +137,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   """
   @spec web_address?(term()) :: boolean()
   def web_address?(address) when is_binary(address) do
-    not String.match?(address, ~r/[\s<>"']/u) and
+    String.valid?(address) and
+      not String.match?(address, ~r/[\s<>"']/u) and
       match?(
         {:ok, %URI{scheme: "https", host: host, userinfo: nil}}
         when is_binary(host) and host != "",

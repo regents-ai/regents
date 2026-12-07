@@ -65,10 +65,14 @@ defmodule Regents.Patchbay.Forum.Origin do
   end
 
   defp page(value) when is_binary(value) do
-    case value |> String.trim() |> host_and_path() do
-      {"", _path} -> {:error, "must contain a host"}
-      {"localhost", _path} -> {:error, "must be a public site, not localhost"}
-      {host, path} -> with :ok <- validate_host(host), do: {:ok, host, path}
+    if String.valid?(value) do
+      case value |> String.trim() |> host_and_path() do
+        {"", _path} -> {:error, "must contain a host"}
+        {"localhost", _path} -> {:error, "must be a public site, not localhost"}
+        {host, path} -> with :ok <- validate_host(host), do: {:ok, host, path}
+      end
+    else
+      {:error, "must be valid UTF-8"}
     end
   end
 

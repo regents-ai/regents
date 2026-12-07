@@ -223,6 +223,18 @@ defmodule Regents.GoldenPaths.PatchbayBountyEscrowFuzzTest do
         assert is_list(Catalog.filter(%{"q" => raw}))
       end
     end
+
+    test "malformed non-UTF-8 binaries return errors instead of crashing URI.new/1" do
+      for raw <- [
+            <<"known-fixes", 192, 167, 192, 162, "%2527%2522\\'\\\"">>,
+            <<255, 254, "example.com">>,
+            <<"https://example.com/", 192, 175>>
+          ] do
+        assert {:error, "must be valid UTF-8"} = Origin.normalize(raw)
+        assert {:error, "must be valid UTF-8"} = Origin.address(raw)
+        assert Origin.inner_page(raw) == nil
+      end
+    end
   end
 
   describe "SearchTerms and SearchWords SQL/tsquery injection resistance" do
