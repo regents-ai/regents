@@ -166,9 +166,12 @@ defmodule RegentsWeb.Techtree.Journey do
       </div>
 
       <Journey.cube class="ttj-cube" />
-      <span class="ttj-cartridge ttj-cartridge--original">{@comparison.skill.name}</span>
+      <span class="ttj-cartridge ttj-cartridge--original">
+        <span class="ttj-cartridge__label">{@comparison.skill.name}</span>
+      </span>
       <span class="ttj-cartridge ttj-cartridge--revised">
-        <Journey.lit />{@comparison.skill.name}
+        <Journey.lit />
+        <span class="ttj-cartridge__label">{@comparison.skill.name}</span>
       </span>
       <p class="ttj-agent">{@comparison.agent.name}</p>
 

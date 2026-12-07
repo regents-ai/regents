@@ -186,7 +186,7 @@ export const TechtreeJourney = journeyHook(({picture, fit, timeline: tl, chapter
     const trayTo = move(atRest.tray, packed.tray)
     tl.add(tray, {x: [0, trayTo.x], y: [0, trayTo.y], scale: [1, trayTo.scale], duration: l * 0.28, ease: EASE_IN_OUT}, c + l * 0.14)
     const cartridgeTo = move(atRest.revised, packed.revised)
-    tl.add(revised, {x: [0, cartridgeTo.x], y: [0, cartridgeTo.y], duration: l * 0.26, ease: EASE_IN_OUT}, c + l * 0.22)
+    tl.add(revised, {x: [0, cartridgeTo.x], y: [0, cartridgeTo.y], scale: [1, cartridgeTo.scale], duration: l * 0.26, ease: EASE_IN_OUT}, c + l * 0.22)
     tl.add(one(".ttj-sheet"), {opacity: [0, 1], y: [10, 0], duration: l * 0.14, ease: EASE_OUT}, c + l * 0.34)
     tl.add(one(".ttj-key"), {opacity: [0, 1], y: [8, 0], duration: l * 0.14, ease: EASE_OUT}, c + l * 0.42)
     runRim(tl, pack, c + l * 0.56, l * 0.2)

@@ -197,16 +197,12 @@ fn layer(base: vec3f, tint: vec3f, alpha: f32, light: f32) -> vec3f {
     col = layer(col, cWeb, (ray3 * 0.34 + prism * 0.48 + healGlow * 0.18) * w4, light);
   }
 
-  // --- CHAPTER 6 (w5): Agent Offers — symmetrical bilateral escrow brackets & balance ---
+  // --- CHAPTER 6 (w5): Agent Offers — quiet balanced precision halo (zero box clutter) ---
   if (w5 > 0.005) {
-    let offerY = 0.17;
-    let leftBracket = aaLine(sdBox(p - vec2f(-0.27, offerY), vec2f(0.18, 0.095), 0.016), px * 1.0, px);
-    let rightBracket = aaLine(sdBox(p - vec2f(0.27, offerY), vec2f(0.18, 0.095), 0.016), px * 1.0, px);
-    let bridge = aaLine(sdSeg(p, vec2f(-0.09, offerY), vec2f(0.09, offerY)), px * 1.1, px);
-    let diamond = aaLine(sdBox(rot2(0.785398) * (p - vec2f(0.0, offerY)), vec2f(0.048), 0.006), px * 1.15, px);
-    let sealRing = aaLine(length(p - vec2f(0.0, offerY)) - 0.11, px * 0.75, px);
-    col = layer(col, accentCol, (leftBracket + rightBracket) * 0.30 * w5, light);
-    col = layer(col, cX402, (bridge * 0.42 + diamond * 0.55 + sealRing * 0.26) * w5, light);
+    let calmRing = aaLine(qr - 0.245, px * 0.65, px);
+    let balanceLine = aaLine(sdSeg(p, vec2f(-0.34, 0.24), vec2f(0.34, 0.24)), px * 0.55, px);
+    col = layer(col, ink, calmRing * 0.14 * w5, light);
+    col = layer(col, cX402, balanceLine * 0.20 * w5, light);
   }
 
   // Subtle corner frame alignment ticks + precision scroll-progress gauge rail.

@@ -88,10 +88,13 @@
     --cube: 64px;
     --cube-x: 328px;
     --cube-y: 191px;
-    --cart-w: 104px;
+    --cart-w: 196px;
     --cart-h: 30px;
-    --cart-x: 308px;
+    --cart-x: 262px;
     --cart-y: 146px;
+    --cart-pad: 10px;
+    --cart-font: 12px;
+    --cart-pack-k: 1;
     --agent-x: 260px;
     --agent-y: 290px;
     --agent-w: 200px;
@@ -107,29 +110,30 @@
     --g1-y: 146px;
     --g2-x: 610px;
     --g2-y: 226px;
-    --gauge-w: 130px;
+    --gauge-w: 142px;
     --verdict-x: 610px;
     --verdict-y: 312px;
     --bars-x: 300px;
     --bars-y: 380px;
     --bar-w: 44px;
     --bar-h: 88px;
-    --pack-x: 256px;
+    --pack-x: 216px;
     --pack-y: 372px;
-    --pack-w: 248px;
+    --pack-w: 320px;
     --pack-h: 164px;
     --pack-k: 0.42;
-    --slot-x: 272px;
+    --slot-x: 230px;
     --slot-y: 408px;
-    --pcart-x: 384px;
+    --pcart-x: 328px;
     --pcart-y: 404px;
-    --sheet-x: 384px;
+    --sheet-x: 328px;
     --sheet-y: 446px;
-    --sheet-w: 104px;
+    --sheet-w: 196px;
     --sheet-h: 74px;
-    --key-x: 526px;
+    --key-x: 556px;
     --key-y: 432px;
     --label: 13px;
+    --bar-label: 13px;
     --name: 14px;
     --figure: 28px;
     --name-align: center;
@@ -153,10 +157,13 @@
       --cube: 40px;
       --cube-x: 196px;
       --cube-y: 44px;
-      --cart-w: 84px;
+      --cart-w: 152px;
       --cart-h: 22px;
-      --cart-x: 174px;
+      --cart-x: 140px;
       --cart-y: 12px;
+      --cart-pad: 6px;
+      --cart-font: 10px;
+      --cart-pack-k: 0.62;
       --agent-x: 252px;
       --agent-y: 50px;
       --agent-w: 100px;
@@ -172,29 +179,30 @@
       --g1-y: 190px;
       --g2-x: 266px;
       --g2-y: 190px;
-      --gauge-w: 82px;
+      --gauge-w: 84px;
       --verdict-x: 178px;
       --verdict-y: 266px;
       --bars-x: 14px;
       --bars-y: 222px;
       --bar-w: 30px;
       --bar-h: 50px;
-      --pack-x: 14px;
+      --pack-x: 10px;
       --pack-y: 218px;
-      --pack-w: 156px;
+      --pack-w: 164px;
       --pack-h: 116px;
-      --pack-k: 0.38;
-      --slot-x: 24px;
+      --pack-k: 0.34;
+      --slot-x: 18px;
       --slot-y: 248px;
-      --pcart-x: 82px;
+      --pcart-x: 72px;
       --pcart-y: 248px;
-      --sheet-x: 82px;
+      --sheet-x: 72px;
       --sheet-y: 276px;
-      --sheet-w: 84px;
+      --sheet-w: 94px;
       --sheet-h: 54px;
       --key-x: 178px;
       --key-y: 300px;
       --label: 12px;
+      --bar-label: 10.5px;
       --name: 13px;
       --figure: 20px;
       --name-align: start;
@@ -352,24 +360,35 @@
     place-items: center;
     inline-size: var(--cart-w);
     block-size: var(--cart-h);
+    padding-inline: var(--cart-pad);
+    box-sizing: border-box;
     border: 1px solid color-mix(in srgb, var(--journey-ink) 34%, transparent);
     border-radius: var(--radius-sm);
     background: var(--journey-panel);
     box-shadow: var(--shadow-sm);
     font-family: var(--font-family-mono);
-    font-size: var(--label);
-    letter-spacing: 0.04em;
+    font-size: var(--cart-font);
+    letter-spacing: 0.03em;
     white-space: nowrap;
     --journey-rim-r: var(--radius-sm);
     --journey-halo: 8px;
+  }
+  .ttj-cartridge__label {
+    display: block;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .ttj-cartridge--original {
     opacity: calc(1 - var(--s4));
   }
   .ttj-cartridge--revised {
+    --pcart-dx: calc(var(--pcart-x) + var(--cart-w) * var(--cart-pack-k) / 2 - var(--cart-x) - var(--cart-w) / 2);
+    --pcart-dy: calc(var(--pcart-y) + var(--cart-h) * var(--cart-pack-k) / 2 - var(--cart-y) - var(--cart-h) / 2);
     border-color: var(--journey-accent);
     opacity: var(--s4);
-    transform: translate(calc(var(--s6) * (var(--pcart-x) - var(--cart-x))), calc(var(--s6) * (var(--pcart-y) - var(--cart-y))));
+    transform: translate(calc(var(--s6) * var(--pcart-dx)), calc(var(--s6) * var(--pcart-dy))) scale(calc(1 + var(--s6) * (var(--cart-pack-k) - 1)));
   }
   .ttj-cartridge--revised > .journey-lit {
     opacity: 1;
@@ -568,7 +587,7 @@
     opacity: var(--s4);
   }
   .ttj-bar__name {
-    font-size: var(--label);
+    font-size: var(--bar-label);
     line-height: 1.3;
     white-space: nowrap;
   }

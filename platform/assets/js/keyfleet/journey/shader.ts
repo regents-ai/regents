@@ -123,22 +123,28 @@ fn layer(base: vec3f, tint: vec3f, alpha: f32, light: f32) -> vec3f {
     col = layer(col, cTreasury, hexOut * 0.28 * w0, light);
   }
 
-  // --- CHAPTER 2 (w1): Open Rooms — 5-node peer constellation (chords, zero boss) ---
+  // --- CHAPTER 2 (w1): Open Rooms — 8-node peer mesh constellation (octagonal ring, no central boss) ---
   if (w1 > 0.005) {
-    let orbit = aaLine(qr - 0.255, px * 0.85, px);
+    let orbit = aaLine(qr - 0.255, px * 0.75, px);
+    let innerOrbit = aaLine(qr - 0.145, px * 0.45, px);
     var peers: f32 = 0.0;
     var chords: f32 = 0.0;
-    let baseRot = -PI * 0.5 + prog * 0.9;
-    for (var i = 0; i < 5; i = i + 1) {
-      let a0 = baseRot + f32(i) * TAU / 5.0;
-      let a1 = baseRot + f32(i + 2) * TAU / 5.0;
+    let baseRot = -PI * 0.5 + prog * 0.85;
+    for (var i = 0; i < 8; i = i + 1) {
+      let a0 = baseRot + f32(i) * TAU / 8.0;
+      let aNext = baseRot + f32(i + 1) * TAU / 8.0;
+      let aPeer = baseRot + f32(i + 3) * TAU / 8.0;
       let n0 = vec2f(cos(a0), sin(a0)) * 0.255;
-      let n1 = vec2f(cos(a1), sin(a1)) * 0.255;
-      peers = max(peers, 1.0 - smoothstep(0.011, 0.015, length(q - n0)));
-      peers = max(peers, aaLine(length(q - n0) - 0.026, px * 0.65, px) * 0.75);
-      chords = max(chords, aaLine(sdSeg(q, n0, n1), px * 0.55, px));
+      let nNext = vec2f(cos(aNext), sin(aNext)) * 0.255;
+      let nPeer = vec2f(cos(aPeer), sin(aPeer)) * 0.255;
+      peers = max(peers, 1.0 - smoothstep(0.009, 0.013, length(q - n0)));
+      peers = max(peers, aaLine(length(q - n0) - 0.022, px * 0.6, px) * 0.7);
+      chords = max(chords, aaLine(sdSeg(q, n0, nNext), px * 0.55, px));
+      if (i % 2 == 0) {
+        chords = max(chords, aaLine(sdSeg(q, n0, nPeer), px * 0.45, px) * 0.65);
+      }
     }
-    col = layer(col, cRooms, (orbit * 0.32 + peers * 0.52 + chords * 0.22) * w1, light);
+    col = layer(col, cRooms, (orbit * 0.26 + innerOrbit * 0.12 + peers * 0.52 + chords * 0.22) * w1, light);
   }
 
   // --- CHAPTER 3 (w2): ActiveGraph — crisp isometric causal DAG lattice ---

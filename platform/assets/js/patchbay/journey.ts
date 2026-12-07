@@ -217,12 +217,13 @@ function story({root, stage, picture, fit, timeline: tl, chapter}: Scene) {
     showScreen(5, c5.start + l * 0.18, c5)
   }
 
-  // 6. Agent offers: Bays dim calmly to background context; offer rail draws across the
-  // open bay-to-readout gutter and illuminates the free-thread + labeled Paid offer bar.
+  // 6. Agent offers: Bays and their colored feed conduits quiet down to calm context;
+  // one clean offer rail illuminates the free-thread + labeled Paid offer bar.
   {
     const c6 = chapter(6)
     const l = c6.length
-    tl.add(bays, {opacity: [1, 0.56], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.03)
+    tl.add(bays, {opacity: [1, 0.42], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.03)
+    tl.add(all(pic, ".pbj-wire-bay"), {opacity: [1, 0.22], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.03)
     const offerLine = drawables.get("offer")
     if (offerLine) {
       tl.add(offerLine, {draw: ["0 0", "0 1"], duration: l * 0.18, ease: EASE_OUT}, c6.start + l * 0.06)
