@@ -24,7 +24,7 @@ defmodule Regents.Techtree.Factory.Order do
   alias Regents.Account.Accounts.HumanAccount
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Techtree.Factory.Order.{DeliverPackage, PrepareRequest}
-  alias Regents.Techtree.Factory.{Runbook, SkillsPromo}
+  alias Regents.Techtree.Factory.{Runbook, SkillsPromo, SkillsX402Promo}
   alias Regents.Techtree.Projects.Project
 
   @pilot "skills-pilot-v2"
@@ -101,7 +101,8 @@ defmodule Regents.Techtree.Factory.Order do
     :staged_verdict,
     :trace_sha256,
     :cogs_cap_cents,
-    :cogs_limit_cents
+    :cogs_limit_cents,
+    :manual_refund_note
   ]
   @founder Regents.Techtree.Factory.Order.Founder
   @pilot_cents 14_900
@@ -169,7 +170,16 @@ defmodule Regents.Techtree.Factory.Order do
     :cancelled_at,
     :external_job_id,
     :human_account_id,
-    :delivered_project_id
+    :delivered_project_id,
+    :preferred_model,
+    :collateral_urls,
+    :input_fileverse_ddoc_id,
+    :input_fileverse_url,
+    :input_fileverse_sync_status,
+    :output_fileverse_ddoc_id,
+    :output_fileverse_url,
+    :output_fileverse_sync_status,
+    :live_progress
   ]
 
   postgres do
@@ -177,7 +187,11 @@ defmodule Regents.Techtree.Factory.Order do
     schema("techtree_app")
     repo(Regents.Repo)
 
-    migration_defaults(runbook: "fragment(\"'{}'::jsonb\")")
+    migration_defaults(
+      runbook: "fragment(\"'{}'::jsonb\")",
+      collateral_urls: "fragment(\"'{}'::text[]\")",
+      live_progress: "fragment(\"'{}'::jsonb\")"
+    )
 
     check_constraints do
       check_constraint(:quote_amount, "quote_whole",
@@ -220,6 +234,29 @@ defmodule Regents.Techtree.Factory.Order do
       transition(:expire, from: :quoted, to: :expired)
       transition(:claim, from: :paid, to: :running)
       transition(:fail, from: [:paid, :running, :awaiting_decision], to: :failed)
+
+      transition(:issue_manual_refund,
+        from: [
+          :awaiting_payment,
+          :paid,
+          :running,
+          :awaiting_decision,
+          :review,
+          :delivered,
+          :failed,
+          :cancelled
+        ],
+        to: [
+          :awaiting_payment,
+          :paid,
+          :running,
+          :awaiting_decision,
+          :review,
+          :delivered,
+          :failed,
+          :cancelled
+        ]
+      )
     end
   end
 
@@ -300,6 +337,12 @@ defmodule Regents.Techtree.Factory.Order do
         :adoption_target,
         :adoption_failure_cost,
         :adoption_blocker,
+        :preferred_model,
+        :collateral_urls,
+        :agent_wallet,
+        :input_fileverse_ddoc_id,
+        :input_fileverse_url,
+        :input_fileverse_sync_status,
         :request_id,
         :human_account_id
       ]
@@ -312,6 +355,8 @@ defmodule Regents.Techtree.Factory.Order do
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
       argument :material_sha256, :string, allow_nil?: false
       argument :material_size, :integer, allow_nil?: false
+      argument :price_cents, :integer, constraints: [min: 1]
+      argument :diagnostic_fee_cents, :integer, constraints: [min: 0]
 
       validate present(:human_account_id),
         message:
@@ -319,6 +364,7 @@ defmodule Regents.Techtree.Factory.Order do
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
         payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()
         treasury = changeset |> Ash.Changeset.get_argument(:treasury_wallet) |> String.downcase()
 
@@ -333,6 +379,25 @@ defmodule Regents.Techtree.Factory.Order do
             _ -> "base:x402:usdc:" <> tx_hash
           end
 
+        price_cents =
+          Ash.Changeset.get_argument(changeset, :price_cents) || SkillsX402Promo.price_cents()
+
+        diag_cents =
+          case Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) do
+            fee when is_integer(fee) and fee >= 0 -> min(fee, price_cents)
+            _ -> min(SkillsX402Promo.diagnostic_fee_cents(), price_cents)
+          end
+
+        cogs_cap = SkillsX402Promo.cogs_cap_cents()
+        price_usdc = SkillsX402Promo.price_usdc(price_cents)
+        quote_atomic = SkillsX402Promo.price_atomic_int(price_cents)
+
+        agent_wallet =
+          case Ash.Changeset.get_attribute(changeset, :agent_wallet) do
+            w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
+            _ -> payer
+          end
+
         bytes = Ash.Changeset.get_argument(changeset, :material_archive)
         sha = Ash.Changeset.get_argument(changeset, :material_sha256)
         size = Ash.Changeset.get_argument(changeset, :material_size)
@@ -341,10 +406,10 @@ defmodule Regents.Techtree.Factory.Order do
           case Ash.Changeset.get_attribute(changeset, :title) do
             value when is_binary(value) ->
               trimmed = String.trim(value)
-              if trimmed == "", do: "Improve a Skill (x402)", else: trimmed
+              if trimmed == "", do: "Improve a Skill (Promo)", else: trimmed
 
             _ ->
-              "Improve a Skill (x402)"
+              "Improve a Skill (Promo)"
           end
 
         success =
@@ -363,33 +428,46 @@ defmodule Regents.Techtree.Factory.Order do
         project_name =
           "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
 
+        initial_progress = %{
+          "stage" => "paid",
+          "message" => "Payment settled ($#{price_usdc} USDC). Queued for Uplift Factory pickup.",
+          "updated_at" => now_iso,
+          "events" => [
+            %{
+              "stage" => "paid",
+              "message" => "Payment settled ($#{price_usdc} USDC).",
+              "at" => now_iso
+            }
+          ]
+        }
+
         changeset
         |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
         |> Ash.Changeset.force_change_attribute(:lane, :skills)
         |> Ash.Changeset.force_change_attribute(:title, title)
         |> Ash.Changeset.force_change_attribute(:success, success)
         |> Ash.Changeset.force_change_attribute(:project_name, project_name)
-        |> Ash.Changeset.force_change_attribute(:accepted_max_cents, @pilot_cents)
-        |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, 2_000)
-        |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, @cogs_max_cents)
+        |> Ash.Changeset.force_change_attribute(:accepted_max_cents, price_cents)
+        |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, diag_cents)
+        |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, cogs_cap)
         |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @cogs_max_cents)
         |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
           mode: :auto,
           auto_deliver: false,
-          max_gpu_cents: @cogs_max_cents,
+          max_gpu_cents: cogs_cap,
           default_gpu: :auto,
           default_learning_rate: 0.0002,
           default_training_mode: :sft
         })
         |> Ash.Changeset.force_change_attribute(:payer_wallet, payer)
-        |> Ash.Changeset.force_change_attribute(:agent_wallet, payer)
+        |> Ash.Changeset.force_change_attribute(:agent_wallet, agent_wallet)
         |> Ash.Changeset.force_change_attribute(:treasury_wallet, treasury)
         |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
         |> Ash.Changeset.force_change_attribute(:payment_log_index, log_index)
-        |> Ash.Changeset.force_change_attribute(:quote_amount, 149_000_000)
+        |> Ash.Changeset.force_change_attribute(:quote_amount, quote_atomic)
         |> Ash.Changeset.force_change_attribute(
           :quote_scope,
-          "Call-less Skill Uplift ($149.00 USDC)"
+          "Call-less Skill Uplift Promo ($#{price_usdc} USDC)"
         )
         |> Ash.Changeset.force_change_attribute(
           :quote_expires_at,
@@ -403,9 +481,10 @@ defmodule Regents.Techtree.Factory.Order do
         |> Ash.Changeset.force_change_attribute(:material_archive, bytes)
         |> Ash.Changeset.force_change_attribute(:material_sha256, sha)
         |> Ash.Changeset.force_change_attribute(:material_size, size)
+        |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
         |> Ash.Changeset.force_change_attribute(
           :commercial_terms,
-          Regents.Techtree.Factory.Offer.skills_x402_terms()
+          SkillsX402Promo.terms(price_cents, diag_cents)
         )
       end
 
@@ -789,6 +868,15 @@ defmodule Regents.Techtree.Factory.Order do
       prepare build(select: @public_fields)
     end
 
+    read :x402_promo_slots do
+      filter expr(
+               offer == ^@skills_x402 and not is_nil(paid_at) and state != :cancelled and
+                 is_nil(refunded_at)
+             )
+
+      prepare build(select: [:id, :accepted_max_cents])
+    end
+
     read :delivery_order_for_project do
       get? true
       argument :project_id, :uuid, allow_nil?: false
@@ -968,6 +1056,128 @@ defmodule Regents.Techtree.Factory.Order do
       change atomic_update(:refunded_at, expr(now()))
     end
 
+    update :issue_manual_refund do
+      accept [:manual_refund_note]
+      require_atomic? false
+      argument :refund_cents, :integer, allow_nil?: false, constraints: [min: 1]
+      argument :refund_transaction_hash, :string
+      argument :cancel_job, :boolean, default: false
+
+      validate present(:paid_at), message: "Order must be paid before issuing a refund."
+      validate absent(:refunded_at), message: "This order has already been refunded."
+
+      change fn changeset, _context ->
+        order = changeset.data
+        refund_cents = Ash.Changeset.get_argument(changeset, :refund_cents)
+        max_cents = order.accepted_max_cents || quote_cents(order.quote_amount)
+        raw_hash = Ash.Changeset.get_argument(changeset, :refund_transaction_hash)
+        cancel_job? = Ash.Changeset.get_argument(changeset, :cancel_job) == true
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+        if not is_integer(max_cents) or refund_cents > max_cents do
+          Ash.Changeset.add_error(changeset,
+            field: :refund_cents,
+            message: "Refund amount cannot exceed the paid maximum."
+          )
+        else
+          normalized_hash =
+            case raw_hash do
+              h when is_binary(h) ->
+                trimmed = String.trim(h)
+
+                cond do
+                  trimmed == "" ->
+                    :none
+
+                  Regex.match?(~r/\A0x[0-9a-fA-F]{64}\z/, trimmed) ->
+                    {:ok, String.downcase(trimmed)}
+
+                  true ->
+                    :invalid
+                end
+
+              _ ->
+                :none
+            end
+
+          case normalized_hash do
+            :invalid ->
+              Ash.Changeset.add_error(changeset,
+                field: :refund_transaction_hash,
+                message:
+                  "Refund transaction hash must be a 0x-prefixed 64-hex hash or left blank."
+              )
+
+            hash_res ->
+              amount_due = max(max_cents - refund_cents, 0)
+              refund_usdc = SkillsX402Promo.format_cents_usdc(refund_cents)
+
+              existing_events =
+                case order.live_progress do
+                  %{"events" => list} when is_list(list) -> list
+                  _ -> []
+                end
+
+              new_event = %{
+                "stage" => "refunded",
+                "message" => "Manual refund of $#{refund_usdc} USDC submitted by founder.",
+                "at" => now_iso
+              }
+
+              updated_progress =
+                (order.live_progress || %{})
+                |> Map.put("stage", "refunded")
+                |> Map.put("message", "Refunded $#{refund_usdc} USDC.")
+                |> Map.put("updated_at", now_iso)
+                |> Map.put("events", Enum.take(existing_events ++ [new_event], -25))
+
+              changeset =
+                changeset
+                |> Ash.Changeset.force_change_attribute(:refund_cents, refund_cents)
+                |> Ash.Changeset.force_change_attribute(:amount_due_cents, amount_due)
+                |> Ash.Changeset.force_change_attribute(:refunded_at, now)
+                |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+
+              changeset =
+                case hash_res do
+                  {:ok, tx_hash} ->
+                    changeset
+                    |> Ash.Changeset.force_change_attribute(:refund_transaction_hash, tx_hash)
+                    |> Ash.Changeset.force_change_attribute(:refund_log_index, 0)
+
+                  :none ->
+                    changeset
+                end
+
+              if cancel_job? and order.state in [:awaiting_payment, :paid] do
+                changeset
+                |> AshStateMachine.transition_state(:cancelled)
+                |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
+              else
+                changeset
+              end
+          end
+        end
+      end
+    end
+
+    update :record_fileverse_links do
+      accept [
+        :input_fileverse_ddoc_id,
+        :input_fileverse_url,
+        :input_fileverse_sync_status,
+        :output_fileverse_ddoc_id,
+        :output_fileverse_url,
+        :output_fileverse_sync_status
+      ]
+    end
+
+    update :record_progress do
+      accept [:live_progress]
+      require_attributes [:live_progress]
+    end
+
     update :expire do
       accept []
 
@@ -1071,6 +1281,8 @@ defmodule Regents.Techtree.Factory.Order do
              :create_x402_skills_order,
              :x402_skills_order,
              :x402_skills_order_by_tx,
+             :x402_promo_slots,
+             :record_progress,
              :bridge_list,
              :bridge_get,
              :authorize_payment,
@@ -1112,13 +1324,14 @@ defmodule Regents.Techtree.Factory.Order do
              :start_pilot,
              :end_prepaid_pilot,
              :release_pilot,
-             :record_handling
+             :record_handling,
+             :issue_manual_refund
            ]) do
       access_type :strict
       authorize_if @founder
     end
 
-    policy action(:bridge_authorization) do
+    policy action([:bridge_authorization, :record_fileverse_links]) do
       authorize_if @founder
       authorize_if actor_attribute_equals(:role, :system)
     end
@@ -1289,6 +1502,27 @@ defmodule Regents.Techtree.Factory.Order do
     attribute :cancelled_at, :utc_datetime_usec, public?: true
 
     attribute :external_job_id, :string, public?: true, constraints: [max_length: 120]
+
+    attribute :preferred_model, :string, public?: true, constraints: [max_length: 120]
+
+    attribute :collateral_urls, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true
+
+    attribute :input_fileverse_ddoc_id, :string, public?: true, constraints: [max_length: 120]
+    attribute :input_fileverse_url, :string, public?: true, constraints: [max_length: 2048]
+    attribute :input_fileverse_sync_status, :string, public?: true, constraints: [max_length: 32]
+    attribute :output_fileverse_ddoc_id, :string, public?: true, constraints: [max_length: 120]
+    attribute :output_fileverse_url, :string, public?: true, constraints: [max_length: 2048]
+    attribute :output_fileverse_sync_status, :string, public?: true, constraints: [max_length: 32]
+
+    attribute :live_progress, :map,
+      allow_nil?: false,
+      default: %{},
+      public?: true
+
+    attribute :manual_refund_note, :string, constraints: [max_length: 500]
 
     # Retained nullable for backwards compatibility with legacy techtree.sh rows.
     attribute :agent_id, :uuid, allow_nil?: true, public?: true
@@ -1484,6 +1718,22 @@ defmodule Regents.Techtree.Factory.Order do
       get_by: [:payment_transaction_hash],
       get?: true,
       not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :list_x402_promo_slots,
+      action: :x402_promo_slots,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_fileverse_links,
+      action: :record_fileverse_links,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_order_progress,
+      action: :record_progress,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_manual_refund,
+      action: :issue_manual_refund,
       functions: [:subject, :can, :can?, :action, :action!]
 
     define :get_skills_promo_request,

@@ -25,7 +25,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Chain.Address
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Offer, Order, PaymentRails, PilotInvoice}
+
+  alias Regents.Techtree.Factory.{
+    Fileverse,
+    Offer,
+    Order,
+    PaymentRails,
+    PilotInvoice,
+    SkillsX402Promo
+  }
+
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.ClientAddress
   alias RegentsWeb.Techtree.{ExactResponse, Outage, ProjectPackageController}
@@ -37,11 +46,6 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   alias X402.Scheme.ExactEVM
 
   @offer "skills-pilot-x402-v1"
-  @price_usdc "149.00"
-  @price_atomic "149000000"
-  @diagnostic_fee_usdc "20.00"
-  @no_gain_refund_usdc "129.00"
-  @failure_refund_usdc "149.00"
   @max_timeout_seconds 300
   @max_intake_bytes 5_242_880
   @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
@@ -53,7 +57,6 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   @nonce_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
   @hex_sig_pattern ~r/\A0x[0-9a-fA-F]{2,}\z/
   @expose_headers "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, WWW-Authenticate, Payment-Receipt, X-Package-SHA256"
-  @description "Techtree Call-Less Skill Uplift ($149 USDC max; $20 diagnostic cap / $129 refund if no verified gain)"
 
   @optional_text_limits [
     {"title", :title, 200},
@@ -82,7 +85,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     |> put_resp_header("access-control-allow-methods", "GET, POST, OPTIONS")
     |> put_resp_header(
       "access-control-allow-headers",
-      "Payment-Signature, X-Payment, Authorization, X-Arc-Tx-Hash, X-Order-Status-Token, Signature, Signature-Input, Content-Digest, X-CSRF-Token, Content-Type"
+      "Payment-Signature, X-Payment, Authorization, X-Arc-Tx-Hash, X-Order-Status-Token, Signature, Signature-Input, X-SIWA-Receipt, X-SIWA-Signature, X-SIWA-Signature-Input, X-Key-Id, X-Timestamp, X-Agent-Wallet-Address, X-Agent-Chain-Id, Content-Digest, X-CSRF-Token, Content-Type"
     )
     |> put_resp_header("access-control-max-age", "600")
     |> put_resp_header("vary", "Origin, Access-Control-Request-Headers")
@@ -92,15 +95,20 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   def discovery(conn, _params) do
     treasury = PilotInvoice.treasury()
     endpoint = resource_url(conn)
+    promo = current_slot_summary()
+    price_usdc = SkillsX402Promo.price_usdc()
+    price_atomic = SkillsX402Promo.price_atomic()
 
     body = %{
-      available: not is_nil(treasury),
+      available: not is_nil(treasury) and promo.open,
       offer: @offer,
       lane: "skills",
       x402_version: 2,
       scheme: "exact",
-      price_usdc: @price_usdc,
-      price_atomic: @price_atomic,
+      price_usdc: price_usdc,
+      price_atomic: price_atomic,
+      promo: promo,
+      fileverse_enabled: Fileverse.configured?(),
       network: USDC.network(),
       asset: USDC.asset(),
       pay_to: treasury,
@@ -114,6 +122,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "Verified recipient account is required before HTTP 402 or payment settlement so delivered packages bind to an account and are guaranteed downloadable.",
         methods: ["paired_siwa_agent", "signed_in_session"]
       },
+      required_fields: %{
+        material_archive_base64:
+          "Base64-encoded <= 5 MiB .tar.gz containing SKILL.md, >= 3 cases/*.json, and optional references/ or collateral/ files",
+        preferred_model: %{
+          description: "Target production model ID for this Skill",
+          allowed_values: SkillsX402Promo.supported_model_ids(),
+          catalog: SkillsX402Promo.supported_models()
+        },
+        collateral_urls:
+          "Array of public https:// collateral URLs (up to 10), \"none\", or [] when references/ or collateral/ files are packed inside the archive"
+      },
       rails: PaymentRails.discovery_rails(treasury),
       archive_requirements: archive_requirements(),
       refund_policy: refund_policy(),
@@ -123,19 +142,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           method: "POST",
           url: endpoint,
           description:
-            "Authenticate as a paired SIWA agent (or signed-in Regents account) and send JSON with material_archive_base64 (and optional material_sha256, title, success) without payment headers to validate the Skill archive at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base & Arc x402 v2) and WWW-Authenticate: Payment (Tempo & Arc MPP) challenges."
+            "Authenticate as a paired SIWA agent (or signed-in Regents account) and send JSON with material_archive_base64, preferred_model, and collateral_urls (or references/ / collateral/ files inside the archive) without payment headers to validate at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base & Arc x402 v2) and WWW-Authenticate: Payment (Tempo & Arc MPP) challenges."
         },
         step_2: %{
           method: "POST",
           url: endpoint,
           description:
-            "Retry the same authenticated POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453) or Arc USDC (eip155:5042) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217) or Arc USDC (eip155:5042) MPP charge (type: hash or transaction); or (c) X-Arc-Tx-Hash / JSON arc_tx_hash for direct Arc Mainnet USDC transfers. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, and status_token."
+            "Retry the same authenticated POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453) or Arc USDC (eip155:5042) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217) or Arc USDC (eip155:5042) MPP charge (type: hash or transaction); or (c) X-Arc-Tx-Hash / JSON arc_tx_hash for direct Arc Mainnet USDC transfers. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, status_token, and Fileverse.io input link."
         },
         step_3: %{
           method: "GET",
           url: "#{endpoint}/:id/package",
           description:
-            "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token). Once state is delivered, download the verified .tar.gz package from delivery.package_download_url (using status_token) or from your account's Projects endpoint."
+            "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token) for live state, Fileverse.io input/output links, and delivery status. Once state is delivered, download the verified .tar.gz package from delivery.package_download_url or open the hosted Fileverse.io final output link."
         }
       }
     }
@@ -156,21 +175,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury} <- fetch_treasury(),
          {:ok, material} <- validate_archive(params),
-         {:ok, buyer_attrs} <- validate_buyer_fields(params),
-         {:ok, conn, human_account_id} <- resolve_recipient_account(conn) do
-      buyer_attrs = Map.put(buyer_attrs, :human_account_id, human_account_id)
+         {:ok, buyer_attrs} <- validate_buyer_fields(params, material),
+         {:ok, conn, human_account_id, agent_wallet} <- resolve_recipient_account(conn),
+         {:ok, promo} <- check_promo_slots() do
+      buyer_attrs =
+        buyer_attrs
+        |> Map.put(:human_account_id, human_account_id)
+        |> maybe_put_agent_wallet(agent_wallet)
+
       x402_requirements = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
       payment_required = build_payment_required(conn, x402_requirements)
 
       mpp_challenges =
         PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
-          description: @description,
+          description: SkillsX402Promo.description(),
           ttl_seconds: @max_timeout_seconds
         )
 
       case extract_payment(conn, params) do
         :none ->
-          send_payment_required(conn, payment_required, mpp_challenges, treasury, material)
+          send_payment_required(conn, payment_required, mpp_challenges, treasury, material, promo)
 
         {:x402, raw_payment} ->
           handle_x402_submission(
@@ -235,8 +259,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           401,
           :recipient_account_required,
           "A verified Regents recipient account is required before payment can be challenged or settled.",
-          "Sign in on regents.sh or sign this request with a paired SIWA agent so Techtree can bind and deliver your Skill Uplift package before any $149.00 USDC payment is settled."
+          "Sign in on regents.sh or sign this request with a paired SIWA agent so Techtree can bind and deliver your Skill Uplift package before any $#{SkillsX402Promo.price_usdc()} USDC payment is settled."
         )
+
+      {:promo_sold_out, promo} ->
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_status(410)
+        |> json(%{
+          error: %{
+            code: "promo_sold_out",
+            message:
+              "All #{promo.max_slots} promotional $#{promo.price_usdc} Skill Uplift slots are currently filled.",
+            hint:
+              "No payment was charged. Check GET /api/v1/techtree/skills/uplift later or contact build@regents.sh."
+          },
+          promo: promo
+        })
+
+      :database_down ->
+        unavailable(conn)
     end
   end
 
@@ -246,12 +288,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       |> ExactResponse.put_api_headers()
       |> put_cors_headers()
 
-    with {:ok, order} <- authorize_status_order(conn, id) do
-      conn
-      |> put_resp_header("cache-control", "no-store")
-      |> json(serialize_status(order, conn))
-    else
-      error -> send_status_auth_error(conn, error)
+    case authorize_status_order(conn, id) do
+      {:ok, order} ->
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> json(serialize_status(order, conn))
+
+      error ->
+        send_status_auth_error(conn, error)
     end
   end
 
@@ -368,19 +412,18 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
            validate_x402_payment(raw_payment, requirements, treasury),
          replay_keys = build_x402_replay_keys(requirement["network"], payer, nonce, payment),
          :ok <- claim_replay_keys(replay_keys, material.sha256) do
-      verify_and_settle_x402(
-        conn,
-        payment,
-        rail,
-        payer,
-        treasury,
-        requirement,
-        payment_required,
-        mpp_challenges,
-        replay_keys,
-        material,
-        buyer_attrs
-      )
+      verify_and_settle_x402(conn, %{
+        payment: payment,
+        rail: rail,
+        payer: payer,
+        treasury: treasury,
+        requirement: requirement,
+        payment_required: payment_required,
+        mpp_challenges: mpp_challenges,
+        replay_keys: replay_keys,
+        material: material,
+        buyer_attrs: buyer_attrs
+      })
     else
       {:payment_invalid, reason} ->
         send_payment_rejected(conn, payment_required, mpp_challenges, treasury, material, reason)
@@ -397,41 +440,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp verify_and_settle_x402(
-         conn,
-         payment,
-         rail,
-         payer,
-         treasury,
-         requirement,
-         payment_required,
-         mpp_challenges,
-         replay_keys,
-         material,
-         buyer_attrs
-       ) do
-    case facilitator_verify(rail, payment, requirement) do
+  defp verify_and_settle_x402(conn, ctx) do
+    case facilitator_verify(ctx.rail, ctx.payment, ctx.requirement) do
       {:ok, %{status: status, body: %{"isValid" => true}}} when status in 200..299 ->
-        settle_and_create_x402_order(
-          conn,
-          payment,
-          rail,
-          payer,
-          treasury,
-          requirement,
-          payment_required,
-          mpp_challenges,
-          material,
-          buyer_attrs
-        )
+        settle_and_create_x402_order(conn, ctx)
 
       {:ok, %{status: status, body: %{"isValid" => false} = body}} when status in 200..299 ->
-        release_replay_keys(replay_keys)
+        release_replay_keys(ctx.replay_keys)
         reason = refusal_message(body["invalidReason"], "Payment verification was rejected.")
-        send_payment_rejected(conn, payment_required, mpp_challenges, treasury, material, reason)
+
+        send_payment_rejected(
+          conn,
+          ctx.payment_required,
+          ctx.mpp_challenges,
+          ctx.treasury,
+          ctx.material,
+          reason
+        )
 
       _error ->
-        release_replay_keys(replay_keys)
+        release_replay_keys(ctx.replay_keys)
 
         ExactResponse.send_error(
           conn,
@@ -446,18 +474,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   # Once settlement is attempted, NEVER release the replay claim: on success,
   # refusal after dispatch, or ambiguous timeout, the claim stays held so
   # retries cannot double-settle the same authorization.
-  defp settle_and_create_x402_order(
-         conn,
-         payment,
-         rail,
-         payer,
-         treasury,
-         requirement,
-         payment_required,
-         mpp_challenges,
-         material,
-         buyer_attrs
-       ) do
+  defp settle_and_create_x402_order(conn, ctx) do
+    %{
+      payment: payment,
+      rail: rail,
+      payer: payer,
+      treasury: treasury,
+      requirement: requirement,
+      payment_required: payment_required,
+      mpp_challenges: mpp_challenges,
+      material: material,
+      buyer_attrs: buyer_attrs
+    } = ctx
+
     case facilitator_settle(rail, payment, requirement) do
       {:ok, %{status: status, body: %{"success" => true, "transaction" => tx_hash} = settle_body}}
       when status in 200..299 and is_binary(tx_hash) and tx_hash != "" ->
@@ -764,7 +793,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         send_replay_conflict(
           conn,
           "This on-chain payment transaction has already been redeemed for an order.",
-          "Do not reuse an already-redeemed transaction hash. Send a fresh $149.00 transfer for a new order."
+          "Do not reuse an already-redeemed transaction hash. Send a fresh $#{SkillsX402Promo.price_usdc()} transfer for a new order."
         )
 
       :replay_cache_unavailable ->
@@ -889,7 +918,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           mpp_challenges,
           treasury,
           material,
-          "No qualifying >= $149.00 transfer to the Techtree treasury was found in that #{label} transaction."
+          "No qualifying >= $#{SkillsX402Promo.price_usdc()} transfer to the Techtree treasury was found in that #{label} transaction."
         )
 
       _other ->
@@ -921,12 +950,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payment_reference: settlement.payment_reference,
         material_archive: material.bytes,
         material_sha256: material.sha256,
-        material_size: material.size
+        material_size: material.size,
+        price_cents: SkillsX402Promo.price_cents(),
+        diagnostic_fee_cents: SkillsX402Promo.diagnostic_fee_cents()
       })
       |> maybe_put_signed_in_human(conn)
 
     case Outage.read(fn -> Factory.open_x402_skills_order(order_attrs) end) do
       {:ok, {:ok, order}} ->
+        order = maybe_publish_initial_fileverse(order, material)
+
         status_token =
           Phoenix.Token.sign(RegentsWeb.Endpoint, @status_token_salt, %{
             order_id: order.id,
@@ -944,18 +977,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           order_id: order.id,
           offer: order.offer,
           state: order.state,
+          preferred_model: order.preferred_model,
+          collateral_urls: order.collateral_urls || [],
           payment_rail: settlement.rail,
           payment_network: settlement.network,
           payment_asset: settlement.asset,
           payment_reference: order.payment_reference,
           payer_wallet: order.payer_wallet,
+          agent_wallet: order.agent_wallet,
           treasury_wallet: order.treasury_wallet,
           payment_transaction_hash: order.payment_transaction_hash,
           material_sha256: order.material_sha256,
           material_size: order.material_size,
+          initial_output_url: order.input_fileverse_url,
+          input_fileverse_ddoc_id: order.input_fileverse_ddoc_id,
+          input_fileverse_url: order.input_fileverse_url,
+          input_fileverse_sync_status: order.input_fileverse_sync_status,
           paid_at: order.paid_at,
           status_url: status_url(conn, order.id),
           status_token: status_token,
+          promo: current_slot_summary(),
           refund_policy: refund_policy()
         })
 
@@ -1110,6 +1151,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp validate_evm_authorization(payment, treasury) do
+    expected_atomic = SkillsX402Promo.price_atomic()
+
     with %{
            "signature" => signature,
            "authorization" => %{
@@ -1125,17 +1168,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          true <- payer != treasury,
          {:ok, recipient} <- Address.normalize(raw_to),
          true <- recipient == treasury,
-         true <- value == @price_atomic,
+         true <- value == expected_atomic,
          true <- is_binary(nonce) and Regex.match?(@nonce_pattern, nonce) do
       {:ok, payer, String.downcase(nonce)}
     else
       _ ->
         {:payment_invalid,
-         "Payment authorization must be an exact USDC EIP-3009 transfer of #{@price_atomic} atomic units to the Techtree treasury from a distinct payer wallet."}
+         "Payment authorization must be an exact USDC EIP-3009 transfer of #{expected_atomic} atomic units to the Techtree treasury from a distinct payer wallet."}
     end
   end
 
   defp run_exact_evm_precheck(payment, requirement) do
+    expected_atomic = SkillsX402Promo.price_atomic()
+
     case ExactEVM.precheck(payment, requirement, []) do
       :ok ->
         :ok
@@ -1144,7 +1189,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         {:payment_invalid, "Payment authorization pays a different wallet than the treasury."}
 
       {:error, {:precheck_failed, :amount_mismatch}} ->
-        {:payment_invalid, "Payment authorization amount does not equal #{@price_atomic}."}
+        {:payment_invalid, "Payment authorization amount does not equal #{expected_atomic}."}
 
       {:error, {:precheck_failed, :authorization_expired}} ->
         {:payment_invalid, "Payment authorization has expired."}
@@ -1234,7 +1279,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp configured_facilitator(:arc_x402) do
     Application.get_env(:regents, :techtree_arc_x402_facilitator) ||
-      Application.get_env(:regents, :techtree_x402_facilitator, RegentPayments.Facilitator)
+      Application.get_env(:regents, :techtree_x402_facilitator) ||
+      Regents.Techtree.ArcX402Facilitator
   end
 
   defp configured_facilitator(_rail) do
@@ -1249,7 +1295,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     cond do
       not is_binary(encoded) or encoded == "" ->
         {:unprocessable, :missing_materials, "material_archive_base64 is required.",
-         "Pack SKILL.md beside cases/ (at least 3 JSON cases) into a <= 5 MiB .tar.gz and base64-encode it."}
+         "Pack SKILL.md beside cases/ (at least 3 JSON cases) and optional references/ or collateral/ into a <= 5 MiB .tar.gz and base64-encode it."}
 
       byte_size(encoded) > @max_intake_base64 ->
         {:unprocessable, :materials_too_large, "The material archive is over 5 MB.",
@@ -1257,9 +1303,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       true ->
         with {:ok, bytes} <- decode_base64_archive(encoded),
-             {:ok, %{sha256: sha, size: size}} <- check_skills_archive(bytes),
-             :ok <- check_optional_sha256(params["material_sha256"], sha) do
-          {:ok, %{bytes: bytes, sha256: sha, size: size}}
+             {:ok, inspection} <- check_skills_archive(bytes),
+             :ok <- check_optional_sha256(params["material_sha256"], inspection.sha256) do
+          {:ok, Map.put(inspection, :bytes, bytes)}
         end
     end
   end
@@ -1280,9 +1326,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp check_skills_archive(bytes) do
-    case Package.check_intake_archive(bytes, :skills_pilot) do
-      {:ok, %{sha256: sha, size: size}} ->
-        {:ok, %{sha256: sha, size: size}}
+    case Package.inspect_skills_intake(bytes) do
+      {:ok, inspection} ->
+        {:ok, inspection}
 
       {:error, reason} ->
         {:unprocessable, :invalid_materials, reason, Order.pilot_intake()}
@@ -1317,10 +1363,30 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        "material_sha256 must be a 64-character hex string.",
        "Pass a 64-hex SHA-256 string or omit material_sha256."}
 
-  defp validate_buyer_fields(params) do
+  defp validate_buyer_fields(params, material) do
     with {:ok, attrs} <- collect_optional_text_fields(params),
-         {:ok, attrs} <- validate_optional_request_id(params["request_id"], attrs) do
-      {:ok, attrs}
+         {:ok, attrs} <- validate_optional_request_id(params["request_id"], attrs),
+         {:ok, preferred_model} <- validate_preferred_model(params["preferred_model"]),
+         {:ok, collateral_urls} <-
+           validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
+      {:ok,
+       attrs
+       |> Map.put(:preferred_model, preferred_model)
+       |> Map.put(:collateral_urls, collateral_urls)}
+    end
+  end
+
+  defp validate_preferred_model(raw) do
+    case SkillsX402Promo.validate_preferred_model(raw) do
+      {:ok, model} -> {:ok, model}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_collateral_urls(raw, has_archive_collateral?) do
+    case SkillsX402Promo.validate_collateral_urls(raw, has_archive_collateral?) do
+      {:ok, urls} -> {:ok, urls}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
   end
 
@@ -1375,9 +1441,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp resolve_recipient_account(conn) do
-    case recipient_human_account_id(conn.assigns) do
-      id when is_integer(id) -> {:ok, conn, id}
-      nil -> :recipient_account_required
+    case {recipient_human_account_id(conn.assigns), recipient_agent_wallet(conn.assigns)} do
+      {id, wallet} when is_integer(id) -> {:ok, conn, id, wallet}
+      {nil, _} -> :recipient_account_required
     end
   end
 
@@ -1388,6 +1454,43 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       %{current_human_account: %{id: id}} when is_integer(id) -> id
       %{current_human: %{id: id}} when is_integer(id) -> id
       _ -> nil
+    end
+  end
+
+  defp recipient_agent_wallet(assigns) do
+    case assigns do
+      %{actor: %Agent{wallet_address: w}} when is_binary(w) and w != "" -> String.downcase(w)
+      _ -> nil
+    end
+  end
+
+  defp maybe_put_agent_wallet(attrs, nil), do: attrs
+  defp maybe_put_agent_wallet(attrs, wallet), do: Map.put(attrs, :agent_wallet, wallet)
+
+  defp check_promo_slots do
+    case Outage.read(fn -> Factory.x402_promo_slot_status() end) do
+      {:ok, {:ok, %{open: true} = promo}} -> {:ok, promo}
+      {:ok, {:ok, promo}} -> {:promo_sold_out, promo}
+      {:ok, {:error, _}} -> :database_down
+      :database_down -> :database_down
+    end
+  end
+
+  defp current_slot_summary do
+    case Outage.read(fn -> Factory.x402_promo_slot_status() end) do
+      {:ok, {:ok, promo}} -> promo
+      _ -> SkillsX402Promo.slot_summary(0)
+    end
+  end
+
+  defp maybe_publish_initial_fileverse(order, material) do
+    if Fileverse.configured?() do
+      case Factory.publish_initial_fileverse(order, material) do
+        {:ok, updated} -> updated
+        _ -> order
+      end
+    else
+      order
     end
   end
 
@@ -1409,7 +1512,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       "error" => "Payment is required to submit a Techtree Skill Uplift order.",
       "resource" => %{
         "url" => resource_url(conn),
-        "description" => @description,
+        "description" => SkillsX402Promo.description(),
         "mimeType" => "application/json"
       },
       "accepts" => requirements,
@@ -1424,15 +1527,28 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       method: :post,
       body_type: "json",
       input: %{
-        "material_archive_base64" => "<base64-encoded <=5 MiB .tar.gz with SKILL.md and cases/>",
-        "title" => "Improve a Skill (x402)"
+        "material_archive_base64" =>
+          "<base64-encoded <=5 MiB .tar.gz with SKILL.md, cases/, and optional references/ or collateral/>",
+        "preferred_model" => "qwen3-4b",
+        "collateral_urls" => ["https://docs.example.com/skill-guide"],
+        "title" => "Improve a Skill (Promo)"
       },
       input_schema: %{
         "type" => "object",
-        "required" => ["material_archive_base64"],
+        "required" => ["material_archive_base64", "preferred_model"],
         "properties" => %{
           "material_archive_base64" => %{"type" => "string"},
           "material_sha256" => %{"type" => "string"},
+          "preferred_model" => %{
+            "type" => "string",
+            "enum" => SkillsX402Promo.supported_model_ids()
+          },
+          "collateral_urls" => %{
+            "oneOf" => [
+              %{"type" => "string", "const" => "none"},
+              %{"type" => "array", "items" => %{"type" => "string", "format" => "uri"}}
+            ]
+          },
           "title" => %{"type" => "string"},
           "success" => %{"type" => "string"},
           "customer_company" => %{"type" => "string"},
@@ -1446,6 +1562,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "order_id" => "00000000-0000-4000-8000-000000000000",
           "offer" => @offer,
           "state" => "paid",
+          "preferred_model" => "qwen3-4b",
+          "initial_output_url" => "https://ddocs.new/...",
           "status_url" => "https://regents.sh/api/v1/techtree/skills/uplift/...",
           "status_token" => "<signed-token>"
         }
@@ -1453,7 +1571,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     )
   end
 
-  defp send_payment_required(conn, payment_required, mpp_challenges, treasury, material) do
+  defp send_payment_required(conn, payment_required, mpp_challenges, treasury, material, promo) do
     {:ok, encoded} = PaymentRequired.encode(payment_required)
 
     conn
@@ -1465,8 +1583,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     |> json(%{
       status: "payment_required",
       offer: @offer,
-      price_usdc: @price_usdc,
-      price_atomic: @price_atomic,
+      price_usdc: SkillsX402Promo.price_usdc(),
+      price_atomic: SkillsX402Promo.price_atomic(),
+      promo: promo,
       material_sha256: material.sha256,
       material_size: material.size,
       payment_required: payment_required,
@@ -1495,8 +1614,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "Retry with PAYMENT-SIGNATURE (Base or Arc x402 v2), Authorization: Payment (Tempo or Arc MPP), or X-Arc-Tx-Hash (Arc Mainnet USDC)."
       },
       offer: @offer,
-      price_usdc: @price_usdc,
-      price_atomic: @price_atomic,
+      price_usdc: SkillsX402Promo.price_usdc(),
+      price_atomic: SkillsX402Promo.price_atomic(),
+      promo: current_slot_summary(),
       material_sha256: material.sha256,
       material_size: material.size,
       payment_required: rejected_terms,
@@ -1540,6 +1660,42 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp serialize_status(order, conn) do
+    refund_map = build_status_refund_map(order)
+
+    %{
+      order_id: order.id,
+      offer: order.offer,
+      lane: order.lane,
+      title: order.title,
+      success: order.success,
+      state: order.state,
+      preferred_model: order.preferred_model,
+      collateral_urls: order.collateral_urls || [],
+      live_progress: order.live_progress || %{},
+      payer_wallet: order.payer_wallet,
+      agent_wallet: order.agent_wallet,
+      treasury_wallet: order.treasury_wallet,
+      payment_transaction_hash: order.payment_transaction_hash,
+      payment_reference: order.payment_reference,
+      material_sha256: order.material_sha256,
+      material_size: order.material_size,
+      initial_output_url: order.input_fileverse_url,
+      final_output_url: order.output_fileverse_url,
+      fileverse: build_fileverse_status_map(order),
+      accepted_max_usdc: format_cents_usdc(order.accepted_max_cents),
+      diagnostic_fee_usdc: format_cents_usdc(order.diagnostic_fee_cents),
+      amount_due_usdc: format_cents_usdc(order.amount_due_cents),
+      paid_at: order.paid_at,
+      started_at: order.started_at,
+      claimed_at: order.claimed_at,
+      delivered_at: order.delivered_at,
+      delivery: build_delivery_status_map(order, conn),
+      refund: refund_map,
+      refund_policy: refund_policy()
+    }
+  end
+
+  defp build_status_refund_map(order) do
     refund_info = PilotInvoice.refund(order)
 
     refund_status =
@@ -1549,57 +1705,50 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         true -> "none"
       end
 
-    refund_map =
-      %{
-        status: refund_status,
-        refund_usdc: format_cents_usdc(order.refund_cents),
-        refund_transaction_hash: order.refund_transaction_hash,
-        refunded_at: order.refunded_at,
-        recipient: order.payer_wallet
-      }
-      |> maybe_put_refund_rail(refund_info)
+    %{
+      status: refund_status,
+      refund_usdc: format_cents_usdc(order.refund_cents),
+      refund_transaction_hash: order.refund_transaction_hash,
+      refunded_at: order.refunded_at,
+      recipient: order.payer_wallet
+    }
+    |> maybe_put_refund_rail(refund_info)
+  end
 
+  defp build_fileverse_status_map(order) do
+    %{
+      initial: %{
+        ddoc_id: order.input_fileverse_ddoc_id,
+        url: order.input_fileverse_url,
+        sync_status: order.input_fileverse_sync_status
+      },
+      final: %{
+        ddoc_id: order.output_fileverse_ddoc_id,
+        url: order.output_fileverse_url,
+        sync_status: order.output_fileverse_sync_status
+      }
+    }
+  end
+
+  defp build_delivery_status_map(order, conn) do
     delivered? = order.state == :delivered and is_binary(order.delivered_project_id)
 
     %{
-      order_id: order.id,
-      offer: order.offer,
-      lane: order.lane,
-      title: order.title,
-      success: order.success,
-      state: order.state,
-      payer_wallet: order.payer_wallet,
-      treasury_wallet: order.treasury_wallet,
-      payment_transaction_hash: order.payment_transaction_hash,
-      payment_reference: order.payment_reference,
-      material_sha256: order.material_sha256,
-      material_size: order.material_size,
-      accepted_max_usdc: format_cents_usdc(order.accepted_max_cents),
-      diagnostic_fee_usdc: format_cents_usdc(order.diagnostic_fee_cents),
-      amount_due_usdc: format_cents_usdc(order.amount_due_cents),
-      paid_at: order.paid_at,
-      started_at: order.started_at,
-      claimed_at: order.claimed_at,
+      verdict: customer_verdict(order),
+      handoff_explanation: if(order.state == :delivered, do: order.handoff_explanation),
+      delivered_project_id: order.delivered_project_id,
       delivered_at: order.delivered_at,
-      delivery: %{
-        verdict: customer_verdict(order),
-        handoff_explanation: if(order.state == :delivered, do: order.handoff_explanation),
-        delivered_project_id: order.delivered_project_id,
-        delivered_at: order.delivered_at,
-        package_download_url: if(delivered?, do: package_url(conn, order.id)),
-        account_package_url:
-          if(delivered?,
-            do:
-              "#{RegentsWeb.Endpoint.url()}/api/v1/techtree/account/projects/#{order.delivered_project_id}/package"
-          ),
-        browser_download_url:
-          if(delivered?,
-            do:
-              "#{RegentsWeb.Endpoint.url()}/techtree/account/projects/#{order.delivered_project_id}/package"
-          )
-      },
-      refund: refund_map,
-      refund_policy: refund_policy()
+      package_download_url: if(delivered?, do: package_url(conn, order.id)),
+      account_package_url:
+        if(delivered?,
+          do:
+            "#{RegentsWeb.Endpoint.url()}/api/v1/techtree/account/projects/#{order.delivered_project_id}/package"
+        ),
+      browser_download_url:
+        if(delivered?,
+          do:
+            "#{RegentsWeb.Endpoint.url()}/techtree/account/projects/#{order.delivered_project_id}/package"
+        )
     }
   end
 
@@ -1639,7 +1788,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       field: "material_archive_base64",
       optional_sha256_field: "material_sha256",
       max_bytes: @max_intake_bytes,
+      max_files: 200,
       required_files: ["SKILL.md", "cases/<id>.json (at least 3 distinct prompts)"],
+      optional_folders: ["references/", "collateral/"],
       case_schema: %{
         prompt: "string",
         answer: "string (no surrounding whitespace)",
@@ -1658,10 +1809,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         PaymentRails.tempo_network(),
         PaymentRails.arc_network()
       ],
-      prepaid_max_usdc: @price_usdc,
-      diagnostic_fee_usdc: @diagnostic_fee_usdc,
-      no_gain_refund_usdc: @no_gain_refund_usdc,
-      failure_refund_usdc: @failure_refund_usdc,
+      prepaid_max_usdc: SkillsX402Promo.price_usdc(),
+      diagnostic_fee_usdc:
+        SkillsX402Promo.format_cents_usdc(SkillsX402Promo.diagnostic_fee_cents()),
+      no_gain_refund_usdc:
+        SkillsX402Promo.format_cents_usdc(SkillsX402Promo.no_gain_refund_cents()),
+      failure_refund_usdc:
+        SkillsX402Promo.format_cents_usdc(SkillsX402Promo.failure_refund_cents()),
+      manual_founder_refund_supported: true,
       refund_recipient: "payer_wallet",
       terms: Offer.skills_x402_terms()
     }
@@ -1762,7 +1917,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp refusal_message(reason, _fallback)
        when reason in ["insufficient_funds", "invalid_exact_evm_insufficient_balance"],
-       do: "The wallet does not hold enough USDC for this $149.00 payment."
+       do:
+         "The wallet does not hold enough USDC for this $#{SkillsX402Promo.price_usdc()} payment."
 
   defp refusal_message("invalid_exact_evm_payload_authorization_valid_before", _fallback),
     do: "That payment authorization has expired. Sign a new one."

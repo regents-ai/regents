@@ -22,7 +22,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Order, Runbook}
+  alias Regents.Techtree.Factory.{Order, Runbook, SkillsX402Promo}
   alias RegentsWeb.Techtree.{ExactResponse, Outage}
 
   plug :authorize_operator
@@ -265,6 +265,36 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
         "Send the job_id of the failed run."
       )
 
+  def progress(conn, %{"id" => id} = params) do
+    with {:ok, uuid} <- cast_uuid(id),
+         {:ok, order} <- fetch_order(uuid),
+         {:ok, {:ok, updated}} <-
+           Outage.read(fn ->
+             Factory.push_order_progress(order, params, actor: %SystemActor{})
+           end) do
+      private_json(conn, %{
+        order_id: updated.id,
+        state: updated.state,
+        live_progress: updated.live_progress
+      })
+    else
+      :not_found ->
+        order_not_found(conn)
+
+      :database_down ->
+        unavailable(conn)
+
+      _ ->
+        ExactResponse.send_error(
+          conn,
+          422,
+          :invalid_progress,
+          "Progress update could not be recorded.",
+          "Send JSON with stage and message strings."
+        )
+    end
+  end
+
   defp record_failure(%{state: :failed} = order, payload) do
     if Enum.all?(
          [:external_job_id, :failure_accounting, :trace_sha256, :trace_unavailable],
@@ -274,9 +304,15 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   defp record_failure(%{state: :running, paid_at: %DateTime{}} = order, payload) do
     case Outage.read(fn -> Factory.fail_order(order, payload, actor: %SystemActor{}) end) do
-      {:ok, {:ok, _order}} -> :ok
-      :database_down -> :database_down
-      _error -> :conflict
+      {:ok, {:ok, failed}} ->
+        Factory.broadcast_order_update(failed)
+        :ok
+
+      :database_down ->
+        :database_down
+
+      _error ->
+        :conflict
     end
   end
 
@@ -377,7 +413,14 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   defp claim_and_load_materials(%{state: :paid} = order, actor) do
     case Factory.claim_order(order, actor: actor) do
-      {:ok, _} ->
+      {:ok, claimed} ->
+        _ =
+          Factory.push_order_progress(
+            claimed,
+            %{stage: "running", message: "Order claimed by Uplift Factory; preparing workspace."},
+            actor: actor
+          )
+
         Factory.get_bridge_materials(order.id, actor: actor)
 
       {:error, _} = error ->
@@ -459,11 +502,18 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   end
 
   defp add_pilot_terms(details, order) do
+    model_meta = SkillsX402Promo.model_metadata(order.preferred_model)
+
     Map.merge(details, %{
       "offer" => order.offer,
       "manual_started_at" => order.started_at,
       "cogs_cap_cents" => order.cogs_cap_cents,
       "model_tier" => order.model_tier,
+      "preferred_model" => order.preferred_model,
+      "eval_hf_model" => model_meta && model_meta.eval_hf_model,
+      "recommended_gpu" => model_meta && model_meta.recommended_gpu,
+      "collateral_urls" => order.collateral_urls || [],
+      "input_fileverse_url" => order.input_fileverse_url,
       "success" => order.success,
       "quote_cents" => order.accepted_max_cents || details["quote_cents"]
     })

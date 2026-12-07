@@ -26,6 +26,37 @@
     </Primitives.notice>
 
     <%= if @live_action == :index do %>
+      <Primitives.notice
+        :if={@stalled_paid_orders != []}
+        id="pilot-bridge-stalled-alert"
+        tone="warning"
+      >
+        <strong>{length(@stalled_paid_orders)} paid job(s) waiting &gt;2m for Uplift Factory pickup.</strong>
+        Check that local <code>OrderBridge</code>
+        is running and polling <code>/api/v1/techtree/factory/orders?state=paid</code>.
+      </Primitives.notice>
+      <dl id="promo-status-bar" class="pilot-desk__facts">
+        <div>
+          <dt>$1 Promo Price</dt>
+          <dd>${@promo_slots.price_usdc} USDC</dd>
+        </div>
+        <div>
+          <dt>Promo Slots Used</dt>
+          <dd>
+            {@promo_slots.slots_used} / {@promo_slots.max_slots} ({@promo_slots.slots_remaining} left)
+          </dd>
+        </div>
+        <div>
+          <dt>Fileverse.io Storage</dt>
+          <dd>{if @fileverse_enabled?, do: "Connected", else: "Not configured"}</dd>
+        </div>
+        <div>
+          <dt>Active Pipeline</dt>
+          <dd>
+            {Enum.count(@orders, &(&1.state in [:paid, :running, :awaiting_decision, :review]))}
+          </dd>
+        </div>
+      </dl>
       <dl :if={@figures != []} id="pilot-figures" class="pilot-desk__facts">
         <div :for={{label, figure} <- @figures}>
           <dt>{label}</dt>
@@ -108,18 +139,83 @@
         </div>
       </section>
       <section aria-labelledby="active-pilots" class="pilot-desk__section">
-        <h2 id="active-pilots">Pilot orders</h2>
-        <p :if={@orders == []}>No pilot orders yet.</p>
-        <ul :if={@orders != []} class="pilot-desk__list">
-          <li :for={order <- @orders}>
-            <.link navigate={~p"/admin/techtree/pilots/#{order.id}"}>{order.title}</.link>
-            <span>
-              <span :if={Order.skills_promo?(order)}>Skills promo · </span>{state_name(order.lane)} · {order_status(
-                order
-              )}{if order.paid_at && !order.payment_approved_at,
-                do: " · Payment needs review"}{if Order.closed?(order) && order.paid_at,
-                do: " · Contribution " <> money(contribution_per_job(order).contribution_cents)}
-            </span>
+        <div class="pilot-desk__section-head">
+          <h2 id="active-pilots">Live jobs feed (all users)</h2>
+          <div class="pilot-desk__filters" role="group" aria-label="Filter jobs by state">
+            <button
+              :for={f <- state_filters()}
+              type="button"
+              phx-click="filter_state"
+              phx-value-state={f}
+              class={[
+                "rg-button",
+                if(@state_filter == f, do: "rg-button--primary", else: "rg-button--secondary")
+              ]}
+            >
+              {String.capitalize(f)}
+            </button>
+          </div>
+        </div>
+        <p :if={@filtered_orders == []}>No matching jobs yet.</p>
+        <ul
+          :if={@filtered_orders != []}
+          id="pilot-orders-feed"
+          class="pilot-desk__list pilot-desk__feed"
+        >
+          <li
+            :for={order <- @filtered_orders}
+            id={"pilot-row-#{order.id}"}
+            class="pilot-desk__feed-item"
+          >
+            <div class="pilot-desk__feed-main">
+              <div class="pilot-desk__feed-title">
+                <.link navigate={~p"/admin/techtree/pilots/#{order.id}"}>
+                  <strong>{order.title}</strong>
+                </.link>
+                <span class="pilot-desk__pill">{order_status(order)}</span>
+                <span class="pilot-desk__pill">{rail_label(order)}</span>
+                <span :if={order.preferred_model} class="pilot-desk__pill">
+                  {order.preferred_model}
+                </span>
+                <span :if={order.refunded_at} class="pilot-desk__pill">
+                  Refunded {money(order.refund_cents)}
+                </span>
+              </div>
+              <div class="pilot-desk__meta">
+                <span>Acct #{order.human_account_id || "—"}</span>
+                · <span>Payer <code>{short_wallet(order.payer_wallet)}</code></span>
+                · <span>{displayed_price(order)}</span>
+                <span :if={order.paid_at}>
+                  · Contribution {money(contribution_per_job(order).contribution_cents)}
+                </span>
+                <span :if={progress_message(order)}> · {progress_message(order)}</span>
+              </div>
+            </div>
+            <div class="pilot-desk__feed-links">
+              <a
+                :if={order.input_fileverse_url}
+                href={order.input_fileverse_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >Initial (Fileverse)</a>
+              <a
+                :if={!order.input_fileverse_url && order.material_sha256}
+                href={~p"/admin/techtree/pilots/#{order.id}/materials"}
+                download
+              >Initial (.tar.gz)</a>
+              <a
+                :if={order.output_fileverse_url}
+                href={order.output_fileverse_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >Final (Fileverse)</a>
+              <a
+                :if={!order.output_fileverse_url && order.staged_sha256}
+                href={~p"/admin/techtree/pilots/#{order.id}/package"}
+                download
+              >Final (.tar.gz)</a>
+              <.link navigate={~p"/admin/techtree/pilots/#{order.id}"}>Inspect / Refund →</.link>
+            </div>
           </li>
         </ul>
       </section>
@@ -266,20 +362,120 @@
       <%= if @order do %>
         <dl class="pilot-desk__facts">
           <div>
-            <dt>
-              {if @skills_promo?, do: "Skills promo", else: "#{state_name(@order.lane)} pilot"}
-            </dt>
-            <dd>{order_status(@order)}</dd>
+            <dt>Job state</dt>
+            <dd id="pilot-job-state">{order_status(@order)}</dd>
           </div>
           <div>
-            <dt>Customer price</dt><dd>{displayed_price(@order)}</dd>
+            <dt>Payment rail</dt>
+            <dd>{rail_label(@order)}</dd>
           </div>
           <div>
-            <dt>Compute cap</dt><dd>
-              {if @order.cogs_cap_cents, do: money(@order.cogs_cap_cents), else: "Pending"}
-            </dd>
+            <dt>Customer price</dt>
+            <dd>{displayed_price(@order)}</dd>
+          </div>
+          <div>
+            <dt>Preferred model</dt>
+            <dd>{@order.preferred_model || "—"}</dd>
+          </div>
+          <div>
+            <dt>Recipient account</dt>
+            <dd>#{@order.human_account_id || "—"}</dd>
+          </div>
+          <div>
+            <dt>Compute cap</dt>
+            <dd>{if @order.cogs_cap_cents, do: money(@order.cogs_cap_cents), else: "Pending"}</dd>
           </div>
         </dl>
+        <section id="pilot-outputs-and-progress" class="pilot-desk__section">
+          <div class="pilot-desk__section-head">
+            <h2>Job outputs (Fileverse.io) &amp; live pipeline state</h2>
+            <button
+              :if={@fileverse_enabled?}
+              id="sync-fileverse-button"
+              type="button"
+              phx-click="sync_fileverse"
+              class="rg-button rg-button--secondary"
+            >
+              Sync Fileverse links
+            </button>
+          </div>
+          <dl class="pilot-desk__facts">
+            <div>
+              <dt>Initial input output</dt>
+              <dd>
+                <a
+                  :if={@order.input_fileverse_url}
+                  id="pilot-initial-fileverse-link"
+                  href={@order.input_fileverse_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open initial input on Fileverse.io ↗
+                </a>
+                <span :if={!@order.input_fileverse_url && @order.input_fileverse_ddoc_id}>
+                  Fileverse dDoc <code>{@order.input_fileverse_ddoc_id}</code>
+                  ({@order.input_fileverse_sync_status || "pending"})
+                </span>
+                <span :if={!@order.input_fileverse_url && !@order.input_fileverse_ddoc_id}>
+                  Not yet published to Fileverse
+                </span>
+                <span :if={@order.material_sha256}>
+                  ·
+                  <a href={~p"/admin/techtree/pilots/#{@order.id}/materials"} download>Download .tar.gz</a>
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Final delivered output</dt>
+              <dd>
+                <a
+                  :if={@order.output_fileverse_url}
+                  id="pilot-final-fileverse-link"
+                  href={@order.output_fileverse_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open final output on Fileverse.io ↗
+                </a>
+                <span :if={!@order.output_fileverse_url && @order.output_fileverse_ddoc_id}>
+                  Fileverse dDoc <code>{@order.output_fileverse_ddoc_id}</code>
+                  ({@order.output_fileverse_sync_status || "pending"})
+                </span>
+                <span :if={!@order.output_fileverse_url && !@order.output_fileverse_ddoc_id}>
+                  Awaiting factory completion
+                </span>
+                <span :if={@order.staged_sha256}>
+                  ·
+                  <a href={~p"/admin/techtree/pilots/#{@order.id}/package"} download>Download package .tar.gz</a>
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Live stage</dt>
+              <dd>{progress_stage(@order) || Atom.to_string(@order.state)}</dd>
+            </div>
+          </dl>
+          <p :if={progress_message(@order)} class="pilot-desk__meta">
+            Latest update: {progress_message(@order)}
+          </p>
+          <div :if={@order.collateral_urls != []}>
+            <h3>Submitted collateral URLs</h3>
+            <ul class="pilot-desk__list">
+              <li :for={c_url <- @order.collateral_urls}>
+                <a href={c_url} target="_blank" rel="noopener noreferrer">{c_url}</a>
+              </li>
+            </ul>
+          </div>
+          <div :if={progress_events(@order) != []}>
+            <h3>Pipeline timeline</h3>
+            <ul id="pilot-progress-timeline" class="pilot-desk__list">
+              <li :for={ev <- progress_events(@order)}>
+                <span><strong>{ev["stage"]}</strong> · {ev["message"]}</span>
+                <span class="pilot-desk__meta">{ev["at"]}</span>
+              </li>
+            </ul>
+          </div>
+        </section>
         <section class="pilot-desk__section">
           <h2>1. Intake &amp; call</h2>
           <p><strong>Success criterion</strong> · {@order.success}</p>
@@ -693,8 +889,85 @@
             <p>Review and send the message from your mail app.</p>
           </div>
         </section>
-        <section class="pilot-desk__section">
-          <h2>6. Refund</h2>
+        <section id="pilot-refund-section" class="pilot-desk__section">
+          <h2>6. Manual $1 Refund &amp; Settlement</h2>
+          <div
+            :if={@order.paid_at && !@order.refunded_at && !@skills_promo?}
+            id="pilot-manual-refund-box"
+          >
+            <p>
+              Issue a manual refund for this <strong>{rail_label(@order)}</strong> order
+              (paid {displayed_price(@order)} from <code>{@order.payer_wallet || "unknown"}</code>).
+            </p>
+            <Primitives.address
+              :if={@order.payer_wallet}
+              id="pilot-manual-refund-payer"
+              address={@order.payer_wallet}
+            />
+            <form
+              id="pilot-manual-refund-form"
+              phx-submit="submit_manual_refund"
+              method="post"
+              class="pilot-desk__form"
+            >
+              <label>
+                Refund amount (USD)
+                <input
+                  name="refund[amount_dollars]"
+                  type="number"
+                  min="0.01"
+                  max={usd(quoted_price(@order) || 100)}
+                  step="0.01"
+                  value={usd(default_manual_refund_cents(@order))}
+                  required
+                />
+              </label>
+              <label>
+                Refund transaction hash (optional — Base, Arc, or Tempo 0x hash)
+                <input
+                  name="refund[transaction_hash]"
+                  placeholder="0x..."
+                  pattern="(0x[0-9a-fA-F]{64})?"
+                />
+              </label>
+              <label>
+                Founder refund note (optional)
+                <input
+                  name="refund[note]"
+                  maxlength="500"
+                  placeholder="Manual $1 promo refund submitted by Sean"
+                />
+              </label>
+              <label :if={@order.state in [:awaiting_payment, :paid]} class="pilot-desk__check">
+                <input type="checkbox" name="refund[cancel_job]" value="true" checked />
+                Cancel queued job so Uplift Factory does not pick it up
+              </label>
+              <button
+                id="pilot-submit-manual-refund"
+                type="submit"
+                class="rg-button rg-button--primary"
+              >
+                Submit manual {money(default_manual_refund_cents(@order))} refund
+              </button>
+            </form>
+          </div>
+          <div :if={@order.refunded_at} id="pilot-refund-recorded">
+            <p>
+              <strong>Refunded {money(@order.refund_cents)}</strong>
+              on {stamp(@order.refunded_at)} to
+              <code>{@order.payer_wallet || "original payer"}</code>
+              ({rail_label(@order)}).
+            </p>
+            <p :if={@order.manual_refund_note} class="pilot-desk__meta">
+              Note: {@order.manual_refund_note}
+            </p>
+            <Primitives.address
+              :if={@order.refund_transaction_hash}
+              id="pilot-manual-refund-tx-hash"
+              kind="tx"
+              address={@order.refund_transaction_hash}
+            />
+          </div>
           <button
             :if={Order.pilot?(@order) && @order.paid_at && review_open?(@order)}
             id="close-prepaid-pilot"

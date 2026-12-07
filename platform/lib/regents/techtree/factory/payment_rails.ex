@@ -13,11 +13,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   alias RegentPayments.USDC
   alias Regents.Chain.Address
-
-  @price_usdc "149.00"
-  @price_atomic "149000000"
-  @price_atomic_int 149_000_000
-  @arc_native_wei 149_000_000_000_000_000_000
+  alias Regents.Techtree.Factory.SkillsX402Promo
 
   @tempo_chain_id 4217
   @tempo_network "eip155:4217"
@@ -76,12 +72,13 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  # --- Constants & config ---
+  # --- Constants & config (reads live promo price dynamically from SkillsX402Promo) ---
 
-  def price_usdc, do: @price_usdc
-  def price_atomic, do: @price_atomic
-  def price_atomic_int, do: @price_atomic_int
-  def arc_native_wei, do: @arc_native_wei
+  def price_cents, do: SkillsX402Promo.price_cents()
+  def price_usdc(cents \\ price_cents()), do: SkillsX402Promo.price_usdc(cents)
+  def price_atomic(cents \\ price_cents()), do: SkillsX402Promo.price_atomic(cents)
+  def price_atomic_int(cents \\ price_cents()), do: SkillsX402Promo.price_atomic_int(cents)
+  def arc_native_wei(cents \\ price_cents()), do: SkillsX402Promo.arc_native_wei(cents)
 
   def base_network, do: USDC.network()
   def base_chain_id, do: USDC.chain_id()
@@ -118,8 +115,12 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   # --- Discovery & x402 terms ---
 
-  @spec discovery_rails(String.t() | nil) :: [map()]
-  def discovery_rails(treasury) do
+  @spec discovery_rails(String.t() | nil, pos_integer()) :: [map()]
+  def discovery_rails(treasury, cents \\ price_cents()) do
+    usdc = price_usdc(cents)
+    atomic = price_atomic(cents)
+    native_wei = Integer.to_string(arc_native_wei(cents))
+
     [
       %{
         id: "base_x402",
@@ -132,8 +133,8 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         asset: base_asset(),
         symbol: "USDC",
         decimals: 6,
-        price_usdc: @price_usdc,
-        price_atomic: @price_atomic,
+        price_usdc: usdc,
+        price_atomic: atomic,
         pay_to: treasury,
         signing_domain: base_signing_domain(),
         request_headers: ["PAYMENT-SIGNATURE", "X-PAYMENT"],
@@ -150,8 +151,8 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         asset: @tempo_asset,
         symbol: "USDC.e",
         decimals: 6,
-        price_usdc: @price_usdc,
-        price_atomic: @price_atomic,
+        price_usdc: usdc,
+        price_atomic: atomic,
         pay_to: treasury,
         payload_types: ["hash", "transaction"],
         request_headers: ["Authorization: Payment <base64url-credential>"],
@@ -173,9 +174,9 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         symbol: "USDC",
         decimals: 6,
         native_decimals: 18,
-        price_usdc: @price_usdc,
-        price_atomic: @price_atomic,
-        price_native_wei: Integer.to_string(@arc_native_wei),
+        price_usdc: usdc,
+        price_atomic: atomic,
+        price_native_wei: native_wei,
         pay_to: treasury,
         signing_domain: @arc_signing_domain,
         payload_types: ["hash", "transaction"],
@@ -194,20 +195,28 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     ]
   end
 
-  @spec x402_requirements(String.t(), pos_integer()) :: [map()]
-  def x402_requirements(treasury, max_timeout_seconds \\ @default_ttl_seconds) do
+  @spec x402_requirements(String.t(), pos_integer(), pos_integer()) :: [map()]
+  def x402_requirements(
+        treasury,
+        max_timeout_seconds \\ @default_ttl_seconds,
+        cents \\ price_cents()
+      ) do
     [
-      base_x402_requirement(treasury, max_timeout_seconds),
-      arc_x402_requirement(treasury, max_timeout_seconds)
+      base_x402_requirement(treasury, max_timeout_seconds, cents),
+      arc_x402_requirement(treasury, max_timeout_seconds, cents)
     ]
   end
 
-  @spec base_x402_requirement(String.t(), pos_integer()) :: map()
-  def base_x402_requirement(treasury, max_timeout_seconds \\ @default_ttl_seconds) do
+  @spec base_x402_requirement(String.t(), pos_integer(), pos_integer()) :: map()
+  def base_x402_requirement(
+        treasury,
+        max_timeout_seconds \\ @default_ttl_seconds,
+        cents \\ price_cents()
+      ) do
     %{
       "scheme" => "exact",
       "network" => base_network(),
-      "amount" => @price_atomic,
+      "amount" => price_atomic(cents),
       "asset" => base_asset(),
       "payTo" => treasury,
       "maxTimeoutSeconds" => max_timeout_seconds,
@@ -215,12 +224,16 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     }
   end
 
-  @spec arc_x402_requirement(String.t(), pos_integer()) :: map()
-  def arc_x402_requirement(treasury, max_timeout_seconds \\ @default_ttl_seconds) do
+  @spec arc_x402_requirement(String.t(), pos_integer(), pos_integer()) :: map()
+  def arc_x402_requirement(
+        treasury,
+        max_timeout_seconds \\ @default_ttl_seconds,
+        cents \\ price_cents()
+      ) do
     %{
       "scheme" => "exact",
       "network" => @arc_network,
-      "amount" => @price_atomic,
+      "amount" => price_atomic(cents),
       "asset" => @arc_asset,
       "payTo" => treasury,
       "maxTimeoutSeconds" => max_timeout_seconds,
@@ -276,15 +289,17 @@ defmodule Regents.Techtree.Factory.PaymentRails do
   @spec build_mpp_challenges(String.t(), String.t(), keyword()) :: [map()]
   def build_mpp_challenges(treasury, secret, opts \\ [])
       when is_binary(treasury) and is_binary(secret) do
+    cents = Keyword.get(opts, :price_cents, price_cents())
+    atomic = price_atomic(cents)
     now = Keyword.get(opts, :now) || DateTime.utc_now()
     ttl = Keyword.get(opts, :ttl_seconds, @default_ttl_seconds)
-    description = Keyword.get(opts, :description, "Techtree Call-Less Skill Uplift ($149 USDC)")
+    description = Keyword.get(opts, :description, SkillsX402Promo.description(cents))
 
     expires =
       now |> DateTime.add(ttl, :second) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
     tempo_request = %{
-      "amount" => @price_atomic,
+      "amount" => atomic,
       "currency" => @tempo_asset,
       "recipient" => treasury,
       "network" => @tempo_network,
@@ -293,7 +308,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     }
 
     arc_request = %{
-      "amount" => @price_atomic,
+      "amount" => atomic,
       "currency" => @arc_asset,
       "recipient" => treasury,
       "network" => @arc_network,
@@ -344,6 +359,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   def decode_and_verify_mpp_credential(raw_token, treasury, secret, opts)
       when is_binary(raw_token) and is_binary(treasury) and is_binary(secret) do
+    cents = Keyword.get(opts, :price_cents, price_cents())
     now = Keyword.get(opts, :now) || DateTime.utc_now()
     trimmed = String.trim(raw_token)
 
@@ -354,7 +370,8 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          :ok <- verify_challenge_hmac(challenge, secret),
          :ok <- verify_challenge_not_expired(challenge["expires"], now),
          {:ok, req} <- decode_b64_json(challenge["request"]),
-         :ok <- verify_challenge_request(req, treasury, expected_network, expected_currency),
+         :ok <-
+           verify_challenge_request(req, treasury, expected_network, expected_currency, cents),
          {:ok, payload} <- validate_mpp_payload(decoded["payload"]) do
       {:ok,
        Map.merge(payload, %{
@@ -434,9 +451,11 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp verify_challenge_request(req, treasury, expected_network, expected_currency)
+  defp verify_challenge_request(req, treasury, expected_network, expected_currency, cents)
        when is_map(req) do
-    with true <- req["amount"] == @price_atomic,
+    expected_atomic = price_atomic(cents)
+
+    with true <- req["amount"] == expected_atomic,
          currency when is_binary(currency) <- req["currency"],
          true <- String.downcase(String.trim(currency)) == expected_currency,
          {:ok, recipient} <- Address.normalize(req["recipient"]),
@@ -445,7 +464,8 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       :ok
     else
       _ ->
-        {:error, "MPP challenge request does not match current $149.00 payment terms."}
+        {:error,
+         "MPP challenge request does not match current $#{price_usdc(cents)} payment terms."}
     end
   end
 
@@ -521,12 +541,14 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     rpc = Keyword.get(opts, :rpc, evm_rpc_module())
     rpc_url = Keyword.get(opts, :rpc_url, tempo_rpc_url())
     now = Keyword.get(opts, :now, System.system_time(:second))
+    cents = Keyword.get(opts, :price_cents, price_cents())
+    min_atomic = price_atomic_int(cents)
 
     with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
          :ok <- verify_receipt_status(receipt, normalized_hash),
          :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
          {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount}} <-
-           find_erc20_transfer(receipt["logs"], @tempo_asset, treasury, @price_atomic_int) do
+           find_erc20_transfer(receipt["logs"], @tempo_asset, treasury, min_atomic) do
       {:ok,
        %{
          rail: :tempo_mpp,
@@ -566,12 +588,13 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     rpc = Keyword.get(opts, :rpc, evm_rpc_module())
     rpc_url = Keyword.get(opts, :rpc_url, arc_rpc_url())
     now = Keyword.get(opts, :now, System.system_time(:second))
+    cents = Keyword.get(opts, :price_cents, price_cents())
 
     with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
          :ok <- verify_receipt_status(receipt, normalized_hash),
          :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
          {:ok, transfer} <-
-           match_arc_transfer(rpc, rpc_url, normalized_hash, receipt["logs"], treasury) do
+           match_arc_transfer(rpc, rpc_url, normalized_hash, receipt["logs"], treasury, cents) do
       {:ok,
        %{
          rail: :arc_usdc,
@@ -588,8 +611,10 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp match_arc_transfer(rpc, rpc_url, tx_hash, logs, treasury) do
-    case find_erc20_transfer(logs, @arc_asset, treasury, @price_atomic_int) do
+  defp match_arc_transfer(rpc, rpc_url, tx_hash, logs, treasury, cents) do
+    min_atomic = price_atomic_int(cents)
+
+    case find_erc20_transfer(logs, @arc_asset, treasury, min_atomic) do
       {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount}} ->
         {:ok,
          %{
@@ -600,11 +625,14 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          }}
 
       {:error, :transfer_not_found} ->
-        verify_arc_native_transfer(rpc, rpc_url, tx_hash, treasury)
+        verify_arc_native_transfer(rpc, rpc_url, tx_hash, treasury, cents)
     end
   end
 
-  defp verify_arc_native_transfer(rpc, rpc_url, tx_hash, treasury) do
+  defp verify_arc_native_transfer(rpc, rpc_url, tx_hash, treasury, cents) do
+    min_wei = arc_native_wei(cents)
+    atomic_int = price_atomic_int(cents)
+
     case rpc.call(rpc_url, "eth_getTransactionByHash", [tx_hash]) do
       {:ok, %{} = tx} ->
         with hash when is_binary(hash) <- tx["hash"],
@@ -614,12 +642,12 @@ defmodule Regents.Techtree.Factory.PaymentRails do
              {:ok, from} <- Address.normalize(tx["from"]),
              true <- from != @zero_address and from != treasury,
              {:ok, value_wei} <- parse_hex_quantity(tx["value"]),
-             true <- value_wei >= @arc_native_wei do
+             true <- value_wei >= min_wei do
           {:ok,
            %{
              payer: from,
              log_index: 0,
-             amount_atomic: @price_atomic_int,
+             amount_atomic: atomic_int,
              transfer_kind: :native
            }}
         else
@@ -653,6 +681,8 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         _ -> DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
       end
 
+    amount = Map.get(attrs, :amount) || price_atomic()
+
     payload =
       %{
         "status" => "success",
@@ -661,7 +691,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         "timestamp" => timestamp,
         "network" => network,
         "asset" => asset,
-        "amount" => @price_atomic,
+        "amount" => amount,
         "payer" => String.downcase(payer)
       }
       |> maybe_put("challengeId", Map.get(attrs, :challenge_id))
@@ -741,22 +771,25 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   defp verify_block_recency(rpc, rpc_url, block_number_hex, now) do
     case rpc.call(rpc_url, "eth_getBlockByNumber", [block_number_hex, false]) do
-      {:ok, %{"timestamp" => ts_hex}} ->
-        with {:ok, block_ts} <- parse_hex_quantity(ts_hex) do
-          cond do
-            now - block_ts > @max_block_age_seconds -> {:error, :block_too_old}
-            block_ts > now + @max_future_skew_seconds -> {:error, :invalid_block_timestamp}
-            true -> :ok
-          end
-        else
-          :error -> {:error, :invalid_block_timestamp}
-        end
+      {:ok, %{"timestamp" => ts_hex}} -> check_block_timestamp(ts_hex, now)
+      {:ok, _other} -> {:error, :invalid_block_timestamp}
+      {:error, reason} -> {:error, reason}
+    end
+  end
 
-      {:ok, _other} ->
+  defp check_block_timestamp(ts_hex, now) do
+    case parse_hex_quantity(ts_hex) do
+      {:ok, block_ts} when now - block_ts > @max_block_age_seconds ->
+        {:error, :block_too_old}
+
+      {:ok, block_ts} when block_ts > now + @max_future_skew_seconds ->
         {:error, :invalid_block_timestamp}
 
-      {:error, reason} ->
-        {:error, reason}
+      {:ok, _block_ts} ->
+        :ok
+
+      :error ->
+        {:error, :invalid_block_timestamp}
     end
   end
 

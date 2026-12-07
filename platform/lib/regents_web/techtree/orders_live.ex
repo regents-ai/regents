@@ -142,8 +142,46 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       )
 
     case Identity.human_actor(socket) do
-      nil -> {:noreply, socket}
-      actor -> {:noreply, load(socket, socket.assigns.live_action, actor, params)}
+      nil ->
+        {:noreply, socket}
+
+      actor ->
+        socket = maybe_subscribe_account_orders(socket, actor)
+        {:noreply, load(socket, socket.assigns.live_action, actor, params)}
+    end
+  end
+
+  defp maybe_subscribe_account_orders(socket, %{human_account_id: id}) when is_integer(id) do
+    topic = Factory.account_orders_topic(id)
+
+    if connected?(socket) and socket.assigns[:subscribed_orders_topic] != topic do
+      Phoenix.PubSub.subscribe(Regents.PubSub, topic)
+      assign(socket, subscribed_orders_topic: topic)
+    else
+      socket
+    end
+  end
+
+  defp maybe_subscribe_account_orders(socket, _), do: socket
+
+  @impl true
+  def handle_info({:account_order_updated, updated_id}, socket) do
+    case Identity.human_actor(socket) do
+      nil ->
+        {:noreply, socket}
+
+      actor ->
+        case socket.assigns.live_action do
+          :index ->
+            {:noreply, assign(socket, orders: orders(socket, actor))}
+
+          :show
+          when is_struct(socket.assigns.order, Order) and socket.assigns.order.id == updated_id ->
+            {:noreply, assign(socket, order: refresh_order(socket.assigns.order, actor))}
+
+          _ ->
+            {:noreply, socket}
+        end
     end
   end
 
@@ -583,9 +621,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           <span class="project-list__title">{order.title}</span>
           <span class="project-list__meta">
             {Services.fetch!(order.lane).name} · Requested <.day at={order.requested_at} />
+            <span :if={order.preferred_model}> · {order.preferred_model}</span>
             <span :if={order.quote_amount && !Order.skills_promo?(order)}> · {format_quote(
               order.quote_amount
             )}</span>
+            <span :if={order.refunded_at}> · Refunded {format_cents(order.refund_cents)}</span>
+            <span :if={live_stage_text(order)}> · {live_stage_text(order)}</span>
           </span>
         </.link>
         <.order_state state={customer_state(order)} />
@@ -684,9 +725,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       <p :if={@pilot? and !@card_promo?}>{Order.pilot_terms(@order)}</p>
       <p :if={@pilot? and !@card_promo? and is_integer(@order.amount_due_cents)}>
         Final pilot cost: {format_cents(@order.amount_due_cents)}.
-        <span :if={@refund}>Refund {if @order.refunded_at, do: "confirmed", else: "due"}: {format_cents(
-          @order.refund_cents
-        )} to the original paying wallet.</span>
+        <span :if={@refund || @order.refunded_at}>Refund {if @order.refunded_at,
+          do: "confirmed",
+          else: "due"}: {format_cents(@order.refund_cents)} to the original paying wallet.</span>
+      </p>
+      <p :if={@order.refunded_at && is_nil(@order.amount_due_cents)}>
+        Refund confirmed: {format_cents(@order.refund_cents)} to the original paying wallet.
       </p>
       <p :if={@card_promo? and @order.state == :delivered and is_integer(@order.amount_due_cents)}>
         Final price {format_cents(@order.amount_due_cents)}.
@@ -731,6 +775,72 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         model={UpliftProcess.from_order(@order)}
         compact
       />
+      <div :if={live_events(@order) != []} id="order-live-timeline">
+        <h3>Live job activity</h3>
+        <ul class="project-plain-list">
+          <li :for={ev <- live_events(@order)}>
+            <strong>{ev["stage"]}</strong>
+            · {ev["message"]} <span class="project-note">({ev["at"]})</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section
+      :if={
+        @order.input_fileverse_url || @order.input_fileverse_ddoc_id ||
+          @order.output_fileverse_url || @order.output_fileverse_ddoc_id ||
+          @order.delivered_project_id
+      }
+      id="order-outputs-card"
+      class="account-panel account-details"
+      aria-labelledby="order-outputs-title"
+    >
+      <h2 id="order-outputs-title">Initial &amp; final outputs (Fileverse.io)</h2>
+      <dl>
+        <div>
+          <dt>Initial submitted Skill &amp; collateral</dt>
+          <dd>
+            <a
+              :if={@order.input_fileverse_url}
+              id="order-initial-fileverse-link"
+              href={@order.input_fileverse_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open initial input on Fileverse.io ↗
+            </a>
+            <span :if={!@order.input_fileverse_url && @order.input_fileverse_ddoc_id}>
+              Syncing to Fileverse.io (<code>{@order.input_fileverse_ddoc_id}</code>)
+            </span>
+            <span :if={!@order.input_fileverse_url && !@order.input_fileverse_ddoc_id}>
+              Stored on Techtree (SHA-256 <code>{@order.material_sha256}</code>)
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Final uplift output</dt>
+          <dd>
+            <a
+              :if={@order.output_fileverse_url}
+              id="order-final-fileverse-link"
+              href={@order.output_fileverse_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open final output on Fileverse.io ↗
+            </a>
+            <span :if={!@order.output_fileverse_url && @order.output_fileverse_ddoc_id}>
+              Syncing final output to Fileverse.io (<code>{@order.output_fileverse_ddoc_id}</code>)
+            </span>
+            <span :if={!@order.output_fileverse_url && !@order.output_fileverse_ddoc_id}>
+              {if @order.delivered_project_id,
+                do: "Delivered in your account project below.",
+                else: "Available once the uplift run completes."}
+            </span>
+          </dd>
+        </div>
+      </dl>
     </section>
 
     <section
@@ -826,6 +936,20 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <div :if={@order.external_job_id}>
           <dt>Factory job</dt>
           <dd><code>{@order.external_job_id}</code></dd>
+        </div>
+        <div :if={@order.preferred_model}>
+          <dt>Preferred production model</dt>
+          <dd><code>{@order.preferred_model}</code></dd>
+        </div>
+        <div :if={@order.collateral_urls != []}>
+          <dt>Collateral URLs</dt>
+          <dd>
+            <ul class="project-plain-list">
+              <li :for={c_url <- @order.collateral_urls}>
+                <a href={c_url} target="_blank" rel="noopener noreferrer">{c_url}</a>
+              </li>
+            </ul>
+          </dd>
         </div>
       </dl>
     </section>
@@ -1202,4 +1326,15 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   defp size(bytes) when bytes < 1024, do: "#{bytes} bytes"
   defp size(bytes) when bytes < 1_048_576, do: "#{Float.round(bytes / 1024, 1)} KB"
   defp size(bytes), do: "#{Float.round(bytes / 1_048_576, 1)} MB"
+
+  defp live_stage_text(%{live_progress: %{"stage" => stage}})
+       when is_binary(stage) and stage != "",
+       do: "Stage: #{stage}"
+
+  defp live_stage_text(_), do: nil
+
+  defp live_events(%{live_progress: %{"events" => events}}) when is_list(events),
+    do: Enum.reverse(events)
+
+  defp live_events(_), do: []
 end

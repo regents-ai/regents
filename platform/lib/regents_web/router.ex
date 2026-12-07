@@ -819,6 +819,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/techtree/factory", RegentsWeb.Techtree do
     pipe_through [:api, :read_only]
     get "/orders", FactoryOrdersController, :index
+    post "/orders/:id/progress", FactoryOrdersController, :progress
     post "/orders/:id/deliver", FactoryOrdersController, :deliver
     post "/orders/:id/fail", FactoryOrdersController, :fail
     get "/orders/:id/charge", FactoryOrdersController, :charge

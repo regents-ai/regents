@@ -4,10 +4,19 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   alias Regent.Primitives
   alias Regents.Techtree.{Enquiries, Factory}
-  alias Regents.Techtree.Factory.{Offer, Order, Outreach}
+
+  alias Regents.Techtree.Factory.{
+    Fileverse,
+    Offer,
+    Order,
+    Outreach,
+    PaymentRails,
+    SkillsX402Promo
+  }
 
   @lanes [:skills, :evals, :environments, :models, :forecasting, :model_climb]
   @outreach_stages [:contacted, :replied, :committed, :pilot_opened, :declined]
+  @state_filters ~w(all active paid running review delivered failed refunded)
   # $150/hr = $2.50/min = 250 cents/min internal founder handling benchmark.
   @handling_cents_per_minute 250
 
@@ -30,6 +39,11 @@ defmodule RegentsWeb.AdminPilotsLive do
        selected_enquiry: nil,
        outreach: [],
        dod: dod_scoreboard([]),
+       promo_slots: SkillsX402Promo.slot_summary(0),
+       fileverse_enabled?: Fileverse.configured?(),
+       state_filter: "all",
+       filtered_orders: [],
+       stalled_paid_orders: [],
        order: nil
      )
      |> allow_upload(:materials, accept: [".gz"], max_entries: 1, max_file_size: 5_242_880)}
@@ -53,10 +67,22 @@ defmodule RegentsWeb.AdminPilotsLive do
           )} do
       {{:ok, orders}, {:ok, outreach}, {:ok, page}} ->
         enquiry = Enum.find(page.results, &(&1.id == params["enquiry"]))
+        filter = normalize_filter(params["state"] || socket.assigns[:state_filter] || "all")
+
+        promo_slots =
+          case Factory.x402_promo_slot_status() do
+            {:ok, summary} -> summary
+            _ -> SkillsX402Promo.slot_summary(0)
+          end
 
         assign(socket,
           order: nil,
           orders: orders,
+          state_filter: filter,
+          filtered_orders: filter_orders(orders, filter),
+          stalled_paid_orders: stalled_paid_orders(orders),
+          promo_slots: promo_slots,
+          fileverse_enabled?: Fileverse.configured?(),
           outreach: outreach,
           figures: figures(orders, outreach),
           dod: dod_scoreboard(orders),
@@ -69,6 +95,8 @@ defmodule RegentsWeb.AdminPilotsLive do
         socket
         |> assign(
           orders: [],
+          filtered_orders: [],
+          stalled_paid_orders: [],
           outreach: [],
           figures: [],
           dod: dod_scoreboard([]),
@@ -90,12 +118,32 @@ defmodule RegentsWeb.AdminPilotsLive do
     else
       {:noreply,
        socket
+       |> load_desk()
        |> note(:info, "Payment received for another pilot.")
        |> assign(:receipt_order_id, id)}
     end
   end
 
+  def handle_info({:pilot_order_updated, id}, socket) do
+    if (socket.assigns.live_action == :show and socket.assigns.order) &&
+         socket.assigns.order.id == id do
+      {:noreply, load_order(socket, id)}
+    else
+      {:noreply, load_desk(socket)}
+    end
+  end
+
   @impl true
+  def handle_event("filter_state", %{"state" => raw}, socket) do
+    filter = normalize_filter(raw)
+
+    {:noreply,
+     assign(socket,
+       state_filter: filter,
+       filtered_orders: filter_orders(socket.assigns.orders || [], filter)
+     )}
+  end
+
   def handle_event("select_quote", %{"pilot" => attrs}, socket) do
     lane = Enum.find(@lanes, socket.assigns.lane, &(to_string(&1) == attrs["lane"]))
     tier = if attrs["model_tier"] == "moe", do: "moe", else: "standard"
@@ -349,6 +397,36 @@ defmodule RegentsWeb.AdminPilotsLive do
         &Factory.confirm_pilot_refund(&1.id, String.trim(hash), &2),
         "Refund receipt verified."
       )
+
+  def handle_event("submit_manual_refund", %{"refund" => attrs}, socket) do
+    case dollars_to_cents(attrs["amount_dollars"]) do
+      {:ok, cents} when cents > 0 ->
+        params = %{
+          refund_cents: cents,
+          refund_transaction_hash: String.trim(attrs["transaction_hash"] || ""),
+          manual_refund_note: String.trim(attrs["note"] || ""),
+          cancel_job: attrs["cancel_job"] == "true"
+        }
+
+        apply_action(
+          socket,
+          &Factory.issue_manual_refund(&1, params, &2),
+          "Manual #{money(cents)} refund recorded."
+        )
+
+      _ ->
+        {:noreply,
+         note(socket, :error, "Enter a positive refund amount in dollars and cents (e.g. 1.00).")}
+    end
+  end
+
+  def handle_event("sync_fileverse", _params, socket) do
+    apply_action(
+      socket,
+      &Factory.sync_order_fileverse(&1, &2),
+      "Fileverse.io links refreshed."
+    )
+  end
 
   def handle_event("record_stripe_refund", %{"refund" => attrs}, socket) do
     case dollars_to_cents(attrs["amount_dollars"]) do
@@ -824,4 +902,70 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   defp state_name(state),
     do: state |> to_string() |> String.replace("_", " ") |> String.capitalize()
+
+  defp state_filters, do: @state_filters
+
+  defp normalize_filter(val) when val in @state_filters, do: val
+  defp normalize_filter(_), do: "all"
+
+  defp filter_orders(orders, "all"), do: orders
+
+  defp filter_orders(orders, "active"),
+    do: Enum.filter(orders, &(&1.state in [:paid, :running, :awaiting_decision, :review]))
+
+  defp filter_orders(orders, "refunded"),
+    do: Enum.filter(orders, &(not is_nil(&1.refunded_at)))
+
+  defp filter_orders(orders, state_str),
+    do: Enum.filter(orders, &(Atom.to_string(&1.state) == state_str))
+
+  defp stalled_paid_orders(orders) do
+    cutoff = DateTime.add(DateTime.utc_now(), -120, :second)
+
+    Enum.filter(orders, fn o ->
+      o.state == :paid and match?(%DateTime{}, o.started_at) and
+        DateTime.compare(o.started_at, cutoff) == :lt
+    end)
+  end
+
+  defp rail_label(%Order{offer: "skills-pilot-card-v1"}), do: "Stripe card"
+
+  defp rail_label(%Order{payment_reference: ref}) when is_binary(ref) do
+    case PaymentRails.parse_rail_from_reference(ref) do
+      {:tempo, _} -> "Tempo MPP"
+      {:arc, %{rail: "arc_x402"}} -> "Arc x402"
+      {:arc, _} -> "Arc USDC"
+      :base -> if String.starts_with?(ref, "base:x402:"), do: "Base x402", else: "Base USDC"
+    end
+  end
+
+  defp rail_label(_), do: "Manual"
+
+  defp default_manual_refund_cents(%Order{accepted_max_cents: cents})
+       when is_integer(cents) and cents > 0,
+       do: min(cents, 100)
+
+  defp default_manual_refund_cents(_), do: 100
+
+  defp short_wallet(nil), do: "—"
+
+  defp short_wallet(w) when is_binary(w) and byte_size(w) > 12,
+    do: String.slice(w, 0, 6) <> "…" <> String.slice(w, -4, 4)
+
+  defp short_wallet(w), do: w
+
+  defp progress_stage(%Order{live_progress: %{"stage" => s}}) when is_binary(s) and s != "",
+    do: s
+
+  defp progress_stage(_), do: nil
+
+  defp progress_message(%Order{live_progress: %{"message" => m}}) when is_binary(m) and m != "",
+    do: m
+
+  defp progress_message(_), do: nil
+
+  defp progress_events(%Order{live_progress: %{"events" => events}}) when is_list(events),
+    do: Enum.reverse(events)
+
+  defp progress_events(_), do: []
 end

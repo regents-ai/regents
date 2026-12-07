@@ -78,6 +78,7 @@ defmodule RegentsWeb.ErrorsAdmin do
          end)
          |> attach_hook(:pilot_payment_notice, :handle_info, fn
            {:pilot_payment_verified, _id}, socket -> recheck.(socket)
+           {:pilot_order_updated, _id}, socket -> recheck.(socket)
            _message, socket -> {:cont, socket}
          end)
          |> attach_hook(:errors_admin_event, :handle_event, fn _event, _params, socket ->

@@ -92,6 +92,11 @@ defmodule Regents.Techtree.Projects.Package do
          {:ok, report} <- report(files["report.md"]),
          {:ok, adoption_md} <- optional_utf8(files["ADOPTION.md"], "ADOPTION.md"),
          {:ok, skill_patch} <- optional_utf8(files["SKILL.md.patch"], "SKILL.md.patch"),
+         {:ok, selected_skill_md} <-
+           optional_utf8(
+             files["selected/SKILL.md"] || files["SKILL.md"],
+             "selected/SKILL.md"
+           ),
          {:ok, rerun_test} <- rerun_test(manifest, files),
          :ok <- check_receipt(line, rerun_test),
          :ok <- check_managed(line, manifest, rerun_test, files, opts),
@@ -106,7 +111,8 @@ defmodule Regents.Techtree.Projects.Package do
          bytes: bytes,
          line: line,
          adoption_md: adoption_md,
-         skill_patch: skill_patch
+         skill_patch: skill_patch,
+         selected_skill_md: selected_skill_md
        }}
     end
   end
@@ -142,6 +148,77 @@ defmodule Regents.Techtree.Projects.Package do
     else
       false -> {:error, "The material archive holds no files."}
       {:error, _reason} = error -> error
+    end
+  end
+
+  @doc """
+  Validates a Skills intake archive and returns its verified digest, `SKILL.md`
+  contents, parsed evaluation cases, and any `references/` or `collateral/`
+  files so intake gates and Fileverse storage inspect the exact validated bytes.
+  """
+  @spec inspect_skills_intake(binary()) :: {:ok, map()} | {:error, String.t()}
+  def inspect_skills_intake(bytes) when not is_binary(bytes),
+    do: {:error, "The material archive must be binary."}
+
+  def inspect_skills_intake(<<>>), do: {:error, "The material archive is empty."}
+
+  def inspect_skills_intake(bytes) when byte_size(bytes) > @max_intake_bytes,
+    do: {:error, "The material archive is over 5 MB."}
+
+  def inspect_skills_intake(bytes) do
+    with {:ok, tar} <- gunzip(bytes, @max_intake_unpacked),
+         {:ok, %{entries: entries, files: files}} <- walk_tar(tar, :skills_pilot),
+         true <- Enum.any?(entries, fn {_path, kind} -> kind == :file end),
+         true <- map_size(files) <= 200,
+         :ok <- check_pilot_files(:skills_pilot, files) do
+      [skill_path] = for {path, _} <- files, Path.basename(path) == "SKILL.md", do: path
+      root = if(Path.dirname(skill_path) == ".", do: "", else: Path.dirname(skill_path) <> "/")
+
+      cases =
+        for {path, raw} <- Enum.sort_by(files, &elem(&1, 0)),
+            Path.dirname(path) == root <> "cases" and Path.extname(path) == ".json" and
+              not String.starts_with?(Path.basename(path), "."),
+            {:ok, parsed} <- [Jason.decode(raw)] do
+          %{
+            path: String.trim_leading(path, root),
+            prompt: String.trim(parsed["prompt"]),
+            answer: parsed["answer"],
+            wrong: parsed["wrong"]
+          }
+        end
+
+      collateral_files =
+        for {path, raw} <- Enum.sort_by(files, &elem(&1, 0)),
+            rel = String.trim_leading(path, root),
+            String.starts_with?(rel, "references/") or String.starts_with?(rel, "collateral/") do
+          %{
+            path: rel,
+            size: byte_size(raw),
+            sha256: sha256(raw),
+            utf8?: String.valid?(raw),
+            content: if(String.valid?(raw), do: raw, else: nil)
+          }
+        end
+
+      {:ok,
+       %{
+         sha256: sha256(bytes),
+         size: byte_size(bytes),
+         root: root,
+         skill_md: files[skill_path],
+         cases: cases,
+         case_count: length(cases),
+         collateral_files: collateral_files,
+         has_collateral_files?: collateral_files != [],
+         file_count: map_size(files),
+         paths: files |> Map.keys() |> Enum.map(&String.trim_leading(&1, root)) |> Enum.sort()
+       }}
+    else
+      false ->
+        {:error, "The material archive holds no files or exceeds 200 files."}
+
+      {:error, _reason} = error ->
+        error
     end
   end
 

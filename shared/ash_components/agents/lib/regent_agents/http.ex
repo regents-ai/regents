@@ -194,22 +194,34 @@ defmodule RegentAgents.HTTP do
     end
   end
 
-  defp paired_here(conn, "eip155:8453:" <> wallet) do
-    with {:ok, %{privy_user_id: privy_user_id} = pairing} <-
-           RegentAgents.current_pairing(actor: %Agent{wallet: wallet}),
-         person when is_binary(person) <- person(privy_user_id) do
-      answer(conn, %{
-        "name" => pairing.name,
-        "person" => person,
-        "pairedAt" => pairing.paired_at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-      })
-    else
-      {:ok, nil} -> error(conn, "not_paired_here")
-      nil -> error(conn, "person_has_no_profile")
+  @supported_evm_chains ["8453", "4217", "5042"]
+
+  defp paired_here(conn, "eip155:" <> rest) do
+    case String.split(rest, ":", parts: 2) do
+      [chain, wallet] when chain in @supported_evm_chains ->
+        normalized = String.downcase(wallet)
+
+        with true <- Regex.match?(~r/\A0x[0-9a-f]{40}\z/, normalized),
+             {:ok, %{privy_user_id: privy_user_id} = pairing} <-
+               RegentAgents.current_pairing(actor: %Agent{wallet: normalized}),
+             person when is_binary(person) <- person(privy_user_id) do
+          answer(conn, %{
+            "name" => pairing.name,
+            "person" => person,
+            "pairedAt" => pairing.paired_at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+          })
+        else
+          false -> error(conn, "not_paired_here")
+          {:ok, nil} -> error(conn, "not_paired_here")
+          nil -> error(conn, "person_has_no_profile")
+        end
+
+      _other ->
+        error(conn, "not_paired_here")
     end
   end
 
-  # Agents sign in on Base only, so an agent on another chain is paired nowhere here.
+  # Unsupported chains are never paired here.
   defp paired_here(conn, _other_chain), do: error(conn, "not_paired_here")
 
   defp person(privy_user_id) do
@@ -303,16 +315,16 @@ defmodule RegentAgents.HTTP do
 
     alias RegentAgents.{Agent, HumanBacking}
 
-    @base_chain_id 8453
+    @supported_chain_ids [8453, 4217, 5042]
 
     @impl true
     def before_verify(_conn, _headers), do: {:ok, nil}
 
-    # An agent signs in with a key it made itself; the key's address is who it
-    # is, on Base, for this site only. The SIWA service also names the page of
-    # its listing in the agent registry, or null when it has none, and the World
-    # ID person behind it with their agent count, or null; the agent's pairing
-    # saves both.
+    # An agent signs in with a key it made itself; its EVM address is the same
+    # across Base (8453), Tempo (4217), and Arc (5042) for this site. The SIWA
+    # service also names the page of its listing in the agent registry, or null
+    # when it has none, and the World ID person behind it with their agent count,
+    # or null; the agent's pairing saves both.
     @impl true
     def accept(conn, data, _context) do
       audience = RegentAgents.Broker.audience()
@@ -322,12 +334,13 @@ defmodule RegentAgents.HTTP do
              "principal" => %{
                "kind" => "wallet",
                "wallet_address" => "0x" <> _hex = wallet,
-               "chain_id" => @base_chain_id,
+               "chain_id" => chain_id,
                "audience" => ^audience
              },
              "agentRegistration" => registration,
              "agentBook" => book
-           } <- data,
+           }
+           when chain_id in @supported_chain_ids <- data,
            wallet = String.downcase(wallet),
            true <- Regex.match?(~r/\A0x[0-9a-f]{40}\z/, wallet),
            {:ok, listing} <- registry_listing(registration),
@@ -335,7 +348,7 @@ defmodule RegentAgents.HTTP do
         proof = %{
           wallet: wallet,
           registry_listing: listing,
-          chain_id: @base_chain_id,
+          chain_id: chain_id,
           verification_method: data["verificationMethod"],
           receipt_expires_at: data["receiptExpiresAt"]
         }

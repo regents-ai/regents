@@ -114,7 +114,7 @@ defmodule Regents.Techtree.Factory.Offer do
   end
 
   def skills_x402_terms do
-    "Call-less x402 v2 Skill Uplift on Base USDC. " <> terms(:skills, 14_900, 2_000)
+    Regents.Techtree.Factory.SkillsX402Promo.terms()
   end
 
   defp money(cents) when rem(cents, 100) == 0, do: "$#{div(cents, 100)}"

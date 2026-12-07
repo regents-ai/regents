@@ -22,7 +22,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   @treasury "0x9999999999999999999999999999999999999999"
   @payer "0x1111111111111111111111111111111111111111"
   @operator_token "skills-x402-test-operator-secret"
-  @price_atomic "149000000"
+  @price_atomic "1000000"
   @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
   defmodule FakeFacilitator do
@@ -41,7 +41,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         )
 
       case Agent.start_link(fn -> state end, name: @agent_key) do
-        {:ok, _pid} ->
+        {:ok, pid} ->
+          Process.unlink(pid)
           :ok
 
         {:error, {:already_started, _pid}} ->
@@ -102,7 +103,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       state = %{calls: [], handler: handler || (&default_handler/3)}
 
       case Agent.start_link(fn -> state end, name: @agent_key) do
-        {:ok, _pid} ->
+        {:ok, pid} ->
+          Process.unlink(pid)
           :ok
 
         {:error, {:already_started, _pid}} ->
@@ -161,6 +163,12 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       techtree_evm_rpc: FakeEvmRpc,
       techtree_rpc_poll_attempts: 3,
       techtree_rpc_poll_interval_ms: 0,
+      techtree_skills_promo_price_cents: 100,
+      techtree_skills_promo_diagnostic_fee_cents: 0,
+      techtree_skills_promo_max_slots: 20,
+      techtree_skills_promo_cogs_cap_cents: 500,
+      techtree_fileverse_api_url: nil,
+      techtree_fileverse_api_key: nil,
       read_only: false
     ]
 
@@ -201,7 +209,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert body["offer"] == "skills-pilot-x402-v1"
       assert body["recipient_account_required"] == true
       assert body["authentication"]["required"] == true
-      assert body["price_usdc"] == "149.00"
+      assert body["price_usdc"] == "1.00"
       assert body["price_atomic"] == @price_atomic
       assert body["network"] == USDC.network()
       assert body["asset"] == USDC.asset()
@@ -222,15 +230,15 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert arc_rail["asset"] == PaymentRails.arc_asset()
       assert arc_rail["circle_domain"] == 26
       assert arc_rail["price_atomic"] == @price_atomic
-      assert arc_rail["price_native_wei"] == "149000000000000000000"
+      assert arc_rail["price_native_wei"] == "1000000000000000000"
 
       assert is_map(body["archive_requirements"])
       assert body["archive_requirements"]["max_bytes"] == 5_242_880
 
-      assert body["refund_policy"]["diagnostic_fee_usdc"] == "20.00"
-      assert body["refund_policy"]["no_gain_refund_usdc"] == "129.00"
-      assert body["refund_policy"]["failure_refund_usdc"] == "149.00"
-      assert body["refund_policy"]["prepaid_max_usdc"] == "149.00"
+      assert body["refund_policy"]["diagnostic_fee_usdc"] == "0.00"
+      assert body["refund_policy"]["no_gain_refund_usdc"] == "1.00"
+      assert body["refund_policy"]["failure_refund_usdc"] == "1.00"
+      assert body["refund_policy"]["prepaid_max_usdc"] == "1.00"
 
       assert is_map(body["bazaar"]["info"])
       assert is_map(body["bazaar"]["schema"])
@@ -389,13 +397,13 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       body = Jason.decode!(conn.resp_body)
       assert body["status"] == "payment_required"
       assert body["offer"] == "skills-pilot-x402-v1"
-      assert body["price_usdc"] == "149.00"
+      assert body["price_usdc"] == "1.00"
       assert body["material_sha256"] == sha
       assert body["material_size"] == byte_size(tgz)
       assert length(body["mpp_challenges"]) == 2
-      assert body["refund_policy"]["diagnostic_fee_usdc"] == "20.00"
-      assert body["refund_policy"]["no_gain_refund_usdc"] == "129.00"
-      assert body["refund_policy"]["failure_refund_usdc"] == "149.00"
+      assert body["refund_policy"]["diagnostic_fee_usdc"] == "0.00"
+      assert body["refund_policy"]["no_gain_refund_usdc"] == "1.00"
+      assert body["refund_policy"]["failure_refund_usdc"] == "1.00"
       assert_no_internal_cost_keys(body)
 
       assert FakeFacilitator.counts() == %{verify: 0, settle: 0}
@@ -444,7 +452,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert is_binary(body["paid_at"])
         assert body["status_url"] =~ "/api/v1/techtree/skills/uplift/x402/#{body["order_id"]}"
         assert is_binary(body["status_token"])
-        assert body["refund_policy"]["no_gain_refund_usdc"] == "129.00"
+        assert body["refund_policy"]["no_gain_refund_usdc"] == "1.00"
         assert_no_internal_cost_keys(body)
 
         assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
@@ -464,13 +472,13 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert bridge_order != nil
         assert bridge_order["offer"] == "skills-pilot-x402-v1"
         assert bridge_order["kind"] == "skill"
-        assert bridge_order["quote_cents"] == 14_900
-        assert bridge_order["cogs_cap_cents"] == 1_000
+        assert bridge_order["quote_cents"] == 100
+        assert bridge_order["cogs_cap_cents"] == 500
         assert bridge_order["manual_started_at"] != nil
         assert bridge_order["success"] == "Raise held-out exact-match pass rate above baseline"
         assert bridge_order["runbook"]["mode"] == "auto"
         assert bridge_order["runbook"]["auto_deliver"] == false
-        assert bridge_order["runbook"]["max_gpu_cents"] == 1_000
+        assert bridge_order["runbook"]["max_gpu_cents"] == 500
 
         # Verify PilotInvoice.refund/1 & refund_due bridge endpoint work on terminal failure
         {:ok, db_order} = Factory.get_bridge_order(order_id, actor: %SystemActor{})
@@ -486,7 +494,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
           )
 
         assert failed.state == :failed
-        assert failed.refund_cents == 14_900
+        assert failed.refund_cents == 100
         assert failed.amount_due_cents == 0
 
         refund = PilotInvoice.refund(failed)
@@ -494,7 +502,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert refund.status == "due"
         assert refund.from == @treasury
         assert refund.to == @payer
-        assert refund.amount_usdc_micro == 149_000_000
+        assert refund.amount_usdc_micro == 1_000_000
 
         refund_conn =
           call_endpoint(
@@ -624,7 +632,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
       assert conn1.status == 402
 
-      underpay_header = build_payment_header(unique_nonce(), value: "1000000")
+      underpay_header = build_payment_header(unique_nonce(), value: "500000")
 
       conn2 =
         call_json(:post, "/api/v1/techtree/skills/uplift/x402", payload, [
@@ -669,8 +677,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert status_body["offer"] == "skills-pilot-x402-v1"
         assert status_body["state"] == "paid"
         assert status_body["payer_wallet"] == @payer
-        assert status_body["accepted_max_usdc"] == "149.00"
-        assert status_body["diagnostic_fee_usdc"] == "20.00"
+        assert status_body["accepted_max_usdc"] == "1.00"
+        assert status_body["diagnostic_fee_usdc"] == "0.00"
         assert status_body["refund"]["status"] == "none"
         assert status_body["delivery"]["verdict"] == nil
         assert_no_internal_cost_keys(status_body)
@@ -773,7 +781,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                   PaymentRails.tempo_asset(),
                   @payer,
                   @treasury,
-                  149_000_000,
+                  1_000_000,
                   3
                 )
             }
@@ -860,7 +868,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert refund.asset == PaymentRails.tempo_asset()
         assert refund.from == @treasury
         assert refund.to == @payer
-        assert refund.amount_usdc_micro == 149_000_000
+        assert refund.amount_usdc_micro == 1_000_000
 
         # Replay of the same Tempo tx hash is rejected with 409
         replay_conn =
@@ -895,7 +903,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                   PaymentRails.tempo_asset(),
                   @payer,
                   @treasury,
-                  149_000_000,
+                  1_000_000,
                   1
                 )
             }
@@ -1010,7 +1018,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                 PaymentRails.tempo_asset(),
                 @payer,
                 @treasury,
-                149_000_000,
+                1_000_000,
                 0
               )
           }
@@ -1027,7 +1035,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
           chain_id: 4217,
           block_timestamp: now_ts - 10,
           receipts: %{
-            tx_hash => erc20_receipt(tx_hash, USDC.asset(), @payer, @treasury, 149_000_000, 0)
+            tx_hash => erc20_receipt(tx_hash, USDC.asset(), @payer, @treasury, 1_000_000, 0)
           }
         })
       )
@@ -1048,7 +1056,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                 PaymentRails.tempo_asset(),
                 @payer,
                 @treasury,
-                148_999_999,
+                999_999,
                 0
               )
           }
@@ -1071,7 +1079,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                 PaymentRails.tempo_asset(),
                 @payer,
                 @treasury,
-                149_000_000,
+                1_000_000,
                 0
               )
           }
@@ -1094,7 +1102,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                 PaymentRails.tempo_asset(),
                 @treasury,
                 @treasury,
-                149_000_000,
+                1_000_000,
                 0
               )
           }
@@ -1136,7 +1144,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                   PaymentRails.arc_asset(),
                   @payer,
                   @treasury,
-                  149_000_000,
+                  1_000_000,
                   2
                 ),
               native_tx => empty_logs_receipt(native_tx),
@@ -1146,7 +1154,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                   PaymentRails.arc_asset(),
                   @payer,
                   @treasury,
-                  149_000_000,
+                  1_000_000,
                   0
                 )
             },
@@ -1155,7 +1163,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                 "hash" => native_tx,
                 "from" => @payer,
                 "to" => @treasury,
-                "value" => "0x" <> Integer.to_string(149_000_000_000_000_000_000, 16)
+                "value" => "0x" <> Integer.to_string(1_000_000_000_000_000_000, 16)
               }
             }
           })
@@ -1261,7 +1269,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                   PaymentRails.arc_asset(),
                   @payer,
                   @treasury,
-                  149_000_000,
+                  1_000_000,
                   0
                 )
             }
@@ -1279,7 +1287,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert conn_testnet.status == 402
         assert Jason.decode!(conn_testnet.resp_body)["error"]["message"] =~ "chain ID"
 
-        # Underpaid native Arc USDC (< 149 * 10^18 wei) is rejected with 402
+        # Underpaid native Arc USDC (< 1 * 10^18 wei) is rejected with 402
         underpaid_native_tx = unique_tx_hash("arc-native-underpaid")
 
         FakeEvmRpc.set_handler(
@@ -1292,7 +1300,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                 "hash" => underpaid_native_tx,
                 "from" => @payer,
                 "to" => @treasury,
-                "value" => "0x" <> Integer.to_string(148_000_000_000_000_000_000, 16)
+                "value" => "0x" <> Integer.to_string(999_000_000_000_000_000, 16)
               }
             }
           })
@@ -1321,7 +1329,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                   PaymentRails.arc_asset(),
                   @payer,
                   @treasury,
-                  149_000_000,
+                  1_000_000,
                   0
                 )
             }
@@ -1550,16 +1558,16 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
               sha256: pkg_sha,
               bytes: pkg_bytes,
               run_status: %{
-                "cap_cents" => 1_000,
-                "reserved_cents" => 600,
-                "accounted_cents" => 420,
+                "cap_cents" => 500,
+                "reserved_cents" => 300,
+                "accounted_cents" => 210,
                 "stop_reason" => "completed",
                 "restarts" => 0,
                 "sessions" => [
                   %{
                     "index" => 0,
-                    "reserved_cents" => 600,
-                    "accounted_cents" => 420,
+                    "reserved_cents" => 300,
+                    "accounted_cents" => 210,
                     "seconds" => 180,
                     "stop_confirmed" => true
                   }
@@ -1582,7 +1590,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
           )
 
         assert delivered.state == :delivered
-        assert delivered.amount_due_cents == 14_900
+        assert delivered.amount_due_cents == 100
         assert delivered.refund_cents == 0
         assert is_binary(delivered.delivered_project_id)
 
@@ -1669,6 +1677,15 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   end
 
   defp call_json(method, path, body, headers \\ [], opts \\ []) do
+    body =
+      if is_map(body) and Map.has_key?(body, "material_archive_base64") do
+        body
+        |> Map.put_new("preferred_model", "qwen3-8b")
+        |> Map.put_new("collateral_urls", "none")
+      else
+        body
+      end
+
     conn =
       conn(method, path, Jason.encode!(body))
       |> Map.put(:remote_ip, unique_remote_ip())

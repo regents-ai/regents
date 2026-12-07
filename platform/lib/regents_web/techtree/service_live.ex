@@ -31,7 +31,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, opening: 1]
 
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.Order
+  alias Regents.Techtree.Factory.{Order, SkillsX402Promo}
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, SwarmVerifyPlayground, UpliftProcess}
   alias RegentsWeb.Techtree.Services
@@ -186,7 +186,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     ## Call-less API (x402 & MPP)
 
-    Developers and agents with a signed-in Regents account or paired SIWA agent can submit directly without a sales call via `POST /api/v1/techtree/skills/uplift` (or `POST /api/v1/techtree/skills/uplift/x402`) paying **$149 max** over **Base USDC (x402)**, **Tempo USDC.e (MPP)**, or **Arc USDC** ($20 diagnostic cap and $129 refund if there is no verified held-out gain, or full $149 refund on failure). Recipient account verification runs before payment settlement so delivered packages are guaranteed downloadable. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
+    Developers and agents with a signed-in Regents account or paired SIWA agent can submit directly without a sales call via `POST /api/v1/techtree/skills/uplift` (or `POST /api/v1/techtree/skills/uplift/x402`) paying **$#{SkillsX402Promo.price_usdc()} USDC** (#{SkillsX402Promo.max_slots()} promo slots) over **Base USDC (x402)**, **Tempo USDC.e (MPP)**, or **Arc USDC (x402 / MPP)** — include your `SKILL.md`, `cases/*.json`, collateral files or HTTPS URLs, and `preferred_model`. Inputs and final outputs are hosted on Fileverse.io with live job tracking and founder-approved $#{SkillsX402Promo.price_usdc()} refunds. Recipient account verification runs before payment settlement so delivered packages are guaranteed downloadable. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
     ## Past experiments
 
@@ -712,11 +712,12 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             Regents account or paired SIWA signer and submit over HTTP at
             <code>POST /api/v1/techtree/skills/uplift</code>
             (or <code>/api/v1/techtree/skills/uplift/x402</code>) using <strong>Base USDC (x402)</strong>, <strong>Tempo USDC.e (MPP)</strong>, or
-            <strong>Arc USDC</strong>
-            —
-            $149 max, $20 diagnostic cap ($129 refund if no verified held-out gain), full $149
-            refund on failure. Account ownership is verified before payment settles so delivered
-            packages are guaranteed downloadable.
+            <strong>Arc USDC (x402 / MPP)</strong>
+            — <strong>${SkillsX402Promo.price_usdc()} USDC</strong>
+            ({SkillsX402Promo.max_slots()} promo slots). Include your <code>SKILL.md</code>, <code>cases/*.json</code>, collateral files or HTTPS URLs, and <code>preferred_model</code>; inputs and outputs are hosted on Fileverse.io with
+            live status tracking and full ${SkillsX402Promo.price_usdc()} refund support. Account
+            ownership is verified before payment settles so delivered packages stay attached to
+            your account.
           </p>
           <p>
             <a class="text-link" href="/api/v1/techtree/skills/uplift">

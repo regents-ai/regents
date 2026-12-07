@@ -165,6 +165,53 @@ if arc_rpc = System.get_env("TECHTREE_ARC_RPC_URL") do
   if trimmed != "", do: config(:regents, :techtree_arc_rpc_url, trimmed)
 end
 
+if arc_facilitator = System.get_env("TECHTREE_ARC_X402_FACILITATOR_URL") do
+  trimmed = String.trim(arc_facilitator)
+  if trimmed != "", do: config(:regents, :techtree_arc_x402_facilitator_url, trimmed)
+end
+
+# Call-less Skill Uplift Promo pricing, slot caps, and COGS guardrails
+# (defaults: $1.00 USDC promo, 20 slots, $0 diagnostic fee, $5 Colab COGS cap).
+parse_non_neg_int = fn env_name ->
+  case System.get_env(env_name) do
+    raw when is_binary(raw) ->
+      case Integer.parse(String.trim(raw)) do
+        {n, ""} when n >= 0 -> n
+        _ -> nil
+      end
+
+    _ ->
+      nil
+  end
+end
+
+if cents = parse_non_neg_int.("TECHTREE_SKILLS_PROMO_PRICE_CENTS") do
+  if cents >= 1, do: config(:regents, :techtree_skills_promo_price_cents, cents)
+end
+
+if fee = parse_non_neg_int.("TECHTREE_SKILLS_PROMO_DIAGNOSTIC_FEE_CENTS") do
+  config(:regents, :techtree_skills_promo_diagnostic_fee_cents, fee)
+end
+
+if max_slots = parse_non_neg_int.("TECHTREE_SKILLS_PROMO_MAX_SLOTS") do
+  config(:regents, :techtree_skills_promo_max_slots, max_slots)
+end
+
+if cogs_cap = parse_non_neg_int.("TECHTREE_SKILLS_PROMO_COGS_CAP_CENTS") do
+  if cogs_cap >= 1, do: config(:regents, :techtree_skills_promo_cogs_cap_cents, cogs_cap)
+end
+
+# Fileverse.io (@fileverse/api) storage for Skill Uplift initial inputs and final outputs.
+if fv_url = System.get_env("FILEVERSE_API_URL") do
+  trimmed = String.trim(fv_url)
+  if trimmed != "", do: config(:regents, :techtree_fileverse_api_url, trimmed)
+end
+
+if fv_key = System.get_env("FILEVERSE_API_KEY") do
+  trimmed = String.trim(fv_key)
+  if trimmed != "", do: config(:regents, :techtree_fileverse_api_key, trimmed)
+end
+
 if is_binary(factory_operator_token) and factory_operator_token != "" do
   config :regents, :techtree_factory_operator_token, factory_operator_token
 end

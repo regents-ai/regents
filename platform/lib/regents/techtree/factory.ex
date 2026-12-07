@@ -13,7 +13,17 @@ defmodule Regents.Techtree.Factory do
 
   alias Regents.Account.Actors.Admin
   alias Regents.Account.Actors.System, as: SystemActor
-  alias Regents.Techtree.Factory.{Order, PilotAttemptNotes, PilotInvoice, PilotTrace, SkillsPromo}
+
+  alias Regents.Techtree.Factory.{
+    Fileverse,
+    Order,
+    PilotAttemptNotes,
+    PilotInvoice,
+    PilotTrace,
+    SkillsPromo,
+    SkillsX402Promo
+  }
+
   alias Regents.Techtree.Projects.Package
 
   @max_intake_bytes 5_242_880
@@ -42,28 +52,50 @@ defmodule Regents.Techtree.Factory do
 
   def get_x402_skills_order(_id), do: {:ok, nil}
 
+  @doc "Returns live promo slot usage (`max_slots`, `slots_used`, `slots_remaining`, `open`)."
+  @spec x402_promo_slot_status() :: {:ok, map()} | {:error, term()}
+  def x402_promo_slot_status do
+    case list_x402_promo_slots(actor: %SystemActor{}) do
+      {:ok, orders} -> {:ok, SkillsX402Promo.slot_summary(length(orders))}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc "PubSub topic for founder admin order monitoring updates."
+  def admin_orders_topic, do: "techtree:pilot_payments"
+
+  @doc "PubSub topic for a single human account's live order updates."
+  def account_orders_topic(human_account_id) when is_integer(human_account_id),
+    do: "techtree:account_orders:#{human_account_id}"
+
+  @doc "Broadcasts an order update to both the admin desk and the order's owning account."
+  def broadcast_order_update(%Order{} = order) do
+    Phoenix.PubSub.broadcast(
+      Regents.PubSub,
+      admin_orders_topic(),
+      {:pilot_order_updated, order.id}
+    )
+
+    if is_integer(order.human_account_id) do
+      Phoenix.PubSub.broadcast(
+        Regents.PubSub,
+        account_orders_topic(order.human_account_id),
+        {:account_order_updated, order.id}
+      )
+    end
+
+    :ok
+  end
+
   @doc """
   Creates an immediately `:paid` `skills-pilot-x402-v1` order, idempotently
-  keyed on `payment_transaction_hash` (at `payment_log_index: 0`).
+  keyed on `payment_transaction_hash` (at `payment_log_index: 0`), broadcasting
+  live updates to both the admin desk and owning human account.
   """
   @spec open_x402_skills_order(map()) :: {:ok, Order.t()} | {:error, term()}
   def open_x402_skills_order(attrs) when is_map(attrs) do
-    tx_hash =
-      attrs
-      |> field(:payment_transaction_hash)
-      |> case do
-        hash when is_binary(hash) -> String.downcase(hash)
-        other -> other
-      end
-
-    payer =
-      attrs
-      |> field(:payer_wallet)
-      |> case do
-        wallet when is_binary(wallet) -> String.downcase(wallet)
-        other -> other
-      end
-
+    tx_hash = downcase_field(attrs, :payment_transaction_hash)
+    payer = downcase_field(attrs, :payer_wallet)
     sha = field(attrs, :material_sha256)
     log_index = field(attrs, :payment_log_index) || 0
 
@@ -75,18 +107,284 @@ defmodule Regents.Techtree.Factory do
         {:error, "This payment transaction hash is already recorded for another order."}
 
       :none ->
-        case create_x402_skills_order(attrs, actor: %SystemActor{}) do
-          {:ok, order} ->
-            {:ok, order}
-
-          {:error, _} = error ->
-            case find_existing_x402_order(tx_hash, log_index, payer, sha) do
-              {:ok, existing} -> {:ok, existing}
-              _ -> error
-            end
-        end
+        create_or_recover_x402_order(attrs, tx_hash, log_index, payer, sha)
     end
   end
+
+  defp downcase_field(attrs, key) do
+    case field(attrs, key) do
+      val when is_binary(val) -> String.downcase(val)
+      other -> other
+    end
+  end
+
+  defp create_or_recover_x402_order(attrs, tx_hash, log_index, payer, sha) do
+    case create_x402_skills_order(attrs, actor: %SystemActor{}) do
+      {:ok, order} ->
+        broadcast_order_update(order)
+        {:ok, order}
+
+      {:error, _} = error ->
+        recover_existing_x402_order(tx_hash, log_index, payer, sha, error)
+    end
+  end
+
+  defp recover_existing_x402_order(tx_hash, log_index, payer, sha, error) do
+    case find_existing_x402_order(tx_hash, log_index, payer, sha) do
+      {:ok, existing} -> {:ok, existing}
+      _ -> error
+    end
+  end
+
+  @doc """
+  Publishes an order's initial Skill bundle to Fileverse.io (when configured)
+  and saves `input_fileverse_ddoc_id`, `input_fileverse_url`, and sync status.
+  """
+  @spec publish_initial_fileverse(Order.t(), map(), keyword()) ::
+          {:ok, Order.t()} | {:error, term()}
+  def publish_initial_fileverse(%Order{} = order, inspection, opts \\ [])
+      when is_map(inspection) do
+    actor = Keyword.get(opts, :actor, %SystemActor{})
+
+    with {:ok, meta} <- Fileverse.publish_initial_input(order, inspection, opts),
+         {:ok, updated} <-
+           record_fileverse_links(
+             order,
+             %{
+               input_fileverse_ddoc_id: meta.ddoc_id,
+               input_fileverse_url: meta.url,
+               input_fileverse_sync_status: meta.sync_status
+             },
+             actor: actor
+           ) do
+      broadcast_order_update(updated)
+      {:ok, updated}
+    end
+  end
+
+  @doc """
+  Publishes an order's staged or delivered uplift report and final Skill package
+  to Fileverse.io (when configured) and saves `output_fileverse_*`.
+  """
+  @spec publish_final_fileverse(Order.t(), map(), keyword()) ::
+          {:ok, Order.t()} | {:error, term()}
+  def publish_final_fileverse(%Order{} = order, verified_or_payload, opts \\ [])
+      when is_map(verified_or_payload) do
+    actor = Keyword.get(opts, :actor, %SystemActor{})
+
+    with {:ok, meta} <- Fileverse.publish_final_output(order, verified_or_payload, opts),
+         {:ok, updated} <-
+           record_fileverse_links(
+             order,
+             %{
+               output_fileverse_ddoc_id: meta.ddoc_id,
+               output_fileverse_url: meta.url,
+               output_fileverse_sync_status: meta.sync_status
+             },
+             actor: actor
+           ) do
+      broadcast_order_update(updated)
+      {:ok, updated}
+    end
+  end
+
+  @doc """
+  Refreshes pending Fileverse dDoc sync status & live `ddocs.new` URLs for an
+  order's initial input and/or final output, or publishes them if missing.
+  """
+  @spec sync_order_fileverse(Order.t(), keyword()) :: {:ok, Order.t()} | {:error, term()}
+  def sync_order_fileverse(%Order{} = order, opts \\ []) do
+    actor = Keyword.get(opts, :actor, %SystemActor{})
+
+    if Fileverse.configured?() do
+      updates =
+        %{}
+        |> maybe_refresh_fileverse_slot(
+          :input,
+          order.input_fileverse_ddoc_id,
+          order.input_fileverse_url,
+          order.input_fileverse_sync_status,
+          opts
+        )
+        |> maybe_refresh_fileverse_slot(
+          :output,
+          order.output_fileverse_ddoc_id,
+          order.output_fileverse_url,
+          order.output_fileverse_sync_status,
+          opts
+        )
+
+      maybe_publish_missing_fileverse(order, updates, actor, opts)
+    else
+      {:error, "Fileverse.io is not configured (set FILEVERSE_API_URL and FILEVERSE_API_KEY)."}
+    end
+  end
+
+  defp maybe_refresh_fileverse_slot(acc, _slot, nil, _url, _status, _opts), do: acc
+  defp maybe_refresh_fileverse_slot(acc, _slot, "", _url, _status, _opts), do: acc
+
+  defp maybe_refresh_fileverse_slot(acc, _slot, _ddoc_id, url, "synced", _opts)
+       when is_binary(url) and url != "",
+       do: acc
+
+  defp maybe_refresh_fileverse_slot(acc, :input, ddoc_id, _url, _status, opts) do
+    case Fileverse.refresh_ddoc(ddoc_id, opts) do
+      {:ok, meta} ->
+        acc
+        |> Map.put(:input_fileverse_url, meta.url)
+        |> Map.put(:input_fileverse_sync_status, meta.sync_status)
+
+      _ ->
+        acc
+    end
+  end
+
+  defp maybe_refresh_fileverse_slot(acc, :output, ddoc_id, _url, _status, opts) do
+    case Fileverse.refresh_ddoc(ddoc_id, opts) do
+      {:ok, meta} ->
+        acc
+        |> Map.put(:output_fileverse_url, meta.url)
+        |> Map.put(:output_fileverse_sync_status, meta.sync_status)
+
+      _ ->
+        acc
+    end
+  end
+
+  defp maybe_publish_missing_fileverse(order, updates, actor, opts) do
+    with {:ok, order} <-
+           if(map_size(updates) > 0,
+             do: record_fileverse_links(order, updates, actor: actor),
+             else: {:ok, order}
+           ),
+         {:ok, order} <- ensure_initial_fileverse(order, actor, opts),
+         {:ok, order} <- ensure_final_fileverse(order, actor, opts) do
+      broadcast_order_update(order)
+      {:ok, order}
+    end
+  end
+
+  defp ensure_initial_fileverse(%{input_fileverse_ddoc_id: id} = order, _actor, _opts)
+       when is_binary(id) and id != "",
+       do: {:ok, order}
+
+  defp ensure_initial_fileverse(order, actor, opts) do
+    with {:ok, bytes} when is_binary(bytes) <- read_materials_for_fileverse(order.id, actor),
+         {:ok, inspection} <- Package.inspect_skills_intake(bytes),
+         {:ok, updated} <-
+           publish_initial_fileverse(order, inspection, Keyword.put(opts, :actor, actor)) do
+      {:ok, updated}
+    else
+      _ -> {:ok, order}
+    end
+  end
+
+  defp ensure_final_fileverse(%{output_fileverse_ddoc_id: id} = order, _actor, _opts)
+       when is_binary(id) and id != "",
+       do: {:ok, order}
+
+  defp ensure_final_fileverse(%{state: state} = order, actor, opts)
+       when state in [:review, :delivered] do
+    with {:ok, bytes} when is_binary(bytes) <- read_stage_for_fileverse(order.id, actor),
+         {:ok, verified} <- Package.read(bytes, expected_line: order.lane),
+         {:ok, updated} <-
+           publish_final_fileverse(
+             order,
+             verified_fileverse_payload(verified, verified.sha256, order.handoff_explanation),
+             Keyword.put(opts, :actor, actor)
+           ) do
+      {:ok, updated}
+    else
+      _ -> {:ok, order}
+    end
+  end
+
+  defp ensure_final_fileverse(order, _actor, _opts), do: {:ok, order}
+
+  defp read_materials_for_fileverse(id, %Admin{} = admin),
+    do: pilot_review_materials(id, actor: admin)
+
+  defp read_materials_for_fileverse(id, actor) do
+    case get_bridge_materials(id, actor: actor) do
+      {:ok, %{material_archive: bytes}} when is_binary(bytes) -> {:ok, bytes}
+      _ -> :error
+    end
+  end
+
+  defp read_stage_for_fileverse(id, %Admin{} = admin), do: pilot_review_package(id, actor: admin)
+  defp read_stage_for_fileverse(_id, _actor), do: :error
+
+  @doc """
+  Records a customer-safe live pipeline progress update from `uplift-factory`
+  and broadcasts it immediately to both the admin desk and owning user.
+  """
+  @spec push_order_progress(Order.t(), map(), keyword()) :: {:ok, Order.t()} | {:error, term()}
+  def push_order_progress(%Order{} = order, attrs, opts \\ []) when is_map(attrs) do
+    actor = Keyword.get(opts, :actor, %SystemActor{})
+    now_iso = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    stage = attrs |> field(:stage) |> to_trimmed_string(80) || Atom.to_string(order.state)
+    message = attrs |> field(:message) |> to_trimmed_string(500) || "Running #{stage}."
+
+    existing = if is_map(order.live_progress), do: order.live_progress, else: %{}
+    existing_events = if is_list(existing["events"]), do: existing["events"], else: []
+
+    event =
+      %{"stage" => stage, "message" => message, "at" => now_iso}
+      |> maybe_put_progress_num("attempt", field(attrs, :attempt))
+      |> maybe_put_progress_num("max_attempts", field(attrs, :max_attempts))
+      |> maybe_put_progress_num("baseline_score", field(attrs, :baseline_score))
+      |> maybe_put_progress_num("best_score", field(attrs, :best_score))
+
+    progress =
+      existing
+      |> Map.put("stage", stage)
+      |> Map.put("message", message)
+      |> Map.put("updated_at", now_iso)
+      |> maybe_put_progress_num("attempt", field(attrs, :attempt))
+      |> maybe_put_progress_num("max_attempts", field(attrs, :max_attempts))
+      |> maybe_put_progress_num("baseline_score", field(attrs, :baseline_score))
+      |> maybe_put_progress_num("best_score", field(attrs, :best_score))
+      |> Map.put("events", Enum.take(existing_events ++ [event], -25))
+
+    case record_order_progress(order, %{live_progress: progress}, actor: actor) do
+      {:ok, updated} ->
+        broadcast_order_update(updated)
+        {:ok, updated}
+
+      error ->
+        error
+    end
+  end
+
+  @doc """
+  Founder-initiated manual refund (e.g. `$1.00` promo refund across Base x402,
+  Arc x402/MPP, or Tempo MPP) submitted from the web admin UI when selecting a job.
+  """
+  @spec issue_manual_refund(Order.t(), map(), keyword()) :: {:ok, Order.t()} | {:error, term()}
+  def issue_manual_refund(%Order{} = order, attrs, actor: %Admin{} = admin) when is_map(attrs) do
+    case record_manual_refund(order, attrs, actor: admin) do
+      {:ok, updated} ->
+        broadcast_order_update(updated)
+        {:ok, updated}
+
+      error ->
+        error
+    end
+  end
+
+  def issue_manual_refund(_, _, _), do: {:error, "Founder access required."}
+
+  defp to_trimmed_string(val, max_len) when is_binary(val) do
+    trimmed = String.trim(val)
+    if trimmed == "", do: nil, else: String.slice(trimmed, 0, max_len)
+  end
+
+  defp to_trimmed_string(_, _), do: nil
+
+  defp maybe_put_progress_num(map, key, val) when is_integer(val) or is_float(val),
+    do: Map.put(map, key, val)
+
+  defp maybe_put_progress_num(map, _key, _val), do: map
 
   defp find_existing_x402_order(tx_hash, log_index, payer, sha) when is_binary(tx_hash) do
     case read_x402_skills_order_by_tx(tx_hash, %{payment_log_index: log_index},
@@ -446,21 +744,29 @@ defmodule Regents.Techtree.Factory do
          {:ok, accounting} <- PilotTrace.failure(payload[:run_status], order),
          :ok <- PilotTrace.availability(payload[:trace], payload[:trace_unavailable]),
          {:ok, trace, trace_sha} <- PilotTrace.validate(payload[:trace], order, job) do
-      store_pilot_stage(
-        order,
-        %{
-          external_job_id: job,
-          staged_archive: bytes,
-          staged_sha256: sha,
-          staged_report: verified.report,
-          staged_verdict: verified.manifest["verdict"],
-          staged_trace: trace,
-          trace_unavailable: payload[:trace_unavailable],
-          trace_sha256: trace_sha,
-          failure_accounting: accounting
-        },
-        actor: actor
-      )
+      case store_pilot_stage(
+             order,
+             %{
+               external_job_id: job,
+               staged_archive: bytes,
+               staged_sha256: sha,
+               staged_report: verified.report,
+               staged_verdict: verified.manifest["verdict"],
+               staged_trace: trace,
+               trace_unavailable: payload[:trace_unavailable],
+               trace_sha256: trace_sha,
+               failure_accounting: accounting
+             },
+             actor: actor
+           ) do
+        {:ok, staged} ->
+          staged = maybe_publish_staged_fileverse(staged, verified, sha, actor)
+          broadcast_order_update(staged)
+          {:ok, staged}
+
+        error ->
+          error
+      end
     else
       false -> {:error, "The report belongs to a different factory job."}
       error -> error
@@ -501,16 +807,78 @@ defmodule Regents.Techtree.Factory do
       }
 
       case release_pilot(order, input, actor: admin) do
+        {:ok, delivered} ->
+          delivered = maybe_publish_delivered_fileverse(delivered, bytes, admin)
+          broadcast_order_update(delivered)
+          {:ok, delivered}
+
         {:error, _} = original ->
           retry_handoff(order.id, attrs, admin, original)
-
-        result ->
-          result
       end
     end
   end
 
   defp release_staged(_, _, _), do: {:error, "Only a staged report can be released."}
+
+  defp maybe_publish_staged_fileverse(staged, verified, sha, actor) do
+    if Fileverse.configured?() do
+      payload = verified_fileverse_payload(verified, sha, nil)
+      publish_final_fileverse_or_keep(staged, payload, actor)
+    else
+      staged
+    end
+  end
+
+  defp maybe_publish_delivered_fileverse(delivered, bytes, admin) do
+    if Fileverse.configured?() and is_nil(delivered.output_fileverse_ddoc_id) do
+      publish_delivered_bytes_to_fileverse(delivered, bytes, admin)
+    else
+      delivered
+    end
+  end
+
+  defp publish_delivered_bytes_to_fileverse(delivered, bytes, admin) do
+    case Package.read(bytes, expected_line: delivered.lane) do
+      {:ok, verified} ->
+        payload =
+          verified_fileverse_payload(verified, verified.sha256, delivered.handoff_explanation)
+
+        publish_final_fileverse_or_keep(delivered, payload, admin)
+
+      _ ->
+        delivered
+    end
+  end
+
+  defp verified_fileverse_payload(verified, sha, handoff_explanation) do
+    files =
+      %{}
+      |> maybe_put_file("selected/SKILL.md", verified.selected_skill_md)
+      |> maybe_put_file("SKILL.md.patch", verified.skill_patch)
+      |> maybe_put_file(
+        "rerun/test.json",
+        if(is_map(verified.rerun_test), do: Jason.encode!(verified.rerun_test, pretty: true))
+      )
+
+    %{
+      verdict: verified.manifest["verdict"],
+      sha256: sha,
+      report: verified.report,
+      files: files,
+      handoff_explanation: handoff_explanation
+    }
+  end
+
+  defp maybe_put_file(map, _path, nil), do: map
+  defp maybe_put_file(map, _path, ""), do: map
+  defp maybe_put_file(map, path, content) when is_binary(content), do: Map.put(map, path, content)
+
+  defp publish_final_fileverse_or_keep(order, payload, actor) do
+    case publish_final_fileverse(order, payload, actor: actor) do
+      {:ok, linked} -> linked
+      _ -> order
+    end
+  end
 
   defp retry_handoff(id, attrs, admin, original) do
     case get_admin_pilot(id, actor: admin) do
@@ -726,6 +1094,7 @@ defmodule Regents.Techtree.Factory do
        :form_to_list_bridge_orders,
        :form_to_list_my_orders,
        :form_to_list_pilot_refunds,
+       :form_to_list_x402_promo_slots,
        :form_to_lock_order,
        :form_to_read_founder_trace,
        :form_to_read_pilot_materials,
@@ -755,10 +1124,13 @@ defmodule Regents.Techtree.Factory do
        :list_my_orders!,
        :list_pilot_refunds,
        :list_pilot_refunds!,
+       :list_x402_promo_slots,
+       :list_x402_promo_slots!,
        :query_to_list_admin_pilots,
        :query_to_list_bridge_orders,
        :query_to_list_my_orders,
        :query_to_list_pilot_refunds,
+       :query_to_list_x402_promo_slots,
        :request_order,
        :request_order!
      ]},
@@ -777,7 +1149,10 @@ defmodule Regents.Techtree.Factory do
        :form_to_plan_adoption,
        :form_to_quote_order,
        :form_to_record_cancelled_payment,
+       :form_to_record_fileverse_links,
        :form_to_record_handling,
+       :form_to_record_manual_refund,
+       :form_to_record_order_progress,
        :form_to_record_pilot_invoice,
        :form_to_record_pilot_receipt,
        :form_to_record_pilot_refund,
@@ -820,6 +1195,8 @@ defmodule Regents.Techtree.Factory do
        :can_list_my_orders?,
        :can_list_pilot_refunds,
        :can_list_pilot_refunds?,
+       :can_list_x402_promo_slots,
+       :can_list_x402_promo_slots?,
        :can_request_order,
        :can_request_order?,
        :cancel_order,
@@ -837,7 +1214,10 @@ defmodule Regents.Techtree.Factory do
        :changeset_to_plan_adoption,
        :changeset_to_quote_order,
        :changeset_to_record_cancelled_payment,
+       :changeset_to_record_fileverse_links,
        :changeset_to_record_handling,
+       :changeset_to_record_manual_refund,
+       :changeset_to_record_order_progress,
        :changeset_to_record_pilot_invoice,
        :changeset_to_record_pilot_receipt,
        :changeset_to_record_pilot_refund,
@@ -912,8 +1292,14 @@ defmodule Regents.Techtree.Factory do
        :read_x402_skills_order_by_tx!,
        :record_cancelled_payment,
        :record_cancelled_payment!,
+       :record_fileverse_links,
+       :record_fileverse_links!,
        :record_handling,
        :record_handling!,
+       :record_manual_refund,
+       :record_manual_refund!,
+       :record_order_progress,
+       :record_order_progress!,
        :record_pilot_invoice,
        :record_pilot_invoice!,
        :record_pilot_receipt,
@@ -1005,8 +1391,14 @@ defmodule Regents.Techtree.Factory do
        :can_read_x402_skills_order_by_tx?,
        :can_record_cancelled_payment,
        :can_record_cancelled_payment?,
+       :can_record_fileverse_links,
+       :can_record_fileverse_links?,
        :can_record_handling,
        :can_record_handling?,
+       :can_record_manual_refund,
+       :can_record_manual_refund?,
+       :can_record_order_progress,
+       :can_record_order_progress?,
        :can_record_pilot_invoice,
        :can_record_pilot_invoice?,
        :can_record_pilot_receipt,

@@ -7,8 +7,9 @@
 (* Models `Regents.Techtree.Factory.Order` pilot intake, dual-approval     *)
 (* start gate (`approve_pilot_payment` + `approve_pilot_materials`, reset  *)
 (* on `save_pilot_materials`), founder review handoff (`stage_pilot` ->    *)
-(* `release_pilot`), and closed-state refund guards (`record_pilot_refund` *)
-(* / `record_skills_promo_refund`).                                        *)
+(* `release_pilot`), closed-state refund guards (`record_pilot_refund` /    *)
+(* `record_skills_promo_refund`), and founder-initiated manual promo        *)
+(* refunds (`issue_manual_refund`, atomic cancel + single-refund guard).   *)
 (*                                                                         *)
 (* Toggle the two boolean guard constants to reproduce each bug class:     *)
 (*   EnforceRefundClosedState = FALSE -> violates RefundOnlyWhenClosedAndPaid *)
@@ -204,6 +205,19 @@ RecordRefund ==
   /\ UNCHANGED <<orderState, paid, paymentApproved, materialsApproved, started,
                  refundDue, deliveredCount, startedUnapproved>>
 
+\* Founder-initiated manual promo refund (`issue_manual_refund` with `cancel_job: true`):
+\* Atomically closes an open paid order into `"cancelled"` and records the single refund
+\* (`refundCount: 0 -> 1`), preserving `RefundOnlyWhenClosedAndPaid` and blocking double-refund.
+FounderManualRefundAndCancel ==
+  /\ refundCount = 0
+  /\ paid
+  /\ orderState \in {"awaiting_payment", "paid", "running", "review"}
+  /\ orderState' = "cancelled"
+  /\ refundDue' = TRUE
+  /\ refundCount' = 1
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 deliveredCount, refundedWhileActiveOrUnpaid, startedUnapproved>>
+
 RejectNoOp ==
   UNCHANGED vars
 
@@ -223,6 +237,7 @@ Next ==
   \/ ReleasePilot
   \/ ReleasePilotWithRefund
   \/ RecordRefund
+  \/ FounderManualRefundAndCancel
   \/ RejectNoOp
 
 Spec == Init /\ [][Next]_vars
