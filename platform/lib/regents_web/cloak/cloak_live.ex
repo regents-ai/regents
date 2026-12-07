@@ -936,6 +936,398 @@ defmodule RegentsWeb.Cloak.CloakLive do
     """
   end
 
+  # Verified ISO/IEC 18004 QR path (29x29 modules + 4-module quiet zone) for https://regents.sh/docs/iphone.
+  @ios_beta_qr_path "M4,4h1v1h-1zM5,4h1v1h-1zM6,4h1v1h-1zM7,4h1v1h-1zM8,4h1v1h-1zM9,4h1v1h-1zM10,4h1v1h-1zM14,4h1v1h-1zM17,4h1v1h-1zM18,4h1v1h-1zM19,4h1v1h-1zM23,4h1v1h-1zM24,4h1v1h-1zM26,4h1v1h-1zM27,4h1v1h-1zM28,4h1v1h-1zM29,4h1v1h-1zM30,4h1v1h-1zM31,4h1v1h-1zM32,4h1v1h-1zM4,5h1v1h-1zM10,5h1v1h-1zM17,5h1v1h-1zM18,5h1v1h-1zM19,5h1v1h-1zM20,5h1v1h-1zM21,5h1v1h-1zM22,5h1v1h-1zM24,5h1v1h-1zM26,5h1v1h-1zM32,5h1v1h-1zM4,6h1v1h-1zM6,6h1v1h-1zM7,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM13,6h1v1h-1zM16,6h1v1h-1zM17,6h1v1h-1zM19,6h1v1h-1zM23,6h1v1h-1zM26,6h1v1h-1zM28,6h1v1h-1zM29,6h1v1h-1zM30,6h1v1h-1zM32,6h1v1h-1zM4,7h1v1h-1zM6,7h1v1h-1zM7,7h1v1h-1zM8,7h1v1h-1zM10,7h1v1h-1zM12,7h1v1h-1zM15,7h1v1h-1zM16,7h1v1h-1zM18,7h1v1h-1zM19,7h1v1h-1zM21,7h1v1h-1zM22,7h1v1h-1zM26,7h1v1h-1zM28,7h1v1h-1zM29,7h1v1h-1zM30,7h1v1h-1zM32,7h1v1h-1zM4,8h1v1h-1zM6,8h1v1h-1zM7,8h1v1h-1zM8,8h1v1h-1zM10,8h1v1h-1zM12,8h1v1h-1zM13,8h1v1h-1zM14,8h1v1h-1zM15,8h1v1h-1zM19,8h1v1h-1zM20,8h1v1h-1zM21,8h1v1h-1zM22,8h1v1h-1zM23,8h1v1h-1zM24,8h1v1h-1zM26,8h1v1h-1zM28,8h1v1h-1zM29,8h1v1h-1zM30,8h1v1h-1zM32,8h1v1h-1zM4,9h1v1h-1zM10,9h1v1h-1zM12,9h1v1h-1zM14,9h1v1h-1zM16,9h1v1h-1zM21,9h1v1h-1zM24,9h1v1h-1zM26,9h1v1h-1zM32,9h1v1h-1zM4,10h1v1h-1zM5,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM9,10h1v1h-1zM10,10h1v1h-1zM12,10h1v1h-1zM14,10h1v1h-1zM16,10h1v1h-1zM18,10h1v1h-1zM20,10h1v1h-1zM22,10h1v1h-1zM24,10h1v1h-1zM26,10h1v1h-1zM27,10h1v1h-1zM28,10h1v1h-1zM29,10h1v1h-1zM30,10h1v1h-1zM31,10h1v1h-1zM32,10h1v1h-1zM12,11h1v1h-1zM14,11h1v1h-1zM15,11h1v1h-1zM18,11h1v1h-1zM20,11h1v1h-1zM23,11h1v1h-1zM24,11h1v1h-1zM4,12h1v1h-1zM6,12h1v1h-1zM7,12h1v1h-1zM8,12h1v1h-1zM9,12h1v1h-1zM10,12h1v1h-1zM13,12h1v1h-1zM15,12h1v1h-1zM16,12h1v1h-1zM20,12h1v1h-1zM21,12h1v1h-1zM23,12h1v1h-1zM26,12h1v1h-1zM27,12h1v1h-1zM28,12h1v1h-1zM29,12h1v1h-1zM30,12h1v1h-1zM4,13h1v1h-1zM5,13h1v1h-1zM8,13h1v1h-1zM14,13h1v1h-1zM15,13h1v1h-1zM16,13h1v1h-1zM17,13h1v1h-1zM18,13h1v1h-1zM19,13h1v1h-1zM21,13h1v1h-1zM22,13h1v1h-1zM23,13h1v1h-1zM24,13h1v1h-1zM25,13h1v1h-1zM26,13h1v1h-1zM27,13h1v1h-1zM28,13h1v1h-1zM32,13h1v1h-1zM4,14h1v1h-1zM5,14h1v1h-1zM7,14h1v1h-1zM8,14h1v1h-1zM10,14h1v1h-1zM11,14h1v1h-1zM13,14h1v1h-1zM14,14h1v1h-1zM15,14h1v1h-1zM16,14h1v1h-1zM17,14h1v1h-1zM18,14h1v1h-1zM19,14h1v1h-1zM20,14h1v1h-1zM22,14h1v1h-1zM26,14h1v1h-1zM27,14h1v1h-1zM28,14h1v1h-1zM4,15h1v1h-1zM5,15h1v1h-1zM9,15h1v1h-1zM11,15h1v1h-1zM12,15h1v1h-1zM13,15h1v1h-1zM17,15h1v1h-1zM19,15h1v1h-1zM24,15h1v1h-1zM25,15h1v1h-1zM26,15h1v1h-1zM27,15h1v1h-1zM28,15h1v1h-1zM29,15h1v1h-1zM31,15h1v1h-1zM5,16h1v1h-1zM6,16h1v1h-1zM7,16h1v1h-1zM9,16h1v1h-1zM10,16h1v1h-1zM15,16h1v1h-1zM16,16h1v1h-1zM18,16h1v1h-1zM19,16h1v1h-1zM21,16h1v1h-1zM29,16h1v1h-1zM30,16h1v1h-1zM9,17h1v1h-1zM12,17h1v1h-1zM13,17h1v1h-1zM15,17h1v1h-1zM19,17h1v1h-1zM20,17h1v1h-1zM23,17h1v1h-1zM24,17h1v1h-1zM26,17h1v1h-1zM27,17h1v1h-1zM28,17h1v1h-1zM32,17h1v1h-1zM5,18h1v1h-1zM6,18h1v1h-1zM7,18h1v1h-1zM8,18h1v1h-1zM9,18h1v1h-1zM10,18h1v1h-1zM11,18h1v1h-1zM13,18h1v1h-1zM22,18h1v1h-1zM24,18h1v1h-1zM27,18h1v1h-1zM29,18h1v1h-1zM30,18h1v1h-1zM4,19h1v1h-1zM5,19h1v1h-1zM6,19h1v1h-1zM7,19h1v1h-1zM8,19h1v1h-1zM11,19h1v1h-1zM13,19h1v1h-1zM14,19h1v1h-1zM15,19h1v1h-1zM16,19h1v1h-1zM18,19h1v1h-1zM20,19h1v1h-1zM22,19h1v1h-1zM23,19h1v1h-1zM24,19h1v1h-1zM25,19h1v1h-1zM27,19h1v1h-1zM28,19h1v1h-1zM31,19h1v1h-1zM4,20h1v1h-1zM7,20h1v1h-1zM9,20h1v1h-1zM10,20h1v1h-1zM12,20h1v1h-1zM15,20h1v1h-1zM16,20h1v1h-1zM20,20h1v1h-1zM21,20h1v1h-1zM23,20h1v1h-1zM29,20h1v1h-1zM30,20h1v1h-1zM4,21h1v1h-1zM7,21h1v1h-1zM8,21h1v1h-1zM12,21h1v1h-1zM13,21h1v1h-1zM14,21h1v1h-1zM15,21h1v1h-1zM17,21h1v1h-1zM18,21h1v1h-1zM19,21h1v1h-1zM21,21h1v1h-1zM22,21h1v1h-1zM23,21h1v1h-1zM26,21h1v1h-1zM27,21h1v1h-1zM28,21h1v1h-1zM30,21h1v1h-1zM32,21h1v1h-1zM4,22h1v1h-1zM6,22h1v1h-1zM7,22h1v1h-1zM9,22h1v1h-1zM10,22h1v1h-1zM12,22h1v1h-1zM17,22h1v1h-1zM18,22h1v1h-1zM19,22h1v1h-1zM20,22h1v1h-1zM22,22h1v1h-1zM25,22h1v1h-1zM27,22h1v1h-1zM28,22h1v1h-1zM30,22h1v1h-1zM4,23h1v1h-1zM6,23h1v1h-1zM8,23h1v1h-1zM9,23h1v1h-1zM11,23h1v1h-1zM15,23h1v1h-1zM17,23h1v1h-1zM19,23h1v1h-1zM22,23h1v1h-1zM26,23h1v1h-1zM27,23h1v1h-1zM28,23h1v1h-1zM31,23h1v1h-1zM4,24h1v1h-1zM8,24h1v1h-1zM9,24h1v1h-1zM10,24h1v1h-1zM12,24h1v1h-1zM14,24h1v1h-1zM16,24h1v1h-1zM18,24h1v1h-1zM19,24h1v1h-1zM21,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1zM25,24h1v1h-1zM26,24h1v1h-1zM27,24h1v1h-1zM28,24h1v1h-1zM30,24h1v1h-1zM31,24h1v1h-1zM32,24h1v1h-1zM12,25h1v1h-1zM13,25h1v1h-1zM14,25h1v1h-1zM16,25h1v1h-1zM19,25h1v1h-1zM20,25h1v1h-1zM21,25h1v1h-1zM22,25h1v1h-1zM24,25h1v1h-1zM28,25h1v1h-1zM29,25h1v1h-1zM30,25h1v1h-1zM31,25h1v1h-1zM32,25h1v1h-1zM4,26h1v1h-1zM5,26h1v1h-1zM6,26h1v1h-1zM7,26h1v1h-1zM8,26h1v1h-1zM9,26h1v1h-1zM10,26h1v1h-1zM13,26h1v1h-1zM14,26h1v1h-1zM16,26h1v1h-1zM21,26h1v1h-1zM23,26h1v1h-1zM24,26h1v1h-1zM26,26h1v1h-1zM28,26h1v1h-1zM29,26h1v1h-1zM30,26h1v1h-1zM4,27h1v1h-1zM10,27h1v1h-1zM12,27h1v1h-1zM18,27h1v1h-1zM20,27h1v1h-1zM23,27h1v1h-1zM24,27h1v1h-1zM28,27h1v1h-1zM31,27h1v1h-1zM32,27h1v1h-1zM4,28h1v1h-1zM6,28h1v1h-1zM7,28h1v1h-1zM8,28h1v1h-1zM10,28h1v1h-1zM12,28h1v1h-1zM13,28h1v1h-1zM15,28h1v1h-1zM21,28h1v1h-1zM24,28h1v1h-1zM25,28h1v1h-1zM26,28h1v1h-1zM27,28h1v1h-1zM28,28h1v1h-1zM30,28h1v1h-1zM32,28h1v1h-1zM4,29h1v1h-1zM6,29h1v1h-1zM7,29h1v1h-1zM8,29h1v1h-1zM10,29h1v1h-1zM12,29h1v1h-1zM18,29h1v1h-1zM19,29h1v1h-1zM21,29h1v1h-1zM22,29h1v1h-1zM23,29h1v1h-1zM24,29h1v1h-1zM25,29h1v1h-1zM29,29h1v1h-1zM30,29h1v1h-1zM4,30h1v1h-1zM6,30h1v1h-1zM7,30h1v1h-1zM8,30h1v1h-1zM10,30h1v1h-1zM12,30h1v1h-1zM13,30h1v1h-1zM15,30h1v1h-1zM16,30h1v1h-1zM17,30h1v1h-1zM18,30h1v1h-1zM19,30h1v1h-1zM20,30h1v1h-1zM21,30h1v1h-1zM25,30h1v1h-1zM26,30h1v1h-1zM27,30h1v1h-1zM28,30h1v1h-1zM29,30h1v1h-1zM30,30h1v1h-1zM31,30h1v1h-1zM4,31h1v1h-1zM10,31h1v1h-1zM13,31h1v1h-1zM15,31h1v1h-1zM16,31h1v1h-1zM17,31h1v1h-1zM19,31h1v1h-1zM20,31h1v1h-1zM22,31h1v1h-1zM23,31h1v1h-1zM24,31h1v1h-1zM26,31h1v1h-1zM29,31h1v1h-1zM31,31h1v1h-1zM4,32h1v1h-1zM5,32h1v1h-1zM6,32h1v1h-1zM7,32h1v1h-1zM8,32h1v1h-1zM9,32h1v1h-1zM10,32h1v1h-1zM12,32h1v1h-1zM13,32h1v1h-1zM15,32h1v1h-1zM19,32h1v1h-1zM21,32h1v1h-1zM23,32h1v1h-1zM25,32h1v1h-1zM26,32h1v1h-1zM28,32h1v1h-1zM29,32h1v1h-1zM30,32h1v1h-1z"
+
+  attr :checksums, :map, default: nil
+  attr :modal, :atom, default: nil
+  attr :modal_platform, :string, default: nil
+  attr :subscribe_status, :atom, default: :idle
+  attr :subscribe_error, :string, default: nil
+  attr :subscribe_email, :string, default: ""
+
+  def download_hub(assigns) do
+    checksums = assigns.checksums || Cloak.release_checksums()
+
+    assigns =
+      assign(assigns,
+        checksums: checksums,
+        ios_beta_qr_path: @ios_beta_qr_path
+      )
+
+    ~H"""
+    <section id="cloak-download-hub" class="cloak cloak-hub" aria-labelledby="cloak-hub-heading">
+      <header class="cloak-hub__hero">
+        <div class="cloak-hub__hero-inner">
+          <h1 id="cloak-hub-heading" tabindex="-1">Download Cloak</h1>
+          <p class="cloak-hub__lede">
+            <span>Cloak is free and open source.</span>
+            <span>Your prompts, files, and keys stay yours.</span>
+          </p>
+        </div>
+      </header>
+
+      <div class="cloak-hub__platforms" aria-label="Platforms">
+        <section class="cloak-hub__row cloak-hub__row--apps" aria-labelledby="cloak-hub-apps">
+          <div class="cloak-hub__label-tile">
+            <h2 id="cloak-hub-apps">Apps</h2>
+            <p>Includes local AI &amp; firewall</p>
+          </div>
+
+          <article class="cloak-hub__card cloak-hub__card--primary">
+            <div class="cloak-hub__mark cloak-hub__mark--macos" aria-hidden="true">
+              <img src={~p"/images/cloak/icon.png"} width="72" height="72" alt="" />
+            </div>
+            <div class="cloak-hub__meta">
+              <h3>
+                <span class="cloak-hub__os-glyph" aria-hidden="true"><.apple_mark /></span>
+                <span>macOS</span>
+              </h3>
+              <p>Requires Apple silicon · macOS 26 or later</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <.link
+                id="cloak-hub-download-mac"
+                navigate={~p"/cloak/download/mac"}
+                class="cloak-hub__action cloak-hub__action--primary"
+              >
+                <span>Download</span>
+                <span aria-hidden="true">↓</span>
+              </.link>
+              <.link navigate={~p"/cloak/install"} class="cloak-hub__action">
+                <span>Guide</span>
+                <span aria-hidden="true">↗</span>
+              </.link>
+            </div>
+          </article>
+
+          <article class="cloak-hub__card">
+            <div class="cloak-hub__mark cloak-hub__mark--windows" aria-hidden="true">
+              <img src={~p"/images/cloak/icon.png"} width="72" height="72" alt="" />
+            </div>
+            <div class="cloak-hub__meta">
+              <h3>
+                <span class="cloak-hub__os-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M1.5 2.5h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7zM1.5 9.7h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7z" />
+                  </svg>
+                </span>
+                <span>Windows</span>
+                <span class="cloak-hub__pill">Beta</span>
+              </h3>
+              <p>Requires Windows 11 · x64</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <a
+                href={Cloak.releases_url()}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cloak-hub__action cloak-hub__action--primary"
+              >
+                <span>Releases</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <button
+                id="cloak-hub-updates-windows"
+                type="button"
+                class="cloak-hub__action"
+                phx-click="open_cloak_hub_modal"
+                phx-value-modal="updates"
+                phx-value-platform="Windows"
+              >
+                <span>Get updates</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="cloak-hub__card">
+            <div class="cloak-hub__mark cloak-hub__mark--linux" aria-hidden="true">
+              <img src={~p"/images/cloak/icon.png"} width="72" height="72" alt="" />
+            </div>
+            <div class="cloak-hub__meta">
+              <h3>
+                <span class="cloak-hub__os-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.2" y="2.8" width="11.6" height="9.4" rx="1.8" />
+                    <path d="M5 6.4l1.9 1.6L5 9.6M8.2 9.6H11" />
+                  </svg>
+                </span>
+                <span>Linux</span>
+                <span class="cloak-hub__pill">Preview</span>
+              </h3>
+              <p>Ubuntu 24.04+ · x64 &amp; ARM64</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <a
+                href={Cloak.releases_url()}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cloak-hub__action cloak-hub__action--primary"
+              >
+                <span>Releases</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <button
+                id="cloak-hub-updates-linux"
+                type="button"
+                class="cloak-hub__action"
+                phx-click="open_cloak_hub_modal"
+                phx-value-modal="updates"
+                phx-value-platform="Linux"
+              >
+                <span>Get updates</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <section class="cloak-hub__row cloak-hub__row--mobile" aria-labelledby="cloak-hub-mobile">
+          <div class="cloak-hub__label-tile">
+            <h2 id="cloak-hub-mobile">Mobile</h2>
+            <p>Pairs with desktop Cloak</p>
+          </div>
+
+          <article class="cloak-hub__card">
+            <div class="cloak-hub__outline-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="20" height="24" rx="3" />
+                <rect x="19" y="10" width="14" height="18" rx="2.5" fill="var(--cloak-hub-tile)" />
+                <line x1="24.5" y1="25" x2="27.5" y2="25" />
+              </svg>
+            </div>
+            <div class="cloak-hub__meta">
+              <h3>iPhone &amp; iPad</h3>
+              <p>Regents iOS · LAN &amp; QR companion</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <.link navigate={~p"/docs/iphone"} class="cloak-hub__action cloak-hub__action--primary">
+                <span>TestFlight</span>
+                <span aria-hidden="true">↗</span>
+              </.link>
+              <button
+                id="cloak-hub-ios-qr"
+                type="button"
+                class="cloak-hub__action"
+                phx-click="open_cloak_hub_modal"
+                phx-value-modal="qr"
+              >
+                <span>QR</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="cloak-hub__card">
+            <div class="cloak-hub__outline-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="3" width="16" height="26" rx="3" />
+                <line x1="10" y1="25.5" x2="14" y2="25.5" />
+              </svg>
+            </div>
+            <div class="cloak-hub__meta">
+              <h3>
+                <span>Android</span>
+                <span class="cloak-hub__pill">Coming soon</span>
+              </h3>
+              <p>In development</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <button
+                id="cloak-hub-updates-android"
+                type="button"
+                class="cloak-hub__action cloak-hub__action--primary"
+                phx-click="open_cloak_hub_modal"
+                phx-value-modal="updates"
+                phx-value-platform="Android"
+              >
+                <span>Get updates</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
+          <div class="cloak-hub__spacer" aria-hidden="true"></div>
+        </section>
+
+        <section class="cloak-hub__row cloak-hub__row--cli" aria-labelledby="cloak-hub-cli">
+          <div class="cloak-hub__label-tile">
+            <h2 id="cloak-hub-cli">CLI &amp; Verify</h2>
+            <p>Headless proxy &amp; proofs</p>
+          </div>
+
+          <article class="cloak-hub__card cloak-hub__card--compact">
+            <div class="cloak-hub__meta">
+              <h3>Homebrew</h3>
+              <p>Installs Cloak and links the <code>cloak</code> CLI onto PATH</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <button
+                id="cloak-hub-copy-brew"
+                type="button"
+                class="cloak-hub__action cloak-hub__action--primary"
+                phx-hook="CopyCommand"
+                data-copy={Cloak.brew_command()}
+                aria-label="Copy Homebrew install command"
+              >
+                Copy command
+              </button>
+              <.link navigate={~p"/cloak/install#cloak-install-homebrew"} class="cloak-hub__action">
+                <span>Guide</span>
+                <span aria-hidden="true">↗</span>
+              </.link>
+            </div>
+          </article>
+
+          <article class="cloak-hub__card cloak-hub__card--compact">
+            <div class="cloak-hub__meta">
+              <h3>CLI &amp; Headless</h3>
+              <p>macOS, Linux &amp; Windows local proxy, firewall &amp; doctor</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <a
+                href={Cloak.source_url()}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cloak-hub__action cloak-hub__action--primary"
+              >
+                <span>Source</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <.link navigate={~p"/docs/cloak/reference"} class="cloak-hub__action">
+                <span>Docs</span>
+                <span aria-hidden="true">↗</span>
+              </.link>
+            </div>
+          </article>
+
+          <article class="cloak-hub__card cloak-hub__card--compact">
+            <div class="cloak-hub__meta">
+              <h3>
+                <span>Verify &amp; Proofs</span>
+                <span class="cloak-hub__pill">{@checksums.tag}</span>
+              </h3>
+              <p>Apple notarized · SHA-256 · 19 formal models</p>
+            </div>
+            <div class="cloak-hub__actions">
+              <.link navigate={~p"/cloak/install#verify"} class="cloak-hub__action cloak-hub__action--primary">
+                <span>Checksums</span>
+                <span aria-hidden="true">→</span>
+              </.link>
+              <a
+                href={@checksums.sums_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cloak-hub__action"
+              >
+                <span>SHA256SUMS</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <div
+        :if={@modal == :qr}
+        id="cloak-hub-qr-modal"
+        class="cloak-hub__backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cloak-hub-qr-title"
+      >
+        <div
+          class="cloak-hub__modal cloak-hub__modal--qr"
+          phx-click-away="close_cloak_hub_modal"
+        >
+          <div class="cloak-hub__qr-frame">
+            <svg
+              viewBox="0 0 37 37"
+              width="216"
+              height="216"
+              role="img"
+              aria-label="QR code for Regents iOS beta guide at regents.sh/docs/iphone"
+              shape-rendering="crispEdges"
+            >
+              <rect width="37" height="37" fill="var(--palette-white)" />
+              <path d={@ios_beta_qr_path} fill="var(--palette-black)" />
+            </svg>
+          </div>
+          <h2 id="cloak-hub-qr-title" class="cloak-hub__qr-title">Scan with iPhone</h2>
+          <p class="cloak-hub__qr-note">Opens the Regents iOS companion guide at regents.sh/docs/iphone</p>
+          <div class="cloak-hub__qr-actions">
+            <.link navigate={~p"/docs/iphone"} class="cloak-hub__qr-link">Open guide ↗</.link>
+            <button
+              id="cloak-hub-qr-close"
+              type="button"
+              class="cloak-hub__qr-close"
+              phx-click="close_cloak_hub_modal"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        :if={@modal == :updates}
+        id="cloak-hub-updates-modal"
+        class="cloak-hub__backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cloak-hub-updates-title"
+      >
+        <div
+          class="cloak-hub__modal cloak-hub__modal--updates"
+          phx-click-away="close_cloak_hub_modal"
+        >
+          <div class="cloak-hub__modal-head">
+            <h2 id="cloak-hub-updates-title">Get {@modal_platform || "Cloak"} release updates</h2>
+            <button
+              id="cloak-hub-updates-close"
+              type="button"
+              class="cloak-hub__modal-close"
+              aria-label="Close dialog"
+              phx-click="close_cloak_hub_modal"
+            >
+              ✕
+            </button>
+          </div>
+          <p class="cloak-hub__modal-copy">
+            Occasional notes when new {@modal_platform || "Cloak"} installers and models ship. No spam, unsubscribe anytime.
+          </p>
+
+          <%= if @subscribe_status == :subscribed do %>
+            <p class="cloak-hub__modal-ok" role="status">
+              You’re on the list — we’ll share major Cloak releases.
+            </p>
+          <% else %>
+            <form class="cloak-hub__modal-form" phx-submit="subscribe_cloak_updates">
+              <label for="cloak-hub-email" class="visually-hidden">Your email address</label>
+              <input
+                id="cloak-hub-email"
+                class="cloak-hub__modal-input"
+                type="email"
+                name="email"
+                value={@subscribe_email}
+                placeholder="you@example.com"
+                autocomplete="email"
+                required
+              />
+              <button class="cloak-hub__modal-submit" type="submit" aria-label="Subscribe">
+                ↵
+              </button>
+            </form>
+            <p :if={@subscribe_error} class="cloak-hub__modal-err" role="alert">
+              {@subscribe_error}
+            </p>
+          <% end %>
+        </div>
+      </div>
+    </section>
+    """
+  end
+
   attr :subscribe_status, :atom, default: :idle
   attr :subscribe_error, :string, default: nil
   attr :subscribe_email, :string, default: ""

@@ -21,7 +21,7 @@ defmodule RegentsWeb.MarketingProductLive do
   @impl true
   def mount(_params, session, socket) do
     product = socket.assigns.live_action
-    cloak_route? = product in [:cloak, :cloak_download, :cloak_install]
+    cloak_route? = product in [:cloak, :cloak_download_hub, :cloak_download, :cloak_install]
     cloak_checksums = if cloak_route?, do: Cloak.release_checksums(), else: nil
 
     socket =
@@ -33,6 +33,8 @@ defmodule RegentsWeb.MarketingProductLive do
         subscribe_status: :idle,
         subscribe_error: nil,
         subscribe_email: "",
+        cloak_hub_modal: nil,
+        cloak_hub_platform: nil,
         cloak_github_stars: if(cloak_route?, do: Cloak.github_stars(), else: 0),
         cloak_checksums: cloak_checksums,
         cloak_release_tag: cloak_checksums && cloak_checksums.tag
@@ -177,6 +179,7 @@ defmodule RegentsWeb.MarketingProductLive do
   defp maybe_assign_product_structured_data(socket, _product, checksums),
     do: assign(socket, :structured_data, Cloak.structured_data(checksums))
 
+  defp product_path(:cloak_download_hub), do: "/cloak/download"
   defp product_path(:cloak_download), do: "/cloak/download/mac"
   defp product_path(:cloak_install), do: "/cloak/install"
   defp product_path(other), do: "/#{other}"
@@ -196,7 +199,8 @@ defmodule RegentsWeb.MarketingProductLive do
   # Keep a single frozen release snapshot on `:cloak_download` so the displayed
   # DMG filename, checksum, and `shasum` command always match the exact file
   # `.AutoDownload` started downloading at mount.
-  defp maybe_refresh_cloak_release(socket, product) when product in [:cloak, :cloak_install] do
+  defp maybe_refresh_cloak_release(socket, product)
+       when product in [:cloak, :cloak_download_hub, :cloak_install] do
     if connected?(socket) do
       maybe_start_async(socket, :cloak_latest_release, not Cloak.latest_release_fresh?(), fn ->
         Cloak.refresh_latest_release()
@@ -240,6 +244,29 @@ defmodule RegentsWeb.MarketingProductLive do
   end
 
   @impl true
+  def handle_event("open_cloak_hub_modal", %{"modal" => "qr"}, socket) do
+    {:noreply, assign(socket, cloak_hub_modal: :qr, cloak_hub_platform: "iPhone & iPad")}
+  end
+
+  def handle_event("open_cloak_hub_modal", %{"modal" => "updates"} = params, socket) do
+    platform =
+      case Map.get(params, "platform") do
+        name when name in ["Windows", "Linux", "Android"] -> name
+        _ -> "Cloak"
+      end
+
+    {:noreply,
+     assign(socket,
+       cloak_hub_modal: :updates,
+       cloak_hub_platform: platform,
+       subscribe_error: nil
+     )}
+  end
+
+  def handle_event("close_cloak_hub_modal", _params, socket) do
+    {:noreply, assign(socket, cloak_hub_modal: nil, cloak_hub_platform: nil)}
+  end
+
   def handle_event("subscribe_cloak_updates", %{"email" => raw_email}, socket) do
     email = String.trim(raw_email)
 
@@ -1931,6 +1958,52 @@ defmodule RegentsWeb.MarketingProductLive do
 
       <main id="main" class="product-main cloak-marketing-main">
         <CloakLive.page release_tag={@cloak_release_tag} />
+        <div class="frame cloak-marketing-footer">
+          <Marketing.footer current="cloak" huge="Cloak" />
+        </div>
+      </main>
+      <div class="visually-hidden" id="announce" role="status"></div>
+    </div>
+    """
+  end
+
+  def render(%{product: :cloak_download_hub} = assigns) do
+    ~H"""
+    <div
+      id="marketing-cloak-download-hub"
+      data-marketing-page
+      phx-hook="MarketingPage"
+      phx-window-keydown={@cloak_hub_modal && "close_cloak_hub_modal"}
+      phx-key="Escape"
+    >
+      <Marketing.symbols />
+      <a class="skip" href="#main">Skip to content</a>
+
+      <Marketing.bar
+        current="cloak"
+        cta_label="Install & Verify"
+        cta_href={Cloak.install_path()}
+        cta_brand
+      >
+        <:actions>
+          <CloakLive.github_stars_link stars={@cloak_github_stars} />
+        </:actions>
+      </Marketing.bar>
+      <Marketing.sheet
+        cta_label="Install & Verify"
+        cta_href={Cloak.install_path()}
+        cta_brand
+      />
+
+      <main id="main" class="product-main cloak-marketing-main cloak-hub-main">
+        <CloakLive.download_hub
+          checksums={@cloak_checksums}
+          modal={@cloak_hub_modal}
+          modal_platform={@cloak_hub_platform}
+          subscribe_status={@subscribe_status}
+          subscribe_error={@subscribe_error}
+          subscribe_email={@subscribe_email}
+        />
         <div class="frame cloak-marketing-footer">
           <Marketing.footer current="cloak" huge="Cloak" />
         </div>

@@ -86,7 +86,7 @@ defmodule RegentsWeb.AuditConformantFixesTest do
 
       on_exit(fn -> Application.put_env(:regents, :app_surfaces, prev) end)
 
-      for path <- ["/cloak/download/mac", "/contact"] do
+      for path <- ["/cloak/download", "/cloak/download/mac", "/contact"] do
         conn =
           conn(:get, path)
           |> fetch_query_params()

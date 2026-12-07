@@ -116,7 +116,42 @@ defmodule RegentsWeb.CloakHardeningTest do
     test "Cloak Markdown and install Markdown never emit /releases/latest/ links" do
       rel = Cloak.release_checksums()
       cloak_md = Cloak.markdown()
+      hub_md = Cloak.download_hub_markdown()
       install_md = Cloak.install_markdown()
+
+      refute String.contains?(hub_md, "/releases/latest/")
+      assert String.contains?(hub_md, rel.tag)
+      assert String.contains?(hub_md, rel.dmg_sha256)
+      assert String.contains?(hub_md, "# Download Regents Cloak")
+
+      hub_html = render_component(&CloakLive.download_hub/1, checksums: rel)
+      assert hub_html =~ "Download Cloak"
+      assert hub_html =~ "macOS"
+      assert hub_html =~ "Windows"
+      assert hub_html =~ "Linux"
+      assert hub_html =~ "iPhone &amp; iPad"
+      assert hub_html =~ "Android"
+      assert hub_html =~ "Homebrew"
+      assert hub_html =~ "Verify &amp; Proofs"
+      assert hub_html =~ "/cloak/download/mac"
+      assert hub_html =~ "/cloak/install#verify"
+      refute hub_html =~ "/releases/latest/"
+
+      qr_html = render_component(&CloakLive.download_hub/1, checksums: rel, modal: :qr)
+      assert qr_html =~ "cloak-hub-qr-modal"
+      assert qr_html =~ "Scan with iPhone"
+      assert qr_html =~ ~s(viewBox="0 0 37 37")
+
+      updates_html =
+        render_component(&CloakLive.download_hub/1,
+          checksums: rel,
+          modal: :updates,
+          modal_platform: "Windows"
+        )
+
+      assert updates_html =~ "cloak-hub-updates-modal"
+      assert updates_html =~ "Get Windows release updates"
+      assert updates_html =~ "subscribe_cloak_updates"
 
       refute String.contains?(cloak_md, "/releases/latest/")
       refute String.contains?(install_md, "/releases/latest/")

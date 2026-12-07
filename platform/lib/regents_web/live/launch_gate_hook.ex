@@ -31,6 +31,7 @@ defmodule RegentsWeb.Live.LaunchGateHook do
     :docs_page,
     :docs_subpage,
     :cloak,
+    :cloak_download_hub,
     :cloak_install,
     :siwa
   ]

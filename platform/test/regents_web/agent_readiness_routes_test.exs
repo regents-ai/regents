@@ -43,6 +43,7 @@ defmodule RegentsWeb.AgentReadinessRoutesTest do
       routes = [
         "/",
         "/cloak",
+        "/cloak/download",
         "/cloak/download/mac",
         "/cloak/install",
         "/articles",

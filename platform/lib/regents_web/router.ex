@@ -1024,6 +1024,7 @@ defmodule RegentsWeb.Router do
 
     live_session :marketing_cloak, session: {RegentsWeb.Live.Session, :render_context, []} do
       live "/cloak", MarketingProductLive, :cloak
+      live "/cloak/download", MarketingProductLive, :cloak_download_hub
       live "/cloak/download/mac", MarketingProductLive, :cloak_download
       live "/cloak/install", MarketingProductLive, :cloak_install
     end

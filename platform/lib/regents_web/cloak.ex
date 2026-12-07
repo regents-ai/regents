@@ -31,6 +31,7 @@ defmodule RegentsWeb.Cloak do
   @forum_path "/patchbay/cloak"
   @film "/images/cloak/intro.mp4"
   @releases_url "https://github.com/regents-ai/cloak/releases"
+  @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @source_url "https://github.com/regents-ai/cloak"
   @docs_path "/docs/cloak/reference"
@@ -845,6 +846,7 @@ defmodule RegentsWeb.Cloak do
   def agent_docs_intro, do: @agent_docs_intro
   def agent_docs, do: @agent_docs
   def install_path, do: @install_path
+  def download_hub_path, do: @download_hub_path
   def install_heading, do: @install_heading
   def install_intro, do: @install_intro
   def install_steps, do: @install_steps
@@ -1140,6 +1142,38 @@ defmodule RegentsWeb.Cloak do
     #{@caution}
 
     #{@feedback.before}[#{@feedback.link}](#{@feedback.href})#{@feedback.github_middle}[#{@feedback.github_link}](#{@feedback.github_href})#{@feedback.middle}[#{@feedback.social_link}](#{@feedback.social_href})#{@feedback.after}
+    """
+  end
+
+  @doc "The multi-platform download hub as Markdown, what `/cloak/download` answers when Markdown is asked for."
+  def download_hub_markdown do
+    checksums = release_checksums()
+    dl_url = download_url(checksums)
+
+    """
+    # Download Regents Cloak
+
+    Cloak is free and open source. Your prompts, files, and keys stay yours.
+
+    ## Apps
+
+    - **macOS (Apple silicon · macOS 26+):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
+    - **Windows (Beta · Windows 11 x64):** [GitHub Releases](#{@releases_url})
+    - **Linux (Preview · Ubuntu 24.04+ x64 & ARM64):** [GitHub Releases](#{@releases_url})
+
+    ## Mobile
+
+    - **iPhone & iPad (Regents iOS · QR pairing):** [iPhone beta guide](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
+    - **Android:** Coming soon
+
+    ## CLI & Verification
+
+    - **Homebrew:** `#{@brew_command}`
+    - **Pinned release:** `#{checksums.tag}` ([GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}))
+    - **DMG SHA-256:** `#{checksums.dmg_sha256}`
+    - **Apple Developer ID Team:** `#{checksums.team_id}`
+    - [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")})
+    - [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end
 
