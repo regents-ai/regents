@@ -267,7 +267,12 @@ defmodule RegentsWeb.Components.AppSidebar do
          {"Docs", "/docs"}
        ]},
       {"cloak", "Cloak", "shield",
-       [{"Overview", "/cloak"}, {"Install", "/cloak/install"}, {"Docs", "/docs/cloak"}]},
+       [
+         {"Overview", "/cloak"},
+         {"Guides", "/cloak/guides"},
+         {"Install", "/cloak/install"},
+         {"Docs", "/docs/cloak"}
+       ]},
       {"techtree", "Techtree", "flask-conical",
        [
          {"Overview", "/techtree/app"},

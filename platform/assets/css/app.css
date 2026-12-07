@@ -53,6 +53,7 @@
 @import "./patchbay/index.css";
 @import "./marketing/index.css";
 @import "./pages/cloak.css";
+@import "./pages/cloak_guides.css";
 @import "./pages/ios.css";
 @import "./components/interactions.css";
 

@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -145,6 +145,12 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/install" =>
       {"Install Regents Cloak",
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
+    "/cloak/guides" =>
+      {"Regents Cloak Guides",
+       "Interactive, toggleable walkthroughs for Regents Cloak — per-tx Tor circuits, Privacy Pools v2, local AI, and verifiable privacy audits."},
+    "/cloak/guides/privacy-pools-v2-per-tx-tor" =>
+      {"Running Privacy Pools v2 in Regents Cloak (Per-Tx Tor)",
+       "Interactive step-by-step guide to installing Regents Cloak, locking on fresh per-tx Tor circuits, shielding into Privacy Pools v2, and running a live Privacy Audit."},
     "/ios" =>
       {"Regents for iPhone — Private AI, Base USDC & Cloak Desktop Companion",
        "Meet Regents for iPhone: native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux) with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak Desktop companion control."},
@@ -211,6 +217,28 @@ defmodule RegentsWeb.PublicDocuments do
   def document("/cloak/download"), do: %{markdown: RegentsWeb.Cloak.download_hub_markdown()}
   def document("/cloak/download/mac"), do: %{markdown: RegentsWeb.Cloak.download_markdown()}
   def document("/cloak/install"), do: %{markdown: RegentsWeb.Cloak.install_markdown()}
+
+  def document("/cloak/guides") do
+    guides = Regents.Cloak.list_guides!()
+    %{title: "Regents Cloak Guides", markdown: RegentsWeb.Cloak.Guides.index_markdown(guides)}
+  end
+
+  def document("/cloak/guides/" <> slug) do
+    case Regents.Cloak.get_guide(slug) do
+      {:ok, guide} ->
+        opts = Regents.Cloak.configure_guide_options!(%{})
+        checksums = RegentsWeb.Cloak.release_checksums()
+
+        %{
+          title: guide.title,
+          markdown: RegentsWeb.Cloak.Guides.markdown(guide, opts, checksums)
+        }
+
+      {:error, _} ->
+        nil
+    end
+  end
+
   def document("/ios"), do: %{markdown: RegentsWeb.Ios.markdown()}
   def document("/siwa"), do: %{markdown: RegentsWeb.SiwaLive.markdown()}
   def document("/articles"), do: %{markdown: articles_markdown()}

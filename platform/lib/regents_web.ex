@@ -21,6 +21,7 @@ defmodule RegentsWeb do
       Regents,
       Regents.A2A,
       Regents.Chain,
+      Regents.Cloak,
       Regents.Products,
       Regents.Stake,
       Regents.Redeem,
