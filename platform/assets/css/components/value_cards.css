@@ -89,48 +89,18 @@
   padding: var(--space-2) var(--space-3) var(--space-2);
 }
 
-.value-card .value-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
-  min-width: 0;
-}
-
-.value-card :is(.value-card__name, .value-card__place, .value-card__action) {
-  font-family: var(--font-family-mono);
-  font-size: .6875rem;
-  font-weight: 400;
-  line-height: 1.6;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+.value-card :is(.value-card__name, .value-card__action) {
+  font-family: var(--font-family-ui);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
 }
 
 .value-card .value-card__name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
   margin: 0;
   color: var(--value-card-tint);
-  white-space: nowrap;
-}
-
-.value-card .value-card__name::before {
-  content: "";
-  flex: none;
-  width: 5px;
-  height: 5px;
-  border-radius: var(--radius-full);
-  background: currentColor;
-  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
-}
-
-.value-card .value-card__place {
-  flex: none;
-  color: var(--value-card-faint);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

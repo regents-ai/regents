@@ -41,12 +41,10 @@ defmodule RegentsWeb.Components.ValueCards do
   attr :cards, :list, required: true
 
   def value_cards(assigns) do
-    assigns = assign(assigns, :count, length(assigns.cards))
-
     ~H"""
     <ul id={@id} class="value-cards" aria-label={@label}>
       <li
-        :for={{card, number} <- Enum.with_index(@cards, 1)}
+        :for={card <- @cards}
         id={"#{@id}-#{Path.basename(card.id)}"}
         class="value-card"
         style={"--value-card-tint: #{card.tint}"}
@@ -63,7 +61,6 @@ defmodule RegentsWeb.Components.ValueCards do
           <.face
             id={"#{@id}-#{Path.basename(card.id)}"}
             card={card}
-            place={place(number, @count)}
             away={away?(card.href)}
           />
         </a>
@@ -74,7 +71,6 @@ defmodule RegentsWeb.Components.ValueCards do
 
   attr :id, :string, required: true
   attr :card, :map, required: true
-  attr :place, :string, required: true
   attr :away, :boolean, default: false
 
   defp face(assigns) do
@@ -95,10 +91,7 @@ defmodule RegentsWeb.Components.ValueCards do
       </div>
     </div>
     <div class="value-card__words">
-      <div class="value-card__meta">
-        <p class="value-card__name">{@card.name}</p>
-        <span class="value-card__place" aria-hidden="true">{@place}</span>
-      </div>
+      <p class="value-card__name">{@card.name}</p>
       <p class="value-card__headline">{@card.headline}</p>
       <p class="value-card__line">{@card.line}</p>
       <p :if={@card[:access_badge] || @card[:first_safe_action]} class="value-card__access">
@@ -119,9 +112,4 @@ defmodule RegentsWeb.Components.ValueCards do
   end
 
   defp away?(href), do: String.starts_with?(href, "https://")
-
-  # A card's place in its row, as "01 / 06".
-  defp place(number, count), do: "#{two(number)} / #{two(count)}"
-
-  defp two(number), do: number |> Integer.to_string() |> String.pad_leading(2, "0")
 end

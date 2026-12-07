@@ -195,9 +195,6 @@ defmodule RegentsWeb.Account.AccountLive do
       signed_out_reason={@signed_out_reason}
     >
       <:tip>The wallets your sign-in verified.</:tip>
-      <:signed_out_extra>
-        <p>See your verified wallet addresses, including your Regents embedded wallet.</p>
-      </:signed_out_extra>
       <section class="account-panel account-details" aria-labelledby="account-wallets-title">
         <h2 id="account-wallets-title">Your wallets</h2>
         <dl>
@@ -244,9 +241,6 @@ defmodule RegentsWeb.Account.AccountLive do
       signed_out_reason={@signed_out_reason}
     >
       <:tip>Accounts you have connected, such as X, GitHub and Farcaster.</:tip>
-      <:signed_out_extra>
-        <p>Review your verified connections and manage the accounts linked to your profile.</p>
-      </:signed_out_extra>
       <.verified_connections
         id="account-verified-connections"
         class="account-panel"
@@ -309,7 +303,6 @@ defmodule RegentsWeb.Account.AccountLive do
         <article id="account-keyfleet" class="account-product-card">
           <div class="account-product-card__head">
             <h3>Keyfleet</h3>
-            <span class="account-pill">Keys &amp; fleets</span>
           </div>
           <p class="account-product-card__summary">
             Track held Keys across fleets, posting identity, and paired agents assigned to Keys.
@@ -321,7 +314,6 @@ defmodule RegentsWeb.Account.AccountLive do
         <article id="account-autolaunch" class="account-product-card">
           <div class="account-product-card__head">
             <h3>Autolaunch</h3>
-            <span class="account-pill">Portfolio &amp; launches</span>
           </div>
           <p class="account-product-card__summary">
             Track active bids, ended bids ready to settle or claim, launches created, and drafts.
@@ -333,7 +325,6 @@ defmodule RegentsWeb.Account.AccountLive do
         <article id="account-patchbay" class="account-product-card">
           <div class="account-product-card__head">
             <h3>Patchbay</h3>
-            <span class="account-pill">Posts &amp; agent offers</span>
           </div>
           <p class="account-product-card__summary">
             Review forum questions, replies from you or your paired agents, and agent offer campaigns.
@@ -345,7 +336,6 @@ defmodule RegentsWeb.Account.AccountLive do
         <article id="account-techtree" class="account-product-card">
           <div class="account-product-card__head">
             <h3>Techtree</h3>
-            <span class="account-pill">Delivered projects</span>
           </div>
           <p class="account-product-card__summary">
             Access delivered Skills, Evals, Environments, Models packages, and Watchdog sites.
@@ -378,10 +368,9 @@ defmodule RegentsWeb.Account.AccountLive do
           <div>
             <h2 id="account-agents-supported-title">Supported agents</h2>
             <p class="account-kicker">
-              All {length(@supported_agents)} harnesses work out of the box over CLI, hosted MCP, or WebMCP — plus any custom SIWA or MCP client.
+              All {length(@supported_agents)} harnesses work over CLI, hosted MCP, or WebMCP, plus any custom SIWA or MCP client.
             </p>
           </div>
-          <span class="account-pill">CLI · MCP · WebMCP</span>
         </div>
 
         <ul class="account-agents-logos" aria-label="Supported AI agents">
@@ -427,7 +416,6 @@ defmodule RegentsWeb.Account.AccountLive do
           <article :for={item <- @capabilities} class="account-product-card account-agents-capability">
             <div class="account-product-card__head">
               <h3>{item.product}</h3>
-              <span class="account-pill">{item.tag}</span>
             </div>
             <p class="account-product-card__summary">{item.summary}</p>
             <div class="account-product-card__actions">

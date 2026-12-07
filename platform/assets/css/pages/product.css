@@ -24,10 +24,9 @@
 .product-kicker {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 /* Heading */
@@ -106,9 +105,7 @@
 .product-shot figcaption {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
 }
 
 /* Proofs and columns */
@@ -155,6 +152,12 @@
   line-height: 1.5;
 }
 
+.product-column h2,
+.product-family h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
 .product-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -164,19 +167,8 @@
 .product-audience {
   display: grid;
   gap: 0.5rem;
-}
-
-.product-audience li {
   padding-inline-start: 1.25rem;
-  text-indent: -1.25rem;
-}
-
-.product-audience li::before {
-  content: "◇";
-  display: inline-block;
-  width: 1.25rem;
-  color: var(--color-fg-muted);
-  text-indent: 0;
+  list-style: disc;
 }
 
 .product-agent-line {

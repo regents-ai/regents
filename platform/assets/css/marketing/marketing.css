@@ -3,7 +3,6 @@
    windows. Scoped to :root[data-marketing]. */
 
 :root[data-marketing] {
-  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect x='3.5' y='3.5' width='1' height='1'/%3E%3C/svg%3E");
   --section-pad: var(--space-7);
 }
 @media (max-width: 48rem) {
@@ -32,21 +31,12 @@
   .eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
     color: var(--color-fg-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-  .eyebrow::before {
-    content: "";
-    flex: none;
-    inline-size: 8px;
-    block-size: 8px;
-    border-radius: var(--radius-full);
-    background: var(--mark);
-    box-shadow: inset 0 0 0 1px var(--hairline);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1.4;
   }
 
   .shead {
@@ -204,7 +194,7 @@
     margin: 16px 0 0;
   }
 
-  #marketing-home #products .value-card :is(.value-card__place, .value-card__line) {
+  #marketing-home #products .value-card .value-card__line {
     display: none;
   }
   #marketing-home #products .value-card__words {
@@ -442,14 +432,6 @@
     background: var(--color-accent-tint);
     text-align: center;
   }
-  .band::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: var(--rg-layer-under);
-    background: color-mix(in oklab, var(--color-link) 22%, transparent);
-    mask: var(--dots) 0 0 / 8px 8px repeat;
-  }
   .band__label {
     color: var(--color-link);
   }
@@ -678,9 +660,6 @@
   }
   .window__list li {
     display: grid;
-    grid-template-columns: 2.5rem minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-2);
     padding: 12px var(--space-3);
   }
   .window__list li + li {

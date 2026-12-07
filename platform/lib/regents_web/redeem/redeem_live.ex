@@ -480,11 +480,9 @@ defmodule RegentsWeb.Redeem.RedeemLive do
           aria-labelledby="redemption-collections-heading"
         >
           <div class="redeem-section-heading">
-            <div>
-              <p class="redeem-kicker">Three connected collections</p><h2 id="redemption-collections-heading">
-                Animata I or II + USDC are redeemed for REGENT + Regents Club Digital Pass
-              </h2>
-            </div>
+            <h2 id="redemption-collections-heading">
+              Animata I or II + USDC are redeemed for REGENT + Regents Club Digital Pass
+            </h2>
             <p>Eligible source token IDs are 1–{@redemption.max_source_token_id}.</p>
           </div>
           <div class="redeem-collection-grid">
@@ -557,11 +555,7 @@ defmodule RegentsWeb.Redeem.RedeemLive do
             aria-labelledby="redemption-position-heading"
           >
             <div class="redeem-section-heading">
-              <div>
-                <p class="redeem-kicker">Your account</p><h2 id="redemption-position-heading">
-                  Redemption and vest
-                </h2>
-              </div>
+              <h2 id="redemption-position-heading">Redemption and vest</h2>
               <span class="redeem-network">Base</span>
             </div>
             <section
@@ -638,11 +632,7 @@ defmodule RegentsWeb.Redeem.RedeemLive do
           aria-labelledby="redemption-owned-heading"
         >
           <div class="redeem-section-heading">
-            <div>
-              <p class="redeem-kicker">Connected collection</p><h2 id="redemption-owned-heading">
-                Owned Collectibles
-              </h2>
-            </div>
+            <h2 id="redemption-owned-heading">Owned Collectibles</h2>
             <p>Select an Animata card to fill the redemption form.</p>
           </div>
           <p :if={@owned_collectibles.status == :loading} class="redeem-owned-status">
@@ -781,12 +771,10 @@ defmodule RegentsWeb.Redeem.RedeemLive do
       aria-labelledby="redemption-actions-heading"
     >
       <div class="redeem-section-heading">
-        <div>
-          <p class="redeem-kicker">Redemption flow</p><h2 id="redemption-actions-heading">
-            {if @wallet, do: "Complete your redemption", else: "Redeem in four signed steps"}
-          </h2>
-        </div>
-        <span :if={@wallet} class="redeem-signer"><span aria-hidden="true"></span><Regent.Primitives.address
+        <h2 id="redemption-actions-heading">
+          {if @wallet, do: "Complete your redemption", else: "Redeem in four signed steps"}
+        </h2>
+        <span :if={@wallet} class="redeem-signer"><Regent.Primitives.address
           id="redemption-signer-wallet"
           address={@wallet}
         /></span>
@@ -878,7 +866,7 @@ defmodule RegentsWeb.Redeem.RedeemLive do
 
         <section class="redeem-next-step" aria-label="Next step" data-step={@step}>
           <div>
-            <p class="redeem-kicker">Next required action</p><h3>
+            <h3>
               {step_heading(
                 @step,
                 @token_selected

@@ -799,13 +799,7 @@ defmodule RegentsWeb.Components.Marketing do
 
   @doc "The 22-tool WebMCP modal window opened by the Agent Tools buttons on `/`."
   def agent_tools_dialog(assigns) do
-    tools =
-      AgentTools.tools()
-      |> Enum.with_index(1)
-      |> Enum.map(fn {tool, idx} ->
-        Map.put(tool, :index, String.pad_leading(Integer.to_string(idx), 2, "0"))
-      end)
-
+    tools = AgentTools.tools()
     assigns = assign(assigns, tools: tools, count: length(tools))
 
     ~H"""
@@ -827,7 +821,6 @@ defmodule RegentsWeb.Components.Marketing do
       </div>
       <ol class="window__list">
         <li :for={tool <- @tools}>
-          <span class="step__index">{tool.index}</span>
           <div class="window__tool">
             <span class="window__tool-title">{tool.title}</span>
             <code>{tool.name}</code>

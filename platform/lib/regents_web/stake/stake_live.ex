@@ -89,8 +89,7 @@ defmodule RegentsWeb.Stake.StakeLive do
         aria-labelledby="staking-supply-heading"
         phx-hook="InfoDialog"
       >
-        <p class="stake-dialog-kicker">Circulating REGENT</p>
-        <h2 id="staking-supply-heading">Held back</h2>
+        <h2 id="staking-supply-heading">Circulating REGENT</h2>
         <p class="stake-dialog-summary">
           Of the <TokenDisplay.amount amount={@staking.regent_total_supply} unit="REGENT" />
           in existence, <TokenDisplay.amount amount={@dashboard.held_back} unit="REGENT" />
@@ -123,8 +122,7 @@ defmodule RegentsWeb.Stake.StakeLive do
         aria-labelledby="staking-value-heading"
         phx-hook="InfoDialog"
       >
-        <p class="stake-dialog-kicker">Market cap</p>
-        <h2 id="staking-value-heading">Valuation</h2>
+        <h2 id="staking-value-heading">Market cap</h2>
         <p class="stake-dialog-summary">
           Circulating REGENT times the price of one REGENT, in US dollars: {@dashboard.market_cap} USD.
         </p>
@@ -164,7 +162,7 @@ defmodule RegentsWeb.Stake.StakeLive do
         <.notice :if={@notice} notice={@notice} />
         <.shared_refresh :if={@signed_in} reading={@shared_reading} label="Read the contract" />
         <p :if={!@signed_in} class="stake-fine-print">
-          Contract data is read once for everyone. A signed-in visitor can ask for a new reading.
+          Sign in to refresh the contract reading.
         </p>
       </div>
 

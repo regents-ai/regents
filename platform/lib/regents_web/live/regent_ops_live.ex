@@ -313,7 +313,6 @@ defmodule RegentsWeb.RegentOpsLive do
       <div class="regent-ops-top">
         <header class="regent-ops-heading rg-panel rg-panel--surface rg-panel__body">
           <div class="regent-ops-intro">
-            <p class="regent-ops-kicker">Regents Labs</p>
             <h1 id="regent-ops-heading" tabindex="-1">
               Built for people running coding and work agents every day
             </h1>
@@ -342,7 +341,6 @@ defmodule RegentsWeb.RegentOpsLive do
           aria-labelledby="regent-ops-guide-title"
         >
           <div class="regent-ops-guide__head">
-            <p class="regent-ops-kicker">Start here</p>
             <h2 id="regent-ops-guide-title">Pick what you want to do first</h2>
           </div>
           <div class="regent-ops-guide__grid">
@@ -457,7 +455,6 @@ defmodule RegentsWeb.RegentOpsLive do
             </dl>
 
             <div :if={@account_control.kind == :sign_in} class="regent-ops-signin">
-              <p class="regent-ops-kicker">Your Regent</p>
               <h3>Not signed in</h3>
               <p>
                 Sign in to see any wallet verified on your account and the balances available to it.
@@ -466,7 +463,6 @@ defmodule RegentsWeb.RegentOpsLive do
 
             <div :if={@account_control.kind == :signed_in} class="regent-ops-identity">
               <div>
-                <p class="regent-ops-kicker">Active Regent identity</p>
                 <h3>{@account_control.label}</h3>
                 <p class="regent-ops-wallet">
                   {RegentFormat.short_address(@account && @account.wallet_address) ||

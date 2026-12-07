@@ -64,15 +64,19 @@
   font-size: 0.875rem;
 }
 
-.stake-kicker,
-.stake-contract-facts dt,
-.stake-dialog-kicker {
+.stake-kicker {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.stake-contract-facts dt {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .stake-fine-print,

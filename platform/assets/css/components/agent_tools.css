@@ -52,7 +52,6 @@
 
 .agent-tools::backdrop {
   background: color-mix(in oklab, var(--palette-charcoal) 76%, transparent);
-  backdrop-filter: blur(4px);
 }
 
 .agent-tools .rg-dialog__body {
@@ -139,7 +138,6 @@
 
 .agent-tools__list {
   display: grid;
-  gap: var(--space-1);
   width: 100%;
   margin: 0;
   padding: 0;
@@ -150,10 +148,11 @@
   display: grid;
   gap: 0.3rem;
   min-width: 0;
-  padding: 0.75rem var(--space-2);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
+  padding: 0.875rem 0;
+}
+
+.agent-tools__tool + .agent-tools__tool {
+  border-top: 1px solid var(--hairline);
 }
 
 .agent-tools__tool h3,

@@ -393,11 +393,11 @@ defmodule RegentsWeb.ProductLive do
 
       <div class="product-columns">
         <Regent.Structure.panel class="product-column rg-panel__body">
-          <h2 class="product-kicker">About</h2>
+          <h2>About</h2>
           <p :for={paragraph <- @content.about}>{paragraph}</p>
         </Regent.Structure.panel>
         <Regent.Structure.panel class="product-column rg-panel__body">
-          <h2 class="product-kicker">Audience</h2>
+          <h2>Audience</h2>
           <ul class="product-audience">
             <li :for={line <- @content.audience}>{line}</li>
           </ul>
@@ -405,7 +405,7 @@ defmodule RegentsWeb.ProductLive do
       </div>
 
       <Regent.Structure.panel class="product-family rg-panel__body">
-        <h2 class="product-kicker">Regents family</h2>
+        <h2>Regents family</h2>
         <p>{@content.family}</p>
         <p :if={@content.agent_line} class="product-agent-line">
           <span class="product-kicker">Agent prompt</span>
