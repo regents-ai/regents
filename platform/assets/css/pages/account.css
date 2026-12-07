@@ -1133,10 +1133,9 @@
 
 .account-schedule-dialog__label {
   color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
   font-size: 0.75rem;
-  font-family: var(--font-family-mono);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .account-schedule-dialog__pills {

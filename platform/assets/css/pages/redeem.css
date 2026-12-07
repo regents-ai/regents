@@ -92,9 +92,8 @@
   align-items: center;
   gap: 0.4rem;
   font-family: var(--font-family-ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .redeem-pill {
@@ -252,9 +251,8 @@
   margin: 0;
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.68rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .redeem-collection-copy h3 {
@@ -418,9 +416,8 @@
   margin: 0;
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .redeem-stepper li[data-state="current"] p {
@@ -442,9 +439,8 @@
 #redemption-selection label {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .redeem-next-step {
@@ -578,9 +574,8 @@
 .redeem-vest dt {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .redeem-vest dd {
@@ -683,9 +678,8 @@
   margin-bottom: 0.8rem;
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 /* Verification */

@@ -34,10 +34,8 @@
 .regent-ops-metric dt {
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: var(--tracking-microlabel);
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 /* Top orientation: on narrow screens, Start here sits immediately above the
@@ -347,10 +345,9 @@
 
 .regent-ops-guide__label {
   color: var(--color-fg-muted);
-  font-family: var(--font-family-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .regent-ops-guide__item strong {

@@ -2366,11 +2366,9 @@
 .cloak-bubble__label {
   display: block;
   margin-block-end: 4px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
   opacity: 0.78;
-  text-transform: uppercase;
 }
 
 .cloak-window__compose {

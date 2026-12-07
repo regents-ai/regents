@@ -306,9 +306,7 @@
   min-width: 0;
 }
 .exp-facts dt {
-  font: .6875rem/1.3 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 .75rem/1.3 var(--font-family-ui);
   color: var(--color-fg-muted);
 }
 .exp-facts dd {
@@ -338,10 +336,7 @@
 .exp-copy-btn {
   min-height: 2.5rem;
   padding: .375rem var(--space-2);
-  font: .75rem/1.2 var(--font-family-mono);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 .75rem/1.2 var(--font-family-ui);
 }
 .exp-tags {
   display: flex;
@@ -378,9 +373,7 @@
 .exp-drawer > * { min-width: 0; }
 .exp-drawer h4 {
   margin: 0 0 var(--space-1);
-  font: .75rem/1.3 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  font: 500 .8125rem/1.3 var(--font-family-ui);
   color: var(--color-fg-muted);
 }
 .exp-table-frame {
@@ -403,9 +396,7 @@
 }
 .exp-table thead th {
   background: var(--color-surface-sunken);
-  font: .6875rem/1.3 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 .75rem/1.3 var(--font-family-ui);
   color: var(--color-fg-muted);
   white-space: nowrap;
 }
@@ -429,9 +420,7 @@
   font-size: .8125rem;
 }
 .exp-receipt-list dt {
-  font: .6875rem/1.3 var(--font-family-mono);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 .75rem/1.3 var(--font-family-ui);
   color: var(--color-fg-muted);
 }
 .exp-receipt-list dd {
@@ -536,9 +525,7 @@
     content: attr(data-label);
     display: block;
     margin-bottom: .125rem;
-    font: .6875rem/1.3 var(--font-family-mono);
-    text-transform: uppercase;
-    letter-spacing: .06em;
+    font: 500 .75rem/1.3 var(--font-family-ui);
     color: var(--color-fg-muted);
   }
 }
