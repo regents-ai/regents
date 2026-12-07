@@ -15,7 +15,8 @@ defmodule RegentAgents.Refusal do
   @plug %{
     duplicate_proof: "A signature header was sent more than once.",
     unsupported_query: "A signed request here takes no query string.",
-    missing_signed_body: "Send the body as JSON, signed with the rest of the request."
+    missing_signed_body: "Send the body as JSON, signed with the rest of the request.",
+    malformed_utf8: "The signed request contains invalid UTF-8 bytes."
   }
 
   @unreachable {503,

@@ -108,20 +108,24 @@ defmodule RegentsWeb.Patchbay.Plugs.WalletAuthor do
 
   @impl Siwa.AgentAuthPlug.Client
   def verify_http_request(payload, _opts) do
-    config = Application.get_env(:regents, :wallet_author, [])
+    if RegentAgents.Broker.valid_utf8_term?(payload) do
+      config = Application.get_env(:regents, :wallet_author, [])
 
-    case broker_origin(config[:broker_url]) do
-      {:ok, base_url} ->
-        Siwa.AgentAuthPlug.BrokerClient.verify_http_request(payload,
-          http: __MODULE__,
-          base_url: base_url,
-          audience: "regents",
-          connect_timeout_ms: 3_000,
-          receive_timeout_ms: 5_000
-        )
+      case broker_origin(config[:broker_url]) do
+        {:ok, base_url} ->
+          Siwa.AgentAuthPlug.BrokerClient.verify_http_request(payload,
+            http: __MODULE__,
+            base_url: base_url,
+            audience: "regents",
+            connect_timeout_ms: 3_000,
+            receive_timeout_ms: 5_000
+          )
 
-      :error ->
-        refused(:not_configured)
+        :error ->
+          refused(:not_configured)
+      end
+    else
+      {:error, %{reason: :malformed_utf8, source: :siwa_plug}}
     end
   end
 
