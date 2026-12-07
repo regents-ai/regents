@@ -47,7 +47,6 @@ defmodule RegentsWeb.Cloak.Guides do
   end
 
   @doc "Renders trusted Markdown (including `$...$` and `$$...$$` LaTeX) to sanitized HTML."
-  # sobelow_skip ["XSS.Raw"]
   def render_markdown(markdown) when is_binary(markdown) do
     markdown
     |> MDEx.to_html!(extension: @mdex_extension, render: [unsafe: false])

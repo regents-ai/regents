@@ -200,7 +200,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <h2 id="cloak-modes-heading">Four pillars, one desktop app</h2>
           <p>
             Free and open source across macOS, Windows, and Linux — paired with
-            <.link navigate={~p"/ios"}>Regents Mobile on iPhone</.link> for Face ID approvals,
+            <.link navigate={~p"/ios"}>Regents Mobile on iPhone</.link>
+            for Face ID approvals,
             Base USDC, and pocket control.
           </p>
         </div>
@@ -636,126 +637,178 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <p>Includes local AI &amp; firewall</p>
           </div>
 
-          <article class="cloak-hub__card cloak-hub__card--primary">
-            <div class="cloak-hub__mark cloak-hub__mark--macos" aria-hidden="true">
-              <img src={~p"/images/cloak/icon.png"} width="72" height="72" alt="" />
-            </div>
-            <div class="cloak-hub__meta">
-              <h3>
-                <span class="cloak-hub__os-glyph" aria-hidden="true"><.apple_mark /></span>
-                <span>macOS</span>
-              </h3>
-              <p>Requires Apple silicon · macOS 26 or later</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <.link
-                id="cloak-hub-download-mac"
-                navigate={~p"/cloak/download/mac"}
-                class="cloak-hub__action cloak-hub__action--primary"
-              >
-                <span>Download</span>
-                <span aria-hidden="true">↓</span>
-              </.link>
-              <.link navigate={~p"/cloak/install"} class="cloak-hub__action">
-                <span>Guide</span>
-                <span aria-hidden="true">↗</span>
-              </.link>
-            </div>
-          </article>
+          <div class="cloak-hub__cards">
+            <article class="cloak-hub__card cloak-hub__card--primary">
+              <div class="cloak-hub__mark cloak-hub__mark--macos" aria-hidden="true">
+                <svg class="cloak-hub__crown-svg" viewBox="31 46 178 106" fill="currentColor">
+                  <rect x="31" y="46" width="34" height="34" />
+                  <rect x="103" y="46" width="34" height="34" />
+                  <rect x="175" y="46" width="34" height="34" />
+                  <rect x="31" y="82" width="34" height="34" />
+                  <rect x="67" y="82" width="34" height="34" />
+                  <rect x="103" y="82" width="34" height="34" />
+                  <rect x="139" y="82" width="34" height="34" />
+                  <rect x="175" y="82" width="34" height="34" />
+                  <rect x="31" y="118" width="34" height="34" />
+                  <rect x="67" y="118" width="34" height="34" />
+                  <rect x="103" y="118" width="34" height="34" />
+                  <rect x="139" y="118" width="34" height="34" />
+                  <rect x="175" y="118" width="34" height="34" />
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>
+                  <span class="cloak-hub__os-glyph" aria-hidden="true"><.apple_mark /></span>
+                  <span>macOS</span>
+                </h3>
+                <p>Requires Apple silicon · macOS 26 or later</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <.link
+                  id="cloak-hub-download-mac"
+                  navigate={~p"/cloak/download/mac"}
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>Download</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </.link>
+                <.link navigate={~p"/cloak/install"} class="cloak-hub__action">
+                  <span>Guide</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </.link>
+              </div>
+            </article>
 
-          <article class="cloak-hub__card">
-            <div class="cloak-hub__mark cloak-hub__mark--windows" aria-hidden="true">
-              <img src={~p"/images/cloak/icon.png"} width="72" height="72" alt="" />
-            </div>
-            <div class="cloak-hub__meta">
-              <h3>
-                <span class="cloak-hub__os-glyph" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" fill="currentColor">
-                    <path d="M1.5 2.5h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7zM1.5 9.7h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7z" />
-                  </svg>
-                </span>
-                <span>Windows</span>
-                <span class="cloak-hub__pill">Beta</span>
-              </h3>
-              <p>Requires Windows 11 · x64</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <a
-                id="cloak-hub-download-windows"
-                href={@windows_beta.exe_url}
-                rel="noopener noreferrer"
-                class="cloak-hub__action cloak-hub__action--primary"
-              >
-                <span>Download</span>
-                <span aria-hidden="true">↓</span>
-              </a>
-              <a
-                href={@windows_beta.msi_url}
-                rel="noopener noreferrer"
-                class="cloak-hub__action"
-              >
-                <span>MSI</span>
-                <span aria-hidden="true">↓</span>
-              </a>
-              <a
-                href={@windows_beta.release_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="cloak-hub__action"
-              >
-                <span>Notes</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-          </article>
+            <article class="cloak-hub__card">
+              <div class="cloak-hub__mark cloak-hub__mark--windows" aria-hidden="true">
+                <svg class="cloak-hub__crown-svg cloak-hub__crown-svg--bare" viewBox="31 46 178 106">
+                  <defs>
+                    <linearGradient id="cloak-hub-win-grad" x1="0" y1="0" x2="0.85" y2="1">
+                      <stop offset="0%" class="cloak-hub__grad-win-a" />
+                      <stop offset="100%" class="cloak-hub__grad-win-b" />
+                    </linearGradient>
+                  </defs>
+                  <g fill="url(#cloak-hub-win-grad)">
+                    <rect x="31" y="46" width="34" height="34" />
+                    <rect x="103" y="46" width="34" height="34" />
+                    <rect x="175" y="46" width="34" height="34" />
+                    <rect x="31" y="82" width="34" height="34" />
+                    <rect x="67" y="82" width="34" height="34" />
+                    <rect x="103" y="82" width="34" height="34" />
+                    <rect x="139" y="82" width="34" height="34" />
+                    <rect x="175" y="82" width="34" height="34" />
+                    <rect x="31" y="118" width="34" height="34" />
+                    <rect x="67" y="118" width="34" height="34" />
+                    <rect x="103" y="118" width="34" height="34" />
+                    <rect x="139" y="118" width="34" height="34" />
+                    <rect x="175" y="118" width="34" height="34" />
+                  </g>
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>
+                  <span class="cloak-hub__os-glyph" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M1.5 2.5h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7zM1.5 9.7h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7z" />
+                    </svg>
+                  </span>
+                  <span>Windows</span>
+                  <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
+                </h3>
+                <p>Requires Windows 11 · x64</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <a
+                  id="cloak-hub-download-windows"
+                  href={@windows_beta.exe_url}
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>Download</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </a>
+                <a
+                  href={@windows_beta.msi_url}
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>MSI</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </a>
+                <a
+                  href={@windows_beta.release_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>Notes</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </article>
 
-          <article class="cloak-hub__card">
-            <div class="cloak-hub__mark cloak-hub__mark--linux" aria-hidden="true">
-              <img src={~p"/images/cloak/icon.png"} width="72" height="72" alt="" />
-            </div>
-            <div class="cloak-hub__meta">
-              <h3>
-                <span class="cloak-hub__os-glyph" aria-hidden="true">
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.4"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <rect x="2.2" y="2.8" width="11.6" height="9.4" rx="1.8" />
-                    <path d="M5 6.4l1.9 1.6L5 9.6M8.2 9.6H11" />
-                  </svg>
-                </span>
-                <span>Linux</span>
-                <span class="cloak-hub__pill">Preview</span>
-              </h3>
-              <p>Ubuntu 24.04+ · x64 &amp; ARM64</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <a
-                href={Cloak.releases_url()}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="cloak-hub__action cloak-hub__action--primary"
-              >
-                <span>Releases</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-              <button
-                id="cloak-hub-updates-linux"
-                type="button"
-                class="cloak-hub__action"
-                phx-click="open_cloak_hub_modal"
-                phx-value-modal="updates"
-                phx-value-platform="Linux"
-              >
-                <span>Get updates</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </article>
+            <article class="cloak-hub__card">
+              <div class="cloak-hub__mark cloak-hub__mark--linux" aria-hidden="true">
+                <svg class="cloak-hub__crown-svg cloak-hub__crown-svg--bare" viewBox="31 46 178 106">
+                  <defs>
+                    <linearGradient id="cloak-hub-linux-grad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" class="cloak-hub__grad-linux-a" />
+                      <stop offset="100%" class="cloak-hub__grad-linux-b" />
+                    </linearGradient>
+                  </defs>
+                  <g fill="url(#cloak-hub-linux-grad)">
+                    <rect x="31" y="46" width="34" height="34" />
+                    <rect x="103" y="46" width="34" height="34" />
+                    <rect x="175" y="46" width="34" height="34" />
+                    <rect x="31" y="82" width="34" height="34" />
+                    <rect x="67" y="82" width="34" height="34" />
+                    <rect x="103" y="82" width="34" height="34" />
+                    <rect x="139" y="82" width="34" height="34" />
+                    <rect x="175" y="82" width="34" height="34" />
+                    <rect x="31" y="118" width="34" height="34" />
+                    <rect x="67" y="118" width="34" height="34" />
+                    <rect x="103" y="118" width="34" height="34" />
+                    <rect x="139" y="118" width="34" height="34" />
+                    <rect x="175" y="118" width="34" height="34" />
+                  </g>
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>
+                  <span class="cloak-hub__os-glyph" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M8 1.4c-1.7 0-2.7 1.3-2.7 3.1 0 .8.1 1.4-.3 2.1-.6 1.1-1.5 2.4-1.6 4.1-.1 1 .3 1.9 1.1 2.4-.4.3-.7.7-.7 1.1 0 .4.4.7 1.3.7.8 0 1.4-.3 1.8-.7.3.1.7.1 1.1.1s.8 0 1.1-.1c.4.4 1 .7 1.8.7.9 0 1.3-.3 1.3-.7 0-.4-.3-.8-.7-1.1.8-.5 1.2-1.4 1.1-2.4-.1-1.7-1-3-1.6-4.1-.4-.7-.3-1.3-.3-2.1 0-1.8-1-3.1-2.7-3.1Zm-.9 2.7a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1Zm1.8 0a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1ZM8 5.5c.6 0 1.1.3 1.1.6 0 .4-.5.7-1.1.7s-1.1-.3-1.1-.7c0-.3.5-.6 1.1-.6Zm0 2.2c1.2 0 2.2 1.3 2.2 3.1 0 1.4-.9 2.3-2.2 2.3s-2.2-.9-2.2-2.3c0-1.8 1-3.1 2.2-3.1Z" />
+                    </svg>
+                  </span>
+                  <span>Linux</span>
+                  <span class="cloak-hub__pill">Preview</span>
+                </h3>
+                <p>Ubuntu 24.04+ · x64 &amp; ARM64</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <a
+                  href={Cloak.releases_url()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>Releases</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </a>
+                <button
+                  id="cloak-hub-updates-linux"
+                  type="button"
+                  class="cloak-hub__action"
+                  phx-click="open_cloak_hub_modal"
+                  phx-value-modal="updates"
+                  phx-value-platform="Linux"
+                >
+                  <span>Get updates</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--right" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </article>
+          </div>
         </section>
 
         <section class="cloak-hub__row cloak-hub__row--mobile" aria-labelledby="cloak-hub-mobile">
@@ -764,79 +817,122 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <p>Pairs with desktop Cloak</p>
           </div>
 
-          <article class="cloak-hub__card">
-            <div class="cloak-hub__outline-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 36 32"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect x="3" y="4" width="20" height="24" rx="3" />
-                <rect x="19" y="10" width="14" height="18" rx="2.5" fill="var(--cloak-hub-tile)" />
-                <line x1="24.5" y1="25" x2="27.5" y2="25" />
-              </svg>
-            </div>
-            <div class="cloak-hub__meta">
-              <h3>iPhone &amp; iPad</h3>
-              <p>Regents iOS · LAN &amp; QR companion</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <.link navigate={~p"/docs/iphone"} class="cloak-hub__action cloak-hub__action--primary">
-                <span>TestFlight</span>
-                <span aria-hidden="true">↗</span>
-              </.link>
-              <button
-                id="cloak-hub-ios-qr"
-                type="button"
-                class="cloak-hub__action"
-                phx-click="open_cloak_hub_modal"
-                phx-value-modal="qr"
-              >
-                <span>QR</span>
-              </button>
-            </div>
-          </article>
+          <div class="cloak-hub__cards">
+            <article class="cloak-hub__card">
+              <div class="cloak-hub__outline-icon cloak-hub__outline-icon--devices" aria-hidden="true">
+                <svg
+                  viewBox="0 0 34 26"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="1.5" y="2.5" width="18" height="21" rx="2.5" />
+                  <rect
+                    x="18.5"
+                    y="7.5"
+                    width="13.5"
+                    height="16"
+                    rx="2.2"
+                    fill="var(--cloak-hub-tile)"
+                  />
+                  <line x1="23.5" y1="20.5" x2="27" y2="20.5" />
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>iPhone &amp; iPad</h3>
+                <p>Regents iOS · LAN &amp; QR companion</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <.link
+                  navigate={~p"/docs/iphone"}
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>TestFlight</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </.link>
+                <button
+                  id="cloak-hub-ios-qr"
+                  type="button"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                  phx-click="open_cloak_hub_modal"
+                  phx-value-modal="qr"
+                >
+                  <svg class="cloak-hub__qr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect
+                      x="1.75"
+                      y="1.75"
+                      width="4.5"
+                      height="4.5"
+                      rx="0.75"
+                      stroke="currentColor"
+                      stroke-width="1.4"
+                    />
+                    <rect
+                      x="9.75"
+                      y="1.75"
+                      width="4.5"
+                      height="4.5"
+                      rx="0.75"
+                      stroke="currentColor"
+                      stroke-width="1.4"
+                    />
+                    <rect
+                      x="1.75"
+                      y="9.75"
+                      width="4.5"
+                      height="4.5"
+                      rx="0.75"
+                      stroke="currentColor"
+                      stroke-width="1.4"
+                    />
+                    <rect x="9.5" y="9.5" width="2" height="2" fill="currentColor" />
+                    <rect x="12.5" y="9.5" width="2" height="2" fill="currentColor" />
+                    <rect x="9.5" y="12.5" width="2" height="2" fill="currentColor" />
+                    <rect x="12.5" y="12.5" width="2" height="2" fill="currentColor" />
+                  </svg>
+                  <span>QR</span>
+                </button>
+              </div>
+            </article>
 
-          <article class="cloak-hub__card">
-            <div class="cloak-hub__outline-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 32"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect x="4" y="3" width="16" height="26" rx="3" />
-                <line x1="10" y1="25.5" x2="14" y2="25.5" />
-              </svg>
-            </div>
-            <div class="cloak-hub__meta">
-              <h3>
-                <span>Android</span>
-                <span class="cloak-hub__pill">Coming soon</span>
-              </h3>
-              <p>In development</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <button
-                id="cloak-hub-updates-android"
-                type="button"
-                class="cloak-hub__action cloak-hub__action--primary"
-                phx-click="open_cloak_hub_modal"
-                phx-value-modal="updates"
-                phx-value-platform="Android"
-              >
-                <span>Get updates</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </article>
-
-          <div class="cloak-hub__spacer" aria-hidden="true"></div>
+            <article class="cloak-hub__card">
+              <div class="cloak-hub__outline-icon cloak-hub__outline-icon--phone" aria-hidden="true">
+                <svg
+                  viewBox="0 0 20 26"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="2.5" y="2" width="15" height="22" rx="2.5" />
+                  <line x1="8" y1="20.5" x2="12" y2="20.5" />
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>
+                  <span>Android</span>
+                  <span class="cloak-hub__pill">Coming soon</span>
+                </h3>
+                <p>In development</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <button
+                  id="cloak-hub-updates-android"
+                  type="button"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                  phx-click="open_cloak_hub_modal"
+                  phx-value-modal="updates"
+                  phx-value-platform="Android"
+                >
+                  <span>Get updates</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--right" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </article>
+          </div>
         </section>
 
         <section class="cloak-hub__row cloak-hub__row--cli" aria-labelledby="cloak-hub-cli">
@@ -845,78 +941,121 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <p>Headless proxy &amp; proofs</p>
           </div>
 
-          <article class="cloak-hub__card cloak-hub__card--compact">
-            <div class="cloak-hub__meta">
-              <h3>Homebrew</h3>
-              <p>Installs Cloak and links the <code>cloak</code> CLI onto PATH</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <button
-                id="cloak-hub-copy-brew"
-                type="button"
-                class="cloak-hub__action cloak-hub__action--primary"
-                phx-hook="CopyCommand"
-                data-copy={Cloak.brew_command()}
-                aria-label="Copy Homebrew install command"
-              >
-                Copy command
-              </button>
-              <.link navigate={~p"/cloak/install#cloak-install-homebrew"} class="cloak-hub__action">
-                <span>Guide</span>
-                <span aria-hidden="true">↗</span>
-              </.link>
-            </div>
-          </article>
+          <div class="cloak-hub__cards">
+            <article class="cloak-hub__card cloak-hub__card--compact">
+              <div class="cloak-hub__row-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 2.75 20.25 7.5v9L12 21.25 3.75 16.5v-9L12 2.75Z" />
+                  <path d="m3.75 7.5 8.25 4.75 8.25-4.75" />
+                  <path d="M12 12.25v9" />
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>Homebrew</h3>
+                <p>Installs Cloak and links the <code>cloak</code> CLI onto PATH</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <button
+                  id="cloak-hub-copy-brew"
+                  type="button"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                  phx-hook="CopyCommand"
+                  data-copy={Cloak.brew_command()}
+                  aria-label="Copy Homebrew install command"
+                >
+                  Copy command
+                </button>
+                <.link navigate={~p"/cloak/install#cloak-install-homebrew"} class="cloak-hub__action">
+                  <span>Guide</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </.link>
+              </div>
+            </article>
 
-          <article class="cloak-hub__card cloak-hub__card--compact">
-            <div class="cloak-hub__meta">
-              <h3>CLI &amp; Headless</h3>
-              <p>macOS, Linux &amp; Windows local proxy, firewall &amp; doctor</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <a
-                href={Cloak.source_url()}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="cloak-hub__action cloak-hub__action--primary"
-              >
-                <span>Source</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-              <.link navigate={~p"/docs/cloak/reference"} class="cloak-hub__action">
-                <span>Docs</span>
-                <span aria-hidden="true">↗</span>
-              </.link>
-            </div>
-          </article>
+            <article class="cloak-hub__card cloak-hub__card--compact">
+              <div class="cloak-hub__row-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+                  <path d="m7.5 9.5 3 2.5-3 2.5" />
+                  <path d="M12.5 14.5h4" />
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>CLI &amp; Headless</h3>
+                <p>macOS, Linux &amp; Windows local proxy, firewall &amp; doctor</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <a
+                  href={Cloak.source_url()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>Source</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </a>
+                <.link navigate={~p"/docs/cloak/reference"} class="cloak-hub__action">
+                  <span>Docs</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </.link>
+              </div>
+            </article>
 
-          <article class="cloak-hub__card cloak-hub__card--compact">
-            <div class="cloak-hub__meta">
-              <h3>
-                <span>Verify &amp; Proofs</span>
-                <span class="cloak-hub__pill">{@checksums.tag}</span>
-              </h3>
-              <p>Apple notarized · SHA-256 · 19 formal models</p>
-            </div>
-            <div class="cloak-hub__actions">
-              <.link
-                navigate={~p"/cloak/install#verify"}
-                class="cloak-hub__action cloak-hub__action--primary"
-              >
-                <span>Checksums</span>
-                <span aria-hidden="true">→</span>
-              </.link>
-              <a
-                href={@checksums.sums_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="cloak-hub__action"
-              >
-                <span>SHA256SUMS</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-          </article>
+            <article class="cloak-hub__card cloak-hub__card--compact">
+              <div class="cloak-hub__row-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 3 4.5 6.25v5.25c0 4.6 3.2 8.7 7.5 9.75 4.3-1.05 7.5-5.15 7.5-9.75V6.25L12 3Z" />
+                  <path d="m8.75 12.25 2.25 2.25 4.5-4.75" />
+                </svg>
+              </div>
+              <div class="cloak-hub__meta">
+                <h3>
+                  <span>Verify &amp; Proofs</span>
+                  <span class="cloak-hub__pill">{@checksums.tag}</span>
+                </h3>
+                <p>Apple notarized · SHA-256 · 19 formal models</p>
+              </div>
+              <div class="cloak-hub__actions">
+                <.link
+                  navigate={~p"/cloak/install#verify"}
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>Checksums</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--right" aria-hidden="true">→</span>
+                </.link>
+                <a
+                  href={@checksums.sums_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>SHA256SUMS</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </article>
+          </div>
         </section>
       </div>
 

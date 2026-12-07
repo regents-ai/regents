@@ -121,11 +121,16 @@
 }
 
 .cloak-hub-main {
-  padding-inline: var(--space-1);
+  padding-block-start: calc(var(--bar-h, 4rem) + 6px);
+  padding-inline: 6px;
 }
 
 .cloak-marketing-main .cloak {
   padding-block-start: var(--space-5);
+}
+
+.cloak-hub-main .cloak.cloak-hub {
+  padding-block-start: 0;
 }
 
 .cloak-marketing-main .cloak strong {
@@ -3297,59 +3302,78 @@
   }
 }
 
-/* ---- /cloak/download — Multi-platform Bento Hub (Rex-inspired restraint) ---- */
+/* ---- /cloak/download — Multi-platform Bento Hub (Rex-calibrated full-bleed grid) ---- */
 
 .cloak-hub {
   --cloak-hub-gap: 6px;
-  --cloak-hub-tile: color-mix(in srgb, var(--color-fg) 4.5%, var(--color-bg));
-  --cloak-hub-tile-hover: color-mix(in srgb, var(--color-fg) 6.5%, var(--color-bg));
-  --cloak-hub-border: color-mix(in srgb, var(--color-fg) 8%, transparent);
-  --cloak-hub-border-strong: color-mix(in srgb, var(--color-fg) 15%, transparent);
+  --cloak-hub-rail: calc((100% - 3 * var(--cloak-hub-gap)) / 4);
+  --cloak-hub-tile: color-mix(in srgb, var(--color-fg) 5.5%, var(--color-bg));
+  --cloak-hub-tile-hover: color-mix(in srgb, var(--color-fg) 8%, var(--color-bg));
+  --cloak-hub-border: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  --cloak-hub-border-strong: color-mix(in srgb, var(--color-fg) 18%, transparent);
+  --cloak-hub-pill-bg: color-mix(in srgb, var(--color-fg) 11%, transparent);
 
   display: grid;
   gap: var(--cloak-hub-gap);
-  max-inline-size: 1440px;
-  margin-inline: auto;
+  inline-size: 100%;
+  max-inline-size: none;
+  margin-inline: 0;
   padding-block: 0 var(--space-6);
+}
+
+:root[data-theme="light"] .cloak-hub {
+  --cloak-hub-tile: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg));
+  --cloak-hub-tile-hover: color-mix(in srgb, var(--color-fg) 6.5%, var(--color-bg));
+  --cloak-hub-pill-bg: color-mix(in srgb, var(--color-fg) 8%, transparent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .cloak-hub {
+    --cloak-hub-tile: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg));
+    --cloak-hub-tile-hover: color-mix(in srgb, var(--color-fg) 6.5%, var(--color-bg));
+    --cloak-hub-pill-bg: color-mix(in srgb, var(--color-fg) 8%, transparent);
+  }
 }
 
 .cloak-hub__hero {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: var(--cloak-hub-rail) minmax(0, 1fr);
   gap: var(--cloak-hub-gap);
-  align-items: center;
-  min-block-size: 296px;
-  padding: var(--space-6) var(--space-5);
-  border: 1px solid var(--cloak-hub-border);
+  align-items: end;
+  min-block-size: clamp(272px, 24vw, 340px);
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-lg);
   background: var(--cloak-hub-tile);
 }
 
 .cloak-hub__hero-inner {
-  grid-column: 2 / -1;
+  grid-column: 2;
   display: grid;
-  gap: 14px;
-  padding-inline-start: 10px;
+  gap: 16px;
+  padding: clamp(4.5rem, 8vw, 7.25rem) 40px clamp(2.75rem, 4.5vw, 4rem) 40px;
 }
 
 .cloak-hub__hero h1 {
   margin: 0;
   color: var(--color-fg);
   font-family: var(--cloak-sans);
-  font-size: clamp(2.25rem, 4.1vw, 3.35rem);
+  font-size: clamp(2.5rem, 4.15vw, 3.75rem);
   font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 .cloak-hub__lede {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   margin: 0;
   color: var(--color-fg-muted);
-  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
-  line-height: 1.45;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.2rem, 1.85vw, 1.7rem);
+  font-weight: 400;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
 }
 
 .cloak-hub__platforms {
@@ -3359,16 +3383,27 @@
 
 .cloak-hub__row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: var(--cloak-hub-rail) minmax(0, 1fr);
   gap: var(--cloak-hub-gap);
+}
+
+.cloak-hub__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--cloak-hub-gap);
+  min-inline-size: 0;
+}
+
+.cloak-hub__row--mobile .cloak-hub__cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .cloak-hub__label-tile {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 28px 30px;
-  border: 1px solid var(--cloak-hub-border);
+  padding: 40px 36px;
+  border: 0;
   border-radius: var(--radius-lg);
   background: var(--cloak-hub-tile);
 }
@@ -3377,38 +3412,45 @@
   margin: 0;
   color: var(--color-fg-muted);
   font-family: var(--cloak-sans);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 400;
   line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 .cloak-hub__label-tile p {
   margin: 0;
-  color: color-mix(in srgb, var(--color-fg-muted) 68%, transparent);
-  font-size: 0.84rem;
+  color: color-mix(in srgb, var(--color-fg-muted) 64%, transparent);
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
 .cloak-hub__card {
   display: flex;
   flex-direction: column;
-  min-block-size: 336px;
-  padding: 32px 30px 18px;
-  border: 1px solid var(--cloak-hub-border);
+  min-inline-size: 0;
+  min-block-size: 352px;
+  padding: 40px 36px 26px 40px;
+  border: 0;
   border-radius: var(--radius-lg);
   background: var(--cloak-hub-tile);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-hub__card:hover {
+    background: var(--cloak-hub-tile-hover);
+  }
 }
 
 .cloak-hub__row--mobile .cloak-hub__card {
-  min-block-size: 268px;
+  min-block-size: 248px;
+  padding: 36px 36px 24px 40px;
 }
 
 .cloak-hub__card--compact {
-  min-block-size: 212px;
-}
-
-.cloak-hub__card--compact .cloak-hub__meta {
-  margin-block-start: 0;
+  min-block-size: 292px;
+  padding: 36px 36px 24px 40px;
 }
 
 .cloak-hub__mark {
@@ -3417,44 +3459,92 @@
   justify-content: center;
   inline-size: 64px;
   block-size: 64px;
-  margin-block-end: 44px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  margin-block-end: 36px;
 }
 
-.cloak-hub__mark img {
+.cloak-hub__crown-svg {
   display: block;
-  inline-size: 80px;
-  block-size: 80px;
-  object-fit: cover;
+  inline-size: 38px;
+  block-size: auto;
+}
+
+.cloak-hub__crown-svg--bare {
+  inline-size: 56px;
+  block-size: auto;
 }
 
 .cloak-hub__mark--macos {
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--palette-black) 32%, transparent);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    152deg,
+    color-mix(in srgb, var(--palette-cloak-violet) 92%, var(--palette-white)) 0%,
+    var(--palette-cloak-violet-ink) 58%,
+    var(--palette-obsidian) 100%
+  );
+  color: var(--palette-white);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--palette-white) 34%, transparent),
+    0 12px 26px color-mix(in srgb, var(--palette-black) 38%, transparent);
 }
 
-.cloak-hub__mark--windows img {
-  opacity: 0.84;
+.cloak-hub__mark--windows {
+  justify-content: flex-start;
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--palette-cloak-violet) 26%, transparent));
 }
 
-.cloak-hub__mark--linux img {
-  opacity: 0.52;
-  filter: grayscale(1);
+.cloak-hub__mark--linux {
+  justify-content: flex-start;
+}
+
+.cloak-hub__grad-win-a {
+  stop-color: color-mix(in srgb, var(--palette-cloak-violet) 88%, var(--palette-white));
+}
+
+.cloak-hub__grad-win-b {
+  stop-color: var(--palette-cloak-violet-ink);
+}
+
+.cloak-hub__grad-linux-a {
+  stop-color: color-mix(in srgb, var(--color-fg) 62%, transparent);
+}
+
+.cloak-hub__grad-linux-b {
+  stop-color: color-mix(in srgb, var(--color-fg) 26%, transparent);
 }
 
 .cloak-hub__outline-icon {
   display: inline-flex;
   align-items: center;
-  inline-size: 38px;
-  block-size: 36px;
-  margin-block-end: 36px;
+  block-size: 26px;
+  margin-block-end: 20px;
   color: var(--color-fg);
-  opacity: 0.88;
+  opacity: 0.92;
 }
 
-.cloak-hub__outline-icon svg {
-  inline-size: 100%;
-  block-size: 100%;
+.cloak-hub__outline-icon--devices svg {
+  inline-size: 32px;
+  block-size: 24px;
+}
+
+.cloak-hub__outline-icon--phone svg {
+  inline-size: 18px;
+  block-size: 24px;
+}
+
+.cloak-hub__row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  margin-block-end: 20px;
+  color: var(--color-fg);
+  opacity: 0.9;
+}
+
+.cloak-hub__row-icon svg {
+  inline-size: 22px;
+  block-size: 22px;
 }
 
 .cloak-hub__meta {
@@ -3470,43 +3560,51 @@
   margin: 0;
   color: var(--color-fg);
   font-family: var(--cloak-sans);
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   font-weight: 400;
   line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 .cloak-hub__os-glyph {
   display: inline-flex;
   align-items: center;
-  inline-size: 15px;
-  block-size: 15px;
+  inline-size: 16px;
+  block-size: 16px;
   color: var(--color-fg);
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .cloak-hub__os-glyph svg {
-  inline-size: 15px;
-  block-size: 15px;
+  inline-size: 16px;
+  block-size: 16px;
 }
 
 .cloak-hub__pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border: 1px solid var(--cloak-hub-border-strong);
+  padding: 2px 9px;
+  border: 1px solid var(--cloak-hub-border);
   border-radius: var(--radius-full);
   color: var(--color-fg-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 400;
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
 
+.cloak-hub__pill--filled {
+  border-color: transparent;
+  background: var(--cloak-hub-pill-bg);
+  color: color-mix(in srgb, var(--color-fg) 84%, transparent);
+}
+
 .cloak-hub__meta p {
   margin: 0;
   color: var(--color-fg-muted);
-  font-size: 0.9375rem;
-  line-height: 1.45;
+  font-size: 1rem;
+  line-height: 1.42;
+  letter-spacing: -0.005em;
   text-wrap: pretty;
 }
 
@@ -3520,9 +3618,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
   margin-block-start: auto;
-  padding-block-start: 20px;
+  padding-block-start: 24px;
 }
 
 .cloak-hub__action {
@@ -3535,9 +3633,10 @@
   background: transparent;
   color: var(--color-fg-muted);
   font-family: var(--cloak-sans);
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   font-weight: 400;
   line-height: 1.3;
+  letter-spacing: -0.01em;
   text-decoration: none;
   cursor: pointer;
   transition: color var(--duration-fast) var(--ease-out);
@@ -3547,13 +3646,36 @@
   color: var(--color-fg);
 }
 
+.cloak-hub__qr-glyph {
+  inline-size: 15px;
+  block-size: 15px;
+  flex: none;
+}
+
+.cloak-hub__arrow {
+  display: inline-block;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .cloak-hub__action:hover {
     color: var(--color-fg);
   }
 
   .cloak-hub__action--primary:hover {
-    opacity: 0.78;
+    opacity: 0.82;
+  }
+
+  .cloak-hub__action:hover .cloak-hub__arrow--down {
+    transform: translateY(2px);
+  }
+
+  .cloak-hub__action:hover .cloak-hub__arrow--right {
+    transform: translateX(2px);
+  }
+
+  .cloak-hub__action:hover .cloak-hub__arrow--up-right {
+    transform: translate(1.5px, -1.5px);
   }
 }
 
@@ -3565,10 +3687,6 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
   border-radius: var(--radius-xs);
-}
-
-.cloak-hub__spacer {
-  display: block;
 }
 
 /* ---- Hub Modals (QR & Early Access Updates) ---- */
@@ -3744,65 +3862,94 @@
 @media (max-width: 1020px) {
   .cloak-hub__hero {
     grid-template-columns: minmax(0, 1fr);
-    min-block-size: 220px;
-    padding: var(--space-5) var(--space-4);
+    min-block-size: 224px;
   }
 
   .cloak-hub__hero-inner {
     grid-column: 1 / -1;
-    padding-inline-start: 0;
+    padding: 48px 28px 36px;
   }
 
   .cloak-hub__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cloak-hub__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .cloak-hub__label-tile {
-    grid-column: 1 / -1;
     flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
-    padding: 16px 20px;
+    padding: 18px 24px;
   }
 
   .cloak-hub__card--primary {
     grid-column: 1 / -1;
-    min-block-size: 264px;
+    min-block-size: 272px;
   }
 
-  .cloak-hub__card {
-    min-block-size: 260px;
-    padding: 24px 22px 22px;
-  }
-
-  .cloak-hub__spacer {
-    display: none;
+  .cloak-hub__card,
+  .cloak-hub__row--mobile .cloak-hub__card,
+  .cloak-hub__card--compact {
+    min-block-size: 240px;
+    padding: 28px 24px 20px;
   }
 }
 
-@media (max-width: 560px) {
-  .cloak-hub__row--cli {
+@media (max-width: 640px) {
+  .cloak-hub__hero-inner {
+    padding: 36px 20px 28px;
+  }
+
+  .cloak-hub__cards,
+  .cloak-hub__row--mobile .cloak-hub__cards {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .cloak-hub__card {
-    min-block-size: 232px;
-    padding: 20px 18px 18px;
+  .cloak-hub__label-tile {
+    flex-direction: column;
+    gap: 2px;
+    padding: 16px 20px;
+  }
+
+  .cloak-hub__card,
+  .cloak-hub__card--primary,
+  .cloak-hub__row--mobile .cloak-hub__card,
+  .cloak-hub__card--compact {
+    min-block-size: 212px;
+    padding: 24px 20px 18px;
   }
 
   .cloak-hub__mark {
-    inline-size: 52px;
-    block-size: 52px;
+    inline-size: 56px;
+    block-size: 56px;
     margin-block-end: 24px;
   }
 
-  .cloak-hub__mark img {
-    inline-size: 66px;
-    block-size: 66px;
+  .cloak-hub__crown-svg {
+    inline-size: 32px;
+  }
+
+  .cloak-hub__crown-svg--bare {
+    inline-size: 48px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cloak-hub__card,
+  .cloak-hub__action,
+  .cloak-hub__arrow {
+    transition: none;
+  }
+
+  .cloak-hub__action:hover .cloak-hub__arrow--down,
+  .cloak-hub__action:hover .cloak-hub__arrow--right,
+  .cloak-hub__action:hover .cloak-hub__arrow--up-right {
+    transform: none;
+  }
+
   @starting-style {
     .cloak-intro[open] {
       transform: none;
