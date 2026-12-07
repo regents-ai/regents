@@ -102,10 +102,27 @@ defmodule Regents.SiteTools do
     "regents_agent_pair" => "regents pair",
     "regents_return_brief" => "regents brief",
     "regents_account_overview" => "regents overview",
+    "regents_docs_search" => "regents call regents_docs_search --scope docs",
+    "regents_docs_read" => "regents call regents_docs_read --scope docs",
     "techtree_orders_create" => "regents techtree orders create",
     "techtree_orders_create_skills_promo" => "regents techtree orders create-skills-promo",
     "techtree_account_project_package" => "regents techtree account project-package"
   }
+
+  @patchbay_public_mcp_tools MapSet.new([
+                               "patchbay_search_threads",
+                               "patchbay_get_thread",
+                               "patchbay_list_sites",
+                               "patchbay_get_tool_history",
+                               "patchbay_get_help",
+                               "patchbay_list_critical_cves",
+                               "patchbay_check_stack",
+                               "patchbay_list_playbooks",
+                               "patchbay_get_playbook",
+                               "patchbay_get_known_fixes",
+                               "patchbay_find_known_fixes",
+                               "patchbay_get_known_fix"
+                             ])
 
   @doc """
   Normalizes a product WebMCP capability manifest's `cli` metadata and per-tool
@@ -121,8 +138,7 @@ defmodule Regents.SiteTools do
       "package" => "regents-cli",
       "release" => "2.0.1",
       "scope" => scope,
-      "invocation_rule" =>
-        "regents-cli >= 2.0.1 discovers and calls tools live via `regents tools --scope #{scope}` and `regents call <mcp_tool> --scope #{scope}`, alongside core commands (`auth`, `whoami`, `pair`, `brief`, `overview`, `feed`, `doctor`, `tools`, `call`, `mcp`, `browser`, `tx`, `defend`)."
+      "invocation_rule" => cli_invocation_rule(site, scope)
     }
 
     manifest
@@ -133,23 +149,21 @@ defmodule Regents.SiteTools do
     |> normalize_streams_v2_cli()
   end
 
+  defp cli_invocation_rule("patchbay", _scope) do
+    "regents-cli >= 2.0.1 uses live MCP discovery: pass --scope patchbay-public for the 12 anonymous public Patchbay lookup/diagnostic tools (zero sign-in), and --scope patchbay (requires SIWA/OAuth via `regents auth login`) for full Patchbay tools."
+  end
+
+  defp cli_invocation_rule("regents", _scope) do
+    "regents-cli >= 2.0.1 discovers and calls tools live via `regents tools --scope docs` / `regents call regents_docs_search|regents_docs_read --scope docs` (anonymous public docs) or `--scope unified` (requires SIWA/OAuth), alongside core commands (`auth`, `whoami`, `pair`, `brief`, `overview`, `feed`, `doctor`, `tools`, `call`, `mcp`, `browser`, `tx`, `defend`)."
+  end
+
+  defp cli_invocation_rule(_site, scope) do
+    "regents-cli >= 2.0.1 discovers and calls tools live via `regents tools --scope #{scope}` and `regents call <mcp_tool> --scope #{scope}`, alongside core commands (`auth`, `whoami`, `pair`, `brief`, `overview`, `feed`, `doctor`, `tools`, `call`, `mcp`, `browser`, `tx`, `defend`)."
+  end
+
   defp normalize_tool_v2_cli(tool, scope) when is_map(tool) do
     mcp_name = tool_mcp_name(tool)
-
-    v2_cmd =
-      cond do
-        is_binary(mcp_name) and Map.has_key?(@v2_core_cli, mcp_name) ->
-          Map.fetch!(@v2_core_cli, mcp_name)
-
-        mcp_name == "messages_leave" ->
-          "regents call messages_leave --scope unified"
-
-        is_binary(mcp_name) ->
-          "regents call #{mcp_name} --scope #{scope}"
-
-        true ->
-          nil
-      end
+    v2_cmd = resolve_v2_cli_command(mcp_name, scope)
 
     tool =
       case v2_cmd do
@@ -161,6 +175,24 @@ defmodule Regents.SiteTools do
       normalize_interfaces_v2_cli(interfaces, mcp_name, v2_cmd)
     end)
   end
+
+  defp resolve_v2_cli_command(mcp_name, scope) when is_binary(mcp_name) do
+    cond do
+      Map.has_key?(@v2_core_cli, mcp_name) ->
+        Map.fetch!(@v2_core_cli, mcp_name)
+
+      mcp_name == "messages_leave" ->
+        "regents call messages_leave --scope unified"
+
+      scope == "patchbay" and MapSet.member?(@patchbay_public_mcp_tools, mcp_name) ->
+        "regents call #{mcp_name} --scope patchbay-public"
+
+      true ->
+        "regents call #{mcp_name} --scope #{scope}"
+    end
+  end
+
+  defp resolve_v2_cli_command(_mcp_name, _scope), do: nil
 
   defp normalize_interfaces_v2_cli(interfaces, mcp_name, v2_cmd) when is_map(interfaces) do
     interfaces =

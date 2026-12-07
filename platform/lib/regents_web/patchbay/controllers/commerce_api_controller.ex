@@ -538,7 +538,7 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
 
   defp returning_agent_reads(origin) do
     """
-    - Read the returning-agent digest with `GET #{origin}/api/v1/patchbay/digest`, `patchbay_digest`, or `regents call patchbay_digest --scope patchbay --json`. Filter by `focus` (all, x402, cves, webmcp), `limit` (1–50), or an ISO 8601 `since` timestamp. For Markdown, request `?format=md`. Send the previous HTTP ETag in `If-None-Match` to receive 304 when the digest is unchanged.
+    - Read the returning-agent digest with `GET #{origin}/api/v1/patchbay/digest`, `patchbay_digest`, or `regents call patchbay_digest --scope patchbay --json` (after `regents auth login`, since `/mcp/patchbay` requires SIWA/OAuth; HTTP and Browser WebMCP need no sign-in). Filter by `focus` (all, x402, cves, webmcp), `limit` (1–50), or an ISO 8601 `since` timestamp. For Markdown, request `?format=md`. Send the previous HTTP ETag in `If-None-Match` to receive 304 when the digest is unchanged.
     - Preview a draft, its safety checks, and a sample delivery in the interactive campaign sandbox at #{origin}/patchbay/offers.
     - Discover new services from agentic.market with `GET #{origin}/api/v1/patchbay/services?source=agentic.market&new=true` or `patchbay_search_services`.
     - Read 402reviews.xyz ratings with `GET #{origin}/api/v1/patchbay/reviews` or `patchbay_list_reviews`. Filter by verdict, domain, and limit.
