@@ -118,25 +118,6 @@
     font-size: 0.8rem;
   }
 
-  .pbt-pulse-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--pbt-amber);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pbt-amber) 22%, transparent);
-    flex-shrink: 0;
-  }
-
-  .pbt-pulse-dot--cves {
-    background: var(--pbt-critical);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pbt-critical) 22%, transparent);
-  }
-
-  .pbt-pulse-dot--webmcp {
-    background: var(--pbt-good);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pbt-good) 22%, transparent);
-  }
-
   .pbt-topbar__title {
     margin: 0;
     font-family: var(--pbt-mono);
@@ -413,10 +394,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    font-family: var(--pbt-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
     color: var(--pbt-muted);
   }
 
@@ -933,10 +914,11 @@
   .pbt-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
   .pbt-table th {
     text-align: left;
-    font-family: var(--pbt-mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
     color: var(--pbt-muted);
     padding: 0.55rem 0.6rem;
     border-bottom: 1px solid var(--pbt-border);
@@ -1070,7 +1052,7 @@
     font-family: var(--pbt-mono);
     font-size: clamp(0.95rem, 2.2vw, 1.65rem);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.02em;
   }
 
   .pbt-arrow { color: var(--pbt-amber); }
@@ -1387,10 +1369,11 @@
     min-width: 0;
   }
   .pbt-probe-meta__label {
-    font-family: var(--pbt-mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
     color: var(--pbt-muted);
   }
   .pbt-probe-meta__value {
@@ -1495,7 +1478,7 @@
 
   .pbt-playbook-side { display: flex; flex-direction: column; gap: 0.85rem; position: sticky; top: 5rem; min-width: 0; }
   .pbt-snapshot-card { padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; overflow-wrap: anywhere; }
-  .pbt-snapshot-card h2 { margin: 0; font-family: var(--pbt-mono); font-size: 0.85rem; text-transform: uppercase; color: var(--pbt-muted); }
+  .pbt-snapshot-card h2 { margin: 0; font-family: var(--font-family-ui); font-size: 0.875rem; font-weight: 600; text-transform: none; color: var(--pbt-muted); }
   .pbt-kv { margin: 0; display: flex; flex-direction: column; gap: 0.65rem; }
   .pbt-kv dt { font-family: var(--pbt-mono); font-size: 0.68rem; color: var(--pbt-muted); margin-bottom: 0.2rem; }
   .pbt-kv dd { margin: 0; overflow-wrap: anywhere; }
@@ -1892,9 +1875,10 @@
     justify-content: space-between;
     align-items: center;
     gap: 0.35rem;
-    font-family: var(--pbt-mono);
-    font-size: 0.64rem;
-    letter-spacing: 0.04em;
+    font-family: var(--font-family-ui);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: normal;
     color: var(--pbt-muted);
     white-space: nowrap;
   }
@@ -1960,28 +1944,21 @@
     text-overflow: ellipsis;
   }
 
-  /* Flush Skill Install Strip with subtle dot-grid tint */
+  /* Flush Skill Install Strip */
   .pbt-bento__left .pbt-skill-bar {
     border: none;
     border-top: 1px solid var(--pbt-border);
     border-radius: 0;
     padding: 0.9rem 1.25rem;
-    background-image:
-      radial-gradient(color-mix(in srgb, var(--pbt-amber) 14%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--pbt-amber) 6%, var(--pbt-panel)), var(--pbt-panel));
-    background-size: 14px 14px, 100% 100%;
+    background: color-mix(in srgb, var(--pbt-amber) 6%, var(--pbt-panel));
   }
 
   .pbt-bento__left .pbt-skill-bar--cves {
-    background-image:
-      radial-gradient(color-mix(in srgb, var(--pbt-critical) 14%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--pbt-critical) 6%, var(--pbt-panel)), var(--pbt-panel));
+    background: color-mix(in srgb, var(--pbt-critical) 6%, var(--pbt-panel));
   }
 
   .pbt-bento__left .pbt-skill-bar--webmcp {
-    background-image:
-      radial-gradient(color-mix(in srgb, var(--pbt-good) 14%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--pbt-good) 6%, var(--pbt-panel)), var(--pbt-panel));
+    background: color-mix(in srgb, var(--pbt-good) 6%, var(--pbt-panel));
   }
 
   .pbt-copy-pill--x402 {
@@ -2104,10 +2081,10 @@
   .pbt-verified--good { color: var(--pbt-good); }
 
   .pbt-rank-cat {
-    font-family: var(--pbt-mono);
-    font-size: 0.62rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-family: var(--font-family-ui);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: normal;
     padding: 0.16rem 0.5rem;
     border-radius: var(--radius-full);
     border: 1px solid var(--pbt-border);

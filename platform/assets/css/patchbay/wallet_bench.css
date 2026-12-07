@@ -209,10 +209,11 @@
     z-index: var(--rg-layer-front);
     background: var(--color-surface-sunken);
     color: var(--pb-text-muted);
-    font-family: var(--font-family-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .pb-wb-entry {

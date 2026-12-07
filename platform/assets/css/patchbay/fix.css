@@ -169,7 +169,7 @@
 .pb-fix-request { margin: 0; color: var(--pb-text-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .pb-fix-panel { overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--pb-text-on-ink); box-shadow: var(--shadow-sm); }
 .pb-fix-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--hairline); }
-.pb-fix-panel-head h2 { margin: 0; font-family: var(--font-family-ui); font-weight: 400; font-size: .8125rem; text-transform: uppercase; letter-spacing: .08em; }
+.pb-fix-panel-head h2 { margin: 0; font-family: var(--font-family-ui); font-weight: 600; font-size: .875rem; text-transform: none; letter-spacing: normal; }
 .pb-fix-working { font-size: .75rem; color: var(--pb-text-on-ink-muted); }
 /* The dot pulses while the fix runs; asked for less motion, it holds still, and
    the word beside it still says it is working. */

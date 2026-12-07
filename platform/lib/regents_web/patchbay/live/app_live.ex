@@ -467,7 +467,6 @@ defmodule RegentsWeb.Patchbay.AppLive do
         <div id="pb-onboarding-modal" class="pbt-modal pbt-onboarding">
           <div class="pbt-onboarding__head">
             <div>
-              <span class="pbt-eyebrow">INTERACTIVE WALKTHROUGH</span>
               <h2>Get started with Patchbay</h2>
             </div>
             <button type="button" class="pbt-kbd" phx-click="close_onboarding">ESC</button>

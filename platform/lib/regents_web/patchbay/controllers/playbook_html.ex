@@ -8,7 +8,7 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
     <div class="pbt-shell">
       <header class="pbt-subpage-head">
         <div>
-          <span class="pbt-eyebrow">AGENT SUPPORT PLAYBOOKS</span>
+          <span class="pbt-eyebrow">Agent support playbooks</span>
           <h1>Composable Prompts for Commerce & Security</h1>
           <p>
             Copyable multi-step agent prompts and verification checklists covering x402, MPP (Tempo), Agentic Commerce, and live

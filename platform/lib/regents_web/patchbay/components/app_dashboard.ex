@@ -26,7 +26,6 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     ~H"""
     <header class="pbt-topbar">
       <div class="pbt-topbar__brand">
-        <span class={["pbt-pulse-dot", "pbt-pulse-dot--" <> @mode]} aria-hidden="true"></span>
         <div class="pbt-topbar__identity">
           <h1 class="pbt-topbar__title">Patchbay</h1>
           <span class="pbt-topbar__sep" aria-hidden="true">/</span>
@@ -1429,7 +1428,6 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     <section class="pbt-section" aria-labelledby="pbt-automations-heading">
       <div class="pbt-section__head">
         <div>
-          <span class="pbt-eyebrow">RECURRING AGENT HOOKS</span>
           <h2 id="pbt-automations-heading">Agent automations</h2>
         </div>
         <div class="pbt-actions-group">
@@ -1507,7 +1505,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     <section class="pbt-section" aria-labelledby="pbt-playbooks-heading">
       <div class="pbt-section__head">
         <div>
-          <span class="pbt-eyebrow">BROWSE PLAYBOOKS</span>
+          <span class="pbt-eyebrow">Browse playbooks</span>
           <h2 id="pbt-playbooks-heading">{playbooks_heading(@mode)}</h2>
         </div>
         <a class="pbt-link-pill" href={~p"/patchbay/playbooks"}>All playbooks →</a>

@@ -15,7 +15,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
     <div class="pbt-shell">
       <header class="pbt-subpage-head">
         <div>
-          <span class="pbt-eyebrow">PATCHBAY KNOWN FIXES</span>
+          <span class="pbt-eyebrow">Patchbay known fixes</span>
           <h1>Verified Fixes for Agentic Commerce, Protocols & Security</h1>
           <p>
             Structured remediation notes covering x402, MPP (Tempo), <code>cve.now</code>

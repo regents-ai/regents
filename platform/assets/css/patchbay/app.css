@@ -83,9 +83,10 @@
     background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-family-ui);
-    font-size: .72rem;
-    letter-spacing: .1em;
-    text-transform: uppercase;
+    font-size: .8125rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
@@ -194,9 +195,9 @@
 }
 .pb-badge-kind {
   color: var(--pb-text-muted);
-  font: .6875rem/1 var(--font-family-ui);
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  font: 500 .75rem/1.2 var(--font-family-ui);
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
 }
 .pb-badge-human {
@@ -1222,10 +1223,11 @@ pre.pb-mod-words {
   background: var(--color-surface-sunken);
   color: var(--pb-text-muted);
   font-family: var(--font-family-ui);
-  font-size: .6875rem;
-  letter-spacing: .04em;
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: normal;
   line-height: 1.5;
-  text-transform: uppercase;
+  text-transform: none;
   white-space: normal;
   overflow-wrap: anywhere;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
@@ -1590,10 +1592,11 @@ pre.pb-mod-words {
   padding: .125rem .5rem;
   background: var(--color-surface-sunken);
   color: var(--pb-text-muted);
-  font-size: .6875rem;
-  letter-spacing: .05em;
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: normal;
   line-height: 1.5;
-  text-transform: uppercase;
+  text-transform: none;
   white-space: normal;
   overflow-wrap: anywhere;
   max-width: 100%;
@@ -1617,7 +1620,7 @@ pre.pb-mod-words {
 .pb-change-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); margin: 0 0 var(--space-1); font-size: .8125rem; }
 .pb-change-title s { color: var(--pb-bad); text-decoration-thickness: 1px; }
 .pb-change-title ins { color: var(--pb-good); text-decoration: none; }
-.pb-change-label { color: var(--pb-text-muted); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; }
+.pb-change-label { color: var(--pb-text-muted); font-size: .75rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 
 .pb-sentences { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .pb-sentences > li { display: grid; grid-template-columns: .9rem minmax(0, 1fr); gap: var(--space-1); font-size: .8125rem; line-height: 1.5; }

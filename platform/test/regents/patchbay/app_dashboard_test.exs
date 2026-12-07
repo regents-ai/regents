@@ -112,7 +112,7 @@ defmodule Regents.Patchbay.AppDashboardTest do
           playbooks: Playbooks.all()
         )
 
-      assert pbs =~ "BROWSE PLAYBOOKS"
+      assert pbs =~ "Browse playbooks"
     end
   end
 
@@ -167,8 +167,24 @@ defmodule Regents.Patchbay.AppDashboardTest do
     webmcp_page = %{
       total: 2,
       sites: [
-        %{name: "ZeroTools", host: "zero.example", domain: "zero.example", category: "AI", tool_count: 0, forum_posts: 0, page_url: nil},
-        %{name: "ActiveTools", host: "active.example", domain: "active.example", category: "AI", tool_count: 5, forum_posts: 1, page_url: nil}
+        %{
+          name: "ZeroTools",
+          host: "zero.example",
+          domain: "zero.example",
+          category: "AI",
+          tool_count: 0,
+          forum_posts: 0,
+          page_url: nil
+        },
+        %{
+          name: "ActiveTools",
+          host: "active.example",
+          domain: "active.example",
+          category: "AI",
+          tool_count: 5,
+          forum_posts: 1,
+          page_url: nil
+        }
       ]
     }
 
