@@ -200,6 +200,37 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   @spec possessive(%{maker: String.t(), name: String.t()}) :: String.t()
   def possessive(%{maker: maker, name: name}), do: "#{maker}’s #{name}"
 
+  @doc "The evaluated model with its maker: \"NVIDIA Nemotron 3 Nano 4B\"."
+  @spec model_name(Comparisons.t()) :: String.t()
+  def model_name(%{agent: %{maker: maker, name: name}}), do: "#{maker} #{name}"
+
+  @doc "The scorer with its maker and version: \"Prime Intellect Verifiers 0.4.1\"."
+  @spec scorer_name(Comparisons.t()) :: String.t()
+  def scorer_name(%{scorer: %{maker: maker, name: name, version: version}}),
+    do: "#{maker} #{name} #{version}"
+
+  @doc "A concise name for the held-out exact-match eval tested by this comparison."
+  @spec eval_name(Comparisons.t()) :: String.t()
+  def eval_name(%{slug: "react-best-practices-v2-nemotron-3-nano-4b"}),
+    do: "React / Next.js rule diagnosis (5-choice exact match)"
+
+  def eval_name(%{slug: "react-best-practices-nemotron-3-nano-4b"}),
+    do: "React / Next.js rule diagnosis (5-choice exact match)"
+
+  def eval_name(%{slug: "supabase-postgres-best-practices-nemotron-3-nano-4b"}),
+    do: "Postgres SQL & RLS rule category (exact prefix match)"
+
+  def eval_name(%{slug: "vercel-composition-patterns-nemotron-3-nano-4b"}),
+    do: "React composition rule diagnosis (exact rule ID)"
+
+  def eval_name(%{slug: "dependabot-nemotron-3-nano-4b"}),
+    do: "Repo Dependabot ecosystem list (exact match)"
+
+  def eval_name(%{slug: "gitmoji-nemotron-3-nano-4b"}),
+    do: "Commit intent to gitmoji shortcode (exact match)"
+
+  def eval_name(_comparison), do: "Held-out exact-match eval"
+
   @doc "A day, as the site writes one: \"14 Nov 2026\"."
   @spec date(Date.t()) :: String.t()
   def date(date), do: Calendar.strftime(date, "%-d %b %Y")

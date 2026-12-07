@@ -39,7 +39,7 @@ defmodule RegentsWeb.Techtree.TrainMD do
     """
     # #{skill.name}
 
-    #{skill.summary} [GitHub](#{skill.github_url}) · [skills.sh](#{skill.skills_sh_url})
+    #{skill.summary} #{if skill.improved_github_url, do: "[Improved Skill](#{skill.improved_github_url}) · ", else: ""}[Base Skill](#{skill.github_url}) · [skills.sh](#{skill.skills_sh_url})
 
     #{Copy.provenance(comparison)} #{Copy.date(comparison.date)}.
 

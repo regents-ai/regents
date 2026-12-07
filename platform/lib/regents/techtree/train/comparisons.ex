@@ -31,6 +31,19 @@ defmodule Regents.Techtree.Train.Comparisons do
 
   @slug ~r/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
 
+  @improved_github_urls %{
+    "react-best-practices-v2-nemotron-3-nano-4b" =>
+      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/react-best-practices",
+    "supabase-postgres-best-practices-nemotron-3-nano-4b" =>
+      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/supabase-postgres-best-practices",
+    "vercel-composition-patterns-nemotron-3-nano-4b" =>
+      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/vercel-composition-patterns",
+    "dependabot-nemotron-3-nano-4b" =>
+      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/dependabot",
+    "gitmoji-nemotron-3-nano-4b" =>
+      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/gitmoji"
+  }
+
   @type side :: %{solved: non_neg_integer(), attempts: pos_integer()}
   @type change :: :better | :same | :worse
   @type verdict :: :improved | :inconclusive | :worse
@@ -53,6 +66,7 @@ defmodule Regents.Techtree.Train.Comparisons do
             license: String.t(),
             summary: String.t(),
             github_url: String.t(),
+            improved_github_url: String.t() | nil,
             skills_sh_url: String.t()
           },
           task: String.t(),
@@ -182,6 +196,10 @@ defmodule Regents.Techtree.Train.Comparisons do
       date: Date.from_iso8601!(date),
       skill:
         texts(skill, ~w(name maker collection license summary github_url skills_sh_url)a)
+        |> Map.put(
+          :improved_github_url,
+          Map.get(skill, "improved_github_url") || Map.get(@improved_github_urls, slug)
+        )
         |> links(),
       task: task,
       agent: texts(agent, ~w(maker name model)a),
@@ -261,9 +279,13 @@ defmodule Regents.Techtree.Train.Comparisons do
   end
 
   defp links(
-         %{github_url: "https://github.com/" <> _, skills_sh_url: "https://skills.sh/" <> _} =
-           skill
-       ),
+         %{
+           github_url: "https://github.com/" <> _,
+           skills_sh_url: "https://skills.sh/" <> _,
+           improved_github_url: improved
+         } = skill
+       )
+       when is_nil(improved) or binary_part(improved, 0, 19) == "https://github.com/",
        do: skill
 
   defp text?(value), do: is_binary(value) and value != ""

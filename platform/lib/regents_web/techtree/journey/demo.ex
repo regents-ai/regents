@@ -10,7 +10,7 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
 
   use Phoenix.LiveComponent
 
-  alias RegentsWeb.Components.Journey
+  alias RegentsWeb.Components.{Journey, RegentLinks}
   alias RegentsWeb.Techtree.TrainCopy
 
   @impl true
@@ -57,36 +57,76 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
         <p class="shead__lede">
           See how revised public Skills performed on cases we held back for the final test.
         </p>
+        <p class="ttj-eval-meta">
+          <span>
+            <span class="label">Model taking the eval</span>
+            <strong>{TrainCopy.model_name(@chosen)}</strong>
+            <code>{@chosen.agent.model}</code>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <span class="label">Scorer</span>
+            <strong>{TrainCopy.scorer_name(@chosen)}</strong> (held-out exact match)
+          </span>
+        </p>
       </div>
 
       <form class="ttj-picks" phx-change="choose" phx-submit="choose" phx-target={@myself}>
         <fieldset class="ttj-picks__set">
           <legend class="visually-hidden">Skill</legend>
-          <label
+          <div
             :for={comparison <- @comparisons}
             class="ttj-pick"
             data-chosen={comparison.slug == @chosen.slug}
           >
-            <input
-              class="visually-hidden"
-              type="radio"
-              name="slug"
-              value={comparison.slug}
-              checked={comparison.slug == @chosen.slug}
-            />
-            <span class="ttj-pick__name">{comparison.skill.name}</span>
-            <span class="ttj-pick__figures">
-              <span class="ttj-pick__figure">
-                <span class="label">Original</span>
-                <strong>{TrainCopy.percent(comparison.final.original)}</strong>
+            <label class="ttj-pick__select">
+              <input
+                class="visually-hidden"
+                type="radio"
+                name="slug"
+                value={comparison.slug}
+                checked={comparison.slug == @chosen.slug}
+              />
+              <span class="ttj-pick__name">{comparison.skill.name}</span>
+              <span class="ttj-pick__eval">{TrainCopy.eval_name(comparison)}</span>
+              <span class="ttj-pick__figures">
+                <span class="ttj-pick__figure">
+                  <span class="label">Original</span>
+                  <strong>{TrainCopy.percent(comparison.final.original)}</strong>
+                </span>
+                <span class="ttj-pick__figure">
+                  <span class="label">Revised</span>
+                  <strong>{TrainCopy.percent(comparison.final.improved)}</strong>
+                </span>
               </span>
-              <span class="ttj-pick__figure">
-                <span class="label">Revised</span>
-                <strong>{TrainCopy.percent(comparison.final.improved)}</strong>
-              </span>
-            </span>
-            <span class="chip chip--on">{TrainCopy.verdict_name(comparison)}</span>
-          </label>
+              <span class="chip chip--on">{TrainCopy.verdict_name(comparison)}</span>
+            </label>
+            <div class="ttj-pick__actions">
+              <a class="ttj-pick__results" href={"/techtree/train/#{comparison.slug}"}>
+                Results <Regent.Icons.icon name="arrow-right" class="icon" />
+              </a>
+              <a
+                :if={comparison.skill.improved_github_url}
+                class="ttj-pick__github"
+                href={comparison.skill.improved_github_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={"Improved #{comparison.skill.name} Skill on GitHub, opens in a new tab"}
+                title="Improved Skill on GitHub"
+              >
+                <RegentLinks.source_icon kind={:github} />
+              </a>
+              <a
+                class="ttj-pick__base"
+                href={comparison.skill.github_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Base Skill<span class="visually-hidden">, opens in a new tab</span>
+                <Regent.Icons.icon name="arrow-up-right" class="icon" />
+              </a>
+            </div>
+          </div>
         </fieldset>
       </form>
 
@@ -165,8 +205,25 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
               </div>
             </div>
             <p class="ttj-summary__changes">{TrainCopy.changes(comparison)}</p>
+            <dl class="ttj-summary__eval">
+              <div>
+                <dt class="label">Model</dt>
+                <dd>
+                  <strong>{TrainCopy.model_name(comparison)}</strong>
+                  <code>{comparison.agent.model}</code>
+                </dd>
+              </div>
+              <div>
+                <dt class="label">Eval</dt>
+                <dd>
+                  <strong>{TrainCopy.eval_name(comparison)}</strong> — {comparison.task}
+                </dd>
+              </div>
+            </dl>
             <p class="ttj-summary__line">
-              {comparison.skill.maker}’s public Skill, on {comparison.split.final} final-test cases asked {comparison.repeats} times each.
+              {comparison.skill.maker}’s public Skill, on {comparison.split.final} held-out final-test cases asked {comparison.repeats} times each, scored with {TrainCopy.scorer_name(
+                comparison
+              )}.
             </p>
             <p class="chip chip--on ttj-summary__verdict" data-lit>
               <Journey.lit />{TrainCopy.verdict_name(comparison)}
@@ -174,7 +231,18 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
             <p class="ttj-summary__sentence">{outcome(comparison)}</p>
             <div class="ttj-summary__links">
               <a class="go" href={"/techtree/train/#{comparison.slug}"}>
-                Result <Regent.Icons.icon name="arrow-right" class="icon" />
+                Results <Regent.Icons.icon name="arrow-right" class="icon" />
+              </a>
+              <a
+                :if={comparison.skill.improved_github_url}
+                class="go ttj-summary__github"
+                href={comparison.skill.improved_github_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <RegentLinks.source_icon kind={:github} />
+                Improved Skill<span class="visually-hidden">, opens in a new tab</span>
+                <Regent.Icons.icon name="arrow-up-right" class="icon" />
               </a>
               <a
                 class="go"
@@ -182,7 +250,7 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                GitHub<span class="visually-hidden">, opens in a new tab</span>
+                Base Skill<span class="visually-hidden">, opens in a new tab</span>
                 <Regent.Icons.icon name="arrow-up-right" class="icon" />
               </a>
               <a

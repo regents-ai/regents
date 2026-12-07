@@ -229,7 +229,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
         - Revised: #{Copy.percent(final.improved)}
         - Verdict: #{Copy.verdict_name(comparison)}. #{Copy.verdict(comparison)}
 
-        [Result](/techtree/train/#{comparison.slug}) · [GitHub](#{skill.github_url}) · [skills.sh](#{skill.skills_sh_url})
+        [Results](/techtree/train/#{comparison.slug}) · #{if skill.improved_github_url, do: "[Improved Skill](#{skill.improved_github_url}) · ", else: ""}[Base Skill](#{skill.github_url}) · [skills.sh](#{skill.skills_sh_url})
         """
       end)
 
@@ -514,12 +514,31 @@ defmodule RegentsWeb.Techtree.HomeLive do
       </p>
       <p class="mk-links">
         <.link navigate={~p"/techtree/train/#{@comparison.slug}"} class="text-link">
-          Result <span aria-hidden="true">→</span>
+          Results <span aria-hidden="true">→</span>
         </.link>
-        <a href={@comparison.skill.github_url} class="text-link" rel="noopener">
-          GitHub <span aria-hidden="true">↗</span>
+        <a
+          :if={@comparison.skill.improved_github_url}
+          href={@comparison.skill.improved_github_url}
+          class="text-link"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Improved Skill <span aria-hidden="true">↗</span>
         </a>
-        <a href={@comparison.skill.skills_sh_url} class="text-link" rel="noopener">
+        <a
+          href={@comparison.skill.github_url}
+          class="text-link"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Base Skill <span aria-hidden="true">↗</span>
+        </a>
+        <a
+          href={@comparison.skill.skills_sh_url}
+          class="text-link"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           skills.sh <span aria-hidden="true">↗</span>
         </a>
       </p>

@@ -665,6 +665,31 @@
   }
 
   /* The demo: a choice of comparisons, then the chosen one's final test on a board. */
+  .ttj-eval-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    margin-block-start: var(--space-2);
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .ttj-eval-meta > span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .ttj-eval-meta strong {
+    color: var(--color-fg);
+    font-weight: 500;
+  }
+  .ttj-eval-meta code {
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    color: var(--color-fg-muted);
+  }
   .ttj-picks {
     margin-block-end: var(--space-4);
   }
@@ -679,15 +704,22 @@
   }
   .ttj-pick {
     display: grid;
+    grid-template-rows: 1fr auto;
     gap: var(--space-2);
     padding: var(--space-3);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  }
+  .ttj-pick__select {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--space-2);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: box-shadow var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
   }
   .ttj-pick[data-chosen] {
     border-color: var(--journey-accent);
@@ -708,6 +740,11 @@
     line-height: 1.2;
     letter-spacing: -0.01em;
   }
+  .ttj-pick__eval {
+    color: var(--color-fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
   .ttj-pick__figures {
     display: flex;
     flex-wrap: wrap;
@@ -726,6 +763,89 @@
     font-size: 1.125rem;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
+  }
+  .ttj-pick__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding-block-start: var(--space-2);
+    border-top: 1px solid var(--hairline);
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  }
+  .ttj-pick:hover .ttj-pick__actions,
+  .ttj-pick:focus-within .ttj-pick__actions {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  @media (hover: none) {
+    .ttj-pick__actions {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+  }
+  .ttj-pick__results {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--journey-accent);
+    color: var(--color-surface);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  .ttj-pick__results:hover {
+    opacity: 0.9;
+  }
+  .ttj-pick__results .icon {
+    inline-size: 13px;
+    block-size: 13px;
+  }
+  .ttj-pick__github {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 28px;
+    block-size: 28px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-fg);
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+  }
+  .ttj-pick__github:hover {
+    border-color: var(--journey-accent);
+    background: color-mix(in srgb, var(--journey-accent) 10%, transparent);
+  }
+  .ttj-pick__github svg {
+    inline-size: 15px;
+    block-size: 15px;
+  }
+  .ttj-pick__base {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--color-fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .ttj-pick__base:hover {
+    color: var(--color-fg);
+  }
+  .ttj-pick__base .icon {
+    inline-size: 12px;
+    block-size: 12px;
   }
 
   .ttj-board {
@@ -885,6 +1005,37 @@
   .ttj-summary__changes {
     font-size: 0.9375rem;
   }
+  .ttj-summary__eval {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid color-mix(in srgb, var(--journey-ink) 16%, transparent);
+    border-radius: var(--radius-md);
+    background: var(--journey-panel);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .ttj-summary__eval > div {
+    display: grid;
+    gap: 2px;
+  }
+  .ttj-summary__eval dt {
+    color: var(--journey-muted);
+  }
+  .ttj-summary__eval dd {
+    margin: 0;
+    color: var(--journey-muted);
+  }
+  .ttj-summary__eval dd strong {
+    color: var(--journey-ink);
+    font-weight: 500;
+  }
+  .ttj-summary__eval dd code {
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    color: var(--journey-muted);
+  }
   .ttj-summary__line,
   .ttj-summary__sentence {
     color: var(--journey-muted);
@@ -900,6 +1051,11 @@
     display: flex;
     flex-wrap: wrap;
     column-gap: var(--space-3);
+    row-gap: var(--space-1);
+  }
+  .ttj-summary__github svg:first-child {
+    inline-size: 14px;
+    block-size: 14px;
   }
 
   @media (max-width: 64rem) {

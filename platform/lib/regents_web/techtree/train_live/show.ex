@@ -45,10 +45,29 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
           <p class="lede">{@comparison.skill.summary}</p>
           <p class="train-provenance">{Copy.provenance(@comparison)}</p>
           <p class="mk-links">
-            <a href={@comparison.skill.github_url} class="text-link" rel="noopener">
-              GitHub <span aria-hidden="true">↗</span>
+            <a
+              :if={@comparison.skill.improved_github_url}
+              href={@comparison.skill.improved_github_url}
+              class="text-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Improved Skill (GitHub) <span aria-hidden="true">↗</span>
             </a>
-            <a href={@comparison.skill.skills_sh_url} class="text-link" rel="noopener">
+            <a
+              href={@comparison.skill.github_url}
+              class="text-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Base Skill (GitHub) <span aria-hidden="true">↗</span>
+            </a>
+            <a
+              href={@comparison.skill.skills_sh_url}
+              class="text-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               skills.sh <span aria-hidden="true">↗</span>
             </a>
           </p>

@@ -9,6 +9,7 @@ defmodule RegentsWeb.ProductJourneysTest do
   alias RegentsWeb.Endpoint
   alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
+  alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -198,6 +199,31 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert conn.resp_body =~ ~s(data-journey-gpu="patchbay")
       assert conn.resp_body =~ ~s(id="terminal")
       assert conn.resp_body =~ ~s(phx-hook="PatchbayDemo")
+    end
+  end
+
+  describe "Techtree demonstrations hover actions and model/eval context" do
+    test "Demo cards expose Results, hosted Improved Skill GitHub link, Base Skill, model, and eval task" do
+      reading = TechtreeJourney.reading()
+
+      html =
+        render_component(TechtreeJourney.Demo,
+          id: "demonstrations",
+          reading: reading
+        )
+
+      assert html =~ "Model taking the eval"
+      assert html =~ "NVIDIA Nemotron 3 Nano 4B"
+      assert html =~ "nemotron-3-nano:4b"
+      assert html =~ "Prime Intellect Verifiers 0.4.1"
+
+      for comparison <- reading.comparisons do
+        assert html =~ ~s(href="/techtree/train/#{comparison.slug}")
+        assert html =~ comparison.skill.improved_github_url
+        assert html =~ comparison.skill.github_url
+        assert html =~ "Base Skill"
+        assert html =~ comparison.task
+      end
     end
   end
 end
