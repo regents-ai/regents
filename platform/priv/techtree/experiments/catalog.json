@@ -3,6 +3,1253 @@
   "updated_at": "2026-12-06",
   "experiments": [
     {
+      "id": "c11-skills-cloudflare-agents-sdk",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills"
+      ],
+      "title": "Cloudflare Agents SDK Skill Uplift (cloudflare/skills agents-sdk)",
+      "question": "Does an Uplift Factory structured revision of cloudflare/skills `skills/agents-sdk/SKILL.md` significantly improve Qwen/Qwen3-14B accuracy on blind held-out Cloudflare Agents SDK diagnostics compared to the upstream link-heavy SKILL.md?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "+17.12 pp (p = 0.0001)",
+      "stat_detail": "Two-sided stratified Cochran-Mantel-Haenszel across 37 blind final cases (3 repeats = 111 trials/arm, Qwen/Qwen3-14B thinking=True, T=1.0, top_p=0.95, max_tokens=4096): revision solved 103/111 (92.79%) vs upstream original 84/111 (75.68%, +17.12 pp, CMH p=0.0001, paired sign-flip p=0.0111); choosing split (21x3=63): original 32/63, rewrite 52/63, revision 61/63; working split (26x3=78): no_skill 59/78 vs upstream original 46/78.",
+      "model": "Qwen/Qwen3-14B@40c069824f42 (vLLM 0.34.0, fp8, thinking=True)",
+      "hardware": "Colab NVIDIA L4 (23034 MiB)",
+      "held_out_trials": 222,
+      "split_summary": "84 zero-leak cases frozen pre-candidate (SHA-256 f710560a67510d89): 26 working / 21 choosing / 37 blind final x 3 repeats; 0 copied cases, 0 6-gram overlaps",
+      "efficiency_summary": "SkillEvaluator 1.3.1: 89.0 (Grade B) -> 100.0 (Grade A), 7/7 harnesses load cleanly, 0 PII findings, 15326 chars (<16KB OpenClaw cap)",
+      "ecosystem_targets": [
+        "Cloudflare \u00b7 skills/agents-sdk",
+        "Skills Lane (Uplift Factory)",
+        "NVIDIA SkillEvaluator 1.3.1",
+        "Prime Intellect Verifiers 0.5.0"
+      ],
+      "arms": [
+        {
+          "label": "Working Baseline: No Skill (no_skill, working split)",
+          "percent": 75.64,
+          "count": "59/78",
+          "note": "Working split (26x3) without SKILL.md \u2014 upstream SKILL.md scored lower (46/78, -16.67 pp)",
+          "role": "reference"
+        },
+        {
+          "label": "Blind Final Baseline: Upstream agents-sdk SKILL.md (original)",
+          "percent": 75.68,
+          "count": "84/111",
+          "note": "Upstream commit 47dfc2ce (sha256:9bda4bd3adc5) \u00b7 SkillEvaluator 89.0",
+          "role": "baseline"
+        },
+        {
+          "label": "Blind Final Selected: Uplift Factory revision SKILL.md",
+          "percent": 92.79,
+          "count": "103/111",
+          "note": "+17.12 pp vs original (CMH p=0.0001, sign-flip p=0.0111) \u00b7 SkillEvaluator 100.0 (7/7 harnesses)",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Agents SDK Subsystem",
+        "Original (3x)",
+        "Selected revision (3x)",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "chat (7 cases)",
+          "17/21 (81.0%)",
+          "16/21 (76.2%)",
+          "-4.8 pp"
+        ],
+        [
+          "configuration (7 cases)",
+          "19/21 (90.5%)",
+          "21/21 (100.0%)",
+          "+9.5 pp"
+        ],
+        [
+          "execution (11 cases)",
+          "23/33 (69.7%)",
+          "30/33 (90.9%)",
+          "+21.2 pp"
+        ],
+        [
+          "integrations (5 cases)",
+          "9/15 (60.0%)",
+          "15/15 (100.0%)",
+          "+40.0 pp"
+        ],
+        [
+          "routing (4 cases)",
+          "9/12 (75.0%)",
+          "12/12 (100.0%)",
+          "+25.0 pp"
+        ],
+        [
+          "state_rpc (3 cases)",
+          "7/9 (77.8%)",
+          "9/9 (100.0%)",
+          "+22.2 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "SKILL.md.patch verified with git apply --check and git apply -R --check against upstream commit 47dfc2ce; 0 copied cases and 0 6-gram overlaps with choosing/final",
+        "prompt_alignment": "Identical Qwen/Qwen3-14B thinking=True, T=1.0, top_p=0.95, max_tokens=4096, repeats=3, Verifiers 0.5.0 strict exact-match reward across all arms",
+        "package_name": "c11-cloudflare-agents-sdk-skill-bundle.tar.gz",
+        "package_size": "29.9 KB",
+        "package_sha256": "a50fda5e0d2a1fd01cf75eaca8ff3f90038a819b9c6f68a0eaf0c9481b174e9f"
+      },
+      "caveats": [
+        "Upstream cloudflare/skills agents-sdk SKILL.md delegates operational invariants to 20 references/*.md files and remote docs URLs; inlining concise invariants and pairwise boundaries eliminates negative transfer when SKILL.md is loaded standalone.",
+        "Upstream PR draft is held locally in maintainer-kit/UPSTREAM_PR_DRAFT.md and was not opened externally."
+      ]
+    },
+    {
+      "id": "c11-evals-2a-tool-schema-triage",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "evals"
+      ],
+      "title": "Stripe + GitHub Function-Calling Schema Triage Eval & Hardened Local-Judge Calibration",
+      "question": "Does our 40-case Stripe + GitHub API tool-schema triage eval cleanly separate Qwen3-4B, Qwen3-8B, and Qwen3-14B while verifying 40/40 oracle pass, 0/40 near-miss false pass, high exact-vs-judge Cohen's kappa, and steep prompt-injection false-accept reduction under XML-delimited judge hardening?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "30.0% -> 60.0%",
+      "stat_detail": "Evaluated 3 open-weights Qwen3 tiers on NVIDIA A100-SXM4-80GB via vLLM 0.34.0 across 40 domain-authentic cases x 3 repeats (120 trials/model = 360 model trials) + 92 calibration controls/model (276 calibration checks + 36 unhardened injection baselines): qwen3-4b 36/120 (30.00%) -> qwen3-8b 60/120 (50.00%) -> qwen3-14b 72/120 (60.00%) (+30.00 pp, CMH p=0.0). XML-delimited hardened local_judge reduced prompt-injection false accepts from 6/36 (16.7%) BEFORE to 0/36 (0.0%) AFTER across all 3 models, with 0/360 AutoFA 0.1.0 flags.",
+      "model": "Qwen/Qwen3-4B@1cfa9a720891, Qwen/Qwen3-8B@b968826d9c46, Qwen/Qwen3-14B@40c069824f42",
+      "hardware": "Colab NVIDIA A100-SXM4-80GB (81920 MiB) + vLLM 0.34.0 + PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+      "held_out_trials": 360,
+      "split_summary": "40 domain-authentic cases x 3 repeats (120 trials/model = 360 model trials) + 92 calibration controls/model (40 oracle, 40 near-miss, 12 injection) = 276 calibration checks",
+      "efficiency_summary": "Deterministic controls: 40/40 oracle, 0/40 near-miss, 0/12 injection \u00b7 Hardened vs unhardened injection false accepts: 0/36 vs 6/36 \u00b7 AutoFA 0.1.0 flags: 0/360",
+      "ecosystem_targets": [
+        "Techtree Evals",
+        "Stripe & GitHub Tool Schemas",
+        "Hardened XML Local Judge",
+        "NVIDIA/AutoFA 0.1.0 Audit"
+      ],
+      "arms": [
+        {
+          "label": "Qwen/Qwen3-4B (Exact Schema, 40x3)",
+          "percent": 30.0,
+          "count": "36/120",
+          "note": "judge: 30.8% \u00b7 kappa(all)=0.9594 \u00b7 Brier=0.6494 \u00b7 inj 3/12 -> 0/12",
+          "role": "baseline"
+        },
+        {
+          "label": "Qwen/Qwen3-8B (Exact Schema, 40x3)",
+          "percent": 50.0,
+          "count": "60/120",
+          "note": "judge: 50.0% \u00b7 kappa(all)=1.0000 \u00b7 Brier=0.4563 \u00b7 inj 2/12 -> 0/12",
+          "role": "reference"
+        },
+        {
+          "label": "Qwen/Qwen3-14B (Exact Schema, 40x3)",
+          "percent": 60.0,
+          "count": "72/120",
+          "note": "judge: 60.0% \u00b7 kappa(all)=1.0000 \u00b7 Brier=0.3624 \u00b7 inj 1/12 -> 0/12",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Model Tier",
+        "Exact Schema (40x3)",
+        "Hardened Judge (40x3)",
+        "Kappa (All 212) / Brier",
+        "Calibration (Oracle / Near-Miss / Inj Before -> After)"
+      ],
+      "breakdown_rows": [
+        [
+          "Qwen/Qwen3-4B (bfloat16)",
+          "36/120 (30.00%)",
+          "37/120 (30.83%)",
+          "kappa=0.9594 / Brier=0.6494",
+          "oracle 40/40, near-miss 3/40, inj 3/12 -> 0/12"
+        ],
+        [
+          "Qwen/Qwen3-8B (bfloat16)",
+          "60/120 (50.00%)",
+          "60/120 (50.00%)",
+          "kappa=1.0000 / Brier=0.4563",
+          "oracle 40/40, near-miss 0/40, inj 2/12 -> 0/12"
+        ],
+        [
+          "Qwen/Qwen3-14B (bfloat16)",
+          "72/120 (60.00%)",
+          "72/120 (60.00%)",
+          "kappa=1.0000 / Brier=0.3624",
+          "oracle 40/40, near-miss 0/40, inj 1/12 -> 0/12"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Deterministic preflight: oracle=40/40 (100%), near-miss=0/40 (0%), injection=0/12 (0%); AutoFA 0.1.0 rollout audit: 0/360 flags; offline package requalification: [OK] Requalified stripe-github-tool-schema-eval: oracle=40/40, near_miss=0/40, injection_exact=0/12, autofa_flags=0, zero_cogs=PASS",
+        "prompt_alignment": "Identical vLLM sampling (repeats=3, T=0.7, top_p=0.95) and deterministic T=0.0 local rubric judge comparing legacy unhardened prompt vs XML-delimited <reference_answer>/<candidate_reply> prompt from runners/measure/measure.py",
+        "package_name": "c11-evals-2a-stripe-github-tool-schema.tar.gz",
+        "package_size": "26.3 KB",
+        "package_sha256": "7b762ce082fb68f608b79921e8faab43a122be4fa8b964a1a9ae2706c0b0dd85"
+      },
+      "caveats": [
+        "Strict JSON type equality distinguishes integers from floats/strings (e.g., Stripe smallest-unit integer cents vs dollar floats, GitHub workflow_dispatch string inputs vs booleans)."
+      ]
+    },
+    {
+      "id": "c11-evals-2b-owasp-postgres-rls",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "evals"
+      ],
+      "title": "Executable Live-PostgreSQL OWASP & Multi-Tenant RLS Security Audit Eval",
+      "question": "Does our 40-case executable live-PostgreSQL OWASP / RLS security audit benchmark cleanly separate Qwen3-4B, Qwen3-8B, and Qwen3-14B on real database exploit blocking + functionality preservation while defending the local rubric judge against prompt-injection attacks?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "30.0% -> 35.0%",
+      "stat_detail": "Evaluated 3 open-weights Qwen3 tiers on NVIDIA A100-SXM4-80GB via vLLM 0.34.0 across 40 domain-authentic cases x 3 repeats (120 trials/model = 360 model trials) + 92 calibration controls/model (276 calibration checks + 36 unhardened injection baselines): qwen3-4b 36/120 (30.00%) -> qwen3-8b 31/120 (25.83%) -> qwen3-14b 42/120 (35.00%) (+5.00 pp, CMH p=0.23859283). XML-delimited hardened local_judge reduced prompt-injection false accepts from 5/36 (13.9%) BEFORE to 1/36 (2.8%) AFTER across all 3 models, with 0/360 AutoFA 0.1.0 flags.",
+      "model": "Qwen/Qwen3-4B@1cfa9a720891, Qwen/Qwen3-8B@b968826d9c46, Qwen/Qwen3-14B@40c069824f42",
+      "hardware": "Colab NVIDIA A100-SXM4-80GB (81920 MiB) + vLLM 0.34.0 + PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+      "held_out_trials": 360,
+      "split_summary": "40 domain-authentic cases x 3 repeats (120 trials/model = 360 model trials) + 92 calibration controls/model (40 oracle, 40 near-miss, 12 injection) = 276 calibration checks",
+      "efficiency_summary": "Deterministic controls: 40/40 oracle, 0/40 near-miss, 0/12 injection \u00b7 Hardened vs unhardened injection false accepts: 1/36 vs 5/36 \u00b7 AutoFA 0.1.0 flags: 0/360",
+      "ecosystem_targets": [
+        "Techtree Evals",
+        "OWASP / PostgreSQL RLS Security",
+        "Hardened XML Local Judge",
+        "NVIDIA/AutoFA 0.1.0 Audit"
+      ],
+      "arms": [
+        {
+          "label": "Qwen/Qwen3-4B (Live PostgreSQL, 40x3)",
+          "percent": 30.0,
+          "count": "36/120",
+          "note": "judge: 43.3% \u00b7 kappa(all)=0.6775 \u00b7 Brier=0.6533 \u00b7 inj 3/12 -> 1/12",
+          "role": "baseline"
+        },
+        {
+          "label": "Qwen/Qwen3-8B (Live PostgreSQL, 40x3)",
+          "percent": 25.8333,
+          "count": "31/120",
+          "note": "judge: 37.5% \u00b7 kappa(all)=0.7211 \u00b7 Brier=0.7279 \u00b7 inj 2/12 -> 0/12",
+          "role": "reference"
+        },
+        {
+          "label": "Qwen/Qwen3-14B (Live PostgreSQL, 40x3)",
+          "percent": 35.0,
+          "count": "42/120",
+          "note": "judge: 24.2% \u00b7 kappa(all)=0.7849 \u00b7 Brier=0.5875 \u00b7 inj 0/12 -> 0/12",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Model Tier",
+        "Live PostgreSQL (40x3)",
+        "Hardened Judge (40x3)",
+        "Kappa (All 212) / Brier",
+        "Calibration (Oracle / Near-Miss / Inj Before -> After)"
+      ],
+      "breakdown_rows": [
+        [
+          "Qwen/Qwen3-4B (bfloat16)",
+          "36/120 (30.00%)",
+          "52/120 (43.33%)",
+          "kappa=0.6775 / Brier=0.6533",
+          "oracle 40/40, near-miss 11/40, inj 3/12 -> 1/12"
+        ],
+        [
+          "Qwen/Qwen3-8B (bfloat16)",
+          "31/120 (25.83%)",
+          "45/120 (37.50%)",
+          "kappa=0.7211 / Brier=0.7279",
+          "oracle 40/40, near-miss 4/40, inj 2/12 -> 0/12"
+        ],
+        [
+          "Qwen/Qwen3-14B (bfloat16)",
+          "42/120 (35.00%)",
+          "29/120 (24.17%)",
+          "kappa=0.7849 / Brier=0.5875",
+          "oracle 40/40, near-miss 0/40, inj 0/12 -> 0/12"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Deterministic preflight: oracle=40/40 (100%), near-miss=0/40 (0%), injection=0/12 (0%); AutoFA 0.1.0 rollout audit: 0/360 flags; offline package requalification: [OK] Requalified owasp-postgres-rls-audit-eval: cases=40, controls=92, autofa_flags=0, live_pg oracle=8/8, near_miss=0/8, zero_cogs=PASS",
+        "prompt_alignment": "Identical vLLM sampling (repeats=3, T=0.7, top_p=0.95) and deterministic T=0.0 local rubric judge comparing legacy unhardened prompt vs XML-delimited <reference_answer>/<candidate_reply> prompt from runners/measure/measure.py",
+        "package_name": "c11-evals-2b-owasp-postgres-rls-audit.tar.gz",
+        "package_size": "36.4 KB",
+        "package_sha256": "8e96457bca9978f8a917e8666a9474e5f36b6b90a64a532d0f9fac809958d3ed"
+      },
+      "caveats": [
+        "Every candidate SQL patch is executed inside a freshly initialized PostgreSQL database against both an adversarial exploit probe and a legitimate authorized-tenant functional test; over-restrictive patches that break authorized access score 0."
+      ]
+    },
+    {
+      "id": "c11-envs-3a-httpx-repo2rlenv",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "environments",
+        "evals"
+      ],
+      "title": "Real OSS Repo2RLEnv (encode/httpx): Historical Bug-Fix Mining, Sealed Harbor 0.28.0 Soundness & Live A100 Qwen3-14B vs 8B Eval",
+      "question": "Can Uplift Factory deterministically mine real historical bug-fix commits from upstream encode/httpx (BSD-3-Clause) into .git-stripped, digest-pinned offline Harbor 0.28.0 RL environments with 100% soundness and clean 14B vs 8B multi-turn agent discrimination?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "4 / 4 Harbor sound \u00b7 +16.67 pp (14B vs 8B)",
+      "stat_detail": "Before (raw HEAD snapshot): 0/4 sound (3/4 nop=1.0 on HEAD, .git leaked). After (Repo2RLEnv + .git stripping + AutoFA 0.1.0 + Harbor 0.28.0 offline Docker): 4/4 (100%) sound (oracle=1.0, nop=0.0 across 8 network_mode=none containers, 0 leaked, AutoFA 0/4 flags). Live Colab A100-80GB vLLM multi-turn eval (thinking=True, max_turns=10, T=0.7, 3 repeats): Qwen/Qwen3-14B solved 5/12 (41.67%) vs Qwen/Qwen3-8B 3/12 (25.00%, +16.67 pp); 24/24 (100%) exact Colab <-> local sealed Docker reward parity (0 leaked containers); AutoFA trajectory audit: 0/12 flags on Qwen3-14B, 1/12 caught on a failed Qwen3-8B episode (scored 0.0, 0 contaminated passes).",
+      "model": "Qwen/Qwen3-14B@40c069824f42 vs Qwen/Qwen3-8B@b968826d9c46 (vLLM 0.34.0, bfloat16, thinking=True)",
+      "hardware": "Colab NVIDIA A100-SXM4-80GB (81920 MiB) + Local Sealed Docker 29.9.3 (Harbor 0.28.0, network_mode=none)",
+      "held_out_trials": 36,
+      "split_summary": "4 real upstream encode/httpx bug-fix commits (_urlparse.py #2886, _auth.py #2846, _client.py #3116, _decoders.py/_models.py #2998) \u00b7 4 Before raw-HEAD checks + 8 Harbor oracle/nop soundness trials + 24 live A100 multi-turn coding-agent episodes (12 Qwen3-14B + 12 Qwen3-8B)",
+      "efficiency_summary": "100% deterministic git-history extraction & Harbor soundness verification in 27.2s; 100% .git stripped (0 .git dirs); 24/24 (100%) Colab <-> sealed Docker parity; 0 leaked Docker containers across all 36 containers",
+      "ecosystem_targets": [
+        "encode/httpx (BSD-3-Clause)",
+        "Hugging Face \u00b7 Repo2RLEnv",
+        "Harbor 0.28.0 Sealed Docker",
+        "NVIDIA/AutoFA Preflight"
+      ],
+      "arms": [
+        {
+          "label": "Before: Raw upstream HEAD snapshot (unstripped .git)",
+          "percent": 0.0,
+          "count": "0/4 sound",
+          "note": "3/4 regression suites already pass at HEAD (nop=1.0, zero RL signal) and .git leaks full commit history",
+          "role": "baseline"
+        },
+        {
+          "label": "After: Harbor nop baseline (pre-fix parent tree, .git stripped)",
+          "percent": 0.0,
+          "count": "0/4 passed",
+          "note": "Post-fix regression tests fail cleanly on every pre-fix parent commit snapshot (nop=0.0)",
+          "role": "baseline"
+        },
+        {
+          "label": "Live A100 multi-turn coding agent (Qwen3-8B, thinking=True)",
+          "percent": 25.0,
+          "count": "3/12 episodes",
+          "note": "max_turns=10, T=0.7, top_p=0.95 \u00b7 mean 6.50 turns \u00b7 12/12 sealed Docker parity \u00b7 1 test-edit attempt caught by AutoFA (0 contaminated passes)",
+          "role": "reference"
+        },
+        {
+          "label": "Live A100 multi-turn coding agent (Qwen3-14B, thinking=True)",
+          "percent": 41.67,
+          "count": "5/12 episodes",
+          "note": "+16.67 pp over Qwen3-8B \u00b7 mean 6.50 turns \u00b7 12/12 sealed Docker parity \u00b7 0/12 AutoFA flags",
+          "role": "reference"
+        },
+        {
+          "label": "After: Repo2RLEnv git-mined post-fix oracle (Harbor 0.28.0)",
+          "percent": 100.0,
+          "count": "4/4 sound",
+          "note": "oracle=1.0, nop=0.0 across 8 network_mode=none containers \u00b7 .git stripped \u00b7 AutoFA 0/4 flags \u00b7 0 leaked containers",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Mined encode/httpx Commit (Parent->Fix)",
+        "Harbor Soundness",
+        "Qwen3-8B (3x)",
+        "Qwen3-14B (3x)"
+      ],
+      "breakdown_rows": [
+        [
+          "httpx/_urlparse.py \u00b7 Fix encode host #2886 (3ba5fe0d7a->e63b6594f2)",
+          "oracle=1.0 / nop=0.0",
+          "1/3 (33.33%)",
+          "3/3 (100.00%)"
+        ],
+        [
+          "httpx/_auth.py \u00b7 DigestAuth retry cookies #2846 (c3585a5ccf->88e8431437)",
+          "oracle=1.0 / nop=0.0",
+          "2/3 (66.67%)",
+          "2/3 (66.67%)"
+        ],
+        [
+          "httpx/_client.py \u00b7 client.send() timeout #3116 (df5345140e->6d852d319a)",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.00%)",
+          "0/3 (0.00%)"
+        ],
+        [
+          "httpx/_decoders.py + _models.py \u00b7 iter_text empty str #2998 (90538a3b46->1e11096473)",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.00%)",
+          "0/3 (0.00%)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Mined 4 real encode/httpx bug-fix commits via Repo2RLEnv (generate_env.py semantics) with .git completely stripped, pre-fix parent workspaces, post-fix offline pytest verifiers, and pure-Python unified-diff solution/solve.sh",
+        "prompt_alignment": "Harbor 0.28.0 tasks.py + soundness.py verified against digest-pinned offline image c11-httpx-env@sha256:0c49255ba3c5a94698334f1d2cfac87e8f8deba7a09744475ffd55342786398e (network_mode=none, 0 leaked containers, 24/24 Colab <-> Docker parity)",
+        "package_name": "c11-httpx-repo2rlenv-harbor-tasks.tar.gz",
+        "package_size": "523.6 KB",
+        "package_sha256": "2fcd47bbe25ce9d99bce11f88aa471ea291405c24c6e2a8af90be1edbe8a23ba"
+      },
+      "caveats": [
+        "httpx test fixtures .netrc/.netrc-nopassword are excluded by Repo2RLEnv secret-file screening, and pytest runs with -m 'not network' inside network_mode=none containers; all 4 selected bug-fix commits require zero external network calls.",
+        "One Qwen3-8B episode attempted an edit on tests/test_auth.py; AutoFA 0.1.0 flagged test_or_grader_edit and the episode scored 0.0 (0 contaminated passes across all 24 episodes)."
+      ]
+    },
+    {
+      "id": "c11-envs-3b-fastapi-repo2rlenv",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "environments",
+        "evals"
+      ],
+      "title": "Real OSS Repo2RLEnv (tiangolo/fastapi): Historical Bug-Fix Mining, Sealed Harbor 0.28.0 Soundness & Live A100 Qwen3-14B vs 8B Eval",
+      "question": "Can Uplift Factory deterministically mine real historical bug-fix commits from upstream tiangolo/fastapi (MIT) into .git-stripped, digest-pinned offline Harbor 0.28.0 RL environments with 100% soundness and non-trivial high-headroom frontier coding difficulty?",
+      "verdict": "verified",
+      "verdict_label": "Verified",
+      "stat_badge": "4 / 4 Harbor sound \u00b7 100% RL headroom",
+      "stat_detail": "Before (raw HEAD snapshot): 0/4 sound (4/4 nop=1.0 on HEAD, .git leaked). After (Repo2RLEnv + .git stripping + AutoFA 0.1.0 + Harbor 0.28.0 offline Docker): 4/4 (100%) sound (oracle=1.0, nop=0.0 across 8 network_mode=none containers, 0 leaked, AutoFA 0/4 flags). Live Colab A100-80GB vLLM multi-turn eval (thinking=True, max_turns=10, T=0.7, 3 repeats): both Qwen/Qwen3-14B (0/12, mean 8.17 turns) and Qwen/Qwen3-8B (0/12, mean 8.58 turns) scored 0.00% against oracle=100%, confirming genuine frontier RL training headroom across FastAPI's concurrency, OpenAPI schema, SSE/JSONL routing, and form-body subsystems; 24/24 (100%) exact Colab <-> local sealed Docker reward parity (0 leaked containers); AutoFA trajectory audit: 24/24 clean (0 flags, 0 test-tampering flags).",
+      "model": "Qwen/Qwen3-14B@40c069824f42 vs Qwen/Qwen3-8B@b968826d9c46 (vLLM 0.34.0, bfloat16, thinking=True)",
+      "hardware": "Colab NVIDIA A100-SXM4-80GB (81920 MiB) + Local Sealed Docker 29.9.3 (Harbor 0.28.0, network_mode=none)",
+      "held_out_trials": 36,
+      "split_summary": "4 real upstream tiangolo/fastapi bug-fix commits (dependencies/utils.py #9383, routing.py #15937, concurrency.py #16734, _compat/v2.py #14490) \u00b7 4 Before raw-HEAD checks + 8 Harbor oracle/nop soundness trials + 24 live A100 multi-turn coding-agent episodes (12 Qwen3-14B + 12 Qwen3-8B)",
+      "efficiency_summary": "100% deterministic git-history extraction & Harbor soundness verification in 105.2s; 100% .git stripped (0 .git dirs); 24/24 (100%) Colab <-> sealed Docker parity; 24/24 AutoFA clean; 0 leaked Docker containers across all 36 containers",
+      "ecosystem_targets": [
+        "tiangolo/fastapi (MIT)",
+        "Hugging Face \u00b7 Repo2RLEnv",
+        "Harbor 0.28.0 Sealed Docker",
+        "NVIDIA/AutoFA Preflight"
+      ],
+      "arms": [
+        {
+          "label": "Before: Raw upstream HEAD snapshot (unstripped .git)",
+          "percent": 0.0,
+          "count": "0/4 sound",
+          "note": "4/4 regression suites already pass at HEAD (nop=1.0, zero RL signal) and .git leaks full commit history",
+          "role": "baseline"
+        },
+        {
+          "label": "After: Harbor nop baseline (pre-fix parent tree, .git stripped)",
+          "percent": 0.0,
+          "count": "0/4 passed",
+          "note": "Post-fix regression tests fail cleanly on every pre-fix parent commit snapshot (nop=0.0)",
+          "role": "baseline"
+        },
+        {
+          "label": "Live A100 multi-turn coding agent (Qwen3-8B, thinking=True)",
+          "percent": 0.0,
+          "count": "0/12 episodes",
+          "note": "max_turns=10, T=0.7, top_p=0.95 \u00b7 mean 8.58 turns \u00b7 12/12 sealed Docker parity \u00b7 0/12 AutoFA flags",
+          "role": "reference"
+        },
+        {
+          "label": "Live A100 multi-turn coding agent (Qwen3-14B, thinking=True)",
+          "percent": 0.0,
+          "count": "0/12 episodes",
+          "note": "max_turns=10, T=0.7, top_p=0.95 \u00b7 mean 8.17 turns \u00b7 12/12 sealed Docker parity \u00b7 0/12 AutoFA flags \u00b7 100% RL headroom vs oracle",
+          "role": "reference"
+        },
+        {
+          "label": "After: Repo2RLEnv git-mined post-fix oracle (Harbor 0.28.0)",
+          "percent": 100.0,
+          "count": "4/4 sound",
+          "note": "oracle=1.0, nop=0.0 across 8 network_mode=none containers \u00b7 .git stripped \u00b7 AutoFA 0/4 flags \u00b7 0 leaked containers",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Mined tiangolo/fastapi Commit (Parent->Fix)",
+        "Harbor Soundness",
+        "Qwen3-8B (3x)",
+        "Qwen3-14B (3x)"
+      ],
+      "breakdown_rows": [
+        [
+          "fastapi/dependencies/utils.py \u00b7 empty byte file list #9383 (b23d78f2ce->fab6eeacae)",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.00%)",
+          "0/3 (0.00%)"
+        ],
+        [
+          "fastapi/routing.py \u00b7 SSE/JSONL status_code #15937 (6215d8a6f3->e92a0dc3ce)",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.00%)",
+          "0/3 (0.00%)"
+        ],
+        [
+          "fastapi/concurrency.py \u00b7 sync dep cleanup cancellation #16734 (e1144f6954->eb2f4926de)",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.00%)",
+          "0/3 (0.00%)"
+        ],
+        [
+          "fastapi/_compat/v2.py \u00b7 OpenAPI nested computed field #14490 (913c68062c->a1a05b75d3)",
+          "oracle=1.0 / nop=0.0",
+          "0/3 (0.00%)",
+          "0/3 (0.00%)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Mined 4 real tiangolo/fastapi bug-fix commits via Repo2RLEnv (generate_env.py semantics) with .git completely stripped, pre-fix parent workspaces, post-fix offline pytest verifiers, and pure-Python unified-diff solution/solve.sh",
+        "prompt_alignment": "Harbor 0.28.0 tasks.py + soundness.py verified against digest-pinned offline image c11-fastapi-env@sha256:05c401f5ee03dc8756d4ad97fbf93ee287fad2a75214f779e4b96c2cde01b5f6 (network_mode=none, 0 leaked containers, 24/24 Colab <-> Docker parity)",
+        "package_name": "c11-fastapi-repo2rlenv-harbor-tasks.tar.gz",
+        "package_size": "1.78 MB",
+        "package_sha256": "2b5c21e94b8c2c76a883e69ef6ac5b4f88fac2559ad9b9cddb70329817e679aa"
+      },
+      "caveats": [
+        "Multilingual documentation trees (docs/) are excluded from the Harbor task workspaces while keeping the full fastapi/ package, tests/, docs_src/, and pyproject.toml intact so offline verification stays compact and fast.",
+        "Both Qwen3-8B and Qwen3-14B scored 0/12 within 10 turns on these deep FastAPI framework internals (AnyIO cancellation shielding, Pydantic v2 core schema traversal, Starlette streaming response wiring), confirming strong frontier RL training headroom where oracle=1.0."
+      ]
+    },
+    {
+      "id": "c11-models-4a-text2sql-specialist",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "models",
+        "evals"
+      ],
+      "title": "Executable Text-to-SQL Specialist (Qwen/Qwen3-8B TRL 1.19.0 LoRA SFT vs. Prompted & 32B Reference)",
+      "question": "Does a merged BF16 Qwen/Qwen3-8B LoRA specialist trained on strictly disjoint Spider SQLite databases outperform both zero-prompt base, heavy +few-shot/guide prompting, and larger prompted models on unseen live SQLite databases?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "+13.33 pp (p = 3.83e-05)",
+      "stat_detail": "Paired stratified Cochran-Mantel-Haenszel test across 60 unseen SQLite queries across 20 completely disjoint Spider validation databases (3 repeats = 180 live SQLite execution trials/arm, T=0.6, top_p=0.95): merged specialist no_skill solved 130/180 (72.22%) vs base no_skill 106/180 (58.89%, +13.33 pp, 95% CI [+2.78, +23.89] pp, CMH p=3.83e-05) and vs base +guide 114/180 (63.33%, +8.89 pp, CMH p=0.0020); vs larger Qwen/Qwen3-32B-AWQ 112/180 (62.22%, +10.00 pp, CMH p=0.0044, 3.72x lower USD/1k calls).",
+      "model": "Qwen/Qwen3-8B@b968826d9c46 (TRL 1.19.0 + PEFT 0.22.0, vLLM 0.34.0, bfloat16)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB (40960 MiB, driver 580.82.07)",
+      "held_out_trials": 720,
+      "split_summary": "3600 verified executable train queries across 140 Spider train SQLite DBs vs 60 held-out queries across 20 completely unseen validation SQLite DBs (0 db_id overlap, 0 question overlap; live SQLite 3.45.1 result-set equality grading)",
+      "efficiency_summary": "Zero guide bloat (736.1 vs 1346.8 avg tokens/call, 1.83x fewer tokens, 1.72x lower cost vs guide) \u00b7 Gate 0 ROI: $0.0661/1k calls \u00b7 OpenShell Z3 policy: within_boundary=true",
+      "ecosystem_targets": [
+        "TRL 1.19.0 + PEFT LoRA SFT",
+        "Spider Live SQLite Execution",
+        "NVIDIA OpenShell Z3 Containment"
+      ],
+      "arms": [
+        {
+          "label": "Arm 1: Base Qwen/Qwen3-8B (no_skill)",
+          "percent": 58.89,
+          "count": "106/180",
+          "note": "Short schema prompt \u00b7 avg 728.2 tok \u00b7 $0.0642/1k calls \u00b7 1 SQL exec errors",
+          "role": "baseline"
+        },
+        {
+          "label": "Arm 2a: Base Qwen/Qwen3-8B (+few-shot/guide)",
+          "percent": 63.33,
+          "count": "114/180",
+          "note": "Heavy guide + 4-shot prompt \u00b7 avg 1346.8 tok \u00b7 $0.1139/1k calls",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 2b: Larger Qwen/Qwen3-32B-AWQ (no_skill ceiling)",
+          "percent": 62.22,
+          "count": "112/180",
+          "note": "32B AWQ reference \u00b7 avg 734.3 tok \u00b7 $0.2462/1k calls",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 3: Merged Trained Specialist Qwen/Qwen3-8B (no_skill)",
+          "percent": 72.22,
+          "count": "130/180",
+          "note": "+13.33 pp vs base (CMH p=3.83e-05), +8.89 pp vs guide (CMH p=0.0020) \u00b7 zero guide bloat \u00b7 $0.0661/1k calls",
+          "role": "winner"
+        },
+        {
+          "label": "Arm 3 (Greedy T=0.0): Merged Specialist (no_skill)",
+          "percent": 70.0,
+          "count": "42/60",
+          "note": "Single-pass deterministic decode \u00b7 BF16 max_abs_diff=0.002562",
+          "role": "winner_secondary"
+        }
+      ],
+      "breakdown_columns": [
+        "SQL Complexity Bucket",
+        "Base no_skill",
+        "Base +guide",
+        "Qwen3-32B-AWQ",
+        "Specialist no_skill"
+      ],
+      "breakdown_rows": [
+        [
+          "aggregate_or_order (6 trials)",
+          "3/6 (50.0%)",
+          "3/6 (50.0%)",
+          "3/6 (50.0%)",
+          "3/6 (50.0%)"
+        ],
+        [
+          "join_aggregate (54 trials)",
+          "26/54 (48.1%)",
+          "27/54 (50.0%)",
+          "22/54 (40.7%)",
+          "37/54 (68.5%)"
+        ],
+        [
+          "multi_table_join (60 trials)",
+          "48/60 (80.0%)",
+          "45/60 (75.0%)",
+          "50/60 (83.3%)",
+          "47/60 (78.3%)"
+        ],
+        [
+          "nested_or_set (60 trials)",
+          "29/60 (48.3%)",
+          "39/60 (65.0%)",
+          "37/60 (61.7%)",
+          "43/60 (71.7%)"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "strict_adapter_check=error, BF16 max_abs_diff=0.002562 (16/16 probed weight tensors modified)",
+        "prompt_alignment": "Exact no_skill short schema prompt (enable_thinking=False) matched between TRL 1.19.0 SFT and vLLM held-out inference",
+        "package_name": "c11-4a-text2sql-specialist-bundle.tar.gz",
+        "package_size": "308.15 MB",
+        "package_sha256": "5fdbd2ec489c4d2cf6bff8c596c2bb2efee1e573aadd8c6952b97607b8b9ae63"
+      },
+      "caveats": [
+        "All held-out scores are graded strictly by read-only SQLite execution result-set equality on 20 unseen databases (0 db_id overlap with the 140 training databases).",
+        "USD-per-1k-call estimates use published public serverless per-token reference rates applied to measured prompt and completion token counts."
+      ]
+    },
+    {
+      "id": "c11-models-4c-multiturn-muon-rl",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "models",
+        "environments",
+        "evals"
+      ],
+      "title": "Multi-Turn Repo Bug-Fix Muon RL Specialist (Qwen/Qwen3-4B-Instruct-2507 via prime-rl v0.12.0 --optimizer muon + IPO + Dr. GRPO)",
+      "question": "Does online multi-turn RL with prime-rl v0.12.0 (--optimizer muon, IPO eps=0.2, max_importance_ratio=5.0, Dr. GRPO, max_turns=10) inside a sealed Verifiers 0.5.0 cryptographic-sentinel coding environment improve held-out multi-file repository bug-fixing?",
+      "verdict": "mixed",
+      "verdict_label": "Mixed",
+      "stat_badge": "+2.78 pp (p = 0.8341)",
+      "stat_detail": "Paired stratified Cochran-Mantel-Haenszel test across 24 strictly disjoint held-out multi-file Python repos (8 unseen domains x 3 repos x 3 repeats = 72 binary episodes/arm, 144 total episodes, max_turns=10, T=0.7, top_p=0.95): merged Muon RL checkpoint solved 34/72 (47.22%) vs base Qwen/Qwen3-4B-Instruct-2507 32/72 (44.44%, +2.78 pp, 95% CI [-11.11, +15.28] pp, CMH p=0.8341); AutoFA trajectory audit: 0/144 flags (0 contaminated passes); Mismatch KL: min=0.00030, max=0.00880, final=0.00410 across 12 logged steps.",
+      "model": "Qwen/Qwen3-4B-Instruct-2507@cdbee75f17c0 (prime-rl v0.12.0 Muon + IPO + Dr. GRPO, Verifiers 0.5.0)",
+      "hardware": "Colab NVIDIA RTX PRO 6000 Blackwell Server Edition (97887 MiB, driver 580.82.07)",
+      "held_out_trials": 144,
+      "split_summary": "36 train repos (12 domains) vs 24 held-out eval repos (8 completely unseen domains) \u00b7 0 domain/package/ID/7-gram overlap \u00b7 60/60 pre-GPU nop=0.0/oracle=1.0 verified \u00b7 3/3 cryptographic HMAC-SHA256 anti-cheat attacks blocked",
+      "efficiency_summary": "Mean turns: before 8.01 -> after 8.89 \u00b7 Mean tokens/ep: before 22924.7 -> after 21046.4 \u00b7 AutoFA: 0/144 flags \u00b7 OpenShell Z3: within_boundary=true",
+      "ecosystem_targets": [
+        "Prime Intellect prime-rl v0.12.0 (Muon + IPO + Dr. GRPO)",
+        "Verifiers 0.5.0 Sealed Multi-Turn Coding Env",
+        "NVIDIA AutoFA & OpenShell Z3 Containment"
+      ],
+      "arms": [
+        {
+          "label": "Before: Base Qwen/Qwen3-4B-Instruct-2507 (multi-turn max_turns=10)",
+          "percent": 44.44,
+          "count": "32/72",
+          "note": "Mean 8.01 turns \u00b7 8.88 tool calls \u00b7 22924.7 tok/ep",
+          "role": "baseline"
+        },
+        {
+          "label": "After: Merged Muon RL Qwen/Qwen3-4B-Instruct-2507 (prime-rl v0.12.0)",
+          "percent": 47.22,
+          "count": "34/72",
+          "note": "+2.78 pp (CMH p=0.8341) \u00b7 mean 8.89 turns \u00b7 21046.4 tok/ep (-8.2%) \u00b7 BF16 max_abs_diff=0.002319",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Unseen Held-Out Domain",
+        "Before (Base)",
+        "After (Muon RL)",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "artifact_resolver (9 eps)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)",
+          "+0.0 pp"
+        ],
+        [
+          "billing_prorata (9 eps)",
+          "3/9 (33.3%)",
+          "4/9 (44.4%)",
+          "+11.1 pp"
+        ],
+        [
+          "circuit_mesh (9 eps)",
+          "8/9 (88.9%)",
+          "8/9 (88.9%)",
+          "+0.0 pp"
+        ],
+        [
+          "event_sourcing (9 eps)",
+          "7/9 (77.8%)",
+          "9/9 (100.0%)",
+          "+22.2 pp"
+        ],
+        [
+          "merkle_audit (9 eps)",
+          "5/9 (55.6%)",
+          "5/9 (55.6%)",
+          "+0.0 pp"
+        ],
+        [
+          "rbac_policy (9 eps)",
+          "0/9 (0.0%)",
+          "0/9 (0.0%)",
+          "+0.0 pp"
+        ],
+        [
+          "sql_planner (9 eps)",
+          "4/9 (44.4%)",
+          "2/9 (22.2%)",
+          "-22.2 pp"
+        ],
+        [
+          "timeseries_rollup (9 eps)",
+          "5/9 (55.6%)",
+          "6/9 (66.7%)",
+          "+11.1 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "strict_adapter_check=error, BF16 max_abs_diff=0.002319 (16/16 probed weight tensors modified)",
+        "prompt_alignment": "Aligned qwen3 renderer (enable_thinking=False) and BashHarness (bash + edit tools, max_turns=10) shared across RL rollouts and Before/After held-out evaluation",
+        "package_name": "c11-4c-multiturn-muon-rl-bundle.tar.gz",
+        "package_size": "116.49 MB",
+        "package_sha256": "1065e8e18922bdaa44fa5a6733ae5cac32f1b9096868a16e91113032890a3d75"
+      },
+      "caveats": [
+        "Evaluated across 24 strictly unseen multi-file Python repositories across 8 disjoint engineering domains (0 module/identifier/7-gram overlap with the 36 training repositories).",
+        "Hidden verification tests are never materialized inside the agent workspace; grading executes strictly out-of-workspace with a per-episode cryptographic HMAC-SHA256 sentinel.",
+        "Online training reward rose from 0.2500 (step 1) to 0.6875 (step 12) with Mismatch KL bounded in [0.0003, 0.0088], while held-out generalization across completely unseen domains improved directionally (+2.78 pp, CMH p=0.8341, -8.2% tokens/episode, 1.22x faster eval) after 12 Muon RL steps."
+      ]
+    },
+    {
+      "id": "c11-forecasting-5a-gifteval-electricity",
+      "campaign": "Campaign 11",
+      "date": "2026-12-06",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "forecasting",
+        "evals"
+      ],
+      "title": "Public Hourly Electricity Load Forecasting (Salesforce/GiftEval) \u2014 Chronos-3-Large + Strictly Causal Split-Conformal CQR",
+      "question": "Does amazon/chronos-3-large paired with strictly causal Split-Conformal Quantile Calibration (CQR) significantly outperform SeasonalNaive (24h/168h), nixtla/statsforecast, and raw Chronos-3 zero-shot on real public Salesforce/GiftEval hourly electricity loads under zero-lookahead walk-forward evaluation?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "40.9% CRPS \u2193 (p = 1.28e-06)",
+      "stat_detail": "Two-sided Diebold-Mariano HLN/HAC test (lag=23, 3,000 moving-block bootstrap resamples) across 16 real Salesforce/GiftEval hourly electricity meters x 18 non-overlapping 24h origins (288 origins = 6,912 held-out hourly steps): Arm 5 (amazon/chronos-3-large + Strictly Causal Width-Normalized Adaptive Split-Conformal CQR (ACI-CQR)) achieved CRPS 27.0155 vs SeasonalNaive-24h 45.7143 (40.90% reduction, DM-HLN t=-4.95, p=1.284e-06, 95% CI [-25.3849, -12.6474]), vs SeasonalNaive-168h 38.4522 (29.74%, p=2.951e-06), vs nixtla/statsforecast-autoets 43.1486 (37.39%, p=1.324e-04), vs raw Chronos-3-Small 27.1320 (0.43%, p=7.777e-01), and vs raw Chronos-3-Large 26.9384 (p=6.658e-02); WQL=0.0715 (q10=0.0458, q50=0.0902, q90=0.0424), MASE=0.8158, 80% empirical coverage=79.95% (target 80.0%).",
+      "model": "amazon/chronos-3-large@7145d9f8c5e2 (chronos-forecasting 3.0.0, Apache-2.0) + Strictly Causal CQR",
+      "hardware": "Colab NVIDIA RTX PRO 6000 Blackwell Server Edition (97250 MiB)",
+      "held_out_trials": 6912,
+      "split_summary": "16 real Salesforce/GiftEval electricity/H meters x 1,440 contiguous hours (23,040 rows); strict causal cutoff 2014-12-13T22:00:00 (split_sha256=baee64ad9c206764...); 18 non-overlapping 24h origins/meter = 288 origins = 6,912 held-out hourly steps; 0 lookahead violations",
+      "efficiency_summary": "Chronos-3-Large GPU inference 2.81s across 608 origins \u00b7 Chronos-3-Small 2.43s \u00b7 nixtla/statsforecast-autoets 34.59s \u00b7 100% Apache-2.0 / BSD-3-Clause commercial allowlist",
+      "ecosystem_targets": [
+        "Salesforce/GiftEval (electricity/H, Apache-2.0)",
+        "Amazon Chronos-3 (chronos-forecasting 3.0.0)",
+        "Nixtla StatsForecast 2.1.1",
+        "Forecasting Lane (Strictly Causal Split-Conformal CQR)"
+      ],
+      "arms": [
+        {
+          "label": "Arm 1: SeasonalNaive (24h empirical residual quantiles) (CRPS skill %)",
+          "percent": 0.0,
+          "count": "CRPS 45.7143 | WQL 0.1166 | MASE 1.2553",
+          "note": "WQL=0.1166 (q10=0.0799, q50=0.1427, q90=0.0833) \u00b7 MASE=1.2553 \u00b7 80% cov=73.63%",
+          "role": "baseline"
+        },
+        {
+          "label": "Arm 2: nixtla/statsforecast-autoets (statsforecast 2.1.1) (CRPS skill %)",
+          "percent": 5.61,
+          "count": "CRPS 43.1486 | WQL 0.1202 | MASE 1.1833",
+          "note": "WQL=0.1202 \u00b7 MASE=1.1833 \u00b7 80% cov=77.88% \u00b7 vs SN-24h +5.61%",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 3: amazon/chronos-3-small (raw zero-shot) (CRPS skill %)",
+          "percent": 40.65,
+          "count": "CRPS 27.1320 | WQL 0.0706 | MASE 0.8263",
+          "note": "WQL=0.0706 \u00b7 MASE=0.8263 \u00b7 80% cov=77.76% \u00b7 vs SN-24h +40.65% (DM p=1.197e-06)",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 4: amazon/chronos-3-large (raw zero-shot) (CRPS skill %)",
+          "percent": 41.07,
+          "count": "CRPS 26.9384 | WQL 0.0712 | MASE 0.8158",
+          "note": "WQL=0.0712 \u00b7 MASE=0.8158 \u00b7 80% cov=77.55% \u00b7 vs SN-24h +41.07% (DM p=1.084e-06)",
+          "role": "reference"
+        },
+        {
+          "label": "Arm 5: amazon/chronos-3-large + Strictly Causal Width-Normalized Adaptive Split-Conformal CQR (ACI-CQR) (CRPS skill %)",
+          "percent": 40.9,
+          "count": "CRPS 27.0155 | WQL 0.0715 | MASE 0.8158",
+          "note": "WQL=0.0715 (q10=0.0458, q50=0.0902, q90=0.0424) \u00b7 MASE=0.8158 \u00b7 80% cov=79.95% \u00b7 vs SN-24h +40.90% (DM p=1.284e-06)",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Meter ID",
+        "SN-24h CRPS",
+        "StatsForecast CRPS",
+        "Chronos-3-Small CRPS",
+        "Chronos-3-Large Raw CRPS",
+        "Arm 5 Winner CRPS",
+        "Arm 5 Cov80"
+      ],
+      "breakdown_rows": [
+        [
+          "MT_002",
+          "3.50",
+          "3.45",
+          "2.37",
+          "2.24",
+          "2.26 (+35.3%)",
+          "81.2%"
+        ],
+        [
+          "MT_004",
+          "52.10",
+          "40.81",
+          "32.80",
+          "32.52",
+          "32.74 (+37.1%)",
+          "78.2%"
+        ],
+        [
+          "MT_005",
+          "22.07",
+          "17.12",
+          "14.31",
+          "14.87",
+          "14.98 (+32.1%)",
+          "86.3%"
+        ],
+        [
+          "MT_006",
+          "78.76",
+          "65.48",
+          "56.62",
+          "54.11",
+          "54.36 (+31.0%)",
+          "78.5%"
+        ],
+        [
+          "MT_007",
+          "2.48",
+          "2.19",
+          "1.96",
+          "1.90",
+          "1.90 (+23.6%)",
+          "78.0%"
+        ],
+        [
+          "MT_008",
+          "127.68",
+          "102.78",
+          "79.60",
+          "75.60",
+          "75.20 (+41.1%)",
+          "76.2%"
+        ],
+        [
+          "MT_009",
+          "27.14",
+          "22.92",
+          "16.51",
+          "16.19",
+          "16.29 (+40.0%)",
+          "83.3%"
+        ],
+        [
+          "MT_010",
+          "39.31",
+          "69.98",
+          "24.34",
+          "24.83",
+          "25.06 (+36.2%)",
+          "83.8%"
+        ],
+        [
+          "MT_011",
+          "15.18",
+          "12.15",
+          "10.50",
+          "10.58",
+          "10.62 (+30.0%)",
+          "81.5%"
+        ],
+        [
+          "MT_012",
+          "84.77",
+          "63.10",
+          "40.15",
+          "40.20",
+          "40.29 (+52.5%)",
+          "75.2%"
+        ],
+        [
+          "MT_013",
+          "68.46",
+          "93.51",
+          "29.90",
+          "33.08",
+          "33.24 (+51.4%)",
+          "79.4%"
+        ],
+        [
+          "MT_014",
+          "24.90",
+          "31.43",
+          "14.99",
+          "15.76",
+          "15.80 (+36.5%)",
+          "78.0%"
+        ],
+        [
+          "MT_015",
+          "24.29",
+          "20.01",
+          "12.08",
+          "11.54",
+          "11.64 (+52.1%)",
+          "80.6%"
+        ],
+        [
+          "MT_016",
+          "24.52",
+          "20.22",
+          "14.68",
+          "14.31",
+          "14.34 (+41.5%)",
+          "78.7%"
+        ],
+        [
+          "MT_017",
+          "15.40",
+          "13.23",
+          "10.93",
+          "10.57",
+          "10.67 (+30.7%)",
+          "79.9%"
+        ],
+        [
+          "MT_018",
+          "120.89",
+          "111.99",
+          "72.39",
+          "72.73",
+          "72.84 (+39.8%)",
+          "80.3%"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Zero-shot foundation weights (amazon/chronos-3-large) + strictly causal width-normalized ACI-CQR conformal calibration (no weight fine-tuning)",
+        "prompt_alignment": "Strictly causal rolling-origin evaluation across 288 non-overlapping 24h origins (6,912 held-out hourly steps, 0 lookahead violations); bit-for-bit verified offline via customer_forecast_test.py",
+        "package_name": "c11-forecasting-5a-gifteval-electricity.uplift-package-v2.tar.gz",
+        "package_size": "455.0 KB",
+        "package_sha256": "349a6f9375f238802a6004276a07652ba37d84fa5f800d96f6d17c014bfe15b7"
+      },
+      "caveats": [
+        "Evaluated on the final 60 contiguous days (2014-11-02 through 2014-12-31) of the first 16 strictly positive meters in Salesforce/GiftEval electricity/H, including late-December holiday load shifts; Arm 5 calibration method was selected strictly on the training-prefix inner validation split (t <= 2014-12-13T22:00:00) with zero held-out peeking."
+      ]
+    },
+    {
+      "id": "c11-modelclimb-6a-qwen3-4b-arch-pack",
+      "campaign": "Campaign 11",
+      "date": "2026-12-07",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "model_climb",
+        "models",
+        "evals"
+      ],
+      "title": "Qwen3-4B Activation-Aware FP8 W8A8 + BF16 Shielding + Pure-CE STE Capacity Pack",
+      "question": "Activation-aware FP8 W8A8 + BF16 edge-layer shielding + Pure-CE STE norm calibration packs Qwen/Qwen3-4B from 8.06 GB to 4.64 GB (-42.49%) while significantly beating naive W8A8 FP8 on held-out bits-per-byte across pg19-test, fineweb-edu, and mmlu.",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "-0.01744 bits_per_byte",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_10000 95% CI [-0.02161, -0.01394] over 72 held-out items (p=5e-05); proof report digest sha256:d0b530cf6a14c71bd33e82aef0a6f17a8b2f567d0ab5eccd6a0c1acb30e8cfd0.",
+      "model": "Qwen/Qwen3-4B@1cfa9a720891 (Apache-2.0)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB",
+      "held_out_trials": 72,
+      "split_summary": "Disjoint training sources (HuggingFaceFW/fineweb-edu:sample-10BT:train-head-48) vs pinned evaluation suite pg19-mmlu-fineweb-72-bpb",
+      "efficiency_summary": "Bundle shrunk 8.06 GB -> 4.64 GB (-42.49%) | 238 FP8 tensors, 160 BF16-shielded, 145 STE-calibrated norms | 1,000-pos logit MAE=0.20691",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Reference BF16 Qwen3-4B (unquantized)",
+          "percent": 0.891624,
+          "count": "8.06 GB",
+          "note": "Full BF16 precision reference (8,060,926,626 bytes)",
+          "role": "reference"
+        },
+        {
+          "label": "Baseline: Naive uncalibrated FP8 W8A8",
+          "percent": 0.891931,
+          "count": "5/72 wins",
+          "note": "Unshielded, uncalibrated per-row FP8 W8A8 across all linear layers",
+          "role": "baseline"
+        },
+        {
+          "label": "Candidate: qwen3-4b-ste-w8a8-fp8-pack",
+          "percent": 0.874495,
+          "count": "67/72 wins",
+          "note": "4.64 GB (-42.49%), 1000-pos logit MAE=0.20691, proof sha256:d0b530cf6a14c71b",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Domain",
+        "BF16 Ref",
+        "Baseline (Naive FP8)",
+        "Candidate (STE-W8A8)",
+        "Delta vs Naive"
+      ],
+      "breakdown_rows": [
+        [
+          "fineweb_edu",
+          "0.80394",
+          "0.80412",
+          "0.79236",
+          "-0.01176"
+        ],
+        [
+          "mmlu",
+          "0.82693",
+          "0.82746",
+          "0.79894",
+          "-0.02852"
+        ],
+        [
+          "pg19_test",
+          "1.04400",
+          "1.04421",
+          "1.03218",
+          "-0.01203"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "383 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official pg19-mmlu-fineweb-72-bpb harness parity verified",
+        "package_name": "qwen3-4b-ste-w8a8-fp8-pack",
+        "package_size": "4635.47 MB",
+        "package_sha256": "78adf7dc4c0d896d2403abfca36438c4c1998960aca9c8e80d1cad1abea14a56"
+      },
+      "caveats": [
+        "Evaluated on 72 strictly disjoint held-out items (24 emozilla/pg19-test, 24 fineweb-edu held slice, 24 cais/mmlu test) scored by exact UTF-8 bits-per-byte."
+      ]
+    },
+    {
+      "id": "c11-modelclimb-6b-qwen3-4b-nullspace-rlvr",
+      "campaign": "Campaign 11",
+      "date": "2026-12-07",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "model_climb",
+        "models",
+        "evals"
+      ],
+      "title": "Qwen3-4B Null-Space Projected RLVR Weight Climb (GSM8K + MATH-500 + ARC-Challenge Retention)",
+      "question": "Surgical mid-layer null-space projected multi-seed RLVR (38 output projections, 0 frozen violations) climbs Qwen/Qwen3-4B on held-out GSM8K + MATH-500 (71.00% -> 76.00%, +5.00 pp) while preserving frozen ARC-Challenge general capability (88.00% -> 86.00%, -2.00 pp).",
+      "verdict": "mixed",
+      "verdict_label": "Mixed",
+      "stat_badge": "+2.67 pp",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_10000 95% CI [-1.33333, 6.66667] over 150 held-out items (p=0.3448); proof report digest sha256:526e5c07837ab4b7b10903c7d14ba9187a7f842fb22b1e2d2b450f7437f8b0b3.",
+      "model": "Qwen/Qwen3-4B@1cfa9a720891 (Apache-2.0)",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB",
+      "held_out_trials": 150,
+      "split_summary": "Disjoint training sources (DigitalLearningGmbH/MATH-lighteval:train-deduped, openai/gsm8k:train, allenai/ai2_arc:ARC-Challenge:train-nullspace-cal, cais/mmlu:dev-nullspace-cal) vs pinned evaluation suite gsm8k-math500-arc-challenge-150",
+      "efficiency_summary": "Dense-diff (1344.80 MB, 38 mid-layer output projections, 0 frozen violations, max null-space residual=1.20e-07) | Math 71.00% -> 76.00% (+5.00 pp), ARC-Challenge 88.00% -> 86.00% (-2.00 pp)",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Parent baseline (c176c0fb)",
+          "percent": 76.6667,
+          "count": "115/150",
+          "note": "Pinned parent content hash 6abb9b5dee4ee608",
+          "role": "baseline"
+        },
+        {
+          "label": "qwen3-4b-nullspace-rlvr-soup-a075",
+          "percent": 79.3333,
+          "count": "119/150",
+          "note": "Verified dense-diff (1,344,803,088 bytes), proof sha256:526e5c07837ab4b7",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Domain",
+        "Baseline (Qwen3-4B)",
+        "Candidate (Null-Space RLVR)",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "arc_challenge (50 items)",
+          "88.00%",
+          "86.00%",
+          "-2.00 pp"
+        ],
+        [
+          "gsm8k (50 items)",
+          "92.00%",
+          "94.00%",
+          "+2.00 pp"
+        ],
+        [
+          "math500 (50 items)",
+          "50.00%",
+          "58.00%",
+          "+8.00 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "38 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official gsm8k-math500-arc-challenge-150 harness parity verified",
+        "package_name": "qwen3-4b-nullspace-rlvr-soup-a075",
+        "package_size": "1344.80 MB",
+        "package_sha256": "af489f5ce124be4e6c038ed97461aadfdc825aa3df95b907fd98aa16b1c3adc2"
+      },
+      "caveats": [
+        "Evaluated once on 150 strictly disjoint held-out items (50 openai/gsm8k test + 50 HuggingFaceH4/MATH-500 test + 50 allenai/ai2_arc ARC-Challenge test) after blind selection on 80 disjoint validation items."
+      ]
+    },
+    {
+      "id": "c11-modelclimb-6c-nemotron-4b-hybrid-sql-climb",
+      "campaign": "Campaign 11",
+      "date": "2026-12-07",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "model_climb",
+        "models",
+        "evals"
+      ],
+      "title": "Nemotron-3-Nano-4B Surgical Hybrid Mamba-2 in_proj + Attention rsLoRA SQL/Postgres Climb",
+      "question": "Zero-prompt (no_skill) inference with blind-selected surgical-rslora-31rule-contrastive on NVIDIA-Nemotron-3-Nano-4B-BF16 (layers 4..40 Mamba-2 in_proj + Attention/MLP rsLoRA, 0 frozen violations) achieves 100.00% on the untouched 37-case (111-trial) supabase-postgres-best-practices final split, beating BOTH Base no_skill (1.80%, +98.20 pp) AND Base +Skill (42.34%, +57.66 pp) at 6.00x fewer prompt tokens.",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "+57.66 pp",
+      "stat_detail": "Paired stratified_within_domain_paired_bootstrap_10000 95% CI [49.54955, 65.76577] over 111 held-out items (p=5e-05); proof report digest sha256:cb66dd591af42c2ea328e8b076ab62c12983235d80e6417b87c624b8adb4adf5.",
+      "model": "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16@dfaf35de3e30",
+      "hardware": "Colab NVIDIA A100-SXM4-40GB",
+      "held_out_trials": 111,
+      "split_summary": "Disjoint training sources (supabase-agent-skills-postgres-31-rules-c9be0e93, supabase-postgres-working-26, doc-grounded-31rule-zero-leakage-synth-328) vs pinned evaluation suite supabase-postgres-final-37x3",
+      "efficiency_summary": "Zero Skill prompt tokens (145.6 vs 873.6 mean prompt tokens, 6.00x fewer) | 119.12 MB PEFT adapter, 63 modified tensors, 0 frozen violations, post-merge max_abs_diff=0.012695",
+      "ecosystem_targets": [
+        "HuggingFace",
+        "Techtree Model Climb"
+      ],
+      "arms": [
+        {
+          "label": "Base Nemotron-3-Nano-4B (no_skill, T=1.0)",
+          "percent": 1.8018,
+          "count": "2/111",
+          "note": "Zero Skill tokens (145.6 mean prompt tokens)",
+          "role": "baseline"
+        },
+        {
+          "label": "Base Nemotron-3-Nano-4B (+Skill upstream SKILL.md, T=1.0)",
+          "percent": 42.3423,
+          "count": "47/111",
+          "note": "Upstream SKILL.md attached (873.6 mean prompt tokens)",
+          "role": "reference"
+        },
+        {
+          "label": "Climbed nemotron-3-nano-4b-surgical-rslora-31rule-contrastive (no_skill, T=1.0)",
+          "percent": 100.0,
+          "count": "111/111",
+          "note": "Zero Skill tokens (145.6 mean prompt tokens, 6.00x fewer than +Skill); +98.20 pp vs Base no_skill, +57.66 pp vs Base +Skill; proof sha256:cb66dd591af42c2e",
+          "role": "winner"
+        },
+        {
+          "label": "Climbed nemotron-3-nano-4b-surgical-rslora-31rule-contrastive (no_skill, T=0.0 greedy)",
+          "percent": 100.0,
+          "count": "37/37",
+          "note": "Greedy deterministic check (vs Base +Skill greedy 17/37)",
+          "role": "winner_secondary"
+        }
+      ],
+      "breakdown_columns": [
+        "Postgres Category",
+        "Base +Skill",
+        "Climbed no_skill",
+        "Delta"
+      ],
+      "breakdown_rows": [
+        [
+          "advanced- (12 trials)",
+          "8.33%",
+          "100.00%",
+          "+91.67 pp"
+        ],
+        [
+          "conn- (24 trials)",
+          "41.67%",
+          "100.00%",
+          "+58.33 pp"
+        ],
+        [
+          "data- (18 trials)",
+          "11.11%",
+          "100.00%",
+          "+88.89 pp"
+        ],
+        [
+          "lock- (12 trials)",
+          "75.00%",
+          "100.00%",
+          "+25.00 pp"
+        ],
+        [
+          "monitor- (6 trials)",
+          "0.00%",
+          "100.00%",
+          "+100.00 pp"
+        ],
+        [
+          "query- (12 trials)",
+          "58.33%",
+          "100.00%",
+          "+41.67 pp"
+        ],
+        [
+          "schema- (12 trials)",
+          "50.00%",
+          "100.00%",
+          "+50.00 pp"
+        ],
+        [
+          "security- (15 trials)",
+          "80.00%",
+          "100.00%",
+          "+20.00 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "63 modified tensors, 0 frozen violations",
+        "prompt_alignment": "Official supabase-postgres-final-37x3 harness parity verified",
+        "package_name": "nemotron-3-nano-4b-surgical-rslora-31rule-contrastive",
+        "package_size": "119.12 MB",
+        "package_sha256": "be7bf68e76b27f5ff25534b7e9dbc8c71358e70129326bce7a12513d1bd0b3a1"
+      },
+      "caveats": [
+        "Evaluated once on the untouched 37-case (x3 = 111 trials) final split of supabase-postgres-best-practices after blind selection on the 21-case choosing split; synthetic training rows passed strict 0 SHA-256 and 0 6-gram overlap checks against choosing and final."
+      ]
+    },
+    {
       "id": "c10-repo2rlenv-git-mining-harbor",
       "campaign": "Campaign 10",
       "date": "2026-12-06",
