@@ -5,7 +5,7 @@
 // later "initial" load is Back or Forward, and takes it away with itself.
 
 /** How long a page may take before the bar shows, in milliseconds. */
-const SHOW_AFTER = 120
+const SHOW_AFTER = 250
 
 type PageLoading = CustomEvent<{kind: string}>
 

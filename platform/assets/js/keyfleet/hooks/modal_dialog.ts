@@ -1,4 +1,5 @@
 import type {Hook} from "../../hook_composition"
+import {lastInputByPointer} from "../../hooks/motion/shared"
 
 interface ModalDialogHook {
   el: HTMLDialogElement
@@ -68,6 +69,7 @@ const stack: HTMLDialogElement[] = []
 function stepDown() {
   for (const dialog of stack) {
     if (!dialog.matches(":modal")) continue
+    dialog.dataset.instant = ""
     dialog.close()
     dialog.show()
   }
@@ -78,6 +80,7 @@ function stepDown() {
 function stepUp() {
   if (stack.every(dialog => dialog.matches(":modal"))) return false
   for (const dialog of stack) {
+    dialog.dataset.instant = ""
     dialog.close()
     dialog.showModal()
   }
@@ -115,6 +118,9 @@ export const ModalDialog: Hook = {
 
     dialog.addEventListener("pointerdown", stepUp)
 
+    dialog.dataset.motion = "css"
+    if (lastInputByPointer()) delete dialog.dataset.instant
+    else dialog.dataset.instant = ""
     if (!dialog.open) dialog.showModal()
     stack.push(dialog)
     focusTitle(dialog)

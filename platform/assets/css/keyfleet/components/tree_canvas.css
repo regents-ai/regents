@@ -387,10 +387,6 @@
   outline-offset: 1px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tree-card { transition: none; }
-}
-
 /* On a phone each row of choices fills the width and shares it, so the three
    keep to one row however narrow; the label is still read out. The zoom
    tightens to fit the narrowest canvas. */

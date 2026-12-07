@@ -55,7 +55,7 @@
  * word, and a change of filter. A move asked for from the keyboard happens
  * at once. The shimmer runs by the clock.
  */
-import {animate, createScope, createTimeline, type AnimationParams, type JSAnimation} from "animejs"
+import {animate, createScope, type AnimationParams, type JSAnimation} from "animejs"
 
 import {createCanvasIsland, type CanvasIslandController, type IslandRenderer} from "../../canvas_island"
 import type {Hook} from "../../hook_composition"
@@ -85,7 +85,6 @@ import {
   place,
   point,
   project,
-  reach,
   timeAt,
   tips,
   type Box,
@@ -145,9 +144,6 @@ const MOST_PINCH = 50
 /** How long Now takes to glide back to the sun, and Reset to turn the picture back, in milliseconds. */
 const HOMING = 700
 const TURNING = 450
-/** How long the line takes to draw out to the sun as the picture opens, and the planets to come out onto their orbits. */
-const REVEAL = 1100
-const ORBITING = 520
 /** How long a new event's word shows over the sun, in milliseconds. */
 const NEWS = 2600
 /**
@@ -669,31 +665,9 @@ export const Worldline: Hook = {
       })
     }
 
-    // The picture opens on its first page: the line and the helices draw out
-    // to the sun, passing each event in turn, then the planets come out from
-    // the sun onto their orbits.
-    const reveal = () => {
-      if (still(root)) return
-      const {shown, at} = look()
-      const start = reach(shown, at).from
-      motion.revealed = start
-      motion.orbiting = 0
-      scope.execute(() =>
-        createTimeline({
-          onUpdate: () => nudge(),
-          onComplete: () => {
-            motion.revealed = 1e12
-            nudge()
-          },
-        })
-          .add(motion, {revealed: [start, now()], duration: REVEAL, ease: EASE_OUT})
-          .add(motion, {orbiting: [0, 1], duration: ORBITING, ease: EASE_OUT}, `-=${ORBITING / 2}`),
-      )
-    }
-
-    // Each page replaces the events on show: the first opens the picture,
-    // and a later one, for a new filter, keeps the view while the events
-    // that no longer match leave and those that now do arrive.
+    // Each page replaces the events on show: the first opens the picture ready to
+    // read immediately, and a later one, for a new filter, keeps the view while
+    // the events that no longer match leave and those that now do arrive.
     const page = ({events: newest, older: more, now: serverNow}: Page) => {
       const first = !loaded
       loaded = true
@@ -731,7 +705,6 @@ export const Worldline: Hook = {
       if (first) {
         span = OPENING
         follow()
-        reveal()
       }
       nudge()
     }
@@ -761,11 +734,10 @@ export const Worldline: Hook = {
         news.textContent = fresh.reduce((newest, event) => (event.at > newest.at ? event : newest)).what
         play(news, {
           opacity: [
-            {from: 0, to: 1, duration: BASE},
-            {to: 1, duration: NEWS - BASE - 600},
-            {to: 0, duration: 600},
+            {from: 0, to: 1, duration: FAST, ease: EASE_OUT},
+            {to: 1, duration: NEWS - FAST - BASE, ease: "linear"},
+            {to: 0, duration: BASE, ease: EASE_OUT},
           ],
-          ease: "linear",
         })
       }
       nudge()

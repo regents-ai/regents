@@ -423,6 +423,57 @@
     padding-block-end: env(safe-area-inset-bottom);
   }
 
+  dialog.rg-dialog.key-profile:not([data-instant]) {
+    opacity: 1;
+    transform: translateY(100%);
+    transition:
+      transform var(--duration-popover-in) var(--ease-out),
+      overlay var(--duration-popover-in) allow-discrete,
+      display var(--duration-popover-in) allow-discrete;
+  }
+
+  dialog.rg-dialog.key-profile:not([data-instant]):is([open], :popover-open) {
+    opacity: 1;
+    transform: none;
+    transition:
+      transform var(--duration-slow) var(--ease-drawer),
+      overlay var(--duration-slow) allow-discrete,
+      display var(--duration-slow) allow-discrete;
+  }
+
+  @starting-style {
+    dialog.rg-dialog.key-profile:not([data-instant]):is([open], :popover-open) {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.rg-dialog.key-profile:not([data-instant]),
+    dialog.rg-dialog.key-profile:not([data-instant]):is([open], :popover-open) {
+      transform: none;
+      transition:
+        opacity var(--duration-fast) var(--ease-out),
+        overlay var(--duration-fast) allow-discrete,
+        display var(--duration-fast) allow-discrete;
+    }
+
+    dialog.rg-dialog.key-profile:not([data-instant]) {
+      opacity: 0;
+    }
+
+    dialog.rg-dialog.key-profile:not([data-instant]):is([open], :popover-open) {
+      opacity: 1;
+    }
+
+    @starting-style {
+      dialog.rg-dialog.key-profile:not([data-instant]):is([open], :popover-open) {
+        opacity: 0;
+        transform: none;
+      }
+    }
+  }
+
   /* The card is never taller than about half the screen, as on a tablet,
      so on a phone held sideways it doesn't fill the sheet. */
   .key-profile-card .key-card__tilt {

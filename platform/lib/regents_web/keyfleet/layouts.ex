@@ -30,10 +30,6 @@ defmodule RegentsWeb.Keyfleet.Layouts do
       id="flash-region"
       class="toast-dock"
       aria-live="polite"
-      phx-hook="KeyfleetMotionList"
-      data-variant={RegentsWeb.Motion.standard("toast")}
-      data-layout-id="flash-region"
-      data-children="[data-toast]"
     >
       <.toast :if={message = Phoenix.Flash.get(@flash, :info)} kind="info">
         {message}
@@ -57,8 +53,9 @@ defmodule RegentsWeb.Keyfleet.Layouts do
       id={"flash-#{@kind}"}
       class="toast"
       role={@kind == "error" && "alert"}
+      phx-hook="KeyfleetToast"
       data-toast
-      data-layout-id={"flash-#{@kind}"}
+      data-flash-key={@kind}
     >
       <Regent.Primitives.notice tone={@kind} class="toast__notice">
         {render_slot(@inner_block)}
@@ -67,7 +64,8 @@ defmodule RegentsWeb.Keyfleet.Layouts do
         type="button"
         class="toast__dismiss"
         aria-label="Dismiss"
-        phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> JS.hide(to: "#flash-#{@kind}")}
+        data-dismiss
+        phx-click={JS.push("lv:clear-flash", value: %{key: @kind})}
       >
         <Regent.Icons.icon name="x" />
       </button>

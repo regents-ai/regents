@@ -60,7 +60,7 @@ const FIT_MAX = 1
 const OPEN_ZOOM = 0.8
 const STEP = 1.25
 const PAN = 64
-const GLIDE = 400
+const GLIDE = 280
 const GRID = 24
 const PAD = 32
 // How far a heading sits in from its slice's edges, at full size.

@@ -29,6 +29,33 @@
   font-size: 0.9rem;
 }
 
+.dms-notice__text {
+  display: inline-block;
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+@starting-style {
+  .dms-notice__text {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dms-notice__text {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .dms-notice__text {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+
 .dms-list {
   display: grid;
   gap: 0.5rem;

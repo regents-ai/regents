@@ -117,8 +117,16 @@ export function createTour(root: HTMLElement): TourController {
   const readColour = colourReader()
 
   let run: Run | undefined
+  // What is on the screen now, where the move set off from, and the cached
+  // layout snapshot so each frame of `glide` and `drawingArrow` updates
+  // transforms/SVG without forced synchronous layout reads.
   let shown: Frame | undefined
   let from: Frame | undefined
+  let targetFrame: Frame | undefined
+  let layerSize = {w: 0, h: 0}
+  let canvasSize = {w: 0, h: 0}
+  let cardDims = {w: 0, h: 0}
+  let cachedPrior: PriorFrame | undefined
   const move = {t: 1}
   const arrow = {t: 1}
   let moving: JSAnimation | undefined
@@ -163,29 +171,37 @@ export function createTour(root: HTMLElement): TourController {
   }
 
   const aim = (): Frame => {
-    const size = view()
+    layerSize = view()
+    canvasSize = {w: canvas.clientWidth, h: canvas.clientHeight}
+    cardDims = cardSize()
+    cachedPrior = priorFrame(layerSize)
     const currentPart = partFor(run!.steps[run!.at])
-    const hole = currentPart ? holeAround(elementBox(currentPart), size) : noHole(size)
+    const hole = currentPart ? holeAround(elementBox(currentPart), layerSize) : noHole(layerSize)
     const clear = [...document.querySelectorAll(KEEP_CLEAR)]
       .filter(control => control.getClientRects().length > 0 && (!currentPart || !currentPart.contains(control)))
       .map(elementBox)
-    const bounds = contentBounds(size)
-    return {hole, card: cardSpot(currentPart ? hole : undefined, cardSize(), size, phone.matches, clear, bounds)}
+    const bounds = contentBounds(layerSize)
+    return {hole, card: cardSpot(currentPart ? hole : undefined, cardDims, layerSize, phone.matches, clear, bounds)}
   }
 
-  const render = () => {
-    if (!run) return
-    const size = view()
-    const to = aim()
+  // Pure transform + SVG + GPU write using the cached layout snapshot (zero DOM reads).
+  const paint = () => {
+    if (!run || !targetFrame) return
     shown =
-      from && move.t < 1 ? {hole: mixBox(from.hole, to.hole, move.t), card: mixSpot(from.card, to.card, move.t)} : to
-    const cSize = cardSize()
-    const cardBox: Box = {x: shown.card.x, y: shown.card.y, w: cSize.w, h: cSize.h}
-    overlay.sync(shown.hole, radius, size, priorFrame(size), cardBox, arrow.t)
+      from && move.t < 1
+        ? {hole: mixBox(from.hole, targetFrame.hole, move.t), card: mixSpot(from.card, targetFrame.card, move.t)}
+        : targetFrame
+    const cardBox: Box = {x: shown.card.x, y: shown.card.y, w: cardDims.w, h: cardDims.h}
+    overlay.sync(shown.hole, radius, layerSize, cachedPrior, cardBox, arrow.t)
     spot.style.transform = `translate(${Math.round(shown.card.x)}px, ${Math.round(shown.card.y)}px)`
     draw()
   }
 
+  const render = () => {
+    if (!run) return
+    targetFrame = aim()
+    paint()
+  }
   const readColours = (): TourPicture["colours"] => {
     let page: TourPicture["colours"]["page"] | undefined
     for (let el: Element | null = root; el && !page; el = el.parentElement) {
@@ -199,7 +215,7 @@ export function createTour(root: HTMLElement): TourController {
   const picture = (): TourPicture => {
     colours ??= readColours()
     const hole = shown && shown.hole.w > 0 ? shown.hole : undefined
-    return {width: canvas.clientWidth, height: canvas.clientHeight, hole, radius, run: move.t, colours}
+    return {width: canvasSize.w, height: canvasSize.h, hole, radius, run: move.t, colours}
   }
 
   const island = createCanvasIsland<TourRenderer>(layer, {}, {
@@ -234,14 +250,14 @@ export function createTour(root: HTMLElement): TourController {
         t: [0, 1],
         duration: SLOW,
         ease: opening ? EASE_OUT : EASE_IN_OUT,
-        onUpdate: render,
+        onUpdate: paint,
       })
       drawingArrow = animate(arrow, {
         t: [0, 1],
         duration: 340,
         delay: opening ? 60 : 90,
         ease: EASE_OUT,
-        onUpdate: render,
+        onUpdate: paint,
       })
       if (opening) {
         play(overlay.fadeTargets(), {opacity: {from: 0}, duration: BASE, ease: EASE_OUT})
@@ -264,6 +280,10 @@ export function createTour(root: HTMLElement): TourController {
     stage.hidden = true
     overlay.reset()
     rest([...overlay.fadeTargets(), card])
+    shown = undefined
+    from = undefined
+    targetFrame = undefined
+    cachedPrior = undefined
   }
 
   const resized = new ResizeObserver(render)
@@ -320,14 +340,14 @@ export function createTour(root: HTMLElement): TourController {
     drawingArrow?.cancel()
     move.t = 1
     arrow.t = 1
+    targetFrame = aim()
     if (moves && (opening || shown)) {
-      const to = aim()
-      from = opening ? {hole: part ? grow(to.hole, OPENING) : to.hole, card: to.card} : shown
+      from = opening ? {hole: part ? grow(targetFrame.hole, OPENING) : targetFrame.hole, card: targetFrame.card} : shown
       move.t = 0
       arrow.t = 0
       scope.methods.glide(opening)
     }
-    render()
+    paint()
   }
 
   const start = (kind: Kind, moves: boolean) => {

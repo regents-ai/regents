@@ -639,11 +639,20 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                   </a>
                   <button
                     type="button"
-                    class="rg-button rg-button--quiet"
+                    id={"personal-archive-#{fleet.id}"}
+                    class="rg-button rg-button--quiet kf-hold-confirm"
+                    phx-hook="KeyfleetHoldConfirm"
                     phx-click="archive_fleet"
                     phx-value-id={fleet.id}
+                    data-confirm-event="archive_fleet"
+                    data-confirm-id={fleet.id}
+                    data-hold-ms="1600"
+                    data-armed-label="Confirm archive"
                   >
-                    <span class="rg-button__label">Archive</span>
+                    <span class="rg-button__label" data-hold-label>Archive</span>
+                    <span class="kf-hold-confirm__fill" aria-hidden="true">
+                      <span>Hold to archive</span>
+                    </span>
                   </button>
                 </div>
               </li>

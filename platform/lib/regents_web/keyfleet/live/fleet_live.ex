@@ -117,7 +117,6 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   alias RegentsWeb.Keyfleet.ShellLive
   alias RegentsWeb.Keyfleet.Time
   alias RegentsWeb.Keyfleet.WorkspacePage
-  alias RegentsWeb.Motion
 
   # How many pages of the hall's feed the page shows at most.
   @activity_pages 5
@@ -377,10 +376,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             id="fleet-tabs"
             class="fleet-bar__nav"
             aria-label="This fleet"
-            phx-hook="FleetTabs"
-            phx-mounted={JS.ignore_attributes(["data-ink-ready", "style"])}
-            data-active={tab(@view)}
-            data-variant={Motion.standard("tabs")}
+            phx-hook="ScrollRow"
           >
             <.link
               id="fleet-tab-workspace"
@@ -431,12 +427,6 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
                 {length(@fleet.open_proposals)}<span class="visually-hidden"> open</span>
               </span>
             </.link>
-            <span
-              class="fleet-bar__ink"
-              data-ink="underline"
-              aria-hidden="true"
-              phx-mounted={JS.ignore_attributes(["style"])}
-            ></span>
           </nav>
         </header>
 
@@ -552,12 +542,6 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   defp view(:fleet, %{"view" => "members"}), do: :members
   defp view(:fleet, _params), do: :hall
   defp view(place, _params), do: place
-
-  # The tab a view sits under.
-  defp tab(view) when view in [:map, :members], do: "keys"
-  defp tab(view) when view in [:proposals, :treasury], do: "governance"
-  defp tab(view) when view in [:workspace, :worldline, :atlas], do: "workspace"
-  defp tab(view), do: Atom.to_string(view)
 
   defp schedule_pack(true, _influencer?), do: "personal"
   defp schedule_pack(false, true), do: "influencer"
@@ -927,15 +911,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             <Shell.pair_button id="fleet-feed-pair" />
           </:action>
         </Regent.Primitives.empty_state>
-        <ol
-          id="fleet-feed-list"
-          class="activity-lines"
-          phx-update="stream"
-          phx-hook="KeyfleetMotionList"
-          data-variant={Motion.standard("list")}
-          data-layout-id="fleet-feed-list"
-          data-children="[data-line]"
-        >
+        <ol id="fleet-feed-list" class="activity-lines" phx-update="stream">
           <.activity_line
             :for={{dom_id, item} <- @activity}
             id={dom_id}
@@ -1042,16 +1018,10 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
         :if={@quotes.requests != []}
         id="fleet-quote-sent"
         class="fleet-quote__sent"
-        phx-hook="KeyfleetMotionList"
-        data-variant={Motion.standard("list")}
-        data-layout-id="fleet-quote-sent"
-        data-children="[data-quote]"
       >
         <li
           :for={request <- @quotes.requests}
           id={"fleet-quote-#{request.id}"}
-          data-quote
-          data-layout-id={"fleet-quote-#{request.id}"}
         >
           <q>{request.body}</q>
           <.link
@@ -1274,8 +1244,6 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
     <li
       id={@id}
       class="activity-line"
-      data-line
-      data-layout-id={@id}
       data-kind={@item.kind}
       data-channel={@channel}
       data-tone={@tone}

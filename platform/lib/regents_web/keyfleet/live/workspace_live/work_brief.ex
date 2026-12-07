@@ -360,7 +360,14 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.WorkBrief do
 
             <details :if={goal.linked_count > 0} class="obs-goal-trail">
               <summary class="obs-goal-trail__summary work-num">
-                Inspect trail ({goal.linked_count} linked {plural(goal.linked_count, "item", "items")})
+                <Regent.Icons.icon name="chevron-right" class="obs-goal-trail__mark" />
+                <span>
+                  Inspect trail ({goal.linked_count} linked {plural(
+                    goal.linked_count,
+                    "item",
+                    "items"
+                  )})
+                </span>
               </summary>
               <div class="obs-goal-trail__body">
                 <ul :if={goal.linked_tasks != []} class="obs-trail-list">

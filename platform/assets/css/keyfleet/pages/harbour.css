@@ -27,7 +27,7 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 600ms ease;
+  transition: opacity var(--duration-base) var(--ease-out);
   touch-action: none;
   cursor: grab;
 }
@@ -106,7 +106,7 @@
 /* The html element keeps the ground, which shows while the city loads and where
    there is no WebGPU; everything above it lets the city through. */
 body.harbour-sea-page {
-  --sea-lift: 560ms;
+  --sea-lift: 250ms;
   background: transparent;
 }
 
@@ -121,8 +121,8 @@ body.harbour-sea-page #app-shell {
   z-index: var(--rg-layer-card);
   background: transparent;
   transition:
-    translate var(--sea-lift) cubic-bezier(0.2, 0.7, 0.2, 1),
-    opacity var(--sea-lift) ease,
+    translate var(--sea-lift) var(--ease-drawer),
+    opacity var(--sea-lift) var(--ease-out),
     visibility 0s;
 }
 
@@ -167,7 +167,7 @@ body[data-sea-lifted] .harbour-sea__harbour {
   cursor: pointer;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .harbour-sea__lift:hover {
     background: var(--color-surface-hover);
   }
@@ -222,7 +222,7 @@ body[data-sea-lifted] .harbour-sea__bar {
   cursor: pointer;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .harbour-sea__return:hover {
     background: var(--color-surface-hover);
   }
@@ -272,8 +272,8 @@ body.harbour-sea-page[data-sea-lifted] #app-shell {
   opacity: 0;
   visibility: hidden;
   transition:
-    translate var(--sea-lift) cubic-bezier(0.5, 0, 0.75, 0),
-    opacity var(--sea-lift) ease,
+    translate var(--sea-lift) var(--ease-drawer),
+    opacity var(--sea-lift) var(--ease-out),
     visibility 0s var(--sea-lift);
 }
 
@@ -352,7 +352,7 @@ body.harbour-sea-page[data-sea-lifted] #app-shell {
   color: var(--color-fg);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .harbour-card .harbour-card__close:hover {
     background: var(--color-surface-hover);
   }
@@ -420,22 +420,21 @@ body.harbour-sea-page[data-sea-lifted] #app-shell {
   margin-inline-start: 0.4em;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .harbour-card__key:hover {
     background: var(--color-surface-hover);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .harbour-sea__stage canvas,
-  body.harbour-sea-page #app-shell,
-  body.harbour-sea-page[data-sea-lifted] #app-shell {
-    transition: none;
+  /* Keep gentle opacity feedback for comprehension; drop positional slide. */
+  body.harbour-sea-page #app-shell {
+    transition: opacity var(--duration-base) var(--ease-out), visibility 0s;
   }
 
-  /* No slide: the page simply goes. */
   body.harbour-sea-page[data-sea-lifted] #app-shell {
     translate: none;
+    transition: opacity var(--duration-base) var(--ease-out), visibility 0s var(--duration-base);
   }
 }
 }

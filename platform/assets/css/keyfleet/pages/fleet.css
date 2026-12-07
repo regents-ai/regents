@@ -176,25 +176,6 @@
   opacity: 0.7;
 }
 
-/* Once the page is live, the kit's tabs put a mark under the open tab and
-   glide it to the next one picked. */
-.fleet-bar__ink {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100px;
-  height: 3px;
-  border-radius: var(--radius-full);
-  background: var(--ash-accent);
-  transform-origin: 0 0;
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.fleet-bar__nav[data-ink-ready] .fleet-bar__ink {
-  visibility: visible;
-}
-
 /* The way in, in the bar above the tabs: one line and one action. */
 
 .fleet-entry {
@@ -296,17 +277,6 @@
   }
 }
 
-/* Under a pointer, a card's picture rises a little, like a card picked up. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .fleet-entry__card :is(img, .fleet-entry__blank) {
-    transition: transform var(--duration-fast) var(--ease-out);
-  }
-
-  .fleet-entry__card:hover :is(img, .fleet-entry__blank) {
-    transform: translateY(-3px);
-  }
-}
-
 /* Your own Keys, above the tabs, are twice the size, and each names its Key
    over the foot of its card, under a pointer or keyboard focus only. */
 #fleet-entry-cards .fleet-entry__card img,
@@ -327,9 +297,10 @@
   opacity: 0;
 }
 
-/* Keyboard focus shows the name at once; only a pointer fades it in. */
+/* Keyboard focus shows the name at once; pointer hover fades cleanly in and out. */
 .fleet-entry__card:focus-visible > .fleet-entry__name {
   opacity: 1;
+  transition: none;
 }
 
 /* A card whose picture isn't drawn yet names its Key in its middle at all times. */
@@ -343,14 +314,12 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .fleet-entry__name {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
   .fleet-entry__card:hover > .fleet-entry__name {
     opacity: 1;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .fleet-entry__card:hover > .fleet-entry__name {
-    transition: opacity var(--duration-fast) var(--ease-out);
   }
 }
 

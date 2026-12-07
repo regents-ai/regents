@@ -129,6 +129,40 @@
   transform: rotate(90deg);
 }
 
+.code-file-head:focus-visible .code-file-mark {
+  transition: none;
+}
+
+.code-file[open] > :not(summary) {
+  transition:
+    opacity var(--duration-popover-in) var(--ease-out),
+    transform var(--duration-popover-in) var(--ease-out);
+}
+
+@starting-style {
+  .code-file[open] > :not(summary) {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-file-mark {
+    transition: none;
+  }
+
+  .code-file[open] > :not(summary) {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .code-file[open] > :not(summary) {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+
 .code-file-path {
   flex: 1 1 14rem;
   min-width: 0;

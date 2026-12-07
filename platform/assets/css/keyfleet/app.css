@@ -127,6 +127,64 @@ input:is([type="checkbox"], [type="radio"]):focus-visible,
   white-space: nowrap;
 }
 
+/* Modal dialogs: centered scale + fade on desktop with a synchronized backdrop
+   dim, faster on exit, instant when opened via keyboard (`data-instant`), and
+   opacity-only under reduced motion. Mobile bottom sheets override transform in
+   their own stylesheet. */
+dialog.rg-dialog {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    overlay var(--duration-fast) allow-discrete,
+    display var(--duration-fast) allow-discrete;
+}
+
+dialog.rg-dialog:is([open], :popover-open) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out),
+    overlay var(--duration-base) allow-discrete,
+    display var(--duration-base) allow-discrete;
+}
+
+@starting-style {
+  dialog.rg-dialog:is([open], :popover-open) {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+dialog.rg-dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    overlay var(--duration-fast) allow-discrete,
+    display var(--duration-fast) allow-discrete;
+}
+
+dialog.rg-dialog:is([open], :popover-open)::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    overlay var(--duration-base) allow-discrete,
+    display var(--duration-base) allow-discrete;
+}
+
+@starting-style {
+  dialog.rg-dialog:is([open], :popover-open)::backdrop {
+    opacity: 0;
+  }
+}
+
+dialog.rg-dialog[data-instant],
+dialog.rg-dialog[data-instant]::backdrop {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -134,12 +192,35 @@ input:is([type="checkbox"], [type="radio"]):focus-visible,
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 
-  /* Nothing shrinks when pressed, as the shared button doesn't. */
+  /* Drop positional/press scaling while keeping gentle opacity and color transitions. */
   :scope {
     --active-scale: 1;
+  }
+
+  dialog.rg-dialog,
+  dialog.rg-dialog:is([open], :popover-open) {
+    transform: none;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      overlay var(--duration-fast) allow-discrete,
+      display var(--duration-fast) allow-discrete;
+  }
+
+  @starting-style {
+    dialog.rg-dialog:is([open], :popover-open) {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  dialog.rg-dialog::backdrop,
+  dialog.rg-dialog:is([open], :popover-open)::backdrop {
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      overlay var(--duration-fast) allow-discrete,
+      display var(--duration-fast) allow-discrete;
   }
 }
 

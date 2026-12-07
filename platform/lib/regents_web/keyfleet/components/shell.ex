@@ -22,7 +22,6 @@ defmodule RegentsWeb.Keyfleet.Components.Shell do
       id="app-shell"
       phx-hook="KeyfleetShell"
       data-app={@route_spec.app_id}
-      data-variant={RegentsWeb.Motion.standard("tabs")}
       data-background={@route_spec.background_slot}
       data-route-id={@route_spec.route_id}
       data-destination={@route_spec.destination}

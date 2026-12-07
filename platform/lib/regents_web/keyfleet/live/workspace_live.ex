@@ -63,9 +63,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
     <article
       id="workspace-page"
       class="workspace-page"
-      phx-hook="MotionTabs"
       data-active={@board.place}
-      data-variant={RegentsWeb.Motion.standard("tabs")}
     >
       <.places fleet_id={@board.fleet_id} place={@board.place} project={@board.project} />
       <.projects
@@ -116,12 +114,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
         >
           <span class="workspace-place-name">{place_name(place)}</span>
         </.link>
-        <span
-          class="workspace-places-ink"
-          data-ink
-          aria-hidden="true"
-          phx-mounted={JS.ignore_attributes(["style"])}
-        ></span>
+        <span class="workspace-places-ink" aria-hidden="true"></span>
       </div>
     </nav>
     """

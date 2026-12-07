@@ -149,13 +149,32 @@
   cursor: pointer;
 }
 
-.seasons-table__open > span:first-child {
+.seasons-table__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.seasons-table__mark {
+  color: var(--color-fg-muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.seasons-table__open[aria-expanded="true"] .seasons-table__mark {
+  transform: rotate(90deg);
+}
+
+.seasons-table__open:focus-visible .seasons-table__mark {
+  transition: none;
+}
+
+.seasons-table__label {
   text-decoration: underline;
   text-decoration-color: var(--color-border);
   text-underline-offset: 0.2em;
 }
 
-.seasons-table__open[aria-expanded="true"] > span:first-child {
+.seasons-table__open[aria-expanded="true"] .seasons-table__label {
   text-decoration-color: currentColor;
 }
 
@@ -164,6 +183,42 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  transition:
+    opacity var(--duration-popover-in) var(--ease-out),
+    transform var(--duration-popover-in) var(--ease-out);
+}
+
+.seasons-table tr[id$="-picks"]:not([hidden]) > td > p {
+  transition:
+    opacity var(--duration-popover-in) var(--ease-out),
+    transform var(--duration-popover-in) var(--ease-out);
+}
+
+@starting-style {
+  .seasons-picks,
+  .seasons-table tr[id$="-picks"]:not([hidden]) > td > p {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasons-table__mark {
+    transition: none;
+  }
+
+  .seasons-picks,
+  .seasons-table tr[id$="-picks"]:not([hidden]) > td > p {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .seasons-picks,
+    .seasons-table tr[id$="-picks"]:not([hidden]) > td > p {
+      opacity: 0;
+      transform: none;
+    }
+  }
 }
 
 .seasons-picks li {

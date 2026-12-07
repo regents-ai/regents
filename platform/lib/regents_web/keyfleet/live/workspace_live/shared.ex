@@ -612,23 +612,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
   slot :inner_block, required: true
 
   # A feed of rows in the order given, each with its time in a column of its own.
-  # A row that arrives glides in and the rows below it make room.
   def feed(assigns) do
     ~H"""
-    <ol
-      id={@id}
-      class="workspace-lines workspace-stream"
-      phx-hook="KeyfleetMotionList"
-      data-variant={RegentsWeb.Motion.standard("list")}
-      data-layout-id={@id}
-      data-children="[data-row]"
-    >
-      <li
-        :for={row <- @rows}
-        id={"#{@id}-#{Map.fetch!(row, @key)}"}
-        data-row
-        data-layout-id={"#{@id}-#{Map.fetch!(row, @key)}"}
-      >
+    <ol id={@id} class="workspace-lines workspace-stream">
+      <li :for={row <- @rows} id={"#{@id}-#{Map.fetch!(row, @key)}"}>
         {render_slot(@inner_block, row)}
         <p class="workspace-detail">
           <RegentsWeb.Keyfleet.Time.local

@@ -184,8 +184,6 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
             :if={@board.cards != [] and @board.filter.type != "goal"}
             id="workspace-cards"
             class="workspace-cards"
-            phx-hook="MotionCascade"
-            data-variant={RegentsWeb.Motion.standard("grid")}
           >
             <.card :for={card <- @board.cards} card={card} fleet_id={@board.fleet_id} />
           </ol>
@@ -400,20 +398,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
           label="Graph"
         />
 
-        <ol
-          id="workspace-ticker"
-          class="workspace-ticker"
-          aria-label="Newest change"
-          phx-hook="KeyfleetMotionList"
-          data-variant={RegentsWeb.Motion.standard("list")}
-          data-layout-id="workspace-ticker"
-          data-children="[data-tick]"
-        >
+        <ol id="workspace-ticker" class="workspace-ticker" aria-label="Newest change">
           <li
             :for={line <- Enum.take(@board.instruments.workstream, 1)}
             id={"workspace-ticker-#{line.seq}"}
-            data-tick
-            data-layout-id={"workspace-ticker-#{line.seq}"}
           >
             <span><Shared.line parts={line.parts} fleet_id={@board.fleet_id} /></span>
             <RegentsWeb.Keyfleet.Time.local
@@ -830,7 +818,6 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
 
   attr :id, :string, default: nil
   attr :branch, :list, required: true
-  attr :cascade?, :boolean, default: false, doc: "whether its cards cascade in when first seen"
 
   # One level of a goal's map: each item a card, cut at two corners and
   # edged in the colour of where it stands, with the items that hang from it
@@ -838,12 +825,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
   # line is dashed.
   defp map_branch(assigns) do
     ~H"""
-    <ol
-      id={@id}
-      class="workspace-map-branch"
-      phx-hook={@cascade? && "MotionCascade"}
-      data-variant={@cascade? && RegentsWeb.Motion.standard("grid")}
-    >
+    <ol id={@id} class="workspace-map-branch">
       <li
         :for={entry <- @branch}
         data-item={entry.item.id}
@@ -897,7 +879,6 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.ProjectTab do
         :if={@goal.map != []}
         id="workspace-goal-map-items"
         branch={@goal.map}
-        cascade?={true}
       />
       <p :if={@goal.more?} id="workspace-goal-map-more" class="workspace-detail">
         The 120 most recently changed.

@@ -647,16 +647,8 @@ defmodule RegentsWeb.Keyfleet.KeyProfileLive do
         class="kf-empty"
         title="Nobody has posted on this wall yet."
       />
-      <ol
-        id="key-profile-thread"
-        class="rooms-thread-list"
-        phx-update="stream"
-        phx-hook="KeyfleetMotionList"
-        data-variant={Motion.standard("list")}
-        data-layout-id="key-profile-thread"
-        data-children="[data-post]"
-      >
-        <li :for={{dom_id, message} <- @thread} id={dom_id} data-post data-layout-id={dom_id}>
+      <ol id="key-profile-thread" class="rooms-thread-list" phx-update="stream">
+        <li :for={{dom_id, message} <- @thread} id={dom_id} data-post>
           <p class="rooms-author">
             <.author fleet_id={@profile.fleet_id} message={message} params={@params} />
             <Regent.Primitives.button

@@ -601,17 +601,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.CodeTab do
           :if={is_list(@history.commits) and @history.commits != []}
           id="code-history"
           class="code-history"
-          phx-hook="KeyfleetMotionList"
-          data-variant={RegentsWeb.Motion.standard("list")}
-          data-layout-id="code-history"
-          data-children="[data-row]"
         >
           <li
             :for={commit <- @history.commits}
             id={"code-history-#{commit.hash}"}
             class="code-history-row"
-            data-row
-            data-layout-id={"code-history-#{commit.hash}"}
           >
             <div class="code-history-main">
               <.link class="code-history-subject" patch={commit.link}>{subject(commit.subject)}</.link>

@@ -358,12 +358,6 @@
   box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .atlas-blocks__card {
-    transition: none;
-  }
-}
-
 @media (max-width: 64rem) {
   .atlas-blocks-layout {
     grid-template-columns: minmax(0, 1fr);

@@ -117,7 +117,13 @@ function toggle(event: Event) {
 
 function open(target: HTMLElement) {
   if (target instanceof HTMLDialogElement) {
-    if (target.dataset.motion === "css") return
+    if (
+      target.dataset.motion === "css" ||
+      document.documentElement.matches("[data-product='keyfleet']:not([data-marketing])")
+    ) {
+      delete target.dataset.instant
+      return
+    }
     return sheet(target)
   }
   const panel = detailsPanel(target)
@@ -126,6 +132,14 @@ function open(target: HTMLElement) {
 }
 
 function openStill(target: HTMLElement) {
+  if (
+    target instanceof HTMLDialogElement &&
+    (target.dataset.motion === "css" ||
+      document.documentElement.matches("[data-product='keyfleet']:not([data-marketing])"))
+  ) {
+    target.dataset.instant = ""
+    return
+  }
   const panel = detailsPanel(target)
   if (panel?.dataset.panel === "list") settle(panel)
 }

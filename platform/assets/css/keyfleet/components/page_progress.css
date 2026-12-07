@@ -17,23 +17,23 @@
 .page-progress[data-state="running"] {
   transform: scaleX(0.85);
   opacity: 1;
-  transition: transform 6s cubic-bezier(0.1, 0.7, 0.2, 1);
+  transition: transform 6s var(--ease-out);
 }
 
 .page-progress[data-state="done"] {
   transform: scaleX(1);
   opacity: 0;
-  transition: transform 160ms ease-out, opacity 240ms ease-out 120ms;
+  transition: transform var(--duration-fast) var(--ease-out), opacity var(--duration-base) var(--ease-out) 100ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .page-progress[data-state="running"] {
     transform: scaleX(1);
-    transition: none;
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
 
   .page-progress[data-state="done"] {
-    transition: opacity 240ms ease-out;
+    transition: opacity var(--duration-base) var(--ease-out);
   }
 }
 }

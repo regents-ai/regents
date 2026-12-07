@@ -543,20 +543,11 @@ defmodule RegentsWeb.Keyfleet.Components.BuyKey do
   attr :id, :string, required: true
 
   @doc """
-  Thirty Key cards of no fleet, one after another, a fifth of a second each,
-  from one sheet of six across and five down: the frame steps across a row
-  while the sheet steps down a row each time it has crossed one. They turn
-  only while on screen; the browser marks them turning.
+  Static Key card preview inside the Buy Key window.
   """
   def cards(assigns) do
     ~H"""
-    <div
-      id={@id}
-      class="key-cards"
-      phx-hook="KeyCards"
-      phx-mounted={JS.ignore_attributes(["data-cards-turning"])}
-      aria-hidden="true"
-    >
+    <div id={@id} class="key-cards" aria-hidden="true">
       <div class="key-cards__rows">
         <img
           class="key-cards__sheet"

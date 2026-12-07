@@ -101,5 +101,8 @@
   /* Behind a dialog the page is dimmed toward Primary in both themes, so the sheet
      in front of it reads the same whichever ground it was opened from. */
   --ash-scrim: color-mix(in oklab, var(--palette-charcoal) 72%, transparent);
+
+  /* Drawer/sheet deceleration curve shared across Keyfleet surface lifts. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 }

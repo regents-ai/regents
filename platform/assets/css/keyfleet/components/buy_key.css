@@ -36,22 +36,10 @@
 /* Close goes nowhere, so it carries no chevron. */
 .buy-key .buy-key__close::after { content: none; }
 
-/* Thirty Key cards turning over, a fifth of a second each, only while they
-   are on screen (`KeyCards` marks them turning). The sheet holds them six
-   across and five down: the rows step down one every six cards while the
-   sheet steps across one each card, so they show in order, and the rows and
-   the sheet stop and start together. Less motion shows the first card
-   alone. */
+/* Static preview of the Key card on the charcoal stage inside the Buy Key window. */
 .key-cards { inline-size: 9rem; aspect-ratio: 4 / 5; overflow: hidden; }
 .key-cards__rows { inline-size: 600%; block-size: 500%; }
 .key-cards__sheet { display: block; inline-size: 100%; block-size: 100%; }
-@keyframes key-cards-down { to { translate: 0 -100%; } }
-@keyframes key-cards-across { to { translate: -100% 0; } }
-@media (prefers-reduced-motion: no-preference) {
-  .key-cards__rows { animation: key-cards-down 6s steps(5, jump-end) infinite paused; }
-  .key-cards__sheet { animation: key-cards-across 1.2s steps(6, jump-end) infinite paused; }
-  .key-cards[data-cards-turning] :is(.key-cards__rows, .key-cards__sheet) { animation-play-state: running; }
-}
 
 /* Once a Key bought here lands: what happened, and the one next step. */
 .buy-key__in { display: grid; flex: 1 1 100%; justify-items: start; gap: var(--space-1); }

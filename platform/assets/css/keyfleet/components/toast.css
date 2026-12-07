@@ -18,6 +18,44 @@
   position: relative;
   min-width: 0;
   pointer-events: auto;
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-drawer);
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+.toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+  transition:
+    opacity var(--duration-popover-in) var(--ease-out),
+    transform var(--duration-popover-in) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .toast {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .toast[data-leaving] {
+    opacity: 0;
+    transform: none;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
 }
 
 /* The dismiss button sits in the note's own padding, so a long message wraps

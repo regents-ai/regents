@@ -226,7 +226,10 @@ defmodule RegentsWeb.Keyfleet.SeasonsLive do
         aria-expanded={to_string(@open?)}
         aria-controls={"seasons-#{@row.number}-picks"}
       >
-        <span>Season {@row.number}</span>
+        <span class="seasons-table__title">
+          <Regent.Icons.icon name="chevron-right" class="seasons-table__mark" />
+          <span class="seasons-table__label">Season {@row.number}</span>
+        </span>
         <RegentsWeb.Keyfleet.Time.local
           id={"seasons-#{@row.number}-at"}
           at={@row.starts_at}

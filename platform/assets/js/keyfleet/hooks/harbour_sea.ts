@@ -6,7 +6,7 @@ import type {Theme} from "../swarm_city/looks"
 import type {CityView, SwarmCityRenderer} from "../swarm_city/renderer"
 import type {Agent} from "../swarm_city/swarm"
 import {showingTheme, watchTheme} from "../../theme"
-import {SLOW} from "../../hooks/motion/shared"
+import {BASE, EASE_OUT, SLOW} from "../../hooks/motion/shared"
 
 /** The browser is saving data, by its own setting or the system's. */
 const savingData = () =>
@@ -45,7 +45,7 @@ const TIP_DOWN = 1.2
 const LOWEST = 0.12
 const HIGHEST = 1.15
 /** How long a district takes to light, in milliseconds. */
-const LIGHT = 320
+const LIGHT = BASE
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
@@ -110,13 +110,13 @@ const createHarbourSeaController = (
           const level = place === hovered ? 1 : 0
           if (view[place] === level) continue
           if (holding()) view[place] = level
-          else animate(view, {[place]: level, duration: LIGHT, ease: "outQuad"})
+          else animate(view, {[place]: level, duration: LIGHT, ease: EASE_OUT})
         }
         if (holding()) nudge()
       })
       // A released drag carries on turning a little and comes to rest.
       scope.add("coast", (yaw: number, pitch: number) => {
-        animate(view, {yaw, pitch, duration: 900, ease: "outCubic"})
+        animate(view, {yaw, pitch, duration: 600, ease: EASE_OUT})
       })
 
       const restyle = () => {
@@ -166,8 +166,9 @@ const createHarbourSeaController = (
         tag.style.setProperty("--sail", agent.color)
       }
 
-      // A drag: where it started, the view it started from, and how fast it was turning when let go.
-      let drag: {id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean} | undefined
+      // A drag: where it started, the view it started from, the cached canvas
+      // dimensions, and how fast it was turning when let go.
+      let drag: {id: number; x: number; y: number; w: number; h: number; yaw: number; pitch: number; moved: boolean} | undefined
       let turning = {yaw: 0, pitch: 0, at: 0}
       let dragged = false
 
@@ -175,13 +176,22 @@ const createHarbourSeaController = (
         if (!renderer() || event.button !== 0) return
         utils.remove(view, undefined, "yaw")
         utils.remove(view, undefined, "pitch")
-        drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw: view.yaw, pitch: view.pitch, moved: false}
+        const box = canvas.getBoundingClientRect()
+        drag = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          w: box.width || 1,
+          h: box.height || 1,
+          yaw: view.yaw,
+          pitch: view.pitch,
+          moved: false,
+        }
         turning = {yaw: 0, pitch: 0, at: event.timeStamp}
         dragged = false
       }
       const onDrag = (event: PointerEvent) => {
         if (!drag || event.pointerId !== drag.id) return false
-        const box = canvas.getBoundingClientRect()
         const dx = event.clientX - drag.x
         const dy = event.clientY - drag.y
         if (!drag.moved && Math.hypot(dx, dy) < DRAG_SLOP) return true
@@ -192,8 +202,8 @@ const createHarbourSeaController = (
           hover(null)
           stage.dataset.harbourDragging = ""
         }
-        const yaw = drag.yaw - (dx / box.width) * TURN_ACROSS
-        const pitch = clamp(drag.pitch + (dy / box.height) * TIP_DOWN, LOWEST, HIGHEST)
+        const yaw = drag.yaw - (dx / drag.w) * TURN_ACROSS
+        const pitch = clamp(drag.pitch + (dy / drag.h) * TIP_DOWN, LOWEST, HIGHEST)
         const elapsed = Math.max(1, event.timeStamp - turning.at) / 1000
         turning = {yaw: (yaw - view.yaw) / elapsed, pitch: (pitch - view.pitch) / elapsed, at: event.timeStamp}
         view.yaw = yaw
@@ -272,9 +282,9 @@ const createHarbourSeaController = (
       onStrain(held => {
         strained = held
         if (!held) return onCalmChange()
-        void canvas.animate({opacity: [1, 0]}, {duration: SLOW, easing: "ease-out"}).finished.then(() => {
+        void canvas.animate({opacity: [1, 0]}, {duration: SLOW, easing: "cubic-bezier(0.23, 1, 0.32, 1)"}).finished.then(() => {
           onCalmChange()
-          canvas.animate({opacity: [0, 1]}, {duration: SLOW, easing: "ease-out"})
+          canvas.animate({opacity: [0, 1]}, {duration: SLOW, easing: "cubic-bezier(0.23, 1, 0.32, 1)"})
         })
       })
       onReady(() => {

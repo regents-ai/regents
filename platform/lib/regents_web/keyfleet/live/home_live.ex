@@ -68,10 +68,6 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
     {"Work", "Your agent tracks tasks in ActiveGraph and shares runnable Marimo notebooks."}
   ]
 
-  # How many things made public it takes to slide: three or fewer stand still,
-  # since a copy of so few would show the same one twice across a wide screen.
-  @slides_from 4
-
   @doc """
   The homepage for agents, in Markdown: the block every agent entry opens with
   (`RegentsWeb.Keyfleet.PublicDocuments.opening/0`), then Classic. It says whether
@@ -429,7 +425,7 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
     assigns = assign(assigns, BuyKey.offer(assigns.classic))
 
     ~H"""
-    <section id="home-hero" class="rl-hero" aria-labelledby="home-title" data-field-scope>
+    <section id="home-hero" class="rl-hero" aria-labelledby="home-title">
       <.hex_field id="home-hero-field" class="rl-hero__field" cell={40} />
       <div class="rl-hero__head">
         <h1 id="home-title" class="rl-hero__title">
@@ -539,17 +535,9 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
   attr :page, :map, required: true
 
   # Recent: the newest things made public, each by its kind, its title and its
-  # Key, opening its place in the fleet's Public place. From @slides_from on
-  # they slide by in one line, held twice so the line loops without a jump;
-  # the second copy is hidden from screen readers and skipped by Tab. Beside
-  # the label, Pause stops the line where it is and becomes Play, until pressed
-  # again: LiveView's own toggle of `data-paused` on the section, which keeps
-  # through the page's updates and is forgotten with the page. Fewer, or with
-  # less motion, the newest few stand still and there is no Pause. Notebook:
-  # the newest notebook page made public, by its project's title and its Key.
+  # Key, opening its place in the fleet's Public place. Notebook: the newest
+  # notebook page made public, by its project's title and its Key.
   defp recent(assigns) do
-    assigns = assign(assigns, :slides?, length(assigns.public) >= @slides_from)
-
     ~H"""
     <div class="rl-recent">
       <section
@@ -560,30 +548,13 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
       >
         <div class="rl-recent__head">
           <h2 id="home-recent-title" class="rl-recent__label">Recent</h2>
-          <button
-            :if={@slides?}
-            id="home-recent-pause"
-            type="button"
-            class="rl-recent__toggle"
-            phx-click={JS.toggle_attribute({"data-paused", ""}, to: "#home-recent")}
-          >
-            <span class="rl-recent__pause">Pause</span><span class="rl-recent__play">Play</span>
-          </button>
         </div>
-        <div
-          id="home-recent-band"
-          class="rl-ticker"
-          data-slides={@slides?}
-          style={"--rl-ticker-items: #{length(@public)}"}
-        >
+        <div id="home-recent-band" class="rl-ticker">
           <div class="rl-ticker__track">
             <ul id="home-recent-list" class="rl-ticker__list">
               <li :for={item <- @public} id={"home-recent-#{item.id}"}>
                 <.public_item item={item} />
               </li>
-            </ul>
-            <ul :if={@slides?} class="rl-ticker__list" aria-hidden="true" inert>
-              <li :for={item <- @public}><.public_item item={item} /></li>
             </ul>
           </div>
         </div>
@@ -639,55 +610,21 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
 
   # The Key on offer's card art over "Buy Key", and under it one line: the
   # Key's number and price while the sale is open, otherwise the reason the
-  # button can't be pressed. While Classic is coming soon the card's tag names
-  # the first Key, the one the sale will open with, and a press of the button
-  # shakes it and sends nothing. The card and its price tag are the same in
-  # every state. Under a mouse the card has dust outside its edge and, when
-  # pointed at, a shuffle of a hundred real Keys over the pass (NextKeyCard
-  # draws both); the shuffle's picture loads only once the dust shows.
+  # button can't be pressed.
   defp buy_key(assigns) do
     assigns = assign(assigns, BuyKey.offer(assigns.classic))
 
     ~H"""
-    <div id="home-buy" class="rl-buy" data-buy={@state} data-key-preview>
-      <div
-        id="home-buy-card"
-        class="rl-buy__card"
-        phx-hook="NextKeyCard"
-        aria-hidden="true"
-        data-key-card
-      >
-        <canvas
-          id="home-buy-dust"
-          class="rl-buy__dust"
-          phx-mounted={JS.ignore_attributes(["width", "height"])}
-          data-key-dust
-        ></canvas>
-        <div
-          id="home-buy-tilt"
-          class="rl-buy__tilt"
-          phx-mounted={JS.ignore_attributes(["style"])}
-          data-key-tilt
-        >
+    <div id="home-buy" class="rl-buy" data-buy={@state}>
+      <div id="home-buy-card" class="rl-buy__card" aria-hidden="true">
+        <div id="home-buy-tilt" class="rl-buy__tilt">
           <img
             id="home-buy-pass"
-            phx-mounted={JS.ignore_attributes(["style"])}
             src={~p"/images/keyfleet/home/next-key-pass.webp"}
             width="600"
             height="754"
             alt=""
             fetchpriority="high"
-            data-key-pass
-          />
-          <img
-            id="home-buy-shuffle"
-            class="rl-buy__shuffle"
-            phx-mounted={JS.ignore_attributes(["src", "style"])}
-            data-src={~p"/images/keyfleet/home/next-key-shuffle.webp"}
-            width="480"
-            height="600"
-            alt=""
-            data-key-shuffle
           />
           <span :if={@price} id="home-buy-tag" class="rl-buy__tag">{@price}</span>
         </div>
@@ -727,22 +664,16 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
     required: true,
     doc: "The distance between neighbouring tiles, in CSS pixels."
 
-  # A field of hex tiles behind a section: the stylesheet draws them still,
-  # and under a mouse the GPU draws them over that once its first frame has
-  # landed. A tile sits on the field's centre.
+  # A static field of hex tiles behind a section.
   defp hex_field(assigns) do
     ~H"""
     <div
       id={@id}
       class={["rl-field", @class]}
-      phx-hook="HexField"
-      phx-mounted={JS.ignore_attributes(["data-field-ready"])}
-      data-field-cell={@cell}
       style={"--rl-cell: #{@cell}px"}
       aria-hidden="true"
     >
       <div class="rl-field__still"></div>
-      <canvas id={"#{@id}-canvas"} class="rl-field__canvas" phx-update="ignore" data-field-canvas></canvas>
     </div>
     """
   end

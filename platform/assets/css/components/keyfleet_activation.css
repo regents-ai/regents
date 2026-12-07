@@ -397,7 +397,7 @@
       transform var(--duration-fast) var(--ease-out);
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .kf-activate__fleet-tab:hover {
       background: var(--color-surface-hover);
       color: var(--color-fg);
@@ -496,6 +496,128 @@
     font-size: 0.9rem;
     font-weight: 400;
     line-height: 1.45;
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .kf-activate__paired-notice {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  /* Destructive hold-to-confirm button: linear clip-path sweep on pointer press,
+     quick spring-back on early release, and instant two-step confirmation for
+     keyboard users and reduced-motion sessions. */
+  .kf-hold-confirm {
+    position: relative;
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .kf-hold-confirm__fill {
+    position: absolute;
+    inset: 0;
+    z-index: var(--rg-layer-card);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: inherit;
+    background: var(--color-error);
+    color: var(--color-bg);
+    font-weight: var(--font-weight-medium, 500);
+    white-space: nowrap;
+    pointer-events: none;
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path var(--duration-base) var(--ease-out);
+  }
+
+  .kf-hold-confirm[data-holding] .kf-hold-confirm__fill {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path var(--kf-hold-ms, 1600ms) linear;
+  }
+
+  .kf-hold-confirm[data-armed] {
+    border-color: color-mix(in oklab, var(--color-error) 55%, transparent);
+    background: color-mix(in oklab, var(--color-error) 12%, transparent);
+    color: var(--color-error);
+    transition: none;
+  }
+
+  /* Keyfleet disclosures (`automations_live.ex`): rotating chevron and subtle
+     body arrival bridging from the summary trigger. */
+  .kf-details__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    list-style: none;
+  }
+
+  .kf-details__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .kf-details__mark {
+    color: var(--color-fg-muted);
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .kf-details[open] > .kf-details__summary .kf-details__mark {
+    transform: rotate(90deg);
+  }
+
+  .kf-details__summary:focus-visible .kf-details__mark {
+    transition: none;
+  }
+
+  .kf-details[open] > :not(summary) {
+    transition:
+      opacity var(--duration-popover-in) var(--ease-out),
+      transform var(--duration-popover-in) var(--ease-out);
+  }
+
+  @starting-style {
+    .kf-details[open] > :not(summary) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kf-activate__paired-notice {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+
+    @starting-style {
+      .kf-activate__paired-notice {
+        opacity: 0;
+        transform: none;
+      }
+    }
+
+    .kf-hold-confirm__fill {
+      display: none;
+    }
+
+    .kf-details__mark {
+      transition: none;
+    }
+
+    .kf-details[open] > :not(summary) {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+
+    @starting-style {
+      .kf-details[open] > :not(summary) {
+        opacity: 0;
+        transform: none;
+      }
+    }
   }
 
   .kf-activate__tabs {

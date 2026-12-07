@@ -154,36 +154,16 @@
 /* The close-up stands in for the number; the agent dot stays. */
 .km-tile[data-pic] > span:first-of-type { font-size: 0; }
 
-/* Under the pointer a sold key's hex rises and its close-up draws back
-   inside it, a zoom out. A tap on a phone leaves the map still. */
+/* Under a fine pointer a sold key's rim highlights without scaling, shifting
+   neighbouring tiles, or mutating an inherited custom property on the tile
+   subtree as the cursor sweeps across the map. */
 @media (hover: hover) and (pointer: fine) {
-  .km-tile::before,
-  .km-tile::after,
-  .km-pic,
-  .km-pic > img {
-    transition: transform var(--duration-fast) var(--ease-out);
+  .km-tile::before {
+    transition: background-color var(--duration-fast) var(--ease-out);
   }
 
-  .km-tile:hover:not([data-state~="unsold"]) {
-    z-index: var(--rg-layer-card);
-    filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--palette-black) 35%, transparent));
-  }
-
-  .km-tile:hover:not([data-state~="unsold"])::before,
-  .km-tile:hover:not([data-state~="unsold"])::after,
-  .km-tile:hover:not([data-state~="unsold"]) > .km-pic {
-    transform: scale(1.18);
-  }
-
-  .km-tile:hover > .km-pic > img { transform: scale(0.8); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .km-tile::before,
-  .km-tile::after,
-  .km-pic,
-  .km-pic > img {
-    transition: none;
+  .km-tile:hover:not([data-state~="unsold"])::before {
+    background-color: var(--color-fg);
   }
 }
 

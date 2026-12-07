@@ -13,7 +13,7 @@ const velocityScale = 16
 // Per-millisecond friction, applied as friction^dt.
 const friction = 0.997
 const minVelocity = 0.05
-const focusDuration = 400
+const focusDuration = 280
 // How far a press may travel and still count as a tap.
 const tapTravel: Record<string, number> = {mouse: 6, pen: 6, touch: 10}
 // How far one pixel of wheel travel zooms: a mouse wheel's notch, or a
