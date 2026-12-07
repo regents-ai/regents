@@ -35,47 +35,38 @@
   }
 
   :root[data-marketing][data-hero="opening"] .bar {
-    transition: opacity 300ms var(--ease-out) 200ms;
+    transition: opacity 220ms var(--ease-out) 40ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__label {
     transition:
-      opacity 400ms var(--ease-out) 250ms,
-      transform 400ms var(--ease-out) 250ms;
+      opacity 220ms var(--ease-out) 40ms,
+      transform 220ms var(--ease-out) 40ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__title {
     transition:
-      opacity 500ms var(--ease-out) 320ms,
-      transform 500ms var(--ease-out) 320ms;
+      opacity 260ms var(--ease-out) 70ms,
+      transform 260ms var(--ease-out) 70ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__sentence {
     transition:
-      opacity 450ms var(--ease-out) 400ms,
-      transform 450ms var(--ease-out) 400ms;
+      opacity 240ms var(--ease-out) 110ms,
+      transform 240ms var(--ease-out) 110ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__actions {
     transition:
-      opacity 400ms var(--ease-out) 460ms,
-      transform 400ms var(--ease-out) 460ms;
+      opacity 220ms var(--ease-out) 140ms,
+      transform 220ms var(--ease-out) 140ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__note {
     transition:
-      opacity 380ms var(--ease-out) 490ms,
-      transform 380ms var(--ease-out) 490ms;
+      opacity 220ms var(--ease-out) 160ms,
+      transform 220ms var(--ease-out) 160ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__scroll {
     transition:
-      opacity 360ms var(--ease-out) 500ms,
-      transform 360ms var(--ease-out) 500ms;
+      opacity 220ms var(--ease-out) 160ms,
+      transform 220ms var(--ease-out) 160ms;
   }
-
-  :root[data-marketing] .hero__announcement {
-    animation: hero-announcement-in 240ms var(--ease-out) 500ms both;
-  }
-}
-
-@keyframes hero-announcement-in {
-  from { opacity: 0; visibility: hidden; translate: 0 4px; }
-  to { opacity: 1; visibility: visible; translate: 0; }
 }
 
 @scope (:root[data-marketing]) {

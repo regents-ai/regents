@@ -14,7 +14,7 @@
  * degrees, and the names and lines on the page turn with it. A finger or a pen
  * leaves it where it is, and nothing is drawn while nothing moves.
  */
-import {createScope, createTimeline, stagger, utils, type Scope} from "animejs"
+import {createScope, type Scope} from "animejs"
 
 import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
 import type {LabBlocksRenderer, Palette} from "../lab_blocks/renderer"
@@ -175,42 +175,6 @@ export const LabBlocks = {
         play(targets, {opacity: {from: (el: unknown) => from.get(el as Element)!}, duration: FAST, ease: EASE_OUT})
       })
 
-      /**
-       * The one arrival: the crown comes up from its left, the products' blocks
-       * settle from the farthest to the nearest, the beams draw out from their
-       * first end, and the names follow.
-       */
-      scope.add("enter", () => {
-        const shows = root.querySelector(`.lab-blocks__nodes[data-layout="${layout()}"]`)
-        const crown = [...root.querySelectorAll<SVGUseElement>(".lab-blocks__crown use")]
-          .map(cell => ({cell, left: cell.getBoundingClientRect().left}))
-          .sort((a, b) => a.left - b.left)
-          .map(({cell}) => cell)
-        // A beam's stroke is drawn on the screen, not stretched with the stage, so
-        // its dash is as long as the beam is on the screen.
-        const beams = [...root.querySelectorAll<SVGLineElement>("[data-art-link]")]
-        const lengths = new Map(beams.map(beam => {
-          const box = beam.getScreenCTM()
-          if (!box) return [beam, 0]
-          const from = beam.getPointAtLength(0).matrixTransform(box)
-          const to = beam.getPointAtLength(beam.getTotalLength()).matrixTransform(box)
-          return [beam, Math.hypot(to.x - from.x, to.y - from.y)]
-        }))
-        const length = (beam: unknown) => lengths.get(beam as SVGLineElement) ?? 0
-        const nodes = shows ? shows.querySelectorAll("[data-art-node]") : []
-        createTimeline({
-          defaults: {ease: EASE_OUT},
-          onComplete: self => {
-            root.dataset.labBlocksMotion = "rest"
-            utils.cleanInlineStyles(self)
-          },
-        })
-          .add(crown, {opacity: [0, 1], scale: [0.9, 1], duration: 520, delay: stagger(18)}, 0)
-          .add(nodes, {opacity: [0, 1], scale: [0.82, 1], duration: 560, delay: stagger(60)}, 140)
-          .set(beams, {opacity: 1, strokeDasharray: (beam: unknown) => `${length(beam)} ${length(beam)}`, strokeDashoffset: length}, 0)
-          .add(beams, {strokeDashoffset: 0, duration: 520, delay: stagger(28)}, 420)
-      })
-
       const events = new AbortController()
       const options = {signal: events.signal}
       root.addEventListener("pointerover", (event: PointerEvent) => {
@@ -266,17 +230,7 @@ export const LabBlocks = {
       }
     })
 
-    // The scene waits undrawn only while the stylesheet still holds it; a page
-    // whose script came late, or a visitor who asked for less motion, gets it as it is.
-    const waiting = root
-      .getAnimations({subtree: true})
-      .some(animation => animation instanceof CSSAnimation && animation.animationName.startsWith("lab-blocks-wait"))
-    if (waiting && !still(root)) {
-      root.dataset.labBlocksMotion = "entering"
-      scope.methods.enter!()
-    } else {
-      root.dataset.labBlocksMotion = "rest"
-    }
+    root.dataset.labBlocksMotion = "rest"
 
     this.island = createCanvasIsland<LabBlocksRenderer>(root, {}, {
       canvasSelector: "[data-lab-blocks-canvas]",

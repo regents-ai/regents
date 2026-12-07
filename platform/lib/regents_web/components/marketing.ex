@@ -809,7 +809,13 @@ defmodule RegentsWeb.Components.Marketing do
     assigns = assign(assigns, tools: tools, count: length(tools))
 
     ~H"""
-    <dialog class="window" id="tools" aria-labelledby="tools-title" phx-update="ignore">
+    <dialog
+      class="window"
+      id="tools"
+      aria-labelledby="tools-title"
+      data-motion="css"
+      phx-update="ignore"
+    >
       <div class="window__head">
         <div class="window__words">
           <h2 class="window__title" id="tools-title">Agent Tools</h2>

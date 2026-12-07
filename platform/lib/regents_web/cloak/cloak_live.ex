@@ -958,6 +958,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         id="cloak-intro"
         class="cloak-intro"
         aria-label="Intro"
+        data-motion="css"
         phx-hook=".IntroFilm"
         data-trigger="cloak-watch"
       >

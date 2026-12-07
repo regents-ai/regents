@@ -50,22 +50,11 @@ a.rg-discussion__author {
    2. Marketing, Protocol, Account & Docs Controls
    ========================================================================== */
 
-.btn::before,
 .copy,
-.bar__brand,
-.bar__trigger,
-.bar__link,
-.bar__menu-button,
-.menu__link,
-.sheet__link,
 .footer__icons a,
 .card,
-.quiet-card,
 .plate,
-.window__close,
-.highlight,
-.result,
-.launch {
+.window__close {
   transition:
     color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
@@ -74,23 +63,21 @@ a.rg-discussion__author {
     transform var(--duration-fast) var(--ease-out);
 }
 
-.account-product-card,
-.account-overview__strip dd a,
-.account-product-card__list a,
-.stake-for-other__change,
-.stake-contract-link,
+.bar__brand,
+.bar__trigger,
+.bar__link,
+.bar__menu-button,
+.menu__link,
+.sheet__link {
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
 .stake-info,
-.cloak-agent-doc summary,
 .cloak-intro__close,
-.docs-tabs a,
-.docs-nav li a,
-.docs-nav__group summary,
-.docs-nav__foot a,
-.docs-toc__list a,
-.docs-toc-phone summary,
-.docs-menu a,
-.docs-pager a,
-.docs-crumbs a,
 .agent-start__tabs a {
   cursor: pointer;
   transition:
@@ -98,6 +85,23 @@ a.rg-discussion__author {
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
     transform var(--duration-fast) var(--ease-out);
+}
+
+.account-overview__strip dd a,
+.account-product-card__list a,
+.stake-for-other__change,
+.stake-contract-link,
+.cloak-agent-doc summary,
+.docs-toc__list a,
+.docs-toc-phone summary,
+.docs-menu a,
+.docs-pager a,
+.docs-crumbs a {
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 
 /* ==========================================================================
@@ -279,16 +283,7 @@ a.wallet-bench__score {
     background: color-mix(in oklch, var(--color-fg) 8%, transparent);
   }
 
-  /* Marketing buttons, nav & dropdown items */
-  .btn--primary:not(:disabled):hover::before {
-    filter: brightness(0.94);
-  }
-
-  .btn--secondary:not(:disabled):hover::before {
-    background: color-mix(in oklch, var(--color-fg) 8%, transparent);
-    border-color: var(--color-fg);
-  }
-
+  /* Marketing nav & dropdown items */
   .copy:hover {
     border-color: var(--color-fg);
     background: color-mix(in oklch, var(--color-fg) 8%, transparent);
@@ -307,23 +302,18 @@ a.wallet-bench__score {
     background: color-mix(in oklch, currentColor 7%, transparent);
   }
 
-  .card:hover,
-  .highlight:hover,
-  .result:hover,
-  .launch:hover {
+  .card:hover {
     border-color: var(--color-fg);
   }
 
   /* Protocol, Account, Cloak & Docs */
   .stake-for-other__change:hover,
-  .stake-contract-link:hover,
-  .docs-nav__foot a:hover {
+  .stake-contract-link:hover {
     color: var(--color-fg);
     opacity: 0.85;
   }
 
   .cloak-agent-doc summary:hover,
-  .docs-nav__group summary:hover,
   .docs-toc-phone summary:hover {
     color: var(--color-fg);
     background: color-mix(in oklch, var(--color-fg) 6%, transparent);
@@ -410,7 +400,6 @@ a.wallet-bench__score {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .btn:not(:disabled):active::before,
   .copy:active,
   .rg-bar__product:active,
   .rg-bar__crown:active,
@@ -441,15 +430,10 @@ a.wallet-bench__score {
     transform: scale(var(--active-scale));
   }
 
-  /* Subtle press on cards, tabs, pills & rows */
+  /* Subtle press on interactive cards, tabs, pills & rows */
   .card:active,
-  .quiet-card:active,
   .plate:active,
-  .highlight:active,
-  .result:active,
-  .launch:active,
   .rg-blog__entry > a:active,
-  .docs-pager a:active,
   .fleet-entry__card:active,
   .hall-proposal:active,
   .fleet-channel:active,
@@ -469,13 +453,6 @@ a.wallet-bench__score {
     transform: scale(0.985);
   }
 
-  .rg-tabs .rg-tabs__tab:active,
-  .rg-bar__item:active,
-  .rg-bar__links a:active,
-  .bar__trigger:active,
-  .bar__link:active,
-  .sheet__link:active,
-  .docs-tabs a:active,
   .fleet-keys-switch a:active,
   .auction-tabs__tab:active,
   .earn__tabs a:active,

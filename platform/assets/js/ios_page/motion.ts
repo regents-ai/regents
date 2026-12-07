@@ -20,7 +20,6 @@ import {
   createScope,
   cubicBezier,
   spring,
-  stagger,
   type AnimatableObject,
   type Scope,
 } from "animejs"
@@ -148,20 +147,9 @@ export function createIosSplashMotion(root: HTMLElement): IosSplashMotionControl
           play(panel, {
             opacity: {from: 0.6},
             scale: {from: 0.97},
-            filter: ["blur(2px)", "blur(0px)"],
             duration: SWAP_DURATION,
             ease: SNAP_EASE,
           })
-          const rows = [...panel.querySelectorAll<HTMLElement>("[data-ios-phone-row]")]
-          if (rows.length > 0) {
-            play(rows, {
-              opacity: {from: 0.4},
-              y: {from: 6},
-              delay: stagger(32),
-              duration: SWAP_DURATION,
-              ease: SNAP_EASE,
-            })
-          }
         })
 
         const activatePhoneTab = (targetTab: HTMLButtonElement, animated: boolean) => {
@@ -478,7 +466,6 @@ export function createIosSplashMotion(root: HTMLElement): IosSplashMotionControl
           play(panel, {
             opacity: {from: 0.65},
             scale: {from: 0.97},
-            filter: ["blur(2px)", "blur(0px)"],
             duration: SWAP_DURATION,
             ease: SNAP_EASE,
           })

@@ -10,7 +10,7 @@
  * Moves in percent name both ends, so they stay a share of the panel's own
  * size instead of being converted to pixels.
  */
-import {createScope, cubicBezier, stagger} from "animejs"
+import {createScope, cubicBezier} from "animejs"
 import {BASE, EASE_OUT, SLOW, lastInputByPointer, play, rest, still} from "./shared"
 import type {Hook} from "../../hook_composition"
 
@@ -32,12 +32,11 @@ export const menu = (el: Element) =>
     ease: EASE_OUT,
   })
 
-// A list fades in and rises a little, its items one after another, in about
-// 160 ms. Every item can be pressed from the first frame.
+// A list fades in and rises a little as one crisp unit. Every item can be
+// pressed from the first frame.
 export function list(el: HTMLElement) {
   settle(el)
-  play(el, {opacity: {from: 0}, y: {from: 4}, duration: 100, ease: EASE_OUT})
-  return play(items(el), {opacity: {from: 0}, y: {from: 4}, duration: 110, delay: stagger(5), ease: EASE_OUT})
+  return play(el, {opacity: {from: 0}, y: {from: 4}, duration: 100, ease: EASE_OUT})
 }
 
 // Closing a list hides it at once in the page, so it stays drawn while it
@@ -53,12 +52,9 @@ export function unlist(el: HTMLElement) {
 // A list that opens with no move, from a key or with less motion asked for:
 // one still leaving stops there and shows at rest.
 export function settle(el: HTMLElement) {
-  rest([el, ...items(el)])
+  rest(el)
   delete el.dataset.leaving
 }
-
-// A list's items, without the name a fieldset gives it.
-const items = (el: HTMLElement) => [...el.children].filter(child => !(child instanceof HTMLLegendElement))
 
 export const backdrop = (el: Element) =>
   play(el, {opacity: {from: 0}, duration: BASE, ease: EASE_OUT})

@@ -783,7 +783,6 @@
 @media (hover: hover) and (pointer: fine) {
   .redeem-nft-card:hover {
     border-color: var(--hairline-strong);
-    box-shadow: var(--shadow-md);
   }
 }
 

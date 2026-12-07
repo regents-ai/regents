@@ -802,8 +802,7 @@
   gap: 12px;
   transition:
     opacity 180ms var(--ease-out),
-    transform 180ms var(--ease-out),
-    filter 180ms ease;
+    transform 180ms var(--ease-out);
 }
 
 .ios-screen-head {
@@ -1946,14 +1945,6 @@
   color: var(--ios-fg);
   font-size: 0.875rem;
   font-weight: 600;
-  transition: transform 180ms var(--ease-out), border-color 160ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .ios-capsule:hover {
-    transform: translateY(-2px);
-    border-color: var(--ios-lilac);
-  }
 }
 
 .ios-capsule__dot {
@@ -2033,14 +2024,6 @@
   border: 1px solid var(--ios-border);
   border-radius: var(--radius-lg);
   background: var(--ios-surface-alt);
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .ios-craft-item:hover {
-    border-color: var(--ios-border-strong);
-    background: var(--ios-surface-raised);
-  }
 }
 
 .ios-craft-item__icon {

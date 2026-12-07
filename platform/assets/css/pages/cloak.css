@@ -3657,9 +3657,6 @@
   border: 1px solid var(--cloak-hub-border);
   border-radius: var(--radius-lg);
   background: var(--cloak-hub-tile);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
 }
 
 .cloak-hub__row--mobile .cloak-hub__card {
@@ -3672,13 +3669,6 @@
 
 .cloak-hub__card--compact .cloak-hub__meta {
   margin-block-start: 0;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .cloak-hub__card:hover {
-    border-color: var(--cloak-hub-border-strong);
-    background: var(--cloak-hub-tile-hover);
-  }
 }
 
 .cloak-hub__mark {

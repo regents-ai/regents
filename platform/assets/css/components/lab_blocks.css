@@ -52,9 +52,9 @@
   overflow: hidden;
 }
 
-/* The GPU picture stays out of sight until a frame of it has really drawn and
-   the scene has come in, then fades over the still one, which steps aside once
-   it is covered. */
+/* The GPU picture stays out of sight until a frame of it has really drawn,
+   then fades over the immediately-visible still picture, which steps aside
+   once it is covered. */
 .lab-blocks__canvas {
   z-index: var(--rg-layer-card);
   opacity: 0;
@@ -62,11 +62,11 @@
   transition: opacity 480ms var(--ease-out);
 }
 
-.lab-blocks[data-lab-blocks-ready="true"][data-lab-blocks-motion="rest"] .lab-blocks__canvas {
+.lab-blocks[data-lab-blocks-ready="true"] .lab-blocks__canvas {
   opacity: 1;
 }
 
-.lab-blocks[data-lab-blocks-ready="true"][data-lab-blocks-motion="rest"] .lab-blocks__art {
+.lab-blocks[data-lab-blocks-ready="true"] .lab-blocks__art {
   visibility: hidden;
   transition: visibility 0s 480ms;
 }
@@ -329,16 +329,6 @@
     --c: var(--nc);
   }
 }
-
-/* The one arrival. Keep product names immediately legible on first paint so the
-   3D blocks are never unlabeled while motion initializes or waits for hydration. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .lab-blocks:not([data-lab-blocks-motion]) :is([data-art-node], .lab-blocks__crown use, [data-art-link]) { animation: lab-blocks-wait 4s step-end; }
-
-  .lab-blocks[data-lab-blocks-motion="entering"] :is([data-art-node], .lab-blocks__crown use, [data-art-link]) { opacity: 0; }
-}
-
-@keyframes lab-blocks-wait { from { opacity: 0; } }
 
 /* With the system's own colours, the blocks are plain shapes and the lines show. */
 @media (forced-colors: active) {

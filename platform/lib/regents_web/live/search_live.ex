@@ -28,7 +28,12 @@ defmodule RegentsWeb.SearchLive do
       assigns = %{content: content}
 
       ~H"""
-      <Regent.Structure.dialog id="shell-search" class="shell-search" aria-label="Search all apps">
+      <Regent.Structure.dialog
+        id="shell-search"
+        class="shell-search"
+        aria-label="Search all apps"
+        data-motion="reduced"
+      >
         {@content}
       </Regent.Structure.dialog>
       """

@@ -278,20 +278,13 @@
   color: var(--color-fg);
   box-shadow: var(--shadow-sm);
   text-decoration: none;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) {
   .docs-hub__card:hover {
     border-color: var(--hairline-strong);
-    box-shadow: var(--shadow-md);
   }
-}
-
-.docs-hub__card:active {
-  transform: scale(var(--active-scale));
 }
 
 .docs-hub__head {
@@ -568,20 +561,13 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   text-decoration: none;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) {
   .docs-pager a:hover {
     border-color: var(--hairline-strong);
-    box-shadow: var(--shadow-md);
   }
-}
-
-.docs-pager a:active {
-  transform: scale(var(--active-scale));
 }
 
 .docs-pager span {
