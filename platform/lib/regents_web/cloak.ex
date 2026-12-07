@@ -59,6 +59,19 @@ defmodule RegentsWeb.Cloak do
   @releases_url "https://github.com/regents-ai/cloak/releases"
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
+  @windows_beta_release %{
+    version: "0.7.3",
+    tag: "windows-0.7.3-beta.1",
+    exe_filename: "Regents.Cloak_0.7.3_x64-setup.exe",
+    exe_url:
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.7.3-beta.1/Regents.Cloak_0.7.3_x64-setup.exe",
+    exe_sha256: "8d00529fef27da3523c5b7508da91685649580daf79268046b6f55f669fc9a88",
+    msi_filename: "Regents.Cloak_0.7.3_x64_en-US.msi",
+    msi_url:
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.7.3-beta.1/Regents.Cloak_0.7.3_x64_en-US.msi",
+    msi_sha256: "6821b25e7bf4df700df494641c01ded593b62836e8d08e55e9b21dc3d99f89f1",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.7.3-beta.1"
+  }
   @source_url "https://github.com/regents-ai/cloak"
   @docs_path "/docs/cloak/reference"
   @claude_code_docs_path "/docs/cloak/claude-code"
@@ -876,6 +889,7 @@ defmodule RegentsWeb.Cloak do
   def agent_docs, do: @agent_docs
   def install_path, do: @install_path
   def download_hub_path, do: @download_hub_path
+  def windows_beta_release, do: @windows_beta_release
   def install_heading, do: @install_heading
   def install_intro, do: @install_intro
   def install_steps, do: @install_steps
@@ -1192,6 +1206,7 @@ defmodule RegentsWeb.Cloak do
   def download_hub_markdown do
     checksums = release_checksums()
     dl_url = download_url(checksums)
+    win = @windows_beta_release
 
     """
     # Download Regents Cloak
@@ -1201,7 +1216,7 @@ defmodule RegentsWeb.Cloak do
     ## Apps
 
     - **macOS (Apple silicon · macOS 26+):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-    - **Windows (Beta · Windows 11 x64):** [GitHub Releases](#{@releases_url})
+    - **Windows (Beta #{win.version} · Windows 11 x64):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes & SmartScreen guide](#{win.release_url})
     - **Linux (Preview · Ubuntu 24.04+ x64 & ARM64):** [GitHub Releases](#{@releases_url})
 
     ## Mobile

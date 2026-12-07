@@ -1013,6 +1013,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
     assigns =
       assign(assigns,
         checksums: checksums,
+        windows_beta: Cloak.windows_beta_release(),
         ios_beta_qr_path: @ios_beta_qr_path
       )
 
@@ -1080,25 +1081,31 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </div>
             <div class="cloak-hub__actions">
               <a
-                href={Cloak.releases_url()}
-                target="_blank"
+                id="cloak-hub-download-windows"
+                href={@windows_beta.exe_url}
                 rel="noopener noreferrer"
                 class="cloak-hub__action cloak-hub__action--primary"
               >
-                <span>Releases</span>
+                <span>Download</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                href={@windows_beta.msi_url}
+                rel="noopener noreferrer"
+                class="cloak-hub__action"
+              >
+                <span>MSI</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                href={@windows_beta.release_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="cloak-hub__action"
+              >
+                <span>Notes</span>
                 <span aria-hidden="true">↗</span>
               </a>
-              <button
-                id="cloak-hub-updates-windows"
-                type="button"
-                class="cloak-hub__action"
-                phx-click="open_cloak_hub_modal"
-                phx-value-modal="updates"
-                phx-value-platform="Windows"
-              >
-                <span>Get updates</span>
-                <span aria-hidden="true">→</span>
-              </button>
             </div>
           </article>
 

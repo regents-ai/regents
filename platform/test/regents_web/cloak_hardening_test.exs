@@ -124,10 +124,18 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, rel.dmg_sha256)
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
+      win = Cloak.windows_beta_release()
+      assert String.contains?(hub_md, win.tag)
+      assert String.contains?(hub_md, win.exe_url)
+      assert String.contains?(hub_md, win.exe_sha256)
+
       hub_html = render_component(&CloakLive.download_hub/1, checksums: rel)
       assert hub_html =~ "Download Cloak"
       assert hub_html =~ "macOS"
       assert hub_html =~ "Windows"
+      assert hub_html =~ win.exe_url
+      assert hub_html =~ win.msi_url
+      assert hub_html =~ win.release_url
       assert hub_html =~ "Linux"
       assert hub_html =~ "iPhone &amp; iPad"
       assert hub_html =~ "Android"
