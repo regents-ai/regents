@@ -11,6 +11,7 @@ defmodule RegentsWeb.DocsLive do
   use RegentsWeb, :html
 
   alias Phoenix.LiveView.JS
+  alias RegentsWeb.Components.RegentLinks
   alias RegentsWeb.{Docs, Docs.Pages, PublicDocuments}
 
   # Order of product cards on the `/docs` overview hub (products in canonical
@@ -59,6 +60,10 @@ defmodule RegentsWeb.DocsLive do
       description: description,
       previous: previous,
       next: next,
+      github_url:
+        if(page.path == "/docs", do: "https://github.com/regents-ai", else: product.github_url),
+      github_label:
+        if(page.path == "/docs", do: "Regents Labs on GitHub", else: "#{product.name} on GitHub"),
       claude: "https://claude.ai/new?" <> URI.encode_query(q: ask),
       chatgpt: "https://chatgpt.com/?" <> URI.encode_query(q: ask)
     }
@@ -81,6 +86,17 @@ defmodule RegentsWeb.DocsLive do
     >
       <div :if={!@iphone_beta?} class="docs-bar">
         <header class="docs-top">
+          <a
+            id="docs-github-link"
+            class="docs-github"
+            href={@docs.github_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={"#{@docs.github_label}, opens in a new tab"}
+          >
+            <RegentLinks.source_icon kind={:github} />
+            <span>GitHub</span>
+          </a>
           <span class="docs-ask">
             <Regent.Primitives.button
               id="docs-ask-trigger"

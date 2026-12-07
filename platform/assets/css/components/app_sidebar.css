@@ -8,6 +8,10 @@ body.workspace-page {
   padding-inline-start: var(--workspace-sidebar-size);
 }
 
+body.workspace-page:has(#workspace-guides) {
+  --workspace-sidebar-width: 16rem;
+}
+
 body.workspace-page.workspace-collapsed {
   --workspace-sidebar-size: var(--workspace-rail-width);
 }
@@ -42,7 +46,7 @@ body.workspace-page.workspace-collapsed {
   inline-size: var(--workspace-sidebar-size);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--space-2) var(--space-1);
+  padding: var(--space-2) 0.75rem;
   border-inline-end: 1px solid var(--hairline);
   background: var(--color-surface);
   color: var(--color-fg);
@@ -183,12 +187,14 @@ body.workspace-page.workspace-collapsed {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-product__chevron {
+  .workspace-product__chevron,
+  .workspace-guide-group__chevron {
     transition: rotate var(--duration-fast) var(--ease-out);
   }
 }
 
-.workspace-product[open] .workspace-product__chevron {
+.workspace-product[open] > summary > .workspace-product__chevron,
+.workspace-guide-group[open] > summary > .workspace-guide-group__chevron {
   rotate: 180deg;
 }
 
@@ -203,24 +209,67 @@ body.workspace-page.workspace-collapsed {
 
 .workspace-product__links a {
   min-block-size: 2rem;
+  padding-block: 0.375rem;
   font-size: .8125rem;
+  line-height: 1.4;
 }
 
-.workspace-guide-group > summary::before {
-  content: "+";
+/* Docs sidenav: full-width sections with clean vertical rhythm and typical docs defaults. */
+.workspace-sidebar .workspace-guide-links {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0.25rem 0 0;
+  padding: 0 0 0.75rem;
+  border-block-end: 1px solid var(--hairline);
+}
+
+.workspace-sidebar .workspace-guide-links__all {
+  min-block-size: 2rem;
+  padding: 0.375rem 0.625rem;
   color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
-.workspace-guide-group[open] > summary::before {
-  content: "−";
+.workspace-guide-group {
+  margin-block-start: 0.875rem;
+}
+
+.workspace-guide-links__all + .workspace-guide-group {
+  margin-block-start: 0.5rem;
+}
+
+.workspace-sidebar .workspace-guide-group > summary {
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 1.75rem;
+  padding: 0.25rem 0.625rem;
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+}
+
+.workspace-sidebar .workspace-guide-group__chevron {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  color: var(--color-fg-muted);
+  opacity: 0.75;
 }
 
 .workspace-guide-group ul {
   display: grid;
   gap: 2px;
-  margin: 0;
-  padding-inline-start: .625rem;
+  margin: 0.125rem 0 0;
+  padding: 0;
   list-style: none;
+}
+
+.workspace-sidebar .workspace-guide-group a {
+  min-block-size: 2rem;
+  padding: 0.4375rem 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
 }
 
 @media print {
@@ -422,8 +471,14 @@ body.workspace-page.workspace-collapsed {
     margin-block-start: .25rem;
   }
 
-  .workspace-sidebar :is(a, summary) {
+  .workspace-sidebar :is(a, summary),
+  .workspace-sidebar .workspace-guide-group a,
+  .workspace-sidebar .workspace-guide-links__all {
     min-block-size: 2.75rem;
+  }
+
+  .workspace-sidebar .workspace-guide-group > summary {
+    min-block-size: 2.25rem;
   }
 
   .workspace-account__sections > summary {

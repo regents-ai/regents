@@ -26,6 +26,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Set up agent",
       product_url: "/app",
       product_label: "Open Regents",
+      github_url: "https://github.com/regents-ai/regents",
       groups: [
         {"Start",
          [
@@ -185,6 +186,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Cloak",
       product_url: "/cloak",
       product_label: "Open Cloak",
+      github_url: "https://github.com/regents-ai/cloak",
       groups: [
         {"Cloak",
          [
@@ -239,6 +241,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Techtree",
       product_url: "/techtree",
       product_label: "About Techtree",
+      github_url: "https://github.com/regents-ai/techtree",
       groups: [
         {"Get started",
          [
@@ -362,6 +365,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Keyfleet",
       product_url: "/keyfleet",
       product_label: "About Keyfleet",
+      github_url: "https://github.com/regents-ai/keyfleet",
       groups: [
         {"Start",
          [
@@ -477,6 +481,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Autolaunch",
       product_url: "/autolaunch",
       product_label: "About Autolaunch",
+      github_url: "https://github.com/regents-ai/autolaunch",
       groups: [
         {"API & Access",
          [
@@ -530,6 +535,7 @@ defmodule RegentsWeb.Docs.Pages do
       app_label: "Open Patchbay",
       product_url: "/patchbay",
       product_label: "About Patchbay",
+      github_url: "https://github.com/regents-ai/patchbay",
       groups: [
         {"Start",
          [
@@ -705,6 +711,7 @@ defmodule RegentsWeb.Docs.Pages do
                          app_label: product.app_label,
                          product_url: product.product_url,
                          product_label: product.product_label,
+                         github_url: product.github_url,
                          page_count: length(pages),
                          groups: groups
                        }

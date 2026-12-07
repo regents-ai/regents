@@ -412,6 +412,17 @@ defmodule RegentsWeb.Components.Marketing do
                         </span>
                       </span>
                     </a>
+                    <div class="menu__icons">
+                      <a
+                        class="menu__icon-link"
+                        href="https://github.com/regents-ai"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="GitHub, opens in a new tab"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </li>
@@ -471,6 +482,17 @@ defmodule RegentsWeb.Components.Marketing do
                         <span class="menu__name">Developer docs</span>
                       </span>
                     </a>
+                    <div class="menu__icons">
+                      <a
+                        class="menu__icon-link"
+                        href="https://github.com/regents-ai"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="GitHub, opens in a new tab"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </li>
@@ -505,17 +527,17 @@ defmodule RegentsWeb.Components.Marketing do
                         <span class="menu__name">AI &amp; SCIFI</span>
                       </span>
                     </a>
-                  </div>
-                  <div class="menu__column menu__column--tint">
-                    <p class="menu__heading">Regents Labs</p>
-                    <a class="menu__link" href="/about">
-                      <span class="menu__words"><span class="menu__name">About</span></span>
-                    </a>
                     <a class="menu__link" href="/changelog">
                       <span class="menu__words"><span class="menu__name">Changelog</span></span>
                     </a>
                     <a class="menu__link" href="/status">
                       <span class="menu__words"><span class="menu__name">System Status</span></span>
+                    </a>
+                  </div>
+                  <div class="menu__column menu__column--tint">
+                    <p class="menu__heading">Regents Labs</p>
+                    <a class="menu__link" href="/about">
+                      <span class="menu__words"><span class="menu__name">About</span></span>
                     </a>
                     <div class="menu__icons">
                       <a
@@ -668,9 +690,9 @@ defmodule RegentsWeb.Components.Marketing do
           <a class="sheet__link" href="/paper-pro-daily">Daily Research</a>
           <a class="sheet__link" href="/articles">Articles</a>
           <a class="sheet__link" href="/literature">AI &amp; SCIFI</a>
-          <a class="sheet__link" href="/about">About</a>
           <a class="sheet__link" href="/changelog">Changelog</a>
           <a class="sheet__link" href="/status">System Status</a>
+          <a class="sheet__link" href="/about">About</a>
           <div class="sheet__icons">
             <a
               class="menu__icon-link"

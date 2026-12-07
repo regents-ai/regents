@@ -188,14 +188,23 @@ defmodule RegentsWeb.Components.AppSidebar do
         <span class="workspace-sidebar__label">{@guides.title}</span>
         <Regent.Icons.icon name="chevron-down" class="workspace-product__chevron" />
       </summary>
-      <div class="workspace-product__links">
-        <a href="/docs" aria-current={@path == "/docs" && "page"}>All docs</a>
+      <div class="workspace-product__links workspace-guide-links">
+        <a
+          href="/docs"
+          class="workspace-guide-links__all"
+          aria-current={@path == "/docs" && "page"}
+        >
+          All docs
+        </a>
         <details
           :for={{label, links} <- @guides.groups}
           class="workspace-guide-group"
-          open={@path == "/docs" or Enum.any?(links, fn {_, path} -> path == @path end)}
+          open
         >
-          <summary>{label}</summary>
+          <summary>
+            <span>{label}</span>
+            <Regent.Icons.icon name="chevron-down" class="workspace-guide-group__chevron" />
+          </summary>
           <ul>
             <li :for={{text, href} <- links}>
               <a href={href} aria-current={href == @path && "page"}>{text}</a>

@@ -598,6 +598,15 @@
     inline-size: 14px;
     block-size: 14px;
   }
+  .subbar__links a.subbar__icon {
+    justify-content: center;
+    min-inline-size: 2.25rem;
+    padding-inline: 0;
+  }
+  .subbar__links a.subbar__icon .icon {
+    inline-size: 18px;
+    block-size: 18px;
+  }
   @media (hover: hover) and (pointer: fine) {
     .subbar__links a:hover {
       background: var(--color-surface-hover);

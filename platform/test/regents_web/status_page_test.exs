@@ -133,9 +133,37 @@ defmodule RegentsWeb.StatusPageTest do
         "cpu_verdict" => %{"tone" => "ok", "text" => "All under 80%"},
         "memory_verdict" => %{"tone" => "ok", "text" => "All under 75%"},
         "traffic_verdict" => %{"tone" => "ok", "text" => "8.15 req/s live"},
-        "cpu" => [%{"index" => 0, "key" => "platform", "name" => "Regents", "now" => 15.0, "tone" => "ok", "points" => trend}],
-        "memory" => [%{"index" => 0, "key" => "platform", "name" => "Regents", "now" => 42.0, "tone" => "ok", "points" => trend}],
-        "traffic" => [%{"index" => 0, "key" => "platform", "name" => "Regents", "now" => 7.68, "day" => 130_279, "tone" => "ok", "points" => trend}]
+        "cpu" => [
+          %{
+            "index" => 0,
+            "key" => "platform",
+            "name" => "Regents",
+            "now" => 15.0,
+            "tone" => "ok",
+            "points" => trend
+          }
+        ],
+        "memory" => [
+          %{
+            "index" => 0,
+            "key" => "platform",
+            "name" => "Regents",
+            "now" => 42.0,
+            "tone" => "ok",
+            "points" => trend
+          }
+        ],
+        "traffic" => [
+          %{
+            "index" => 0,
+            "key" => "platform",
+            "name" => "Regents",
+            "now" => 7.68,
+            "day" => 130_279,
+            "tone" => "ok",
+            "points" => trend
+          }
+        ]
       },
       "telemetry_services" => [
         %{
@@ -148,15 +176,47 @@ defmodule RegentsWeb.StatusPageTest do
           "machines_started" => 1,
           "machines_total" => 1,
           "machine_size" => "1 × performance 2 CPU · 4 GB",
-          "requests" => %{"per_second" => 7.68, "day" => 130_279, "not_found" => 320, "server_errors" => 1, "trend" => trend},
-          "response" => %{"p50_ms" => 4.4, "p95_ms" => 63.8, "p99_ms" => 140.2, "edge_p95_ms" => 88.1},
-          "cpu" => %{"now_percent" => 14.0, "allowance_now" => 15.0, "allowance_peak" => 40.0, "throttled_day" => 0},
-          "memory" => %{"used_mb" => 1680, "total_mb" => 4096, "percent" => 41.0, "peak_percent" => 45.0, "change_mb" => 12},
+          "requests" => %{
+            "per_second" => 7.68,
+            "day" => 130_279,
+            "not_found" => 320,
+            "server_errors" => 1,
+            "trend" => trend
+          },
+          "response" => %{
+            "p50_ms" => 4.4,
+            "p95_ms" => 63.8,
+            "p99_ms" => 140.2,
+            "edge_p95_ms" => 88.1
+          },
+          "cpu" => %{
+            "now_percent" => 14.0,
+            "allowance_now" => 15.0,
+            "allowance_peak" => 40.0,
+            "throttled_day" => 0
+          },
+          "memory" => %{
+            "used_mb" => 1680,
+            "total_mb" => 4096,
+            "percent" => 41.0,
+            "peak_percent" => 45.0,
+            "change_mb" => 12
+          },
           "limits" => %{"soft" => 0, "hard" => 0},
           "network" => %{"in_bps" => 48_000, "out_bps" => 240_000},
-          "engine" => %{"total_mb" => 280, "processes_mb" => 90, "binary_mb" => 24, "ets_mb" => 48, "code_mb" => 70, "process_count" => 1120, "run_queue" => 0},
+          "engine" => %{
+            "total_mb" => 280,
+            "processes_mb" => 90,
+            "binary_mb" => 24,
+            "ets_mb" => 48,
+            "code_mb" => 70,
+            "process_count" => 1120,
+            "run_queue" => 0
+          },
           "notes" => [],
-          "health_signals" => [%{"title" => "Wait for a database connection", "value" => "1.2 ms", "status" => "ok"}]
+          "health_signals" => [
+            %{"title" => "Wait for a database connection", "value" => "1.2 ms", "status" => "ok"}
+          ]
         }
       ],
       "servers" => %{
@@ -173,7 +233,13 @@ defmodule RegentsWeb.StatusPageTest do
         "stopped_count" => 7
       },
       "databases" => [
-        %{"name" => "regents-platform-prod", "status" => "ok", "state" => "ready", "region" => "iad", "attached_count" => 6}
+        %{
+          "name" => "regents-platform-prod",
+          "status" => "ok",
+          "state" => "ready",
+          "region" => "iad",
+          "attached_count" => 6
+        }
       ],
       "errors" => %{
         "log_counts_24h" => [%{"service" => "Regents", "count" => 24}],
@@ -196,13 +262,30 @@ defmodule RegentsWeb.StatusPageTest do
         ]
       },
       "alerts" => [
-        %{"at" => "2026-12-07T08:17:00Z", "severity" => "recovered", "source" => "Database", "title" => "Recovered after 26 min"}
+        %{
+          "at" => "2026-12-07T08:17:00Z",
+          "severity" => "recovered",
+          "source" => "Database",
+          "title" => "Recovered after 26 min"
+        }
       ],
       "releases" => [
-        %{"app" => "Regents", "version" => 589, "out_at" => "2026-12-07T17:11:59Z", "status" => "ok", "summary" => "nothing new"}
+        %{
+          "app" => "Regents",
+          "version" => 589,
+          "out_at" => "2026-12-07T17:11:59Z",
+          "status" => "ok",
+          "summary" => "nothing new"
+        }
       ],
       "boundary_probes" => [
-        %{"id" => "regents:home", "service" => "Regents", "ok" => true, "status" => 200, "latency_ms" => 18}
+        %{
+          "id" => "regents:home",
+          "service" => "Regents",
+          "ok" => true,
+          "status" => 200,
+          "latency_ms" => 18
+        }
       ]
     }
 
@@ -240,8 +323,13 @@ defmodule RegentsWeb.StatusPageTest do
     refute body =~ ".fly.dev"
 
     doc = Floki.parse_document!(body)
-    company_links = Floki.find(doc, "#menu-reading .menu__column--tint a.menu__link")
-    assert "/status" in Floki.attribute(company_links, "href")
+    company_links = Floki.find(doc, "#menu-reading .menu__column--span a.menu__link")
+    company_hrefs = Floki.attribute(company_links, "href")
+    assert "/status" in company_hrefs
+    assert "/changelog" in company_hrefs
+
+    labs_links = Floki.find(doc, "#menu-reading .menu__column--tint a.menu__link")
+    assert Floki.attribute(labs_links, "href") == ["/about"]
     assert PublicDocuments.sitemap() =~ "/status</loc>"
   end
 

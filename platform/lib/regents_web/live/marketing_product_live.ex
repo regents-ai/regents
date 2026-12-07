@@ -360,6 +360,17 @@ defmodule RegentsWeb.MarketingProductLive do
               <li><a href="/techtree/results">Results</a></li>
               <li><a href="/techtree/wallet-bench">Wallet Bench</a></li>
               <li><a href="/techtree/docs">Docs</a></li>
+              <li>
+                <a
+                  class="subbar__icon"
+                  href="https://github.com/regents-ai/techtree"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Techtree on GitHub, opens in a new tab"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
+                </a>
+              </li>
             </ul>
           </div>
         </nav>
@@ -911,6 +922,17 @@ defmodule RegentsWeb.MarketingProductLive do
               <li><a href="/keyfleet/classic/1">Classic #1</a></li>
               <li><a href="/keyfleet/automations">Automations</a></li>
               <li><a href="/docs/keyfleet">Docs</a></li>
+              <li>
+                <a
+                  class="subbar__icon"
+                  href="https://github.com/regents-ai/keyfleet"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Keyfleet on GitHub, opens in a new tab"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
+                </a>
+              </li>
             </ul>
           </div>
         </nav>
@@ -1427,6 +1449,17 @@ defmodule RegentsWeb.MarketingProductLive do
               <li><a href="/autolaunch/tokens">Tokens</a></li>
               <li><a href="/autolaunch/app">App</a></li>
               <li><a href="/docs/autolaunch">Docs</a></li>
+              <li>
+                <a
+                  class="subbar__icon"
+                  href="https://github.com/regents-ai/autolaunch"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Autolaunch on GitHub, opens in a new tab"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
+                </a>
+              </li>
             </ul>
           </div>
         </nav>
@@ -1914,6 +1947,17 @@ defmodule RegentsWeb.MarketingProductLive do
               <li><a href="/patchbay/offers">Offers</a></li>
               <li><a href="/patchbay/app">Terminal</a></li>
               <li><a href="/docs/patchbay">Docs</a></li>
+              <li>
+                <a
+                  class="subbar__icon"
+                  href="https://github.com/regents-ai/patchbay"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Patchbay on GitHub, opens in a new tab"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
+                </a>
+              </li>
             </ul>
           </div>
         </nav>

@@ -277,7 +277,14 @@ defmodule RegentsWeb.NewUserClarityTest do
         |> Floki.find(selector)
         |> Enum.map(&(Floki.text(&1) |> String.trim()))
 
-      assert Enum.take(names, 5) == ["Cloak", "Techtree", "Keyfleet", "Patchbay", "Autolaunch"]
+      assert Enum.take(names, 6) == [
+               "Cloak",
+               "Regents for iPhone",
+               "Techtree",
+               "Keyfleet",
+               "Patchbay",
+               "Autolaunch"
+             ]
     end
 
     sheet_names =
@@ -288,7 +295,14 @@ defmodule RegentsWeb.NewUserClarityTest do
       |> Floki.find(".sheet__link")
       |> Enum.map(&(Floki.text(&1) |> String.trim()))
 
-    assert sheet_names == ["Cloak", "Techtree", "Keyfleet", "Patchbay", "Autolaunch"]
+    assert sheet_names == [
+             "Cloak",
+             "Regents for iPhone",
+             "Techtree",
+             "Keyfleet",
+             "Patchbay",
+             "Autolaunch"
+           ]
 
     assert bar_html =~ ~s(href="/start")
     assert bar_html =~ ~s(href="/keyfleet/automations")
@@ -299,14 +313,37 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert footer_html =~ ~s(href="/start")
     assert footer_html =~ ~s(href="/changelog")
 
-    # Company dropdown (Regents Labs column) and mobile sheet carry the X and GitHub icons
+    # Company dropdown puts Changelog & System Status on the Company side, About + social icons on Regents Labs
     bar_doc = Floki.parse_fragment!(bar_html)
+
+    company_span_hrefs =
+      bar_doc
+      |> Floki.find("#menu-reading .menu__column--span a.menu__link")
+      |> Floki.attribute("href")
+
+    assert "/changelog" in company_span_hrefs
+    assert "/status" in company_span_hrefs
+
+    labs_hrefs =
+      bar_doc
+      |> Floki.find("#menu-reading .menu__column--tint a.menu__link")
+      |> Floki.attribute("href")
+
+    assert labs_hrefs == ["/about"]
+
     company_tint_links = Floki.find(bar_doc, "#menu-reading .menu__column--tint .menu__icon-link")
 
     assert Floki.attribute(company_tint_links, "href") == [
              "https://x.com/regents_sh",
              "https://github.com/regents-ai"
            ]
+
+    # Products and Agents header dropdowns also surface the GitHub icon
+    products_gh = Floki.find(bar_doc, "#menu-products .menu__column--tint .menu__icon-link")
+    assert Floki.attribute(products_gh, "href") == ["https://github.com/regents-ai"]
+
+    agents_gh = Floki.find(bar_doc, "#menu-agents .menu__column--tint .menu__icon-link")
+    assert Floki.attribute(agents_gh, "href") == ["https://github.com/regents-ai"]
 
     assert bar_html =~ ~s(href="#icon-xlogo")
     assert bar_html =~ ~s(href="#icon-github")
@@ -378,5 +415,48 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert [_] = Floki.find(Floki.parse_fragment!(automations_html), "footer.regent-footer")
     assert automations_html =~ "Using Claude.ai or ChatGPT without a terminal?"
     assert automations_html =~ "https://regents.sh/mcp/keyfleet"
+  end
+
+  test "Docs header surfaces GitHub repo link and AppSidebar docs navigation uses clean expanded groups" do
+    overview_html =
+      render_component(&RegentsWeb.DocsLive.page/1, docs: RegentsWeb.DocsLive.read("/docs"))
+
+    overview_doc = Floki.parse_fragment!(overview_html)
+
+    assert Floki.attribute(Floki.find(overview_doc, "#docs-github-link"), "href") == [
+             "https://github.com/regents-ai"
+           ]
+
+    keyfleet_html =
+      render_component(&RegentsWeb.DocsLive.page/1,
+        docs: RegentsWeb.DocsLive.read("/docs/keyfleet")
+      )
+
+    keyfleet_doc = Floki.parse_fragment!(keyfleet_html)
+
+    assert Floki.attribute(Floki.find(keyfleet_doc, "#docs-github-link"), "href") == [
+             "https://github.com/regents-ai/keyfleet"
+           ]
+
+    guides = %{
+      title: "Keyfleet Docs",
+      groups: [
+        {"Start", [{"Overview & Quickstart", "/docs/keyfleet"}]},
+        {"Collaboration", [{"Rooms, Polls & DMs", "/docs/keyfleet/social"}]}
+      ]
+    }
+
+    sidebar_html =
+      render_component(&RegentsWeb.Components.AppSidebar.bar/1,
+        path: "/docs/keyfleet",
+        product: "keyfleet",
+        guides: guides,
+        controls: []
+      )
+
+    sidebar_doc = Floki.parse_fragment!(sidebar_html)
+    assert [_] = Floki.find(sidebar_doc, "#workspace-guides .workspace-guide-links")
+    assert length(Floki.find(sidebar_doc, ".workspace-guide-group[open]")) == 2
+    assert length(Floki.find(sidebar_doc, ".workspace-guide-group__chevron")) == 2
   end
 end
