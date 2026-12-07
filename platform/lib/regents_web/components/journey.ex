@@ -176,4 +176,28 @@ defmodule RegentsWeb.Components.Journey do
     </div>
     """
   end
+
+  attr :id, :string, required: true
+  attr :scene, :string, required: true
+  attr :class, :string, default: nil
+
+  @doc """
+  A vgpu 0.6.0 WebGPU backdrop canvas paired with its server-drawn still face,
+  seated behind a journey picture's architectural SVG and HTML layers. The outer
+  `.journey__stage` already carries `phx-update="ignore"`, and CSS keeps the still
+  visible until the GPU settles its first frame (`data-journey-gpu-ready="true"`).
+  """
+  def gpu_stage(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class={["journey-gpu", @class]}
+      data-journey-gpu={@scene}
+      aria-hidden="true"
+    >
+      <div class="journey-gpu__still"></div>
+      <canvas class="journey-gpu__canvas" data-journey-gpu-canvas></canvas>
+    </div>
+    """
+  end
 end

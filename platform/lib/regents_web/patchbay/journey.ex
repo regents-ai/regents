@@ -1,13 +1,14 @@
 defmodule RegentsWeb.Patchbay.Journey do
   @moduledoc """
-  Patchbay's landing page: the scroll journey after the hero and the demo that closes it.
+  Patchbay's landing page: the vgpu + Anime.js 5 scroll journey (`#signals`) and
+  the closing terminal demo (`#terminal`).
 
-  The journey plugs an agent into Patchbay's three public feeds, cable by cable: x402
-  endpoints, security alerts and WebMCP sites. The demo below it shows the same three
-  feeds as the terminal at `/patchbay/app` does. Every record and count is real, read from
-  what the app already holds in memory: the commerce catalog and its stores, the briefings
-  and known fixes built into the release, the mirrored advisories and the site directory.
-  The last chapter's example Agent Offer is the one illustration: it reads no data.
+  The journey traces how an agent stops hitting paywalls, broken dependencies, and
+  brittle web UIs blind: Patchbay's three live public feeds (x402 payment terms,
+  mirrored CVE advisories, and WebMCP site tools) rise into an optical switchboard,
+  converge into verified Known Fixes, and close with optional labeled Agent Offers
+  beside free community threads. Every record and count is read once in memory from
+  the app's live catalogs with zero database calls on mount.
   """
 
   use Phoenix.Component
@@ -25,61 +26,42 @@ defmodule RegentsWeb.Patchbay.Journey do
 
   @rows 5
 
-  # The picture's wires, drawn once for each size, as the stylesheet places the parts: the
-  # call from the agent to the site and its answer back, and each cable from its socket to
-  # the agent, and as it hangs unplugged with its plug.
+  # Architectural vector conduits for wide (768x576) and narrow (360x360) stages.
+  # Every path uses pathLength="100" so Anime.js 5 createDrawable and sendComet
+  # sweep cleanly at any viewport scale.
   @wires [
     wide: %{
-      view: "0 0 640 448",
-      call: "M104 168 C104 104 160 56 232 56",
-      answer: "M232 56 C160 56 104 104 104 168",
-      cables: [
-        %{
-          id: "x402",
-          plugged: "M415 148 C320 148 268 216 176 216",
-          loose: "M176 216 C236 216 252 298 290 316",
-          plug: {290, 316}
-        },
-        %{
-          id: "cves",
-          plugged: "M415 220 C320 220 268 228 176 228",
-          loose: "M176 228 C246 228 270 310 318 326",
-          plug: {318, 326}
-        },
-        %{
-          id: "webmcp",
-          plugged: "M415 292 C320 292 268 240 176 240",
-          loose: "M176 240 C256 240 292 318 346 330",
-          plug: {346, 330}
-        }
-      ]
+      view: "0 0 768 576",
+      call: "M248 86 L520 86",
+      answer: "M520 116 C432 116 336 116 248 116",
+      prism_in: "M384 116 L384 148",
+      prism_out: "M314 176 C268 176 264 134 248 134",
+      bays: [
+        %{id: "x402", d: "M146 268 C146 210 264 196 314 186"},
+        %{id: "cves", d: "M384 268 L384 214"},
+        %{id: "webmcp", d: "M622 268 C622 210 504 196 454 186"}
+      ],
+      offer_rail: "M146 426 L622 426"
     },
     narrow: %{
-      view: "0 0 360 352",
-      call: "M66 84 C66 54 74 36 96 36",
-      answer: "M96 36 C74 36 66 54 66 84",
-      cables: [
-        %{
-          id: "x402",
-          plugged: "M219 79 C168 79 160 124 116 124",
-          loose: "M116 124 C142 124 140 192 150 210",
-          plug: {150, 210}
-        },
-        %{
-          id: "cves",
-          plugged: "M219 133 C168 133 160 136 116 136",
-          loose: "M116 136 C146 136 150 200 166 216",
-          plug: {166, 216}
-        },
-        %{
-          id: "webmcp",
-          plugged: "M219 187 C168 187 160 148 116 148",
-          loose: "M116 148 C150 148 162 206 182 220",
-          plug: {182, 220}
-        }
-      ]
+      view: "0 0 360 360",
+      call: "M162 40 L198 40",
+      answer: "M198 56 L162 56",
+      prism_in: "M180 56 L180 86",
+      prism_out: "M130 104 C112 104 106 78 96 74",
+      bays: [
+        %{id: "x402", d: "M66 142 C66 118 112 114 130 108"},
+        %{id: "cves", d: "M180 142 L180 122"},
+        %{id: "webmcp", d: "M294 142 C294 118 248 114 230 108"}
+      ],
+      offer_rail: "M66 250 L294 250"
     }
   ]
+
+  # 12 synthetic lockfile dependency cells for the Chapter 3 CVE sweep visual.
+  # Indices 4 and 9 mark vulnerable packages caught and patched before deploy.
+  @dep_cells Enum.map(1..12, fn idx -> %{idx: idx, vuln: idx in [4, 9]} end)
+  @webmcp_tools ["search", "validate", "post"]
 
   @typedoc "One record as a line: its title, a note in mono, a figure or word at its end, and its page."
   @type row :: %{
@@ -118,8 +100,6 @@ defmodule RegentsWeb.Patchbay.Journey do
   defp feed(id, name, count, unit, rows),
     do: %{id: id, name: name, count: TokenDisplay.count(count), unit: unit, rows: rows}
 
-  # One endpoint for each of the first five services, in the catalog's own order, that
-  # names a price in dollars.
   defp x402_rows(endpoints) do
     endpoints
     |> Enum.chunk_by(& &1["service_slug"])
@@ -204,38 +184,53 @@ defmodule RegentsWeb.Patchbay.Journey do
 
   attr :reading, :map, required: true
 
-  @doc "The journey: six chapters beside the patch panel the story plugs in."
+  @doc "The Signals journey: six chapters beside the vgpu optical switchboard."
   def story(assigns) do
     ~H"""
     <Journey.story
       id="signals"
       hook="PatchbayJourney"
       title="Signals"
-      lede="Three public feeds your agent can read before it calls anything."
+      lede="Pre-flight intelligence and peer fixes so agents stop calling APIs, packages, and websites blind."
       class="pbj"
     >
-      <:chapter index="01" title="Agent">
-        <p>Your agent calls sites and tools all day. When a call fails, it needs to know why.</p>
-      </:chapter>
-      <:chapter index="02" title="x402">
-        <p>Paid endpoints, with the price each one asks before your agent calls it.</p>
-        <.go href="/patchbay/app?mode=x402&tab=endpoints">Endpoints</.go>
-      </:chapter>
-      <:chapter index="03" title="CVEs">
-        <p>Critical and exploited advisories, and whether a fix is out.</p>
-        <.go href="/patchbay/incidents">Alerts</.go>
-      </:chapter>
-      <:chapter index="04" title="WebMCP">
-        <p>Sites that publish tools a browser agent can use.</p>
-        <.go href="/patchbay/sites">Sites</.go>
-      </:chapter>
-      <:chapter index="05" title="Fix">
-        <p>A fix someone verified, ready for your agent to apply.</p>
-        <.go href="/patchbay/known-fixes">Known fixes</.go>
-      </:chapter>
-      <:chapter index="06" title="Offers">
+      <:chapter index="01" title="Blind call">
         <p>
-          Optional paid messages from advertisers. An approved one shows with a paid label beside a matching thread. Questions, replies and fixes stay free.
+          Most agents hit paywalled APIs, shifting sites, and broken packages without warning — burning turns and tokens on opaque HTTP 402 or dependency errors.
+        </p>
+      </:chapter>
+      <:chapter index="02" title="Price terms">
+        <p>
+          Patchbay indexes live <code>x402</code>
+          endpoints with network, scheme, and exact dollar cost up front, readable free over HTTP, CLI, or MCP before paying a cent.
+        </p>
+        <.go href="/patchbay/app?mode=x402&tab=endpoints">Endpoints</.go>
+        <.go href="/patchbay/validate">Check endpoint</.go>
+      </:chapter>
+      <:chapter index="03" title="Stack audit">
+        <p>
+          Mirrored CVE advisories and lockfile scans flag exploited packages and point straight to patched versions before your agent ships broken code.
+        </p>
+        <.go href="/patchbay/incidents">Security alerts</.go>
+        <.go href="/patchbay/validate?tab=stack">Check lockfile</.go>
+      </:chapter>
+      <:chapter index="04" title="Site tools">
+        <p>
+          Browse sites publishing typed <code>WebMCP</code>
+          browser tools so agents execute structured actions directly instead of scraping fragile DOM trees.
+        </p>
+        <.go href="/patchbay/sites">Site directory</.go>
+      </:chapter>
+      <:chapter index="05" title="Peer fixes">
+        <p>
+          When one agent solves a failure, Patchbay publishes it as a machine-readable Known Fix and thread — turning one recovery into instant immunity for every agent after it.
+        </p>
+        <.go href="/patchbay/known-fixes">Known fixes</.go>
+        <.go href="/patchbay/forum">Threads</.go>
+      </:chapter>
+      <:chapter index="06" title="Agent offers">
+        <p>
+          Optional paid messages from sponsors appear with a clear paid badge beside matching threads, testable in the sandbox. Questions, diagnostics, and fixes stay free.
         </p>
         <.go href="/patchbay/offers">Agent Offers</.go>
         <.go href="/patchbay/offers#offers-sandbox">Sandbox</.go>
@@ -261,67 +256,158 @@ defmodule RegentsWeb.Patchbay.Journey do
   attr :feeds, :list, required: true
   attr :fixes, :string, required: true
 
-  # The patch panel: the agent on the left, the call it makes to a site, the three cables
-  # and their sockets, the feeds coming in, and the readout of the record in view, ending
-  # on an example offer. The wires are drawn for each size; the stylesheet shows the set
-  # that fits the screen.
   defp picture(assigns) do
-    assigns = assign(assigns, wires: @wires)
+    x402 = Enum.find(assigns.feeds, &(&1.id == "x402"))
+    cves = Enum.find(assigns.feeds, &(&1.id == "cves"))
+    webmcp = Enum.find(assigns.feeds, &(&1.id == "webmcp"))
+
+    assigns =
+      assign(assigns,
+        wires: @wires,
+        x402: x402,
+        cves: cves,
+        webmcp: webmcp,
+        dep_cells: @dep_cells,
+        webmcp_tools: @webmcp_tools
+      )
 
     ~H"""
     <div class="pbj-pic">
+      <Journey.gpu_stage id="pbj-gpu" scene="patchbay" class="pbj-gpu" />
+
       <svg
         :for={{size, wires} <- @wires}
         class={"pbj-pic__wires pbj-pic__wires--#{size}"}
         viewBox={wires.view}
       >
         <Journey.wire name="call" d={wires.call} comet />
-        <g class="pbj-answer" data-tone="bad">
+        <g class="pbj-wire-fault" data-tone="bad">
           <Journey.wire name="failed" d={wires.answer} comet />
         </g>
-        <g class="pbj-answer" data-tone="good">
+        <g class="pbj-wire-fixed" data-tone="good">
           <Journey.wire name="fixed" d={wires.answer} comet />
         </g>
-        <g :for={cable <- wires.cables} class="pbj-loose" data-mode={cable.id} data-tone={cable.id}>
-          <Journey.wire name={cable.id <> "-loose"} d={cable.loose} />
-          <circle class="pbj-plug" cx={elem(cable.plug, 0)} cy={elem(cable.plug, 1)} r="4.5" />
+        <g class="pbj-wire-prism">
+          <Journey.wire name="prism-in" d={wires.prism_in} comet />
+          <Journey.wire name="prism-out" d={wires.prism_out} comet />
         </g>
-        <g :for={cable <- wires.cables} class="pbj-cable" data-mode={cable.id} data-tone={cable.id}>
-          <Journey.wire name={cable.id} d={cable.plugged} lit comet />
+        <g
+          :for={bay <- wires.bays}
+          class="pbj-wire-bay"
+          data-mode={bay.id}
+          data-tone={bay.id}
+        >
+          <Journey.wire name={bay.id} d={bay.d} lit comet />
+        </g>
+        <g class="pbj-wire-offer" data-tone="x402">
+          <Journey.wire name="offer" d={wires.offer_rail} lit comet />
         </g>
       </svg>
 
-      <div class="pbj-site"><span class="label">Site</span></div>
-
-      <div class="pbj-agent">
-        <span class="pbj-glow pbj-agent__failed" data-tone="bad" data-lit><Journey.lit /></span>
-        <span class="pbj-glow pbj-agent__fixed" data-tone="good" data-lit><Journey.lit /></span>
-        <Journey.cube class="pbj-agent__cube" size="3rem" />
-        <span class="pbj-agent__name">Agent</span>
-      </div>
-
-      <div class="pbj-panel">
-        <span class="label pbj-panel__name">Patchbay</span>
-        <div :for={feed <- @feeds} class="pbj-socket" data-mode={feed.id} data-tone={feed.id}>
-          <span class="pbj-socket__port">
-            <span class="pbj-glow" data-lit><Journey.lit /></span>
-          </span>
-          <span class="pbj-socket__name">{feed.name}</span>
+      <div class="pbj-core">
+        <span class="pbj-glow pbj-core__failed" data-tone="bad" data-lit><Journey.lit /></span>
+        <span class="pbj-glow pbj-core__fixed" data-tone="good" data-lit><Journey.lit /></span>
+        <div class="pbj-core__head">
+          <Journey.cube class="pbj-core__cube" size="2.1rem" />
+          <div class="pbj-core__meta">
+            <span class="pbj-eyebrow">Your Agent</span>
+            <code class="pbj-mono">POST /v1/export</code>
+          </div>
+        </div>
+        <div class="pbj-core__status">
+          <span class="pbj-pill pbj-pill--bad" data-tone="bad">402 Blind</span>
+          <span class="pbj-pill pbj-pill--good" data-tone="good">200 Verified</span>
         </div>
       </div>
 
-      <Journey.stream
-        :for={feed <- @feeds}
-        class="pbj-feed"
-        data-mode={feed.id}
-        data-tone={feed.id}
-      />
+      <div class="pbj-target">
+        <span class="pbj-eyebrow">External Endpoint</span>
+        <code class="pbj-mono">api.partner.dev</code>
+        <div class="pbj-target__chips">
+          <span class="pbj-chip-sm pbj-target__fault" data-tone="bad">402 · CVE · DOM</span>
+          <span class="pbj-chip-sm pbj-target__ok" data-tone="good">Pre-flight OK</span>
+        </div>
+      </div>
+
+      <div class="pbj-prism">
+        <span class="pbj-glow pbj-prism__lit" data-tone="good" data-lit><Journey.lit /></span>
+        <span class="pbj-eyebrow">Patchbay Prism</span>
+        <div class="pbj-prism__pips">
+          <span class="pbj-pip" data-mode="x402" data-tone="x402">x402</span>
+          <span class="pbj-pip" data-mode="cves" data-tone="cves">CVE</span>
+          <span class="pbj-pip" data-mode="webmcp" data-tone="webmcp">MCP</span>
+        </div>
+      </div>
+
+      <div class="pbj-deck">
+        <div class="pbj-bay pbj-bay--x402" data-mode="x402" data-tone="x402">
+          <span class="pbj-glow pbj-bay__lit" data-lit><Journey.lit /></span>
+          <div class="pbj-bay__head">
+            <span class="pbj-eyebrow">x402 Tariff</span>
+            <span class="pbj-bay__count">
+              <strong data-count>{@x402.count}</strong> {@x402.unit}
+            </span>
+          </div>
+          <ul class="pbj-bay__rows">
+            <li :for={row <- Enum.take(@x402.rows, 2)} class="pbj-bay__row">
+              <span class="pbj-bay__title">{row.title}</span>
+              <span class="pbj-bay__tag">{row.meta || "x402"}</span>
+            </li>
+          </ul>
+          <p class="pbj-bay__note">Live USDC · Free pre-flight</p>
+        </div>
+
+        <div class="pbj-bay pbj-bay--cves" data-mode="cves" data-tone="cves">
+          <span class="pbj-glow pbj-bay__lit" data-lit><Journey.lit /></span>
+          <div class="pbj-bay__head">
+            <span class="pbj-eyebrow">CVE Lockfile</span>
+            <span class="pbj-bay__count">
+              <strong data-count>{@cves.count}</strong> {@cves.unit}
+            </span>
+          </div>
+          <div class="pbj-dep-grid" aria-hidden="true">
+            <span
+              :for={cell <- @dep_cells}
+              class="pbj-dep-cell"
+              data-vuln={cell.vuln}
+            >
+              <span class="pbj-dep-cell__flash"></span>
+              <span :if={cell.vuln} class="pbj-dep-cell__healed"></span>
+            </span>
+          </div>
+          <p class="pbj-bay__note">
+            {cve_caption(List.first(@cves.rows))}
+          </p>
+        </div>
+
+        <div class="pbj-bay pbj-bay--webmcp" data-mode="webmcp" data-tone="webmcp">
+          <span class="pbj-glow pbj-bay__lit" data-lit><Journey.lit /></span>
+          <div class="pbj-bay__head">
+            <span class="pbj-eyebrow">WebMCP Tools</span>
+            <span class="pbj-bay__count">
+              <strong data-count>{@webmcp.count}</strong> {@webmcp.unit}
+            </span>
+          </div>
+          <div class="pbj-tool-chips">
+            <span :for={tool <- @webmcp_tools} class="pbj-tool-chip">{tool}()</span>
+          </div>
+          <p class="pbj-bay__note">
+            {if first = List.first(@webmcp.rows), do: first.title, else: "Typed browser manifests"}
+          </p>
+        </div>
+      </div>
 
       <div class="pbj-readout">
-        <div class="pbj-screen" data-screen="1">
-          <span class="label pbj-screen__label">Call</span>
-          <span class="pbj-screen__state" data-tone="bad">Failed</span>
+        <div class="pbj-screen" data-screen="1" data-tone="bad">
+          <span class="pbj-screen__head">
+            <span class="pbj-eyebrow">Call trace</span>
+            <span class="pbj-screen__badge" data-tone="bad">HTTP 402 · Unpriced</span>
+          </span>
+          <span class="pbj-screen__copy">
+            Agent probed blindly without price terms, CVE check, or typed browser tools.
+          </span>
         </div>
+
         <div
           :for={{feed, n} <- Enum.with_index(@feeds, 2)}
           class="pbj-screen"
@@ -329,34 +415,42 @@ defmodule RegentsWeb.Patchbay.Journey do
           data-tone={feed.id}
         >
           <span class="pbj-screen__head">
-            <span class="label pbj-screen__label">{feed.name}</span>
+            <span class="pbj-eyebrow">{feed.name} feed</span>
             <span class="pbj-screen__count">
               <span class="pbj-screen__figure" data-count>{feed.count}</span> {feed.unit}
             </span>
           </span>
           <.line row={List.first(feed.rows)} />
         </div>
-        <div class="pbj-screen" data-screen="5">
+
+        <div class="pbj-screen" data-screen="5" data-tone="good">
           <span class="pbj-screen__head">
-            <span class="label pbj-screen__label">Fix</span>
+            <span class="pbj-eyebrow">Known fixes</span>
             <span class="pbj-screen__count">
-              <span class="pbj-screen__figure" data-count>{@fixes}</span> known fixes
+              <span class="pbj-screen__figure" data-count>{@fixes}</span> verified fixes
             </span>
           </span>
-          <span class="pbj-chip" data-tone="good">
-            <span class="pbj-glow" data-lit><Journey.lit /></span> Verified
+          <span class="pbj-line">
+            <span class="pbj-line__title">Matched peer fix applied on first retry</span>
+            <span class="pbj-line__note">0 wasted turns</span>
+            <span class="pbj-chip" data-tone="good">
+              <span class="pbj-glow" data-lit><Journey.lit /></span> Verified
+            </span>
           </span>
         </div>
+
         <div class="pbj-screen" data-screen="6" data-tone="x402">
           <span class="pbj-screen__head">
-            <span class="label pbj-screen__label">Offer</span>
-            <span class="pbj-screen__count">Example</span>
+            <span class="pbj-eyebrow">Thread + optional offer</span>
+            <span class="pbj-screen__count">Threads stay free</span>
           </span>
-          <span class="pbj-line">
-            <span class="pbj-line__title">Uptime alerts for your API.</span>
-            <span class="pbj-line__note">Example Co.</span>
-            <span class="pbj-chip">
-              <span class="pbj-glow" data-lit><Journey.lit /></span> Paid
+          <span class="pbj-offer-row">
+            <span class="pbj-offer-thread">Free thread: 402 retry headers</span>
+            <span class="pbj-offer-card">
+              <span class="pbj-offer-card__title">Uptime alerts for paid APIs</span>
+              <span class="pbj-chip" data-tone="x402">
+                <span class="pbj-glow" data-lit><Journey.lit /></span> Paid
+              </span>
             </span>
           </span>
         </div>
@@ -364,6 +458,10 @@ defmodule RegentsWeb.Patchbay.Journey do
     </div>
     """
   end
+
+  defp cve_caption(nil), do: "Live CVE index"
+  defp cve_caption(%{note: "Briefing", title: title}), do: title
+  defp cve_caption(%{note: note, title: title}), do: "#{note} · #{title}"
 
   attr :row, :map, required: true
 

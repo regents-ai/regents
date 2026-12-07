@@ -1,108 +1,240 @@
 /**
- * Patchbay's landing journey (#signals) and the demo that closes it (#terminal).
+ * Patchbay's landing journey (#signals) and closing terminal demo (#terminal).
  *
- * The journey plugs an agent into Patchbay's three feeds, cable by cable, on the one
- * scroll-scrubbed timeline the kit builds (assets/js/journey/story.ts):
- *   1. Agent: a call goes out to a site and comes back failed; the agent's rim lights red.
- *   2-4. x402, CVEs, WebMCP: the feed's loose cable lets go, its cable draws itself into its
- *        socket, the socket lights, the feed comes in, and comets carry its records to the
- *        agent; the readout shows the first record and the feed's count as the first lands.
- *   5. Fix: a comet runs every cable, the call goes out again and comes back good; the
- *      agent's rim lights green and the readout shows the verified known fixes.
- *   6. Offers: the picture holds; the readout turns to an example offer and its paid
- *      chip lights. Nothing else moves.
- * The page draws chapter 1 as it stands at the top; every first tween starts from it.
- *
- * The demo's chosen feed lives in its LiveComponent. The page draws it finished; the hook
- * plays a comet down the chosen cable with the records arriving as it passes each one,
- * when a feed is chosen by pointer and once when the demo first comes into view.
+ * Combines a demand-rendered vgpu 0.6.0 WebGPU optical switchboard backdrop
+ * (`patchbay/journey/shader.ts`) with one scroll-scrubbed Anime.js 5 timeline
+ * (`journey/story.ts`) and CSS-measured physical layout morphing (`data-measure`):
+ *   1. Blind call: Agent probes Target API and bounces back HTTP 402 with fault rim.
+ *   2. Price terms (x402): x402 bay lifts from docked tray, live endpoints stagger in,
+ *      odometer rolls, and comets route through the central Prism.
+ *   3. Stack audit (CVEs): CVE bay deploys, 12-cell lockfile matrix runs a staggered
+ *      vulnerability sweep, and advisories route to the Prism.
+ *   4. Site tools (WebMCP): WebMCP bay deploys, typed tool chips snap in, and sites
+ *      route into the Prism.
+ *   5. Peer fixes: All three bays converge tight around the Prism, synchronized comets
+ *      heal the agent from 402 Blind -> 200 Verified, and Known Fixes counts up.
+ *   6. Agent offers: Readout transforms to the bilateral free-thread + labeled Paid
+ *      offer strip while an amber comet seals the offer rail.
  */
-import {createScope, createTimeline, type Scope, type Timeline} from "animejs"
+import {createScope, createTimeline, stagger, svg, type Scope, type Timeline} from "animejs"
 import {LENGTH, journeyHook, type Chapter, type Scene} from "../journey/story"
+import {mountJourneyGpu} from "../journey/gpu_stage"
 import {cometOf, odometer, runRim, sendComet} from "../journey/motion"
-import {EASE_OUT, lastInputByPointer, still} from "../hooks/motion/shared"
+import {EASE_IN_OUT, EASE_OUT, lastInputByPointer, still} from "../hooks/motion/shared"
 import {onFirstSight} from "../hooks/motion/reveals"
 
 const FEEDS = ["x402", "cves", "webmcp"] as const
 
-const all = <E extends Element = HTMLElement>(root: ParentNode, selector: string) => [...root.querySelectorAll<E>(selector)]
+const all = <E extends Element = HTMLElement>(root: ParentNode, selector: string) => [
+  ...root.querySelectorAll<E>(selector),
+]
 
-function story({stage, timeline: tl, chapter}: Scene) {
-  // The copy of a part drawn at this size: the wires are drawn once for each size.
-  const one = (selector: string) => all(stage, selector).find(el => el.getClientRects().length > 0)!
-  const of = (selector: string, feed: string) => one(`${selector}[data-mode="${feed}"]`)
-  const agent = one(".pbj-agent")
-  const failed = one(".pbj-agent__failed")
-  const fixed = one(".pbj-agent__fixed")
-  const site = one(".pbj-site")
+type Box = {x: number; y: number; w: number; h: number}
+
+function story({root, stage, picture, fit, timeline: tl, chapter}: Scene) {
+  const pic = picture.querySelector<HTMLElement>(".pbj-pic")!
+  const one = (selector: string) => pic.querySelector<HTMLElement>(selector)!
+  const chapters = [1, 2, 3, 4, 5, 6].map(chapter)
+
+  // Mount demand-rendered vgpu 0.6.0 WebGPU backdrop driven by Anime.js 5 timeline.
+  const gpu = mountJourneyGpu(root, stage, "patchbay", chapters)
+  tl.onUpdate = self => gpu.sync(self.currentTime, LENGTH)
+
+  // Measure physical layout targets once from CSS stills (exact Techtree technique).
+  const origin = picture.getBoundingClientRect()
+  const box = (el: Element): Box => {
+    const r = el.getBoundingClientRect()
+    return {
+      x: (r.left - origin.left) / fit,
+      y: (r.top - origin.top) / fit,
+      w: r.width / fit,
+      h: r.height / fit,
+    }
+  }
+  const bays = FEEDS.map(id => one(`.pbj-bay--${id}`))
+  const restBays = bays.map(box)
+  pic.dataset.measure = "deployed"
+  const deployedBays = bays.map(box)
+  pic.dataset.measure = "converged"
+  const convergedBays = bays.map(box)
+  delete pic.dataset.measure
+
+  const core = one(".pbj-core")
+  const target = one(".pbj-target")
+  const prism = one(".pbj-prism")
   const readout = one(".pbj-readout")
-  const screens = all(stage, ".pbj-screen")
-  const chip = (n: number) => screens[n - 1].querySelector<HTMLElement>(".pbj-chip")!
+  const screens = all(pic, ".pbj-screen")
   const figures: ReturnType<typeof odometer>[] = []
 
-  // The readout turns to screen `n` as the record it shows lands, its figure, if it has
-  // one, counting up.
-  const show = (n: number, at: number, {length}: Chapter) => {
-    tl.add(screens[n - 2], {opacity: [1, 0], duration: length * 0.05}, at)
-    tl.add(screens[n - 1], {opacity: [0, 1], duration: length * 0.06}, at)
-    runRim(tl, readout, at, length * 0.14)
-    const count = screens[n - 1].querySelector<HTMLElement>("[data-count]")
+  // Drawable structural conduits via Anime.js 5 svg.createDrawable.
+  const drawables = new Map<string, ReturnType<typeof svg.createDrawable>>()
+  for (const id of [...FEEDS, "offer"]) {
+    const paths = all<SVGPathElement>(pic, `[data-wire="${id}"]`).filter(
+      el => el.getClientRects().length > 0,
+    )
+    if (paths.length) drawables.set(id, svg.createDrawable(paths, 0, 0))
+  }
+
+  const bayCounts = bays.map(bay => {
+    const el = bay.querySelector<HTMLElement>("[data-count]")
+    if (!el) return undefined
+    const odo = odometer(el)
+    figures.push(odo)
+    return odo
+  })
+
+  const showScreen = (n: number, at: number, {length}: Chapter) => {
+    if (n > 1) tl.add(screens[n - 2]!, {opacity: [1, 0], y: [0, -6], duration: length * 0.08, ease: EASE_IN_OUT}, at)
+    tl.add(screens[n - 1]!, {opacity: [0, 1], y: [8, 0], duration: length * 0.12, ease: EASE_OUT}, at + length * 0.02)
+    runRim(tl, readout, at, length * 0.16)
+    const count = screens[n - 1]?.querySelector<HTMLElement>("[data-count]")
     if (!count) return
     const figure = odometer(count)
-    figure.count(tl, at, length * 0.22)
+    figure.count(tl, at + length * 0.02, length * 0.16)
     figures.push(figure)
   }
 
-  // 1. Agent. The drawn failure goes out, the call runs to the site, and its answer
-  // comes back failed.
-  const c1 = chapter(1)
-  tl.add(failed, {opacity: [1, 0], duration: c1.length * 0.06}, c1.start + c1.length * 0.04)
-  const reached = sendComet(tl, cometOf(stage, "call"), c1.start + c1.length * 0.12, c1.length * 0.26, c1.length * 0.08)
-  runRim(tl, site, reached, c1.length * 0.14)
-  const refused = sendComet(tl, cometOf(stage, "failed"), reached + c1.length * 0.04, c1.length * 0.26, c1.length * 0.08)
-  tl.add(failed, {opacity: [0, 1], duration: c1.length * 0.06}, refused)
-  runRim(tl, agent, refused, c1.length * 0.16)
+  // 1. Blind call: Agent fires a probe to External Endpoint; 402 bounces back and lights fault rim.
+  {
+    const c1 = chapter(1)
+    const l = c1.length
+    tl.add(one(".pbj-core__failed"), {opacity: [1, 0.25], duration: l * 0.08}, c1.start + l * 0.04)
+    const hit = sendComet(tl, cometOf(pic, "call"), c1.start + l * 0.12, l * 0.26, l * 0.08)
+    runRim(tl, target, hit, l * 0.14)
+    const back = sendComet(tl, cometOf(pic, "failed"), hit + l * 0.04, l * 0.26, l * 0.08)
+    tl.add(one(".pbj-core__failed"), {opacity: [0.25, 1], duration: l * 0.08}, back)
+    tl.add(core, {x: [0, -5, 4, -2, 0], duration: l * 0.14, ease: EASE_OUT}, back)
+    runRim(tl, core, back, l * 0.16)
+  }
 
-  // 2-4. Each feed plugs in, in its own chapter.
-  FEEDS.forEach((feed, i) => {
+  // 2-4. x402, CVEs, WebMCP: each bay physically lifts from docked -> deployed, draws its
+  // conduit with Anime.js 5 createDrawable, animates its bespoke internal telemetry, and
+  // streams comets into the central Patchbay Prism.
+  FEEDS.forEach((id, i) => {
     const c = chapter(i + 2)
-    const {start, length} = c
-    if (i === 0) tl.add(failed, {opacity: [1, 0], duration: length * 0.08}, start)
-    tl.add(of(".pbj-loose", feed), {opacity: [1, 0], duration: length * 0.12}, start + length * 0.04)
-    const cable = of(".pbj-cable", feed).querySelector("[data-wire]")!
-    tl.add(cable, {strokeDashoffset: [-100, 0], duration: length * 0.22, ease: EASE_OUT}, start + length * 0.08)
-    const plugged = start + length * 0.3
-    const socket = of(".pbj-socket", feed)
-    runRim(tl, socket.querySelector(".pbj-socket__port")!, plugged, length * 0.14, true)
-    tl.add(socket.querySelector(".pbj-glow")!, {opacity: [0, 1], duration: length * 0.08}, plugged)
-    const intake = of(".pbj-feed", feed)
-    tl.add(intake, {opacity: [0, 1], duration: length * 0.1}, plugged)
-    tl.add(intake.querySelector(".journey-flow")!, {x: ["0%", "-30%"], duration: LENGTH - 1 - plugged}, plugged)
-    const comet = cometOf(stage, feed)
-    const lands = sendComet(tl, comet, plugged + length * 0.04, length * 0.2, length * 0.08)
-    sendComet(tl, comet, plugged + length * 0.28, length * 0.2, length * 0.08)
-    show(i + 2, lands, c)
+    const l = c.length
+    const bay = bays[i]!
+    const from = restBays[i]!
+    const to = deployedBays[i]!
+    const dy = to.y - from.y
+    const dx = to.x - from.x
+
+    if (i === 0) {
+      tl.add(one(".pbj-core__failed"), {opacity: [1, 0.35], duration: l * 0.1}, c.start)
+    }
+
+    tl.add(
+      bay,
+      {x: [0, dx], y: [0, dy], opacity: [0.34, 1], duration: l * 0.22, ease: EASE_OUT},
+      c.start + l * 0.04,
+    )
+    tl.add(bay.querySelector(".pbj-bay__lit")!, {opacity: [0, 1], duration: l * 0.14}, c.start + l * 0.16)
+    runRim(tl, bay, c.start + l * 0.16, l * 0.18)
+
+    bayCounts[i]?.count(tl, c.start + l * 0.08, l * 0.22)
+
+    // Bespoke internal choreography per bay.
+    if (id === "x402") {
+      tl.add(
+        all(bay, ".pbj-bay__row"),
+        {opacity: [0.2, 1], x: [-8, 0], duration: l * 0.18, delay: stagger(l * 0.07), ease: EASE_OUT},
+        c.start + l * 0.18,
+      )
+    } else if (id === "cves") {
+      const flashes = all(bay, ".pbj-dep-cell__flash")
+      tl.add(
+        flashes,
+        {opacity: [0, 1, 0.15], scale: [0.6, 1, 0.9], duration: l * 0.14, delay: stagger(l * 0.025), ease: EASE_OUT},
+        c.start + l * 0.16,
+      )
+      const vulns = all(bay, ".pbj-dep-cell[data-vuln]")
+      tl.add(vulns, {scale: [1, 1.15, 1], duration: l * 0.18, ease: EASE_OUT}, c.start + l * 0.42)
+    } else if (id === "webmcp") {
+      tl.add(
+        all(bay, ".pbj-tool-chip"),
+        {opacity: [0.25, 1], y: [6, 0], duration: l * 0.16, delay: stagger(l * 0.06), ease: EASE_OUT},
+        c.start + l * 0.18,
+      )
+    }
+
+    const line = drawables.get(id)
+    if (line) {
+      tl.add(line, {draw: ["0 0", "0 1"], duration: l * 0.22, ease: EASE_IN_OUT}, c.start + l * 0.22)
+    }
+
+    const arrived = sendComet(tl, cometOf(pic, id), c.start + l * 0.24, l * 0.18, l * 0.07)
+    tl.add(one(`.pbj-pip[data-mode="${id}"]`), {opacity: [0.32, 1], scale: [0.92, 1], duration: l * 0.1, ease: EASE_OUT}, arrived)
+    runRim(tl, prism, arrived, l * 0.14)
+    showScreen(i + 2, c.start + l * 0.22, c)
   })
 
-  // 5. Fix. Every cable carries the light, the call goes out again, and its answer
-  // comes back good.
-  const c5 = chapter(5)
-  for (const feed of FEEDS) sendComet(tl, cometOf(stage, feed), c5.start + c5.length * 0.02, c5.length * 0.14, c5.length * 0.05)
-  const again = sendComet(tl, cometOf(stage, "call"), c5.start + c5.length * 0.08, c5.length * 0.16, c5.length * 0.05)
-  runRim(tl, site, again, c5.length * 0.12)
-  const answered = sendComet(tl, cometOf(stage, "fixed"), again + c5.length * 0.02, c5.length * 0.16, c5.length * 0.05)
-  tl.add(fixed, {opacity: [0, 1], duration: c5.length * 0.06}, answered)
-  runRim(tl, agent, answered, c5.length * 0.14)
-  show(5, answered, c5)
-  runRim(tl, chip(5), answered + c5.length * 0.06, c5.length * 0.12)
+  // 5. Peer fixes: All three bays pull tight into converged geometry, synchronized comets
+  // fire through the Prism, the target call returns 200 Verified, vulnerable lockfile
+  // cells heal to emerald, and the Agent Core flips cleanly without pill overlap.
+  {
+    const c5 = chapter(5)
+    const l = c5.length
 
-  // 6. Offers. The readout turns to the example offer, then its paid chip lights.
-  const c6 = chapter(6)
-  const offered = c6.start + c6.length * 0.08
-  show(6, offered, c6)
-  runRim(tl, chip(6), offered + c6.length * 0.14, c6.length * 0.12)
+    bays.forEach((bay, i) => {
+      const from = restBays[i]!
+      const dep = deployedBays[i]!
+      const conv = convergedBays[i]!
+      tl.add(
+        bay,
+        {
+          x: [dep.x - from.x, conv.x - from.x],
+          y: [dep.y - from.y, conv.y - from.y],
+          duration: l * 0.18,
+          ease: EASE_IN_OUT,
+        },
+        c5.start + l * 0.02 + i * l * 0.015,
+      )
+    })
+
+    for (const id of FEEDS) {
+      sendComet(tl, cometOf(pic, id), c5.start + l * 0.04, l * 0.1, l * 0.04)
+    }
+    const prismHit = c5.start + l * 0.11
+    tl.add(one(".pbj-prism__lit"), {opacity: [0, 1], duration: l * 0.08}, prismHit)
+    runRim(tl, prism, prismHit, l * 0.12)
+
+    const out = sendComet(tl, cometOf(pic, "prism-out"), prismHit + l * 0.01, l * 0.09, l * 0.04)
+    const retryHit = sendComet(tl, cometOf(pic, "call"), out - l * 0.02, l * 0.09, l * 0.04)
+    const healed = sendComet(tl, cometOf(pic, "fixed"), retryHit - l * 0.02, l * 0.09, l * 0.04)
+
+    tl.add(one(".pbj-core__failed"), {opacity: [0.35, 0], duration: l * 0.04}, healed - l * 0.02)
+    tl.add(one(".pbj-core__fixed"), {opacity: [0, 1], duration: l * 0.08}, healed)
+    tl.add(one(".pbj-pill--bad"), {opacity: [1, 0], y: [0, -4], duration: l * 0.04, ease: EASE_IN_OUT}, healed - l * 0.02)
+    tl.add(one(".pbj-pill--good"), {opacity: [0, 1], y: [4, 0], duration: l * 0.06, ease: EASE_OUT}, healed + l * 0.02)
+    tl.add(one(".pbj-target__fault"), {opacity: [1, 0], y: [0, -4], duration: l * 0.04, ease: EASE_IN_OUT}, retryHit - l * 0.02)
+    tl.add(one(".pbj-target__ok"), {opacity: [0, 1], y: [4, 0], duration: l * 0.06, ease: EASE_OUT}, retryHit + l * 0.02)
+    tl.add(
+      all(pic, ".pbj-dep-cell__healed"),
+      {opacity: [0, 1], duration: l * 0.1, delay: stagger(l * 0.04), ease: EASE_OUT},
+      healed,
+    )
+    runRim(tl, core, healed, l * 0.14)
+    showScreen(5, c5.start + l * 0.18, c5)
+  }
+
+  // 6. Agent offers: Bays dim calmly to background context; offer rail draws across the
+  // open bay-to-readout gutter and illuminates the free-thread + labeled Paid offer bar.
+  {
+    const c6 = chapter(6)
+    const l = c6.length
+    tl.add(bays, {opacity: [1, 0.56], duration: l * 0.16, ease: EASE_IN_OUT}, c6.start + l * 0.03)
+    const offerLine = drawables.get("offer")
+    if (offerLine) {
+      tl.add(offerLine, {draw: ["0 0", "0 1"], duration: l * 0.18, ease: EASE_OUT}, c6.start + l * 0.06)
+    }
+    const offerArrived = sendComet(tl, cometOf(pic, "offer"), c6.start + l * 0.14, l * 0.18, l * 0.08)
+    showScreen(6, c6.start + l * 0.18, c6)
+    const paidChip = screens[5]?.querySelector<HTMLElement>(".pbj-chip")
+    if (paidChip) runRim(tl, paidChip, offerArrived, l * 0.16)
+  }
 
   return () => {
+    gpu.destroy()
     for (const figure of figures) figure.restore()
   }
 }
@@ -119,22 +251,18 @@ export const PatchbayDemo = {
     let flight: Timeline | undefined
 
     this.scope = scope.add(() => {
-      // Any flight still running ends; then, when `play`, a comet runs down the chosen
-      // feed's rail and each record arrives as its head passes the record's node. Done,
-      // it hands everything back to the page.
       scope.add("arrive", (play: boolean) => {
         flight?.revert()
         flight = undefined
         if (!play || still(root)) return
         const mode = root.dataset.mode ?? FEEDS[0]
-        const rail = root.querySelector<SVGPathElement>(`[data-wire="rail-${mode}"]`)!
+        const rail = root.querySelector<SVGPathElement>(`[data-wire="rail-${mode}"]`)
+        if (!rail) return
         const rows = all(root, ".pbj-demo__row")
         const nodes = all<SVGCircleElement>(root, ".pbj-demo__node")
         const length = rail.getTotalLength()
         const end = rail.getPointAtLength(length).y
         const run = 640
-        // When the head reaches a node, as a share of the run: the rail is straight from
-        // its first node to its end, and the head runs 128 hundredths of the rail.
         const passes = (y: number) => (run * ((1 - (end - y) / length) * 100 + 4)) / 128
 
         flight = createTimeline({onComplete: self => self.revert()})
@@ -146,13 +274,13 @@ export const PatchbayDemo = {
         })
       })
 
-      // Arrow keys, Home and End move along the tabs and choose, as tabs do; a choice
-      // made from the keyboard is simply there.
       const tabs = all(root, "[role='tab']")
       const keys = (event: KeyboardEvent) => {
         const here = tabs.indexOf(event.target as HTMLElement)
         if (here < 0) return
-        const to = {ArrowRight: here + 1, ArrowLeft: here - 1 + tabs.length, Home: 0, End: tabs.length - 1}[event.key]
+        const to = {ArrowRight: here + 1, ArrowLeft: here - 1 + tabs.length, Home: 0, End: tabs.length - 1}[
+          event.key
+        ]
         if (to === undefined) return
         event.preventDefault()
         const next = tabs[to % tabs.length]
@@ -160,7 +288,8 @@ export const PatchbayDemo = {
         next.click()
       }
       root.addEventListener("keydown", keys)
-      const sight = onFirstSight(root.querySelector<HTMLElement>(".pbj-demo__screen")!, () => scope.methods.arrive(true))
+      const screen = root.querySelector<HTMLElement>(".pbj-demo__screen")
+      const sight = screen ? onFirstSight(screen, () => scope.methods.arrive(true)) : () => {}
       return () => {
         root.removeEventListener("keydown", keys)
         sight()

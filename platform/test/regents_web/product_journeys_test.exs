@@ -8,6 +8,7 @@ defmodule RegentsWeb.ProductJourneysTest do
   alias RegentsWeb.Autolaunch.Journey, as: AutolaunchJourney
   alias RegentsWeb.Endpoint
   alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
+  alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -48,11 +49,13 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert is_binary(reading.stocks_total) and reading.stocks_total != "0"
     end
 
-    test "story/1 renders all six chapters, sticky stage, and AutolaunchJourney hook" do
+    test "story/1 renders all six chapters, vgpu stage, and AutolaunchJourney hook" do
       html = render_component(&AutolaunchJourney.story/1, reading: AutolaunchJourney.reading())
 
       assert html =~ ~s(id="clearing")
       assert html =~ ~s(phx-hook="AutolaunchJourney")
+      assert html =~ ~s(data-journey-gpu="autolaunch")
+      assert html =~ ~s(data-journey-gpu-canvas)
       for n <- 1..6, do: assert(html =~ ~s(id="clearing-#{n}"))
       for n <- 1..6, do: assert(html =~ ~s(data-screen="#{n}"))
     end
@@ -70,7 +73,9 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert html =~ ~s(data-mode="base")
       assert html =~ ~s(id="markets-demo-tab-robinhood")
 
-      socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, mode: "base", reading: reading}}
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, mode: "base", reading: reading}
+      }
 
       assert {:noreply, switched} =
                AutolaunchJourney.Demo.handle_event("choose", %{"mode" => "robinhood"}, socket)
@@ -108,11 +113,13 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert is_binary(reading.packs_count) and reading.packs_count != "0"
     end
 
-    test "story/1 renders all six chapters, sticky stage, and KeyfleetJourney hook" do
+    test "story/1 renders all six chapters, vgpu stage, and KeyfleetJourney hook" do
       html = render_component(&KeyfleetJourney.story/1, reading: KeyfleetJourney.reading())
 
       assert html =~ ~s(id="fleet-loop")
       assert html =~ ~s(phx-hook="KeyfleetJourney")
+      assert html =~ ~s(data-journey-gpu="keyfleet")
+      assert html =~ ~s(data-journey-gpu-canvas)
       for n <- 1..6, do: assert(html =~ ~s(id="fleet-loop-#{n}"))
       for n <- 1..6, do: assert(html =~ ~s(data-screen="#{n}"))
     end
@@ -157,6 +164,40 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert conn.resp_body =~ ~s(phx-hook="KeyfleetJourney")
       assert conn.resp_body =~ ~s(id="fleet-demo")
       assert conn.resp_body =~ ~s(phx-hook="KeyfleetDemo")
+    end
+  end
+
+  describe "Patchbay scroll journey and closing terminal demo" do
+    test "reading/0 loads real in-memory x402, CVE, and WebMCP feeds" do
+      reading = PatchbayJourney.reading()
+
+      assert Enum.map(reading.feeds, & &1.id) == ["x402", "cves", "webmcp"]
+      assert is_binary(reading.fixes) and reading.fixes != ""
+    end
+
+    test "story/1 renders all six chapters, vgpu stage, and PatchbayJourney hook" do
+      html = render_component(&PatchbayJourney.story/1, reading: PatchbayJourney.reading())
+
+      assert html =~ ~s(id="signals")
+      assert html =~ ~s(phx-hook="PatchbayJourney")
+      assert html =~ ~s(data-journey-gpu="patchbay")
+      assert html =~ ~s(data-journey-gpu-canvas)
+      for n <- 1..6, do: assert(html =~ ~s(id="signals-#{n}"))
+      for n <- 1..6, do: assert(html =~ ~s(data-screen="#{n}"))
+    end
+
+    test "GET /patchbay serves both the scroll journey and closing terminal demo" do
+      conn =
+        %{conn(:get, "/patchbay") | remote_ip: {10, 241, 7, 13}}
+        |> put_req_header("accept", "text/html")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert conn.status == 200
+      assert conn.resp_body =~ ~s(id="signals")
+      assert conn.resp_body =~ ~s(phx-hook="PatchbayJourney")
+      assert conn.resp_body =~ ~s(data-journey-gpu="patchbay")
+      assert conn.resp_body =~ ~s(id="terminal")
+      assert conn.resp_body =~ ~s(phx-hook="PatchbayDemo")
     end
   end
 end

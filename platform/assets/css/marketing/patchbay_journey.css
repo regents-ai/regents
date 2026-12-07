@@ -1,21 +1,19 @@
-/* Patchbay's journey picture (#signals, RegentsWeb.Patchbay.Journey) and its
-   demo (#terminal). The picture is a patch panel the story plugs in, cable by cable: the
-   agent on the left, the call it makes to a site, three sockets with their feeds coming
-   in, a cable for each, and a readout of the record in view.
+/* Patchbay's bespoke vgpu + Anime.js 5 journey (#signals, RegentsWeb.Patchbay.Journey)
+   and closing terminal demo (#terminal).
 
-   Each feed keeps the colour the terminal at /patchbay/app gives its mode: amber for x402,
-   red for CVEs, green for WebMCP. A thing marked data-tone takes its light in that colour.
-
-   The page draws chapter 1: the cables hang loose and the agent's rim is lit red. A feed
-   plugs in when its --pbj-*-on is 1; the stills for less motion and the finished picture
-   without script set them. Chapter 6 leaves the panel as chapter 5 does and turns the
-   readout to an example offer, in the x402 colour. Scoped to :root[data-marketing], as
-   the kit is. */
+   Uses a 768x576 wide (360x360 mobile) architectural switchboard sitting cleanly above
+   the `patchbay_journey.wgsl` WebGPU shader stage (`z-index: 0`), with CSS `data-measure`
+   targets for physical Anime.js 5 layout morphing and chapter stills for reduced motion
+   and no-script. 100% design-system token pure; see-through tints mix in srgb so Chrome
+   never drops hue on `light-dark()`. Scoped to :root[data-marketing]. */
 
 @scope (:root[data-marketing]) {
   .pbj,
   .pbj-demo {
-    --pbj-x402: light-dark(color-mix(in oklab, var(--rg-pbt-amber) 20%, var(--rg-pbj-x402-warm)), var(--rg-pbt-amber));
+    --pbj-x402: light-dark(
+      color-mix(in oklab, var(--rg-pbt-amber) 20%, var(--rg-pbj-x402-warm)),
+      var(--rg-pbt-amber)
+    );
     --pbj-cves: var(--rg-pbt-critical);
     --pbj-webmcp: var(--rg-pbt-good);
     --pbj-screen-ground: light-dark(var(--palette-white), var(--rg-pbj-screen-dark));
@@ -27,163 +25,125 @@
     --journey-ink: light-dark(var(--rg-pbj-ink-light), var(--rg-pbj-ink-dark));
     --journey-muted: light-dark(var(--rg-pbj-muted-light), var(--rg-pbj-muted-dark));
     --journey-accent: light-dark(var(--palette-cobalt), var(--palette-cobalt-dark));
-    --journey-picture-w: 40rem;
-    --journey-picture-h: 28rem;
+    --journey-c1: var(--pbj-x402);
+    --journey-c2: var(--pbj-cves);
+    --journey-c3: var(--pbj-webmcp);
+    --journey-picture-w: 768px;
+    --journey-picture-h: 576px;
 
-    --pbj-x402-on: 0;
-    --pbj-cves-on: 0;
-    --pbj-webmcp-on: 0;
-    --pbj-fixed: 0;
+    --pbj-s2: 0;
+    --pbj-s3: 0;
+    --pbj-s4: 0;
+    --pbj-s5: 0;
+    --pbj-s6: 0;
   }
+
   @media (max-width: 48rem) {
     .pbj {
       --journey-picture-w: 360px;
-      --journey-picture-h: 352px;
+      --journey-picture-h: 360px;
     }
   }
 
-  /* The demo is not a journey section, so it names the light's colours itself. */
   .pbj-demo {
-    --journey-line: color-mix(in oklch, var(--color-fg) 18%, transparent);
-    --journey-accent: light-dark(var(--palette-cobalt), var(--palette-cobalt-dark));
-    --journey-hot: light-dark(color-mix(in oklch, var(--journey-accent) 70%, black),
-      color-mix(in oklch, var(--journey-accent) 45%, white));
+    --journey-line: color-mix(in srgb, var(--color-fg) 18%, transparent);
+    --journey-accent: var(--pbj-x402);
+    --journey-hot: light-dark(
+      color-mix(in oklab, var(--journey-accent) 70%, black),
+      color-mix(in oklab, var(--journey-accent) 45%, white)
+    );
   }
 
-  /* Light in a feed's colour, or in the agent's failed or fixed colour. */
   :is(.pbj, .pbj-demo) [data-tone="x402"] {
     --pbj-tone: var(--pbj-x402);
+    --journey-accent: var(--pbj-x402);
   }
   :is(.pbj, .pbj-demo) [data-tone="cves"] {
     --pbj-tone: var(--pbj-cves);
+    --journey-accent: var(--pbj-cves);
   }
   :is(.pbj, .pbj-demo) [data-tone="webmcp"] {
     --pbj-tone: var(--pbj-webmcp);
+    --journey-accent: var(--pbj-webmcp);
   }
   .pbj [data-tone="bad"] {
-    --pbj-tone: var(--journey-bad);
+    --pbj-tone: var(--pbj-cves);
+    --journey-accent: var(--pbj-cves);
   }
   .pbj [data-tone="good"] {
-    --pbj-tone: var(--journey-good);
+    --pbj-tone: var(--pbj-webmcp);
+    --journey-accent: var(--pbj-webmcp);
   }
   :is(.pbj, .pbj-demo) [data-tone] {
-    --journey-accent: var(--pbj-tone);
-    --journey-hot: light-dark(color-mix(in oklch, var(--pbj-tone) 70%, black),
-      color-mix(in oklch, var(--pbj-tone) 45%, white));
-    --journey-rim: conic-gradient(from -15deg in oklch, var(--pbj-tone), var(--journey-hot) 18%,
-      var(--pbj-tone) 36%, color-mix(in oklch, var(--pbj-tone) 40%, transparent) 68%, var(--pbj-tone));
+    --journey-hot: light-dark(
+      color-mix(in oklab, var(--journey-accent) 70%, black),
+      color-mix(in oklab, var(--journey-accent) 45%, white)
+    );
+    --journey-rim: conic-gradient(
+      from -15deg in oklch,
+      var(--journey-accent),
+      var(--journey-hot) 18%,
+      var(--journey-accent) 36%,
+      color-mix(in srgb, var(--journey-accent) 40%, transparent) 68%,
+      var(--journey-accent)
+    );
   }
 
-  /* Each feed: whether it is plugged in, and its row on the panel. */
-  .pbj [data-mode="x402"] {
-    --pbj-on: var(--pbj-x402-on);
-    --pbj-row: 0;
-  }
-  .pbj [data-mode="cves"] {
-    --pbj-on: var(--pbj-cves-on);
-    --pbj-row: 1;
-  }
-  .pbj [data-mode="webmcp"] {
-    --pbj-on: var(--pbj-webmcp-on);
-    --pbj-row: 2;
+  /* Chapter stills for reduced motion (without data-scrub) and no-script. */
+  .pbj:not([data-scrub])[data-chapter="2"] { --pbj-s2: 1; }
+  .pbj:not([data-scrub])[data-chapter="3"] { --pbj-s2: 1; --pbj-s3: 1; }
+  .pbj:not([data-scrub])[data-chapter="4"] { --pbj-s2: 1; --pbj-s3: 1; --pbj-s4: 1; }
+  .pbj:not([data-scrub])[data-chapter="5"] { --pbj-s2: 1; --pbj-s3: 1; --pbj-s4: 1; --pbj-s5: 1; }
+  .pbj:not([data-scrub])[data-chapter="6"] { --pbj-s2: 1; --pbj-s3: 1; --pbj-s4: 1; --pbj-s5: 1; --pbj-s6: 1; }
+
+  @media (scripting: none) {
+    .pbj { --pbj-s2: 1; --pbj-s3: 1; --pbj-s4: 1; --pbj-s5: 1; }
   }
 
-  /* The picture, drawn at 640 by 448 and scaled to fit by the kit, and every part's place
-     on it in picture pixels. On a phone it is drawn at 360 by 352: the site and the panel
-     along the top, the agent below the site, and the readout across the foot, with its
-     record on two lines. The wires are drawn again for that shape. */
   .pbj-pic {
-    --site-x: 232px;
-    --site-y: 32px;
-    --site-w: 112px;
-    --site-h: 48px;
-    --agent-x: 32px;
-    --agent-y: 168px;
-    --agent-w: 144px;
-    --agent-h: 120px;
-    --agent-gap: 14px;
-    --panel-x: 400px;
-    --panel-y: 72px;
-    --panel-w: 152px;
-    --panel-h: 272px;
-    --socket-y: 62px;
-    --socket-gap: 12px;
-    --row: 72px;
-    --feed-x: 552px;
-    --feed-y: 142px;
-    --feed-w: 88px;
-    --readout-x: 32px;
-    --readout-y: 364px;
-    --readout-w: 520px;
-    --readout-h: 64px;
-
-    position: absolute;
-    inset: 0;
-    color: var(--journey-ink);
-    font-size: 16px;
-  }
-  @media (max-width: 48rem) {
-    .pbj-pic {
-      --site-x: 96px;
-      --site-y: 16px;
-      --site-w: 96px;
-      --site-h: 40px;
-      --agent-x: 16px;
-      --agent-y: 84px;
-      --agent-w: 100px;
-      --agent-h: 104px;
-      --agent-gap: 10px;
-      --panel-x: 204px;
-      --panel-y: 16px;
-      --panel-w: 120px;
-      --panel-h: 208px;
-      --socket-y: 50px;
-      --socket-gap: 10px;
-      --row: 54px;
-      --feed-x: 324px;
-      --feed-y: 73px;
-      --feed-w: 36px;
-      --readout-x: 16px;
-      --readout-y: 240px;
-      --readout-w: 328px;
-      --readout-h: 96px;
-    }
-  }
-  .pbj-pic .label {
+    position: relative;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: clip;
     font-size: 13px;
-    color: var(--journey-muted);
+    line-height: 1.3;
   }
 
-  /* The wires: one set for each size; only the set drawn is lit. */
+  /* Architectural drafting-grid CSS still fallback beneath the WebGPU canvas. */
+  .pbj-gpu .journey-gpu__still {
+    background:
+      radial-gradient(64% 58% at 50% 34%, color-mix(in srgb, var(--journey-accent) 14%, transparent) 0%, transparent 72%),
+      radial-gradient(40% 42% at 20% 72%, color-mix(in srgb, var(--pbj-x402) 9%, transparent) 0%, transparent 70%),
+      radial-gradient(40% 42% at 80% 72%, color-mix(in srgb, var(--pbj-webmcp) 9%, transparent) 0%, transparent 70%),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--journey-ink) 5%, transparent) 0 1px, transparent 1px 48px),
+      repeating-linear-gradient(0deg, color-mix(in srgb, var(--journey-ink) 5%, transparent) 0 1px, transparent 1px 48px),
+      var(--journey-ground);
+  }
+
   .pbj-pic__wires {
     position: absolute;
     inset: 0;
+    z-index: var(--rg-layer-sheet);
     inline-size: 100%;
     block-size: 100%;
     overflow: visible;
+    pointer-events: none;
   }
-  .pbj-pic__wires--narrow {
-    display: none;
+  .pbj-pic__wires--narrow { display: none; }
+  .pbj-wire-fault .journey-wire,
+  .pbj-wire-fixed .journey-wire { opacity: 0; }
+  .pbj-wire-prism .journey-wire {
+    stroke: color-mix(in srgb, var(--journey-ink) 20%, transparent);
+    stroke-dasharray: 2 3;
   }
-  @media (max-width: 48rem) {
-    .pbj-pic__wires--wide {
-      display: none;
-    }
-    .pbj-pic__wires--narrow {
-      display: block;
-    }
-  }
+  .pbj-wire-bay .journey-wire { stroke-width: 1.75; }
+  .pbj-wire-offer .journey-wire { stroke-width: 1.75; opacity: 0.85; }
 
-  /* Raised things: a hairline and a soft shadow. */
-  :is(.pbj-site, .pbj-agent, .pbj-panel, .pbj-readout) {
-    position: absolute;
-    border: 1px solid var(--journey-line);
-    background: var(--journey-panel);
-    box-shadow: 0 1px 2px color-mix(in oklch, black 14%, transparent),
-      0 8px 24px -12px color-mix(in oklch, black 30%, transparent);
-  }
+  .pbj:not([data-scrub]) .pbj-wire-bay[data-mode="x402"] { opacity: var(--pbj-s2); }
+  .pbj:not([data-scrub]) .pbj-wire-bay[data-mode="cves"] { opacity: var(--pbj-s3); }
+  .pbj:not([data-scrub]) .pbj-wire-bay[data-mode="webmcp"] { opacity: var(--pbj-s4); }
+  .pbj:not([data-scrub]) .pbj-wire-offer { opacity: var(--pbj-s6); }
 
-  /* A light that fades in and out with its thing: a rim in its own colour. */
   .pbj-glow {
     position: absolute;
     inset: 0;
@@ -191,312 +151,567 @@
     pointer-events: none;
   }
 
-  /* The site the agent calls, and the call. */
-  .pbj-site {
-    inset-block-start: var(--site-y);
-    inset-inline-start: var(--site-x);
-    display: grid;
-    place-items: center;
-    inline-size: var(--site-w);
-    block-size: var(--site-h);
+  .pbj-eyebrow {
+    color: var(--journey-muted);
+    font-family: var(--font-family-ui);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pbj-mono {
+    display: block;
+    color: var(--journey-ink);
+    font-family: var(--font-family-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Upper row: Agent Core (left), External Endpoint (right), Patchbay Prism (center). */
+  .pbj-core,
+  .pbj-target,
+  .pbj-prism,
+  .pbj-bay,
+  .pbj-readout {
+    position: absolute;
+    z-index: var(--rg-layer-card);
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--journey-ink) 16%, transparent);
     border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--journey-panel) 84%, transparent);
+    --journey-halo: 6px;
   }
-  .pbj-answer > .journey-wire {
-    visibility: hidden;
+  .pbj .journey-lit::after {
+    opacity: 0.22;
   }
 
-  /* The agent: a cube in a tile, its rim lit red while its call fails, green once fixed. */
-  .pbj-agent {
-    --journey-rim-r: var(--radius-lg);
-    inset-block-start: var(--agent-y);
-    inset-inline-start: var(--agent-x);
+  .pbj-core {
+    inset-block-start: 42px;
+    inset-inline-start: 36px;
+    inline-size: 212px;
+    block-size: 108px;
+    padding: 14px 16px;
     display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: var(--agent-gap);
-    inline-size: var(--agent-w);
-    block-size: var(--agent-h);
-    border-radius: var(--radius-lg);
+    align-content: space-between;
   }
-  .pbj-agent__failed {
-    opacity: calc(1 - var(--pbj-x402-on));
-  }
-  .pbj-agent__fixed {
-    opacity: var(--pbj-fixed);
-  }
-  .pbj-agent__name {
-    font-weight: 500;
-  }
-
-  /* The cables: each drawn from its socket to the agent, or hanging loose. */
-  .pbj-cable .journey-wire {
-    stroke-width: 3;
-    stroke-linecap: round;
-    stroke-dasharray: 100 100;
-    stroke-dashoffset: calc(var(--pbj-on) * 100 - 100);
-  }
-  .pbj-loose {
-    opacity: calc(1 - var(--pbj-on));
-  }
-  .pbj-loose .journey-wire {
-    stroke: color-mix(in oklab, var(--pbj-tone) 38%, var(--journey-line));
-    stroke-width: 2.25;
-    stroke-linecap: round;
-  }
-  .pbj-plug {
-    fill: color-mix(in oklab, var(--pbj-tone) 55%, var(--journey-ground));
-  }
-
-  /* The patch panel: Patchbay, with a socket for each feed. */
-  .pbj-panel {
-    inset-block-start: var(--panel-y);
-    inset-inline-start: var(--panel-x);
-    inline-size: var(--panel-w);
-    block-size: var(--panel-h);
-    border-radius: var(--radius-lg);
-  }
-  .pbj-panel__name {
-    position: absolute;
-    inset-block-start: 16px;
-    inset-inline-start: 16px;
-  }
-  .pbj-socket {
-    position: absolute;
-    inset-block-start: calc(var(--socket-y) + var(--pbj-row) * var(--row));
-    inset-inline-start: 14px;
+  .pbj-core__head {
     display: flex;
     align-items: center;
-    gap: var(--socket-gap);
+    gap: 12px;
+    min-inline-size: 0;
   }
-  .pbj-socket__port {
-    --journey-rim-r: 13px;
+  .pbj-core__meta {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .pbj-core__cube {
+    --journey-cube-tint: var(--journey-accent);
+    flex: none;
+  }
+  .pbj-core__status {
     position: relative;
-    box-sizing: border-box;
-    inline-size: 26px;
-    block-size: 26px;
-    border: 2px solid color-mix(in oklch, var(--pbj-tone) 60%, transparent);
-    border-radius: var(--radius-full);
-    background: var(--journey-ground);
-    box-shadow: inset 0 0 0 5px color-mix(in oklab, var(--pbj-tone) 16%, var(--journey-ground));
+    block-size: 24px;
   }
-  .pbj-socket .pbj-glow {
-    inset: -2px;
-    opacity: var(--pbj-on);
-  }
-  .pbj-socket__name {
-    font-family: var(--font-family-mono);
-  }
-
-  /* The feeds coming into the panel, each a stream in its colour. */
-  .pbj-feed {
+  .pbj-pill {
     position: absolute;
-    inset-block-start: calc(var(--feed-y) + var(--pbj-row) * var(--row));
-    inset-inline-start: var(--feed-x);
-    inline-size: var(--feed-w);
-    block-size: 12px;
-    opacity: var(--pbj-on);
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid color-mix(in srgb, var(--pbj-tone) 46%, transparent);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--pbj-tone) 12%, transparent);
+    color: var(--pbj-tone);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .pbj-core__failed { opacity: calc(1 - var(--pbj-s5)); }
+  .pbj-core__fixed { opacity: var(--pbj-s5); }
+  .pbj-pill--bad { opacity: calc(1 - var(--pbj-s5)); }
+  .pbj-pill--good { opacity: var(--pbj-s5); }
+
+  .pbj-target {
+    inset-block-start: 42px;
+    inset-inline-end: 36px;
+    inline-size: 212px;
+    block-size: 108px;
+    padding: 14px 16px;
+    display: grid;
+    align-content: space-between;
+  }
+  .pbj-target__chips {
+    position: relative;
+    block-size: 24px;
+  }
+  .pbj-chip-sm {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border: 1px solid color-mix(in srgb, var(--pbj-tone) 42%, transparent);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--pbj-tone) 10%, transparent);
+    color: var(--pbj-tone);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .pbj-target__fault { opacity: calc(1 - var(--pbj-s5)); }
+  .pbj-target__ok { opacity: var(--pbj-s5); }
+
+  /* Central Optical Prism Hub */
+  .pbj-prism {
+    inset-block-start: 148px;
+    inset-inline-start: 314px;
+    inline-size: 140px;
+    block-size: 66px;
+    padding: 10px 12px;
+    display: grid;
+    justify-items: center;
+    align-content: space-between;
+    border-color: color-mix(in srgb, var(--journey-accent) 34%, transparent);
+  }
+  .pbj-prism__lit { opacity: var(--pbj-s5); }
+  .pbj-prism__pips {
+    display: flex;
+    gap: 5px;
+  }
+  .pbj-pip {
+    padding: 2px 6px;
+    border: 1px solid color-mix(in srgb, var(--pbj-tone) 46%, transparent);
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--pbj-tone) 12%, transparent);
+    color: var(--pbj-tone);
+    font-family: var(--font-family-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    opacity: 0.32;
+  }
+  .pbj:not([data-scrub]) .pbj-pip[data-mode="x402"] { opacity: calc(0.32 + 0.68 * var(--pbj-s2)); }
+  .pbj:not([data-scrub]) .pbj-pip[data-mode="cves"] { opacity: calc(0.32 + 0.68 * var(--pbj-s3)); }
+  .pbj:not([data-scrub]) .pbj-pip[data-mode="webmcp"] { opacity: calc(0.32 + 0.68 * var(--pbj-s4)); }
+
+  /* Middle Diagnostic Deck: three bespoke instrument bays with CSS data-measure states. */
+  .pbj-deck {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pbj-bay {
+    inset-block-start: 288px;
+    inline-size: 220px;
+    block-size: 144px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    border-color: color-mix(in srgb, var(--pbj-tone) 32%, var(--journey-line));
+    opacity: 0.34;
+  }
+  .pbj-bay--x402 { inset-inline-start: 36px; }
+  .pbj-bay--cves { inset-inline-start: 274px; }
+  .pbj-bay--webmcp { inset-inline-start: 512px; }
+
+  .pbj-bay__lit { opacity: 0; }
+  .pbj:not([data-scrub]) .pbj-bay--x402 {
+    opacity: calc(0.34 + 0.66 * var(--pbj-s2));
+    transform: translateY(calc(-20px * var(--pbj-s2)));
+  }
+  .pbj:not([data-scrub]) .pbj-bay--cves {
+    opacity: calc(0.34 + 0.66 * var(--pbj-s3));
+    transform: translateY(calc(-20px * var(--pbj-s3)));
+  }
+  .pbj:not([data-scrub]) .pbj-bay--webmcp {
+    opacity: calc(0.34 + 0.66 * var(--pbj-s4));
+    transform: translateY(calc(-20px * var(--pbj-s4)));
+  }
+  .pbj:not([data-scrub]) .pbj-bay--x402 .pbj-bay__lit { opacity: var(--pbj-s2); }
+  .pbj:not([data-scrub]) .pbj-bay--cves .pbj-bay__lit { opacity: var(--pbj-s3); }
+  .pbj:not([data-scrub]) .pbj-bay--webmcp .pbj-bay__lit { opacity: var(--pbj-s4); }
+
+  /* Measured target states read once by Anime.js 5 (`patchbay/journey.ts`). */
+  .pbj-pic[data-measure="deployed"] .pbj-bay {
+    inset-block-start: 268px;
+  }
+  .pbj-pic[data-measure="converged"] .pbj-bay--x402 {
+    inset-block-start: 256px;
+    inset-inline-start: 48px;
+  }
+  .pbj-pic[data-measure="converged"] .pbj-bay--cves {
+    inset-block-start: 256px;
+    inset-inline-start: 274px;
+  }
+  .pbj-pic[data-measure="converged"] .pbj-bay--webmcp {
+    inset-block-start: 256px;
+    inset-inline-start: 500px;
   }
 
-  /* The readout: one screen for each chapter, the record in view and its feed's count. */
+  .pbj-bay__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+  .pbj-bay__count {
+    overflow: hidden;
+    color: var(--journey-muted);
+    font-family: var(--font-family-mono);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pbj-bay__count strong {
+    color: var(--journey-ink);
+    font-weight: 400;
+  }
+  .pbj-bay__rows {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pbj-bay__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+    overflow: hidden;
+    padding: 5px 7px;
+    border: 1px solid color-mix(in srgb, var(--journey-ink) 10%, transparent);
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--journey-ground) 72%, transparent);
+  }
+  .pbj-bay__title {
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--journey-ink);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pbj-bay__tag {
+    flex: none;
+    color: var(--pbj-tone);
+    font-family: var(--font-family-mono);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pbj-bay__note {
+    margin: 0;
+    overflow: hidden;
+    color: var(--journey-muted);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 12-cell lockfile CVE matrix */
+  .pbj-dep-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .pbj-dep-cell {
+    position: relative;
+    block-size: 22px;
+    border: 1px solid color-mix(in srgb, var(--journey-ink) 16%, transparent);
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--journey-ground) 75%, transparent);
+    overflow: clip;
+  }
+  .pbj-dep-cell[data-vuln] {
+    border-color: color-mix(in srgb, var(--pbj-cves) 72%, transparent);
+    background: color-mix(in srgb, var(--pbj-cves) 18%, transparent);
+  }
+  .pbj-dep-cell__flash {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--pbj-cves) 32%, transparent);
+    opacity: 0;
+  }
+  .pbj-dep-cell__healed {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--pbj-webmcp) 28%, var(--journey-ground));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pbj-webmcp) 82%, transparent);
+    opacity: 0;
+  }
+  .pbj:not([data-scrub]) .pbj-dep-cell__healed { opacity: var(--pbj-s5); }
+
+  /* WebMCP structured tool chips */
+  .pbj-tool-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pbj-tool-chip {
+    padding: 4px 8px;
+    border: 1px solid color-mix(in srgb, var(--pbj-webmcp) 44%, transparent);
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--pbj-webmcp) 11%, transparent);
+    color: var(--pbj-webmcp);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+  }
+
+  /* Bottom live telemetry & Agent Offer readout console */
   .pbj-readout {
+    inset-block-end: 32px;
+    inset-inline: 36px;
+    block-size: 92px;
     --journey-rim-r: var(--radius-md);
-    inset-block-start: var(--readout-y);
-    inset-inline-start: var(--readout-x);
-    inline-size: var(--readout-w);
-    block-size: var(--readout-h);
-    border-radius: var(--radius-md);
-    background: var(--journey-ground);
   }
   .pbj-screen {
     position: absolute;
     inset: 0;
     display: grid;
     align-content: center;
-    gap: 6px;
-    padding-inline: 16px;
-  }
-  .pbj-screen:not([data-screen="1"]) {
+    gap: 7px;
+    padding: 12px 18px;
     opacity: 0;
   }
-  .pbj-screen[data-screen="1"] {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .pbj-screen[data-screen="1"] { opacity: 1; }
+  .pbj:not([data-scrub])[data-chapter="2"] .pbj-screen,
+  .pbj:not([data-scrub])[data-chapter="3"] .pbj-screen,
+  .pbj:not([data-scrub])[data-chapter="4"] .pbj-screen,
+  .pbj:not([data-scrub])[data-chapter="5"] .pbj-screen,
+  .pbj:not([data-scrub])[data-chapter="6"] .pbj-screen { opacity: 0; }
+  .pbj:not([data-scrub])[data-chapter="2"] .pbj-screen[data-screen="2"],
+  .pbj:not([data-scrub])[data-chapter="3"] .pbj-screen[data-screen="3"],
+  .pbj:not([data-scrub])[data-chapter="4"] .pbj-screen[data-screen="4"],
+  .pbj:not([data-scrub])[data-chapter="5"] .pbj-screen[data-screen="5"],
+  .pbj:not([data-scrub])[data-chapter="6"] .pbj-screen[data-screen="6"] { opacity: 1; }
+  @media (scripting: none) {
+    .pbj .pbj-screen { opacity: 0; }
+    .pbj .pbj-screen[data-screen="5"] { opacity: 1; }
   }
+
   .pbj-screen__head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
   }
-  .pbj-screen__label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .pbj-screen[data-tone] .pbj-screen__label::before {
-    content: "";
-    inline-size: 8px;
-    block-size: 8px;
-    border-radius: var(--radius-full);
-    background: var(--pbj-tone);
-  }
   .pbj-screen__count {
     color: var(--journey-muted);
     font-family: var(--font-family-mono);
-    font-size: 14px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
-  .pbj-screen__figure {
-    color: var(--journey-ink);
-  }
-  .pbj-screen__state {
-    color: var(--pbj-tone);
-    font-weight: 500;
-  }
-  .pbj-screen[data-screen="5"] {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .pbj-chip {
-    --journey-rim-r: 13px;
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    block-size: 26px;
-    padding-inline: 12px;
+  .pbj-screen__figure { color: var(--journey-ink); }
+  .pbj-screen__badge {
+    padding: 2px 8px;
+    border: 1px solid color-mix(in srgb, var(--pbj-tone) 46%, transparent);
     border-radius: var(--radius-full);
-    background: color-mix(in oklch, var(--pbj-tone) 14%, transparent);
     color: var(--pbj-tone);
     font-family: var(--font-family-mono);
+    font-size: 11px;
+  }
+  .pbj-screen__copy {
+    color: var(--journey-muted);
     font-size: 13px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-  .pbj-screen[data-screen="5"] .pbj-chip {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .pbj-screen[data-screen="5"] .pbj-screen__head {
-    grid-row: 1;
-    grid-column: 1;
-    justify-content: flex-start;
-    gap: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  /* A record as one line: its title, a note in mono, and a figure or word at its end. The
-     columns are fixed, so a list of lines reads as a table. */
-  .pbj-line {
+  .pbj-offer-row {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 8.5rem;
-    align-items: baseline;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     gap: 12px;
-    inline-size: 100%;
+    align-items: center;
   }
-  .pbj-line > span {
+  .pbj-offer-thread {
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--journey-ink) 14%, transparent);
+    border-radius: var(--radius-sm);
+    color: var(--journey-muted);
+    font-size: 12px;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pbj-offer-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 10px;
+    border: 1px solid color-mix(in srgb, var(--pbj-x402) 48%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--pbj-x402) 10%, transparent);
+  }
+  .pbj-offer-card__title {
+    overflow: hidden;
+    color: var(--journey-ink);
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .pbj-line__note,
-  .pbj-line__meta {
-    color: var(--color-fg-muted);
+
+  .pbj-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding: 2px 9px;
+    border: 1px solid color-mix(in srgb, var(--pbj-tone) 54%, transparent);
+    border-radius: var(--radius-full);
+    --journey-rim-r: var(--radius-full);
+    --journey-halo: 8px;
+    color: var(--pbj-tone);
     font-family: var(--font-family-mono);
-    font-size: 0.8125rem;
+    font-size: 11px;
+    letter-spacing: 0.04em;
   }
-  .pbj .pbj-line__note,
-  .pbj .pbj-line__meta {
+
+  /* Shared one-line record layout (used by both journey readout and closing terminal demo). */
+  .pbj-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: 12px;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .pbj-line__title {
+    overflow: hidden;
+    color: var(--journey-ink);
+    font-size: 13.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pbj-line__note {
+    max-inline-size: 20ch;
+    overflow: hidden;
     color: var(--journey-muted);
-    font-size: 14px;
+    font-family: var(--font-family-mono);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pbj-line__meta {
-    text-align: end;
+    color: var(--pbj-tone, var(--journey-muted));
+    font-family: var(--font-family-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  /* The offer's paid chip stands where the other records show their figure, its light
-     unclipped. */
-  .pbj-line > .pbj-chip {
-    justify-self: end;
-    overflow: visible;
-  }
-  .pbj-line__meta[data-hot] {
-    color: var(--color-error);
-  }
-  .pbj-line--empty {
-    display: block;
-    color: var(--journey-muted);
-  }
-  /* On a phone the readout's record takes two lines: its title, then its note and figure. */
+  .pbj-line__meta[data-hot] { color: var(--pbj-cves); }
+  .pbj-line--empty { color: var(--journey-muted); }
+
+  /* Mobile / narrow 360x360 layout */
   @media (max-width: 48rem) {
-    .pbj .pbj-line {
-      grid-template-columns: minmax(0, 1fr) auto;
-      row-gap: 2px;
+    .pbj-pic { font-size: 11px; }
+    .pbj-pic__wires--wide { display: none; }
+    .pbj-pic__wires--narrow { display: block; }
+    .pbj-eyebrow { font-size: 9px; letter-spacing: 0.1em; }
+    .pbj-mono { font-size: 10px; }
+
+    .pbj-core {
+      inset-block-start: 12px;
+      inset-inline-start: 12px;
+      inline-size: 150px;
+      block-size: 68px;
+      padding: 8px 10px;
     }
-    .pbj .pbj-line__title {
-      grid-column: 1 / -1;
+    .pbj-core__cube { display: none; }
+    .pbj-target {
+      inset-block-start: 12px;
+      inset-inline-end: 12px;
+      inline-size: 150px;
+      block-size: 68px;
+      padding: 8px 10px;
     }
+    .pbj-pill,
+    .pbj-chip-sm { font-size: 9.5px; padding: 2px 6px; }
+
+    .pbj-prism {
+      inset-block-start: 86px;
+      inset-inline-start: 118px;
+      inline-size: 124px;
+      block-size: 42px;
+      padding: 5px 8px;
+    }
+    .pbj-pip { font-size: 8.5px; padding: 1px 4px; }
+
+    .pbj-bay {
+      inset-block-start: 152px;
+      inline-size: 106px;
+      block-size: 102px;
+      padding: 8px;
+      gap: 4px;
+    }
+    .pbj-bay--x402 { inset-inline-start: 12px; }
+    .pbj-bay--cves { inset-inline-start: 127px; }
+    .pbj-bay--webmcp { inset-inline-start: 242px; }
+    .pbj-pic[data-measure="deployed"] .pbj-bay { inset-block-start: 140px; }
+    .pbj-pic[data-measure="converged"] .pbj-bay--x402 { inset-block-start: 136px; inset-inline-start: 16px; }
+    .pbj-pic[data-measure="converged"] .pbj-bay--cves { inset-block-start: 136px; inset-inline-start: 127px; }
+    .pbj-pic[data-measure="converged"] .pbj-bay--webmcp { inset-block-start: 136px; inset-inline-start: 238px; }
+    .pbj-bay__head { flex-direction: column; gap: 2px; }
+    .pbj-bay__count { font-size: 10px; }
+    .pbj-bay__rows li:nth-child(2) { display: none; }
+    .pbj-bay__row { grid-template-columns: minmax(0, 1fr); padding: 3px 5px; }
+    .pbj-bay__title { font-size: 9px; }
+    .pbj-bay__tag { display: none; }
+    .pbj-dep-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+    .pbj-dep-cell { block-size: 12px; }
+    .pbj-dep-cell:nth-child(n + 9) { display: none; }
+    .pbj-tool-chip { font-size: 9px; padding: 2px 4px; }
+    .pbj-tool-chip:nth-child(3) { display: none; }
+    .pbj-bay__note { display: none; }
+
+    .pbj-readout {
+      inset-block-end: 12px;
+      inset-inline: 12px;
+      block-size: 86px;
+    }
+    .pbj-screen { padding: 10px 12px; gap: 4px; }
+    .pbj-screen__copy { font-size: 11px; }
+    .pbj-line { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .pbj-line__note { display: none; }
+    .pbj-line__title { font-size: 11.5px; }
+    .pbj-offer-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .pbj-offer-thread { display: none; }
   }
 
-  /* Less motion: each later chapter's still. */
-  .pbj:not([data-scrub]):is([data-chapter="2"], [data-chapter="3"], [data-chapter="4"], [data-chapter="5"], [data-chapter="6"]) {
-    --pbj-x402-on: 1;
-  }
-  .pbj:not([data-scrub]):is([data-chapter="3"], [data-chapter="4"], [data-chapter="5"], [data-chapter="6"]) {
-    --pbj-cves-on: 1;
-  }
-  .pbj:not([data-scrub]):is([data-chapter="4"], [data-chapter="5"], [data-chapter="6"]) {
-    --pbj-webmcp-on: 1;
-  }
-  .pbj:not([data-scrub]):is([data-chapter="5"], [data-chapter="6"]) {
-    --pbj-fixed: 1;
-  }
-  .pbj:not([data-scrub]):is([data-chapter="2"], [data-chapter="3"], [data-chapter="4"], [data-chapter="5"], [data-chapter="6"]) .pbj-screen {
-    opacity: 0;
-  }
-  .pbj:not([data-scrub])[data-chapter="2"] .pbj-screen[data-screen="2"],
-  .pbj:not([data-scrub])[data-chapter="3"] .pbj-screen[data-screen="3"],
-  .pbj:not([data-scrub])[data-chapter="4"] .pbj-screen[data-screen="4"],
-  .pbj:not([data-scrub])[data-chapter="5"] .pbj-screen[data-screen="5"],
-  .pbj:not([data-scrub])[data-chapter="6"] .pbj-screen[data-screen="6"] {
-    opacity: 1;
-  }
-
-  /* Without script: the finished picture, every feed plugged in, the call fixed and the
-     example offer on the readout. */
-  @media (scripting: none) {
-    .pbj {
-      --pbj-x402-on: 1;
-      --pbj-cves-on: 1;
-      --pbj-webmcp-on: 1;
-      --pbj-fixed: 1;
-    }
-    .pbj .pbj-screen {
-      opacity: 0;
-    }
-    .pbj .pbj-screen[data-screen="6"] {
-      opacity: 1;
-    }
-  }
-
-  /* The demo: the feeds as tabs, and a terminal screen fed by the chosen feed's cable. */
+  /* --- Closing Terminal Demo (#terminal) --- */
   .pbj-demo__box {
     display: grid;
-    justify-items: start;
-    gap: var(--space-4);
-    max-inline-size: 52rem;
+    gap: var(--space-3);
   }
   .pbj-demo__tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
-    inline-size: 100%;
   }
   .pbj-tab {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
     align-items: center;
-    gap: 4px 8px;
-    min-block-size: 4rem;
-    padding: 10px 14px;
+    gap: 2px 10px;
+    padding: 12px 14px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -510,7 +725,7 @@
     box-sizing: border-box;
     inline-size: 10px;
     block-size: 10px;
-    border: 2px solid color-mix(in oklch, var(--pbj-tone) 70%, transparent);
+    border: 2px solid color-mix(in srgb, var(--pbj-tone) 70%, transparent);
     border-radius: var(--radius-full);
   }
   .pbj-tab__name {
@@ -544,7 +759,6 @@
     }
   }
 
-  /* The screen keeps one height whichever feed is chosen and however many records it has. */
   .pbj-demo__screen {
     position: relative;
     box-sizing: border-box;
@@ -569,52 +783,34 @@
     box-sizing: border-box;
     inline-size: 20px;
     block-size: 20px;
-    border: 2px solid color-mix(in oklch, var(--pbj-tone) 45%, transparent);
+    border: 2px solid color-mix(in srgb, var(--pbj-tone) 45%, transparent);
     border-radius: var(--radius-full);
     background: var(--pbj-screen-ground);
   }
-  .pbj-demo__socket[data-mode="x402"] {
-    inset-inline-start: 10px;
-  }
-  .pbj-demo__socket[data-mode="cves"] {
-    inset-inline-start: 42px;
-  }
-  .pbj-demo__socket[data-mode="webmcp"] {
-    inset-inline-start: 74px;
-  }
+  .pbj-demo__socket[data-mode="x402"] { inset-inline-start: 10px; }
+  .pbj-demo__socket[data-mode="cves"] { inset-inline-start: 42px; }
+  .pbj-demo__socket[data-mode="webmcp"] { inset-inline-start: 74px; }
   .pbj-demo__rails {
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
     overflow: visible;
   }
-  .pbj-demo__rails [data-mode] {
-    display: none;
-  }
-  .pbj-demo__rails .journey-wire {
-    stroke-width: 2;
-  }
-  .pbj-demo__node {
-    fill: var(--journey-line);
-    opacity: 0.4;
-  }
+  .pbj-demo__rails [data-mode] { display: none; }
+  .pbj-demo__rails .journey-wire { stroke-width: 2; }
+  .pbj-demo__node { fill: var(--journey-line); opacity: 0.4; }
   .pbj-demo[data-mode="x402"] :is(.pbj-demo__socket, .pbj-demo__rails g)[data-mode="x402"],
   .pbj-demo[data-mode="cves"] :is(.pbj-demo__socket, .pbj-demo__rails g)[data-mode="cves"],
   .pbj-demo[data-mode="webmcp"] :is(.pbj-demo__socket, .pbj-demo__rails g)[data-mode="webmcp"] {
     display: inline;
     border-color: var(--pbj-tone);
-    box-shadow: inset 0 0 0 4px color-mix(in oklab, var(--pbj-tone) 30%, var(--pbj-screen-ground)),
-      0 0 0 4px color-mix(in oklch, var(--pbj-tone) 16%, transparent);
+    box-shadow:
+      inset 0 0 0 4px color-mix(in oklab, var(--pbj-tone) 30%, var(--pbj-screen-ground)),
+      0 0 0 4px color-mix(in srgb, var(--pbj-tone) 16%, transparent);
   }
-  .pbj-demo[data-mode="x402"] .pbj-demo__node {
-    fill: var(--pbj-x402);
-  }
-  .pbj-demo[data-mode="cves"] .pbj-demo__node {
-    fill: var(--pbj-cves);
-  }
-  .pbj-demo[data-mode="webmcp"] .pbj-demo__node {
-    fill: var(--pbj-webmcp);
-  }
+  .pbj-demo[data-mode="x402"] .pbj-demo__node { fill: var(--pbj-x402); }
+  .pbj-demo[data-mode="cves"] .pbj-demo__node { fill: var(--pbj-cves); }
+  .pbj-demo[data-mode="webmcp"] .pbj-demo__node { fill: var(--pbj-webmcp); }
   .pbj-demo__count {
     position: absolute;
     inset-block-start: 16px;
@@ -623,9 +819,7 @@
     font-family: var(--font-family-mono);
     font-size: 0.8125rem;
   }
-  .pbj-demo__figure {
-    color: var(--color-fg);
-  }
+  .pbj-demo__figure { color: var(--color-fg); }
   .pbj-demo__rows {
     position: absolute;
     inset-block-start: 64px;
@@ -634,11 +828,9 @@
     padding: 0;
     list-style: none;
   }
-  .pbj-demo__row {
-    block-size: 46px;
-  }
+  .pbj-demo__row { block-size: 46px; }
   .pbj-demo__row + .pbj-demo__row {
-    border-block-start: 1px solid color-mix(in oklch, var(--color-fg) 8%, transparent);
+    border-block-start: 1px solid color-mix(in srgb, var(--color-fg) 8%, transparent);
   }
   .pbj-demo__row > a {
     display: flex;
@@ -656,7 +848,7 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .pbj-demo__row > a:hover {
-      background: color-mix(in oklch, var(--color-fg) 5%, transparent);
+      background: color-mix(in srgb, var(--color-fg) 5%, transparent);
     }
   }
   .pbj-demo__empty {
@@ -665,31 +857,18 @@
     inset-inline: 48px 20px;
     color: var(--color-fg-muted);
   }
+  .pbj-demo__actions {
+    display: flex;
+    justify-content: flex-start;
+  }
 
-  /* On a phone the demo's lines keep their title and figure, and each tab its whole name. */
   @media (width < 40rem) {
-    .pbj-demo__tabs {
-      gap: var(--space-1);
-    }
-    .pbj-tab {
-      padding-inline: 8px;
-    }
-    .pbj-tab__name {
-      grid-column: 1 / -1;
-      grid-row: 1;
-    }
-    .pbj-tab__port {
-      grid-row: 2;
-    }
-    .pbj-tab__count {
-      grid-column: 2;
-      grid-row: 2;
-    }
-    .pbj-demo .pbj-line {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .pbj-demo .pbj-line__note {
-      display: none;
-    }
+    .pbj-demo__tabs { gap: var(--space-1); }
+    .pbj-tab { padding-inline: 8px; }
+    .pbj-tab__name { grid-column: 1 / -1; grid-row: 1; }
+    .pbj-tab__port { grid-row: 2; }
+    .pbj-tab__count { grid-column: 2; grid-row: 2; }
+    .pbj-demo .pbj-line { grid-template-columns: minmax(0, 1fr) auto; }
+    .pbj-demo .pbj-line__note { display: none; }
   }
 }

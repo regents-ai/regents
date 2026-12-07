@@ -150,6 +150,39 @@
     scale: var(--journey-fit);
   }
 
+  /* Optional vgpu 0.6.0 WebGPU backdrop inside a journey picture: strictly behind
+     the architectural SVG and HTML layers (z-index: 0), showing the server-drawn
+     still face until `[data-journey-gpu-ready="true"]` confirms a real GPU frame. */
+  .journey-gpu {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: clip;
+    border-radius: inherit;
+  }
+  .journey-gpu__still,
+  .journey-gpu__canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    display: block;
+  }
+  .journey-gpu__still {
+    transition: opacity var(--duration-slow) var(--ease-out);
+  }
+  .journey-gpu__canvas {
+    opacity: 0;
+    transition: opacity var(--duration-slow) var(--ease-out);
+  }
+  .journey-gpu[data-journey-gpu-ready="true"] .journey-gpu__canvas {
+    opacity: 1;
+  }
+  .journey-gpu[data-journey-gpu-ready="true"] .journey-gpu__still {
+    opacity: 0;
+  }
+
   /* On a phone, and on a tablet held upright, the stage sticks under the bar, as wide as
      the section at the picture's own proportions but never taller than the picture, and
      the words pass beneath it. */
