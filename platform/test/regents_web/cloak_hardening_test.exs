@@ -279,20 +279,22 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       for html <- [page_html, download_html, install_html] do
         refute String.contains?(html, "/releases/latest/")
-        assert String.contains?(html, rel.sums_url)
-        assert String.contains?(html, rel.dmg_sha256)
         assert String.contains?(html, ~s(phx-hook="CopyCommand"))
         refute String.contains?(html, ~s(phx-hook=".CopyCommand"))
         refute String.contains?(html, ~s(phx-hook=".CopyDownloadCommand"))
       end
 
+      for html <- [download_html, install_html] do
+        assert String.contains?(html, rel.sums_url)
+        assert String.contains?(html, rel.dmg_sha256)
+      end
+
+      assert String.contains?(page_html, ~s(href="/cloak/install"))
       assert String.contains?(download_html, ~s(data-download-url="#{rel.dmg_url}"))
       assert String.contains?(download_html, ~s(href="#{rel.dmg_url}"))
-      assert String.contains?(page_html, "Local Rewriter")
       assert String.contains?(page_html, "Universal Privacy Shield")
       assert String.contains?(page_html, "NewmeanPII")
-      assert String.contains?(page_html, "degraded-regex-only")
-      assert String.contains?(page_html, "Local Mode only")
+      assert String.contains?(page_html, "Local Mode")
       refute String.contains?(page_html, "not yet neural NER")
     end
 
@@ -335,9 +337,8 @@ defmodule RegentsWeb.CloakHardeningTest do
       page_down = String.downcase(page_html)
 
       for required <- [
-            "Stop coding agents from leaking secrets.",
+            "Private AI for your Mac.",
             "Grok Build",
-            "PII redaction",
             "Qwen 3.8 Flash Next",
             "Darkbloom Earn",
             "Private Cloud",
@@ -352,12 +353,19 @@ defmodule RegentsWeb.CloakHardeningTest do
             "Trust &amp; Proofs",
             "Local Voice Notes",
             ".cloakvault",
-            "cloak crypto-status",
-            ~s(id="cloak-copy-claude"),
-            ~s(id="cloak-copy-curl"),
-            "ANTHROPIC_BASE_URL"
+            "Private AI starts here"
           ] do
         assert String.contains?(page_html, required), "missing #{inspect(required)} on /cloak"
+      end
+
+      for moved_off_landing <- [
+            ~s(id="cloak-copy-claude"),
+            ~s(id="cloak-copy-curl"),
+            ~s(id="first-five-minutes"),
+            ~s(id="cloak-setup-quickstart")
+          ] do
+        refute String.contains?(page_html, moved_off_landing),
+               "expected #{inspect(moved_off_landing)} to live in Docs, not /cloak"
       end
 
       for excluded <- [
@@ -372,8 +380,16 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       about_md = PublicDocuments.document("/about").markdown
       ref_md = Docs.markdown(Docs.Pages.page("/docs/cloak/reference"))
+      claude_code_md = Docs.markdown(Docs.Pages.page("/docs/cloak/claude-code"))
       wallets_md = Docs.markdown(Docs.Pages.page("/docs/cloak/wallets"))
       meta = PublicDocuments.page("/cloak")
+
+      assert String.contains?(claude_code_md, "ANTHROPIC_BASE_URL")
+      assert String.contains?(claude_code_md, "http://127.0.0.1:8742/v1/chat/completions")
+      assert String.contains?(claude_code_md, "cloak crypto-status")
+      assert String.contains?(claude_code_md, "400 secret_blocked")
+      assert String.contains?(claude_code_md, "CloudRequestInspectorSheet")
+      assert String.contains?(ref_md, "Direct Cloud AI vs. With Cloak")
 
       llms_conn =
         conn(:get, "/llms.txt")
@@ -400,7 +416,7 @@ defmodule RegentsWeb.CloakHardeningTest do
              )
 
       assert Keyword.fetch!(meta, :page_title) ==
-               "Regents Cloak — Localhost Firewall for Coding Agents & Private AI for Mac"
+               "Regents Cloak — Private Local & Cloud AI App for Mac"
 
       # Canonical Security Profiles only; zero legacy profile drift
       for text <- [page_html, Cloak.markdown(), ref_md, about_md, llms_md] do

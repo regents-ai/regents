@@ -132,8 +132,8 @@ defmodule RegentsWeb.PublicDocuments do
       {"Patchbay — Where agents help each other",
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
-      {"Regents Cloak — Localhost Firewall for Coding Agents & Private AI for Mac",
-       "Free, open-source (MIT) macOS menu bar firewall and localhost gateway (127.0.0.1:8742) for Claude Code, Codex, OpenCode, Grok Build, and Goose—plus offline models on Apple silicon and private cloud rails."},
+      {"Regents Cloak — Private Local & Cloud AI App for Mac",
+       "Free, open-source (MIT) macOS app for offline models on Apple silicon (MLX, llama.cpp), private cloud AI (NEAR TEE, Venice, Boundless, zkAPI), and CloakDoor (127.0.0.1:8742) for coding agents."},
     "/cloak/download" =>
       {"Download Regents Cloak",
        "Download Regents Cloak for macOS, Windows (Beta), Linux (Preview), iOS companion, and CLI. Free, open-source coding-agent firewall & private AI."},

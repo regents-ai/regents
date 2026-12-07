@@ -49,42 +49,69 @@ defmodule RegentsWeb.TrustBoundariesTest do
     |> Endpoint.call(Endpoint.init([]))
   end
 
-  describe "/cloak coding-agent-first positioning and section ordering" do
-    test "leads with coding-agent secret blocking, 5-minute proof strip, and promotes CloakDoor above Go further" do
+  describe "/cloak download-focused hero, above-the-fold showcase, and Docs handoff" do
+    test "leads with Private AI for your Mac, keeps blue showcase directly after hero, and moves verbose firewall/boundary specs to Docs" do
       resp = call_get("/cloak", "text/html", 10)
       assert resp.status == 200
       html = resp.resp_body
 
       for required <- [
-            "Stop coding agents from leaking secrets.",
+            "Private AI for your Mac.",
+            "Download for Mac",
+            "Watch the intro",
+            ~s(class="cloak-stage"),
             "127.0.0.1:8742",
-            "Download for Mac (~26 MB)",
-            "5-Minute Claude Code / Codex Setup",
             ~s(href="/docs/cloak/claude-code"),
             ~s(href="/docs/trust-boundaries"),
-            "Your first 5 minutes",
-            "Connect",
-            "Intercept",
-            "400 secret_blocked",
-            "0 bytes sent",
-            "Inspect",
-            "CloudRequestInspectorSheet",
-            "Go further after setup"
+            "Three modes, one Mac app",
+            "Cost &amp; payment methods"
           ] do
         assert String.contains?(html, required), "missing #{inspect(required)} on /cloak"
       end
 
-      {proof_pos, _} = :binary.match(html, ~s(id="first-five-minutes"))
-      {agent_pos, _} = :binary.match(html, ~s(id="agent"))
-      {go_further_pos, _} = :binary.match(html, ~s(id="go-further"))
+      for removed <- [
+            ~s(id="cloak-setup-quickstart"),
+            "5-Minute Claude Code / Codex Setup",
+            ~s(id="first-five-minutes"),
+            ~s(id="agent"),
+            "Privacy Boundaries: separate secrets, style, and local files",
+            "Direct cloud AI"
+          ] do
+        refute String.contains?(html, removed),
+               "unexpected verbose block #{inspect(removed)} still on /cloak"
+      end
+
+      {hero_end_pos, _} = :binary.match(html, "</header>")
+      {stage_pos, _} = :binary.match(html, ~s(class="cloak-stage"))
+      {modes_pos, _} = :binary.match(html, ~s(id="modes"))
       {pricing_pos, _} = :binary.match(html, ~s(id="pricing"))
 
-      assert proof_pos < agent_pos
-      assert agent_pos < go_further_pos
-      assert go_further_pos < pricing_pos
+      assert hero_end_pos < stage_pos
+      assert stage_pos < modes_pos
+      assert modes_pos < pricing_pos
+
+      claude_docs_md = Docs.markdown(Pages.page("/docs/cloak/claude-code"))
+
+      for moved_to_quickstart <- [
+            "## Your First 5 Minutes",
+            "BASE_URL=http://127.0.0.1:8742",
+            "400 secret_blocked",
+            "0 bytes sent",
+            "CloudRequestInspectorSheet",
+            "ANTHROPIC_BASE_URL",
+            "http://127.0.0.1:8742/v1/chat/completions"
+          ] do
+        assert String.contains?(claude_docs_md, moved_to_quickstart),
+               "missing #{inspect(moved_to_quickstart)} in /docs/cloak/claude-code"
+      end
+
+      ref_docs_md = Docs.markdown(Pages.page("/docs/cloak/reference"))
+      assert ref_docs_md =~ "### Direct Cloud AI vs. With Cloak"
+      assert ref_docs_md =~ "Universal Privacy Shield"
+      assert ref_docs_md =~ "Local Rewriter"
 
       md = Cloak.markdown()
-      assert md =~ "Stop coding agents from leaking secrets."
+      assert md =~ "Private AI for your Mac."
       assert md =~ "## Your first 5 minutes"
       assert md =~ "/docs/trust-boundaries"
     end
@@ -196,6 +223,16 @@ defmodule RegentsWeb.TrustBoundariesTest do
       assert app_pilot_pos < app_demo_pos
       assert app_demo_pos < app_process_pos
       assert app_process_pos < app_services_pos
+
+      refute String.contains?(
+               marketing_html,
+               "Bring one production agent workflow and 20–100 real examples."
+             )
+
+      factory_docs_md = Docs.markdown(Pages.page("/docs/techtree/factory"))
+
+      assert factory_docs_md =~
+               "Bring one production agent workflow and 20–100 real examples. We run a multi-repeat baseline, lock a held-out evaluation split, deliver reproducible before/after proof measuring Task Success and Cost per Successful Task, and hand over an adoption and rollback kit with one local rerun command."
     end
   end
 

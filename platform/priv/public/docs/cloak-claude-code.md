@@ -4,6 +4,16 @@ Regents Cloak includes **CloakDoor**, a localhost-only Anthropic Messages and Op
 
 > **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost `CloakDoor` rail, and **`Local Mac only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud `CloakDoor` rails, wallets, and network serving.
 
+## Your First 5 Minutes
+
+Verify CloakDoor end-to-end before routing real repositories — no wallet, Linux VM, or cloud account required:
+
+1. **01 Connect (`BASE_URL=http://127.0.0.1:8742`):** Copy the 3-line environment snippet (or click **Connect** in **Settings → Connected Apps**) for Claude Code, Codex, OpenCode, Grok Build, or Goose.
+2. **02 Intercept (`400 secret_blocked · 0 bytes sent`):** Trigger a synthetic Stripe, AWS, or PEM private key leak and watch Cloak hard-block it pre-send with the interactive **Privacy Tripwire HUD**.
+3. **03 Inspect (`Original vs. Sent · audit receipt`):** Open **Live Traffic** (`CloudRequestInspectorSheet`) to compare the exact masked outbound prompt (with local PII redaction) against the locally restored reply and exported redacted audit receipt.
+
+Read [Trust Boundaries & Verification]({{origin}}/docs/trust-boundaries) for the full threat-model matrix and evidence taxonomy.
+
 ## 1. Prerequisites & Lifecycle
 
 - **App running & unlocked:** `Cloak.app` must be running in your macOS menu bar with your Keychain unlocked for `http://127.0.0.1:8742` to listen (you can customize the port under **Settings → Advanced**).
@@ -181,6 +191,15 @@ curl -fsS http://127.0.0.1:8742/v1/messages \
     "max_tokens": 64,
     "messages": [{"role": "user", "content": "Reply with exactly: CLOAK_OK"}]
   }'
+
+# 3. Smoke-test OpenAI Chat Completions (/v1/chat/completions)
+curl -fsS http://127.0.0.1:8742/v1/chat/completions \
+  -H "Authorization: Bearer cloak-..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "auto",
+    "messages": [{"role": "user", "content": "Review PR #418."}]
+  }'
 ```
 
 ### Test the Secret Tripwire with a fake token
@@ -212,6 +231,6 @@ Verify connectivity with `curl -fsS http://127.0.0.1:8742/v1/models -H "Authoriz
 ## Related Docs
 
 - [Regents Cloak Overview]({{origin}}/cloak) · [Pricing & Payment Methods]({{origin}}/pricing)
-- [Architecture & Full Reference]({{origin}}/docs/cloak/reference)
+- [Architecture & Full Reference]({{origin}}/docs/cloak/reference) · [Trust Boundaries]({{origin}}/docs/trust-boundaries)
 - [Install & Checksums]({{origin}}/cloak/install)
 - [Wallet Security, Recovery & 30-Day zkAPI Limit]({{origin}}/docs/cloak/wallets)

@@ -12,18 +12,18 @@ defmodule RegentsWeb.Cloak do
   # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;
   # change it there too.
   @heading [
-    "Stop coding agents from leaking secrets."
+    "Private AI for your Mac."
   ]
-  @subtitle "Free, open-source (MIT) macOS menu bar firewall and CloakDoor localhost gateway (127.0.0.1:8742) for Claude Code, Codex, OpenCode, Grok Build, and Goose. Connect in 60 seconds, block leaked credentials before a byte leaves your Mac, and inspect every outbound prompt—with offline Local AI, private cloud rails, and Darkbloom Earn built in when you want them."
+  @subtitle "Free, open-source (MIT) native macOS menu bar app for offline Local AI (Apple MLX / llama.cpp), Private Cloud inference (NEAR AI TEE, Venice AI, Boundless, zkAPI over Tor), CloakDoor localhost gateway (127.0.0.1:8742) with Universal Privacy Shield and enforceable Security Profiles, and Darkbloom Earn."
 
   @hero_compact [
-    {:text, "Connect Claude Code, Codex, OpenCode, Grok Build, or Goose to "},
-    {:code, "127.0.0.1:8742"},
     {:text,
-     " in five minutes: trigger a synthetic secret check, watch Cloak hard-block it before transmission, and inspect the exact redacted payload sent onward. Offline Local AI, TEE/Tor cloud rails, and Darkbloom Earn stay one click away after setup."}
+     "Chat offline on Apple silicon, or switch to private cloud per thread. Inspired by Vitalik's "},
+    {:link, "'paranoid mode'", "https://x.com/VitalikButerin/status/2111046730959433793"},
+    {:text, "."}
   ]
 
-  @pill "Regents Cloak · Free MIT macOS app · Localhost firewall for coding agents"
+  @pill "Regents Cloak · Free macOS app · Local AI & private cloud"
 
   @trust_boundaries_path "/docs/trust-boundaries"
 
@@ -79,21 +79,21 @@ defmodule RegentsWeb.Cloak do
   @menubar_callouts [
     %{
       n: 1,
-      title: "Connect your coding agent in 60 seconds",
+      title: "Chat offline or in private cloud",
       body:
-        "Wire Claude Code, Codex, OpenCode, Goose, or Grok Build to CloakDoor (127.0.0.1:8742) with one click. Cloak intercepts API keys, PEM keys, JWTs, and .env secrets pre-send with an interactive Privacy Tripwire HUD, masks PII and private terms with reversible aliases, and enforces daily & monthly spend caps."
+        "Start with a 26 MB download. Run offline models on Apple silicon, or switch per thread across Boundless, NEAR AI, Venice, and zkAPI."
     },
     %{
       n: 2,
-      title: "Inspect exactly what leaves your Mac",
+      title: "One local gateway for coding agents",
       body:
-        "Run the built-in 10-second synthetic secret check on first launch, then open Live Traffic to inspect every outbound request, redaction diff, active security profile, and exported redacted audit receipt—with a 1-click menu bar cloud kill switch per connected app."
+        "Connect Claude Code, Codex, OpenCode, Goose, or Grok Build to 127.0.0.1:8742 in one click. Block leaked secrets, mask PII, and cap spend automatically."
     },
     %{
       n: 3,
-      title: "Add offline models & private cloud rails when ready",
+      title: "Clear boundaries you control",
       body:
-        "Start with a ~26 MB download—no crypto wallet, VM, or account required. Whenever you want to go further, enable offline Apple Silicon MLX models, hardware-attested TEE / Tor / zkAPI cloud rails behind 3-tier Security Profiles, or Darkbloom Earn."
+        "Keep files, Local Voice Notes, and memory strictly offline. Inspect every cloud prompt before it leaves, or pause all network access from the menu bar."
     }
   ]
 
@@ -209,7 +209,7 @@ defmodule RegentsWeb.Cloak do
       ram: "8 GB+ Mac · Offline & free",
       name: "Local AI",
       body:
-        "Run verified open models offline with one click: Qwen 3.5 4B (8 GB+), Inkling 2 Mini on MLX or nanoattention with vision and DFlash 2 (16–32 GB+), Qwen 3.8 27B (36 GB+), and Qwen 3.8 Flash Next for coding (64 GB+). Works with Local Voice Notes, macOS Services & Shortcuts, local folders, PDFs, photos, and existing Ollama or LM Studio servers.",
+        "Run verified open models offline with one click—Qwen 3.5 4B, Inkling 2 Mini on MLX, and Qwen 3.8 Flash Next. Works with local folders, photos, Local Voice Notes, and Ollama or LM Studio.",
       credit: [
         {:text, "Powered by "},
         {:link, "Thinking Machines", "https://thinkingmachines.ai"},
@@ -222,7 +222,7 @@ defmodule RegentsWeb.Cloak do
       ram: "8 GB+ Mac · Hardware TEE, Tor & crypto",
       name: "Private Cloud",
       body:
-        "Use private cloud AI per conversation across four independent providers—Boundless, NEAR AI, Venice, and zkAPI—with opt-in Smart Failover, 1-tap Relay.link + Circle CCTP V2 cross-rail bridging, Trust & Proofs redacted audit receipts, and encrypted .cloakvault wallet backups.",
+        "Switch per chat across Boundless, NEAR AI, Venice, and zkAPI. Includes Smart Failover, Relay.link cross-rail bridging, Trust & Proofs receipts, and encrypted .cloakvault backups.",
       credit: [
         {:link, "Boundless", "https://boundless.network"},
         {:text, " · "},
@@ -238,7 +238,7 @@ defmodule RegentsWeb.Cloak do
       ram: "macOS 27+ · Apple silicon",
       name: "Darkbloom Earn",
       body:
-        "Serve inference from your machine and earn. Pick which models to host and set separate compute and RAM limits for when you're using your Mac versus when it's idle, backed by event-driven OS battery, Low Power Mode, thermal, and Quiet Hours guardrails.",
+        "Serve models from your Mac and earn while idle. Set separate compute and RAM limits with automatic battery, thermal, and Quiet Hours guardrails.",
       credit: [
         {:text, "Powered by "},
         {:link, "EigenLayer", "https://eigenlayer.xyz"},
@@ -978,7 +978,7 @@ defmodule RegentsWeb.Cloak do
       domain: "regents.sh/cloak",
       site: page_url,
       github: @source_url,
-      kicker: "regents.sh/cloak · #{version} · Localhost firewall & private AI for macOS",
+      kicker: "regents.sh/cloak · #{version} · Private AI & localhost firewall for macOS",
       headline: Enum.join(@heading, " "),
       summary: @subtitle,
       cards: cards,
@@ -1002,7 +1002,10 @@ defmodule RegentsWeb.Cloak do
           title: @agent.title,
           copy: "#{@agent.summary} #{Enum.join(@agent.bullets, " ")}",
           status: "live",
-          link: %{label: "See Agent mode", href: page_url <> "#agent"}
+          link: %{
+            label: "Read CloakDoor guide",
+            href: RegentsWeb.PublicDocuments.url(@claude_code_docs_path)
+          }
         }
       ],
       about: [
@@ -1112,7 +1115,7 @@ defmodule RegentsWeb.Cloak do
     #{@subtitle}
 
     - [Download for Mac (~26 MB, #{checksums.dmg_filename})](#{dl_url})
-    - [5-Minute Claude Code / Codex Setup](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
+    - [Claude Code & CloakDoor Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
     - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
     - Homebrew Cask: `#{@brew_command}`

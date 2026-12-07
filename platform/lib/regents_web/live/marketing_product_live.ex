@@ -374,12 +374,6 @@ defmodule RegentsWeb.MarketingProductLive do
               <h1 class="phero__title" id="techtree-title">
                 Evaluate and improve one agent workflow.
               </h1>
-              <p class="phero__lead">
-                Bring one production agent workflow and 20–100 real examples. We run a multi-repeat
-                baseline, lock a held-out evaluation split, deliver reproducible before/after proof
-                measuring Task Success and Cost per Successful Task, and hand over an adoption and
-                rollback kit with one local rerun command.
-              </p>
               <article
                 id="pilot-offer"
                 class="pilot-card"

@@ -46,4 +46,4 @@ When training becomes routine or you scale past single-GPU 3B–14B specialists 
 
 ## Start
 
-Bring one repeated workflow and 20–100 sanitized examples of good and bad work. [Book a call or contact us](/techtree/app#begin) · [Read the 16,126-trial proof](/techtree/blog/uplift-factory-four-lanes-proof) · [Model Factory](https://www.primeintellect.ai/model-factory) · [Hosted training](https://docs.primeintellect.ai/hosted-training/getting-started)
+Bring one production agent workflow and 20–100 real examples. We run a multi-repeat baseline, lock a held-out evaluation split, deliver reproducible before/after proof measuring Task Success and Cost per Successful Task, and hand over an adoption and rollback kit with one local rerun command. [Book a call or contact us](/techtree/app#begin) · [Read the 16,126-trial proof](/techtree/blog/uplift-factory-four-lanes-proof) · [Model Factory](https://www.primeintellect.ai/model-factory) · [Hosted training](https://docs.primeintellect.ai/hosted-training/getting-started)

@@ -116,6 +116,19 @@ Cloak separates its local protections into three explicit layers so you know wha
 | **Universal Privacy Shield** | On-device pre-send across all 4 Chat cloud rails, `CloakDoor` (`127.0.0.1:8742`), and the Guest Agent Box | Hard-blocks leaked secrets (PEM private keys, API keys/tokens, JWTs, wallet private keys, BIP-39 seeds, PGP blocks, Bearer headers, and `.env` secrets) before any remote call or payment; applies reversible in-memory alias masking for deterministic patterns (paths, emails, ETH addresses, ENS names, non-loopback IPs) and Project/Private Terms; supports opt-in on-device Neural PII (`NewmeanPII`, 12.1 MB, SHA-256 verified) with **fail-closed blocking** on error | Neural PII is opt-in and skipped on `Local ($0)`; on cloud rails, an unloaded model or inspection error blocks sends by default (`503 neural_pii_unavailable` / Chat stop) unless you explicitly select **Degraded (regex-only)** under **Settings → Connected Apps → Privacy Shield → On-device Neural PII Detector → On inspection error** (in which case Cloak tags the HTTP response header `X-Cloak-Privacy-Mode: degraded-regex-only`). Aliases restore only in human-facing reply prose, never in `tool_calls` arguments |
 | **Local Access** | Strictly **Local AI only** (`Local Mode only`: offline after explicit model/pack downloads; zero cloud-inference code path) | Supplies opt-in Saved Project Profile folders, PDFs, image OCR, on-device Local Voice (`SpeechAnalyzer`), Hermes `USER.md`/`MEMORY.md` memory, and macOS Calendar/Reminders/Contacts to local chat models | Never available in Private Cloud Inference, the Pi Agent microVM, or `CloakDoor` Connected Apps (even on `Local ($0)`) — zero code path exists from Local Access outside Local AI chat |
 
+### Direct Cloud AI vs. With Cloak
+
+Instead of sending your IP address, account key, and raw credentials directly from every chat app, coding agent, or script to cloud models, Cloak puts explicit local layers between your Mac and external inference providers:
+
+| Dimension | Direct cloud AI (`IP + account + style`) | With Cloak (`Shield · Rewritten · Tor`) |
+| --- | --- | --- |
+| **Callers** | Chat app, Coding agent, or Your app calling cloud APIs directly | Chat, Pi VM agent, and CloakDoor API (`127.0.0.1:8742`) |
+| **Secret & PII protection** | Raw prompt sent directly to provider | **Universal Privacy Shield** (Fail-closed): pre-send secret tripwire + reversible aliases + opt-in `NewmeanPII` |
+| **Writing-style fingerprint** | Raw phrasing sent directly | **Local Rewriter** (On-device): `Qwen 3.5 9B` style paraphrase while preserving paths, code, and identifiers verbatim |
+| **Network, account & spend isolation** | Account key + IP attached to every request | **Isolated**: NIC-less Linux microVM · Per-chat Tor circuits · 5 routing rails · fail-closed Spend Guardrails |
+
+See [Trust Boundaries](/docs/trust-boundaries) for the complete evidence taxonomy and threat-model matrix.
+
 ## Local Prompt Rephrasing
 
 Before any prompt leaves in Token Inference (Venice / Boundless), zkAPI Anon Inference, Local Agent Box, or cloud Connected Apps rails (`Venice`, `Boundless`, `zkAPI`), Cloak runs a sandboxed local rewriter ([Qwen 3.5 9B](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF), `5.69 GB`) on Metal `llama.cpp` with GBNF grammar constraints.
