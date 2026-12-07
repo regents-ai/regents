@@ -87,7 +87,8 @@ type LightHook = {
   handleEvent(event: string, callback: (payload: {from?: unknown}) => void): void
   controller?: CanvasIslandController
   sync?: () => void
-  follow?: (at: Point) => void
+  paint?: () => void
+  follow?: (at: Point, box?: DOMRect) => void
   release?: () => void
 }
 
@@ -161,13 +162,22 @@ export const SiteLight = {
         const keyed = () => stage.closest<HTMLElement>("[data-input]")?.dataset.input === "key"
         const events = new AbortController()
         const options = {signal: events.signal}
+        const passiveOptions = {passive: true, signal: events.signal}
+        let cachedBox: DOMRect | null = null
+        const rootBox = () => (cachedBox ??= root.getBoundingClientRect())
+        const dropBox = () => { cachedBox = null }
+        const boxObserver = new ResizeObserver(dropBox)
+        boxObserver.observe(root)
+        window.addEventListener("scroll", dropBox, passiveOptions)
+        stage.addEventListener("pointerenter", dropBox, passiveOptions)
         stage.addEventListener("pointermove", event => {
           if (event.pointerType !== "mouse") return
-          const box = root.getBoundingClientRect()
+          const box = rootBox()
+          if (box.width === 0 || box.height === 0) return
           pointer = {x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height}
           sync()
-        }, options)
-        stage.addEventListener("pointerleave", () => { pointer = null; sync() }, options)
+        }, passiveOptions)
+        stage.addEventListener("pointerleave", () => { pointer = null; dropBox(); sync() }, passiveOptions)
         stage.addEventListener("focusin", () => sync(keyed()), options)
         stage.addEventListener("focusout", () => sync(), options)
         // A theme switch repaints the ground at once; only the light itself eases.
@@ -177,20 +187,23 @@ export const SiteLight = {
         const scheme = matchMedia("(prefers-color-scheme: dark)")
         scheme.addEventListener("change", repaint)
         this.sync = () => { paint(); sync(keyed()) }
-        // The swirl turns the light green and leads it; a point outside the frame lets go.
-        this.follow = at => {
-          const box = root.getBoundingClientRect()
-          if (box.width === 0 || box.height === 0) return
-          paint()
-          renderer()?.aim({x: at.x / box.width, y: at.y / box.height, glow: GLOW + HOVER_GLOW}, true)
+        this.paint = paint
+        // The swirl turns the light green once before starting; per-frame follow
+        // reuses the caller's cached rect so it never forces layout or getImageData.
+        this.follow = (at, box) => {
+          const rect = box ?? rootBox()
+          if (rect.width === 0 || rect.height === 0) return
+          renderer()?.aim({x: at.x / rect.width, y: at.y / rect.height, glow: GLOW + HOVER_GLOW}, true)
           nudge()
         }
         onReady(repaint)
         return () => {
           events.abort()
+          boxObserver.disconnect()
           theme.disconnect()
           scheme.removeEventListener("change", repaint)
           this.sync = undefined
+          this.paint = undefined
           this.follow = undefined
         }
       },
@@ -217,6 +230,8 @@ export const SiteLight = {
       const note = stage.querySelector<HTMLElement>("[data-fee-note]")
       if (note) play(note, {opacity: [0, 0, 1], duration: SWIRL + 200, ease: "linear"})
       root.dataset.swirl = "true"
+      this.paint?.()
+      const lightBox = root.getBoundingClientRect()
       const progress = {t: 0}
       animate(progress, {
         t: 1,
@@ -228,7 +243,7 @@ export const SiteLight = {
             const at = swirlAt(path, t)
             utils.set(glow, {x: at.x, y: at.y, opacity: t === 0 ? 0 : 1 - i / TRAIL})
           })
-          this.follow?.(swirlAt(path, progress.t))
+          this.follow?.(swirlAt(path, progress.t), lightBox)
         },
         onComplete: () => {
           glows.forEach(el => el.remove())

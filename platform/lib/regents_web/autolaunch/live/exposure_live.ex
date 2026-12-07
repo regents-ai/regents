@@ -327,8 +327,6 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
           <div
             id="exposure-legs"
             class="exposure__legs"
-            phx-hook="MotionCascade"
-            data-variant={RegentsWeb.Motion.standard("grid")}
           >
             <.leg :for={l <- leg_specs(@series)} {l} series={@series} />
           </div>

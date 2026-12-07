@@ -16,10 +16,62 @@
   color: var(--color-fg);
   overflow-y: auto;
   overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    transform var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+
+.shell-pairing-dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
 }
 
 .shell-pairing-dialog::backdrop {
   background: color-mix(in oklch, var(--palette-charcoal) 30%, transparent);
+  opacity: 0;
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+
+.shell-pairing-dialog[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-pairing-dialog {
+    transform: none;
+    transition:
+      opacity var(--duration-popover-out) var(--ease-out),
+      overlay var(--duration-popover-out) allow-discrete,
+      display var(--duration-popover-out) allow-discrete;
+  }
+
+  .shell-pairing-dialog[open] {
+    transition-duration: var(--duration-fast);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .shell-pairing-dialog[open]::backdrop {
+    transition-duration: var(--duration-fast);
+  }
 }
 
 .shell-pairing-dialog h2 {

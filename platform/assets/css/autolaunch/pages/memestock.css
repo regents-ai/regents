@@ -1,22 +1,8 @@
 @scope (:root[data-product="autolaunch"]:not([data-marketing])) to (.regents-frame) {
 /* Create a Memestock token: what only the Memestock form has. */
-.memestock { --memestock-base: var(--chain-base); --memestock-robinhood: var(--chain-robinhood); }
 
 /* Paired stock: the chain's stocks in one dropdown, with a line on where to buy the one chosen. */
 .memestock__paired { display: grid; gap: var(--space-1); }
-
-/* Switching chain washes the form in that chain's color, left to right. */
-.memestock__form--to-base { --memestock-flash: var(--memestock-base); }
-.memestock__form--to-robinhood { --memestock-flash: var(--memestock-robinhood); }
-.create-page__form:is(.memestock__form--to-base, .memestock__form--to-robinhood)::before { animation: memestock-edge 700ms var(--ease-out); }
-@keyframes memestock-edge { 0%, 35% { background: var(--memestock-flash); } }
-@media (prefers-reduced-motion: no-preference) {
-  .create-page__form:is(.memestock__form--to-base, .memestock__form--to-robinhood)::after {
-    background: linear-gradient(100deg in oklch, transparent 35%, color-mix(in srgb, var(--memestock-flash) 24%, transparent) 50%, transparent 65%) no-repeat 0 0 / 250% 100%, var(--rg-panel-fill);
-    animation: memestock-wash 700ms var(--ease-out);
-  }
-}
-@keyframes memestock-wash { from { background-position: 100% 0, 0 0; } to { background-position: 0 0, 0 0; } }
 
 .stock-select { position: relative; display: grid; min-width: 0; }
 .stock-select__button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out); }
@@ -30,6 +16,7 @@
 .stock-select__name { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .stock-select__chevron { flex: none; color: var(--color-fg-muted); transition: transform var(--duration-fast) var(--ease-out); }
 .stock-select__button[aria-expanded="true"] .stock-select__chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .stock-select__chevron { transition: none; } }
 .stock-select__list { position: absolute; z-index: var(--rg-layer-tip); inset-inline: 0; top: calc(100% + 6px); margin: 0; padding: 6px; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-md); transform-origin: top center; }
 .stock-select__list[hidden] { display: none; }
 

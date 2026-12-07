@@ -138,6 +138,21 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--color-bg);
+  transform-origin: top center;
+  transition: opacity var(--duration-popover-in) var(--ease-out), transform var(--duration-popover-in) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-revoke {
+    transition: opacity var(--duration-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
 }
 .portfolio-revoke__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .portfolio-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); width: 100%; }

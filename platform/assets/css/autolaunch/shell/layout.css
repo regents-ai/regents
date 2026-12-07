@@ -41,7 +41,7 @@
   color: var(--color-fg-muted); text-decoration: none; text-underline-offset: .2em;
 }
 .regent-footer__links .regent-footer__guide { border: 0; background: none; font: inherit; cursor: pointer; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .regent-footer__links > a:hover, .regent-footer__legal > a:hover, .regent-footer__links .regent-footer__guide:hover { color: var(--color-fg); text-decoration: underline; }
 }
 .regent-footer__links :is(a, button):focus-visible { outline: var(--rg-ring-width) solid var(--color-focus); outline-offset: calc(-1 * var(--rg-ring-width)); }
@@ -52,7 +52,7 @@
 .regent-footer__guide-body a { min-height: 2.75rem; }
 .regent-footer__guide-body:popover-open { display: grid; }
 .regent-footer__social > a { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: var(--radius-md); color: inherit; transition: background-color var(--duration-fast) var(--ease-out); }
-@media (hover: hover) { .regent-footer__social > a:hover { background: var(--color-surface-hover); } }
+@media (hover: hover) and (pointer: fine) { .regent-footer__social > a:hover { background: var(--color-surface-hover); } }
 .regent-footer__social > a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 /* Phones: the footer is one column, the words wrapping under its buttons; the legal
    pair and the copyright each start a line, lined up with the words above. */

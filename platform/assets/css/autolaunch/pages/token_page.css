@@ -186,7 +186,7 @@
 .token-trade__refresh svg { display: block; width: 20px; height: 20px; }
 /* A press turns the icon once; it is back where it started when the turn ends. */
 @media (prefers-reduced-motion: no-preference) {
-  .token-trade__refresh--turn svg { rotate: 1turn; transition: rotate 600ms var(--ease-out); }
+  .token-trade__refresh--turn svg { rotate: 1turn; transition: rotate 260ms var(--ease-out); }
 }
 .token-trade__panes { grid-column: 1 / -1; min-width: 0; }
 .token-trade__views { min-width: 0; }

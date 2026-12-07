@@ -146,7 +146,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
             phx-click={
               JS.push("choose_chain", value: %{chain: chain})
               |> close_menu("stocks-chain")
-              |> JS.transition("memestock__form--to-#{chain}", to: "#memestock-form", time: 700)
             }
           >
             <span class={"create-chain create-chain--#{chain}"} aria-hidden="true"></span>

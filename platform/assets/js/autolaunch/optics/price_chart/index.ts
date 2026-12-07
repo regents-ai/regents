@@ -12,9 +12,6 @@
  * the line quad hugs the segment while its fragment keeps the pixels within
  * half the line's width of it, which rounds every end and join.
  *
- * On its first draw the line grows from the pool's opening to now, the dot
- * leading, timed by anime.js; a reader who asks for less motion sees it whole.
- *
  * Prices drawn flat across the line (a covered call's strike) are elements in
  * the chart marked `data-level` with a price: the height spans them too, and
  * each is placed at its price once the line is drawn, its figure kept a line
@@ -22,9 +19,6 @@
  */
 
 import {prepareShader} from "@vgpu/wgsl/prepare"
-import {animate, type JSAnimation} from "animejs"
-
-import {EASE_OUT, still} from "../../../hooks/motion/shared"
 
 import {draw, frame, initFromDevice, storage, surface, type Gpu} from "vgpu"
 import {pageDevice} from "../../../value_cards/page_device"
@@ -103,13 +97,16 @@ export interface Painter {
   dispose(): void
 }
 
-// Any CSS colour as 0–1 channels, read back through a 2D canvas.
+// Any CSS colour as 0–1 channels, read back through a single reused 2D canvas.
 type Channels = [number, number, number, number]
 
+let colorProbe: CanvasRenderingContext2D | null | undefined
+
 function channels(css: string): Channels {
-  const context = document.createElement("canvas").getContext("2d")!
-  context.fillStyle = css
-  const hex = context.fillStyle.slice(1)
+  colorProbe ??= Object.assign(document.createElement("canvas"), {width: 1, height: 1}).getContext("2d")
+  if (!colorProbe) return [1, 1, 1, 1]
+  colorProbe.fillStyle = css
+  const hex = colorProbe.fillStyle.slice(1)
   return [0, 2, 4].map(at => Number.parseInt(hex.slice(at, at + 2), 16) / 255).concat(1) as Channels
 }
 
@@ -196,10 +193,7 @@ export async function paint(root: HTMLElement): Promise<Painter> {
 
   let count = 0
   let marks: Level[] = []
-  // How much of the line is drawn, 0 to 1, and how many points that is: at
-  // least the first segment, so the dot always has a line behind it.
-  let shown = 1
-  const visible = () => Math.max(2, Math.ceil(shown * count))
+  const visible = () => Math.max(2, count)
   const load = () => {
     const line = root.querySelector<HTMLInputElement>("input:checked")?.value === "times" ? "times" : "points"
     const pairs = JSON.parse(root.dataset[line]!) as [number, number][]
@@ -215,13 +209,22 @@ export async function paint(root: HTMLElement): Promise<Painter> {
   // A frame cannot open inside a resize report, so each draw waits for the
   // next animation frame, and several requests before it share one draw.
   let pending = 0
+  let cachedColor: Channels | undefined
+  const dropColor = () => {
+    cachedColor = undefined
+    schedule()
+  }
   const render = () => {
     pending = 0
     if (disposed || shared.gone) return
+    const clientWidth = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (clientWidth === 0 || height === 0) return
     const [width] = canvasSurface.size
-    const dpr = width / canvas.clientWidth
+    const dpr = width / clientWidth
+    cachedColor ??= channels(getComputedStyle(root).getPropertyValue("--price-line").trim())
     const params = {
-      color: channels(getComputedStyle(root).getPropertyValue("--price-line").trim()),
+      color: cachedColor,
       size: canvasSurface.size,
       inset: 6 * dpr,
       width: 2 * dpr,
@@ -231,7 +234,6 @@ export async function paint(root: HTMLElement): Promise<Painter> {
     fill.set({params, points})
     line.set({params, points})
     // The levels in CSS pixels, where the shader puts the same heights.
-    const height = canvas.clientHeight
     place(marks, up => 6 + (1 - up) * (height - 12), height)
     frame(gpu, f =>
       f.pass({target: canvasSurface, clear: [0, 0, 0, 0]}, pass => {
@@ -245,30 +247,16 @@ export async function paint(root: HTMLElement): Promise<Painter> {
   }
 
   load()
-  let growth: JSAnimation | undefined
-  if (!still(root)) {
-    const progress = {shown: 0}
-    shown = 0
-    growth = animate(progress, {
-      shown: 1,
-      duration: 900,
-      ease: EASE_OUT,
-      onUpdate: () => {
-        shown = progress.shown
-        schedule()
-      },
-    })
-  }
   // onResize also reports the current size at once, which asks for the first draw.
   const stopResize = canvasSurface.onResize(schedule)
   // The colours change with the chosen theme, or with the device's while none is chosen.
-  const themeObserver = new MutationObserver(schedule)
+  const themeObserver = new MutationObserver(dropColor)
   themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-theme"],
   })
   const deviceTheme = window.matchMedia("(prefers-color-scheme: light)")
-  deviceTheme.addEventListener("change", schedule)
+  deviceTheme.addEventListener("change", dropColor)
 
   return {
     update() {
@@ -278,10 +266,9 @@ export async function paint(root: HTMLElement): Promise<Painter> {
     dispose() {
       if (disposed) return
       disposed = true
-      growth?.cancel()
       cancelAnimationFrame(pending)
       themeObserver.disconnect()
-      deviceTheme.removeEventListener("change", schedule)
+      deviceTheme.removeEventListener("change", dropColor)
       stopResize()
       gpu.dispose()
       pageDevice.leave(shared, onLost)

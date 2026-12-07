@@ -46,11 +46,3 @@ details:not([open]) > [data-panel="list"][data-leaving] { pointer-events: none; 
    until the kit slides that dash in along it. */
 .motion-tick { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .motion-tick path { stroke-dasharray: 1; }
-
-/* Review panel entrance used by Autolaunch swap and launch confirmation sheets. */
-@keyframes review-in {
-  from {
-    opacity: 0;
-    translate: 0 6px;
-  }
-}

@@ -19,7 +19,12 @@
 
 .agent-tools-button:active { scale: var(--active-scale); }
 
-@media (hover: hover) {
+@media (prefers-reduced-motion: reduce) {
+  .agent-tools-button { transition: background-color var(--duration-fast) var(--ease-out); }
+  .agent-tools-button:active { scale: none; }
+}
+
+@media (hover: hover) and (pointer: fine) {
   .agent-tools-button:hover {
     background: var(--color-surface-hover);
   }

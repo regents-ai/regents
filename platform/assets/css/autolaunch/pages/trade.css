@@ -34,21 +34,39 @@
 .trade__leg { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; min-width: 0; }
 .trade__leg label, .trade__amount-head label { color: var(--color-fg-muted); font-size: .8125rem; font-weight: 600; }
 .trade__asset, .trade__option { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; padding: .625rem; text-align: left; color: var(--color-fg); font: inherit; cursor: pointer; }
-.trade__asset { min-height: 3.75rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.trade__asset { min-height: 3.75rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.trade__asset:active { scale: var(--active-scale); }
 .trade__asset[aria-expanded="true"] { border-color: var(--color-fg); }
 /* A long symbol or name ends in an ellipsis; it never widens the picker. */
 .trade__asset-copy { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .trade__asset-copy :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trade__asset-copy strong { line-height: 1.35; font-weight: var(--font-weight-semibold); }
 .trade__asset-copy small { font-size: .75rem; color: var(--color-fg-muted); }
-.trade__chevron { flex: none; margin-inline-start: auto; width: .875rem; height: .875rem; }
+.trade__chevron { flex: none; margin-inline-start: auto; width: .875rem; height: .875rem; transition: transform var(--duration-popover-in) var(--ease-out); }
+.trade__asset[aria-expanded="true"] .trade__chevron { transform: rotate(180deg); }
 .trade__balance { overflow-wrap: anywhere; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
-.trade__flip { align-self: start; min-block-size: 2.75rem; min-inline-size: 2.75rem; margin-top: 1.75rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); background: var(--color-surface); box-shadow: var(--shadow-sm); color: var(--color-fg); font-size: 1.125rem; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out); }
+.trade__flip { align-self: start; min-block-size: 2.75rem; min-inline-size: 2.75rem; margin-top: 1.75rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); background: var(--color-surface); box-shadow: var(--shadow-sm); color: var(--color-fg); font-size: 1.125rem; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.trade__flip-glyph { display: inline-block; }
+.trade__flip--turn .trade__flip-glyph { rotate: 180deg; transition: rotate var(--duration-base) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .trade__flip:hover { background: var(--color-surface-hover); } }
-.trade__flip:active { transform: scale(var(--active-scale)); }
+.trade__flip:active { scale: var(--active-scale); }
 @media (max-width: 36rem) { .trade__flip { justify-self: center; margin-top: 0; } }
 
-.trade__picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .875rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+.trade__picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  padding: .875rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  transform-origin: top center;
+  transition: opacity var(--duration-popover-in) var(--ease-out), transform var(--duration-popover-in) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
 .trade__picker input, .trade__amount-row input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 2.75rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); color: var(--color-fg); background: var(--color-surface); }
 .trade__picker input { padding: .5rem .65rem; font: inherit; font-size: max(1em, var(--field-text-floor)); }
 .trade__picker .trade__presets { gap: .375rem; }
@@ -134,7 +152,8 @@ p.trade__spread-warning { background: var(--color-surface-sunken); border-inline
 .trade__board .trade__badge { justify-self: start; background: var(--color-accent-tint); }
 .trade__route { display: grid; gap: .125rem; }
 .trade__strategies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); margin-block: var(--space-3); }
-.trade__strategies button { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-fg); text-align: left; font: inherit; font-weight: 600; cursor: pointer; }
+.trade__strategies button { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-fg); text-align: left; font: inherit; font-weight: 600; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.trade__strategies button:active { scale: var(--active-scale); }
 .trade__strategies button[aria-pressed="true"] { background: var(--color-accent-tint); border-color: var(--hairline-strong); }
 .trade__customize { border-top: 1px solid var(--hairline); padding-top: var(--space-2); }
 .trade__research { overflow-wrap: anywhere; }
@@ -155,8 +174,25 @@ p.trade__spread-warning { background: var(--color-surface-sunken); border-inline
 
 @container (max-width: 26rem) {
   .trade__selectors { grid-template-columns: minmax(0, 1fr); }
-  .trade__flip { justify-self: center; margin: 0; transform: rotate(90deg); }
+  .trade__flip { justify-self: center; margin: 0; rotate: 90deg; }
   .trade__card, .trade__agent { padding: var(--space-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trade__pill { transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+  .trade__asset, .trade__strategies button { transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+  .trade__flip { transition: background-color var(--duration-fast) var(--ease-out); }
+  .trade__chevron, .trade__flip--turn .trade__flip-glyph { transition: none; }
+  .trade__flip--turn .trade__flip-glyph { rotate: none; }
+  .trade__pill:active { transform: none; }
+  .trade__asset:active, .trade__strategies button:active, .trade__flip:active { scale: none; }
+  .trade__picker {
+    transition: opacity var(--duration-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
 }
 
 @media (pointer: coarse), (max-width: 40rem) {

@@ -799,10 +799,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             <button
               type="button"
               class="trade__flip"
-              phx-click="swap_direction"
+              phx-click={JS.push("swap_direction") |> JS.transition("trade__flip--turn", time: 200)}
               aria-label="Swap sell and buy assets"
               title="Swap direction"
-            >↔</button>
+            ><span class="trade__flip-glyph" aria-hidden="true">↔</span></button>
             <.asset_leg
               leg="buy"
               label="Buy"

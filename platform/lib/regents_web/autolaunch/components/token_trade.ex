@@ -6,7 +6,6 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
   alias Regents.Autolaunch.StoredImage
   alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, LaunchTrust, MarketCard, PriceChart}
   alias RegentsWeb.Autolaunch.TokenDisplay
-  alias RegentsWeb.Motion
 
   def tabs(swap?, staked?),
     do: if(swap?, do: [:swap], else: []) ++ [:stake] ++ if(staked?, do: [:unstake], else: [])
@@ -52,7 +51,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
         variant="quiet"
         class="token-trade__refresh"
         phx-click={
-          JS.push("refresh_balances") |> JS.transition("token-trade__refresh--turn", time: 600)
+          JS.push("refresh_balances") |> JS.transition("token-trade__refresh--turn", time: 260)
         }
         aria-label="Refresh balances"
         title="Refresh balances"
@@ -338,8 +337,6 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
       id={@id}
       class="token-figures"
       data-priced={to_string(not is_nil(@price))}
-      phx-hook="MotionCascade"
-      data-variant={Motion.standard("grid")}
     >
       <p class="token-figures__price">
         <strong style={@length && "--figure-length: #{@length}"}>

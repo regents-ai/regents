@@ -1,18 +1,25 @@
 /**
- * A note that pops up to say something happened, such as a swap going
- * through. It is the answer to what the reader did, so it moves however
- * they asked, unless they asked for less motion.
+ * A note that arrives to confirm something happened, such as a swap going
+ * through. Drops gently from its top-right corner with no bounce, and falls
+ * back to a brief opacity fade under reduced motion.
  */
-import {createScope, spring, type AnimationParams, type Scope} from "animejs"
-import {play, still} from "../../hooks/motion/shared"
+import {createScope, type AnimationParams, type Scope} from "animejs"
+import {BASE, EASE_OUT, FAST, play, still} from "../../hooks/motion/shared"
 
 const TOASTS: Record<string, AnimationParams> = {
-  pop: {scale: {from: 0.6}, opacity: {from: 0}, ease: spring({bounce: 0.45, duration: 360})},
+  pop: {y: {from: -8}, scale: {from: 0.96}, opacity: {from: 0}, duration: BASE, ease: EASE_OUT},
+}
+
+const REDUCED_TOAST: AnimationParams = {
+  opacity: {from: 0},
+  duration: FAST,
+  ease: EASE_OUT,
 }
 
 function popIn(el: HTMLElement): void {
   const variant = el.dataset.variant
-  if (!still(el) && variant && TOASTS[variant]) play(el, TOASTS[variant])
+  if (!variant || !TOASTS[variant]) return
+  play(el, still(el) ? REDUCED_TOAST : TOASTS[variant])
 }
 
 type ToastHook = {el: HTMLElement; scope?: Scope}

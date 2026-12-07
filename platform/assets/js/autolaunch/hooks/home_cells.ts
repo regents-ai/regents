@@ -25,27 +25,41 @@ export const HomeCells = {
         const {createCellRenderer} = await import("../home_cells")
         return createCellRenderer(canvas, size, lost, pattern, reduced.matches)
       },
-      interact: ({canvas, renderer, nudge}) => {
+      interact: ({canvas, renderer, nudge, onStrain}) => {
         const events = new AbortController()
         const options = {passive: true, signal: events.signal}
-        const motion = () => {
-          renderer()?.still(reduced.matches)
+        let strained = false
+        let cachedRect: DOMRect | null = null
+        const dropRect = () => { cachedRect = null }
+        const rectObserver = new ResizeObserver(dropRect)
+        rectObserver.observe(canvas())
+        window.addEventListener("scroll", dropRect, options)
+        const syncStill = () => {
+          renderer()?.still(reduced.matches || strained)
           nudge()
         }
+        onStrain(next => {
+          strained = next
+          syncStill()
+        })
+        card.addEventListener("pointerenter", dropRect, options)
         card.addEventListener("pointermove", (event: PointerEvent) => {
-          if (event.pointerType !== "mouse") return
-          const {left, top, width, height} = canvas().getBoundingClientRect()
-          renderer()?.point([(event.clientX - left) / width, (event.clientY - top) / height])
+          if (event.pointerType !== "mouse" || reduced.matches || strained) return
+          const rect = (cachedRect ??= canvas().getBoundingClientRect())
+          if (rect.width === 0 || rect.height === 0) return
+          renderer()?.point([(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height])
           nudge()
         }, options)
         card.addEventListener("pointerleave", () => {
+          dropRect()
           renderer()?.point(null)
           nudge()
         }, options)
-        reduced.addEventListener("change", motion)
+        reduced.addEventListener("change", syncStill)
         return () => {
           events.abort()
-          reduced.removeEventListener("change", motion)
+          rectObserver.disconnect()
+          reduced.removeEventListener("change", syncStill)
         }
       },
     })

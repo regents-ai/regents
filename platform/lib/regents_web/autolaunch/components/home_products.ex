@@ -74,49 +74,85 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   attr :spread_leader, :map, default: nil
 
   def command_strip(assigns) do
+    cards =
+      [
+        Regents.Autolaunch.Trade.Catalog.enabled?() &&
+          %{
+            id: "trade",
+            primary?: true,
+            navigate: "/autolaunch/trade",
+            icon: "arrow-left-right",
+            kicker: "DEX router",
+            title: "Swap ETH, stables & stocks",
+            detail:
+              if(assigns.spread_leader,
+                do:
+                  "Widest stock spread: #{assigns.spread_leader.ticker} (#{if assigns.spread_leader.spread_bps > 0, do: "+"}#{assigns.spread_leader.spread_bps} bps)",
+                else: "Uniswap V3, Aerodrome Slipstream & V2 in one Multicall3 quote"
+              ),
+            action: "Open router"
+          },
+        Catalog.enabled?() &&
+          %{
+            id: "earn",
+            primary?: false,
+            navigate: "/autolaunch/earn",
+            icon: "trending-up",
+            kicker: "Lending yield",
+            title:
+              if(assigns.earn_leader,
+                do:
+                  "#{Answer.yearly_percent(assigns.earn_leader.rate)}% APY · #{assigns.earn_leader.protocol}",
+                else: "Compare Base lending APYs"
+              ),
+            detail: "Aave V3, Morpho, Compound III & Spark — direct wallet deposits",
+            action: "Compare yields"
+          },
+        %{
+          id: "wallet",
+          primary?: false,
+          navigate: "/autolaunch/portfolio",
+          icon: "wallet",
+          kicker: "Wallet scanner",
+          title: "Base Wallet X-Ray",
+          detail: "Paste any 0x or .eth address for balances, Health Factor & approvals",
+          action: "Inspect wallet"
+        }
+      ]
+      |> Enum.filter(& &1)
+      |> Enum.with_index(1)
+
+    assigns = assign(assigns, :cards, cards)
+
     ~H"""
     <section class="home-command" aria-label="Base DeFi command bar">
-      <div class="home-command__cards">
+      <div class="home-command__cards" data-count={length(@cards)}>
         <.link
-          :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
-          navigate="/autolaunch/trade"
-          class="home-command__card home-command__card--primary"
+          :for={{card, idx} <- @cards}
+          navigate={card.navigate}
+          class={["home-command__card", card.primary? && "home-command__card--primary"]}
         >
-          <span class="home-command__kicker">DEX router · Base &amp; Robinhood</span>
-          <strong>Swap ETH, stables &amp; stocks</strong>
-          <small>
-            <%= if @spread_leader do %>
-              Widest stock spread: {@spread_leader.ticker} ({if @spread_leader.spread_bps > 0, do: "+"}{@spread_leader.spread_bps} bps)
-            <% else %>
-              Uniswap V3, Aerodrome Slipstream &amp; V2 in one Multicall3 quote
-            <% end %>
-          </small>
-        </.link>
-        <.link
-          :if={Catalog.enabled?()}
-          navigate="/autolaunch/earn"
-          class="home-command__card"
-        >
-          <span class="home-command__kicker">Lending yield · Base</span>
-          <strong>
-            <%= if @earn_leader do %>
-              {Answer.yearly_percent(@earn_leader.rate)}% APY · {@earn_leader.protocol}
-            <% else %>
-              Compare Base lending APYs
-            <% end %>
-          </strong>
-          <small>Aave V3, Morpho, Compound III &amp; Spark — direct wallet deposits</small>
-        </.link>
-        <.link navigate="/autolaunch/portfolio" class="home-command__card">
-          <span class="home-command__kicker">Zero-login scanner</span>
-          <strong>Base Wallet X-Ray</strong>
-          <small>Paste any 0x or .eth address for balances, Health Factor &amp; approvals</small>
+          <div class="home-command__head">
+            <span class="home-command__icon" aria-hidden="true">
+              <Regent.Icons.icon name={card.icon} />
+            </span>
+            <span class="home-command__kicker">{card.kicker}</span>
+            <span class="home-command__index" aria-hidden="true">{two(idx)}</span>
+          </div>
+          <strong>{card.title}</strong>
+          <small>{card.detail}</small>
+          <span class="home-command__foot">
+            {card.action}<Regent.Icons.icon name="arrow-right" class="home-command__arrow" />
+          </span>
         </.link>
       </div>
       <div class="home-command__mcp" aria-label="Zero-auth AI agent MCP setup">
         <div class="home-command__mcp-copy">
-          <span class="home-command__kicker">Zero-auth MCP server</span>
-          <span>Live Base quotes, lending APYs, and unsigned ERC-8021 calldata with no login required.</span>
+          <span class="home-command__mcp-title">
+            <Regent.Icons.icon name="terminal" />
+            <span class="home-command__kicker">Zero-auth MCP</span>
+          </span>
+          <a href="/api/v1/autolaunch/opportunities" class="home-command__radar">Radar JSON</a>
         </div>
         <div class="home-command__mcp-cmd">
           <code class="home-command__cmd">claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch</code>

@@ -726,7 +726,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       )
 
     ~H"""
-    <tbody id={@id} phx-hook="MotionCount" data-variant="flash">
+    <tbody id={@id}>
       <tr class="market-list__row">
         <.list_token
           name={@holding.name}

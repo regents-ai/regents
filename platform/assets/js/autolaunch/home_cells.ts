@@ -19,6 +19,7 @@ export type CellRenderer = IslandRenderer & {
 }
 
 const EASE = 0.14
+const KEYS = ["x", "y", "z"] as const
 
 export async function createCellRenderer(
   canvas: HTMLCanvasElement,
@@ -84,9 +85,8 @@ export async function createCellRenderer(
         output.resize([width, height])
       },
       step(snap) {
-        const keys = ["x", "y", "z"] as const
-        const easing = keys.some(key => Math.abs(target[key] - now[key]) > .002)
-        for (const key of keys) now[key] = snap || !easing ? target[key] : now[key] + (target[key] - now[key]) * EASE
+        const easing = KEYS.some(key => Math.abs(target[key] - now[key]) > .002)
+        for (const key of KEYS) now[key] = snap || !easing ? target[key] : now[key] + (target[key] - now[key]) * EASE
         if (still) {
           shown = panel.stillAt
           return easing

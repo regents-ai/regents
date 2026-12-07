@@ -21,7 +21,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   alias RegentsWeb.Autolaunch.Components.HomeProducts
   alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, Paths, PublicDocuments, UsdValue}
 
-  @lists [auctions: "Auctions", tokens: "Tokens"]
+  @lists [tokens: "Tokens", auctions: "Auctions"]
   @earn_leader_refresh_ms :timer.minutes(1)
   @token_kinds [{"all", "All"}, {"memestock", "Memestock"}, {"revstake", "Revstake"}]
   @auction_kinds [{"all", "All"}, {"revstake", "Revstake"}, {"memestock", "Memestock"}]
@@ -81,7 +81,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
      socket
      |> assign(
        market_options: opts,
-       list: if(params["view"] == "tokens", do: :tokens, else: :auctions),
+       list: if(opts.view == "tokens", do: :tokens, else: :auctions),
        token_kind: opts.kind,
        kind: if(opts.view == "tokens", do: :token, else: :auction),
        tab: tab(opts),
@@ -357,31 +357,38 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
     ~H"""
     <div class="home-page home-explore-page" id="home-explore">
-      <header class="home-intro" aria-labelledby="autolaunch-explore-title">
-        <div class="home-intro__copy">
-          <p class="home-intro__kicker">Autolaunch · Base DeFi &amp; AiFi</p>
-          <h1 id="autolaunch-explore-title">Base swaps, lending yield, and wallet X-Ray</h1>
-          <p class="home-intro__lede">
-            Compare live Base DEX routes and lending yields, inspect any Base wallet without signing in, or plug AI agents straight into zero-auth MCP — your wallet signs every transaction.
-          </p>
-        </div>
-        <div class="home-intro__actions">
-          <.link
-            :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
-            navigate="/autolaunch/trade"
-            class="rg-button"
-          >Trade on Base</.link>
-          <.link
-            :if={Regents.Autolaunch.Earn.Catalog.enabled?()}
-            navigate="/autolaunch/earn"
-            class="rg-button rg-button--quiet"
-          >Earn yield</.link>
-          <.link navigate="/autolaunch/portfolio" class="rg-button rg-button--quiet">Wallet X-Ray</.link>
-          <a href="/autolaunch/stocks" class="rg-button rg-button--quiet">Stocks</a>
-        </div>
-      </header>
-      <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
-      <HomeProducts.market_links earn_leader={@earn_leader} />
+      <section class="home-hero" aria-labelledby="autolaunch-explore-title">
+        <header class="home-intro">
+          <div class="home-intro__copy">
+            <p class="home-intro__kicker">
+              <span class="home-intro__dot" aria-hidden="true"></span>Autolaunch · Base DeFi &amp; AiFi
+            </p>
+            <h1 id="autolaunch-explore-title">Base swaps, lending yield, and wallet X-Ray</h1>
+            <p class="home-intro__lede">
+              Compare live Base DEX routes and lending yields, inspect any Base wallet without signing in, or plug AI agents straight into zero-auth MCP — your wallet signs every transaction.
+            </p>
+          </div>
+          <div class="home-intro__actions">
+            <.link
+              :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
+              navigate="/autolaunch/trade"
+              class="rg-button"
+            >Trade on Base</.link>
+            <a href="/autolaunch/stocks" class="rg-button rg-button--secondary">Stocks</a>
+            <.link
+              :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
+              navigate="/autolaunch/stock/covered-call"
+              class="rg-button rg-button--secondary"
+            >Covered calls</.link>
+            <.link
+              :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
+              navigate="/autolaunch/stock/isolated-afters"
+              class="rg-button rg-button--secondary"
+            >After-hours</.link>
+          </div>
+        </header>
+        <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
+      </section>
       <section
         :if={@collapse_empty_launches?}
         id="home-launches-quiet"
@@ -396,128 +403,131 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         </div>
         <div class="home-intro__actions">
           <.launch_button />
-          <.link navigate="/autolaunch/auctions" class="rg-button rg-button--quiet">Auctions</.link>
-          <.link navigate="/autolaunch/tokens" class="rg-button rg-button--quiet">Tokens</.link>
+          <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Auctions</.link>
+          <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Tokens</.link>
         </div>
       </section>
-      <div :if={!@collapse_empty_launches?} class="home-toolbar">
-        <.switch_nav
-          id="home-lists"
-          class="home-switch"
-          label="List"
-          active={@list}
-          items={Enum.map(@lists, fn {l, label} -> {l, label, list_path(@market_options, l)} end)}
-        />
-        <span :if={@local_lab} class="home-network">{Lab.label()} · test assets</span>
-        <p class="home-search-context" hidden={@market_options.q == ""}>
-          <span>Results for “{@market_options.q}”</span>
-          <button
-            type="button"
-            phx-click={
-              [to: "#home-filters summary"]
-              |> JS.focus()
-              |> JS.patch(HomeMarket.path(@market_options, %{q: ""}))
-            }
-          >Clear search</button>
-        </p>
-        <details
-          id="home-filters"
-          class="home-filter"
-          phx-hook=".FilterMenu"
-          phx-mounted={JS.ignore_attributes(["open"])}
-        >
-          <summary>
-            Filter<span
-              :if={@filter_active? and @market_options.q == ""}
-              class="home-filter__active"
-              aria-label="Filter active"
-            ></span>
-          </summary>
-          <div
-            class="home-filter__panel"
-            data-panel="menu"
-            phx-mounted={JS.ignore_attributes(["style"])}
-          >
-            <.filter_group label="Network">
-              <.filter_option
-                patch={HomeMarket.path(@market_options, %{chain: "all"})}
-                selected={@market_options.chain == "all"}
-              >
-                All
-              </.filter_option>
-              <.filter_option
-                :for={c <- [:base, :robinhood]}
-                patch={HomeMarket.path(@market_options, %{chain: Atom.to_string(c)})}
-                selected={@market_options.chain == Atom.to_string(c)}
-              >
-                <.chain_icon chain={c} />
-              </.filter_option>
-            </.filter_group>
-            <.filter_group :if={@kind == :auction} label="Status">
-              <.filter_option
-                :for={{st, l} <- @statuses}
-                patch={HomeMarket.path(@market_options, tab_options(st))}
-                selected={@tab == st}
-              >
-                {l}
-              </.filter_option>
-            </.filter_group>
-            <.filter_group :if={@kind == :auction} label="Type">
-              <.filter_option
-                :for={{v, l} <- @auction_kinds}
-                patch={HomeMarket.path(@market_options, %{kind: v})}
-                selected={@market_options.kind == v}
-              >
-                {l}
-              </.filter_option>
-            </.filter_group>
-            <.filter_group label="Creator verified">
-              <.filter_option
-                patch={HomeMarket.path(@market_options, @no_connection)}
-                selected={@connections == @no_connection}
-              >
-                Any
-              </.filter_option>
-              <.filter_option
-                :for={{k, l} <- [x: "X", ens: "ENS", github: "GitHub"]}
-                patch={HomeMarket.path(@market_options, %{@no_connection | k => true})}
-                selected={@connections == %{@no_connection | k => true}}
-                label={l}
-              >
-                <.link_icon kind={k} />
-              </.filter_option>
-            </.filter_group>
-          </div>
-        </details>
-        <script :type={Phoenix.LiveView.ColocatedHook} name=".FilterMenu">
-          export default {
-            mounted() {
-              this.outside = (event) => { if (this.el.open && !this.el.contains(event.target)) this.el.open = false }
-              this.escape = (event) => {
-                if (event.key !== "Escape" || !this.el.open) return
-                this.el.open = false
-                this.el.querySelector("summary").focus()
+      <div :if={!@collapse_empty_launches?} class="home-market-head">
+        <h2>Markets</h2>
+        <div class="home-toolbar">
+          <.switch_nav
+            id="home-lists"
+            class="home-switch"
+            label="List"
+            active={@list}
+            items={Enum.map(@lists, fn {l, label} -> {l, label, list_path(@market_options, l)} end)}
+          />
+          <span :if={@local_lab} class="home-network">{Lab.label()} · test assets</span>
+          <p class="home-search-context" hidden={@market_options.q == ""}>
+            <span>Results for “{@market_options.q}”</span>
+            <button
+              type="button"
+              phx-click={
+                [to: "#home-filters summary"]
+                |> JS.focus()
+                |> JS.patch(HomeMarket.path(@market_options, %{q: ""}))
               }
-              document.addEventListener("pointerdown", this.outside)
-              document.addEventListener("keydown", this.escape)
-            },
-            destroyed() {
-              document.removeEventListener("pointerdown", this.outside)
-              document.removeEventListener("keydown", this.escape)
-            }
-          }
-        </script>
-        <nav class="home-display" aria-label="Display">
-          <.link
-            :for={{d, label, icon} <- [{"list", "List", "list"}, {"grid", "Grid", "layout-grid"}]}
-            patch={HomeMarket.path(@market_options, %{display: d})}
-            aria-current={if @market_options.display == d, do: "page"}
-            aria-label={label}
-            title={label}
+            >Clear search</button>
+          </p>
+          <details
+            id="home-filters"
+            class="home-filter"
+            phx-hook=".FilterMenu"
+            phx-mounted={JS.ignore_attributes(["open"])}
           >
-            <Regent.Icons.icon name={icon} />
-          </.link>
-        </nav>
+            <summary>
+              Filter<span
+                :if={@filter_active? and @market_options.q == ""}
+                class="home-filter__active"
+                aria-label="Filter active"
+              ></span>
+            </summary>
+            <div
+              class="home-filter__panel"
+              data-panel="menu"
+              phx-mounted={JS.ignore_attributes(["style"])}
+            >
+              <.filter_group label="Network">
+                <.filter_option
+                  patch={HomeMarket.path(@market_options, %{chain: "all"})}
+                  selected={@market_options.chain == "all"}
+                >
+                  All
+                </.filter_option>
+                <.filter_option
+                  :for={c <- [:base, :robinhood]}
+                  patch={HomeMarket.path(@market_options, %{chain: Atom.to_string(c)})}
+                  selected={@market_options.chain == Atom.to_string(c)}
+                >
+                  <.chain_icon chain={c} />
+                </.filter_option>
+              </.filter_group>
+              <.filter_group :if={@kind == :auction} label="Status">
+                <.filter_option
+                  :for={{st, l} <- @statuses}
+                  patch={HomeMarket.path(@market_options, tab_options(st))}
+                  selected={@tab == st}
+                >
+                  {l}
+                </.filter_option>
+              </.filter_group>
+              <.filter_group :if={@kind == :auction} label="Type">
+                <.filter_option
+                  :for={{v, l} <- @auction_kinds}
+                  patch={HomeMarket.path(@market_options, %{kind: v})}
+                  selected={@market_options.kind == v}
+                >
+                  {l}
+                </.filter_option>
+              </.filter_group>
+              <.filter_group label="Creator verified">
+                <.filter_option
+                  patch={HomeMarket.path(@market_options, @no_connection)}
+                  selected={@connections == @no_connection}
+                >
+                  Any
+                </.filter_option>
+                <.filter_option
+                  :for={{k, l} <- [x: "X", ens: "ENS", github: "GitHub"]}
+                  patch={HomeMarket.path(@market_options, %{@no_connection | k => true})}
+                  selected={@connections == %{@no_connection | k => true}}
+                  label={l}
+                >
+                  <.link_icon kind={k} />
+                </.filter_option>
+              </.filter_group>
+            </div>
+          </details>
+          <script :type={Phoenix.LiveView.ColocatedHook} name=".FilterMenu">
+            export default {
+              mounted() {
+                this.outside = (event) => { if (this.el.open && !this.el.contains(event.target)) this.el.open = false }
+                this.escape = (event) => {
+                  if (event.key !== "Escape" || !this.el.open) return
+                  this.el.open = false
+                  this.el.querySelector("summary").focus()
+                }
+                document.addEventListener("pointerdown", this.outside)
+                document.addEventListener("keydown", this.escape)
+              },
+              destroyed() {
+                document.removeEventListener("pointerdown", this.outside)
+                document.removeEventListener("keydown", this.escape)
+              }
+            }
+          </script>
+          <nav class="home-display" aria-label="Display">
+            <.link
+              :for={{d, label, icon} <- [{"list", "List", "list"}, {"grid", "Grid", "layout-grid"}]}
+              patch={HomeMarket.path(@market_options, %{display: d})}
+              aria-current={if @market_options.display == d, do: "page"}
+              aria-label={label}
+              title={label}
+            >
+              <Regent.Icons.icon name={icon} />
+            </.link>
+          </nav>
+        </div>
       </div>
       <.switch_nav
         :if={@list == :tokens}
@@ -553,8 +563,6 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           :if={@records != [] && @market_options.display == "grid"}
           id="home-coin-grid"
           class="home-coin-grid"
-          phx-hook="MotionCascade"
-          data-variant={RegentsWeb.Motion.standard("grid")}
         >
           <.explore_card
             :for={{rec, i} <- Enum.with_index(@records)}

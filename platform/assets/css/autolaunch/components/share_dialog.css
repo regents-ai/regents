@@ -16,8 +16,55 @@
   box-shadow: var(--shadow-lg);
   color: var(--color-fg);
   overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    transform var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
 }
-.share-x__dialog::backdrop { background: color-mix(in srgb, var(--palette-black) 55%, transparent); }
+.share-x__dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+.share-x__dialog::backdrop {
+  background: color-mix(in srgb, var(--palette-black) 55%, transparent);
+  opacity: 0;
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+.share-x__dialog[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-x__dialog {
+    transform: none;
+    transition:
+      opacity var(--duration-popover-out) var(--ease-out),
+      overlay var(--duration-popover-out) allow-discrete,
+      display var(--duration-popover-out) allow-discrete;
+  }
+  .share-x__dialog[open] {
+    transition-duration: var(--duration-fast);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  .share-x__dialog[open]::backdrop { transition-duration: var(--duration-fast); }
+}
 
 .share-x__box { display: grid; gap: 12px; padding: 24px; }
 .share-x__title { margin: 0; font-size: 1.25rem; }

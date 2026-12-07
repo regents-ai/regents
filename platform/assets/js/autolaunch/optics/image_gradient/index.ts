@@ -27,11 +27,14 @@ export interface Painter {
   dispose(): void
 }
 
-// Any CSS colour as 0–1 channels, read back through a 2D canvas.
+// Any CSS colour as 0–1 channels, read back through a single reused 2D canvas.
+let colorProbe: CanvasRenderingContext2D | null | undefined
+
 function channels(css: string): [number, number, number, number] {
-  const context = document.createElement("canvas").getContext("2d")!
-  context.fillStyle = css
-  const hex = context.fillStyle.slice(1)
+  colorProbe ??= Object.assign(document.createElement("canvas"), {width: 1, height: 1}).getContext("2d")
+  if (!colorProbe) return [0, 0, 0, 1]
+  colorProbe.fillStyle = css
+  const hex = colorProbe.fillStyle.slice(1)
   return [0, 2, 4].map(at => Number.parseInt(hex.slice(at, at + 2), 16) / 255).concat(1) as [
     number,
     number,

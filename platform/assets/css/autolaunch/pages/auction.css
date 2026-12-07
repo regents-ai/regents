@@ -40,8 +40,67 @@
 .auction-tabs__panel[hidden] { display: block; visibility: hidden; }
 
 /* The full-details window, over a dimmed page. */
-.auction-details-window { width: min(40rem, calc(100vw - 32px)); max-height: min(85vh, 48rem); margin: auto; padding: 24px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--hairline); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-lg); color: var(--color-fg); }
-.auction-details-window::backdrop { background: color-mix(in srgb, var(--palette-black) 55%, transparent); }
+.auction-details-window {
+  width: min(40rem, calc(100vw - 32px));
+  max-height: min(85vh, 48rem);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-fg);
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    transform var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+.auction-details-window[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+.auction-details-window::backdrop {
+  background: color-mix(in srgb, var(--palette-black) 55%, transparent);
+  opacity: 0;
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+.auction-details-window[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auction-details-window {
+    transform: none;
+    transition:
+      opacity var(--duration-popover-out) var(--ease-out),
+      overlay var(--duration-popover-out) allow-discrete,
+      display var(--duration-popover-out) allow-discrete;
+  }
+  .auction-details-window[open] {
+    transition-duration: var(--duration-fast);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  .auction-details-window[open]::backdrop { transition-duration: var(--duration-fast); }
+}
 .auction-details-window__close { width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-fg); font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .auction-details-window__close:hover { background: var(--color-surface-hover); } }
 .auction-details-window__details { display: grid; gap: 16px; }
@@ -125,7 +184,7 @@ input.bid-box__figure:focus-visible { outline: none; }
 input.bid-box__figure::placeholder { color: var(--color-fg-muted); opacity: .6; }
 .bid-box__sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 1.25rem; margin: 0; color: var(--color-fg-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .bid-box__side { display: grid; justify-items: end; gap: 6px; flex: none; }
-.bid-box__balance { margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--color-fg-muted); font: inherit; cursor: pointer; transition: color 150ms ease; }
+.bid-box__balance { margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--color-fg-muted); font: inherit; cursor: pointer; transition: color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .bid-box__balance:hover { color: var(--color-fg); } }
 .bid-box__balance:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* On a touch screen Balance is a full 44px press, by the design system's touch rule;
@@ -159,9 +218,16 @@ input.bid-box__figure::placeholder { color: var(--color-fg-muted); opacity: .6; 
 .bid-slider input[type="range"] { width: 100%; height: var(--thumb); margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .bid-slider input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--hairline); border-radius: var(--radius-full); }
 .bid-slider input[type="range"]::-moz-range-track { height: 2px; background: var(--hairline); border-radius: var(--radius-full); }
-.bid-slider input[type="range"]::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc(1px - var(--thumb) / 2); border: 3px solid var(--color-surface); border-radius: 50%; background: var(--brand-accent); -webkit-appearance: none; transition: transform 120ms var(--ease-out); }
-.bid-slider input[type="range"]::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 3px solid var(--color-surface); border-radius: 50%; background: var(--brand-accent); }
+.bid-slider input[type="range"]::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc(1px - var(--thumb) / 2); border: 3px solid var(--color-surface); border-radius: 50%; background: var(--brand-accent); -webkit-appearance: none; transition: transform var(--duration-fast) var(--ease-out); }
+.bid-slider input[type="range"]::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 3px solid var(--color-surface); border-radius: 50%; background: var(--brand-accent); transition: transform var(--duration-fast) var(--ease-out); }
 .bid-slider input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.1); }
+.bid-slider input[type="range"]:active::-moz-range-thumb { transform: scale(1.1); }
+@media (prefers-reduced-motion: reduce) {
+  .bid-slider input[type="range"]::-webkit-slider-thumb,
+  .bid-slider input[type="range"]::-moz-range-thumb { transition: none; }
+  .bid-slider input[type="range"]:active::-webkit-slider-thumb,
+  .bid-slider input[type="range"]:active::-moz-range-thumb { transform: none; }
+}
 .bid-slider input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-sm); }
 .bid-slider__tip { position: absolute; bottom: calc(100% + 6px); left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))); padding: 3px 8px; border-radius: var(--radius-sm); background: var(--color-fg); color: var(--color-bg); font-size: .75rem; white-space: nowrap; font-variant-numeric: tabular-nums; transform: translateX(clamp(-100%, calc(var(--at) * -100%), 0%)); pointer-events: none; }
 .bid-slider__tip:empty { display: none; }

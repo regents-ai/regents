@@ -17,7 +17,7 @@
     position: absolute; inset: 0; z-index: var(--rg-layer-under); pointer-events: none; opacity: 0;
     border-radius: inherit;
     background: linear-gradient(110deg in oklch, transparent 30%, color-mix(in srgb, var(--site-light) 22%, transparent));
-    transition: opacity 140ms cubic-bezier(.23, 1, .32, 1);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
 }
 @media (hover: hover) and (pointer: fine) {
@@ -37,11 +37,11 @@
   /* After a claim, the layer the green light swirls across (below). */
   & .stake-light-layer { position: absolute; inset: 0; z-index: var(--rg-layer-front); pointer-events: none; overflow: visible; }
 }
-.site-light canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 200ms cubic-bezier(.23, 1, .32, 1); }
+.site-light canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--duration-base) var(--ease-out); }
 .site-light[data-light-ready="true"] canvas { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rg-button[data-press="motion"], .site-glint { transition: none; }
+  .rg-button[data-press="motion"] { transition: none; }
   .site-light canvas { display: none; }
 }
 @media (forced-colors: active) {

@@ -61,7 +61,7 @@
 /* A row's one figure on a phone (see the narrow layout below). */
 .market-list__table .market-list__key { display: none; }
 .market-list__quick .rg-button { padding: 4px 18px; font-size: .8125rem; }
-.market-list__buy { opacity: 0; transition: opacity .12s ease; }
+.market-list__buy { opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
 .market-list__row:focus-within .market-list__buy { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .market-list__row:hover .market-list__buy { opacity: 1; } }
 .market-list__name strong { min-width: 0; max-width: min(100%, 260px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg); }

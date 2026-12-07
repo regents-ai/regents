@@ -77,7 +77,25 @@
    opens (`LaunchSteps.review_button/1`), its top stops under the header. */
 .create-page__main { display: grid; gap: var(--space-4); min-width: 0; scroll-margin-block-start: calc(var(--shell-top-end) + var(--space-4)); }
 .create-page__main:has(> .create-page__review:not([hidden])) > .create-page__form { display: none; }
-.launch-wallet.create-page__review { padding: var(--space-4); border-top: 0; animation: review-in var(--duration-base) var(--ease-out); }
+.launch-wallet.create-page__review {
+  padding: var(--space-4);
+  border-top: 0;
+  transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .create-fold__chevron, .create-menu__chevron { transition: none; }
+  .launch-wallet.create-page__review {
+    transition: opacity var(--duration-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
 
 /* Beside the form: the summary card, then the launch button and what it still needs. */
 /* The launch card's buttons and notes land in this place in the side column. */

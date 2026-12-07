@@ -98,7 +98,7 @@
   gap: .25rem;
   visibility: hidden;
   opacity: 0;
-  transition: opacity .12s ease, visibility .12s;
+  transition: opacity var(--duration-fast) var(--ease-out), visibility var(--duration-fast);
 }
 .token-swap__leg:focus-within .token-swap__portions {
   visibility: visible;
@@ -121,10 +121,14 @@
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
 }
 .token-swap__portions button:focus-visible { color: var(--color-fg); outline-offset: 2px; }
 .token-swap__portions button:active { scale: var(--active-scale); }
+@media (prefers-reduced-motion: reduce) {
+  .token-swap__portions button { transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+  .token-swap__portions button:active { scale: none; }
+}
 @media (hover: hover) and (pointer: fine) {
   .token-swap__portions button:hover { background: var(--color-surface-hover); color: var(--color-fg); }
 }
@@ -215,8 +219,8 @@
 .token-swap__error { color: var(--color-error); }
 .token-swap__rate { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
 
-/* The review over its form arrives as the create pages' launch review does
-   (`review-in`, components/motion.css). */
+/* The review over its form eases in with an interruptible transition, and falls
+   back to a brief opacity fade under reduced motion. */
 .token-swap__review {
   align-self: end;
   z-index: var(--rg-layer-lift);
@@ -227,7 +231,20 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-md);
-  animation: review-in var(--duration-base) var(--ease-out);
+  transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .token-swap__review {
+    transition: opacity var(--duration-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
 }
 .token-swap__review-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .token-swap__review-head h3 { margin: 0; color: var(--color-fg-muted); font-family: var(--font-family-title); font-size: 1rem; font-weight: 400; text-transform: none; letter-spacing: normal; }
@@ -324,8 +341,55 @@ svg.token-swap__review-arrow { width: 20px; height: 20px; color: var(--color-fg-
   color: var(--color-fg);
   overflow-y: auto;
   overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    transform var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
 }
-.token-swap-modal::backdrop { background: color-mix(in srgb, var(--color-bg) 80%, transparent); }
+.token-swap-modal[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+.token-swap-modal::backdrop {
+  background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  opacity: 0;
+  transition:
+    opacity var(--duration-popover-out) var(--ease-out),
+    overlay var(--duration-popover-out) allow-discrete,
+    display var(--duration-popover-out) allow-discrete;
+}
+.token-swap-modal[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--duration-base);
+  @starting-style {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .token-swap-modal {
+    transform: none;
+    transition:
+      opacity var(--duration-popover-out) var(--ease-out),
+      overlay var(--duration-popover-out) allow-discrete,
+      display var(--duration-popover-out) allow-discrete;
+  }
+  .token-swap-modal[open] {
+    transition-duration: var(--duration-fast);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  .token-swap-modal[open]::backdrop { transition-duration: var(--duration-fast); }
+}
 .token-swap-modal__header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .token-swap-modal__header h2 { margin: 0; font-size: 1.25rem; }
 .token-swap-modal__title { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }

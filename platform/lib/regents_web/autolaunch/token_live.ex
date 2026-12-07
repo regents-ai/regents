@@ -523,8 +523,6 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
         :if={@revenue.ok? && @revenue.result != []}
         id="revenue-history-rows"
         class="revenue-history__rows"
-        phx-hook="MotionCascade"
-        data-variant={RegentsWeb.Motion.standard("grid")}
       >
         <li :for={row <- @revenue.result}>
           <strong>{RegentFormat.amount(row.amount)} <span>{row.asset_symbol}</span></strong>

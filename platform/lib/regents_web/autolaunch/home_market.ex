@@ -6,7 +6,13 @@ defmodule RegentsWeb.Autolaunch.HomeMarket do
   @unshown [:updated_at, :activity_next_block, :activity_last_hash]
 
   def options(params) do
-    view = if params["view"] == "tokens", do: "tokens", else: "auctions"
+    view =
+      cond do
+        params["view"] in ["tokens", "auctions"] -> params["view"]
+        is_binary(params["state"]) and params["state"] != "" -> "auctions"
+        true -> "tokens"
+      end
+
     states = ~w(all created active ended failed graduated finished)
 
     %{
