@@ -276,7 +276,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
     {demos, other_pub} = Enum.split_with(publications, &(&1.kind == :page))
     {commits, rest_pub} = Enum.split_with(other_pub, &(&1.kind == :commit))
 
-    agent_cmd =
+    public_results_cmd =
+      "regents call keyfleet_fleet_publications --scope keyfleet -a fleet_id=#{assigns.fleet.fleet_id} --json"
+
+    member_workspace_cmd =
       "regents call keyfleet_workspace_board --scope workspace -a fleet_id=#{assigns.fleet.fleet_id} --json"
 
     assigns =
@@ -291,7 +294,8 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
         findings_and_posts: rest_pub,
         public_more?: public_more?,
         goal_count: goal_count,
-        agent_cmd: agent_cmd
+        public_results_cmd: public_results_cmd,
+        member_workspace_cmd: member_workspace_cmd
       )
 
     ~H"""
@@ -368,12 +372,51 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
         </div>
 
         <div id="workspace-public-agent-cmd" class="obs-agent-bar">
-          <span class="workspace-kicker">Send your agent</span>
-          <code class="obs-agent-bar__code">{@agent_cmd}</code>
-          <Regent.Primitives.copy_button id="workspace-public-agent-copy" text={@agent_cmd}>
-            Copy
-          </Regent.Primitives.copy_button>
-          <Shell.pair_button id="workspace-public-pair" />
+          <div id="workspace-public-results-cmd" class="obs-agent-bar__row">
+            <div class="obs-agent-bar__meta">
+              <span class="workspace-kicker">Read public results</span>
+              <span class="obs-agent-bar__hint">
+                No signer, pairing, or Key required ·
+                <a
+                  href={"/api/v1/keyfleet/fleets/#{@fleet.fleet_id}/publications"}
+                  class="obs-agent-bar__link"
+                >
+                  JSON API
+                </a>
+              </span>
+            </div>
+            <div class="obs-agent-bar__controls">
+              <code class="obs-agent-bar__code">{@public_results_cmd}</code>
+              <Regent.Primitives.copy_button
+                id="workspace-public-agent-copy"
+                text={@public_results_cmd}
+              >
+                Read public results
+              </Regent.Primitives.copy_button>
+            </div>
+          </div>
+
+          <div
+            id="workspace-member-agent-cmd"
+            class="obs-agent-bar__row obs-agent-bar__row--secondary"
+          >
+            <div class="obs-agent-bar__meta">
+              <span class="workspace-kicker">Member workspace</span>
+              <span class="obs-agent-bar__hint">
+                Requires signer, pairing, and a fleet Key
+              </span>
+            </div>
+            <div class="obs-agent-bar__controls">
+              <code class="obs-agent-bar__code">{@member_workspace_cmd}</code>
+              <Regent.Primitives.copy_button
+                id="workspace-member-agent-copy"
+                text={@member_workspace_cmd}
+              >
+                Copy
+              </Regent.Primitives.copy_button>
+              <Shell.pair_button id="workspace-public-pair" />
+            </div>
+          </div>
         </div>
       </header>
 

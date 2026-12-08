@@ -18,7 +18,9 @@ defmodule RegentsWeb.Keyfleet.ProjectPage do
   doesn't exist.
   """
 
+  alias Regents.Account.Actors.System
   alias Regents.Keyfleet.{Fleets, Graph, Notebooks, Projects}
+  alias Regents.Keyfleet.Notebooks.Page, as: NotebookPage
   alias RegentsWeb.Keyfleet.{ActivityLines, DirectoryMD, WorkspacePage}
   alias RegentsWeb.NotFoundError
 
@@ -69,12 +71,26 @@ defmodule RegentsWeb.Keyfleet.ProjectPage do
     |> Enum.map(fn pub ->
       %{
         id: pub.id,
+        title: demonstration_title(fleet_id, pub.page),
         key: ActivityLines.key_name(pub.key, nil),
         page_url: Notebooks.url(fleet_id, pub.page),
         at: pub.inserted_at
       }
     end)
   end
+
+  defp demonstration_title(fleet_id, page_path) when is_binary(page_path) do
+    with {:ok, {notebook_id, source_id, saved_at}} <- Notebooks.result(page_path),
+         {:ok, %{page: html}} <-
+           Notebooks.saved_output(fleet_id, notebook_id, source_id, saved_at, actor: %System{}),
+         title when is_binary(title) <- NotebookPage.title(html) do
+      seen(title, nil)
+    else
+      _other -> nil
+    end
+  end
+
+  defp demonstration_title(_fleet_id, _page_path), do: nil
 
   # The project's Public place, once one of the fleet's Keys has made
   # something public in it.

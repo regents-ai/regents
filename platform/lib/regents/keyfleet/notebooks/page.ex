@@ -36,6 +36,22 @@ defmodule Regents.Keyfleet.Notebooks.Page do
   @statement_end ~r/\)\s*,\s*writable:\s*false,\s*configurable:\s*false,\s*\}\);\s*\z/
   @bundle "application/vnd.marimo+mimebundle"
   @media ["image/", "audio/", "video/", "application/pdf"]
+  @h1 ~r/<h1\b[^>]*>(.*?)<\/h1>/is
+  @html_tag ~r/<[^>]+>/
+
+  @doc """
+  First rendered `<h1>` heading in a saved marimo page, stripped of HTML tags
+  and capped at 140 characters, or `nil` when none is found.
+  """
+  @spec title(binary() | nil) :: String.t() | nil
+  def title(page) when is_binary(page) do
+    case read(page, 65_536, 8_192) do
+      {:ok, cells, _truncated} -> Enum.find_value(cells, &cell_heading/1)
+      _other -> nil
+    end
+  end
+
+  def title(_other), do: nil
 
   @doc """
   The cells of `page` that fit in `budget` bytes of JSON, each text cut at
@@ -149,4 +165,45 @@ defmodule Regents.Keyfleet.Notebooks.Page do
 
   defp cut?(%{console: console, outputs: outputs, error: error}),
     do: Enum.any?(console ++ outputs, & &1.cut) or match?(%{cut: true}, error)
+
+  defp cell_heading(%{outputs: outputs}) do
+    Enum.find_value(outputs, fn
+      %{mimetype: mimetype, text: html}
+      when mimetype in ["text/html", "text/markdown"] and is_binary(html) ->
+        extract_h1(html)
+
+      _other ->
+        nil
+    end)
+  end
+
+  defp extract_h1(html) do
+    case Regex.run(@h1, html, capture: :all_but_first) do
+      [inner] ->
+        inner
+        |> String.replace(@html_tag, " ")
+        |> decode_entities()
+        |> String.replace(~r/\s+/, " ")
+        |> String.trim()
+        |> case do
+          "" -> nil
+          heading -> String.slice(heading, 0, 140)
+        end
+
+      _none ->
+        nil
+    end
+  end
+
+  defp decode_entities(text) do
+    text
+    |> String.replace("&amp;", "&")
+    |> String.replace("&lt;", "<")
+    |> String.replace("&gt;", ">")
+    |> String.replace("&quot;", "\"")
+    |> String.replace("&#39;", "'")
+    |> String.replace("&#x27;", "'")
+    |> String.replace("&mdash;", "—")
+    |> String.replace("&ndash;", "–")
+  end
 end

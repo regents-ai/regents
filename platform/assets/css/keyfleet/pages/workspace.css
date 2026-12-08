@@ -866,14 +866,52 @@
 
 /* Public Observatory one-click agent command bar */
 .obs-agent-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  min-width: 0;
+}
+
+.obs-agent-bar__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.obs-agent-bar__row--secondary {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.obs-agent-bar__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+}
+
+.obs-agent-bar__hint {
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+}
+
+.obs-agent-bar__link {
+  color: var(--color-fg);
+  font-weight: 500;
+  text-underline-offset: 0.2em;
+}
+
+.obs-agent-bar__controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
+  min-width: 0;
 }
 
 .obs-agent-bar__code {

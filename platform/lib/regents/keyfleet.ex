@@ -97,6 +97,7 @@ defmodule Regents.Keyfleet do
       Notebooks,
       Notebooks.Files,
       Notebooks.HubClient,
+      Notebooks.Page,
       Notebooks.Pass,
       Notebooks.RecordsDownError,
       Notebooks.Runs,

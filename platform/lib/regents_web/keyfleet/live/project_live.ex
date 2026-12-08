@@ -96,9 +96,9 @@ defmodule RegentsWeb.Keyfleet.ProjectLive do
           <li :for={demo <- @project.demonstrations} id={"project-demo-#{demo.id}"}>
             <div class="project-item">
               <span class="project-type">Saved run</span>
-              <span class="project-title">{demo.key}</span>
+              <span class="project-title">{Map.get(demo, :title) || demo.key}</span>
               <span class="project-by">
-                Published
+                <span :if={Map.get(demo, :title)}>{demo.key} · </span>Published
                 <RegentsWeb.Keyfleet.Time.local
                   id={"project-demo-#{demo.id}-at"}
                   at={demo.at}

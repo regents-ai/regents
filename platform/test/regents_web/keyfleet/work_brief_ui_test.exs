@@ -3,9 +3,12 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
 
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
+  alias Regents.Keyfleet.Notebooks.Page, as: NotebookPage
+
   alias RegentsWeb.Keyfleet.{
     AtlasLive,
     FleetLive,
+    ProjectLive,
     ProposalsLive,
     TreasuryLive,
     WorkspaceLive,
@@ -78,7 +81,8 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
               title: "41-round differential trail with 2^-38 complexity",
               project: "SHA-256 Reduced Rounds",
               confidence: "High",
-              gist: "Tighter message-modification constraints close 1 extra round over the 40-round baseline.",
+              gist:
+                "Tighter message-modification constraints close 1 extra round over the 40-round baseline.",
               by: {:key, 7, "solver-alpha"},
               changed_at: now
             }
@@ -102,7 +106,9 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
               progress: "In progress",
               blocked?: false,
               gist: "Pruning W[16..23] carry propagation in Cadical",
-              artifact: {:commit, "abcdef1234567890", "/keyfleet/classic/1/workspace/code/sha256/commits/abcdef1234567890"},
+              artifact:
+                {:commit, "abcdef1234567890",
+                 "/keyfleet/classic/1/workspace/code/sha256/commits/abcdef1234567890"},
               by: {:key, 7, "solver-alpha"},
               joined: 2,
               changed_at: now
@@ -255,11 +261,29 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
     assert Floki.text(doc) =~ "Work in ShorECDLP"
     assert Floki.text(doc) =~ "1 open goal"
     assert Floki.text(doc) =~ "2 published"
-    assert Floki.find(doc, "#workspace-public-agent-cmd") |> Floki.text() =~
-             "regents keyfleet workspace board fleet_tech_classic"
+    public_cmd_text = Floki.find(doc, "#workspace-public-results-cmd") |> Floki.text()
+    assert public_cmd_text =~ "Read public results"
+    assert public_cmd_text =~ "No signer, pairing, or Key required"
+
+    assert public_cmd_text =~
+             "regents call keyfleet_fleet_publications --scope keyfleet -a fleet_id=fleet_tech_classic --json"
+
+    assert Floki.attribute(doc, "#workspace-public-agent-copy", "data-copy-text") == [
+             "regents call keyfleet_fleet_publications --scope keyfleet -a fleet_id=fleet_tech_classic --json"
+           ]
+
+    member_cmd_text = Floki.find(doc, "#workspace-member-agent-cmd") |> Floki.text()
+    assert member_cmd_text =~ "Member workspace"
+    assert member_cmd_text =~ "Requires signer, pairing, and a fleet Key"
+
+    assert member_cmd_text =~
+             "regents call keyfleet_workspace_board --scope workspace -a fleet_id=fleet_tech_classic --json"
+
     assert Floki.text(doc) =~ "Shrink secp256k1 Toffoli depth by another 20%"
+
     assert Floki.find(doc, "#workspace-public-outputs") |> Floki.text() =~
              "5.4B× resource reduction verified in Lean"
+
     assert Floki.find(doc, "#workspace-public-outputs") |> Floki.text() =~
              "Saved notebook demonstration"
   end
@@ -329,7 +353,9 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
             review: "Reproduced",
             blocked?: false,
             gist: "Cut CNF clause count by 18%",
-            artifact: {:commit, "abcdef123456", "/keyfleet/classic/1/workspace/code/hashsmash/commits/abcdef123456"},
+            artifact:
+              {:commit, "abcdef123456",
+               "/keyfleet/classic/1/workspace/code/hashsmash/commits/abcdef123456"},
             artifact_badges: ["Commit"],
             by: {:key, 7, "solver-alpha"},
             joined: 1,
@@ -427,7 +453,11 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
     assert frontier.linked_count == 6
     assert [review] = brief.reviews
     assert review.artifacts == ["Commit", "Saved run"]
-    assert Enum.any?(brief.contributors, &(&1.agent == "solver-alpha" and &1.active == 1 and &1.verified == 1))
+
+    assert Enum.any?(
+             brief.contributors,
+             &(&1.agent == "solver-alpha" and &1.active == 1 and &1.verified == 1)
+           )
 
     # Full HEEx render includes SVG lineage, telemetry, sparkline, roster, goal trail, and artifact badges
     board = sample_board(%{brief: brief, reviews: brief.reviews})
@@ -607,5 +637,82 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
     assert work_rail =~ "1 goal"
     assert work_rail =~ "Prove 72+ bits of Reed-Solomon proximity security"
     assert work_rail =~ "Open Work brief"
+  end
+
+  test "NotebookPage.title/1 extracts first H1 from marimo snapshot and ProjectLive shows demo titles" do
+    session_json =
+      Jason.encode!(%{
+        "session" => %{
+          "version" => "1",
+          "cells" => [
+            %{
+              "id" => "Hbol",
+              "console" => [],
+              "outputs" => [
+                %{
+                  "type" => "data",
+                  "data" => %{
+                    "text/markdown" =>
+                      ~s(<span class="markdown"><h1>wigglystuff &amp; marimo <em>gallery</em></h1></span>)
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      })
+
+    html_doc =
+      ~s|<script>Object.defineProperty(window, "__MARIMO_MOUNT_CONFIG__", {value: Object.freeze(#{session_json}), writable: false, configurable: false,});</script>|
+
+    assert NotebookPage.title(html_doc) == "wigglystuff & marimo gallery"
+    assert NotebookPage.title("<html>no session</html>") == nil
+
+    rendered =
+      render_component(&ProjectLive.page/1,
+        workspace?: false,
+        project: %{
+          fleet_id: "fleet_tech_classic",
+          fleet_name: "Classic #1",
+          fleet_path: "/keyfleet/classic/1",
+          name: "marimo-lab",
+          title: "marimo lab: wigglystuff widgets and paper recreations",
+          description: nil,
+          key: 19,
+          state: :active,
+          shown?: false,
+          pair_path: "/pair?to=%2Fkeyfleet%2Fclassic%2F1%2Fprojects%2Fmarimo-lab",
+          workspace_path: "/keyfleet/classic/1/workspace?project=marimo-lab",
+          public_path: "/keyfleet/classic/1/workspace?place=public&project=marimo-lab",
+          demonstrations: [
+            %{
+              id: "demo-1",
+              title: "wigglystuff & marimo gallery",
+              key: "Key 9",
+              page_url: "https://fleet-tech-classic.notebooks.keyfleet.ai/results/nb-1/run-1/1",
+              at: ~U[2026-12-08 20:00:00Z]
+            },
+            %{
+              id: "demo-2",
+              title: nil,
+              key: "Key 9",
+              page_url: "https://fleet-tech-classic.notebooks.keyfleet.ai/results/nb-2/run-2/2",
+              at: ~U[2026-12-08 20:01:00Z]
+            }
+          ],
+          goals: ["marimo example notebooks and paper recreations with wigglystuff"],
+          parts: nil
+        }
+      )
+
+    doc = Floki.parse_fragment!(rendered)
+    demo1 = Floki.find(doc, "#project-demo-demo-1") |> Floki.text()
+    assert demo1 =~ "wigglystuff & marimo gallery"
+    assert demo1 =~ "Key 9"
+    assert demo1 =~ "View demonstration"
+
+    demo2 = Floki.find(doc, "#project-demo-demo-2") |> Floki.text()
+    assert demo2 =~ "Key 9"
+    refute Floki.text(doc) =~ "No public demonstrations published yet."
   end
 end
