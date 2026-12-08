@@ -492,7 +492,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
             <.link
               :for={tf <- @trading_fleets}
               {RegentsWeb.patch_link(
-                connected?(@socket),
+                match?(%Phoenix.LiveView.Socket{}, assigns[:socket]) and connected?(assigns.socket),
                 filtered_board_path(board_path(tf.id), @horizon, @state_filter)
               )}
               class="kf-activate__fleet-tab"

@@ -486,6 +486,31 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert s2["to"] == "0x63F298495a3eBdD5A1DEC757cD16dd6E50640505"
         assert s2["data"] == @expected_deploy_calldata
 
+        # When the Base factory is already deployed on-chain, prepare-tx omits
+        # the redundant CREATE2 step automatically unless explicitly requested.
+        prev_factory_reader = Application.get_env(:regents, :influencer_factory_deployed_reader)
+
+        try do
+          Application.put_env(:regents, :influencer_factory_deployed_reader, fn -> true end)
+
+          live_deploy_tx =
+            post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+              action: "deploy",
+              name: "Alpha",
+              description: "Desk",
+              personal_fleet_slug: "my-lab"
+            })
+
+          assert live_deploy_tx.status == 200
+          live_deploy_body = Jason.decode!(live_deploy_tx.resp_body)
+          assert live_deploy_body["factory_deployed"] == true
+          assert live_deploy_body["include_factory_deploy"] == false
+          assert [only_create] = live_deploy_body["steps"]
+          assert only_create["data"] == @expected_deploy_calldata
+        after
+          restore_env(:influencer_factory_deployed_reader, prev_factory_reader)
+        end
+
         buy_tx =
           post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
             action: "buy",
@@ -636,7 +661,8 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       assert :ok ==
                AgentRequest.check_body("/api/v1/keyfleet/agent/personal-fleets", %{
                  "name" => "Research Pod",
-                 "description" => "Multi-agent pod"
+                 "description" => "Multi-agent pod",
+                 "ui_mode" => "developer"
                })
 
       assert :invalid ==
@@ -648,18 +674,30 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       assert {403, %{error: %{code: "agent_not_paired"}}} =
                TradingAnswer.answer(:personal_fleets_create, %{"name" => "Anon"}, nil)
 
+      assert {:ok, %{status: 422, error: %{code: "validation_failed", message: bad_mode_msg}}} =
+               TradingAnswer.mcp(
+                 :personal_fleets_create,
+                 %{name: "Bad Mode", ui_mode: "invalid"},
+                 paired_agent
+               )
+
+      assert bad_mode_msg =~ "ui_mode"
+
       cleanup_personal_fleets(owner.human_account_id)
 
       try do
         for idx <- 1..3 do
+          mode = if idx == 1, do: "developer", else: "standard"
+
           assert {:ok, %{status: 201, personal_fleet: pf}} =
                    TradingAnswer.mcp(
                      :personal_fleets_create,
-                     %{name: "Agent Pod #{idx}", description: "Pod #{idx}"},
+                     %{name: "Agent Pod #{idx}", description: "Pod #{idx}", ui_mode: mode},
                      paired_agent
                    )
 
           assert pf.visibility == :private
+          assert pf.ui_mode == mode
           assert String.starts_with?(pf.path, "/keyfleet/personal/")
         end
 

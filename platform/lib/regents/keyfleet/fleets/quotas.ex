@@ -7,15 +7,14 @@ defmodule Regents.Keyfleet.Fleets.Quotas do
   Reads limits from the DB-backed `Regents.Keyfleet.Fleets.Fleet` record
   (`max_code_repositories`, `max_notebook_spaces`, `max_notebook_runs_per_day`,
   `code_provisioning_enabled`, `notebooks_provisioning_enabled`) and counts
-  currently active (non-deleted) projects/repositories/spaces in that fleet.
+  currently active (non-deleted) projects/repositories/spaces via domain code
+  interfaces (never raw `LIKE` patterns, so underscores in `pf_*` / `inf_*`
+  fleet ids never act as SQL wildcards).
   """
-  require Ash.Query
 
   alias Regents.Account.Actors.System
-  alias Regents.Keyfleet.Code.Repository
-  alias Regents.Keyfleet.Fleets
+  alias Regents.Keyfleet.{Code, Fleets, Projects}
   alias Regents.Keyfleet.Fleets.Errors.QuotaExceededError
-  alias Regents.Keyfleet.Projects.Project
 
   @doc "Checks whether `fleet_id` may provision another code repository."
   @spec check_code_repo_quota(String.t() | map()) :: :ok | {:error, QuotaExceededError.t()}
@@ -107,27 +106,49 @@ defmodule Regents.Keyfleet.Fleets.Quotas do
   def usage_summary(fleet_or_id) do
     case resolve_fleet(fleet_or_id) do
       nil ->
-        %{
-          code_repos_used: 0,
-          code_repos_limit: 0,
-          notebook_spaces_used: 0,
-          notebook_spaces_limit: 0,
-          notebook_runs_limit_per_day: 0,
-          code_provisioning_enabled: false,
-          notebooks_provisioning_enabled: false
-        }
+        empty_summary()
 
       fleet ->
-        %{
-          code_repos_used: code_repositories_used(fleet.id),
-          code_repos_limit: fleet.max_code_repositories,
-          notebook_spaces_used: notebook_spaces_used(fleet.id),
-          notebook_spaces_limit: fleet.max_notebook_spaces,
-          notebook_runs_limit_per_day: fleet.max_notebook_runs_per_day,
-          code_provisioning_enabled: fleet.code_provisioning_enabled,
-          notebooks_provisioning_enabled: fleet.notebooks_provisioning_enabled
-        }
+        Map.get(usage_summaries([fleet]), fleet.id, empty_summary())
     end
+  end
+
+  @doc """
+  Batched quota usage and limits for a list of fleets, returned as
+  `%{fleet_id => summary}` in two total queries regardless of fleet count.
+  """
+  @spec usage_summaries([map()]) :: %{String.t() => map()}
+  def usage_summaries([]), do: %{}
+
+  def usage_summaries(fleets) when is_list(fleets) do
+    fleet_ids = fleets |> Enum.map(& &1.id) |> Enum.uniq()
+    repo_counts = repo_counts_by_fleet(fleet_ids)
+    space_counts = notebook_space_counts_by_fleet(fleet_ids)
+
+    Map.new(fleets, fn fleet ->
+      {fleet.id,
+       %{
+         code_repos_used: Map.get(repo_counts, fleet.id, 0),
+         code_repos_limit: fleet.max_code_repositories,
+         notebook_spaces_used: Map.get(space_counts, fleet.id, 0),
+         notebook_spaces_limit: fleet.max_notebook_spaces,
+         notebook_runs_limit_per_day: fleet.max_notebook_runs_per_day,
+         code_provisioning_enabled: fleet.code_provisioning_enabled,
+         notebooks_provisioning_enabled: fleet.notebooks_provisioning_enabled
+       }}
+    end)
+  end
+
+  defp empty_summary do
+    %{
+      code_repos_used: 0,
+      code_repos_limit: 0,
+      notebook_spaces_used: 0,
+      notebook_spaces_limit: 0,
+      notebook_runs_limit_per_day: 0,
+      code_provisioning_enabled: false,
+      notebooks_provisioning_enabled: false
+    }
   end
 
   defp check_project_cap(%{code_provisioning_enabled: false}, :code_repository, _used), do: :ok
@@ -146,29 +167,43 @@ defmodule Regents.Keyfleet.Fleets.Quotas do
   defp resolve_fleet(_other), do: nil
 
   defp code_repositories_used(fleet_id) do
-    prefix = fleet_id <> "-"
-
-    Repository
-    |> Ash.Query.for_read(:read, %{}, actor: %System{})
-    |> Ash.Query.filter(
-      repository == ^fleet_id or fragment("? LIKE ?", repository, ^(prefix <> "%"))
-    )
-    |> Ash.count!()
+    fleet_id
+    |> List.wrap()
+    |> repo_counts_by_fleet()
+    |> Map.get(fleet_id, 0)
   end
 
   defp notebook_spaces_used(fleet_id) do
-    Project
-    |> Ash.Query.for_read(:read, %{}, actor: %System{})
-    |> Ash.Query.filter(
-      fleet_id == ^fleet_id and state != :deleted and not is_nil(hub_project_id)
-    )
-    |> Ash.count!()
+    fleet_id
+    |> List.wrap()
+    |> notebook_space_counts_by_fleet()
+    |> Map.get(fleet_id, 0)
   end
 
   defp non_deleted_projects_count(fleet_id) do
-    Project
-    |> Ash.Query.for_read(:read, %{}, actor: %System{})
-    |> Ash.Query.filter(fleet_id == ^fleet_id and state != :deleted)
-    |> Ash.count!()
+    [fleet_id]
+    |> Projects.projects_in_fleets!(actor: %System{})
+    |> length()
+  end
+
+  defp repo_counts_by_fleet(fleet_ids) do
+    fleet_ids
+    |> Code.list_repositories_for_fleets!(actor: %System{})
+    |> Enum.reduce(%{}, fn repo, acc ->
+      case Code.repository_fleet(repo.repository) do
+        {:ok, fleet_id} -> Map.update(acc, fleet_id, 1, &(&1 + 1))
+        :error -> acc
+      end
+    end)
+  end
+
+  defp notebook_space_counts_by_fleet(fleet_ids) do
+    fleet_ids
+    |> Projects.projects_in_fleets!(actor: %System{})
+    |> Enum.reduce(%{}, fn project, acc ->
+      if is_nil(project.hub_project_id),
+        do: acc,
+        else: Map.update(acc, project.fleet_id, 1, &(&1 + 1))
+    end)
   end
 end

@@ -20,6 +20,15 @@ defmodule Regents.Keyfleet.Code.Repository do
   actions do
     defaults [:read]
 
+    # Exact fleet prefix match using the `<fleet_id>` / `<fleet_id>-<project>`
+    # invariant (fleet ids never contain `-`), avoiding SQL `LIKE` wildcard
+    # pitfalls with `_` in personal (`pf_*`) and influencer (`inf_*`) ids.
+    read :for_fleets do
+      public? false
+      argument :fleet_ids, {:array, :string}, allow_nil?: false
+      filter expr(fragment("split_part(?, '-', 1) = ANY(?)", repository, ^arg(:fleet_ids)))
+    end
+
     create :record do
       accept [:repository, :owner]
     end
@@ -42,6 +51,7 @@ defmodule Regents.Keyfleet.Code.Repository do
   code_interface do
     define :record_repository, action: :record, args: [:repository, :owner]
     define :get_repository, action: :read, get_by: [:repository], not_found_error?: false
+    define :list_repositories_for_fleets, action: :for_fleets, args: [:fleet_ids]
     define :forget_repository, action: :forget
   end
 end

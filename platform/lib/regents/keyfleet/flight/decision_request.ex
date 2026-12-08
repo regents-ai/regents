@@ -105,6 +105,13 @@ defmodule Regents.Keyfleet.Flight.DecisionRequest do
       prepare build(limit: 50)
     end
 
+    read :open_in_fleets do
+      public? false
+      argument :fleet_ids, {:array, :string}, allow_nil?: false
+      filter expr(fleet_id in ^arg(:fleet_ids) and state == :open)
+      prepare build(select: [:fleet_id])
+    end
+
     read :get_in_fleet do
       argument :fleet_id, :string, allow_nil?: false
       argument :id, :uuid, allow_nil?: false
@@ -216,7 +223,7 @@ defmodule Regents.Keyfleet.Flight.DecisionRequest do
       authorize_if actor_attribute_equals(:role, :system)
     end
 
-    policy action([:due_auto_resolve, :auto_resolve]) do
+    policy action([:due_auto_resolve, :auto_resolve, :open_in_fleets]) do
       authorize_if actor_attribute_equals(:role, :system)
     end
   end
@@ -273,6 +280,7 @@ defmodule Regents.Keyfleet.Flight.DecisionRequest do
 
   code_interface do
     define :list_decisions, action: :in_fleet, args: [:fleet_id]
+    define :list_open_decisions_in_fleets, action: :open_in_fleets, args: [:fleet_ids]
     define :get_decision, action: :get_in_fleet, args: [:fleet_id, :id], not_found_error?: false
     define :open_decision, action: :open
     define :answer_decision, action: :answer

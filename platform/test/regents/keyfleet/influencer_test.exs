@@ -220,6 +220,34 @@ defmodule Regents.Keyfleet.InfluencerTest do
       assert {:error, :factory_mismatch} =
                Influencer.verify_deployed_fleet(@spoof_addr, rpc_caller: rpc)
     end
+
+    test "returns :factory_not_deployed when factory eth_call returns empty 0x and caches factory_deployed?/1" do
+      factory = Influencer.base_influencer_factory()
+
+      empty_rpc = fn
+        ^factory, "0x6c2e5da5" <> _ -> {:ok, "0x"}
+      end
+
+      assert {:error, :factory_not_deployed} =
+               Influencer.verify_deployed_fleet(@fleet_addr, rpc_caller: empty_rpc)
+
+      assert Influencer.error_message(:factory_not_deployed) =~ "not deployed on-chain yet"
+
+      assert Influencer.factory_deployed?(
+               skip_cache: true,
+               code_reader: fn ^factory -> {:ok, "0x"} end
+             ) ==
+               false
+
+      assert Influencer.factory_deployed?(
+               skip_cache: true,
+               code_reader: fn ^factory -> {:ok, "0x60806040"} end
+             ) == true
+
+      # Cached value returns true without invoking code_reader again.
+      assert Influencer.factory_deployed?(code_reader: fn _ -> flunk("expected cache hit") end) ==
+               true
+    end
   end
 
   describe "DB registration, RouteCatalog, and Key holder / creator access" do
@@ -375,6 +403,82 @@ defmodule Regents.Keyfleet.InfluencerTest do
 
         Application.put_env(:regents, :influencer_keys_reader, fn _, _ -> {:error, :rpc_down} end)
         assert %{token_id: 1} = Keys.identity(creator, claimed.id)
+
+        # Re-registering after an on-chain creator handoff syncs creator_address cleanly.
+        handoff_verifier = fn
+          @fleet_addr ->
+            {:ok,
+             %{
+               influencer_address: @fleet_addr,
+               influencer_factory_address: Influencer.base_influencer_factory(),
+               influencer_id: 43,
+               creator_address: @subscriber_addr,
+               base_price: 1_000_000,
+               quad_slope: 10_000,
+               name: "Squat Target",
+               personal_fleet_slug: ""
+             }}
+        end
+
+        assert {:ok, synced} =
+                 Influencer.register_verified_fleet(@fleet_addr, verifier: handoff_verifier)
+
+        assert synced.id == claimed.id
+        assert synced.creator_address == @subscriber_addr
+
+        # Reserved route slugs and colliding vanity slugs are auto-disambiguated safely.
+        second_addr = "0x9999999999999999999999999999999999999999"
+
+        reserved_verifier = fn
+          ^second_addr ->
+            {:ok,
+             %{
+               influencer_address: second_addr,
+               influencer_factory_address: Influencer.base_influencer_factory(),
+               influencer_id: 44,
+               creator_address: @creator_addr,
+               base_price: 1_000_000,
+               quad_slope: 10_000,
+               name: "Prepare Desk",
+               personal_fleet_slug: ""
+             }}
+        end
+
+        assert {:ok, safe_reserved} =
+                 Influencer.register_verified_fleet(second_addr,
+                   verifier: reserved_verifier,
+                   slug: "prepare-tx",
+                   claimant_wallets: [@creator_addr]
+                 )
+
+        refute safe_reserved.slug == "prepare-tx"
+        assert safe_reserved.slug == "prepare-tx-44"
+
+        third_addr = "0x8888888888888888888888888888888888888888"
+
+        collision_verifier = fn
+          ^third_addr ->
+            {:ok,
+             %{
+               influencer_address: third_addr,
+               influencer_factory_address: Influencer.base_influencer_factory(),
+               influencer_id: 45,
+               creator_address: @creator_addr,
+               base_price: 1_000_000,
+               quad_slope: 10_000,
+               name: "Collision Desk",
+               personal_fleet_slug: ""
+             }}
+        end
+
+        assert {:ok, disambiguated} =
+                 Influencer.register_verified_fleet(third_addr,
+                   verifier: collision_verifier,
+                   slug: "my-desk",
+                   claimant_wallets: [@creator_addr]
+                 )
+
+        assert disambiguated.slug == "my-desk-45"
       end)
     end
   end

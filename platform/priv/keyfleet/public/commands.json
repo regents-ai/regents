@@ -5885,6 +5885,14 @@
           "field": "slug",
           "required": false,
           "description": "Optional URL slug segment (derived from name when omitted)."
+        },
+        {
+          "name": "ui-mode",
+          "type": "string",
+          "in": "body",
+          "field": "ui_mode",
+          "required": false,
+          "description": "Optional workspace lens: standard (default) or developer."
         }
       ]
     },

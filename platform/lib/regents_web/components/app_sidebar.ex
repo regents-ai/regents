@@ -287,6 +287,7 @@ defmodule RegentsWeb.Components.AppSidebar do
        [
          {"Fleets", "/keyfleet/app"},
          {"Personal", "/keyfleet/personal"},
+         {"Influencer", "/keyfleet/influencer"},
          {"Trading", "/keyfleet/trading"},
          {"Classic #1", "/keyfleet/classic/1"},
          {"Docs", "/docs/keyfleet"}

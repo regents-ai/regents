@@ -87,7 +87,16 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
       base_price = fleet.influencer_base_price || InfluencerCurve.default_base_price()
       quad_slope = fleet.influencer_quad_slope || InfluencerCurve.default_quad_slope()
       live_state = Influencer.live_state(fleet, nil)
-      run_curve_quote(fleet, side, amount, live_state.paid_supply, base_price, quad_slope)
+
+      run_curve_quote(
+        fleet,
+        side,
+        amount,
+        live_state.paid_supply,
+        base_price,
+        quad_slope,
+        live_state.live?
+      )
     else
       {:error, :not_found} ->
         not_found_response(slug)
@@ -146,7 +155,9 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
 
   defp prepare_deploy(params) do
     config = Influencer.deployment_config()
-    include_factory = parse_boolean(params["include_factory_deploy"], true)
+    factory_deployed? = Influencer.factory_deployed?()
+    default_include_factory = factory_deployed? != true
+    include_factory = parse_boolean(params["include_factory_deploy"], default_include_factory)
 
     with {:ok, base_price} <-
            parse_optional_int(params["base_price"], InfluencerCurve.default_base_price()),
@@ -167,6 +178,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
          chain_id: config.chain_id,
          action: "deploy",
          factory_address: config.factory_address,
+         factory_deployed: factory_deployed?,
          create2_deployer: config.create2_deployer,
          include_factory_deploy: include_factory,
          steps: steps
@@ -313,7 +325,15 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
         q.total_cost + div(q.total_cost * slippage_bps, InfluencerCurve.bps_denominator())
 
       {:ok, max_total_cost,
-       serialize_buy_quote(fleet, amount, live_state.paid_supply, base_price, quad_slope, q)}
+       serialize_buy_quote(
+         fleet,
+         amount,
+         live_state.paid_supply,
+         base_price,
+         quad_slope,
+         q,
+         live_state.live?
+       )}
     end
   end
 
@@ -338,27 +358,35 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
         max(q.net_payout - div(q.net_payout * slippage_bps, InfluencerCurve.bps_denominator()), 0)
 
       {:ok, min_net_payout,
-       serialize_sell_quote(fleet, amount, live_state.paid_supply, base_price, quad_slope, q)}
+       serialize_sell_quote(
+         fleet,
+         amount,
+         live_state.paid_supply,
+         base_price,
+         quad_slope,
+         q,
+         live_state.live?
+       )}
     end
   end
 
   defp resolve_sell_bound(nil, _amount, _slippage_bps, nil),
     do: {:error, :missing_min_net_payout}
 
-  defp run_curve_quote(fleet, :buy, amount, paid_supply, base_price, quad_slope) do
+  defp run_curve_quote(fleet, :buy, amount, paid_supply, base_price, quad_slope, live?) do
     case InfluencerCurve.quote_buy(paid_supply, amount, base_price, quad_slope) do
       {:ok, q} ->
-        {200, serialize_buy_quote(fleet, amount, paid_supply, base_price, quad_slope, q)}
+        {200, serialize_buy_quote(fleet, amount, paid_supply, base_price, quad_slope, q, live?)}
 
       {:error, reason} ->
         bad_input(format_error_code(reason), prepare_error_message(reason))
     end
   end
 
-  defp run_curve_quote(fleet, :sell, amount, paid_supply, base_price, quad_slope) do
+  defp run_curve_quote(fleet, :sell, amount, paid_supply, base_price, quad_slope, live?) do
     case InfluencerCurve.quote_sell(paid_supply, amount, base_price, quad_slope) do
       {:ok, q} ->
-        {200, serialize_sell_quote(fleet, amount, paid_supply, base_price, quad_slope, q)}
+        {200, serialize_sell_quote(fleet, amount, paid_supply, base_price, quad_slope, q, live?)}
 
       {:error, reason} ->
         bad_input(format_error_code(reason), prepare_error_message(reason))
@@ -390,6 +418,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
     %{
       chain_id: config.chain_id,
       factory_address: config.factory_address,
+      factory_deployed: Influencer.factory_deployed?(),
       usdc_address: config.usdc_address,
       regent_staking_address: config.regent_staking_address,
       create2_deployer: config.create2_deployer,
@@ -456,12 +485,13 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
     }
   end
 
-  defp serialize_buy_quote(fleet, amount, paid_supply, base_price, quad_slope, q) do
+  defp serialize_buy_quote(fleet, amount, paid_supply, base_price, quad_slope, q, live?) do
     %{
       slug: fleet.slug,
       fleet_id: fleet.id,
       influencer_address: fleet.influencer_address,
       chain_id: Influencer.base_chain_id(),
+      live: live?,
       side: "buy",
       amount: amount,
       paid_supply: paid_supply,
@@ -482,12 +512,13 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
     }
   end
 
-  defp serialize_sell_quote(fleet, amount, paid_supply, base_price, quad_slope, q) do
+  defp serialize_sell_quote(fleet, amount, paid_supply, base_price, quad_slope, q, live?) do
     %{
       slug: fleet.slug,
       fleet_id: fleet.id,
       influencer_address: fleet.influencer_address,
       chain_id: Influencer.base_chain_id(),
+      live: live?,
       side: "sell",
       amount: amount,
       paid_supply: paid_supply,
@@ -696,6 +727,9 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
 
   defp register_error_message(:invalid_address),
     do: "fleet_address must be a valid 20-byte 0x-prefixed Base address."
+
+  defp register_error_message(:factory_not_deployed),
+    do: Influencer.error_message(:factory_not_deployed)
 
   defp register_error_message(:not_factory_fleet),
     do: "Contract is not registered by the pinned Base KeyfleetInfluencerFactory."

@@ -8956,6 +8956,15 @@
             "type": "string",
             "description": "Optional URL slug segment (derived from name when omitted)",
             "maxLength": 63
+          },
+          "ui_mode": {
+            "type": "string",
+            "description": "Optional workspace lens: standard (default) or developer",
+            "enum": [
+              "standard",
+              "developer"
+            ],
+            "maxLength": 16
           }
         },
         "required": [

@@ -73,6 +73,7 @@ defmodule Regents.Keyfleet.Influencer do
 
   @cache_table :regents_influencer_keys_cache
   @keys_cache_ttl_ms 30_000
+  @factory_code_cache_ttl_ms 60_000
 
   @type verified_fleet :: %{
           influencer_address: String.t(),
@@ -118,6 +119,81 @@ defmodule Regents.Keyfleet.Influencer do
 
   @spec create2_calldata() :: String.t()
   def create2_calldata, do: @create2_calldata
+
+  @doc """
+  Checks whether the pinned deterministic Base `KeyfleetInfluencerFactory`
+  already has bytecode on-chain (`eth_getCode`), cached briefly in ETS.
+
+  Returns `true`, `false`, or `nil` when Base read RPC is unconfigured or
+  unreachable.
+  """
+  @spec factory_deployed?(keyword()) :: boolean() | nil
+  def factory_deployed?(opts \\ []) do
+    reader =
+      Keyword.get(opts, :factory_deployed_reader) ||
+        Application.get_env(:regents, :influencer_factory_deployed_reader)
+
+    cond do
+      is_function(reader, 0) ->
+        reader.()
+
+      not Keyword.get(opts, :skip_cache, false) and cached_factory_deployed() != :miss ->
+        cached_factory_deployed()
+
+      true ->
+        code_reader = Keyword.get(opts, :code_reader, &default_eth_get_code/1)
+        read_and_cache_factory_deployed(code_reader)
+    end
+  end
+
+  @doc """
+  Human-readable message for Influencer verification or registration errors,
+  shared across LiveViews and HTTP/MCP error responses.
+  """
+  @spec error_message(term()) :: String.t()
+  def error_message(:invalid_address),
+    do: "Enter a valid 42-character Base contract address (0x…)."
+
+  def error_message(:factory_not_deployed),
+    do:
+      "The deterministic Base KeyfleetInfluencerFactory (#{short_factory()}) is not deployed on-chain yet. Use Deploy Influencer Fleet — the first deployment automatically bootstraps the factory via CREATE2."
+
+  def error_message(:not_factory_fleet),
+    do:
+      "Refused: that address is not deployed by the pinned Base KeyfleetInfluencerFactory (#{short_factory()})."
+
+  def error_message(:factory_mismatch),
+    do: "Refused: contract FACTORY() does not match the pinned Base KeyfleetInfluencerFactory."
+
+  def error_message(:rpc_unconfigured),
+    do: "Base read RPC verification is unavailable in this environment."
+
+  def error_message(:curve_out_of_bounds),
+    do: "Refused: on-chain bonding curve parameters are outside contract bounds."
+
+  def error_message(:invalid_creator),
+    do: "Refused: contract creator address is missing or zero."
+
+  def error_message(:invalid_influencer_id),
+    do: "Refused: contract INFLUENCER_ID() must be a positive integer."
+
+  def error_message(:invalid_name),
+    do: "Refused: contract profile name must not be empty."
+
+  def error_message(:invalid_abi),
+    do: "On-chain verification failed: contract did not return valid KeyfleetInfluencer ABI data."
+
+  def error_message(reason) when is_atom(reason),
+    do:
+      "On-chain verification failed (#{reason}). Only real factory-deployed fleets can be registered."
+
+  def error_message(_other),
+    do: "On-chain verification failed. Only real factory-deployed fleets can be registered."
+
+  defp short_factory do
+    String.slice(@base_influencer_factory_checksum, 0, 6) <>
+      "…" <> String.slice(@base_influencer_factory_checksum, -4, 4)
+  end
 
   @doc """
   JSON-serializable Base mainnet (`8453`) deployment & trading configuration
@@ -380,7 +456,8 @@ defmodule Regents.Keyfleet.Influencer do
   @doc """
   Verifies `fleet_address` on-chain and registers it in `keyfleet_app.fleets`
   under system authority. Re-registering an already-verified address returns
-  the existing `%Fleet{}` record idempotently.
+  the existing `%Fleet{}` record idempotently and syncs `creator_address` if
+  on-chain creatorship changed via `acceptCreator`.
   """
   @spec register_verified_fleet(String.t(), keyword()) :: {:ok, Fleet.t()} | {:error, term()}
   def register_verified_fleet(fleet_address, opts \\ []) do
@@ -388,9 +465,25 @@ defmodule Regents.Keyfleet.Influencer do
       case Fleets.get_fleet_by_influencer_address(verified.influencer_address,
              actor: %SystemActor{}
            ) do
-        {:ok, %Fleet{} = existing} -> {:ok, existing}
-        _not_found -> insert_verified_fleet(verified, opts)
+        {:ok, %Fleet{} = existing} ->
+          sync_existing_creator(existing, verified.creator_address)
+
+        _not_found ->
+          insert_verified_fleet(verified, opts)
       end
+    end
+  end
+
+  defp sync_existing_creator(%Fleet{creator_address: current} = existing, verified_creator)
+       when is_binary(verified_creator) do
+    normalized = String.downcase(String.trim(verified_creator))
+
+    if is_binary(current) and String.downcase(current) == normalized do
+      {:ok, existing}
+    else
+      Fleets.sync_influencer_creator(existing, %{creator_address: normalized},
+        actor: %SystemActor{}
+      )
     end
   end
 
@@ -652,6 +745,9 @@ defmodule Regents.Keyfleet.Influencer do
     end
   end
 
+  defp check_factory_membership(hex) when hex in ["0x", "0X", ""],
+    do: {:error, :factory_not_deployed}
+
   defp check_factory_membership(hex) do
     case decode_bool(hex) do
       {:ok, true} -> {:ok, true}
@@ -734,6 +830,43 @@ defmodule Regents.Keyfleet.Influencer do
     else
       {:error, :rpc_unconfigured}
     end
+  end
+
+  defp default_eth_get_code(address) do
+    if rpc_configured?() do
+      JsonRpc.request("eth_getCode", [address, "latest"])
+    else
+      {:error, :rpc_unconfigured}
+    end
+  end
+
+  defp read_and_cache_factory_deployed(code_reader) do
+    case code_reader.(@base_influencer_factory) do
+      {:ok, "0x" <> hex} ->
+        deployed? = byte_size(hex) > 0
+        put_cached_factory_deployed(deployed?)
+        deployed?
+
+      _error ->
+        nil
+    end
+  end
+
+  defp cached_factory_deployed do
+    table = ensure_cache_table()
+    now = System.monotonic_time(:millisecond)
+
+    case :ets.lookup(table, :factory_deployed) do
+      [{:factory_deployed, deployed?, expires_at}] when expires_at > now -> deployed?
+      _other -> :miss
+    end
+  end
+
+  defp put_cached_factory_deployed(deployed?) when is_boolean(deployed?) do
+    table = ensure_cache_table()
+    expires_at = System.monotonic_time(:millisecond) + @factory_code_cache_ttl_ms
+    :ets.insert(table, {:factory_deployed, deployed?, expires_at})
+    :ok
   end
 
   defp rpc_configured? do

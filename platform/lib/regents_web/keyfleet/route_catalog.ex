@@ -167,7 +167,8 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
           @personal_entries ++
             @influencer_entries ++
             @pages ++
-            for %{id: fleet_id, path: path} <- Fleets.catalog(),
+            for %{id: fleet_id, path: path} = fleet <- Fleets.catalog(),
+                Map.get(fleet, :kind) != :influencer,
                 {under, action, schema} <- @fleet_pages do
               %Entry{
                 path_pattern: path <> under,

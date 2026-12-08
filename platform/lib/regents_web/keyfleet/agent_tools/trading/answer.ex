@@ -34,9 +34,12 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   def answer(:personal_fleets, _params, actor) do
     case Fleets.my_personal_fleets(actor: actor) do
       {:ok, fleets} ->
+        quotas_by_id = Quotas.usage_summaries(fleets)
+
         {200,
          %{
-           personal_fleets: Enum.map(fleets, &serialize_personal_fleet/1),
+           personal_fleets:
+             Enum.map(fleets, &serialize_personal_fleet(&1, Map.get(quotas_by_id, &1.id))),
            recommended_skills: SkillPacks.recommendations(fleet_id: "pf_")
          }}
 
@@ -235,25 +238,42 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   end
 
   defp create_personal_fleet_for(%Human{} = owner, params) do
-    attrs =
-      %{name: params["name"]}
-      |> maybe_put(:description, non_empty(params["description"]))
-      |> maybe_put(:slug, non_empty(params["slug"]))
+    case parse_optional_ui_mode(params["ui_mode"]) do
+      {:error, msg} ->
+        {422, put_in(Refusal.body("validation_failed"), [:error, :message], msg)}
 
-    case Fleets.create_personal_fleet(attrs, actor: owner) do
-      {:ok, fleet} ->
-        {201,
-         %{
-           personal_fleet: serialize_personal_fleet(fleet),
-           recommended_skills: SkillPacks.recommendations(fleet_id: fleet.id)
-         }}
+      {:ok, ui_mode} ->
+        attrs =
+          %{name: params["name"]}
+          |> maybe_put(:description, non_empty(params["description"]))
+          |> maybe_put(:slug, non_empty(params["slug"]))
+          |> maybe_put(:ui_mode, ui_mode)
 
-      {:error, error} ->
-        error_response(error)
+        case Fleets.create_personal_fleet(attrs, actor: owner) do
+          {:ok, fleet} ->
+            {201,
+             %{
+               personal_fleet: serialize_personal_fleet(fleet, Quotas.usage_summary(fleet)),
+               recommended_skills: SkillPacks.recommendations(fleet_id: fleet.id)
+             }}
+
+          {:error, error} ->
+            error_response(error)
+        end
     end
   end
 
-  defp serialize_personal_fleet(f) do
+  defp parse_optional_ui_mode(nil), do: {:ok, nil}
+  defp parse_optional_ui_mode(""), do: {:ok, nil}
+  defp parse_optional_ui_mode("standard"), do: {:ok, :standard}
+  defp parse_optional_ui_mode(:standard), do: {:ok, :standard}
+  defp parse_optional_ui_mode("developer"), do: {:ok, :developer}
+  defp parse_optional_ui_mode(:developer), do: {:ok, :developer}
+
+  defp parse_optional_ui_mode(_other),
+    do: {:error, "ui_mode must be \"standard\" or \"developer\"."}
+
+  defp serialize_personal_fleet(f, quotas) do
     %{
       id: f.id,
       name: f.name,
@@ -264,7 +284,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
       ui_mode: Atom.to_string(Map.get(f, :ui_mode) || :standard),
       trading_enabled: f.trading_enabled,
       season_horizons: f.season_horizons,
-      quotas: Quotas.usage_summary(f)
+      quotas: quotas || Quotas.usage_summary(f)
     }
   end
 
@@ -417,6 +437,29 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   defp error_response(%UnknownFleetError{}), do: {404, Refusal.body("fleet_unknown")}
 
   defp error_response(error), do: validation_failed(error)
+
+  defp validation_failed(%Ash.Error.Invalid{errors: errors} = error) when is_list(errors) do
+    messages =
+      errors
+      |> Enum.map(fn
+        %{field: field, message: msg} when is_atom(field) and is_binary(msg) and msg != "" ->
+          if String.starts_with?(msg, "You "), do: msg, else: "#{field}: #{msg}"
+
+        %{message: msg} when is_binary(msg) and msg != "" ->
+          msg
+
+        inner when is_exception(inner) ->
+          Exception.message(inner)
+
+        _other ->
+          nil
+      end)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+
+    message = if messages == [], do: Exception.message(error), else: Enum.join(messages, "; ")
+    {422, put_in(Refusal.body("validation_failed"), [:error, :message], message)}
+  end
 
   defp validation_failed(error) do
     {422, put_in(Refusal.body("validation_failed"), [:error, :message], Exception.message(error))}

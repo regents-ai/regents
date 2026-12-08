@@ -102,17 +102,17 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
                  "localhost"
                )
 
-      for {suffix, action} <- [
+      for {suffix, expected_live_action} <- [
             {"", :fleet},
-            {"/workspace", :workspace},
-            {"/projects/general", :project},
-            {"/search", :search},
-            {"/worldline", :worldline},
-            {"/atlas", :atlas}
+            {"/workspace", :fleet_page},
+            {"/projects/general", :fleet_page},
+            {"/search", :fleet_page},
+            {"/worldline", :fleet_page},
+            {"/atlas", :fleet_page}
           ] do
         assert %{
-                 phoenix_live_view: {ShellLive, ^action, _, _},
-                 path_params: %{"slug" => "alpha-1"}
+                 phoenix_live_view: {ShellLive, ^expected_live_action, _, _},
+                 path_params: %{"fleet_group" => "influencer", "fleet_ref" => "alpha-1"}
                } =
                  Phoenix.Router.route_info(
                    RegentsWeb.Router,
@@ -224,6 +224,37 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
 
       assert refused_2.assigns.form_error =~
                "not deployed by the pinned Base KeyfleetInfluencerFactory"
+
+      # Mode guards keep :curve-only events safe when invoked in :index mode
+      assert {:noreply, ^updated} =
+               InfluencerLive.handle_event(
+                 "quote_trade",
+                 %{"trade" => %{"amount" => "2"}},
+                 updated
+               )
+
+      assert {:noreply, ^updated} =
+               InfluencerLive.handle_event("refresh_curve", %{}, updated)
+
+      # Honest factory deployment status badge reflects live factory state
+      live_doc =
+        render_component(
+          &InfluencerLive.render/1,
+          Map.put(socket.assigns, :factory_deployed?, true)
+        )
+        |> parse!()
+
+      assert text(live_doc, "#influencer-factory-status") == "Base Mainnet · Factory Live"
+
+      bootstrap_doc =
+        render_component(
+          &InfluencerLive.render/1,
+          Map.put(socket.assigns, :factory_deployed?, false)
+        )
+        |> parse!()
+
+      assert text(bootstrap_doc, "#influencer-factory-status") ==
+               "Base Mainnet · First Deploy Auto-Bootstraps Factory"
     end
   end
 
@@ -324,6 +355,26 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
 
       assert confirmed.assigns.live_state.paid_supply == 13
       assert confirmed.assigns.status_notice =~ "Purchased 3 Key(s) on Base"
+
+      # Invalid client wallet strings on trade confirmation are ignored cleanly
+      {:noreply, safe_wallet} =
+        InfluencerLive.handle_event(
+          "influencer_trade_confirmed",
+          %{"action" => "buy", "amount" => "1", "wallet" => "not-a-wallet"},
+          confirmed
+        )
+
+      assert safe_wallet.assigns.wallet == @creator_addr
+
+      # Offline live_state shows an honest offline preview notice
+      offline_doc =
+        render_component(
+          &InfluencerLive.render/1,
+          Map.put(socket.assigns, :live_state, Map.put(live_state, :live?, false))
+        )
+        |> parse!()
+
+      assert text(offline_doc, "#influencer-offline-preview") =~ "Showing offline curve preview"
     end
   end
 end

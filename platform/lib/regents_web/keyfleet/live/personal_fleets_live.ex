@@ -116,7 +116,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
            form_slug: attrs.slug,
            form_description: attrs.description,
            form_ui_mode: Atom.to_string(ui_mode),
-           form_error: Exception.message(error),
+           form_error: format_ash_error(error),
            status_notice: nil
          )}
     end
@@ -135,10 +135,16 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        |> assign(status_notice: "Switched #{fleet.name} to #{label}.", form_error: nil)
        |> load_fleets()}
     else
-      _other ->
-        {:noreply, assign(socket, form_error: "Could not switch mode for that personal fleet.")}
+      {:ok, nil} ->
+        {:noreply, assign(socket, form_error: "That personal fleet could not be found.")}
+
+      {:error, error} ->
+        {:noreply, assign(socket, form_error: format_ash_error(error))}
     end
   end
+
+  def handle_event("set_fleet_ui_mode", _params, socket),
+    do: {:noreply, assign(socket, form_error: "Unsupported workspace mode.")}
 
   def handle_event("archive_fleet", %{"id" => fleet_id}, socket) do
     actor = ShellLive.human_actor(socket)
@@ -150,8 +156,11 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        |> assign(status_notice: "Archived #{fleet.name}.", form_error: nil)
        |> load_fleets()}
     else
-      _other ->
-        {:noreply, assign(socket, form_error: "Could not archive that personal fleet.")}
+      {:ok, nil} ->
+        {:noreply, assign(socket, form_error: "That personal fleet could not be found.")}
+
+      {:error, error} ->
+        {:noreply, assign(socket, form_error: format_ash_error(error))}
     end
   end
 
@@ -185,13 +194,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       end
 
     opts =
-      case params["personal_fleet_slug"] do
-        slug when is_binary(slug) and slug != "" ->
-          [claimant_wallets: claimant_wallets, forked_from_fleet_id: slug]
-
-        _other ->
-          [claimant_wallets: claimant_wallets]
-      end
+      [claimant_wallets: claimant_wallets]
+      |> maybe_put_opt(:slug, params["slug"])
+      |> maybe_put_opt(:forked_from_fleet_id, params["personal_fleet_slug"])
 
     case Influencer.register_verified_fleet(address, opts) do
       {:ok, fleet} ->
@@ -207,8 +212,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         {:noreply,
          assign(socket,
            status_notice: nil,
-           form_error:
-             "Could not verify deployed Influencer Fleet on Base (#{inspect(reason)}). Only real factory contracts can be registered."
+           form_error: Influencer.error_message(reason)
          )}
     end
   end
@@ -311,28 +315,78 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   defp fetch_personal_fleets(actor) do
     if Regents.Runtime.repo_started?() do
-      actor
-      |> then(&Fleets.my_personal_fleets!(actor: &1))
-      |> Enum.map(&enrich_personal_fleet(&1, actor))
+      fleets = Fleets.my_personal_fleets!(actor: actor)
+      quotas_by_id = Quotas.usage_summaries(fleets)
+      decisions_by_id = safe_open_decision_counts(Enum.map(fleets, & &1.id), actor)
+
+      Enum.map(fleets, fn fleet ->
+        fleet
+        |> Map.put(:quotas, Map.get(quotas_by_id, fleet.id, Quotas.usage_summary(nil)))
+        |> Map.put(:open_decisions_count, Map.get(decisions_by_id, fleet.id, 0))
+      end)
     else
       []
     end
   end
 
-  defp enrich_personal_fleet(fleet, actor) do
-    fleet
-    |> Map.put(:quotas, Quotas.usage_summary(fleet))
-    |> Map.put(:open_decisions_count, open_decisions_count(fleet.id, actor))
+  defp safe_open_decision_counts([], _actor), do: %{}
+
+  defp safe_open_decision_counts(fleet_ids, actor) do
+    Flight.open_decision_counts(fleet_ids, actor: actor)
+  rescue
+    _ -> %{}
   end
 
-  defp open_decisions_count(fleet_id, actor) do
-    case Flight.list_decisions(fleet_id, %{state: :open}, actor: actor) do
-      {:ok, list} when is_list(list) -> length(list)
-      _other -> 0
+  defp maybe_put_opt(opts, _key, nil), do: opts
+  defp maybe_put_opt(opts, _key, ""), do: opts
+
+  defp maybe_put_opt(opts, key, val) when is_binary(val) do
+    case String.trim(val) do
+      "" -> opts
+      trimmed -> Keyword.put(opts, key, trimmed)
     end
-  rescue
-    _ -> 0
   end
+
+  defp maybe_put_opt(opts, _key, _val), do: opts
+
+  defp format_ash_error(%Ash.Error.Forbidden{}),
+    do: "Sign in as the fleet owner to make this change."
+
+  defp format_ash_error(%Ash.Error.Invalid{errors: errors}) when is_list(errors) do
+    messages =
+      errors
+      |> Enum.map(&format_inner_ash_error/1)
+      |> Enum.reject(&(&1 in [nil, ""]))
+      |> Enum.uniq()
+
+    case messages do
+      [] -> "Please check your fleet details and try again."
+      list -> Enum.join(list, " ")
+    end
+  end
+
+  defp format_ash_error(error) when is_exception(error), do: Exception.message(error)
+  defp format_ash_error(_other), do: "Something went wrong. Please try again."
+
+  defp format_inner_ash_error(%{field: field, message: msg})
+       when is_binary(msg) and msg != "" do
+    if field in [:name, :slug, :description, :ui_mode] and not String.starts_with?(msg, "You ") do
+      label =
+        case field do
+          :slug -> "URL name"
+          :ui_mode -> "Workspace mode"
+          other -> other |> Atom.to_string() |> String.capitalize()
+        end
+
+      "#{label} #{msg}."
+    else
+      msg
+    end
+  end
+
+  defp format_inner_ash_error(%{message: msg}) when is_binary(msg) and msg != "", do: msg
+  defp format_inner_ash_error(other) when is_exception(other), do: Exception.message(other)
+  defp format_inner_ash_error(_other), do: nil
 
   defp load_paired_agents(socket) do
     agents =

@@ -2,17 +2,21 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet do
   @moduledoc """
   Populates canonical machine id, slug, route path, private visibility, owner
   account id, and default code/notebook provisioning limits for a new private
-  single-owner personal fleet, then bootstraps its `general` project in the
-  same workflow.
+  single-owner personal fleet, then bootstraps its `general` project and rooms
+  in the same workflow.
+
+  Re-creating a fleet with a previously archived fleet's name reuses the clean
+  URL slug and disambiguates the machine `id` cleanly inside the transaction.
   """
   use Ash.Resource.Change
 
-  alias Regents.Account.Actors.Human
-  alias Regents.Keyfleet.{Projects, Rooms}
+  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Keyfleet.{Fleets, Projects, Rooms}
 
   @default_code_repos 3
   @default_notebook_spaces 3
   @default_notebook_runs_per_day 25
+  @max_id_disambiguation_attempts 99
 
   @doc "Default per-fleet quotas for a newly created personal fleet."
   def default_quotas do
@@ -45,19 +49,29 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet do
     raw_slug = Ash.Changeset.get_argument(changeset, :slug)
     slug = normalize_slug(raw_slug, name)
 
-    if slug == "" do
+    prefix = "#{account_id}-"
+    max_base = max(1, 63 - byte_size(prefix))
+    base_slug = slug |> String.slice(0, max_base) |> String.trim_trailing("-")
+
+    if base_slug == "" do
       Ash.Changeset.add_error(changeset,
         field: :name,
         message: "must contain at least one letter or digit"
       )
     else
-      fleet_id = "pf_#{account_id}_" <> String.replace(slug, "-", "_")
-      path = "/keyfleet/personal/#{account_id}-#{slug}"
+      full_slug = prefix <> base_slug
+
+      base_id =
+        ("pf_#{account_id}_" <> String.replace(base_slug, "-", "_"))
+        |> String.slice(0, 63)
+        |> String.trim_trailing("_")
+
+      path = "/keyfleet/personal/#{full_slug}"
 
       changeset
       |> Ash.Changeset.force_change_attributes(%{
-        id: String.slice(fleet_id, 0, 63),
-        slug: "#{account_id}-#{slug}",
+        id: base_id,
+        slug: full_slug,
         path: path,
         kind: :personal,
         preset: :personal,
@@ -75,6 +89,7 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet do
         code_provisioning_enabled: true,
         notebooks_provisioning_enabled: true
       })
+      |> Ash.Changeset.before_action(&resolve_slug_and_id_uniqueness/1)
       |> Ash.Changeset.after_action(fn _cs, fleet ->
         Projects.bootstrap_general!([fleet.id])
         Rooms.bootstrap_rooms!([fleet.id])
@@ -88,5 +103,67 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet do
       field: :owner_human_account_id,
       message: "human account required"
     )
+  end
+
+  defp resolve_slug_and_id_uniqueness(changeset) do
+    if Regents.Runtime.repo_started?() do
+      check_slug_and_assign_id(changeset)
+    else
+      changeset
+    end
+  end
+
+  defp check_slug_and_assign_id(changeset) do
+    slug = Ash.Changeset.get_attribute(changeset, :slug)
+    base_id = Ash.Changeset.get_attribute(changeset, :id)
+
+    case Fleets.get_fleet_by_slug(slug, actor: %System{}) do
+      {:ok, %{} = _existing} ->
+        Ash.Changeset.add_error(changeset,
+          field: :slug,
+          message: "is already in use by another personal fleet"
+        )
+
+      _available ->
+        assign_available_id(changeset, base_id)
+    end
+  end
+
+  defp assign_available_id(changeset, base_id) do
+    case pick_available_id(base_id) do
+      {:ok, available_id} ->
+        Ash.Changeset.force_change_attribute(changeset, :id, available_id)
+
+      :exhausted ->
+        Ash.Changeset.add_error(changeset,
+          field: :slug,
+          message: "too many archived fleets already used that name — pick a different URL name"
+        )
+    end
+  end
+
+  defp pick_available_id(base_id) do
+    if id_available?(base_id) do
+      {:ok, base_id}
+    else
+      find_disambiguated_id(base_id)
+    end
+  end
+
+  defp find_disambiguated_id(base_id) do
+    Enum.find_value(2..@max_id_disambiguation_attempts, :exhausted, fn idx ->
+      candidate = disambiguated_id(base_id, idx)
+      if id_available?(candidate), do: {:ok, candidate}
+    end)
+  end
+
+  defp disambiguated_id(base_id, idx) do
+    suffix = "_#{idx}"
+    prefix = base_id |> String.slice(0, 63 - byte_size(suffix)) |> String.trim_trailing("_")
+    prefix <> suffix
+  end
+
+  defp id_available?(fleet_id) do
+    match?({:ok, nil}, Fleets.get_fleet(fleet_id, actor: %System{}))
   end
 end

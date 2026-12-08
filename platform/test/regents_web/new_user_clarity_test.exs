@@ -88,6 +88,7 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert keyfleet_links == [
              {"Fleets", "/keyfleet/app"},
              {"Personal", "/keyfleet/personal"},
+             {"Influencer", "/keyfleet/influencer"},
              {"Trading", "/keyfleet/trading"},
              {"Classic #1", "/keyfleet/classic/1"},
              {"Docs", "/docs/keyfleet"}

@@ -368,18 +368,12 @@ defmodule Regents.Keyfleet.Fleets do
   @doc "The ids of public/trading fleets that are not coming soon, in catalog order."
   def open_fleet_ids do
     if repo_ready?() do
-      list_public_fleets!(actor: %System{})
-      |> Map.new(&{&1.id, &1})
-      |> open_recorded_fleet_ids()
+      catalog()
+      |> Enum.reject(&coming_soon?(&1.id, &1))
+      |> Enum.map(& &1.id)
     else
       seed_open_fleet_ids()
     end
-  end
-
-  defp open_recorded_fleet_ids(recorded) when map_size(recorded) == 0, do: seed_open_fleet_ids()
-
-  defp open_recorded_fleet_ids(recorded) do
-    for %{id: id} <- catalog(), not coming_soon?(id, recorded[id]), do: id
   end
 
   defp seed_open_fleet_ids do
@@ -753,6 +747,18 @@ defmodule Regents.Keyfleet.Fleets do
     {:get_fleet_by_path!, 1},
     {:get_fleet_by_path!, 2},
     {:get_fleet_by_path!, 3},
+    {:get_fleet_by_slug, 1},
+    {:get_fleet_by_slug, 2},
+    {:get_fleet_by_slug, 3},
+    {:get_fleet_by_slug!, 1},
+    {:get_fleet_by_slug!, 2},
+    {:get_fleet_by_slug!, 3},
+    {:list_active_personal_for_owner, 1},
+    {:list_active_personal_for_owner, 2},
+    {:list_active_personal_for_owner, 3},
+    {:list_active_personal_for_owner!, 1},
+    {:list_active_personal_for_owner!, 2},
+    {:list_active_personal_for_owner!, 3},
     {:list_deployed_fleets, 0},
     {:list_deployed_fleets, 1},
     {:list_deployed_fleets, 2},
@@ -843,6 +849,12 @@ defmodule Regents.Keyfleet.Fleets do
     {:set_fleet_ui_mode!, 1},
     {:set_fleet_ui_mode!, 2},
     {:set_fleet_ui_mode!, 3},
+    {:sync_influencer_creator, 1},
+    {:sync_influencer_creator, 2},
+    {:sync_influencer_creator, 3},
+    {:sync_influencer_creator!, 1},
+    {:sync_influencer_creator!, 2},
+    {:sync_influencer_creator!, 3},
     {:update_fleet_quotas, 1},
     {:update_fleet_quotas, 2},
     {:update_fleet_quotas, 3},

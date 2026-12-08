@@ -33,6 +33,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading do
       argument :description, :string, constraints: [max_length: 240]
       argument :slug, :string, constraints: [max_length: 63]
 
+      argument :ui_mode, :string,
+        constraints: [max_length: 16],
+        description: "Workspace lens: standard (default) or developer."
+
       run fn input, context ->
         Answer.mcp(:personal_fleets_create, input.arguments, context.actor)
       end

@@ -224,6 +224,24 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
       filter expr(influencer_address == ^arg(:influencer_address) and is_nil(archived_at))
     end
 
+    read :by_slug do
+      public? false
+      argument :slug, :string, allow_nil?: false
+      get? true
+      filter expr(slug == ^arg(:slug))
+    end
+
+    read :active_personal_for_owner do
+      public? false
+      argument :owner_human_account_id, :integer, allow_nil?: false
+
+      filter expr(
+               kind == :personal and
+                 owner_human_account_id == ^arg(:owner_human_account_id) and
+                 is_nil(archived_at)
+             )
+    end
+
     read :my_personal do
       prepare fn query, context ->
         case context.actor do
@@ -306,6 +324,7 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
       validate string_length(:name, min: 2, max: 80)
       validate PersonalFleetLimit, before_action?: true
       change BuildPersonalFleet
+      change &invalidate_cache_after_commit/2
     end
 
     create :register_influencer do
@@ -335,23 +354,66 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
 
       validate string_length(:name, min: 1, max: 100)
       change BuildInfluencerFleet
+      change &invalidate_cache_after_commit/2
+    end
+
+    update :sync_influencer_creator do
+      public? false
+      require_atomic? false
+      accept [:creator_address]
+      require_attributes [:creator_address]
+
+      change fn changeset, _context ->
+        case Ash.Changeset.get_attribute(changeset, :creator_address) do
+          addr when is_binary(addr) ->
+            Ash.Changeset.force_change_attribute(
+              changeset,
+              :creator_address,
+              addr |> String.trim() |> String.downcase()
+            )
+
+          _other ->
+            changeset
+        end
+      end
+
+      change &invalidate_cache_after_commit/2
     end
 
     update :update_personal do
       require_atomic? false
       accept [:name, :description, :trading_enabled, :season_horizons, :ui_mode]
       validate string_length(:name, min: 2, max: 80)
+      change &invalidate_cache_after_commit/2
     end
 
     update :set_ui_mode do
       require_atomic? false
       accept [:ui_mode]
+      change &invalidate_cache_after_commit/2
     end
 
     update :archive_personal do
       require_atomic? false
       accept []
-      change set_attribute(:archived_at, &DateTime.utc_now/0)
+
+      change fn changeset, _context ->
+        if is_nil(changeset.data.archived_at) do
+          Ash.Changeset.force_change_attributes(changeset, %{
+            archived_at: DateTime.utc_now(),
+            # Release slug and path so the owner can reuse the name cleanly.
+            slug: nil,
+            path: nil
+          })
+        else
+          Ash.Changeset.add_error(changeset,
+            field: :archived_at,
+            message: "this personal fleet is already archived"
+          )
+        end
+      end
+
+      change &invalidate_cache_after_commit/2
     end
 
     update :update_quotas do
@@ -426,6 +488,7 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     policy action([
              :bootstrap,
              :register_influencer,
+             :sync_influencer_creator,
              :record_deployment,
              :update_quotas,
              :configure_trading
@@ -626,7 +689,13 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     define :list_trading_fleets, action: :trading_fleets
     define :list_influencer_fleets, action: :influencer_fleets
     define :my_personal_fleets, action: :my_personal
+
+    define :list_active_personal_for_owner,
+      action: :active_personal_for_owner,
+      args: [:owner_human_account_id]
+
     define :get_fleet, action: :read, get_by: [:id], not_found_error?: false
+    define :get_fleet_by_slug, action: :by_slug, args: [:slug], not_found_error?: false
     define :get_fleet_by_path, action: :by_path, args: [:path], not_found_error?: false
 
     define :get_fleet_by_influencer_address,
@@ -638,11 +707,25 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     define :list_seasons_fleets, action: :seasons_enabled
     define :record_deployment, action: :record_deployment
     define :register_influencer_fleet, action: :register_influencer
+    define :sync_influencer_creator, action: :sync_influencer_creator
     define :create_personal_fleet, action: :create_personal
     define :update_personal_fleet, action: :update_personal
     define :set_fleet_ui_mode, action: :set_ui_mode
     define :archive_personal_fleet, action: :archive_personal
     define :update_fleet_quotas, action: :update_quotas
     define :configure_fleet_trading, action: :configure_trading
+  end
+
+  defp invalidate_cache_after_commit(changeset, _context) do
+    changeset
+    |> Ash.Changeset.set_context(%{warn_on_transaction_hooks?: false})
+    |> Ash.Changeset.after_transaction(fn
+      _cs, {:ok, %__MODULE__{id: id} = fleet} ->
+        Regents.Keyfleet.Fleets.Cache.invalidate(id)
+        {:ok, fleet}
+
+      _cs, result ->
+        result
+    end)
   end
 end

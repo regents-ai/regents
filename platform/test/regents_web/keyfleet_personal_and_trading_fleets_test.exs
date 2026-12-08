@@ -343,7 +343,7 @@ defmodule RegentsWeb.KeyfleetPersonalAndTradingFleetsTest do
         })
 
       assert String.contains?(signed_in, "Quant Lab")
-      assert String.contains?(signed_in, "Code repos: 1/3")
+      assert String.contains?(signed_in, "Code repositories: 1/3")
       assert String.contains?(signed_in, "Notebook spaces: 1/3")
       assert String.contains?(signed_in, "id=\"personal-create-form\"")
     end
@@ -481,8 +481,8 @@ defmodule RegentsWeb.KeyfleetPersonalAndTradingFleetsTest do
       assert AppSidebar.workspace?("/keyfleet/personal") == true
       assert AppSidebar.workspace?("/keyfleet/trading") == true
 
-      assert PublicDocuments.page(:personal)[:page_title] == "Personal Fleets"
-      assert PublicDocuments.page(:trading)[:page_title] == "Trading Fleets"
+      assert PublicDocuments.page(:personal)[:page_title] == "Personal"
+      assert PublicDocuments.page(:trading)[:page_title] == "Trading"
     end
   end
 end

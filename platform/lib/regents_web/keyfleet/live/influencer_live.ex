@@ -54,6 +54,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
        account: account,
        mode: :index,
        deploy_config: deploy_config,
+       factory_deployed?: Influencer.factory_deployed?(),
        influencer_fleets: load_influencer_fleets(),
        personal_fleets: personal_fleets,
        deploy_form: form_state,
@@ -123,20 +124,23 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
         {:noreply,
          assign(socket,
            status_notice: nil,
-           form_error: verification_error_message(reason)
+           form_error: Influencer.error_message(reason)
          )}
     end
   end
 
   def handle_event("verify_existing_fleet", %{"verify" => %{"address" => address}}, socket) do
-    case Influencer.register_verified_fleet(String.trim(address || "")) do
+    opts = [claimant_wallets: account_wallets(socket)]
+
+    case Influencer.register_verified_fleet(String.trim(address || ""), opts) do
       {:ok, fleet} ->
         {:noreply,
          socket
          |> assign(
            influencer_fleets: load_influencer_fleets(),
            verify_address: "",
-           status_notice: "Verified #{fleet.name} on Base and indexed in the directory.",
+           status_notice:
+             "Verified #{fleet.name} on Base and indexed in the directory (/keyfleet/influencer/#{fleet.slug}/curve).",
            form_error: nil
          )}
 
@@ -145,12 +149,16 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
          assign(socket,
            verify_address: address || "",
            status_notice: nil,
-           form_error: verification_error_message(reason)
+           form_error: Influencer.error_message(reason)
          )}
     end
   end
 
-  def handle_event("quote_trade", %{"trade" => %{"amount" => raw_amount}}, socket) do
+  def handle_event(
+        "quote_trade",
+        %{"trade" => %{"amount" => raw_amount}},
+        %{assigns: %{mode: :curve}} = socket
+      ) do
     amount = parse_trade_amount(raw_amount)
     fleet = socket.assigns.fleet
     live_state = socket.assigns.live_state
@@ -162,10 +170,18 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
      )}
   end
 
-  def handle_event("influencer_trade_confirmed", params, socket) do
+  def handle_event("quote_trade", _params, socket), do: {:noreply, socket}
+
+  def handle_event("influencer_trade_confirmed", params, %{assigns: %{mode: :curve}} = socket) do
     Influencer.clear_cache()
     fleet = socket.assigns.fleet
-    wallet = params["wallet"] || socket.assigns.wallet
+
+    wallet =
+      case Influencer.normalize_address(params["wallet"]) do
+        {:ok, normalized} -> normalized
+        :error -> socket.assigns.wallet
+      end
+
     live_state = Influencer.live_state(fleet, wallet)
 
     {:noreply,
@@ -178,7 +194,9 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
      )}
   end
 
-  def handle_event("refresh_curve", _params, socket) do
+  def handle_event("influencer_trade_confirmed", _params, socket), do: {:noreply, socket}
+
+  def handle_event("refresh_curve", _params, %{assigns: %{mode: :curve}} = socket) do
     Influencer.clear_cache()
     fleet = socket.assigns.fleet
     live_state = Influencer.live_state(fleet, socket.assigns.wallet)
@@ -187,10 +205,16 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
      assign(socket,
        live_state: live_state,
        quotes: compute_trade_quotes(fleet, live_state.paid_supply, socket.assigns.trade_amount),
-       status_notice: "Refreshed live Base bonding-curve state.",
+       status_notice:
+         if(live_state.live?,
+           do: "Refreshed live Base bonding-curve state.",
+           else: "Base RPC did not respond — showing offline curve preview."
+         ),
        form_error: nil
      )}
   end
+
+  def handle_event("refresh_curve", _params, socket), do: {:noreply, socket}
 
   defp trade_confirmation_notice(params) do
     base = trade_action_label(params["action"], params["amount"])
@@ -356,22 +380,9 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
 
   defp short_addr(addr), do: to_string(addr || "")
 
-  defp verification_error_message(:invalid_address),
-    do: "Enter a valid 42-character Base contract address (0x…)."
-
-  defp verification_error_message(:not_factory_fleet),
-    do:
-      "Refused: that address is not deployed by the pinned Base KeyfleetInfluencerFactory (#{short_addr(Influencer.base_influencer_factory())})."
-
-  defp verification_error_message(:factory_mismatch),
-    do: "Refused: contract FACTORY() does not match the pinned Base KeyfleetInfluencerFactory."
-
-  defp verification_error_message(:rpc_unconfigured),
-    do: "Base RPC verification is unavailable in this environment."
-
-  defp verification_error_message(reason),
-    do:
-      "On-chain verification failed (#{inspect(reason)}). Only real factory-deployed fleets can be registered."
+  defp factory_status_badge(true), do: "Base Mainnet · Factory Live"
+  defp factory_status_badge(false), do: "Base Mainnet · First Deploy Auto-Bootstraps Factory"
+  defp factory_status_badge(_unknown), do: "Base Mainnet · CREATE2 Ready"
 
   @impl true
   def render(%{mode: :curve} = assigns) do
@@ -499,6 +510,10 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             · Slope <code>{InfluencerCurve.format_usdc(@fleet.influencer_quad_slope)}</code>
             / s²
             · Fee split: <strong>2% Creator · 2% Active Key Holders · 1% REGENT Stakers</strong>.
+          </p>
+          <p :if={!@live_state.live?} id="influencer-offline-preview" class="kf-activate__note">
+            Showing offline curve preview — click <strong>Refresh Base state</strong>
+            or connect your Base wallet to quote against live on-chain supply.
           </p>
         </section>
 
@@ -670,7 +685,12 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
 
   def render(assigns) do
     actor = ShellLive.human_actor(%{assigns: assigns})
-    assigns = assign(assigns, :actor, actor)
+
+    assigns =
+      assign(assigns,
+        actor: actor,
+        factory_deployed?: Map.get(assigns, :factory_deployed?)
+      )
 
     ~H"""
     <RegentsWeb.Keyfleet.Layouts.page_frame
@@ -745,7 +765,15 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             <div>
               <h2 id="influencer-deploy-title">Deploy an Influencer Fleet on Base</h2>
             </div>
-            <span class="kf-activate__badge kf-activate__badge--done">Base Mainnet · CREATE2 Ready</span>
+            <span
+              id="influencer-factory-status"
+              class={[
+                "kf-activate__badge",
+                if(@factory_deployed? != false, do: "kf-activate__badge--done")
+              ]}
+            >
+              {factory_status_badge(@factory_deployed?)}
+            </span>
           </div>
 
           <p class="kf-activate__note">

@@ -27,13 +27,31 @@ defmodule RegentsWeb.KeyfleetPersonalRoutesTest do
           {"/atlas", :atlas},
           {"/trading", :personal_trading}
         ] do
-      view = if action == :personal_trading, do: TradingLive, else: ShellLive
+      info = Phoenix.Router.route_info(RegentsWeb.Router, "GET", @root <> path, "localhost")
 
-      assert %{
-               phoenix_live_view: {^view, ^action, _opts, _session},
-               path_params: %{"slug" => "23-missing"}
-             } =
-               Phoenix.Router.route_info(RegentsWeb.Router, "GET", @root <> path, "localhost")
+      case action do
+        :personal_trading ->
+          assert %{
+                   phoenix_live_view: {TradingLive, :personal_trading, _opts, _session},
+                   path_params: %{"slug" => "23-missing"}
+                 } = info
+
+        :fleet ->
+          assert %{
+                   phoenix_live_view: {ShellLive, :fleet, _opts, _session},
+                   path_params: %{"fleet_group" => "personal", "fleet_ref" => "23-missing"}
+                 } = info
+
+        _subpage ->
+          assert %{
+                   phoenix_live_view: {ShellLive, :fleet_page, _opts, _session},
+                   path_params: %{
+                     "fleet_group" => "personal",
+                     "fleet_ref" => "23-missing",
+                     "subpath" => [_ | _]
+                   }
+                 } = info
+      end
     end
   end
 

@@ -140,6 +140,14 @@ defmodule Regents.Keyfleet.Projects.Project do
       prepare build(sort: [inserted_at: :asc, name: :asc])
     end
 
+    # Batched non-deleted projects across a set of fleets for quota summaries.
+    read :non_deleted_in_fleets do
+      public? false
+      argument :fleet_ids, {:array, :string}, allow_nil?: false
+      filter expr(fleet_id in ^arg(:fleet_ids) and state != :deleted)
+      prepare build(select: [:fleet_id, :name, :hub_project_id])
+    end
+
     # Anyone reads a fleet's projects as their pages show them, oldest first:
     # each one's title and line, the Key holding it, whether it is archived
     # and whether its page shows its work to everyone.
@@ -461,6 +469,7 @@ defmodule Regents.Keyfleet.Projects.Project do
 
     policy action([
              :read,
+             :non_deleted_in_fleets,
              :create,
              :general,
              :shared,
@@ -520,6 +529,7 @@ defmodule Regents.Keyfleet.Projects.Project do
 
   code_interface do
     define :projects, action: :in_fleet, args: [:fleet_id]
+    define :projects_in_fleets, action: :non_deleted_in_fleets, args: [:fleet_ids]
     define :project_titles, action: :titles, args: [:fleet_id]
 
     define :projects_started_before,

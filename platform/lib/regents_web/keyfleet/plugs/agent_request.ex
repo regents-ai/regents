@@ -126,7 +126,8 @@ defmodule RegentsWeb.Keyfleet.Plugs.AgentRequest do
   # Signed reads carry filters in their JSON body so the browser host can sign them.
   @trading_and_season_bodies [
     {~r"\A#{@prefix}/personal-fleets\z",
-     {%{"name" => {:text, 80}}, %{"description" => {:text, 240}, "slug" => {:text, 63}}}},
+     {%{"name" => {:text, 80}},
+      %{"description" => {:text, 240}, "slug" => {:text, 63}, "ui_mode" => {:text, 16}}}},
     {~r"\A#{@prefix}/fleets/#{@fleet}/seasons/show\z", {%{}, %{"horizon" => :season_horizon}}},
     {~r"\A#{@prefix}/fleets/#{@fleet}/seasons/pick\z",
      {%{"product" => {:text, 32}}, %{"reason" => :text, "horizon" => :season_horizon}}},

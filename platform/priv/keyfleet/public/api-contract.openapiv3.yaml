@@ -7933,6 +7933,12 @@ paths:
                 slug:
                   type: string
                   maxLength: 63
+                ui_mode:
+                  type: string
+                  enum:
+                  - standard
+                  - developer
+                  maxLength: 16
       responses:
         '201':
           description: Created Personal Fleet

@@ -29,6 +29,32 @@ defmodule Regents.Keyfleet.Flight do
   def topic(fleet_id), do: "keyfleet:flight:#{fleet_id}"
 
   @doc """
+  Batched count of open `DecisionRequest` records across `fleet_ids` visible to
+  `actor`, returned as `%{fleet_id => non_neg_integer()}` in a single query.
+  """
+  @spec open_decision_counts([String.t()], keyword()) :: %{String.t() => non_neg_integer()}
+  def open_decision_counts(fleet_ids, opts \\ [])
+  def open_decision_counts([], _opts), do: %{}
+
+  def open_decision_counts(fleet_ids, opts) when is_list(fleet_ids) do
+    actor = Keyword.get(opts, :actor)
+
+    visible_ids =
+      fleet_ids
+      |> Enum.uniq()
+      |> Enum.filter(&Regents.Keyfleet.Access.allowed?(actor, :read, :workspace, &1))
+
+    if visible_ids == [] do
+      %{}
+    else
+      case list_open_decisions_in_fleets(visible_ids, actor: @sys) do
+        {:ok, rows} -> Enum.frequencies_by(rows, & &1.fleet_id)
+        _other -> %{}
+      end
+    end
+  end
+
+  @doc """
   Reads the complete Flight Control snapshot for `fleet_id` (work units, open
   decisions, ruled-out dead ends, recent relay events, and rollup counts).
   """
@@ -911,6 +937,12 @@ defmodule Regents.Keyfleet.Flight do
     {:list_decisions!, 1},
     {:list_decisions!, 2},
     {:list_decisions!, 3},
+    {:list_open_decisions_in_fleets, 1},
+    {:list_open_decisions_in_fleets, 2},
+    {:list_open_decisions_in_fleets, 3},
+    {:list_open_decisions_in_fleets!, 1},
+    {:list_open_decisions_in_fleets!, 2},
+    {:list_open_decisions_in_fleets!, 3},
     {:get_decision, 2},
     {:get_decision, 3},
     {:get_decision, 4},

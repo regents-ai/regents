@@ -14,6 +14,10 @@ const BASE_CHAIN_HEX = "0x2105"
 const BASE_RPC_URL = "https://mainnet.base.org"
 const DEFAULT_SLIPPAGE_BPS = 200n
 const DEADLINE_SECONDS = 1200n
+const MIN_BASE_PRICE_MICRO = 100_000n
+const MAX_BASE_PRICE_MICRO = 1_000_000_000n
+const MIN_QUAD_SLOPE_MICRO = 100n
+const MAX_QUAD_SLOPE_MICRO = 1_000_000n
 
 const FACTORY_ABI = [
   {
@@ -122,9 +126,37 @@ const INFLUENCER_ABI = [
     inputs: [],
     outputs: [{name: "amount", type: "uint256"}],
   },
+  {
+    type: "function",
+    name: "paidKeysOf",
+    stateMutability: "view",
+    inputs: [{name: "account", type: "address"}],
+    outputs: [{name: "", type: "uint256"}],
+  },
+  {
+    type: "function",
+    name: "pendingRewards",
+    stateMutability: "view",
+    inputs: [{name: "account", type: "address"}],
+    outputs: [{name: "", type: "uint256"}],
+  },
+  {
+    type: "function",
+    name: "stakersFeeOwed",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{name: "", type: "uint256"}],
+  },
 ] as const
 
 const ERC20_ABI = [
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{name: "account", type: "address"}],
+    outputs: [{name: "", type: "uint256"}],
+  },
   {
     type: "function",
     name: "allowance",
@@ -288,6 +320,27 @@ function parseMicroUsdc(raw: string, fallback: bigint): bigint {
   return whole + BigInt(frac || "0")
 }
 
+function formatMicroUsdc(micro: bigint): string {
+  const whole = micro / 1_000_000n
+  const frac = (micro % 1_000_000n).toString().padStart(6, "0")
+  const trimmed = frac.replace(/0+$/, "")
+  const displayFrac = trimmed.length < 2 ? frac.slice(0, 2) : trimmed
+  return `$${whole.toLocaleString("en-US")}.${displayFrac}`
+}
+
+function readMicroUsdcField(
+  root: HTMLElement,
+  selector: string,
+  datasetFallback: string | undefined,
+  defaultVal: bigint,
+): bigint {
+  const input = root.querySelector<HTMLInputElement>(selector)
+  if (input && input.value.trim()) {
+    return parseMicroUsdc(input.value, datasetFallback ? BigInt(datasetFallback) : defaultVal)
+  }
+  return datasetFallback ? BigInt(datasetFallback) : defaultVal
+}
+
 function formatError(err: unknown): string {
   if (err && typeof err === "object") {
     const maybe = err as {shortMessage?: unknown; message?: unknown; code?: unknown}
@@ -317,15 +370,33 @@ async function handleDeploy(hook: WalletHookInstance, button: HTMLElement): Prom
     "[data-deploy-personal-slug]",
     button.dataset.deployPersonalSlug ?? "",
   )
-  const basePriceMicro = button.dataset.basePriceMicro
-    ? BigInt(button.dataset.basePriceMicro)
-    : parseMicroUsdc(readInput(root, "[data-deploy-base-price]", "1.00"), 1_000_000n)
-  const quadSlopeMicro = button.dataset.quadSlopeMicro
-    ? BigInt(button.dataset.quadSlopeMicro)
-    : parseMicroUsdc(readInput(root, "[data-deploy-quad-slope]", "0.01"), 10_000n)
+  const basePriceMicro = readMicroUsdcField(
+    root,
+    "[data-deploy-base-price]",
+    button.dataset.basePriceMicro,
+    1_000_000n,
+  )
+  const quadSlopeMicro = readMicroUsdcField(
+    root,
+    "[data-deploy-quad-slope]",
+    button.dataset.quadSlopeMicro,
+    10_000n,
+  )
 
-  if (!name) {
+  if (!name || name.length > 100) {
     throw new Error("Enter a fleet name (1–100 characters) before deploying on Base.")
+  }
+  if (description.length > 240) {
+    throw new Error("Description must be 240 characters or fewer.")
+  }
+  if (imageLink.length > 512) {
+    throw new Error("Image URL must be 512 characters or fewer.")
+  }
+  if (basePriceMicro < MIN_BASE_PRICE_MICRO || basePriceMicro > MAX_BASE_PRICE_MICRO) {
+    throw new Error("Base price must be between $0.10 and $1,000.00 USDC.")
+  }
+  if (quadSlopeMicro < MIN_QUAD_SLOPE_MICRO || quadSlopeMicro > MAX_QUAD_SLOPE_MICRO) {
+    throw new Error("Quadratic slope must be between $0.0001 and $1.00 USDC.")
   }
 
   setStatus(root, "Connecting wallet on Base (chain 8453)…")
@@ -426,6 +497,23 @@ async function handleBuy(hook: WalletHookInstance, button: HTMLElement): Promise
   const {provider, account} = await resolveProviderAndAccount()
   await ensureBaseChain(provider)
 
+  const heldData = encodeFunctionData({
+    abi: INFLUENCER_ABI,
+    functionName: "paidKeysOf",
+    args: [account],
+  })
+  const heldRaw = await ethCall(provider, fleetAddress, heldData)
+  const paidKeysHeld = decodeFunctionResult({
+    abi: INFLUENCER_ABI,
+    functionName: "paidKeysOf",
+    data: heldRaw,
+  })
+  if (paidKeysHeld < amount) {
+    throw new Error(
+      `Wallet holds ${paidKeysHeld.toString()} sellable subscriber Key(s) on Base (Genesis Key #1 is permanently non-sellable).`,
+    )
+  }
+
   const quoteData = encodeFunctionData({
     abi: INFLUENCER_ABI,
     functionName: "quoteBuy",
@@ -439,6 +527,23 @@ async function handleBuy(hook: WalletHookInstance, button: HTMLElement): Promise
   })
   const totalCost = quote[4]
   const maxTotalCost = totalCost + (totalCost * DEFAULT_SLIPPAGE_BPS) / 10_000n
+
+  const balanceData = encodeFunctionData({
+    abi: ERC20_ABI,
+    functionName: "balanceOf",
+    args: [account],
+  })
+  const balanceRaw = await ethCall(provider, usdcAddress, balanceData)
+  const balance = decodeFunctionResult({
+    abi: ERC20_ABI,
+    functionName: "balanceOf",
+    data: balanceRaw,
+  })
+  if (balance < maxTotalCost) {
+    throw new Error(
+      `Insufficient Base USDC balance: need up to ${formatMicroUsdc(maxTotalCost)} (incl. 2% slippage guard), wallet holds ${formatMicroUsdc(balance)}.`,
+    )
+  }
 
   const allowanceData = encodeFunctionData({
     abi: ERC20_ABI,
@@ -494,6 +599,23 @@ async function handleSell(hook: WalletHookInstance, button: HTMLElement): Promis
   const {provider, account} = await resolveProviderAndAccount()
   await ensureBaseChain(provider)
 
+  const heldData = encodeFunctionData({
+    abi: INFLUENCER_ABI,
+    functionName: "paidKeysOf",
+    args: [account],
+  })
+  const heldRaw = await ethCall(provider, fleetAddress, heldData)
+  const paidKeysHeld = decodeFunctionResult({
+    abi: INFLUENCER_ABI,
+    functionName: "paidKeysOf",
+    data: heldRaw,
+  })
+  if (paidKeysHeld < amount) {
+    throw new Error(
+      `Wallet holds ${paidKeysHeld.toString()} sellable subscriber Key(s) on Base (Genesis Key #1 is permanently non-sellable).`,
+    )
+  }
+
   const quoteData = encodeFunctionData({
     abi: INFLUENCER_ABI,
     functionName: "quoteSell",
@@ -536,7 +658,23 @@ async function handleClaim(hook: WalletHookInstance, button: HTMLElement): Promi
   const {provider, account} = await resolveProviderAndAccount()
   await ensureBaseChain(provider)
 
-  setStatus(root, "Claiming accrued USDC rewards on Base…")
+  const pendingData = encodeFunctionData({
+    abi: INFLUENCER_ABI,
+    functionName: "pendingRewards",
+    args: [account],
+  })
+  const pendingRaw = await ethCall(provider, fleetAddress, pendingData)
+  const pending = decodeFunctionResult({
+    abi: INFLUENCER_ABI,
+    functionName: "pendingRewards",
+    data: pendingRaw,
+  })
+  if (pending === 0n) {
+    setStatus(root, "No accrued USDC rewards to claim for this wallet yet.", "info")
+    return
+  }
+
+  setStatus(root, `Claiming ${formatMicroUsdc(pending)} USDC rewards on Base…`)
   const claimData = encodeFunctionData({
     abi: INFLUENCER_ABI,
     functionName: "claimRewards",
@@ -562,7 +700,22 @@ async function handleFlush(hook: WalletHookInstance, button: HTMLElement): Promi
   const {provider, account} = await resolveProviderAndAccount()
   await ensureBaseChain(provider)
 
-  setStatus(root, "Flushing accrued 1% REGENT staker fees on Base…")
+  const owedData = encodeFunctionData({
+    abi: INFLUENCER_ABI,
+    functionName: "stakersFeeOwed",
+  })
+  const owedRaw = await ethCall(provider, fleetAddress, owedData)
+  const owed = decodeFunctionResult({
+    abi: INFLUENCER_ABI,
+    functionName: "stakersFeeOwed",
+    data: owedRaw,
+  })
+  if (owed === 0n) {
+    setStatus(root, "No accrued REGENT staker fees to flush yet.", "info")
+    return
+  }
+
+  setStatus(root, `Flushing ${formatMicroUsdc(owed)} REGENT staker fees on Base…`)
   const flushData = encodeFunctionData({
     abi: INFLUENCER_ABI,
     functionName: "flushStakerFees",
