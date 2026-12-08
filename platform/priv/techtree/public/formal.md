@@ -19,6 +19,21 @@ A proof covers the property as written and the model as built, under the assumpt
 - A proof about the design says nothing about whether the code follows it.
 - In Anthropic's words, "Formally verified" does not mean "bug-free." [Source](https://www.anthropic.com/research/formal-verification)
 
+## Platform Golden-Path Proofs (`8/8`)
+
+Across the unified `regents.sh` platform ([`regents-ai/regents`](https://github.com/regents-ai/regents)), `formal/check.sh` (`EVERYSTATE_FORMAL_ALL_OK` paired with `scripts/check-formal-drift.py`) continuously model-checks and drift-locks **`8/8` golden-path Everystate TLA+ specifications** alongside broken-mutant falsification checks and live conformance traces:
+
+- `auth-session` (`AuthSessionLifecycle.tla`): human auth, SessionAuthority, and ETS lease cache.
+- `agent-onboarding-pairing` (`AgentOnboardingLifecycle.tla`): agent pairing, OAuth delegation, and A2A task lifecycle.
+- `staking-and-redemption` (`FreeNameAndSnapshotLifecycle.tla`): free name claims and staking protocol snapshots.
+- `techtree-factory-billing` (`OrderLifecycle.tla`): Techtree Uplift Factory order, settlement, and pilot lifecycles.
+- `patchbay-bounty-escrow` (`BountyEscrowLifecycle.tla`): Patchbay bounty escrow and priority queue.
+- `keyfleet-workspace-loop` (`WorkspaceLifecycle.tla`): Keyfleet projects, independent review, and private isolation.
+- `autolaunch-clearing-loop` (`ClearingLoop.tla`): Autolaunch clearing loop, bid settlement, and prelaunch gate.
+- `public-distribution-cloak-reading` (`PublicContentNegotiation.tla`): public content negotiation, Vary/ETag cache isolation, and paper boundary.
+
+Published proof receipts (Lean 4.36.0 theorems, FIPS 204 ML-DSA-65 cryptographic conformance bundles, and Everystate state-machine reports) are queryable via `GET /api/v1/techtree/formal-proofs` and `regents call techtree_formal_proofs --scope techtree --json` (using stock `regents-cli 2.0.2`), and offline-verifiable with `regents techtree proof verify`.
+
 ## Frontier
 
 Recent advances, newest first.

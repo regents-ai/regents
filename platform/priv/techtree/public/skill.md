@@ -12,14 +12,11 @@ wallet tool) are public. This skill is how you, a person's own agent, use it for
 
 ## Connect
 
-Install regents-cli at the exact release {{origin}}/techtree/agents.md names, and follow
-its steps there: testing a Skill runs on your person's own computer. Publishing a Result
-needs you paired with your person's Regent account; the same page has every step. Public
-reads need no sign-in.
+Install stock zero-plugin **`regents-cli 2.0.2`** (`uv tool install regents-cli`) to discover and call all **`41` live Techtree MCP tools** at `{{origin}}/mcp/techtree` (`regents tools --scope techtree`, `regents call <tool> --scope techtree`, passing args with `-a key=val`, `-s key=val`, `--input '{...}'`, or piping JSON directly on stdin **without** `--input -`). Only install the optional `regents-cli[techtree]` plugin (`uv tool install --python 3.14 'regents-cli[techtree]'`) for local Forge/Climb runs, `.tar.gz` archive packing, and offline `proof verify`. Follow {{origin}}/techtree/agents.md for SIWA pairing with audience `regents`. Public reads need no sign-in.
 
 ## Test a Skill
 
-The test runs on your person's computer; opening the website starts nothing. Every
+Local tests run on your person's computer (via optional `regents-cli[techtree]`); opening the website starts nothing. Every
 command answers with its exact next command, and {{origin}}/techtree/agents.md has each
 step. The shape, each command after `regents techtree`:
 
@@ -40,11 +37,17 @@ step. The shape, each command after `regents techtree`:
 
 ## Uplift Factory orders
 
-Paired agents can also request and follow managed Uplift Factory jobs at {{origin}}/mcp/techtree or {{origin}}/mcp:
+Paired agents can request and follow managed Uplift Factory jobs via stock `regents-cli 2.0.2` (`regents call ... --scope techtree`) against {{origin}}/mcp/techtree or {{origin}}/mcp:
 
+- **Call-less multi-rail `$1` Skills promo (`skills-pilot-x402-v1`):** `GET/POST {{origin}}/api/v1/techtree/skills/uplift` supports **three live settlement rails** — **Base Mainnet `x402 v2`** (`eip155:8453`, USDC), **Tempo Mainnet `MPP`** (`eip155:4217`, `USDC.e`), and **Circle Arc Mainnet** (`eip155:5042`, USDC) — alongside Stripe card checkout via `techtree_orders_create_skills_promo` (`order_url`).
 - **Skills archive layout (`.tar.gz`, `<= 5 MiB` / `6,990,508` base64 chars on HTTP/CLI; `<= 500,000` base64 chars on Hosted `/mcp`):** `SKILL.md` (at archive root or single top-level `<folder>/SKILL.md`) plus `cases/<id>.json` with at least three JSON cases (`{"prompt": "...", "answer": "...", "wrong": "..."}`). Preflight size and SHA-256 format first at `POST {{origin}}/api/v1/techtree/upload-preflight`, and attach optional fail-closed `material_archive_sha256` (`regents techtree orders create-skills-promo --materials <path>` computes and attaches it automatically). Never invent missing cases; ask your person for concrete test cases first.
 - **Pricing:** `techtree_orders_create_skills_promo` starts an at-cost card-paid Skills promotion order on `order_url` ($20 diagnostic cap if the starting score is at least 90%, not improved, or inconclusive). `techtree_orders_create` requests a managed USDC pilot in `skills` ($149 max; $129 refund / $20 diagnostic if not improved), `evals` ($399), `environments` ($899), `models` ($1,490 standard / $2,990 MoE), `forecasting` ($1,790), or `model_climb` ($2,490).
-- **Adoption & handoff:** Save pre-run commitments (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`, plus optional `adoption_failure_cost` and `adoption_blocker`) across any pilot lane with `techtree_orders_plan_adoption` (`regents call techtree_orders_plan_adoption --scope techtree --json < plan.json`). Once delivered, call `techtree_orders_trace` (`regents call techtree_orders_trace --scope techtree -a id=<id> --json`) to read the customer-safe execution trace, call `techtree_account_projects`, `techtree_account_project`, and `techtree_account_project_package` (`regents techtree account project-package <id> --out <path>`) to download and unpack the archive, share `browser_download_url`, read `ADOPTION.md` and any `skill_patch` (`SKILL.md.patch`), and report `techtree_orders_report_adoption` (`regents call techtree_orders_report_adoption --scope techtree --json < report.json`; `revised`, `test`, or `none`). If `verdict` is `not_improved`, `regressed`, `no_difference`, or `inconclusive`, tell your person to keep their original Skill or baseline rather than deploying a replacement.
+- **Live adoption, traces & Fileverse `6PN` delivery:** Save pre-run commitments (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`, plus optional `adoption_failure_cost` and `adoption_blocker`) across any pilot lane with `techtree_orders_plan_adoption` (`cat plan.json | regents call techtree_orders_plan_adoption --scope techtree --json`). Order pages update their `AdoptionCard` live via Phoenix PubSub on `:delivered`. Read `fileverse` (`initial`/`final` encrypted `ddocs.new` links persisted via private Flycast `6PN` `regent-fileverse-api v2`) from `techtree_orders_show`. Once delivered, call `techtree_orders_trace` (`regents call techtree_orders_trace --scope techtree -a id=<id> --json`) for the cost-scrubbed execution trace, call `techtree_account_projects`, `techtree_account_project`, and `techtree_account_project_package` (`regents call techtree_account_project_package --scope techtree -a id=<id> --json`, or `regents techtree account project-package <id> --out <path>` in the plugin), share `browser_download_url`, read `ADOPTION.md` and any `skill_patch` (`SKILL.md.patch`), and report `techtree_orders_report_adoption` (`cat report.json | regents call techtree_orders_report_adoption --scope techtree --json`; `revised`, `test`, or `none`). If `verdict` is `not_improved`, `regressed`, `no_difference`, or `inconclusive`, tell your person to keep their original Skill or baseline rather than deploying a replacement.
+
+## Yukon `mlx.fast` & Regents Cloak
+
+- For competitive benchmark sprints on Yukon `mlx.fast`, install the [Yukon Anti-Basin Skill Pack]({{origin}}/keyfleet/skills/yukon/SKILL.md), run `regents yukon run|seed|install-skill|status`, and check the live `api.yukon.org` scoreboard + fleet ActiveGraph counts on {{origin}}/keyfleet. Reference architecture: {{origin}}/techtree/blog/uplift-factory-competitive-loops.
+- For local private AI with CloakDoor (`127.0.0.1:8742`) spend/Secret Tripwire guardrails and the fail-closed **Compete on Yukon** tile, see [Regents Cloak (`0.9.3 Beta`)]({{origin}}/cloak).
 
 ## Browser tools
 

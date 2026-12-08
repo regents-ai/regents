@@ -1,6 +1,6 @@
 # Proof
 
-Every published Result is a signed record you can download and check on your own computer, without trusting this site. `regents techtree proof verify` reads a Result bundle, repeats every check and makes no model call.
+Every published Result is a signed record you can download and check on your own computer, without trusting this site. `regents techtree proof verify` (in the optional `regents-cli[techtree]` plugin) reads a Result bundle, repeats every check, and makes no model call. You can also inspect published Results, Campaign 12 Factory Experiments, and `8/8` platform formal proof receipts from stock zero-plugin `regents-cli 2.0.2` via `regents call ... --scope techtree`.
 
 ## Method
 
@@ -42,7 +42,7 @@ A Skill comparison, like the demonstrations on the [home page](/techtree), is a 
 - The report lists every final-test case with how many of its attempts each version solved, so the totals, the difference and the cases that did better, the same and worse on the page can be counted again from it.
 - The report also holds the chance reading and the level agreed before anything ran. A reading at or above that level makes the verdict inconclusive, whichever version solved more.
 - `shasum -a 256 <name>.json` prints the digest the download sends as its entity tag.
-- The original Skill is public, at the addresses the page links. The cases and the improved Skill are not published.
+- Both the original upstream Skill and Techtree's hosted improved Skills (for published public MIT benchmarks, including Campaign 12 `Qwen/Qwen4-35B-A3B` evaluations) are inspectable via [regents-ai/techtree/skill-uplifts](https://github.com/regents-ai/techtree/tree/main/skill-uplifts); held-out final test cases stay private so future comparisons remain uncontaminated.
 
 A matching count shows that the page draws what the report says. It doesn't show that anyone else repeated the run.
 

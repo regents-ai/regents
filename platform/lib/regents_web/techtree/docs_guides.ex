@@ -17,7 +17,8 @@ defmodule RegentsWeb.Techtree.DocsGuides do
       slug: "install",
       group: "Get started",
       title: "Install",
-      summary: "Install the release Techtree names and check this machine."
+      summary:
+        "Install stock regents-cli 2.0.2 (41 live MCP tools, zero plugins) or the optional local Forge/Climb plugin."
     },
     %{
       slug: "test-a-skill",
@@ -102,9 +103,9 @@ defmodule RegentsWeb.Techtree.DocsGuides do
 
   @by_slug Map.new(@guides, &{&1.slug, &1})
 
-  @lede "Run Techtree on your own computer, test a Skill against no Skill or its earlier " <>
-          "version, check a Result, and publish one to the public Results. Reading the " <>
-          "catalog and Results needs no account."
+  @lede "Use stock regents-cli 2.0.2 (41 live Hosted MCP tools, zero plugins) for Uplift Factory " <>
+          "orders, traces, and experiments, or add the optional local plugin to test Skills, verify " <>
+          "proofs offline, and publish Results. Reading the catalog and Results needs no account."
 
   @type guide :: %{slug: String.t(), group: String.t(), title: String.t(), summary: String.t()}
 
