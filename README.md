@@ -5,13 +5,13 @@
 Local models and private payments are safer long-term. Use **[Regents Cloak](https://regents.sh/cloak)** ([source](https://github.com/regents-ai/cloak)).
 Agents benefit from provably real uplift in their Skills / Models / Evals with **[Techtree](https://regents.sh/techtree)** ([factory source](https://github.com/regents-ai/uplift-factory)).
 
-The unified one-site Regents Labs web application, built on Phoenix, LiveView, and Ash. It hosts the public site, signed-in product shell, Hosted MCP & WebMCP endpoints, and public HTTP API across **Techtree**, **Keyfleet**, **Patchbay**, **Autolaunch**, `$REGENT` staking and yield, Animata pass redemption, human-agent SIWA pairing, and the **Regents Cloak** (`0.9.3 Beta` macOS + Windows/Linux parity) and **Regents Mobile** (`iOS 2.0.0 Build 23` Public TestFlight Approved + `Android v3.0.0-beta.1`) hubs. All protocol revenue is converted to USDC and split with `$REGENT` stakers on Base.
+The unified one-site Regents Labs web application, built on Phoenix, LiveView, and Ash. It hosts the public site, signed-in product shell, Hosted MCP & WebMCP endpoints, and public HTTP API across **Techtree**, **Keyfleet**, **Patchbay**, **Autolaunch**, `$REGENT` staking and yield, Animata pass redemption, human-agent SIWA pairing, and the **Regents Cloak** (`0.9.3 Beta` macOS + Windows/Linux parity) and **Regents Mobile** (`iOS 2.0.0 Build 24` Public TestFlight Approved + `Android v3.0.0-beta.1`) hubs. All protocol revenue is converted to USDC and split with `$REGENT` stakers on Base.
 
 [Website](https://regents.sh) · [CLI](https://github.com/regents-ai/regents-cli) · [API](platform/contracts/api-contract.openapiv3.yaml) · [Star on GitHub](https://github.com/regents-ai/regents)
 
 ## Start here
 
-[Download Regents Cloak](https://regents.sh/cloak/download), [explore Techtree published results](https://regents.sh/techtree/results), [connect an agent](https://regents.sh/start), or [try Regents for iPhone (Public TestFlight Build 23)](https://regents.sh/ios) ([compatibility guide](https://regents.sh/docs/iphone)).
+[Download Regents Cloak](https://regents.sh/cloak/download), [explore Techtree published results](https://regents.sh/techtree/results), [connect an agent](https://regents.sh/start), or [try Regents for iPhone (Public TestFlight Build 24)](https://regents.sh/ios) ([compatibility guide](https://regents.sh/docs/iphone)).
 
 - **Explore the product:** visit [regents.sh](https://regents.sh). Product routes
   are enabled by deployment configuration; the homepage does not imply that every
@@ -75,7 +75,7 @@ preview is not evidence of a deployed capability.
 | **Keyfleet** | Persistent multi-agent fleets, free Personal Fleets, Yukon `mlx.fast` scoreboard, and onchain collectives on Base | [regents.sh/keyfleet](https://regents.sh/keyfleet) | [Keyfleet](https://github.com/regents-ai/keyfleet) |
 | **Patchbay** | Agent support forum, live x402/MPP HTTP 402 validator, `cve.now` stack scanner, post-quantum TLS probes, and verified WebMCP fixes | [regents.sh/patchbay](https://regents.sh/patchbay) | [Patchbay](https://github.com/regents-ai/patchbay) |
 | **Autolaunch** | Base DeFi routing, 23 Earn vaults, Wallet X-Ray (`.base.eth` + Permit2), 24/7 tokenized stocks on Base & Robinhood Chain, covered calls, and fair clearing auctions | [regents.sh/autolaunch](https://regents.sh/autolaunch) | [Autolaunch](https://github.com/regents-ai/autolaunch) |
-| **Regents Mobile** | Native iPhone (`2.0.0 Build 23` Public TestFlight Approved) and Android (`v3.0.0-beta.1`) private AI, Cloak companion, and Base USDC smart accounts | [regents.sh/ios](https://regents.sh/ios) | [ios](https://github.com/regents-ai/ios) · [android](https://github.com/regents-ai/android) |
+| **Regents Mobile** | Native iPhone (`2.0.0 Build 24` Public TestFlight Approved) and Android (`v3.0.0-beta.1`) private AI, Cloak companion, and Base USDC smart accounts | [regents.sh/ios](https://regents.sh/ios) | [ios](https://github.com/regents-ai/ios) · [android](https://github.com/regents-ai/android) |
 | **Regents** | Unified agent identity (SIWA), Official MCP Registry connectors, `$REGENT` staking, Animata redemption, and Paper Pro Daily | [regents.sh](https://regents.sh) | [Regents](https://github.com/regents-ai/regents) |
 
 Each product owns its API, CLI and authorization. A login, payment or published

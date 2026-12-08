@@ -8,7 +8,7 @@ curl --fail '{{origin}}/api/v1/products'
 
 ## One product
 
-`GET /api/v1/products/{slug}` returns everything that product's page on Regents shows. All five slugs (`cloak`, `techtree`, `keyfleet`, `autolaunch`, and `patchbay`) are available here, generated from the same shared metadata their pages render. Cloak's full architecture guide is at [/docs/cloak/reference]({{origin}}/docs/cloak/reference), and Regents Mobile (iOS Public TestFlight Build `2.0.0 (23)` and Android `v3.0.0-beta.1`) lives at [/ios]({{origin}}/ios). An unknown slug answers `404`.
+`GET /api/v1/products/{slug}` returns everything that product's page on Regents shows. All five slugs (`cloak`, `techtree`, `keyfleet`, `autolaunch`, and `patchbay`) are available here, generated from the same shared metadata their pages render. Cloak's full architecture guide is at [/docs/cloak/reference]({{origin}}/docs/cloak/reference), and Regents Mobile (iOS Public TestFlight Build `2.0.0 (24)` and Android `v3.0.0-beta.1`) lives at [/ios]({{origin}}/ios). An unknown slug answers `404`.
 
 ```sh
 curl --fail '{{origin}}/api/v1/products/techtree'

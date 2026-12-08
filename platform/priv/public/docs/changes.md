@@ -1,6 +1,7 @@
 ## 2026-12-08
 
 - **[Regents Cloak]({{origin}}/cloak) `0.9.4 Beta` across macOS (`0.9.4-570`), Windows (`windows-0.9.4-beta.1`), and Linux (`linux-0.9.4-beta.1`, commit `cc82e97f`):** Unified Cloak into a single main window with a 72pt/72px rail, Local Models hub, Chat pop-out, and slimmed Settings; hardened zkAPI uniform sync, offline WebPKI TLS over Tor, Privacy Pools v2 canonical spends, and Tempo T14 support; added live Phone Companion token streaming & streamed-chunk reconciliation; expanded formal verification to `23` Everystate TLA+ models (`109` configs) + `6` Z3 proofs; shipped Tauri-updater-signed Windows x64 `.exe`/`.msi` and Linux x64/ARM64 bundles alongside five new [Cloak Guides]({{origin}}/cloak/guides).
+- **[Regents Mobile]({{origin}}/ios):** Regents for iPhone Build `2.0.0 (24)` received Apple Public TestFlight approval (`https://testflight.apple.com/join/3m3VVGjF`) with fixed SIWA agent pairing, guaranteed Back/Close native sheet navigation, top-left `?` contextual Help & direct feedback with optional screenshots, Tweet Writer Coming Soon, and the optional Phone + Cloak Desktop + Web guide.
 - **[Regents Mobile]({{origin}}/ios):** Regents for iPhone Build `2.0.0 (23)` received Apple Public TestFlight approval (`https://testflight.apple.com/join/3m3VVGjF`) alongside Android `v3.0.0-beta.2` direct APK download ([install guide]({{origin}}/cloak/guides/install-android)).
 
 ## 2026-12-07

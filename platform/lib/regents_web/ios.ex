@@ -380,13 +380,13 @@ defmodule RegentsWeb.Ios do
   ]
 
   @fallback_release %{
-    id: "testflight-23",
+    id: "testflight-24",
     date: ~D[2026-12-08],
-    version: "Public TestFlight 23 (Approved)",
+    version: "Public TestFlight 24 (Approved)",
     title:
-      "Public TestFlight 23 Approved — Faster cold start, Airplane Mode snapshots, low-bandwidth resilience, and Pillar 3 private money approvals",
+      "Public TestFlight 24 Approved — Fixed SIWA pairing, guaranteed Back/Close navigation, contextual ? Help & feedback, and Phone + Desktop + Web guide",
     summary:
-      "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 23). Cuts cold-start latency, adds Airplane Mode offline snapshots and low-bandwidth retry/compression, enforces Wait-for-Wi-Fi checkpoint preservation, and adds Pillar 3 private money approval support.",
+      "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 24). Fixes SIWA agent pairing code and server contract decoding, switches sheets to native navigation with guaranteed Back/Close exits, adds a top-left ? Help & direct feedback button on every screen, marks Tweet Writer as Coming Soon, and adds an optional Phone + Cloak Desktop + Web setup guide.",
     improvements: [],
     fixes: []
   }

@@ -3942,6 +3942,23 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-24",
+          "date": "2026-12-08",
+          "version": "Public TestFlight 24 (Approved)",
+          "title": "Public TestFlight 24 Approved \u2014 Fixed SIWA pairing, guaranteed Back/Close navigation, contextual ? Help & feedback, and Phone + Desktop + Web guide",
+          "summary": "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 24). Fixes SIWA agent pairing code and server contract decoding, switches sheets to native navigation with guaranteed Back/Close exits, adds a top-left ? Help & direct feedback button on every screen, marks Tweet Writer as Coming Soon, and adds an optional Phone + Cloak Desktop + Web setup guide.",
+          "improvements": [
+            "Approved for Public External TestFlight (2.0.0 build 24) via https://testflight.apple.com/join/3m3VVGjF.",
+            "Added a top-left ? Help button on every screen opening contextual guidance and direct Sentinel feedback with optional screen snapshot or photo upload (EXIF-stripped and secret-scrubbed).",
+            "Added an optional, dismissible Phone + Cloak Desktop + Web Trio onboarding card and 3-step setup guide across iPhone and Cloak desktop.",
+            "Marked Tweet Writer as Coming Soon with a concise note explaining how it will help local models write in your style once live."
+          ],
+          "fixes": [
+            "Fixed SIWA 10-minute pairing code response decoding and MobileAgent server-contract decoding so newly paired agents load cleanly.",
+            "Replaced custom modal presentation with native SwiftUI sheets, visible drag indicators, and guaranteed Back, Cancel, Close, or Done exits across all screens."
+          ]
+        },
+        {
           "id": "testflight-23",
           "date": "2026-12-08",
           "version": "Public TestFlight 23 (Approved)",
