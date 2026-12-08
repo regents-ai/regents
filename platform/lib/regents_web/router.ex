@@ -584,6 +584,7 @@ defmodule RegentsWeb.Router do
 
   scope "/", RegentsWeb do
     get "/healthz", HealthController, :show
+    get "/math", PublicPagesController, :math
     get "/developers", PublicPagesController, :developers
     get "/blog", PublicPagesController, :redirect_blog
     get "/blog/:slug", PublicPagesController, :redirect_blog_post

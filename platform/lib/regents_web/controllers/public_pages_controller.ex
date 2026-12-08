@@ -325,6 +325,9 @@ defmodule RegentsWeb.PublicPagesController do
     end
   end
 
+  def math(conn, _params),
+    do: send_cached(conn, "text/html", PublicDocuments.math_html())
+
   # XML from public page paths and published reading records; PublicDocuments.sitemap/0 escapes every location.
   # sobelow_skip ["XSS.SendResp"]
   def sitemap(conn, _params),

@@ -23,6 +23,13 @@ defmodule RegentsWeb.Endpoint do
     "access-control-allow-origin" => "*"
   }
 
+  @math_static_headers %{
+    "content-security-policy" => "default-src 'none'; object-src 'self'; frame-ancestors 'none'",
+    "x-content-type-options" => "nosniff",
+    "x-frame-options" => "DENY",
+    "referrer-policy" => "no-referrer"
+  }
+
   # Dedicated worker scripts enforce their own response CSP. Allow only the
   # Swarm Verify WASM worker to fetch and compile its same-origin WebAssembly
   # module; every other static file keeps `default-src 'none'`.
@@ -85,6 +92,13 @@ defmodule RegentsWeb.Endpoint do
     gzip: false,
     only: ~w(agent-wallet-bench-v7.csv),
     headers: @static_headers
+
+  plug Plug.Static,
+    at: "/math",
+    from: {:regents, "priv/math"},
+    gzip: false,
+    only: ~w(styles.css app.js assets),
+    headers: @math_static_headers
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.

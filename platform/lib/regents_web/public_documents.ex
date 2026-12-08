@@ -61,6 +61,9 @@ defmodule RegentsWeb.PublicDocuments do
   # imports the same file.
   @tool_manifest_path Application.app_dir(:regents, "priv/tool_manifest.json")
   @external_resource @tool_manifest_path
+  @math_html_path Application.app_dir(:regents, "priv/math/index.html")
+  @external_resource @math_html_path
+  @math_html File.read!(@math_html_path)
   @manifest @tool_manifest_path |> File.read!() |> Jason.decode!()
   @tools Map.fetch!(@manifest, "tools")
   @private_write_available Enum.any?(@tools, fn tool ->
@@ -1669,10 +1672,12 @@ defmodule RegentsWeb.PublicDocuments do
       "\nDisallow: /keyfleet/*?*key="
   end
 
+  def math_html, do: @math_html
+
   def sitemap do
     paths =
       ~w(
-          / /about /contact /pricing /status /privacy /terms /start /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
+          / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
           /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /ios /siwa
           /techtree /techtree/app /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/influencer /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet

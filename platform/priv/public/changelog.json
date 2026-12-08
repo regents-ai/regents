@@ -5,6 +5,17 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "bigkey-math-research-workbench",
+          "date": "2026-12-08",
+          "version": "Web v622",
+          "title": "BigKey Lab interactive cryptanalysis workbench at /math",
+          "summary": "Published the BigKey Lab interactive 1 GiB obfuscation and cryptanalysis workbench at /math, including browser-based subspace-intersection key recovery, self-feeding Barak roofline simulation, orthogonal SO3 tangent-bundle lab, WebCrypto SHA-256 commitment verification, and downloadable PDFs for Papers A, B, C, and the Master Ledger.",
+          "improvements": [
+            "Added the interactive BigKey Lab research workbench at /math with same-origin assets, local Geist typography, strict Content-Security-Policy compatibility, and direct PDF downloads for Paper A, Paper B, Paper C, and the Master Ledger."
+          ],
+          "fixes": []
+        },
+        {
           "id": "core-chain-basenames-spenders-and-mcp-hints-consolidation",
           "date": "2026-12-07",
           "version": "Web v604",
