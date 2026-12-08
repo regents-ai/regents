@@ -2925,6 +2925,22 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-9-1",
+          "date": "2026-12-07",
+          "version": "Mac 0.9.1 Beta (535)",
+          "title": "Cloak Private Funds Pool Explorer, 10x Local AI & Cloak Mesh, and direct Command Wheel polish",
+          "summary": "Renamed Anon Funds to Cloak Private Funds with an interactive RAILGUN and Privacy Pools v2 Pool Explorer, shipped 8-way parallel model downloads, encrypted KV cache, System One, embeddings, and Cloak Mesh SSE streaming, and added direct Command Wheel landings with live Firewall Test.",
+          "improvements": [
+            "Renamed Anon Funds to Cloak Private Funds and added the interactive RAILGUN & Privacy Pools v2 Pool Explorer (tree/ASP context, exact-amount histogram, Common Amounts popover, inline Live Privacy Checks) plus incremental .state2 sync checkpoints with pause and resume.",
+            "Added 8-way parallel model downloads, GGUF inspection badges, pinned models, AEAD-encrypted KV prefix cache, System One (/v1/decisions, /v1/systemone), local /v1/embeddings, OpenAI /v1/responses translation, and Cloak Mesh SSE streaming with multi-device pairing and Tailscale persistence.",
+            "Wired direct destinations with one-time arrival glow and HUD pills across all 16 radial Command Wheel actions, added a live interactive Firewall Test sheet, and added one-click redacted Sentinel feedback and screenshot submission."
+          ],
+          "fixes": [
+            "Upgraded railoxide (0.3.0-rc.3) offline TLS, fail-closed HTTPS_PROXY, bounded eth_feeHistory, and EIP-7702 delegate self-call guards, and fixed 14 audited Private Funds edge cases including decimal parsing, dead-Tor auto-recovery, and live SecurityProfile reload.",
+            "Hardened Privacy Pools v2 fund safety, Companion v3 signed approvals, Linux bubblewrap/Landlock sandboxing, compressed IPv6 diagnostic redaction, and UI/model-download main-thread responsiveness."
+          ]
+        },
+        {
           "id": "mac-0-9-0",
           "date": "2026-12-07",
           "version": "Mac 0.9.0 Beta (517)",
@@ -4199,7 +4215,8 @@
           "summary": "Completed the five-stage motion and UI restraint sweep on Patchbay, hardened Agent Offers indexer config and publisher gating, rejected invalid UTF-8 inputs cleanly, and removed stale Prism labels from the landing journey.",
           "improvements": [
             "Completed the five-stage motion audit, animations, and UI restraint sweep across Patchbay marketing and app views, and added /docs/patchbay/automations.",
-            "Added on-demand guided Tours to Patchbay with seamless SVG spotlight cutouts and site-colored connector arrows."
+            "Added on-demand guided Tours to Patchbay with seamless SVG spotlight cutouts and site-colored connector arrows.",
+            "Added horizontal scroll cues on /docs/patchbay tables, main landmark on /patchbay/validate, clearer catalog readiness copy, and solid sticky marketing bar styling."
           ],
           "fixes": [
             "Required offers from_block in runtime config, gated offers next_step on Publisher.open?, rejected invalid UTF-8 binaries before URI parsing in Origin, BoardHTML, and Safety, and removed stale Prism labels from the landing journey."
