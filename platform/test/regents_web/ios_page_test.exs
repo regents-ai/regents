@@ -55,7 +55,7 @@ defmodule RegentsWeb.IosPageTest do
       assert body =~ ~s(id="ios-hero-heading")
       assert body =~ "Meet Regents for iPhone."
       assert body =~ "Private AI, Base USDC, and Cloak Desktop in your pocket."
-      assert body =~ "Internal TestFlight 22"
+      assert body =~ "Public TestFlight 22 (Approved)"
       assert body =~ Ios.latest_release().version
       assert body =~ "Cloak Desktop Companion"
       assert body =~ "RAILGUN"

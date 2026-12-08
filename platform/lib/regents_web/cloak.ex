@@ -254,10 +254,10 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "serving",
-      ram: "Darkbloom Earn (0% cut) · Antseed P2P USDC",
+      ram: "Darkbloom Earn (0% cut) · Antseed P2P USDC (holding for Colony OSS)",
       name: "Earn when your computer is idle",
       body:
-        "Serve inference on idle compute with native Darkbloom (0% Regents platform cut) and Antseed (peer-to-peer AI inference marketplace paying USDC on your terms) integrations, backed by automatic battery, thermal, and Quiet Hours guardrails.",
+        "Serve inference on idle compute with native Darkbloom (0% Regents platform cut, live today) and Antseed (peer-to-peer AI inference marketplace paying USDC on your terms — wired in the companion slot and holding for Antseed Colony's open-source release), backed by automatic battery, thermal, and Quiet Hours guardrails.",
       credit: [
         {:text, "Powered by "},
         {:link, "EigenLayer", "https://eigenlayer.xyz"},

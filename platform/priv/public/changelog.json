@@ -3843,10 +3843,11 @@
         {
           "id": "testflight-22",
           "date": "2026-12-07",
-          "version": "Internal TestFlight 22",
-          "title": "4-way parallel model downloads, Cloak Mesh SSE streaming, and Hybrid Auto routing",
-          "summary": "Added resumable 4-segment HTTP range downloads for Inkling 2 Mini, live Cloak Mesh SSE token streaming and model discovery, Hybrid Auto inference routing, and BaseScan/CSV/Redis hardening.",
+          "version": "Public TestFlight 22 (Approved)",
+          "title": "Public TestFlight Approved — 4-way parallel model downloads, Cloak Mesh SSE streaming, and Hybrid Auto routing",
+          "summary": "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 22). Adds resumable 4-segment HTTP range downloads for Inkling 2 Mini, live Cloak Mesh SSE token streaming and model discovery, Hybrid Auto inference routing, and BaseScan/CSV/Redis hardening.",
           "improvements": [
+            "Approved for Public External TestFlight (2.0.0 build 22) via https://testflight.apple.com/join/3m3VVGjF with Direct APNs live on regents-mobile-server.",
             "Added 4-way parallel HTTP 206 checkpoint downloads with .part.json resume state, fail-closed Content-Range checks, and streaming SHA-256 verification for faster Inkling 2 Mini installs.",
             "Added Cloak Mesh SSE token streaming over /v1/chat/stream (with automatic fallback to /v1/chat/turn) and /v1/models discovery sorted with loaded models first.",
             "Added Hybrid Auto inference routing across on-device Inkling 2 Mini, paired Cloak Desktop mesh, and Private Cloud (Venice Private/TEE and Boundless MPP)."

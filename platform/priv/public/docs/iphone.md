@@ -5,10 +5,10 @@
 | **App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & payment review, Base USDC balance & owner-signed transfers |
 | **Offline Inkling compatible** | **iOS 18+**, at least **8 GB RAM** (iPhone 15 Pro / iPhone 16 series or newer), and **13 GB free storage** | Local on-device Inkling 2 Mini chat without network access — **only after** downloading the model asset |
 
-## Install the beta
+## Install the beta (Build 2.0.0 (22) · Approved)
 
 1. Get [TestFlight from Apple](https://apps.apple.com/app/testflight/id899247664).
-2. Open your invitation email on your iPhone and tap **View in TestFlight**.
+2. Open the [Public TestFlight invite](https://testflight.apple.com/join/3m3VVGjF) on your iPhone and tap **View in TestFlight**.
 3. Accept the invitation and tap **Install**. For updates, open TestFlight and tap **Update** next to Regents.
 
 ## First steps

@@ -380,13 +380,13 @@ defmodule RegentsWeb.Ios do
   ]
 
   @fallback_release %{
-    id: "testflight-20",
+    id: "testflight-22",
     date: ~D[2026-12-07],
-    version: "Internal TestFlight 20",
+    version: "Public TestFlight 22 (Approved)",
     title:
-      "46% Leaner Swift Architecture, 2.3x-4.7x Faster Transitions, and RegentSheetPresenter",
+      "Public TestFlight Approved — 4-way parallel model downloads, Cloak Mesh SSE streaming, and Hybrid Auto routing",
     summary:
-      "Cuts non-kernel Swift code by 46.2% (keeping LookAtMyQuantInkling MLX Metal kernels 100% untouched), splits AppModel into isolated @Observable domain stores, moves Keychain/QR/ImageIO/Markdown work off the main thread, and introduces a custom 140ms RegentSheetPresenter for 2.30x-4.68x faster runtime transitions.",
+      "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 22). Adds resumable 4-segment HTTP range downloads for Inkling 2 Mini, live Cloak Mesh SSE token streaming and model discovery, Hybrid Auto inference routing, and BaseScan/CSV/Redis hardening.",
     improvements: [],
     fixes: []
   }
@@ -561,7 +561,7 @@ defmodule RegentsWeb.Ios do
     - **Offline, local AI:** Inkling 2 Mini on iPhone (Apple MLX, $0, 0 bytes out) complements Cloak Desktop's matched local models (Qwen 3.5 4B, Inkling 2 Mini at ~74 tok/s on M4 Max, vision GGUFs & DFlash 2, Qwen 3.8 27B, Qwen 3.8 Flash Next, Ollama & LM Studio).
     - **Private cloud AI aggregator & CloakDoor:** Venice and Boundless on iPhone complement Cloak Desktop's NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks and CloakDoor (127.0.0.1:8742).
     - **Private money for you and your agents:** Gasless Base Smart Account, Coinbase App2App / Apple Pay funding, Face ID Slide-to-Sign co-signing, and `.cloakvault` Secure Enclave recovery complement Cloak Desktop's RAILGUN, Privacy Pools v2 (Base ppUSDC -> x402), one-time zkAPI anonymous credentials, Base x402 USDC, Tempo MPP channels, and post-quantum LeanSPHINCS / EIP-8141 Frames bounded by Spend Guardrails and 15-19 TLA+ verified formal models.
-    - **Earn when your computer is idle:** Companion visibility for native Darkbloom (0% Regents cut) and Antseed (peer-to-peer USDC inference marketplace) compute serving on your desktop.
+    - **Earn when your computer is idle:** Companion visibility for native Darkbloom (0% Regents cut, live) and Antseed (peer-to-peer USDC inference marketplace, holding for Antseed Colony open-source release) compute serving on your desktop.
 
     ## Compatibility
 
