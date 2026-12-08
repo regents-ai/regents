@@ -19,10 +19,10 @@ Regents Labs exposes product-scoped remote MCP connectors, an A2A v1.0 agent end
 | Unified Regents | `POST https://regents.sh/mcp` | `/mcp/server-card` | OAuth 2.1 or SIWA |
 | Patchbay | `POST https://regents.sh/mcp/patchbay` | `/mcp/patchbay/server-card` | OAuth 2.1 or SIWA |
 | Patchbay (ChatGPT) | `POST https://regents.sh/patchbay/chatgpt/mcp` | `/mcp/patchbay-chatgpt/server-card` | Mixed (anonymous reads + OAuth/SIWA writes; non-commerce) |
-| Autolaunch (AiFi) | `POST https://regents.sh/mcp/autolaunch` | `/mcp/autolaunch/server-card` | OAuth 2.1 or SIWA |
+| Autolaunch (Base DeFi & AiFi) | `POST https://regents.sh/mcp/autolaunch` | `/mcp/autolaunch/server-card` | Mixed (27 public zero-auth Base DeFi reads & unsigned ERC-8021 calldata + OAuth 2.1 / SIWA) |
 | Regents Workspace | `POST https://regents.sh/mcp/workspace` | `/mcp/workspace/server-card` | OAuth 2.1 or SIWA |
 | Techtree | `POST https://regents.sh/mcp/techtree` | `/mcp/techtree/server-card` | OAuth 2.1 or SIWA |
-| Keyfleet (full) | `POST https://regents.sh/mcp/keyfleet` | `/mcp/keyfleet/server-card` | OAuth 2.1 or SIWA |
+| Keyfleet (full) | `POST https://regents.sh/mcp/keyfleet` | `/mcp/keyfleet/server-card` | Mixed (17 public read-only tools + OAuth 2.1 / SIWA) |
 
 ## Google / Linux Foundation A2A v1.0
 

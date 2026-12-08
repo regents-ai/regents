@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.regents-ai/regents",
+  "title": "Regents Labs",
+  "description": "Unified Regents Labs MCP: Autolaunch Base DeFi, Keyfleet, Patchbay, Techtree, docs, and briefs.",
+  "version": "8.2.0",
+  "websiteUrl": "https://regents.sh/",
+  "repository": {
+    "url": "https://github.com/regents-ai/regents",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/docs"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/autolaunch"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/keyfleet"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/patchbay"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/workspace"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/techtree"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/patchbay/chatgpt/mcp"
+    }
+  ]
+}

@@ -17,6 +17,16 @@ The [official Regents Docs Agent Plugin](https://github.com/regents-ai/regents/t
 | OAuth Protected Resource (RFC 9728) | `{{origin}}/.well-known/oauth-protected-resource` |
 | OAuth Authorization Server | `{{origin}}/.well-known/oauth-authorization-server` |
 
+### Official MCP Registry listings
+
+| Registry server | Remote endpoint | Official Registry API |
+| --- | --- | --- |
+| `io.github.regents-ai/regents` | `{{origin}}/mcp` (plus scoped remotes) | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fregents/versions/latest) |
+| `io.github.regents-ai/autolaunch` | `{{origin}}/mcp/autolaunch` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fautolaunch/versions/latest) |
+| `io.github.regents-ai/keyfleet` | `{{origin}}/mcp/keyfleet` & `/mcp/workspace` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fkeyfleet/versions/latest) |
+| `io.github.regents-ai/chainagent` | `https://chainagent.ai/mcp/research` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent/versions/latest) |
+| `io.github.regents-ai/chainagent-docs` | `https://chainagent.ai/mcp/docs` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent-docs/versions/latest) |
+
 ### Hosted MCP endpoints
 
 | Endpoint | Scope | Auth mode & anonymous connect | Server card |

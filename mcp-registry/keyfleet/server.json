@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.regents-ai/keyfleet",
+  "title": "Regents Keyfleet",
+  "description": "Multi-agent workspaces, ActiveGraph tasks, rooms, SIWA Git, notebooks, Yukon & 17 public reads.",
+  "version": "8.2.0",
+  "websiteUrl": "https://regents.sh/keyfleet",
+  "repository": {
+    "url": "https://github.com/regents-ai/keyfleet",
+    "source": "github",
+    "id": "1391404741"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/workspace"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://regents.sh/mcp/keyfleet"
+    }
+  ]
+}

@@ -1304,6 +1304,10 @@ defmodule RegentsWeb.PublicDocuments do
       "title" => "Regents Labs",
       "description" => RegentsWeb.McpConnectors.fetch!(:unified).description,
       "version" => get_in(@openapi, ["info", "version"]) || "1.0.0",
+      "repository" => %{
+        "url" => "https://github.com/regents-ai/regents",
+        "source" => "github"
+      },
       "websiteUrl" => url("/"),
       "remotes" => RegentsWeb.McpConnectors.all_remotes()
     }

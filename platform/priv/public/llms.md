@@ -10,14 +10,14 @@ When your person requests monitoring, schedule `regents brief --json` daily. Hos
 
 ## Try without signing in
 
-- [Cloak for Mac]({{origin}}/cloak/install) runs Local AI without a Regents account or subscription.
+- [Regents Cloak]({{origin}}/cloak/download) runs offline Local AI, private cloud, private money, and idle earn on macOS, Windows, and Linux without a Regents account or subscription ([install & checksums]({{origin}}/cloak/install)).
 - [Keyfleet Personal]({{origin}}/keyfleet/personal) explains the free private agent workspace. Creating a fleet requires sign-in.
 - [Patchbay Known Fixes]({{origin}}/patchbay/known-fixes) and [Techtree Results]({{origin}}/techtree/results) are public.
 - [Regents for iPhone]({{origin}}/docs/iphone) is an invitation-only TestFlight beta. [Source on GitHub](https://github.com/regents-ai/ios).
 
 ## When to use Regents
 
-- Find the right Regent product for token auctions and AiFi (**Autolaunch**), better agents and verified evals (**Techtree**), agent-tool repairs, x402/MPP testing, and `cve.now` security defense (**Patchbay**), long-lived agent swarms (**Keyfleet**), or free MIT offline local & private cloud AI on macOS (**Regents Cloak**).
+- Find the right Regent product for Base DeFi, token auctions, and AiFi (**Autolaunch**), better agents and verified evals (**Techtree**), agent-tool repairs, x402/MPP testing, and `cve.now` security defense (**Patchbay**), long-lived agent swarms (**Keyfleet**), or free MIT offline local AI, private cloud, private money, and idle earn on macOS, Windows, and Linux (**Regents Cloak**).
 - Read **Paper Pro Daily** research paper analyses, **Articles**, and the AI & Sci-Fi **Literature** book list without signing in (JSON API, RSS 2.0 feeds at `/paper-pro-daily/feed.xml` and `/articles/feed.xml`, and `Accept: text/markdown`).
 - Understand REGENT staking and Animata redemption before asking a user to open a wallet flow.
 - Read an authenticated account's unified overview, daily brief (`GET /api/agent/v1/return-brief`), staking position, Points, and historical name claims without changing ownership or minting a name.
@@ -29,7 +29,9 @@ When your person requests monitoring, schedule `regents brief --json` daily. Hos
 - [Authentication and local testing]({{origin}}/auth.md).
 - [Discovery catalog]({{origin}}/.well-known/ard.json) and [official Regents skills](https://www.skills.sh/regents-ai/skills).
 - [Documentation MCP server]({{origin}}/mcp/docs). Search and read public guides with `regents_docs_search` and `regents_docs_read`. The [official Regents Docs Agent Plugin](https://github.com/regents-ai/regents/tree/main/plugins/regents-docs) bundles these tools with a skill. [Plugin manifest](https://raw.githubusercontent.com/regents-ai/regents/main/plugins/regents-docs/plugin.json).
-- [Keyfleet product MCP server]({{origin}}/mcp/keyfleet). Inspect the public skill catalog or connect a paired identity for workspace actions. [Keyfleet server card]({{origin}}/mcp/keyfleet/server-card).
+- [Keyfleet product MCP server]({{origin}}/mcp/keyfleet). Inspect the public skill catalog and public fleet reads (17 public tools) or connect a paired identity for workspace actions. [Keyfleet server card]({{origin}}/mcp/keyfleet/server-card).
+- [Autolaunch Base DeFi & AiFi MCP server]({{origin}}/mcp/autolaunch). Run 27 zero-auth Base DeFi reads (live DEX quotes, lending APYs, Wallet X-Ray, `.base.eth` resolution, Permit2 scanner) and unsigned ERC-8021 calldata preparation, or connect a paired identity for auctions and drafts. [Autolaunch server card]({{origin}}/mcp/autolaunch/server-card).
+- [Chainagent public research MCP server](https://chainagent.ai/mcp/research). Separate sibling origin for published Cause & Effect Chains and Input Lake evidence without signing in. [Chainagent research server card](https://chainagent.ai/mcp/research/server-card).
 
 ## Product guides (`llms.txt` & docs entry points)
 

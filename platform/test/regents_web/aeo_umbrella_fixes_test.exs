@@ -356,7 +356,8 @@ defmodule RegentsWeb.AeoUmbrellaFixesTest do
 
       assert products["cloak"].summary =~ "MIT"
       assert products["cloak"].summary =~ "CloakDoor"
-      assert products["cloak"].summary =~ "Darkbloom Earn"
+      assert products["cloak"].summary =~ "Darkbloom"
+      assert products["cloak"].summary =~ "Antseed"
     end
 
     test "/about contains comparison table, fee-split table, and no pre-cutover phrasing" do

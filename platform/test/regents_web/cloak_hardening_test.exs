@@ -576,5 +576,26 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Windows 0.7.3 Beta 1"
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
+
+    test "fallback Cloak release pin matches 0.9.1-535 and /server.json links GitHub repository" do
+      rel = Cloak.release_checksums()
+      assert rel.tag == "0.9.1-535"
+
+      assert rel.dmg_sha256 ==
+               "d5133739ae35856ecc20e4c84cb6b3cd39d2a158a3fc003aef6ae9c911aa0d45"
+
+      conn =
+        conn(:get, "/server.json")
+        |> put_req_header("accept", "application/json")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert conn.status == 200
+      body = Jason.decode!(conn.resp_body)
+      assert body["name"] == "io.github.regents-ai/regents"
+      assert body["repository"]["url"] == "https://github.com/regents-ai/regents"
+      assert body["repository"]["source"] == "github"
+      assert Enum.any?(body["remotes"], &(&1["url"] =~ "/mcp/autolaunch"))
+      assert Enum.any?(body["remotes"], &(&1["url"] =~ "/mcp/docs"))
+    end
   end
 end
