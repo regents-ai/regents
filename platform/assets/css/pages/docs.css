@@ -487,19 +487,25 @@
 .docs-table {
   margin: 0 0 var(--space-3);
   overflow-x: auto;
+  scrollbar-width: thin;
   border: 1px solid var(--docs-rule);
   border-radius: var(--radius-md);
+  background:
+    linear-gradient(to right, var(--color-bg) 30%, transparent) left center / 2.25rem 100% no-repeat local,
+    linear-gradient(to left, var(--color-bg) 30%, transparent) right center / 2.25rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--color-fg) 14%, transparent), transparent) left center / 0.875rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--color-fg) 14%, transparent), transparent) right center / 0.875rem 100% no-repeat scroll;
 }
 
 .docs-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .docs-table th,
 .docs-table td {
-  padding: var(--space-1) var(--space-2);
+  padding: 0.5rem 0.75rem;
   border-block-end: 1px solid var(--docs-rule);
   text-align: start;
   vertical-align: top;
@@ -514,10 +520,11 @@
 }
 
 .docs-table td:first-child {
-  min-inline-size: 9rem;
+  min-inline-size: 7.5rem;
 }
 
 .docs-table td code {
+  font-size: 0.8125em;
   overflow-wrap: break-word;
   word-break: normal;
 }

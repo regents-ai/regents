@@ -18,6 +18,7 @@ import {copyStatusMessage, copyWithFallback} from "../copy_fallback"
 
 type MarketingPageHook = {
   el: HTMLElement
+  syncScroll?: () => void
   cleanup?: () => void
 }
 
@@ -275,6 +276,7 @@ export const MarketingPage: Hook = {
       else delete bar.dataset.over
     }
     listen(window, "scroll", place, {passive: true})
+    this.syncScroll = place
     place()
 
     // Phone sheet.
@@ -435,7 +437,12 @@ export const MarketingPage: Hook = {
     }
   },
 
+  updated(this: MarketingPageHook) {
+    this.syncScroll?.()
+  },
+
   destroyed(this: MarketingPageHook) {
+    this.syncScroll = undefined
     this.cleanup?.()
     this.cleanup = undefined
   },

@@ -20,7 +20,7 @@ async function describeCatalog(product: string, signal: AbortSignal): Promise<st
     })
     if (response.ok) {
       const manifest = await response.json()
-      if (Array.isArray(manifest?.tools)) return `${manifest.tools.length} tools in the catalog.`
+      if (Array.isArray(manifest?.tools)) return `${manifest.tools.length} MCP/CLI tools in the catalog.`
     }
   } catch {
     // A failed catalog request does not change browser support.

@@ -614,7 +614,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div id="pb-validate" class="pbt-shell">
+    <main id="pb-validate" class="pbt-shell">
       <header class="pbt-subpage-head">
         <h1>Diagnostics</h1>
         <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/app"}>Back to Terminal</a>
@@ -1768,7 +1768,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
           </p>
         </div>
       </section>
-    </div>
+    </main>
     """
   end
 

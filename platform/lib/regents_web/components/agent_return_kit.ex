@@ -59,7 +59,7 @@ defmodule RegentsWeb.Components.AgentReturnKit do
       <div class="agent-return__readiness">
         <%!-- Reserve the wrapped height of the longest browser and catalog status. --%>
         <span aria-hidden="true">
-          WebMCP isn’t built into this browser yet — use Hosted MCP or CLI above. Tool catalog unavailable.
+          WebMCP isn’t built into this browser yet — use Hosted MCP or CLI above. 999 MCP/CLI tools in the catalog.
         </span>
         <regents-webmcp-readiness
           id={"#{@product}-webmcp-readiness"}

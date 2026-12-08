@@ -79,9 +79,16 @@
     opacity: 0;
     pointer-events: none;
   }
+  /* Non-hero product pages share the page background at rest; keeping the ground
+     solid prevents scrolled chapter text from ever bleeding behind the fixed bar. */
+  .bar:not([data-over="hero"])::before {
+    opacity: 1;
+    box-shadow: none;
+  }
   .bar[data-scrolled]::before,
   .bar[data-sheet]::before {
     opacity: 1;
+    box-shadow: 0 1px 0 var(--line);
   }
   /* Without script data-scrolled is never set, so keep the bar ground solid. */
   @media (scripting: none) {
@@ -92,6 +99,7 @@
   @media (width > 64rem) {
     .bar[data-lit]::before {
       opacity: 1;
+      box-shadow: 0 1px 0 var(--line);
     }
   }
 
@@ -729,6 +737,21 @@
     .subbar__links a {
       padding-inline: 10px;
       font-size: 0.875rem;
+    }
+  }
+  @media (max-width: 30rem) {
+    .subbar__row {
+      padding-inline: var(--space-2);
+    }
+    .subbar__links {
+      gap: 2px;
+    }
+    .subbar__links a {
+      padding-inline: 7px;
+      font-size: 0.8125rem;
+    }
+    .subbar__links a.subbar__icon {
+      min-inline-size: 2rem;
     }
   }
 }
