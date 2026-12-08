@@ -60,6 +60,56 @@ defmodule RegentsWeb.Plugs.ScannerTarpitTest do
     refute ok.halted
   end
 
+  test "separate heavy and 401/404 buckets prevent monitor overlap bans while shedding bursts" do
+    opts = ScannerTarpit.init(enabled: true)
+    ip = {198, 51, 100, 77}
+
+    # 30 ordinary 401/404 responses + 2 malformed UTF-8 probes must NOT trigger a ban
+    for _ <- 1..30 do
+      c =
+        conn(:get, "/missing")
+        |> Map.put(:remote_ip, ip)
+        |> ScannerTarpit.call(opts)
+        |> send_resp(404, "not found")
+
+      assert c.status == 404
+    end
+
+    for _ <- 1..2 do
+      c =
+        conn(:post, "/api/agent/v1/patchbay/assists", "{}")
+        |> Map.put(:remote_ip, ip)
+        |> put_req_header("x-siwa-receipt", <<192, 167>>)
+        |> ScannerTarpit.call(opts)
+
+      assert c.halted
+      assert c.status == 401
+    end
+
+    still_ok =
+      conn(:get, "/sitemap.xml")
+      |> Map.put(:remote_ip, ip)
+      |> ScannerTarpit.call(opts)
+
+    refute still_ok.halted
+
+    # Reaching 90 ordinary 404 responses in 60s triggers the 429 tarpit ban
+    for _ <- 31..90 do
+      conn(:get, "/missing")
+      |> Map.put(:remote_ip, ip)
+      |> ScannerTarpit.call(opts)
+      |> send_resp(404, "not found")
+    end
+
+    banned =
+      conn(:get, "/sitemap.xml")
+      |> Map.put(:remote_ip, ip)
+      |> ScannerTarpit.call(opts)
+
+    assert banned.halted
+    assert banned.status == 429
+  end
+
   test "refuses recon probes (/.env, /.git/config) and exempts /healthz and /status" do
     opts = ScannerTarpit.init(enabled: true)
 
