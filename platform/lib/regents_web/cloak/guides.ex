@@ -627,7 +627,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
   # --- Lightweight Syntax Highlighter matching dark terminal styling ---
 
-  @bash_subcommands ~w(install upgrade tap status crypto-status assess verify doctor benchmark cluster logs login schedule taskmarket snapshot browse inspect workspace stage propose retry events recommend playbook export-lora)
+  @bash_subcommands ~w(install upgrade tap status crypto-status assess verify doctor benchmark cluster logs login schedule taskmarket wallet submissions snapshot browse inspect workspace stage propose retry events recommend playbook export-lora)
 
   defp highlight_bash_line(line) do
     trimmed = String.trim_leading(line)

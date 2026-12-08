@@ -1088,6 +1088,7 @@ defmodule RegentsWeb.Router do
           install-android
           earn-idle-darkbloom
           taskmarket
+          taskmarket-advanced
           local-ai-and-library
           radial-command-wheel
           privacy-pools-v2-per-tx-tor

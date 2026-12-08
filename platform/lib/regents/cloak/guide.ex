@@ -90,20 +90,43 @@ defmodule Regents.Cloak.Guide do
       title: "Use Taskmarket in Cloak: Request Tasks & Complete Work for USDC",
       short_title: "Taskmarket Guide",
       subtitle:
-        "Post paid tasks or earn USDC completing work from Cloak's Work tab — with local $0 models, isolated workspaces, prompt-injection screening, leak scans, biometric approvals, and crash-safe payment recovery.",
+        "Post paid tasks or earn USDC completing work from Cloak's Work tab — with a 1-click vault-sealed wallet, local $0 models, isolated workspaces, in-app submission review, leak scans, biometric approvals, and auto-recovery.",
       category: "Local Work · Taskmarket",
       reading_minutes: 7,
       badge: "Guide · Local Work",
       published_on: ~D[2026-12-08],
       summary:
-        "Complete walkthrough of Taskmarket inside Cloak's Local Work sphere for both workers and requesters: All modes setup with local-only compute, dedicated wallet and balance strip, browsing and screening tasks, working in isolated chat, staging with narrow checks and PrivacyShield leak scans, creating and funding tasks, accepting or rejecting deliveries, crash-safe reconciliation, LoRA export, CLI, and read-and-propose Context MCP tools.",
+        "Complete walkthrough of Taskmarket inside Cloak's Local Work sphere for both workers and requesters across macOS, Windows, and Linux: All modes setup with local-only compute, 1-click vault-sealed dedicated wallet, browsing and screening tasks, working in isolated chat, staging with narrow checks and PrivacyShield leak scans, posting tasks, reviewing submission manifests, accepting or requesting revisions, and one-click crash-safe recovery.",
       interactive_choices: [
+        "1-Click Vault-Sealed Wallet",
         "Complete Tasks for USDC",
-        "Request & Fund Tasks",
+        "Post Tasks & Review Submissions",
         "Isolated Chat & Leak Scan",
         "Biometric & Pin Guardrails",
-        "Crash-Safe Journal",
-        "CLI, Playbook & MCP"
+        "Auto-Recovery Banner"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
+      slug: "taskmarket-advanced",
+      title: "Taskmarket (Advanced): Agents, CLI, MCP, LoRA Playbooks & x402 Internals",
+      short_title: "Taskmarket (Advanced)",
+      subtitle:
+        "Automate Taskmarket safely with coding agents and computer-use workflows: JSON-first CLI, all 5 read-and-propose Context MCP tools, deterministic UI selectors, per-model $/hr P&L and scrubbed LoRA JSONL export, wire-spec x402 v2 EIP-3009 signing, Bundled CLI isolation, and failure-injection recovery.",
+      category: "Local Work · Agents & Protocol",
+      reading_minutes: 8,
+      badge: "Guide · Advanced",
+      published_on: ~D[2026-12-08],
+      summary:
+        "Deep-dive reference for power users and AI agents running Taskmarket through Cloak: vault-sealed wallet.seal trust boundary, complete cloak taskmarket CLI reference including wallet and submissions commands, all 5 scoped Context MCP tools, macOS accessibilityIdentifier and Windows/Linux data-testid automation hooks, hardware-matched model/LoRA P&L tracking and SFT/DPO export, x402 v2 EIP-3009 payment signing, Direct API vs Bundled CLI isolation, and failure-injection guarantees.",
+      interactive_choices: [
+        "5 Scoped Context MCP Tools",
+        "JSON-First CLI Reference",
+        "Computer-Use AX & testid Hooks",
+        "Per-Model $/hr & LoRA JSONL",
+        "x402 v2 EIP-3009 Signing",
+        "Bundled CLI & Recovery Proofs"
       ],
       interactive_options?: false,
       supports_math?: false
