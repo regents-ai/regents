@@ -537,6 +537,20 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
                  RegentAgents.HTTP.Hooks.accept(conn(:post, "/"), bad, nil)
       end
     end
+
+    test "AgentBodyReader captures raw_body and :siwa_body_complete for both call-less uplift routes" do
+      body = Jason.encode!(%{"preferred_model" => "qwen3-8b", "collateral_urls" => "none"})
+
+      for path <- ["/api/v1/techtree/skills/uplift", "/api/v1/techtree/skills/uplift/x402"] do
+        req =
+          conn(:post, path, body)
+          |> put_req_header("content-type", "application/json")
+
+        assert {:ok, ^body, updated} = RegentsWeb.Account.AgentBodyReader.read_body(req, [])
+        assert updated.assigns[:raw_body] == body
+        assert updated.private[:siwa_body_complete] == true
+      end
+    end
   end
 
   describe "AdminPilotsLive & OrdersLive UI verification" do
