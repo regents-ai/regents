@@ -75,6 +75,7 @@ defmodule RegentsWeb.StatusPage do
           <% trust = status[:trust] %>
           <% calendar = status[:uptime_calendar] %>
           <% topology = status[:topology] %>
+          <% product_metrics = status[:product_metrics] %>
 
           <section class={"status-banner status-banner--#{status.status}"} aria-live="polite">
             <div class="status-banner__top">
@@ -390,6 +391,45 @@ defmodule RegentsWeb.StatusPage do
                 </span>
                 <span>Today</span>
               </div>
+            </div>
+          </section>
+
+          <section
+            :if={product_metrics && product_metrics.products != []}
+            class="status-ns-wrap"
+            id="status-northstar-root"
+            data-northstar-payload={Jason.encode!(product_metrics)}
+            aria-label="Product North Star metrics day by day"
+          >
+            <div class="status-charts-toolbar">
+              <div class="status-charts-toolbar__title">
+                <h2>Product North Star Metrics — Day by Day</h2>
+                <span data-ns-crosshair-bar>
+                  Hover any product chart to compare daily activity across all {length(
+                    product_metrics.products
+                  )} Regents Labs products.
+                </span>
+              </div>
+              <div class="status-charts-toolbar__controls">
+                <div class="status-segmented" role="group" aria-label="Product metrics window">
+                  <button type="button" data-ns-window="30" aria-pressed="true">30d</button>
+                  <button type="button" data-ns-window="90" aria-pressed="false">90d</button>
+                </div>
+                <div class="status-segmented" role="group" aria-label="Product metrics mode">
+                  <button type="button" data-ns-mode="daily" aria-pressed="true">Daily</button>
+                  <button type="button" data-ns-mode="cumulative" aria-pressed="false">
+                    Cumulative
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="status-ns-grid">
+              <.northstar_card
+                :for={product <- product_metrics.products}
+                product={product}
+                days={product_metrics.days}
+              />
             </div>
           </section>
 
@@ -1041,6 +1081,152 @@ defmodule RegentsWeb.StatusPage do
     """
   end
 
+  attr :product, :map, required: true
+  attr :days, :list, required: true
+
+  defp northstar_card(assigns) do
+    slice_days = Enum.take(assigns.days, -30)
+    day_count = max(length(slice_days), 1)
+    bar_series = Enum.filter(assigns.product.series, &(&1.role == "bar"))
+    line_series = Enum.filter(assigns.product.series, &(&1.role == "line"))
+
+    sliced_bars =
+      Enum.map(bar_series, fn s -> Map.put(s, :slice, Enum.take(s.values, -day_count)) end)
+
+    sliced_lines =
+      Enum.map(line_series, fn s -> Map.put(s, :slice, Enum.take(s.values, -day_count)) end)
+
+    {bar_max, bar_ticks} = ns_bar_scale(sliced_bars, day_count)
+    {line_max, _} = ns_line_scale(sliced_lines)
+    bar_rects = ns_bar_rects(sliced_bars, slice_days, bar_max)
+
+    headline_30d =
+      case bar_series do
+        [] -> assigns.product.series |> Enum.map(& &1.total_30d) |> Enum.sum()
+        bars -> bars |> Enum.map(& &1.total_30d) |> Enum.sum()
+      end
+
+    headline_all =
+      case bar_series do
+        [] -> assigns.product.series |> Enum.map(& &1.total_all_time) |> Enum.sum()
+        bars -> bars |> Enum.map(& &1.total_all_time) |> Enum.sum()
+      end
+
+    assigns =
+      assign(assigns,
+        slice_days: slice_days,
+        bar_max: bar_max,
+        bar_ticks: bar_ticks,
+        line_max: line_max,
+        bar_rects: bar_rects,
+        sliced_lines: sliced_lines,
+        headline_30d: headline_30d,
+        headline_all: headline_all,
+        x_ticks: ns_x_ticks(slice_days)
+      )
+
+    ~H"""
+    <article class="status-panel status-ns-card" data-ns-card={@product.id}>
+      <header class="status-panel__head status-ns-card__head">
+        <div class="status-ns-card__title">
+          <h3>
+            <a :if={@product.url} href={@product.url} rel="noopener noreferrer">{@product.name}</a>
+            <span :if={!@product.url}>{@product.name}</span>
+          </h3>
+          <p :if={@product.north_star != ""}>{@product.north_star}</p>
+          <span class="status-chart__readout" data-ns-readout></span>
+        </div>
+        <div class="status-ns-card__kpi">
+          <strong data-ns-kpi>{format_whole(@headline_30d)}</strong>
+          <small data-ns-kpi-sub>30d · {format_whole(@headline_all)} all-time</small>
+        </div>
+      </header>
+
+      <div class="status-ns-card__body">
+        <div class="status-ns-plot">
+          <div class="status-yaxis" aria-hidden="true">
+            <span :for={tick <- @bar_ticks} style={"bottom: #{tick / @bar_max * 100}%"}>
+              {format_compact(tick)}
+            </span>
+          </div>
+          <div class="status-canvas status-ns-canvas">
+            <svg
+              viewBox="0 0 1000 150"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={"#{@product.name} daily North Star chart"}
+            >
+              <line
+                :for={tick <- @bar_ticks}
+                class="status-grid-line"
+                x1="0"
+                x2="1000"
+                y1={ns_y(tick, @bar_max)}
+                y2={ns_y(tick, @bar_max)}
+                vector-effect="non-scaling-stroke"
+              />
+              <rect
+                :for={rect <- @bar_rects}
+                class="status-ns-bar"
+                x={rect.x}
+                y={rect.y}
+                width={rect.w}
+                height={rect.h}
+                rx="1.5"
+                fill={"var(#{series_var(rect.index)})"}
+              >
+                <title>{rect.title}</title>
+              </rect>
+              <path
+                :for={ls <- @sliced_lines}
+                :if={Enum.any?(ls.slice, &(&1 > 0))}
+                class="status-ns-line"
+                d={ns_line_path(ls.slice, @line_max)}
+                stroke={"var(#{series_var(ls.index)})"}
+                vector-effect="non-scaling-stroke"
+              >
+                <title>{ls.label} (daily peak {Enum.max(ls.slice, fn -> 0 end)})</title>
+              </path>
+            </svg>
+            <span
+              :if={
+                @sliced_lines != [] and
+                  Enum.any?(@sliced_lines, fn l -> Enum.any?(l.slice, &(&1 > 0)) end)
+              }
+              class="status-ns-line-badge"
+              data-ns-line-badge
+            >
+              {hd(@sliced_lines).label}: peak {format_whole(
+                Enum.max(hd(@sliced_lines).slice, fn -> 0 end)
+              )}/d
+            </span>
+          </div>
+          <div class="status-xaxis" aria-hidden="true">
+            <span :for={{label, left} <- @x_ticks} style={"left: #{left}%"}>{label}</span>
+          </div>
+        </div>
+
+        <ul class="status-ns-legend">
+          <li :for={s <- @product.series} data-ns-series={s.key}>
+            <i
+              class={
+                if(s.role == "line", do: "status-ns-swatch--line", else: "status-ns-swatch--bar")
+              }
+              style={"background: var(#{series_var(s.index)})"}
+            ></i>
+            <span>{s.label}</span>
+            <strong data-ns-series-val={s.key}>
+              {if s.role == "line",
+                do: "#{format_whole(s.total_all_time)} unique",
+                else: format_whole(s.total_30d)}
+            </strong>
+          </li>
+        </ul>
+      </div>
+    </article>
+    """
+  end
+
   attr :label, :string, required: true
   attr :reading, :map, default: nil
 
@@ -1061,6 +1247,134 @@ defmodule RegentsWeb.StatusPage do
     </div>
     """
   end
+
+  defp ns_bar_scale(bars, day_count) do
+    peak =
+      for i <- 0..(day_count - 1) do
+        Enum.reduce(bars, 0, fn s, acc -> acc + Enum.at(s.slice, i, 0) end)
+      end
+      |> Enum.max(fn -> 0 end)
+
+    max_val = ns_nice_max(peak)
+    {max_val, [0, div(max_val, 2), max_val]}
+  end
+
+  defp ns_line_scale([]), do: {4, [0, 2, 4]}
+
+  defp ns_line_scale(lines) do
+    peak =
+      lines
+      |> Enum.flat_map(& &1.slice)
+      |> Enum.max(fn -> 0 end)
+
+    max_val = ns_nice_max(peak)
+    {max_val, [0, div(max_val, 2), max_val]}
+  end
+
+  defp ns_nice_max(peak) when peak <= 4, do: 4
+  defp ns_nice_max(peak) when peak <= 10, do: 10
+  defp ns_nice_max(peak) when peak <= 20, do: 20
+  defp ns_nice_max(peak) when peak <= 50, do: 50
+  defp ns_nice_max(peak) when peak <= 100, do: 100
+  defp ns_nice_max(peak) when peak <= 250, do: 250
+  defp ns_nice_max(peak) when peak <= 500, do: 500
+  defp ns_nice_max(peak) when peak <= 1_000, do: 1_000
+  defp ns_nice_max(peak) when peak <= 2_500, do: 2_500
+  defp ns_nice_max(peak) when peak <= 5_000, do: 5_000
+  defp ns_nice_max(peak) when peak <= 10_000, do: 10_000
+  defp ns_nice_max(peak), do: ceil(peak / 5_000) * 5_000
+
+  defp ns_y(val, max_val) when max_val > 0 do
+    clamped = val |> max(0) |> min(max_val)
+    Float.round(150 - clamped / max_val * 144 - 2, 2)
+  end
+
+  defp ns_y(_, _), do: 148.0
+
+  defp ns_bar_rects([], _days, _max_val), do: []
+
+  defp ns_bar_rects(bars, days, max_val) do
+    count = max(length(days), 1)
+    slot = 1000.0 / count
+    bar_w = Float.round(max(slot * 0.68, 3.0), 2)
+    pad = (slot - bar_w) / 2.0
+
+    days
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {day, i} ->
+      x_pos = Float.round(i * slot + pad, 2)
+
+      {rects, _acc} =
+        Enum.reduce(bars, {[], 0}, fn s, {acc_rects, base_sum} ->
+          val = Enum.at(s.slice, i, 0)
+
+          if val > 0 do
+            top_y = ns_y(base_sum + val, max_val)
+            bot_y = ns_y(base_sum, max_val)
+            h = Float.round(max(bot_y - top_y, 2.0), 2)
+
+            rect = %{
+              x: x_pos,
+              y: Float.round(bot_y - h, 2),
+              w: bar_w,
+              h: h,
+              index: s.index,
+              title: "#{day} · #{s.label}: #{format_whole(val)}"
+            }
+
+            {[rect | acc_rects], base_sum + val}
+          else
+            {acc_rects, base_sum}
+          end
+        end)
+
+      Enum.reverse(rects)
+    end)
+  end
+
+  defp ns_line_path(values, max_val) when is_list(values) and values != [] do
+    count = length(values)
+    slot = 1000.0 / max(count, 1)
+
+    values
+    |> Enum.with_index()
+    |> Enum.map_join(" ", fn {val, i} ->
+      cmd = if i == 0, do: "M", else: "L"
+      cx = Float.round((i + 0.5) * slot, 1)
+      cy = ns_y(val, max_val)
+      "#{cmd}#{cx},#{cy}"
+    end)
+  end
+
+  defp ns_line_path(_, _), do: ""
+
+  defp ns_x_ticks([]), do: []
+
+  defp ns_x_ticks(days) do
+    first = hd(days)
+    mid = Enum.at(days, div(length(days), 2))
+    last = List.last(days)
+    [{ns_short_date(first), 0}, {ns_short_date(mid), 50}, {ns_short_date(last), 100}]
+  end
+
+  defp ns_short_date(iso) when is_binary(iso) do
+    case Date.from_iso8601(iso) do
+      {:ok, d} -> Calendar.strftime(d, "%b %-d")
+      _ -> iso
+    end
+  end
+
+  defp format_compact(n) when is_number(n) and n >= 1_000_000,
+    do: "#{:erlang.float_to_binary(n / 1_000_000.0, decimals: 1)}M"
+
+  defp format_compact(n) when is_number(n) and n >= 1_000 do
+    if rem(round(n), 1_000) == 0,
+      do: "#{div(round(n), 1_000)}k",
+      else: "#{:erlang.float_to_binary(n / 1_000.0, decimals: 1)}k"
+  end
+
+  defp format_compact(n) when is_number(n), do: Integer.to_string(round(n))
+  defp format_compact(_), do: "0"
 
   defp series_var(idx), do: Enum.at(@series_vars, rem(idx || 0, length(@series_vars)))
   defp plot_height, do: @plot_height

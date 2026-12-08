@@ -35,6 +35,7 @@ defmodule Regents do
       Runtime,
       SharedReading,
       SiteTools,
+      StatusMetrics,
       Updates,
       Account,
       Account.AccessContext,

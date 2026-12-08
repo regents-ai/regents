@@ -701,6 +701,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1" do
     pipe_through :api
     get "/health", RegentsWeb.HealthController, :status
+    get "/status/product-metrics", RegentsWeb.PublicPagesController, :product_metrics
     get "/staking/summary", RegentsWeb.AgentCapabilityController, :stake_summary
     get "/docs", RegentsWeb.PublicPagesController, :document, assigns: %{document: "/docs"}
     get "/docs/search", RegentsWeb.AgentCapabilityController, :docs_search

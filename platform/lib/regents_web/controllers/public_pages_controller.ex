@@ -42,6 +42,12 @@ defmodule RegentsWeb.PublicPagesController do
     |> render(:status, [feed: feed] ++ PublicDocuments.page("/status"))
   end
 
+  def product_metrics(conn, _params) do
+    conn
+    |> put_resp_header("cache-control", "public, max-age=300, stale-while-revalidate=600")
+    |> json(Regents.StatusMetrics.snapshot())
+  end
+
   @static_page_paths %{
     "about" => "/about",
     "contact" => "/contact",

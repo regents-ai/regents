@@ -682,6 +682,174 @@
 .status-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .status-legend span { display: inline-flex; align-items: center; gap: .35rem; }
 
+/* Product North Star day-by-day charts */
+
+.status-ns-wrap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.status-ns-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.status-ns-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.status-ns-card__head {
+  align-items: start;
+}
+
+.status-ns-card__title {
+  display: grid;
+  gap: .1rem;
+  min-inline-size: 0;
+}
+
+.status-ns-card__title h3 {
+  margin: 0;
+  font-size: .9375rem;
+  font-weight: 600;
+}
+
+.status-ns-card__title a {
+  color: var(--color-fg);
+  text-decoration: none;
+}
+
+.status-ns-card__title p {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: .75rem;
+}
+
+.status-ns-card__kpi {
+  display: grid;
+  justify-items: end;
+  gap: .05rem;
+  flex: none;
+}
+
+.status-ns-card__kpi strong {
+  font-family: var(--font-family-mono);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.status-ns-card__kpi small {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+  white-space: nowrap;
+}
+
+.status-ns-card__body {
+  padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3)) var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  align-content: space-between;
+}
+
+.status-ns-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  grid-template-rows: 8.5rem 1.25rem;
+}
+
+.status-ns-canvas {
+  cursor: crosshair;
+}
+
+.status-ns-bar {
+  opacity: .9;
+}
+
+.status-ns-area {
+  opacity: .14;
+}
+
+.status-ns-line {
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.status-ns-line--secondary {
+  stroke-width: 1.75;
+  stroke-dasharray: 4 2.5;
+}
+
+.status-ns-hover-col {
+  fill: color-mix(in srgb, var(--color-link) 13%, transparent);
+  pointer-events: none;
+}
+
+.status-ns-line-badge {
+  position: absolute;
+  inset-block-start: .25rem;
+  inset-inline-end: .3rem;
+  padding: .05rem .35rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .625rem;
+  pointer-events: none;
+}
+
+.status-ns-legend {
+  display: grid;
+  gap: .2rem;
+  margin: 0;
+  padding: var(--space-1) 0 0;
+  border-block-start: 1px solid var(--hairline);
+  list-style: none;
+  font-size: .75rem;
+}
+
+.status-ns-legend li {
+  display: grid;
+  grid-template-columns: .65rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem;
+}
+
+.status-ns-legend span {
+  color: var(--color-fg-muted);
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-ns-legend strong {
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.status-ns-swatch--bar {
+  display: block;
+  inline-size: .55rem;
+  block-size: .55rem;
+  border-radius: 2px;
+}
+
+.status-ns-swatch--line {
+  display: block;
+  inline-size: .65rem;
+  block-size: .15rem;
+  border-radius: var(--radius-full);
+}
+
 /* 24-hour SVG multi-service charts */
 
 .status-charts-grid {
@@ -1164,6 +1332,7 @@
 
   .status-service__identity a:hover,
   .status-tile__title a:hover,
+  .status-ns-card__title a:hover,
   .status-page__crumbs a:hover,
   .status-page__json:hover {
     text-decoration: underline;
@@ -1174,6 +1343,7 @@
 }
 
 @media (max-width: 58rem) {
+  .status-ns-grid,
   .status-charts-grid,
   .status-two-col {
     grid-template-columns: minmax(0, 1fr);

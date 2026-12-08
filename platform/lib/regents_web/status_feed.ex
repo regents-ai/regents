@@ -25,6 +25,8 @@ defmodule RegentsWeb.StatusFeed do
   @allowed_bucket_statuses ~w(operational degraded outage no_data)
   @allowed_tones ~w(ok warning critical unknown idle)
   @allowed_service_ids ~w(regents siwa media mobile chainagent)
+  @allowed_product_ids ~w(regents siwa keyfleet patchbay techtree autolaunch cloak chainagent)
+  @allowed_series_roles ~w(bar line)
 
   @doc "Independent fallback status page URL hosted outside `regents.sh`."
   @spec fallback_url() :: String.t()
@@ -114,7 +116,8 @@ defmodule RegentsWeb.StatusFeed do
          boundary_probes: parse_boundary_probes(payload["boundary_probes"]),
          uptime_calendar: parse_uptime_calendar(payload["uptime_calendar"]),
          trust: parse_trust(payload["trust"]),
-         topology: parse_topology(payload["topology"])
+         topology: parse_topology(payload["topology"]),
+         product_metrics: parse_product_metrics(payload["product_metrics"])
        }}
     end
   end
@@ -772,6 +775,98 @@ defmodule RegentsWeb.StatusFeed do
   end
 
   defp parse_topology(_), do: nil
+
+  defp parse_product_metrics(%{"days" => days, "products" => products} = pm)
+       when is_list(days) and is_list(products) do
+    clean_days =
+      days
+      |> Enum.take(90)
+      |> Enum.filter(&(is_binary(&1) and Regex.match?(~r/^\d{4}-\d{2}-\d{2}$/, &1)))
+
+    day_count = length(clean_days)
+
+    parsed_products =
+      if day_count == 0 do
+        []
+      else
+        products
+        |> Enum.take(12)
+        |> Enum.flat_map(&parse_product_metric(&1, day_count))
+        |> Enum.uniq_by(& &1.id)
+      end
+
+    if parsed_products == [] do
+      nil
+    else
+      %{
+        generated_at: parse_timestamp(pm["generated_at"]),
+        window_days: day_count,
+        days: clean_days,
+        products: parsed_products
+      }
+    end
+  end
+
+  defp parse_product_metrics(_), do: nil
+
+  defp parse_product_metric(%{"id" => id, "name" => name, "series" => series} = item, day_count)
+       when id in @allowed_product_ids and is_binary(name) and is_list(series) do
+    parsed_series =
+      series
+      |> Enum.take(6)
+      |> Enum.with_index()
+      |> Enum.flat_map(fn
+        {%{"key" => key, "label" => label, "values" => values} = s, idx}
+        when is_binary(key) and is_binary(label) and is_list(values) ->
+          clean_vals =
+            values
+            |> Enum.take(day_count)
+            |> Enum.map(&parse_non_neg_int(&1, 0))
+
+          padded =
+            if length(clean_vals) < day_count do
+              List.duplicate(0, day_count - length(clean_vals)) ++ clean_vals
+            else
+              clean_vals
+            end
+
+          role = if s["role"] in @allowed_series_roles, do: s["role"], else: "bar"
+          total_90d = Enum.sum(padded)
+          total_30d = padded |> Enum.take(-30) |> Enum.sum()
+
+          [
+            %{
+              index: idx,
+              key: sanitize_text(key, 40),
+              label: sanitize_text(label, 64),
+              role: role,
+              values: padded,
+              total_30d: total_30d,
+              total_90d: total_90d,
+              total_all_time: parse_non_neg_int(s["total_all_time"], total_90d)
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    if parsed_series == [] do
+      []
+    else
+      [
+        %{
+          id: id,
+          name: sanitize_text(name, 48),
+          url: sanitize_url(item["url"]),
+          north_star: sanitize_text(item["north_star"] || "", 120),
+          series: parsed_series
+        }
+      ]
+    end
+  end
+
+  defp parse_product_metric(_, _day_count), do: []
 
   defp parse_bucket(%{"hour" => hour, "status" => status})
        when is_binary(hour) and status in @allowed_bucket_statuses do

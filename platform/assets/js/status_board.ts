@@ -58,7 +58,34 @@ interface CalendarPayload {
   by_service: Record<string, CalendarCell[]>
 }
 
+interface NorthStarSeries {
+  index: number
+  key: string
+  label: string
+  role: "bar" | "line"
+  values: number[]
+  total_30d: number
+  total_90d: number
+  total_all_time: number
+}
+
+interface NorthStarProduct {
+  id: string
+  name: string
+  url: string | null
+  north_star: string
+  series: NorthStarSeries[]
+}
+
+interface NorthStarPayload {
+  generated_at: string | null
+  window_days: number
+  days: string[]
+  products: NorthStarProduct[]
+}
+
 const PLOT_H = 200
+const NS_PLOT_H = 150
 const SVG_NS = "http://www.w3.org/2000/svg"
 const SERIES_VARS = [
   "var(--status-s0)",
@@ -570,9 +597,372 @@ function installTopology(root: HTMLElement): void {
   root.addEventListener("pointerleave", () => focusNode(null))
 }
 
+function fmtWhole(n: number): string {
+  return Math.round(n).toLocaleString("en-US")
+}
+
+function fmtCompact(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return n % 1_000 === 0 ? `${Math.round(n / 1_000)}k` : `${(n / 1_000).toFixed(1)}k`
+  return String(Math.round(n))
+}
+
+function fmtShortDate(iso: string): string {
+  const parts = iso.split("-")
+  if (parts.length !== 3) return iso
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  const m = Number(parts[1]) - 1
+  const d = Number(parts[2])
+  return `${months[m] ?? parts[1]} ${d}`
+}
+
+function niceNorthStarMax(peak: number): number {
+  if (peak <= 4) return 4
+  if (peak <= 10) return 10
+  if (peak <= 20) return 20
+  if (peak <= 50) return 50
+  if (peak <= 100) return 100
+  if (peak <= 250) return 250
+  if (peak <= 500) return 500
+  if (peak <= 1_000) return 1_000
+  if (peak <= 2_500) return 2_500
+  if (peak <= 5_000) return 5_000
+  if (peak <= 10_000) return 10_000
+  if (peak <= 25_000) return 25_000
+  if (peak <= 50_000) return 50_000
+  if (peak <= 100_000) return 100_000
+  return Math.ceil(peak / 25_000) * 25_000
+}
+
+function nsY(val: number, maxVal: number): number {
+  const c = Math.min(Math.max(val, 0), maxVal)
+  return Math.round((NS_PLOT_H - (c / maxVal) * (NS_PLOT_H - 6) - 2) * 100) / 100
+}
+
+function installNorthStar(root: HTMLElement): void {
+  const raw = root.dataset.northstarPayload
+  if (!raw) return
+  let payload: NorthStarPayload
+  try {
+    payload = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (!payload.days?.length || !payload.products?.length) return
+
+  let windowDays: 30 | 90 = 30
+  let mode: "daily" | "cumulative" = "daily"
+
+  const windowBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-ns-window]"))
+  const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-ns-mode]"))
+  const crosshairBar = root.querySelector<HTMLElement>("[data-ns-crosshair-bar]")
+  const cardEls = Array.from(root.querySelectorAll<HTMLElement>("[data-ns-card]"))
+  const byId = new Map<string, NorthStarProduct>(payload.products.map((p) => [p.id, p]))
+
+  function slicedDays(): string[] {
+    return payload.days.slice(-windowDays)
+  }
+
+  function slicedVals(s: NorthStarSeries, count: number): number[] {
+    const rawSlice = s.values.slice(-count)
+    if (mode === "cumulative" && s.role === "bar") {
+      let running = 0
+      return rawSlice.map((v) => {
+        running += v
+        return running
+      })
+    }
+    return rawSlice
+  }
+
+  function renderAll(): void {
+    const days = slicedDays()
+    const count = Math.max(days.length, 1)
+    const slot = 1000 / count
+    const barW = Math.round(Math.max(slot * 0.68, 3) * 100) / 100
+    const pad = (slot - barW) / 2
+
+    for (const card of cardEls) {
+      const id = card.dataset.nsCard ?? ""
+      const prod = byId.get(id)
+      if (!prod) continue
+
+      const svg = card.querySelector<SVGSVGElement>("svg")
+      const yaxis = card.querySelector<HTMLElement>(".status-yaxis")
+      const xaxis = card.querySelector<HTMLElement>(".status-xaxis")
+      const kpiEl = card.querySelector<HTMLElement>("[data-ns-kpi]")
+      const kpiSubEl = card.querySelector<HTMLElement>("[data-ns-kpi-sub]")
+      const lineBadgeEl = card.querySelector<HTMLElement>("[data-ns-line-badge]")
+      if (!svg) continue
+
+      const bars = prod.series.filter((s) => s.role === "bar")
+      const lines = prod.series.filter((s) => s.role === "line")
+      const barSlices = bars.map((s) => ({s, vals: slicedVals(s, count)}))
+      const lineSlices = lines.map((s) => ({s, vals: s.values.slice(-count)}))
+
+      let barPeak = 0
+      if (mode === "daily") {
+        for (let i = 0; i < count; i++) {
+          let sum = 0
+          for (const bs of barSlices) sum += bs.vals[i] ?? 0
+          if (sum > barPeak) barPeak = sum
+        }
+      } else {
+        for (const bs of barSlices) {
+          for (const v of bs.vals) if (v > barPeak) barPeak = v
+        }
+      }
+      const barMax = niceNorthStarMax(barPeak)
+      const barTicks = [0, Math.round(barMax / 2), barMax]
+
+      let linePeak = 0
+      for (const ls of lineSlices) {
+        for (const v of ls.vals) if (v > linePeak) linePeak = v
+      }
+      const lineMax = niceNorthStarMax(linePeak)
+
+      svg.replaceChildren()
+      for (const tick of barTicks) {
+        const yPos = nsY(tick, barMax)
+        svg.appendChild(
+          elSvg("line", {
+            class: "status-grid-line",
+            x1: 0,
+            x2: 1000,
+            y1: yPos,
+            y2: yPos,
+            "vector-effect": "non-scaling-stroke",
+          }),
+        )
+      }
+
+      // Hover column highlight (hidden until pointermove)
+      svg.appendChild(
+        elSvg("rect", {
+          class: "status-ns-hover-col",
+          x: 0,
+          y: 0,
+          width: Math.round(slot * 100) / 100,
+          height: NS_PLOT_H,
+          visibility: "hidden",
+        }),
+      )
+
+      if (mode === "daily") {
+        for (let i = 0; i < count; i++) {
+          let base = 0
+          const xPos = Math.round((i * slot + pad) * 100) / 100
+          for (const {s, vals} of barSlices) {
+            const v = vals[i] ?? 0
+            if (v <= 0) continue
+            const topY = nsY(base + v, barMax)
+            const botY = nsY(base, barMax)
+            const h = Math.round(Math.max(botY - topY, 2) * 100) / 100
+            const rect = elSvg("rect", {
+              class: "status-ns-bar",
+              x: xPos,
+              y: Math.round((botY - h) * 100) / 100,
+              width: barW,
+              height: h,
+              rx: 1.5,
+              fill: SERIES_VARS[s.index % SERIES_VARS.length],
+            })
+            const title = document.createElementNS(SVG_NS, "title")
+            title.textContent = `${days[i]} · ${s.label}: ${fmtWhole(v)}`
+            rect.appendChild(title)
+            svg.appendChild(rect)
+            base += v
+          }
+        }
+      } else {
+        for (const {s, vals} of barSlices) {
+          if (!vals.some((v) => v > 0)) continue
+          const color = SERIES_VARS[s.index % SERIES_VARS.length]
+          const pts = vals.map((v, i) => [Math.round((i + 0.5) * slot * 10) / 10, nsY(v, barMax)])
+          const lineD = pts.map(([px, py], i) => `${i === 0 ? "M" : "L"}${px},${py}`).join(" ")
+          const firstX = pts[0][0]
+          const lastX = pts[pts.length - 1][0]
+          const baseY = nsY(0, barMax)
+          svg.appendChild(
+            elSvg("path", {
+              class: "status-ns-area",
+              d: `${lineD} L${lastX},${baseY} L${firstX},${baseY} Z`,
+              fill: color,
+            }),
+          )
+          svg.appendChild(
+            elSvg("path", {
+              class: "status-ns-line",
+              d: lineD,
+              stroke: color,
+              "vector-effect": "non-scaling-stroke",
+            }),
+          )
+        }
+      }
+
+      for (const {s, vals} of lineSlices) {
+        if (!vals.some((v) => v > 0)) continue
+        const color = SERIES_VARS[s.index % SERIES_VARS.length]
+        const d = vals
+          .map((v, i) => `${i === 0 ? "M" : "L"}${Math.round((i + 0.5) * slot * 10) / 10},${nsY(v, lineMax)}`)
+          .join(" ")
+        svg.appendChild(
+          elSvg("path", {
+            class: "status-ns-line status-ns-line--secondary",
+            d,
+            stroke: color,
+            "vector-effect": "non-scaling-stroke",
+          }),
+        )
+      }
+
+      if (yaxis) {
+        yaxis.replaceChildren()
+        for (const tick of barTicks) {
+          const sp = document.createElement("span")
+          sp.style.bottom = `${(tick / barMax) * 100}%`
+          sp.textContent = fmtCompact(tick)
+          yaxis.appendChild(sp)
+        }
+      }
+
+      if (xaxis) {
+        xaxis.replaceChildren()
+        const ticks: [string, number][] = [
+          [fmtShortDate(days[0]), 0],
+          [fmtShortDate(days[Math.floor(days.length / 2)]), 50],
+          [fmtShortDate(days[days.length - 1]), 100],
+        ]
+        for (const [label, left] of ticks) {
+          const sp = document.createElement("span")
+          sp.style.left = `${left}%`
+          sp.textContent = label
+          xaxis.appendChild(sp)
+        }
+      }
+
+      const kpiSrc = bars.length ? bars : prod.series
+      const winSum = kpiSrc.reduce((acc, s) => acc + (windowDays === 30 ? s.total_30d : s.total_90d), 0)
+      const allSum = kpiSrc.reduce((acc, s) => acc + s.total_all_time, 0)
+      if (kpiEl) kpiEl.textContent = fmtWhole(winSum)
+      if (kpiSubEl) kpiSubEl.textContent = `${windowDays}d · ${fmtWhole(allSum)} all-time`
+
+      if (lineBadgeEl && lineSlices.length) {
+        lineBadgeEl.textContent = `${lineSlices[0].s.label}: peak ${fmtWhole(linePeak)}/d`
+      }
+
+      for (const s of prod.series) {
+        const valEl = card.querySelector<HTMLElement>(`[data-ns-series-val="${s.key}"]`)
+        if (!valEl) continue
+        if (s.role === "line") {
+          valEl.textContent = `${fmtWhole(s.total_all_time)} unique`
+        } else {
+          const win = windowDays === 30 ? s.total_30d : s.total_90d
+          valEl.textContent = fmtWhole(win)
+        }
+      }
+    }
+  }
+
+  function updateHover(idx: number | null): void {
+    const days = slicedDays()
+    const count = Math.max(days.length, 1)
+    const slot = 1000 / count
+
+    if (idx === null || idx < 0 || idx >= days.length) {
+      for (const card of cardEls) {
+        card.querySelector(".status-ns-hover-col")?.setAttribute("visibility", "hidden")
+        const ro = card.querySelector<HTMLElement>("[data-ns-readout]")
+        if (ro) ro.textContent = ""
+        const prod = byId.get(card.dataset.nsCard ?? "")
+        if (prod) {
+          for (const s of prod.series) {
+            const valEl = card.querySelector<HTMLElement>(`[data-ns-series-val="${s.key}"]`)
+            if (!valEl) continue
+            valEl.textContent =
+              s.role === "line"
+                ? `${fmtWhole(s.total_all_time)} unique`
+                : fmtWhole(windowDays === 30 ? s.total_30d : s.total_90d)
+          }
+        }
+      }
+      if (crosshairBar) {
+        crosshairBar.textContent = `Hover any product chart to compare daily activity across all ${payload.products.length} Regents Labs products.`
+      }
+      return
+    }
+
+    const dayLabel = days[idx]
+    const colX = Math.round(idx * slot * 100) / 100
+
+    for (const card of cardEls) {
+      const col = card.querySelector(".status-ns-hover-col")
+      if (col) {
+        col.setAttribute("x", String(colX))
+        col.setAttribute("visibility", "visible")
+      }
+      const prod = byId.get(card.dataset.nsCard ?? "")
+      if (!prod) continue
+
+      const parts: string[] = []
+      for (const s of prod.series) {
+        const vals = slicedVals(s, count)
+        const v = vals[idx] ?? 0
+        const valEl = card.querySelector<HTMLElement>(`[data-ns-series-val="${s.key}"]`)
+        if (valEl) valEl.textContent = mode === "cumulative" && s.role === "bar" ? `${fmtWhole(v)} cum.` : fmtWhole(v)
+        parts.push(`${s.label}: ${fmtWhole(v)}`)
+      }
+      const ro = card.querySelector<HTMLElement>("[data-ns-readout]")
+      if (ro) ro.textContent = `${fmtShortDate(dayLabel)} · ${parts.join(" · ")}`
+    }
+
+    if (crosshairBar) {
+      const modeLabel = mode === "cumulative" ? `${windowDays}d cumulative` : "daily"
+      crosshairBar.textContent = `${dayLabel} UTC · Synchronized ${modeLabel} readout across all ${payload.products.length} products`
+    }
+  }
+
+  for (const card of cardEls) {
+    const canvas = card.querySelector<HTMLElement>(".status-ns-canvas")
+    if (!canvas) continue
+    canvas.addEventListener("pointermove", (ev) => {
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const ratio = Math.min(Math.max((ev.clientX - rect.left) / rect.width, 0), 0.9999)
+      const idx = Math.floor(ratio * slicedDays().length)
+      updateHover(idx)
+    })
+    canvas.addEventListener("pointerleave", () => updateHover(null))
+  }
+
+  for (const btn of windowBtns) {
+    btn.addEventListener("click", () => {
+      windowDays = btn.dataset.nsWindow === "90" ? 90 : 30
+      for (const b of windowBtns) b.setAttribute("aria-pressed", String(b === btn))
+      renderAll()
+      updateHover(null)
+    })
+  }
+
+  for (const btn of modeBtns) {
+    btn.addEventListener("click", () => {
+      mode = btn.dataset.nsMode === "cumulative" ? "cumulative" : "daily"
+      for (const b of modeBtns) b.setAttribute("aria-pressed", String(b === btn))
+      renderAll()
+      updateHover(null)
+    })
+  }
+
+  renderAll()
+}
+
 export function installStatusBoard(): void {
   const page = document.getElementById("system-status")
   if (!page) return
+
+  const nsRoot = page.querySelector<HTMLElement>("[data-northstar-payload]")
+  if (nsRoot) installNorthStar(nsRoot)
 
   const chartsRoot = page.querySelector<HTMLElement>("[data-chart-payload]")
   if (chartsRoot) installCharts(chartsRoot)

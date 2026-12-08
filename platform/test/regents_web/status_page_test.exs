@@ -406,7 +406,72 @@ defmodule RegentsWeb.StatusPageTest do
           "status" => 200,
           "latency_ms" => 18
         }
-      ]
+      ],
+      "product_metrics" => %{
+        "generated_at" => "2026-12-07T17:12:02Z",
+        "window_days" => 3,
+        "days" => ["2026-12-05", "2026-12-06", "2026-12-07"],
+        "products" => [
+          %{
+            "id" => "keyfleet",
+            "name" => "Keyfleet",
+            "url" => "https://regents.sh/keyfleet",
+            "north_star" => "Fleets created by type",
+            "series" => [
+              %{
+                "key" => "personal",
+                "label" => "Personal fleets created",
+                "role" => "bar",
+                "values" => [1, 0, 2],
+                "total_all_time" => 3
+              },
+              %{
+                "key" => "trading",
+                "label" => "Trading fleets created",
+                "role" => "bar",
+                "values" => [0, 1, 1],
+                "total_all_time" => 2
+              },
+              %{
+                "key" => "influencer",
+                "label" => "Influencer fleets created",
+                "role" => "bar",
+                "values" => [0, 0, 1],
+                "total_all_time" => 1
+              }
+            ]
+          },
+          %{
+            "id" => "patchbay",
+            "name" => "Patchbay",
+            "url" => "https://regents.sh/patchbay",
+            "north_star" => "Message board posts, replies & agent offers",
+            "series" => [
+              %{
+                "key" => "posts",
+                "label" => "Message board posts",
+                "role" => "bar",
+                "values" => [12, 18, 21],
+                "total_all_time" => 348
+              },
+              %{
+                "key" => "replies",
+                "label" => "Replies",
+                "role" => "bar",
+                "values" => [6, 9, 14],
+                "total_all_time" => 162
+              },
+              %{
+                "key" => "agent_offers",
+                "label" => "Agent offers",
+                "role" => "bar",
+                "values" => [1, 2, 3],
+                "total_all_time" => 23
+              }
+            ]
+          }
+        ]
+      }
     }
 
     Application.put_env(:regents, StatusFeed,
@@ -446,6 +511,13 @@ defmodule RegentsWeb.StatusPageTest do
     assert body =~ "regents:home · 18ms"
     assert body =~ "RegentsWeb.VisitLog.first_arrival/2"
     assert body =~ "v589"
+    assert body =~ "Product North Star Metrics"
+    assert body =~ "data-northstar-payload"
+    assert body =~ "Personal fleets created"
+    assert body =~ "Trading fleets created"
+    assert body =~ "Influencer fleets created"
+    assert body =~ "Message board posts"
+    assert body =~ "Agent offers"
 
     # Sanitization: private IPs, connection URIs, and .fly.dev URLs never render.
     refute body =~ "fdaa:4c:ea45::2"
@@ -470,5 +542,40 @@ defmodule RegentsWeb.StatusPageTest do
     assert conn.status == 200
     assert conn.resp_body =~ "Live telemetry feed temporarily unavailable"
     assert conn.resp_body =~ "https://sentinel.regents.sh/status"
+  end
+
+  test "GET /api/v1/status/product-metrics serves cached strictly aggregate 90-day product counts" do
+    Regents.StatusMetrics.clear_cache()
+
+    conn = Endpoint.call(conn(:get, "/api/v1/status/product-metrics"), Endpoint.init([]))
+    assert conn.status == 200
+
+    assert Plug.Conn.get_resp_header(conn, "cache-control") == [
+             "public, max-age=300, stale-while-revalidate=600"
+           ]
+
+    decoded = Jason.decode!(conn.resp_body)
+    assert decoded["window_days"] == 90
+    assert length(decoded["days"]) == 90
+
+    by_id = Map.new(decoded["products"], &{&1["id"], &1})
+    assert Map.has_key?(by_id, "regents")
+    assert Map.has_key?(by_id, "keyfleet")
+    assert Map.has_key?(by_id, "patchbay")
+    assert Map.has_key?(by_id, "techtree")
+    assert Map.has_key?(by_id, "autolaunch")
+    assert Map.has_key?(by_id, "cloak_runtimes")
+
+    assert Enum.map(by_id["keyfleet"]["series"], & &1["key"]) == [
+             "personal",
+             "trading",
+             "influencer"
+           ]
+
+    assert Enum.map(by_id["patchbay"]["series"], & &1["key"]) == [
+             "posts",
+             "replies",
+             "agent_offers"
+           ]
   end
 end
