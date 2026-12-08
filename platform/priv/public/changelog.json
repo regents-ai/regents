@@ -23,13 +23,14 @@
         {
           "id": "cloak-download-hub-guides-and-changelog-sync",
           "date": "2026-12-07",
-          "version": "Web v600–v602",
+          "version": "Web v600–v603",
           "title": "Cloak Download hub redesign, interactive Cloak Guides, and homepage alignment",
           "summary": "Rebuilt /cloak/download as a full-bleed matte bento hub across macOS, Windows, Linux, iOS, and CLI, launched Ash-powered interactive Cloak Guides, aligned marketing GitHub links, and hardened UTF-8 request boundaries.",
           "improvements": [
             "Redesigned /cloak/download with full-bleed borderless bento rows, distinct Cloak crown platform marks, evenly aligned Mobile cards with QR trigger, and CLI & Verify checksum shortcuts.",
             "Launched interactive /cloak/guides starting with the Privacy Pools v2 per-transaction Tor walkthrough, with copy-for-agent and raw Markdown views.",
-            "Updated the homepage hero around Cloak (local AI and private payments) and Techtree (provable Skills, Models, and Evals uplift), linked canonical GitHub repositories on every marketing page, and updated regents-cli to v2.0.2."
+            "Updated the homepage hero around Cloak (local AI and private payments) and Techtree (provable Skills, Models, and Evals uplift), linked canonical GitHub repositories on every marketing page, and updated regents-cli to v2.0.2.",
+            "Added Edge ScannerTarpit protection and upgraded /status to a 10x live observability board."
           ],
           "fixes": [
             "Hardened SIWA and Patchbay request boundaries to reject invalid UTF-8 payloads cleanly with HTTP 400/401 before JSON encoding or URI parsing.",
@@ -3794,6 +3795,21 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-22",
+          "date": "2026-12-07",
+          "version": "Internal TestFlight 22",
+          "title": "4-way parallel model downloads, Cloak Mesh SSE streaming, and Hybrid Auto routing",
+          "summary": "Added resumable 4-segment HTTP range downloads for Inkling 2 Mini, live Cloak Mesh SSE token streaming and model discovery, Hybrid Auto inference routing, and BaseScan/CSV/Redis hardening.",
+          "improvements": [
+            "Added 4-way parallel HTTP 206 checkpoint downloads with .part.json resume state, fail-closed Content-Range checks, and streaming SHA-256 verification for faster Inkling 2 Mini installs.",
+            "Added Cloak Mesh SSE token streaming over /v1/chat/stream (with automatic fallback to /v1/chat/turn) and /v1/models discovery sorted with loaded models first.",
+            "Added Hybrid Auto inference routing across on-device Inkling 2 Mini, paired Cloak Desktop mesh, and Private Cloud (Venice Private/TEE and Boundless MPP)."
+          ],
+          "fixes": [
+            "Hardened BaseScan URL validation, CSV export formula-injection neutralization, streaming Markdown parsing, Redis CAS spend policies, QR auth checks, and direct FCM HTTP v1 Android push delivery."
+          ]
+        },
+        {
           "id": "testflight-21",
           "date": "2026-12-07",
           "version": "Internal TestFlight 21",
@@ -5625,10 +5641,11 @@
         {
           "id": "autolaunch-home-polish-tours-and-market-resilience",
           "date": "2026-12-07",
-          "version": "Web v599–v600",
+          "version": "Web v599–v603",
           "title": "App home redesign, on-demand Tours, and multi-market resilience",
           "summary": "Redesigned /autolaunch/app home with a five-stage motion and UI restraint sweep, added on-demand guided Tours, and expanded market intelligence across all deployed covered-call markets with shared GeckoTerminal pacing.",
           "improvements": [
+            "Resolved .base.eth Basename signers across Base DeFi tools, added Permit2 approval scanning in Wallet X-Ray, and polished Portfolio, Trade, and Earn views.",
             "Redesigned /autolaunch/app home with a five-stage motion audit and UI restraint sweep.",
             "Added on-demand guided Tours to Autolaunch and expanded covered-call market reads with partial-failure retention."
           ],

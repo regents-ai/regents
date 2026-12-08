@@ -1,7 +1,8 @@
 # Changelog
 
-## 7 December 2026: App home polish, on-demand Tours, and multi-market resilience
+## 7 December 2026: App home polish, .base.eth & Permit2 X-Ray, on-demand Tours, and multi-market resilience
 
+- **`.base.eth` signers, Permit2 scanning & Portfolio/Trade/Earn polish.** Resolved `.base.eth` Basename signers across Base DeFi tools, added Permit2 approval scanning in Wallet X-Ray, and polished Portfolio, Trade, and Earn views.
 - **App home redesign & motion polish.** Redesigned `/autolaunch/app` home with the five-stage motion audit and UI restraint sweep, and added on-demand guided Tours with seamless SVG spotlight cutouts and curved connector arrows.
 - **Multi-market resilience & rate-limit pacing.** Expanded covered-call market intelligence across every deployed market with partial-failure retention and shared sequential GeckoTerminal pacing with HTTP 429 `Retry-After` cooldowns.
 
