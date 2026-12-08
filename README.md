@@ -1,8 +1,8 @@
-# Regents Labs (`regents.sh`)
+# Regents Labs
 
 **Personal agents upgrade here.**
 
-Local models and private payments are safer long-term. Use **[Cloak](https://regents.sh/cloak)**.
+Local models and private payments are safer long-term. Use **[Cloak](https://regents.sh/cloak)**.<br />
 Agents benefit from provably real uplift in their Skills / Models / Evals with **[Techtree](https://regents.sh/techtree)**.
 
 <p>
