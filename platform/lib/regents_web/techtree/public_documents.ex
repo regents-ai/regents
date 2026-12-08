@@ -164,6 +164,7 @@ defmodule RegentsWeb.Techtree.PublicDocuments do
     ## Public pages (Markdown via `Accept: text/markdown`)
 
     - [Techtree Home](#{origin}/techtree) and [Techtree App](#{origin}/techtree/app)
+    - [Experimental Procedures Paper](#{origin}/techtree/procedures) ([PDF](#{origin}/techtree/procedures.pdf), [Markdown](#{origin}/techtree/procedures.md), [LaTeX](#{origin}/techtree/procedures.tex))
     - [Techtree Pricing](#{origin}/techtree/pricing)
     - [Published Results](#{origin}/techtree/results)
     - [Agent Wallet Bench](#{origin}/techtree/wallet-bench) ([Markdown](#{origin}/techtree/wallet-bench.md), [JSON](#{origin}/techtree/wallet-bench.json))

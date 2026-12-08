@@ -228,7 +228,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
     #{pilot_md}
 
-    - [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
+    - [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
     #{demonstrations_markdown(Comparisons.list())}
     ## Process
 
@@ -360,6 +360,13 @@ defmodule RegentsWeb.Techtree.HomeLive do
               >
                 Scope a Pilot (15 min)
                 <span :if={@pilot_cta_external} class="visually-hidden">, opens in a new tab</span>
+              </a>
+              <a
+                id="techtree-app-procedures-cta"
+                href="/techtree/procedures"
+                class="rg-button rg-button--secondary"
+              >
+                Experimental Procedures Paper
               </a>
               <a href="#demonstration" class="rg-button rg-button--secondary">
                 See Reproducible Before/After Proof

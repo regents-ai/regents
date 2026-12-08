@@ -99,6 +99,14 @@ defmodule RegentsWeb.ContentSecurityPolicy do
     |> render()
   end
 
+  @doc "Sign-in plus same-origin PDF framing on Techtree's Experimental Procedures Paper page."
+  def procedures do
+    sign_in_directives()
+    |> add(%{"frame-src" => ["'self'"]})
+    |> List.keystore("object-src", 0, {"object-src", ["'self'"]})
+    |> render()
+  end
+
   @doc "The Autolaunch account's X profile images, alongside wallet sign-in."
   def autolaunch do
     sign_in_directives()

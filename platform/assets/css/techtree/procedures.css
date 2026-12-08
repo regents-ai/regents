@@ -1,0 +1,278 @@
+@scope (:root[data-product="techtree"]:not([data-marketing])) {
+/* Experimental Procedures Paper (/techtree/procedures):
+   Inline PDF viewer, Markdown prose view, and LaTeX source inspection built on
+   Techtree's existing mk-section and Regent UI surface/typography tokens. */
+
+.proc-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.proc-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+
+.proc-meta__item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.proc-meta__item dt {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.proc-meta__item dd {
+  margin: 0;
+  color: var(--color-fg);
+  font-family: var(--font-family-ui);
+  font-size: 0.9rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.proc-meta__digest {
+  font-family: var(--font-family-mono);
+  font-size: 0.84rem;
+}
+
+.proc-meta__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.proc-meta__links a {
+  color: var(--color-link);
+  font-family: var(--font-family-mono);
+  font-size: 0.84rem;
+  text-decoration: none;
+}
+
+.proc-meta__links a:hover,
+.proc-meta__links a:focus-visible {
+  text-decoration: underline;
+}
+
+.proc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.proc-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.proc-tab {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.proc-tab:hover {
+  color: var(--color-fg);
+}
+
+.proc-tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.proc-tab--active {
+  border-color: var(--hairline-strong);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: var(--shadow-sm);
+}
+
+.proc-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.proc-link {
+  color: var(--color-link);
+  font-family: var(--font-family-ui);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.proc-link:hover,
+.proc-link:focus-visible {
+  text-decoration: underline;
+}
+
+.proc-viewer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.proc-pdf__frame {
+  display: block;
+  width: 100%;
+  min-height: 78vh;
+  height: clamp(36rem, 80vh, 66rem);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+  box-shadow: var(--shadow-sm);
+}
+
+.proc-pdf__fallback {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.proc-pdf__fallback a {
+  color: var(--color-link);
+}
+
+.proc-inline-switch {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.proc-panel {
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.proc-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--color-surface-sunken);
+}
+
+.proc-panel__meta {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.proc-panel__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.proc-prose {
+  padding: var(--space-4);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.proc-prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.proc-code {
+  margin: 0;
+  padding: var(--space-4);
+  max-height: 76vh;
+  overflow: auto;
+  background: var(--color-surface-sunken);
+  color: var(--color-fg);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.proc-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.proc-next__link {
+  color: var(--color-fg);
+  font-family: var(--font-family-ui);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.proc-next__link:hover,
+.proc-next__link:focus-visible {
+  color: var(--color-link);
+}
+
+@media (max-width: 47.99rem) {
+  .proc-pdf__frame {
+    min-height: 62vh;
+    height: 68vh;
+  }
+
+  .proc-panel__head,
+  .proc-prose,
+  .proc-code {
+    padding: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proc-tab {
+    transition: none;
+  }
+}
+}

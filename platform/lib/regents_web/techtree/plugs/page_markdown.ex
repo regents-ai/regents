@@ -33,6 +33,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     HomeLive,
     ModelAccess,
     Outage,
+    ProceduresLive,
     PublicDocuments,
     RunsLive,
     ServiceLive,
@@ -56,6 +57,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     ServiceLive => :service,
     FormalLive => :formal,
     BuildingOnLive => :building_on,
+    ProceduresLive => :procedures,
     TddShowcaseLive => :tdd,
     TrainLive.Show => :train_comparison
   }
@@ -167,6 +169,8 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
 
   defp markdown(:building_on, %{private: %{phoenix_live_view: {_view, opts, _session}}}),
     do: opts |> Keyword.fetch!(:action) |> BuildingOnLive.markdown()
+
+  defp markdown(:procedures, _conn), do: ProceduresLive.markdown()
 
   defp markdown(:formal, _conn) do
     PublicDocuments.formal()

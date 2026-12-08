@@ -262,6 +262,13 @@ defmodule RegentsWeb.Router do
     }
   end
 
+  # sobelow_skip ["Config.CSP"]
+  pipeline :techtree_procedures do
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" => ContentSecurityPolicy.procedures()
+    }
+  end
+
   pipeline :techtree do
     plug :put_product, "techtree"
     plug :put_layout, html: {RegentsWeb.Techtree.Layouts, :app}
@@ -1206,6 +1213,15 @@ defmodule RegentsWeb.Router do
     end
   end
 
+  # Crossing into the inline PDF viewer must fetch a new document and its same-origin frame CSP.
+  scope "/techtree", RegentsWeb.Techtree do
+    pipe_through [:techtree_browser, :techtree, :techtree_procedures]
+
+    RegentsWeb.Techtree.live_session :techtree_procedures do
+      live "/procedures", ProceduresLive
+    end
+  end
+
   scope "/techtree", RegentsWeb.Techtree do
     pipe_through [:techtree_browser, :techtree]
 
@@ -1281,6 +1297,9 @@ defmodule RegentsWeb.Router do
     get "/wallet-bench.md", WalletBenchController, :markdown
     get "/wallet-bench/:id/evidence/:turn/:file", WalletBenchEvidenceController, :show
     get "/wallet-bench/:id/results.zip", WalletBenchEvidenceController, :results
+    get "/procedures.pdf", ProceduresController, :pdf
+    get "/procedures.tex", ProceduresController, :latex
+    get "/procedures.md", ProceduresController, :markdown
   end
 
   # Every Skill comparison, the Wallet Bench scores and one wallet test's record,

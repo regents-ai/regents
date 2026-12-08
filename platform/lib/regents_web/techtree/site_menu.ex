@@ -53,6 +53,7 @@ defmodule RegentsWeb.Techtree.SiteMenu do
         )
       ),
       column("site", "Site", [
+        link("Experimental Procedures Paper", ~p"/techtree/procedures"),
         link("Pricing", ~p"/techtree/pricing"),
         link("Results", ~p"/techtree/results"),
         link("Building on Prime Intellect", ~p"/techtree/building-on-primeintellect"),
