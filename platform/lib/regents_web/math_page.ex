@@ -2,14 +2,27 @@ defmodule RegentsWeb.MathPage do
   @moduledoc """
   Regents Labs Math Results page at `/math`.
 
-  Combines the published cryptanalysis & big-key obfuscation papers, offline
-  reproducibility artifacts, and the live client-side verification workbench
-  inside the standard Regents Labs header and design-token system.
+  Combines published research papers (cryptanalysis, big-key obfuscation, and
+  cross-model representation alignment), offline reproducibility artifacts, and
+  the live client-side verification workbench inside the standard Regents Labs
+  header and design-token system.
   """
 
   use Phoenix.Component
 
   @papers [
+    %{
+      label: "Alignment",
+      title: "Role-Dependent Causal Transfer Across Language Models Under Disjoint Calibration",
+      summary:
+        "Pre-registered 6-family, 30-pair activation-transfer study and Stage 5 matched calibration-coverage intervention: role-matched R1 entity alignment beats pooled maps on 29/30 pairs (33.73% vs 24.87%, p = 0.0036), while Stage 5 splits negative endpoints into span exclusion for unseen R3 tasks (-40.5% residual, 12.1% vs 2.5% placebo) versus readout prompt-format shift plus inside-span alignment for R2 (52.8%) and R4 (34.4%).",
+      pages: "15 pages",
+      size: "586 KB",
+      pdf: "/math/assets/role_dependent_causal_transfer.pdf",
+      markdown: "/math/assets/role_dependent_causal_transfer.md",
+      bundle: "/math/assets/role_dependent_causal_transfer_release.zip",
+      bundle_label: "Release (3.5 MB)"
+    },
     %{
       label: "Paper A",
       title:
@@ -88,7 +101,7 @@ defmodule RegentsWeb.MathPage do
           <div class="math-page__header-actions">
             <a href="#math-papers" class="math-header-link">
               <Regent.Icons.icon name="file-text" />
-              <span>4 Papers</span>
+              <span>5 Papers</span>
             </a>
             <a
               href="/math/assets/bigkey_artifacts.tar.gz"
@@ -103,10 +116,9 @@ defmodule RegentsWeb.MathPage do
 
         <h1 id="math-title">Math Results</h1>
         <p class="math-page__lede">
-          Cryptanalysis, finite-parameter impossibility bounds, and live browser verifiers for
-          time-bounded 1&nbsp;GiB (<code>N = 2^33</code> bits) non-lattice obfuscation —
-          peer-reviewed PDFs, offline verifier artifacts, and interactive solvers that execute
-          directly in your browser.
+          Cross-model representation alignment, cryptanalysis, finite-parameter impossibility bounds,
+          and live browser verifiers from Regents Labs — peer-reviewed PDFs, offline reproducibility
+          bundles, and interactive solvers that execute directly in your browser.
         </p>
       </header>
 
@@ -115,8 +127,8 @@ defmodule RegentsWeb.MathPage do
           <div>
             <h2 id="math-papers-title">Research papers</h2>
             <p class="math-papers__sub">
-              December 2026 · Revised audit edition · Each study pairs a standalone PDF with its
-              live verification lab below.
+              December 2026 · Revised audit edition · Standalone PDFs, reproducibility bundles, and
+              live verification labs.
             </p>
           </div>
           <a
@@ -145,11 +157,29 @@ defmodule RegentsWeb.MathPage do
             </div>
             <div class="math-paper-row__actions">
               <a
+                :if={paper[:view]}
                 href={"##{paper.view}"}
                 data-paper-lab={paper.view}
                 class="math-paper-action"
               >
                 <span>Open lab</span>
+              </a>
+              <a
+                :if={paper[:markdown]}
+                href={paper.markdown}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="math-paper-action"
+              >
+                <span>Markdown</span>
+              </a>
+              <a
+                :if={paper[:bundle]}
+                href={paper.bundle}
+                download
+                class="math-paper-action"
+              >
+                <span>{paper[:bundle_label] || "Release (.zip)"}</span>
               </a>
               <a
                 href={paper.pdf}
@@ -166,15 +196,25 @@ defmodule RegentsWeb.MathPage do
 
         <footer class="math-papers__foot">
           <p>
-            <strong>Offline reproducibility bundle</strong>
-            — standalone Rust/Python verifiers,
-            counterexample checkers, and machine-readable JSON certificates in
+            <strong>Offline reproducibility bundles</strong>
+            — BigKey Rust/Python verifiers and JSON certificates in
             <code>bigkey_artifacts.tar.gz</code>
-            (441 KB).
+            (441 KB), and the 30-pair Stage 1 + Stage 5 alignment protocol, per-item CSV (204,660
+            rows), and raw outputs in <code>role_dependent_causal_transfer_release.zip</code>
+            (3.5 MB).
           </p>
-          <a href="/math/assets/bigkey_artifacts.tar.gz" download class="math-papers__foot-link">
-            Download .tar.gz
-          </a>
+          <div class="math-paper-row__actions">
+            <a
+              href="/math/assets/role_dependent_causal_transfer_release.zip"
+              download
+              class="math-papers__foot-link"
+            >
+              Download alignment .zip
+            </a>
+            <a href="/math/assets/bigkey_artifacts.tar.gz" download class="math-papers__foot-link">
+              Download BigKey .tar.gz
+            </a>
+          </div>
         </footer>
       </section>
 

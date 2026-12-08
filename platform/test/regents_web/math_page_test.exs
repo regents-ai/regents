@@ -38,8 +38,11 @@ defmodule RegentsWeb.MathPageTest do
                String.trim(Floki.text(el)) == "Math Results"
            end)
 
-    # Refactored papers ledger exposes all 4 studies and the offline reproducibility bundle.
+    # Refactored papers ledger exposes all 5 studies and offline reproducibility bundles.
     for href <- [
+          "/math/assets/role_dependent_causal_transfer.pdf",
+          "/math/assets/role_dependent_causal_transfer.md",
+          "/math/assets/role_dependent_causal_transfer_release.zip",
           "/math/assets/paper_a.pdf",
           "/math/assets/paper_b.pdf",
           "/math/assets/paper_c.pdf",
@@ -48,6 +51,9 @@ defmodule RegentsWeb.MathPageTest do
         ] do
       assert body =~ ~s(href="#{href}")
     end
+
+    assert body =~
+             "Role-Dependent Causal Transfer Across Language Models Under Disjoint Calibration"
 
     assert body =~ "Exposed-Cut Subspace Extraction and Controlled Gate-Mix Auditing"
     assert body =~ "Finite-Parameter BK-VGB ⇔ BK-SIO Duality"
@@ -84,6 +90,10 @@ defmodule RegentsWeb.MathPageTest do
           "/math/app.js",
           "/math/assets/charts.js",
           "/math/assets/challenge_data.js",
+          "/math/assets/role_dependent_causal_transfer.pdf",
+          "/math/assets/role_dependent_causal_transfer.md",
+          "/math/assets/role_dependent_causal_transfer_release.zip",
+          "/math/assets/transfer_figures/fig3_stage5_coverage.png",
           "/math/assets/paper_a.pdf",
           "/math/assets/bigkey_artifacts.tar.gz"
         ] do

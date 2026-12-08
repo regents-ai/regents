@@ -5,6 +5,17 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "math-role-dependent-causal-transfer-paper",
+          "date": "2026-12-08",
+          "version": "Web v623",
+          "title": "Published Role-Dependent Causal Transfer paper and Stage 5 release bundle at /math",
+          "summary": "Added Role-Dependent Causal Transfer Across Language Models Under Disjoint Calibration (15-page revised PDF with Stage 5 matched calibration-coverage intervention across 30 cross-family pairs, synchronized Markdown manuscript with figures, and the 30-file offline reproducibility archive containing 204,660 Stage 1 per-item outcomes and sealed Stage 5 results) to the Math Results ledger at /math.",
+          "improvements": [
+            "Published the 15-page Role-Dependent Causal Transfer paper (/math/assets/role_dependent_causal_transfer.pdf), web-ready Markdown manuscript (/math/assets/role_dependent_causal_transfer.md) with all four figures, and the 3.5 MB reproducibility archive (/math/assets/role_dependent_causal_transfer_release.zip) in the /math papers ledger."
+          ],
+          "fixes": []
+        },
+        {
           "id": "bigkey-math-research-workbench",
           "date": "2026-12-08",
           "version": "Web v622",

@@ -187,7 +187,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent."},
     "/math" =>
       {"Math Results",
-       "Interactive 1 GiB obfuscation and cryptanalysis verification workbench, peer-reviewed papers, and offline reproducibility artifacts from Regents Labs."},
+       "Research papers, offline reproducibility bundles, and live browser verification labs from Regents Labs covering cross-model representation alignment and 1 GiB obfuscation cryptanalysis."},
     "/start" =>
       {"Start",
        "Pair your agent with your Regents account so it can read your account, names, Points and staking for you."},
