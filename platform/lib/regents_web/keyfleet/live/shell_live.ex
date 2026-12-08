@@ -138,6 +138,8 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
        fleet_params: nil,
        fleet_place: :fleet,
        fleet_class: nil,
+       yukon_scoreboard: nil,
+       yukon_fleet_counts: nil,
        keys_topics: [],
        activity: nil,
        activity_refresh: nil,
@@ -691,6 +693,9 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   defp notice(:refresh_atlas = message, socket),
     do: AtlasLive.handle_info(message, socket)
 
+  defp notice({:yukon_scoreboard, board}, socket),
+    do: {:noreply, assign(socket, :yukon_scoreboard, board)}
+
   defp buy_key_changed(
          %{assigns: %{buy_key: %{id: fleet_id}}} = socket,
          {:keyfleet_fleet_now, fleet_id}
@@ -770,6 +775,8 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
           room_notice={@room_notice}
           season={@season}
           season_picks={@streams.season_picks}
+          yukon_scoreboard={@yukon_scoreboard}
+          yukon_fleet_counts={@yukon_fleet_counts}
         >
           <WorkspaceLive.board
             :if={@route_spec.route_id == :workspace}
@@ -950,6 +957,7 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
     |> follow_proposals(proposals_heard(socket, route_id, params, fleet_id))
     |> FleetLive.read_fleet(params, fleet_place(route_id))
     |> FleetLive.tell_map_chosen(shown)
+    |> maybe_load_yukon_scoreboard(fleet_id)
   end
 
   defp load_fleet(socket, _route_spec, _params),
@@ -963,10 +971,32 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
         fleet_place: :fleet,
         quotes: nil,
         activity: nil,
-        activity_refresh: nil
+        activity_refresh: nil,
+        yukon_fleet_counts: nil
       )
       |> stream(:fleet_who, [], reset: true)
       |> stream(:activity, [], reset: true)
+
+  defp maybe_load_yukon_scoreboard(socket, "fleet_tech_classic" = fleet_id) do
+    counts =
+      Regents.Keyfleet.YukonScoreboard.fleet_counts(
+        fleet_id,
+        actor(socket.assigns.access_context)
+      )
+
+    if connected?(socket) and is_nil(socket.assigns.yukon_scoreboard) do
+      pid = self()
+
+      Task.start(fn ->
+        send(pid, {:yukon_scoreboard, Regents.Keyfleet.YukonScoreboard.snapshot(top_n: 3)})
+      end)
+    end
+
+    assign(socket, :yukon_fleet_counts, counts)
+  end
+
+  defp maybe_load_yukon_scoreboard(socket, _fleet_id),
+    do: assign(socket, :yukon_fleet_counts, nil)
 
   # What a page of the fleet hears of its rooms, workspace and votes besides
   # its Keys: a page showing one of them hears it (a room open in the hall

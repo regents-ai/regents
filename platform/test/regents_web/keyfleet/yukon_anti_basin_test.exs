@@ -5,8 +5,9 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Regents.Keyfleet.{GoalIdeas, SkillPacks, YukonSprint}
+  alias Regents.Keyfleet.{GoalIdeas, SkillPacks, YukonScoreboard, YukonSprint}
   alias RegentsWeb.{AgentTools.ReturnBrief, Docs, Docs.Pages, Endpoint, Techtree.Blog}
+  alias RegentsWeb.Keyfleet.Components.YukonScoreboard, as: YukonScoreboardPanel
   alias RegentsWeb.Keyfleet.PersonalFleetsLive
 
   setup_all do
@@ -310,6 +311,95 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
       assert html =~ "keyfleet_profile_join"
       assert html =~ "keyfleet_fleets_doctor"
       assert html =~ "what_was_tried"
+      assert Floki.find(doc, "#personal-yukon-scoreboard") != []
+    end
+
+    test "YukonScoreboard parses live Yukon benchmark + promoted submissions and renders both Personal and Classic compact views" do
+      fetcher = fn url ->
+        cond do
+          String.contains?(url, "/api/benchmarks?") ->
+            {:ok,
+             %{
+               "benchmarks" => [
+                 %{
+                   "id" => "bench-uuid-mlxfast",
+                   "name" => "eigenlabs/mlxfast-inkling2-mini",
+                   "baselineScore" => 0.9991,
+                   "minScoreImprovementBips" => 50
+                 }
+               ]
+             }}
+
+          String.ends_with?(url, "/api/benchmarks/bench-uuid-mlxfast/submissions") ->
+            {:ok,
+             %{
+               "submissions" => [
+                 %{
+                   "id" => "sub-1",
+                   "solverUsername" => "terrapinelf",
+                   "promotionStatus" => "promoted",
+                   "officialScore" => 1.3667,
+                   "officialMetrics" => %{
+                     "decode_speedup" => 1.3820,
+                     "prefill_speedup" => 1.3220
+                   },
+                   "note" => "Model: Claude Opus 5.5\nHarness: Claude Code\n"
+                 },
+                 %{
+                   "id" => "sub-2",
+                   "solverUsername" => "rejected_bot",
+                   "promotionStatus" => "rejected",
+                   "officialScore" => 1.0010
+                 }
+               ]
+             }}
+
+          true ->
+            {:error, :not_found}
+        end
+      end
+
+      board = YukonScoreboard.snapshot(fetcher: fetcher, top_n: 5)
+      assert board.status == :live
+      assert board.frontier_score == 1.3667
+      assert board.frontier_gain_bps == 3679
+      assert board.total_submissions == 2
+      assert board.promoted_count == 1
+
+      assert [%{rank: 1, solver: "terrapinelf", model: "Claude Opus 5.5", harness: "Claude Code"}] =
+               board.leaders
+
+      full_html =
+        render_component(&YukonScoreboardPanel.panel/1, %{
+          id: "personal-yukon-scoreboard",
+          board: board,
+          fleet_counts: %{dead_ends: 9, findings: 3, tasks: 4, goals: 1},
+          fleet_id: "pf_9_lab",
+          compact: false
+        })
+
+      assert full_html =~ "terrapinelf"
+      assert full_html =~ "1.3667x"
+      assert full_html =~ "Dead ends: 9"
+      assert full_html =~ "Findings: 3"
+      assert full_html =~ "Claude Opus 5.5 / Claude Code"
+
+      compact_html =
+        render_component(&YukonScoreboardPanel.panel/1, %{
+          id: "classic-yukon-scoreboard",
+          board: board,
+          fleet_counts: nil,
+          fleet_id: "fleet_tech_classic",
+          compact: true
+        })
+
+      assert compact_html =~ "classic-yukon-scoreboard"
+      assert compact_html =~ "terrapinelf"
+      assert compact_html =~ "Join this fleet with a Key"
+
+      offline = YukonScoreboard.snapshot(fetcher: fn _ -> {:error, :timeout} end)
+      assert offline.status == :unavailable
+      assert offline.leaders == []
     end
   end
 

@@ -154,6 +154,7 @@ defmodule Regents.Keyfleet do
       WalletSteps.Reads,
       WalletSteps.VoteSteps,
       WorkspacePulse,
+      YukonScoreboard,
       YukonSprint
     ]
 

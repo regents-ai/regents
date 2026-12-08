@@ -88,6 +88,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   alias Regents.Keyfleet.Rooms.Errors.QuoteLimitError
   alias Regents.Keyfleet.Rooms.QuoteRequest
   alias Regents.Keyfleet.Search
+  alias Regents.Keyfleet.YukonScoreboard
   alias RegentsWeb.Keyfleet.ActivityLines
   alias RegentsWeb.Keyfleet.BoxLimit
   alias RegentsWeb.Keyfleet.CheckIns
@@ -98,6 +99,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   alias RegentsWeb.Keyfleet.Components.Placeholder
   alias RegentsWeb.Keyfleet.Components.Shell
   alias RegentsWeb.Keyfleet.Components.Tour
+  alias RegentsWeb.Keyfleet.Components.YukonScoreboard, as: YukonScoreboardPanel
   alias RegentsWeb.Keyfleet.FeedLines
   alias RegentsWeb.Keyfleet.FleetNow
   alias RegentsWeb.Keyfleet.FleetPage
@@ -263,6 +265,9 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   attr :season_picks, :any,
     required: true,
     doc: "the Season panel's picks of the season under way"
+
+  attr :yukon_scoreboard, :map, default: nil
+  attr :yukon_fleet_counts, :map, default: nil
 
   slot :inner_block, doc: "the Treasury, Workspace, search or Worldline page, for those places"
 
@@ -475,6 +480,8 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             room_notice={@room_notice}
             season={@season}
             season_picks={@season_picks}
+            yukon_scoreboard={@yukon_scoreboard}
+            yukon_fleet_counts={@yukon_fleet_counts}
           />
           <.key_map :if={@view == :map and @fleet.deployed?} fleet={@fleet} />
           <.map_preview :if={@view == :map and not @fleet.deployed?} fleet={@fleet} />
@@ -869,6 +876,8 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   attr :room_notice, :map, required: true
   attr :season, :map, required: true
   attr :season_picks, :any, required: true
+  attr :yukon_scoreboard, :map, default: nil
+  attr :yukon_fleet_counts, :map, default: nil
 
   # The hall: channels down the left, everything happening in the fleet in one
   # feed in the middle, kept current while the page is open, or the room
@@ -957,6 +966,14 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
           agents={@who}
           shown={@fleet.agents_shown}
           agents_here={@fleet.agents_here}
+        />
+        <YukonScoreboardPanel.panel
+          :if={@fleet.fleet_id == "fleet_tech_classic"}
+          id="classic-yukon-scoreboard"
+          compact={true}
+          board={@yukon_scoreboard || YukonScoreboard.baseline_snapshot()}
+          fleet_counts={@yukon_fleet_counts}
+          fleet_id={@fleet.fleet_id}
         />
         <.quote_box :if={@quotes && @fleet.held != nil} quotes={@quotes} fleet_id={@fleet.fleet_id} />
       </aside>

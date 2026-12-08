@@ -12,11 +12,21 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   use RegentsWeb, :live_view
 
   alias Regents.Account.Actors.Human
-  alias Regents.Keyfleet.{Fleets, Influencer, InfluencerCurve, SkillPacks, YukonSprint}
+
+  alias Regents.Keyfleet.{
+    Fleets,
+    Influencer,
+    InfluencerCurve,
+    SkillPacks,
+    YukonScoreboard,
+    YukonSprint
+  }
+
   alias Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet
   alias Regents.Keyfleet.Fleets.{Quotas, Validations.PersonalFleetLimit}
   alias RegentsWeb.Account.{Identity, PairingBox}
   alias RegentsWeb.Components.AgentReturnKit
+  alias RegentsWeb.Keyfleet.Components.YukonScoreboard, as: YukonScoreboardPanel
   alias RegentsWeb.Keyfleet.{PublicDocuments, ShellLive}
 
   @default_sim_supply 25
@@ -28,6 +38,11 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   @impl true
   def mount(_params, _session, socket) do
     account = Identity.current_account(socket.assigns.access_context)
+
+    if connected?(socket) do
+      pid = self()
+      Task.start(fn -> send(pid, {:yukon_scoreboard, YukonScoreboard.snapshot()}) end)
+    end
 
     if connected?(socket) && account do
       Phoenix.PubSub.subscribe(Regents.PubSub, Fleets.personal_topic(account.id))
@@ -46,6 +61,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         paired_agents: [],
         playbook_fleet_id: nil,
         seeded_sprints: %{},
+        yukon_scoreboard: YukonScoreboard.baseline_snapshot(),
         deploy_config: Influencer.deployment_config(),
         form_name: "",
         form_slug: "",
@@ -190,6 +206,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   @impl true
+  def handle_info({:yukon_scoreboard, board}, socket),
+    do: {:noreply, assign(socket, :yukon_scoreboard, board)}
+
   def handle_info(%{event: "personal_fleets_changed"}, socket),
     do: {:noreply, load_fleets(socket)}
 
@@ -541,6 +560,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     playbook_fleet = active_playbook_fleet(fleets, Map.get(assigns, :playbook_fleet_id))
     seeded_sprints = Map.get(assigns, :seeded_sprints, %{})
     yukon_pack = SkillPacks.get("yukon")
+    yukon_scoreboard = Map.get(assigns, :yukon_scoreboard) || YukonScoreboard.baseline_snapshot()
+
+    yukon_fleet_counts =
+      Map.get(assigns, :yukon_fleet_counts) ||
+        if(playbook_fleet.sample?,
+          do: nil,
+          else: YukonScoreboard.fleet_counts(playbook_fleet.id, actor)
+        )
+
     origin = RegentsWeb.Endpoint.url()
 
     assigns =
@@ -552,6 +580,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         deploy_config: deploy_config,
         playbook_fleet: playbook_fleet,
         seeded_sprints: seeded_sprints,
+        yukon_scoreboard: yukon_scoreboard,
+        yukon_fleet_counts: yukon_fleet_counts,
         yukon_install_cmd: SkillPacks.installer(yukon_pack, "~/.agents/skills"),
         yukon_seed_script: YukonSprint.cli_seed_script(playbook_fleet.id),
         yukon_dead_end_script: YukonSprint.dead_end_template(playbook_fleet.id, "task#1"),
@@ -1052,6 +1082,12 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               inside <code>recommended_skills</code>
               on <code>keyfleet_profile_join</code>, <code>keyfleet_fleets_doctor</code>, <code>keyfleet_personal_fleets_list</code>, and <code>keyfleet_workspace_board</code>.
             </p>
+            <YukonScoreboardPanel.panel
+              id="personal-yukon-scoreboard"
+              board={@yukon_scoreboard}
+              fleet_counts={@yukon_fleet_counts}
+              fleet_id={@playbook_fleet.id}
+            />
             <div class="kf-activate__actions">
               <a href="/docs/keyfleet/yukon" class="rg-button rg-button--secondary">
                 <span class="rg-button__label">Yukon &amp; mlx.fast playbook</span>
