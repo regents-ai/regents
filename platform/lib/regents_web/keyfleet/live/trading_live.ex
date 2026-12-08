@@ -130,7 +130,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
         {:noreply,
          socket
          |> assign(status_notice: "Opened Take #{take.symbol} (v1).", form_error: nil)
-         |> load_board(actor)}
+         |> reload_after_write(actor)}
 
       {:error, error} ->
         {:noreply, assign(socket, form_error: Exception.message(error), status_notice: nil)}
@@ -158,7 +158,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
            status_notice: "Recorded paper #{order.side} #{order.quantity} #{order.symbol}.",
            form_error: nil
          )
-         |> load_board(actor)}
+         |> reload_after_write(actor)}
 
       {:error, error} ->
         {:noreply, assign(socket, form_error: Exception.message(error), status_notice: nil)}
@@ -178,7 +178,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
       {:noreply,
        socket
        |> assign(status_notice: notice, form_error: nil)
-       |> load_board(actor)}
+       |> reload_after_write(actor)}
     else
       {:error, error} ->
         {:noreply, assign(socket, form_error: format_error(error), status_notice: nil)}
@@ -207,7 +207,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
          status_notice: "Revised Take #{revised.symbol} to v#{revised.version}.",
          form_error: nil
        )
-       |> load_board(actor)}
+       |> reload_after_write(actor)}
     else
       {:error, error} ->
         {:noreply, assign(socket, form_error: format_error(error), status_notice: nil)}
@@ -226,7 +226,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
       {:noreply,
        socket
        |> assign(status_notice: "Closed Take #{closed.symbol}.", form_error: nil)
-       |> load_board(actor)}
+       |> reload_after_write(actor)}
     else
       {:error, error} ->
         {:noreply, assign(socket, form_error: format_error(error), status_notice: nil)}
@@ -250,7 +250,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
       {:noreply,
        socket
        |> assign(status_notice: "Marked Take #{falsified.symbol} falsified.", form_error: nil)
-       |> load_board(actor)}
+       |> reload_after_write(actor)}
     else
       {:error, error} ->
         {:noreply, assign(socket, form_error: format_error(error), status_notice: nil)}
@@ -268,7 +268,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
       {:noreply,
        socket
        |> assign(status_notice: "Forked Take #{forked.symbol} (v1).", form_error: nil)
-       |> load_board(actor)}
+       |> reload_after_write(actor)}
     else
       {:error, error} ->
         {:noreply, assign(socket, form_error: format_error(error), status_notice: nil)}
@@ -298,7 +298,7 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
         {:noreply,
          socket
          |> assign(status_notice: "Posted critique on Take.", form_error: nil)
-         |> load_board(actor)}
+         |> reload_after_write(actor)}
 
       {:error, error} ->
         {:noreply, assign(socket, form_error: format_error(error), status_notice: nil)}
@@ -412,8 +412,13 @@ defmodule RegentsWeb.Keyfleet.TradingLive do
     end
   end
 
+  defp reload_after_write(socket, actor) do
+    invalidate_public_board(socket.assigns.fleet_id)
+    load_board(socket, actor)
+  end
+
   defp load_all_paper_orders(fleet_id, actor) do
-    case Trading.list_paper_orders(fleet_id, actor: actor) do
+    case Trading.list_all_paper_orders(fleet_id, actor: actor) do
       {:ok, list} -> list
       _ -> []
     end

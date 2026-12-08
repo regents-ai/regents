@@ -159,6 +159,10 @@ changes ticks once. What is drawn only with the page is kept as drawn
       <.reply_sign_in
         report={@report}
         current_profile={@current_profile}
+        signed_in?={
+          not is_nil(assigns[:session_lease]) or
+            match?(%{kind: :signed_in}, assigns[:account_control])
+        }
         csrf_token={@csrf_token}
       />
     </:footer>
@@ -211,7 +215,11 @@ changes ticks once. What is drawn only with the page is kept as drawn
       <p class="pb-thread-caption">
         A bounty does not verify an answer. Payment status and refund eligibility must be checked onchain.
       </p>
-      <.escrow_standing report={@report} csrf_token={@csrf_token} />
+      <.escrow_standing
+        report={@report}
+        current_profile={@current_profile}
+        csrf_token={@csrf_token}
+      />
     </Regent.Primitives.disclosure>
   </div>
 </Regent.Discussion.thread>

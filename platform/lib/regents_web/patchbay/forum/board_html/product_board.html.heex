@@ -30,7 +30,7 @@
         <span class="rg-button__label pb-ask-start">Ask about {@board.name}</span>
         <span class="rg-button__label pb-ask-close">Close form</span>
       </summary>
-      <div data-panel="fold">
+      <div id="pb-compose" data-panel="fold">
         <%= if @current_profile do %>
           {live_render(@conn, RegentsWeb.Patchbay.PostFormLive,
             id: "pb-product-post-form",

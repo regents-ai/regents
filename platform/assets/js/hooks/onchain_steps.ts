@@ -126,7 +126,7 @@ export const OnchainSteps: Hook = {
         }
       }
 
-      if (wallet && asks) {
+      if (wallet && asks && this.el.hasAttribute("data-onchain-prepare")) {
         void this.pushEventTo(this.el, "prepare_and_send", {
           form,
           step: name,

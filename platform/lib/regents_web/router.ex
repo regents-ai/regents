@@ -853,14 +853,20 @@ defmodule RegentsWeb.Router do
     options "/skills/uplift", SkillsX402Controller, :preflight
     get "/skills/uplift/x402", SkillsX402Controller, :discovery
     options "/skills/uplift/x402", SkillsX402Controller, :preflight
-    get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/x402/:id", SkillsX402Controller, :show
-    get "/skills/uplift/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/:id", SkillsX402Controller, :show
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
     post "/upload-preflight", AccountOrdersController, :upload_preflight
+  end
+
+  # Binary .tar.gz downloads for Skill Uplift orders must accept non-JSON Accept
+  # headers (browsers send text/html, CLI/API clients send application/gzip).
+  scope "/api/v1/techtree", RegentsWeb.Techtree do
+    pipe_through :techtree_api_download
+    get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
+    get "/skills/uplift/:id/package", SkillsX402Controller, :package
   end
 
   # Permissionless formal proof submission: refused automatically on the

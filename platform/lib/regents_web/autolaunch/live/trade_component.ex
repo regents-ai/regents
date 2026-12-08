@@ -310,7 +310,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
       >
         <div class="trade-panel__cta" inert={!is_nil(@review)}>
           <SwapForm.glint_button
-            :if={@linked != nil or @active != nil}
+            :if={@linked not in [nil, []] or @active != nil}
             id={"#{@id}-review"}
             type="button"
             disabled={!@quote_ready? or MapSet.member?(@landed, "swap_hop_1")}
@@ -318,7 +318,7 @@ defmodule RegentsWeb.Autolaunch.TradeComponent do
             phx-target={@myself}
           >Review swap steps</SwapForm.glint_button>
           <SwapForm.connect_wallet_button
-            :if={@linked == nil and @active == nil}
+            :if={@linked in [nil, []] and @active == nil}
             label="Connect wallet to swap"
           />
           <p class="onchain-note" role="status" hidden={!@mismatch}>{@mismatch}</p>

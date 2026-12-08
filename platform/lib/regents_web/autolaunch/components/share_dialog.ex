@@ -242,6 +242,7 @@ defmodule RegentsWeb.Autolaunch.Components.ShareDialog do
     """
   end
 
+  defp wallet(%{kind: :signed_in, wallet: w}) when is_binary(w), do: w
   defp wallet(%{kind: :signed_in, wallet_address: w}) when is_binary(w), do: w
   defp wallet(_), do: nil
 

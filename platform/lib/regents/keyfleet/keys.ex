@@ -214,8 +214,13 @@ defmodule Regents.Keyfleet.Keys do
 
   defp match_personal_owner(_other, _owner_id), do: nil
 
-  defp synthetic_personal_wallet(account_id) do
-    "0x" <> String.pad_leading(Integer.to_string(account_id, 16), 40, "0")
+  @doc false
+  def synthetic_personal_wallet(account_id) do
+    "0x" <>
+      (account_id
+       |> Integer.to_string(16)
+       |> String.downcase()
+       |> String.pad_leading(40, "0"))
   end
 
   # Public v2 Influencer Fleets grant Genesis Key #1 standing to the creator
@@ -861,7 +866,21 @@ defmodule Regents.Keyfleet.Keys do
   or `nil` for someone holding none. Reads `shown` keys and a count, however
   many the person holds.
   """
-  def held_summary(%Human{wallet_addresses: [_ | _] = wallets} = actor, fleet_id, shown) do
+  def held_summary(%Human{} = actor, fleet_id, shown) do
+    if Regents.Keyfleet.Fleets.personal?(fleet_id) or
+         Regents.Keyfleet.Fleets.influencer?(fleet_id) do
+      case identity(actor, fleet_id) do
+        %{token_id: token_id} -> %{first: token_id, token_ids: [token_id], count: 1}
+        _ -> nil
+      end
+    else
+      held_summary_v1(actor, fleet_id, shown)
+    end
+  end
+
+  def held_summary(_actor, _fleet_id, _shown), do: nil
+
+  defp held_summary_v1(%Human{wallet_addresses: [_ | _] = wallets} = actor, fleet_id, shown) do
     held =
       Ash.Query.for_read(
         Regents.Keyfleet.Keys.KeyAttachment,
@@ -876,7 +895,7 @@ defmodule Regents.Keyfleet.Keys do
     end
   end
 
-  def held_summary(_actor, _fleet_id, _shown), do: nil
+  defp held_summary_v1(_actor, _fleet_id, _shown), do: nil
 
   defp agent_key(key, wallet, for_person?),
     do: %{

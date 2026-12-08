@@ -68,13 +68,13 @@ defmodule Regents.Keyfleet.Projects.Publish do
   defp record(attributes),
     do: {:ok, Ash.Changeset.for_create(Publication, :record, attributes, actor: @system)}
 
-  defp step(:posts, fleet_id, key, %{project: project, room: room} = arguments, _actor) do
+  defp step(:posts, fleet_id, key, %{project: project, room: room} = arguments, actor) do
     %{from_seq: from, to_seq: to} = arguments
 
     with :ok <- active(fleet_id, project),
          :ok <- range(from, to),
          :ok <- room(fleet_id, room),
-         {:ok, %{owner_wallet: owner}} <- held(fleet_id, key),
+         {:ok, %{owner_wallet: owner}} <- held(fleet_id, key, actor),
          :ok <- written(fleet_id, room, from, to, key, owner) do
       record(%{
         fleet_id: fleet_id,
@@ -89,11 +89,11 @@ defmodule Regents.Keyfleet.Projects.Publish do
     end
   end
 
-  defp step(:item, fleet_id, key, %{item: id}, _actor) do
+  defp step(:item, fleet_id, key, %{item: id}, actor) do
     with {:ok, object} <- item(fleet_id, id),
          :ok <- active(fleet_id, object.project),
          :ok <- once(Projects.item_publication(fleet_id, id, actor: @system), "item"),
-         {:ok, %{owner_wallet: owner, ownership_epoch: epoch}} <- held(fleet_id, key),
+         {:ok, %{owner_wallet: owner, ownership_epoch: epoch}} <- held(fleet_id, key, actor),
          :ok <- added(object, key, epoch) do
       record(%{
         fleet_id: fleet_id,
@@ -113,7 +113,7 @@ defmodule Regents.Keyfleet.Projects.Publish do
          {:ok, project} <- made(fleet_id, subject, notebook_id, source_id),
          :ok <- active(fleet_id, project),
          :ok <- once(Projects.page_publication(fleet_id, path, actor: @system), "page"),
-         {:ok, %{owner_wallet: owner}} <- held(fleet_id, key) do
+         {:ok, %{owner_wallet: owner}} <- held(fleet_id, key, actor) do
       record(%{
         fleet_id: fleet_id,
         project: project,
@@ -125,13 +125,13 @@ defmodule Regents.Keyfleet.Projects.Publish do
     end
   end
 
-  defp step(:commit, fleet_id, key, %{project: project, commit_hash: hash}, _actor) do
+  defp step(:commit, fleet_id, key, %{project: project, commit_hash: hash}, actor) do
     with :ok <- active(fleet_id, project),
          :ok <- holds(fleet_id, project, key),
          :ok <- committed(fleet_id, project, hash),
          :ok <-
            once(Projects.commit_publication(fleet_id, project, hash, actor: @system), "commit"),
-         {:ok, %{owner_wallet: owner}} <- held(fleet_id, key) do
+         {:ok, %{owner_wallet: owner}} <- held(fleet_id, key, actor) do
       record(%{
         fleet_id: fleet_id,
         project: project,
@@ -326,11 +326,24 @@ defmodule Regents.Keyfleet.Projects.Publish do
       )
 
   # The Key as it is held today: its owner's wallet and its ownership.
-  defp held(fleet_id, key) do
+  # Personal (`pf_*`) and Influencer (`inf_*`) fleets do not have v1 ERC-721
+  # `KeyAttachment` rows, so they fall back to `Keys.identity/2` for the actor.
+  defp held(fleet_id, key, actor) do
     case Keys.current_key(fleet_id, key, authorize?: false) do
-      {:ok, %{} = held} -> {:ok, held}
-      {:ok, nil} -> refuse(:key_unknown, "This fleet has no Key #{key}.")
-      {:error, error} -> {:error, error}
+      {:ok, %{} = held} ->
+        {:ok, held}
+
+      {:ok, nil} ->
+        case Keys.identity(actor, fleet_id) do
+          %{token_id: ^key, wallet: wallet} = identity ->
+            {:ok, %{owner_wallet: wallet, ownership_epoch: Map.get(identity, :ownership_epoch)}}
+
+          _ ->
+            refuse(:key_unknown, "This fleet has no Key #{key}.")
+        end
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 

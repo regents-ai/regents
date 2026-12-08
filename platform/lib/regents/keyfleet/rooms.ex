@@ -55,10 +55,13 @@ defmodule Regents.Keyfleet.Rooms do
   sender, not to one of its wallets, so a person's retry finds their first
   post whichever of their wallets holds the Key they write as now.
   """
+  def sender_wallets(%Human{wallet_addresses: [], human_account_id: id}) when is_integer(id),
+    do: [Regents.Keyfleet.Keys.synthetic_personal_wallet(id)]
+
   def sender_wallets(%Human{wallet_addresses: wallets}), do: wallets
 
-  def sender_wallets(%Agent{wallet_address: wallet, pairing: %Human{wallet_addresses: person}}),
-    do: [wallet | person]
+  def sender_wallets(%Agent{wallet_address: wallet, pairing: %Human{} = person}),
+    do: Enum.uniq([wallet | sender_wallets(person)])
 
   def sender_wallets(%Agent{wallet_address: wallet}), do: [wallet]
 

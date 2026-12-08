@@ -386,13 +386,18 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   # the "Buy Key" window for a fleet that sells its Keys, drawn from the
   # fleet's reading every page shares and drawn again as it changes.
   defp press("open_buy_key", %{"fleet" => fleet_id}, socket) do
-    if fleet_id in Fleets.catalog_ids() and not Presets.given?(fleet_id) do
-      {:noreply,
-       socket
-       |> SharedFigures.follow(:buy_key, [FleetNow.key(fleet_id)])
-       |> assign(:buy_key, BuyKey.sale(fleet_id))}
-    else
-      {:noreply, socket}
+    cond do
+      Fleets.influencer?(fleet_id) ->
+        {:noreply, push_navigate(socket, to: "#{Fleets.path(fleet_id)}/curve")}
+
+      fleet_id in Fleets.catalog_ids() and not Presets.given?(fleet_id) ->
+        {:noreply,
+         socket
+         |> SharedFigures.follow(:buy_key, [FleetNow.key(fleet_id)])
+         |> assign(:buy_key, BuyKey.sale(fleet_id))}
+
+      true ->
+        {:noreply, socket}
     end
   end
 

@@ -156,14 +156,14 @@ defmodule RegentsWeb.Autolaunch.RevokeComponent do
           </div>
           <div class="portfolio__buttons">
             <SwapForm.glint_button
-              :if={@linked != nil or @active != nil}
+              :if={@linked not in [nil, []] or @active != nil}
               id={"#{@id}-prepare"}
               type="button"
               phx-click="prepare_revoke"
               phx-target={@myself}
             >Review revoke step</SwapForm.glint_button>
             <SwapForm.connect_wallet_button
-              :if={@linked == nil and @active == nil}
+              :if={@linked in [nil, []] and @active == nil}
               label="Connect wallet to revoke"
             />
             <Regent.Primitives.button

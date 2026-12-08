@@ -79,14 +79,23 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
           |> Enum.map(&KnownFixes.get/1)
           |> Enum.reject(&is_nil/1)
 
-        draft_params =
-          Map.merge(
-            %{
-              "site_url" => board.default_site_url,
-              "topic_tags" => ProductBoards.prefilled_tags(board, topic)
-            },
-            Map.take(params, ~w(goal site_url details tool topic_tags))
-          )
+        prefilled = Hero.prefilled(params)
+
+        draft_params = %{
+          "goal" => prefilled["goal"],
+          "site_url" =>
+            if(prefilled["site_url"] != "",
+              do: prefilled["site_url"],
+              else: board.default_site_url
+            ),
+          "details" => prefilled["details"],
+          "tools" => prefilled["tools"],
+          "topic_tags" =>
+            if(prefilled["topic_tags"] != "",
+              do: prefilled["topic_tags"],
+              else: ProductBoards.prefilled_tags(board, topic)
+            )
+        }
 
         ask =
           product_ask_call(
@@ -111,7 +120,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
           next_page: next_page,
           current_page: params["after"],
           post_count: post_count(filters, []),
-          ask_draft: Hero.prefilled(draft_params),
+          ask_draft: Hero.draft(draft_params),
           ask_open: Hero.requested?(params),
           known_fixes: known_fixes,
           ask: ask

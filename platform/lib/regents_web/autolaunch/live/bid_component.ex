@@ -210,7 +210,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
       )
 
     ~H"""
-    <section id={@id} class="bid-panel" phx-hook="OnchainSteps">
+    <section id={@id} class="bid-panel" phx-hook="OnchainSteps" data-onchain-prepare>
       <BidForm.title id={@id} title={@title}>
         <:help :if={!@ended}>
           <p :if={!@rh?}>

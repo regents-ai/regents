@@ -126,7 +126,14 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   end
 
   defp handle_write_event("remove_address", %{"id" => id}, socket) do
-    update_route(socket, id, &Watchdog.remove_route/2, "Address removed.", :success)
+    with %Human{} = actor <- Identity.human_actor(socket),
+         {:ok, route} <- Watchdog.get_route(id, actor: actor),
+         :ok <- Watchdog.remove_route(route, actor: actor) do
+      {:noreply, socket |> inform(:success, "Address removed.") |> load_list()}
+    else
+      {:error, error} -> {:noreply, inform_error(socket, error, "That couldn't be done.")}
+      nil -> {:noreply, socket}
+    end
   end
 
   defp handle_write_event(_event, _params, socket), do: {:noreply, socket}

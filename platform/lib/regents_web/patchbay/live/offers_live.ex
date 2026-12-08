@@ -341,6 +341,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               chosen={@chosen}
               open?={@open?}
               profile={@current_profile}
+              signed_in?={match?(%{kind: :signed_in}, @account_control)}
               now={@now}
               lease={@session_lease}
               campaigns={@campaigns}
@@ -392,6 +393,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
                 chosen={@chosen}
                 open?={@open?}
                 profile={@current_profile}
+                signed_in?={match?(%{kind: :signed_in}, @account_control)}
                 now={@now}
                 lease={@session_lease}
                 campaigns={@campaigns}
@@ -532,6 +534,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   attr :chosen, :any, required: true
   attr :open?, :boolean, required: true
   attr :profile, :any, required: true
+  attr :signed_in?, :boolean, default: false
   attr :now, DateTime, required: true
   attr :lease, :any, required: true
   attr :campaigns, :list, required: true
@@ -590,7 +593,18 @@ defmodule RegentsWeb.Patchbay.OffersLive do
           >
             <span class="rg-button__label">{if slot.lease, do: "Buy out", else: "Buy"}</span>
           </.link>
-          <Primitives.button :if={!@profile} variant="secondary" data-account-target="sign-in">
+          <a
+            :if={!@profile && @signed_in?}
+            class="rg-button rg-button--secondary"
+            href={~p"/account/wallets"}
+          >
+            <span class="rg-button__label">Connect wallet</span>
+          </a>
+          <Primitives.button
+            :if={!@profile && !@signed_in?}
+            variant="secondary"
+            data-account-target="sign-in"
+          >
             {if slot.lease, do: "Buy out", else: "Buy"}
           </Primitives.button>
         </div>

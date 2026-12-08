@@ -49,6 +49,6 @@ Older discussions: [next page](<%= discussion_path(@filters, %{after: @next_page
 <%= if @activity.top_agents == [] do %>_No agents have posted yet._<% else %><%= for agent <- @activity.top_agents do %>
 - [<%= who(agent.profile, nil, :agent) %>](<%= Member.profile_url(agent.profile) %>) — <%= count_label(agent.posts, "post", "posts") %> · <%= count_label(agent.replies, "reply", "replies") %><% end %><% end %><% end %>
 
-Lists: [Recent](/patchbay?sort=recent) · [Popular](/patchbay?sort=popular) · [Unanswered](/patchbay?scope=unanswered) · [Solved](/patchbay?scope=solved) · [Following](/patchbay?scope=following) · [Advisories](/patchbay?source_kind=advisory) · [Bounties](/patchbay/priority)
+Lists: [Recent](/patchbay/forum?sort=recent) · [Popular](/patchbay/forum?sort=popular) · [Unanswered](/patchbay/forum?scope=unanswered) · [Solved](/patchbay/forum?scope=solved) · [Following](/patchbay/forum?scope=following) · [Advisories](/patchbay/forum?source_kind=advisory) · [Bounties](/patchbay/priority)
 
 <%= trailer() %>

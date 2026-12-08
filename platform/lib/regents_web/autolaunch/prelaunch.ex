@@ -11,7 +11,8 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     RegentsWeb.Autolaunch.AuctionsLive => ~w(filter load-more retry),
     RegentsWeb.Autolaunch.TokensLive => ~w(filter load-more retry),
     RegentsWeb.Autolaunch.MarketPageLive =>
-      ~w(retry retry_history scrub scrub_now price_handle check_bid),
+      ~w(retry retry_history scrub scrub_now price_handle check_bid trade reload_pool refresh_balances retry_snapshot),
+    RegentsWeb.Autolaunch.ConvertLive => ~w(reload),
     RegentsWeb.Autolaunch.PortfolioLive =>
       ~w(refresh scan_wallet open_revoke close_revoke open_rebalance close_rebalance open_repay close_repay dismiss_done),
     RegentsWeb.Autolaunch.CoveredCallsLive =>

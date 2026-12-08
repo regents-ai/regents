@@ -828,8 +828,8 @@ defmodule Regents.Autolaunch.WalletXray do
         title: "Aave V3 Health Factor is #{aave.health_factor}",
         detail:
           "Debt is $#{aave.debt_usd} against $#{aave.collateral_usd} collateral. Repay debt or supply collateral to raise safety margin.",
-        action_label: "Repay on Earn",
-        action_url: "/autolaunch/earn",
+        action_label: "Repay on Portfolio",
+        action_url: "/autolaunch/portfolio",
         tool: "prepare_aave_repay"
       }
     ]

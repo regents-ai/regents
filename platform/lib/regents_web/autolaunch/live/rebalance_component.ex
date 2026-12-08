@@ -357,12 +357,12 @@ defmodule RegentsWeb.Autolaunch.RebalanceComponent do
             </label>
             <div class="portfolio__buttons">
               <SwapForm.glint_button
-                :if={@linked != nil or @active != nil}
+                :if={@linked not in [nil, []] or @active != nil}
                 id={"#{@id}-prepare"}
                 type="submit"
               >Review switch</SwapForm.glint_button>
               <SwapForm.connect_wallet_button
-                :if={@linked == nil and @active == nil}
+                :if={@linked in [nil, []] and @active == nil}
                 label="Connect wallet to switch"
               />
               <Regent.Primitives.button

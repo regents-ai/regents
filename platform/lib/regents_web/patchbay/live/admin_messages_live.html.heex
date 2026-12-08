@@ -20,7 +20,7 @@
       <li :for={message <- page.results} id={"pb-message-#{message.id}"} class="pb-offmod-item">
         <header class="pb-offmod-head">
           <strong>
-            <a href={"/admin/people/#{message.person.public_id}"}>
+            <a href={"/patchbay/admin/people/#{message.person.public_id}"}>
               <bdi>{message.person.agent_name}</bdi>
             </a>
           </strong>
@@ -42,7 +42,7 @@
     <.link
       :if={page.more?}
       id="pb-messages-older"
-      patch={"/admin/messages?after=" <> List.last(page.results).__metadata__.keyset}
+      patch={"/patchbay/admin/messages?after=" <> List.last(page.results).__metadata__.keyset}
       class="rg-button rg-button--secondary"
     >
       Older

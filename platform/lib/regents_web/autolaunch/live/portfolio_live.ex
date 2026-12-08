@@ -61,7 +61,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     initial_wallet =
       case params["wallet"] do
         w when is_binary(w) and w != "" -> String.trim(w)
-        _ -> signed_in_wallet(socket.assigns)
+        _ -> signed_in_wallet(socket.assigns.access_context)
       end
 
     {:ok,
@@ -1751,6 +1751,8 @@ defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do
   def mount(socket), do: {:ok, assign(socket, holdings: AsyncResult.loading(), read_for: nil)}
 
   @impl true
+  def update(%{read: true}, socket), do: {:ok, read(socket)}
+
   def update(assigns, socket) do
     s = assign(socket, assigns)
     hid = s.assigns.current_human_id

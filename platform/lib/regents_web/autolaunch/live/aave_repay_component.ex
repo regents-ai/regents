@@ -297,12 +297,12 @@ defmodule RegentsWeb.Autolaunch.AaveRepayComponent do
             </label>
             <div class="portfolio__buttons">
               <SwapForm.glint_button
-                :if={@linked != nil or @active != nil}
+                :if={@linked not in [nil, []] or @active != nil}
                 id={"#{@id}-prepare"}
                 type="submit"
               >Review repay</SwapForm.glint_button>
               <SwapForm.connect_wallet_button
-                :if={@linked == nil and @active == nil}
+                :if={@linked in [nil, []] and @active == nil}
                 label="Connect wallet to repay"
               />
               <Regent.Primitives.button

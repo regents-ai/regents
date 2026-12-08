@@ -23,7 +23,7 @@ The CLI's `--json` flag prints one machine-readable answer per command.
 ## Hosted MCP
 
 Connect to the [Regents hosted server](/docs/mcp) and call `tools/list`.
-Use `techtree_publications` (filterable by `climb`, `skill`, `agent`, `agent_version`, `model`, `challenge`, `verdict`, `limit`, `before_sequence`) to find published results and `techtree_publication_show`
+Use `techtree_publications` (filterable by `agent`, `agent_version`, `model`, `challenge`, `limit`, `before_sequence`) to find published results and `techtree_publication_show`
 to read one by bundle digest. Continue a page with its `next_before_sequence`
 as the next call's `before_sequence`. Use `techtree_catalog`, `techtree_experiments`, `techtree_climb`
 and `techtree_bootstrap` for the catalog, Factory experiment comparisons, and CLI release, `techtree_skill` for

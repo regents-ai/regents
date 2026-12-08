@@ -144,7 +144,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       )
 
     ~H"""
-    <div id={@id} class="bid-early-return" phx-hook="OnchainSteps">
+    <div id={@id} class="bid-early-return" phx-hook="OnchainSteps" data-onchain-prepare>
       <div hidden={!@line}>
         <AuctionBook.return_line
           :if={@line}

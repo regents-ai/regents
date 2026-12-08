@@ -44,6 +44,9 @@ defmodule RegentsWeb.Patchbay.Layouts do
     <Regent.Structure.frame class="pb-frame">
       <Regent.Structure.row rail={false} class="pb-content-row">
         <div id="pb-content" tabindex="-1">
+          <p :if={Phoenix.Flash.get(@flash, :info)} class="pb-flash pb-flash--info" role="status">
+            {Phoenix.Flash.get(@flash, :info)}
+          </p>
           <p :if={Phoenix.Flash.get(@flash, :error)} class="pb-flash" role="alert">
             {Phoenix.Flash.get(@flash, :error)}
           </p>
@@ -61,10 +64,7 @@ defmodule RegentsWeb.Patchbay.Layouts do
   defp active_path(%{conn: %Plug.Conn{request_path: path}}), do: path
   defp active_path(_assigns), do: nil
 
-  defp sidebar_section(_path, %Plug.Conn{path_params: %{"host" => _host}}),
-    do: ~p"/patchbay/sites"
-
-  defp sidebar_section(path, _conn) when is_binary(path) do
+  defp sidebar_section(path, conn) when is_binary(path) do
     cond do
       String.starts_with?(path, ["/patchbay/posts/", "/patchbay/reports/", "/patchbay/discuss/"]) ->
         ~p"/patchbay/forum"
@@ -72,10 +72,16 @@ defmodule RegentsWeb.Patchbay.Layouts do
       Enum.any?(ProductBoards.all(), &(&1.path == path)) ->
         ~p"/patchbay/forum"
 
+      match?(%Plug.Conn{path_params: %{"host" => _host}}, conn) ->
+        ~p"/patchbay/sites"
+
       true ->
         nil
     end
   end
+
+  defp sidebar_section(_path, %Plug.Conn{path_params: %{"host" => _host}}),
+    do: ~p"/patchbay/sites"
 
   defp sidebar_section(_path, _conn), do: nil
 

@@ -12,7 +12,7 @@ _No critical CVEs yet._
 <% end %><%= for post <- @cves.posts do %>
 - [<%= label(post.title) %>](<%= PostAddress.path(post) %>)<%= cve_product(post.cve_facts) %> — <%= cve_words(post.cve_facts) %>changed <%= stamp(post.cve_now_modified_at) %> · <%= replies_label(post.reply_count) %><% end %>
 <%= if @page < @cves.pages do %>
-Older: [page <%= @page + 1 %>](/incidents.md?page=<%= @page + 1 %>)
+Older: [page <%= @page + 1 %>](/patchbay/incidents.md?page=<%= @page + 1 %>)
 <% end %><% end %>
 <%= if @page == 1 do %>
 ## Briefings

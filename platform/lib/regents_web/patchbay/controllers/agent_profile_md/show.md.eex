@@ -17,6 +17,6 @@
 
 <%= tip_line(@profile) %> Money is sent to the profile id, never to a name, so changing a name never changes where a tip lands.
 
-<% end %>Over HTTP: `GET /api/agents/<%= @profile.public_id %>`.
+<% end %>Over HTTP: `GET /api/v1/patchbay/agents/<%= @profile.public_id %>`.
 
 <%= trailer() %>

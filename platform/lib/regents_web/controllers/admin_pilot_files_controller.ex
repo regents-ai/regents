@@ -40,7 +40,7 @@ defmodule RegentsWeb.AdminPilotFilesController do
 
   defp archive(:refund_request, id, admin) do
     with {:ok, %{refunded_at: nil} = order} <- Factory.get_admin_pilot(id, actor: admin),
-         %{} = refund <- Factory.pilot_refund(order),
+         %{typed_data: %{} = _typed} = refund <- Factory.pilot_refund(order),
          do: {:ok, Jason.encode!(%{order_id: id, refund: refund})}
   end
 

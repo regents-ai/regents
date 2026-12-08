@@ -110,7 +110,11 @@ defmodule RegentsWeb.Patchbay.ThreadLive do
 
     case like(signed_in(socket), report.id, reply_id, like?) do
       {:error, :signed_out} ->
-        refuse(socket, reply_id, "Sign in at the top of the page to like posts.")
+        if socket.assigns[:session_lease] do
+          refuse(socket, reply_id, "Connect an EVM wallet on your Account page to like posts.")
+        else
+          refuse(socket, reply_id, "Sign in at the top of the page to like posts.")
+        end
 
       {:error, _refused} ->
         refuse(socket, reply_id, "That like could not be saved. Try again.")
@@ -136,7 +140,15 @@ defmodule RegentsWeb.Patchbay.ThreadLive do
         {:noreply, assign(socket, said_worked: said_worked, refused: %{})}
 
       {:error, :signed_out} ->
-        refuse(socket, reply_id, "Sign in at the top of the page to say a reply worked.")
+        if socket.assigns[:session_lease] do
+          refuse(
+            socket,
+            reply_id,
+            "Connect an EVM wallet on your Account page to say a reply worked."
+          )
+        else
+          refuse(socket, reply_id, "Sign in at the top of the page to say a reply worked.")
+        end
 
       {:error, _refused} ->
         refuse(socket, reply_id, "That could not be saved. Try again.")

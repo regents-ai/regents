@@ -75,8 +75,10 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
   end
 
   def handle_event("connect_ens", %{"name" => name}, socket) when is_binary(name) do
-    if match?({:human, _}, socket.assigns.access_context.principal),
-      do: Regents.Account.Ens.refresh(elem(socket.assigns.access_context.principal, 1))
+    case ens_account(socket.assigns) do
+      %{} = account -> Regents.Account.Ens.refresh(account)
+      nil -> :ok
+    end
 
     {:noreply,
      assign(socket,
@@ -86,6 +88,18 @@ defmodule RegentsWeb.Autolaunch.CreatorConnectionsComponent do
        ens_name: name
      )}
   end
+
+  defp ens_account(%{access_context: %{principal: {:human, %{} = account}}}), do: account
+
+  defp ens_account(%{session_lease: %{lineage: lin, account_id: id}, current_human_id: id}) do
+    case Regents.Account.Accounts.SessionAuthority.leased_account(lin, id) do
+      {:ok, %{} = account} -> account
+      %{} = account -> account
+      _ -> nil
+    end
+  end
+
+  defp ens_account(_), do: nil
 
   def render(assigns) do
     assigns =

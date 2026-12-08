@@ -42,6 +42,10 @@ defmodule Regents.Patchbay.Forum.Validations.SolutionCanBeMarked do
   defp asker?(report, _session, %Regents.Patchbay.Agents.Actor{} = actor),
     do: Regents.Patchbay.Forum.Principal.for(report) in actor.principals
 
+  defp asker?(%{beneficiary_profile_id: beneficiary_id}, _session, %{id: id})
+       when is_binary(beneficiary_id) and beneficiary_id == id,
+       do: true
+
   defp asker?(%{author_profile_id: profile_id}, _session, %{id: id})
        when is_binary(profile_id) and profile_id == id,
        do: true

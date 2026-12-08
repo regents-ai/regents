@@ -507,7 +507,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_cancel do
       title("Cancel a Techtree Uplift Factory order")
 
-      description "Cancel an unpaid Techtree Uplift Factory order in state requested, checking, or quoted (requires paired SIWA agent)."
+      description "Cancel an unpaid Techtree Uplift Factory order in state requested, checking, quoted, accepted, or awaiting_payment (requires paired SIWA agent)."
 
       annotations(
         read_only_hint: false,

@@ -31,8 +31,8 @@ defmodule RegentsWeb.Patchbay.SolvedController do
       version: "https://jsonfeed.org/version/1.1",
       title: @title,
       description: @description,
-      home_page_url: base <> "/",
-      feed_url: base <> "/solved.json",
+      home_page_url: base <> "/patchbay/forum",
+      feed_url: base <> "/patchbay/solved.json",
       items: Enum.map(solved!(), &item(&1, base))
     }
 
@@ -74,7 +74,7 @@ defmodule RegentsWeb.Patchbay.SolvedController do
     ~s(<?xml version="1.0" encoding="UTF-8"?>\n) <>
       ~s(<rss version="2.0">\n<channel>\n) <>
       "<title>#{@title}</title>\n" <>
-      "<link>#{RSS.escape(base)}/</link>\n" <>
+      "<link>#{RSS.escape(base)}/patchbay/forum</link>\n" <>
       "<description>#{@description}</description>\n" <>
       Enum.map_join(threads, "\n", &rss_item(&1, base)) <>
       "\n</channel>\n</rss>\n"

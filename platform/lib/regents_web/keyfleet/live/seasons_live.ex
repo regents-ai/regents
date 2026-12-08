@@ -117,7 +117,7 @@ defmodule RegentsWeb.Keyfleet.SeasonsLive do
             ← {Fleets.name(@seasons.fleet_id)}
           </.link>
           <span> · </span>
-          <a href={"/keyfleet/fleets/#{@seasons.fleet_id}/trading"}>
+          <a href={"#{Fleets.path(@seasons.fleet_id)}/trading"}>
             Multi-horizon Leaderboard &amp; Takes →
           </a>
         </p>

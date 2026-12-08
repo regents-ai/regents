@@ -321,11 +321,11 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   defp launch_button(assigns) do
     ~H"""
     <.link
-      :if={!Regents.read_only?()}
+      :if={!Regents.read_only?() and !Regents.Autolaunch.Prelaunch.read_only?()}
       navigate="/autolaunch/create"
       class="rg-button rg-button--primary home-launch"
     >Launch yours</.link>
-    <span :if={Regents.read_only?()} class="home-launch">
+    <span :if={Regents.read_only?() or Regents.Autolaunch.Prelaunch.read_only?()} class="home-launch">
       <Regent.Primitives.button variant="secondary" disabled class="create-button">Launch yours</Regent.Primitives.button>
       <small>Opens soon</small>
     </span>
@@ -356,7 +356,10 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           <div class="home-next__links">
             <.link patch={@tokens_path}>Browse live tokens</.link>
             <a href="/autolaunch/stocks">Explore stocks</a>
-            <.link :if={!Regents.read_only?()} navigate="/autolaunch/create">Launch yours</.link>
+            <.link
+              :if={!Regents.read_only?() and !Regents.Autolaunch.Prelaunch.read_only?()}
+              navigate="/autolaunch/create"
+            >Launch yours</.link>
           </div>
         </div>
       </div>

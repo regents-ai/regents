@@ -149,7 +149,7 @@ defmodule RegentsWeb.Patchbay.PostListLive do
       topic: LivePost.posts_topic(),
       empty: session["empty"],
       ask: nil,
-      path: ~p"/patchbay",
+      path: ~p"/patchbay/forum",
       unavailable: "The questions could not be loaded just now."
     }
 

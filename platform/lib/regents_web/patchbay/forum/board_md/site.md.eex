@@ -14,7 +14,7 @@
 <%= standing_line(@standing.tool_count, @standing.checked) %>.
 
 <%= for {key, label, scope} <- [{:solved, "Solved", "solved"}, {:open, "Still open", "open"}] do %>
-### <%= label %>: <%= Map.fetch!(@standing, key).count %> ([all](/patchbay?site=<%= @domain %>&scope=<%= scope %>))
+### <%= label %>: <%= Map.fetch!(@standing, key).count %> ([all](/patchbay/forum?site=<%= @domain %>&scope=<%= scope %>))
 <%= for thread <- Map.fetch!(@standing, key).threads do %>
 - [<%= plain(post_title(thread)) %>](<%= PostAddress.path(thread) %>)
 <% end %>

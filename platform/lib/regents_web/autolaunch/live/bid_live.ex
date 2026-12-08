@@ -367,6 +367,9 @@ defmodule RegentsWeb.Autolaunch.BidLive do
       {actor, {:base, id}} ->
         socket |> shown(base(id, actor)) |> read_book()
 
+      {_, {:robinhood, _a, _id}} when is_nil(wallet) ->
+        shown(socket, {:ok, :missing})
+
       {_, {:robinhood, a, id}} ->
         load_robinhood(socket, wallet, a, id)
     end

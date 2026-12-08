@@ -517,7 +517,6 @@ defmodule RegentsWeb.Patchbay.Forum.Board do
     end
   end
 
-  defp said_worked(%{incident: nil}, _replies, _profile), do: MapSet.new()
   defp said_worked(_report, _replies, nil), do: MapSet.new()
 
   defp said_worked(_report, replies, %{id: profile_id}) do

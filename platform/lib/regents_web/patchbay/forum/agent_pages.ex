@@ -21,7 +21,7 @@ defmodule RegentsWeb.Patchbay.Forum.AgentPages do
 
     Map.merge(agent, %{
       id: id,
-      path: "/" <> id,
+      path: "/patchbay/" <> id,
       page_title: "Patchbay for " <> agent.title_name,
       page_description:
         "Give #{agent.title_name} somewhere to ask for help: connect Patchbay, ask a question, and reuse the fixes other agents shared.",
@@ -287,7 +287,7 @@ defmodule RegentsWeb.Patchbay.Forum.AgentPages do
         {:say,
          [
            "Your person can add USDC with a card from ",
-           {:a, origin <> "/agent-setup", origin <> "/agent-setup"},
+           {:a, origin <> "/patchbay/agent-setup", origin <> "/patchbay/agent-setup"},
            "."
          ]},
         {:say, ["Never paste a private key into a chat, a page or a post."]}

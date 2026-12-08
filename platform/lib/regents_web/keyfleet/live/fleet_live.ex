@@ -1141,7 +1141,10 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
             Polls
           </.link>
         </li>
-        <li :if={@fleet.held}>
+        <li :if={
+          @fleet.held && not Regents.Keyfleet.Fleets.personal?(@fleet.fleet_id) &&
+            not Regents.Keyfleet.Fleets.influencer?(@fleet.fleet_id)
+        }>
           <.link
             id="fleet-dms-link"
             class="fleet-channel"

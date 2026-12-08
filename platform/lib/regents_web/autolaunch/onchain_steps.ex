@@ -132,8 +132,9 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
     if active in Enum.map(linked, &String.downcase/1), do: active
   end
 
-  def direct_signer(%{assigns: %{linked: nil, active: a}}) when is_binary(a),
-    do: String.downcase(a)
+  def direct_signer(%{assigns: %{linked: l, active: a}})
+      when l in [nil, []] and is_binary(a),
+      do: String.downcase(a)
 
   def direct_signer(s), do: signer(s)
 
@@ -145,7 +146,7 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   def direct_actor(_), do: %{role: :public}
 
   def shown_wallet(%{linked: l, signed_in: own, active: a}), do: shown_wallet(l, own, a)
-  def shown_wallet(nil, _own, active), do: active
+  def shown_wallet(l, _own, active) when l in [nil, []], do: active
   def shown_wallet(:unread, own, _active), do: own
   def shown_wallet(linked, own, active), do: signer(linked, active) || own
 
@@ -680,6 +681,13 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
   def failure_note(r, nil, _, _) when r in ~w(step_unknown wallet_unavailable),
     do: "Sign in to send this. Nothing was sent."
 
+  def failure_note(r, [], nil, _) when r in ~w(step_unknown wallet_unavailable),
+    do:
+      "Connect a wallet on your Account page or in your wallet app to send this. Nothing was sent."
+
+  def failure_note(r, [], a, _) when r in ~w(step_unknown wallet_unavailable) and is_binary(a),
+    do: "Link a wallet on your Account page to send this. Nothing was sent."
+
   def failure_note(r, l, nil, _) when r in ~w(step_unknown wallet_unavailable),
     do:
       "You're signed in with #{wallets(l, " and ")}, but your wallet app has no wallet open. Open #{wallets(l, " or ")} there, then press again. Nothing was sent."
@@ -716,6 +724,10 @@ defmodule RegentsWeb.Autolaunch.OnchainSteps do
 
   def failure_note(%{review: r, linked: l, active: a}, reason, net),
     do: failure_note(reason, l, a, if(r, do: r.chain.name, else: net))
+
+  def mismatch_note([], a) when is_binary(a),
+    do:
+      "Your account has no linked wallet yet. Connect a wallet on your Account page to continue."
 
   def mismatch_note(l, a) when is_list(l) and is_binary(a) do
     if signer(l, a) == nil,

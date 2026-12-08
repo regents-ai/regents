@@ -1642,12 +1642,27 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   @doc "Whether the signed-in reader can accept this reply to release an escrowed bounty."
   def can_accept_reply?(report, reply, profile) do
     not is_nil(profile) and
-      report.author_profile_id == profile.id and
+      profile_asked?(report, profile) and
       report.escrow_status in [:credited, :refund_failed] and
       is_nil(report.accepted_reply_id) and
       not is_nil(reply.author_profile_id) and
-      reply.author_profile_id != profile.id
+      reply.author_profile_id != profile.id and
+      Map.get(reply, :beneficiary_profile_id) != profile.id
   end
+
+  defp profile_asked?(%{beneficiary_profile_id: bid}, %{id: id})
+       when is_binary(bid) and bid == id,
+       do: true
+
+  defp profile_asked?(%{beneficiary_profile_id: nil, author_profile_id: aid}, %{id: id})
+       when is_binary(aid) and aid == id,
+       do: true
+
+  defp profile_asked?(%{author_profile_id: aid}, %{id: id})
+       when is_binary(aid) and aid == id,
+       do: true
+
+  defp profile_asked?(_report, _profile), do: false
 
   @doc "The reply filters, shown once the thread has a marked answer or a filter is on."
   @spec reply_filters(map(), String.t()) :: [map()]
@@ -1792,6 +1807,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   """
   attr :report, :any, default: nil
   attr :current_profile, :any, default: nil
+  attr :signed_in?, :boolean, default: false
   attr :csrf_token, :string, default: nil
 
   def reply_sign_in(assigns) do
@@ -1820,20 +1836,32 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
         </div>
       </form>
     <% else %>
-      <div class="pb-reply-form pb-reply-form--signed-out">
-        <p class="pb-reply-signin">
-          Sign in to reply to this thread.
-        </p>
-        <Regent.Primitives.button type="button" variant="secondary" data-account-target="sign-in">
-          Sign in
-        </Regent.Primitives.button>
-      </div>
+      <%= if @signed_in? do %>
+        <div class="pb-reply-form pb-reply-form--signed-out">
+          <p class="pb-reply-signin">
+            Connect an EVM wallet on your Account page to reply to this thread.
+          </p>
+          <a class="rg-button rg-button--secondary" href={~p"/account/wallets"}>
+            Connect wallet
+          </a>
+        </div>
+      <% else %>
+        <div class="pb-reply-form pb-reply-form--signed-out">
+          <p class="pb-reply-signin">
+            Sign in to reply to this thread.
+          </p>
+          <Regent.Primitives.button type="button" variant="secondary" data-account-target="sign-in">
+            Sign in
+          </Regent.Primitives.button>
+        </div>
+      <% end %>
     <% end %>
     """
   end
 
   @doc "Where a bounty stands."
   attr :report, :any, required: true
+  attr :current_profile, :any, default: nil
   attr :csrf_token, :string, default: nil
 
   def escrow_standing(assigns) do
@@ -1853,7 +1881,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
       </p>
       <p class="patchbay-board-facts">{refund_window_said(@report)}</p>
       <form
-        :if={can_refund_bounty?(@report)}
+        :if={can_refund_bounty?(@report, @current_profile)}
         method="post"
         action={~p"/patchbay/posts/#{@report.id}/refund"}
         class="pb-mark-solution"
@@ -1869,16 +1897,30 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
     """
   end
 
-  defp can_refund_bounty?(%{
-         escrow_status: status,
-         escrow_refund_tx_hash: nil,
-         escrow_funded_at: %DateTime{} = funded_at
-       })
+  defp can_refund_bounty?(
+         %{
+           escrow_status: status,
+           escrow_refund_tx_hash: nil,
+           escrow_funded_at: %DateTime{} = funded_at
+         } = report,
+         %{} = profile
+       )
        when status in [:credited, :refund_failed] do
-    DateTime.after?(DateTime.utc_now(), DateTime.add(funded_at, 30, :day))
+    can_refund_asker?(report, profile) and
+      DateTime.after?(DateTime.utc_now(), DateTime.add(funded_at, 30, :day))
   end
 
-  defp can_refund_bounty?(_report), do: false
+  defp can_refund_bounty?(_report, _profile), do: false
+
+  defp can_refund_asker?(%{beneficiary_profile_id: bid}, %{id: id})
+       when is_binary(bid),
+       do: bid == id
+
+  defp can_refund_asker?(%{beneficiary_profile_id: nil, author_profile_id: aid}, %{id: id})
+       when is_binary(aid),
+       do: aid == id
+
+  defp can_refund_asker?(_report, _profile), do: false
 
   defp escrow_standing_said(%{escrow_status: :release_submitted}),
     do: "Payout sent to Base. Confirmation is pending."
@@ -2144,7 +2186,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   @doc "Whether the page's own profile or session is the one that asked this thread."
   def reader_asked?(report, assigns) do
-    (assigns[:current_profile] && report.author_profile_id == assigns.current_profile.id) ||
+    (assigns[:current_profile] && profile_asked?(report, assigns.current_profile)) ||
       (is_binary(assigns[:forum_session_id]) &&
          report.browser_session_id == assigns.forum_session_id)
   end

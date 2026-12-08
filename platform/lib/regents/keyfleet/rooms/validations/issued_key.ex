@@ -23,11 +23,19 @@ defmodule Regents.Keyfleet.Rooms.Validations.IssuedKey do
     token_ids =
       Ash.Subject.get_argument_or_attribute(input, Keyword.get(opts, :argument, :token_id))
 
-    {:ok, minted} = Regents.Keyfleet.Chain.minted(fleet_id)
+    max_issued = max_issued_key(fleet_id)
 
-    case Enum.find(List.wrap(token_ids), &(&1 > minted)) do
+    case Enum.find(List.wrap(token_ids), &(&1 < 1 or &1 > max_issued)) do
       nil -> :ok
       token_id -> {:error, KeyUnknownError.exception(fleet_id: fleet_id, token_id: token_id)}
     end
+  end
+
+  defp max_issued_key("pf_" <> _), do: 1
+  defp max_issued_key("inf_" <> _), do: 999_999
+
+  defp max_issued_key(fleet_id) do
+    {:ok, minted} = Regents.Keyfleet.Chain.minted(fleet_id)
+    minted
   end
 end

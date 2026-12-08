@@ -109,27 +109,40 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   @impl true
   def handle_info({:pilot_payment_verified, id}, socket) do
-    if (socket.assigns.live_action == :show and socket.assigns.order) &&
-         socket.assigns.order.id == id do
-      {:noreply,
-       socket
-       |> load_order(id)
-       |> note(:info, "Payment received. Review the receipt before approving it.")}
-    else
-      {:noreply,
-       socket
-       |> load_desk()
-       |> note(:info, "Payment received for another pilot.")
-       |> assign(:receipt_order_id, id)}
+    cond do
+      (socket.assigns.live_action == :show and socket.assigns.order) &&
+          socket.assigns.order.id == id ->
+        {:noreply,
+         socket
+         |> load_order(id)
+         |> note(:info, "Payment received. Review the receipt before approving it.")}
+
+      socket.assigns.live_action == :show ->
+        {:noreply,
+         socket
+         |> note(:info, "Payment received for another pilot.")
+         |> assign(:receipt_order_id, id)}
+
+      true ->
+        {:noreply,
+         socket
+         |> load_desk()
+         |> note(:info, "Payment received for another pilot.")
+         |> assign(:receipt_order_id, id)}
     end
   end
 
   def handle_info({:pilot_order_updated, id}, socket) do
-    if (socket.assigns.live_action == :show and socket.assigns.order) &&
-         socket.assigns.order.id == id do
-      {:noreply, load_order(socket, id)}
-    else
-      {:noreply, load_desk(socket)}
+    cond do
+      (socket.assigns.live_action == :show and socket.assigns.order) &&
+          socket.assigns.order.id == id ->
+        {:noreply, load_order(socket, id)}
+
+      socket.assigns.live_action == :show ->
+        {:noreply, socket}
+
+      true ->
+        {:noreply, load_desk(socket)}
     end
   end
 

@@ -32,7 +32,9 @@
     </div>
     <ul :if={@posts != []} class="pb-profile-activity">
       <li :for={post <- @posts}>
-        <a href={~p"/patchbay/posts/#{post.id}"}>{post.title}</a>
+        <a href={~p"/patchbay/posts/#{post.id}"}>{Regents.Patchbay.Forum.PostSummary.post_title(
+          post
+        )}</a>
       </li>
     </ul>
     <p :if={@posts == []} class="patchbay-muted">No posts on Patchbay yet.</p>

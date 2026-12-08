@@ -143,7 +143,7 @@ defmodule RegentsWeb.Autolaunch.Components.LaunchTrust do
 
   def supply_rows(a) do
     s = split(a)
-    %{name: s.name, rows: s.rows, explained_at: "/how-it-works"}
+    %{name: s.name, rows: s.rows, explained_at: "/autolaunch/how-it-works"}
   end
 
   defp creator(assigns) do

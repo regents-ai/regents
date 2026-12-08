@@ -356,7 +356,11 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
         phx-mounted={JS.ignore_attributes("data-input")}
       >
         <div class="earn-panel__body" inert={!is_nil(@review)}>
-          <dl :if={@linked != nil or @active != nil} id={"#{@id}-balance"} class="earn-panel__balance">
+          <dl
+            :if={@linked not in [nil, []] or @active != nil}
+            id={"#{@id}-balance"}
+            class="earn-panel__balance"
+          >
             <div :for={{label, key} <- [{"Balance", :balance}, {"Wallet", :usdc}]}>
               <dt>{label}</dt><dd>
                 {(@held && amount(Map.fetch!(@held, key), @decimals, @product.asset)) || "—"}
@@ -421,14 +425,14 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
             <p id={"#{@id}-entry"} class="earn-panel__problem" role="status">{@entry_problem}</p>
             <p :if={@refused} class="earn-panel__problem" role="alert">{@refused}</p>
             <SwapForm.glint_button
-              :if={@linked != nil or @active != nil}
+              :if={@linked not in [nil, []] or @active != nil}
               id={"#{@id}-review"}
               type="submit"
               disabled={@blocked != nil}
               aria-describedby={@blocked && "#{@id}-why"}
             >{action_label(@kind)}</SwapForm.glint_button>
             <SwapForm.connect_wallet_button
-              :if={@linked == nil and @active == nil}
+              :if={@linked in [nil, []] and @active == nil}
               label="Connect wallet"
             />
             <p id={"#{@id}-why"} class="earn-panel__reason">{@blocked}</p>

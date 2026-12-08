@@ -242,6 +242,11 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
 
   defp secret, do: Application.fetch_env!(:regents, RegentsWeb.Endpoint)[:secret_key_base]
 
+  def verify(%{rail: rail}, _tx_hash) when rail not in [nil, "base"] do
+    {:error,
+     "Automated on-chain receipt verification currently supports Base Mainnet only; record #{rail} refunds manually."}
+  end
+
   def verify(%{} = terms, tx_hash) do
     with {:ok, hash} <- Abi.hash(tx_hash),
          {:ok, head} <- Rpc.safe_block(),

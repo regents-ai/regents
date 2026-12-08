@@ -149,7 +149,7 @@ defmodule RegentsWeb.Patchbay.PaidOffers do
   @spec thread_answer(map(), Serving.reader(), atom()) :: map()
   def thread_answer(%{report: report} = answer, reader, surface) do
     about =
-      if String.starts_with?(report.url, "/incidents/"),
+      if String.starts_with?(report.url, ["/patchbay/incidents/", "/incidents/"]),
         do: :incidents,
         else: {:site, report.site}
 

@@ -1029,30 +1029,51 @@
               address={@order.refund_transaction_hash}
             />
             <div :if={!@order.refunded_at}>
-              <p>
-                Sign the refund with the order's treasury wallet and relay it with sponsored gas. Then verify its transaction below.
-              </p>
-              <p>
-                <a
-                  id="pilot-refund-request"
-                  href={~p"/admin/techtree/pilots/#{@order.id}/refund-request"}
-                  download
-                >Download treasury signing request</a>
-              </p>
-              <Primitives.copy_button
-                id="pilot-refund-terms"
-                text={Jason.encode!(@refund.typed_data)}
-                variant="secondary"
-              >Copy refund authorization</Primitives.copy_button>
-              <form
-                id="pilot-verify-refund"
-                phx-submit="verify_refund"
-                method="post"
-                class="pilot-desk__form"
-              >
-                <label>Refund transaction hash<input name="hash" required /></label>
-                <button type="submit" class="rg-button rg-button--primary">Verify refund</button>
-              </form>
+              <%= if Map.get(@refund, :rail) in [nil, "base"] do %>
+                <p>
+                  Sign the refund with the order's treasury wallet and relay it with sponsored gas. Then verify its transaction below.
+                </p>
+                <p>
+                  <a
+                    id="pilot-refund-request"
+                    href={~p"/admin/techtree/pilots/#{@order.id}/refund-request"}
+                    download
+                  >Download treasury signing request</a>
+                </p>
+                <Primitives.copy_button
+                  id="pilot-refund-terms"
+                  text={Jason.encode!(@refund.typed_data)}
+                  variant="secondary"
+                >Copy refund authorization</Primitives.copy_button>
+                <form
+                  id="pilot-verify-refund"
+                  phx-submit="verify_refund"
+                  method="post"
+                  class="pilot-desk__form"
+                >
+                  <label>Refund transaction hash<input name="hash" required /></label>
+                  <button type="submit" class="rg-button rg-button--primary">Verify refund</button>
+                </form>
+              <% else %>
+                <p id="pilot-nonbase-refund-note">
+                  This order was paid on {rail_label(@order)}. Send the refund on {rail_label(
+                    @order
+                  )}, then record the completed transaction hash in the manual refund form above.
+                </p>
+                <p :if={is_map(@refund.typed_data)}>
+                  <a
+                    id="pilot-refund-request"
+                    href={~p"/admin/techtree/pilots/#{@order.id}/refund-request"}
+                    download
+                  >Download treasury signing request</a>
+                </p>
+                <Primitives.copy_button
+                  :if={is_map(@refund.typed_data)}
+                  id="pilot-refund-terms"
+                  text={Jason.encode!(@refund.typed_data)}
+                  variant="secondary"
+                >Copy refund authorization</Primitives.copy_button>
+              <% end %>
             </div>
           <% end %>
         </section>

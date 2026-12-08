@@ -132,9 +132,11 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   def human_actor(%{principal: {:human, a}}), do: %Human{human_account_id: a.id}
   def human_actor(_), do: nil
 
-  def signed_in_wallet(%{principal: {:human, %{wallet_address: w}}}) do
-    {:ok, addr} = Address.normalize(w)
-    addr
+  def signed_in_wallet(%{principal: {:human, %{wallet_address: w}}}) when is_binary(w) do
+    case Address.normalize(w) do
+      {:ok, addr} -> addr
+      :error -> nil
+    end
   end
 
   def signed_in_wallet(_), do: nil
