@@ -772,6 +772,76 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
 
       refute Keyword.has_key?(public_opts, :connect_options)
     end
+
+    test "blocks cross-rail tx hash replay (Arc x402 log_index 0 replayed via X-Arc-Tx-Hash log_index 1)" do
+      GoldenPathDB.in_rollback(fn ->
+        user = GoldenPathDB.seed_human_account(wallet_address: @payer)
+        actor = Human.for_account(user)
+        tgz1 = valid_skills_tgz("cross-rail-1", with_collateral?: true)
+        tgz2 = valid_skills_tgz("cross-rail-2", with_collateral?: true)
+        shared_tx = "0x" <> Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
+
+        # 1. Create paid Arc x402 order with log_index: 0 and arc:x402:usdc: prefix
+        assert {:ok, arc_x402_order} =
+                 Factory.open_x402_skills_order(%{
+                   title: "Arc x402 Original",
+                   preferred_model: "qwen3-8b",
+                   collateral_urls: ["https://regents.sh/techtree"],
+                   payer_wallet: @payer,
+                   treasury_wallet: @treasury,
+                   payment_transaction_hash: shared_tx,
+                   payment_log_index: 0,
+                   payment_reference: PaymentRails.payment_reference(:arc_x402, shared_tx),
+                   material_archive: tgz1,
+                   material_sha256: Base.encode16(:crypto.hash(:sha256, tgz1), case: :lower),
+                   material_size: byte_size(tgz1),
+                   human_account_id: actor.human_account_id
+                 })
+
+        assert arc_x402_order.state == :paid
+
+        # 2. Attempting to redeem the exact same Arc tx hash with log_index: 1 and
+        #    arc:usdc: prefix for a second Skill MUST fail cleanly (cold cache + DB index!)
+        assert {:error, msg} =
+                 Factory.open_x402_skills_order(%{
+                   title: "Arc Direct Replay Attack",
+                   preferred_model: "qwen3-8b",
+                   collateral_urls: ["https://regents.sh/techtree"],
+                   payer_wallet: @payer,
+                   treasury_wallet: @treasury,
+                   payment_transaction_hash: shared_tx,
+                   payment_log_index: 1,
+                   payment_reference: PaymentRails.payment_reference(:arc_usdc, shared_tx),
+                   material_archive: tgz2,
+                   material_sha256: Base.encode16(:crypto.hash(:sha256, tgz2), case: :lower),
+                   material_size: byte_size(tgz2),
+                   human_account_id: actor.human_account_id
+                 })
+
+        assert msg =~ "already recorded"
+
+        # 3. Direct DB insert bypassing open_x402_skills_order is also blocked by the
+        #    Postgres partial unique index job_orders_x402_skills_payment_tx_unique
+        assert {:error, _} =
+                 Factory.create_x402_skills_order(
+                   %{
+                     title: "Concurrent Race Replay",
+                     preferred_model: "qwen3-8b",
+                     collateral_urls: [],
+                     payer_wallet: @payer,
+                     treasury_wallet: @treasury,
+                     payment_transaction_hash: shared_tx,
+                     payment_log_index: 2,
+                     payment_reference: "arc:mpp:usdc:" <> shared_tx,
+                     material_archive: tgz2,
+                     material_sha256: Base.encode16(:crypto.hash(:sha256, tgz2), case: :lower),
+                     material_size: byte_size(tgz2),
+                     human_account_id: actor.human_account_id
+                   },
+                   actor: %Regents.Account.Actors.System{}
+                 )
+      end)
+    end
   end
 
   # --- Helpers ---

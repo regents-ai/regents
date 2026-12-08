@@ -499,6 +499,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
         {:ok, encoded_response} = PaymentResponse.encode(payment_response)
 
+        # Claim the canonical network+tx replay key so the settled tx hash cannot
+        # be replayed across rails (e.g. Arc x402 tx replayed via X-Arc-Tx-Hash or Arc MPP).
+        _ = claim_replay_keys([tx_replay_key(requirement["network"], tx_hash)], material.sha256)
+
         create_settled_order(
           conn,
           %{
@@ -758,9 +762,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp finalize_onchain_order(conn, verified, treasury, challenge_id, material, buyer_attrs) do
-    replay_key = onchain_replay_key(verified)
+    replay_keys = [
+      onchain_replay_key(verified),
+      tx_replay_key(verified.network, verified.tx_hash)
+    ]
 
-    case claim_replay_keys([replay_key], material.sha256) do
+    case claim_replay_keys(replay_keys, material.sha256) do
       :ok ->
         receipt_header_value =
           PaymentRails.encode_payment_receipt(%{
@@ -811,6 +818,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp onchain_replay_key(%{rail: :arc_usdc, tx_hash: tx_hash, log_index: idx}),
     do: "arc:#{tx_hash}:#{idx}"
+
+  defp tx_replay_key(network, tx_hash),
+    do: "skills:tx:#{network}:#{String.downcase(tx_hash)}"
 
   defp handle_rpc_verification_error(
          conn,
@@ -1482,6 +1492,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       _ -> SkillsX402Promo.slot_summary(0)
     end
   end
+
+  defp maybe_publish_initial_fileverse(%{input_fileverse_ddoc_id: id} = order, _material)
+       when is_binary(id) and id != "",
+       do: order
 
   defp maybe_publish_initial_fileverse(order, material) do
     if Fileverse.configured?() do

@@ -204,6 +204,12 @@ defmodule Regents.Techtree.Factory.Order do
     custom_indexes do
       index([:quote_expires_at], where: "state = 'quoted'")
       index([:state, :paid_at], where: "state = 'paid'")
+
+      index([:payment_transaction_hash],
+        unique: true,
+        where: "offer = 'skills-pilot-x402-v1' AND payment_transaction_hash IS NOT NULL",
+        name: "job_orders_x402_skills_payment_tx_unique"
+      )
     end
   end
 
@@ -864,7 +870,7 @@ defmodule Regents.Techtree.Factory.Order do
     read :x402_skills_order_by_tx do
       get? true
       argument :payment_log_index, :integer, default: 0
-      filter expr(offer == ^@skills_x402 and payment_log_index == ^arg(:payment_log_index))
+      filter expr(offer == ^@skills_x402)
       prepare build(select: @public_fields)
     end
 
