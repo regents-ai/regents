@@ -1063,6 +1063,369 @@
   }
 
   // ==========================================================================
+  // 2B. View 2B Controller (#budget): Paper B Interactive Security-Budget Lab
+  // ==========================================================================
+  const BUDGET_PRESETS = {
+    actrev64:   { size: '1',      model: 'actrev', batch: '64',   lam: '512', k: '256', c: 4.0,  alpha: 1.0, tau: 0.35 },
+    actrev1024: { size: '1',      model: 'actrev', batch: '1024', lam: '512', k: '256', c: 4.0,  alpha: 1.0, tau: 0.35 },
+    actrev2048: { size: '1',      model: 'actrev', batch: '2048', lam: '512', k: '256', c: 4.0,  alpha: 1.0, tau: 0.35 },
+    dag64:      { size: '1',      model: 'dag64',  batch: '64',   lam: '512', k: '256', c: 4.0,  alpha: 1.0, tau: 0.35 },
+    ram1:       { size: '1',      model: 'ram',    batch: '1',    lam: '512', k: '256', c: 4.0,  alpha: 1.0, tau: 0.35 },
+    fhe:        { size: '1',      model: 'fhe',    batch: '1',    lam: '512', k: '256', c: 4.0,  alpha: 1.0, tau: 0.35 },
+    hard16:     { size: '16',     model: 'actrev', batch: '64',   lam: '512', k: '256', c: 2.25, alpha: 1.0, tau: 0.35 }
+  };
+
+  function log2SumExp(vals) {
+    const finite = vals.filter((v) => Number.isFinite(v));
+    if (!finite.length) return -Infinity;
+    const m = Math.max(...finite);
+    let s = 0;
+    for (let i = 0; i < finite.length; i++) s += Math.pow(2, finite[i] - m);
+    return m + Math.log2(s);
+  }
+
+  function fmtBytes(bits) {
+    const bytes = bits / 8;
+    if (bytes < 1024) return `${Math.ceil(bytes)} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KiB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+  }
+
+  function fmtCount(x) {
+    if (!Number.isFinite(x)) return 'Inf';
+    if (x >= 1e9) return `${(x / 1e9).toFixed(2)}B`;
+    if (x >= 1e6) return `${(x / 1e6).toFixed(2)}M`;
+    if (x >= 1e3) return `${Math.round(x).toLocaleString('en-US')}`;
+    return String(Math.round(x));
+  }
+
+  function computePaperBBudget() {
+    const sizeGiB = Number(document.getElementById('b-size-gib').value);
+    const model = document.getElementById('b-model').value;
+    const B = Number(document.getElementById('b-batch').value);
+    const lam = Number(document.getElementById('b-lambda').value);
+    const kBits = Number(document.getElementById('b-kbits').value);
+    const cExp = Number(document.getElementById('b-exp-c').value);
+    const alpha = Number(document.getElementById('b-alpha').value);
+    const tau = Number(document.getElementById('b-tau').value);
+
+    document.getElementById('b-exp-c-out').textContent = `c = ${cExp.toFixed(2)}`;
+    document.getElementById('b-alpha-out').textContent = `\u03b1 = ${alpha.toFixed(2)}`;
+    document.getElementById('b-tau-out').textContent = `\u03c4 = ${tau.toFixed(2)}`;
+
+    const N = sizeGiB * Math.pow(2, 33); // bits
+    const log2N = Math.log2(N);
+    const log2Ceiling = cExp * log2N;
+
+    // Exact Paper B formulas (Theorems 3.2, 3.5, 3.6):
+    // 1. Active-Wire Reversible (Thm 3.6)
+    const ellAct = 3 + 3 * B * (lam + 1) + B * (3 * Math.ceil(Math.log2(Math.max(4, 3 * B))) + 4);
+    const log2Wmin = Math.ceil(Math.log2(Math.max(8, ellAct)));
+    const bGateRev = 3 * log2Wmin + 4;
+    const GmaxRev = Math.floor(N / bGateRev);
+    const prfScale = lam / 512.0;
+    const sActRev = Math.round((100000 + 40800 * B) * (0.5 + 0.5 * prfScale));
+    const QA_rev = Math.ceil(GmaxRev / B) + 2 * kBits + 3;
+    const log2OpsRev = Math.log2(QA_rev) + log2N;
+
+    // 2. 64-bit Fan-in-2 DAG (Thm 3.2)
+    const ellPack = 2 * lam + kBits + Math.ceil(Math.log2(kBits)) + 5;
+    const ellHomDag = 3 + 2 * B * (lam + 1) + B * (2 * Math.ceil(Math.log2(Math.max(4, 3 * B))) + 4);
+    const ellDag = Math.max(ellPack, ellHomDag);
+    const GmaxDag = Math.floor(N / 64);
+    const sDag = Math.round((100000 + 20400 * B) * (0.5 + 0.5 * prfScale));
+    const QA_dag = Math.ceil(GmaxDag / B) + 2 * kBits + 3;
+    const log2OpsDag = Math.log2(QA_dag) + log2N;
+
+    // 3. Multi-Tape TM (Pippenger-Fischer: G_circ = O(N^alpha log N), T_eval = N^alpha)
+    const log2G_tm = alpha * log2N + Math.log2(log2N);
+    const log2QA_tm = Math.max(0, log2G_tm - Math.log2(B));
+    const log2OpsTm = log2QA_tm + alpha * log2N;
+
+    // 4. Word-RAM Multiplexer (Eq. 1: G_circ = O(N^{1+alpha} + N^{2*alpha} log N), T_eval = N^alpha)
+    const log2G_ram = log2SumExp([(1 + alpha) * log2N, 2 * alpha * log2N + Math.log2(log2N)]);
+    const log2QA_ram = Math.max(0, log2G_ram - Math.log2(B));
+    const log2OpsRam = log2QA_ram + alpha * log2N;
+
+    // 5. 2-Call Circuit-FHE (Thm 3.5: Q_A = 2, T_A = G_circ(Y) * N^tau + N^alpha)
+    const log2OpsFhe = log2SumExp([Math.log2(GmaxRev) + tau * log2N, alpha * log2N]);
+
+    let curOps = log2OpsRev;
+    let curEll = ellAct;
+    let curWmin = `2^${log2Wmin}`;
+    let curBgate = `${bGateRev} bits`;
+    let curGmax = GmaxRev;
+    let curS = sActRev;
+    let curQA = QA_rev;
+    let curCcrit = 2.0;
+    let curFitRatio = sActRev / Math.max(1, GmaxRev);
+    let fitApplicable = true;
+    let modelName = 'Active-Wire Rev';
+
+    if (model === 'dag64') {
+      curOps = log2OpsDag; curEll = ellDag; curWmin = '\u2014 (DAG)'; curBgate = '64 bits';
+      curGmax = GmaxDag; curS = sDag; curQA = QA_dag; curCcrit = 2.0;
+      curFitRatio = sDag / Math.max(1, GmaxDag); modelName = '64-bit DAG';
+    } else if (model === 'tm') {
+      curOps = log2OpsTm; curEll = ellDag; curWmin = '\u2014 (TM)'; curBgate = 'Pippenger-Fischer';
+      curGmax = Math.pow(2, Math.min(50, log2G_tm)); curS = sDag; curQA = Math.pow(2, Math.min(50, log2QA_tm));
+      curCcrit = 2 * alpha; fitApplicable = false; modelName = `TM (\u03b1=${alpha.toFixed(2)})`;
+    } else if (model === 'ram') {
+      curOps = log2OpsRam; curEll = ellDag; curWmin = '\u2014 (RAM)'; curBgate = 'Mux Eq. (1)';
+      curGmax = Math.pow(2, Math.min(50, log2G_ram)); curS = sDag; curQA = Math.pow(2, Math.min(50, log2QA_ram));
+      curCcrit = alpha <= 1 ? (1 + 2 * alpha) : (3 * alpha); fitApplicable = false; modelName = `RAM (\u03b1=${alpha.toFixed(2)})`;
+    } else if (model === 'fhe') {
+      curOps = log2OpsFhe; curEll = Math.max(ellPack, 65536 * 8); curWmin = '\u2014 (FHE)'; curBgate = `T_FHE = N^${tau.toFixed(2)}`;
+      curGmax = GmaxRev; curS = Math.round(500000 * (0.5 + 0.5 * prfScale)); curQA = 2;
+      curCcrit = 1 + tau; curFitRatio = curS / Math.max(1, GmaxRev); modelName = `2-Call FHE (\u03c4=${tau.toFixed(2)})`;
+    }
+
+    // Exact lazy-sampling statistical soundness at Q_S = N^c (Theorem 3.2)
+    const log2QS = log2Ceiling;
+    const term1 = Math.log2(kBits * (kBits - 1) / 2) - lam;
+    const term2 = Math.log2(B) + Math.log2(kBits) + log2QS - lam;
+    const term3 = Math.log2(1.5) + 2 * Math.log2(B) + 2 * log2QS - lam;
+    const term4 = Math.log2(3) + log2QS - kBits;
+    const log2EpsStat = log2SumExp([term1, term2, term3, term4]);
+
+    const marginBits = log2Ceiling - curOps;
+    const feasibleFit = !fitApplicable || curFitRatio <= 0.50;
+    const broken = (curOps < log2Ceiling) && feasibleFit && (log2EpsStat < -10);
+
+    document.getElementById('kpi-b-margin').innerHTML = `2^${curOps.toFixed(1)}<small>bit-ops</small>`;
+    const mDelta = document.getElementById('kpi-b-margin-delta');
+    if (marginBits > 0) {
+      mDelta.textContent = `${marginBits.toFixed(1)} bits below N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)}`;
+    } else {
+      mDelta.textContent = `${(-marginBits).toFixed(1)} bits ABOVE N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)}`;
+    }
+
+    document.getElementById('kpi-b-cap').innerHTML = fitApplicable
+      ? `${fmtCount(curGmax)}<small>gates</small>`
+      : `2^${(model === 'tm' ? log2G_tm : log2G_ram).toFixed(1)}<small>G_circ</small>`;
+    document.getElementById('kpi-b-cap-delta').textContent = fitApplicable
+      ? `s(B) = ${fmtCount(curS)} (${(curFitRatio * 100).toFixed(1)}% of G_max)`
+      : `Compiled oblivious circuit (B=${B})`;
+
+    document.getElementById('kpi-b-stat').innerHTML = `${log2EpsStat < 0 ? '\u2212' : '+'}${Math.abs(log2EpsStat).toFixed(1)}<small>bits</small>`;
+    document.getElementById('kpi-b-stat-delta').textContent = log2EpsStat < -40
+      ? `Sound at Q_S = 2^${log2QS.toFixed(0)} (\u03bb=${lam}, k=${kBits})`
+      : `Weak statistical bound: raise \u03bb > ${(2 * log2QS + 2 * Math.log2(B) + 40).toFixed(0)} & k > ${(log2QS + 40).toFixed(0)}`;
+
+    const vPill = document.getElementById('budget-verdict-pill');
+    if (!feasibleFit) {
+      vPill.className = 'pill warn';
+      vPill.textContent = `Invalid batch: s(B) = ${(curFitRatio * 100).toFixed(0)}% of G_max`;
+    } else if (log2EpsStat >= -10) {
+      vPill.className = 'pill warn';
+      vPill.textContent = 'Raise \u03bb / k for Q_S = N^c';
+    } else if (broken) {
+      vPill.className = 'pill neg';
+      vPill.textContent = `BK-VBB refuted (${marginBits.toFixed(1)}b under N^${cExp.toFixed(2)})`;
+    } else {
+      vPill.className = 'pill pos';
+      vPill.textContent = `Escapes self-feeding (+${(-marginBits).toFixed(1)}b)`;
+    }
+
+    const qaDisplay = (model === 'tm' || model === 'ram')
+      ? `2^${(model === 'tm' ? log2QA_tm : log2QA_ram).toFixed(1)} calls`
+      : `${fmtCount(curQA)} calls`;
+    const fitPill = !fitApplicable
+      ? '<span class="pill">Asymptotic compile</span>'
+      : curFitRatio <= 0.20
+        ? `<span class="pill pos">Valid (${(curFitRatio * 100).toFixed(1)}% G_max)</span>`
+        : curFitRatio <= 0.70
+          ? `<span class="pill warn">Tight (${(curFitRatio * 100).toFixed(1)}% G_max)</span>`
+          : `<span class="pill neg">Violates s &ll; G_max (${(curFitRatio * 100).toFixed(0)}%)</span>`;
+
+    const epsFloorStr = log2EpsStat < -10
+      ? `< 0.5000 (2^${log2EpsStat.toFixed(1)} slack)`
+      : 'Degraded (\u03b2 \u2248 1)';
+
+    document.getElementById('budget-breakdown').innerHTML = `
+      <div class="trace-row">
+        <span class="trace-step">Public size N</span>
+        <span class="trace-detail">${sizeGiB < 1 ? Math.round(sizeGiB * 1024) + ' MiB' : sizeGiB + ' GiB'} = 2^${log2N.toFixed(0)} bits &middot; Adversary ceiling N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)} bit-ops</span>
+        <span class="trace-metric">2^${log2Ceiling.toFixed(1)} ops</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">Input &amp; wires</span>
+        <span class="trace-detail">Input \u2113 = ${curEll.toLocaleString('en-US')} bits (${fmtBytes(curEll)}) &middot; Min reversible width W_min = ${curWmin}</span>
+        <span class="trace-metric">${curBgate}</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">Capacity &amp; fit</span>
+        <span class="trace-detail">Max gates G_max = ${fitApplicable ? fmtCount(curGmax) : '2^' + (model === 'tm' ? log2G_tm : log2G_ram).toFixed(1)} vs source s(B) = ${fmtCount(curS)}</span>
+        <span class="trace-metric">${fitPill}</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">Self-feed cost</span>
+        <span class="trace-detail">${modelName}: Q_A = ${qaDisplay} &middot; Total T_A = 2^${curOps.toFixed(2)} bit-ops</span>
+        <span class="trace-metric">${marginBits >= 0 ? '\u2212' + marginBits.toFixed(1) + 'b' : '+' + (-marginBits).toFixed(1) + 'b'} vs N^c</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">Critical c_crit</span>
+        <span class="trace-detail">Asymptotic escape requires c &le; ${curCcrit.toFixed(2)} (current c = ${cExp.toFixed(2)} ${cExp > curCcrit ? '> c_crit: refuted' : '\u2264 c_crit: survives'})</span>
+        <span class="trace-metric">c_crit = ${curCcrit.toFixed(2)}</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">2-world &epsilon;_max</span>
+        <span class="trace-detail">Thm 3.3 threshold (1 &minus; 2\u03b4_corr &minus; 2^&minus;k &minus; \u03b2)/2; 0-query mix simulator hits 1/2</span>
+        <span class="trace-metric">${epsFloorStr}</span>
+      </div>
+    `;
+
+    const chartEl = document.getElementById('budget-compare-chart');
+    if (chartEl && chartEl.clientWidth > 0) {
+      const mIdx = { actrev: 0, dag64: 1, tm: 2, ram: 3, fhe: 4 }[model] || 0;
+      const barVals = [log2OpsRev, log2OpsDag, log2OpsTm, log2OpsRam, log2OpsFhe];
+      const maxY = Math.ceil(Math.max(log2Ceiling, ...barVals, 80) / 30) * 30;
+      const stepY = Math.max(20, Math.round(maxY / 4 / 10) * 10);
+      const yTicks = [];
+      for (let v = 0; v <= maxY; v += stepY) yTicks.push(v);
+      document.getElementById('budget-chart-meta').textContent = `Ceiling N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)}`;
+      window.Charts.bars(chartEl, {
+        height: 210,
+        labels: [`ActRev(B=${B})`, '64b DAG', `TM(\u03b1=${alpha.toFixed(1)})`, `RAM(\u03b1=${alpha.toFixed(1)})`, '2-Call FHE'],
+        values: barVals,
+        highlight: mIdx,
+        yTicks,
+        format: (v) => `2^${v.toFixed(1)}`,
+        reference: { value: log2Ceiling, label: `N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)}` }
+      });
+    }
+
+    document.getElementById('budget-chart-note').textContent =
+      `Explicit-address ActRev requires W_min = 2^${log2Wmin} (${bGateRev} bits/gate, G_max = ${fmtCount(GmaxRev)}) — wire-address width grows with B. At B = ${B}, ActRev uses ${(sActRev / Math.max(1, GmaxRev) * 100).toFixed(1)}% of G_max.`;
+
+    // ---- Panel 2 Left: Finite BK-VGB <=> BK-SIO Duality (Thm 4.1 + Prop 4.4) ----
+    const log2C = Number(document.getElementById('b-logc').value);
+    const negLogEta = Number(document.getElementById('b-neglog-eta').value);
+    const negLogGam = Number(document.getElementById('b-neglog-gamma').value);
+    const logQsFwd = Number(document.getElementById('b-log-qs').value);
+    const negLogEvgb = Number(document.getElementById('b-neglog-evgb').value);
+    const dBlowup = Number(document.getElementById('b-blowup-d').value);
+
+    document.getElementById('b-logc-out').textContent = `log_2|C| = ${log2C >= 1e6 ? (log2C / 1e6).toFixed(1) + 'M' : log2C.toLocaleString('en-US')}`;
+    document.getElementById('b-neglog-eta-out').textContent = `2^\u2212${negLogEta}`;
+    document.getElementById('b-neglog-gamma-out').textContent = `2^\u2212${negLogGam}`;
+    document.getElementById('b-log-qs-out').textContent = `2^${logQsFwd}`;
+    document.getElementById('b-neglog-evgb-out').textContent = `2^\u2212${negLogEvgb}`;
+    document.getElementById('b-blowup-d-out').textContent = `d = ${dBlowup.toFixed(2)}`;
+
+    const eta = Math.pow(2, -negLogEta);
+    const exactPerQuery = (2 * eta) / (1 + Math.sqrt(Math.max(0, 1 - 2 * eta)));
+    const log2ExactPerQ = Math.log2(exactPerQuery);
+    const log2EpsSio = log2SumExp([1 - negLogEvgb, logQsFwd + log2ExactPerQ]);
+
+    const lnC = log2C * Math.LN2;
+    const log2QsConv = log2SumExp([
+      negLogGam,
+      negLogGam + Math.log2(lnC) + negLogEta
+    ]);
+    const convErrLog2 = 1 - negLogGam;
+
+    document.getElementById('kpi-b-dual').innerHTML = `2^${log2QsConv.toFixed(1)}<small>queries</small>`;
+    document.getElementById('kpi-b-dual-delta').textContent = `2\u03b3 = 2^${convErrLog2} \u00b7 0 runtime blowup`;
+
+    const auxProd = 2 * dBlowup * alpha;
+    const auxFits = auxProd <= cExp;
+
+    document.getElementById('budget-duality-out').innerHTML = `
+      <div class="trace-row">
+        <span class="trace-step">VGB &rArr; SIO</span>
+        <span class="trace-detail">Sharp per-query loss 1 &minus; &radic;(1 &minus; 2&eta;) = 2^${log2ExactPerQ.toFixed(2)} (vs 2&eta; = 2^${(1 - negLogEta).toFixed(1)})</span>
+        <span class="trace-metric">&epsilon;_SIO &le; 2^${log2EpsSio.toFixed(1)}</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">SIO &rArr; VGB</span>
+        <span class="trace-detail">M = 2^${negLogGam} buckets &middot; Combined potential drop &minus;ln(p_y q_y) &gt; &eta;</span>
+        <span class="trace-metric">Q_S &le; 2^${log2QsConv.toFixed(1)}</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">Error &amp; T_adv</span>
+        <span class="trace-detail">Simulator error &le; 2&gamma; = 2^${convErrLog2}; distinguisher stays strictly O(N^${cExp.toFixed(2)})</span>
+        <span class="trace-metric">1.0&times; blowup</span>
+      </div>
+      <div class="trace-row">
+        <span class="trace-step">Aux-input d</span>
+        <span class="trace-detail">BCCGKPR14 (Prop 4.4): 2d&alpha; = ${auxProd.toFixed(2)} vs c = ${cExp.toFixed(2)}</span>
+        <span class="trace-metric">${auxFits ? '<span class="pill neg">Fits in N^c (fires)</span>' : '<span class="pill pos">Exceeds N^c</span>'}</span>
+      </div>
+    `;
+
+    // ---- Panel 2 Right: Section 5 Conditional Security-Contract Checker ----
+    const appKey = document.getElementById('b-app-select').value;
+    const pqMode = document.getElementById('b-pq-mode').value;
+    const stmtLen = Number(document.getElementById('b-stmt-len').value);
+    document.getElementById('b-stmt-len-out').textContent = `|x| = ${stmtLen} bits`;
+
+    const isPQ = pqMode === 'pq';
+    const levOk = stmtLen < log2Ceiling;
+    let contractRows = [];
+    if (appKey === 'pke') {
+      contractRows = [
+        ['Verdict', '<span class="pill pos">Conditionally supported</span>', 'Paper B &sect;5.1 (SW14)'],
+        ['Primitive stack', `(N, ${cExp.toFixed(2)})-BK-iO + length-doubling PRG G + PPRF F_k (O(1) hybrids)`, isPQ ? 'Needs PQ BK-iO' : 'Classical OK'],
+        ['Ciphertext overhead', `|G(r)| = 2\u03bb = ${2 * lam} bits (+${Math.ceil(2 * lam / 8)} B beyond |m|); direct dec via F_k`, 'Zero Y reads on Dec'],
+        ['Lattice status', isPQ ? 'Non-lattice IF underlying BK-iO is post-quantum non-lattice (open)' : 'Non-lattice classically via JLS22 (impractical size)', 'No nonce reuse (PRG)']
+      ];
+    } else if (appKey === 'snarg_sel') {
+      contractRows = [
+        ['Verdict', '<span class="pill pos">Conditionally supported (selective)</span>', 'Paper B &sect;5.2 (SW14)'],
+        ['Verifier guard', 'V_k(x, \u03c0) = [f(\u03c0) == f(F_k(x))] MUST wrap in OWF f (omitting f breaks punctured hybrid)', 'OWF f mandatory'],
+        ['Proof size', `\u03bb = ${lam} bits (${Math.ceil(lam / 8)} B token); computational soundness only (not SNARK)`, 'Selective only'],
+        ['Adaptive lev.', `Naive selective&rarr;adaptive loses 2^${stmtLen} vs N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)}`, levOk ? '<span class="pill warn">Loss 2^' + stmtLen + '</span>' : '<span class="pill neg">Exceeds N^c</span>']
+      ];
+    } else if (appKey === 'snarg_adap') {
+      contractRows = [
+        ['Verdict', '<span class="pill warn">Uninstantiated (1 GiB fit open)</span>', 'Paper B &sect;5.2 (WW25)'],
+        ['Primitive stack', 'Non-uniform subexponential BK-iO + subexponential OWF (Waters&ndash;Wu 2024/25)', 'Complexity leveraging'],
+        ['Parameter blowup', `\u03bb_sub = poly(\u03bb=${lam}, |x|=${stmtLen}^{1/\u03b5}); avoids GW11 via subexp non-falsifiable reductions`, 'Not black-box poly'],
+        ['1 GiB compatibility', `Current |Y| = ${sizeGiB < 1 ? Math.round(sizeGiB * 1024) + ' MiB' : sizeGiB + ' GiB'}: concrete CRS size uninstantiated; SNARG only (no extraction)`, 'Open problem']
+      ];
+    } else if (appKey === 'fhe_latch') {
+      contractRows = [
+        ['Verdict', isPQ ? '<span class="pill warn">Lattice-dependent (Plain-LWE)</span>' : '<span class="pill">Classical non-lattice (impractical)</span>', 'Paper B &sect;5.3'],
+        ['Lattice boundary', isPQ ? 'Every known PQ FHE + simulation-sound NIZK (PS19) requires Plain-LWE lattices' : 'JLS22 FHE + HU19 dual-mode NIZK avoids lattices classically (broken by Shor)', isPQ ? 'PQ needs Plain-LWE' : 'Broken by Shor'],
+        ['IND-CPA^D guard', 'Exact FHE needs \u03b4_fail \u2264 2^&minus;\u03bb on rounded bits (LM21) or noise smudging (CSBB24)', 'No CKKS approx FHE'],
+        ['Statelessness', 'Public Y can be cloned & rewound arbitrarily: enforces stateless \u03a6(ct, aux) only', 'Zero mutable state']
+      ];
+    } else {
+      contractRows = [
+        ['Verdict', '<span class="pill neg">Impossible in public software</span>', 'Paper B &sect;5.3'],
+        ['Obstruction', 'Any public white-box file Y can be copied and executed from identical state arbitrarily many times', 'Rewind / clone attack'],
+        ['Required trust', 'Requires external consensus (blockchain), hardware enclave / TEE, or interactive server', 'Out of BK-iO scope'],
+        ['Safe alternative', 'Restrict predicate \u03a6 to stateless verification (signatures, proofs, expiry against public block)', 'Stateless only']
+      ];
+    }
+
+    document.getElementById('budget-contract-out').innerHTML = contractRows.map(([k, d, m]) => `
+      <div class="trace-row">
+        <span class="trace-step">${k}</span>
+        <span class="trace-detail">${d}</span>
+        <span class="trace-metric">${m}</span>
+      </div>
+    `).join('');
+  }
+
+  function applyBudgetPreset(presetKey) {
+    const p = BUDGET_PRESETS[presetKey] || BUDGET_PRESETS.actrev64;
+    document.getElementById('b-size-gib').value = p.size;
+    document.getElementById('b-model').value = p.model;
+    document.getElementById('b-batch').value = p.batch;
+    document.getElementById('b-lambda').value = p.lam;
+    document.getElementById('b-kbits').value = p.k;
+    document.getElementById('b-exp-c').value = String(p.c);
+    document.getElementById('b-alpha').value = String(p.alpha);
+    document.getElementById('b-tau').value = String(p.tau);
+    document.querySelectorAll('#budget-presets button').forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.preset === presetKey ? 'true' : 'false');
+    });
+    computePaperBBudget();
+  }
+
+  // ==========================================================================
   // 3. View 3 Controller (#so3): Live F_65537 Modular Linear Algebra & SO3 Lab
   // ==========================================================================
   function modAdd(a, b) { const s = a + b; return s >= MOD_P ? s - MOD_P : s; }
@@ -1529,15 +1892,15 @@
     { cat: 'circuit', attack: 'Exposed-Cut SI-WBKA (Thm 5.2)', target: 'In-place TDP, AGL gauge, 2n Rust (0 hits on 4n)', game: 'Restricted WB-KR (32/64b)', bb: '0%', bitOps: 40.2, cost: '0.51 ms B200 floor · < 1 s host' },
     { cat: 'circuit', attack: 'Cubic+ Hessian Zero-Locus (Prop 5.1)', target: 'AGL camouflage, 8-wire identity challenge', game: 'Prefix deg <= 2 / BK-iO', bb: '0%', bitOps: 44.6, cost: '10.9 ms B200 floor · 6.9 s 8c-CPU' },
     { cat: 'circuit', attack: '0-Query Gate-Graph Spectral (ARI)', target: 'Local-rewrite & Cayley Variant 3C + S6', game: 'Slot de-interleaving', bb: '0%', bitOps: 35.0, cost: '0.13 ms B200 floor · 84 ms 8c-CPU' },
-    { cat: 'circuit', attack: 'Output Gate Count (|Y|)', target: 'Upstream 6-stage Rust (80 session runs)', game: 'Unpadded BK-iO (28/32; 15/32 eq.)', bb: '0%', bitOps: 33.0, cost: '80 runs (65k–209k gates; no 1 GiB claim)' },
-    { cat: 'tensor', attack: 'Global Tangent-Bundle + Direct Forge', target: 'Verbatim Feb 21, 2019 GJK18 CO_3 / SO_3 (k=3, d_vec=81)', game: 'Full BK-iO / BK-VBB break (Paper C)', bb: '0%', bitOps: 49.0, cost: '247 s Thm 5 (17b) · 29.0 min 31-bit host' },
+    { cat: 'circuit', attack: 'Output Gate Count (|Y|)', target: 'Upstream Rust (embedded-masking & three-mask)', game: 'Unpadded BK-iO (28/32; 13/32 eq.; 2x2 ANOVA)', bb: '0%', bitOps: 33.0, cost: '2x2 mix eta^2=0.91 vs deg <0.001; pad -> 0.50' },
+    { cat: 'tensor', attack: 'Global Tangent-Bundle + Direct Forge', target: 'Verbatim Feb 21, 2019 GJK18 CO_3 / SO_3 / CSO_4', game: 'Full BK-iO / BK-VBB break (Paper C)', bb: '0%', bitOps: 49.0, cost: 'L=34: 1,299s · Int Thm5: 495s · k=4: 87.6s' },
     { cat: 'tensor', attack: 'GJK18 §8.3 Pairwise Tangent Intersect', target: 'Multi-step SL_k (k >= 2; 0% on SO_k)', game: 'BK-iO / BK-VBB on SL_k', bb: '0%', bitOps: 41.0, cost: '< 0.8 s 8c floor · 4.90 s k=2 chal.' },
     { cat: 'tensor', attack: 'Dual-Pencil / Wong / 3-Mode Der(B)', target: '4 structured bilinear 3-tensor families', game: 'Zero-sample (M=0) mask split', bb: '0%', bitOps: 36.1, cost: '10 ms 8c floor · 0.16 s Py+BLAS' },
     { cat: 'tensor', attack: 'Macaulay–Stickelberger Eigenvalues', target: 'Balanced Boolean-Segre (d_vec = m^2)', game: 'Single-layer ray recovery', bb: '0%', bitOps: 37.8, cost: '16.8 s @ d_vec=16 · >2^132 @ d_vec=256' },
     { cat: 'group', attack: 'O’Nan–Scott Suborbit + Hamming BFS', target: 'Primitive wreath A_5 wr S_K on 5^K pts', game: 'Slot de-interleaving (100%)', bb: '0%', bitOps: 37.9, cost: '< 1 s BSGS floor · 1.54 s @ 5^4' },
     { cat: 'group', attack: 'Atkinson Blocks & p-Part MeatAxe', target: 'Conjugacy-flat A_5 wr S_K & SL_2(F_11)', game: 'Slot de-interleaving (ARI 1.00)', bb: '0%', bitOps: 36.5, cost: '< 0.2 s host (100% de-interleaved)' },
-    { cat: 'theory', attack: 'Active-Wire OWF-Barak Hom_act^(B)', target: 'Any general / batched (N, 4)-BK-VBB', game: 'General BK-VBB refutation', bb: '2^-114', bitOps: 52.0, cost: '1.17 min B200 floor (B=1,024)' },
-    { cat: 'theory', attack: '2-Call Circuit-FHE Self-Feeding (Thm 3.5)', target: 'Circuit c>1, TM c>max(1,a), RAM c>1+a', game: 'General BK-VBB refutation', bb: '2^-120', bitOps: 59.0, cost: '14.9 hr 1x B200 floor (2 GiB HBM)' }
+    { cat: 'theory', attack: 'Active-Wire OWF-Barak Hom_act^(B)', target: 'Any general / batched (N, 4)-BK-VBB (explicit b_gate)', game: 'General BK-VBB refutation', bb: '2^-122', bitOps: 49.9, cost: '128.2M G_max @ B=1,024 (67b/gate, 54.2b @ B=64)' },
+    { cat: 'theory', attack: '2-Call Circuit-FHE Self-Feeding (Thm 3.5)', target: 'Circuit c>1+t, TM c>max(1,a)+t, RAM c>1+a+t', game: 'General BK-VBB refutation', bb: '2^-120', bitOps: 59.0, cost: 'Explicit T_FHE = N^t scaling (Paper B Thm 3.5)' }
   ];
 
   function renderMasterLedger(filterCat = 'all') {
@@ -1565,7 +1928,7 @@
   // ==========================================================================
   // Navigation, Routing & Resize Handling
   // ==========================================================================
-  const VALID_VIEWS = ['si-wbka', 'barak', 'so3', 'ledger'];
+  const VALID_VIEWS = ['si-wbka', 'barak', 'budget', 'so3', 'ledger'];
 
   const VIEW_META = {
     'si-wbka': {
@@ -1578,9 +1941,14 @@
       finding: 'A 162-byte 5-mode PRF circuit evaluates a 1 GiB obfuscation homomorphically in 2^51–2^62 bit-operations, while reversible state-in-input hits the W >= l >= 24B barrier past B = 1,024.',
       btn: 'barak-run-btn'
     },
+    'budget': {
+      h1: 'Paper B concrete security-budget & duality calculator',
+      finding: 'Interactive resource-accounting engine for Theorems 3.2–3.6, 4.1, and §5: checks explicit-address b_gate(W) capacity, lazy-sampling ε_stat, FHE scaling τ, finite BK-VGB ⇔ BK-SIO bounds, and conditional application contracts.',
+      btn: 'budget-reset-btn'
+    },
     'so3': {
       h1: 'Orthogonal SO3 tangent-bundle & Lie solver',
-      finding: 'Audited verbatim against the Feb 21, 2019 GJK18 PDF (Paper C): pairwise tangents vanish on CO_k, while global tangent-bundle Lie recovers gl_1 + so_3^4 (dim 13; split-spinor dim 61 at k=4) with 0/32 Thm 5 and 0/2,096 31-bit residuals.',
+      finding: 'Audited verbatim against Feb 21, 2019 GJK18 (Paper C): L=34 faithful break (0/2,394 res.), dense 81x1,225x1,225 internal+root Thm 5 break (0/1,800 res.), and end-to-end k=4 split-spinor break (87.6 s, 84/84 CSO_4 audits).',
       btn: 'so3-run-btn'
     },
     'ledger': {
@@ -1595,7 +1963,7 @@
     const meta = VIEW_META[target];
     document.getElementById('page-h1').textContent = meta.h1;
     document.getElementById('page-finding').textContent = meta.finding;
-    ['wb-run-btn', 'barak-run-btn', 'so3-run-btn', 'ledger-verify-btn'].forEach((bid) => {
+    ['wb-run-btn', 'barak-run-btn', 'budget-reset-btn', 'so3-run-btn', 'ledger-verify-btn'].forEach((bid) => {
       const b = document.getElementById(bid);
       if (b) b.hidden = bid !== meta.btn;
     });
@@ -1637,6 +2005,8 @@
         }
       } else if (target === 'barak') {
         renderBarakRooflineChart();
+      } else if (target === 'budget') {
+        computePaperBBudget();
       } else if (target === 'so3') {
         renderSo3ChartsAndTables();
       }
@@ -1683,6 +2053,27 @@
     document.getElementById('barak-slots').addEventListener('change', runLiveBarakSelfFeeding);
     document.getElementById('sw14-mode').addEventListener('change', runSw14VerifierCheck);
 
+    // View 2B bindings (Paper B Security-Budget Calculator)
+    document.getElementById('budget-reset-btn').addEventListener('click', () => applyBudgetPreset('actrev64'));
+    document.querySelectorAll('#budget-presets button').forEach((btn) => {
+      btn.addEventListener('click', () => applyBudgetPreset(btn.dataset.preset));
+    });
+    [
+      'b-size-gib', 'b-model', 'b-batch', 'b-lambda', 'b-kbits',
+      'b-exp-c', 'b-alpha', 'b-tau', 'b-logc', 'b-neglog-eta',
+      'b-neglog-gamma', 'b-log-qs', 'b-neglog-evgb', 'b-blowup-d',
+      'b-app-select', 'b-pq-mode', 'b-stmt-len'
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', () => {
+          document.querySelectorAll('#budget-presets button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+          computePaperBBudget();
+        });
+        el.addEventListener('change', computePaperBBudget);
+      }
+    });
+
     // View 3 bindings
     document.getElementById('so3-run-btn').addEventListener('click', runLiveSo3AndSl2Lab);
 
@@ -1702,6 +2093,7 @@
     scanBlindedIdentityPair();
     runLiveBarakSelfFeeding();
     runSw14VerifierCheck();
+    computePaperBBudget();
     runLiveSo3AndSl2Lab();
     verifyAllCommitments();
     renderMasterLedger('all');

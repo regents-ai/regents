@@ -336,6 +336,58 @@ code, pre, .hex-id {
   cursor: pointer;
 }
 
+/* ---------- Paper B Security-Budget Calculator Grid ---------- */
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  background: var(--raised);
+  border-radius: var(--radius-control);
+  margin-bottom: 14px;
+}
+
+.calc-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.calc-field label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.calc-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--text);
+  cursor: pointer;
+  margin-top: 3px;
+}
+
+@media (max-width: 960px) {
+  .calc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .calc-grid,
+  .calc-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
 .chip-row {
   display: flex;
   align-items: center;

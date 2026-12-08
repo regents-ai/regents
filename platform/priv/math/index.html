@@ -27,6 +27,7 @@
         <nav class="topnav" aria-label="Workbench views">
           <a href="#si-wbka" data-view-link="si-wbka" aria-current="page">Key recovery</a>
           <a href="#barak" data-view-link="barak">Self-feeding &amp; 1&nbsp;GiB</a>
+          <a href="#budget" data-view-link="budget">Security budget</a>
           <a href="#so3" data-view-link="so3">SO3 tangent lab</a>
           <a href="#ledger" data-view-link="ledger">Commitments &amp; ledger</a>
         </nav>
@@ -51,14 +52,15 @@
       </div>
       <a href="#si-wbka" class="mobile-nav-link" data-view-link="si-wbka">Key recovery (SI-WBKA)</a>
       <a href="#barak" class="mobile-nav-link" data-view-link="barak">Self-feeding &amp; 1 GiB roofline</a>
+      <a href="#budget" class="mobile-nav-link" data-view-link="budget">Paper B security-budget calculator</a>
       <a href="#so3" class="mobile-nav-link" data-view-link="so3">SO3 tangent-bundle lab</a>
       <a href="#ledger" class="mobile-nav-link" data-view-link="ledger">Commitments &amp; 1 GiB ledger</a>
       <div style="margin-top:auto; display:grid; gap:8px; padding-top:12px; border-top:1px solid var(--border);">
-        <a href="/math/assets/paper_a.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper A PDF (17p)</a>
+        <a href="/math/assets/paper_a.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper A PDF (19p)</a>
         <a href="/math/assets/paper_b.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper B PDF (14p)</a>
         <a href="/math/assets/paper_c.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper C PDF (15p)</a>
-        <a href="/math/assets/paper.pdf" target="_blank" rel="noopener" class="btn">Open Master Ledger PDF (26p)</a>
-        <a href="/math/assets/bigkey_artifacts.tar.gz" download class="btn">Download Artifacts (.tar.gz)</a>
+        <a href="/math/assets/paper.pdf" target="_blank" rel="noopener" class="btn">Open Master Ledger PDF (27p)</a>
+        <a href="/math/assets/bigkey_artifacts.tar.gz" download class="btn">Download Reproducibility Bundle (.tar.gz)</a>
       </div>
     </div>
   </div>
@@ -74,6 +76,7 @@
       <div class="title-actions">
         <button type="button" class="btn primary" id="wb-run-btn">Peel all 5 round keys</button>
         <button type="button" class="btn primary" id="barak-run-btn" hidden>Run 5-mode self-feeding</button>
+        <button type="button" class="btn primary" id="budget-reset-btn" hidden>Reset 1 GiB defaults</button>
         <button type="button" class="btn primary" id="so3-run-btn" hidden>Run F_65537 tangent lab</button>
         <button type="button" class="btn primary" id="ledger-verify-btn" hidden>Verify SHA-256 openings</button>
       </div>
@@ -235,6 +238,20 @@
                 <td class="n">0.4492</td>
                 <td class="n">0.7017</td>
               </tr>
+              <tr>
+                <td>2&times;2 Factorial Rust: embedded-masking (32w) &amp; three-mask (144w, N=48 S1&ndash;2 / N=24 S6)</td>
+                <td>ANOVA: gate mix &eta;&sup2;=0.916 / 0.908 vs deg &lt;0.001</td>
+                <td class="n">Mix dominates</td>
+                <td class="n">1.000 / 0.972</td>
+                <td class="n">F=562 / 435</td>
+              </tr>
+              <tr>
+                <td>Deterministic ratio-matched padding (G_pad = 220k on 32 held-out .mpmct1)</td>
+                <td>|Y| &amp; k2_frac (naive Toffoli pad leaks 0.992!)</td>
+                <td class="n">16 / 32 (chance)</td>
+                <td class="n">0.500 / 0.563</td>
+                <td class="n">0.5000</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -322,6 +339,221 @@
     </section>
 
     <!-- ================================================================== -->
+    <!-- VIEW 2B: Paper B Interactive Security-Budget & Duality Calculator  -->
+    <!-- ================================================================== -->
+    <section id="view-budget" class="view-pane stack" hidden aria-labelledby="page-h1">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Self-feeding vs N^c ceiling</div>
+          <div class="kpi-value" id="kpi-b-margin">2^54.2<small>bit-ops</small></div>
+          <div class="delta" id="kpi-b-margin-delta">77.8 bits below N^4 = 2^132.0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Explicit gate capacity G_max</div>
+          <div class="kpi-value" id="kpi-b-cap">156.2M<small>gates</small></div>
+          <div class="delta" id="kpi-b-cap-delta">s(B) = 2.71M (1.7% G_max)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Lazy-sampling log_2 &epsilon;_stat</div>
+          <div class="kpi-value" id="kpi-b-stat">&minus;122.4<small>bits</small></div>
+          <div class="delta" id="kpi-b-stat-delta">At Q_S = N^c (&lambda;=512, k=256)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">VGB &hArr; SIO converse Q_S</div>
+          <div class="kpi-value" id="kpi-b-dual">2^41.0<small>queries</small></div>
+          <div class="delta" id="kpi-b-dual-delta">Zero distinguisher runtime blowup</div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <header>
+          <div>
+            <h2>Self-feeding &amp; encoding-consistent resource calculator (Paper B Thms 3.2&ndash;3.6)</h2>
+            <p class="panel-sub">Computes exact explicit-address gate width b_gate(W) = 3&lceil;log_2 W&rceil; + 4, active-wire capacity G_max = &lfloor;N / b_gate(W)&rfloor;, lazy-sampling &epsilon;_stat, and critical escape exponents across all five evaluator models.</p>
+          </div>
+          <span class="pill" id="budget-verdict-pill">BK-VBB refuted</span>
+        </header>
+
+        <div class="chip-row" id="budget-presets" role="group" aria-label="Paper B preset regimes">
+          <button type="button" class="cut-btn" data-preset="actrev64" aria-pressed="true">1 GiB ActRev (B=64)</button>
+          <button type="button" class="cut-btn" data-preset="actrev1024" aria-pressed="false">1 GiB ActRev (B=1,024)</button>
+          <button type="button" class="cut-btn" data-preset="actrev2048" aria-pressed="false">1 GiB ActRev (B=2,048)</button>
+          <button type="button" class="cut-btn" data-preset="dag64" aria-pressed="false">1 GiB 64b DAG (B=64)</button>
+          <button type="button" class="cut-btn" data-preset="ram1" aria-pressed="false">1 GiB Linear RAM (&alpha;=1)</button>
+          <button type="button" class="cut-btn" data-preset="fhe" aria-pressed="false">2-Call FHE (&tau;=0.35)</button>
+          <button type="button" class="cut-btn" data-preset="hard16" aria-pressed="false">16 GiB Tight (c=2.25)</button>
+        </div>
+
+        <div class="calc-grid">
+          <div class="calc-field">
+            <label for="b-size-gib">Public object |Y|</label>
+            <select id="b-size-gib" class="input-compact">
+              <option value="0.0625">64 MiB (N = 2^29 bits)</option>
+              <option value="0.25">256 MiB (N = 2^31 bits)</option>
+              <option value="1" selected>1 GiB (N = 2^33 bits)</option>
+              <option value="4">4 GiB (N = 2^35 bits)</option>
+              <option value="16">16 GiB (N = 2^37 bits)</option>
+              <option value="64">64 GiB (N = 2^39 bits)</option>
+            </select>
+          </div>
+
+          <div class="calc-field">
+            <label for="b-model">Evaluator / encoding model</label>
+            <select id="b-model" class="input-compact">
+              <option value="actrev" selected>Active-Wire Reversible (Thm 3.6)</option>
+              <option value="dag64">64-bit Fan-in-2 DAG (Thm 3.2)</option>
+              <option value="tm">Multi-Tape TM (Pippenger&ndash;Fischer)</option>
+              <option value="ram">Word-RAM Multiplexer (Eq. 1)</option>
+              <option value="fhe">2-Call Circuit-FHE (Thm 3.5)</option>
+            </select>
+          </div>
+
+          <div class="calc-field">
+            <label for="b-batch">Gate batch size B</label>
+            <select id="b-batch" class="input-compact">
+              <option value="1">B = 1 (unbatched)</option>
+              <option value="4">B = 4</option>
+              <option value="16">B = 16</option>
+              <option value="64" selected>B = 64</option>
+              <option value="256">B = 256</option>
+              <option value="1024">B = 1,024</option>
+              <option value="2048">B = 2,048</option>
+              <option value="4096">B = 4,096</option>
+              <option value="16384">B = 16,384</option>
+            </select>
+          </div>
+
+          <div class="calc-field">
+            <label for="b-lambda">PRF / nonce security &lambda;</label>
+            <select id="b-lambda" class="input-compact">
+              <option value="128">&lambda; = 128 bits</option>
+              <option value="256">&lambda; = 256 bits</option>
+              <option value="384">&lambda; = 384 bits</option>
+              <option value="512" selected>&lambda; = 512 bits</option>
+              <option value="768">&lambda; = 768 bits</option>
+              <option value="1024">&lambda; = 1,024 bits</option>
+            </select>
+          </div>
+
+          <div class="calc-field">
+            <label for="b-kbits">Point secret width k</label>
+            <select id="b-kbits" class="input-compact">
+              <option value="128">k = 128 bits</option>
+              <option value="192">k = 192 bits</option>
+              <option value="256" selected>k = 256 bits</option>
+              <option value="384">k = 384 bits</option>
+              <option value="512">k = 512 bits</option>
+            </select>
+          </div>
+
+          <div class="calc-field">
+            <label for="b-exp-c">Adversary exponent c <span class="stamp num" id="b-exp-c-out">c = 4.00</span></label>
+            <input id="b-exp-c" type="range" min="1.5" max="6.0" step="0.25" value="4.0">
+          </div>
+
+          <div class="calc-field">
+            <label for="b-alpha">Evaluator exponent &alpha; <span class="stamp num" id="b-alpha-out">&alpha; = 1.00</span></label>
+            <input id="b-alpha" type="range" min="0.5" max="2.5" step="0.05" value="1.0">
+          </div>
+
+          <div class="calc-field">
+            <label for="b-tau">FHE scaling &tau; = log_N T_FHE <span class="stamp num" id="b-tau-out">&tau; = 0.35</span></label>
+            <input id="b-tau" type="range" min="0.0" max="1.5" step="0.05" value="0.35">
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div>
+            <div class="trace-list" id="budget-breakdown"></div>
+          </div>
+          <div class="pane-divider">
+            <div class="chart-head">
+              <h3>Self-feeding log_2(bit-ops) across all 5 models vs N^c</h3>
+              <span class="meta" id="budget-chart-meta">Ceiling N^4 = 2^132.0</span>
+            </div>
+            <div class="chart" id="budget-compare-chart"></div>
+            <p class="panel-sub" id="budget-chart-note" style="margin-top:10px;"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <header>
+          <div>
+            <h2>Finite BK-VGB &hArr; BK-SIO duality &amp; &sect;5 conditional security-contract checker</h2>
+            <p class="panel-sub">Left: Theorem 4.1 sharp forward bound 1 &minus; &radic;(1 &minus; 2&eta;), combined-potential converse query count Q_S, and Prop. 4.4 aux-input blowup 2d&alpha; &le; c. Right: &sect;5 conditional application contracts.</p>
+          </div>
+          <span class="meta">Paper B Thm 4.1 &middot; Prop 4.4 &middot; &sect;5</span>
+        </header>
+
+        <div class="split-equal">
+          <div>
+            <div class="calc-grid calc-grid-2">
+              <div class="calc-field">
+                <label for="b-logc">Circuit entropy log_2 |C| <span class="stamp num" id="b-logc-out">10^5 gates</span></label>
+                <select id="b-logc" class="input-compact">
+                  <option value="256">256 bits (tiny class)</option>
+                  <option value="4096">4,096 bits (s &approx; 256)</option>
+                  <option value="65536">65,536 bits (s &approx; 3,200)</option>
+                  <option value="2000000" selected>2.0M bits (Paper B s = 10^5)</option>
+                  <option value="20000000">20M bits (s = 10^6)</option>
+                </select>
+              </div>
+              <div class="calc-field">
+                <label for="b-neglog-eta">Discrepancy &eta; = 2^(&minus;x) <span class="stamp num" id="b-neglog-eta-out">2^&minus;20</span></label>
+                <input id="b-neglog-eta" type="range" min="4" max="40" step="1" value="20">
+              </div>
+              <div class="calc-field">
+                <label for="b-neglog-gamma">Bucket slack &gamma; = 2^(&minus;x) <span class="stamp num" id="b-neglog-gamma-out">2^&minus;10</span></label>
+                <input id="b-neglog-gamma" type="range" min="2" max="20" step="1" value="10">
+              </div>
+              <div class="calc-field">
+                <label for="b-log-qs">Forward VGB queries Q_S <span class="stamp num" id="b-log-qs-out">2^12</span></label>
+                <input id="b-log-qs" type="range" min="0" max="36" step="1" value="12">
+              </div>
+              <div class="calc-field">
+                <label for="b-neglog-evgb">VGB error &epsilon;_VGB <span class="stamp num" id="b-neglog-evgb-out">2^&minus;64</span></label>
+                <input id="b-neglog-evgb" type="range" min="8" max="128" step="4" value="64">
+              </div>
+              <div class="calc-field">
+                <label for="b-blowup-d">iO aux-input blowup d <span class="stamp num" id="b-blowup-d-out">d = 2.00</span></label>
+                <input id="b-blowup-d" type="range" min="1.0" max="4.0" step="0.25" value="2.0">
+              </div>
+            </div>
+            <div class="trace-list" id="budget-duality-out"></div>
+          </div>
+
+          <div class="pane-divider">
+            <div class="calc-grid calc-grid-2">
+              <div class="calc-field">
+                <label for="b-app-select">Target &sect;5 application</label>
+                <select id="b-app-select" class="input-compact">
+                  <option value="pke" selected>Compact IND-CPA PKE (SW14)</option>
+                  <option value="snarg_sel">Selective SNARG (SW14 + OWF f)</option>
+                  <option value="snarg_adap">Adaptive SNARG (Waters&ndash;Wu 24/25)</option>
+                  <option value="fhe_latch">Stateless FHE Policy Latch</option>
+                  <option value="stateful">Stateful One-Time Counter / Rate Limit</option>
+                </select>
+              </div>
+              <div class="calc-field">
+                <label for="b-pq-mode">Threat model</label>
+                <select id="b-pq-mode" class="input-compact">
+                  <option value="pq" selected>Post-Quantum (Shor-resistant)</option>
+                  <option value="classical">Classical (JLS22 / RSW96 allowed)</option>
+                </select>
+              </div>
+              <div class="calc-field" style="grid-column: 1 / -1;">
+                <label for="b-stmt-len">Statement length |x| for complexity leveraging <span class="stamp num" id="b-stmt-len-out">|x| = 128 bits</span></label>
+                <input id="b-stmt-len" type="range" min="16" max="256" step="8" value="128">
+              </div>
+            </div>
+            <div class="trace-list" id="budget-contract-out"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ================================================================== -->
     <!-- VIEW 3: Orthogonal SO3 GJK18 Tangent-Bundle & Boolean-Segre Lab    -->
     <!-- ================================================================== -->
     <section id="view-so3" class="view-pane stack" hidden aria-labelledby="page-h1">
@@ -354,7 +586,7 @@
             <h2>Live F_65537 modular tangent solver &amp; Lemma 6.6 norm-1 hybrid forging</h2>
             <p class="panel-sub">Left: computes fresh mod-65537 Segre ideals, pairwise tangent intersections, and Tonelli–Shanks &radic;q_norm forging residuals. Right: global Lie dimension across 5 regimes.</p>
           </div>
-          <span class="meta">Feb 21, 2019 GJK18 audited (L=34 faithful break · 0/2,394 res.)</span>
+          <span class="meta">Feb 21, 2019 GJK18 audited (L=34 · Int Thm 5 · k=4 spinor · 0 residuals)</span>
         </header>
 
         <div class="split-equal">
