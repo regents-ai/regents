@@ -149,7 +149,7 @@ defmodule Regents.Autolaunch.MarketIntelligence do
   defp earn_row(p) do
     row =
       p
-      |> Map.take([:id, :protocol, :asset, :rate_now, :kind])
+      |> Map.take([:id, :protocol, :asset, :rate_now, :kind, :capacity])
       |> Map.merge(%{chain: p.chain_name, observed_at: p.block.read_at})
 
     case yield_rate(row) do

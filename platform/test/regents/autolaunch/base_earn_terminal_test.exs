@@ -26,6 +26,7 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
     settings = [
       earn: :on,
       earn_external_rewards: false,
+      earn_terms_kept_ms: 0,
       autolaunch_base_deployment:
         Application.app_dir(:regents, "priv/autolaunch/deployment/base.json"),
       autolaunch_base_deployment_id: "base-mainnet"
@@ -402,6 +403,34 @@ defmodule Regents.Autolaunch.BaseEarnTerminalTest do
       |> MarketApiController.aave_repay(%{})
 
     assert bad_conn.status == 422
+  end
+
+  test "treats trillion-scale MetaMorpho maxDeposit sentinels as uncapped (No cap) while preserving real caps" do
+    stub_aave_and_morpho(fn target, data ->
+      cond do
+        target == @morpho_gauntlet and String.starts_with?(data, "0x402d267d") ->
+          # Morpho Spark / MetaMorpho uint184-like sentinel (~2.45e43 USDC)
+          {true, <<24_519_928_653_854_221_733_733_552_434_404_946_937_901_822_662_558_500_000::256>>}
+
+        true ->
+          nil
+      end
+    end)
+
+    assert {:ok, %{terms: terms}} = Earn.read_earn_terms("morpho-gauntlet-usdc")
+    assert terms.capacity == :uncapped
+
+    # Real smaller cap (e.g. 5,000,000 USDC) stays {:left, cap}.
+    stub_aave_and_morpho(fn target, data ->
+      if target == @morpho_gauntlet and String.starts_with?(data, "0x402d267d") do
+        {true, <<5_000_000_000_000::256>>}
+      else
+        nil
+      end
+    end)
+
+    assert {:ok, %{terms: capped}} = Earn.read_earn_terms("morpho-gauntlet-usdc")
+    assert capped.capacity == {:left, 5_000_000_000_000}
   end
 
   defp stub_aave_and_morpho(override \\ fn _, _ -> nil end) do

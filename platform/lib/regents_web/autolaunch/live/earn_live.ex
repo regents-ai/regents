@@ -182,9 +182,15 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
           <div class="earn__card-head">
             <h2 id={"earn-#{p.id}-title"}>{p.asset}</h2>
             <span class="earn__market">{p.market}</span>
-            <span class="earn__chain">{Catalog.chain_name(p)}</span>
-            <span :if={@terms[p.id].ok?} class="earn__status" data-status={@terms[p.id].result.status}>
-              {status_word(@terms[p.id].result.status)}
+            <span class="earn__badges">
+              <span class="earn__chain">{Catalog.chain_name(p)}</span>
+              <span
+                :if={@terms[p.id].ok?}
+                class="earn__status"
+                data-status={@terms[p.id].result.status}
+              >
+                {status_word(@terms[p.id].result.status)}
+              </span>
             </span>
           </div>
           <.terms id={"earn-#{p.id}-terms"} product={p} read={@terms[p.id]} />

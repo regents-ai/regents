@@ -1,10 +1,11 @@
 defmodule Regents.Autolaunch.WalletXray do
   @moduledoc false
   alias RegentChain.{Address, Call}
-  alias Regents.Autolaunch.Chain.{Abi, Client, DefiCodec, Multicall, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, DefiCodec, Multicall, NameResolver, Rpc}
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Earn.Answer, as: EarnAnswer
   alias Regents.Autolaunch.Earn.{Catalog, SharedTerms}
+  alias Regents.Autolaunch.MarketIntelligence
   alias Regents.Autolaunch.Stocks.MarketData
   alias Regents.Autolaunch.Trade.Catalog, as: TradeCatalog
   alias Regents.Autolaunch.Trade.Quote, as: TradeQuote
@@ -14,7 +15,6 @@ defmodule Regents.Autolaunch.WalletXray do
   @zero_address "0x0000000000000000000000000000000000000000"
   @unlimited_threshold Integer.pow(2, 255)
   @aave_pool "0xa238dd80c259a72e81d7e4664a9801593f98d1c5"
-  @basenames_l2_resolver "0xc6d566a56a1aff6508b41f6c90ff131615583bcd"
 
   # Verified Base mainnet Chainlink aggregators (8 decimals).
   @chainlink_feeds %{
@@ -52,10 +52,12 @@ defmodule Regents.Autolaunch.WalletXray do
       {:unprocessable_entity,
        "Could not resolve that .eth or .base.eth name right now. Paste the 0x address instead."},
     invalid_token:
-      {:unprocessable_entity, "Send token and spender as valid non-zero Base 0x addresses."},
+      {:unprocessable_entity,
+       "Send token as a Base ERC-20 symbol or 0x address, and spender as a valid non-zero Base 0x address."},
     wrong_signer: {:forbidden, "That wallet is not one of this account's own wallets."},
     wallet_required:
-      {:conflict, "Pass a Base 0x signer address or connect a wallet to prepare revoke steps."},
+      {:conflict,
+       "Pass a Base 0x signer address, .base.eth Basename, or .eth ENS name, or connect a wallet to prepare revoke steps."},
     authentication_required:
       {:unauthorized, "Pass signer or sign in to prepare unsigned revoke steps."},
     chain_unavailable:
@@ -69,7 +71,11 @@ defmodule Regents.Autolaunch.WalletXray do
   def scan(input, opts \\ []) when is_binary(input) do
     with {:ok, lab} <- TradeCatalog.lab(:base),
          rpc_opts = TradeCatalog.rpc_opts(:base, lab),
-         {:ok, %{address: addr, name: resolved_name}} <- resolve_wallet(input, rpc_opts) do
+         {:ok, %{address: addr, name: resolved_name}} <-
+           NameResolver.resolve(input,
+             rpc_opts: rpc_opts,
+             fresh: Keyword.get(opts, :fresh, false)
+           ) do
       fetch_or_scan(addr, resolved_name, rpc_opts, opts)
     end
   end
@@ -96,10 +102,9 @@ defmodule Regents.Autolaunch.WalletXray do
 
   def prepare_revoke(token, spender, signer)
       when is_binary(token) and is_binary(spender) and is_binary(signer) do
-    with {:ok, tok} <- valid_contract_address(token),
+    with {:ok, tok} <- resolve_revoke_token(token),
          {:ok, sp} <- valid_contract_address(spender),
          {:ok, sig} <- valid_contract_address(signer),
-         true <- tok != TradeCatalog.native_address() or {:error, :invalid_token},
          {:ok, lab} <- TradeCatalog.lab(:base) do
       step = DefiCodec.approve_step("revoke", tok, sp, 0)
 
@@ -119,79 +124,34 @@ defmodule Regents.Autolaunch.WalletXray do
 
   def prepare_revoke(_, _, _), do: {:error, :invalid_token}
 
+  defp resolve_revoke_token(token) when is_binary(token) do
+    trimmed = String.trim(token)
+
+    case Address.normalize(trimmed) do
+      {:ok, norm} when norm != @zero_address ->
+        reject_native(norm)
+
+      _ ->
+        resolve_revoke_symbol(trimmed)
+    end
+  end
+
+  defp reject_native(norm) do
+    if norm == TradeCatalog.native_address(), do: {:error, :invalid_token}, else: {:ok, norm}
+  end
+
+  defp resolve_revoke_symbol(symbol) do
+    case TradeCatalog.find_asset(:base, symbol) do
+      {:ok, asset} -> reject_native(String.downcase(asset.address))
+      _ -> {:error, :invalid_token}
+    end
+  end
+
   defp valid_contract_address(addr) when is_binary(addr) do
     case Address.normalize(String.trim(addr)) do
       {:ok, norm} when norm != @zero_address -> {:ok, norm}
       _ -> {:error, :invalid_token}
     end
-  end
-
-  defp resolve_wallet(raw, rpc_opts) do
-    clean = String.trim(raw)
-
-    cond do
-      clean == "" ->
-        {:error, :invalid_address}
-
-      match?({:ok, _}, Address.normalize(clean)) ->
-        {:ok, addr} = Address.normalize(clean)
-
-        if addr == @zero_address,
-          do: {:error, :invalid_address},
-          else: {:ok, %{address: addr, name: nil}}
-
-      String.ends_with?(String.downcase(clean), ".base.eth") ->
-        resolve_basename(String.downcase(clean), rpc_opts)
-
-      String.ends_with?(String.downcase(clean), ".eth") ->
-        resolve_mainnet_ens(String.downcase(clean))
-
-      true ->
-        {:error, :invalid_address}
-    end
-  end
-
-  defp resolve_basename(name, rpc_opts) do
-    with {:ok, node} <- AgentEns.Verify.namehash(name),
-         node_hex = "0x" <> Base.encode16(node, case: :lower),
-         {:ok, blk} <- Rpc.latest_block(rpc_opts),
-         {:ok, addr} <-
-           Rpc.call_address(
-             @basenames_l2_resolver,
-             Call.encode("addr(bytes32)", [node_hex]),
-             blk,
-             rpc_opts
-           ),
-         true <- addr != @zero_address do
-      {:ok, %{address: addr, name: name}}
-    else
-      _ -> {:error, :ens_unavailable}
-    end
-  end
-
-  defp resolve_mainnet_ens(name) do
-    case Application.get_env(:regents, :ethereum_read_rpc_url) do
-      url when is_binary(url) and url != "" ->
-        case AgentEns.read_name(%{
-               ens_name: name,
-               chain_id: 1,
-               rpc_url: url,
-               rpc_module: AgentEns.Internal.RPC,
-               text_keys: [],
-               include_contenthash?: false
-             }) do
-          {:ok, %{eth_address: addr}} when is_binary(addr) and addr != @zero_address ->
-            {:ok, %{address: String.downcase(addr), name: name}}
-
-          _ ->
-            {:error, :ens_unavailable}
-        end
-
-      _ ->
-        {:error, :ens_unavailable}
-    end
-  rescue
-    _ -> {:error, :ens_unavailable}
   end
 
   defp run_scan(addr, name, blk, rpc_opts) do
@@ -249,8 +209,9 @@ defmodule Regents.Autolaunch.WalletXray do
           rpc_opts
         )
 
+      intel_rates = intelligence_earn_rates()
       spot = format_spot_rows(spot_pos, prices, base_products)
-      {earn, earn_conv_failed} = finish_earn_rows(earn_pos, prices, blk, rpc_opts)
+      {earn, earn_conv_failed} = finish_earn_rows(earn_pos, prices, intel_rates, blk, rpc_opts)
       earn_failed = earn_bal_failed + earn_conv_failed
       aave = decode_aave(aave_raw)
       comets = Enum.map(comet_pos, fn {comet, debt} -> format_comet_row(comet, debt, prices) end)
@@ -265,7 +226,9 @@ defmodule Regents.Autolaunch.WalletXray do
       }
 
       summary = build_summary(spot, earn, aave, comets, approvals, reads)
-      recommendations = build_recommendations(spot, earn, aave, approvals, base_products, summary)
+
+      recommendations =
+        build_recommendations(spot, earn, aave, approvals, base_products, intel_rates, summary)
 
       {:ok,
        %{
@@ -310,11 +273,21 @@ defmodule Regents.Autolaunch.WalletXray do
     r = TradeCatalog.base_routers()
 
     routers = [
+      {"Permit2", "0x000000000022d473030f116ddee9f6b43ac78ba3"},
       {"Uniswap V3 SwapRouter02", r.uniswap_v3_router},
+      {"Uniswap Universal Router", "0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad"},
+      {"Uniswap Universal Router v4", "0x6ff5693b99212da76ad316178a184ab56d299b43"},
       {"Aerodrome Slipstream", r.aerodrome_cl_router},
       {"Aerodrome Slipstream V3", r.aerodrome_cl_v3_router},
       {"Aerodrome MetaDEX", r.aerodrome_meta_router},
       {"Aerodrome V2 Router", r.aerodrome_v2_router},
+      {"0x AllowanceHolder", "0x0000000000001ff3684f28c67538d4d072c22734"},
+      {"0x Exchange Proxy", "0xdef1c0ded9bec7f1a1670819833240f027b25eff"},
+      {"1inch Router v6", "0x111111125421ca6dc452d289314280a0f8842a65"},
+      {"Odos Router v2", "0x19ceead7105607cd444f5ad10dd51356436095a1"},
+      {"CoW VaultRelayer", "0xc92e8bdf79f0507f65a392b0ab4667716bfe0110"},
+      {"Li.Fi Diamond", "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae"},
+      {"Relay Router", "0xf5042e6ffac5a625d4e7848e0b01373d8eb9e222"},
       {"Aave V3 Base Pool", @aave_pool}
     ]
 
@@ -487,12 +460,12 @@ defmodule Regents.Autolaunch.WalletXray do
     }
   end
 
-  defp finish_earn_rows(non_zero, prices, blk, rpc_opts) do
+  defp finish_earn_rows(non_zero, prices, intel_rates, blk, rpc_opts) do
     {converted, conv_failed} = convert_erc4626_shares(non_zero, blk, rpc_opts)
 
     rows =
       non_zero
-      |> Enum.map(&format_earn_row(&1, converted, prices))
+      |> Enum.map(&format_earn_row(&1, converted, prices, intel_rates))
       |> Enum.sort_by(fn row -> {-Decimal.to_float(row.usd_dec), row.product_id} end)
 
     {rows, conv_failed}
@@ -541,10 +514,17 @@ defmodule Regents.Autolaunch.WalletXray do
 
   defp decode_converted_shares(shares, _), do: {%{}, length(shares)}
 
-  defp format_earn_row({p, raw_amt}, converted, prices) do
+  defp format_earn_row({p, raw_amt}, converted, prices, intel_rates) do
     units = if Catalog.kind(p) == :erc4626, do: Map.get(converted, p.id, raw_amt), else: raw_amt
     price = asset_usd_price(%{symbol: p.asset, category: "crypto"}, prices)
     usd = usd_value(units, p.decimals, price)
+
+    apy =
+      case product_rate_info(p.id, intel_rates),
+        do: (
+          %{apy_pct: pct} -> pct
+          _ -> nil
+        )
 
     %{
       product_id: p.id,
@@ -557,7 +537,7 @@ defmodule Regents.Autolaunch.WalletXray do
       balance: Rpc.format_units(units, p.decimals),
       usd_value: if(price, do: format_usd(usd), else: nil),
       usd_dec: usd,
-      apy_percent: peek_product_apy_pct(p.id),
+      apy_percent: apy,
       manage_url: "/autolaunch/earn?product=#{p.id}"
     }
   end
@@ -811,8 +791,8 @@ defmodule Regents.Autolaunch.WalletXray do
   defp approvals_effect("incomplete"), do: "active approvals are incomplete"
   defp approvals_effect(_), do: nil
 
-  defp build_recommendations(spot, earn, aave, approvals, base_products, summary) do
-    best_by_asset = best_apy_by_asset(base_products)
+  defp build_recommendations(spot, earn, aave, approvals, base_products, intel_rates, summary) do
+    best_by_asset = best_apy_by_asset(base_products, intel_rates)
 
     incomplete_recommendations(summary) ++
       health_recommendations(aave) ++
@@ -858,7 +838,8 @@ defmodule Regents.Autolaunch.WalletXray do
         detail:
           "Debt is $#{aave.debt_usd} against $#{aave.collateral_usd} collateral. Repay debt or supply collateral to raise safety margin.",
         action_label: "Repay on Earn",
-        action_url: "/autolaunch/earn"
+        action_url: "/autolaunch/earn",
+        tool: "prepare_aave_repay"
       }
     ]
   end
@@ -866,39 +847,42 @@ defmodule Regents.Autolaunch.WalletXray do
   defp health_recommendations(_), do: []
 
   defp idle_cash_recommendations(spot, best_by_asset) do
-    candidate =
-      Enum.find(spot, fn row ->
-        row.symbol in @idle_cash_symbols and Decimal.gte?(row.usd_dec, Decimal.new(50))
-      end)
+    spot
+    |> Enum.filter(fn row ->
+      row.symbol in @idle_cash_symbols and Decimal.gte?(row.usd_dec, Decimal.new(50))
+    end)
+    |> Enum.flat_map(fn %{symbol: sym, usd_dec: usd} ->
+      target_asset = if sym == "ETH", do: "WETH", else: sym
 
-    case candidate do
-      %{symbol: sym, usd_dec: usd} ->
-        target_asset = if sym == "ETH", do: "WETH", else: sym
-        format_idle_recommendation(sym, usd, Map.get(best_by_asset, target_asset))
+      case Map.get(best_by_asset, target_asset) do
+        %{apy_pct: apy} = best when apy > 0.0 ->
+          yearly = Decimal.mult(usd, Decimal.from_float(apy / 100.0))
+          [{target_asset, yearly, format_idle_recommendation(sym, usd, yearly, best)}]
 
-      nil ->
-        []
-    end
+        _ ->
+          []
+      end
+    end)
+    |> Enum.sort_by(fn {_, yearly, _} -> -Decimal.to_float(yearly) end)
+    |> Enum.uniq_by(&elem(&1, 0))
+    |> Enum.take(2)
+    |> Enum.map(&elem(&1, 2))
   end
 
-  defp format_idle_recommendation(sym, usd, %{apy_pct: apy} = best) when apy > 0.0 do
-    yearly = Decimal.mult(usd, Decimal.from_float(apy / 100.0))
-
-    [
-      %{
-        kind: "idle_cash",
-        severity: "opportunity",
-        title:
-          "Idle #{sym} ($#{format_usd(usd)}) could earn ~#{:erlang.float_to_binary(apy, decimals: 2)}% APY",
-        detail:
-          "Depositing into #{best.market} adds an estimated $#{format_usd(yearly)}/yr at today's rate.",
-        action_label: "Earn yield",
-        action_url: "/autolaunch/earn?product=#{best.id}"
-      }
-    ]
+  defp format_idle_recommendation(sym, usd, yearly, best) do
+    %{
+      kind: "idle_cash",
+      severity: "opportunity",
+      title:
+        "Idle #{sym} ($#{format_usd_commas(usd)}) could earn ~#{:erlang.float_to_binary(best.apy_pct, decimals: 2)}% APY",
+      detail:
+        "Depositing into #{best.market} adds an estimated $#{format_usd_commas(yearly)}/yr at today's rate.",
+      action_label: "Earn yield",
+      action_url: "/autolaunch/earn?product=#{best.id}",
+      tool: "prepare_earn",
+      product_id: best.id
+    }
   end
-
-  defp format_idle_recommendation(_, _, _), do: []
 
   defp rebalance_recommendations(earn, best_by_asset) do
     Enum.flat_map(earn, &rebalance_row(&1, Map.get(best_by_asset, &1.asset)))
@@ -920,9 +904,12 @@ defmodule Regents.Autolaunch.WalletXray do
         title:
           "Move #{pos.asset} from #{pos.protocol} to #{best.protocol} (+#{:erlang.float_to_binary(delta, decimals: 2)}% APY)",
         detail:
-          "Switching into #{best.market} adds an estimated $#{format_usd(yearly)}/yr at current rates.",
+          "Switching into #{best.market} adds an estimated $#{format_usd_commas(yearly)}/yr at current rates.",
         action_label: "Compare vaults",
-        action_url: "/autolaunch/earn?product=#{best.id}"
+        action_url: "/autolaunch/earn?product=#{best.id}",
+        tool: "prepare_earn_rebalance",
+        from_product: pos.product_id,
+        to_product: best.id
       }
     ]
   end
@@ -944,33 +931,37 @@ defmodule Regents.Autolaunch.WalletXray do
             detail:
               "Revoke stale unlimited ERC-20 allowances in one signature to reduce contract exposure.",
             action_label: "Review approvals",
-            action_url: "#wallet-xray-approvals"
+            action_url: "#wallet-xray-approvals",
+            tool: "autolaunch_prepare_revoke"
           }
         ]
     end
   end
 
-  defp best_apy_by_asset(products) do
+  defp best_apy_by_asset(products, intel_rates) do
     products
-    |> Enum.map(fn p ->
-      %{
-        id: p.id,
-        market: p.market,
-        protocol: p.protocol,
-        asset: p.asset,
-        apy_pct: peek_product_apy_pct(p.id) || 0.0
-      }
+    |> Enum.flat_map(fn p ->
+      case product_rate_info(p.id, intel_rates) do
+        %{apy_pct: apy, open_for_deposit?: true} when apy > 0.0 ->
+          [%{id: p.id, market: p.market, protocol: p.protocol, asset: p.asset, apy_pct: apy}]
+
+        _ ->
+          []
+      end
     end)
-    |> Enum.filter(&(&1.apy_pct > 0.0))
     |> Enum.group_by(& &1.asset)
     |> Map.new(fn {asset, list} -> {asset, Enum.max_by(list, & &1.apy_pct)} end)
   end
 
-  defp peek_product_apy_pct(product_id) do
+  defp product_rate_info(product_id, intel_rates) do
+    peek_shared_terms_rate(product_id) || Map.get(intel_rates, product_id)
+  end
+
+  defp peek_shared_terms_rate(product_id) do
     case SharedTerms.peek(product_id) do
-      {:ok, %{status: :open, rate: rate}} when is_integer(rate) and rate > 0 ->
+      {:ok, %{status: :open, rate: rate} = terms} when is_integer(rate) and rate > 0 ->
         case Float.parse(EarnAnswer.yearly_percent(rate)) do
-          {v, _} -> v
+          {v, _} -> %{apy_pct: v, open_for_deposit?: Map.get(terms, :capacity) != :full}
           _ -> nil
         end
 
@@ -979,6 +970,56 @@ defmodule Regents.Autolaunch.WalletXray do
     end
   rescue
     _ -> nil
+  end
+
+  defp intelligence_earn_rates do
+    MarketIntelligence.snapshot(live?: false)
+    |> Map.get(:earn_leaders, [])
+    |> Enum.reduce(%{}, fn row, acc ->
+      with id when is_binary(id) <- row[:id],
+           pct when is_number(pct) and pct > 0 <- parse_intel_apy(row) do
+        Map.put(acc, id, %{apy_pct: pct, open_for_deposit?: row[:capacity] != 0})
+      else
+        _ -> acc
+      end
+    end)
+  rescue
+    _ -> %{}
+  end
+
+  defp parse_intel_apy(row) do
+    raw =
+      row[:apy_percent] ||
+        row[:annual_rate_percent] ||
+        get_in(row, [:rate_now, :yearly_percent])
+
+    case raw do
+      v when is_float(v) -> v
+      v when is_integer(v) -> v * 1.0
+      v when is_binary(v) -> parse_float_or_nil(v)
+      _ -> nil
+    end
+  end
+
+  defp parse_float_or_nil(v) do
+    case Float.parse(v) do
+      {f, _} -> f
+      _ -> nil
+    end
+  end
+
+  defp format_usd_commas(%Decimal{} = d) do
+    [whole, frac] = d |> Decimal.round(2) |> Decimal.to_string(:normal) |> String.split(".")
+
+    whole_commas =
+      whole
+      |> String.reverse()
+      |> String.graphemes()
+      |> Enum.chunk_every(3)
+      |> Enum.map_join(",", &Enum.join/1)
+      |> String.reverse()
+
+    "#{whole_commas}.#{frac}"
   end
 
   defp idle_cash_usd(spot) do

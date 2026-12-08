@@ -434,13 +434,13 @@
     {
       "name": "autolaunch_prepare_revoke",
       "title": "Prepare unsigned Base ERC-20 approval revoke calldata",
-      "description": "Build one unsigned ERC-20 approve(spender, 0) transaction on Base with Regents' ERC-8021 Builder Code appended so the signer can revoke a stale or unlimited router or lending-pool allowance. Stateless and non-custodial; pass signer as a 0x address when calling anonymously.",
+      "description": "Build one unsigned ERC-20 approve(spender, 0) transaction on Base with Regents' ERC-8021 Builder Code appended so the signer can revoke a stale or unlimited router or lending-pool allowance. Stateless and non-custodial; pass signer as a 0x address, .base.eth Basename, or .eth ENS name when calling anonymously.",
       "input_schema": {
         "type": "object",
         "properties": {
           "token": {
             "type": "string",
-            "description": "Base ERC-20 token contract address (0x...)."
+            "description": "Base ERC-20 token symbol (e.g. USDC, WETH, AERO) or contract address (0x...)."
           },
           "spender": {
             "type": "string",
@@ -448,7 +448,7 @@
           },
           "signer": {
             "type": "string",
-            "description": "Signer Base 0x wallet address (required for unauthenticated calls)."
+            "description": "Signer Base 0x wallet address, .base.eth Basename, or .eth ENS name (required for unauthenticated calls)."
           }
         },
         "required": [

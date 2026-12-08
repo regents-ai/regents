@@ -918,7 +918,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             <div :if={@quote.ok?} class="trade__summary">
               <div class="trade__best">
                 <span class="trade__label">Best estimated receive</span>
-                <strong>{@quote.result.best.formatted_out} {@quote.result.buy.symbol}</strong>
+                <strong title={"#{@quote.result.best.formatted_out} #{@quote.result.buy.symbol}"}>
+                  {format_quote_amount(@quote.result.best.formatted_out)} {@quote.result.buy.symbol}
+                </strong>
                 <small :if={v = usd_summary(@quote.result, @rate)}>{v}</small>
                 <div
                   :if={u = unit_rate(@quote.result, @rate_flipped?, @rate)}
@@ -933,7 +935,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                     aria-pressed={to_string(@rate_flipped?)}
                   >Flip rate</button>
                 </div>
-                <small>Min receive {@quote.result.formatted_min_out} {@quote.result.buy.symbol}</small>
+                <small title={"#{@quote.result.formatted_min_out} #{@quote.result.buy.symbol}"}>
+                  Min receive {format_quote_amount(@quote.result.formatted_min_out)} {@quote.result.buy.symbol}
+                </small>
               </div>
               <aside
                 :if={b = best_chain(@quote, @counterpart, @amount, @slippage_bps)}
@@ -959,34 +963,29 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                   else: "Less than 1 bp better than"} {s.label}</span>
                 <span :if={s.bps >= 100} class="trade__spread-warning">Wide venue spread · Review the minimum receive.</span>
               </div>
+              <% {viable_quotes, illiquid_quotes} = split_illiquid_quotes(@quote.result) %>
               <div class="trade__venues">
-                <div
-                  :for={v <- @quote.result.quotes}
-                  class={[
-                    "trade__venue",
-                    v.amount_out == @quote.result.best.amount_out && "trade__venue--best"
-                  ]}
-                >
-                  <div>
-                    <strong>{v.label}</strong>
-                    <span :if={v.kind == :robinhood_two_hop} class="trade__muted">via {v.params.formatted_usdg_out} USDG</span>
-                    <span :if={v.kind == :base_cross_two_hop} class="trade__muted">{Enum.join(
-                      v.params.path_symbols,
-                      " → "
-                    )} (via {v.params.formatted_mid_out} {v.params.mid_symbol})</span>
-                    <span
-                      :if={v.kind in [:uniswap_v3_two_hop, :aerodrome_v2_two_hop]}
-                      class="trade__muted"
-                    >{Enum.join(v.params.path_symbols, " → ")}</span>
-                  </div>
-                  <div class="trade__venue-out">
-                    <span>{v.formatted_out} {@quote.result.buy.symbol}</span>
-                    <small>{if v.amount_out == @quote.result.best.amount_out,
-                      do: "Best",
-                      else: "#{v.bps_vs_best} bps"}</small>
-                  </div>
-                </div>
+                <.trade_venue_row
+                  :for={v <- viable_quotes}
+                  venue={v}
+                  best_amount_out={@quote.result.best.amount_out}
+                  buy_symbol={@quote.result.buy.symbol}
+                />
               </div>
+              <P.disclosure
+                :if={illiquid_quotes != []}
+                id="trade-illiquid-venues"
+                summary={"#{length(illiquid_quotes)} illiquid #{if length(illiquid_quotes) == 1, do: "pool", else: "pools"} hidden"}
+              >
+                <div class="trade__venues">
+                  <.trade_venue_row
+                    :for={v <- illiquid_quotes}
+                    venue={v}
+                    best_amount_out={@quote.result.best.amount_out}
+                    buy_symbol={@quote.result.buy.symbol}
+                  />
+                </div>
+              </P.disclosure>
               <% ts = DateTime.from_unix!(@quote.result.block.timestamp) %>
               <p class="trade__block">
                 Quoted at block {Integer.to_string(@quote.result.block.number)} (Chain ID {trade_chain_id(
@@ -1048,6 +1047,80 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       </section>
     </article>
     """
+  end
+
+  defp trade_venue_row(assigns) do
+    ~H"""
+    <div class={[
+      "trade__venue",
+      @venue.amount_out == @best_amount_out && "trade__venue--best"
+    ]}>
+      <div>
+        <strong>{@venue.label}</strong>
+        <span :if={@venue.kind == :robinhood_two_hop} class="trade__muted">
+          via {@venue.params.formatted_usdg_out} USDG
+        </span>
+        <span :if={@venue.kind == :base_cross_two_hop} class="trade__muted">
+          {Enum.join(@venue.params.path_symbols, " → ")} (via {@venue.params.formatted_mid_out} {@venue.params.mid_symbol})
+        </span>
+        <span
+          :if={@venue.kind in [:uniswap_v3_two_hop, :aerodrome_v2_two_hop]}
+          class="trade__muted"
+        >
+          {Enum.join(@venue.params.path_symbols, " → ")}
+        </span>
+      </div>
+      <div class="trade__venue-out">
+        <span title={"#{@venue.formatted_out} #{@buy_symbol}"}>
+          {format_quote_amount(@venue.formatted_out)} {@buy_symbol}
+        </span>
+        <small>{if @venue.amount_out == @best_amount_out,
+          do: "Best",
+          else: "#{@venue.bps_vs_best} bps"}</small>
+      </div>
+    </div>
+    """
+  end
+
+  defp split_illiquid_quotes(%{quotes: quotes, best: %{amount_out: best_out}}) do
+    Enum.split_with(quotes, fn v ->
+      v.amount_out == best_out or not is_integer(v[:bps_vs_best]) or v.bps_vs_best > -5000
+    end)
+  end
+
+  defp split_illiquid_quotes(%{quotes: quotes}), do: {quotes, []}
+
+  defp format_quote_amount(str) when is_binary(str) do
+    case String.split(str, ".", parts: 2) do
+      [whole, frac] -> format_quote_fraction(str, whole, frac)
+      [whole] -> add_commas_int(whole)
+    end
+  end
+
+  defp format_quote_amount(other), do: other
+
+  defp format_quote_fraction(raw, whole, frac) do
+    max_frac = quote_max_fraction(whole)
+    capped = frac |> String.slice(0, max_frac) |> String.trim_trailing("0")
+
+    cond do
+      capped == "" and whole == "0" and String.trim(frac, "0") != "" -> raw
+      capped == "" -> add_commas_int(whole)
+      true -> "#{add_commas_int(whole)}.#{capped}"
+    end
+  end
+
+  defp quote_max_fraction("0"), do: 6
+  defp quote_max_fraction(whole) when byte_size(whole) >= 4, do: 2
+  defp quote_max_fraction(_whole), do: 4
+
+  defp add_commas_int(str) do
+    str
+    |> String.reverse()
+    |> String.graphemes()
+    |> Enum.chunk_every(3)
+    |> Enum.map_join(",", &Enum.join/1)
+    |> String.reverse()
   end
 
   defp asset_leg(assigns) do

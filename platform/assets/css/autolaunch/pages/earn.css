@@ -17,7 +17,6 @@
 .earn__pill[aria-current="true"] { border-color: transparent; background: var(--color-accent-tint); color: var(--color-fg); }
 .earn__pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (pointer: coarse) { .earn__pill { min-block-size: 2.75rem; } }
-.earn__chain { padding: .125rem .625rem; border-radius: var(--radius-full); background: var(--color-surface-sunken); font-size: .75rem; color: var(--color-fg-muted); }
 
 /* The product's terms beside its action panel. Secondary market details follow both. */
 .earn__product { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; min-width: 0; }
@@ -27,13 +26,15 @@
 
 .earn__card, .earn__act { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
 .earn__card { container-type: inline-size; }
-.earn__card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.earn__card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 .earn__card-head h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; }
-.earn__market { color: var(--color-fg-muted); font-size: .9375rem; }
-.earn__status, .earn__card-head:not(:has(.earn__status))::after { min-inline-size: calc(8ch + 1.25rem); min-block-size: calc(1lh + .25rem); margin-inline-start: auto; padding: .125rem .625rem; border-radius: var(--radius-full); font-size: .8125rem; text-align: center; }
+.earn__market { color: var(--color-fg-muted); font-size: .9375rem; min-width: 0; }
+.earn__badges { display: inline-flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; flex: none; }
+.earn__chain { padding: .125rem .625rem; border-radius: var(--radius-full); background: var(--color-surface-sunken); font-size: .75rem; color: var(--color-fg-muted); white-space: nowrap; }
+.earn__status, .earn__badges:not(:has(.earn__status))::after { min-inline-size: calc(6ch + 1.25rem); min-block-size: calc(1lh + .25rem); padding: .125rem .625rem; border-radius: var(--radius-full); font-size: .8125rem; text-align: center; white-space: nowrap; }
 .earn__status { background: var(--color-surface-sunken); }
-/* Reserve the status line before the market can report whether it is open. */
-.earn__card-head:not(:has(.earn__status))::after { content: "\00a0"; }
+/* Reserve the status pill slot before the market can report whether it is open. */
+.earn__badges:not(:has(.earn__status))::after { content: "\00a0"; }
 .earn__status[data-status="open"] { background: var(--color-success-tint); color: var(--color-success); }
 .earn__status:is([data-status="frozen"], [data-status="paused"], [data-status="inactive"]) { background: var(--color-error-tint); color: var(--color-error); }
 

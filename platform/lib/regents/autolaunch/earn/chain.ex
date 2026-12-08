@@ -6,7 +6,6 @@ defmodule Regents.Autolaunch.Earn.Chain do
 
   @ray 10 ** 27
   @seconds_per_year 31_536_000
-  @max_uint256 2 ** 256 - 1
   @probe_address "0x0000000000000000000000000000000000000001"
   @morpho_api "https://blue-api.morpho.org/graphql"
   @merkl_api "https://api.merkl.xyz/v4/opportunities?chainId=8453&items=100"
@@ -154,8 +153,17 @@ defmodule Regents.Autolaunch.Earn.Chain do
       st = if max_dep == 0 and tot == 0, do: :paused, else: :open
       {base_rate, reward_rate} = erc4626_rates_ray(p, sh_a, blk, opts)
 
-      {:ok, terms(blk, p.pool, st, {base_rate, reward_rate}, tot, avail, 0, erc4626_cap(max_dep)),
-       hold}
+      {:ok,
+       terms(
+         blk,
+         p.pool,
+         st,
+         {base_rate, reward_rate},
+         tot,
+         avail,
+         0,
+         erc4626_cap(max_dep, p.decimals)
+       ), hold}
     end
   end
 
@@ -173,9 +181,13 @@ defmodule Regents.Autolaunch.Earn.Chain do
   defp convert_shares(p, sh, blk, opts),
     do: Rpc.call_uint(p.pool, Call.encode("convertToAssets(uint256)", [sh]), blk, opts)
 
-  defp erc4626_cap(m) when m >= div(@max_uint256, 2), do: :uncapped
-  defp erc4626_cap(0), do: :full
-  defp erc4626_cap(l), do: {:left, l}
+  # MetaMorpho vaults often report curator supply caps as large sentinels (e.g. type(uint184).max
+  # or 10^14+ tokens) to mean uncapped. Treat >= 1 billion whole tokens as uncapped.
+  defp erc4626_cap(0, _decimals), do: :full
+
+  defp erc4626_cap(m, decimals) do
+    if m >= 1_000_000_000 * Integer.pow(10, decimals), do: :uncapped, else: {:left, m}
+  end
 
   defp erc4626_rates_ray(p, now_a, blk, opts) do
     onchain_base =

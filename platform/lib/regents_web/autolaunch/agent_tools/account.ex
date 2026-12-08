@@ -184,7 +184,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :signer, :string,
         constraints: @raw,
         description:
-          "Signer 0x wallet address (40 hex digits). Required when calling anonymously in zero-auth Hosted MCP mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
+          "Signer 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously in zero-auth Hosted MCP mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
 
       run fn %{arguments: args}, %{actor: a} ->
         TradeAnswer.prepare(args, a)
@@ -195,7 +195,8 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :token, :string,
         allow_nil?: false,
         constraints: @raw,
-        description: "Base ERC-20 token contract address (0x...) whose allowance to revoke."
+        description:
+          "Base ERC-20 token symbol (e.g. USDC, WETH, AERO) or contract address (0x...) whose allowance to revoke."
 
       argument :spender, :string,
         allow_nil?: false,
@@ -205,7 +206,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools.Account do
       argument :signer, :string,
         constraints: @raw,
         description:
-          "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without sign-in; when signed in as a paired agent, omit it to use your person's signed-in wallet."
+          "Signer Base 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without sign-in; when signed in as a paired agent, omit it to use your person's signed-in wallet."
 
       run fn %{arguments: args}, %{actor: a} ->
         case WalletXray.prepare_revoke_for_actor(args, a) do

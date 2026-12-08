@@ -93,6 +93,40 @@
   font-size: .875rem;
 }
 .portfolio__xray-body { display: grid; gap: var(--space-4); }
+.portfolio__xray-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.portfolio__xray-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.portfolio__xray-name { font-size: .9375rem; font-weight: 600; color: var(--color-fg); }
+.portfolio__xray-addr {
+  padding: .15rem .5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+}
+.portfolio__xray-link {
+  color: var(--color-fg-muted);
+  font-size: .8125rem;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+.portfolio__action--spot { flex-wrap: nowrap; }
+.portfolio__action-secondary { min-inline-size: 3.75rem; justify-content: center; }
+.portfolio__action-spacer { display: inline-block; inline-size: 3.75rem; flex: none; }
+.portfolio__dust { margin-top: var(--space-1); }
 .portfolio__xray-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
@@ -213,6 +247,7 @@
     justify-content: flex-start;
     padding-top: var(--space-1);
   }
+  .portfolio__action-spacer { display: none; }
 }
 
 }

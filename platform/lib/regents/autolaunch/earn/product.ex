@@ -22,8 +22,8 @@ defmodule Regents.Autolaunch.Earn.Product do
   @kind "deposit or withdraw."
   @units "The amount in the asset's smallest units (USDC/USDG/EURC have 6 decimals, cbBTC has 8, WETH has 18). Leave it out only to withdraw everything."
   @everything "true to withdraw the whole balance as it stands when the step lands, interest included. Only for withdraw, and never with an amount."
-  @signer "Wallet address (0x and 40 hex digits) to prepare unsigned ERC-8021 calldata for. Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
-  @quote_signer "Wallet address (0x and 40 hex digits) to preview an Earn quote for (read-only; prepares no wallet calls). Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
+  @signer "Wallet address (0x), .base.eth Basename, or .eth ENS name to prepare unsigned ERC-8021 calldata for. Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
+  @quote_signer "Wallet address (0x), .base.eth Basename, or .eth ENS name to preview an Earn quote for (read-only; prepares no wallet calls). Required when calling anonymously in zero-auth mode; when signed in as a paired agent, omit it to use your person's signed-in wallet."
   @rebalance_units "The amount in the asset's smallest units (USDC/USDG/EURC have 6 decimals, cbBTC has 8, WETH has 18). Leave it out only when everything is true to rebalance the full balance."
 
   actions do

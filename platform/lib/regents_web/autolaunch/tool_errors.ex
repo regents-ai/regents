@@ -25,7 +25,39 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
       when not is_binary(p),
       do: text(MarketAnswer.invalid_decimal("invalid_max_price", "max_price"))
 
+  def input_refusal(resource, action, args)
+      when is_map(args) and map_size(args) > 0 and not is_map_key(args, "input") do
+    if known_autolaunch_action?(resource, action) do
+      Jason.encode!(
+        ApiError.body(
+          "invalid_request",
+          "Wrap tool arguments inside an \"input\" object.",
+          ~s[Hosted MCP wraps tool fields inside "input": pass {"input": {...}} matching this tool's inputSchema.]
+        )
+      )
+    else
+      refused(resource, action)
+    end
+  end
+
   def input_refusal(resource, action, _), do: refused(resource, action)
+
+  defp known_autolaunch_action?(Regents.Autolaunch.Earn.Product, _), do: true
+  defp known_autolaunch_action?(Regents.Autolaunch.Exposure.Series, _), do: true
+  defp known_autolaunch_action?(Market, _), do: true
+  defp known_autolaunch_action?(Account, _), do: true
+
+  defp known_autolaunch_action?(res, _),
+    do:
+      res in [
+        AgentBid,
+        AgentRobinhoodBid,
+        AgentLaunch,
+        AgentFinish,
+        AgentStake,
+        AgentSwap,
+        AgentPayment
+      ]
 
   defp refused(Regents.Autolaunch.Earn.Product, _),
     do: Jason.encode!(EarnAnswer.body(:invalid_request))
@@ -44,10 +76,13 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
   defp refused(Regents.Autolaunch.Exposure.Series, _),
     do: text(ExposureAnswer.refusal(:invalid_request))
 
-  defp refused(Market, a) when a in [:trade_assets, :trade_quote, :trade_spreads, :strategy_plan],
+  defp refused(Market, a)
+       when a in [:trade_assets, :trade_quote, :trade_spreads, :strategy_plan, :wallet_xray],
+       do: text(TradeAnswer.invalid_request())
+
+  defp refused(Account, a) when a in [:trade_prepare, :prepare_revoke],
     do: text(TradeAnswer.invalid_request())
 
-  defp refused(Account, :trade_prepare), do: text(TradeAnswer.invalid_request())
   defp refused(Market, :treasury_answer), do: text(MarketAnswer.invalid_treasury())
 
   defp refused(Account, s) when s in [:revstake_draft_save, :memestock_draft_save],

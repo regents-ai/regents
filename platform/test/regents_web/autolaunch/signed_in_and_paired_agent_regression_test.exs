@@ -177,11 +177,13 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
     assert updated_buy.assigns.press_note == ["Choose a campaign, then press again."]
   end
 
-  test "McpInputCheck returns invalid_request (never identity_request_refused) for Trade MCP tools" do
+  test "McpInputCheck returns invalid_request (never identity_request_refused) for Trade & Wallet X-Ray MCP tools" do
     for {resource, action_name, bad_input} <- [
           {Market, :trade_assets, %{"chain" => "polygon"}},
           {Market, :trade_quote, %{"chain" => "base", "sell" => "USDC", "buy" => "WETH", "amount" => 100}},
-          {Account, :trade_prepare, %{"chain" => "base", "sell" => "USDC", "buy" => "WETH", "amount" => 100}}
+          {Market, :wallet_xray, %{"address" => 123}},
+          {Account, :trade_prepare, %{"chain" => "base", "sell" => "USDC", "buy" => "WETH", "amount" => 100}},
+          {Account, :prepare_revoke, %{"token" => 123, "spender" => "0x1"}}
         ] do
       action = Ash.Resource.Info.action(resource, action_name)
       tool = %AshAi.Tool{domain: RegentsWeb.Autolaunch.AgentTools, resource: resource, action: action}
@@ -190,6 +192,14 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
       assert decoded["error"]["code"] == "invalid_request"
       refute decoded["error"]["code"] == "identity_request_refused"
     end
+
+    # Unwrapped flat args return invalid_request with a self-correcting {"input": ...} hint (never identity_request_refused).
+    xray_action = Ash.Resource.Info.action(Market, :wallet_xray)
+    xray_tool = %AshAi.Tool{domain: RegentsWeb.Autolaunch.AgentTools, resource: Market, action: xray_action}
+    assert {:error, flat_json} = McpInputCheck.check(xray_tool, %{"address" => "jesse.base.eth"}, %{})
+    flat_err = Jason.decode!(flat_json)["error"]
+    assert flat_err["code"] == "invalid_request"
+    assert flat_err["hint"] =~ ~s({"input":)
   end
 
   test "Earn HTTP and MCP inputs accept both integer and 18-decimal WETH base-10 string amounts" do

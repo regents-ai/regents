@@ -276,7 +276,7 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     assert mcp_data["summary"]["warning"] =~ "debt and health factor are unknown"
     assert mcp_data["summary"]["warning"] =~ "net worth totals are incomplete"
 
-    # UI renders unknown debt/health/approvals and incomplete totals (never $4000 or No debt).
+    # UI renders unknown debt/health/approvals and incomplete totals (never $4,000 or No debt).
     html = render_xray_ui(snap)
     assert html =~ "debt and health factor are unknown"
     assert html =~ "net worth totals are incomplete"
@@ -284,6 +284,7 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     assert html =~ "Unknown"
     assert html =~ "Debt &amp; health unknown"
     assert html =~ "Active approvals are unknown"
+    refute html =~ "$4,000.00"
     refute html =~ "$4000.00"
     refute html =~ "No debt"
     refute html =~ "No active allowances found"
@@ -307,7 +308,7 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     assert snap.summary.warning == nil
 
     html = render_xray_ui(snap)
-    assert html =~ "$4000.00"
+    assert html =~ "$4,000.00"
     assert html =~ "No debt"
     assert html =~ "No active allowances found across known Base routers and lending pools."
     refute html =~ "Debt &amp; health unknown"
@@ -476,6 +477,111 @@ defmodule Regents.Autolaunch.WalletXrayTest do
     assert snap.summary.totals_complete? == true
     assert snap.summary.incomplete_reads == []
     assert snap.summary.warning == nil
+  end
+
+  test "resolves .base.eth Basenames as signer and token symbols in prepare_revoke_for_actor" do
+    {:ok, node} = AgentEns.Verify.namehash("jesse.base.eth")
+    node_hex = "0x" <> Base.encode16(node, case: :lower)
+    addr_call = Call.encode("addr(bytes32)", [node_hex])
+    permit2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
+    stub_wallet_rpc(@wallet, %{@basenames_resolver => %{addr_call => pad_address(@wallet)}})
+
+    assert {:ok, prep} =
+             WalletXray.prepare_revoke_for_actor(
+               %{token: "USDC", spender: permit2, signer: "jesse.base.eth"},
+               %{role: :public}
+             )
+
+    assert prep.signer == @wallet
+    assert prep.token == usdc_address()
+    assert prep.spender == permit2
+    assert [%{step: "revoke", to: tok}] = prep.steps
+    assert tok == usdc_address()
+  end
+
+  test "detects unlimited Permit2 USDC approvals and populates Earn APYs & non-full idle yield recs from MarketIntelligence cache" do
+    permit2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
+    permit2_allow = Call.encode("allowance(address,address)", [@wallet, permit2])
+
+    unless Process.whereis(:autolaunch_market_intelligence) do
+      start_supervised!({Cachex, name: :autolaunch_market_intelligence})
+    end
+
+    Regents.Autolaunch.MarketIntelligence.put_snapshot(%{
+      observed_at: DateTime.utc_now(:second),
+      spreads: [],
+      auctions: [],
+      covered_calls: [],
+      earn_leaders: [
+        %{
+          id: "aave-usdc",
+          protocol: "Aave",
+          asset: "USDC",
+          apy_percent: "3.20",
+          capacity: 10_000_000_000
+        },
+        %{
+          id: "morpho-clearstar-usdc",
+          protocol: "Morpho",
+          asset: "USDC",
+          apy_percent: "6.11",
+          capacity: 0
+        },
+        %{
+          id: "morpho-gauntlet-usdc",
+          protocol: "Morpho",
+          asset: "USDC",
+          apy_percent: "3.89",
+          capacity: nil
+        },
+        %{
+          id: "morpho-moonwell-weth",
+          protocol: "Morpho",
+          asset: "WETH",
+          apy_percent: "1.66",
+          capacity: nil
+        }
+      ]
+    })
+
+    on_exit(fn ->
+      if Process.whereis(:autolaunch_market_intelligence) do
+        Cachex.del(:autolaunch_market_intelligence, :snapshot)
+      end
+    end)
+
+    ctx = build_stub_ctx(@wallet, zero_allowances?: true)
+
+    respond = fn target, data ->
+      if target == ctx.usdc and data == permit2_allow do
+        {true, <<@max_uint256::256>>}
+      else
+        stub_answer(target, data, ctx)
+      end
+    end
+
+    Req.default_options(
+      plug: fn conn ->
+        result = reply(conn.body_params, respond, %{})
+        Req.Test.json(conn, %{jsonrpc: "2.0", id: 1, result: result})
+      end
+    )
+
+    assert {:ok, snap} = WalletXray.scan(@wallet, fresh: true)
+
+    assert [%{token_symbol: "USDC", spender_label: "Permit2", unlimited?: true}] = snap.approvals
+    assert [%{product_id: "aave-usdc", apy_percent: 3.2}] = snap.earn_positions
+
+    idle_recs = Enum.filter(snap.recommendations, &(&1.kind == "idle_cash"))
+    assert length(idle_recs) == 2
+    assert Enum.any?(idle_recs, &(&1.product_id == "morpho-gauntlet-usdc" and &1.tool == "prepare_earn"))
+    assert Enum.any?(idle_recs, &(&1.product_id == "morpho-moonwell-weth" and &1.tool == "prepare_earn"))
+    refute Enum.any?(idle_recs, &(&1.product_id == "morpho-clearstar-usdc"))
+
+    assert Enum.any?(
+             snap.recommendations,
+             &(&1.kind == "approval_hygiene" and &1.tool == "autolaunch_prepare_revoke")
+           )
   end
 
   defp render_xray_ui(snap) do

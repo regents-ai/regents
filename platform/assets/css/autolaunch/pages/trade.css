@@ -102,9 +102,11 @@
 .trade__spread-warning { color: var(--color-fg); font-weight: 600; }
 
 .trade__venues { display: grid; gap: var(--space-1); }
-.trade__venue { display: flex; flex-wrap: wrap; overflow-wrap: anywhere; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: .75rem var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); font-size: .875rem; }
+.trade__venue { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: .75rem var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); font-size: .875rem; }
+.trade__venue > div:first-child { display: grid; gap: .125rem; min-width: 0; flex: 1 1 auto; }
+.trade__venue > div:first-child strong { overflow-wrap: break-word; }
 .trade__venue--best { border-color: transparent; background: var(--color-accent-tint); }
-.trade__venue-out { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.trade__venue-out { display: grid; flex: none; justify-items: end; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .trade__venue-out small, .trade__muted, .trade__block { color: var(--color-fg-muted); font-size: .75rem; }
 .trade__block { margin: 0; font-variant-numeric: tabular-nums; }
 

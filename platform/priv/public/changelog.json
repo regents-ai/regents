@@ -5,6 +5,22 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "autolaunch-base-agent-and-defi-polish",
+          "date": "2026-12-07",
+          "version": "Web v603",
+          "title": "Base Basename signers across MCP prepare tools, Permit2 approval scanning, and Base DeFi UI polish",
+          "summary": "Expanded .base.eth Basename and .eth ENS resolution across all zero-auth Autolaunch quote and calldata prepare tools, added Permit2 and top Base DEX spenders plus live Earn APY enrichment to Wallet X-Ray, normalized MetaMorpho uncapped deposit ceilings, and polished Portfolio, Trade, and Earn displays.",
+          "improvements": [
+            "Resolved .base.eth Basenames and .eth ENS names as signer inputs across autolaunch_trade_prepare, earn_quote, prepare_earn, prepare_earn_rebalance, prepare_aave_repay, and autolaunch_prepare_revoke, and added Base token symbol lookup to approval revokes.",
+            "Expanded Base Wallet X-Ray approval scanning to include Permit2, Uniswap Universal Router, 0x AllowanceHolder/Exchange Proxy, 1inch, Odos, CoW VaultRelayer, Li.Fi, and Relay, and enriched Earn positions and idle-yield recommendations with live APYs and follow-up MCP tool hints while skipping full vaults.",
+            "Formatted Wallet X-Ray and Trade outputs with thousands separators, shareable ?wallet= URLs, resolved address/block headers, collapsible dust balances and illiquid pools, aligned action columns, and clean No cap labels for MetaMorpho uncapped vaults."
+          ],
+          "fixes": [
+            "Fixed Autolaunch MCP input validation on autolaunch_wallet_xray and autolaunch_prepare_revoke so malformed or unwrapped flat arguments return invalid_request with a self-correcting input-wrapper hint instead of identity_request_refused.",
+            "Fixed Morpho ERC-4626 uint184/trillion-scale maxDeposit sentinels displaying multi-line raw integers on /autolaunch/earn and prevented status badges and Trade venue rows from wrapping awkwardly."
+          ]
+        },
+        {
           "id": "cloak-download-hub-guides-and-changelog-sync",
           "date": "2026-12-07",
           "version": "Web v600–v602",

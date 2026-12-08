@@ -115,7 +115,8 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           icon: "wallet",
           kicker: "Wallet scanner",
           title: "Base Wallet X-Ray",
-          detail: "Paste any 0x or .eth address for balances, Health Factor & approvals",
+          detail:
+            "Paste any 0x, .base.eth, or .eth address for balances, Health Factor & approvals",
           action: "Inspect wallet"
         }
       ]
