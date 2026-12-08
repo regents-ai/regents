@@ -11,7 +11,7 @@ Most public surfaces on Regents Labs are free to use with no account, API key, o
 
 When a human explicitly signs a wallet transaction or uses a paid product flow, network gas fees and product-specific protocol terms apply:
 
-- **Regents Cloak (`{{origin}}/cloak`, flagship):** Free, open-source (MIT) desktop app for macOS (`0.9.3 Beta`), Windows, and Linux (`$0` forever). See the full Cloak cost and payment breakdown below.
+- **Regents Cloak (`{{origin}}/cloak`, flagship):** Free, open-source (MIT) desktop app for macOS (`0.9.4 Beta`), Linux (`0.9.4 Beta`), and Windows (`0.9.1 Beta`) (`$0` forever). See the full Cloak cost and payment breakdown below.
 - **Techtree (`{{origin}}/techtree`, flagship):** Public Skills, catalog reads, benchmarks, and open local `uplift-factory` tooling are free. Custom team engagements are scoped directly with the Regents team.
 - **REGENT Staking & Animata Redemption (`{{origin}}/stake`, `{{origin}}/redeem`):** Wallet-signed onchain flows on Base. Standard Base network gas applies; Animata redemption includes its published 80 USDC contract contribution to the staking contract.
 - **Autolaunch (`{{origin}}/autolaunch`):** Browsing auctions, tokens, and 27 public MCP tools is free. Launches and trades are wallet-signed on Base or Robinhood Chain; protocol fee terms (such as the 1% Regent allocation on launches) are displayed before signing.

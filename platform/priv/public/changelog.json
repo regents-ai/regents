@@ -2951,6 +2951,31 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "linux-0-9-4-beta-1",
+          "date": "2026-12-08",
+          "version": "Linux 0.9.4 Beta",
+          "title": "0.9.4 cross-platform parity across x64 & ARM64 (.deb, .rpm, AppImage)",
+          "summary": "Published Regents Cloak 0.9.4 Beta for Linux x64 and ARM64 (linux-0.9.4-beta.1) aligned with macOS 0.9.4-570 (cc82e97f), shipping five immutable packages with SHA256SUMS.txt, unified workspace polish, hardened zkAPI & offline WebPKI TLS over Tor, Privacy Pools v2 canonical spends, and Tempo T14 support.",
+          "improvements": [
+            "Published five immutable Linux 0.9.4 packages (x64 .deb, .rpm, and portable .AppImage plus ARM64 .deb and .rpm) with SHA256SUMS.txt and bundled SHA-256-pinned llama-server and Tor 0.4.9.16.",
+            "Aligned Linux Beta with Cloak 0.9.4 parity across hardened zkAPI uniform sync, offline WebPKI TLS over Tor, Privacy Pools v2 canonical spends, and Tempo T14 support."
+          ],
+          "fixes": []
+        },
+        {
+          "id": "mac-0-9-4",
+          "date": "2026-12-08",
+          "version": "Mac 0.9.4 Beta (570)",
+          "title": "Unified Liquid Glass main window, hardened zkAPI & Tempo T14, live iOS streaming, and 23 TLA+ formal models",
+          "summary": "Unified Regents Cloak into a single main window with a 72pt Liquid Glass rail, Local Models hub, Chat pop-out, and slimmed Settings; hardened zkAPI uniform sync, offline WebPKI TLS over Tor, Privacy Pools v2 canonical spends, and Tempo T14 support; added live iOS Companion token streaming; and expanded Everystate formal proofs to 23 TLA+ models (109 configs).",
+          "improvements": [
+            "Unified single main window with a 72pt Liquid Glass rail, dedicated Local Models hub, Chat pop-out, and slimmed Settings while keeping the 73 MB slim Apple-notarized DMG and 3 SHA-256-pinned on-demand runtime packs.",
+            "Hardened zkAPI uniform sync, offline WebPKI TLS verification over Tor, Privacy Pools v2 canonical spends, and Tempo T14 support.",
+            "Added live iOS Companion token streaming and expanded Everystate formal verification to 23 TLA+ models (109 configs) + 6 Z3 checks."
+          ],
+          "fixes": []
+        },
+        {
           "id": "linux-0-9-1-beta-1",
           "date": "2026-12-08",
           "version": "Linux 0.9.1 Beta",

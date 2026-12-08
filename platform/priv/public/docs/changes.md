@@ -1,6 +1,7 @@
 ## 2026-12-08
 
-- **[Regents Mobile]({{origin}}/ios):** Regents for iPhone Build `2.0.0 (23)` received Apple Public TestFlight approval (`https://testflight.apple.com/join/3m3VVGjF`) with faster cold start, Airplane Mode offline snapshots, low-bandwidth retry/compression, Wait-for-Wi-Fi checkpoint preservation, and Pillar 3 private money approvals.
+- **[Regents Cloak]({{origin}}/cloak) `0.9.4 Beta` (`0.9.4-570`) & Linux `0.9.4 Beta` (`linux-0.9.4-beta.1`, commit `cc82e97f`):** Unified Cloak into a single main window with a 72pt Liquid Glass rail, Local Models hub, Chat pop-out, and slimmed Settings; hardened zkAPI uniform sync, offline WebPKI TLS over Tor, Privacy Pools v2 canonical spends, and Tempo T14 support; added live iOS Companion token streaming; expanded formal verification to `23` Everystate TLA+ models (`109` configs) + `6` Z3 proofs; shipped `linux-0.9.4-beta.1` x64 & ARM64 bundles alongside five new [Cloak Guides]({{origin}}/cloak/guides).
+- **[Regents Mobile]({{origin}}/ios):** Regents for iPhone Build `2.0.0 (23)` received Apple Public TestFlight approval (`https://testflight.apple.com/join/3m3VVGjF`) alongside Android `v3.0.0-beta.2` direct APK download ([install guide]({{origin}}/cloak/guides/install-android)).
 
 ## 2026-12-07
 

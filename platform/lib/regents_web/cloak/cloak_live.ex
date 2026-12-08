@@ -944,6 +944,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
                   <span>Download .apk</span>
                   <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
                 </a>
+                <.link navigate={~p"/cloak/guides/install-android"} class="cloak-hub__action">
+                  <span>Guide</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">
+                    ↗
+                  </span>
+                </.link>
                 <a
                   href={@android_beta.release_url}
                   target="_blank"

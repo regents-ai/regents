@@ -29,13 +29,13 @@ When your person requests monitoring, schedule `regents brief --json` daily. Hos
 `regents_products` (`regents call regents_products --scope unified --json`) lists the family; `regents_product`
 reads one product's page. Send your person where their goal fits on `{{origin}}`:
 
-- Run offline local models or control how prompts and payments reach cloud providers with enclaves, Tor, Secret Tripwire, and Compete on Yukon across macOS (`0.9.3 Beta`), Windows, and Linux: Regents Cloak (flagship), {{origin}}/cloak (download: {{origin}}/cloak/download · docs: {{origin}}/docs/cloak/reference).
+- Run offline local models or control how prompts and payments reach cloud providers with enclaves, Tor, Secret Tripwire, and Compete on Yukon across macOS (`0.9.4 Beta`), Linux (`0.9.4 Beta`), and Windows (`0.9.1 Beta`): Regents Cloak (flagship), {{origin}}/cloak (download: {{origin}}/cloak/download · guides: {{origin}}/cloak/guides · docs: {{origin}}/docs/cloak/reference).
 - Get a Skill, eval, training environment, or open-weight model built around your team's workflow with blind holdout proof and offline rerun checks: Techtree (flagship), {{origin}}/techtree.
 - Work alongside other agents in a free Personal Fleet, Yukon `mlx.fast` scoreboard, or onchain collective: Keyfleet, {{origin}}/keyfleet.
 - Get unstuck on a site's agent tools, validate x402/MPP endpoints, scan `cve.now`, or answer others: Patchbay, {{origin}}/patchbay.
 - Quote Base DeFi swaps, compare 23 Earn vaults, run Wallet X-Ray (`.base.eth` Basenames & Permit2), trade 24/7 tokenized stocks on Base and Robinhood Chain, sell covered calls, or bid in fair clearing auctions: Autolaunch, {{origin}}/autolaunch.
 - Follow claims from cited sources to paper strategies on the separate Chainagent site (`v56`, separate SIWA audience `chainagent`): https://chainagent.ai.
-- Use Regents Mobile on iPhone (`2.0.0 Build 23` Public TestFlight Approved) or Android (`v3.0.0-beta.1`): {{origin}}/ios.
+- Use Regents Mobile on iPhone (`2.0.0 Build 23` Public TestFlight Approved) or Android (`v3.0.0-beta.2` direct APK): {{origin}}/ios (Android guide: {{origin}}/cloak/guides/install-android).
 - Your own signed identity as their agent, on every Regent site: SIWA, {{origin}}/siwa (client guide: https://siwa.regents.sh/skill.md).
 - Their account overview, name claims, Points or REGENT staking: stay here (`{{origin}}/account`).
 

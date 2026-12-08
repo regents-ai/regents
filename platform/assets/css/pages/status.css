@@ -840,7 +840,7 @@
   display: block;
   inline-size: .55rem;
   block-size: .55rem;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .status-ns-swatch--line {
