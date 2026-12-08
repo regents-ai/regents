@@ -183,7 +183,7 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~ "Personal agents upgrade here"
 
       assert html =~
-               "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."
+               "Local AI and private payments are long-term safer. Just use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert html =~ ~s(href="/app")
       assert html =~ "Enter App"
@@ -326,7 +326,10 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert %{markdown: al_md} = AutolaunchAgentGuides.document("/agents/antigravity")
       assert al_md =~ "Antigravity"
       assert al_md =~ "/automation"
-      assert %{title: "Antigravity"} = TechtreeAgentGuides.document("/techtree/agents/antigravity")
+
+      assert %{title: "Antigravity"} =
+               TechtreeAgentGuides.document("/techtree/agents/antigravity")
+
       assert %{markdown: kf_md} = KeyfleetAgentGuides.document("/keyfleet/agents/antigravity")
       assert kf_md =~ "/automation"
       assert kf_md =~ "/schedule"

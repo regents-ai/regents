@@ -98,10 +98,10 @@ defmodule RegentsWeb.PublicDocuments do
     # ("Personal agents upgrade here") without explicit founder approval.
     "/" =>
       {"Regents Labs — Personal agents upgrade here",
-       "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."},
+       "Local AI and private payments are long-term safer. Just use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."},
     "/app" =>
       {"Overview",
-       "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
+       "Local AI and private payments are long-term safer. Just use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
     "/account" => {"Account", "Your profile and the session on this browser."},
     "/account/agents" => {"Agents", "The agents you paired, and pairing a new one."},
     "/account/points" => {"Points", "Your points and activity."},

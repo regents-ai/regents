@@ -239,7 +239,7 @@ defmodule RegentsWeb.RegentOpsLive do
     """
     # Regents Labs — App Overview
 
-    Personal agents upgrade here. Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+    Personal agents upgrade here. Local AI and private payments are long-term safer. Just use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
 
     ## Try without signing in
 
@@ -318,7 +318,8 @@ defmodule RegentsWeb.RegentOpsLive do
               Personal agents upgrade here
             </h1>
             <p class="regent-ops-lede">
-              Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+              Local AI and private payments are long-term safer. Just use Cloak.<br />
+              Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
             </p>
             <div class="regent-ops-cta">
               <a href="/cloak" class="rg-button rg-button--primary">

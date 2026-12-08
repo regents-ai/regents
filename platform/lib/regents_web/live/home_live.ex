@@ -11,7 +11,9 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.Live.Session
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
 
-  @mission "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."
+  @mission_line_1 "Local AI and private payments are long-term safer. Just use Cloak."
+  @mission_line_2 "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
+  @mission "#{@mission_line_1} #{@mission_line_2}"
   # LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval.
   @mission_note "Personal agents upgrade here"
 
@@ -59,7 +61,8 @@ defmodule RegentsWeb.HomeLive do
 
     #{@mission_note}
 
-    #{@mission}
+    #{@mission_line_1}
+    #{@mission_line_2}
 
     [Try Cloak](#{PublicDocuments.url("/cloak")}) · [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Connect an Agent](#{PublicDocuments.url("/start")})
 
@@ -142,6 +145,8 @@ defmodule RegentsWeb.HomeLive do
      |> assign(
        agent_prompt: agent_prompt(),
        mission: @mission,
+       mission_line_1: @mission_line_1,
+       mission_line_2: @mission_line_2,
        mission_note: @mission_note,
        reading_links: @reading_links,
        primary_products: primary_products,
@@ -233,7 +238,7 @@ defmodule RegentsWeb.HomeLive do
           <div class="hero__words">
             <h1 class="hero__title" id="hero-title">{@mission_note}</h1>
             <p class="hero__sentence">
-              {@mission}
+              {@mission_line_1}<br />{@mission_line_2}
             </p>
             <div class="hero__actions actions">
               <Marketing.cta_button label="Try Cloak" href="/cloak" />

@@ -123,11 +123,12 @@ defmodule RegentsWeb.TrustBoundariesTest do
       home_html = render_component(&HomeLive.render/1, socket.assigns)
 
       assert home_html =~ "Personal agents upgrade here"
+
       assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) ==
                "Regents Labs — Personal agents upgrade here"
 
       assert home_html =~
-               "Protect your coding agents on your Mac with Cloak, and prove real workflow uplift with Techtree."
+               "Local AI and private payments are long-term safer. Just use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert home_html =~ "Block leaked secrets from Claude Code &amp; Codex."
       assert home_html =~ "Improve one agent workflow with before/after proof."

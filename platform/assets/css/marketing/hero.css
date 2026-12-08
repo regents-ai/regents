@@ -157,7 +157,7 @@
     display: grid;
     justify-items: center;
     gap: clamp(0.75rem, 1.4vw, 1rem);
-    max-inline-size: 32rem;
+    max-inline-size: 36rem;
     padding: clamp(1.125rem, 2.2vw, 1.625rem) clamp(0.875rem, 1.8vw, 1.25rem);
     text-align: center;
     background: radial-gradient(
@@ -179,7 +179,7 @@
     text-wrap: balance;
   }
   .hero__sentence {
-    max-inline-size: 27rem;
+    max-inline-size: 34rem;
     color: var(--color-fg-muted);
     font-size: clamp(0.875rem, 1.1vw, 0.96875rem);
     line-height: 1.48;
