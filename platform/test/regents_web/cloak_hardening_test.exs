@@ -550,13 +550,14 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert body["private_write_available"] == true
     end
 
-    test "GET /changelog/cloak serves Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
+    test "GET /changelog/cloak serves Mac 0.9.2 Beta (548), Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
       html_conn =
         conn(:get, "/changelog/cloak")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.9.2 Beta (548)"
       assert html_conn.resp_body =~ "Mac 0.9.1 Beta (535)"
       assert html_conn.resp_body =~ "Mac 0.9.0 Beta (517)"
       assert html_conn.resp_body =~ "Mac 0.8.0 Beta (502)"
@@ -570,6 +571,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.9.2 Beta (548)"
       assert md_conn.resp_body =~ "Mac 0.9.1 Beta (535)"
       assert md_conn.resp_body =~ "Mac 0.9.0 Beta (517)"
       assert md_conn.resp_body =~ "Mac 0.8.0 Beta (502)"
@@ -577,12 +579,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.9.1-535 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.9.2-548 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.9.1-535"
+      assert rel.tag == "0.9.2-548"
 
       assert rel.dmg_sha256 ==
-               "d5133739ae35856ecc20e4c84cb6b3cd39d2a158a3fc003aef6ae9c911aa0d45"
+               "2374f4a1f93ac6aa48b154709e9cdb95b9183cbe2a4e97012fbb65d4cfa2dd03"
 
       conn =
         conn(:get, "/server.json")

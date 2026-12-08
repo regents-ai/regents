@@ -2939,6 +2939,22 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-9-2",
+          "date": "2026-12-07",
+          "version": "Mac 0.9.2 Beta (548)",
+          "title": "On-demand Privacy Pools v2 runtime pack, Compete on Yukon, and live USDC/USD oracle heartbeats",
+          "summary": "Added the signed on-demand Privacy Pools v2 runtime pack with stale-pin update alerts and Cloak Private Funds usability polish, fixed live Mainnet and Base Chainlink USDC/USD 24-hour oracle heartbeats, and added the fail-closed Compete on Yukon tile in Connected Apps alongside cross-platform Linux and Windows parity updates.",
+          "improvements": [
+            "Added slim-build Runtime Pack 3 (anon_funds_ppv2: Apple-notarized arm64 Node.js and symlink-stripped @0xbow/privacy-pools-v2-sdk worker fetched on demand with SHA-256 verification and inline install, update, progress, and cancel controls) while keeping Cloak.app free of JS, Node, and ZK artifacts, plus async SHA-256 stale runtime-pin detection.",
+            "Completed the Cloak Private Funds and menu usability pass: collapsible EIP-7702 section, separated destructive Forget wallet control, ERC-5564 stealth address shortening, centered segmented tabs, inline Sync now, positive Use Tor for Cloak Private Funds confirmation toggle, and menu label cleanup.",
+            "Added the fail-closed Compete on Yukon tile in Connected Apps for idle-Mac mlx.fast runs enforcing CloakDoor localhost routing, Daily spend cap, Secret Tripwire, battery and thermal throttling, overnight windows, atomic regents-yukon/SKILL.md install, and Keyfleet Personal Fleet ActiveGraph dead_end logging.",
+            "Shipped cross-platform Linux and Windows parity updates (amd64 guest build support, systemd --user expiry timers, Freedesktop D-Bus alerts, Linux Trust Proofs, /proc and coredumpctl telemetry, glibc <= 2.39 floor checks, linux-release.yml, and -9.2k LOC consolidation) and added SyzygyResearch/Majorana-1 to the model catalog."
+          ],
+          "fixes": [
+            "Split OracleFeeds into per-feed Chainlink freshness caps (1h + 5m slack for ETH/USD, 24h + 5m slack for USDC/USD) across Ethereum, Arbitrum, Polygon, and Base so live Mainnet and Base privacyAudit and quotes no longer fail closed after one hour."
+          ]
+        },
+        {
           "id": "mac-0-9-1",
           "date": "2026-12-07",
           "version": "Mac 0.9.1 Beta (535)",
