@@ -29,6 +29,7 @@ defmodule Regents.Account.Ens do
   alias Regents.Account.Accounts
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.System, as: SystemActor
+  alias Regents.Chain.NameResolver
 
   @supervisor __MODULE__.TaskSupervisor
   @ethereum_chain_id 1
@@ -51,28 +52,43 @@ defmodule Regents.Account.Ens do
   def topic(account_id) when is_integer(account_id), do: "account_ens_identity:#{account_id}"
 
   @doc """
-  Starts the mainnet lookup for a signed-in account's wallet.
+  Starts the ENS + Base L2 Basename lookup for a signed-in account's wallet.
 
   Returns as soon as the task is started, whatever the chain does next, or
-  `:unconfigured` when there is no Ethereum endpoint to ask, in which case
-  nothing is announced either.
+  `:unconfigured` when neither Ethereum mainnet nor Base read RPC is configured,
+  in which case nothing is announced either.
   """
   @spec refresh(map()) :: :started | :unconfigured
   def refresh(%{id: account_id, wallet_address: wallet})
-      when is_integer(account_id) and is_binary(wallet),
-      do: start(account_id, wallet, Application.get_env(:regents, :ethereum_read_rpc_url))
+      when is_integer(account_id) and is_binary(wallet) do
+    start(
+      account_id,
+      wallet,
+      non_empty_env(:ethereum_read_rpc_url),
+      non_empty_env(:base_read_rpc_url)
+    )
+  end
 
-  defp start(_account_id, _wallet, nil), do: :unconfigured
+  defp start(_account_id, _wallet, nil, nil), do: :unconfigured
 
-  defp start(account_id, wallet, endpoint) do
+  defp start(account_id, wallet, eth_endpoint, base_endpoint) do
     Task.Supervisor.start_child(@supervisor, fn ->
-      if store(account_id, wallet, bounded_lookup(String.downcase(wallet), endpoint)) == :changed do
+      result = bounded_lookup(String.downcase(wallet), eth_endpoint, base_endpoint)
+
+      if store(account_id, wallet, result) == :changed do
         SessionAuthority.invalidate_account(account_id)
         announce(account_id)
       end
     end)
 
     :started
+  end
+
+  defp non_empty_env(key) do
+    case Application.get_env(:regents, key) do
+      url when is_binary(url) and url != "" -> url
+      _ -> nil
+    end
   end
 
   # The answer is recorded for the wallet it was read for, and only while the
@@ -123,8 +139,11 @@ defmodule Regents.Account.Ens do
 
   # The chain calls run in their own task so the deadline is wall-clock, not the
   # sum of however many round trips a resolver happens to need.
-  defp bounded_lookup(wallet, endpoint) do
-    task = Task.Supervisor.async_nolink(@supervisor, fn -> lookup(wallet, endpoint) end)
+  defp bounded_lookup(wallet, eth_endpoint, base_endpoint) do
+    task =
+      Task.Supervisor.async_nolink(@supervisor, fn ->
+        lookup_identity(wallet, eth_endpoint, base_endpoint)
+      end)
 
     case Task.yield(task, deadline_ms()) || Task.shutdown(task, :brutal_kill) do
       {:ok, {:ok, resolved}} -> {:ok, resolved}
@@ -132,11 +151,51 @@ defmodule Regents.Account.Ens do
     end
   end
 
-  defp lookup(wallet, endpoint) do
+  @doc false
+  @spec lookup_identity(String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, %{ens_name: String.t() | nil, ens_avatar_url: String.t() | nil}}
+          | {:error, term()}
+  def lookup_identity(wallet, eth_endpoint, base_endpoint) do
+    case mainnet_lookup(wallet, eth_endpoint) do
+      {:ok, %{ens_name: name} = resolved} when is_binary(name) ->
+        {:ok, resolved}
+
+      {:ok, @unnamed} ->
+        fallback_basename(wallet, base_endpoint, {:ok, @unnamed})
+
+      :unconfigured ->
+        fallback_basename(wallet, base_endpoint, :unconfigured)
+
+      {:error, reason} ->
+        fallback_basename(wallet, base_endpoint, {:error, reason})
+    end
+  end
+
+  defp mainnet_lookup(_wallet, nil), do: :unconfigured
+
+  defp mainnet_lookup(wallet, endpoint) do
     with {:ok, node} <- AgentEns.Verify.namehash(reverse_name(wallet)),
          {:ok, resolver} <- Contract.fetch_resolver(RPC, endpoint, @ens_registry, node),
          {:ok, claimed} <- Contract.fetch_name_record(RPC, endpoint, resolver, node) do
       forward_resolved(String.trim(claimed), wallet, endpoint)
+    end
+  end
+
+  defp fallback_basename(_wallet, nil, prior), do: prior
+
+  defp fallback_basename(wallet, base_endpoint, prior) do
+    case NameResolver.reverse_basename(wallet,
+           rpc_opts: [url: base_endpoint, chain_id: 8453],
+           fresh: true
+         ) do
+      {:ok, basename} when is_binary(basename) ->
+        {:ok, %{ens_name: basename, ens_avatar_url: nil}}
+
+      {:ok, nil} when prior == :unconfigured ->
+        {:ok, @unnamed}
+
+      _no_basename ->
+        prior
     end
   end
 

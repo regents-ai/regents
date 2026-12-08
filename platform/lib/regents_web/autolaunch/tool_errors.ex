@@ -7,6 +7,7 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
   alias RegentsWeb.Autolaunch.{EarnAnswer, ExposureAnswer, MarketAnswer, Refusal, TradeAnswer}
 
   alias RegentsWeb.Autolaunch.AgentTools.{Account, Market}
+  alias RegentsWeb.McpInputHints
 
   @query_reads ~w(
     counts counts_answer auctions_answer auction_answer bid_quote_answer stocks stock
@@ -32,7 +33,7 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
         ApiError.body(
           "invalid_request",
           "Wrap tool arguments inside an \"input\" object.",
-          ~s[Hosted MCP wraps tool fields inside "input": pass {"input": {...}} matching this tool's inputSchema.]
+          McpInputHints.unwrapped_hint(action, args)
         )
       )
     else

@@ -65,6 +65,7 @@ defmodule RegentsWeb do
       HomeLive,
       Layouts,
       Live.Session,
+      McpInputHints,
       Motion,
       NotFoundError,
       PageMissLog,

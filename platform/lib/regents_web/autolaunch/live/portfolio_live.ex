@@ -49,6 +49,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     UsdValue
   }
 
+  alias RegentsWeb.Chain.TokenDisplay, as: ChainDisplay
   alias RegentsWeb.Read
 
   @history [:claimed, :returned]
@@ -1381,7 +1382,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <div class="portfolio__xray-identity">
           <div class="portfolio__xray-who">
             <strong :if={data.input_name} class="portfolio__xray-name">{data.input_name}</strong>
-            <code class="portfolio__xray-addr" title={data.address}>{short_address(data.address)}</code>
+            <code class="portfolio__xray-addr" title={data.address}>{RegentFormat.short_address(
+              data.address
+            )}</code>
             <Regent.Primitives.copy_icon
               id="wallet-xray-copy-addr"
               text={data.address}
@@ -1395,7 +1398,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             >Basescan ↗</a>
           </div>
           <span :if={data[:block]} class="portfolio__hint portfolio__num">
-            Base block {format_int_commas(data.block.number)}
+            Base block {ChainDisplay.count(data.block.number)}
           </span>
         </div>
         <p :if={data.summary.warning} class="token-swap__error" role="alert">
@@ -1406,7 +1409,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             <dt>Base net worth</dt>
             <dd>
               {if data.summary.net_worth_usd,
-                do: format_usd_display(data.summary.net_worth_usd),
+                do: ChainDisplay.usd(data.summary.net_worth_usd),
                 else: "Incomplete"}
             </dd>
           </div>
@@ -1416,7 +1419,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             </dt>
             <dd>
               {if data.summary.idle_cash_usd,
-                do: format_usd_display(data.summary.idle_cash_usd),
+                do: ChainDisplay.usd(data.summary.idle_cash_usd),
                 else: "Incomplete"}
             </dd>
           </div>
@@ -1424,7 +1427,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             <dt>Earn supplied</dt>
             <dd>
               {if data.summary.earn_usd,
-                do: format_usd_display(data.summary.earn_usd),
+                do: ChainDisplay.usd(data.summary.earn_usd),
                 else: "Incomplete"}
             </dd>
           </div>
@@ -1536,13 +1539,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 <tr :for={pos <- data.earn_positions} class="market-list__row">
                   <th scope="row"><strong>{pos.market}</strong></th>
                   <td class="portfolio__num" title={pos.balance}>
-                    {compact_decimal(pos.balance)} {pos.asset}
+                    {ChainDisplay.compact_decimal(pos.balance)} {pos.asset}
                     <small :if={pos.apy_percent} class="portfolio__hint">
                       ({:erlang.float_to_binary(pos.apy_percent, decimals: 2)}% APY)
                     </small>
                   </td>
                   <td class="portfolio__num">
-                    {if pos.usd_value, do: format_usd_display(pos.usd_value), else: "—"}
+                    {if pos.usd_value, do: ChainDisplay.usd(pos.usd_value), else: "—"}
                   </td>
                   <td class="portfolio__action">
                     <Regent.Primitives.button
@@ -1560,10 +1563,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 >
                   <th scope="row"><strong>Aave V3 Borrow (Base)</strong></th>
                   <td class="portfolio__num">
-                    Debt {format_usd_display(data.borrow_positions.aave_v3.debt_usd)} · HF {data.borrow_positions.aave_v3.health_factor}
+                    Debt {ChainDisplay.usd(data.borrow_positions.aave_v3.debt_usd)} · HF {data.borrow_positions.aave_v3.health_factor}
                   </td>
                   <td class="portfolio__num">
-                    Collateral {format_usd_display(data.borrow_positions.aave_v3.collateral_usd)}
+                    Collateral {ChainDisplay.usd(data.borrow_positions.aave_v3.collateral_usd)}
                   </td>
                   <td class="portfolio__action">
                     <Regent.Primitives.button
@@ -1586,9 +1589,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
                 <tr :for={cb <- data.borrow_positions.compound_v3} class="market-list__row">
                   <th scope="row"><strong>{cb.market} Borrow</strong></th>
-                  <td class="portfolio__num">{compact_decimal(cb.debt)} {cb.asset}</td>
+                  <td class="portfolio__num">{ChainDisplay.compact_decimal(cb.debt)} {cb.asset}</td>
                   <td class="portfolio__num">
-                    {if cb.usd_value, do: format_usd_display(cb.usd_value), else: "—"}
+                    {if cb.usd_value, do: ChainDisplay.usd(cb.usd_value), else: "—"}
                   </td>
                   <td class="portfolio__action">
                     <.link navigate="/autolaunch/earn" class="rg-button rg-button--secondary">Manage</.link>
@@ -1707,9 +1710,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           <th scope="row">
             <strong>{row.symbol}</strong> <small class="portfolio__hint">{row.name}</small>
           </th>
-          <td class="portfolio__num" title={row.balance}>{compact_decimal(row.balance)}</td>
+          <td class="portfolio__num" title={row.balance}>
+            {ChainDisplay.compact_decimal(row.balance)}
+          </td>
           <td class="portfolio__num">
-            {if row.usd_value, do: format_usd_display(row.usd_value), else: "—"}
+            {if row.usd_value, do: ChainDisplay.usd(row.usd_value), else: "—"}
           </td>
           <td class="portfolio__action portfolio__action--spot">
             <.link navigate={row.trade_url} class="rg-button rg-button--secondary">Swap</.link>
@@ -1731,60 +1736,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   end
 
   defp split_dust_balances(_), do: {[], []}
-
-  defp short_address(<<"0x", head::binary-size(4), _::binary-size(32), tail::binary-size(4)>>),
-    do: "0x#{head}…#{tail}"
-
-  defp short_address(other), do: other
-
-  defp format_usd_display("-" <> rest), do: "-$#{add_commas_decimal(rest)}"
-  defp format_usd_display(str) when is_binary(str), do: "$#{add_commas_decimal(str)}"
-  defp format_usd_display(other), do: other
-
-  defp format_int_commas(n) when is_integer(n), do: n |> Integer.to_string() |> add_commas_int()
-  defp format_int_commas(other), do: to_string(other)
-
-  defp add_commas_decimal(str) do
-    case String.split(str, ".", parts: 2) do
-      [whole, frac] -> "#{add_commas_int(whole)}.#{frac}"
-      [whole] -> add_commas_int(whole)
-    end
-  end
-
-  defp add_commas_int(str) do
-    str
-    |> String.reverse()
-    |> String.graphemes()
-    |> Enum.chunk_every(3)
-    |> Enum.map_join(",", &Enum.join/1)
-    |> String.reverse()
-  end
-
-  defp compact_decimal(str) when is_binary(str) do
-    case String.split(str, ".", parts: 2) do
-      [whole, frac] ->
-        capped =
-          if byte_size(frac) > 6,
-            do: frac |> String.slice(0, 6) |> String.trim_trailing("0"),
-            else: String.trim_trailing(frac, "0")
-
-        cond do
-          capped == "" and whole == "0" and String.trim(frac, "0") != "" ->
-            "<0.000001"
-
-          capped == "" ->
-            add_commas_int(whole)
-
-          true ->
-            "#{add_commas_int(whole)}.#{capped}"
-        end
-
-      [whole] ->
-        add_commas_int(whole)
-    end
-  end
-
-  defp compact_decimal(other), do: other
 end
 
 defmodule RegentsWeb.Autolaunch.ExposurePortfolioComponent do

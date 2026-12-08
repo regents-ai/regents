@@ -1,7 +1,7 @@
 defmodule Regents.Autolaunch.WalletXray do
   @moduledoc false
   alias RegentChain.{Address, Call}
-  alias Regents.Autolaunch.Chain.{Abi, Client, DefiCodec, Multicall, NameResolver, Rpc}
+  alias Regents.Autolaunch.Chain.{Abi, Client, DefiCodec, Multicall, Rpc}
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Earn.Answer, as: EarnAnswer
   alias Regents.Autolaunch.Earn.{Catalog, SharedTerms}
@@ -9,12 +9,11 @@ defmodule Regents.Autolaunch.WalletXray do
   alias Regents.Autolaunch.Stocks.MarketData
   alias Regents.Autolaunch.Trade.Catalog, as: TradeCatalog
   alias Regents.Autolaunch.Trade.Quote, as: TradeQuote
+  alias Regents.Chain.{BaseSpenders, Format, NameResolver}
 
   @cache :autolaunch_stocks_assets
   @ttl_ms :timer.seconds(15)
   @zero_address "0x0000000000000000000000000000000000000000"
-  @unlimited_threshold Integer.pow(2, 255)
-  @aave_pool "0xa238dd80c259a72e81d7e4664a9801593f98d1c5"
 
   # Verified Base mainnet Chainlink aggregators (8 decimals).
   @chainlink_feeds %{
@@ -174,7 +173,9 @@ defmodule Regents.Autolaunch.WalletXray do
 
     earn_reads = Enum.map(base_products, &earn_balance_call(&1, bal_call))
 
-    aave_read = [{@aave_pool, Call.encode("getUserAccountData(address)", [addr])}]
+    aave_read = [
+      {BaseSpenders.aave_v3_pool(), Call.encode("getUserAccountData(address)", [addr])}
+    ]
 
     comet_borrow_call = Call.encode("borrowBalanceOf(address)", [addr])
 
@@ -273,22 +274,11 @@ defmodule Regents.Autolaunch.WalletXray do
     r = TradeCatalog.base_routers()
 
     routers = [
-      {"Permit2", "0x000000000022d473030f116ddee9f6b43ac78ba3"},
       {"Uniswap V3 SwapRouter02", r.uniswap_v3_router},
-      {"Uniswap Universal Router", "0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad"},
-      {"Uniswap Universal Router v4", "0x6ff5693b99212da76ad316178a184ab56d299b43"},
       {"Aerodrome Slipstream", r.aerodrome_cl_router},
       {"Aerodrome Slipstream V3", r.aerodrome_cl_v3_router},
       {"Aerodrome MetaDEX", r.aerodrome_meta_router},
-      {"Aerodrome V2 Router", r.aerodrome_v2_router},
-      {"0x AllowanceHolder", "0x0000000000001ff3684f28c67538d4d072c22734"},
-      {"0x Exchange Proxy", "0xdef1c0ded9bec7f1a1670819833240f027b25eff"},
-      {"1inch Router v6", "0x111111125421ca6dc452d289314280a0f8842a65"},
-      {"Odos Router v2", "0x19ceead7105607cd444f5ad10dd51356436095a1"},
-      {"CoW VaultRelayer", "0xc92e8bdf79f0507f65a392b0ab4667716bfe0110"},
-      {"Li.Fi Diamond", "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae"},
-      {"Relay Router", "0xf5042e6ffac5a625d4e7848e0b01373d8eb9e222"},
-      {"Aave V3 Base Pool", @aave_pool}
+      {"Aerodrome V2 Router", r.aerodrome_v2_router}
     ]
 
     vaults =
@@ -296,7 +286,7 @@ defmodule Regents.Autolaunch.WalletXray do
         {p.market, String.downcase(p.pool)}
       end)
 
-    (routers ++ vaults)
+    (BaseSpenders.ecosystem_spenders() ++ routers ++ vaults)
     |> Enum.uniq_by(&elem(&1, 1))
   end
 
@@ -308,18 +298,19 @@ defmodule Regents.Autolaunch.WalletXray do
   defp decode_prices(keys, raws) do
     keys
     |> Enum.zip(raws)
-    |> Map.new(fn {k, raw} ->
-      price =
-        case DefiCodec.words(raw, 5) do
-          {:ok, [_, answer, _, _, _]} when answer > 0 and answer < @unlimited_threshold ->
-            Decimal.div(Decimal.new(answer), Decimal.new(100_000_000))
+    |> Map.new(fn {k, raw} -> {k, decode_chainlink_price(raw)} end)
+  end
 
-          _ ->
-            nil
-        end
+  defp decode_chainlink_price(raw) do
+    case DefiCodec.words(raw, 5) do
+      {:ok, [_, answer, _, _, _]} when answer > 0 ->
+        if BaseSpenders.unlimited?(answer),
+          do: nil,
+          else: Decimal.div(Decimal.new(answer), Decimal.new(100_000_000))
 
-      {k, price}
-    end)
+      _ ->
+        nil
+    end
   end
 
   defp asset_usd_price(%{symbol: sym, category: "stock"}, prices) do
@@ -560,7 +551,7 @@ defmodule Regents.Autolaunch.WalletXray do
 
     %{
       protocol: "Aave V3",
-      pool: @aave_pool,
+      pool: BaseSpenders.aave_v3_pool(),
       collateral_usd: format_usd(coll_dec),
       debt_usd: format_usd(debt_dec),
       debt_usd_dec: debt_dec,
@@ -591,7 +582,7 @@ defmodule Regents.Autolaunch.WalletXray do
   defp unknown_aave_position do
     %{
       protocol: "Aave V3",
-      pool: @aave_pool,
+      pool: BaseSpenders.aave_v3_pool(),
       collateral_usd: nil,
       debt_usd: nil,
       debt_usd_dec: nil,
@@ -651,7 +642,7 @@ defmodule Regents.Autolaunch.WalletXray do
   end
 
   defp format_approval_row({tok, {spender_label, spender_addr}}, allow) do
-    unlimited? = allow >= @unlimited_threshold
+    unlimited? = BaseSpenders.unlimited?(allow)
 
     %{
       token_symbol: tok.symbol,
@@ -1008,19 +999,7 @@ defmodule Regents.Autolaunch.WalletXray do
     end
   end
 
-  defp format_usd_commas(%Decimal{} = d) do
-    [whole, frac] = d |> Decimal.round(2) |> Decimal.to_string(:normal) |> String.split(".")
-
-    whole_commas =
-      whole
-      |> String.reverse()
-      |> String.graphemes()
-      |> Enum.chunk_every(3)
-      |> Enum.map_join(",", &Enum.join/1)
-      |> String.reverse()
-
-    "#{whole_commas}.#{frac}"
-  end
+  defp format_usd_commas(%Decimal{} = d), do: Format.usd_commas(d)
 
   defp idle_cash_usd(spot) do
     spot
@@ -1032,9 +1011,7 @@ defmodule Regents.Autolaunch.WalletXray do
     Enum.reduce(rows, Decimal.new(0), fn row, acc -> Decimal.add(acc, row.usd_dec) end)
   end
 
-  defp format_usd(%Decimal{} = d) do
-    d |> Decimal.round(2) |> Decimal.to_string(:normal)
-  end
+  defp format_usd(%Decimal{} = d), do: Format.usd_plain(d)
 
   defp maybe_cached(addr, opts) do
     if Keyword.get(opts, :fresh, false) or not cache_alive?() do

@@ -1,6 +1,6 @@
 defmodule RegentsWeb.McpInputCheck do
   @moduledoc "Check hosted tool arguments before execution and return the owning product's refusal."
-  alias RegentsWeb.{Autolaunch, Keyfleet, Patchbay, Techtree}
+  alias RegentsWeb.{Autolaunch, Keyfleet, McpInputHints, Patchbay, Techtree}
 
   @autolaunch [
     Autolaunch.AgentTools,
@@ -8,8 +8,6 @@ defmodule RegentsWeb.McpInputCheck do
     Regents.Autolaunch.CoveredCalls,
     Regents.Autolaunch.Earn
   ]
-  @max_preview_keys 8
-  @max_preview_key_bytes 48
 
   def check(%AshAi.Tool{domain: domain} = tool, arguments, context)
       when domain in [Keyfleet.AgentTools, Regents.Keyfleet.Graph] do
@@ -137,11 +135,8 @@ defmodule RegentsWeb.McpInputCheck do
       end
 
     hint =
-      if is_map(args) and map_size(args) > 0 and not Map.has_key?(args, "input") do
-        keys = args |> Map.keys() |> preview_key_list()
-
-        ~s[Hosted MCP wraps tool fields inside "input": pass {"input": {#{keys}}} ] <>
-          "matching the tool's inputSchema for #{action}."
+      if McpInputHints.unwrapped_args?(args) do
+        McpInputHints.unwrapped_hint(action, args)
       else
         "Use the inputs in the hosted tool schema for #{action} (pass fields inside {\"input\": {...}}, or {} when all fields are optional)."
       end
@@ -160,7 +155,7 @@ defmodule RegentsWeb.McpInputCheck do
 
     cond do
       unknown != [] ->
-        ~s[Unsupported field(s) #{preview_key_list(unknown)} for #{action}. ] <>
+        ~s[Unsupported field(s) #{McpInputHints.preview_key_list(unknown)} for #{action}. ] <>
           ~s[Allowed fields inside {"input": {...}}: #{Enum.join(allowed_names, ", ")}.]
 
       required_missing != [] ->
@@ -213,27 +208,6 @@ defmodule RegentsWeb.McpInputCheck do
       field -> "#{field}: #{Exception.message(err)}"
     end
   end
-
-  defp preview_key_list(keys) do
-    {shown, overflow} =
-      keys
-      |> Enum.map(&sanitize_key/1)
-      |> Enum.sort()
-      |> Enum.split(@max_preview_keys)
-
-    case overflow do
-      [] -> Enum.join(shown, ", ")
-      more -> Enum.join(shown, ", ") <> ", ... (+#{length(more)} more)"
-    end
-  end
-
-  defp sanitize_key(key) when is_binary(key) do
-    key
-    |> String.replace(~r/[\x00-\x1f\x7f]/u, "")
-    |> String.slice(0, @max_preview_key_bytes)
-  end
-
-  defp sanitize_key(key), do: key |> inspect() |> sanitize_key()
 
   defp invalid_message do
     Jason.encode!(%{

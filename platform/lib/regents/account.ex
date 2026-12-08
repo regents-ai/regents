@@ -4,7 +4,7 @@ defmodule Regents.Account do
   pairing, ENS and public identity.
   """
   use Boundary,
-    deps: [Regents],
+    deps: [Regents, Regents.Chain],
     exports: [
       AccessContext,
       AccessContext.AccountControl,

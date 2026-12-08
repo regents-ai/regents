@@ -11,6 +11,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Quote, Spreads}
   alias RegentsWeb.Autolaunch.Components.{StockSelect, SwapForm}
   alias RegentsWeb.Autolaunch.{PublicDocuments, StockLive, TradeAnswer, TradeComponent, UsdValue}
+  alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.NotFoundError
 
   defmodule WalletPanel do
@@ -919,7 +920,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               <div class="trade__best">
                 <span class="trade__label">Best estimated receive</span>
                 <strong title={"#{@quote.result.best.formatted_out} #{@quote.result.buy.symbol}"}>
-                  {format_quote_amount(@quote.result.best.formatted_out)} {@quote.result.buy.symbol}
+                  {TokenDisplay.quote_amount(@quote.result.best.formatted_out)} {@quote.result.buy.symbol}
                 </strong>
                 <small :if={v = usd_summary(@quote.result, @rate)}>{v}</small>
                 <div
@@ -936,7 +937,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                   >Flip rate</button>
                 </div>
                 <small title={"#{@quote.result.formatted_min_out} #{@quote.result.buy.symbol}"}>
-                  Min receive {format_quote_amount(@quote.result.formatted_min_out)} {@quote.result.buy.symbol}
+                  Min receive {TokenDisplay.quote_amount(@quote.result.formatted_min_out)} {@quote.result.buy.symbol}
                 </small>
               </div>
               <aside
@@ -1072,7 +1073,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       </div>
       <div class="trade__venue-out">
         <span title={"#{@venue.formatted_out} #{@buy_symbol}"}>
-          {format_quote_amount(@venue.formatted_out)} {@buy_symbol}
+          {TokenDisplay.quote_amount(@venue.formatted_out)} {@buy_symbol}
         </span>
         <small>{if @venue.amount_out == @best_amount_out,
           do: "Best",
@@ -1089,39 +1090,6 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   defp split_illiquid_quotes(%{quotes: quotes}), do: {quotes, []}
-
-  defp format_quote_amount(str) when is_binary(str) do
-    case String.split(str, ".", parts: 2) do
-      [whole, frac] -> format_quote_fraction(str, whole, frac)
-      [whole] -> add_commas_int(whole)
-    end
-  end
-
-  defp format_quote_amount(other), do: other
-
-  defp format_quote_fraction(raw, whole, frac) do
-    max_frac = quote_max_fraction(whole)
-    capped = frac |> String.slice(0, max_frac) |> String.trim_trailing("0")
-
-    cond do
-      capped == "" and whole == "0" and String.trim(frac, "0") != "" -> raw
-      capped == "" -> add_commas_int(whole)
-      true -> "#{add_commas_int(whole)}.#{capped}"
-    end
-  end
-
-  defp quote_max_fraction("0"), do: 6
-  defp quote_max_fraction(whole) when byte_size(whole) >= 4, do: 2
-  defp quote_max_fraction(_whole), do: 4
-
-  defp add_commas_int(str) do
-    str
-    |> String.reverse()
-    |> String.graphemes()
-    |> Enum.chunk_every(3)
-    |> Enum.map_join(",", &Enum.join/1)
-    |> String.reverse()
-  end
 
   defp asset_leg(assigns) do
     ~H"""

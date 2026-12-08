@@ -1,13 +1,13 @@
 defmodule Regents.Redeem.Actions do
   @moduledoc false
-  alias Regents.Chain.Address
+  alias Regents.Chain.{Address, NameResolver}
   alias Regents.Redeem.RedemptionAbi
   alias Regents.Redeem.RpcClient
 
   def overview(_input, _context), do: RpcClient.overview(nil, nil, nil)
 
   def account_for_wallet(input, _context) do
-    with {:ok, signer} <- Address.normalize_wallet(input.arguments.expected_signer),
+    with {:ok, signer} <- NameResolver.resolve_wallet(input.arguments.expected_signer),
          {:ok, collection} <-
            optional_collection(input.arguments.collection, input.arguments.token_id),
          do: RpcClient.overview(signer, collection, input.arguments.token_id)

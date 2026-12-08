@@ -3,7 +3,7 @@ defmodule RegentsWeb.Chain do
   The shared wallet steps, on-chain button, receipts and token display.
   """
   use Boundary,
-    deps: [RegentsWeb],
+    deps: [RegentsWeb, Regents.Chain],
     exports: [
       OnchainButton,
       OnchainSteps,

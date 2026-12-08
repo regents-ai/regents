@@ -15,7 +15,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer do
   alias RegentsWeb.Keyfleet.AgentTools.Influencer.Answer
 
   @slug [max_length: 80, trim?: false]
-  @address [max_length: 66, trim?: false]
+  @address [max_length: 128, trim?: false]
 
   actions do
     action :fleets_list, :map do
@@ -24,7 +24,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer do
     end
 
     action :fleet_show, :map do
-      description "Reads one verified Influencer Fleet's metadata, live bonding-curve state, caller Key balance/rewards, and #1/#10/#50/#100 curve checkpoints."
+      description "Reads one verified Influencer Fleet's metadata, live bonding-curve state, caller Key balance/rewards, and #1/#10/#50/#100 curve checkpoints. Accepts wallet as a 0x address, .base.eth Basename, or .eth ENS name."
       argument :slug, :string, allow_nil?: false, constraints: @slug
       argument :wallet, :string, constraints: @address
       run fn input, context -> Answer.mcp(:fleet_show, input.arguments, context.actor) end
@@ -47,7 +47,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer do
     end
 
     action :prepare_tx, :map do
-      description "Builds deterministic unsigned Base (chain 8453) transaction calldata steps for Influencer Fleet deploy, buy, sell, claim, or flush. Never signs or broadcasts."
+      description "Builds deterministic unsigned Base (chain 8453) transaction calldata steps for Influencer Fleet deploy, buy, sell, claim, or flush. Never signs or broadcasts. Accepts recipient as a 0x address, .base.eth Basename, or .eth ENS name."
       argument :action, :string, allow_nil?: false, constraints: [max_length: 16]
       argument :slug, :string, constraints: @slug
       argument :fleet_address, :string, constraints: @address

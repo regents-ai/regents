@@ -3,6 +3,7 @@ defmodule Regents.Autolaunch.Earn.Chain do
   alias RegentChain.Call
   alias Regents.Autolaunch.Chain.{DefiCodec, Multicall, Rpc}
   alias Regents.Autolaunch.Earn.{Catalog, States}
+  alias Regents.Chain.BaseSpenders
 
   @ray 10 ** 27
   @seconds_per_year 31_536_000
@@ -182,11 +183,11 @@ defmodule Regents.Autolaunch.Earn.Chain do
     do: Rpc.call_uint(p.pool, Call.encode("convertToAssets(uint256)", [sh]), blk, opts)
 
   # MetaMorpho vaults often report curator supply caps as large sentinels (e.g. type(uint184).max
-  # or 10^14+ tokens) to mean uncapped. Treat >= 1 billion whole tokens as uncapped.
+  # or 10^14+ tokens) to mean uncapped.
   defp erc4626_cap(0, _decimals), do: :full
 
   defp erc4626_cap(m, decimals) do
-    if m >= 1_000_000_000 * Integer.pow(10, decimals), do: :uncapped, else: {:left, m}
+    if BaseSpenders.uncapped_ceiling?(m, decimals), do: :uncapped, else: {:left, m}
   end
 
   defp erc4626_rates_ray(p, now_a, blk, opts) do

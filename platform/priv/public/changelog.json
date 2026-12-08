@@ -5,6 +5,20 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "core-chain-basenames-spenders-and-mcp-hints-consolidation",
+          "date": "2026-12-07",
+          "version": "Web v604",
+          "title": "Shared Regents.Chain core: Base Basename identity across all apps, Base spenders registry, and unified MCP input hints",
+          "summary": "Promoted Base .base.eth Basename and .eth ENS resolution (including verified Base L2 reverse lookup), the Base DeFi approval spenders registry, numeric display formatters, and bounded Hosted MCP input-wrapper hints into the generic Regents core so Account, Autolaunch, Keyfleet, Stake, Redeem, Patchbay, and Techtree all share one canonical implementation.",
+          "improvements": [
+            "Promoted Regents.Chain.NameResolver to top-level core with forward .base.eth/.eth resolution and block-pinned, forward-verified Base L2 reverse Basename lookups, and wired it into Regents.Account.Ens (automatic .base.eth primary names for signed-in wallets), Keyfleet Influencer MCP tools (wallet and recipient), Stake (For a different address and wallet reads), Redeem, and Autolaunch.",
+            "Promoted Regents.Chain.BaseSpenders (Permit2, Universal Router v3/v4, 0x, 1inch, Odos, CoW VaultRelayer, Li.Fi, Relay, Aave V3 Pool, unlimited allowance and ERC-4626 uncapped ceiling checks) and Regents.Chain.Format / RegentsWeb.Chain.TokenDisplay shared display formatters into core, eliminating duplicated helpers across Wallet X-Ray, Earn, Portfolio, and Trade."
+          ],
+          "fixes": [
+            "Unified Hosted MCP unwrapped-argument self-correcting hints into RegentsWeb.McpInputHints across Patchbay, Keyfleet, Autolaunch, Techtree, and core Regents tools, replacing raw argument reflection in Keyfleet tool errors with length-bounded, sanitized key previews."
+          ]
+        },
+        {
           "id": "autolaunch-base-agent-and-defi-polish",
           "date": "2026-12-07",
           "version": "Web v603",

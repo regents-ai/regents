@@ -4,7 +4,8 @@ defmodule Regents.Autolaunch.CoveredCalls.Signer do
   alias Regents.Account.Accounts
   alias Regents.Account.Accounts.{HumanAccount, VerifiedSession}
   alias Regents.Account.Actors.{Agent, Human, System}
-  alias Regents.Autolaunch.Chain.NameResolver
+  alias Regents.Autolaunch.Lab
+  alias Regents.Chain.NameResolver
 
   def verified(%actor{human_account_id: id}) when actor in [Human, Agent] do
     with {:ok, account} <- account(id) do
@@ -58,7 +59,13 @@ defmodule Regents.Autolaunch.CoveredCalls.Signer do
 
   defp resolve_named_candidate(value) do
     if NameResolver.name?(value) do
-      case NameResolver.resolve_address(value) do
+      opts =
+        case Lab.current() do
+          {:ok, lab} -> [rpc_opts: Lab.rpc_opts(lab)]
+          _ -> []
+        end
+
+      case NameResolver.resolve_address(value, opts) do
         {:ok, wallet} -> {:ok, wallet}
         {:error, _} -> {:error, :wallet_required}
       end

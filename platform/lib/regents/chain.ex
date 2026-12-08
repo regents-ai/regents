@@ -1,6 +1,9 @@
 defmodule Regents.Chain do
   @moduledoc """
-  Chain reading and wallet-step plumbing that Stake and Redeem share.
+  Shared chain reading, EVM name resolution, Base DeFi spender registries, formatting,
+  and wallet-step plumbing across Regents apps.
   """
-  use Boundary, top_level?: true, exports: [Abi, Address, Client, Refresh, Rpc]
+  use Boundary,
+    top_level?: true,
+    exports: [Abi, Address, BaseSpenders, Client, Format, NameResolver, Refresh, Rpc]
 end

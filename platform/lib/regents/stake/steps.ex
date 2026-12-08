@@ -12,7 +12,7 @@ defmodule Regents.Stake.Steps do
   """
 
   alias RegentChain.{Address, Call, Review}
-  alias Regents.Chain.Abi
+  alias Regents.Chain.{Abi, NameResolver}
   alias Regents.Stake.Actions
 
   @approve "approve(address,uint256)"
@@ -68,14 +68,29 @@ defmodule Regents.Stake.Steps do
     end
   end
 
-  @doc "The receiving address typed in, when it is one a stake may go to."
-  def other_address(input) do
-    with {:ok, address} <- Address.normalize(String.trim(input)),
+  @doc "The receiving address typed in (0x address, .base.eth Basename, or .eth ENS name), when it is one a stake may go to."
+  def other_address(input) when is_binary(input) do
+    clean = String.trim(input)
+
+    with {:ok, address} <- resolve_other_address(clean),
          false <- Address.equal?(address, Abi.staking_address()) do
       address
     else
       _refused -> :error
     end
+  end
+
+  def other_address(_input), do: :error
+
+  defp resolve_other_address(clean) do
+    case Address.normalize(clean) do
+      {:ok, address} -> {:ok, address}
+      :error -> resolve_named_other_address(clean)
+    end
+  end
+
+  defp resolve_named_other_address(clean) do
+    if NameResolver.name?(clean), do: NameResolver.resolve_address(clean), else: :error
   end
 
   @doc "Whether the warning is acknowledged for exactly the receiving address shown."

@@ -12,6 +12,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
 
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Account.Actors.System, as: SystemActor
+  alias Regents.Chain.NameResolver
   alias Regents.Keyfleet.{Fleets, Influencer, InfluencerCurve}
   alias Regents.Keyfleet.Fleets.Fleet
 
@@ -69,7 +70,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
         not_found_response(slug)
 
       {:error, :invalid_wallet} ->
-        bad_input("invalid_wallet", "wallet must be a 0x-prefixed EVM address")
+        bad_input(
+          "invalid_wallet",
+          "wallet must be a 0x-prefixed EVM address, .base.eth Basename, or .eth ENS name"
+        )
     end
   end
 
@@ -549,24 +553,37 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
 
   defp resolve_optional_wallet(raw, actor) do
     case non_empty(raw) do
-      nil ->
-        {:ok, actor_primary_wallet(actor)}
-
-      explicit ->
-        case Influencer.normalize_address(explicit) do
-          {:ok, addr} -> {:ok, addr}
-          :error -> {:error, :invalid_wallet}
-        end
+      nil -> {:ok, actor_primary_wallet(actor)}
+      explicit -> resolve_address_or_name(explicit, :invalid_wallet)
     end
   end
 
   defp resolve_required_recipient(raw, actor) do
     candidate = non_empty(raw) || actor_primary_wallet(actor)
 
-    case Influencer.normalize_address(candidate) do
+    case resolve_address_or_name(candidate, :invalid_recipient) do
       {:ok, "0x0000000000000000000000000000000000000000"} -> {:error, :invalid_recipient}
+      other -> other
+    end
+  end
+
+  defp resolve_address_or_name(value, error_reason) when is_binary(value) do
+    case Influencer.normalize_address(value) do
       {:ok, addr} -> {:ok, addr}
-      :error -> {:error, :invalid_recipient}
+      :error -> resolve_named_address(value, error_reason)
+    end
+  end
+
+  defp resolve_address_or_name(_value, error_reason), do: {:error, error_reason}
+
+  defp resolve_named_address(value, error_reason) do
+    if NameResolver.name?(value) do
+      case NameResolver.resolve_address(value) do
+        {:ok, addr} -> {:ok, addr}
+        {:error, _} -> {:error, error_reason}
+      end
+    else
+      {:error, error_reason}
     end
   end
 
@@ -718,7 +735,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
 
   defp prepare_error_message(:invalid_recipient),
     do:
-      "recipient must be a valid non-zero 0x-prefixed EVM address (or call with a paired wallet)."
+      "recipient must be a valid non-zero 0x-prefixed EVM address, .base.eth Basename, or .eth ENS name (or call with a paired wallet)."
 
   defp prepare_error_message(:invalid_amount),
     do: "amount must be an integer between 1 and #{@max_trade_amount}."

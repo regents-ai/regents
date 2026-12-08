@@ -2,7 +2,7 @@ defmodule Regents.Stake.Actions do
   @moduledoc false
   alias Regents.Account.Accounts
   alias Regents.Account.Actors.Human
-  alias Regents.Chain.Address
+  alias Regents.Chain.{Address, NameResolver}
   alias Regents.Stake.RpcClient
 
   @claims ~w(claim_usdc claim_regent claim_and_restake_regent)
@@ -26,7 +26,7 @@ defmodule Regents.Stake.Actions do
   def account(_input, _context), do: {:error, :authentication_required}
 
   def account_for_wallet(input, _context) do
-    with {:ok, signer} <- Address.normalize_wallet(input.arguments.expected_signer),
+    with {:ok, signer} <- NameResolver.resolve_wallet(input.arguments.expected_signer),
          do: RpcClient.wallet_snapshot(signer)
   end
 

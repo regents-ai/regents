@@ -9,6 +9,7 @@ defmodule RegentsWeb.Keyfleet.ToolErrors do
   alias Regents.Keyfleet.{Access, Fleets}
   alias Regents.Keyfleet.Graph.Errors.{ComingSoonFleetError, UnknownFleetError}
   alias RegentsWeb.Keyfleet.WorkspaceRefusal
+  alias RegentsWeb.McpInputHints
 
   @doc "Returns `true` when `tool` belongs to Keyfleet (`RegentsWeb.Keyfleet.AgentTools` or `Regents.Keyfleet.Graph`)."
   @spec keyfleet_tool?(AshAi.Tool.t()) :: boolean()
@@ -51,10 +52,7 @@ defmodule RegentsWeb.Keyfleet.ToolErrors do
     {_status, body} = WorkspaceRefusal.refusal(422, "invalid_request")
 
     body
-    |> put_in(
-      [:error, :hint],
-      "Hosted MCP wraps tool fields inside \"input\": pass {\"input\": #{Jason.encode!(args)}} matching the inputSchema for #{action}."
-    )
+    |> put_in([:error, :hint], McpInputHints.unwrapped_hint(action, args))
     |> text()
   end
 

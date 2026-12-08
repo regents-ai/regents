@@ -38,6 +38,7 @@ defmodule Regents.Autolaunch.WalletXrayTest do
   end
 
   setup do
+    Regents.Chain.NameResolver.clear_cache()
     old = Req.default_options()
 
     settings = [

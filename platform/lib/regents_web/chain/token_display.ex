@@ -14,6 +14,8 @@ defmodule RegentsWeb.Chain.TokenDisplay do
   """
   use Phoenix.Component
 
+  alias Regents.Chain.Format
+
   @significant_digits 4
   @scales [
     {Decimal.new(1_000_000_000_000), " trillion"},
@@ -81,7 +83,17 @@ defmodule RegentsWeb.Chain.TokenDisplay do
   def shown(amount, _unit), do: compact(amount)
 
   @doc "A whole count such as a block number, with thousands separators."
-  def count(value) when is_integer(value), do: value |> Integer.to_string() |> delimit()
+  def count(value) when is_integer(value), do: Format.group_int(value)
+  def count(other), do: Format.group_int(other)
+
+  @doc ~S[Formats a USD value or `%Decimal{}` with `$` prefix and thousands separators ("$1,234.56" or "-$12.34").]
+  defdelegate usd(value), to: Format, as: :usd_display
+
+  @doc "Formats a decimal balance string with commas, capped fractional digits (default 6), and `<0.000001` for positive dust."
+  def compact_decimal(value, max_frac \\ 6), do: Format.compact_decimal(value, max_frac)
+
+  @doc "Formats a swap/quote amount with adaptive decimal precision (6/4/2 decimals) and thousands separators."
+  defdelegate quote_amount(value), to: Format
 
   @doc """
   Money: always two decimals with thousands separators, as in 10,432.12. The
@@ -165,12 +177,5 @@ defmodule RegentsWeb.Chain.TokenDisplay do
   end
 
   # Only the whole part is grouped: 1234567.89 reads 1,234,567.89.
-  defp delimit(figure) do
-    case String.split(figure, ".", parts: 2) do
-      [whole] -> group(whole)
-      [whole, fraction] -> "#{group(whole)}.#{fraction}"
-    end
-  end
-
-  defp group(whole), do: Regex.replace(~r/\B(?=(\d{3})+(?!\d))/, whole, ",")
+  defp delimit(figure), do: Format.group_decimal(figure)
 end
