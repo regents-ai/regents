@@ -55,6 +55,7 @@ import {installCopyButtons} from "./copy_buttons"
 import {Docs} from "./docs"
 import {installChangelog} from "./changelog"
 import {installLiteratureChart} from "./literature_chart"
+import {installStatusBoard} from "./status_board"
 import {installWebMcpReadiness} from "./hooks/webmcp_readiness"
 import {installProductWebMcpTools} from "./product_webmcp"
 import {installPublicTools} from "./public_tools"
@@ -319,6 +320,7 @@ if (isErrorPage) {
   installAgentTools()
   installChangelog()
   installLiteratureChart()
+  installStatusBoard()
   installShellPanels()
   installEscape()
   installKeyfleet()

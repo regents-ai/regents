@@ -72,6 +72,9 @@ defmodule RegentsWeb.StatusPage do
         <% {:ok, status} -> %>
           <% fleet = status.fleet %>
           <% charts = status.charts %>
+          <% trust = status[:trust] %>
+          <% calendar = status[:uptime_calendar] %>
+          <% topology = status[:topology] %>
 
           <section class={"status-banner status-banner--#{status.status}"} aria-live="polite">
             <div class="status-banner__top">
@@ -151,6 +154,141 @@ defmodule RegentsWeb.StatusPage do
             </dl>
           </section>
 
+          <section
+            :if={trust}
+            class="status-panel status-trust"
+            id="status-trust-strip"
+            aria-label="Live security and trust posture"
+          >
+            <header class="status-panel__head">
+              <h2>Live Security &amp; Trust Posture</h2>
+              <span>Continuous verification · zero secrets exposed</span>
+            </header>
+            <div class="status-trust__grid">
+              <div class="status-trust__item">
+                <span class="status-trust__label">TLS Certificates</span>
+                <strong class={if(trust.tls_ok, do: "status-tone--ok", else: "status-tone--warning")}>
+                  {if trust.tls_min_days, do: "Min #{trust.tls_min_days}d remaining", else: "Checking"}
+                </strong>
+                <small>{length(trust.tls_hosts)} public hosts verified</small>
+              </div>
+              <div class="status-trust__item">
+                <span class="status-trust__label">BoundaryWatch v2</span>
+                <strong class={
+                  if(trust.boundary_total > 0 and trust.boundary_ok == trust.boundary_total,
+                    do: "status-tone--ok",
+                    else: "status-tone--critical"
+                  )
+                }>
+                  {trust.boundary_ok}/{trust.boundary_total} probes
+                </strong>
+                <small>Adversarial UTF-8, auth &amp; canaries</small>
+              </div>
+              <div class="status-trust__item">
+                <span class="status-trust__label">PortWatch Exposure</span>
+                <strong class={
+                  if(trust.port_watch_ok, do: "status-tone--ok", else: "status-tone--critical")
+                }>
+                  {trust.port_watch_apps} apps · {trust.port_watch_violations} leaks
+                </strong>
+                <small>Zero exposed metrics or DB ports</small>
+              </div>
+              <div class="status-trust__item">
+                <span class="status-trust__label">DB Immutability</span>
+                <strong class={
+                  if(
+                    (trust.db_public_create_schemas || 0) == 0 and
+                      (trust.db_listed_unguarded || 0) == 0,
+                    do: "status-tone--ok",
+                    else: "status-tone--critical"
+                  )
+                }>
+                  {trust.db_guarded_tables || 0} tables · {trust.db_guard_triggers || 0} triggers
+                </strong>
+                <small>PUBLIC CREATE schemas: {trust.db_public_create_schemas || 0}</small>
+              </div>
+              <div class="status-trust__item">
+                <span class="status-trust__label">Supply Chain</span>
+                <strong class={
+                  if(trust.serious_advisories_open == 0,
+                    do: "status-tone--ok",
+                    else: "status-tone--critical"
+                  )
+                }>
+                  {trust.serious_advisories_open} crit/high open
+                </strong>
+                <small>{trust.repos_watched} watched repositories</small>
+              </div>
+              <div class="status-trust__item">
+                <span class="status-trust__label">SLO Error Budget</span>
+                <strong class={"status-tone--#{trust.slo_burn.status}"}>
+                  {if trust.slo_burn.burn_1h != nil or trust.slo_burn.burn_6h != nil,
+                    do: "#{trust.slo_burn.burn_1h || 0}x (1h) · #{trust.slo_burn.burn_6h || 0}x (6h)",
+                    else: "99.9% target"}
+                </strong>
+                <small>
+                  DB p95 {format_ms(trust.db_latency.regents_p95_ms)} · Edge tarpit {format_whole(
+                    trust.tarpit_blocked_24h
+                  )} shed
+                </small>
+              </div>
+              <div class="status-trust__item">
+                <span class="status-trust__label">External Dead-Man Probe</span>
+                <strong class={
+                  if(trust.external_probe.active and trust.external_probe.status == "ok",
+                    do: "status-tone--ok",
+                    else: "status-tone--unknown"
+                  )
+                }>
+                  <%= if trust.external_probe.active do %>
+                    {trust.external_probe.colo} · {trust.external_probe.latency_ms}ms
+                  <% else %>
+                    GitHub Actions fallback
+                  <% end %>
+                </strong>
+                <small>
+                  <%= if trust.external_probe.active do %>
+                    p95 {trust.external_probe.p95_latency_ms || trust.external_probe.latency_ms}ms · {trust.external_probe.samples_24h} probes/24h
+                  <% else %>
+                    2m Cloudflare Worker ready
+                  <% end %>
+                </small>
+              </div>
+            </div>
+
+            <details
+              :if={trust.tls_hosts != [] or trust.slow_routes != []}
+              class="status-trust__details"
+            >
+              <summary>
+                <span>Inspect domain TLS expiry &amp; top route p95 latency</span>
+                <Regent.Icons.icon name="chevron-down" />
+              </summary>
+              <div class="status-trust__subgrid">
+                <div :if={trust.tls_hosts != []}>
+                  <h3 class="status-subhead">Public TLS Certificates</h3>
+                  <div class="status-probes">
+                    <span
+                      :for={h <- trust.tls_hosts}
+                      class={"status-probe #{if(h.ok, do: "status-probe--ok", else: "status-probe--bad")}"}
+                    >
+                      {h.host} · {h.days_remaining || "—"}d
+                    </span>
+                  </div>
+                </div>
+                <div :if={trust.slow_routes != []}>
+                  <h3 class="status-subhead">Top Route Tail Latency (15m p95)</h3>
+                  <dl class="status-facts">
+                    <div :for={r <- trust.slow_routes}>
+                      <dt>{r.service} · {r.route}</dt>
+                      <dd>{format_ms(r.p95_ms)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </details>
+          </section>
+
           <section class="status-panel" aria-label="24-hour service uptime">
             <header class="status-panel__head">
               <h2>Core Service Uptime</h2>
@@ -206,56 +344,219 @@ defmodule RegentsWeb.StatusPage do
               </div>
               <span>Now</span>
             </div>
+
+            <div
+              :if={calendar && calendar.daily != []}
+              class="status-calendar"
+              data-calendar-payload={Jason.encode!(calendar)}
+            >
+              <div class="status-calendar__head">
+                <div>
+                  <h3>{calendar.days}-Day Uptime Calendar</h3>
+                  <span data-calendar-readout>Hover any day for uptime breakdown</span>
+                </div>
+                <div class="status-segmented" role="group" aria-label="Calendar service filter">
+                  <button type="button" data-calendar-service="fleet" aria-pressed="true">
+                    Fleet
+                  </button>
+                  <button
+                    :for={svc <- status.services}
+                    type="button"
+                    data-calendar-service={svc.id}
+                    aria-pressed="false"
+                  >
+                    {svc.name}
+                  </button>
+                </div>
+              </div>
+              <div
+                class="status-calendar__grid"
+                data-calendar-grid
+                role="img"
+                aria-label={"#{calendar.days}-day daily uptime calendar"}
+              >
+                <span
+                  :for={cell <- calendar.daily}
+                  class={"status-cal-cell status-bar--#{cell.status}"}
+                  title={calendar_title(cell)}
+                ></span>
+              </div>
+              <div class="status-calendar__foot">
+                <span>{calendar.days} days ago</span>
+                <span>
+                  {if calendar.overall_percent,
+                    do: "#{calendar.overall_percent}% across recorded days",
+                    else: "Recording daily history"}
+                </span>
+                <span>Today</span>
+              </div>
+            </div>
           </section>
 
           <section
             :if={charts && charts.until}
-            class="status-charts-grid"
-            aria-label="24-hour performance graphs"
+            class="status-charts-wrap"
+            id="status-charts-root"
+            data-chart-payload={Jason.encode!(charts)}
+            aria-label="Synchronized performance graphs"
           >
-            <.line_chart
-              id="status-cpu-chart"
-              title="CPU (% of steady allowance · 24h)"
-              verdict={charts.cpu_verdict}
-              max_val={200}
-              ticks={[0, 50, 100, 150, 200]}
-              unit="%"
-              marks={[
-                %{at: 80, label: "80%", tone: "warning"},
-                %{at: 100, label: "Allowance", tone: "critical"}
-              ]}
-              series={charts.cpu}
-              until={charts.until}
-              mode={:percent}
-            />
+            <div class="status-charts-toolbar">
+              <div class="status-charts-toolbar__title">
+                <h2>Synchronized Performance &amp; Deploy Telemetry</h2>
+                <span data-crosshair-bar>
+                  Hover any chart to correlate CPU, memory, traffic, latency, and deploys across the exact same minute.
+                </span>
+              </div>
+              <div class="status-charts-toolbar__controls">
+                <div class="status-segmented" role="group" aria-label="Time window">
+                  <button type="button" data-range="1h" aria-pressed="false">1h</button>
+                  <button type="button" data-range="6h" aria-pressed="false">6h</button>
+                  <button type="button" data-range="24h" aria-pressed="true">24h</button>
+                  <button type="button" data-range="7d" aria-pressed="false">7d</button>
+                </div>
+                <button
+                  type="button"
+                  class="status-toggle-btn"
+                  data-toggle-pins
+                  aria-pressed="true"
+                >
+                  Deploy pins ({length(charts.release_pins)})
+                </button>
+              </div>
+            </div>
 
-            <.line_chart
-              id="status-memory-chart"
-              title="Memory (% used · 24h)"
-              verdict={charts.memory_verdict}
-              max_val={100}
-              ticks={[0, 25, 50, 75, 100]}
-              unit="%"
-              marks={[%{at: 90, label: "90%", tone: "critical"}]}
-              series={charts.memory}
-              until={charts.until}
-              mode={:percent}
-            />
+            <div class="status-charts-grid">
+              <.line_chart
+                id="status-cpu-chart"
+                chart_kind="cpu"
+                title="CPU (% of steady allowance)"
+                verdict={charts.cpu_verdict}
+                max_val={200}
+                ticks={[0, 50, 100, 150, 200]}
+                unit="%"
+                marks={[
+                  %{at: 80, label: "80%", tone: "warning"},
+                  %{at: 100, label: "Allowance", tone: "critical"}
+                ]}
+                series={charts.cpu}
+                pins={charts.release_pins}
+                until={charts.until}
+                mode={:percent}
+              />
 
-            <% {traffic_max, traffic_ticks} = traffic_scale(charts.traffic) %>
-            <.line_chart
-              id="status-traffic-chart"
-              title="HTTP Traffic (requests/sec · 24h)"
-              verdict={charts.traffic_verdict}
-              max_val={traffic_max}
-              ticks={traffic_ticks}
-              unit=""
-              marks={[]}
-              series={charts.traffic}
-              until={charts.until}
-              mode={:traffic}
-              wide?={true}
-            />
+              <.line_chart
+                id="status-memory-chart"
+                chart_kind="memory"
+                title="Memory (% used)"
+                verdict={charts.memory_verdict}
+                max_val={100}
+                ticks={[0, 25, 50, 75, 100]}
+                unit="%"
+                marks={[%{at: 90, label: "90%", tone: "critical"}]}
+                series={charts.memory}
+                pins={charts.release_pins}
+                until={charts.until}
+                mode={:percent}
+              />
+
+              <% {traffic_max, traffic_ticks} = traffic_scale(charts.traffic) %>
+              <.line_chart
+                id="status-traffic-chart"
+                chart_kind="traffic"
+                title="HTTP Traffic & Status Codes (req/s)"
+                verdict={charts.traffic_verdict}
+                max_val={traffic_max}
+                ticks={traffic_ticks}
+                unit=""
+                marks={[]}
+                series={charts.traffic}
+                pins={charts.release_pins}
+                until={charts.until}
+                mode={:traffic}
+                traffic_switch?={true}
+              />
+
+              <% {latency_max, latency_ticks} = latency_scale(charts.latency) %>
+              <.line_chart
+                id="status-latency-chart"
+                chart_kind="latency"
+                title="App Tail Latency p95 (ms)"
+                verdict={charts.latency_verdict}
+                max_val={latency_max}
+                ticks={latency_ticks}
+                unit="ms"
+                marks={[]}
+                series={charts.latency}
+                pins={charts.release_pins}
+                until={charts.until}
+                mode={:latency}
+              />
+            </div>
+          </section>
+
+          <section
+            :if={topology && topology.nodes != []}
+            class="status-panel status-topology"
+            data-topology-root
+            aria-label="Live fleet topology map"
+          >
+            <header class="status-panel__head">
+              <h2>Live Fleet Topology &amp; Dependency Map</h2>
+              <span data-topo-readout>
+                Hover or select any service node to inspect upstream and downstream dependency paths.
+              </span>
+            </header>
+            <div class="status-topo__tiers">
+              <div
+                :for={
+                  {tier_label, tier_key} <- [
+                    {"Edge & Ingress", "edge"},
+                    {"Core Services", "core"},
+                    {"Data & Private Infra", "data_infra"},
+                    {"Observer", "observer"}
+                  ]
+                }
+                class="status-topo__tier"
+              >
+                <span class="status-topo__tier-label">{tier_label}</span>
+                <div class="status-topo__nodes">
+                  <button
+                    :for={node <- topology_tier_nodes(topology.nodes, tier_key)}
+                    type="button"
+                    class={"status-topo__node status-topo__node--#{node.status}"}
+                    data-topo-node={node.id}
+                    data-topo-label={node.label}
+                  >
+                    <span class="status-topo__node-head">
+                      <span
+                        class={"status-dot status-dot--#{tile_dot(node.status)} status-dot--pulse"}
+                        aria-hidden="true"
+                      ></span>
+                      <strong>{node.label}</strong>
+                    </span>
+                    <span class="status-topo__node-meta">
+                      {node.machines}{if node.regions != [], do: " · #{Enum.join(node.regions, ", ")}"}
+                    </span>
+                    <span :if={node.p95_ms || node.rps} class="status-topo__node-stats">
+                      {if node.rps, do: "#{format_rate(node.rps)}/s"}{if node.rps && node.p95_ms,
+                        do: " · "}{if node.p95_ms, do: "p95 #{format_ms(node.p95_ms)}"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="status-topo__edges" aria-label="Service dependency links">
+              <span
+                :for={edge <- topology.edges}
+                class="status-topo__edge"
+                data-topo-edge
+                data-from={edge.from}
+                data-to={edge.to}
+                data-label={edge.label}
+              >
+                {edge.from} → {edge.to}<small :if={edge.label != ""}> · {edge.label}</small>
+              </span>
+            </div>
           </section>
 
           <section
@@ -609,6 +910,7 @@ defmodule RegentsWeb.StatusPage do
   end
 
   attr :id, :string, required: true
+  attr :chart_kind, :string, required: true
   attr :title, :string, required: true
   attr :verdict, :map, required: true
   attr :max_val, :any, required: true
@@ -616,18 +918,40 @@ defmodule RegentsWeb.StatusPage do
   attr :unit, :string, required: true
   attr :marks, :list, default: []
   attr :series, :list, required: true
+  attr :pins, :list, default: []
   attr :until, :integer, required: true
   attr :mode, :atom, required: true
   attr :wide?, :boolean, default: false
+  attr :traffic_switch?, :boolean, default: false
 
   defp line_chart(assigns) do
+    assigns = assign(assigns, :window_pins, pins_in_window(assigns.pins, assigns.until))
+
     ~H"""
-    <section class={["status-panel status-chart", @wide? && "status-chart--wide"]} id={@id}>
+    <section
+      class={["status-panel status-chart", @wide? && "status-chart--wide"]}
+      id={@id}
+      data-status-chart={@chart_kind}
+    >
       <header class="status-panel__head">
-        <h2>{@title}</h2>
-        <span class={"status-pill status-pill--#{pill_tone(@verdict.tone)}"}>
-          {@verdict.text}
-        </span>
+        <div class="status-chart__title-group">
+          <h2>{@title}</h2>
+          <span class="status-chart__readout" data-chart-readout></span>
+        </div>
+        <div class="status-chart__head-actions">
+          <div
+            :if={@traffic_switch?}
+            class="status-segmented status-segmented--sm"
+            role="group"
+            aria-label="Traffic breakdown"
+          >
+            <button type="button" data-traffic-mode="service" aria-pressed="true">By Service</button>
+            <button type="button" data-traffic-mode="status" aria-pressed="false">2xx / 4xx / 5xx</button>
+          </div>
+          <span class={"status-pill status-pill--#{pill_tone(@verdict.tone)}"}>
+            {@verdict.text}
+          </span>
+        </div>
       </header>
 
       <div class="status-chart__body">
@@ -672,6 +996,17 @@ defmodule RegentsWeb.StatusPage do
               >
                 <title>{s.name}</title>
               </path>
+              <line
+                :for={pin <- @window_pins}
+                class="status-deploy-pin"
+                x1={x(pin.unix, @until)}
+                x2={x(pin.unix, @until)}
+                y1="0"
+                y2={plot_height()}
+                vector-effect="non-scaling-stroke"
+              >
+                <title>Deploy {pin.app} v{pin.version}</title>
+              </line>
             </svg>
             <span
               :for={mark <- @marks}
@@ -695,6 +1030,9 @@ defmodule RegentsWeb.StatusPage do
             </strong>
             <strong :if={@mode == :traffic}>
               {format_rate(s.now)}/s · {format_whole(s.day)}
+            </strong>
+            <strong :if={@mode == :latency} class={"status-tone--#{s.tone}"}>
+              {format_ms(s.now)}
             </strong>
           </li>
         </ul>
@@ -801,6 +1139,45 @@ defmodule RegentsWeb.StatusPage do
 
     {max_val, ticks}
   end
+
+  defp latency_scale(series) do
+    peak =
+      series
+      |> Enum.flat_map(& &1.points)
+      |> Enum.map(fn [_at, v] -> v end)
+      |> Enum.max(fn -> 200.0 end)
+
+    max_val =
+      cond do
+        peak <= 100 -> 100
+        peak <= 250 -> 250
+        peak <= 500 -> 500
+        peak <= 1000 -> 1000
+        peak <= 2000 -> 2000
+        true -> ceil(peak / 500) * 500
+      end
+
+    step = div(max_val, 4)
+    {max_val, [0, step, step * 2, step * 3, max_val]}
+  end
+
+  defp pins_in_window(pins, until) when is_list(pins) and is_integer(until) do
+    from = until - @day
+    Enum.filter(pins, fn p -> is_integer(p.unix) and p.unix >= from and p.unix <= until end)
+  end
+
+  defp pins_in_window(_, _), do: []
+
+  defp calendar_title(%{date: date, status: "no_data"}), do: "#{date} — No data yet"
+
+  defp calendar_title(%{date: date, status: status, uptime_percent: pct}) do
+    "#{date} — #{String.capitalize(status)} (#{pct}%)"
+  end
+
+  defp topology_tier_nodes(nodes, "data_infra"),
+    do: Enum.filter(nodes, &(&1.tier in ["data", "infra"]))
+
+  defp topology_tier_nodes(nodes, tier), do: Enum.filter(nodes, &(&1.tier == tier))
 
   defp spark_points(points) do
     top = points |> Enum.map(fn [_at, v] -> v end) |> Enum.max() |> max(1.0e-9)

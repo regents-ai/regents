@@ -111,7 +111,10 @@ defmodule RegentsWeb.StatusFeed do
          errors: parse_errors(payload["errors"]),
          alerts: parse_alerts(payload["alerts"]),
          releases: parse_releases(payload["releases"]),
-         boundary_probes: parse_boundary_probes(payload["boundary_probes"])
+         boundary_probes: parse_boundary_probes(payload["boundary_probes"]),
+         uptime_calendar: parse_uptime_calendar(payload["uptime_calendar"]),
+         trust: parse_trust(payload["trust"]),
+         topology: parse_topology(payload["topology"])
        }}
     end
   end
@@ -159,8 +162,13 @@ defmodule RegentsWeb.StatusFeed do
       error_rate_percent: parse_non_neg_float(f["error_rate_percent"], 0.0, 3),
       boundary_ok: parse_non_neg_int(f["boundary_ok"], 0),
       boundary_total: parse_non_neg_int(f["boundary_total"], 0),
+      port_watch_ok: f["port_watch_ok"] == true,
+      port_watch_apps: parse_non_neg_int(f["port_watch_apps"], 0),
       db_guarded_tables: parse_opt_int(f["db_guarded_tables"]),
       db_guard_triggers: parse_opt_int(f["db_guard_triggers"]),
+      tls_min_days: parse_opt_int(f["tls_min_days"]),
+      tarpit_blocked_24h: parse_non_neg_int(f["tarpit_blocked_24h"], 0),
+      slo_burn_1h: parse_opt_float(f["slo_burn_1h"], 2),
       open_issues: parse_non_neg_int(f["open_issues"], 0),
       unresolved_crashes: parse_non_neg_int(f["unresolved_crashes"], 0)
     }
@@ -174,13 +182,55 @@ defmodule RegentsWeb.StatusFeed do
       cpu_verdict: parse_verdict(c["cpu_verdict"]),
       memory_verdict: parse_verdict(c["memory_verdict"]),
       traffic_verdict: parse_verdict(c["traffic_verdict"]),
+      latency_verdict: parse_verdict(c["latency_verdict"]),
       cpu: parse_series_list(c["cpu"]),
       memory: parse_series_list(c["memory"]),
-      traffic: parse_series_list(c["traffic"])
+      traffic: parse_series_list(c["traffic"]),
+      latency: parse_series_list(c["latency"]),
+      status_codes: parse_series_list(c["status_codes"]),
+      release_pins: parse_release_pins(c["release_pins"]),
+      ranges_7d: parse_ranges_7d(c["ranges_7d"])
     }
   end
 
   defp parse_charts(_), do: nil
+
+  defp parse_release_pins(list) when is_list(list) do
+    list
+    |> Enum.take(20)
+    |> Enum.flat_map(fn
+      %{"app" => app, "version" => ver, "unix" => unix} = pin
+      when is_binary(app) and is_integer(ver) and is_integer(unix) ->
+        [
+          %{
+            app: sanitize_text(app, 48),
+            version: ver,
+            unix: unix,
+            out_at: parse_timestamp(pin["out_at"]),
+            status: sanitize_text(pin["status"] || "ok", 20),
+            summary: sanitize_text(pin["summary"] || "", 80)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_release_pins(_), do: []
+
+  defp parse_ranges_7d(%{} = r) do
+    %{
+      until: parse_opt_int(r["until"]),
+      cpu: parse_series_list(r["cpu"]),
+      memory: parse_series_list(r["memory"]),
+      traffic: parse_series_list(r["traffic"]),
+      latency: parse_series_list(r["latency"]),
+      status_codes: parse_series_list(r["status_codes"])
+    }
+  end
+
+  defp parse_ranges_7d(_), do: nil
 
   defp parse_verdict(%{"tone" => tone, "text" => text}) when is_binary(text) do
     %{tone: parse_tone(tone), text: sanitize_text(text, 80)}
@@ -511,12 +561,13 @@ defmodule RegentsWeb.StatusFeed do
 
   defp parse_boundary_probes(list) when is_list(list) do
     list
-    |> Enum.take(30)
+    |> Enum.take(40)
     |> Enum.flat_map(fn
       %{"id" => id} = p when is_binary(id) ->
         [
           %{
             id: sanitize_text(id, 64),
+            category: sanitize_text(p["category"] || "boundary", 24),
             service: sanitize_text(p["service"] || "", 48),
             ok: p["ok"] == true,
             status: parse_opt_int(p["status"]),
@@ -530,6 +581,197 @@ defmodule RegentsWeb.StatusFeed do
   end
 
   defp parse_boundary_probes(_), do: []
+
+  defp parse_uptime_calendar(%{"daily" => daily} = cal) when is_list(daily) do
+    by_service =
+      case cal["by_service"] do
+        %{} = map ->
+          for {id, cells} <- map, id in @allowed_service_ids and is_list(cells), into: %{} do
+            {id, parse_calendar_cells(cells)}
+          end
+
+        _ ->
+          %{}
+      end
+
+    %{
+      days: parse_non_neg_int(cal["days"], 90),
+      overall_percent: parse_opt_float(cal["overall_percent"], 2),
+      daily: parse_calendar_cells(daily),
+      by_service: by_service
+    }
+  end
+
+  defp parse_uptime_calendar(_), do: nil
+
+  defp parse_calendar_cells(cells) do
+    cells
+    |> Enum.take(90)
+    |> Enum.flat_map(fn
+      %{"date" => date, "status" => status} = c
+      when is_binary(date) and status in @allowed_bucket_statuses ->
+        [
+          %{
+            date: sanitize_text(date, 16),
+            status: status,
+            uptime_percent: parse_opt_float(c["uptime_percent"], 1),
+            operational_hours: parse_non_neg_int(c["operational_hours"], 0),
+            total_hours: parse_non_neg_int(c["total_hours"], 0)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_trust(%{} = t) do
+    tls_hosts =
+      t["tls_hosts"]
+      |> List.wrap()
+      |> Enum.take(16)
+      |> Enum.flat_map(fn
+        %{"host" => host} = h when is_binary(host) ->
+          clean = sanitize_text(host, 64)
+
+          if clean == "" or String.contains?(clean, ".fly.dev") or clean == "[internal-host]",
+            do: [],
+            else: [
+              %{
+                host: clean,
+                days_remaining: parse_opt_int(h["days_remaining"]),
+                ok: h["ok"] == true
+              }
+            ]
+
+        _ ->
+          []
+      end)
+
+    slow_routes =
+      t["slow_routes"]
+      |> List.wrap()
+      |> Enum.take(8)
+      |> Enum.flat_map(fn
+        %{"service" => svc, "route" => route} = r when is_binary(svc) and is_binary(route) ->
+          [
+            %{
+              service: sanitize_text(svc, 40),
+              route: sanitize_text(route, 80),
+              p95_ms: parse_opt_float(r["p95_ms"], 1)
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    slo = if is_map(t["slo_burn"]), do: t["slo_burn"], else: %{}
+    dbl = if is_map(t["db_latency"]), do: t["db_latency"], else: %{}
+    ext = if is_map(t["external_probe"]), do: t["external_probe"], else: %{}
+
+    %{
+      tls_min_days: parse_opt_int(t["tls_min_days"]),
+      tls_ok: t["tls_ok"] == true,
+      tls_hosts: tls_hosts,
+      boundary_ok: parse_non_neg_int(t["boundary_ok"], 0),
+      boundary_total: parse_non_neg_int(t["boundary_total"], 0),
+      port_watch_ok: t["port_watch_ok"] == true,
+      port_watch_apps: parse_non_neg_int(t["port_watch_apps"], 0),
+      port_watch_violations: parse_non_neg_int(t["port_watch_violations"], 0),
+      db_guarded_tables: parse_opt_int(t["db_guarded_tables"]),
+      db_guard_triggers: parse_opt_int(t["db_guard_triggers"]),
+      db_public_create_schemas: parse_opt_int(t["db_public_create_schemas"]),
+      db_listed_unguarded: parse_opt_int(t["db_listed_unguarded"]),
+      serious_advisories_open: parse_non_neg_int(t["serious_advisories_open"], 0),
+      repos_watched: parse_non_neg_int(t["repos_watched"], 0),
+      tarpit_blocked_24h: parse_non_neg_int(t["tarpit_blocked_24h"], 0),
+      slo_burn: %{
+        status: parse_tone(slo["status"]),
+        burn_5m: parse_opt_float(slo["burn_5m"], 2),
+        burn_1h: parse_opt_float(slo["burn_1h"], 2),
+        burn_6h: parse_opt_float(slo["burn_6h"], 2),
+        error_rate_1h_percent: parse_opt_float(slo["error_rate_1h_percent"], 3),
+        error_rate_6h_percent: parse_opt_float(slo["error_rate_6h_percent"], 3)
+      },
+      db_latency: %{
+        regents_p95_ms: parse_opt_float(dbl["regents_p95_ms"], 1),
+        regents_queue_p95_ms: parse_opt_float(dbl["regents_queue_p95_ms"], 1),
+        siwa_p95_ms: parse_opt_float(dbl["siwa_p95_ms"], 1)
+      },
+      slow_routes: slow_routes,
+      external_probe: %{
+        active: ext["active"] == true,
+        source: ext["source"] && sanitize_text(ext["source"], 40),
+        colo: ext["colo"] && sanitize_text(ext["colo"], 16),
+        status: sanitize_text(ext["status"] || "unconfigured", 20),
+        latency_ms: parse_opt_int(ext["latency_ms"]),
+        avg_latency_ms: parse_opt_float(ext["avg_latency_ms"], 1),
+        p95_latency_ms: parse_opt_int(ext["p95_latency_ms"]),
+        checked_at: parse_timestamp(ext["checked_at"]),
+        samples_24h: parse_non_neg_int(ext["samples_24h"], 0),
+        colos:
+          ext["colos"]
+          |> List.wrap()
+          |> Enum.take(8)
+          |> Enum.map(&sanitize_text(&1, 12))
+          |> Enum.reject(&(&1 == ""))
+      }
+    }
+  end
+
+  defp parse_trust(_), do: nil
+
+  defp parse_topology(%{"nodes" => nodes, "edges" => edges})
+       when is_list(nodes) and is_list(edges) do
+    parsed_nodes =
+      nodes
+      |> Enum.take(16)
+      |> Enum.flat_map(fn
+        %{"id" => id, "label" => label} = n when is_binary(id) and is_binary(label) ->
+          [
+            %{
+              id: sanitize_text(id, 32),
+              label: sanitize_text(label, 48),
+              tier: sanitize_text(n["tier"] || "core", 24),
+              status: parse_tone(n["status"]),
+              machines: sanitize_text(n["machines"] || "—", 32),
+              regions:
+                n["regions"]
+                |> List.wrap()
+                |> Enum.take(6)
+                |> Enum.map(&sanitize_text(&1, 12))
+                |> Enum.reject(&(&1 == "")),
+              p95_ms: parse_opt_float(n["p95_ms"], 1),
+              rps: parse_opt_float(n["rps"], 2)
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    parsed_edges =
+      edges
+      |> Enum.take(24)
+      |> Enum.flat_map(fn
+        %{"from" => from_id, "to" => to_id} = e when is_binary(from_id) and is_binary(to_id) ->
+          [
+            %{
+              from: sanitize_text(from_id, 32),
+              to: sanitize_text(to_id, 32),
+              label: sanitize_text(e["label"] || "", 24)
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    %{nodes: parsed_nodes, edges: parsed_edges}
+  end
+
+  defp parse_topology(_), do: nil
 
   defp parse_bucket(%{"hour" => hour, "status" => status})
        when is_binary(hour) and status in @allowed_bucket_statuses do

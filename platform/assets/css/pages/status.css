@@ -327,6 +327,346 @@
 .status-bar--outage { background: var(--color-error); }
 .status-bar--no_data { background: color-mix(in srgb, var(--color-fg) 10%, transparent); }
 
+/* Live Security & Trust Posture strip */
+
+.status-trust__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: 1px;
+  background: var(--hairline);
+}
+
+.status-trust__item {
+  display: grid;
+  gap: .2rem;
+  padding: var(--space-2) clamp(var(--space-2), 2vw, var(--space-3));
+  background: var(--color-surface);
+  min-inline-size: 0;
+}
+
+.status-trust__label {
+  color: var(--color-fg-muted);
+  font-size: .6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.status-trust__item strong {
+  font-family: var(--font-family-mono);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.status-trust__item small {
+  color: var(--color-fg-muted);
+  font-size: .75rem;
+}
+
+.status-trust__details {
+  border-block-start: 1px solid var(--hairline);
+  padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3));
+}
+
+.status-trust__details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-fg-muted);
+  font-size: .8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.status-trust__details summary::-webkit-details-marker { display: none; }
+.status-trust__details[open] summary svg { rotate: 180deg; }
+
+.status-trust__subgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}
+
+/* 90-Day Uptime Calendar */
+
+.status-calendar {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3)) var(--space-3);
+  border-block-start: 1px solid var(--hairline);
+}
+
+.status-calendar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.status-calendar__head h3 {
+  margin: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.status-calendar__head span {
+  display: block;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+}
+
+.status-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(90, minmax(0, 1fr));
+  gap: 2px;
+  block-size: 1.4rem;
+}
+
+.status-cal-cell {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.status-cal-cell:hover { transform: scaleY(1.18); opacity: .88; }
+
+.status-calendar__foot {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-fg-muted);
+  font-size: .75rem;
+  font-family: var(--font-family-mono);
+}
+
+/* Synchronized charts toolbar, crosshair & deploy pins */
+
+.status-charts-wrap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.status-charts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.status-charts-toolbar__title {
+  display: grid;
+  gap: .15rem;
+  min-inline-size: 0;
+}
+
+.status-charts-toolbar__title h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.status-charts-toolbar__title span {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+}
+
+.status-charts-toolbar__controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.status-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken, var(--color-bg));
+  gap: 2px;
+}
+
+.status-segmented button,
+.status-toggle-btn {
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .3rem .6rem;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.status-segmented--sm button { padding: .2rem .45rem; font-size: .6875rem; }
+
+.status-segmented button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-fg) 10%, transparent);
+}
+
+.status-toggle-btn {
+  border: 1px solid var(--hairline);
+  background: var(--color-surface);
+  padding: .34rem .7rem;
+}
+
+.status-toggle-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--color-link) 45%, var(--hairline));
+  color: var(--color-fg);
+}
+
+.status-chart__title-group {
+  display: grid;
+  gap: .1rem;
+  min-inline-size: 0;
+}
+
+.status-chart__readout {
+  color: var(--color-link);
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+  min-block-size: .95rem;
+}
+
+.status-chart__head-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.status-deploy-pin {
+  stroke: color-mix(in srgb, var(--color-fg) 42%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.status-crosshair {
+  stroke: var(--color-link);
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+
+/* Interactive Fleet Topology Map */
+
+.status-topo__tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3));
+}
+
+.status-topo__tier {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken, var(--color-bg));
+}
+
+.status-topo__tier-label {
+  color: var(--color-fg-muted);
+  font-size: .6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.status-topo__nodes { display: grid; gap: .45rem; }
+
+.status-topo__node {
+  appearance: none;
+  text-align: start;
+  display: grid;
+  gap: .15rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  cursor: pointer;
+  transition: border-color 140ms ease, opacity 140ms ease, transform 140ms ease;
+}
+
+.status-topo__node.is-active {
+  border-color: var(--color-link);
+  transform: translateY(-1px);
+}
+
+.status-topo__node.is-linked {
+  border-color: color-mix(in srgb, var(--color-success) 55%, var(--hairline));
+}
+
+.status-topo__node.is-dimmed { opacity: .4; }
+
+.status-topo__node-head {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .8125rem;
+}
+
+.status-topo__node-meta,
+.status-topo__node-stats {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+}
+
+.status-topo__edges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3));
+  border-block-start: 1px solid var(--hairline);
+}
+
+.status-topo__edge {
+  padding: .15rem .45rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+  transition: border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.status-topo__edge.is-active {
+  border-color: var(--color-link);
+  color: var(--color-fg);
+}
+
+.status-topo__edge.is-dimmed { opacity: .32; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-dot--pulse.status-dot--operational {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 45%, transparent);
+    animation: status-pulse 2.6s ease-out infinite;
+  }
+
+  @keyframes status-pulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 45%, transparent); }
+    70% { box-shadow: 0 0 0 5px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+}
+
 .status-panel__axis {
   display: flex;
   flex-wrap: wrap;

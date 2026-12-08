@@ -184,6 +184,11 @@ defmodule RegentsWeb.Telemetry do
   defp metrics do
     [
       counter("regents.privy.browser_failure.total", tags: [:reason]),
+      counter("regents.scanner_tarpit.blocked.total",
+        event_name: [:regents, :scanner_tarpit, :blocked],
+        tags: [:reason],
+        description: "Scanner and malformed-UTF-8 requests refused or shed at the edge tarpit"
+      ),
       distribution("health.db_queue.microseconds",
         event_name: [:regents, :repo, :query],
         measurement: :queue_time,

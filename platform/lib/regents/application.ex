@@ -77,6 +77,7 @@ defmodule Regents.Application do
       [
         RegentsWeb.PageMissLog,
         {Regents.RateLimiter, []},
+        {RegentsWeb.Plugs.ScannerTarpit, []},
         Supervisor.child_spec(
           {X402.Extensions.PaymentIdentifier.ETSCache,
            name: Regents.Techtree.SkillsX402ReplayCache},

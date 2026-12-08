@@ -815,6 +815,7 @@ config :regents, :build, %{commit: "local", release: nil}
 
 # Rate limits key on the direct peer. Production turns on Fly's client header.
 config :regents, :behind_fly_proxy, false
+config :regents, :scanner_tarpit_enabled, false
 
 config :regents, :base_read_rpc_url, "https://base-rpc.publicnode.com"
 # ENS lives on Ethereum mainnet, which has no public endpoint this product is

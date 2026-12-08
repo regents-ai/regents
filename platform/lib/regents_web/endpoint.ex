@@ -106,6 +106,10 @@ defmodule RegentsWeb.Endpoint do
   # sign-in pages do, replaces it.
   plug :secure_every_answer
 
+  # Lightweight ETS edge tarpit shedding repeat malformed-UTF-8 and recon scanners
+  # with instant 429 before parsers, sessions, DB, or Oban run.
+  plug RegentsWeb.Plugs.ScannerTarpit
+
   # One budget per client address, shared by the health check, the browser's visit
   # reports and every /api path, answered or not; pairing counts against its own
   # budget too. Every answer says what is left of each; past one, 429 with

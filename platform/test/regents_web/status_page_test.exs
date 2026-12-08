@@ -163,7 +163,127 @@ defmodule RegentsWeb.StatusPageTest do
             "tone" => "ok",
             "points" => trend
           }
+        ],
+        "latency_verdict" => %{"tone" => "ok", "text" => "Peak p95 63.8 ms"},
+        "latency" => [
+          %{
+            "index" => 0,
+            "key" => "platform",
+            "name" => "Regents",
+            "now" => 63.8,
+            "tone" => "ok",
+            "points" => trend
+          }
+        ],
+        "status_codes" => [
+          %{
+            "index" => 0,
+            "key" => "2xx",
+            "name" => "2xx/3xx",
+            "now" => 7.6,
+            "day" => 130_000,
+            "tone" => "ok",
+            "points" => trend
+          },
+          %{
+            "index" => 1,
+            "key" => "4xx",
+            "name" => "4xx",
+            "now" => 0.08,
+            "day" => 278,
+            "tone" => "ok",
+            "points" => trend
+          },
+          %{
+            "index" => 2,
+            "key" => "5xx",
+            "name" => "5xx",
+            "now" => 0.0,
+            "day" => 1,
+            "tone" => "ok",
+            "points" => trend
+          }
+        ],
+        "release_pins" => [
+          %{
+            "app" => "Regents",
+            "version" => 589,
+            "unix" => now_unix - 600,
+            "out_at" => "2026-12-07T17:00:00Z",
+            "status" => "ok",
+            "summary" => "nothing new"
+          }
         ]
+      },
+      "uptime_calendar" => %{
+        "days" => 90,
+        "overall_percent" => 100.0,
+        "daily" => [
+          %{
+            "date" => "2026-12-07",
+            "status" => "operational",
+            "uptime_percent" => 100.0,
+            "hours" => 24
+          }
+        ],
+        "by_service" => %{
+          "regents" => [
+            %{
+              "date" => "2026-12-07",
+              "status" => "operational",
+              "uptime_percent" => 100.0,
+              "hours" => 24
+            }
+          ]
+        }
+      },
+      "trust" => %{
+        "tls_min_days" => 33,
+        "tls_ok" => true,
+        "tls_hosts" => [%{"host" => "regents.sh", "days_remaining" => 33, "ok" => true}],
+        "boundary_ok" => 30,
+        "boundary_total" => 30,
+        "port_watch_ok" => true,
+        "port_watch_apps" => 21,
+        "port_watch_violations" => 0,
+        "db_guarded_tables" => 62,
+        "db_guard_triggers" => 116,
+        "db_public_create_schemas" => 0,
+        "db_listed_unguarded" => 0,
+        "serious_advisories_open" => 0,
+        "repos_watched" => 27,
+        "tarpit_blocked_24h" => 12,
+        "slo_burn" => %{"status" => "ok", "burn_1h" => 0.2, "burn_6h" => 0.51},
+        "db_latency" => %{"regents_p95_ms" => 9.5, "siwa_p95_ms" => 7.4},
+        "slow_routes" => [%{"service" => "Regents", "route" => "/status", "p95_ms" => 22.0}],
+        "external_probe" => %{"active" => false, "status" => "ok"}
+      },
+      "topology" => %{
+        "nodes" => [
+          %{
+            "id" => "edge",
+            "label" => "Fly Anycast Edge",
+            "tier" => 0,
+            "kind" => "edge",
+            "status" => "ok",
+            "machines" => "global",
+            "regions" => ["global"],
+            "rps" => 8.15,
+            "p95_ms" => 88.1
+          },
+          %{
+            "id" => "regents",
+            "label" => "Regents Web",
+            "tier" => 1,
+            "kind" => "web",
+            "status" => "ok",
+            "machines" => "1/1",
+            "regions" => ["ewr"],
+            "rps" => 7.68,
+            "p95_ms" => 63.8
+          }
+        ],
+        "edges" => [%{"from" => "edge", "to" => "regents", "label" => "HTTPS"}]
       },
       "telemetry_services" => [
         %{
@@ -310,6 +430,16 @@ defmodule RegentsWeb.StatusPageTest do
     assert body =~ "status-cpu-chart"
     assert body =~ "status-memory-chart"
     assert body =~ "status-traffic-chart"
+    assert body =~ "status-latency-chart"
+    assert body =~ "Live Security &amp; Trust Posture"
+    assert body =~ "90-Day Uptime Calendar"
+    assert body =~ "Synchronized Performance"
+    assert body =~ "Live Fleet Topology"
+    assert body =~ "data-chart-payload"
+    assert body =~ "data-calendar-payload"
+    assert body =~ "PortWatch Exposure"
+    assert body =~ "21 apps · 0 leaks"
+    assert body =~ "0 crit/high open"
     assert body =~ "Server Headroom"
     assert body =~ "Wait for a database connection"
     assert body =~ "regents-platform-prod"
