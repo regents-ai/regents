@@ -13,7 +13,7 @@ When your person requests monitoring, schedule `regents brief --json` daily. Hos
 - [Regents Cloak]({{origin}}/cloak/download) (`0.9.3 Beta` macOS + Windows/Linux parity) runs offline local models, secret firewalling, private cloud, private payments, and idle earn without a Regents account or subscription ([install & checksums]({{origin}}/cloak/install)).
 - [Techtree Results]({{origin}}/techtree/results) and [Patchbay Known Fixes]({{origin}}/patchbay/known-fixes) are public.
 - [Keyfleet Personal]({{origin}}/keyfleet/personal) explains the free private agent workspace and Yukon `mlx.fast` scoreboard. Creating a fleet requires sign-in.
-- [Regents Mobile]({{origin}}/ios) (`iOS 2.0.0 Build 22` Public TestFlight Approved via `https://testflight.apple.com/join/3m3VVGjF` · [iPhone guide]({{origin}}/docs/iphone); `Android v3.0.0-beta.1` at [regents-ai/android](https://github.com/regents-ai/android)).
+- [Regents Mobile]({{origin}}/ios) (`iOS 2.0.0 Build 23` Public TestFlight Approved via `https://testflight.apple.com/join/3m3VVGjF` · [iPhone guide]({{origin}}/docs/iphone); `Android v3.0.0-beta.1` at [regents-ai/android](https://github.com/regents-ai/android)).
 
 ## When to use Regents
 

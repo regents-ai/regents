@@ -50,12 +50,12 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.status == 200
       body = conn.resp_body
 
-      # Core heading & Build 22 metadata
+      # Core heading & Build 23 metadata
       assert body =~ ~s(id="ios-page")
       assert body =~ ~s(id="ios-hero-heading")
       assert body =~ "Meet Regents for iPhone."
       assert body =~ "Private AI, Base USDC, and Cloak Desktop in your pocket."
-      assert body =~ "Public TestFlight 22 (Approved)"
+      assert body =~ "Public TestFlight 23 (Approved)"
       assert body =~ Ios.latest_release().version
       assert body =~ "Cloak Desktop Companion"
       assert body =~ "RAILGUN"

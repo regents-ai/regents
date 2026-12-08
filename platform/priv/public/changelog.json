@@ -3892,6 +3892,23 @@
       "label": "iOS",
       "releases": [
         {
+          "id": "testflight-23",
+          "date": "2026-12-08",
+          "version": "Public TestFlight 23 (Approved)",
+          "title": "Public TestFlight 23 Approved — Faster cold start, Airplane Mode snapshots, low-bandwidth resilience, and Pillar 3 private money approvals",
+          "summary": "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 23). Cuts cold-start latency, adds Airplane Mode offline snapshots and low-bandwidth retry/compression, enforces Wait-for-Wi-Fi checkpoint preservation, and adds Pillar 3 private money approval support.",
+          "improvements": [
+            "Approved for Public External TestFlight (2.0.0 build 23) via https://testflight.apple.com/join/3m3VVGjF.",
+            "Faster cold start: moved pre-frame-1 XPC capability probes after first frame, made Inkling background URLSession, disk inspection, and Private Cloud clients lazy, skipped Coinbase CDP startup when signed out, and eliminated duplicate launch/foreground refresh storms.",
+            "Airplane Mode & offline continuity: added backup-excluded, completeFileProtection local snapshots for Wallet balances, Receive QR, Agents, Payment Requests, Cloud catalogs, and Cloak Companion, plus instant 0 ms offline fail-fast and offline-aware Hybrid Auto routing.",
+            "Low-bandwidth resilience: added gzip response compression, strictly idempotent GET-only transient retry with jittered backoff, tiered coalesced sync, adaptive download concurrency, and mid-segment checkpoint resume.",
+            "Added Pillar 3 Private Money remote approvals for RAILGUN Shielded, Privacy Pools v2 (fail-closed ASP check), zkAPI anonymous credentials, and Post-Quantum Frames (fail-closed clearnet guard)."
+          ],
+          "fixes": [
+            "Enforced Wait-for-Wi-Fi by default across Inkling Download, Resume, and Retry with explicit Download Anyway opt-in and typed RangeProbeResult so cellular links or transient HEAD errors never wipe paused .part.json checkpoints."
+          ]
+        },
+        {
           "id": "testflight-22",
           "date": "2026-12-07",
           "version": "Public TestFlight 22 (Approved)",

@@ -380,13 +380,13 @@ defmodule RegentsWeb.Ios do
   ]
 
   @fallback_release %{
-    id: "testflight-22",
-    date: ~D[2026-12-07],
-    version: "Public TestFlight 22 (Approved)",
+    id: "testflight-23",
+    date: ~D[2026-12-08],
+    version: "Public TestFlight 23 (Approved)",
     title:
-      "Public TestFlight Approved — 4-way parallel model downloads, Cloak Mesh SSE streaming, and Hybrid Auto routing",
+      "Public TestFlight 23 Approved — Faster cold start, Airplane Mode snapshots, low-bandwidth resilience, and Pillar 3 private money approvals",
     summary:
-      "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 22). Adds resumable 4-segment HTTP range downloads for Inkling 2 Mini, live Cloak Mesh SSE token streaming and model discovery, Hybrid Auto inference routing, and BaseScan/CSV/Redis hardening.",
+      "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 23). Cuts cold-start latency, adds Airplane Mode offline snapshots and low-bandwidth retry/compression, enforces Wait-for-Wi-Fi checkpoint preservation, and adds Pillar 3 private money approval support.",
     improvements: [],
     fixes: []
   }

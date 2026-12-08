@@ -1,3 +1,7 @@
+## 2026-12-08
+
+- **[Regents Mobile]({{origin}}/ios):** Regents for iPhone Build `2.0.0 (23)` received Apple Public TestFlight approval (`https://testflight.apple.com/join/3m3VVGjF`) with faster cold start, Airplane Mode offline snapshots, low-bandwidth retry/compression, Wait-for-Wi-Fi checkpoint preservation, and Pillar 3 private money approvals.
+
 ## 2026-12-07
 
 - **[Regents Cloak]({{origin}}/cloak) `0.9.3 Beta` (`0.9.3-553`) & cross-platform parity (`8d287edc`):** Shipped the `73 MB` Apple-notarized slim macOS DMG with 3 SHA-256-pinned on-demand runtime packs (`vmlx`, `linux-vm`, and the `91 MB` Apple-notarized `anon_funds_ppv2` Privacy Pools v2 worker with `PROD_EXCLUSION_OK`), restored `2048 MiB` demand-paged Sealed Linux MicroVM boot headroom with automatic `512 MiB` virtio-balloon reclaim, expanded formal verification to `19` Everystate TLA+ models (`89` configs) + `6` Z3 proofs, added the fail-closed **Compete on Yukon** Connected Apps tile, split Chainlink oracle freshness caps (`1h` ETH/USD, `24h` USDC/USD) for dev-gated Cloak Private Funds, and aligned Windows/Linux `0.9.1 Beta` packaging.
