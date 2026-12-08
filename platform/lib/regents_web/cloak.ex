@@ -590,21 +590,21 @@ defmodule RegentsWeb.Cloak do
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
     release: "0.9.6",
-    tag: "0.9.6-593",
-    dmg_filename: "Regents-Cloak-0.9.6-593.dmg",
+    tag: "0.9.6-594",
+    dmg_filename: "Regents-Cloak-0.9.6-594.dmg",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.9.6-593/Regents-Cloak-0.9.6-593.dmg",
-    dmg_sha256: "abc16595eda23092b98117cf1781059cc1e9d0b949759d6f91810d647dab9b10",
+      "https://github.com/regents-ai/cloak/releases/download/0.9.6-594/Regents-Cloak-0.9.6-594.dmg",
+    dmg_sha256: "eb4cb894b802ef6e127672fba82ee2a39eee3183d5487b89eeffc0d4123953c8",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "b7b6e8a25a80a77447c620cc2ec8f834e6d971c4dafc9ba75a6da20b4e7ed5c6"},
-      {"Apple Code Signature CDHash", "8d5c2faa32ee05b87f5828fb47653a10bde32dc7"}
+       "33bd7cdab7d6a170ec149fc354c1ca17f2a8a5263438cebb13c7b8a91bb9b7cb"},
+      {"Apple Code Signature CDHash", "d75a1770e1afe24140dfd00e96dc691f03d597f6"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.9.6-593",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.9.6-593/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.9.6-594",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.9.6-594/SHA256SUMS.txt",
     commands: [
-      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.9.6-593.dmg"},
+      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.9.6-594.dmg"},
       {"Verify app binary SHA-256",
        "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
       {"Verify Apple signature (Team 367G3Z7G3J)",

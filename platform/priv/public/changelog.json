@@ -2964,16 +2964,16 @@
         {
           "id": "mac-0-9-6",
           "date": "2026-12-08",
-          "version": "Mac 0.9.6 Beta (593)",
-          "title": "Singularity Layer (SGL Node), Taskmarket vault wallet & requester studio, minimum window floors, and UI polish",
-          "summary": "Published Regents Cloak 0.9.6 Beta for Mac (0.9.6-593, commit f7098e1a) adding Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking, 1-click vault-sealed Taskmarket wallets with recovery banners and requester studio, unbreakable minimum window sizes across every window, and a full native UI QA polish pass.",
+          "version": "Mac 0.9.6 Beta (594)",
+          "title": "Singularity Layer (SGL Node), Taskmarket vault wallet & requester studio, all 3 runtime packs, minimum window floors, and UI polish",
+          "summary": "Published Regents Cloak 0.9.6 Beta for Mac (0.9.6-594, commit 02864927) shipping all 3 SHA-256-pinned notarized runtime packs (vmlx, linux-vm, and 91 MB anon_funds_ppv2) with fail-closed build/release guards; adding Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking, 1-click vault-sealed Taskmarket wallets with recovery banners and requester studio, unbreakable minimum window sizes, a circular main-window shortcut in the Settings sidebar, and a full native UI QA polish pass.",
           "improvements": [
             "Added Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking.",
             "Added 1-click vault-sealed Taskmarket wallets (0600 keyfile, zero plaintext keys), recovery banners, requester studio, and unbreakable minimum window layouts (860x540 main, 700x480 settings, 480x460 pop-out chat).",
-            "Added RAM and live Disk Free badges to Local Recommended models and tightened top-bar responsive layouts at minimum widths."
+            "Added RAM + live Disk Free badges to Local Recommended models, a circular Liquid Glass main-window shortcut in the Settings sidebar titlebar, and fail-closed guards guaranteeing all 3 runtime packs (vmlx, linux_vm, anon_funds_ppv2) ship on every macOS slim release."
           ],
           "fixes": [
-            "Fixed Local Recommended model cards showing a blue checkmark instead of the Install button when the default model was not yet downloaded.",
+            "Fixed Local Recommended model cards showing a blue checkmark instead of the Install button when the default model was not yet downloaded, and removed the menu bar popover title badge so Cloak never wraps.",
             "Fixed empty-chat header clipping behind the top bar, double capsule borders on the Tor network watcher pill, Settings corner bug-report overlap, Taskmarket Bundled CLI placeholder wrapping, and Feedback toolbar button truncation."
           ]
         },
