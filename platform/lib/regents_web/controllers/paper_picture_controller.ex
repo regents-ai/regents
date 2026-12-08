@@ -32,6 +32,7 @@ defmodule RegentsWeb.PaperPictureController do
       try do
         length(Feed.outline())
       rescue
+        Ash.Error.Unknown -> nil
         DBConnection.ConnectionError -> nil
         Ecto.QueryError -> nil
       end
@@ -54,6 +55,7 @@ defmodule RegentsWeb.PaperPictureController do
       try do
         Discovery.explore(filters)
       rescue
+        Ash.Error.Unknown -> nil
         DBConnection.ConnectionError -> nil
         Ecto.QueryError -> nil
       end
