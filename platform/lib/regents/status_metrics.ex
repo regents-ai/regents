@@ -340,8 +340,8 @@ defmodule Regents.StatusMetrics do
               Map.get(kf_totals, "trading", 0)
             ),
             series_entry(
-              "influencer",
-              "Influencer fleets created",
+              "leader",
+              "Leader fleets created",
               "bar",
               days,
               Map.get(kf_by_kind, "influencer", %{}),

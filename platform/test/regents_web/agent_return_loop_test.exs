@@ -76,7 +76,7 @@ defmodule RegentsWeb.AgentReturnLoopTest do
            )
 
     refute Enum.any?(
-             ~w(/accounting /docs/pairing /articles /stake /pairing /agents /keyfleet/personal /keyfleet/influencer),
+             ~w(/accounting /docs/pairing /articles /stake /pairing /agents /keyfleet/personal /keyfleet/leader),
              &PublicDocuments.private_route?/1
            )
   end

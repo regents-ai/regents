@@ -1,10 +1,10 @@
 defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
   @moduledoc """
   Populates canonical machine id, slug, route path, public visibility, and
-  normalized lowercase Base addresses for a verified on-chain Influencer Fleet
+  normalized lowercase Base addresses for a verified on-chain Leader Fleet
   (`KeyfleetInfluencer.sol`), then bootstraps its `general` project and rooms.
 
-  Protects reserved `/keyfleet/influencer/*` and `/api/v1/keyfleet/influencer/*`
+  Protects reserved `/keyfleet/leader/*` and `/api/v1/keyfleet/leader/*`
   route segments and automatically disambiguates colliding vanity slugs so a
   genuinely deployed Base contract never fails registration.
   """
@@ -21,7 +21,7 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
 
   @reserved_slugs MapSet.new(~w(register prepare-tx quote curve new index create edit api))
 
-  @doc "Route segments reserved under `/keyfleet/influencer/*` and `/api/v1/keyfleet/influencer/*`."
+  @doc "Route segments reserved under `/keyfleet/leader/*` and `/api/v1/keyfleet/leader/*`."
   def reserved_slugs, do: @reserved_slugs
 
   @impl true
@@ -43,12 +43,13 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
     |> Ash.Changeset.force_change_attributes(%{
       id: fleet_id,
       slug: slug,
-      path: "/keyfleet/influencer/#{slug}",
+      path: "/keyfleet/leader/#{slug}",
       kind: :influencer,
       preset: :influencer,
       visibility: :public,
       coming_soon: false,
-      card_label: "INFLUENCER",
+      card_label: "LEADER",
+      forked_from_fleet_id: nil,
       type_number:
         if(is_integer(influencer_id) and influencer_id > 0, do: influencer_id, else: 1),
       sort_order: 60,
@@ -85,7 +86,7 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
       Ash.Changeset.force_change_attributes(changeset, %{
         id: final_id,
         slug: final_slug,
-        path: "/keyfleet/influencer/#{final_slug}"
+        path: "/keyfleet/leader/#{final_slug}"
       })
     else
       changeset
@@ -99,7 +100,7 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
       slug,
       suffixed_slug(slug, id_suffix),
       suffixed_slug(slug, "#{id_suffix}-#{addr_tag}"),
-      "influencer-#{id_suffix}-#{addr_tag}"
+      "leader-#{id_suffix}-#{addr_tag}"
     ]
 
     Enum.find(candidates, List.last(candidates), fn candidate ->
@@ -139,7 +140,7 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
         base = BuildPersonalFleet.normalize_slug(nil, name)
 
         if base == "" do
-          "influencer-#{suffix}"
+          "leader-#{suffix}"
         else
           suffixed_slug(base, suffix)
         end
@@ -160,7 +161,7 @@ defmodule Regents.Keyfleet.Fleets.Changes.BuildInfluencerFleet do
   defp suffixed_slug(base, suffix) do
     max_base = max(1, 63 - byte_size(suffix) - 1)
     trimmed = base |> String.slice(0, max_base) |> String.trim_trailing("-")
-    if trimmed == "", do: "influencer-#{suffix}", else: "#{trimmed}-#{suffix}"
+    if trimmed == "", do: "leader-#{suffix}", else: "#{trimmed}-#{suffix}"
   end
 
   defp suffixed_id(base, suffix) do

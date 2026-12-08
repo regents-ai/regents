@@ -569,7 +569,7 @@ defmodule RegentsWeb.StatusPageTest do
     assert Enum.map(by_id["keyfleet"]["series"], & &1["key"]) == [
              "personal",
              "trading",
-             "influencer"
+             "leader"
            ]
 
     assert Enum.map(by_id["patchbay"]["series"], & &1["key"]) == [

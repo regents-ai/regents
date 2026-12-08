@@ -234,7 +234,7 @@ defmodule RegentsWeb.Keyfleet.Journey do
       </:chapter>
       <:chapter index="06" title="Fleet keys">
         <p>
-          Start free in a private Personal fleet, compete in Trading seasons, or hold a Classic Key to vote on treasury proposals, share daily splits, or graduate a fleet onto a bonding curve.
+          Start free in a private Personal fleet, compete in Trading seasons, launch a Leader Fleet on a bonding curve, or hold a Classic Key to vote on treasury proposals and share daily splits.
         </p>
         <.go href="/keyfleet/classic/1/treasury">Open Treasury</.go>
         <.go href="/keyfleet/classic/1">Explore Classic #1</.go>

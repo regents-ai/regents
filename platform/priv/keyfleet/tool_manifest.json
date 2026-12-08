@@ -9755,9 +9755,9 @@
       "webmcp_name": "keyfleet_fleet_trading_takes"
     },
     {
-      "name": "influencer_fleets_list",
-      "title": "Influencer fleets",
-      "description": "List pinned Base (8453) KeyfleetInfluencerFactory metadata (factory, USDC, RegentRevenueStaking, default curve constants) and all verified Influencer Fleets with curve parameters and paths. Changes nothing.",
+      "name": "leader_fleets_list",
+      "title": "Leader fleets",
+      "description": "List pinned Base (8453) KeyfleetInfluencerFactory metadata (factory, USDC, RegentRevenueStaking, default curve constants) and all verified Leader Fleets with curve parameters and paths. Changes nothing.",
       "input_schema": {
         "type": "object",
         "properties": {},
@@ -9771,7 +9771,7 @@
       "requires": "none",
       "state_changing": false,
       "payment": "none",
-      "route": "GET /api/v1/keyfleet/influencer",
+      "route": "GET /api/v1/keyfleet/leader",
       "scope": "site",
       "authentication": "public",
       "pairing_required": false,
@@ -9779,31 +9779,31 @@
       "effect": "read",
       "http": {
         "method": "GET",
-        "path": "/api/v1/keyfleet/influencer",
+        "path": "/api/v1/keyfleet/leader",
         "accept": "application/json"
       },
       "interfaces": {
-        "webmcp": "keyfleet_influencer_fleets_list",
-        "mcp": "keyfleet_influencer_fleets_list",
-        "http": "GET /api/v1/keyfleet/influencer",
+        "webmcp": "keyfleet_leader_fleets_list",
+        "mcp": "keyfleet_leader_fleets_list",
+        "http": "GET /api/v1/keyfleet/leader",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
-          "command": "regents keyfleet influencer list"
+          "command": "regents keyfleet leader list"
         }
       },
-      "webmcp_name": "keyfleet_influencer_fleets_list"
+      "webmcp_name": "keyfleet_leader_fleets_list"
     },
     {
-      "name": "influencer_fleet_show",
-      "title": "Influencer fleet",
-      "description": "Read one verified Influencer Fleet's metadata, live bonding-curve state (paid_supply, total_keys, spot_price, curve_reserve, stakers_fee_owed, caller_keys), and #1/#10/#50/#100 curve checkpoints. Changes nothing.",
+      "name": "leader_fleet_show",
+      "title": "Leader fleet",
+      "description": "Read one verified Leader Fleet's metadata, live bonding-curve state (paid_supply, total_keys, spot_price, curve_reserve, stakers_fee_owed, caller_keys), and #1/#10/#50/#100 curve checkpoints. Changes nothing.",
       "input_schema": {
         "type": "object",
         "properties": {
           "slug": {
             "type": "string",
-            "description": "Influencer Fleet URL slug from keyfleet_influencer_fleets_list",
+            "description": "Leader Fleet URL slug from keyfleet_leader_fleets_list",
             "maxLength": 80
           },
           "wallet": {
@@ -9824,7 +9824,7 @@
       "requires": "none",
       "state_changing": false,
       "payment": "none",
-      "route": "GET /api/v1/keyfleet/influencer/{slug}",
+      "route": "GET /api/v1/keyfleet/leader/{slug}",
       "scope": "site",
       "authentication": "public",
       "pairing_required": false,
@@ -9832,31 +9832,31 @@
       "effect": "read",
       "http": {
         "method": "GET",
-        "path": "/api/v1/keyfleet/influencer/{slug}",
+        "path": "/api/v1/keyfleet/leader/{slug}",
         "accept": "application/json"
       },
       "interfaces": {
-        "webmcp": "keyfleet_influencer_fleet_show",
-        "mcp": "keyfleet_influencer_fleet_show",
-        "http": "GET /api/v1/keyfleet/influencer/{slug}",
+        "webmcp": "keyfleet_leader_fleet_show",
+        "mcp": "keyfleet_leader_fleet_show",
+        "http": "GET /api/v1/keyfleet/leader/{slug}",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
-          "command": "regents keyfleet influencer get <slug>"
+          "command": "regents keyfleet leader get <slug>"
         }
       },
-      "webmcp_name": "keyfleet_influencer_fleet_show"
+      "webmcp_name": "keyfleet_leader_fleet_show"
     },
     {
-      "name": "influencer_quote",
-      "title": "Quote influencer keys",
-      "description": "Quote exact 6-decimal micro-USDC and formatted USDC principal, 2% creator / 2% holders / 1% REGENT stakers fees, total_cost or net_payout, and post-trade spot price or remaining reserve for an Influencer Fleet. Changes nothing.",
+      "name": "leader_quote",
+      "title": "Quote leader keys",
+      "description": "Quote exact 6-decimal micro-USDC and formatted USDC principal, 2% leader / 2% holders / 1% REGENT stakers fees, total_cost or net_payout, and post-trade spot price or remaining reserve for a Leader Fleet. Changes nothing.",
       "input_schema": {
         "type": "object",
         "properties": {
           "slug": {
             "type": "string",
-            "description": "Influencer Fleet URL slug",
+            "description": "Leader Fleet URL slug",
             "maxLength": 80
           },
           "side": {
@@ -9886,7 +9886,7 @@
       "requires": "none",
       "state_changing": false,
       "payment": "none",
-      "route": "GET /api/v1/keyfleet/influencer/{slug}/quote",
+      "route": "GET /api/v1/keyfleet/leader/{slug}/quote",
       "scope": "site",
       "authentication": "public",
       "pairing_required": false,
@@ -9894,42 +9894,37 @@
       "effect": "read",
       "http": {
         "method": "GET",
-        "path": "/api/v1/keyfleet/influencer/{slug}/quote",
+        "path": "/api/v1/keyfleet/leader/{slug}/quote",
         "accept": "application/json"
       },
       "interfaces": {
-        "webmcp": "keyfleet_influencer_quote",
-        "mcp": "keyfleet_influencer_quote",
-        "http": "GET /api/v1/keyfleet/influencer/{slug}/quote",
+        "webmcp": "keyfleet_leader_quote",
+        "mcp": "keyfleet_leader_quote",
+        "http": "GET /api/v1/keyfleet/leader/{slug}/quote",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
-          "command": "regents keyfleet influencer quote <slug>"
+          "command": "regents keyfleet leader quote <slug>"
         }
       },
-      "webmcp_name": "keyfleet_influencer_quote"
+      "webmcp_name": "keyfleet_leader_quote"
     },
     {
-      "name": "influencer_register",
-      "title": "Register influencer fleet",
-      "description": "Verify an on-chain Base (8453) KeyfleetInfluencer contract against the pinned KeyfleetInfluencerFactory and index it in the public directory. Caller-chosen slug and forked_from_fleet_id are honored only when the authenticated caller owns the verified on-chain creator wallet.",
+      "name": "leader_register",
+      "title": "Register leader fleet",
+      "description": "Verify an on-chain Base (8453) Leader Fleet contract against the pinned KeyfleetInfluencerFactory and index it in the public directory. Caller-chosen slug is honored only when the authenticated caller owns the verified on-chain creator wallet.",
       "input_schema": {
         "type": "object",
         "properties": {
           "fleet_address": {
             "type": "string",
-            "description": "0x-prefixed Base contract address of the deployed KeyfleetInfluencer",
+            "description": "0x-prefixed Base contract address of the deployed Leader Fleet",
             "maxLength": 66
           },
           "slug": {
             "type": "string",
             "description": "Optional preferred URL slug (honored only when the caller matches the verified on-chain creator)",
             "maxLength": 80
-          },
-          "forked_from_fleet_id": {
-            "type": "string",
-            "description": "Optional Personal Fleet slug/id when graduating a Personal Fleet (honored only for the verified creator)",
-            "maxLength": 100
           }
         },
         "required": [
@@ -9944,7 +9939,7 @@
       "requires": "none",
       "state_changing": true,
       "payment": "none",
-      "route": "POST /api/v1/keyfleet/influencer/register",
+      "route": "POST /api/v1/keyfleet/leader/register",
       "scope": "site",
       "authentication": "public",
       "pairing_required": false,
@@ -9952,25 +9947,25 @@
       "effect": "write",
       "http": {
         "method": "POST",
-        "path": "/api/v1/keyfleet/influencer/register",
+        "path": "/api/v1/keyfleet/leader/register",
         "accept": "application/json"
       },
       "interfaces": {
-        "webmcp": "keyfleet_influencer_register",
-        "mcp": "keyfleet_influencer_register",
-        "http": "POST /api/v1/keyfleet/influencer/register",
+        "webmcp": "keyfleet_leader_register",
+        "mcp": "keyfleet_leader_register",
+        "http": "POST /api/v1/keyfleet/leader/register",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
-          "command": "regents keyfleet influencer register"
+          "command": "regents keyfleet leader register"
         }
       },
-      "webmcp_name": "keyfleet_influencer_register"
+      "webmcp_name": "keyfleet_leader_register"
     },
     {
-      "name": "influencer_prepare_tx",
-      "title": "Prepare influencer transaction",
-      "description": "Build deterministic unsigned Base (chain 8453) transaction calldata steps for Influencer Fleet deploy, buy, sell, claim, or flush. Zero custody: returns unsigned {chain_id: 8453, steps: [{to, data, value, description}]} and never signs or broadcasts.",
+      "name": "leader_prepare_tx",
+      "title": "Prepare leader transaction",
+      "description": "Build deterministic unsigned Base (chain 8453) transaction calldata steps for Leader Fleet deploy, buy, sell, claim, or flush. Zero custody: returns unsigned {chain_id: 8453, steps: [{to, data, value, description}]} and never signs or broadcasts.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -9988,12 +9983,12 @@
           },
           "slug": {
             "type": "string",
-            "description": "Registered Influencer Fleet slug (used for buy, sell, claim, flush and auto-quoting)",
+            "description": "Registered Leader Fleet slug (used for buy, sell, claim, flush and auto-quoting)",
             "maxLength": 80
           },
           "fleet_address": {
             "type": "string",
-            "description": "Direct 0x-prefixed Base KeyfleetInfluencer address (optional when slug is given)",
+            "description": "Direct 0x-prefixed Base Leader Fleet contract address (optional when slug is given)",
             "maxLength": 66
           },
           "name": {
@@ -10010,11 +10005,6 @@
             "type": "string",
             "description": "Optional fleet image URL (max 512 chars, for action=deploy)",
             "maxLength": 512
-          },
-          "personal_fleet_slug": {
-            "type": "string",
-            "description": "Optional graduated Personal Fleet slug (max 100 chars, for action=deploy)",
-            "maxLength": 100
           },
           "base_price": {
             "type": "integer",
@@ -10069,7 +10059,7 @@
       "requires": "none",
       "state_changing": false,
       "payment": "none",
-      "route": "POST /api/v1/keyfleet/influencer/prepare-tx",
+      "route": "POST /api/v1/keyfleet/leader/prepare-tx",
       "scope": "site",
       "authentication": "public",
       "pairing_required": false,
@@ -10077,20 +10067,20 @@
       "effect": "read",
       "http": {
         "method": "POST",
-        "path": "/api/v1/keyfleet/influencer/prepare-tx",
+        "path": "/api/v1/keyfleet/leader/prepare-tx",
         "accept": "application/json"
       },
       "interfaces": {
-        "webmcp": "keyfleet_influencer_prepare_tx",
-        "mcp": "keyfleet_influencer_prepare_tx",
-        "http": "POST /api/v1/keyfleet/influencer/prepare-tx",
+        "webmcp": "keyfleet_leader_prepare_tx",
+        "mcp": "keyfleet_leader_prepare_tx",
+        "http": "POST /api/v1/keyfleet/leader/prepare-tx",
         "cli": {
           "release_status": "released",
           "descriptor": "cli/keyfleet/commands.json",
-          "command": "regents keyfleet influencer prepare-tx"
+          "command": "regents keyfleet leader prepare-tx"
         }
       },
-      "webmcp_name": "keyfleet_influencer_prepare_tx"
+      "webmcp_name": "keyfleet_leader_prepare_tx"
     }
   ],
   "streams": [

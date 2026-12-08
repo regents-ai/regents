@@ -443,7 +443,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "keyfleet/treasury",
              name: "Treasury, Proposals & Account",
              description:
-               "Deployed Base contract addresses, Daily Treasury Slice, Key-weighted proposals, Influencer Fleets, Classic v2, human onchain actions, risk notes, Points, and team messages.",
+               "Deployed Base contract addresses, Daily Treasury Slice, Key-weighted proposals, Leader Fleets, Classic v2, human onchain actions, risk notes, Points, and team messages.",
              source:
                {:doc_sections, "/keyfleet/docs",
                 [
@@ -451,7 +451,7 @@ defmodule RegentsWeb.Docs.Pages do
                   "proposals",
                   "onchain-actions",
                   "risks",
-                  "influencer-fleets",
+                  "leader-fleets",
                   "classic-v2-socialist-bleed",
                   "account",
                   "points",

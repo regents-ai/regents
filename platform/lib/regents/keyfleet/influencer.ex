@@ -156,7 +156,7 @@ defmodule Regents.Keyfleet.Influencer do
 
   def error_message(:factory_not_deployed),
     do:
-      "The deterministic Base KeyfleetInfluencerFactory (#{short_factory()}) is not deployed on-chain yet. Use Deploy Influencer Fleet — the first deployment automatically bootstraps the factory via CREATE2."
+      "The deterministic Base KeyfleetInfluencerFactory (#{short_factory()}) is not deployed on-chain yet. Use Deploy Leader Fleet — the first deployment automatically bootstraps the factory via CREATE2."
 
   def error_message(:not_factory_fleet),
     do:
@@ -215,7 +215,7 @@ defmodule Regents.Keyfleet.Influencer do
 
   @doc """
   Builds deterministic unsigned Base (`8453`) deployment transaction steps for a
-  new Influencer Fleet:
+  new Leader Fleet (every Leader Fleet starts identically with no Personal Fleet fork):
 
     1. Optional deterministic `CREATE2` deployment of `KeyfleetInfluencerFactory`
        via `0x4e59b44847b379578588920cA78FbF26c0B4956C` (omitted when
@@ -244,13 +244,6 @@ defmodule Regents.Keyfleet.Influencer do
              512,
              :invalid_image_link
            ),
-         {:ok, personal_slug} <-
-           validate_bounded_text(
-             fetch_param(params, :personal_fleet_slug) || "",
-             0,
-             100,
-             :invalid_personal_fleet_slug
-           ),
          {:ok, base_price, quad_slope} <- validate_curve_bounds(base_price, quad_slope) do
       create_step = %{
         to: @base_influencer_factory_checksum,
@@ -261,11 +254,11 @@ defmodule Regents.Keyfleet.Influencer do
             name,
             description,
             image_link,
-            personal_slug
+            ""
           ),
         value: "0",
         description:
-          "Call KeyfleetInfluencerFactory.createInfluencerFleet for #{name} on Base (chain #{@base_chain_id})."
+          "Deploy Leader Fleet #{name} via KeyfleetInfluencerFactory on Base (chain #{@base_chain_id})."
       }
 
       steps =
@@ -331,14 +324,14 @@ defmodule Regents.Keyfleet.Influencer do
            data: approve_data,
            value: "0",
            description:
-             "Approve Base USDC (#{InfluencerCurve.format_usdc(max_total_cost)} max) for Influencer Fleet #{fleet}."
+             "Approve Base USDC (#{InfluencerCurve.format_usdc(max_total_cost)} max) for Leader Fleet #{fleet}."
          },
          %{
            to: fleet,
            data: buy_data,
            value: "0",
            description:
-             "Buy #{amount} Influencer Key(s) on Base with #{InfluencerCurve.format_usdc(max_total_cost)} max total cost."
+             "Buy #{amount} Leader Key(s) on Base with #{InfluencerCurve.format_usdc(max_total_cost)} max total cost."
          }
        ]}
     end
@@ -378,7 +371,7 @@ defmodule Regents.Keyfleet.Influencer do
          data: sell_data,
          value: "0",
          description:
-           "Sell #{amount} Influencer Key(s) on Base for at least #{InfluencerCurve.format_usdc(min_net_payout)} net USDC."
+           "Sell #{amount} Leader Key(s) on Base for at least #{InfluencerCurve.format_usdc(min_net_payout)} net USDC."
        }}
     end
   end
@@ -396,7 +389,7 @@ defmodule Regents.Keyfleet.Influencer do
          to: fleet,
          data: encode_address_call(@sel_claim_rewards, dest),
          value: "0",
-         description: "Claim accrued 2% Influencer Fleet USDC rewards to #{dest}."
+         description: "Claim accrued 2% Leader Fleet USDC rewards to #{dest}."
        }}
     end
   end
@@ -488,16 +481,13 @@ defmodule Regents.Keyfleet.Influencer do
   end
 
   # Registration is permissionless (anyone may index a genuine factory fleet),
-  # but a caller-chosen `:slug` / `:forked_from_fleet_id` is honored only when
-  # the verified on-chain creator is one of `:claimant_wallets`, so nobody can
-  # front-run indexing of someone else's fleet under an impersonating URL.
+  # but a caller-chosen `:slug` is honored only when the verified on-chain
+  # creator is one of `:claimant_wallets`, so nobody can front-run indexing of
+  # someone else's fleet under an impersonating URL. Every Leader Fleet starts
+  # cleanly with no Personal Fleet fork (`forked_from_fleet_id: nil`).
   defp insert_verified_fleet(verified, opts) do
     claimed? = creator_claimed?(verified.creator_address, Keyword.get(opts, :claimant_wallets))
     slug_opt = if claimed?, do: present_string(Keyword.get(opts, :slug))
-
-    forked_from =
-      present_string(verified.personal_fleet_slug) ||
-        if(claimed?, do: present_string(Keyword.get(opts, :forked_from_fleet_id)))
 
     attrs = %{
       name: String.slice(verified.name, 0, 100),
@@ -509,7 +499,7 @@ defmodule Regents.Keyfleet.Influencer do
       influencer_id: verified.influencer_id,
       influencer_base_price: verified.base_price,
       influencer_quad_slope: verified.quad_slope,
-      forked_from_fleet_id: truncate_nil(forked_from, 100)
+      forked_from_fleet_id: nil
     }
 
     Fleets.register_influencer_fleet(attrs, actor: %SystemActor{})

@@ -1,14 +1,41 @@
 defmodule RegentsWeb.Keyfleet.InfluencerController do
   @moduledoc """
-  HTTP JSON endpoints for Base (`8453`) Keyfleet v2 Influencer Fleets:
-  directory/factory metadata, live bonding-curve state, exact micro-USDC
-  buy/sell quotes, anti-spoofing on-chain registration, and deterministic
-  unsigned Base (`8453`) transaction calldata preparation.
+  HTTP JSON endpoints and legacy `/keyfleet/influencer*` 301 redirects for Base
+  (`8453`) Keyfleet v2 Leader Fleets: directory/factory metadata, live
+  bonding-curve state, exact micro-USDC buy/sell quotes, anti-spoofing on-chain
+  registration, and deterministic unsigned Base (`8453`) transaction calldata
+  preparation.
   """
   use RegentsWeb, :controller
 
   alias RegentsWeb.Account.PairedAgent
   alias RegentsWeb.Keyfleet.AgentTools.Influencer.Answer
+
+  def redirect_legacy(conn, params) do
+    rest =
+      params
+      |> Map.get("rest", [])
+      |> List.wrap()
+      |> Enum.reject(&(&1 in ["", ".", ".."]))
+      |> Enum.map(fn seg -> URI.encode(seg, &URI.char_unreserved?/1) end)
+
+    base =
+      case rest do
+        [] -> "/keyfleet/leader"
+        segments -> "/keyfleet/leader/" <> Enum.join(segments, "/")
+      end
+
+    target =
+      if is_binary(conn.query_string) and conn.query_string != "" do
+        base <> "?" <> conn.query_string
+      else
+        base
+      end
+
+    conn
+    |> put_status(:moved_permanently)
+    |> redirect(to: target)
+  end
 
   def index(conn, params) do
     respond(conn, Answer.answer(:fleets_list, params, conn.assigns[:actor]))

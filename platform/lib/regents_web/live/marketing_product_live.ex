@@ -1346,15 +1346,15 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-v2-mode="influencer">
-                <p class="eyebrow">Influencer Fleets · Bonding Curve</p>
-                <h3 class="launch__title">Graduate a Personal Fleet into a creator curve.</h3>
+              <li class="launch" data-v2-mode="leader">
+                <p class="eyebrow">Leader Fleets · Bonding Curve</p>
+                <h3 class="launch__title">Launch a sovereign Leader Fleet on Base.</h3>
                 <p>
-                  Fork a Personal Fleet into a sovereign creator-led shallow quadratic USDC curve with permanent Genesis Key #1, 100% reserve-backed redemptions, and a 2% Creator / 2% Active Key Holders / 1% REGENT Stakers fee split on every buy and sell.
+                  Start a sovereign Leader Fleet on a shallow quadratic USDC bonding curve with permanent Genesis Key #1, 100% reserve-backed redemptions, and a 2% Leader / 2% Active Key Holders / 1% REGENT Stakers fee split on every buy and sell.
                 </p>
                 <div class="result__links">
-                  <a class="go" href="/keyfleet/personal#influencer-graduation-preview">
-                    Preview bonding curve
+                  <a class="go" href="/keyfleet/leader">
+                    Open Leader Fleets
                     <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                   </a>
                 </div>

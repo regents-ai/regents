@@ -152,7 +152,7 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
                             :atlas
                           ],
                           do: %Entry{
-                            path_pattern: "/keyfleet/influencer/:slug" <> under,
+                            path_pattern: "/keyfleet/leader/:slug" <> under,
                             fleet_id: :influencer,
                             live_action: action,
                             parameter_schema: Map.put(schema, :slug, :slug),
@@ -358,15 +358,18 @@ defmodule RegentsWeb.Keyfleet.RouteCatalog do
     end
   end
 
-  @doc "Resolves a public Influencer Fleet slug or raises a 404."
-  def influencer_id!(slug) do
+  @doc "Resolves a public Leader Fleet slug or raises a 404."
+  def leader_id!(slug) do
     with true <- valid_parameter?(:slug, slug),
-         %{kind: :influencer, id: id} <- Fleets.get_influencer_by_slug(slug) do
+         %{kind: :influencer, id: id} <- Fleets.get_leader_by_slug(slug) do
       id
     else
       _ -> raise NotFoundError
     end
   end
+
+  @doc "Alias for `leader_id!/1`."
+  def influencer_id!(slug), do: leader_id!(slug)
 
   @doc """
   The address that opens the fleet `fleet_id`'s notebooks for a holder of one

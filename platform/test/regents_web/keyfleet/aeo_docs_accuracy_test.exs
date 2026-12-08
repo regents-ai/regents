@@ -89,7 +89,7 @@ defmodule RegentsWeb.Keyfleet.AeoDocsAccuracyTest do
 
       assert MapSet.difference(source_ids, mapped_ids) == MapSet.new()
       assert MapSet.member?(mapped_ids, "personal-multi-agent")
-      assert MapSet.member?(mapped_ids, "influencer-fleets")
+      assert MapSet.member?(mapped_ids, "leader-fleets")
       assert MapSet.member?(mapped_ids, "classic-v2-socialist-bleed")
     end
   end
@@ -229,7 +229,7 @@ defmodule RegentsWeb.Keyfleet.AeoDocsAccuracyTest do
       assert overview_md =~ "Personal Fleets"
       assert overview_md =~ "Trading #1"
       assert overview_md =~ "trading_alpha"
-      assert overview_md =~ "Influencer Fleets"
+      assert overview_md =~ "Leader Fleets"
       assert overview_md =~ "0x63F298495a3eBdD5A1DEC757cD16dd6E50640505"
       assert overview_md =~ "Classic #1"
       assert overview_md =~ "Regents Club"

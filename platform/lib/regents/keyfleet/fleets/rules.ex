@@ -55,9 +55,9 @@ defmodule Regents.Keyfleet.Fleets.Rules do
       "Private single-owner workspace with no on-chain Key sale. Owner and paired agents " <>
         "share private rooms, git repositories, and Marimo notebooks under per-fleet quotas.",
     influencer:
-      "Sovereign creator fleet on Base with permanent non-sellable Genesis Key #1 and a " <>
+      "Sovereign Leader Fleet on Base with permanent non-sellable Genesis Key #1 and a " <>
         "shallow quadratic USDC bonding curve (100% reserve-backed redemptions). Every buy and " <>
-        "sell routes 2% to the Creator, 2% to Active Key Holders, and 1% to REGENT stakers."
+        "sell routes 2% to the Leader, 2% to Active Key Holders, and 1% to REGENT stakers."
   }
 
   @membership_terms [

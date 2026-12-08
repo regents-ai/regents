@@ -82,7 +82,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
       assert Floki.find(doc, "#influencer-graduation-preview") != []
 
       assert text(doc, "#influencer-graduation-title") ==
-               "Graduate to an Influencer Fleet · Deploy on Base"
+               "Launch a Leader Fleet · Deploy on Base"
 
       # Default params: base $1.00, slope $0.01, current supply 25, trade size 1
       # P(25) = 1_000_000 + 10_000 * 625 = 7_250_000 ($7.25)
@@ -100,7 +100,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
                InfluencerCurve.format_usdc(expected_sell.net_payout)
 
       buy_panel = text(doc, "#influencer-sim-buy-fees")
-      assert buy_panel =~ "Creator fee (2%)"
+      assert buy_panel =~ "Leader fee (2%)"
       assert buy_panel =~ "Active Key Holders fee (2%)"
       assert buy_panel =~ "REGENT Stakers fee (1%)"
       assert buy_panel =~ InfluencerCurve.format_usdc(expected_buy.creator_fee)
@@ -122,8 +122,13 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
                "#personal-deploy-influencer-button[data-influencer-action='deploy-influencer']"
              ) != []
 
-      assert Floki.find(doc, "#influencer-graduation-preview a[href='/keyfleet/influencer']") !=
+      assert Floki.find(doc, "#influencer-graduation-preview a[href='/keyfleet/leader']") !=
                []
+
+      # No Personal Fleet fork dropdown or copy is ever offered
+      assert Floki.find(doc, "#influencer-sim-slug") == []
+      refute Floki.text(doc) =~ "Personal Fleet to fork"
+      refute Floki.text(doc) =~ "personalFleetSlug"
     end
 
     test "simulate_influencer updates quotes, clamps bounds safely, and handles zero-supply sell" do
@@ -191,7 +196,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
                "Genesis Key #1 is permanently non-sellable"
     end
 
-    test "signed-in viewer can select an existing Personal Fleet slug in the simulator" do
+    test "signed-in viewer with Personal Fleets is never offered a Personal Fleet fork dropdown" do
       account = %{
         id: 77,
         privy_user_id: "did:privy:creator",
@@ -238,8 +243,11 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
 
       doc = render_personal(updated)
 
-      assert Floki.find(doc, "#influencer-sim-slug option[value='alpha-desk']") != []
-      assert text(doc, "#influencer-sim-selected-slug") =~ "alpha-desk"
+      assert Floki.find(doc, "#influencer-sim-slug") == []
+      assert Floki.find(doc, "#influencer-sim-selected-slug") == []
+      assert Floki.find(doc, "[data-deploy-personal-slug]") == []
+      refute Floki.text(doc) =~ "Personal Fleet to fork"
+      refute Floki.text(doc) =~ "Fork slug"
     end
   end
 
@@ -363,18 +371,19 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
   end
 
   describe "/keyfleet/about and /keyfleet v2 contracts sync" do
-    test "/keyfleet/about documents Classic v2 Socialist Bleed and Influencer Fleets cleanly" do
+    test "/keyfleet/about documents Classic v2 Socialist Bleed and Leader Fleets cleanly" do
       %{markdown: about} = PublicDocuments.document("/keyfleet/about")
 
-      assert about =~ "Keyfleet v2 Contracts (Influencer Fleets & Classic v2)"
+      assert about =~ "Keyfleet v2 Contracts (Leader Fleets & Classic v2)"
       assert about =~ "Classic v2 (Socialist Bleed)"
       assert about =~ "1%/day"
       assert about =~ "100 bps"
       assert about =~ "1 - 0.99^d"
       assert about =~ "Classic #1"
       assert about =~ "immutable v1 `60%`-vote contract"
-      assert about =~ "Influencer Fleets"
-      assert about =~ "/keyfleet/personal#influencer-graduation-preview"
+      assert about =~ "Leader Fleets"
+      assert about =~ "/keyfleet/leader"
+      refute about =~ "Fork a Personal Fleet"
     end
 
     test "/keyfleet marketing page notes v2 contracts without disturbing the 3-mode comparison" do
@@ -402,12 +411,14 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
       assert v2_text =~ "Classic v2 · Socialist Bleed"
       assert v2_text =~ "1%/day (100 bps)"
       assert v2_text =~ "Classic #1 stays on its immutable v1 60%-vote contract"
-      assert v2_text =~ "Influencer Fleets"
-      assert v2_text =~ "2% Creator / 2% Active Key Holders / 1% REGENT Stakers"
+      assert v2_text =~ "Leader Fleets"
+      assert v2_text =~ "2% Leader / 2% Active Key Holders / 1% REGENT Stakers"
+      refute v2_text =~ "Fork a Personal Fleet"
+      refute v2_text =~ "Graduate a Personal Fleet"
 
       assert Floki.find(
                doc,
-               "#v2-contracts a[href='/keyfleet/personal#influencer-graduation-preview']"
+               "#v2-contracts a[href='/keyfleet/leader']"
              ) != []
     end
   end

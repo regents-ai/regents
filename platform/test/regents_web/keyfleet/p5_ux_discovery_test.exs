@@ -98,19 +98,19 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       id: "inf_1_alpha",
       name: "Alpha Signal",
       slug: "alpha-1",
-      path: "/keyfleet/influencer/alpha-1",
+      path: "/keyfleet/leader/alpha-1",
       kind: :influencer,
       preset: :influencer,
       visibility: :public,
       coming_soon: false,
-      description: "Live Base influencer research desk",
+      description: "Live Base leader research desk",
       influencer_address: @fleet_addr,
       influencer_factory_address: Influencer.base_influencer_factory(),
       creator_address: @creator_addr,
       influencer_id: 1,
       influencer_base_price: 1_000_000,
       influencer_quad_slope: 10_000,
-      forked_from_fleet_id: "alpha-lab"
+      forked_from_fleet_id: nil
     }
   end
 
@@ -222,7 +222,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
         name: "Alpha Signal",
         kind: :influencer,
         layout: :influencer,
-        path: "/keyfleet/influencer/alpha-1",
+        path: "/keyfleet/leader/alpha-1",
         coming_soon?: false,
         deployed?: false,
         current?: false,
@@ -257,12 +257,12 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
 
       # Prominent Curve & Keys (2%/2%/1%) tab linking directly to /curve
       assert [curve_tab] = Floki.find(guest_doc, "#fleet-tab-curve")
-      assert Floki.attribute(curve_tab, "href") == ["/keyfleet/influencer/alpha-1/curve"]
+      assert Floki.attribute(curve_tab, "href") == ["/keyfleet/leader/alpha-1/curve"]
       assert text(guest_doc, "#fleet-tab-curve") == "Curve & Keys (2%/2%/1%)"
 
       # Non-holder primary entry CTA is "Buy Key on Curve →"
       assert [buy_cta] = Floki.find(guest_doc, "#fleet-influencer-buy-cta")
-      assert Floki.attribute(buy_cta, "href") == ["/keyfleet/influencer/alpha-1/curve"]
+      assert Floki.attribute(buy_cta, "href") == ["/keyfleet/leader/alpha-1/curve"]
       assert text(guest_doc, "#fleet-influencer-buy-cta") == "Buy Key on Curve →"
 
       # Holder entry CTA also links cleanly to /curve without DAO controls
@@ -271,22 +271,22 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
         |> render_fleet()
 
       assert [holder_cta] = Floki.find(holder_doc, "#fleet-influencer-curve-cta")
-      assert Floki.attribute(holder_cta, "href") == ["/keyfleet/influencer/alpha-1/curve"]
+      assert Floki.attribute(holder_cta, "href") == ["/keyfleet/leader/alpha-1/curve"]
       assert text(holder_doc, "#fleet-influencer-curve-cta") == "Curve & Keys (2%/2%/1%)"
       assert Floki.find(holder_doc, "#fleet-get-key") == []
     end
   end
 
-  describe "HomeLive Influencer CTA, directory badge, and agent_markdown" do
-    test "renders Influencer Fleets CTA alongside Personal Fleets, curve badge with spot price, and agent_markdown" do
+  describe "HomeLive Leader CTA, directory badge, and agent_markdown" do
+    test "renders Leader Fleets CTA alongside Personal Fleets, curve badge with spot price, and agent_markdown" do
       inf_entry =
         HomeLive.directory_entry(
           %{
             id: "inf_1_alpha",
             name: "Alpha Signal",
             kind: :influencer,
-            path: "/keyfleet/influencer/alpha-1",
-            description: "Live Base influencer desk",
+            path: "/keyfleet/leader/alpha-1",
+            description: "Live Base leader desk",
             influencer_base_price: 2_500_000,
             influencer_quad_slope: 10_000
           },
@@ -325,7 +325,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       assert Floki.find(doc, "#home-fleets #home-fleets-personal[href='/keyfleet/personal']") !=
                []
 
-      assert Floki.find(doc, "#home-fleets #home-fleets-influencer[href='/keyfleet/influencer']") !=
+      assert Floki.find(doc, "#home-fleets #home-fleets-leader[href='/keyfleet/leader']") !=
                []
 
       card_meta = text(doc, "#home-fleet-inf_1_alpha .rl-fleet-card__meta")
@@ -336,8 +336,8 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       assert md =~ "## Personal Fleets"
       assert md =~ "/keyfleet/personal"
       assert md =~ "SIWA_AGENT_HOME"
-      assert md =~ "## Influencer Fleets"
-      assert md =~ "/keyfleet/influencer"
+      assert md =~ "## Leader Fleets"
+      assert md =~ "/keyfleet/leader"
       assert md =~ "2%"
     end
   end
@@ -349,20 +349,20 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
 
       assert text(index_doc, "#influencer-agent-access-title") == "Agent & CLI Access"
       index_access = text(index_doc, "#influencer-agent-access")
-      assert index_access =~ "/api/v1/keyfleet/influencer"
-      assert index_access =~ "/api/v1/keyfleet/influencer/prepare-tx"
-      assert index_access =~ "keyfleet_influencer_fleets_list"
-      assert index_access =~ "keyfleet_influencer_quote"
-      assert index_access =~ "keyfleet_influencer_prepare_tx"
+      assert index_access =~ "/api/v1/keyfleet/leader"
+      assert index_access =~ "/api/v1/keyfleet/leader/prepare-tx"
+      assert index_access =~ "keyfleet_leader_fleets_list"
+      assert index_access =~ "keyfleet_leader_quote"
+      assert index_access =~ "keyfleet_leader_prepare_tx"
 
       assert Floki.find(
                index_doc,
-               "#influencer-skill-pack-link[href='/keyfleet/skills/influencer/SKILL.md']"
+               "#influencer-skill-pack-link[href='/keyfleet/skills/leader/SKILL.md']"
              ) != []
 
       assert Floki.find(
                index_doc,
-               "#influencer-automations-link[href='/keyfleet/automations?pack=influencer']"
+               "#influencer-automations-link[href='/keyfleet/automations?pack=leader']"
              ) != []
 
       assert Floki.find(index_doc, "section.agent-return") != []
@@ -394,11 +394,11 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       assert text(curve_doc, "#influencer-agent-access-title") == "Agent & CLI Access"
 
       assert text(curve_doc, "#influencer-agent-access") =~
-               "/api/v1/keyfleet/influencer/alpha-1/quote"
+               "/api/v1/keyfleet/leader/alpha-1/quote"
 
       assert Floki.find(
                curve_doc,
-               "#influencer-automations-link[href='/keyfleet/automations?pack=influencer']"
+               "#influencer-automations-link[href='/keyfleet/automations?pack=leader']"
              ) != []
 
       assert Floki.find(curve_doc, "section.agent-return") != []
@@ -406,7 +406,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
   end
 
   describe "DirectoryController :influencer output for /keyfleet/fleets.md and /api/v1/keyfleet/fleets" do
-    test "includes live Influencer Fleets with contract address, curve params, and /curve path in Markdown and JSON" do
+    test "includes live Leader Fleets with contract address, curve params, and /curve path in Markdown and JSON" do
       inf = sample_influencer_fleet()
       generated_at = ~U[2026-12-01 12:00:00Z]
 
@@ -425,7 +425,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
           id: inf.id,
           name: inf.name,
           coming_soon: false,
-          pricing: "Sovereign creator fleet.",
+          pricing: "Sovereign Leader Fleet.",
           sales: %{on_sale: false},
           agents_here: 1,
           agents_checked_in_last_day: 1,
@@ -435,7 +435,7 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
 
       md = DirectoryController.render_index_md(catalog_fleets, [inf], generated_at)
 
-      assert md =~ "## Influencer Fleets (Base)"
+      assert md =~ "## Leader Fleets (Base)"
       assert md =~ "### Alpha Signal"
       assert md =~ "Fleet id: `inf_1_alpha`"
       assert md =~ @fleet_addr
@@ -443,11 +443,11 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       assert md =~ @creator_addr
       assert md =~ "$1.00"
       assert md =~ "$0.01"
-      assert md =~ "2% Creator / 2% Active Key Holders / 1% REGENT Stakers"
-      assert md =~ "/keyfleet/influencer/alpha-1/curve"
+      assert md =~ "2% Leader / 2% Active Key Holders / 1% REGENT Stakers"
+      assert md =~ "/keyfleet/leader/alpha-1/curve"
 
-      # Influencer fleet section must not show misleading "Not on sale yet."
-      [_before, inf_section] = String.split(md, "## Influencer Fleets (Base)", parts: 2)
+      # Leader fleet section must not show misleading "Not on sale yet."
+      [_before, inf_section] = String.split(md, "## Leader Fleets (Base)", parts: 2)
       refute inf_section =~ "Not on sale yet."
 
       # JSON enrichment when fleet is already present in catalog list
@@ -469,20 +469,20 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       enriched = DirectoryController.enrich_index_json(base_json, [inf])
       inf_json = Enum.find(enriched.fleets, &(&1.id == inf.id))
 
-      assert inf_json.kind == "influencer"
+      assert inf_json.kind == "leader"
       assert inf_json.chain_id == 8453
       assert inf_json.contract_address == @fleet_addr
       assert inf_json.factory_address == Influencer.base_influencer_factory()
       assert inf_json.creator_address == @creator_addr
-      assert inf_json.curve_path == "/keyfleet/influencer/alpha-1/curve"
-      assert inf_json.links.curve =~ "/keyfleet/influencer/alpha-1/curve"
+      assert inf_json.curve_path == "/keyfleet/leader/alpha-1/curve"
+      assert inf_json.links.curve =~ "/keyfleet/leader/alpha-1/curve"
       assert inf_json.curve.base_price_micro_usdc == 1_000_000
       assert inf_json.curve.quad_slope_micro_usdc == 10_000
       assert inf_json.curve.fee_bps == %{creator: 200, holders: 200, stakers: 100}
       assert inf_json.sales.on_sale == true
       assert inf_json.sales.kind == "bonding_curve"
 
-      # JSON enrichment also appends live Influencer Fleets if absent from base list
+      # JSON enrichment also appends live Leader Fleets if absent from base list
       appended =
         DirectoryController.enrich_index_json(
           %{generated_at: generated_at, note: "note", fleets: []},
@@ -492,12 +492,12 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       assert [appended_inf] = appended.fleets
       assert appended_inf.id == inf.id
       assert appended_inf.contract_address == @fleet_addr
-      assert appended_inf.curve_path == "/keyfleet/influencer/alpha-1/curve"
+      assert appended_inf.curve_path == "/keyfleet/leader/alpha-1/curve"
     end
   end
 
   describe "Keyfleet developer documentation sync and /keyfleet/docs retirement" do
-    test "retires /keyfleet/docs with 301 to /docs/keyfleet while docs_source preserves SIWA_AGENT_HOME, Influencer Fleets, and Classic v2" do
+    test "retires /keyfleet/docs with 301 to /docs/keyfleet while docs_source preserves SIWA_AGENT_HOME, Leader Fleets, and Classic v2" do
       docs = RegentsWeb.PublicDocuments.strip_excerpt_markers(PublicDocuments.docs_source())
 
       refute docs =~ "{{origin}}"
@@ -510,13 +510,13 @@ defmodule RegentsWeb.Keyfleet.P5UxDiscoveryTest do
       assert docs =~ "/keyfleet/personal#personal-paired-agents"
       assert docs =~ "/keyfleet/personal#personal-multi-agent-guide"
 
-      # Influencer Fleets on Base
-      assert docs =~ "## Influencer Fleets on Base"
+      # Leader Fleets on Base
+      assert docs =~ "## Leader Fleets on Base"
       assert docs =~ "KeyfleetInfluencerFactory"
       assert docs =~ "0x63F298495a3eBdD5A1DEC757cD16dd6E50640505"
       assert docs =~ "P(s) = base_price + quad_slope * s^2"
       assert docs =~ "2% / 2% / 1%"
-      assert docs =~ "/keyfleet/influencer"
+      assert docs =~ "/keyfleet/leader"
 
       # Classic v2 Socialist Bleed vs Classic #1 v1
       assert docs =~ "## Classic v2 Socialist Bleed vs Classic #1"

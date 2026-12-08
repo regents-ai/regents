@@ -365,11 +365,6 @@ async function handleDeploy(hook: WalletHookInstance, button: HTMLElement): Prom
   const description = readInput(root, "[data-deploy-description]", button.dataset.deployDescription ?? "")
   const imageLink = readInput(root, "[data-deploy-image]", button.dataset.deployImage ?? "")
   const slug = readInput(root, "[data-deploy-slug]", button.dataset.deploySlug ?? "")
-  const personalFleetSlug = readInput(
-    root,
-    "[data-deploy-personal-slug]",
-    button.dataset.deployPersonalSlug ?? "",
-  )
   const basePriceMicro = readMicroUsdcField(
     root,
     "[data-deploy-base-price]",
@@ -429,7 +424,7 @@ async function handleDeploy(hook: WalletHookInstance, button: HTMLElement): Prom
     }
   }
 
-  setStatus(root, "Sending createInfluencerFleet transaction on Base…")
+  setStatus(root, "Sending Leader Fleet deploy transaction on Base…")
   const calldata = encodeFunctionData({
     abi: FACTORY_ABI,
     functionName: "createInfluencerFleet",
@@ -438,7 +433,7 @@ async function handleDeploy(hook: WalletHookInstance, button: HTMLElement): Prom
         basePrice: basePriceMicro,
         quadSlope: quadSlopeMicro,
         profile: {name, description, imageLink},
-        personalFleetSlug,
+        personalFleetSlug: "",
       },
     ],
   })
@@ -482,7 +477,6 @@ async function handleDeploy(hook: WalletHookInstance, button: HTMLElement): Prom
     creator_address: creatorAddress,
     tx_hash: txHash,
     slug,
-    personal_fleet_slug: personalFleetSlug,
   })
 }
 
@@ -496,23 +490,6 @@ async function handleBuy(hook: WalletHookInstance, button: HTMLElement): Promise
   setStatus(root, "Connecting wallet on Base…")
   const {provider, account} = await resolveProviderAndAccount()
   await ensureBaseChain(provider)
-
-  const heldData = encodeFunctionData({
-    abi: INFLUENCER_ABI,
-    functionName: "paidKeysOf",
-    args: [account],
-  })
-  const heldRaw = await ethCall(provider, fleetAddress, heldData)
-  const paidKeysHeld = decodeFunctionResult({
-    abi: INFLUENCER_ABI,
-    functionName: "paidKeysOf",
-    data: heldRaw,
-  })
-  if (paidKeysHeld < amount) {
-    throw new Error(
-      `Wallet holds ${paidKeysHeld.toString()} sellable subscriber Key(s) on Base (Genesis Key #1 is permanently non-sellable).`,
-    )
-  }
 
   const quoteData = encodeFunctionData({
     abi: INFLUENCER_ABI,

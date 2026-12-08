@@ -1,14 +1,14 @@
 defmodule RegentsWeb.Keyfleet.InfluencerLive do
   @moduledoc """
-  Public Keyfleet v2 Influencer Fleets launchpad, directory, and live bonding-curve
-  Key trading interface (`/keyfleet/influencer` and `/keyfleet/influencer/:slug/curve`).
+  Public Keyfleet v2 Leader Fleets launchpad, directory, and live bonding-curve
+  Key trading interface (`/keyfleet/leader` and `/keyfleet/leader/:slug/curve`).
 
-  * `:index` (`/keyfleet/influencer`) — Lists all on-chain verified Influencer Fleets
-    and lets any creator deploy a new sovereign Influencer Fleet on Base (`8453`) via
+  * `:index` (`/keyfleet/leader`) — Lists all on-chain verified Leader Fleets
+    and lets any leader deploy a new sovereign Leader Fleet on Base (`8453`) via
     the permissionless deterministic `CREATE2` `KeyfleetInfluencerFactory`.
-  * `:curve` (`/keyfleet/influencer/:slug/curve`) — Live quadratic USDC bonding-curve
+  * `:curve` (`/keyfleet/leader/:slug/curve`) — Live quadratic USDC bonding-curve
     buy/sell, reward claim, and 1% `REGENT` staker fee flush view for one deployed
-    Influencer Fleet, linking directly into its shared rooms, ActiveGraph workspace,
+    Leader Fleet, linking directly into its shared rooms, ActiveGraph workspace,
     git repositories, Marimo notebooks, and Trading board.
   """
   use RegentsWeb, :live_view
@@ -44,8 +44,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
   end
 
   defp mount_index(params, account, deploy_config, socket) do
-    personal_fleets = load_personal_fleets(socket)
-    form_state = build_deploy_form(params, personal_fleets)
+    form_state = build_deploy_form(params)
 
     {:ok,
      socket
@@ -56,7 +55,6 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
        deploy_config: deploy_config,
        factory_deployed?: Influencer.factory_deployed?(),
        influencer_fleets: load_influencer_fleets(),
-       personal_fleets: personal_fleets,
        deploy_form: form_state,
        verify_address: "",
        status_notice: nil,
@@ -65,7 +63,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
   end
 
   defp mount_curve(%{"slug" => slug}, account, deploy_config, socket) do
-    fleet = Fleets.get_influencer_by_slug(slug) || raise(NotFoundError)
+    fleet = Fleets.get_leader_by_slug(slug) || raise(NotFoundError)
     wallet = primary_wallet(socket)
     live_state = Influencer.live_state(fleet, wallet)
 
@@ -94,19 +92,13 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
 
   @impl true
   def handle_event("update_deploy_form", %{"deploy" => params}, socket) when is_map(params) do
-    {:noreply,
-     assign(
-       socket,
-       :deploy_form,
-       build_deploy_form(params, socket.assigns.personal_fleets)
-     )}
+    {:noreply, assign(socket, :deploy_form, build_deploy_form(params))}
   end
 
   def handle_event("register_deployed_influencer", %{"fleet_address" => address} = params, socket) do
     opts =
       [claimant_wallets: account_wallets(socket)]
       |> maybe_put_opt(:slug, params["slug"])
-      |> maybe_put_opt(:forked_from_fleet_id, params["personal_fleet_slug"])
 
     case Influencer.register_verified_fleet(address, opts) do
       {:ok, fleet} ->
@@ -118,7 +110,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
              "Verified on Base and registered #{fleet.name} (#{short_addr(fleet.influencer_address)}).",
            form_error: nil
          )
-         |> push_navigate(to: "/keyfleet/influencer/#{fleet.slug}/curve")}
+         |> push_navigate(to: "/keyfleet/leader/#{fleet.slug}/curve")}
 
       {:error, reason} ->
         {:noreply,
@@ -140,7 +132,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
            influencer_fleets: load_influencer_fleets(),
            verify_address: "",
            status_notice:
-             "Verified #{fleet.name} on Base and indexed in the directory (/keyfleet/influencer/#{fleet.slug}/curve).",
+             "Verified #{fleet.name} on Base and indexed in the directory (/keyfleet/leader/#{fleet.slug}/curve).",
            form_error: nil
          )}
 
@@ -254,20 +246,6 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
     end
   end
 
-  defp load_personal_fleets(socket) do
-    case ShellLive.human_actor(socket) do
-      %Human{} = actor ->
-        if Regents.Runtime.repo_started?() do
-          Fleets.my_personal_fleets!(actor: actor)
-        else
-          []
-        end
-
-      nil ->
-        []
-    end
-  end
-
   defp primary_wallet(socket) do
     case ShellLive.human_actor(socket) do
       %Human{wallet_addresses: [wallet | _]} -> wallet
@@ -282,7 +260,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
     end
   end
 
-  defp build_deploy_form(params, personal_fleets) do
+  defp build_deploy_form(params) do
     {base_price, base_price_input} =
       parse_clamped_usdc(
         params["base_price"],
@@ -299,28 +277,17 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
         InfluencerCurve.max_quad_slope()
       )
 
-    personal_slug = String.trim(params["personal_fleet_slug"] || "")
-    selected_personal = Enum.find(personal_fleets, &(&1.slug == personal_slug))
-
     %{
-      name: pick_deploy_text(params["name"], selected_personal, :name),
-      description: pick_deploy_text(params["description"], selected_personal, :description),
+      name: String.trim(params["name"] || ""),
+      description: String.trim(params["description"] || ""),
       image_link: String.trim(params["image_link"] || ""),
       slug: String.trim(params["slug"] || ""),
-      personal_fleet_slug: personal_slug,
       base_price: base_price,
       base_price_input: base_price_input,
       quad_slope: quad_slope,
       quad_slope_input: quad_slope_input,
       checkpoints: InfluencerCurve.sample_checkpoints(base_price, quad_slope)
     }
-  end
-
-  defp pick_deploy_text(raw, selected, field) do
-    case String.trim(raw || "") do
-      "" -> (selected && Map.get(selected, field)) || ""
-      text -> text
-    end
   end
 
   defp compute_trade_quotes(fleet, paid_supply, amount) do
@@ -389,7 +356,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
     ~H"""
     <RegentsWeb.Keyfleet.Layouts.page_frame
       id="keyfleet-influencer-curve-frame"
-      current_path={"/keyfleet/influencer/#{@fleet.slug}/curve"}
+      current_path={"/keyfleet/leader/#{@fleet.slug}/curve"}
       account_control={@account_control}
     >
       <main
@@ -401,7 +368,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
       >
         <header class="kf-activate__head">
           <p class="kf-activate__kicker">
-            Keyfleet v2 · Influencer Fleet #{Map.get(@fleet, :influencer_id) || 1} · Base Mainnet (8453)
+            Keyfleet v2 · Leader Fleet #{Map.get(@fleet, :influencer_id) || 1} · Base Mainnet (8453)
           </p>
           <h1 id="influencer-fleet-title" tabindex="-1"><bdi>{@fleet.name}</bdi></h1>
           <p :if={@fleet.description} class="kf-activate__lede"><bdi>{@fleet.description}</bdi></p>
@@ -414,23 +381,20 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             >
               <code>{@fleet.influencer_address}</code>
             </a>
-            · Creator (Genesis Key #1): <code>{short_addr(@fleet.creator_address)}</code>
-            <span :if={@fleet.forked_from_fleet_id}>
-              · Graduated from <code>{@fleet.forked_from_fleet_id}</code>
-            </span>
+            · Leader (Genesis Key #1): <code>{short_addr(@fleet.creator_address)}</code>
           </p>
           <div class="kf-activate__actions">
-            <a href={"/keyfleet/influencer/#{@fleet.slug}"} class="rg-button rg-button--secondary">
+            <a href={"/keyfleet/leader/#{@fleet.slug}"} class="rg-button rg-button--secondary">
               <span class="rg-button__label">Rooms &amp; Hall</span>
             </a>
             <a
-              href={"/keyfleet/influencer/#{@fleet.slug}/workspace"}
+              href={"/keyfleet/leader/#{@fleet.slug}/workspace"}
               class="rg-button rg-button--secondary"
             >
               <span class="rg-button__label">ActiveGraph Workspace</span>
             </a>
             <a
-              href={"/keyfleet/influencer/#{@fleet.slug}/workspace?place=docs"}
+              href={"/keyfleet/leader/#{@fleet.slug}/workspace?place=docs"}
               class="rg-button rg-button--secondary"
             >
               <span class="rg-button__label">Marimo Notebooks</span>
@@ -438,8 +402,8 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             <a href={"/keyfleet/fleets/#{@fleet.id}/trading"} class="rg-button rg-button--quiet">
               <span class="rg-button__label">Trading Board</span>
             </a>
-            <a href="/keyfleet/influencer" class="rg-button rg-button--quiet">
-              <span class="rg-button__label">All Influencer Fleets</span>
+            <a href="/keyfleet/leader" class="rg-button rg-button--quiet">
+              <span class="rg-button__label">All Leader Fleets</span>
             </a>
           </div>
         </header>
@@ -509,7 +473,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             <code>{InfluencerCurve.format_usdc(@fleet.influencer_base_price)}</code>
             · Slope <code>{InfluencerCurve.format_usdc(@fleet.influencer_quad_slope)}</code>
             / s²
-            · Fee split: <strong>2% Creator · 2% Active Key Holders · 1% REGENT Stakers</strong>.
+            · Fee split: <strong>2% Leader · 2% Active Key Holders · 1% REGENT Stakers</strong>.
           </p>
           <p :if={!@live_state.live?} id="influencer-offline-preview" class="kf-activate__note">
             Showing offline curve preview — click <strong>Refresh Base state</strong>
@@ -555,7 +519,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
                   <dd>{InfluencerCurve.format_usdc(@quotes.buy.principal)}</dd>
                 </div>
                 <div>
-                  <dt>Creator (2%) / Holders (2%) / Stakers (1%)</dt>
+                  <dt>Leader (2%) / Holders (2%) / Stakers (1%)</dt>
                   <dd>
                     {InfluencerCurve.format_usdc(@quotes.buy.creator_fee)} / {InfluencerCurve.format_usdc(
                       @quotes.buy.holders_fee
@@ -594,7 +558,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
                   <dd>{InfluencerCurve.format_usdc(@quotes.sell.principal)}</dd>
                 </div>
                 <div>
-                  <dt>Creator (2%) / Holders (2%) / Stakers (1%)</dt>
+                  <dt>Leader (2%) / Holders (2%) / Stakers (1%)</dt>
                   <dd>
                     {InfluencerCurve.format_usdc(@quotes.sell.creator_fee)} / {InfluencerCurve.format_usdc(
                       @quotes.sell.holders_fee
@@ -695,7 +659,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
     ~H"""
     <RegentsWeb.Keyfleet.Layouts.page_frame
       id="keyfleet-influencer-frame"
-      current_path="/keyfleet/influencer"
+      current_path="/keyfleet/leader"
       account_control={@account_control}
     >
       <main
@@ -711,15 +675,15 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
           <p class="kf-activate__kicker">
             Keyfleet v2 · Base Mainnet (Chain 8453) · Permissionless Launchpad
           </p>
-          <h1 id="influencer-launchpad-title" tabindex="-1">Influencer Fleets</h1>
+          <h1 id="influencer-launchpad-title" tabindex="-1">Leader Fleets</h1>
           <p class="kf-activate__lede">
-            Launch a sovereign creator fleet on Base with permanent non-sellable
+            Launch a sovereign Leader Fleet on Base with permanent non-sellable
             <strong>Genesis Key #1</strong>
             and an instant-liquidity shallow quadratic USDC bonding curve (<code>100%</code>
             reserve-backed redemptions,
             zero DAO treasury, zero governance). Every buy and sell splits <strong>5%</strong>:
             <code>2%</code>
-            Creator · <code>2%</code>
+            Leader · <code>2%</code>
             Active Key Holders · <code>1%</code> <code>REGENT</code>
             Stakers.
           </p>
@@ -763,7 +727,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
         >
           <div class="kf-activate__step-head">
             <div>
-              <h2 id="influencer-deploy-title">Deploy an Influencer Fleet on Base</h2>
+              <h2 id="influencer-deploy-title">Deploy a Leader Fleet on Base</h2>
             </div>
             <span
               id="influencer-factory-status"
@@ -777,7 +741,8 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
           </div>
 
           <p class="kf-activate__note">
-            Connect any Base wallet to deploy directly to <code>KeyfleetInfluencerFactory</code>
+            Every Leader Fleet starts from the same clean baseline on Base. Connect any Base wallet to deploy directly to
+            <code>KeyfleetInfluencerFactory</code>
             (if the permissionless factory is not yet deployed on Base, your browser automatically sends the deterministic
             <code>CREATE2</code>
             factory tx first to <code>{@deploy_config.create2_deployer}</code>, then deploys your fleet).
@@ -789,26 +754,6 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             phx-submit="update_deploy_form"
             class="kf-form kf-influencer__form"
           >
-            <label :if={@personal_fleets != []} class="kf-form__field">
-              <span>Fork from Personal Fleet (<code>personalFleetSlug</code>, optional)</span>
-              <select
-                id="influencer-deploy-personal-slug"
-                name="deploy[personal_fleet_slug]"
-                data-deploy-personal-slug
-              >
-                <option value="" selected={@deploy_form.personal_fleet_slug == ""}>
-                  Standalone Influencer Fleet
-                </option>
-                <option
-                  :for={pf <- @personal_fleets}
-                  value={pf.slug}
-                  selected={@deploy_form.personal_fleet_slug == pf.slug}
-                >
-                  {pf.name} ({pf.slug})
-                </option>
-              </select>
-            </label>
-
             <div class="kf-form__grid">
               <label class="kf-form__field">
                 <span>Fleet Name (1–100 chars)</span>
@@ -922,10 +867,10 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
                 data-base-price-micro={@deploy_form.base_price}
                 data-quad-slope-micro={@deploy_form.quad_slope}
               >
-                <span class="rg-button__label">Deploy Influencer Fleet on Base</span>
+                <span class="rg-button__label">Deploy Leader Fleet on Base</span>
               </button>
               <span :if={is_nil(@actor)} class="kf-activate__note">
-                Tip: sign in to link your Personal Fleets and paired agents.
+                Tip: sign in to link your paired agents and Base wallet.
               </span>
             </div>
           </form>
@@ -937,15 +882,15 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
           aria-labelledby="influencer-directory-title"
         >
           <div class="kf-activate__step-head">
-            <h2 id="influencer-directory-title">Live Influencer Fleets</h2>
+            <h2 id="influencer-directory-title">Live Leader Fleets</h2>
             <span class="kf-activate__badge">{length(@influencer_fleets)} deployed</span>
           </div>
 
           <Regent.Primitives.empty_state
             :if={@influencer_fleets == []}
-            title="No Influencer Fleets deployed yet"
+            title="No Leader Fleets deployed yet"
           >
-            Deploy the first sovereign Influencer Fleet on Base above — Genesis Key #1 is minted to your wallet automatically.
+            Deploy the first sovereign Leader Fleet on Base above — Genesis Key #1 is minted to your wallet automatically.
           </Regent.Primitives.empty_state>
 
           <ul :if={@influencer_fleets != []} class="kf-activate__list">
@@ -956,7 +901,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             >
               <div class="kf-personal__meta">
                 <p class="kf-activate__kicker">
-                  Influencer #{fleet.influencer_id || 1} · {short_addr(fleet.influencer_address)}
+                  Leader #{fleet.influencer_id || 1} · {short_addr(fleet.influencer_address)}
                 </p>
                 <h3><bdi>{fleet.name}</bdi></h3>
                 <p :if={fleet.description} class="kf-activate__note">
@@ -968,24 +913,24 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
                   )} · Slope {InfluencerCurve.format_usdc(
                     fleet.influencer_quad_slope || InfluencerCurve.default_quad_slope()
                   )}/s²
-                  · Creator <code>{short_addr(fleet.creator_address)}</code>
+                  · Leader <code>{short_addr(fleet.creator_address)}</code>
                 </p>
               </div>
               <div class="kf-activate__actions">
                 <a
-                  href={"/keyfleet/influencer/#{fleet.slug}/curve"}
+                  href={"/keyfleet/leader/#{fleet.slug}/curve"}
                   class="rg-button rg-button--primary"
                 >
                   <span class="rg-button__label">Buy / Sell Keys</span>
                 </a>
                 <a
-                  href={"/keyfleet/influencer/#{fleet.slug}"}
+                  href={"/keyfleet/leader/#{fleet.slug}"}
                   class="rg-button rg-button--secondary"
                 >
                   <span class="rg-button__label">Open Fleet</span>
                 </a>
                 <a
-                  href={"/keyfleet/influencer/#{fleet.slug}/workspace"}
+                  href={"/keyfleet/leader/#{fleet.slug}/workspace"}
                   class="rg-button rg-button--quiet"
                 >
                   <span class="rg-button__label">Workspace</span>
@@ -1001,7 +946,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
           aria-labelledby="influencer-verify-title"
         >
           <div class="kf-activate__step-head">
-            <h2 id="influencer-verify-title">Index an Existing Base Influencer Fleet</h2>
+            <h2 id="influencer-verify-title">Index an Existing Base Leader Fleet</h2>
             <span class="kf-activate__badge">On-Chain Factory Verified</span>
           </div>
           <p class="kf-activate__note">
@@ -1071,36 +1016,36 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
         <span class="kf-activate__badge">HTTP · Hosted MCP · WebMCP</span>
       </div>
       <p class="kf-activate__note">
-        Query live verified Influencer Fleets, compute exact shallow-quadratic curve quotes, or build unsigned Base (<code>8453</code>) transactions for your own wallet to sign — Regents never holds private keys.
+        Query live verified Leader Fleets, compute exact shallow-quadratic curve quotes, or build unsigned Base (<code>8453</code>) transactions for your own wallet to sign — Regents never holds private keys.
       </p>
       <dl class="kf-influencer__rows">
         <div>
           <dt>Public HTTP directory &amp; quotes</dt>
           <dd>
-            <code>GET /api/v1/keyfleet/influencer</code>
-            · <code>GET /api/v1/keyfleet/influencer/{@sample_slug}/quote?side=buy&amp;amount=1</code>
+            <code>GET /api/v1/keyfleet/leader</code>
+            · <code>GET /api/v1/keyfleet/leader/{@sample_slug}/quote?side=buy&amp;amount=1</code>
           </dd>
         </div>
         <div>
           <dt>Prepare unsigned Base tx (deploy / buy / sell / claim / flush)</dt>
           <dd>
-            <code>POST /api/v1/keyfleet/influencer/prepare-tx</code>
-            · Hosted MCP: <code>keyfleet_influencer_fleets_list</code>, <code>keyfleet_influencer_quote</code>,
-            <code>keyfleet_influencer_prepare_tx</code>
+            <code>POST /api/v1/keyfleet/leader/prepare-tx</code>
+            · Hosted MCP: <code>keyfleet_leader_fleets_list</code>, <code>keyfleet_leader_quote</code>,
+            <code>keyfleet_leader_prepare_tx</code>
           </dd>
         </div>
       </dl>
       <div class="kf-activate__actions">
         <a
           id="influencer-skill-pack-link"
-          href="/keyfleet/skills/influencer/SKILL.md"
+          href="/keyfleet/skills/leader/SKILL.md"
           class="rg-button rg-button--secondary"
         >
-          <span class="rg-button__label">Influencer Skill Pack (SKILL.md)</span>
+          <span class="rg-button__label">Leader Skill Pack (SKILL.md)</span>
         </a>
         <a
           id="influencer-automations-link"
-          href="/keyfleet/automations?pack=influencer"
+          href="/keyfleet/automations?pack=leader"
           class="rg-button rg-button--secondary"
         >
           <span class="rg-button__label">Recurring Automations</span>
@@ -1115,9 +1060,9 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
     </section>
 
     <AgentReturnKit.access product="keyfleet" command={@cli_command}>
-      Query live bonding-curve quotes at <code>/api/v1/keyfleet/influencer</code>, read rooms and ActiveGraph tasks, and schedule recurring loops via
-      <a href="/keyfleet/automations?pack=influencer">Influencer automations</a>
-      or the <a href="/keyfleet/skills/influencer/SKILL.md">Influencer skill pack</a>.
+      Query live bonding-curve quotes at <code>/api/v1/keyfleet/leader</code>, read rooms and ActiveGraph tasks, and schedule recurring loops via
+      <a href="/keyfleet/automations?pack=leader">Leader automations</a>
+      or the <a href="/keyfleet/skills/leader/SKILL.md">Leader skill pack</a>.
     </AgentReturnKit.access>
     """
   end

@@ -225,17 +225,26 @@ defmodule Regents.Keyfleet.Fleets do
 
   def influencer?(_other), do: false
 
-  @doc "Fetches a public Influencer Fleet record by slug, or nil."
-  def get_influencer_by_slug(slug) when is_binary(slug) and slug != "" do
+  @doc "Fetches a public Leader Fleet record by slug, or nil."
+  def get_leader_by_slug(slug) when is_binary(slug) and slug != "" do
     if repo_ready?() do
-      case get_fleet_by_path("/keyfleet/influencer/" <> slug, actor: %System{}) do
-        {:ok, %Fleet{kind: :influencer, archived_at: nil} = fleet} -> fleet
-        _ -> nil
+      with nil <- fetch_leader_by_path("/keyfleet/leader/" <> slug) do
+        fetch_leader_by_path("/keyfleet/influencer/" <> slug)
       end
     end
   end
 
-  def get_influencer_by_slug(_other), do: nil
+  def get_leader_by_slug(_other), do: nil
+
+  defp fetch_leader_by_path(path) do
+    case get_fleet_by_path(path, actor: %System{}) do
+      {:ok, %Fleet{kind: :influencer, archived_at: nil} = fleet} -> fleet
+      _ -> nil
+    end
+  end
+
+  @doc "Alias for `get_leader_by_slug/1`."
+  def get_influencer_by_slug(slug), do: get_leader_by_slug(slug)
 
   @doc "PubSub topic for public Influencer Fleet directory changes."
   def influencer_topic, do: "keyfleet:fleets:influencer"
@@ -306,8 +315,11 @@ defmodule Regents.Keyfleet.Fleets do
   def at_path("/keyfleet/personal/" <> _rest = path, actor),
     do: find_personal_by_path(path, actor)
 
+  def at_path("/keyfleet/leader/" <> _rest = path, _actor),
+    do: find_leader_by_path(path)
+
   def at_path("/keyfleet/influencer/" <> _rest = path, _actor),
-    do: find_influencer_by_path(path)
+    do: find_leader_by_path(path)
 
   def at_path(path, _actor) when is_binary(path), do: find_in_catalog(path)
   def at_path(_other, _actor), do: nil
@@ -324,7 +336,7 @@ defmodule Regents.Keyfleet.Fleets do
         "PERSONAL—" <> padded(token_id, 3)
 
       %{kind: :influencer} ->
-        "INFLUENCER—" <> padded(token_id, 3)
+        "LEADER—" <> padded(token_id, 3)
 
       %{card_label: card, type_number: number} when is_binary(card) ->
         Enum.join([card, padded(number || 1, 3), padded(token_id, 3)], "—")
@@ -571,10 +583,13 @@ defmodule Regents.Keyfleet.Fleets do
     end
   end
 
-  defp find_influencer_by_path("/keyfleet/influencer/" <> rest) do
+  defp find_leader_by_path("/keyfleet/leader/" <> rest), do: find_leader_slug(rest)
+  defp find_leader_by_path("/keyfleet/influencer/" <> rest), do: find_leader_slug(rest)
+
+  defp find_leader_slug(rest) do
     slug = rest |> String.split("/", parts: 2) |> hd()
 
-    case get_influencer_by_slug(slug) do
+    case get_leader_by_slug(slug) do
       %Fleet{} = fleet -> to_catalog_entry(fleet)
       nil -> nil
     end
@@ -583,7 +598,7 @@ defmodule Regents.Keyfleet.Fleets do
   defp fallback_path("pf_" <> rest), do: "/keyfleet/personal/" <> String.replace(rest, "_", "-")
 
   defp fallback_path("inf_" <> rest),
-    do: "/keyfleet/influencer/" <> String.replace(rest, "_", "-")
+    do: "/keyfleet/leader/" <> String.replace(rest, "_", "-")
 
   defp fallback_path(fleet_id), do: "/keyfleet/app/fleets/#{fleet_id}"
 

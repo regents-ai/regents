@@ -76,7 +76,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       |> load_fleets()
       |> load_paired_agents()
 
-    {:ok, assign(socket, :influencer_sim, build_influencer_sim(%{}, socket.assigns.fleets))}
+    {:ok, assign(socket, :influencer_sim, build_influencer_sim(%{}))}
   end
 
   @impl true
@@ -177,13 +177,11 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   def handle_event("simulate_influencer", %{"sim" => params}, socket) when is_map(params) do
-    {:noreply,
-     assign(socket, :influencer_sim, build_influencer_sim(params, socket.assigns.fleets))}
+    {:noreply, assign(socket, :influencer_sim, build_influencer_sim(params))}
   end
 
   def handle_event("simulate_influencer", params, socket) when is_map(params) do
-    {:noreply,
-     assign(socket, :influencer_sim, build_influencer_sim(params, socket.assigns.fleets))}
+    {:noreply, assign(socket, :influencer_sim, build_influencer_sim(params))}
   end
 
   def handle_event("register_deployed_influencer", %{"fleet_address" => address} = params, socket) do
@@ -196,17 +194,16 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     opts =
       [claimant_wallets: claimant_wallets]
       |> maybe_put_opt(:slug, params["slug"])
-      |> maybe_put_opt(:forked_from_fleet_id, params["personal_fleet_slug"])
 
     case Influencer.register_verified_fleet(address, opts) do
       {:ok, fleet} ->
         {:noreply,
          socket
          |> assign(
-           status_notice: "Verified on Base and launched Influencer Fleet #{fleet.name}.",
+           status_notice: "Verified on Base and launched Leader Fleet #{fleet.name}.",
            form_error: nil
          )
-         |> push_navigate(to: "/keyfleet/influencer/#{fleet.slug}/curve")}
+         |> push_navigate(to: "/keyfleet/leader/#{fleet.slug}/curve")}
 
       {:error, reason} ->
         {:noreply,
@@ -412,7 +409,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     end
   end
 
-  defp build_influencer_sim(params, fleets) do
+  defp build_influencer_sim(params) do
     {base_price, base_price_input} =
       parse_clamped_usdc(
         params["base_price"],
@@ -437,11 +434,6 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     max_trade = min(@max_sim_trade_size, InfluencerCurve.max_paid_supply() - current_supply)
     trade_size = parse_clamped_int(params["trade_size"], @default_sim_trade_size, 1, max_trade)
 
-    selected_slug =
-      pick_fleet_slug(params["personal_fleet_slug"], Enum.map(fleets, &fleet_slug/1))
-
-    selected_fleet = Enum.find(fleets, &(fleet_slug(&1) == selected_slug))
-
     {buy_quote, sell_quote} =
       compute_sim_quotes(current_supply, trade_size, base_price, quad_slope)
 
@@ -453,23 +445,14 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       current_supply: current_supply,
       total_keys: 1 + current_supply,
       trade_size: trade_size,
-      personal_fleet_slug: selected_slug,
-      deploy_name: pick_deploy_field(params["deploy_name"], selected_fleet, :name),
-      deploy_description:
-        pick_deploy_field(params["deploy_description"], selected_fleet, :description),
+      deploy_name: String.trim(params["deploy_name"] || ""),
+      deploy_description: String.trim(params["deploy_description"] || ""),
       spot_price: InfluencerCurve.price_at(current_supply, base_price, quad_slope),
       locked_reserve: InfluencerCurve.reserve_at(current_supply, base_price, quad_slope),
       buy_quote: buy_quote,
       sell_quote: sell_quote,
       checkpoints: InfluencerCurve.sample_checkpoints(base_price, quad_slope)
     }
-  end
-
-  defp pick_deploy_field(raw, selected_fleet, field) do
-    case String.trim(raw || "") do
-      "" -> (selected_fleet && Map.get(selected_fleet, field)) || ""
-      custom -> custom
-    end
   end
 
   defp compute_sim_quotes(current_supply, trade_size, base_price, quad_slope) do
@@ -525,13 +508,6 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       _other -> Map.get(fleet, :id, "")
     end
   end
-
-  defp pick_fleet_slug(raw, fleet_slugs) when is_binary(raw) do
-    trimmed = String.trim(raw)
-    if trimmed != "" and trimmed in fleet_slugs, do: trimmed, else: ""
-  end
-
-  defp pick_fleet_slug(_raw, _fleet_slugs), do: ""
 
   defp active_playbook_fleet(fleets, selected_id) do
     found =
@@ -717,7 +693,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     actor = ShellLive.human_actor(%{assigns: assigns})
     fleets = Map.get(assigns, :fleets, [])
     paired_agents = Map.get(assigns, :paired_agents, [])
-    influencer_sim = Map.get(assigns, :influencer_sim) || build_influencer_sim(%{}, fleets)
+    influencer_sim = Map.get(assigns, :influencer_sim) || build_influencer_sim(%{})
     deploy_config = Map.get(assigns, :deploy_config) || Influencer.deployment_config()
     playbook_fleet = active_playbook_fleet(fleets, Map.get(assigns, :playbook_fleet_id))
     seeded_sprints = Map.get(assigns, :seeded_sprints, %{})
@@ -1396,7 +1372,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         <Regent.Primitives.disclosure
           id="influencer-graduation-preview-details"
           class="kf-personal__disclosure"
-          summary="Influencer Fleet simulator"
+          summary="Leader Fleet simulator"
           phx-mounted={JS.ignore_attributes(["open"])}
         >
           <section
@@ -1409,15 +1385,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             data-create2-calldata={@deploy_config.create2_calldata}
             data-usdc={@deploy_config.usdc_address}
           >
-            <h2 id="influencer-graduation-title">Graduate to an Influencer Fleet · Deploy on Base</h2>
+            <h2 id="influencer-graduation-title">Launch a Leader Fleet · Deploy on Base</h2>
             <p class="kf-activate__note">
-              Fork a solo Personal Fleet (<code>personalFleetSlug</code>) into a sovereign <strong>Influencer Fleet</strong>: you keep permanent non-sellable <strong>Genesis Key #1</strong>,
+              Every <strong>Leader Fleet</strong> starts fresh from the same clean baseline on Base: you keep permanent non-sellable <strong>Genesis Key #1</strong>,
               while fans and paired agents buy and sell whole subscriber Keys against an instant-liquidity
               shallow quadratic USDC reserve (<code>100%</code>
               reserve-backed redemptions, zero DAO treasury,
               zero governance). Every buy and sell routes an exact <strong>5% fee split</strong>:
               <code>2%</code>
-              Creator · <code>2%</code>
+              Leader · <code>2%</code>
               Active Key Holders · <code>1%</code> <code>REGENT</code>
               Stakers.
             </p>
@@ -1436,29 +1412,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               phx-submit="simulate_influencer"
               class="kf-form kf-influencer__form"
             >
-              <label :if={@actor != nil and @fleets != []} class="kf-form__field">
-                <span>Personal Fleet to fork (<code>personalFleetSlug</code>, optional)</span>
-                <select
-                  id="influencer-sim-slug"
-                  name="sim[personal_fleet_slug]"
-                  data-deploy-personal-slug
-                >
-                  <option value="" selected={@influencer_sim.personal_fleet_slug == ""}>
-                    Standalone Influencer Fleet (no linked Personal Fleet)
-                  </option>
-                  <option
-                    :for={fleet <- @fleets}
-                    value={fleet_slug(fleet)}
-                    selected={@influencer_sim.personal_fleet_slug == fleet_slug(fleet)}
-                  >
-                    {fleet.name} ({fleet_slug(fleet)})
-                  </option>
-                </select>
-              </label>
-
               <div class="kf-form__grid">
                 <label class="kf-form__field">
-                  <span>Influencer Fleet Name (for Base deploy)</span>
+                  <span>Leader Fleet Name (for Base deploy)</span>
                   <input
                     id="influencer-sim-deploy-name"
                     type="text"
@@ -1478,7 +1434,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                     name="sim[deploy_description]"
                     value={@influencer_sim.deploy_description}
                     maxlength="240"
-                    placeholder="Sovereign creator swarm on Base."
+                    placeholder="Sovereign Leader Fleet on Base."
                     data-deploy-description
                   />
                 </label>
@@ -1542,12 +1498,6 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 ·
                 Active Keys: <strong>{@influencer_sim.total_keys}</strong>
                 (Genesis Key #1 + {@influencer_sim.current_supply} paid).
-                <span
-                  :if={@influencer_sim.personal_fleet_slug != ""}
-                  id="influencer-sim-selected-slug"
-                >
-                  · Fork slug: <code>{@influencer_sim.personal_fleet_slug}</code>
-                </span>
               </p>
             </form>
 
@@ -1594,7 +1544,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                     <dd>{InfluencerCurve.format_usdc(@influencer_sim.buy_quote.principal)}</dd>
                   </div>
                   <div>
-                    <dt>Creator fee (2%)</dt>
+                    <dt>Leader fee (2%)</dt>
                     <dd>{InfluencerCurve.format_usdc(@influencer_sim.buy_quote.creator_fee)}</dd>
                   </div>
                   <div>
@@ -1627,7 +1577,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                     <dd>{InfluencerCurve.format_usdc(@influencer_sim.sell_quote.principal)}</dd>
                   </div>
                   <div>
-                    <dt>Creator fee (2%)</dt>
+                    <dt>Leader fee (2%)</dt>
                     <dd>{InfluencerCurve.format_usdc(@influencer_sim.sell_quote.creator_fee)}</dd>
                   </div>
                   <div>
@@ -1652,7 +1602,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 <p :if={is_nil(@influencer_sim.sell_quote)} class="kf-activate__note">
                   Set Current Paid Keys to at least {@influencer_sim.trade_size} to quote selling {key_plural(
                     @influencer_sim.trade_size
-                  )}. Creator Genesis Key #1 is permanently non-sellable.
+                  )}. Leader Genesis Key #1 is permanently non-sellable.
                 </p>
               </div>
             </div>
@@ -1695,19 +1645,18 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 data-create2-calldata={@deploy_config.create2_calldata}
                 data-base-price-micro={@influencer_sim.base_price}
                 data-quad-slope-micro={@influencer_sim.quad_slope}
-                data-deploy-personal-slug={@influencer_sim.personal_fleet_slug}
                 data-deploy-name={@influencer_sim.deploy_name}
                 data-deploy-description={@influencer_sim.deploy_description}
               >
-                <span class="rg-button__label">Deploy Influencer Fleet on Base</span>
+                <span class="rg-button__label">Deploy Leader Fleet on Base</span>
               </button>
-              <a href="/keyfleet/influencer" class="rg-button rg-button--secondary">
-                <span class="rg-button__label">Open Influencer Launchpad &amp; Directory</span>
+              <a href="/keyfleet/leader" class="rg-button rg-button--secondary">
+                <span class="rg-button__label">Open Leader Launchpad &amp; Directory</span>
               </a>
             </div>
 
             <p id="influencer-graduation-callout" class="kf-activate__paired-notice">
-              v2 contracts (<code>KeyfleetInfluencer.sol</code>) live via deterministic Base factory <code>{short_addr(@deploy_config.factory_address)}</code>. Personal Fleets remain free and private unless you explicitly deploy an Influencer Fleet.
+              v2 contracts (<code>KeyfleetInfluencer.sol</code>) live via deterministic Base factory <code>{short_addr(@deploy_config.factory_address)}</code>. Personal Fleets remain free and private; Leader Fleets launch independently on Base.
             </p>
           </section>
         </Regent.Primitives.disclosure>

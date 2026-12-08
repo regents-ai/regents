@@ -552,7 +552,7 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
   defp view(place, _params), do: place
 
   defp schedule_pack(true, _influencer?), do: "personal"
-  defp schedule_pack(false, true), do: "influencer"
+  defp schedule_pack(false, true), do: "leader"
   defp schedule_pack(false, false), do: "classic"
 
   attr :fleet, :map, required: true
@@ -652,10 +652,10 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
       id="fleet-entry"
       class="fleet-entry fleet-entry--influencer"
       data-entry="influencer-curve"
-      aria-label="Influencer fleet curve access"
+      aria-label="Leader fleet curve access"
     >
       <p class="fleet-entry__line">
-        Shallow quadratic USDC bonding curve on Base · 100% reserve-backed redemptions · 2% Creator / 2% Holders / 1% REGENT Stakers (zero DAO governance).
+        Shallow quadratic USDC bonding curve on Base · 100% reserve-backed redemptions · 2% Leader / 2% Holders / 1% REGENT Stakers (zero DAO governance).
       </p>
       <div class="kf-activate__actions">
         <.link
@@ -671,8 +671,8 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
         >
           <span class="rg-button__label">Trading board</span>
         </.link>
-        <a href="/keyfleet/influencer" class="rg-button rg-button--quiet">
-          <span class="rg-button__label">All Influencer Fleets</span>
+        <a href="/keyfleet/leader" class="rg-button rg-button--quiet">
+          <span class="rg-button__label">All Leader Fleets</span>
         </a>
       </div>
     </section>
@@ -685,10 +685,10 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
       id="fleet-entry"
       class="fleet-entry fleet-entry--influencer"
       data-entry="influencer-holder"
-      aria-label="Influencer fleet"
+      aria-label="Leader fleet"
     >
       <p class="fleet-entry__line">
-        Influencer Key holder · Trade on the 100% reserve-backed Base curve or claim accrued 2% holder USDC rewards.
+        Leader Key holder · Trade on the 100% reserve-backed Base curve or claim accrued 2% holder USDC rewards.
       </p>
       <div class="kf-activate__actions">
         <.link

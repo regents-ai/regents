@@ -82,12 +82,12 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
   end
 
   describe "routing, sidebar, public docs, and HomeLive integration" do
-    test "routes /keyfleet/influencer, /curve, and all RouteCatalog workspace subpaths" do
+    test "routes /keyfleet/leader, /curve, RouteCatalog workspace subpaths, and 301-redirects legacy /keyfleet/influencer*" do
       assert %{phoenix_live_view: {InfluencerLive, :index, _, _}} =
                Phoenix.Router.route_info(
                  RegentsWeb.Router,
                  "GET",
-                 "/keyfleet/influencer",
+                 "/keyfleet/leader",
                  "localhost"
                )
 
@@ -98,7 +98,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
                Phoenix.Router.route_info(
                  RegentsWeb.Router,
                  "GET",
-                 "/keyfleet/influencer/alpha-1/curve",
+                 "/keyfleet/leader/alpha-1/curve",
                  "localhost"
                )
 
@@ -112,29 +112,45 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
           ] do
         assert %{
                  phoenix_live_view: {ShellLive, ^expected_live_action, _, _},
-                 path_params: %{"fleet_group" => "influencer", "fleet_ref" => "alpha-1"}
+                 path_params: %{"fleet_group" => "leader", "fleet_ref" => "alpha-1"}
                } =
                  Phoenix.Router.route_info(
                    RegentsWeb.Router,
                    "GET",
-                   "/keyfleet/influencer/alpha-1" <> suffix,
+                   "/keyfleet/leader/alpha-1" <> suffix,
                    "localhost"
                  )
       end
 
-      assert AppSidebar.workspace?("/keyfleet/influencer")
-      assert AppSidebar.workspace?("/keyfleet/influencer/alpha-1/curve")
-      assert %{markdown: md} = PublicDocuments.document("/keyfleet/influencer")
+      # Legacy /keyfleet/influencer* routes permanently redirect (301) to /keyfleet/leader*
+      for {legacy_path, expected_location} <- [
+            {"/keyfleet/influencer", "/keyfleet/leader"},
+            {"/keyfleet/influencer/alpha-1/curve", "/keyfleet/leader/alpha-1/curve"},
+            {"/keyfleet/influencer/alpha-1/workspace?place=docs",
+             "/keyfleet/leader/alpha-1/workspace?place=docs"}
+          ] do
+        conn =
+          Plug.Test.conn(:get, legacy_path)
+          |> RegentsWeb.Router.call(RegentsWeb.Router.init([]))
+
+        assert conn.status == 301
+        assert Plug.Conn.get_resp_header(conn, "location") == [expected_location]
+      end
+
+      assert AppSidebar.workspace?("/keyfleet/leader")
+      assert AppSidebar.workspace?("/keyfleet/leader/alpha-1/curve")
+      assert %{markdown: md} = PublicDocuments.document("/keyfleet/leader")
+      assert md =~ "Leader Fleets"
       assert md =~ "0x63F298495a3eBdD5A1DEC757cD16dd6E50640505"
-      assert_raise NotFoundError, fn -> RouteCatalog.influencer_id!("missing-slug") end
+      assert_raise NotFoundError, fn -> RouteCatalog.leader_id!("missing-slug") end
     end
 
-    test "HomeLive.directory_entry formats deployed Influencer Fleets cleanly" do
+    test "HomeLive.directory_entry formats deployed Leader Fleets cleanly" do
       entry = %{
         id: "inf_1_alpha",
         name: "Alpha Signal",
         kind: :influencer,
-        path: "/keyfleet/influencer/alpha-1",
+        path: "/keyfleet/leader/alpha-1",
         description: "Base quadratic curve fleet"
       }
 
@@ -142,9 +158,9 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
       rendered = HomeLive.directory_entry(entry, sale)
 
       assert rendered.kind == :influencer
-      assert rendered.path == "/keyfleet/influencer/alpha-1/curve"
+      assert rendered.path == "/keyfleet/leader/alpha-1/curve"
       assert rendered.coming_soon? == false
-      assert rendered.status == "Influencer · Base"
+      assert rendered.status == "Leader · Base"
     end
 
     test "HomeLive ?buy=1 opens buy_open directly and /personal/:slug/trading does not pipe through :keyfleet_sea" do
@@ -172,8 +188,8 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
     end
   end
 
-  describe "/keyfleet/influencer launchpad (:index)" do
-    test "renders Base CREATE2 factory config, deploy form, curve preview, and rejects spoofed registrations" do
+  describe "/keyfleet/leader launchpad (:index)" do
+    test "renders Base CREATE2 factory config, deploy form without fork choice, curve preview, and rejects spoofed registrations" do
       Application.put_env(:regents, :influencer_verifier, fn _addr ->
         {:error, :not_factory_fleet}
       end)
@@ -181,7 +197,12 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
       {:ok, socket} = InfluencerLive.mount(%{}, %{}, base_socket(:index))
       doc = render_component(&InfluencerLive.render/1, socket.assigns) |> parse!()
 
-      assert text(doc, "#influencer-launchpad-title") == "Influencer Fleets"
+      assert text(doc, "#influencer-launchpad-title") == "Leader Fleets"
+      assert Floki.find(doc, "#influencer-deploy-personal-slug") == []
+      assert Floki.find(doc, "[data-deploy-personal-slug]") == []
+      refute Floki.text(doc) =~ "Fork from Personal Fleet"
+      refute Floki.text(doc) =~ "personalFleetSlug"
+      refute Floki.text(doc) =~ "Influencer Fleet"
       assert Floki.attribute(doc, "#influencer-launchpad", "phx-hook") == ["InfluencerWallet"]
 
       assert Floki.attribute(doc, "#influencer-launchpad", "data-factory") == [
@@ -258,25 +279,25 @@ defmodule RegentsWeb.Keyfleet.InfluencerLiveTest do
     end
   end
 
-  describe "/keyfleet/influencer/:slug/curve (:curve)" do
+  describe "/keyfleet/leader/:slug/curve (:curve)" do
     test "renders live bonding curve quotes, Buy/Sell/Claim/Flush wallet actions, and updates on trade" do
       fleet = %Fleets.Fleet{
         id: "inf_1_alpha",
         name: "Alpha Signal",
         slug: "alpha-1",
-        path: "/keyfleet/influencer/alpha-1",
+        path: "/keyfleet/leader/alpha-1",
         kind: :influencer,
         preset: :influencer,
         visibility: :public,
         coming_soon: false,
-        description: "Live Base influencer desk",
+        description: "Live Base leader desk",
         influencer_address: @fleet_addr,
         influencer_factory_address: Influencer.base_influencer_factory(),
         creator_address: @creator_addr,
         influencer_id: 1,
         influencer_base_price: 1_000_000,
         influencer_quad_slope: 10_000,
-        forked_from_fleet_id: "alpha-lab"
+        forked_from_fleet_id: nil
       }
 
       live_state = %{

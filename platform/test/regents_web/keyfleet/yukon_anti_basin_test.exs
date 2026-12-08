@@ -176,7 +176,7 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
       for {fleet_id, expected_primary} <- [
             {"pf_42_lab", "personal"},
             {"fleet_tech_classic", "classic"},
-            {"inf_1_demo", "influencer"},
+            {"inf_1_demo", "leader"},
             {"trading_alpha", "trading"},
             {nil, "personal"}
           ] do

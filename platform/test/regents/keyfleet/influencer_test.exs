@@ -297,8 +297,10 @@ defmodule Regents.Keyfleet.InfluencerTest do
         assert fleet.influencer_id == 42
         assert fleet.influencer_base_price == 1_000_000
         assert fleet.influencer_quad_slope == 10_000
-        assert fleet.forked_from_fleet_id == "my-lab"
-        assert fleet.path == "/keyfleet/influencer/#{fleet.slug}"
+        assert is_nil(fleet.forked_from_fleet_id)
+        assert fleet.card_label == "LEADER"
+        assert Fleets.key_name(fleet.id, 1) == "LEADER—001"
+        assert fleet.path == "/keyfleet/leader/#{fleet.slug}"
 
         # Idempotent re-registration returns the exact same fleet
         assert {:ok, same_fleet} =
@@ -307,10 +309,11 @@ defmodule Regents.Keyfleet.InfluencerTest do
         assert same_fleet.id == fleet.id
 
         # Publicly resolvable via RouteCatalog & Fleets
+        assert Fleets.get_leader_by_slug(fleet.slug).id == fleet.id
         assert Fleets.get_influencer_by_slug(fleet.slug).id == fleet.id
         assert Chain.fresh?(fleet.id)
 
-        assert RouteCatalog.fetch!("/keyfleet/influencer/:slug", %{"slug" => fleet.slug}).fleet_id ==
+        assert RouteCatalog.fetch!("/keyfleet/leader/:slug", %{"slug" => fleet.slug}).fleet_id ==
                  fleet.id
 
         assert %{slug: "general"} = Rooms.get_room!(fleet.id, "general", actor: nil)
@@ -392,7 +395,7 @@ defmodule Regents.Keyfleet.InfluencerTest do
                  )
 
         assert claimed.slug == "my-desk"
-        assert claimed.forked_from_fleet_id == "my-lab"
+        assert is_nil(claimed.forked_from_fleet_id)
 
         # A creator who handed off creatorship on-chain (keysOf == 0) loses
         # Genesis Key standing; an unreachable RPC still floors the creator to 1.

@@ -595,12 +595,12 @@ test("Keyfleet scopes WebMCP tools per route, keeps signed-out catalogs small, a
       input_schema: {type: "object", properties: {}, required: []},
     })),
     ...Array.from({length: 35}, (_, i) => ({
-      name: `influencer_op_${i}`,
-      description: `Influencer op ${i}`,
+      name: `leader_op_${i}`,
+      description: `Leader op ${i}`,
       requires: "siwa_and_pairing",
       authentication: "siwa_per_request",
       effect: "read",
-      request: {method: "GET", path: `/api/v1/keyfleet/agent/influencer/${i}`},
+      request: {method: "GET", path: `/api/v1/keyfleet/agent/leader/${i}`},
       input_schema: {type: "object", properties: {}, required: []},
     })),
   ]

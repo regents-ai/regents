@@ -14,7 +14,7 @@ defmodule RegentsWeb.Components.AppSidebar do
   @techtree_paths ~w(/techtree/app /techtree/results /techtree/wallet-bench /techtree/train
     /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/docs
     /techtree/agents /techtree/services /techtree/formal /techtree/examples /techtree/watchdog)
-  @keyfleet_paths ~w(/keyfleet/app /keyfleet/activate /keyfleet/personal /keyfleet/influencer /keyfleet/trading
+  @keyfleet_paths ~w(/keyfleet/app /keyfleet/activate /keyfleet/personal /keyfleet/leader /keyfleet/influencer /keyfleet/trading
     /keyfleet/automations /keyfleet/skills /keyfleet/classic /keyfleet/syndicate
     /keyfleet/cascade /keyfleet/accelerant /keyfleet/fleets /keyfleet/docs /keyfleet/agents)
   @patchbay_public ~w(about blog changelog privacy terms)
@@ -287,7 +287,7 @@ defmodule RegentsWeb.Components.AppSidebar do
        [
          {"Fleets", "/keyfleet/app"},
          {"Personal", "/keyfleet/personal"},
-         {"Influencer", "/keyfleet/influencer"},
+         {"Leader", "/keyfleet/leader"},
          {"Trading", "/keyfleet/trading"},
          {"Classic #1", "/keyfleet/classic/1"},
          {"Docs", "/docs/keyfleet"}

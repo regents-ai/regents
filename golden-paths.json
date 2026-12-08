@@ -304,7 +304,7 @@
         "GET /keyfleet/:fleet_group/:fleet_ref/*",
         "GET /keyfleet/automations",
         "GET /keyfleet/personal",
-        "GET /keyfleet/influencer",
+        "GET /keyfleet/leader",
         "GET|POST /api/v1/keyfleet/*",
         "POST /mcp/keyfleet",
         "POST /mcp/workspace"

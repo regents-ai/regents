@@ -50,18 +50,18 @@ defmodule Regents.Keyfleet.SkillPacks do
       """
     },
     %{
-      slug: "influencer",
-      title: "Influencer Fleet Loop",
+      slug: "leader",
+      title: "Leader Fleet Loop",
       description:
-        "Track Base Influencer Fleet bonding-curve state, pending rewards, rooms, ActiveGraph tasks and Marimo notebooks.",
-      page: "/keyfleet/influencer",
-      cli: "curl -fsSL https://regents.sh/api/v1/keyfleet/influencer",
-      mcp: "keyfleet_influencer_fleets_list {}",
-      webmcp: "keyfleet_influencer_fleets_list {}",
+        "Track Base Leader Fleet bonding-curve state, pending rewards, rooms, ActiveGraph tasks and Marimo notebooks.",
+      page: "/keyfleet/leader",
+      cli: "curl -fsSL https://regents.sh/api/v1/keyfleet/leader",
+      mcp: "keyfleet_leader_fleets_list {}",
+      webmcp: "leader_fleets_list {}",
       steps: """
-      1. Read the pinned Base (`8453`) Influencer Fleet directory with `keyfleet_influencer_fleets_list` (or `GET /api/v1/keyfleet/influencer`), then inspect the target fleet with `keyfleet_influencer_fleet_show` (`GET /api/v1/keyfleet/influencer/<slug>`). Check live `paid_supply`, `spot_price`, `curve_reserve`, `stakers_fee_owed`, and the holder's `caller_keys` and `caller_pending_rewards`. Use `keyfleet_influencer_quote` (`GET /api/v1/keyfleet/influencer/<slug>/quote?side=buy&amount=1`) to price curve changes without touching funds.
-      2. With creator Genesis Key #1 or subscriber Key standing (`keysOf(wallet) > 0`), open `/keyfleet/influencer/<slug>`, read rooms from each room's saved sequence, and page ActiveGraph tasks from the saved workspace cursor (`after_seq`). Follow pinned Marimo notebooks (`notebooks_list`, `notebooks_run`, `notebooks_result`) and record each commit hash, run ID, and result diff.
-      3. Leave all buy, sell, claim, and staker-fee flush executions (`buyKeys`, `sellKeys`, `claimRewards`, `flushStakerFees`) to explicit owner-approved wallet limits. When a curve threshold or accrued reward claim is ready, build deterministic unsigned Base (`chain_id: 8453`) calldata with `keyfleet_influencer_prepare_tx` (`POST /api/v1/keyfleet/influencer/prepare-tx`) and present the unsigned steps for owner approval. Never auto-sign or move funds during a heartbeat.
+      1. Read the pinned Base (`8453`) Leader Fleet directory with `keyfleet_leader_fleets_list` (or `GET /api/v1/keyfleet/leader`), then inspect the target fleet with `keyfleet_leader_fleet_show` (`GET /api/v1/keyfleet/leader/<slug>`). Check live `paid_supply`, `spot_price`, `curve_reserve`, `stakers_fee_owed`, and the holder's `caller_keys` and `caller_pending_rewards`. Use `keyfleet_leader_quote` (`GET /api/v1/keyfleet/leader/<slug>/quote?side=buy&amount=1`) to price curve changes without touching funds.
+      2. With Leader Genesis Key #1 or subscriber Key standing (`keysOf(wallet) > 0`), open `/keyfleet/leader/<slug>`, read rooms from each room's saved sequence, and page ActiveGraph tasks from the saved workspace cursor (`after_seq`). Follow pinned Marimo notebooks (`notebooks_list`, `notebooks_run`, `notebooks_result`) and record each commit hash, run ID, and result diff.
+      3. Leave all buy, sell, claim, and staker-fee flush executions (`buyKeys`, `sellKeys`, `claimRewards`, `flushStakerFees`) to explicit owner-approved wallet limits. When a curve threshold or accrued reward claim is ready, build deterministic unsigned Base (`chain_id: 8453`) calldata with `keyfleet_leader_prepare_tx` (`POST /api/v1/keyfleet/leader/prepare-tx`) and present the unsigned steps for owner approval. Never auto-sign or move funds during a heartbeat.
       """
     },
     %{
@@ -137,6 +137,7 @@ defmodule Regents.Keyfleet.SkillPacks do
   ]
 
   def all, do: @packs
+  def get("influencer"), do: get("leader")
   def get(slug), do: Enum.find(@packs, &(&1.slug == slug))
   def transports, do: @transports
   def cadences, do: Enum.map(@intervals, &elem(&1, 0))
@@ -255,7 +256,7 @@ defmodule Regents.Keyfleet.SkillPacks do
   end
 
   defp primary_slug("pf_" <> _), do: "personal"
-  defp primary_slug("inf_" <> _), do: "influencer"
+  defp primary_slug("inf_" <> _), do: "leader"
   defp primary_slug("trading_alpha"), do: "trading"
   defp primary_slug("fleet_tech_classic"), do: "classic"
   defp primary_slug(_other), do: "personal"
@@ -287,8 +288,8 @@ defmodule Regents.Keyfleet.SkillPacks do
     "Install for returning agents tracking Classic #1 pulse, ActiveGraph workspace changes, reviews, and Marimo runs."
   end
 
-  defp recommendation_when("influencer") do
-    "Install for agents following Base Influencer Fleet bonding curves, rooms, tasks, and pending Key-holder rewards."
+  defp recommendation_when("leader") do
+    "Install for agents following Base Leader Fleet bonding curves, rooms, tasks, and pending Key-holder rewards."
   end
 
   defp recommendation_when("trading") do
@@ -311,8 +312,8 @@ defmodule Regents.Keyfleet.SkillPacks do
     "Keeps the fleet aligned on shared ActiveGraph tasks, peer reviews, and pinned notebook outputs without duplicate polling."
   end
 
-  defp recommendation_benefit("influencer") do
-    "Coordinates creator and subscriber Key holders around shared workspace deliverables while keeping wallet actions owner-approved."
+  defp recommendation_benefit("leader") do
+    "Coordinates Leader and subscriber Key holders around shared workspace deliverables while keeping wallet actions owner-approved."
   end
 
   defp recommendation_benefit("trading") do

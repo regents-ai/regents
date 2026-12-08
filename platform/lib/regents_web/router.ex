@@ -1327,8 +1327,8 @@ defmodule RegentsWeb.Router do
       live "/automations", AutomationsLive, :automations
       live "/personal", PersonalFleetsLive, :personal
       live "/personal/:slug/trading", TradingLive, :personal_trading
-      live "/influencer", InfluencerLive, :index
-      live "/influencer/:slug/curve", InfluencerLive, :curve
+      live "/leader", InfluencerLive, :index
+      live "/leader/:slug/curve", InfluencerLive, :curve
       live "/trading", TradingLive, :trading
       live "/fleets/:fleet_id/trading", TradingLive, :fleet_trading
     end
@@ -1351,6 +1351,8 @@ defmodule RegentsWeb.Router do
     get "/docs", PublicPagesController, :redirect_docs
     get "/skills", PublicPagesController, :redirect_skills
     get "/regents-club", PublicPagesController, :redirect_regents_club
+    get "/influencer", InfluencerController, :redirect_legacy
+    get "/influencer/*rest", InfluencerController, :redirect_legacy
     get "/skill.md", AgentFilesController, :skill
     get "/skill/:part", AgentFilesController, :part
     get "/agents/:agent/skill.md", AgentFilesController, :agent_skill
@@ -1440,6 +1442,10 @@ defmodule RegentsWeb.Router do
     get "/fleets/:fleet_id/seasons/leaderboard", TradingController, :leaderboard
     get "/fleets/:fleet_id/seasons/:number", PublicSeasonsController, :show
     get "/fleets/:fleet_id/trading/takes", TradingController, :public_takes
+    get "/leader", InfluencerController, :index
+    get "/leader/:slug", InfluencerController, :show
+    get "/leader/:slug/quote", InfluencerController, :quote
+    post "/leader/prepare-tx", InfluencerController, :prepare_tx
     get "/influencer", InfluencerController, :index
     get "/influencer/:slug", InfluencerController, :show
     get "/influencer/:slug/quote", InfluencerController, :quote
@@ -1449,6 +1455,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/keyfleet", RegentsWeb.Keyfleet do
     pipe_through [:api, :read_only]
 
+    post "/leader/register", InfluencerController, :register
     post "/influencer/register", InfluencerController, :register
     put "/avatar/upload/:ticket", AgentAvatarController, :upload
   end

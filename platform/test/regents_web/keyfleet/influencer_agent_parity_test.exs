@@ -21,7 +21,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
 
   # Verified byte-for-byte with Foundry `cast calldata`:
   # cast calldata "createInfluencerFleet((uint256,uint256,(string,string,string),string))" \
-  #   '(1000000,10000,("Alpha","Desk",""),"my-lab")'
+  #   '(1000000,10000,("Alpha","Desk",""),"")'
   @expected_deploy_calldata "0x2d98193c" <>
                               "0000000000000000000000000000000000000000000000000000000000000020" <>
                               "00000000000000000000000000000000000000000000000000000000000f4240" <>
@@ -36,8 +36,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
                               "0000000000000000000000000000000000000000000000000000000000000004" <>
                               "4465736b00000000000000000000000000000000000000000000000000000000" <>
                               "0000000000000000000000000000000000000000000000000000000000000000" <>
-                              "0000000000000000000000000000000000000000000000000000000000000006" <>
-                              "6d792d6c61620000000000000000000000000000000000000000000000000000"
+                              "0000000000000000000000000000000000000000000000000000000000000000"
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -355,18 +354,18 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
     end
   end
 
-  describe "HTTP + Hosted MCP + WebMCP parity for all 5 Influencer operations" do
-    test "all 5 Influencer tools + personal_fleets_create are registered across Capabilities, AshAi, McpConnectors, and Router" do
+  describe "HTTP + Hosted MCP + WebMCP parity for all 5 Leader Fleet operations" do
+    test "all 5 Leader tools + personal_fleets_create are registered across Capabilities, AshAi, McpConnectors, and Router" do
       manifest_by_name = Map.new(Capabilities.tools(), &{&1["name"], &1})
       hosted = MapSet.new(AshAi.Info.tools(AgentTools), &Atom.to_string(&1.name))
       keyfleet_allowed = MapSet.new(McpConnectors.allowed_tools(:keyfleet), &Atom.to_string/1)
 
       for name <- ~w(
-            influencer_fleets_list
-            influencer_fleet_show
-            influencer_quote
-            influencer_register
-            influencer_prepare_tx
+            leader_fleets_list
+            leader_fleet_show
+            leader_quote
+            leader_register
+            leader_prepare_tx
             personal_fleets_create
           ) do
         tool = Map.fetch!(manifest_by_name, name)
@@ -381,15 +380,15 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       end
 
       for public_mcp <- ~w(
-            keyfleet_influencer_fleets_list
-            keyfleet_influencer_fleet_show
-            keyfleet_influencer_quote
-            keyfleet_influencer_prepare_tx
+            keyfleet_leader_fleets_list
+            keyfleet_leader_fleet_show
+            keyfleet_leader_quote
+            keyfleet_leader_prepare_tx
           ) do
         refute McpConnectors.auth_required_tool?(:keyfleet, public_mcp)
       end
 
-      assert McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_influencer_register")
+      assert McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_leader_register")
       assert McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_personal_fleets_create")
     end
 
@@ -399,13 +398,13 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
 
       in_rollback(fn ->
         # 1. Spoofed address is rejected cleanly on register
-        spoof_resp = post_json("/api/v1/keyfleet/influencer/register", %{fleet_address: @spoof_addr})
+        spoof_resp = post_json("/api/v1/keyfleet/leader/register", %{fleet_address: @spoof_addr})
         assert spoof_resp.status == 422
         assert %{"error" => "not_factory_fleet"} = Jason.decode!(spoof_resp.resp_body)
 
-        # 2. Anonymous HTTP register cannot squat a custom slug or forked_from_fleet_id
+        # 2. Anonymous HTTP register cannot squat a custom slug (and never stores forks)
         anon_resp =
-          post_json("/api/v1/keyfleet/influencer/register", %{
+          post_json("/api/v1/keyfleet/leader/register", %{
             fleet_address: @fleet_addr,
             slug: "official-regent",
             forked_from_fleet_id: "stolen-lab"
@@ -414,14 +413,16 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert anon_resp.status == 201
         %{"fleet" => anon_fleet} = Jason.decode!(anon_resp.resp_body)
         assert anon_fleet["slug"] == "alpha-desk-77"
-        assert is_nil(anon_fleet["forked_from_fleet_id"])
+        refute Map.has_key?(anon_fleet, "forked_from_fleet_id")
+        assert anon_fleet["curve_path"] == "/keyfleet/leader/alpha-desk-77/curve"
         assert anon_fleet["influencer_address"] == @fleet_addr
 
         slug = anon_fleet["slug"]
 
-        # 3. GET /api/v1/keyfleet/influencer returns pinned Base factory + registered fleet
-        list_resp = get_json("/api/v1/keyfleet/influencer")
+        # 3. GET /api/v1/keyfleet/leader (and legacy /influencer alias) return pinned Base factory + registered fleet
+        list_resp = get_json("/api/v1/keyfleet/leader")
         assert list_resp.status == 200
+        assert get_json("/api/v1/keyfleet/influencer").status == 200
         list_body = Jason.decode!(list_resp.resp_body)
         assert list_body["chain_id"] == 8453
         assert list_body["factory"]["factory_address"] == "0x63F298495a3eBdD5A1DEC757cD16dd6E50640505"
@@ -431,8 +432,8 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert list_body["factory"]["default_quad_slope"] == 10_000
         assert Enum.any?(list_body["fleets"], &(&1["slug"] == slug))
 
-        # 4. GET /api/v1/keyfleet/influencer/:slug returns live state, caller_keys, and #1/#10/#50/#100 checkpoints
-        show_resp = get_json("/api/v1/keyfleet/influencer/#{slug}?wallet=#{@subscriber_addr}")
+        # 4. GET /api/v1/keyfleet/leader/:slug returns live state, caller_keys, and #1/#10/#50/#100 checkpoints
+        show_resp = get_json("/api/v1/keyfleet/leader/#{slug}?wallet=#{@subscriber_addr}")
         assert show_resp.status == 200
         show_body = Jason.decode!(show_resp.resp_body)
         assert show_body["live_state"]["paid_supply"] == 5
@@ -444,10 +445,10 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert show_body["live_state"]["caller_pending_rewards"] == 150_000
         assert Enum.map(show_body["checkpoints"], & &1["key_number"]) == [1, 10, 50, 100]
 
-        assert get_json("/api/v1/keyfleet/influencer/does-not-exist").status == 404
+        assert get_json("/api/v1/keyfleet/leader/does-not-exist").status == 404
 
-        # 5. GET /api/v1/keyfleet/influencer/:slug/quote (buy & sell)
-        buy_q_resp = get_json("/api/v1/keyfleet/influencer/#{slug}/quote?side=buy&amount=3")
+        # 5. GET /api/v1/keyfleet/leader/:slug/quote (buy & sell)
+        buy_q_resp = get_json("/api/v1/keyfleet/leader/#{slug}/quote?side=buy&amount=3")
         assert buy_q_resp.status == 200
         buy_q = Jason.decode!(buy_q_resp.resp_body)
         {:ok, expected_buy} = InfluencerCurve.quote_buy(5, 3, 1_000_000, 10_000)
@@ -460,7 +461,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert buy_q["new_spot_price"] == expected_buy.new_spot_price
         assert buy_q["total_cost_formatted"] == InfluencerCurve.format_usdc(expected_buy.total_cost)
 
-        sell_q_resp = get_json("/api/v1/keyfleet/influencer/#{slug}/quote?side=sell&amount=2")
+        sell_q_resp = get_json("/api/v1/keyfleet/leader/#{slug}/quote?side=sell&amount=2")
         assert sell_q_resp.status == 200
         sell_q = Jason.decode!(sell_q_resp.resp_body)
         {:ok, expected_sell} = InfluencerCurve.quote_sell(5, 2, 1_000_000, 10_000)
@@ -469,13 +470,12 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert sell_q["remaining_reserve"] == expected_sell.remaining_reserve
         assert sell_q["net_payout_formatted"] == InfluencerCurve.format_usdc(expected_sell.net_payout)
 
-        # 6. POST /api/v1/keyfleet/influencer/prepare-tx across deploy, buy, sell, claim, flush
+        # 6. POST /api/v1/keyfleet/leader/prepare-tx across deploy, buy, sell, claim, flush
         deploy_tx =
-          post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+          post_json("/api/v1/keyfleet/leader/prepare-tx", %{
             action: "deploy",
             name: "Alpha",
-            description: "Desk",
-            personal_fleet_slug: "my-lab"
+            description: "Desk"
           })
 
         assert deploy_tx.status == 200
@@ -494,11 +494,10 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
           Application.put_env(:regents, :influencer_factory_deployed_reader, fn -> true end)
 
           live_deploy_tx =
-            post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+            post_json("/api/v1/keyfleet/leader/prepare-tx", %{
               action: "deploy",
               name: "Alpha",
-              description: "Desk",
-              personal_fleet_slug: "my-lab"
+              description: "Desk"
             })
 
           assert live_deploy_tx.status == 200
@@ -512,7 +511,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         end
 
         buy_tx =
-          post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+          post_json("/api/v1/keyfleet/leader/prepare-tx", %{
             action: "buy",
             slug: slug,
             amount: 2,
@@ -527,7 +526,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert String.starts_with?(buy_step["data"], "0xe7c0a53b")
 
         sell_tx =
-          post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+          post_json("/api/v1/keyfleet/leader/prepare-tx", %{
             action: "sell",
             slug: slug,
             amount: 1,
@@ -538,7 +537,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert [%{"data" => "0xdfc22077" <> _}] = Jason.decode!(sell_tx.resp_body)["steps"]
 
         claim_tx =
-          post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+          post_json("/api/v1/keyfleet/leader/prepare-tx", %{
             action: "claim",
             slug: slug,
             recipient: @subscriber_addr
@@ -548,7 +547,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         assert [%{"data" => "0xef5cfb8c" <> _}] = Jason.decode!(claim_tx.resp_body)["steps"]
 
         flush_tx =
-          post_json("/api/v1/keyfleet/influencer/prepare-tx", %{
+          post_json("/api/v1/keyfleet/leader/prepare-tx", %{
             action: "flush",
             slug: slug
           })
@@ -558,12 +557,12 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
 
         # 7. Hosted MCP /mcp/keyfleet public read parity
         for {tool_name, args, check} <- [
-              {"keyfleet_influencer_fleets_list", %{}, &assert(&1["chain_id"] == 8453)},
-              {"keyfleet_influencer_fleet_show", %{slug: slug, wallet: @subscriber_addr},
+              {"keyfleet_leader_fleets_list", %{}, &assert(&1["chain_id"] == 8453)},
+              {"keyfleet_leader_fleet_show", %{slug: slug, wallet: @subscriber_addr},
                &assert(&1["live_state"]["caller_keys"] == 2)},
-              {"keyfleet_influencer_quote", %{slug: slug, side: "buy", amount: 3},
+              {"keyfleet_leader_quote", %{slug: slug, side: "buy", amount: 3},
                &assert(&1["total_cost"] == expected_buy.total_cost)},
-              {"keyfleet_influencer_prepare_tx", %{action: "flush", slug: slug},
+              {"keyfleet_leader_prepare_tx", %{action: "flush", slug: slug},
                &assert([%{"data" => "0x6811406e"}] = &1["steps"])}
             ] do
           resp = mcp_call("/mcp/keyfleet", tool_name, args)
@@ -575,7 +574,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
         end
 
         # Unauthenticated MCP write calls are challenged with 401
-        assert mcp_call("/mcp/keyfleet", "keyfleet_influencer_register", %{fleet_address: @fleet_addr}).status ==
+        assert mcp_call("/mcp/keyfleet", "keyfleet_leader_register", %{fleet_address: @fleet_addr}).status ==
                  401
 
         assert mcp_call("/mcp/keyfleet", "keyfleet_personal_fleets_create", %{name: "Blocked"}).status ==
@@ -583,7 +582,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       end)
     end
 
-    test "paired agent matching on-chain creator gets chosen slug & forked_from_fleet_id while outsider agent cannot squat" do
+    test "paired agent matching on-chain creator gets chosen slug while outsider agent cannot squat (and forks are never stored)" do
       Application.put_env(:regents, :influencer_verifier, stub_verifier())
 
       creator_human = %Human{human_account_id: 901, wallet_addresses: [@creator_addr]}
@@ -623,7 +622,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
                  )
 
         assert squatted.slug == "alpha-desk-77"
-        assert is_nil(squatted.forked_from_fleet_id)
+        refute Map.has_key?(squatted, :forked_from_fleet_id)
       end)
 
       in_rollback(fn ->
@@ -632,14 +631,13 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
                    :register,
                    %{
                      fleet_address: @fleet_addr,
-                     slug: "creator-desk",
-                     forked_from_fleet_id: "creator-lab"
+                     slug: "creator-desk"
                    },
                    paired_creator_agent
                  )
 
         assert claimed.slug == "creator-desk"
-        assert claimed.forked_from_fleet_id == "creator-lab"
+        refute Map.has_key?(claimed, :forked_from_fleet_id)
       end)
     end
   end
@@ -715,32 +713,41 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
     end
   end
 
-  describe "Skill Packs (influencer & upgraded personal)" do
-    test "serves influencer SKILL.md and Automations pack selection with curve, workspace, and wallet-limit guidance" do
-      assert pack = SkillPacks.get("influencer")
-      assert pack.title == "Influencer Fleet Loop"
+  describe "Skill Packs (leader & upgraded personal)" do
+    test "serves leader SKILL.md (plus legacy influencer alias) and Automations pack selection with curve, workspace, and wallet-limit guidance" do
+      assert pack = SkillPacks.get("leader")
+      assert pack.title == "Leader Fleet Loop"
+      assert SkillPacks.get("influencer").slug == "leader"
 
       skill =
-        conn(:get, "/keyfleet/skills/influencer/SKILL.md")
+        conn(:get, "/keyfleet/skills/leader/SKILL.md")
         |> put_req_header("accept", "text/markdown")
         |> Endpoint.call(Endpoint.init([]))
 
       assert skill.status == 200
-      assert skill.resp_body =~ "name: regents-influencer"
-      assert skill.resp_body =~ "# Influencer Fleet Loop"
-      assert skill.resp_body =~ "https://regents.sh/keyfleet/influencer"
-      assert skill.resp_body =~ "keyfleet_influencer_fleet_show"
+      assert skill.resp_body =~ "name: regents-leader"
+      assert skill.resp_body =~ "# Leader Fleet Loop"
+      assert skill.resp_body =~ "https://regents.sh/keyfleet/leader"
+      assert skill.resp_body =~ "keyfleet_leader_fleet_show"
       assert skill.resp_body =~ "caller_pending_rewards"
       assert skill.resp_body =~ "ActiveGraph"
       assert skill.resp_body =~ "Marimo"
-      assert skill.resp_body =~ "keyfleet_influencer_prepare_tx"
+      assert skill.resp_body =~ "keyfleet_leader_prepare_tx"
       assert skill.resp_body =~ "owner-approved wallet limits"
 
-      hub = conn(:get, "/keyfleet/automations?pack=influencer") |> Endpoint.call(Endpoint.init([]))
+      legacy_skill =
+        conn(:get, "/keyfleet/skills/influencer/SKILL.md")
+        |> put_req_header("accept", "text/markdown")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert legacy_skill.status == 200
+      assert legacy_skill.resp_body =~ "name: regents-leader"
+
+      hub = conn(:get, "/keyfleet/automations?pack=leader") |> Endpoint.call(Endpoint.init([]))
       assert hub.status == 200
       doc = Floki.parse_document!(hub.resp_body)
-      assert Floki.attribute(doc, "[phx-value-pack=influencer]", "aria-pressed") == ["true"]
-      assert Floki.attribute(doc, "a[download='SKILL.md']", "href") == ["/keyfleet/skills/influencer/SKILL.md"]
+      assert Floki.attribute(doc, "[phx-value-pack=leader]", "aria-pressed") == ["true"]
+      assert Floki.attribute(doc, "a[download='SKILL.md']", "href") == ["/keyfleet/skills/leader/SKILL.md"]
     end
 
     test "personal SKILL.md documents SIWA_AGENT_HOME isolation and workspace join -> get -> submit handoff" do

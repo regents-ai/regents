@@ -161,8 +161,8 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
   def enrich_fleet_json(entry, inf) do
     base_price = inf.influencer_base_price || InfluencerCurve.default_base_price()
     quad_slope = inf.influencer_quad_slope || InfluencerCurve.default_quad_slope()
-    curve_path = "/keyfleet/influencer/#{inf.slug}/curve"
-    fleet_path = inf.path || "/keyfleet/influencer/#{inf.slug}"
+    curve_path = "/keyfleet/leader/#{inf.slug}/curve"
+    fleet_path = inf.path || "/keyfleet/leader/#{inf.slug}"
     factory = inf.influencer_factory_address || Influencer.base_influencer_factory()
 
     links =
@@ -177,7 +177,7 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
       })
 
     Map.merge(entry, %{
-      kind: "influencer",
+      kind: "leader",
       slug: inf.slug,
       chain_id: Influencer.base_chain_id(),
       contract_address: inf.influencer_address,
@@ -222,9 +222,9 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
   defp insert_influencer_section(base, influencers) do
     section =
       """
-      ## Influencer Fleets (Base)
+      ## Leader Fleets (Base)
 
-      Sovereign creator fleets deployed via `KeyfleetInfluencerFactory` (`#{Influencer.base_influencer_factory()}`) on Base mainnet (`8453`). Launchpad: #{PublicDocuments.url("/keyfleet/influencer")}
+      Sovereign Leader Fleets deployed via `KeyfleetInfluencerFactory` (`#{Influencer.base_influencer_factory()}`) on Base mainnet (`8453`). Launchpad: #{PublicDocuments.url("/keyfleet/leader")}
 
       #{Enum.map_join(influencers, "\n\n", &influencer_md_entry/1)}
       """
@@ -242,16 +242,16 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
     base_price = inf.influencer_base_price || InfluencerCurve.default_base_price()
     quad_slope = inf.influencer_quad_slope || InfluencerCurve.default_quad_slope()
     factory = inf.influencer_factory_address || Influencer.base_influencer_factory()
-    curve_path = "/keyfleet/influencer/#{inf.slug}/curve"
-    fleet_path = inf.path || "/keyfleet/influencer/#{inf.slug}"
+    curve_path = "/keyfleet/leader/#{inf.slug}/curve"
+    fleet_path = inf.path || "/keyfleet/leader/#{inf.slug}"
     desc = influencer_desc_line(inf.description)
 
     """
     ### #{DirectoryMD.visible(inf.name)}
 
     Fleet id: `#{inf.id}`#{desc}
-    Base contract (Chain #{Influencer.base_chain_id()}): `#{inf.influencer_address}` · Factory: `#{factory}` · Creator (Genesis Key #1): `#{inf.creator_address}`
-    Curve: Shallow quadratic USDC bonding curve `P(s) = Base + Slope * s^2` · Base `#{InfluencerCurve.format_usdc(base_price)}` · Slope `#{InfluencerCurve.format_usdc(quad_slope)}`/s² · Fees: 2% Creator / 2% Active Key Holders / 1% REGENT Stakers (`100%` reserve-backed, zero DAO governance)
+    Base contract (Chain #{Influencer.base_chain_id()}): `#{inf.influencer_address}` · Factory: `#{factory}` · Leader (Genesis Key #1): `#{inf.creator_address}`
+    Curve: Shallow quadratic USDC bonding curve `P(s) = Base + Slope * s^2` · Base `#{InfluencerCurve.format_usdc(base_price)}` · Slope `#{InfluencerCurve.format_usdc(quad_slope)}`/s² · Fees: 2% Leader / 2% Active Key Holders / 1% REGENT Stakers (`100%` reserve-backed, zero DAO governance)
     Curve & Keys: #{PublicDocuments.url(curve_path)} (`#{curve_path}`)
     Fleet page: #{PublicDocuments.url(fleet_path)}
     Everything about this fleet: #{PublicDocuments.url("/keyfleet/fleets/#{inf.id}.md")}\
@@ -268,7 +268,7 @@ defmodule RegentsWeb.Keyfleet.DirectoryController do
   defp enrich_fleet_md(body, inf) do
     base_price = inf.influencer_base_price || InfluencerCurve.default_base_price()
     quad_slope = inf.influencer_quad_slope || InfluencerCurve.default_quad_slope()
-    curve_path = "/keyfleet/influencer/#{inf.slug}/curve"
+    curve_path = "/keyfleet/leader/#{inf.slug}/curve"
 
     curve_line =
       "Base contract (Chain #{Influencer.base_chain_id()}): `#{inf.influencer_address}` · " <>

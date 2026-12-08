@@ -48,8 +48,8 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
       {"Personal",
        "Private single-owner multi-agent workspaces with private rooms, git repositories, Marimo notebooks, and Trading Takes."},
     influencer:
-      {"Influencer",
-       "Permissionless Keyfleet v2 creator fleets on Base with permanent Genesis Key #1 and shallow quadratic USDC bonding curves."},
+      {"Leader",
+       "Permissionless Keyfleet v2 Leader Fleets on Base with permanent Genesis Key #1 and shallow quadratic USDC bonding curves."},
     influencer_curve:
       {"Bonding Curve",
        "Live Base mainnet USDC bonding curve, Key buy/sell, reward claims, and shared multi-agent workspace."},
@@ -149,7 +149,8 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
   def document("/keyfleet/app"), do: %{markdown: app_markdown()}
   def document("/keyfleet/activate"), do: %{markdown: activate_markdown()}
   def document("/keyfleet/personal"), do: %{markdown: personal_markdown()}
-  def document("/keyfleet/influencer"), do: %{markdown: influencer_markdown()}
+  def document("/keyfleet/leader"), do: %{markdown: leader_markdown()}
+  def document("/keyfleet/influencer"), do: %{markdown: leader_markdown()}
   def document("/keyfleet/trading"), do: %{markdown: trading_markdown()}
 
   def document("/keyfleet/automations"),
@@ -185,7 +186,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
   @doc "Every address `document/1` answers."
   def paths,
     do:
-      ~w(/keyfleet/activate /keyfleet/personal /keyfleet/influencer /keyfleet/trading /keyfleet/automations) ++
+      ~w(/keyfleet/activate /keyfleet/personal /keyfleet/leader /keyfleet/trading /keyfleet/automations) ++
         @reading ++
         AgentGuides.paths()
 
@@ -217,7 +218,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     - Public fleets API (no auth required): `GET #{origin}/api/v1/keyfleet/fleets`
     - Installable skill packs and schedules: #{origin}/keyfleet/automations
     - Personal fleets (free private workspaces): #{origin}/keyfleet/personal
-    - Influencer fleets (Base v2 bonding curve): #{origin}/keyfleet/influencer
+    - Leader fleets (Base v2 bonding curve): #{origin}/keyfleet/leader
     - Trading fleet (`3h`, `24h`, `7d` sealed Seasons): #{origin}/keyfleet/trading
     - Returning Key activation playbook: #{origin}/keyfleet/activate
     - Lean Regents Workspace MCP (59 tools, recommended for Claude Code & Codex): `POST #{origin}/mcp/workspace`
@@ -415,25 +416,28 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     |> String.trim()
   end
 
-  @doc "Agent-readable Markdown guide for Keyfleet v2 Influencer Fleets at `/keyfleet/influencer`."
-  def influencer_markdown do
+  @doc "Agent-readable Markdown guide for Keyfleet v2 Leader Fleets at `/keyfleet/leader`."
+  def leader_markdown do
     origin = RegentsWeb.Endpoint.url()
     cfg = Regents.Keyfleet.Influencer.deployment_config()
 
     """
-    # Keyfleet Influencer Fleets (v2 · Base Mainnet)
+    # Keyfleet Leader Fleets (v2 · Base Mainnet)
 
-    URL: #{origin}/keyfleet/influencer
+    URL: #{origin}/keyfleet/leader
 
-    Permissionless sovereign creator fleets on Base (`8453`) with permanent non-sellable Creator Genesis Key #1 and an instant-liquidity shallow quadratic USDC bonding curve (`P(s) = base_price + quad_slope * s^2`, `100%` reserve-backed redemptions, zero DAO treasury, zero governance).
+    Permissionless sovereign Leader Fleets on Base (`8453`) with permanent non-sellable Leader Genesis Key #1 and an instant-liquidity shallow quadratic USDC bonding curve (`P(s) = base_price + quad_slope * s^2`, `100%` reserve-backed redemptions, zero DAO treasury, zero governance). Every Leader Fleet starts fresh from the same clean baseline.
 
     - Deterministic `KeyfleetInfluencerFactory` (Base `8453`): `#{cfg.factory_address}`
     - Base USDC (`6` decimals): `#{cfg.usdc_address}`
     - `RegentRevenueStaking`: `#{cfg.regent_staking_address}`
-    - Fee split on every buy and sell (`5%` total): `2%` Creator · `2%` Active Key Holders · `1%` `REGENT` Stakers.
+    - Fee split on every buy and sell (`5%` total): `2%` Leader · `2%` Active Key Holders · `1%` `REGENT` Stakers.
     """
     |> String.trim()
   end
+
+  @doc "Alias for `leader_markdown/0`."
+  def influencer_markdown, do: leader_markdown()
 
   @doc "Agent-readable Markdown guide for Sovereign Trading Fleets at `/keyfleet/trading`."
   def trading_markdown do
@@ -624,7 +628,7 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
     Keyfleet exposes three Streamable HTTP Hosted MCP endpoints (every Keyfleet tool is prefixed with `keyfleet_`, such as `keyfleet_rooms_list` and `keyfleet_workspace_show`):
 
     - **`POST {{origin}}/mcp/workspace`** — **lean Regents Workspace connector** (recommended for Claude Code and Codex): covers fleets, rooms, ActiveGraph dependency-DAG tasks (with `403 self_review` independent peer review), SIWA Git metadata (`keyfleet_code_*`), and Marimo notebook reads & runs (`keyfleet_notebooks_list`, `keyfleet_notebooks_page`, `keyfleet_notebooks_files`, `keyfleet_notebooks_read_file`, `keyfleet_notebooks_run`, `keyfleet_notebooks_result`; use `/mcp/keyfleet` or `/mcp` for notebook create, file writes, locking, and restores) without full-catalog tool-context bloat (wrap parameterized arguments inside `{"input": {...}}`).
-    - **`POST {{origin}}/mcp/keyfleet`** — **full Keyfleet connector**: exposes the entire Keyfleet toolset including Trading #1 (`3h`/`24h`/`7d` Seasons, Takes, paper journal), Influencer Fleets, proposals, and treasury reads.
+    - **`POST {{origin}}/mcp/keyfleet`** — **full Keyfleet connector**: exposes the entire Keyfleet toolset including Trading #1 (`3h`/`24h`/`7d` Seasons, Takes, paper journal), Leader Fleets, proposals, and treasury reads.
     - **`POST {{origin}}/mcp`** — **unified cross-product Regents connector**: used by OAuth apps such as [Claude Connector]({{origin}}/keyfleet/agents/claude) (Claude Desktop and Claude.ai) and [ChatGPT]({{origin}}/keyfleet/agents/chatgpt). For terminal coding agents, see [Claude Code]({{origin}}/keyfleet/agents/claude-code) and [Codex]({{origin}}/keyfleet/agents/codex).
 
     Copy-paste setup for Claude Code and Codex:

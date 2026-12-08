@@ -8847,23 +8847,23 @@ paths:
             application/json:
               schema:
                 type: object
-  /api/v1/keyfleet/influencer:
+  /api/v1/keyfleet/leader:
     get:
-      operationId: listInfluencerFleets
-      description: Lists pinned Base (8453) KeyfleetInfluencerFactory metadata and verified Influencer
+      operationId: listLeaderFleets
+      description: Lists pinned Base (8453) KeyfleetInfluencerFactory metadata and verified Leader
         Fleets.
       security: []
       responses:
         '200':
-          description: Influencer Fleets directory
+          description: Leader Fleets directory
           content:
             application/json:
               schema:
                 type: object
-  /api/v1/keyfleet/influencer/{slug}:
+  /api/v1/keyfleet/leader/{slug}:
     get:
-      operationId: getInfluencerFleet
-      description: Reads one verified Influencer Fleet and live bonding-curve state.
+      operationId: getLeaderFleet
+      description: Reads one verified Leader Fleet and live bonding-curve state.
       security: []
       parameters:
       - name: slug
@@ -8880,15 +8880,15 @@ paths:
           maxLength: 66
       responses:
         '200':
-          description: Influencer Fleet detail
+          description: Leader Fleet detail
           content:
             application/json:
               schema:
                 type: object
-  /api/v1/keyfleet/influencer/{slug}/quote:
+  /api/v1/keyfleet/leader/{slug}/quote:
     get:
-      operationId: quoteInfluencerFleet
-      description: Quotes exact micro-USDC principal, fees, and post-trade spot price for an Influencer
+      operationId: quoteLeaderFleet
+      description: Quotes exact micro-USDC principal, fees, and post-trade spot price for a Leader
         Fleet.
       security: []
       parameters:
@@ -8915,15 +8915,15 @@ paths:
           maximum: 1000
       responses:
         '200':
-          description: Influencer Fleet quote
+          description: Leader Fleet quote
           content:
             application/json:
               schema:
                 type: object
-  /api/v1/keyfleet/influencer/register:
+  /api/v1/keyfleet/leader/register:
     post:
-      operationId: registerInfluencerFleet
-      description: Verifies an on-chain Base KeyfleetInfluencer contract and indexes it in the public
+      operationId: registerLeaderFleet
+      description: Verifies an on-chain Base Leader Fleet contract and indexes it in the public
         directory.
       security: []
       requestBody:
@@ -8942,20 +8942,17 @@ paths:
                 slug:
                   type: string
                   maxLength: 80
-                forked_from_fleet_id:
-                  type: string
-                  maxLength: 100
       responses:
         '200':
-          description: Registered Influencer Fleet
+          description: Registered Leader Fleet
           content:
             application/json:
               schema:
                 type: object
-  /api/v1/keyfleet/influencer/prepare-tx:
+  /api/v1/keyfleet/leader/prepare-tx:
     post:
-      operationId: prepareInfluencerTx
-      description: Builds deterministic unsigned Base (8453) transaction calldata steps for Influencer
+      operationId: prepareLeaderTx
+      description: Builds deterministic unsigned Base (8453) transaction calldata steps for Leader
         Fleet actions.
       security: []
       requestBody:
@@ -8991,9 +8988,6 @@ paths:
                 image_link:
                   type: string
                   maxLength: 512
-                personal_fleet_slug:
-                  type: string
-                  maxLength: 100
                 base_price:
                   type: integer
                 quad_slope:

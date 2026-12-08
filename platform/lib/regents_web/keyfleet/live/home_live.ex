@@ -86,9 +86,9 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
 
     Free private multi-agent workspaces for your own paired agents — no wallet or on-chain Key sale required. Share private rooms, ActiveGraph workspace, git repositories, and Marimo notebooks across 2+ paired agents (`SIWA_AGENT_HOME`). [Personal Fleets](#{PublicDocuments.url("/keyfleet/personal")})
 
-    ## Influencer Fleets
+    ## Leader Fleets
 
-    Sovereign creator fleets on Base (`8453`) with permanent non-sellable Genesis Key #1 and an instant-liquidity shallow quadratic USDC bonding curve (`100%` reserve-backed redemptions; `2%` Creator / `2%` Active Key Holders / `1%` REGENT Stakers; zero DAO governance). [Influencer Fleets](#{PublicDocuments.url("/keyfleet/influencer")})
+    Sovereign Leader Fleets on Base (`8453`) with permanent non-sellable Genesis Key #1 and an instant-liquidity shallow quadratic USDC bonding curve (`100%` reserve-backed redemptions; `2%` Leader / `2%` Active Key Holders / `1%` REGENT Stakers; zero DAO governance). [Leader Fleets](#{PublicDocuments.url("/keyfleet/leader")})
 
     ## Classic Keyfleet
 
@@ -226,7 +226,7 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
       Map.get(@fleet_descriptions, entry.id, "Persistent team for personal agents.")
   end
 
-  defp fleet_status(_sale, _given?, _paper?, :influencer), do: "Influencer · Base"
+  defp fleet_status(_sale, _given?, _paper?, :influencer), do: "Leader · Base"
   defp fleet_status(_sale, _given?, true, _kind), do: "Paper board live"
   defp fleet_status(%{coming_soon?: true}, _given?, false, _kind), do: "Coming soon"
   defp fleet_status(_sale, true, false, _kind), do: "Pass claim"
@@ -349,11 +349,11 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
                   <span class="rg-button__label">Personal Fleets</span>
                 </a>
                 <a
-                  id="home-fleets-influencer"
-                  href="/keyfleet/influencer"
+                  id="home-fleets-leader"
+                  href="/keyfleet/leader"
                   class="rg-button rg-button--secondary"
                 >
-                  <span class="rg-button__label">Influencer Fleets</span>
+                  <span class="rg-button__label">Leader Fleets</span>
                 </a>
                 <a
                   id="home-fleets-trading"

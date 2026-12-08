@@ -5897,22 +5897,22 @@
       ]
     },
     {
-      "command": "influencer list",
-      "description": "List pinned Base (8453) KeyfleetInfluencerFactory metadata and all verified Influencer Fleets with bonding-curve parameters and paths. Needs no sign-in.",
-      "operation_id": "listInfluencerFleets",
+      "command": "leader list",
+      "description": "List pinned Base (8453) KeyfleetInfluencerFactory metadata and all verified Leader Fleets with bonding-curve parameters and paths. Needs no sign-in.",
+      "operation_id": "listLeaderFleets",
       "method": "GET",
-      "path": "/api/v1/keyfleet/influencer",
-      "webmcp": "influencer_fleets_list",
+      "path": "/api/v1/keyfleet/leader",
+      "webmcp": "leader_fleets_list",
       "authority": "public",
       "effect": "read"
     },
     {
-      "command": "influencer get <slug>",
-      "description": "Read one verified Influencer Fleet's metadata, live bonding-curve state, and #1/#10/#50/#100 curve checkpoints. Needs no sign-in.",
-      "operation_id": "getInfluencerFleet",
+      "command": "leader get <slug>",
+      "description": "Read one verified Leader Fleet's metadata, live bonding-curve state, and #1/#10/#50/#100 curve checkpoints. Needs no sign-in.",
+      "operation_id": "getLeaderFleet",
       "method": "GET",
-      "path": "/api/v1/keyfleet/influencer/{slug}",
-      "webmcp": "influencer_fleet_show",
+      "path": "/api/v1/keyfleet/leader/{slug}",
+      "webmcp": "leader_fleet_show",
       "authority": "public",
       "effect": "read",
       "arguments": [
@@ -5921,7 +5921,7 @@
           "type": "string",
           "in": "path",
           "field": "slug",
-          "description": "Influencer Fleet URL slug from influencer list."
+          "description": "Leader Fleet URL slug from leader list."
         }
       ],
       "flags": [
@@ -5936,12 +5936,12 @@
       ]
     },
     {
-      "command": "influencer quote <slug>",
-      "description": "Quote exact micro-USDC principal, creator/holders/REGENT stakers fees, total_cost or net_payout, and post-trade spot price for an Influencer Fleet. Needs no sign-in.",
-      "operation_id": "quoteInfluencerFleet",
+      "command": "leader quote <slug>",
+      "description": "Quote exact micro-USDC principal, leader/holders/REGENT stakers fees, total_cost or net_payout, and post-trade spot price for a Leader Fleet. Needs no sign-in.",
+      "operation_id": "quoteLeaderFleet",
       "method": "GET",
-      "path": "/api/v1/keyfleet/influencer/{slug}/quote",
-      "webmcp": "influencer_quote",
+      "path": "/api/v1/keyfleet/leader/{slug}/quote",
+      "webmcp": "leader_quote",
       "authority": "public",
       "effect": "read",
       "arguments": [
@@ -5950,7 +5950,7 @@
           "type": "string",
           "in": "path",
           "field": "slug",
-          "description": "Influencer Fleet URL slug."
+          "description": "Leader Fleet URL slug."
         }
       ],
       "flags": [
@@ -5977,12 +5977,12 @@
       ]
     },
     {
-      "command": "influencer register",
-      "description": "Verify an on-chain Base (8453) KeyfleetInfluencer contract against KeyfleetInfluencerFactory and index it in the public directory.",
-      "operation_id": "registerInfluencerFleet",
+      "command": "leader register",
+      "description": "Verify an on-chain Base (8453) Leader Fleet contract against KeyfleetInfluencerFactory and index it in the public directory.",
+      "operation_id": "registerLeaderFleet",
       "method": "POST",
-      "path": "/api/v1/keyfleet/influencer/register",
-      "webmcp": "influencer_register",
+      "path": "/api/v1/keyfleet/leader/register",
+      "webmcp": "leader_register",
       "authority": "public",
       "effect": "write",
       "flags": [
@@ -5992,7 +5992,7 @@
           "in": "body",
           "field": "fleet_address",
           "required": true,
-          "description": "0x-prefixed Base contract address of the deployed KeyfleetInfluencer."
+          "description": "0x-prefixed Base contract address of the deployed Leader Fleet."
         },
         {
           "name": "slug",
@@ -6001,24 +6001,16 @@
           "field": "slug",
           "required": false,
           "description": "Optional preferred URL slug (honored only for the verified on-chain creator)."
-        },
-        {
-          "name": "forked-from-fleet-id",
-          "type": "string",
-          "in": "body",
-          "field": "forked_from_fleet_id",
-          "required": false,
-          "description": "Optional Personal Fleet slug/id when graduating a Personal Fleet."
         }
       ]
     },
     {
-      "command": "influencer prepare-tx",
-      "description": "Build deterministic unsigned Base (8453) transaction calldata steps for Influencer Fleet deploy, buy, sell, claim, or flush. Never signs or broadcasts.",
-      "operation_id": "prepareInfluencerTx",
+      "command": "leader prepare-tx",
+      "description": "Build deterministic unsigned Base (8453) transaction calldata steps for Leader Fleet deploy, buy, sell, claim, or flush. Never signs or broadcasts.",
+      "operation_id": "prepareLeaderTx",
       "method": "POST",
-      "path": "/api/v1/keyfleet/influencer/prepare-tx",
-      "webmcp": "influencer_prepare_tx",
+      "path": "/api/v1/keyfleet/leader/prepare-tx",
+      "webmcp": "leader_prepare_tx",
       "authority": "public",
       "effect": "read",
       "flags": [
@@ -6043,7 +6035,7 @@
           "in": "body",
           "field": "slug",
           "required": false,
-          "description": "Registered Influencer Fleet slug."
+          "description": "Registered Leader Fleet slug."
         },
         {
           "name": "fleet-address",
@@ -6051,7 +6043,7 @@
           "in": "body",
           "field": "fleet_address",
           "required": false,
-          "description": "Direct 0x-prefixed Base KeyfleetInfluencer address."
+          "description": "Direct 0x-prefixed Base Leader Fleet contract address."
         },
         {
           "name": "name",
@@ -6076,14 +6068,6 @@
           "field": "image_link",
           "required": false,
           "description": "Optional fleet image URL (max 512 chars, for action=deploy)."
-        },
-        {
-          "name": "personal-fleet-slug",
-          "type": "string",
-          "in": "body",
-          "field": "personal_fleet_slug",
-          "required": false,
-          "description": "Optional graduated Personal Fleet slug (for action=deploy)."
         },
         {
           "name": "base-price",

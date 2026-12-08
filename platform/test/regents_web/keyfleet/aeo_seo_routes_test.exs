@@ -152,7 +152,7 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
         "/keyfleet/trading/1",
         "/keyfleet/app/fleets/regents_club",
         "/keyfleet/personal",
-        "/keyfleet/influencer",
+        "/keyfleet/leader",
         "/keyfleet/automations",
         "/keyfleet/about",
         "/keyfleet/agents",
@@ -277,12 +277,12 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
     test "robots.txt allows /keyfleet/personal and /keyfleet/influencer while keeping /keyfleet/activate disallowed" do
       robots = PublicDocuments.robots_txt()
       refute robots =~ "Disallow: /keyfleet/personal"
-      refute robots =~ "Disallow: /keyfleet/influencer"
+      refute robots =~ "Disallow: /keyfleet/leader"
       assert robots =~ "Disallow: /keyfleet/activate$"
       assert robots =~ "Disallow: /keyfleet/activate/"
 
       refute PublicDocuments.private_route?("/keyfleet/personal")
-      refute PublicDocuments.private_route?("/keyfleet/influencer")
+      refute PublicDocuments.private_route?("/keyfleet/leader")
       assert PublicDocuments.private_route?("/keyfleet/personal/private-slug")
       assert PublicDocuments.private_route?("/keyfleet/activate")
 
@@ -303,7 +303,7 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
         "/keyfleet/trading/1",
         "/keyfleet/app/fleets/regents_club",
         "/keyfleet/personal",
-        "/keyfleet/influencer",
+        "/keyfleet/leader",
         "/keyfleet/automations",
         "/keyfleet/about",
         "/keyfleet/opportunities",
@@ -340,7 +340,7 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
       refute String.downcase(about) =~ "opening soon"
       assert about =~ "Personal Fleets"
       assert about =~ "Trading #1"
-      assert about =~ "Influencer Fleets"
+      assert about =~ "Leader Fleets"
       assert about =~ "The Regents Club"
       assert about =~ "Classic #1"
     end

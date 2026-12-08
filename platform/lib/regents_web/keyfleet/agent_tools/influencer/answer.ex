@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
   @moduledoc """
-  Shared handler for Base (`8453`) Keyfleet v2 Influencer Fleets across HTTP API
-  (`/api/v1/keyfleet/influencer*`), Hosted MCP (`/mcp` & `/mcp/keyfleet`), and
+  Shared handler for Base (`8453`) Keyfleet v2 Leader Fleets across HTTP API
+  (`/api/v1/keyfleet/leader*`), Hosted MCP (`/mcp` & `/mcp/keyfleet`), and
   WebMCP (`Capabilities.tools/0`).
 
   Provides equal-access discovery, live bonding-curve reads, exact integer
@@ -124,10 +124,6 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
         opts =
           [claimant_wallets: claimant_wallets(actor)]
           |> maybe_put_opt(:slug, non_empty(params["slug"]))
-          |> maybe_put_opt(
-            :forked_from_fleet_id,
-            non_empty(params["forked_from_fleet_id"]) || non_empty(params["personal_fleet_slug"])
-          )
 
         case Influencer.register_verified_fleet(fleet_address, opts) do
           {:ok, %Fleet{} = fleet} ->
@@ -167,7 +163,6 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
            name: params["name"],
            description: params["description"] || "",
            image_link: params["image_link"] || "",
-           personal_fleet_slug: params["personal_fleet_slug"] || "",
            base_price: base_price,
            quad_slope: quad_slope
          },
@@ -451,8 +446,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
       name: fleet.name,
       description: fleet.description,
       path: fleet.path,
-      curve_path: "/keyfleet/influencer/#{fleet.slug}/curve",
-      workspace_path: "/keyfleet/influencer/#{fleet.slug}/workspace",
+      curve_path: "/keyfleet/leader/#{fleet.slug}/curve",
+      workspace_path: "/keyfleet/leader/#{fleet.slug}/workspace",
       chain_id: Influencer.base_chain_id(),
       influencer_id: fleet.influencer_id,
       influencer_address: fleet.influencer_address,
@@ -461,8 +456,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
       base_price: base_price,
       base_price_formatted: InfluencerCurve.format_usdc(base_price),
       quad_slope: quad_slope,
-      quad_slope_formatted: InfluencerCurve.format_usdc(quad_slope),
-      forked_from_fleet_id: fleet.forked_from_fleet_id
+      quad_slope_formatted: InfluencerCurve.format_usdc(quad_slope)
     }
   end
 
@@ -718,7 +712,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
   defp maybe_put_opt(opts, key, val), do: Keyword.put(opts, key, val)
 
   defp not_found_response(slug),
-    do: {404, %{error: "influencer_fleet_not_found", slug: slug}}
+    do: {404, %{error: "leader_fleet_not_found", slug: slug}}
 
   defp bad_input(code, message), do: {422, %{error: code, message: message}}
 
@@ -741,10 +735,10 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
     do: "Base read RPC is not configured on this server."
 
   defp register_error_message(reason) when is_atom(reason),
-    do: "Influencer Fleet verification failed (#{reason})."
+    do: "Leader Fleet verification failed (#{reason})."
 
   defp register_error_message(error) when is_exception(error), do: Exception.message(error)
-  defp register_error_message(_other), do: "Influencer Fleet verification failed."
+  defp register_error_message(_other), do: "Leader Fleet verification failed."
 
   defp prepare_error_message(:invalid_name), do: "name must be 1 to 100 characters."
 
@@ -754,15 +748,12 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Influencer.Answer do
   defp prepare_error_message(:invalid_image_link),
     do: "image_link must be at most 512 characters."
 
-  defp prepare_error_message(:invalid_personal_fleet_slug),
-    do: "personal_fleet_slug must be at most 100 characters."
-
   defp prepare_error_message(:curve_out_of_bounds),
     do:
       "base_price must be 100,000..1,000,000,000 and quad_slope must be 100..1,000,000 micro-USDC."
 
   defp prepare_error_message(:missing_fleet_target),
-    do: "Provide slug or fleet_address to target an Influencer Fleet."
+    do: "Provide slug or fleet_address to target a Leader Fleet."
 
   defp prepare_error_message(:invalid_address),
     do: "fleet_address must be a valid non-zero 0x-prefixed Base address."

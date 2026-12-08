@@ -954,19 +954,19 @@ const KEYFLEET_CORE_PUBLIC = new Set([
   "keyfleet_fleet_season",
   "keyfleet_fleet_seasons_leaderboard",
   "keyfleet_fleet_trading_takes",
-  "keyfleet_influencer_fleets_list",
-  "keyfleet_influencer_fleet_show",
-  "keyfleet_influencer_quote",
+  "keyfleet_leader_fleets_list",
+  "keyfleet_leader_fleet_show",
+  "keyfleet_leader_quote",
 ])
 
-type KeyfleetScope = "workspace" | "worldline" | "governance" | "trading" | "influencer" | "personal" | "hall"
+type KeyfleetScope = "workspace" | "worldline" | "governance" | "trading" | "leader" | "personal" | "hall"
 
 export function keyfleetRouteScope(pathname: string): KeyfleetScope {
   if (/\/worldline(\/|$)/.test(pathname)) return "worldline"
   if (/\/(workspace|atlas)(\/|$)/.test(pathname)) return "workspace"
   if (/\/(proposals|treasury|polls)(\/|$)/.test(pathname)) return "governance"
   if (/\/(trading|seasons)(\/|$)/.test(pathname)) return "trading"
-  if (/\/influencer(\/|$)/.test(pathname)) return "influencer"
+  if (/\/(leader|influencer)(\/|$)/.test(pathname)) return "leader"
   if (/\/personal(\/|$)/.test(pathname)) return "personal"
   return "hall"
 }
@@ -1006,10 +1006,10 @@ function allowKeyfleetSigned(scope: KeyfleetScope, name: string): boolean {
         name.startsWith("seasons_") ||
         name.startsWith("personal_fleets_")
       )
-    case "influencer":
+    case "leader":
       return (
-        name.startsWith("influencer_") ||
-        name.startsWith("keyfleet_influencer_") ||
+        name.startsWith("leader_") ||
+        name.startsWith("keyfleet_leader_") ||
         name === "rooms_list" ||
         name === "rooms_read"
       )

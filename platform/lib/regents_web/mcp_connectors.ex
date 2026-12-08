@@ -359,10 +359,10 @@ defmodule RegentsWeb.McpConnectors do
     keyfleet_fleet_trading_takes
     keyfleet_about
     keyfleet_docs
-    keyfleet_influencer_fleets_list
-    keyfleet_influencer_fleet_show
-    keyfleet_influencer_quote
-    keyfleet_influencer_prepare_tx
+    keyfleet_leader_fleets_list
+    keyfleet_leader_fleet_show
+    keyfleet_leader_quote
+    keyfleet_leader_prepare_tx
   )
 
   @autolaunch_public_tools ~w(
