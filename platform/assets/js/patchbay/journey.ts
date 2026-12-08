@@ -3,7 +3,7 @@
  *
  * Built to match Techtree's restrained physical-bench choreography and verified
  * against /review-animations + choreograph standards:
- *   - Progressive bench build (calm ground -> signals -> prism -> verified -> offers pack)
+ *   - Progressive bench build (calm ground -> signals -> gate -> verified -> offers pack)
  *   - One entrance per container (no double parent+child stagger)
  *   - Weighted non-uniform tile sweeps, zero cartoonish error shakes, scale >= 0.92
  *   - Demand-rendered vgpu 0.6.0 studio bench lighting (`patchbay/journey/shader.ts`)
@@ -76,7 +76,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
   }
 
   // 2. Price terms (x402): x402 tile bank enters cleanly (one container entrance), tiles flash in a weighted wave,
-  // comet runs through the cube into the top Prism tier.
+  // comet runs through the cube into the top gate tier.
   {
     const c2 = chapter(2)
     const l = c2.length
@@ -89,12 +89,12 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
       tl.add(flash, {opacity: [0, 0.9, 0], duration: l * 0.18}, c2.start + l * 0.12 + offset)
     })
     const toCube = sendComet(tl, cometOf(pic, "feed-x402"), c2.start + l * 0.22, l * 0.2, l * 0.08)
-    const atPrism = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
-    tl.add(one('.pbj-tier[data-mode="x402"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
+    const atGate = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
+    tl.add(one('.pbj-tier[data-mode="x402"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atGate)
     showScreen(2, c2.start + l * 0.2, c2)
   }
 
-  // 3. Stack audit (CVEs): CVE lockfile grid enters cleanly, weighted sweep flags vulnerable cells, middle Prism tier lights.
+  // 3. Stack audit (CVEs): CVE lockfile grid enters cleanly, weighted sweep flags vulnerable cells, middle gate tier lights.
   {
     const c3 = chapter(3)
     const l = c3.length
@@ -108,12 +108,12 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
       tl.add(flash, {opacity: [0, 0.85, 0], duration: l * 0.16}, c3.start + l * 0.12 + offset)
     })
     const toCube = sendComet(tl, cometOf(pic, "feed-cves"), c3.start + l * 0.24, l * 0.18, l * 0.08)
-    const atPrism = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
-    tl.add(one('.pbj-tier[data-mode="cves"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
+    const atGate = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
+    tl.add(one('.pbj-tier[data-mode="cves"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atGate)
     showScreen(3, c3.start + l * 0.2, c3)
   }
 
-  // 4. Site tools (WebMCP): Typed browser tools appear cleanly and light the third Prism tier.
+  // 4. Site tools (WebMCP): Typed browser tools appear cleanly and light the third gate tier.
   {
     const c4 = chapter(4)
     const l = c4.length
@@ -121,13 +121,13 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     tl.add([bank, ...drawn('[data-mode="webmcp"].pbj-w-feed')], {opacity: [0, 1], duration: l * 0.16, ease: EASE_OUT}, c4.start + l * 0.04)
     bankCounts.webmcp?.count(tl, c4.start + l * 0.08, l * 0.28)
     const toCube = sendComet(tl, cometOf(pic, "feed-webmcp"), c4.start + l * 0.22, l * 0.2, l * 0.08)
-    const atPrism = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
-    tl.add(one('.pbj-tier[data-mode="webmcp"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atPrism)
+    const atGate = sendComet(tl, cometOf(pic, "call"), toCube - l * 0.02, l * 0.16, l * 0.06)
+    tl.add(one('.pbj-tier[data-mode="webmcp"]'), {opacity: [0, 1], duration: l * 0.12, ease: EASE_OUT}, atGate)
     showScreen(4, c4.start + l * 0.2, c4)
   }
 
   // 5. Peer fixes: 402 Blind cartridge lifts off the Regent cube, 200 Verified slots cleanly in,
-  // Prism lights emerald, vulnerable cells heal, gauges flip 402 -> 200 and Known Fixes rolls up.
+  // gate lights emerald, vulnerable cells heal, gauges flip 402 -> 200 and Known Fixes rolls up.
   {
     const c5 = chapter(5)
     const l = c5.length

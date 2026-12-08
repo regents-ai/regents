@@ -4,7 +4,7 @@
  * Restraint-first studio lighting that never fights foreground labels:
  * - Soft overhead bench spotlight pool tracking the active chapter's physical station
  * - Ultra-subtle engraved isometric Regent block facets in open negative space
- * - Warm volumetric floor halo beneath the hero Regent Agent Cube & Prism Gate
+ * - Warm volumetric floor halo beneath the hero Regent Agent Cube & Patchbay Gate
  * - Crisp 1px scroll-progress hairline tucked along the bottom stage edge
  */
 export const patchbayJourneyWgsl = /* wgsl */ `

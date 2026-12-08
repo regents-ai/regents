@@ -3,7 +3,7 @@
 
    Follows Techtree's calm open-bench architecture: generous negative space, a hero
    64px (40px mobile) translucent Regent cube with swappable cartridge, open tactile
-   signal tile banks, a three-tier Prism arch gate, open typographic gauges, and a
+   signal tile banks, a three-tier signal arch gate, open typographic gauges, and a
    calm closing Offers pack. 100% design-system token pure. Scoped to :root[data-marketing]. */
 
 @scope (:root[data-marketing]) {
@@ -335,7 +335,7 @@
     font-size: 11px;
   }
 
-  /* Sculptural Patchbay Prism arch gate with 3 stacked Regent-block signal tiers. */
+  /* Sculptural Patchbay signal arch gate with 3 stacked Regent-block signal tiers. */
   .pbj-gate {
     --journey-rim-r: var(--gate-r);
     inset-inline-start: var(--gate-x);

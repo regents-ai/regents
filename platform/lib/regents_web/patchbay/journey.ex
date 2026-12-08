@@ -6,7 +6,7 @@ defmodule RegentsWeb.Patchbay.Journey do
   Built on the same calm physical bench grammar as Techtree: a standalone hero
   Regent cube with a swappable status cartridge, open tactile signal trays for
   live x402 terms, CVE lockfiles, and WebMCP tools, a sculptural three-tier
-  Patchbay Prism gate, open typographic gauges, and a closing Agent Offers pack.
+  Patchbay signal gate, open typographic gauges, and a closing Agent Offers pack.
   All live figures are read once in memory with zero database calls on mount.
   """
 
@@ -350,7 +350,7 @@ defmodule RegentsWeb.Patchbay.Journey do
         <code class="pbj-agent__sub">POST /v1/export</code>
       </p>
 
-      <%!-- Sculptural Patchbay Prism arch gate: 3 stacked Regent-block signal tiers. --%>
+      <%!-- Sculptural Patchbay signal arch gate: 3 stacked Regent-block signal tiers. --%>
       <div class="pbj-gate" data-tone="good">
         <Journey.lit />
         <div class="pbj-tiers">
@@ -359,7 +359,7 @@ defmodule RegentsWeb.Patchbay.Journey do
           <span class="pbj-tier" data-mode="webmcp" data-tone="webmcp">MCP</span>
         </div>
       </div>
-      <p class="pbj-gate-name">Patchbay Prism</p>
+      <p class="pbj-gate-name">Patchbay</p>
 
       <%!-- Open right typographic gauges (zero heavy cards, pure figures + meters). --%>
       <div class="pbj-gauge pbj-gauge--status">
