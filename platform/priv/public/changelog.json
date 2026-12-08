@@ -2939,6 +2939,32 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "linux-0-9-1-beta-1",
+          "date": "2026-12-08",
+          "version": "Linux 0.9.1 Beta",
+          "title": "First real-Linux home-user Beta across x64 & ARM64 (.deb, .rpm, AppImage)",
+          "summary": "Published the first real-Linux home-user Beta of Regents Cloak (linux-0.9.1-beta.1) across Ubuntu 24.04+/26.04, Debian 13, Fedora 44/45, Linux Mint, Pop!_OS, and Arch (glibc <= 2.39, Wayland & X11) with signed SHA-256-pinned local AI, Tor, Secret Service, and Trust & Proofs.",
+          "improvements": [
+            "Published five immutable Linux packages (x64 .deb, .rpm, and portable .AppImage plus ARM64 .deb and .rpm) with SHA256SUMS.txt, bundling SHA-256-pinned Vulkan + CPU llama-server b12858 and Tor 0.4.9.16.",
+            "Added native systemd --user expiry timers, Freedesktop D-Bus notifications, GNOME Keyring / KWallet Secret Service integration, /proc memory and hardware telemetry, coredumpctl diagnostics, Linux Trust & Proofs, and AppArmor + owner-only 700/600 control socket verification on real Linux runners."
+          ],
+          "fixes": []
+        },
+        {
+          "id": "windows-0-9-1-beta-1",
+          "date": "2026-12-08",
+          "version": "Windows 0.9.1 Beta",
+          "title": "30% leaner desktop shell, Wave 2B parity, and Hyper-V 2048 MiB overcommit boot fix",
+          "summary": "Published Regents Cloak 0.9.1 Beta for Windows 10/11 x64 (windows-0.9.1-beta.1) with Tauri-signed NSIS and MSI installers, a 30% Tauri shell simplification, macOS Wave 2B and Sentinel Feedback parity, and the Hyper-V Sealed VM 2048 MiB overcommit boot fix.",
+          "improvements": [
+            "Simplified the Tauri desktop shell by 30% while achieving macOS Wave 2B and Sentinel Feedback parity across Windows 10/11 x64 (verified on Windows Server 2022/2025 Hyper-V and Windows 11 ARM64/x64).",
+            "Published Tauri-signed NSIS setup (.exe) and machine-wide MSI installers with paired .sig manifests and live in-app update feed support."
+          ],
+          "fixes": [
+            "Fixed Hyper-V Sealed VM boot memory starvation by restoring 2048 MiB overcommit boot RAM with a 512 MiB idle floor."
+          ]
+        },
+        {
           "id": "mac-0-9-3",
           "date": "2026-12-07",
           "version": "Mac 0.9.3 Beta (553)",

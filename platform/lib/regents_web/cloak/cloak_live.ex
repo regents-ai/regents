@@ -615,6 +615,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
       assign(assigns,
         checksums: checksums,
         windows_beta: Cloak.windows_beta_release(),
+        linux_beta: Cloak.linux_beta_release(),
         ios_beta_qr_path: @ios_beta_qr_path
       )
 
@@ -715,7 +716,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
                   <span>Windows</span>
                   <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
                 </h3>
-                <p>Requires Windows 11 · x64</p>
+                <p>Requires Windows 10/11 · x64</p>
               </div>
               <div class="cloak-hub__actions">
                 <a
@@ -781,31 +782,45 @@ defmodule RegentsWeb.Cloak.CloakLive do
                     </svg>
                   </span>
                   <span>Linux</span>
-                  <span class="cloak-hub__pill">Preview</span>
+                  <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
                 </h3>
-                <p>Ubuntu 24.04+ · x64 &amp; ARM64</p>
+                <p>Ubuntu 24.04+ · Debian · Fedora · x64 &amp; ARM64</p>
               </div>
               <div class="cloak-hub__actions">
                 <a
-                  href={Cloak.releases_url()}
-                  target="_blank"
+                  id="cloak-hub-download-linux"
+                  href={@linux_beta.deb_x64_url}
                   rel="noopener noreferrer"
                   class="cloak-hub__action cloak-hub__action--primary"
                 >
-                  <span>Releases</span>
+                  <span>.deb</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </a>
+                <a
+                  href={@linux_beta.rpm_x64_url}
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>.rpm</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </a>
+                <a
+                  href={@linux_beta.appimage_x64_url}
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>AppImage</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </a>
+                <a
+                  href={@linux_beta.release_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>All</span>
                   <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
                 </a>
-                <button
-                  id="cloak-hub-updates-linux"
-                  type="button"
-                  class="cloak-hub__action"
-                  phx-click="open_cloak_hub_modal"
-                  phx-value-modal="updates"
-                  phx-value-platform="Linux"
-                >
-                  <span>Get updates</span>
-                  <span class="cloak-hub__arrow cloak-hub__arrow--right" aria-hidden="true">→</span>
-                </button>
               </div>
             </article>
           </div>

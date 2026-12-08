@@ -62,17 +62,48 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @windows_beta_release %{
-    version: "0.7.3",
-    tag: "windows-0.7.3-beta.1",
-    exe_filename: "Regents.Cloak_0.7.3_x64-setup.exe",
+    version: "0.9.1",
+    tag: "windows-0.9.1-beta.1",
+    exe_filename: "Regents.Cloak_0.9.1_x64-setup.exe",
     exe_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.7.3-beta.1/Regents.Cloak_0.7.3_x64-setup.exe",
-    exe_sha256: "8d00529fef27da3523c5b7508da91685649580daf79268046b6f55f669fc9a88",
-    msi_filename: "Regents.Cloak_0.7.3_x64_en-US.msi",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64-setup.exe",
+    exe_sha256: "a28a4d6378803698956aeab3944a0b6cb99417d166bb0db4d9d31f45ae7871f8",
+    exe_sig_url:
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64-setup.exe.sig",
+    msi_filename: "Regents.Cloak_0.9.1_x64_en-US.msi",
     msi_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.7.3-beta.1/Regents.Cloak_0.7.3_x64_en-US.msi",
-    msi_sha256: "6821b25e7bf4df700df494641c01ded593b62836e8d08e55e9b21dc3d99f89f1",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.7.3-beta.1"
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64_en-US.msi",
+    msi_sha256: "1aff68f4280cdfc1dce6f62e4ef0b213e9271dc0b3f4fc4ee3bf7e22f3b265a2",
+    msi_sig_url:
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64_en-US.msi.sig",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.9.1-beta.1"
+  }
+  @linux_beta_release %{
+    version: "0.9.1",
+    tag: "linux-0.9.1-beta.1",
+    deb_x64_filename: "Regents.Cloak_0.9.1_amd64.deb",
+    deb_x64_url:
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/Regents.Cloak_0.9.1_amd64.deb",
+    deb_x64_sha256: "c5d52db7355258ec6bc5a1857c6ccadc3ff7b3e4800a4dd449abf83693deb3e2",
+    rpm_x64_filename: "Regents.Cloak-0.9.1-1.x86_64.rpm",
+    rpm_x64_url:
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/Regents.Cloak-0.9.1-1.x86_64.rpm",
+    rpm_x64_sha256: "11fe14af94f71e3287e2b6f75e3750aec1df3e016de6ed09a79be3ddf614bb89",
+    appimage_x64_filename: "Regents.Cloak_0.9.1_amd64.AppImage",
+    appimage_x64_url:
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/Regents.Cloak_0.9.1_amd64.AppImage",
+    appimage_x64_sha256: "7b494bcc25496c354828c111af0d96e56aa503f95074a13da676c7421664977a",
+    deb_arm64_filename: "Regents.Cloak_0.9.1_arm64.deb",
+    deb_arm64_url:
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/Regents.Cloak_0.9.1_arm64.deb",
+    deb_arm64_sha256: "3384adc3227450c318707fff10e90f693feef4e5082bc8bb3c69597670331097",
+    rpm_arm64_filename: "Regents.Cloak-0.9.1-1.aarch64.rpm",
+    rpm_arm64_url:
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/Regents.Cloak-0.9.1-1.aarch64.rpm",
+    rpm_arm64_sha256: "bd1488851922876079156c603758923c747383df7305e9f90188edc1f77f2a8d",
+    sums_url:
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.9.1-beta.1"
   }
   @source_url "https://github.com/regents-ai/cloak"
   @docs_path "/docs/cloak/reference"
@@ -916,6 +947,7 @@ defmodule RegentsWeb.Cloak do
   def install_path, do: @install_path
   def download_hub_path, do: @download_hub_path
   def windows_beta_release, do: @windows_beta_release
+  def linux_beta_release, do: @linux_beta_release
   def install_heading, do: @install_heading
   def install_intro, do: @install_intro
   def install_steps, do: @install_steps
@@ -1242,6 +1274,7 @@ defmodule RegentsWeb.Cloak do
     checksums = release_checksums()
     dl_url = download_url(checksums)
     win = @windows_beta_release
+    lin = @linux_beta_release
 
     """
     # Download Regents Cloak
@@ -1251,8 +1284,8 @@ defmodule RegentsWeb.Cloak do
     ## Apps
 
     - **macOS (Apple silicon · macOS 26+):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-    - **Windows (Beta #{win.version} · Windows 11 x64):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes & SmartScreen guide](#{win.release_url})
-    - **Linux (Preview · Ubuntu 24.04+ x64 & ARM64):** [GitHub Releases](#{@releases_url})
+    - **Windows (Beta #{win.version} · Windows 10/11 x64):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes & SmartScreen guide](#{win.release_url})
+    - **Linux (Beta #{lin.version} · Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 & ARM64):** [x64 .deb](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [x64 .rpm](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [x64 AppImage](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`) · [ARM64 .deb](#{lin.deb_arm64_url}) (SHA-256 `#{lin.deb_arm64_sha256}`) · [ARM64 .rpm](#{lin.rpm_arm64_url}) (SHA-256 `#{lin.rpm_arm64_sha256}`) · [SHA256SUMS.txt](#{lin.sums_url}) · [Release notes](#{lin.release_url})
 
     ## Mobile
 

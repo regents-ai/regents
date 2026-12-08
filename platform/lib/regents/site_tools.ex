@@ -136,7 +136,7 @@ defmodule Regents.SiteTools do
 
     cli_meta = %{
       "package" => "regents-cli",
-      "release" => "2.0.1",
+      "release" => "2.0.2",
       "scope" => scope,
       "invocation_rule" => cli_invocation_rule(site, scope)
     }

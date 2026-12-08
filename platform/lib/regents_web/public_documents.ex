@@ -138,7 +138,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Free, open-source (MIT) macOS, Windows, and Linux app for offline models on Apple silicon and GPU/RAM rigs, private cloud AI (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus, zkAPI over Tor), private crypto money (RAILGUN, Privacy Pools v2, zkAPI, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."},
     "/cloak/download" =>
       {"Download Regents Cloak",
-       "Download Regents Cloak for macOS, Windows (Beta), Linux (Preview), iOS companion, and CLI. Free, open-source coding-agent firewall & private AI."},
+       "Download Regents Cloak for macOS, Windows (Beta), Linux (Beta), iOS companion, and CLI. Free, open-source coding-agent firewall & private AI."},
     "/cloak/download/mac" =>
       {"Download Regents Cloak for Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},

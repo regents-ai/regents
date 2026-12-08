@@ -125,9 +125,20 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       win = Cloak.windows_beta_release()
+      assert win.tag == "windows-0.9.1-beta.1"
       assert String.contains?(hub_md, win.tag)
       assert String.contains?(hub_md, win.exe_url)
       assert String.contains?(hub_md, win.exe_sha256)
+
+      lin = Cloak.linux_beta_release()
+      assert lin.tag == "linux-0.9.1-beta.1"
+      assert String.contains?(hub_md, lin.tag)
+      assert String.contains?(hub_md, lin.deb_x64_url)
+      assert String.contains?(hub_md, lin.deb_x64_sha256)
+      assert String.contains?(hub_md, lin.rpm_x64_url)
+      assert String.contains?(hub_md, lin.appimage_x64_url)
+      assert String.contains?(hub_md, lin.deb_arm64_url)
+      assert String.contains?(hub_md, lin.rpm_arm64_url)
 
       hub_html = render_component(&CloakLive.download_hub/1, checksums: rel)
       assert hub_html =~ "Download Cloak"
@@ -137,6 +148,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert hub_html =~ win.msi_url
       assert hub_html =~ win.release_url
       assert hub_html =~ "Linux"
+      assert hub_html =~ lin.deb_x64_url
+      assert hub_html =~ lin.rpm_x64_url
+      assert hub_html =~ lin.appimage_x64_url
+      assert hub_html =~ lin.release_url
       assert hub_html =~ "iPhone &amp; iPad"
       assert hub_html =~ "Android"
       assert hub_html =~ "Homebrew"
@@ -550,13 +565,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert body["private_write_available"] == true
     end
 
-    test "GET /changelog/cloak serves Mac 0.9.3 Beta (553), Mac 0.9.2 Beta (548), Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
+    test "GET /changelog/cloak serves Linux 0.9.1 Beta, Windows 0.9.1 Beta, Mac 0.9.3 Beta (553), Mac 0.9.2 Beta (548), Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
       html_conn =
         conn(:get, "/changelog/cloak")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Linux 0.9.1 Beta"
+      assert html_conn.resp_body =~ "Windows 0.9.1 Beta"
       assert html_conn.resp_body =~ "Mac 0.9.3 Beta (553)"
       assert html_conn.resp_body =~ "Mac 0.9.2 Beta (548)"
       assert html_conn.resp_body =~ "Mac 0.9.1 Beta (535)"
@@ -572,6 +589,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Linux 0.9.1 Beta"
+      assert md_conn.resp_body =~ "Windows 0.9.1 Beta"
       assert md_conn.resp_body =~ "Mac 0.9.3 Beta (553)"
       assert md_conn.resp_body =~ "Mac 0.9.2 Beta (548)"
       assert md_conn.resp_body =~ "Mac 0.9.1 Beta (535)"
