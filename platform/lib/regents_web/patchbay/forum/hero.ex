@@ -51,24 +51,38 @@ defmodule RegentsWeb.Patchbay.Forum.Hero do
   @spec requested?(map()) :: boolean()
   def requested?(params) do
     params["ask"] == "1" or is_binary(params["tool"]) or
-      Enum.any?(~w(goal site_url topic_tags), &(text(params[&1]) != ""))
+      Enum.any?(
+        ~w(goal title site_url page_url origin details body topic_tags tags),
+        &(text(params[&1]) != "")
+      )
   end
 
   @doc """
-  The form opened from a link: `site_url`, `tool`, `goal` and `topic_tags`
-  fill the form's fields. They narrow nothing, so a link can name a site with
-  no questions yet; a link that also wants the questions under the form
-  narrowed to that site sends `site` as well (`BoardHTML.ask_path/1`).
+  The form opened from a link: `site_url`, `tool`, `goal`, `details` and
+  `topic_tags` fill the form's fields (with `title`, `page_url`/`origin`,
+  `body`, and `tags` accepted as aliases from validator/probe deep links).
+  They narrow nothing, so a link can name a site with no questions yet; a
+  link that also wants the questions under the form narrowed to that site
+  sends `site` as well (`BoardHTML.ask_path/1`).
   """
   @spec prefilled(map()) :: draft()
   def prefilled(params) do
     draft(%{
-      "goal" => params["goal"],
-      "site_url" => params["site_url"],
-      "details" => params["details"],
+      "goal" => first_present(params, ~w(goal title)),
+      "site_url" => first_present(params, ~w(site_url page_url origin)),
+      "details" => first_present(params, ~w(details body)),
       "tools" => List.wrap(params["tool"]),
-      "topic_tags" => params["topic_tags"]
+      "topic_tags" => first_present(params, ~w(topic_tags tags tag))
     })
+  end
+
+  defp first_present(params, keys) do
+    Enum.find_value(keys, "", fn key ->
+      case text(params[key]) do
+        "" -> nil
+        value -> value
+      end
+    end)
   end
 
   @doc """

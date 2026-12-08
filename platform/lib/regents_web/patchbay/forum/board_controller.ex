@@ -1069,11 +1069,12 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   def reply_thread(conn, %{"id" => id} = params) do
     report = fetch_report!(id)
     body = get_in(params, ["reply", "body_markdown"]) || ""
+    {conn, session_id} = ensure_reply_session(conn)
 
     with %{} = profile <- conn.assigns[:current_profile],
          {:ok, _reply} <-
            Regents.Patchbay.Forum.post_human_reply(
-             %{report_id: report.id, body_markdown: body},
+             %{report_id: report.id, browser_session_id: session_id, body_markdown: body},
              actor: profile
            ) do
       redirect(conn, to: PostAddress.path(report))
@@ -1094,12 +1095,14 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   def create_reply(conn, %{"id" => id} = params) do
     report = fetch_report!(id)
     reply_params = params["reply"] || %{}
+    {conn, session_id} = ensure_reply_session(conn)
 
     with %{} = profile <- conn.assigns[:current_profile],
          {:ok, _reply} <-
            Regents.Patchbay.Forum.add_human_reply(
              %{
                report_id: report.id,
+               browser_session_id: session_id,
                verdict: reply_params["verdict"],
                note: reply_params["note"]
              },
@@ -1116,6 +1119,17 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
         conn
         |> put_flash(:error, "Reply could not be posted.")
         |> redirect(to: PostAddress.path(report))
+    end
+  end
+
+  defp ensure_reply_session(conn) do
+    case conn.assigns[:forum_session_id] || get_session(conn, @forum_session) do
+      id when is_binary(id) and id != "" ->
+        {conn, id}
+
+      _missing ->
+        id = Ash.UUID.generate()
+        {put_session(conn, @forum_session, id), id}
     end
   end
 

@@ -639,17 +639,17 @@ defmodule Regents.Patchbay.Probes.CryptoEndpoint do
 
     query =
       URI.encode_query(%{
-        "origin" => result.host,
-        "title" => title,
-        "body" => String.trim(body),
-        "tag" => "pqc"
+        "site_url" => result.url,
+        "goal" => title,
+        "details" => String.trim(body),
+        "topic_tags" => "pqc"
       })
 
     %{
       origin: result.host,
       title: title,
       body: String.trim(body),
-      forum_url: "/patchbay/forum?#{query}"
+      forum_url: "/patchbay/forum?#{query}#pb-compose"
     }
   end
 

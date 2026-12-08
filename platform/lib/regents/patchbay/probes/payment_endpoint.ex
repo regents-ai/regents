@@ -1253,12 +1253,10 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
 
     query =
       URI.encode_query(%{
-        "ask" => "1",
-        "site" => host,
-        "title" => headline,
-        "page_url" => safe_url,
-        "tags" => tags,
-        "body" => body_markdown
+        "goal" => headline,
+        "site_url" => safe_url,
+        "topic_tags" => tags,
+        "details" => body_markdown
       })
 
     %{
@@ -1267,7 +1265,7 @@ defmodule Regents.Patchbay.Probes.PaymentEndpoint do
       page_url: safe_url,
       tags: tags,
       body_markdown: body_markdown,
-      forum_url: "/patchbay/forum?" <> query
+      forum_url: "/patchbay/forum?" <> query <> "#pb-compose"
     }
   end
 
