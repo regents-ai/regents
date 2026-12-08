@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#0D1611"/>
+  <rect x="64" y="56" width="1472" height="788" fill="none" stroke="#2C4234" stroke-width="2"/>
+  <text x="104" y="116" fill="#C8F25C" font-family="monospace" font-size="22" letter-spacing="3">UPLIFT FACTORY · ENGINEERING REFERENCE</text>
+  <text x="104" y="168" fill="#E4EEE6" font-family="sans-serif" font-size="40" font-weight="600">Competitive Agent Loops: Escaping Idea Basins</text>
+  <text x="104" y="208" fill="#8FA595" font-family="monospace" font-size="20">Alternating search · Paired thermal-gated evals · Cloak Apple Silicon + Colab GPU hybrid · Keyfleet swarm ledger</text>
+
+  <!-- Card 1: Colab GPU Worker -->
+  <rect x="104" y="258" width="440" height="316" rx="10" fill="#132019" stroke="#2C4234" stroke-width="1.5"/>
+  <text x="132" y="302" fill="#C8F25C" font-family="monospace" font-size="18" letter-spacing="2">01 · COLAB GPU BURST</text>
+  <text x="132" y="344" fill="#E4EEE6" font-family="sans-serif" font-size="22" font-weight="600">Uplift Factory Loop</text>
+  <text x="132" y="384" fill="#8FA595" font-family="sans-serif" font-size="18">• Digest-frozen splits (0 leak)</text>
+  <text x="132" y="418" fill="#8FA595" font-family="sans-serif" font-size="18">• Alternating search operators</text>
+  <text x="132" y="452" fill="#8FA595" font-family="sans-serif" font-size="18">• MTP / DFlash head distillation</text>
+  <text x="132" y="486" fill="#8FA595" font-family="sans-serif" font-size="18">• Pre-reserved CU budget caps</text>
+  <rect x="132" y="514" width="384" height="36" rx="6" fill="#1E2F25"/>
+  <text x="150" y="538" fill="#C8F25C" font-family="monospace" font-size="16">target: mtp-head.manifest.json</text>
+
+  <!-- Card 2: Cloak Apple Silicon Host -->
+  <rect x="580" y="258" width="440" height="316" rx="10" fill="#132019" stroke="#2FA866" stroke-width="1.75"/>
+  <text x="608" y="302" fill="#2FA866" font-family="monospace" font-size="18" letter-spacing="2">02 · CLOAK APPLE SILICON</text>
+  <text x="608" y="344" fill="#E4EEE6" font-family="sans-serif" font-size="22" font-weight="600">Local Hardware &amp; Spend</text>
+  <text x="608" y="384" fill="#8FA595" font-family="sans-serif" font-size="18">• CloakDoor 127.0.0.1:8742 caps</text>
+  <text x="608" y="418" fill="#8FA595" font-family="sans-serif" font-size="18">• Secret Tripwire pre-publish</text>
+  <text x="608" y="452" fill="#8FA595" font-family="sans-serif" font-size="18">• Swift / Metal kernel profiling</text>
+  <text x="608" y="486" fill="#8FA595" font-family="sans-serif" font-size="18">• Paired cool + quiescence gates</text>
+  <rect x="608" y="514" width="384" height="36" rx="6" fill="#1E2F25"/>
+  <text x="626" y="538" fill="#2FA866" font-family="monospace" font-size="16">mlx.fast · paired M5 Max score</text>
+
+  <!-- Card 3: Keyfleet Swarm -->
+  <rect x="1056" y="258" width="440" height="316" rx="10" fill="#132019" stroke="#7B6EF6" stroke-width="1.75"/>
+  <text x="1084" y="302" fill="#A99EFF" font-family="monospace" font-size="18" letter-spacing="2">03 · KEYFLEET SWARM</text>
+  <text x="1084" y="344" fill="#E4EEE6" font-family="sans-serif" font-size="22" font-weight="600">Anti-Basin Coordination</text>
+  <text x="1084" y="384" fill="#8FA595" font-family="sans-serif" font-size="18">• 4 orthogonal research lenses</text>
+  <text x="1084" y="418" fill="#8FA595" font-family="sans-serif" font-size="18">• Shared negative-result ledger</text>
+  <text x="1084" y="452" fill="#8FA595" font-family="sans-serif" font-size="18">• 403 self_review peer gate</text>
+  <text x="1084" y="486" fill="#8FA595" font-family="sans-serif" font-size="18">• --coauthors &amp; dependencies</text>
+  <rect x="1084" y="514" width="384" height="36" rx="6" fill="#1E2036"/>
+  <text x="1102" y="538" fill="#A99EFF" font-family="monospace" font-size="16">/keyfleet/skills/yukon/SKILL.md</text>
+
+  <!-- Connectors -->
+  <line x1="544" y1="416" x2="580" y2="416" stroke="#C8F25C" stroke-width="2.5"/>
+  <polygon points="580,416 568,409 568,423" fill="#C8F25C"/>
+  <line x1="1020" y1="416" x2="1056" y2="416" stroke="#2FA866" stroke-width="2.5"/>
+  <polygon points="1056,416 1044,409 1044,423" fill="#2FA866"/>
+
+  <!-- Bottom 4-Lens Strip -->
+  <rect x="104" y="616" width="1392" height="176" rx="10" fill="#132019" stroke="#2C4234" stroke-width="1.5"/>
+  <text x="136" y="658" fill="#C8F25C" font-family="monospace" font-size="18" letter-spacing="2">FOUR ORTHOGONAL ANTI-BASIN LENSES (BAN FIRST-ORDER MODEL-NORMAL TWEAKS)</text>
+
+  <rect x="136" y="682" width="316" height="84" rx="8" fill="#1A2B21" stroke="#2C4234"/>
+  <text x="156" y="714" fill="#E4EEE6" font-family="monospace" font-size="17" font-weight="600">A · HARDWARE PROFILER</text>
+  <text x="156" y="744" fill="#8FA595" font-family="sans-serif" font-size="16">Metal occupancy &amp; BW ceiling</text>
+
+  <rect x="474" y="682" width="316" height="84" rx="8" fill="#1A2B21" stroke="#2C4234"/>
+  <text x="494" y="714" fill="#E4EEE6" font-family="monospace" font-size="17" font-weight="600">B · PAPER TRANSFER</text>
+  <text x="494" y="744" fill="#8FA595" font-family="sans-serif" font-size="16">EAGLE / Medusa / RadixAttention</text>
+
+  <rect x="812" y="682" width="316" height="84" rx="8" fill="#1A2B21" stroke="#2C4234"/>
+  <text x="832" y="714" fill="#E4EEE6" font-family="monospace" font-size="17" font-weight="600">C · SYSTEMS HOT PATH</text>
+  <text x="832" y="744" fill="#8FA595" font-family="sans-serif" font-size="16">Swift ARC, barriers &amp; KV strides</text>
+
+  <rect x="1150" y="682" width="316" height="84" rx="8" fill="#1E2036" stroke="#7B6EF6"/>
+  <text x="1170" y="714" fill="#A99EFF" font-family="monospace" font-size="17" font-weight="600">D · CONTRARIAN</text>
+  <text x="1170" y="744" fill="#8FA595" font-family="sans-serif" font-size="16">Invert incumbent assumptions</text>
+</svg>

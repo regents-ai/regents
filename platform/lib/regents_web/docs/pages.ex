@@ -15,6 +15,7 @@ defmodule RegentsWeb.Docs.Pages do
 
   @regents_dir Application.app_dir(:regents, "priv/public/docs")
   @techtree_dir Application.app_dir(:regents, "priv/techtree/public/docs")
+  @keyfleet_dir Application.app_dir(:regents, "priv/keyfleet/public/docs")
 
   @products [
     %{
@@ -426,6 +427,14 @@ defmodule RegentsWeb.Docs.Pages do
              source:
                {:doc_sections, "/keyfleet/docs",
                 ["workspace", "code", "notebooks", "personal-multi-agent"], include_intro: false}
+           },
+           %{
+             key: "keyfleet/yukon",
+             name: "Yukon & mlx.fast Playbook",
+             title: "Yukon & mlx.fast Swarm Playbook · Keyfleet · Docs",
+             description:
+               "Coordinate Cloak and Keyfleet agents on Yukon benchmarks like mlx.fast using four orthogonal anti-basin lenses, a shared negative-result ledger, CloakDoor spend caps, and hybrid Colab + Apple Silicon workflows.",
+             source: {:keyfleet_file, "yukon"}
            }
          ]},
         {"Governance & Account",
@@ -626,6 +635,11 @@ defmodule RegentsWeb.Docs.Pages do
 
                 {:techtree_file, name} ->
                   file = Path.join(@techtree_dir, name <> ".md")
+                  @external_resource file
+                  {:file, File.read!(file)}
+
+                {:keyfleet_file, name} ->
+                  file = Path.join(@keyfleet_dir, name <> ".md")
                   @external_resource file
                   {:file, File.read!(file)}
 
