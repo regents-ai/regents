@@ -517,16 +517,15 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                     </div>
                   </div>
                 <% else %>
-                  <div class="cg-callout cg-callout--info" role="note">
-                    <div class="cg-callout__head">Release availability</div>
+                  <div class="cg-callout cg-callout--ok" role="note">
+                    <div class="cg-callout__head">Included in Cloak {@checksums.release} Beta</div>
                     <p>
-                      <strong>Cloak {@checksums.release} (macOS)</strong>
-                      is live today with bundled Tor and global <code>Anon only</code>
-                      mode. Full <strong>Anon Funds</strong>
-                      (clickable Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) ships to production in
-                      <strong>Cloak v0.9.0</strong>
-                      and is previewable today in <code>Cloak Dev</code>
-                      builds from source.
+                      <strong>Cloak {@checksums.release}</strong>
+                      includes bundled Tor, global <code>Anon only</code>
+                      mode, and <strong>Private Funds</strong>
+                      (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) right in the public beta release. On first use, accept the local <strong>Cloak Private Funds Beta Terms</strong>; on macOS, Cloak downloads the signed, Apple-notarized
+                      <code>anon_funds_ppv2</code>
+                      proving pack on demand.
                     </p>
                   </div>
                 <% end %>
@@ -1304,9 +1303,9 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         </p>
       <% else %>
         <p class="cg-p">
-          Keep <strong>Direct clearnet (disable Tor)</strong>
-          switched <strong>off</strong>
-          inside <strong>Anon Funds / Shielded Wallet → Privacy &amp; Nodes</strong>. Every wallet RPC, bulk ASP sync, and relayer request remains locked to fresh Tor circuits while other Cloak tabs stay flexible.
+          Keep <strong>Use Tor for Cloak Private Funds</strong>
+          switched <strong>on</strong>
+          inside <strong>Private Funds → Privacy &amp; Nodes</strong>. Every wallet RPC, bulk ASP sync, and relayer request stays locked to fresh Tor circuits while other Cloak tabs stay flexible.
         </p>
       <% end %>
 
@@ -1441,8 +1440,8 @@ defmodule RegentsWeb.Cloak.GuidesLive do
             </div>
             <ul class="cg-bullets">
               <li>
-                Open <strong>Anon Funds / Shielded Wallet</strong>
-                in Cloak and click <strong>Create wallet</strong>.
+                Open <strong>Private Funds</strong>
+                in Cloak (accept the local beta terms on first open) and click <strong>Create wallet</strong>.
               </li>
               <li>
                 Generates a fresh <strong>12-word BIP-39 recovery phrase</strong>
@@ -1554,7 +1553,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
       <ul class="cg-bullets">
         <li>
           Select <strong>{@network_spec.name}</strong>
-          (Chain ID <code>{@network_spec.chain_id}</code>) at the top of Anon Funds / Shielded Wallet.
+          (Chain ID <code>{@network_spec.chain_id}</code>) at the top of <strong>Private Funds</strong>.
         </li>
         <li>
           Copy your <strong>Public address (<code>0x…</code>)</strong>
@@ -1709,7 +1708,8 @@ defmodule RegentsWeb.Cloak.GuidesLive do
 
       <p class="cg-p">
         Click <strong>Privacy Audit…</strong>
-        inside Anon Funds / Shielded Wallet to run a live self-check confirming every isolation invariant:
+        inside <strong>Private Funds</strong>
+        to run a live self-check confirming every isolation invariant:
       </p>
 
       <ul class="cg-audit-grid">

@@ -354,7 +354,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
     # #{guide.title}
 
-    > **Availability note:** Cloak `#{checksums.release}` for macOS is live now with bundled Tor and global **Anon only** mode. Full **Anon Funds** (live Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) ships to production in **Cloak v0.9.0** (previewable today in dev builds from source).
+    > **Included in Cloak `#{checksums.release}` Beta:** Cloak `#{checksums.release}` ships with bundled Tor, global **Anon only** mode, and **Private Funds** (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) directly in the public beta release. On first use, accept the local **Cloak Private Funds Beta Terms**; on macOS, Cloak downloads the signed, Apple-notarized `anon_funds_ppv2` proving pack on demand.
 
     ## 1. Install Cloak (macOS — No Account Needed)
 
@@ -385,7 +385,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
     ## 4. Fund the Wallet (#{net.name} · #{asset.symbol})
 
-    1. Select **#{net.name}** (Chain ID `#{net.chain_id}`) at the top of Anon Funds / Shielded Wallet.
+    1. Select **#{net.name}** (Chain ID `#{net.chain_id}`) at the top of **Private Funds**.
     2. Copy your **Public address (`0x…`)** under **Addresses** and send funds from an exchange or another wallet:
        - **Gas:** #{net.gas_note}
        - **Selected asset:** **#{asset.symbol}** (`#{asset.minimum}` — #{asset.yield_note}).
@@ -469,7 +469,7 @@ defmodule RegentsWeb.Cloak.Guides do
   end
 
   defp tor_markdown(:wallet_only) do
-    "- Keep **Direct clearnet (disable Tor)** switched **off** inside **Anon Funds / Shielded Wallet → Privacy & Nodes** so every wallet RPC, ASP sync, and relayer submission stays strictly inside isolated Tor circuits while other Cloak tabs remain flexible."
+    "- Keep **Use Tor for Cloak Private Funds** switched **on** inside **Private Funds → Privacy & Nodes** so every wallet RPC, ASP sync, and relayer submission stays strictly inside isolated Tor circuits while other Cloak tabs remain flexible."
   end
 
   defp quorum_markdown(%{multi_rpc_quorum: false}, _net), do: ""

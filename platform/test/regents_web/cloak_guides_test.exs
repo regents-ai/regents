@@ -114,6 +114,10 @@ defmodule RegentsWeb.CloakGuidesTest do
       assert html =~ "IsolateSOCKSAuth"
       assert html =~ "data-math-style"
       assert html =~ "settings-connections.webp"
+      assert html =~ "Cloak Private Funds Beta Terms"
+      refute html =~ "ships to production in"
+      refute html =~ "Cloak v0.9.0"
+      refute html =~ "Cloak Dev"
 
       dmg_conn =
         build_conn()
@@ -228,6 +232,9 @@ defmodule RegentsWeb.CloakGuidesTest do
                PublicDocuments.document("/cloak/guides/privacy-pools-v2-per-tx-tor")
 
       assert doc_md =~ "Running Privacy Pools v2 in Regents Cloak"
+      assert doc_md =~ "Cloak Private Funds Beta Terms"
+      refute doc_md =~ "ships to production in"
+      refute doc_md =~ "Cloak v0.9.0"
 
       assert Guides.render_markdown("$C = \\mathrm{Poseidon}(v)$")
              |> Phoenix.HTML.safe_to_string() =~ "data-math-style"
