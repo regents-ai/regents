@@ -1074,7 +1074,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
                   <span>Verify &amp; Proofs</span>
                   <span class="cloak-hub__pill">{@checksums.tag}</span>
                 </h3>
-                <p>Apple notarized · SHA-256 · 19 formal models</p>
+                <p>Apple notarized · SHA-256 · 23 formal models</p>
               </div>
               <div class="cloak-hub__actions">
                 <.link

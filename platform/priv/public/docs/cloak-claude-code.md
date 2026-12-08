@@ -16,7 +16,7 @@ Read [Trust Boundaries & Verification]({{origin}}/docs/trust-boundaries) for the
 
 ## 1. Prerequisites & Lifecycle
 
-- **App running & unlocked:** Regents Cloak (`0.9.4 Beta` on macOS & Linux, plus Windows `0.9.1 Beta`) must be running with your device keychain unlocked for `http://127.0.0.1:8742` to listen (you can customize the port under **Settings → Advanced**).
+- **App running & unlocked:** Regents Cloak (`0.9.4 Beta` across macOS, Windows, and Linux) must be running with your device keychain unlocked for `http://127.0.0.1:8742` to listen (you can customize the port under **Settings → Advanced**).
 - **When you do NOT need to press Start:** `Local ($0)`, direct `NEAR TEE`, and direct `Venice` HTTPS (Tor toggled off) work immediately without starting Tor or the Sealed Linux MicroVM.
 - **When you DO need to press Start:** Tor-routed `Venice`, `Boundless (Tempo USDC.e)`, and `zkAPI Anon` require pressing **Start** in the menu bar (or running `cloak start`) to launch bundled Tor (`0.4.9.16`), the NIC-less Sealed Linux MicroVM (`2048 MiB` boot RAM reclaiming to a `512 MiB` idle balloon floor), and the local `Qwen 3.5 9B` prompt rewriter.
 - **Compete on Yukon tile:** Open **Settings → Connected Apps → Compete on Yukon** to run idle-Mac `mlx.fast` benchmark sweeps fail-closed through CloakDoor with Daily spend caps, Secret Tripwire, battery/thermal throttling, overnight windows, atomic `regents-yukon/SKILL.md` install, and Keyfleet Personal Fleet ActiveGraph logging.

@@ -62,21 +62,21 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @windows_beta_release %{
-    version: "0.9.1",
-    tag: "windows-0.9.1-beta.1",
-    exe_filename: "Regents.Cloak_0.9.1_x64-setup.exe",
+    version: "0.9.4",
+    tag: "windows-0.9.4-beta.1",
+    exe_filename: "Regents.Cloak_0.9.4_x64-setup.exe",
     exe_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64-setup.exe",
-    exe_sha256: "a28a4d6378803698956aeab3944a0b6cb99417d166bb0db4d9d31f45ae7871f8",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.4-beta.1/Regents.Cloak_0.9.4_x64-setup.exe",
+    exe_sha256: "75d7d0e63729c449568335b04be0c9f350e4adf9c154ec966393bdb158ba718c",
     exe_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64-setup.exe.sig",
-    msi_filename: "Regents.Cloak_0.9.1_x64_en-US.msi",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.4-beta.1/Regents.Cloak_0.9.4_x64-setup.exe.sig",
+    msi_filename: "Regents.Cloak_0.9.4_x64_en-US.msi",
     msi_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64_en-US.msi",
-    msi_sha256: "1aff68f4280cdfc1dce6f62e4ef0b213e9271dc0b3f4fc4ee3bf7e22f3b265a2",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.4-beta.1/Regents.Cloak_0.9.4_x64_en-US.msi",
+    msi_sha256: "15789319b5bfd4fd85f263bb2222215dc62d88bd4f05b9e270659569535455fe",
     msi_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.1-beta.1/Regents.Cloak_0.9.1_x64_en-US.msi.sig",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.9.1-beta.1"
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.9.4-beta.1/Regents.Cloak_0.9.4_x64_en-US.msi.sig",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.9.4-beta.1"
   }
   @linux_beta_release %{
     version: "0.9.4",

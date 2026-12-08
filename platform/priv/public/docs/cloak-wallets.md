@@ -2,7 +2,7 @@
 
 > **Beta software (`{{cloak_version}}`, tag `{{cloak_tag}}`):** Cloak is public beta software and has not yet undergone an independent security audit. Treat Cloak's built-in wallets as **small working balances only** (for example, $5–$20), not long-term storage.
 
-Cloak creates no Regents account and never has custody of your keys or funds. Every crypto payment rail in Cloak generates a local key on your machine (macOS Data Protection Keychain, Windows DPAPI, or Linux Freedesktop Secret Service / `systemd --user` expiry timers under `8d287edc` parity), isolated per rail, and **never synced to cloud keychains**.
+Cloak creates no Regents account and never has custody of your keys or funds. Every crypto payment rail in Cloak generates a local key on your machine (macOS Data Protection Keychain, Windows DPAPI, or Linux Freedesktop Secret Service / `systemd --user` expiry timers under `cc82e97f` parity), isolated per rail, and **never synced to cloud keychains**.
 
 ## How each local wallet is stored
 
@@ -12,7 +12,7 @@ Cloak creates no Regents account and never has custody of your keys or funds. Ev
 | **Token Inference · Boundless** | `USDC.e` on **Tempo** | Separate device-only macOS Keychain item (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, isolated from Venice, never synced to iCloud) | **`.cloakvault` encrypted backup** or **Export Private Key…** in Funds / **Settings → Wallets** (close active channels first) |
 | **Arc Bridge & Funding** | `USDC` on **Arc Mainnet** (`chainID: 5042`, USDC gas) via Circle CCTP V2 / Gateway (`Arc ↔ Base`) | Separate device-only macOS Keychain item (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never synced to iCloud) | **`.cloakvault` encrypted backup** (`600k PBKDF2-HMAC-SHA512` + `ChaChaPoly`, `0o600`); crash-safe `ArcBridgeJournal` recovers pending burns |
 | **zkAPI Anon Inference** | `ETH` on **Ethereum Mainnet** (direct transfer or Stripe Link / Apple Pay onramp) | Local LUKS2-encrypted payment disk (`~/Library/Application Support/Regents Cloak/pay/disk.img`) sealed by a device-only Keychain key (never synced to iCloud) | No standalone seed export — withdraw active deposits and click **Transfer…** to move ETH out to an external wallet |
-| **Cloak Private Funds (dev-gated)** | `RAILGUN` & **Privacy Pools v2** (`ETH` / `USDC` across Mainnet, Arbitrum, Polygon, Base) | Device-only local keystore + on-demand `91 MB` Apple-notarized `anon_funds_ppv2` runtime pack (`PROD_EXCLUSION_OK` keeps `Cloak.app` free of JS/Node/ZK binaries) | Per-feed Chainlink oracle heartbeats (`1h + 5m` ETH/USD, `24h + 5m` USDC/USD), explicit **Use Tor for Cloak Private Funds** toggle, collapsible EIP-7702 controls, and separated destructive **Forget wallet** confirmation |
+| **Cloak Private Funds (Beta)** | `RAILGUN` & **Privacy Pools v2** (`ETH` / `USDC` across Mainnet, Arbitrum, Polygon, Base) | Device-only local keystore + on-demand `91 MB` Apple-notarized `anon_funds_ppv2` runtime pack (`PROD_EXCLUSION_OK` keeps `Cloak.app` free of JS/Node/ZK binaries; unlocked after accepting the in-app Beta Terms modal) | Per-feed Chainlink oracle heartbeats (`1h + 5m` ETH/USD, `24h + 5m` USDC/USD), explicit **Use Tor for Cloak Private Funds** toggle, collapsible EIP-7702 controls, and separated destructive **Forget wallet** confirmation |
 | **NEAR AI Gateway** | NEAR AI Cloud API key | Device-only macOS Keychain | Managed in your [NEAR AI Cloud](https://cloud.near.ai) dashboard |
 
 ### Portable encrypted backup (`.cloakvault`) & Cross-Rail Bridge (`Relay.link` + CCTP V2)

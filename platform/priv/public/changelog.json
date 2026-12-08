@@ -2962,6 +2962,19 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "windows-0-9-4-beta-1",
+          "date": "2026-12-08",
+          "version": "Windows 0.9.4 Beta",
+          "title": "0.9.4 cross-platform parity for Windows 10/11 x64 (unified 72px rail, fresh Sealed VM guest, 23 TLA+ models)",
+          "summary": "Published Regents Cloak 0.9.4 Beta for Windows 10/11 x64 (windows-0.9.4-beta.1, commit cc82e97f) with Tauri-updater-signed NSIS (.exe) and MSI installers, aligning Windows in lockstep with macOS 0.9.4-570 and Linux 0.9.4 Beta across the unified 72px rail, 5-pillar Local workspace, fresh 0.9.4 x86-64 Sealed VM guest, 23 TLA+ formal models, and Phone Companion streamed-chunk reconciliation.",
+          "improvements": [
+            "Shipped unified 72px rail, 5-pillar Local workspace, profile-filtered Cloud & Credits, slim 4-tab Settings, and Phone Companion streamed-chunk reconciliation in lockstep with macOS 0.9.4-570 and Linux 0.9.4 Beta.",
+            "Bundled the fresh 0.9.4 x86-64 Sealed VM guest (companion-uniform-sync.patch, Tempo T14, routed TLS, Privacy Pools v2 canonical spend) alongside 23 TLA+ formal models and Tauri-updater-signed NSIS (.exe) and MSI (.msi) installers with .sig manifests.",
+            "Verified 4/4 Hyper-V installers across Windows Server 2022 and Windows Server 2025 plus real Windows 11 ARM64 and Windows Server 2025 desktop flows (Library, QVAC, Nanocode Qwen3 4B, DPAPI + NTFS ACL, WinRT toast scheduling, Private Funds Beta gate, Connected Apps 0 bytes sent Secret Block, and Cloud & Credits Wallet Terms + Surplus)."
+          ],
+          "fixes": []
+        },
+        {
           "id": "linux-0-9-4-beta-1",
           "date": "2026-12-08",
           "version": "Linux 0.9.4 Beta",
