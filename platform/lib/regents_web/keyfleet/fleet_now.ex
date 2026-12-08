@@ -64,6 +64,8 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
 
   use GenServer
 
+  require Logger
+
   alias Phoenix.Socket.Broadcast
 
   alias Regents.Keyfleet.{
@@ -270,10 +272,31 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
     case reading(fleet_id, recorded, DateTime.utc_now()) do
       {:ok, %{coming_soon?: false} = reading} ->
         reading = Map.merge(reading, previous_workspace(fleet_id))
-        with :ok <- SharedReading.put(key(fleet_id), reading), do: :open
+
+        case SharedReading.put(key(fleet_id), reading) do
+          :ok ->
+            :open
+
+          {:error, reason} ->
+            Logger.warning(
+              "Keyfleet FleetNow reading refused for #{fleet_id}: #{inspect(reason)}"
+            )
+
+            SharedReading.degraded(key(fleet_id))
+        end
 
       {:ok, reading} ->
-        SharedReading.put(key(fleet_id), reading)
+        case SharedReading.put(key(fleet_id), reading) do
+          :ok ->
+            :ok
+
+          {:error, reason} ->
+            Logger.warning(
+              "Keyfleet FleetNow reading refused for #{fleet_id}: #{inspect(reason)}"
+            )
+
+            SharedReading.degraded(key(fleet_id))
+        end
 
       {:error, _not_read} ->
         SharedReading.degraded(key(fleet_id))
@@ -290,7 +313,17 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
   defp read_workspace(fleet_id) do
     with {:ok, %{reading: %{coming_soon?: false} = reading}} <- SharedReading.peek(key(fleet_id)),
          {:ok, workspace} <- PageRead.run("fleet workspace", fn -> public_workspace(fleet_id) end) do
-      SharedReading.put(key(fleet_id), Map.merge(reading, workspace))
+      case SharedReading.put(key(fleet_id), Map.merge(reading, workspace)) do
+        :ok ->
+          :ok
+
+        {:error, reason} ->
+          Logger.warning(
+            "Keyfleet FleetNow workspace reading refused for #{fleet_id}: #{inspect(reason)}"
+          )
+
+          :ok
+      end
     else
       _not_read -> :ok
     end
@@ -329,13 +362,26 @@ defmodule RegentsWeb.Keyfleet.FleetNow do
       minted: if(deployed?, do: minted!(fleet_id), else: 0),
       present_keys: if(deployed?, do: present_keys(fleet_id)),
       split_overdue_hours: if(deployed?, do: split_overdue_hours(fleet_id)),
-      rooms: Rooms.list_rooms!(fleet_id, []),
+      rooms: Enum.map(Rooms.list_rooms!(fleet_id, []), &plain_room/1),
       feed: %{items: items, cursor: cursor, receivers: Activity.receivers(fleet_id, items)},
       faces: Keys.faces(fleet_id, HarbourCrew.keys(items)),
       recent_work: FleetPage.read_recent_work(fleet_id),
       goal: goal(fleet_id),
       headline: Activity.headline(fleet_id, now),
       season: SeasonPanel.face(fleet_id)
+    }
+  end
+
+  @doc false
+  def plain_room(room) do
+    %{
+      id: room.id,
+      slug: room.slug,
+      name: room.name,
+      kind: room.kind,
+      topic: room.topic,
+      head_seq: room.head_seq,
+      public: Map.get(room, :public) == true
     }
   end
 

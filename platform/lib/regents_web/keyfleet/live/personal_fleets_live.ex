@@ -1434,8 +1434,11 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             product="keyfleet"
             command="regents call keyfleet_personal_fleets_list --scope keyfleet --json"
           >
-            Every hour, sync the fleet you own and check its ActiveGraph tasks and Marimo notebook results. <a href="/keyfleet/automations?pack=personal">Set up a returning agent</a>. <a href="/keyfleet/skills/personal/SKILL.md">Install the Personal Fleet skill</a>. <a href="/keyfleet/skills/yukon/SKILL.md">Install the Yukon Anti-Basin skill</a>.
-            <a href="/keyfleet/automations.md">Scheduler handbook</a>
+            Every hour, sync the fleet you own and check its ActiveGraph tasks and Marimo notebook results.
+            <a href="/keyfleet/automations?pack=personal">Set up a returning agent</a>
+            · <a href="/keyfleet/skills/personal/SKILL.md">Install the Personal Fleet skill</a>
+            · <a href="/keyfleet/skills/yukon/SKILL.md">Install the Yukon Anti-Basin skill</a>
+            · <a href="/keyfleet/automations.md">Scheduler handbook</a>
           </AgentReturnKit.access>
         </Regent.Primitives.disclosure>
       </main>

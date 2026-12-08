@@ -346,7 +346,11 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
                 >
                   <span class="rg-button__label">Influencer Fleets</span>
                 </a>
-                <a href="/keyfleet/trading" class="rg-button rg-button--quiet">
+                <a
+                  id="home-fleets-trading"
+                  href="/keyfleet/trading"
+                  class="rg-button rg-button--secondary"
+                >
                   <span class="rg-button__label">Trading #1</span>
                 </a>
               </div>

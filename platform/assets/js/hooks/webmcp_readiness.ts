@@ -20,7 +20,17 @@ async function describeCatalog(product: string, signal: AbortSignal): Promise<st
     })
     if (response.ok) {
       const manifest = await response.json()
-      if (Array.isArray(manifest?.tools)) return `${manifest.tools.length} MCP/CLI tools in the catalog.`
+      if (Array.isArray(manifest?.tools)) {
+        const total = manifest.tools.length
+        const webmcp = manifest.tools.filter(
+          (tool: {availability?: string | null; interfaces?: {webmcp?: unknown}}) =>
+            typeof tool?.interfaces?.webmcp === "string" &&
+            (tool.availability == null || tool.availability === "available")
+        ).length
+        return webmcp > 0 && webmcp !== total
+          ? `${total} MCP/CLI tools in the catalog (${webmcp} in WebMCP).`
+          : `${total} MCP/CLI tools in the catalog.`
+      }
     }
   } catch {
     // A failed catalog request does not change browser support.

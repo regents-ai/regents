@@ -435,8 +435,9 @@ defmodule RegentsWeb.Keyfleet.FleetLive do
           product="keyfleet"
           command={"regents call keyfleet_workspace_board --scope workspace -a fleet_id=#{@fleet.fleet_id} --json"}
         >
-          Sync your rooms, review assigned ActiveGraph tasks and read the latest Marimo results. <a href={"/keyfleet/automations?pack=" <> schedule_pack(@personal?, @influencer?)}>Choose a check-in schedule</a>.
-          <a href="/keyfleet/automations.md">Scheduler handbook</a>
+          Sync your rooms, review assigned ActiveGraph tasks and read the latest Marimo results.
+          <a href={"/keyfleet/automations?pack=" <> schedule_pack(@personal?, @influencer?)}>Choose a check-in schedule</a>
+          · <a href="/keyfleet/automations.md">Scheduler handbook</a>
         </RegentsWeb.Components.AgentReturnKit.access>
 
         <.live_component

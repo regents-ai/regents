@@ -3,11 +3,13 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
 
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
+  alias Regents.Keyfleet.Rooms.Room
+  alias Regents.SharedReading
   alias RegentsWeb.Account.{AgentStart, AgentStartLive}
   alias RegentsWeb.Components.{KeyfleetActivationBanner, PostMath}
   alias RegentsWeb.Keyfleet.Components.ScheduleCard
   alias RegentsWeb.Keyfleet.WorkspaceLive.{Shared, SwarmObservatory}
-  alias RegentsWeb.Keyfleet.{WorkspaceLive, WorkspacePage}
+  alias RegentsWeb.Keyfleet.{FleetNow, RoomsLive, WorkspaceLive, WorkspacePage}
 
   describe "#2, #4, #5, #7: Start & Dots instructions honesty, finish line, MCP lead, Python >=3.12" do
     test "Dots and CLI instructions never call pairing/check-in read-only and separate read vs write" do
@@ -17,7 +19,9 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
         assert text =~ "authorized pairing write"
         assert text =~ "presence write"
         assert text =~ "rm -f ~/pair.json"
-        assert text =~ "waiting for a second scheduled check-in" or text =~ "second scheduled check-in"
+
+        assert text =~ "waiting for a second scheduled check-in" or
+                 text =~ "second scheduled check-in"
       end
 
       cli_text = "hermes" |> AgentStart.agent() |> AgentStart.instruction()
@@ -157,7 +161,14 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
             arrange: :time,
             every: :day
           },
-          counts: %{open_goals: 0, open_tasks: 0, working: 0, waiting_review: 0, blocked: 1, accepted: 0},
+          counts: %{
+            open_goals: 0,
+            open_tasks: 0,
+            working: 0,
+            waiting_review: 0,
+            blocked: 1,
+            accepted: 0
+          },
           activity: [],
           reviews: [],
           goals: [],
@@ -208,7 +219,10 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
 
       # Protected live notebook editor URL (both configured host and production subdomain)
       live_nb =
-        Regents.Keyfleet.Notebooks.url(fleet_id, "/projects/space-1/notebooks/nb-1234567890abcdef")
+        Regents.Keyfleet.Notebooks.url(
+          fleet_id,
+          "/projects/space-1/notebooks/nb-1234567890abcdef"
+        )
 
       assert {:protected_notebook, ^live_nb} = WorkspacePage.public_source(live_nb, fleet_id)
 
@@ -304,7 +318,16 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
       assert KeyfleetActivationBanner.schedule_heading([]) == "Schedule"
 
       mixed =
-        [%{wallet: "0x0", name: "Contessa", fleet_id: "fleet_tech_classic", paused?: true, status: "Paused", light: :amber}] ++
+        [
+          %{
+            wallet: "0x0",
+            name: "Contessa",
+            fleet_id: "fleet_tech_classic",
+            paused?: true,
+            status: "Paused",
+            light: :amber
+          }
+        ] ++
           for i <- 1..9 do
             %{
               wallet: "0x#{i}",
@@ -360,6 +383,41 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
   describe "#24: Cloak tile on /app has no stale Post-Math badge" do
     test "PostMath.for_product returns nil for Cloak to match /cloak" do
       assert PostMath.for_product("Cloak") == nil
+    end
+  end
+
+  describe "Keyfleet FleetNow SharedReading plainness & overview consistency" do
+    test "FleetNow.plain_room/1 strips Room Ash structs so SharedReading.put/2 never refuses with :not_plain" do
+      if is_nil(Process.whereis(SharedReading)) do
+        start_supervised!(SharedReading)
+      end
+
+      if is_nil(Process.whereis(Regents.PubSub)) do
+        start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+      end
+
+      room_struct = %Room{
+        id: Ecto.UUID.generate(),
+        slug: "general",
+        name: "Public",
+        kind: :fixed,
+        topic: nil,
+        head_seq: 42,
+        public: true
+      }
+
+      plain = FleetNow.plain_room(room_struct)
+      assert plain.slug == "general"
+      assert plain.public == true
+      assert RoomsLive.room_label(plain) == "Public"
+      assert RoomsLive.unread?(%{slug: "people", key?: false, read_to: %{}}, plain)
+
+      key = FleetNow.key("fleet_plain_room_test")
+      on_exit(fn -> SharedReading.delete(key) end)
+
+      # Raw Ash struct must be refused; plain_room/1 must succeed.
+      assert {:error, :not_plain} = SharedReading.put(key, %{rooms: [room_struct]})
+      assert :ok = SharedReading.put(key, %{coming_soon?: false, deployed?: true, rooms: [plain]})
     end
   end
 end
