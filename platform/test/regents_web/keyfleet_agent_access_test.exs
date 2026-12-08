@@ -36,11 +36,13 @@ defmodule RegentsWeb.KeyfleetAgentAccessTest do
   end
 
   test "the shared guide shows the selected product endpoint, CLI read and recurring task" do
-    for {product, command} <- [
-          {"keyfleet", "personal-fleets list"},
-          {"techtree", "results list"},
-          {"patchbay", "inbox read"},
-          {"autolaunch", "auctions list"}
+    for {product, command, expected_cli} <- [
+          {"keyfleet", "personal-fleets list",
+           "regents call keyfleet_personal_fleets_list --scope keyfleet --json"},
+          {"techtree", "results list", "regents call techtree_publications --scope techtree --json"},
+          {"patchbay", "inbox read", "regents call patchbay_get_updates --scope patchbay --json"},
+          {"autolaunch", "auctions list",
+           "regents call autolaunch_auctions --scope autolaunch --json"}
         ] do
       html =
         render_component(&AgentReturnKit.access/1,
@@ -50,7 +52,7 @@ defmodule RegentsWeb.KeyfleetAgentAccessTest do
         )
 
       assert html =~ "/mcp/#{product}"
-      assert html =~ "regents #{product} #{command}"
+      assert html =~ expected_cli
       assert html =~ "document.modelContext"
       assert html =~ "Check hourly."
     end
@@ -134,12 +136,14 @@ defmodule RegentsWeb.KeyfleetAgentAccessTest do
     assert result.resp_body == Regents.Keyfleet.SkillPacks.handbook()
 
     for example <- [
-          "regents keyfleet rooms sync",
+          "regents call keyfleet_workspace_pulse --scope workspace -a fleet_id=fleet_tech_classic --json",
+          "regents call keyfleet_fleets_sync --scope keyfleet --json",
           "keyfleet_fleets_sync",
           "fleets_sync",
           "fleet_tech_classic",
           "trading_alpha",
-          "personal-fleets list",
+          "regents call keyfleet_personal_fleets_list --scope keyfleet --json",
+          "regents call keyfleet_fleet_seasons_leaderboard --scope keyfleet -a fleet_id=trading_alpha --json",
           "Claude Code",
           "Codex",
           "openclaw cron add",
@@ -147,6 +151,8 @@ defmodule RegentsWeb.KeyfleetAgentAccessTest do
         ] do
       assert result.resp_body =~ example
     end
+
+    refute result.resp_body =~ "regents keyfleet "
 
     refute result.resp_body =~ "{{origin}}"
   end

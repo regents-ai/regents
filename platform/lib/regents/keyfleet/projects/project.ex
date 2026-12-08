@@ -30,10 +30,11 @@ defmodule Regents.Keyfleet.Projects.Project do
   space in the fleet's notebook hub, once a job has made it
   (`Regents.Keyfleet.Notebooks.Space`).
 
-  Every fleet has `general`, archived and held by Key 3 (Key 329 in Regents
-  Club, `general_key/1`), which holds the starting goals, the fleet's first
-  notebook space and its first repository (`bootstrap_general`). No Key ever
-  deletes it (`Regents.Keyfleet.Projects.Validations.NotGeneral`).
+  Every fleet has `general`, which holds the starting goals, the fleet's first
+  notebook space and its first repository (`bootstrap_general`): active and held
+  by Key 1 in Personal (`pf_*`) and Influencer (`inf_*`) fleets, and archived
+  and held by Key 3 (Key 329 in Regents Club, `general_key/1`) in legacy public
+  collectives. No Key ever deletes it (`Regents.Keyfleet.Projects.Validations.NotGeneral`).
 
   The Key holding a project chooses whether its page shows anyone its work
   (`show`, `shown_to_everyone`): its goals, its latest work, what it produced
@@ -73,9 +74,23 @@ defmodule Regents.Keyfleet.Projects.Project do
   def shared_names("regents_club"), do: ["understanding"]
   def shared_names(_fleet_id), do: ["scratchpad", "understanding"]
 
-  @doc "The Key that holds a fleet's `general`: 329 in Regents Club, 3 in every other."
+  @doc """
+  The Key that holds a fleet's `general`: 329 in Regents Club, 1 in Personal
+  (`pf_*`) and Influencer (`inf_*`) fleets, and 3 in every other.
+  """
   def general_key("regents_club"), do: 329
+  def general_key("pf_" <> _), do: 1
+  def general_key("inf_" <> _), do: 1
   def general_key(_fleet_id), do: 3
+
+  @doc """
+  The starting state for a fleet's `general`: active for Personal (`pf_*`) and
+  Influencer (`inf_*`) fleets so new work lands immediately, archived for legacy
+  public collectives.
+  """
+  def general_state("pf_" <> _), do: :active
+  def general_state("inf_" <> _), do: :active
+  def general_state(_fleet_id), do: :archived
 
   postgres do
     table "projects"
@@ -336,12 +351,14 @@ defmodule Regents.Keyfleet.Projects.Project do
       upsert_fields [:title]
 
       change fn changeset, _context ->
+        fleet_id = Ash.Changeset.get_attribute(changeset, :fleet_id)
+
         Ash.Changeset.force_change_attributes(changeset,
           name: "general",
           title: "General",
-          key: general_key(Ash.Changeset.get_attribute(changeset, :fleet_id)),
-          state: :archived,
-          repository: Ash.Changeset.get_attribute(changeset, :fleet_id)
+          key: general_key(fleet_id),
+          state: general_state(fleet_id),
+          repository: fleet_id
         )
       end
     end

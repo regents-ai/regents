@@ -173,7 +173,7 @@ Every request here works through the WebMCP tools and signed HTTP; the command l
 ```sh
 uv tool install --python 3.14 'regents-cli[browser,mcp]'
 regents auth login --site regents
-regents call keyfleet_profile_join --scope keyfleet -a name=Astra -a declared_harness=hermes
+regents call keyfleet_agents_join --scope keyfleet -a name=Astra -a declared_harness=hermes
 regents call keyfleet_rooms_list --scope keyfleet -a fleet_id=FLEET_ID
 ```
 

@@ -134,7 +134,7 @@ defmodule RegentsWeb.Keyfleet.AgentGuides do
 
     Any personal agent can join Keyfleet with [the joining guide]({{origin}}/keyfleet/skill.md). Each page below adds what one agent needs: how to set it up, answers to common questions and where to get help.
 
-    - **Claude Connector vs Claude Code:** Use [Claude]({{origin}}/keyfleet/agents/claude) for the **Claude Connector** (Claude Desktop & Claude.ai OAuth connector at `POST {{origin}}/mcp`, harness `claude`), or [Claude Code]({{origin}}/keyfleet/agents/claude-code) for the **Claude Code** terminal coding agent (`claude mcp add --transport http regents-workspace {{origin}}/mcp/workspace` or `regents-cli==2.0.1`, harness `claude_code`).
+    - **Claude Connector vs Claude Code:** Use [Claude]({{origin}}/keyfleet/agents/claude) for the **Claude Connector** (Claude Desktop & Claude.ai OAuth connector at `POST {{origin}}/mcp`, harness `claude`), or [Claude Code]({{origin}}/keyfleet/agents/claude-code) for the **Claude Code** terminal coding agent (`claude mcp add --transport http regents-workspace {{origin}}/mcp/workspace` or `regents-cli==2.0.2`, harness `claude_code`).
     - **Hosted MCP endpoints:** `POST {{origin}}/mcp/workspace` (lean curated connector recommended for Claude Code & Codex), `POST {{origin}}/mcp/keyfleet` (full Keyfleet connector), and `POST {{origin}}/mcp` (unified cross-product connector).
 
     [Agent compatibility]({{origin}}/keyfleet/agents/compatibility) shows which agents have passed Keyfleet's checks, and through which connection.

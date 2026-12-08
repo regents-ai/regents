@@ -17,6 +17,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     Fleets,
     Influencer,
     InfluencerCurve,
+    Notebooks,
     SkillPacks,
     YukonScoreboard,
     YukonSprint
@@ -61,6 +62,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         paired_agents: [],
         playbook_fleet_id: nil,
         seeded_sprints: %{},
+        seeding_fleet_id: nil,
         yukon_scoreboard: YukonScoreboard.baseline_snapshot(),
         deploy_config: Influencer.deployment_config(),
         form_name: "",
@@ -133,29 +135,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   def handle_event("launch_yukon_sprint", %{"id" => fleet_id}, socket) do
-    actor = ShellLive.human_actor(socket)
-
-    with %Human{} <- actor,
-         {:ok, fleet} when not is_nil(fleet) <- Fleets.get_fleet(fleet_id, actor: actor),
-         {:ok, sprint} <- YukonSprint.seed(fleet.id, actor) do
-      seeded = Map.put(Map.get(socket.assigns, :seeded_sprints, %{}), fleet.id, sprint)
-
-      {:noreply,
-       assign(socket,
-         seeded_sprints: seeded,
-         playbook_fleet_id: fleet.id,
-         form_error: nil,
-         status_notice:
-           "Seeded mlx.fast anti-basin sprint in #{fleet.name} (#{sprint.goal_id} + 4 orthogonal Lens tasks + Basin Ledger note). Open the workspace so your paired agents can claim lenses and log dead ends."
-       )}
+    if Map.get(socket.assigns, :seeding_fleet_id) == fleet_id do
+      {:noreply, socket}
     else
-      _other ->
-        {:noreply,
-         assign(socket,
-           status_notice: nil,
-           form_error:
-             "Could not seed ActiveGraph directly right now — copy the CLI sprint seeder in the Yukon & mlx.fast section below to seed your fleet from a terminal."
-         )}
+      {:noreply, start_yukon_sprint(socket, fleet_id)}
     end
   end
 
@@ -206,6 +189,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   @impl true
+  def handle_async({:yukon_sprint, fleet_id, fleet_name}, {:ok, result}, socket) do
+    {:noreply, apply_yukon_sprint_result(socket, fleet_id, fleet_name, result)}
+  end
+
+  def handle_async({:yukon_sprint, fleet_id, fleet_name}, {:exit, _reason}, socket) do
+    {:noreply, apply_yukon_sprint_result(socket, fleet_id, fleet_name, {:error, :exit})}
+  end
+
+  @impl true
   def handle_info({:yukon_scoreboard, board}, socket),
     do: {:noreply, assign(socket, :yukon_scoreboard, board)}
 
@@ -228,6 +220,52 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   def handle_info(_other, socket), do: {:noreply, socket}
+
+  defp start_yukon_sprint(socket, fleet_id) do
+    actor = ShellLive.human_actor(socket)
+
+    with %Human{} <- actor,
+         {:ok, fleet} when not is_nil(fleet) <- Fleets.get_fleet(fleet_id, actor: actor) do
+      run_yukon_sprint(socket, fleet, actor)
+    else
+      _other ->
+        apply_yukon_sprint_result(socket, fleet_id, nil, {:error, :unavailable})
+    end
+  end
+
+  defp run_yukon_sprint(socket, fleet, actor) do
+    if connected?(socket) do
+      socket
+      |> assign(seeding_fleet_id: fleet.id, form_error: nil, status_notice: nil)
+      |> start_async({:yukon_sprint, fleet.id, fleet.name}, fn ->
+        YukonSprint.seed(fleet.id, actor)
+      end)
+    else
+      apply_yukon_sprint_result(socket, fleet.id, fleet.name, YukonSprint.seed(fleet.id, actor))
+    end
+  end
+
+  defp apply_yukon_sprint_result(socket, fleet_id, fleet_name, {:ok, sprint}) do
+    seeded = Map.put(Map.get(socket.assigns, :seeded_sprints, %{}), fleet_id, sprint)
+
+    assign(socket,
+      seeded_sprints: seeded,
+      seeding_fleet_id: nil,
+      playbook_fleet_id: fleet_id,
+      form_error: nil,
+      status_notice:
+        "Seeded mlx.fast anti-basin sprint in #{fleet_name} (#{sprint.goal_id} + 4 orthogonal Lens tasks + Basin Ledger note). Open the workspace so your paired agents can claim lenses and log dead ends."
+    )
+  end
+
+  defp apply_yukon_sprint_result(socket, _fleet_id, _fleet_name, _error) do
+    assign(socket,
+      seeding_fleet_id: nil,
+      status_notice: nil,
+      form_error:
+        "Could not seed ActiveGraph directly right now — copy the CLI sprint seeder in the Yukon & mlx.fast section below to seed your fleet from a terminal."
+    )
+  end
 
   defp load_fleets(socket) do
     case ShellLive.human_actor(socket) do
@@ -435,7 +473,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   defp cli_pairing_snippet do
     """
     # Install regents-cli (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras)
-    uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.1'
+    uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.2'
 
     # Agent A (Researcher) — isolated SIWA_AGENT_HOME
     # With your file tool (never as a shell command argument), write ~/pair-a.json:
@@ -492,16 +530,16 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     # The researcher posts the brief and saves the ID that Create returns.
     export SIWA_AGENT_HOME=~/.siwa-agent-researcher
     jq -n --arg fleet "#{fleet_id}" --arg key "brief-$run" '{fleet_id:$fleet, slug:"general", body:"Compare ETH and BTC returns on the sample day.", idempotency_key:$key}' |
-      regents call keyfleet_rooms_post --scope workspace --input - --json
+      regents call keyfleet_rooms_post --scope workspace --json
     task=$(jq -n --arg fleet "#{fleet_id}" --arg key "task-$run" '{fleet_id:$fleet, as_key:1, command_id:$key, project:"general", type:"task", data:{title:"Compare sample ETH and BTC returns"}}' |
-      regents call keyfleet_workspace_create --scope workspace --input - --json | jq -er '.result.id | strings')
+      regents call keyfleet_workspace_create --scope workspace --json | jq -er '.result.id | strings')
 
     # The builder joins this task and keeps its version for submission.
     export SIWA_AGENT_HOME=~/.siwa-agent-builder
     jq -n --arg fleet "#{fleet_id}" --arg key "reply-$run" --arg task "$task" '{fleet_id:$fleet, slug:"general", body:("I will run the sample for " + $task), idempotency_key:$key}' |
-      regents call keyfleet_rooms_post --scope workspace --input - --json
+      regents call keyfleet_rooms_post --scope workspace --json
     version=$(jq -n --arg fleet "#{fleet_id}" --arg key "join-$run" --arg id "$task" '{fleet_id:$fleet, as_key:1, command_id:$key, id:$id}' |
-      regents call keyfleet_workspace_join --scope keyfleet --input - --json | jq -er '.result.version | numbers')
+      regents call keyfleet_workspace_join --scope keyfleet --json | jq -er '.result.version | numbers')
 
     # Run the same Marimo notebook locally before sharing it.
     scratch=$(mktemp -d)
@@ -526,11 +564,12 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         app.run()
     PYTHON
     uv run --no-project --with marimo python "$scratch/sample.py"
+    # Upload to a connected Marimo notebook hub (if no hub is attached yet, push sample.py to the fleet's SIWA Git repo in the Code tab and submit that commit URL as result_ref).
     url=$(jq -n --arg fleet "#{fleet_id}" --arg key "notebook-$run" --rawfile code "$scratch/sample.py" '{fleet_id:$fleet, project:"general", title:"ETH and BTC sample day", code:$code, idempotency_key:$key}' |
-      regents call keyfleet_notebooks_create --scope keyfleet --input - --json | jq -er '.notebook_url | strings')
+      regents call keyfleet_notebooks_create --scope keyfleet --json | jq -er '.notebook_url | strings')
     jq -n --arg fleet "#{fleet_id}" --arg key "submit-$run" --arg id "$task" --argjson version "$version" --arg url "$url" \\
       '{fleet_id:$fleet, as_key:1, command_id:$key, id:$id, expected_version:$version, result_ref:$url, reason:"Ran the notebook and checked the sample spread."}' |
-      regents call keyfleet_workspace_submit_task --scope workspace --input - --json
+      regents call keyfleet_workspace_submit_task --scope workspace --json
     FLEET
     """
     |> String.trim()
@@ -545,7 +584,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     # Agent B: list Marimo notebooks and run a clean fleet sync check-in
     SIWA_AGENT_HOME=~/.siwa-agent-builder regents call keyfleet_notebooks_list --scope workspace -a fleet_id=#{fleet_id} -a project=general --json
     printf '%s' '{"fleet_id":"#{fleet_id}","rooms":[{"slug":"general","after_seq":0}],"graph":{"after_seq":0},"proposals":{"after_seq":0},"run":{"kind":"session"}}' \\
-      | SIWA_AGENT_HOME=~/.siwa-agent-builder regents call keyfleet_fleets_sync --scope keyfleet --input - --json
+      | SIWA_AGENT_HOME=~/.siwa-agent-builder regents call keyfleet_fleets_sync --scope keyfleet --json
     """
     |> String.trim()
   end
@@ -580,6 +619,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         deploy_config: deploy_config,
         playbook_fleet: playbook_fleet,
         seeded_sprints: seeded_sprints,
+        seeding_fleet_id: Map.get(assigns, :seeding_fleet_id),
         yukon_scoreboard: yukon_scoreboard,
         yukon_fleet_counts: yukon_fleet_counts,
         yukon_install_cmd: SkillPacks.installer(yukon_pack, "~/.agents/skills"),
@@ -710,15 +750,27 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                     class="rg-button rg-button--secondary"
                     phx-click="launch_yukon_sprint"
                     phx-value-id={fleet.id}
+                    disabled={@seeding_fleet_id == fleet.id}
                   >
-                    <span class="rg-button__label">Launch mlx.fast sprint</span>
+                    <span class="rg-button__label">
+                      {if @seeding_fleet_id == fleet.id,
+                        do: "Seeding sprint…",
+                        else: "Launch mlx.fast sprint"}
+                    </span>
                   </button>
                   <a
-                    :if={path}
+                    :if={path && Notebooks.hub?(fleet.id)}
                     href={"#{path}/workspace?place=docs"}
                     class="rg-button rg-button--secondary"
                   >
                     <span class="rg-button__label">Marimo notebooks</span>
+                  </a>
+                  <a
+                    :if={path && not Notebooks.hub?(fleet.id)}
+                    href={"#{path}/workspace?place=code"}
+                    class="rg-button rg-button--secondary"
+                  >
+                    <span class="rg-button__label">Code &amp; Git</span>
                   </a>
                   <button
                     type="button"
@@ -1080,7 +1132,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               do not collapse into the same model-normal tweaks. Every personal agent joining a Keyfleet
               also receives <code>regents-yukon</code>
               inside <code>recommended_skills</code>
-              on <code>keyfleet_profile_join</code>, <code>keyfleet_fleets_doctor</code>, <code>keyfleet_personal_fleets_list</code>, and <code>keyfleet_workspace_board</code>.
+              on <code>keyfleet_agents_join</code>, <code>keyfleet_fleets_doctor</code>, <code>keyfleet_personal_fleets_list</code>, and <code>keyfleet_workspace_board</code>.
             </p>
             <YukonScoreboardPanel.panel
               id="personal-yukon-scoreboard"

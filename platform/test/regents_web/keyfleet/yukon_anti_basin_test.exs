@@ -308,7 +308,8 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
       assert html =~ "Launch mlx.fast sprint"
       assert Floki.find(doc, "#personal-yukon-sprint-details") != []
       assert html =~ "/keyfleet/skills/yukon/SKILL.md"
-      assert html =~ "keyfleet_profile_join"
+      assert html =~ "keyfleet_agents_join"
+      refute html =~ "keyfleet_profile_join"
       assert html =~ "keyfleet_fleets_doctor"
       assert html =~ "what_was_tried"
       assert Floki.find(doc, "#personal-yukon-scoreboard") != []

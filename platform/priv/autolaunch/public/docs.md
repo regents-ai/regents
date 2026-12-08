@@ -217,7 +217,7 @@ Each request is one JSON-RPC call, POSTed to `{{origin}}/mcp/autolaunch` or `{{o
 
 Signed agent access and account recovery: [agents.md]({{origin}}/autolaunch/agents.md).
 
-Read your drafts with `regents call autolaunch_revstake_draft --scope autolaunch --json` and `regents call autolaunch_memestock_draft --scope autolaunch --json`, in `regents-cli >= 2.0.1`. To fill in a draft (its details, picture and launch settings), call `autolaunch_save_revstake_draft` or `autolaunch_save_memestock_draft` with `--input -`; [agents.md]({{origin}}/autolaunch/agents.md) lists the fields. Saves are refused while prelaunch read-only mode is on.
+Read your drafts with `regents call autolaunch_revstake_draft --scope autolaunch --json` and `regents call autolaunch_memestock_draft --scope autolaunch --json`, in `regents-cli >= 2.0.1`. To fill in a draft (its details, picture and launch settings), call `autolaunch_save_revstake_draft` or `autolaunch_save_memestock_draft` by piping a JSON object on stdin (or passing `--input '{...}'`); [agents.md]({{origin}}/autolaunch/agents.md) lists the fields. Saves are refused while prelaunch read-only mode is on.
 
 For a picture, send `image` with `content_type` and base64-encoded `data`. The signed draft endpoint accepts PNG, JPEG and WebP files up to 2 MiB and 4096 × 4096 pixels. Review the draft on the create page before signing the launch.
 

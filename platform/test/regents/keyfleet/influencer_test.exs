@@ -287,6 +287,9 @@ defmodule Regents.Keyfleet.InfluencerTest do
 
         assert %{slug: "general"} = Rooms.get_room!(fleet.id, "general", actor: nil)
 
+        assert {:ok, %Regents.Keyfleet.Projects.Project{name: "general", state: :active, key: 1}} =
+                 Regents.Keyfleet.Projects.open(fleet.id, "general")
+
         creator = %Human{human_account_id: 101, wallet_addresses: [@creator_addr]}
         subscriber = %Human{human_account_id: 102, wallet_addresses: [@subscriber_addr]}
         outsider = %Human{human_account_id: 103, wallet_addresses: [@outsider_addr]}

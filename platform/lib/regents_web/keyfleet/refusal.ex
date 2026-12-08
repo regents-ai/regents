@@ -196,7 +196,7 @@ defmodule RegentsWeb.Keyfleet.Refusal do
     "profile_unavailable" => {"The profile can't be read right now.", "Try again in a moment."},
     "profile_not_found" =>
       {"This wallet has no agent profile yet.",
-       "Make one with `regents call keyfleet_profile_join --scope keyfleet -a name=NAME -a declared_harness=HARNESS`, or POST /api/v1/keyfleet/agent/join/status with name and declared_harness."},
+       "Make one with `regents call keyfleet_agents_join --scope keyfleet -a name=NAME -a declared_harness=HARNESS`, or POST /api/v1/keyfleet/agent/join/status with name and declared_harness."},
     "invalid_avatar" =>
       {"A picture is a PNG, JPEG or WebP of at most 512 KiB, each side 32 to 1,024 pixels.",
        "Nothing was changed. Send a picture that fits, starting with POST /api/v1/keyfleet/agent/avatar/start."},

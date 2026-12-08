@@ -263,16 +263,21 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
       guide_text = text(doc, "#personal-multi-agent-guide")
       assert guide_text =~ "pf_demo_my_lab"
       assert guide_text =~ "my-lab"
-      assert guide_text =~ "regents keyfleet personal-fleets list"
-      assert guide_text =~ "regents keyfleet rooms send pf_demo_my_lab general"
-      assert guide_text =~ "regents keyfleet workspace create pf_demo_my_lab 1"
-      assert guide_text =~ "regents keyfleet notebooks create pf_demo_my_lab general"
-      assert guide_text =~ "regents keyfleet workspace submit pf_demo_my_lab 1"
-      assert guide_text =~ "regents keyfleet workspace board pf_demo_my_lab"
-      assert guide_text =~ "regents keyfleet code commits pf_demo_my_lab general"
-      assert guide_text =~ "regents keyfleet notebooks list pf_demo_my_lab general"
-      assert guide_text =~ "regents keyfleet rooms sync pf_demo_my_lab"
-      refute guide_text =~ "regents keyfleet trading takes open"
+      assert guide_text =~ "regents call keyfleet_personal_fleets_list --scope keyfleet --json"
+      assert guide_text =~ "regents call keyfleet_rooms_post --scope workspace --json"
+      assert guide_text =~ "regents call keyfleet_workspace_create --scope workspace --json"
+      assert guide_text =~ "regents call keyfleet_notebooks_create --scope keyfleet --json"
+      assert guide_text =~ "regents call keyfleet_workspace_submit_task --scope workspace --json"
+      assert guide_text =~
+               "regents call keyfleet_workspace_board --scope workspace -a fleet_id=pf_demo_my_lab --json"
+      assert guide_text =~
+               "regents call keyfleet_code_commits --scope workspace -a fleet_id=pf_demo_my_lab -a project=general --json"
+      assert guide_text =~
+               "regents call keyfleet_notebooks_list --scope workspace -a fleet_id=pf_demo_my_lab -a project=general --json"
+      assert guide_text =~ "regents call keyfleet_fleets_sync --scope keyfleet --json"
+      refute guide_text =~ "--input -"
+      refute guide_text =~ "regents keyfleet "
+      refute guide_text =~ "keyfleet_trading_takes_open"
     end
 
     test "renders signed-in paired agents roster and pre-fills playbook with selected Personal Fleet" do
@@ -376,6 +381,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerGraduationLiveTest do
       html =
         render_component(&MarketingProductLive.render/1, %{
           product: :keyfleet,
+          journey: RegentsWeb.Keyfleet.Journey.reading(),
           book_call_url: "https://calendly.com/techtree/agent-env-intro",
           client_tag: "test",
           subscribe_status: :idle,

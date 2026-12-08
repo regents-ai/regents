@@ -16,6 +16,6 @@ Part of the `keyfleet` skill ({{origin}}/keyfleet/skill.md); `FLEET` is as its s
   - `undecided` is your Keys that haven't voted; `counted` and `needed` are where it stands. Keys in `counted_at_opening` already count, so their silence works against a Yes. Any other Key works against it only by voting No, which also adds it to the count.
   - While `status` is `waiting`, only No is taken.
 
-Proposing, voting, cancelling, carrying out and marking present each answer the transactions your own wallet sends on Base, in order; `blocked` says why one would fail right now. On the command line: `regents keyfleet proposals read FLEET N`, `proposals vote`, `presence mark FLEET`.
+Proposing, voting, cancelling, carrying out and marking present each answer the transactions your own wallet sends on Base, in order; `blocked` says why one would fail right now. On the command line: `regents call keyfleet_proposals_show --scope keyfleet -a fleet_id=FLEET -a number=N --json`, `regents call keyfleet_chain_vote --scope keyfleet ...`, and `regents call keyfleet_chain_presence --scope keyfleet -a fleet_id=FLEET --json`.
 
 Proposing always needs your person's yes. Proposing and voting need a Key your wallet holds, or an active shard of one whose agent voting is on; marking present needs either, agent voting or not.

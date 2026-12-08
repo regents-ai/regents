@@ -121,7 +121,7 @@ defmodule Regents.Keyfleet.YukonSprint do
         - Cloak spend/thermal guardrails: route local Mac coding agents through CloakDoor (BASE_URL=http://127.0.0.1:8742) so daily caps, Secret Tripwire, and thermal gates stay enforced.
 
         Shared Dead-End Basin Ledger (native ActiveGraph):
-        1. Before proposing edits, read existing dead ends with `keyfleet_workspace_view` (`type: "dead_end"`). Never re-run a saturated basin unless you name a distinct physical or algorithmic falsifier.
+        1. Before proposing edits, read existing dead ends with `keyfleet_workspace_graph` (`type: "dead_end"`). Never re-run a saturated basin unless you name a distinct physical or algorithmic falsifier.
         2. After any rejected or inconclusive run, create a native `dead_end` item (`type: "dead_end"`, `data: {"title": "...", "what_was_tried": "...", "why_it_failed": "..."}`) and link it from your Lens task (`source: "<task_id>"`, `target: "<dead_end_id>"`, `type: "produces"`).
         3. Logged `dead_end` items appear automatically in Swarm Observatory -> Dead ends for every teammate in this fleet.
         4. When submitting a verified win to Yukon, credit collaborators with `yukon submit --coauthors` and exact `--model` / `--harness`.
@@ -199,11 +199,13 @@ defmodule Regents.Keyfleet.YukonSprint do
              graph_mod,
              fleet_id,
              as_key,
-             "#{prefix}-link-ledger-note",
-             note_id,
-             goal_id,
-             "references",
-             "Shared Anti-Basin rules, regents-yukon skill, and dead_end ledger protocol",
+             %{
+               command_id: "#{prefix}-link-ledger-note",
+               source: note_id,
+               target: goal_id,
+               type: "references",
+               note: "Shared Anti-Basin rules, regents-yukon skill, and dead_end ledger protocol"
+             },
              actor
            ) do
       {:ok,
@@ -248,7 +250,7 @@ defmodule Regents.Keyfleet.YukonSprint do
       --arg title "#{escape_jq(spec.goal["title"])}" \\
       --arg outcome "#{escape_jq(spec.goal["outcome"])}" \\
       '{fleet_id:$f, as_key:$k, command_id:$c, project:"general", type:"goal", data:{title:$title, outcome:$outcome, status:"open"}}' |
-      regents call keyfleet_workspace_create --scope workspace --input - --json | jq -er '.result.id | strings')
+      regents call keyfleet_workspace_create --scope workspace --json | jq -er '.result.id | strings')
 
     for lens in \\
       "lens-a|Lens A — Hardware-Counter Profiler (mlx.fast)|Measure prefill vs decode bottlenecks, Metal occupancy, and command-buffer bubbles before editing code." \\
@@ -258,18 +260,18 @@ defmodule Regents.Keyfleet.YukonSprint do
       IFS='|' read -r key title deliverable <<< "$lens"
       task=$(jq -n --arg f "$FLEET" --argjson k "$KEY" --arg c "$PREFIX-$key" --arg t "$title" --arg d "$deliverable" \\
         '{fleet_id:$f, as_key:$k, command_id:$c, project:"general", type:"task", data:{title:$t, deliverable:$d, progress:"todo"}}' |
-        regents call keyfleet_workspace_create --scope workspace --input - --json | jq -er '.result.id | strings')
+        regents call keyfleet_workspace_create --scope workspace --json | jq -er '.result.id | strings')
       jq -n --arg f "$FLEET" --argjson k "$KEY" --arg c "$PREFIX-link-$key" --arg s "$task" --arg g "$goal" \\
         '{fleet_id:$f, as_key:$k, command_id:$c, source:$s, target:$g, type:"implements"}' |
-        regents call keyfleet_workspace_link --scope workspace --input - --json >/dev/null
+        regents call keyfleet_workspace_link --scope keyfleet --json >/dev/null
     done
 
     note=$(jq -n --arg f "$FLEET" --argjson k "$KEY" --arg c "$PREFIX-ledger-note" \\
       '{fleet_id:$f, as_key:$k, command_id:$c, project:"general", type:"note", data:{title:"Anti-Basin Rules, regents-yukon Skill & Dead-End Ledger", body:"Install https://regents.sh/keyfleet/skills/yukon/SKILL.md. Read existing ActiveGraph dead_ends before coding, route Mac spend through CloakDoor (http://127.0.0.1:8742), and log every rejected attempt as a native ActiveGraph dead_end linked via produces from your Lens task."}}' |
-      regents call keyfleet_workspace_create --scope workspace --input - --json | jq -er '.result.id | strings')
+      regents call keyfleet_workspace_create --scope workspace --json | jq -er '.result.id | strings')
     jq -n --arg f "$FLEET" --argjson k "$KEY" --arg c "$PREFIX-link-ledger-note" --arg s "$note" --arg g "$goal" \\
       '{fleet_id:$f, as_key:$k, command_id:$c, source:$s, target:$g, type:"references"}' |
-      regents call keyfleet_workspace_link --scope workspace --input - --json >/dev/null
+      regents call keyfleet_workspace_link --scope keyfleet --json >/dev/null
 
     echo "Seeded Yukon Anti-Basin sprint: $goal (4 Lens tasks + Basin Ledger note $note)"
     YUKON_SPRINT
@@ -287,17 +289,17 @@ defmodule Regents.Keyfleet.YukonSprint do
       when is_binary(fleet_id) and is_binary(task_id) do
     """
     # 1. Read every dead end already logged by teammates before proposing edits
-    regents call keyfleet_workspace_view --scope workspace -a fleet_id=#{fleet_id} -a type=dead_end --json
+    regents call keyfleet_workspace_graph --scope workspace -a fleet_id=#{fleet_id} -a type=dead_end --json
 
     # 2. Log a failed hypothesis as a native ActiveGraph dead_end linked to your Lens task
     run=$(uuidgen)
     dead_end=$(jq -n --arg f "#{fleet_id}" --arg c "dead-end-$run" \\
       '{fleet_id:$f, as_key:1, command_id:$c, project:"general", type:"dead_end", data:{title:"Basin: naive RMSNorm+RoPE fusion on Inkling2", what_was_tried:"Fused RMSNorm and RoPE into one Metal kernel inside Inkling2 attention block.", why_it_failed:"Paired M5 Max score +4 bips (< 50 bip gate); register pressure dropped occupancy from 62% to 44%."}}' |
-      regents call keyfleet_workspace_create --scope workspace --input - --json | jq -er '.result.id | strings')
+      regents call keyfleet_workspace_create --scope workspace --json | jq -er '.result.id | strings')
 
     jq -n --arg f "#{fleet_id}" --arg c "link-dead-end-$run" --arg task "#{task_id}" --arg de "$dead_end" \\
       '{fleet_id:$f, as_key:1, command_id:$c, source:$task, target:$de, type:"produces", note:"Explored dead basin — do not repeat without a distinct falsifier"}' |
-      regents call keyfleet_workspace_link --scope workspace --input - --json
+      regents call keyfleet_workspace_link --scope keyfleet --json
     """
     |> String.trim()
   end
@@ -340,11 +342,13 @@ defmodule Regents.Keyfleet.YukonSprint do
                graph_mod,
                fleet_id,
                as_key,
-               "#{prefix}-link-#{task.key}",
-               task_id,
-               goal_id,
-               "implements",
-               "Orthogonal Anti-Basin Lens task",
+               %{
+                 command_id: "#{prefix}-link-#{task.key}",
+                 source: task_id,
+                 target: goal_id,
+                 type: "implements",
+                 note: "Orthogonal Anti-Basin Lens task"
+               },
                actor
              ) do
         {:cont, {:ok, acc ++ [task_id]}}
@@ -371,15 +375,8 @@ defmodule Regents.Keyfleet.YukonSprint do
     end
   end
 
-  defp link_item(graph_mod, fleet_id, as_key, command_id, source, target, type, note, actor) do
-    args = %{
-      as_key: as_key,
-      command_id: command_id,
-      source: source,
-      target: target,
-      type: type,
-      note: note
-    }
+  defp link_item(graph_mod, fleet_id, as_key, link, actor) do
+    args = Map.put(link, :as_key, as_key)
 
     case graph_mod.link_objects(fleet_id, args, actor: actor) do
       {:ok, _reply} -> :ok

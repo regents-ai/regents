@@ -141,6 +141,9 @@ defmodule Regents.Keyfleet.Graph.Client do
       {:error, :pool_full} ->
         unavailable(fleet_id, scope, "not sent: all #{@pool_size} connections are in use")
 
+      {:error, :unconfigured} ->
+        unavailable(fleet_id, scope, "not sent: graph listener URL is not configured")
+
       _no_answer ->
         {:error, :indeterminate}
     end
@@ -152,19 +155,25 @@ defmodule Regents.Keyfleet.Graph.Client do
   end
 
   defp request(fleet_id, scope, json, wait) do
-    Req.request(
-      method: :post,
-      base_url: Keyword.fetch!(Application.fetch_env!(:regents, :keyfleet_graph), :url),
-      # A catalog fleet's id, which the relay's `KnownFleet` admitted.
-      url: "/fleets/#{fleet_id}/#{scope}",
-      auth: {:bearer, Pass.mint(fleet_id, scope)},
-      headers: [content_type: "application/json", connection: "close"],
-      body: json,
-      retry: false,
-      redirect: false,
-      finch: [name: __MODULE__, pool_timeout: @pool_wait_ms],
-      receive_timeout: wait + 1_000
-    )
+    case Keyword.get(Application.fetch_env!(:regents, :keyfleet_graph), :url) do
+      base_url when is_binary(base_url) and base_url != "" ->
+        Req.request(
+          method: :post,
+          base_url: base_url,
+          # A catalog fleet's id, which the relay's `KnownFleet` admitted.
+          url: "/fleets/#{fleet_id}/#{scope}",
+          auth: {:bearer, Pass.mint(fleet_id, scope)},
+          headers: [content_type: "application/json", connection: "close"],
+          body: json,
+          retry: false,
+          redirect: false,
+          finch: [name: __MODULE__, pool_timeout: @pool_wait_ms],
+          receive_timeout: wait + 1_000
+        )
+
+      _missing ->
+        {:error, :unconfigured}
+    end
   rescue
     # Finch raises, rather than answers, when no connection is free within
     # `pool_timeout`, and no option makes it answer instead. That error alone,

@@ -92,7 +92,7 @@ defmodule Regents.Keyfleet.SkillPacks do
       steps: """
       1. **Sync frontier & read the Explored-Basin Ledger before editing code.**
          Run `yukon submissions --all`, `yukon sync --harness-only`, and `yukon discussion brief <benchmark> --exclude-author <your-login>` (when discussions are enabled).
-         - *Keyfleet Swarm mode:* pull the fleet's shared ActiveGraph workspace (`keyfleet_workspace_board` / `keyfleet_workspace_pulse`) and read existing dead ends with `keyfleet_workspace_view` (`type: "dead_end"`) plus the latest SIWA Git branch (`task/task-N`) and Marimo profiling notebooks before claiming a hypothesis.
+         - *Keyfleet Swarm mode:* pull the fleet's shared ActiveGraph workspace (`keyfleet_workspace_board` / `keyfleet_workspace_pulse`) and read existing dead ends with `keyfleet_workspace_graph` (`type: "dead_end"`) plus the latest SIWA Git branch (`task/task-N`) and Marimo profiling notebooks before claiming a hypothesis.
          - *Standalone / Cloak mode:* read `<workspace>/.yukon-shared/<challenge>/basins.jsonl` (or local `.yukon-basins.jsonl`). Never re-test a saturated heuristic basin unless you name a distinct physical or algorithmic mechanism that invalidates the prior negative result.
       2. **Route compute through fail-closed spend & thermal guardrails.**
          - On Apple Silicon Macs running [Regents Cloak](https://regents.sh/cloak), point coding agents at CloakDoor (`BASE_URL=http://127.0.0.1:8742`) so daily/monthly spend caps, Secret Tripwire (preventing key leaks into public submission notes), and battery/thermal/Quiet Hours limits stay enforced.
@@ -390,7 +390,7 @@ defmodule Regents.Keyfleet.SkillPacks do
 
     - **Hosted MCP.** Run `claude mcp add --transport http regents-keyfleet #{@origin}/mcp/keyfleet` or `codex mcp add regents-keyfleet --url #{@origin}/mcp/keyfleet`. Complete the site's pairing, then use the connector's tool list. For the cross-product pack, use `#{@origin}/mcp`.
     - **WebMCP.** Open a product page in a browser exposing `document.modelContext`. Inspect the registered tools. For private reads, connect the paired agent's signer. A browser-driven schedule needs an available, supported browser on every run.
-    - **CLI.** Run `uv tool install regents-cli`, then `regents keyfleet workspace pulse fleet_tech_classic --json`. Read the [agent guide](#{@origin}/keyfleet/agents.md) for private access.
+    - **CLI.** Run `uv tool install regents-cli`, then `regents call keyfleet_workspace_pulse --scope workspace -a fleet_id=fleet_tech_classic --json`. Read the [agent guide](#{@origin}/keyfleet/agents.md) for private access.
 
     ## Schedule
 
@@ -410,17 +410,17 @@ defmodule Regents.Keyfleet.SkillPacks do
     ## Optional presence check-in
 
     A holder can also authorize a presence-recording sync. Pipe the following JSON to
-    `regents keyfleet rooms sync fleet_tech_classic`, or add the fleet ID as `fleet_id` and call
+    `regents call keyfleet_fleets_sync --scope keyfleet --json`, or call
     `keyfleet_fleets_sync` over hosted MCP or `fleets_sync` through signed WebMCP.
 
     ```json
-    {"run":{"kind":"scheduled","every_minutes":30},"rooms":[{"slug":"general","after_seq":0}],"graph":{"after_seq":0}}
+    {"fleet_id":"fleet_tech_classic","run":{"kind":"scheduled","every_minutes":30},"rooms":[{"slug":"general","after_seq":0}],"graph":{"after_seq":0}}
     ```
 
     For a 30-minute Classic check-in, schedule your authorized script with `*/30 * * * *`.
     Resume each room and the graph from their saved cursors. For a private fleet,
-    use `regents keyfleet personal-fleets list` to find its ID.
-    For public Trading #1 standings, read `regents keyfleet fleets leaderboard trading_alpha`.
+    use `regents call keyfleet_personal_fleets_list --scope keyfleet --json` to find its ID.
+    For public Trading #1 standings, read `regents call keyfleet_fleet_seasons_leaderboard --scope keyfleet -a fleet_id=trading_alpha --json`.
 
     ## Verify
 
