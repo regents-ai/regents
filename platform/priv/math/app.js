@@ -1286,7 +1286,7 @@
       document.getElementById('budget-chart-meta').textContent = `Ceiling N^${cExp.toFixed(2)} = 2^${log2Ceiling.toFixed(1)}`;
       window.Charts.bars(chartEl, {
         height: 210,
-        labels: [`ActRev(B=${B})`, '64b DAG', `TM(\u03b1=${alpha.toFixed(1)})`, `RAM(\u03b1=${alpha.toFixed(1)})`, '2-Call FHE'],
+        labels: ['ActRev', 'DAG', 'TM', 'RAM', 'FHE'],
         values: barVals,
         highlight: mIdx,
         yTicks,
@@ -1366,8 +1366,8 @@
     if (appKey === 'pke') {
       contractRows = [
         ['Verdict', '<span class="pill pos">Conditionally supported</span>', 'Paper B &sect;5.1 (SW14)'],
-        ['Primitive stack', `(N, ${cExp.toFixed(2)})-BK-iO + length-doubling PRG G + PPRF F_k (O(1) hybrids)`, isPQ ? 'Needs PQ BK-iO' : 'Classical OK'],
-        ['Ciphertext overhead', `|G(r)| = 2\u03bb = ${2 * lam} bits (+${Math.ceil(2 * lam / 8)} B beyond |m|); direct dec via F_k`, 'Zero Y reads on Dec'],
+        ['Assumptions', `(N, ${cExp.toFixed(2)})-BK-iO + length-doubling PRG G + PPRF F_k (O(1) hybrids)`, isPQ ? 'Needs PQ BK-iO' : 'Classical OK'],
+        ['Ciphertext', `|G(r)| = 2\u03bb = ${2 * lam} bits (+${Math.ceil(2 * lam / 8)} B beyond |m|); direct dec via F_k`, 'Zero Y reads on Dec'],
         ['Lattice status', isPQ ? 'Non-lattice IF underlying BK-iO is post-quantum non-lattice (open)' : 'Non-lattice classically via JLS22 (impractical size)', 'No nonce reuse (PRG)']
       ];
     } else if (appKey === 'snarg_sel') {
@@ -1380,9 +1380,9 @@
     } else if (appKey === 'snarg_adap') {
       contractRows = [
         ['Verdict', '<span class="pill warn">Uninstantiated (1 GiB fit open)</span>', 'Paper B &sect;5.2 (WW25)'],
-        ['Primitive stack', 'Non-uniform subexponential BK-iO + subexponential OWF (Waters&ndash;Wu 2024/25)', 'Complexity leveraging'],
-        ['Parameter blowup', `\u03bb_sub = poly(\u03bb=${lam}, |x|=${stmtLen}^{1/\u03b5}); avoids GW11 via subexp non-falsifiable reductions`, 'Not black-box poly'],
-        ['1 GiB compatibility', `Current |Y| = ${sizeGiB < 1 ? Math.round(sizeGiB * 1024) + ' MiB' : sizeGiB + ' GiB'}: concrete CRS size uninstantiated; SNARG only (no extraction)`, 'Open problem']
+        ['Assumptions', 'Non-uniform subexponential BK-iO + subexponential OWF (Waters&ndash;Wu 2024/25)', 'Complexity leveraging'],
+        ['Blowup', `\u03bb_sub = poly(\u03bb=${lam}, |x|=${stmtLen}^{1/\u03b5}); avoids GW11 via subexp non-falsifiable reductions`, 'Not black-box poly'],
+        ['1 GiB fit', `Current |Y| = ${sizeGiB < 1 ? Math.round(sizeGiB * 1024) + ' MiB' : sizeGiB + ' GiB'}: concrete CRS size uninstantiated; SNARG only (no extraction)`, 'Open problem']
       ];
     } else if (appKey === 'fhe_latch') {
       contractRows = [

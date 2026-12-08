@@ -150,7 +150,7 @@ code, pre, .hex-id {
 .topnav {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   height: 48px;
 }
 
@@ -159,7 +159,7 @@ code, pre, .hex-id {
   display: inline-flex;
   align-items: center;
   height: 48px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
@@ -187,7 +187,15 @@ code, pre, .hex-id {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.topbar-actions .btn {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .menu-btn {
@@ -672,6 +680,12 @@ code, pre, .hex-id {
 .mobile-nav-link[aria-current="page"] {
   background: var(--active);
   color: var(--text);
+}
+
+@media (max-width: 1260px) {
+  .brand-scope {
+    display: none;
+  }
 }
 
 @media (max-width: 1020px) {
