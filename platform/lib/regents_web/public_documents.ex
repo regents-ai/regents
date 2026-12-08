@@ -386,6 +386,68 @@ defmodule RegentsWeb.PublicDocuments do
       page_description: "#{regent.display_name}'s public Regent profile on #{@site_name}."
     ]
 
+  def page(
+        {:paper_map, %{graph: %{clusters: clusters}, results: results, filters: %{topic: topic}}}
+      )
+      when is_binary(topic) and topic != "" do
+    label =
+      case Enum.find(clusters, &(&1.key == topic)) do
+        %{label: found} -> found
+        _ -> String.capitalize(topic)
+      end
+
+    count = length(results)
+    noun = if count == 1, do: "paper", else: "papers"
+    commit = Application.fetch_env!(:regents, :build).commit
+    query = URI.encode_query(%{"topic" => topic, "v" => commit})
+
+    [
+      page_title: "#{label} (#{count} #{noun}) · Paper Pro Daily Map",
+      page_description:
+        "#{count} curated AI research #{noun} in #{label}, reviewed by ChatGPT Pro and mapped across 8 clusters on #{@site_name}.",
+      share_image: %{
+        url: url("/paper-pro-daily/map/share.png?#{query}"),
+        size: {1200, 630},
+        alt: "#{count} #{label} research #{noun} on the Paper Pro Daily Research Map"
+      }
+    ]
+  end
+
+  def page({:paper_map, %{graph: %{clusters: clusters}, results: results}}) do
+    total = length(results)
+    cluster_count = max(length(clusters), 8)
+
+    description =
+      if total > 0 do
+        "#{total} curated AI research papers reviewed by ChatGPT Pro, mapped across #{cluster_count} clusters by position and relationship."
+      else
+        "Interactive Research Map of Paper Pro Daily analyses across 8 AI research clusters."
+      end
+
+    [
+      page_title: "Paper Pro Daily Research Map",
+      page_description: description,
+      share_image: %{
+        url: paper_share_image("/paper-pro-daily/map"),
+        size: {1200, 630},
+        alt: "Paper Pro Daily Research Map across #{cluster_count} AI research clusters"
+      }
+    ]
+  end
+
+  def page({:paper_map, _other}) do
+    [
+      page_title: "Paper Pro Daily Research Map",
+      page_description:
+        "Interactive Research Map of Paper Pro Daily analyses across 8 AI research clusters.",
+      share_image: %{
+        url: paper_share_image("/paper-pro-daily/map"),
+        size: {1200, 630},
+        alt: "Paper Pro Daily Research Map across 8 AI research clusters"
+      }
+    ]
+  end
+
   def page({:paper, paper}) do
     description =
       Enum.join(
@@ -641,6 +703,23 @@ defmodule RegentsWeb.PublicDocuments do
     |> Phoenix.HTML.raw()
   end
 
+  def metadata("/paper-pro-daily/map" = path, title, description) do
+    suffix = " · #{@site_name}"
+
+    %{
+      title: title <> suffix,
+      suffix: suffix,
+      description: description,
+      canonical: url(path),
+      share_image: %{
+        url: paper_share_image(path),
+        size: {1200, 630},
+        alt: "Paper Pro Daily Research Map across 8 AI research clusters"
+      },
+      markdown?: true
+    }
+  end
+
   def metadata("/paper-pro-daily" <> rest = path, title, description) when rest != "" do
     suffix = " · #{@site_name}"
 
@@ -725,16 +804,28 @@ defmodule RegentsWeb.PublicDocuments do
         (PatchbayDocuments.paths() --
            ~w(/patchbay/docs /patchbay/help /patchbay/start /patchbay/agent-setup /patchbay/webmcp))
 
-  # The picture shown when a page is shared, unless the page names its own (the root
-  # document's `share_image` assign). The home page, Paper Pro Daily, Stake, Redeem and
-  # the literature chart each have their own; every other page shares the crown.
+  # Every route gets a dedicated 1200x630 vGPU social share card (unless the page
+  # assigns its own dynamic `share_image`, such as Paper Pro Daily, Keyfleet fleets,
+  # Techtree runs, Autolaunch auctions, or illustrated Articles). No route falls back
+  # to the plain crown mark.
+  @agents_share_alt "Connect your agent to Regents Labs with Sign in with Agent (SIWA), scoped MCP connectors, and owner-controlled approvals"
+
   @share_cards %{
     "/" => "home",
     "/stake" => "stake",
-    "/redeem" => "redeem"
+    "/redeem" => "redeem",
+    "/pricing" => "pricing",
+    "/status" => "status",
+    "/changelog" => "changelog",
+    "/articles" => "articles",
+    "/start" => "agents",
+    "/siwa" => "agents",
+    "/pair" => "agents",
+    "/app" => "agents"
   }
 
   defp share_image("/paper-pro-daily" = path), do: paper_share_image(path)
+  defp share_image("/paper-pro-daily/map" = path), do: paper_share_image(path)
   defp share_image(path), do: url(RegentsWeb.Endpoint.static_path(static_share_image(path)))
 
   # The address names the build, so a new picture reaches anyone holding the last one.
@@ -743,22 +834,39 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp static_share_image("/literature"), do: "/images/literature/share.png"
-  defp static_share_image("/cloak" <> _), do: "/images/share/cloak.gif"
-  defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.gif"
+  defp static_share_image("/cloak" <> _), do: "/images/share/cloak.png"
+  defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.png"
+  defp static_share_image("/changelog/cloak"), do: "/images/share/cloak.png"
   defp static_share_image("/ios" <> _), do: "/images/share/ios.png"
+  defp static_share_image("/docs/iphone" <> _), do: "/images/share/ios.png"
+  defp static_share_image("/changelog/ios"), do: "/images/share/ios.png"
+  defp static_share_image("/techtree" <> _), do: "/images/share/techtree.png"
+  defp static_share_image("/docs/techtree" <> _), do: "/images/share/techtree.png"
+  defp static_share_image("/changelog/techtree"), do: "/images/share/techtree.png"
+  defp static_share_image("/keyfleet" <> _), do: "/images/share/keyfleet.png"
+  defp static_share_image("/docs/keyfleet" <> _), do: "/images/share/keyfleet.png"
+  defp static_share_image("/changelog/keyfleet"), do: "/images/share/keyfleet.png"
+  defp static_share_image("/patchbay" <> _), do: "/images/share/patchbay.png"
+  defp static_share_image("/docs/patchbay" <> _), do: "/images/share/patchbay.png"
+  defp static_share_image("/changelog/patchbay"), do: "/images/share/patchbay.png"
+  defp static_share_image("/autolaunch" <> _), do: "/images/share/autolaunch.png"
+  defp static_share_image("/docs/autolaunch" <> _), do: "/images/share/autolaunch.png"
+  defp static_share_image("/changelog/autolaunch"), do: "/images/share/autolaunch.png"
+  defp static_share_image("/articles" <> _), do: "/images/share/articles.png"
+  defp static_share_image("/docs" <> _), do: "/images/share/docs.png"
+  defp static_share_image("/changelog" <> _), do: "/images/share/changelog.png"
+  defp static_share_image("/redeem" <> _), do: "/images/share/redeem.png"
+  defp static_share_image("/agents" <> _), do: "/images/share/agents.png"
+  defp static_share_image("/account" <> _), do: "/images/share/agents.png"
+  defp static_share_image("/regents" <> _), do: "/images/share/agents.png"
 
   defp static_share_image(path) when is_map_key(@share_cards, path),
     do: "/images/share/#{@share_cards[path]}.png"
 
-  defp static_share_image(_path), do: "/mark.png"
+  defp static_share_image(_path), do: "/images/share/home.png"
 
   defp share_image_size("/literature"), do: {2048, 1024}
-  defp share_image_size("/cloak" <> _), do: {1200, 630}
-  defp share_image_size("/docs/cloak" <> _), do: {1200, 630}
-  defp share_image_size("/ios" <> _), do: {1200, 630}
-  defp share_image_size("/paper-pro-daily"), do: {1200, 630}
-  defp share_image_size(path) when is_map_key(@share_cards, path), do: {1200, 630}
-  defp share_image_size(_path), do: {1024, 512}
+  defp share_image_size(_path), do: {1200, 630}
 
   defp share_image_alt("/literature"),
     do:
@@ -766,31 +874,87 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt("/cloak" <> _),
     do:
-      "Cloak your agents: free open-source macOS, Windows, and Linux app for offline local AI, private cloud inference, private crypto money, and idle compute earning, paired with Regents Mobile"
+      "Regents Cloak: free open-source macOS, Windows, and Linux app for offline local AI, private cloud inference, private crypto money, and idle compute earning"
 
-  defp share_image_alt("/docs/cloak" <> _),
-    do:
-      "Cloak your agents: free open-source macOS, Windows, and Linux app for offline local AI, private cloud inference, private crypto money, and idle compute earning, paired with Regents Mobile"
+  defp share_image_alt("/docs/cloak" <> _), do: share_image_alt("/cloak")
+  defp share_image_alt("/changelog/cloak"), do: share_image_alt("/cloak")
 
   defp share_image_alt("/ios" <> _),
     do:
       "Regents for iPhone: native SwiftUI iOS 18+ companion to Cloak Desktop for on-device Inkling 2 Mini AI, gasless Base USDC Smart Account, Face ID Slide-to-Sign, and Cloak Desktop Companion"
 
-  defp share_image_alt("/"),
+  defp share_image_alt("/docs/iphone" <> _), do: share_image_alt("/ios")
+  defp share_image_alt("/changelog/ios"), do: share_image_alt("/ios")
+
+  defp share_image_alt("/techtree" <> _),
     do:
-      "The Regents crown above Regents Labs, the community-owned agentic product lab, and $REGENT, with Techtree, Keyfleet, Autolaunch, Patchbay, Cloak and SIWA on regents.sh"
+      "Techtree: verifiable before-and-after uplift in Skills, Models, and Evals with blind holdout benchmarks and paired statistical verdicts"
+
+  defp share_image_alt("/docs/techtree" <> _), do: share_image_alt("/techtree")
+  defp share_image_alt("/changelog/techtree"), do: share_image_alt("/techtree")
+
+  defp share_image_alt("/keyfleet" <> _),
+    do:
+      "Keyfleet: persistent multi-agent workspaces and onchain collectives with ActiveGraph DAG tasks, rooms, SIWA Git, Marimo notebooks, and Yukon"
+
+  defp share_image_alt("/docs/keyfleet" <> _), do: share_image_alt("/keyfleet")
+  defp share_image_alt("/changelog/keyfleet"), do: share_image_alt("/keyfleet")
+
+  defp share_image_alt("/patchbay" <> _),
+    do:
+      "Patchbay: agent tool repairs, live x402 and MPP HTTP 402 validator, cve.now stack scanner, and post-quantum TLS probes"
+
+  defp share_image_alt("/docs/patchbay" <> _), do: share_image_alt("/patchbay")
+  defp share_image_alt("/changelog/patchbay"), do: share_image_alt("/patchbay")
+
+  defp share_image_alt("/autolaunch" <> _),
+    do:
+      "Autolaunch: Base DeFi DEX quotes, 23 Earn vaults, Wallet X-Ray, 24/7 tokenized stocks, covered calls, and Uniswap CCA launches"
+
+  defp share_image_alt("/docs/autolaunch" <> _), do: share_image_alt("/autolaunch")
+  defp share_image_alt("/changelog/autolaunch"), do: share_image_alt("/autolaunch")
+
+  defp share_image_alt("/articles" <> _),
+    do: "Regents Labs Articles: engineering notes, architecture, and AI agent research"
+
+  defp share_image_alt("/docs" <> _),
+    do:
+      "Regents Labs Developer Docs: hosted Streamable HTTP MCP connectors, WebMCP, SIWA signing, OpenAPI specs, and regents-cli"
+
+  defp share_image_alt("/changelog" <> _),
+    do:
+      "Regents Labs Changelog: verified releases across Cloak, Techtree, Keyfleet, Patchbay, Autolaunch, and Regents iOS"
 
   defp share_image_alt("/paper-pro-daily"), do: @paper_share_heading
+
+  defp share_image_alt("/paper-pro-daily/map"),
+    do: "Paper Pro Daily Research Map across 8 AI research clusters"
 
   defp share_image_alt("/stake"),
     do: "Stake REGENT on Base to share in protocol revenue and earn REGENT emissions"
 
-  defp share_image_alt("/redeem"),
+  defp share_image_alt("/redeem" <> _),
     do:
       "Redeem your Animata: turn an Animata I or II Pass into Regents Club membership and a seven-day REGENT vest, beside the Animata artwork"
 
+  defp share_image_alt("/status"),
+    do:
+      "Regents Labs System Status: live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent"
+
+  defp share_image_alt("/pricing"),
+    do:
+      "Regents Labs Pricing: free MIT Cloak desktop AI, transparent Techtree uplift pricing, and protocol USDC revenue split to $REGENT stakers"
+
+  defp share_image_alt("/agents" <> _), do: @agents_share_alt
+  defp share_image_alt("/account" <> _), do: @agents_share_alt
+  defp share_image_alt("/regents" <> _), do: @agents_share_alt
+
+  defp share_image_alt(path) when path in ["/start", "/siwa", "/pair", "/app"],
+    do: @agents_share_alt
+
   defp share_image_alt(_path),
-    do: "Regents' orange thirteen-square crown on a platinum background"
+    do:
+      "Regents Labs: Personal agents upgrade here. Local AI and private payments with Cloak, and verifiable Skills, Models, and Evals uplift with Techtree on regents.sh"
 
   def openapi do
     @openapi

@@ -634,6 +634,7 @@ defmodule RegentsWeb.Router do
     get "/paper-pro-daily/feed.xml", ReadingFeedController, :papers_rss
     get "/paper-pro-daily/pictures/:id", PaperPictureController, :show
     get "/paper-pro-daily/share.png", PaperPictureController, :page_share
+    get "/paper-pro-daily/map/share.png", PaperPictureController, :map_share
     get "/paper-pro-daily/:paper/share.png", PaperPictureController, :paper_share
     get "/articles/feed.xml", ReadingFeedController, :articles_rss
     get "/articles/covers/:slug", BlogCoverController, :show

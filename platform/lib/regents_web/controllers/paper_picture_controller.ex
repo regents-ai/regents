@@ -3,7 +3,7 @@ defmodule RegentsWeb.PaperPictureController do
   use RegentsWeb, :controller
 
   alias Regents.PaperProDaily
-  alias RegentsWeb.PaperProDaily.ShareCard
+  alias RegentsWeb.PaperProDaily.{Discovery, Feed, ShareCard}
 
   # The page asks for each picture at an address that changes whenever its paper is
   # saved again, so a browser may keep what it got for good. The type is one of the
@@ -27,7 +27,39 @@ defmodule RegentsWeb.PaperPictureController do
     end
   end
 
-  def page_share(conn, _params), do: share_picture(conn, ShareCard.page())
+  def page_share(conn, _params) do
+    count =
+      try do
+        length(Feed.outline())
+      rescue
+        DBConnection.ConnectionError -> nil
+        Ecto.QueryError -> nil
+      end
+
+    share_picture(conn, ShareCard.page(count))
+  end
+
+  def map_share(conn, params) do
+    filters =
+      case Discovery.filters(Map.take(params, ["topic"])) do
+        {:ok, parsed} ->
+          parsed
+
+        {:error, :invalid_filters} ->
+          {:ok, empty} = Discovery.filters(%{})
+          empty
+      end
+
+    exploration =
+      try do
+        Discovery.explore(filters)
+      rescue
+        DBConnection.ConnectionError -> nil
+        Ecto.QueryError -> nil
+      end
+
+    share_picture(conn, ShareCard.map(exploration), 3600)
+  end
 
   def paper_share(conn, %{"paper" => anchor}) do
     case PaperProDaily.get_paper_by_anchor(anchor) do
@@ -36,10 +68,10 @@ defmodule RegentsWeb.PaperPictureController do
     end
   end
 
-  defp share_picture(conn, png) do
+  defp share_picture(conn, png, max_age \\ 86_400) do
     conn
     |> put_resp_content_type("image/png", nil)
-    |> put_resp_header("cache-control", "public, max-age=86400")
+    |> put_resp_header("cache-control", "public, max-age=#{max_age}")
     |> send_resp(200, png)
   end
 end

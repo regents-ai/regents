@@ -443,6 +443,16 @@ defmodule RegentsWeb.ShellLive do
   defp assign_page(socket, %{route_id: :docs}, _uri),
     do: assign(socket, PublicDocuments.page(socket.assigns.docs.page.path))
 
+  defp assign_page(
+         %{assigns: %{live_action: :paper_pro_daily_map}} = socket,
+         %{
+           route_id: :paper_pro_daily
+         },
+         _uri
+       ) do
+    assign(socket, PublicDocuments.page({:paper_map, socket.assigns.map_exploration}))
+  end
+
   defp assign_page(socket, %{route_id: :paper_pro_daily}, _uri) do
     case socket.assigns.route_params do
       %{"paper" => _} ->
