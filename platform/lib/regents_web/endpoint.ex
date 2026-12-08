@@ -97,7 +97,7 @@ defmodule RegentsWeb.Endpoint do
     at: "/math",
     from: {:regents, "priv/math"},
     gzip: false,
-    only: ~w(styles.css app.js assets),
+    only: ~w(app.js assets),
     headers: @math_static_headers
 
   # Code reloading can be explicitly enabled under the

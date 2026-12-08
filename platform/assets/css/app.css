@@ -42,6 +42,7 @@
 @import "./pages/docs.css";
 @import "./pages/changelog.css";
 @import "./pages/status.css";
+@import "./pages/math.css";
 @import "./pages/error.css";
 @import "./components/account_auth_status.css";
 @import "./components/agent_return_kit.css";

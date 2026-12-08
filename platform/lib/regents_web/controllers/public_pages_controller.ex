@@ -331,8 +331,11 @@ defmodule RegentsWeb.PublicPagesController do
     end
   end
 
-  def math(conn, _params),
-    do: send_cached(conn, "text/html", PublicDocuments.math_html())
+  def math(conn, _params) do
+    conn
+    |> put_resp_header("cache-control", "public, max-age=300, stale-while-revalidate=600")
+    |> render(:math, PublicDocuments.page("/math"))
+  end
 
   # XML from public page paths and published reading records; PublicDocuments.sitemap/0 escapes every location.
   # sobelow_skip ["XSS.SendResp"]
@@ -360,6 +363,13 @@ defmodule RegentsWeb.PublicPagesHTML do
     ~H"""
     <Shell.site_bar product="regents" current_path={@conn.request_path} />
     <RegentsWeb.StatusPage.page feed={@feed} />
+    """
+  end
+
+  def math(assigns) do
+    ~H"""
+    <Shell.site_bar product="regents" current_path={@conn.request_path} />
+    <RegentsWeb.MathPage.page />
     """
   end
 

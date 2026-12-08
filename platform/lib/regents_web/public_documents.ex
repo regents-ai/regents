@@ -61,9 +61,6 @@ defmodule RegentsWeb.PublicDocuments do
   # imports the same file.
   @tool_manifest_path Application.app_dir(:regents, "priv/tool_manifest.json")
   @external_resource @tool_manifest_path
-  @math_html_path Application.app_dir(:regents, "priv/math/index.html")
-  @external_resource @math_html_path
-  @math_html File.read!(@math_html_path)
   @manifest @tool_manifest_path |> File.read!() |> Jason.decode!()
   @tools Map.fetch!(@manifest, "tools")
   @private_write_available Enum.any?(@tools, fn tool ->
@@ -188,6 +185,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/status" =>
       {"Status",
        "Live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent."},
+    "/math" =>
+      {"Math Results",
+       "Interactive 1 GiB obfuscation and cryptanalysis verification workbench, peer-reviewed papers, and offline reproducibility artifacts from Regents Labs."},
     "/start" =>
       {"Start",
        "Pair your agent with your Regents account so it can read your account, names, Points and staking for you."},
@@ -1686,8 +1686,6 @@ defmodule RegentsWeb.PublicDocuments do
     Enum.map_join(@private_paths, "\n", &"Disallow: #{&1}$\nDisallow: #{&1}/") <>
       "\nDisallow: /keyfleet/*?*key="
   end
-
-  def math_html, do: @math_html
 
   def sitemap do
     paths =

@@ -517,6 +517,11 @@ defmodule RegentsWeb.Components.Marketing do
                         <span class="menu__name">Daily Research</span>
                       </span>
                     </a>
+                    <a class="menu__link" href="/math">
+                      <span class="menu__words">
+                        <span class="menu__name">Math Results</span>
+                      </span>
+                    </a>
                     <a class="menu__link" href="/articles">
                       <span class="menu__words">
                         <span class="menu__name">Articles</span>
@@ -688,6 +693,7 @@ defmodule RegentsWeb.Components.Marketing do
         <div class="sheet__section">
           <p class="sheet__heading label">Company</p>
           <a class="sheet__link" href="/paper-pro-daily">Daily Research</a>
+          <a class="sheet__link" href="/math">Math Results</a>
           <a class="sheet__link" href="/articles">Articles</a>
           <a class="sheet__link" href="/literature">AI &amp; SCIFI</a>
           <a class="sheet__link" href="/changelog">Changelog</a>
@@ -837,6 +843,7 @@ defmodule RegentsWeb.Components.Marketing do
           <p class="eyebrow" id="footer-reading">Reading</p>
           <a href="/changelog">Changelog</a>
           <a href="/paper-pro-daily">Daily Research</a>
+          <a href="/math">Math Results</a>
           <a href="/literature">AI &amp; SCIFI</a>
           <a href="/about">About</a>
           <a href="/status">System Status</a>

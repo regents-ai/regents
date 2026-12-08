@@ -1,4 +1,4 @@
-/* BigKey Lab — Live Client-Side Cryptographic & Algebraic Engines
+/* Regents Labs Math Results — Live Client-Side Cryptographic & Algebraic Engines
    Zero mock numbers: every key extraction, Hessian scan, 5-mode OWF self-feeding trace,
    mod-65537 RREF tangent intersection, SO3 Cayley norm-1 forging check, and WebCrypto SHA-256
    opening runs live in the visitor's browser. */
@@ -2014,25 +2014,34 @@
   }
 
   function init() {
-    // Sticky topbar rule on scroll
-    const topWrap = document.getElementById('topbar-wrap');
-    window.addEventListener('scroll', () => {
-      topWrap.classList.toggle('scrolled', window.scrollY > 4);
-    }, { passive: true });
+    if (!document.getElementById('math-workbench')) return;
 
-    // Mobile sheet navigation
-    const sheet = document.getElementById('mobile-sheet');
-    document.getElementById('menu-open-btn').addEventListener('click', () => {
-      sheet.hidden = false;
+    // Paper row "Open lab" links switch view and smoothly scroll to the workbench
+    document.querySelectorAll('[data-paper-lab]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        const targetView = el.dataset.paperLab;
+        if (!targetView) return;
+        e.preventDefault();
+        if (window.location.hash !== `#${targetView}`) {
+          history.replaceState(null, '', `#${targetView}`);
+        }
+        switchView(targetView);
+        const wb = document.getElementById('math-workbench');
+        if (wb) wb.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      });
     });
-    document.getElementById('menu-close-btn').addEventListener('click', () => {
-      sheet.hidden = true;
-    });
-    sheet.addEventListener('click', (e) => {
-      if (e.target === sheet) sheet.hidden = true;
-    });
-    document.querySelectorAll('.mobile-nav-link').forEach((el) => {
-      el.addEventListener('click', () => { sheet.hidden = true; });
+
+    // Workbench tab clicks switch immediately even if hash already matches
+    document.querySelectorAll('[data-view-link]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        const targetView = el.dataset.viewLink;
+        if (!targetView) return;
+        e.preventDefault();
+        if (window.location.hash !== `#${targetView}`) {
+          history.replaceState(null, '', `#${targetView}`);
+        }
+        switchView(targetView);
+      });
     });
 
     // View 1 bindings
@@ -2101,16 +2110,29 @@
     // Hash routing
     const applyHash = () => {
       const h = (window.location.hash || '#si-wbka').replace(/^#/, '');
-      switchView(h);
+      if (VALID_VIEWS.includes(h)) {
+        switchView(h);
+      } else {
+        switchView('si-wbka');
+      }
     };
     window.addEventListener('hashchange', applyHash);
     applyHash();
 
     let resizeTimer = null;
-    window.addEventListener('resize', () => {
+    const scheduleRedraw = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(applyHash, 120);
-    });
+    };
+    window.addEventListener('resize', scheduleRedraw);
+
+    // Redraw active SVG chart when Regents light/dark theme changes
+    const themeObserver = new MutationObserver(scheduleRedraw);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const colorSchemeMq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (colorSchemeMq && typeof colorSchemeMq.addEventListener === 'function') {
+      colorSchemeMq.addEventListener('change', scheduleRedraw);
+    }
   }
 
   if (document.readyState === 'loading') {
