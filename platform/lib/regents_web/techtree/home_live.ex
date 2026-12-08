@@ -638,6 +638,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
       data-verdict={@comparison.verdict}
     >
       <h3 id={"demonstration-#{@comparison.slug}-title"}>{@comparison.skill.name}</h3>
+      <p class="mk-eyebrow">{Copy.model_name(@comparison)}</p>
       <p>{@about}</p>
       <dl
         id={"demonstration-#{@comparison.slug}-figures"}

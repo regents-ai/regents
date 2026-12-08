@@ -63,7 +63,6 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
             <strong>{TrainCopy.model_name(@chosen)}</strong>
             <code>{@chosen.agent.model}</code>
           </span>
-          <span aria-hidden="true">·</span>
           <span>
             <span class="label">Scorer</span>
             <strong>{TrainCopy.scorer_name(@chosen)}</strong> (held-out exact match)
@@ -88,7 +87,9 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
                 checked={comparison.slug == @chosen.slug}
               />
               <span class="ttj-pick__name">{comparison.skill.name}</span>
-              <span class="ttj-pick__eval">{TrainCopy.eval_name(comparison)}</span>
+              <span class="ttj-pick__eval">
+                {TrainCopy.model_name(comparison)} · {TrainCopy.eval_name(comparison)}
+              </span>
               <span class="ttj-pick__figures">
                 <span class="ttj-pick__figure">
                   <span class="label">Original</span>
