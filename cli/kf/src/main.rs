@@ -213,11 +213,14 @@ enum Commands {
         #[arg(long, default_value = ".")]
         dir: PathBuf,
         /// Install Claude Code PostToolUse & Stop hooks into .claude/settings.local.json
-        #[arg(long, default_value_t = true)]
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         claude_code: bool,
         /// Also install non-blocking .git/hooks/post-commit async hook
         #[arg(long)]
         git_hook: bool,
+        /// Explicitly replace existing Keyfleet hook fleet targets across all configured hooks
+        #[arg(long)]
+        replace: bool,
     },
 
     /// Spawn a coordinated swarm fan-out (parent + parallel branches + verifier barrier)
@@ -502,13 +505,24 @@ fn main() {
             dir,
             claude_code,
             git_hook,
-        } => match init::install_hooks(&dir, &fleet, claude_code, git_hook) {
+            replace,
+        } => match init::install_hooks(&dir, &fleet, claude_code, git_hook, replace) {
             Ok(report) => {
-                if let Some(p) = report.claude_settings_path {
-                    println!("Installed Claude Code zero-latency hooks -> {}", p.display());
+                if let Some(h) = report.claude_hook {
+                    println!(
+                        "Claude Code hook [{}] -> {} (fleet: {})",
+                        h.status,
+                        h.path.display(),
+                        h.fleet_id
+                    );
                 }
-                if let Some(p) = report.git_hook_path {
-                    println!("Installed git post-commit async hook    -> {}", p.display());
+                if let Some(h) = report.git_hook {
+                    println!(
+                        "Git post-commit  [{}] -> {} (fleet: {})",
+                        h.status,
+                        h.path.display(),
+                        h.fleet_id
+                    );
                 }
                 Ok(())
             }
