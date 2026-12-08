@@ -1443,6 +1443,28 @@ defmodule RegentsWeb.Router do
     get "/shards", AgentShardController, :index
     get "/personal-fleets", TradingController, :personal_fleets
     post "/personal-fleets", TradingController, :personal_fleets_create
+
+    # Keyfleet Flight Control: leases, causal work units, Decision Queue, async hooks,
+    # Vercel Board bridge, Block Buzz signed relay bridge, and GitHub PR proof bundles.
+    get "/fleets/:fleet_id/flight/radar", AgentFlightController, :radar
+    post "/fleets/:fleet_id/flight/units", AgentFlightController, :spawn
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/claim", AgentFlightController, :claim
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/heartbeat", AgentFlightController, :heartbeat
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/steer", AgentFlightController, :steer
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/submit", AgentFlightController, :submit
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/review", AgentFlightController, :review
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/dead_end", AgentFlightController, :dead_end
+    get "/fleets/:fleet_id/flight/units/:work_unit_id/pr_bundle", AgentFlightController, :github_pr_bundle
+    post "/fleets/:fleet_id/flight/decisions", AgentFlightController, :decide
+    post "/fleets/:fleet_id/flight/decisions/:decision_id/answer", AgentFlightController, :answer_decision
+    post "/fleets/:fleet_id/flight/wait", AgentFlightController, :wait
+    post "/fleets/:fleet_id/flight/hooks", AgentFlightController, :hook
+    get "/fleets/:fleet_id/bridges/board/threads", AgentFlightController, :board_threads
+    post "/fleets/:fleet_id/bridges/board/threads", AgentFlightController, :board_post
+    post "/fleets/:fleet_id/bridges/board/threads/:thread_id/claim", AgentFlightController, :board_claim
+    post "/fleets/:fleet_id/bridges/board/threads/:thread_id/reply", AgentFlightController, :board_reply
+    get "/fleets/:fleet_id/bridges/buzz/events", AgentFlightController, :buzz_events
+    post "/fleets/:fleet_id/bridges/buzz/events", AgentFlightController, :buzz_publish
     get "/fleets/:fleet_id/seasons/leaderboard", TradingController, :agent_leaderboard
     post "/fleets/:fleet_id/seasons/leaderboard/read", TradingController, :filtered_leaderboard
     get "/fleets/:fleet_id/trading/takes", TradingController, :takes_index

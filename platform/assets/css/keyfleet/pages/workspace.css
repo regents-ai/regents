@@ -6,9 +6,15 @@
 
 .workspace-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.workspace-place {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .workspace-heading,
@@ -1362,6 +1368,7 @@
    own colour, which the chart and the tab's mark both take. */
 .workspace-page {
   --kf-place-project: var(--palette-tangerine-tango);
+  --kf-place-flight: var(--color-accent);
   --kf-place-docs: var(--color-info);
   --kf-place-code: var(--color-success);
   --kf-place-public: var(--color-warning);
@@ -1383,7 +1390,7 @@
 .workspace-places-list {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.75rem;
   padding-block-end: 0.75rem;
 }
@@ -1416,6 +1423,7 @@
 }
 
 .workspace-place-tab[data-tab="project"] .workspace-place-name::before { color: var(--kf-place-project); }
+.workspace-place-tab[data-tab="flight"] .workspace-place-name::before { color: var(--kf-place-flight); }
 .workspace-place-tab[data-tab="docs"] .workspace-place-name::before { color: var(--kf-place-docs); }
 .workspace-place-tab[data-tab="code"] .workspace-place-name::before { color: var(--kf-place-code); }
 .workspace-place-tab[data-tab="public"] .workspace-place-name::before { color: var(--kf-place-public); }
@@ -1435,16 +1443,17 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  width: calc((100% - 2.25rem) / 4);
+  width: calc((100% - 3rem) / 5);
   height: 2px;
   border-radius: var(--radius-full);
   background: var(--ash-accent);
   transform-origin: 0 0;
 }
 
-#workspace-page[data-active="docs"] .workspace-places-ink { transform: translateX(calc(100% + 0.75rem)); }
-#workspace-page[data-active="code"] .workspace-places-ink { transform: translateX(calc(200% + 1.5rem)); }
-#workspace-page[data-active="public"] .workspace-places-ink { transform: translateX(calc(300% + 2.25rem)); }
+#workspace-page[data-active="flight"] .workspace-places-ink { transform: translateX(calc(100% + 0.75rem)); }
+#workspace-page[data-active="docs"] .workspace-places-ink { transform: translateX(calc(200% + 1.5rem)); }
+#workspace-page[data-active="code"] .workspace-places-ink { transform: translateX(calc(300% + 2.25rem)); }
+#workspace-page[data-active="public"] .workspace-places-ink { transform: translateX(calc(400% + 3rem)); }
 
 /* The windows beside each place: what is pinned there, and how to work in it. */
 .workspace-info .rg-panel__body {
@@ -1610,17 +1619,18 @@
 }
 
 @media (max-width: 40rem) {
-  .workspace-places-list { gap: 0.5rem; }
-  .workspace-places-ink { width: calc((100% - 1.5rem) / 4); }
-  #workspace-page[data-active="docs"] .workspace-places-ink { transform: translateX(calc(100% + 0.5rem)); }
-  #workspace-page[data-active="code"] .workspace-places-ink { transform: translateX(calc(200% + 1rem)); }
-  #workspace-page[data-active="public"] .workspace-places-ink { transform: translateX(calc(300% + 1.5rem)); }
-  .workspace-place-tab { min-width: 0; overflow: hidden; padding: 0.65rem 0.35rem; }
-  /* Four names stay inside their tabs down to 320px. */
+  .workspace-places-list { gap: 0.375rem; }
+  .workspace-places-ink { width: calc((100% - 1.5rem) / 5); }
+  #workspace-page[data-active="flight"] .workspace-places-ink { transform: translateX(calc(100% + 0.375rem)); }
+  #workspace-page[data-active="docs"] .workspace-places-ink { transform: translateX(calc(200% + 0.75rem)); }
+  #workspace-page[data-active="code"] .workspace-places-ink { transform: translateX(calc(300% + 1.125rem)); }
+  #workspace-page[data-active="public"] .workspace-places-ink { transform: translateX(calc(400% + 1.5rem)); }
+  .workspace-place-tab { min-width: 0; overflow: hidden; padding: 0.55rem 0.25rem; }
+  /* Five names stay inside their tabs down to 320px. */
   .workspace-place-name {
     max-width: 100%;
     overflow: hidden;
-    font-size: clamp(0.75rem, 3.6vw, 0.95rem);
+    font-size: clamp(0.68rem, 2.9vw, 0.85rem);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

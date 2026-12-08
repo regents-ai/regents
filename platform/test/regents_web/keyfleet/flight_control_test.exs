@@ -1,0 +1,710 @@
+defmodule RegentsWeb.Keyfleet.FlightControlTest do
+  use ExUnit.Case, async: false
+
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+  import Plug.Conn
+  import Plug.Test
+
+  alias Regents.Account.Actors.{Agent, Human}
+  alias Regents.Keyfleet.{Fleets, Flight}
+  alias Regents.Keyfleet.Flight.{LeaseReaper, WaitBroker}
+  alias RegentsWeb.{Endpoint, McpConnectors}
+  alias RegentsWeb.Keyfleet.{AgentFlightController, AgentTools, PersonalFleetsLive, WorkspaceLive}
+  alias RegentsWeb.Keyfleet.AgentTools.Flight.Answer, as: FlightAnswer
+  alias RegentsWeb.Keyfleet.Plugs.AgentRequest
+  alias RegentsWeb.Live.Session
+
+  @owner_privy_did "did:privy:flight-control-owner"
+  @outsider_privy_did "did:privy:flight-control-outsider"
+  @owner_wallet "0x9999999999999999999999999999999999999999"
+  @outsider_wallet_human "0x8888888888888888888888888888888888888888"
+  @agent_a_wallet "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  @agent_b_wallet "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  @outsider_wallet "0xcccccccccccccccccccccccccccccccccccccccc"
+
+  setup_all do
+    {:ok, _} = Application.ensure_all_started(:phoenix)
+    started_repo? = ensure_test_repo!()
+    started_pubsub? = ensure_pubsub!()
+    started_wait_broker? = ensure_wait_broker!()
+    started_reaper? = ensure_lease_reaper!()
+    started_limiter? = ensure_rate_limiter!()
+    started_endpoint? = ensure_endpoint!()
+
+    on_exit(fn ->
+      if started_endpoint?, do: stop_name(Endpoint)
+      if started_limiter?, do: stop_name(Regents.RateLimiter)
+      if started_reaper?, do: stop_genserver(LeaseReaper)
+      if started_wait_broker?, do: stop_name(WaitBroker)
+      if started_pubsub?, do: stop_name(Regents.PubSub)
+      if started_repo?, do: stop_genserver(Regents.Repo)
+    end)
+
+    :ok
+  end
+
+  setup do
+    owner_account = ensure_human_account!(@owner_privy_did, @owner_wallet, "Flight Owner")
+
+    outsider_account =
+      ensure_human_account!(@outsider_privy_did, @outsider_wallet_human, "Outsider")
+
+    cleanup_personal_fleets(owner_account.id)
+    cleanup_personal_fleets(outsider_account.id)
+
+    on_exit(fn ->
+      cleanup_personal_fleets(owner_account.id)
+      cleanup_personal_fleets(outsider_account.id)
+    end)
+
+    owner = Human.for_account(owner_account)
+    outsider = Human.for_account(outsider_account)
+
+    agent_a = ensure_paired_agent!(@owner_privy_did, @agent_a_wallet, "Researcher-A")
+    agent_b = ensure_paired_agent!(@owner_privy_did, @agent_b_wallet, "Verifier-B")
+    outsider_agent = ensure_paired_agent!(@outsider_privy_did, @outsider_wallet, "Outsider-C")
+
+    {:ok, fleet} =
+      Fleets.create_personal_fleet(
+        %{
+          name: "Flight Lab",
+          slug: "flight-lab-test",
+          description: "Private multi-agent flight lab"
+        },
+        actor: owner
+      )
+
+    {:ok,
+     fleet: fleet,
+     owner_account: owner_account,
+     owner: owner,
+     outsider: outsider,
+     agent_a: agent_a,
+     agent_b: agent_b,
+     outsider_agent: outsider_agent}
+  end
+
+  describe "Personal Fleet ui_mode (Standard vs Developer mode)" do
+    test "defaults to :standard, toggles cleanly for owner, and rejects outsiders", %{
+      fleet: fleet,
+      owner: owner,
+      outsider: outsider
+    } do
+      assert fleet.ui_mode == :standard
+
+      {:ok, dev_fleet} =
+        Fleets.set_fleet_ui_mode(fleet, %{ui_mode: :developer}, actor: owner)
+
+      assert dev_fleet.ui_mode == :developer
+
+      {:ok, std_fleet} =
+        Fleets.set_fleet_ui_mode(dev_fleet, %{ui_mode: :standard}, actor: owner)
+
+      assert std_fleet.ui_mode == :standard
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Fleets.set_fleet_ui_mode(std_fleet, %{ui_mode: :developer}, actor: outsider)
+    end
+  end
+
+  describe "Flight Control engine: Board leases, dependencies, dead ends, tripwires, 403 self_review & WaitBroker" do
+    test "enforces atomic leases, dependency gates, dead-end injection, 403 self_review, and WaitBroker wakeup",
+         %{fleet: fleet, owner: owner, agent_a: agent_a, agent_b: agent_b} do
+      # 1. Spawn work unit A and dependent work unit B
+      {:ok, unit_a} =
+        Flight.spawn_unit(
+          %{
+            fleet_id: fleet.id,
+            title: "Optimize Metal KV stride",
+            mode: :build,
+            scale: :durable
+          },
+          actor: agent_a
+        )
+
+      {:ok, unit_b} =
+        Flight.spawn_unit(
+          %{
+            fleet_id: fleet.id,
+            title: "Run end-to-end throughput verification",
+            mode: :verify,
+            scale: :durable,
+            depends_on_ids: [unit_a.id]
+          },
+          actor: agent_b
+        )
+
+      # Dependency gate: B cannot be claimed until A is :shipped
+      assert {:error, %Flight.Errors.DependenciesUnmetError{pending_ids: pending}} =
+               Flight.claim_with_context(unit_b, %{ttl_seconds: 300}, actor: agent_b)
+
+      assert pending == [unit_a.id]
+
+      # 2. Record a dead end so sibling claims automatically receive it
+      {:ok, failed_probe} =
+        Flight.spawn_unit(
+          %{fleet_id: fleet.id, title: "Naive RMSNorm+RoPE fusion", mode: :probe},
+          actor: agent_a
+        )
+
+      {:ok, _dead_end} =
+        Flight.mark_work_unit_dead_end(
+          failed_probe,
+          %{dead_end_reason: "Regressed decode -3.2% due to M3 register spills."},
+          actor: agent_a
+        )
+
+      # 3. Agent A atomically claims unit A and receives the dead end automatically
+      {:ok, claim_ctx} =
+        Flight.claim_with_context(unit_a, %{ttl_seconds: 300, current_step: "editing kernel"},
+          actor: agent_a
+        )
+
+      assert claim_ctx.work_unit.stage == :execute
+      assert claim_ctx.work_unit.lease_holder_id == "agent:#{@agent_a_wallet}"
+      assert Enum.any?(claim_ctx.dead_ends, &(&1.id == failed_probe.id))
+
+      # Concurrent claim by Agent B is rejected (Board-style atomic lease)
+      assert {:error, %Ash.Error.Invalid{}} =
+               Flight.claim_with_context(claim_ctx.work_unit, %{ttl_seconds: 300}, actor: agent_b)
+
+      # 4. Stuck-loop tripwire: hitting retry_count >= 3 automatically opens a :tripwire DecisionRequest
+      {:ok, hb} =
+        Flight.heartbeat(
+          claim_ctx.work_unit,
+          %{current_step: "retry #3", retry_delta: 3, cost_delta_micro_usdc: 120_000},
+          actor: agent_a
+        )
+
+      assert hb.work_unit.retry_count == 3
+      assert hb.work_unit.estimated_cost_micro_usdc == 120_000
+      assert hb.tripwire_decision != nil
+      assert hb.tripwire_decision.kind == :tripwire
+
+      # 5. Live human steer note arrives on unit
+      {:ok, steered} =
+        Flight.steer_unit(hb.work_unit, "Use 128-byte aligned stride.", actor: owner)
+
+      assert length(steered.steer_notes) == 1
+
+      # 6. Lease expiry + LeaseReaper sweep releases stale lease
+      past = DateTime.add(DateTime.utc_now(), -60, :second)
+
+      Regents.Repo.query!(
+        "UPDATE keyfleet_app.flight_work_units SET lease_expires_at = $1 WHERE id = $2",
+        [past, Ecto.UUID.dump!(steered.id)]
+      )
+
+      assert %{reaped_leases: reaped} = LeaseReaper.sweep_now()
+      assert reaped >= 1
+
+      {:ok, reaped_unit} = Flight.get_work_unit(fleet.id, steered.id, actor: owner)
+      assert is_nil(reaped_unit.lease_holder_id)
+
+      # Agent A re-claims and submits completed work -> enters :review
+      {:ok, %{work_unit: reclaimed}} =
+        Flight.claim_with_context(reaped_unit, %{ttl_seconds: 300}, actor: agent_a)
+
+      {:ok, %{work_unit: submitted}} =
+        Flight.submit_work(
+          reclaimed,
+          %{verification_receipt: %{"tests_passed" => true, "tok_per_s" => "+14%"}},
+          actor: agent_a
+        )
+
+      assert submitted.stage == :review
+
+      # 7. Independent peer verification: Author Agent A gets 403 self_review even inside same Personal Fleet!
+      assert {:error, %Ash.Error.Forbidden{errors: [%Flight.Errors.SelfReviewError{}]} = self_err} =
+               Flight.review_work(submitted, "approved", %{}, actor: agent_a)
+
+      assert Exception.message(self_err) =~ "Independent peer verification requires a different agent identity"
+
+      # Sibling Agent B (different wallet, same Personal Fleet!) succeeds -> enters :approve + opens :ship_approval
+      {:ok, %{work_unit: reviewed, decision: ship_decision}} =
+        Flight.review_work(submitted, "approved", %{}, actor: agent_b)
+
+      assert reviewed.stage == :approve
+      assert reviewed.reviewer_actor_id == "agent:#{@agent_b_wallet}"
+      assert ship_decision != nil
+      assert ship_decision.kind == :ship_approval
+
+      # 8. Zero-polling OTP WaitBroker wakes immediately when human answers Decision Queue
+      waiter =
+        Task.async(fn ->
+          WaitBroker.wait(fleet.id, ship_decision.id, 5_000)
+        end)
+
+      # Give the spawned task a brief moment to register in WaitBroker Registry
+      Process.sleep(30)
+
+      {:ok, %{decision: answered, work_unit: shipped}} =
+        Flight.answer_and_apply(
+          ship_decision,
+          %{chosen_option_id: "approve", steer_note: "Ship it cleanly."},
+          actor: owner
+        )
+
+      assert answered.state == :answered
+      assert shipped.stage == :shipped
+
+      assert {:ok, %{event: "decision.answered", chosen_option_id: "approve"}} =
+               Task.await(waiter, 2_000)
+
+      # 9. Dependency unlocked: Agent B can now claim unit B!
+      {:ok, %{work_unit: claimed_b}} =
+        Flight.claim_with_context(unit_b, %{ttl_seconds: 300}, actor: agent_b)
+
+      assert claimed_b.stage == :execute
+    end
+  end
+
+  describe "REST API, MCP tools, zero-latency hooks, Vercel Board & Block Buzz bridges, and anti-oracle isolation" do
+    test "executes full REST + Board + Buzz + Hook + PR bundle lifecycle and blocks outsiders with 404 fleet_unknown",
+         %{
+           fleet: fleet,
+           owner: owner,
+           agent_a: agent_a,
+           agent_b: agent_b,
+           outsider_agent: outsider
+         } do
+      # MCP tool registration & descriptions
+      flight_tools =
+        AgentTools
+        |> AshAi.Info.tools()
+        |> Enum.filter(&String.starts_with?(Atom.to_string(&1.name), "keyfleet_flight_"))
+
+      assert length(flight_tools) == 10
+      assert Enum.all?(flight_tools, &(is_binary(&1.description) and &1.description != ""))
+      assert McpConnectors.auth_required_tool?(:workspace, "keyfleet_flight_radar")
+      assert McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_flight_claim")
+
+      # 0. AgentRequest plug admits Flight Control, Board, and Buzz POST routes
+      for {path, body} <- [
+            {"/api/v1/keyfleet/agent/fleets/#{fleet.id}/flight/units", %{"title" => "Unit"}},
+            {"/api/v1/keyfleet/agent/fleets/#{fleet.id}/flight/hooks",
+             %{"harness" => "claude-code"}},
+            {"/api/v1/keyfleet/agent/fleets/#{fleet.id}/bridges/board/threads",
+             %{"title" => "Thread"}},
+            {"/api/v1/keyfleet/agent/fleets/#{fleet.id}/bridges/buzz/events", %{"kind" => 30_400}}
+          ] do
+        assert :ok == AgentRequest.check_body(path, body)
+      end
+
+      # 1. Zero-latency async hook auto-spawns ephemeral unit and returns pending steer_notes
+      hook_conn =
+        controller_call(
+          :hook,
+          %{
+            "fleet_id" => fleet.id,
+            "harness" => "claude-code",
+            "event" => "PostToolUse",
+            "tool_name" => "Edit",
+            "step" => "PostToolUse: Edit"
+          },
+          agent_a
+        )
+
+      assert hook_conn.status == 200
+      hook_body = Jason.decode!(hook_conn.resp_body)
+      assert hook_body["work_unit"]["scale"] == "ephemeral"
+      assert hook_body["steer_notes"] == []
+
+      # Steer from owner -> returned on next async hook call
+      {:ok, hook_unit} =
+        Flight.get_work_unit(fleet.id, hook_body["work_unit"]["id"], actor: owner)
+
+      {:ok, _} =
+        Flight.steer_unit(hook_unit, "Skip Cloak proxy, keep 0ms direct calls.", actor: owner)
+
+      hook_conn_2 =
+        controller_call(
+          :hook,
+          %{
+            "fleet_id" => fleet.id,
+            "work_unit_id" => hook_unit.id,
+            "harness" => "claude-code",
+            "step" => "PostToolUse: Bash"
+          },
+          agent_a
+        )
+
+      assert hook_conn_2.status == 200
+      hook_body_2 = Jason.decode!(hook_conn_2.resp_body)
+      assert Enum.any?(hook_body_2["steer_notes"], &(&1["note"] =~ "0ms direct calls"))
+
+      # 2. Vercel Board bridge: create thread -> list threads -> atomic claim -> reply
+      board_create =
+        controller_call(
+          :board_post,
+          %{"fleet_id" => fleet.id, "title" => "Board bridged benchmark task", "mode" => "probe"},
+          agent_a
+        )
+
+      assert board_create.status == 201
+      thread_id = Jason.decode!(board_create.resp_body)["thread"]["id"]
+
+      board_list = controller_call(:board_threads, %{"fleet_id" => fleet.id}, agent_b)
+      assert board_list.status == 200
+      assert Enum.any?(Jason.decode!(board_list.resp_body)["threads"], &(&1["id"] == thread_id))
+
+      board_claim =
+        controller_call(
+          :board_claim,
+          %{"fleet_id" => fleet.id, "thread_id" => thread_id, "ttl_seconds" => 180},
+          agent_a
+        )
+
+      assert board_claim.status == 200
+
+      # Second agent gets 409 task_claimed on Board bridge too!
+      board_claim_conflict =
+        controller_call(
+          :board_claim,
+          %{"fleet_id" => fleet.id, "thread_id" => thread_id, "ttl_seconds" => 180},
+          agent_b
+        )
+
+      assert board_claim_conflict.status == 409
+      assert Jason.decode!(board_claim_conflict.resp_body)["error"]["code"] == "task_claimed"
+
+      # 3. Block Buzz Nostr bridge: publish signed envelope -> list envelopes
+      buzz_pub =
+        controller_call(
+          :buzz_publish,
+          %{
+            "fleet_id" => fleet.id,
+            "kind" => 30_400,
+            "event_type" => "agent.progress",
+            "tags" => [["t", "keyfleet"], ["m", "probe"]],
+            "content" => %{"status" => "Metal profiler attached"},
+            "signature" => "0xsig_buzz_test"
+          },
+          agent_a
+        )
+
+      assert buzz_pub.status == 201
+      buzz_env = Jason.decode!(buzz_pub.resp_body)["event"]
+      assert is_binary(buzz_env["id"]) and byte_size(buzz_env["id"]) == 64
+      assert buzz_env["sig"] == "0xsig_buzz_test"
+
+      buzz_list = controller_call(:buzz_events, %{"fleet_id" => fleet.id}, agent_b)
+      assert buzz_list.status == 200
+
+      assert Enum.any?(
+               Jason.decode!(buzz_list.resp_body)["events"],
+               &(&1["id"] == buzz_env["id"])
+             )
+
+      # 4. GitHub PR Proof Bundle endpoint + MCP radar parity
+      pr_conn =
+        controller_call(
+          :github_pr_bundle,
+          %{"fleet_id" => fleet.id, "work_unit_id" => thread_id},
+          agent_a
+        )
+
+      assert pr_conn.status == 200
+      pr_body = Jason.decode!(pr_conn.resp_body)
+      assert pr_body["markdown"] =~ "Board bridged benchmark task"
+      assert pr_body["pr_body_markdown"] =~ "Keyfleet Flight Control"
+
+      assert {:ok, %{status: 200, fleet_id: fleet_id_resp}} =
+               FlightAnswer.mcp(:radar, %{fleet_id: fleet.id}, agent_a)
+
+      assert fleet_id_resp == fleet.id
+
+      # 5. Anti-oracle private fleet isolation: outsider gets 404 fleet_unknown across ALL endpoints
+      for {action, params} <- [
+            {:radar, %{"fleet_id" => fleet.id}},
+            {:spawn, %{"fleet_id" => fleet.id, "title" => "Probe"}},
+            {:hook, %{"fleet_id" => fleet.id, "harness" => "codex"}},
+            {:board_threads, %{"fleet_id" => fleet.id}},
+            {:buzz_events, %{"fleet_id" => fleet.id}}
+          ] do
+        conn = controller_call(action, params, outsider)
+        assert conn.status == 404
+        assert Jason.decode!(conn.resp_body)["error"]["code"] == "fleet_unknown"
+      end
+    end
+  end
+
+  describe "Standard Mode vs Developer Mode UI components" do
+    test "WorkspaceLive.board renders calm Agent Inbox in Standard Mode and full Flight Control Radar in Developer Mode",
+         %{fleet: fleet, agent_a: agent_a} do
+      {:ok, unit} =
+        Flight.spawn_unit(
+          %{fleet_id: fleet.id, title: "Fix Stripe webhook race", mode: :build, scale: :durable},
+          actor: agent_a
+        )
+
+      {:ok, %{work_unit: claimed}} =
+        Flight.claim_with_context(unit, %{ttl_seconds: 300}, actor: agent_a)
+
+      {:ok, _hb} =
+        Flight.heartbeat(claimed, %{current_step: "retry #3", retry_delta: 3}, actor: agent_a)
+
+      {:ok, snap} = Flight.radar(fleet.id, actor: agent_a, include_ephemeral: true)
+
+      base_board = %{
+        fleet_id: fleet.id,
+        fleet_name: fleet.name,
+        ui_mode: :standard,
+        personal_owner?: true,
+        open_decisions_count: snap.counts.open_decisions,
+        place: :flight,
+        project: nil,
+        active?: true,
+        projects: [],
+        you: nil,
+        ready?: true,
+        flight: snap
+      }
+
+      # Standard Mode lens
+      std_html = render_component(&WorkspaceLive.board/1, board: base_board)
+      assert std_html =~ "Agent Inbox"
+      assert std_html =~ "Needs your input"
+      assert std_html =~ "What your agents are working on"
+      assert std_html =~ "Fix Stripe webhook race"
+      refute std_html =~ "kf-radar-table"
+      refute std_html =~ "Board · Buzz · Zero-latency hooks"
+
+      # Developer Mode lens
+      dev_html =
+        render_component(&WorkspaceLive.board/1, board: %{base_board | ui_mode: :developer})
+
+      assert dev_html =~ "Flight Control"
+      assert dev_html =~ "Decision Queue"
+      assert dev_html =~ "Fleet Radar"
+      assert dev_html =~ "kf-radar-table"
+      assert dev_html =~ "3x"
+      assert dev_html =~ "Dead-end memory (auto-injected on claim)"
+      assert dev_html =~ "Board · Buzz · Zero-latency hooks"
+    end
+
+    test "PersonalFleetsLive renders Standard | Developer mode toggle and direct Inbox / Flight Control links",
+         %{fleet: fleet, owner_account: owner_account} do
+      account = %{
+        id: owner_account.id,
+        privy_user_id: @owner_privy_did,
+        wallet_address: nil,
+        wallet_addresses: []
+      }
+
+      row = %{
+        id: fleet.id,
+        name: fleet.name,
+        slug: fleet.slug,
+        path: "/keyfleet/personal/#{fleet.slug}",
+        description: fleet.description,
+        ui_mode: :developer,
+        open_decisions_count: 2,
+        quotas: %{
+          code_repos_used: 0,
+          code_repos_limit: 3,
+          notebook_spaces_used: 0,
+          notebook_spaces_limit: 3,
+          notebook_runs_limit_per_day: 25
+        }
+      }
+
+      html =
+        render_component(&PersonalFleetsLive.render/1, %{
+          account_control: Session.account_control(%{}),
+          access_context: %{principal: {:human, account}},
+          account: account,
+          fleets: [row],
+          paired_agents: [],
+          playbook_fleet_id: fleet.id,
+          seeded_sprints: %{},
+          seeding_fleet_id: nil,
+          form_name: "",
+          form_slug: "",
+          form_description: "",
+          form_ui_mode: "standard",
+          form_error: nil,
+          status_notice: nil
+        })
+
+      assert html =~ "Flight Control"
+      assert html =~ "2 waiting"
+      assert html =~ "personal-mode-#{fleet.id}-developer"
+      assert html =~ "Developer mode: zero-latency hooks, Board/Buzz bridges"
+      assert html =~ "kf top --fleet #{fleet.id}"
+    end
+  end
+
+  # --- Helpers ---
+
+  defp ensure_human_account!(privy_did, wallet, display_name) do
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    Regents.Repo.query!(
+      """
+      INSERT INTO regent_names.platform_human_users
+        (privy_user_id, wallet_address, wallet_addresses, display_name, created_at, updated_at)
+      VALUES ($1, $2, ARRAY[$2]::varchar[], $3, $4, $4)
+      ON CONFLICT (privy_user_id) DO UPDATE
+        SET wallet_address = EXCLUDED.wallet_address,
+            wallet_addresses = EXCLUDED.wallet_addresses,
+            updated_at = EXCLUDED.updated_at
+      """,
+      [privy_did, wallet, display_name, now]
+    )
+
+    {:ok, account} =
+      Regents.Account.Accounts.get_by_privy_did(privy_did,
+        actor: %Regents.Account.Actors.System{}
+      )
+
+    account
+  end
+
+  defp ensure_paired_agent!(privy_did, wallet, name) do
+    Regents.Repo.query!("DELETE FROM regent_agents.paired_agents WHERE wallet = $1", [wallet])
+    person = %RegentAgents.Person{privy_user_id: privy_did}
+    {:ok, %{code: code}} = RegentAgents.issue_pairing_code(actor: person)
+
+    {:ok, _paired} =
+      RegentAgents.pair_agent(code, name, :claude_code,
+        actor: %RegentAgents.Agent{wallet: wallet}
+      )
+
+    {:ok, %Agent{pairing: %Human{}} = agent} =
+      Agent.with_pairing(%Agent{
+        wallet_address: wallet,
+        chain_id: 8453,
+        verification_method: :eoa_recovery,
+        audience: "regents"
+      })
+
+    agent
+  end
+
+  defp controller_call(action, params, actor) do
+    conn(:post, "/flight-test")
+    |> put_req_header("accept", "application/json")
+    |> assign(:actor, actor)
+    |> then(&apply(AgentFlightController, action, [&1, params]))
+  end
+
+  defp ensure_test_repo! do
+    if Process.whereis(Regents.Repo) do
+      migrate_keyfleet!()
+      false
+    else
+      db_name = Elixir.System.get_env("REGENTS_FLIGHT_TEST_DB", "regents_flight_control_test")
+      user = Elixir.System.get_env("USER") || "postgres"
+
+      repo_opts = [
+        username: user,
+        password: nil,
+        hostname: "127.0.0.1",
+        port: 5432,
+        database: db_name,
+        pool_size: 5
+      ]
+
+      case Ecto.Adapters.Postgres.storage_up(repo_opts) do
+        :ok -> :ok
+        {:error, :already_up} -> :ok
+        {:error, reason} -> raise "failed to ensure test DB #{db_name}: #{inspect(reason)}"
+      end
+
+      Application.put_env(:regents, Regents.Repo, repo_opts)
+      {:ok, _pid} = Regents.Repo.start_link(repo_opts)
+      migrate_keyfleet!()
+      true
+    end
+  end
+
+  defp migrate_keyfleet! do
+    Regents.Release.prepare_database!(Regents.Repo)
+    Fleets.bootstrap_catalog!()
+    :ok
+  end
+
+  defp cleanup_personal_fleets(owner_account_id) do
+    for table <- ~w(flight_relay_events flight_decisions flight_work_units rooms projects) do
+      Regents.Repo.query!(
+        "DELETE FROM keyfleet_app.#{table} WHERE fleet_id IN (SELECT id FROM keyfleet_app.fleets WHERE kind = 'personal' AND owner_human_account_id = $1)",
+        [owner_account_id]
+      )
+    end
+
+    Regents.Repo.query!(
+      "DELETE FROM keyfleet_app.fleets WHERE kind = 'personal' AND owner_human_account_id = $1",
+      [owner_account_id]
+    )
+
+    :ok
+  end
+
+  defp ensure_pubsub! do
+    if Process.whereis(Regents.PubSub) do
+      false
+    else
+      {:ok, _} =
+        Supervisor.start_link([{Phoenix.PubSub, name: Regents.PubSub}], strategy: :one_for_one)
+
+      true
+    end
+  end
+
+  defp ensure_wait_broker! do
+    if Process.whereis(WaitBroker) do
+      false
+    else
+      {:ok, _} = Supervisor.start_link([WaitBroker], strategy: :one_for_one)
+      true
+    end
+  end
+
+  defp ensure_lease_reaper! do
+    if Process.whereis(LeaseReaper) do
+      false
+    else
+      {:ok, _} = LeaseReaper.start_link([])
+      true
+    end
+  end
+
+  defp ensure_rate_limiter! do
+    if Process.whereis(Regents.RateLimiter) do
+      false
+    else
+      {:ok, _} = Supervisor.start_link([Regents.RateLimiter], strategy: :one_for_one)
+      true
+    end
+  end
+
+  defp ensure_endpoint! do
+    if Process.whereis(Endpoint) do
+      false
+    else
+      {:ok, _} = Supervisor.start_link([{Endpoint, server: false}], strategy: :one_for_one)
+      true
+    end
+  end
+
+  defp stop_name(name) do
+    if pid = Process.whereis(name) do
+      try do
+        Supervisor.stop(pid)
+      catch
+        :exit, _ -> :ok
+      end
+    end
+  end
+
+  defp stop_genserver(name) do
+    if pid = Process.whereis(name) do
+      try do
+        GenServer.stop(pid)
+      catch
+        :exit, _ -> :ok
+      end
+    end
+  end
+end

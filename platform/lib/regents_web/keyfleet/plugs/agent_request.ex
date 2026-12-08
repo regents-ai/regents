@@ -88,6 +88,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.AgentRequest do
   @code_history_path ~r"\A#{@in_project}/code/commits\z"
   @code_commit_path ~r"\A#{@in_project}/code/commits/(?:[0-9a-f]{40}|[0-9a-f]{64})\z"
   @code_file_path ~r"\A#{@in_project}/code/file\z"
+  @flight_or_bridge_path ~r"\A#{@prefix}/fleets/#{@fleet}/(?:flight|bridges/(?:board|buzz))(?:/[a-zA-Z0-9_-]+){1,4}\z"
 
   @notebooks_list_path ~r"\A#{@in_project}/notebooks/list\z"
   @run_start_path ~r"\A#{@in_project}/notebooks/#{@notebook}/runs/start\z"
@@ -455,6 +456,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.AgentRequest do
     cond do
       op = atlas_op(path) -> check_fields(Map.fetch!(@atlas_bodies, op), params)
       spec = trading_or_season_body(path) -> check_fields(spec, params)
+      Regex.match?(@flight_or_bridge_path, path) -> admit(map_size(params) <= 32)
       true -> check_op_body(path, params)
     end
   end

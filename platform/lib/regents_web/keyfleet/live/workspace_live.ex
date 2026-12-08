@@ -22,7 +22,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
 
   alias Ash.Error.Action.InvalidArgument
   alias Regents.Account.Actors.Human
-  alias Regents.Keyfleet.{Graph, Keys, Notebooks, Projects}
+  alias Regents.Keyfleet.{Fleets, Flight, Graph, Keys, Notebooks, Projects}
   alias Regents.Keyfleet.Graph.Errors.{EditsRestrictedError, NotKeyHolderError}
   alias Regents.Keyfleet.Keys.Errors.OwnershipRefreshingError
   alias Regents.Keyfleet.Projects.Errors.{ClosedError, HoldError, NameTakenError, PublishError}
@@ -31,7 +31,16 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   alias RegentsWeb.Keyfleet.PageRead
   alias RegentsWeb.Keyfleet.ProjectPage
   alias RegentsWeb.Keyfleet.ShellLive
-  alias RegentsWeb.Keyfleet.WorkspaceLive.{CodeTab, DocsTab, ProjectTab, PublicTab, Shared}
+
+  alias RegentsWeb.Keyfleet.WorkspaceLive.{
+    CodeTab,
+    DocsTab,
+    FlightTab,
+    ProjectTab,
+    PublicTab,
+    Shared
+  }
+
   alias RegentsWeb.Keyfleet.WorkspacePage
 
   # How long a workspace page waits after a notice of changes before it reads
@@ -46,6 +55,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   attr :code_notice, :string, default: nil
   attr :project_notice, :string, default: nil, doc: "why a project press was refused"
   attr :publish_notice, :string, default: nil, doc: "why making posts public was refused"
+  attr :flight_notice, :string, default: nil
+  attr :flight_ui_mode_override, :atom, default: nil
+  attr :flight_mode_filter, :string, default: "all"
+  attr :flight_hide_ephemeral, :boolean, default: false
 
   attr :signed_out?, :boolean,
     default: false,
@@ -59,13 +72,26 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
     do: ~H|<Shared.members_only id="workspace-page" fleet={@board} signed_out?={@signed_out?} />|
 
   def board(assigns) do
+    assigns =
+      assign(assigns,
+        effective_ui_mode:
+          assigns.flight_ui_mode_override || Map.get(assigns.board, :ui_mode) || :standard,
+        open_decisions_count: Map.get(assigns.board, :open_decisions_count, 0)
+      )
+
     ~H"""
     <article
       id="workspace-page"
       class="workspace-page"
       data-active={@board.place}
     >
-      <.places fleet_id={@board.fleet_id} place={@board.place} project={@board.project} />
+      <.places
+        fleet_id={@board.fleet_id}
+        place={@board.place}
+        project={@board.project}
+        ui_mode={@effective_ui_mode}
+        open_decisions_count={@open_decisions_count}
+      />
       <.projects
         board={@board}
         notice={@project_notice}
@@ -79,6 +105,14 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
         aria-labelledby={"workspace-tab-#{@board.place}"}
       >
         <ProjectTab.project :if={@board.place == :project} board={@board} />
+        <FlightTab.flight
+          :if={@board.place == :flight}
+          board={@board}
+          ui_mode={@effective_ui_mode}
+          notice={@flight_notice}
+          mode_filter={@flight_mode_filter}
+          hide_ephemeral={@flight_hide_ephemeral}
+        />
         <DocsTab.docs :if={@board.place == :docs} board={@board} notice={@notebooks_notice} />
         <CodeTab.code
           :if={@board.place == :code}
@@ -95,8 +129,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   attr :fleet_id, :string, required: true
   attr :place, :atom, required: true
   attr :project, :string, default: nil
+  attr :ui_mode, :atom, default: :standard
+  attr :open_decisions_count, :integer, default: 0
 
-  # The four workspace places, cleanly named for humans.
+  # The five workspace places, cleanly named for humans.
   defp places(assigns) do
     ~H"""
     <nav id="workspace-places" class="workspace-places" aria-labelledby="workspace-places-title">
@@ -112,7 +148,16 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
           aria-controls={place == @place && "workspace-place-#{place}"}
           patch={WorkspacePage.place_path(@fleet_id, place, @project)}
         >
-          <span class="workspace-place-name">{place_name(place)}</span>
+          <span class="workspace-place-name">
+            {place_name(place, @ui_mode)}
+            <span
+              :if={place == :flight and @open_decisions_count > 0}
+              id="workspace-flight-badge"
+              class="kf-flight__tab-badge"
+            >
+              {@open_decisions_count}
+            </span>
+          </span>
         </.link>
         <span class="workspace-places-ink" aria-hidden="true"></span>
       </div>
@@ -306,10 +351,12 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   defp picker_path(board, project),
     do: WorkspacePage.place_path(board.fleet_id, board.place, project)
 
-  defp place_name(:project), do: "Work"
-  defp place_name(:docs), do: "Notebooks"
-  defp place_name(:code), do: "Code"
-  defp place_name(:public), do: "Public"
+  defp place_name(:project, _ui_mode), do: "Work"
+  defp place_name(:flight, :developer), do: "Flight Control"
+  defp place_name(:flight, _ui_mode), do: "Inbox"
+  defp place_name(:docs, _ui_mode), do: "Notebooks"
+  defp place_name(:code, _ui_mode), do: "Code"
+  defp place_name(:public, _ui_mode), do: "Public"
 
   attr :item, :any, required: true, doc: "the item as read, or `:unreadable`"
   attr :publish_notice, :string, default: nil, doc: "why making the item public was refused"
@@ -475,7 +522,182 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
     end)
   end
 
+  def handle_event("flight_set_ui_mode", %{"mode" => mode_str}, socket)
+      when mode_str in ["standard", "developer"] do
+    mode = if mode_str == "developer", do: :developer, else: :standard
+    actor = ShellLive.human_actor(socket)
+    board = socket.assigns.workspace
+    label = if mode == :developer, do: "Developer mode", else: "Standard mode"
+
+    if Map.get(board, :personal_owner?, false) do
+      with {:ok, fleet} when not is_nil(fleet) <- Fleets.get_fleet(board.fleet_id, actor: actor),
+           {:ok, _updated} <- Fleets.set_fleet_ui_mode(fleet, %{ui_mode: mode}, actor: actor) do
+        {:noreply,
+         socket
+         |> assign(flight_ui_mode_override: nil, flight_notice: "Switched to #{label}.")
+         |> read_workspace()}
+      else
+        _other ->
+          {:noreply,
+           assign(socket,
+             flight_ui_mode_override: mode,
+             flight_notice: "Viewing in #{label}."
+           )}
+      end
+    else
+      {:noreply,
+       assign(socket,
+         flight_ui_mode_override: mode,
+         flight_notice: "Viewing in #{label}."
+       )}
+    end
+  end
+
+  def handle_event("flight_filter_mode", %{"mode" => mode}, socket)
+      when mode in ["all", "probe", "spec", "build", "verify", "ops"] do
+    {:noreply, assign(socket, :flight_mode_filter, mode)}
+  end
+
+  def handle_event("flight_toggle_ephemeral", _params, socket) do
+    {:noreply, assign(socket, :flight_hide_ephemeral, not socket.assigns.flight_hide_ephemeral)}
+  end
+
+  def handle_event("flight_answer_decision", %{"decision_id" => decision_id} = params, socket) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = socket.assigns.workspace.fleet_id
+    chosen = String.trim(params["chosen_option_id"] || "")
+    note = params["steer_note"] |> to_string() |> String.trim()
+
+    notice =
+      with %Human{} <- actor,
+           true <- chosen != "",
+           {:ok, decision} when not is_nil(decision) <-
+             Flight.get_decision(fleet_id, decision_id, actor: actor),
+           true <- decision.fleet_id == fleet_id,
+           {:ok, _result} <-
+             Flight.answer_and_apply(
+               decision,
+               %{chosen_option_id: chosen, steer_note: if(note == "", do: nil, else: note)},
+               actor: actor
+             ) do
+        "Decision recorded and dispatched to your fleet."
+      else
+        nil -> "Sign in to answer decisions."
+        false -> "Choose an option to continue."
+        {:error, error} -> Exception.message(error)
+        _other -> "Could not record that decision right now."
+      end
+
+    {:noreply, socket |> assign(:flight_notice, notice) |> read_workspace()}
+  end
+
+  def handle_event("flight_spawn_unit", %{"title" => raw_title} = params, socket) do
+    actor = ShellLive.human_actor(socket)
+    attrs = build_spawn_attrs(socket.assigns.workspace, raw_title, params)
+
+    notice =
+      with %Human{} <- actor,
+           {:ok, unit} <- Flight.spawn_unit(attrs, actor: actor) do
+        "Spawned “#{unit.title}”."
+      else
+        nil -> "Sign in to spawn work units."
+        {:error, error} -> Exception.message(error)
+      end
+
+    {:noreply, socket |> assign(:flight_notice, notice) |> read_workspace()}
+  end
+
+  def handle_event(
+        "flight_steer_unit",
+        %{"work_unit_id" => unit_id, "note" => raw_note},
+        socket
+      ) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = socket.assigns.workspace.fleet_id
+    note = String.trim(raw_note || "")
+
+    notice =
+      with %Human{} <- actor,
+           true <- note != "",
+           {:ok, unit} when not is_nil(unit) <-
+             Flight.get_work_unit(fleet_id, unit_id, actor: actor),
+           true <- unit.fleet_id == fleet_id,
+           {:ok, _steered} <- Flight.steer_unit(unit, note, actor: actor) do
+        "Steer note queued for the agent’s next turn."
+      else
+        nil -> "Sign in to steer agents."
+        false -> "Enter a short note to steer this unit."
+        {:error, error} -> Exception.message(error)
+        _other -> "Could not send that steer note right now."
+      end
+
+    {:noreply, socket |> assign(:flight_notice, notice) |> read_workspace()}
+  end
+
+  def handle_event("flight_promote_unit", %{"id" => unit_id}, socket) do
+    flight_unit_action(
+      socket,
+      unit_id,
+      &Flight.promote_work_unit/2,
+      "Promoted to durable work unit."
+    )
+  end
+
+  def handle_event("flight_collapse_unit", %{"id" => unit_id}, socket) do
+    flight_unit_action(socket, unit_id, &Flight.collapse_work_unit/2, "Folded to quick run.")
+  end
+
+  def handle_event("flight_approve_ship", %{"id" => unit_id}, socket) do
+    flight_unit_action(socket, unit_id, &Flight.approve_ship_work_unit/2, "Approved and shipped.")
+  end
+
   def handle_event(_press, _params, socket), do: {:noreply, socket}
+
+  defp build_spawn_attrs(workspace, raw_title, params) do
+    summary = params["summary"] |> to_string() |> String.trim()
+    ship_gate = if params["ship_gate"] == "auto", do: "auto", else: "human_gate"
+
+    %{
+      fleet_id: workspace.fleet_id,
+      project: workspace.project || "general",
+      title: String.trim(raw_title || ""),
+      summary: if(summary == "", do: nil, else: summary),
+      mode: parse_flight_mode(params["mode"]),
+      scale: if(params["scale"] == "ephemeral", do: :ephemeral, else: :durable),
+      gate_policy: %{
+        "plan" => "auto",
+        "execute" => "auto",
+        "review" => "peer_gate",
+        "ship" => ship_gate
+      }
+    }
+  end
+
+  defp parse_flight_mode("probe"), do: :probe
+  defp parse_flight_mode("spec"), do: :spec
+  defp parse_flight_mode("verify"), do: :verify
+  defp parse_flight_mode("ops"), do: :ops
+  defp parse_flight_mode(_other), do: :build
+
+  defp flight_unit_action(socket, unit_id, fun, success_message) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = socket.assigns.workspace.fleet_id
+
+    notice =
+      with %Human{} <- actor,
+           {:ok, unit} when not is_nil(unit) <-
+             Flight.get_work_unit(fleet_id, unit_id, actor: actor),
+           true <- unit.fleet_id == fleet_id,
+           {:ok, _updated} <- fun.(unit, actor: actor) do
+        success_message
+      else
+        nil -> "Sign in to manage work units."
+        {:error, error} -> Exception.message(error)
+        _other -> "That action could not be applied right now."
+      end
+
+    {:noreply, socket |> assign(:flight_notice, notice) |> read_workspace()}
+  end
 
   defp hold(socket, step) do
     actor = ShellLive.human_actor(socket)

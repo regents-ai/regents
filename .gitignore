@@ -7,3 +7,4 @@ local-only-*
 .envrc
 
 plugins/openai-patchbay/dist/
+cli/kf/target/

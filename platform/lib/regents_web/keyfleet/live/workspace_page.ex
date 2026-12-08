@@ -43,7 +43,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   require Logger
 
   alias Regents.Account.Actors.{Human, System}
-  alias Regents.Keyfleet.{Agents, Code, Fleets, Keys, Notebooks, Projects}
+  alias Regents.Keyfleet.{Access, Agents, Code, Fleets, Flight, Keys, Notebooks, Projects}
   alias Regents.Keyfleet.Graph
   alias Regents.Keyfleet.Graph.RerunCheck
   alias Regents.Keyfleet.Notebooks.HubClient
@@ -165,7 +165,13 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
 
   # The workspace's places, as the address names each: the Project when it
   # names none.
-  @places %{nil => :project, "docs" => :docs, "code" => :code, "public" => :public}
+  @places %{
+    nil => :project,
+    "flight" => :flight,
+    "docs" => :docs,
+    "code" => :code,
+    "public" => :public
+  }
 
   # How many things made public the Public place lists, newest first.
   @public_shown 12
@@ -247,7 +253,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   end
 
   @doc "The workspace's places, in the order a page offers them."
-  def places, do: [:project, :docs, :code, :public]
+  def places, do: [:project, :flight, :docs, :code, :public]
 
   @doc "The path of one of the workspace's places, in one project or, for nil, all of them."
   def place_path(fleet_id, place, project \\ nil) do
@@ -304,11 +310,22 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
          {:ok, projects} <- members_read(fleet, Projects.by_state(fleet_id, opts)) do
       shown = shown_project!(projects, params["project"])
 
-      fleet
-      |> place(place, shown, projects, params, opts)
+      place_data = place(fleet, place, shown, projects, params, opts)
+
+      open_decisions_count =
+        if place == :flight do
+          get_in(place_data, [:flight, :counts, :open_decisions]) || 0
+        else
+          open_decisions_count(fleet_id, opts)
+        end
+
+      place_data
       |> Map.merge(%{
         fleet_id: fleet_id,
         fleet_name: fleet.name,
+        ui_mode: Map.get(fleet, :ui_mode) || :standard,
+        personal_owner?: fleet.kind == :personal and Access.member?(actor, fleet_id),
+        open_decisions_count: open_decisions_count,
         place: place,
         project: shown && shown.name,
         active?: is_nil(shown) or shown.state == :active,
@@ -348,6 +365,9 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     |> Map.merge(%{
       fleet_id: fleet_id,
       fleet_name: name,
+      ui_mode: :standard,
+      personal_owner?: false,
+      open_decisions_count: 0,
       place: :public,
       project: shown && shown.name,
       active?: is_nil(shown) or shown.state == :active,
@@ -650,6 +670,19 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
 
       {:missing, _name} ->
         %{ready?: false, seen: nil, filter: filter}
+    end
+  end
+
+  # Live Flight Control: exception-driven Decision Queue, Fleet Radar (10-100
+  # concurrent agents with Board-style claim leases & gate contracts), anti-basin
+  # dead-end memory, and Buzz/Board/hook relay feed.
+  defp place(fleet, :flight, _shown, _projects, _params, opts) do
+    case Flight.radar(fleet.id, actor: Keyword.get(opts, :actor), include_ephemeral: true) do
+      {:ok, snapshot} ->
+        %{ready?: true, flight: snapshot}
+
+      {:error, _reason} ->
+        %{ready?: false, flight: nil}
     end
   end
 
@@ -1697,6 +1730,15 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
       nil -> {:missing, nil}
       fleet -> {:ok, fleet}
     end
+  end
+
+  defp open_decisions_count(fleet_id, opts) do
+    case Flight.list_decisions(fleet_id, %{state: :open}, actor: Keyword.get(opts, :actor)) do
+      {:ok, list} when is_list(list) -> length(list)
+      _other -> 0
+    end
+  rescue
+    _ -> 0
   end
 
   # A workspace is readable once its log has started being copied.

@@ -31,6 +31,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     register_resource(RegentsWeb.Keyfleet.AgentTools.Chain)
     register_resource(RegentsWeb.Keyfleet.AgentTools.Trading)
     register_resource(RegentsWeb.Keyfleet.AgentTools.Influencer)
+    register_resource(RegentsWeb.Keyfleet.AgentTools.Flight)
   end
 
   @browser_tools Map.new(Regents.Keyfleet.Capabilities.tools(), &{&1["name"], &1})
@@ -50,6 +51,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
   @chain resource_ref(RegentsWeb.Keyfleet.AgentTools.Chain)
   @trading resource_ref(RegentsWeb.Keyfleet.AgentTools.Trading)
   @influencer resource_ref(RegentsWeb.Keyfleet.AgentTools.Influencer)
+  @flight resource_ref(RegentsWeb.Keyfleet.AgentTools.Flight)
   @tools [
     workspace_show: {@workspace, :show, "Keyfleet item", :read},
     workspace_board: {@workspace, :board, "Keyfleet board", :read},
@@ -194,7 +196,17 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     notebooks_write_file: {@notebooks, :write_file, "Keyfleet write file", :repeatable},
     notebooks_lock: {@notebooks, :lock, "Keyfleet lock", :repeatable},
     notebooks_copies: {@notebooks, :copies, "Keyfleet daily copies", :read},
-    notebooks_restore: {@notebooks, :restore, "Keyfleet restore", :once}
+    notebooks_restore: {@notebooks, :restore, "Keyfleet restore", :once},
+    flight_radar: {@flight, :radar, "Keyfleet Flight Control radar", :read},
+    flight_spawn: {@flight, :spawn, "Keyfleet Flight spawn work unit", :once},
+    flight_claim: {@flight, :claim, "Keyfleet Flight claim lease", :repeatable},
+    flight_heartbeat: {@flight, :heartbeat, "Keyfleet Flight heartbeat", :repeatable},
+    flight_decide: {@flight, :decide, "Keyfleet Flight request decision", :once},
+    flight_answer_decision: {@flight, :answer_decision, "Keyfleet Flight answer decision", :once},
+    flight_submit: {@flight, :submit, "Keyfleet Flight submit work", :once},
+    flight_review: {@flight, :review, "Keyfleet Flight peer review", :once},
+    flight_dead_end: {@flight, :dead_end, "Keyfleet Flight log dead end", :once},
+    flight_wait: {@flight, :wait, "Keyfleet Flight event wait", :read}
   ]
 
   @mcp_tool_names @tools
@@ -206,9 +218,32 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
   @mcp_family_prefix_regex ~r/(?<![a-z0-9_])(rooms_\*|workspace_\*|projects_\*|notebooks_\*|code_\*)/
   @keyfleet_only_tools MapSet.new(["links_resolve", "walls_message", "notebooks_write_file"])
 
+  @flight_descriptions %{
+    flight_radar:
+      "Reads a fleet's Flight Control radar: ui_mode (standard or developer), active work units, open human decisions, ruled-out dead ends, and recent Buzz-compatible signed events.",
+    flight_spawn:
+      "Spawns a typed work unit (probe, spec, build, verify, or ops; ephemeral or durable) with optional parent_id, depends_on_ids, and per-stage gate_policy.",
+    flight_claim:
+      "Atomically claims a Board-style expiring lease on a work unit (default 300s TTL), checking dependencies and auto-injecting linked dead_ends and steer_notes.",
+    flight_heartbeat:
+      "Renews an active lease, updates live step/retry/post-turn cost metadata, returns any human steer_notes, and opens an automatic tripwire decision if retries reach 3.",
+    flight_decide:
+      "Opens a structured human Decision Card (2 to 4 concrete options + evidence refs) in the fleet's Decision Queue instead of a prose chat thread.",
+    flight_answer_decision:
+      "Answers an open Decision Card with chosen_option_id and optional steer_note, waking any waiting agents.",
+    flight_submit:
+      "Submits completed work with a deterministic verification_receipt and artifact_refs, routing into peer review or human ship approval per gate_policy.",
+    flight_review:
+      "Records an independent peer review verdict (approved, changes_requested, rejected) as a different agent identity than the work unit's author (403 self_review enforced).",
+    flight_dead_end:
+      "Logs a ruled-out approach as a first-class dead_end so sibling agents receive it automatically on claim and never repeat the same basin.",
+    flight_wait:
+      "Event-driven zero-polling wait (Board-style) until a decision is answered, a steer note arrives, or a work unit transitions (max 25s per call)."
+  }
+
   tools do
     for {name, {resource, action, title, kind}} <- @tools do
-      raw_desc = @browser_tools[Atom.to_string(name)]["description"] || ""
+      raw_desc = @browser_tools[Atom.to_string(name)]["description"] || @flight_descriptions[name] || ""
 
       mcp_desc =
         raw_desc

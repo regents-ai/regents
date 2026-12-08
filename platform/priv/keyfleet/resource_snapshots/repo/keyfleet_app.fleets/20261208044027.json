@@ -1,0 +1,963 @@
+{
+  "attributes": [
+    {
+      "allow_nil?": false,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": true,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "id",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "name",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "slug",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "path",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "\"public\"",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "kind",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "\"classic\"",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "preset",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "\"public\"",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "visibility",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "\"standard\"",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "ui_mode",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "true",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "coming_soon",
+      "type": "boolean"
+    },
+    {
+      "allow_nil?": false,
+      "default": "\"FLEET\"",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "card_label",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "1",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "type_number",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": false,
+      "default": "100",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "sort_order",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "description",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "owner_human_account_id",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": false,
+      "default": "10",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "max_code_repositories",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": false,
+      "default": "10",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "max_notebook_spaces",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": false,
+      "default": "100",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "max_notebook_runs_per_day",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": false,
+      "default": "true",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "code_provisioning_enabled",
+      "type": "boolean"
+    },
+    {
+      "allow_nil?": false,
+      "default": "true",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "notebooks_provisioning_enabled",
+      "type": "boolean"
+    },
+    {
+      "allow_nil?": false,
+      "default": "false",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "trading_enabled",
+      "type": "boolean"
+    },
+    {
+      "allow_nil?": false,
+      "default": "fragment(\"ARRAY['3h']::text[]\")",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "season_horizons",
+      "type": [
+        "array",
+        "text"
+      ]
+    },
+    {
+      "allow_nil?": false,
+      "default": "false",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "evidence_gate_required",
+      "type": "boolean"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "archived_at",
+      "type": "utc_datetime_usec"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "chain_id",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "chain_fleet_id",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "keys_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "manager_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "rewards_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "votes_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "treasury_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "shards_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "usdc_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "regent_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "regent_staking_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "autolaunch_factory_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "club_claims_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "deployed_block",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "trait_table_hash",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "deck_hash",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "deck_size",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "influencer_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "influencer_factory_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "creator_address",
+      "type": "text"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "influencer_id",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "influencer_base_price",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "influencer_quad_slope",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "forked_from_fleet_id",
+      "type": "text"
+    },
+    {
+      "allow_nil?": false,
+      "default": "fragment(\"(now() AT TIME ZONE 'utc')\")",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "inserted_at",
+      "type": "utc_datetime_usec"
+    },
+    {
+      "allow_nil?": false,
+      "default": "fragment(\"(now() AT TIME ZONE 'utc')\")",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "updated_at",
+      "type": "utc_datetime_usec"
+    }
+  ],
+  "base_filter": null,
+  "check_constraints": [
+    {
+      "attribute": [
+        "id"
+      ],
+      "base_filter": null,
+      "check": "id ~ '^[a-z0-9_]{3,63}$'",
+      "name": "fleets_id_shape"
+    },
+    {
+      "attribute": [
+        "kind"
+      ],
+      "base_filter": null,
+      "check": "kind IN ('public', 'personal', 'trading', 'influencer')",
+      "name": "fleets_kind_valid"
+    },
+    {
+      "attribute": [
+        "preset"
+      ],
+      "base_filter": null,
+      "check": "preset IN ('classic', 'fibonacci', 'accelerant', 'regents_club', 'personal', 'trading', 'influencer')",
+      "name": "fleets_preset_valid"
+    },
+    {
+      "attribute": [
+        "visibility"
+      ],
+      "base_filter": null,
+      "check": "visibility IN ('public', 'private')",
+      "name": "fleets_visibility_valid"
+    },
+    {
+      "attribute": [
+        "ui_mode"
+      ],
+      "base_filter": null,
+      "check": "ui_mode IN ('standard', 'developer')",
+      "name": "fleets_ui_mode_valid"
+    },
+    {
+      "attribute": [
+        "owner_human_account_id"
+      ],
+      "base_filter": null,
+      "check": "(kind = 'personal') = (owner_human_account_id IS NOT NULL) AND (kind <> 'personal' OR visibility = 'private')",
+      "name": "fleets_personal_owner"
+    },
+    {
+      "attribute": [
+        "influencer_address"
+      ],
+      "base_filter": null,
+      "check": "kind <> 'influencer' OR (influencer_address IS NOT NULL AND creator_address IS NOT NULL AND influencer_base_price IS NOT NULL AND influencer_quad_slope IS NOT NULL AND visibility = 'public')",
+      "name": "fleets_influencer_required"
+    },
+    {
+      "attribute": [
+        "influencer_address"
+      ],
+      "base_filter": null,
+      "check": "influencer_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_influencer_address_shape"
+    },
+    {
+      "attribute": [
+        "influencer_factory_address"
+      ],
+      "base_filter": null,
+      "check": "influencer_factory_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_influencer_factory_address_shape"
+    },
+    {
+      "attribute": [
+        "creator_address"
+      ],
+      "base_filter": null,
+      "check": "creator_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_creator_address_shape"
+    },
+    {
+      "attribute": [
+        "influencer_id"
+      ],
+      "base_filter": null,
+      "check": "influencer_id > 0",
+      "name": "fleets_influencer_id_positive"
+    },
+    {
+      "attribute": [
+        "max_code_repositories"
+      ],
+      "base_filter": null,
+      "check": "max_code_repositories >= 0 AND max_notebook_spaces >= 0 AND max_notebook_runs_per_day >= 0",
+      "name": "fleets_quotas_non_negative"
+    },
+    {
+      "attribute": [
+        "manager_address"
+      ],
+      "base_filter": null,
+      "check": "num_nulls(chain_id, chain_fleet_id, keys_address, manager_address, rewards_address, votes_address, treasury_address, shards_address, usdc_address, regent_address, regent_staking_address, autolaunch_factory_address, club_claims_address, deployed_block, trait_table_hash, deck_hash, deck_size) IN (0, 17)",
+      "name": "fleets_deployment_whole"
+    },
+    {
+      "attribute": [
+        "keys_address"
+      ],
+      "base_filter": null,
+      "check": "keys_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_keys_address_shape"
+    },
+    {
+      "attribute": [
+        "manager_address"
+      ],
+      "base_filter": null,
+      "check": "manager_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_manager_address_shape"
+    },
+    {
+      "attribute": [
+        "rewards_address"
+      ],
+      "base_filter": null,
+      "check": "rewards_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_rewards_address_shape"
+    },
+    {
+      "attribute": [
+        "votes_address"
+      ],
+      "base_filter": null,
+      "check": "votes_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_votes_address_shape"
+    },
+    {
+      "attribute": [
+        "treasury_address"
+      ],
+      "base_filter": null,
+      "check": "treasury_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_treasury_address_shape"
+    },
+    {
+      "attribute": [
+        "shards_address"
+      ],
+      "base_filter": null,
+      "check": "shards_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_shards_address_shape"
+    },
+    {
+      "attribute": [
+        "usdc_address"
+      ],
+      "base_filter": null,
+      "check": "usdc_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_usdc_address_shape"
+    },
+    {
+      "attribute": [
+        "regent_address"
+      ],
+      "base_filter": null,
+      "check": "regent_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_regent_address_shape"
+    },
+    {
+      "attribute": [
+        "regent_staking_address"
+      ],
+      "base_filter": null,
+      "check": "regent_staking_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_regent_staking_address_shape"
+    },
+    {
+      "attribute": [
+        "autolaunch_factory_address"
+      ],
+      "base_filter": null,
+      "check": "autolaunch_factory_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_autolaunch_factory_address_shape"
+    },
+    {
+      "attribute": [
+        "club_claims_address"
+      ],
+      "base_filter": null,
+      "check": "club_claims_address ~ '^0x[0-9a-f]{40}$'",
+      "name": "fleets_club_claims_address_shape"
+    },
+    {
+      "attribute": [
+        "chain_fleet_id"
+      ],
+      "base_filter": null,
+      "check": "chain_fleet_id > 0",
+      "name": "fleets_chain_fleet_id_positive"
+    },
+    {
+      "attribute": [
+        "deck_hash"
+      ],
+      "base_filter": null,
+      "check": "deck_hash ~ '^0x[0-9a-f]{64}$'",
+      "name": "fleets_deck_hash_shape"
+    },
+    {
+      "attribute": [
+        "deck_size"
+      ],
+      "base_filter": null,
+      "check": "deck_size > 0",
+      "name": "fleets_deck_size_positive"
+    },
+    {
+      "attribute": [
+        "trait_table_hash"
+      ],
+      "base_filter": null,
+      "check": "trait_table_hash ~ '^0x[0-9a-f]{64}$'",
+      "name": "fleets_trait_table_hash_shape"
+    }
+  ],
+  "create_table_options": null,
+  "custom_indexes": [
+    {
+      "all_tenants?": false,
+      "concurrently": false,
+      "error_fields": [
+        "path"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "value": "path"
+        }
+      ],
+      "include": null,
+      "include_base_filter?": true,
+      "message": null,
+      "name": "fleets_path_unique_index",
+      "nulls_distinct": true,
+      "prefix": null,
+      "table": null,
+      "unique": true,
+      "using": null,
+      "where": "path IS NOT NULL"
+    },
+    {
+      "all_tenants?": false,
+      "concurrently": false,
+      "error_fields": [
+        "slug"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "value": "slug"
+        }
+      ],
+      "include": null,
+      "include_base_filter?": true,
+      "message": null,
+      "name": "fleets_slug_unique_index",
+      "nulls_distinct": true,
+      "prefix": null,
+      "table": null,
+      "unique": true,
+      "using": null,
+      "where": "slug IS NOT NULL"
+    },
+    {
+      "all_tenants?": false,
+      "concurrently": false,
+      "error_fields": [
+        "owner_human_account_id"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "value": "owner_human_account_id"
+        }
+      ],
+      "include": null,
+      "include_base_filter?": true,
+      "message": null,
+      "name": "fleets_owner_personal_index",
+      "nulls_distinct": true,
+      "prefix": null,
+      "table": null,
+      "unique": false,
+      "using": null,
+      "where": "kind = 'personal' AND archived_at IS NULL"
+    },
+    {
+      "all_tenants?": false,
+      "concurrently": false,
+      "error_fields": [
+        "influencer_address"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "value": "influencer_address"
+        }
+      ],
+      "include": null,
+      "include_base_filter?": true,
+      "message": null,
+      "name": "fleets_influencer_address_unique_index",
+      "nulls_distinct": true,
+      "prefix": null,
+      "table": null,
+      "unique": true,
+      "using": null,
+      "where": "influencer_address IS NOT NULL"
+    },
+    {
+      "all_tenants?": false,
+      "concurrently": false,
+      "error_fields": [
+        "visibility",
+        "sort_order",
+        "id"
+      ],
+      "fields": [
+        {
+          "type": "string",
+          "value": "visibility"
+        },
+        {
+          "type": "string",
+          "value": "sort_order"
+        },
+        {
+          "type": "string",
+          "value": "id"
+        }
+      ],
+      "include": null,
+      "include_base_filter?": true,
+      "message": null,
+      "name": "fleets_public_catalog_index",
+      "nulls_distinct": true,
+      "prefix": null,
+      "table": null,
+      "unique": false,
+      "using": null,
+      "where": "archived_at IS NULL"
+    }
+  ],
+  "custom_statements": [],
+  "has_create_action": true,
+  "hash": "A8B11F2597B63D31103EB2C0A9BD1E7773DF2D8C53A9B3B91CC2B428544621AD",
+  "identities": [],
+  "multitenancy": {
+    "attribute": null,
+    "global": null,
+    "strategy": null
+  },
+  "repo": "Elixir.Regents.Repo",
+  "schema": "keyfleet_app",
+  "table": "fleets",
+  "temporal": null
+}

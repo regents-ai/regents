@@ -33,6 +33,7 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
   @kinds [:public, :personal, :trading, :influencer]
   @presets [:classic, :fibonacci, :accelerant, :regents_club, :personal, :trading, :influencer]
   @visibilities [:public, :private]
+  @ui_modes [:standard, :developer]
 
   @addresses [
     :keys_address,
@@ -110,6 +111,10 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
 
       check_constraint(:visibility, "fleets_visibility_valid",
         check: "visibility IN ('public', 'private')"
+      )
+
+      check_constraint(:ui_mode, "fleets_ui_mode_valid",
+        check: "ui_mode IN ('standard', 'developer')"
       )
 
       check_constraint(:owner_human_account_id, "fleets_personal_owner",
@@ -295,7 +300,7 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     end
 
     create :create_personal do
-      accept [:name, :description]
+      accept [:name, :description, :ui_mode]
       argument :slug, :string, allow_nil?: true
 
       validate string_length(:name, min: 2, max: 80)
@@ -334,8 +339,13 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
 
     update :update_personal do
       require_atomic? false
-      accept [:name, :description, :trading_enabled, :season_horizons]
+      accept [:name, :description, :trading_enabled, :season_horizons, :ui_mode]
       validate string_length(:name, min: 2, max: 80)
+    end
+
+    update :set_ui_mode do
+      require_atomic? false
+      accept [:ui_mode]
     end
 
     update :archive_personal do
@@ -406,7 +416,7 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
       authorize_if actor_attribute_equals(:role, :human)
     end
 
-    policy action([:update_personal, :archive_personal]) do
+    policy action([:update_personal, :set_ui_mode, :archive_personal]) do
       authorize_if expr(
                      kind == :personal and
                        owner_human_account_id == ^actor(:human_account_id)
@@ -452,6 +462,12 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
       default: :public,
       public?: true,
       constraints: [one_of: @visibilities]
+
+    attribute :ui_mode, :atom,
+      allow_nil?: false,
+      default: :standard,
+      public?: true,
+      constraints: [one_of: @ui_modes]
 
     attribute :coming_soon, :boolean, allow_nil?: false, default: true, public?: true
 
@@ -592,6 +608,8 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     publish :update_personal, ["fleets", :owner_human_account_id],
       event: "personal_fleets_changed"
 
+    publish :set_ui_mode, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
+
     publish :archive_personal, ["fleets", :owner_human_account_id],
       event: "personal_fleets_changed"
 
@@ -622,6 +640,7 @@ defmodule Regents.Keyfleet.Fleets.Fleet do
     define :register_influencer_fleet, action: :register_influencer
     define :create_personal_fleet, action: :create_personal
     define :update_personal_fleet, action: :update_personal
+    define :set_fleet_ui_mode, action: :set_ui_mode
     define :archive_personal_fleet, action: :archive_personal
     define :update_fleet_quotas, action: :update_quotas
     define :configure_fleet_trading, action: :configure_trading

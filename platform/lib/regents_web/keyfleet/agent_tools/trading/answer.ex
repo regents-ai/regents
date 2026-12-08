@@ -261,6 +261,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
       path: f.path,
       description: f.description,
       visibility: f.visibility,
+      ui_mode: Atom.to_string(Map.get(f, :ui_mode) || :standard),
       trading_enabled: f.trading_enabled,
       season_horizons: f.season_horizons,
       quotas: Quotas.usage_summary(f)

@@ -1,0 +1,12 @@
+[package]
+name = "kf"
+version = "0.1.0"
+edition = "2021"
+description = "Keyfleet Flight Control CLI, zero-latency async harness hooks, and kf top terminal radar"
+license = "MIT"
+
+[dependencies]
+clap = { version = "4.6", features = ["derive", "env"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+ureq = { version = "3.6", features = ["json"] }

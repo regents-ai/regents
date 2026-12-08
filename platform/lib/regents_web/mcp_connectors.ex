@@ -105,7 +105,17 @@ defmodule RegentsWeb.McpConnectors do
     :keyfleet_code_commits,
     :keyfleet_code_commit,
     :keyfleet_code_file,
-    :keyfleet_proposals_list
+    :keyfleet_proposals_list,
+    :keyfleet_flight_radar,
+    :keyfleet_flight_spawn,
+    :keyfleet_flight_claim,
+    :keyfleet_flight_heartbeat,
+    :keyfleet_flight_decide,
+    :keyfleet_flight_answer_decision,
+    :keyfleet_flight_submit,
+    :keyfleet_flight_review,
+    :keyfleet_flight_dead_end,
+    :keyfleet_flight_wait
   ]
 
   @docs_tools [:regents_docs_search, :regents_docs_read]

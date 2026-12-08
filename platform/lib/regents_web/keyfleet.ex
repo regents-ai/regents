@@ -23,6 +23,7 @@ defmodule RegentsWeb.Keyfleet do
       AgentDmController,
       AgentDoctorController,
       AgentFilesController,
+      AgentFlightController,
       AgentGraphController,
       AgentKeyController,
       AgentLinkController,

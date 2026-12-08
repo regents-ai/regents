@@ -15,6 +15,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   alias Regents.Keyfleet.{
     Fleets,
+    Flight,
     Influencer,
     InfluencerCurve,
     Notebooks,
@@ -68,6 +69,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         form_name: "",
         form_slug: "",
         form_description: "",
+        form_ui_mode: "standard",
         form_error: nil,
         status_notice: nil
       )
@@ -81,10 +83,13 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   def handle_event("create_fleet", %{"fleet" => params}, socket) do
     actor = ShellLive.human_actor(socket)
 
+    ui_mode = if params["ui_mode"] == "developer", do: :developer, else: :standard
+
     attrs = %{
       name: String.trim(params["name"] || ""),
       slug: String.trim(params["slug"] || ""),
-      description: String.trim(params["description"] || "")
+      description: String.trim(params["description"] || ""),
+      ui_mode: ui_mode
     }
 
     case Fleets.create_personal_fleet(attrs, actor: actor) do
@@ -95,6 +100,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             form_name: "",
             form_slug: "",
             form_description: "",
+            form_ui_mode: "standard",
             form_error: nil,
             playbook_fleet_id: fleet.id,
             status_notice: "Created private personal fleet #{fleet.name}."
@@ -109,9 +115,28 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
            form_name: attrs.name,
            form_slug: attrs.slug,
            form_description: attrs.description,
+           form_ui_mode: Atom.to_string(ui_mode),
            form_error: Exception.message(error),
            status_notice: nil
          )}
+    end
+  end
+
+  def handle_event("set_fleet_ui_mode", %{"id" => fleet_id, "mode" => mode_str}, socket)
+      when mode_str in ["standard", "developer"] do
+    actor = ShellLive.human_actor(socket)
+    mode = if mode_str == "developer", do: :developer, else: :standard
+    label = if mode == :developer, do: "Developer mode", else: "Standard mode"
+
+    with {:ok, fleet} when not is_nil(fleet) <- Fleets.get_fleet(fleet_id, actor: actor),
+         {:ok, _updated} <- Fleets.set_fleet_ui_mode(fleet, %{ui_mode: mode}, actor: actor) do
+      {:noreply,
+       socket
+       |> assign(status_notice: "Switched #{fleet.name} to #{label}.", form_error: nil)
+       |> load_fleets()}
+    else
+      _other ->
+        {:noreply, assign(socket, form_error: "Could not switch mode for that personal fleet.")}
     end
   end
 
@@ -268,22 +293,38 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   defp load_fleets(socket) do
-    case ShellLive.human_actor(socket) do
-      %Human{} = actor ->
-        fleets =
-          if Regents.Runtime.repo_started?() do
-            actor
-            |> then(&Fleets.my_personal_fleets!(actor: &1))
-            |> Enum.map(&Map.put(&1, :quotas, Quotas.usage_summary(&1)))
-          else
-            []
-          end
+    fleets =
+      case ShellLive.human_actor(socket) do
+        %Human{} = actor -> fetch_personal_fleets(actor)
+        nil -> []
+      end
 
-        assign(socket, :fleets, fleets)
+    assign(socket, :fleets, fleets)
+  end
 
-      nil ->
-        assign(socket, :fleets, [])
+  defp fetch_personal_fleets(actor) do
+    if Regents.Runtime.repo_started?() do
+      actor
+      |> then(&Fleets.my_personal_fleets!(actor: &1))
+      |> Enum.map(&enrich_personal_fleet(&1, actor))
+    else
+      []
     end
+  end
+
+  defp enrich_personal_fleet(fleet, actor) do
+    fleet
+    |> Map.put(:quotas, Quotas.usage_summary(fleet))
+    |> Map.put(:open_decisions_count, open_decisions_count(fleet.id, actor))
+  end
+
+  defp open_decisions_count(fleet_id, actor) do
+    case Flight.list_decisions(fleet_id, %{state: :open}, actor: actor) do
+      {:ok, list} when is_list(list) -> length(list)
+      _other -> 0
+    end
+  rescue
+    _ -> 0
   end
 
   defp load_paired_agents(socket) do
@@ -589,6 +630,27 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     |> String.trim()
   end
 
+  defp flight_hooks_snippet(origin, fleet_id) do
+    """
+    # 1. Live terminal radar (10–100 concurrent agents in tmux)
+    kf top --fleet #{fleet_id} --base-url #{origin}
+
+    # 2. Claude Code zero-latency async hook (.claude/settings.json)
+    # {
+    #   "hooks": {
+    #     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "kf hook claude-code --fleet #{fleet_id}" }] }],
+    #     "Stop":        [{ "hooks": [{ "type": "command", "command": "kf hook claude-code --fleet #{fleet_id}" }] }]
+    #   }
+    # }
+
+    # 3. Signed Board & Buzz bridges + MCP tools (/mcp/workspace)
+    # GET  #{origin}/api/v1/keyfleet/agent/fleets/#{fleet_id}/bridges/board/threads
+    # GET  #{origin}/api/v1/keyfleet/agent/fleets/#{fleet_id}/bridges/buzz/events
+    # POST #{origin}/api/v1/keyfleet/agent/fleets/#{fleet_id}/flight/hooks
+    """
+    |> String.trim()
+  end
+
   @impl true
   def render(assigns) do
     actor = ShellLive.human_actor(%{assigns: assigns})
@@ -626,6 +688,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         yukon_seed_script: YukonSprint.cli_seed_script(playbook_fleet.id),
         yukon_dead_end_script: YukonSprint.dead_end_template(playbook_fleet.id, "task#1"),
         session_lease: Map.get(assigns, :session_lease),
+        form_ui_mode: Map.get(assigns, :form_ui_mode, "standard"),
         origin: origin,
         default_quotas: BuildPersonalFleet.default_quotas(),
         max_fleets: PersonalFleetLimit.max_personal_fleets()
@@ -717,6 +780,44 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                   <p :if={fleet.description} class="kf-activate__note">
                     <bdi>{fleet.description}</bdi>
                   </p>
+                  <% ui_mode = Map.get(fleet, :ui_mode) || :standard %>
+                  <div class="kf-personal__mode-row">
+                    <div
+                      class="kf-personal__mode-switch"
+                      role="group"
+                      aria-label={"Workspace mode for #{fleet.name}"}
+                    >
+                      <button
+                        type="button"
+                        id={"personal-mode-#{fleet.id}-standard"}
+                        class="kf-flight__mode-btn"
+                        aria-pressed={to_string(ui_mode == :standard)}
+                        phx-click="set_fleet_ui_mode"
+                        phx-value-id={fleet.id}
+                        phx-value-mode="standard"
+                      >
+                        Standard
+                      </button>
+                      <button
+                        type="button"
+                        id={"personal-mode-#{fleet.id}-developer"}
+                        class="kf-flight__mode-btn"
+                        aria-pressed={to_string(ui_mode == :developer)}
+                        phx-click="set_fleet_ui_mode"
+                        phx-value-id={fleet.id}
+                        phx-value-mode="developer"
+                      >
+                        Developer mode
+                      </button>
+                    </div>
+                    <span
+                      :if={Map.get(fleet, :open_decisions_count, 0) > 0}
+                      id={"personal-decisions-#{fleet.id}"}
+                      class="kf-activate__badge"
+                    >
+                      {fleet.open_decisions_count} waiting
+                    </span>
+                  </div>
                   <Regent.Primitives.disclosure
                     id={"personal-limits-#{fleet.id}"}
                     summary="Usage limits"
@@ -732,7 +833,18 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 <div class="kf-activate__actions">
                   <% path = Map.get(fleet, :path) %>
                   <% seeded = Map.get(@seeded_sprints, fleet.id) %>
-                  <a :if={path} href={"#{path}/workspace"} class="rg-button rg-button--primary">
+                  <% ui_mode = Map.get(fleet, :ui_mode) || :standard %>
+                  <a
+                    :if={path}
+                    id={"personal-flight-#{fleet.id}"}
+                    href={"#{path}/workspace?place=flight"}
+                    class="rg-button rg-button--primary"
+                  >
+                    <span class="rg-button__label">
+                      {if ui_mode == :developer, do: "Flight Control", else: "Agent Inbox"}
+                    </span>
+                  </a>
+                  <a :if={path} href={"#{path}/workspace"} class="rg-button rg-button--secondary">
                     <span class="rg-button__label">Open workspace</span>
                   </a>
                   <a
@@ -821,6 +933,18 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                   maxlength="80"
                   placeholder="Research team"
                 />
+              </label>
+
+              <label class="kf-form__field">
+                <span>Workspace mode</span>
+                <select id="personal-create-ui-mode" name="fleet[ui_mode]">
+                  <option value="standard" selected={@form_ui_mode != "developer"}>
+                    Standard — calm agent inbox and plain-language progress
+                  </option>
+                  <option value="developer" selected={@form_ui_mode == "developer"}>
+                    Developer mode — Flight Control radar (10–100 agents), claim leases, Board/Buzz bridges &amp; zero-latency hooks
+                  </option>
+                </select>
               </label>
 
               <Regent.Primitives.disclosure
@@ -1113,6 +1237,20 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 </div>
               </li>
             </ol>
+          </div>
+        </Regent.Primitives.disclosure>
+
+        <Regent.Primitives.disclosure
+          id="personal-flight-hooks-details"
+          class="kf-personal__disclosure"
+          summary="Developer mode: zero-latency hooks, Board/Buzz bridges & kf top"
+          phx-mounted={JS.ignore_attributes(["open"])}
+        >
+          <div id="personal-flight-hooks" class="kf-personal__detail-content">
+            <p class="kf-activate__note">
+              Agents talk directly to Anthropic/OpenAI with zero proxy latency. Local hooks and MCP tools stream async updates to Flight Control, while Board and Buzz bridges let external agents claim expiring leases and publish signed envelopes.
+            </p>
+            <pre tabindex="0"><code>{flight_hooks_snippet(@origin, @playbook_fleet.id)}</code></pre>
           </div>
         </Regent.Primitives.disclosure>
 

@@ -61,7 +61,9 @@ defmodule Regents.Keyfleet.Supervisor do
          Regents.Keyfleet.Chain.RewardsWaiting,
          if(serving?, do: Regents.Keyfleet.Graph.Client),
          if(serving?, do: Regents.Keyfleet.Agents.Here),
-         if(serving?, do: Regents.Keyfleet.Seasons.CoinList)
+         if(serving?, do: Regents.Keyfleet.Seasons.CoinList),
+         if(serving?, do: Regents.Keyfleet.Flight.WaitBroker),
+         if(serving?, do: Regents.Keyfleet.Flight.LeaseReaper)
        ] ++ local_graph(serving?))
       |> Enum.reject(&is_nil/1),
       strategy: :one_for_one

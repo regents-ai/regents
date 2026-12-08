@@ -16,6 +16,7 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   alias Regents.Keyfleet.Dms
   alias Regents.Keyfleet.Fleets
   alias Regents.Keyfleet.Fleets.Presets
+  alias Regents.Keyfleet.Flight
   alias Regents.Keyfleet.Graph
   alias Regents.Keyfleet.Keys
   alias Regents.Keyfleet.Proposals
@@ -65,7 +66,7 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   @season_events ~w(season_pick season_lock season_more)
   @seasons_events ~w(seasons_more seasons_open)
   @sign_in_events ~w(open_notebooks get_code_password)
-  @workspace_events ~w(pin unpin project_start project_archive project_take_over project_delete project_show project_describe publish_posts publish_item publish_page publish_commit withdraw_publication notebook_lock notebook_restore)
+  @workspace_events ~w(pin unpin project_start project_archive project_take_over project_delete project_show project_describe publish_posts publish_item publish_page publish_commit withdraw_publication notebook_lock notebook_restore flight_set_ui_mode flight_filter_mode flight_toggle_ephemeral flight_answer_decision flight_spawn_unit flight_steer_unit flight_promote_unit flight_collapse_unit flight_approve_ship)
 
   # The routes that show a fleet's workspace and its votes.
   @workspace_routes [:workspace, :workspace_item, :code_commit, :code_history, :code_files]
@@ -131,6 +132,10 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
        code_notice: nil,
        project_notice: nil,
        publish_notice: nil,
+       flight_notice: nil,
+       flight_ui_mode_override: nil,
+       flight_mode_filter: "all",
+       flight_hide_ephemeral: false,
        project_page: nil,
        agents_topic: nil,
        mutes_topic: nil,
@@ -626,6 +631,14 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   defp notice(:refresh_workspace = message, socket),
     do: WorkspaceLive.handle_info(message, socket)
 
+  defp notice(
+         %Broadcast{topic: "keyfleet:flight:" <> fleet_id},
+         %{assigns: %{workspace: %{fleet_id: fleet_id}}} = socket
+       ),
+       do: {:noreply, WorkspaceLive.refresh_later(socket)}
+
+  defp notice(%Broadcast{topic: "keyfleet:flight:" <> _}, socket), do: {:noreply, socket}
+
   # Changes sent to the open fleet's code show in its workspace a moment later.
   defp notice(
          {:code_pushed, fleet_id},
@@ -791,6 +804,10 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
             code_notice={@code_notice}
             project_notice={@project_notice}
             publish_notice={@publish_notice}
+            flight_notice={@flight_notice}
+            flight_ui_mode_override={@flight_ui_mode_override}
+            flight_mode_filter={@flight_mode_filter}
+            flight_hide_ephemeral={@flight_hide_ephemeral}
             signed_out?={is_nil(actor(@access_context))}
           />
           <WorkspaceLive.item
@@ -1495,7 +1512,9 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
       code_password: nil,
       code_notice: nil,
       project_notice: nil,
-      publish_notice: nil
+      publish_notice: nil,
+      flight_notice: nil,
+      flight_ui_mode_override: nil
     )
     |> WorkspaceLive.read_workspace()
   end
@@ -1525,7 +1544,8 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   defp workspace_topics(fleet_id, class) do
     code = if Access.enough?(class, :read, :code), do: [Code.topic(fleet_id)], else: []
     atlas = if Access.enough?(class, :read, :workspace), do: [Atlas.topic(fleet_id)], else: []
-    [Graph.topic(fleet_id, class) | code ++ atlas]
+    flight = if Access.enough?(class, :read, :workspace), do: [Flight.topic(fleet_id)], else: []
+    [Graph.topic(fleet_id, class) | code ++ atlas ++ flight]
   end
 
   # The page starts listening before it reads, so votes recorded while it
