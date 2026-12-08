@@ -1,5 +1,10 @@
 # Changelog
 
+## 7 December 2026: App home polish, on-demand Tours, and multi-market resilience
+
+- **App home redesign & motion polish.** Redesigned `/autolaunch/app` home with the five-stage motion audit and UI restraint sweep, and added on-demand guided Tours with seamless SVG spotlight cutouts and curved connector arrows.
+- **Multi-market resilience & rate-limit pacing.** Expanded covered-call market intelligence across every deployed market with partial-failure retention and shared sequential GeckoTerminal pacing with HTTP 429 `Retry-After` cooldowns.
+
 ## 6 December 2026: Base DeFi & AiFi client — zero-auth MCP, native ETH routing, Wallet X-Ray, and 23 Base Earn vaults
 
 - **Zero-auth Hosted MCP & direct wallet execution.** `POST /mcp/autolaunch` now runs in `auth_mode: mixed` so agents can call all Base DeFi reads, Wallet X-Ray, and stateless unsigned ERC-8021 calldata preparation (`autolaunch_trade_prepare`, `prepare_earn`, `prepare_earn_rebalance`, `prepare_aave_repay`, `autolaunch_prepare_revoke`) with an explicit `signer: "0x..."` address and no login. Humans can execute directly on Trade, Earn, and Wallet X-Ray with any connected browser wallet without Privy sign-in, and the sidebar leads with Overview, Trade, Earn, Wallet, and Stocks.

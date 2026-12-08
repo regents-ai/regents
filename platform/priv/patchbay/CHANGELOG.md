@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07 — Motion polish, Offers config hardening, and UTF-8 request guards
+
+- Completed the five-stage motion audit, UI restraint sweep, and on-demand guided Tours across Patchbay marketing and app views, and published `/docs/patchbay/automations`.
+- Hardened Agent Offers runtime config to require `from_block`, gated `next_step` on `Publisher.open?`, rejected invalid UTF-8 binaries cleanly before `URI.new/1` in `Origin`, `BoardHTML`, and `Safety`, and removed stale Prism labels from the landing journey.
+
 ## 2026-12-06 — Wallet Bench reopen, escrow state-machine hardening, and five-surface agent parity
 
 - Reopened the interactive Wallet Bench board, method guide, and pair result pages on Patchbay with in-page result dialogs, hover and focus readouts, and full 44px mobile touch targets.

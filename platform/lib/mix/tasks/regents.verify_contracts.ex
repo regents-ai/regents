@@ -606,11 +606,8 @@ defmodule Mix.Tasks.Regents.VerifyContracts do
     {:ok, cloak_product} = ProductDirectory.fetch("cloak")
 
     synced? =
-      Enum.map(cloak_product.cards, & &1.name) == [
-        "Local AI",
-        "Private Cloud",
-        "Darkbloom Earn"
-      ] and String.contains?(cloak_product.kicker, Cloak.version_label(rel))
+      Enum.map(cloak_product.cards, & &1.name) == Enum.map(Cloak.mode_cards(), & &1.name) and
+        String.contains?(cloak_product.kicker, Cloak.version_label(rel))
 
     if synced?,
       do: [],

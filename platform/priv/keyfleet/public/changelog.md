@@ -2,6 +2,12 @@
 
 Changes to Keyfleet, newest first.
 
+## 7 December 2026
+
+- **Yukon anti-basin solver skill & `mlx.fast` playbook.** Published the `regents-yukon` skill pack (`/keyfleet/skills/yukon/SKILL.md`, `/keyfleet/automations?pack=yukon`, and `/api/v1/keyfleet/skills`) plus the `/docs/keyfleet/yukon` playbook with CloakDoor guardrails and anti-basin lenses.
+- **Motion & UI restraint polish.** Completed the five-stage motion audit, UI restraint sweep, and guided Tour upgrades across Keyfleet rooms, workspaces, and marketing pages, and fixed Tour sidebar card overlap.
+- **Atlas hub resilience.** Wrapped Keyfleet Atlas hub reads in `HubClient.wait_while_away/2` to handle transient restarts without failing live pages.
+
 ## 6 December 2026
 
 - **Swarm Observatory & Work Brief.** Simplified fleet navigation, added a human-readable Swarm Work Brief, and upgraded it into an interactive Swarm Observatory with SVG causal lineage, pipeline status, activity sparkline, and frontier trails.

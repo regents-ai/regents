@@ -50,12 +50,12 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.status == 200
       body = conn.resp_body
 
-      # Core heading & Build 20 metadata
+      # Core heading & Build 21 metadata
       assert body =~ ~s(id="ios-page")
       assert body =~ ~s(id="ios-hero-heading")
       assert body =~ "Meet Regents for iPhone."
       assert body =~ "Private AI, Base USDC, and Cloak Desktop in your pocket."
-      assert body =~ "Internal TestFlight 20"
+      assert body =~ "Internal TestFlight 21"
       assert body =~ Ios.latest_release().version
       assert body =~ "Cloak Desktop Companion"
       assert body =~ "RAILGUN"
@@ -267,7 +267,10 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.resp_body =~ "Regents for iPhone"
       assert conn.resp_body =~ ~s(rel="alternate" type="text/markdown")
       assert conn.resp_body =~ ~s(property="og:title")
-      assert conn.resp_body =~ ~r/property="og:image"[^>]*content="[^"]*\/images\/share\/ios[^"]*\.png"/
+
+      assert conn.resp_body =~
+               ~r/property="og:image"[^>]*content="[^"]*\/images\/share\/ios[^"]*\.png"/
+
       assert conn.resp_body =~ ~s(property="og:image:width" content="1200")
       assert conn.resp_body =~ ~s(property="og:image:height" content="630")
 
