@@ -239,7 +239,7 @@ defmodule RegentsWeb.RegentOpsLive do
     """
     # Regents Labs — App Overview
 
-    Personal agents upgrade here. Local AI and private payments are long-term safer. Just use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+    Personal agents upgrade here. Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
 
     ## Try without signing in
 
@@ -318,7 +318,7 @@ defmodule RegentsWeb.RegentOpsLive do
               Personal agents upgrade here
             </h1>
             <p class="regent-ops-lede">
-              Local AI and private payments are long-term safer. Just use Cloak.<br />
+              Local models and private payments are safer long-term. Use Cloak.<br />
               Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
             </p>
             <div class="regent-ops-cta">

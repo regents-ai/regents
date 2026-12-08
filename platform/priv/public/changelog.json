@@ -2939,6 +2939,20 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-9-3",
+          "date": "2026-12-07",
+          "version": "Mac 0.9.3 Beta (553)",
+          "title": "Sealed Linux MicroVM 2048 MiB boot headroom, automatic 512 MiB balloon reclaim, and Windows/Linux 0.9.1 Beta alignment",
+          "summary": "Fixed a Sealed Linux MicroVM startup ENOSPC crash by restoring 2048 MiB demand-paged boot RAM with automatic 512 MiB post-boot and idle virtio-balloon reclaim, added permanent VM memory floor guards, and aligned Windows/Linux 0.9.1 Beta Hyper-V and llama-server runtime packaging.",
+          "improvements": [
+            "Restored 2048 MiB demand-paged VM boot headroom (Guest.defaultMemorySize = 2048 MiB on macOS, GUEST_MEMORY_MIB = 2048 with AllowOvercommit on Windows Hyper-V), raised the macOS virtio-balloon idle floor to 512 MiB above the resident tmpfs rootfs, and wired automatic post-verification guest.reclaimIdleMemory() with permanent regression guards in scripts/bench_memory.py and RamAndDiskHygieneTests.",
+            "Aligned Windows and Linux 0.9.1 Beta runtime packaging: Linux llama-server shared library staging (libllama-server-impl.so + --version check), AppImage linuxdeploy Vulkan and LD_LIBRARY_PATH fixes, and Windows 11 Hyper-V Library sub-tab QA alignment."
+          ],
+          "fixes": [
+            "Fixed Sealed Linux MicroVM boot OOM (ENOSPC / cloak-guest: cannot load vsock) on macOS and Windows Hyper-V where 512 MiB boot RAM starved Linux's 50%-RAM tmpfs ceiling during 285.3 MiB initramfs rootfs extraction."
+          ]
+        },
+        {
           "id": "mac-0-9-2",
           "date": "2026-12-07",
           "version": "Mac 0.9.2 Beta (548)",

@@ -72,8 +72,8 @@ defmodule RegentsWeb.Account.AgentStart do
     """
     Connect to my Regents account. I'll paste you a message with a pairing code; I make it at #{origin()}/pair.
 
-    1. Install the Regents command line (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras) and check it. Expect 2.0.1.
-       uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.1'
+    1. Install the Regents command line (requires Python >=3.12; 3.14 recommended for [browser,mcp] extras) and check it. Expect 2.0.2.
+       uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.2'
        regents --version
     2. Sign in to Regents, then check. Sign in only with the key I gave you; this makes a new key when none is there, so ask me first. Never show the key.
        regents auth login --site regents

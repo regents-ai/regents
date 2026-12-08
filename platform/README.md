@@ -3,13 +3,10 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](../LICENSE)
 [![Elixir 1.20](https://img.shields.io/badge/elixir-1.20-lightgrey)](https://elixir-lang.org)
 [![Phoenix 1.8](https://img.shields.io/badge/phoenix-1.8-lightgrey)](https://www.phoenixframework.org)
-[![Ash 3.34](https://img.shields.io/badge/ash-3.34-lightgrey)](https://ash-hq.org)
+[![Ash 3.39](https://img.shields.io/badge/ash-3.39-lightgrey)](https://ash-hq.org)
 [![PostgreSQL 17](https://img.shields.io/badge/postgres-17-lightgrey)](https://www.postgresql.org)
 
-The Regents platform is the main Regent web application, built by Regents Labs on Phoenix, LiveView,
-and Ash. It serves the public site, the signed-in product shell, and the public HTTP API.
-Patchbay, Autolaunch, Techtree and Keyfleet share this application. From a product's docs,
-choose **Open** to enter its workspace. The tool dialog lists the names agents use in the browser.
+The Regents platform is the unified one-site Regent web application, built by Regents Labs on Phoenix, LiveView, and Ash. Centered on **Regents Cloak** (`0.9.3 Beta` download, install, guides, and checksum hubs) and **Techtree** (verifiable uplift for agent Skills, Models, Evals, and Environments), it also hosts **Keyfleet**, **Patchbay**, **Autolaunch**, **Regents Mobile** (`/ios`), Hosted MCP / Official MCP Registry endpoints, and the public HTTP API. From a product's docs, choose **Open** to enter its workspace. The tool dialog lists the names agents use in the browser.
 
 > [!IMPORTANT]
 > This is a live, in-development application, not a demo. It runs against PostgreSQL, signs
@@ -171,11 +168,7 @@ manifest's `cli.release` is it, and the elixir-utils commit `platform/mix.exs` p
 contains the newest change to `siwa/siwa-elixir/apps/siwa`. For focused changes, run the checks that
 exercise the changed behavior; retain the full gate for protected changes.
 
-It runs `mix precommit`, builds the assets, then runs the TypeScript typecheck. `mix precommit`
-compiles with warnings as errors, checks unused dependency locks, audits the Hex packages,
-checks formatting, runs Credo in strict mode and Sobelow, holds the compile-connected `xref`
-graph under its limit, and verifies the Ash codegen, the usage rules and the route handoff
-are up to date.
+It runs `mix precommit` (`~14s` fast local gate), checks 100% CSS token purity via `node ../scripts/check-css-tokens.mjs .` (`0` violations), builds the assets, then runs the TypeScript typecheck. `mix precommit` compiles with warnings as errors, checks unused dependency locks, audits the Hex packages, checks formatting, runs Credo in strict mode and Sobelow, enforces `xref <= 3` compile-connected depth with `0` cycles, and verifies the Ash codegen, DB 10× index hygiene, usage rules, and route handoff are up to date. Internal service integrations (such as Fileverse) talk over Flycast IPv6 (`6PN`).
 
 ## Deployment
 
@@ -207,9 +200,7 @@ wallet steps through signed HTTP and hosted MCP. A person's linked wallet signs 
 sends each step. The server prepares the review without executing the transaction.
 
 The image is built from `Dockerfile` and the Fly configuration lives in `fly.toml`.
-`make deploy` runs `make release` first (the full check, then the image's database commands
-practised on a throwaway database), then `scripts/deploy.sh` deploys only a commit that is on origin/main, and
-passes it to the build as `SOURCE_COMMIT`; a build without it stops, as in ash-template.
+`make deploy` runs `make release` first (the full check, then the image's database commands practised on a throwaway database), then `scripts/deploy.sh` deploys only a commit that is on `origin/main` and sets `SOURCE_COMMIT`; a build without it stops, as in `ash-template`. Deploys to `regents-sh-web` are strictly serialized (never run concurrent Fly deploys against the same app, and never poll CI or builds with `gh run watch` tight loops).
 
 ### Techtree's catalog
 

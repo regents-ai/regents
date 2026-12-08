@@ -98,10 +98,10 @@ defmodule RegentsWeb.PublicDocuments do
     # ("Personal agents upgrade here") without explicit founder approval.
     "/" =>
       {"Regents Labs — Personal agents upgrade here",
-       "Local AI and private payments are long-term safer. Just use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."},
+       "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."},
     "/app" =>
       {"Overview",
-       "Local AI and private payments are long-term safer. Just use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
+       "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},
     "/account" => {"Account", "Your profile and the session on this browser."},
     "/account/agents" => {"Agents", "The agents you paired, and pairing a new one."},
     "/account/points" => {"Points", "Your points and activity."},
@@ -954,7 +954,7 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt(_path),
     do:
-      "Regents Labs: Personal agents upgrade here. Local AI and private payments with Cloak, and verifiable Skills, Models, and Evals uplift with Techtree on regents.sh"
+      "Regents Labs: Personal agents upgrade here. Local models and private payments with Cloak, and verifiable Skills, Models, and Evals uplift with Techtree on regents.sh"
 
   def openapi do
     @openapi

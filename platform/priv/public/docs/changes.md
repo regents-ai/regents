@@ -1,3 +1,10 @@
+## 2026-12-07
+
+- **[Regents Cloak]({{origin}}/cloak) `0.9.3 Beta` (`0.9.3-553`) & cross-platform parity (`8d287edc`):** Shipped the `73 MB` Apple-notarized slim macOS DMG with 3 SHA-256-pinned on-demand runtime packs (`vmlx`, `linux-vm`, and the `91 MB` Apple-notarized `anon_funds_ppv2` Privacy Pools v2 worker with `PROD_EXCLUSION_OK`), restored `2048 MiB` demand-paged Sealed Linux MicroVM boot headroom with automatic `512 MiB` virtio-balloon reclaim, expanded formal verification to `19` Everystate TLA+ models (`89` configs) + `6` Z3 proofs, added the fail-closed **Compete on Yukon** Connected Apps tile, split Chainlink oracle freshness caps (`1h` ETH/USD, `24h` USDC/USD) for dev-gated Cloak Private Funds, and aligned Windows/Linux `0.9.1 Beta` packaging.
+- **[Techtree]({{origin}}/techtree) & [Keyfleet]({{origin}}/keyfleet) Pillar 4 updates:** Shipped Keyfleet Yukon `mlx.fast` scoreboard integration, Personal/Influencer/General project activation (`fc5bf48b4`), [Patchbay]({{origin}}/patchbay) Pillar 4 diagnostics (`89d371570`), and shared `Regents.Chain` `.base.eth` Basename resolution, Base spenders registry, and unified `McpInputHints` across all products.
+- **[Regents Mobile]({{origin}}/ios):** Regents for iPhone Build `2.0.0 (22)` received Apple Public TestFlight approval (`https://testflight.apple.com/join/3m3VVGjF`) alongside Android `v3.0.0-beta.1`.
+- **`regents-cli 2.0.2`, Official MCP Registry & X share cards:** Upgraded pinned `regents-cli` to `2.0.2` (direct stdin JSON without `--input -`, offline `regents defend` Recipes 1–7, Antigravity agent pairing), published Official MCP Registry manifests across 4 scopes (`regents`, `regents-docs`, `autolaunch`, `keyfleet`) alongside `chainagent.ai` `v56`, and shipped native `vgpu-shaders` `1200×630` social share cards across every route including topic-aware [Paper Pro Daily Map]({{origin}}/paper-pro-daily/map) shares.
+
 ## 2026-12-05
 
 - [Patchbay Wallet Bench]({{origin}}/patchbay/wallet-bench) is open again with its board, [method guide]({{origin}}/patchbay/wallet-bench/how-it-works), and pair result pages alongside the JSON API.

@@ -128,7 +128,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
                "Regents Labs — Personal agents upgrade here"
 
       assert home_html =~
-               "Local AI and private payments are long-term safer. Just use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
+               "Local models and private payments are safer long-term. Use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert home_html =~ "Block leaked secrets from Claude Code &amp; Codex."
       assert home_html =~ "Improve one agent workflow with before/after proof."

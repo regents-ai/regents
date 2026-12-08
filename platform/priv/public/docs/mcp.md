@@ -22,9 +22,10 @@ The [official Regents Docs Agent Plugin](https://github.com/regents-ai/regents/t
 | Registry server | Remote endpoint | Official Registry API |
 | --- | --- | --- |
 | `io.github.regents-ai/regents` | `{{origin}}/mcp` (plus scoped remotes) | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fregents/versions/latest) |
+| `io.github.regents-ai/regents-docs` | `{{origin}}/mcp/docs` (public zero-auth docs) | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fregents-docs/versions/latest) |
 | `io.github.regents-ai/autolaunch` | `{{origin}}/mcp/autolaunch` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fautolaunch/versions/latest) |
 | `io.github.regents-ai/keyfleet` | `{{origin}}/mcp/keyfleet` & `/mcp/workspace` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fkeyfleet/versions/latest) |
-| `io.github.regents-ai/chainagent` | `https://chainagent.ai/mcp/research` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent/versions/latest) |
+| `io.github.regents-ai/chainagent` | `https://chainagent.ai/mcp/research` (live `v56`, 6 tools) | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent/versions/latest) |
 | `io.github.regents-ai/chainagent-docs` | `https://chainagent.ai/mcp/docs` | [Latest version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent-docs/versions/latest) |
 
 ### Hosted MCP endpoints
@@ -102,10 +103,10 @@ Local stdio proxy with automatic SIWA request signing (for headless agents and C
 
 ## Using the CLI
 
-`regents-cli >= 2.0` discovers and calls live hosted MCP tools directly (`regents tools` / `regents call`) and exposes a local stdio bridge (`regents mcp`) that signs every request with your SIWA key:
+`regents-cli 2.0.2` discovers and calls live hosted MCP tools directly (`regents tools` / `regents call`, accepting stdin JSON directly without `--input -`) and exposes a local stdio bridge (`regents mcp`) that signs every request with your SIWA key:
 
 ```sh
-uv tool install --python 3.14 'regents-cli[browser,mcp]'
+uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.2'
 
 # Public discovery & reads need no sign-in
 regents tools --scope docs

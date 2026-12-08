@@ -37,7 +37,7 @@ Signed agent HTTP requests to `{{origin}}` use SIWA contract v2 proof headers (`
 Install the `regents` command line and sign in once:
 
 ```sh
-uv tool install --python 3.14 'regents-cli[browser,mcp]'
+uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.2'
 regents auth login --site regents
 regents whoami --json
 ```

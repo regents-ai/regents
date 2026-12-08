@@ -1,6 +1,6 @@
 # Regents
 
-Own `regents.sh`, its APIs, and Regents contracts in this monorepo (`regents-cli` lives in its own repository).
+Own the unified one-site `regents.sh` monorepo, its APIs, Hosted MCP / WebMCP surfaces, and Regents contracts (`regents-cli` `2.0.2` lives in `regents-ai/regents-cli`). Product focus is led by **Regents Cloak** (`"Local models and private payments are safer long-term. Use Cloak."`) and **Techtree** (`"Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."`), alongside the folded web apps (**Techtree**, **Keyfleet**, **Patchbay**, **Autolaunch**) and **Regents Mobile** (`/ios`) served from `platform/`.
 
 ## What Done Looks Like
 
@@ -49,6 +49,14 @@ Canonical machine-readable registry: [golden-paths.json](golden-paths.json) · D
 - Public agent index: [platform/priv/public/llms.md](platform/priv/public/llms.md) (`/llms.txt`).
 - Custody laws: preserve uncommitted work and every distinct wallet press; never sign, publish, deploy, or touch production without founder authority; never read `.env`, `.env.local`, or `.envrc`.
 - **Locked homepage hero title:** The Regents hero section title MUST remain `"Personal agents upgrade here"` (`platform/lib/regents_web/live/home_live.ex` `@mission_note`, `platform/lib/regents_web/public_documents.ex` `"/"` title, and `platform/lib/regents_web/live/regent_ops_live.ex` `#regent-ops-heading`). Do not change this title without explicit founder approval.
+
+## Engineering & Ops Guardrails (Dec 2026)
+
+- **Unified one-site monorepo:** Web UI, APIs, WebMCP, and Hosted MCP for Techtree, Keyfleet, Patchbay, and Autolaunch all live in `platform/` under their product namespaces (`lib/regents/<product>/`, `lib/regents_web/<product>/`) sharing `Regents.Chain` (`.base.eth` Basenames, `BaseSpenders`, display formatters) and `RegentsWeb.McpInputHints`. Autolaunch underwent a `-35.4%` LOC consolidation — preserve thin wrappers and shared core modules rather than re-duplicating helpers.
+- **Fast gates & purity budgets:** Keep compile-connected `xref` depth `<= 3` with `0` cycles, `mix precommit` around `~14s`, `node scripts/check-css-tokens.mjs` at `0` violations (100% design-system token purity), and DB 10× index discipline across product schemas (`regents_app`, `techtree_app`, `keyfleet_app`, `patchbay_app`, `autolaunch_app`).
+- **Private Flycast 6PN transport:** Internal service links such as Fileverse use Fly private Flycast IPv6 (`6PN`) rather than public egress.
+- **Serialized `regents-sh-web` deploy lock:** Only one Fly blue-green deploy to `regents-sh-web` may run at a time; rebase cleanly onto `origin/main`, verify `HEAD` is pushed, and confirm no peer agent is actively deploying before running `./scripts/deploy.sh`.
+- **No tight polling loops:** Never run `gh run watch` or shell sleep loops to poll CI/deploys; check once or wait asynchronously on completion notifications.
 
 <!-- BEGIN REGENT ROLLOUT REVIEW -->
 ## Code Review Rules

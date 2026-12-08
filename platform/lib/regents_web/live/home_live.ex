@@ -11,7 +11,7 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.Live.Session
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
 
-  @mission_line_1 "Local AI and private payments are long-term safer. Just use Cloak."
+  @mission_line_1 "Local models and private payments are safer long-term. Use Cloak."
   @mission_line_2 "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
   @mission "#{@mission_line_1} #{@mission_line_2}"
   # LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval.

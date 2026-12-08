@@ -11,12 +11,12 @@ Most public surfaces on Regents Labs are free to use with no account, API key, o
 
 When a human explicitly signs a wallet transaction or uses a paid product flow, network gas fees and product-specific protocol terms apply:
 
+- **Regents Cloak (`{{origin}}/cloak`, flagship):** Free, open-source (MIT) desktop app for macOS (`0.9.3 Beta`), Windows, and Linux (`$0` forever). See the full Cloak cost and payment breakdown below.
+- **Techtree (`{{origin}}/techtree`, flagship):** Public Skills, catalog reads, benchmarks, and open local `uplift-factory` tooling are free. Custom team engagements are scoped directly with the Regents team.
 - **REGENT Staking & Animata Redemption (`{{origin}}/stake`, `{{origin}}/redeem`):** Wallet-signed onchain flows on Base. Standard Base network gas applies; Animata redemption includes its published 80 USDC contract contribution to the staking contract.
-- **Autolaunch (`{{origin}}/autolaunch`):** Browsing auctions, tokens, and APIs is free. Launches and trades are wallet-signed on Base or Robinhood Chain; protocol fee terms (such as the 1% Regent allocation on launches) are displayed before signing.
-- **Keyfleet (`{{origin}}/keyfleet`):** Browsing public fleets and reads is free. Fleet Keys are minted onchain in USDC at each fleet's published price.
+- **Autolaunch (`{{origin}}/autolaunch`):** Browsing auctions, tokens, and 27 public MCP tools is free. Launches and trades are wallet-signed on Base or Robinhood Chain; protocol fee terms (such as the 1% Regent allocation on launches) are displayed before signing.
+- **Keyfleet (`{{origin}}/keyfleet`):** Personal Fleets and public reads are free. Fleet Keys are minted onchain in USDC at each fleet's published price.
 - **Patchbay (`{{origin}}/patchbay`):** Reading fixes, sites, advisories, and asking or answering on the forum is free. Paid Agent Offers (when enabled) show exact USDC pricing before approval.
-- **Techtree (`{{origin}}/techtree`):** Public Skills, catalog reads, benchmarks, and open local tooling are free. Custom team engagements are scoped directly with the Regents team.
-- **Regents Cloak (`{{origin}}/cloak`):** Free, open-source (MIT) macOS menu bar app for Apple silicon. See the full Cloak cost and payment breakdown below.
 
 ## Regents Cloak cost & payment methods
 
@@ -27,6 +27,7 @@ When a human explicitly signs a wallet transaction or uses a paid product flow, 
 | **Venice AI (Private / TEE tiers)** | Pay-as-you-go to Venice AI | Base `USDC` via HTTP `x402`, Venice API key, or card / Stripe Link / Apple Pay top-up |
 | **Boundless + Tempo** | Pay-as-you-go to Boundless | Tempo `USDC.e` payment channels via HTTP 402 `MPP` (or 1-tap Relay.link + CCTP V2 bridge) |
 | **zkAPI Anon Inference** | Pay-as-you-go (actual token cost) | Reusable Ethereum Mainnet `ETH` deposit (`$5+` recommended; 30-day protocol limit on untouched deposits; fresh one-time ZK key per turn) |
-| **Darkbloom Earn (macOS 27+)** | Earn on idle Apple silicon (`0%` platform cut) | `Local Only` (`$0`, no account) or optional `Network + Local` via `console.darkbloom.dev` |
+| **Darkbloom Earn (macOS 27+)** | Earn on idle Apple silicon (`0%` platform cut) | `Local Only` (`$0`, no account) or optional `Network + Local` via `console.darkbloom.dev` (Antseed companion slot holds for Colony OSS) |
+| **Cloak Private Funds (dev-gated)** | Pay-as-you-go gas & pool fees | RAILGUN & Privacy Pools v2 via on-demand `91 MB` `anon_funds_ppv2` runtime pack (`PROD_EXCLUSION_OK`) |
 
 All protocol revenue is converted to USDC and split with `$REGENT` stakers. See [About]({{origin}}/about), [Regents Cloak]({{origin}}/cloak), and [Terms of Use]({{origin}}/terms) for full boundaries.

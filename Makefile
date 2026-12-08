@@ -74,7 +74,7 @@ check-alignment:
 	elixir scripts/check-one-site-alignment.exs
 # Live CLI surface check against regents-cli v2+ at the commit pinned here,
 # run by uv straight from GitHub. Move the pin in a commit.
-REGENTS_CLI_REV := 921c42498e5c51a6990ad49521988a78b2acf4ff
+REGENTS_CLI_REV := 65992d5cf8000d1155ab437772340f7d39632756
 check-cli:
 	uv run --no-project --with "regents-cli @ git+https://github.com/regents-ai/regents-cli@$(REGENTS_CLI_REV)" \
 	  python -c "from regents_cli.app import root; from regents_cli.site import MCP_SCOPES; \

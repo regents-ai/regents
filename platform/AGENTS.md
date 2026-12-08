@@ -22,6 +22,13 @@ again from it and moving that commit.
 
 - **Locked homepage hero title:** Do NOT change the hero section title `"Personal agents upgrade here"` in `lib/regents_web/live/home_live.ex` (`@mission_note`), `lib/regents_web/public_documents.ex` (`"/"`), or `lib/regents_web/live/regent_ops_live.ex` (`#regent-ops-heading`) without explicit founder approval.
 
+## Dec 2026 Engineering Posture & Ops Locks
+
+- **Flagship focus & unified one-site ownership:** Regents Cloak (`0.9.3 Beta` macOS + Windows/Linux parity) and Techtree are the flagship focus products; Techtree, Keyfleet, Patchbay, and Autolaunch web apps all live in this monorepo (`platform/`).
+- **Shared core & LOC discipline:** Put cross-product chain primitives (`.base.eth` Basenames + `.eth` ENS resolution, `BaseSpenders`, token formatters) in `Regents.Chain.*` / `RegentsWeb.Chain.*` and shared Hosted MCP input-wrapper hints in `RegentsWeb.McpInputHints` (preserving Autolaunch's `-35.4%` LOC consolidation).
+- **Compile, CSS, and DB budgets:** Maintain compile-connected `xref <= 3` with `0` cycles, `~14s` `mix precommit`, `0` violations in `node ../scripts/check-css-tokens.mjs .`, and DB 10× index coverage on hot filter/sort/join paths across product schemas.
+- **Private 6PN & serialized deploys:** Internal backend links (including Fileverse) use private Flycast IPv6 (`6PN`). Always honor the serialized `regents-sh-web` deploy lock (one deploy at a time from committed `origin/main`), and never run `gh run watch` tight polling loops.
+
 ## Adding a product
 
 - Add one entry to the list in `products/0` in `lib/regents/products.ex`, the one list of

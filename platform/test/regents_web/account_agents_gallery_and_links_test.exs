@@ -183,7 +183,7 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~ "Personal agents upgrade here"
 
       assert html =~
-               "Local AI and private payments are long-term safer. Just use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
+               "Local models and private payments are safer long-term. Use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert html =~ ~s(href="/app")
       assert html =~ "Enter App"
