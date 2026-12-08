@@ -170,17 +170,23 @@
 /* Guides index cards */
 .cg-index-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
 
 .cg-index-card {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.85rem;
   padding: clamp(1.25rem, 2.5vw, 1.85rem);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-lg);
   background: var(--cloak-card-bg);
+}
+
+.cg-index-card__actions {
+  margin-top: auto;
 }
 
 .cg-index-card__title {
@@ -738,12 +744,81 @@
   background: var(--cloak-card-bg);
 }
 
-.cg-figure img {
+.cg-figure img,
+.cg-figure video {
   display: block;
   width: 100%;
   height: auto;
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline);
+}
+
+.cg-figure video {
+  background: var(--palette-obsidian-deep);
+}
+
+/* Rendered Markdown prose inside structured guides */
+.cg-prose > :first-child {
+  margin-top: 0;
+}
+
+.cg-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.cg-prose p {
+  margin: 0 0 0.85rem;
+  font-size: 0.96875rem;
+  line-height: 1.65;
+}
+
+.cg-prose h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.cg-prose ul,
+.cg-prose ol {
+  margin: 0 0 1rem;
+  padding-inline-start: 1.35rem;
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.96875rem;
+  line-height: 1.62;
+}
+
+.cg-prose a {
+  color: var(--palette-cell-rise);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+:root[data-theme="light"] .cg-prose a {
+  color: var(--cloak-popover-link);
+}
+
+.cg-prose--compact p {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  color: var(--color-fg-muted);
+  line-height: 1.48;
+}
+
+.cg-callout .cg-prose p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.cg-table td.cg-prose p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.cg-security-note .cg-prose p {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
 .cg-figure figcaption,
@@ -1034,6 +1109,12 @@
 
   .cg-toc-mobile {
     display: block;
+  }
+}
+
+@media (max-width: 860px) {
+  .cg-index-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

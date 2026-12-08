@@ -38,7 +38,8 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         network_spec: Guides.network_spec(:base),
         asset_spec: Guides.active_asset_spec(default_opts),
         asset_normalized_note: nil,
-        pending_normalized_note: nil
+        pending_normalized_note: nil,
+        structured_content: nil
       )
       |> maybe_refresh_cloak_stars()
       |> maybe_refresh_cloak_release()
@@ -175,8 +176,10 @@ defmodule RegentsWeb.Cloak.GuidesLive do
   defp assign_guide_state(socket, guide, %GuideOptions{} = options, note) do
     checksums = socket.assigns.checksums
     form = build_form(current_form_params(options))
+    effective_opts = if guide.interactive_options?, do: options, else: nil
     markdown = Guides.markdown(guide, options, checksums)
     agent_prompt = Guides.agent_prompt(guide, options, checksums)
+    structured = Guides.structured_content(guide, checksums)
 
     socket
     |> assign(
@@ -188,12 +191,13 @@ defmodule RegentsWeb.Cloak.GuidesLive do
       toc: Guides.toc(guide),
       markdown: markdown,
       agent_prompt: agent_prompt,
-      markdown_path: Guides.markdown_path(guide.slug, options),
-      ask_ai: Guides.ask_ai_links(guide, options),
+      markdown_path: Guides.markdown_path(guide.slug, effective_opts),
+      ask_ai: Guides.ask_ai_links(guide, effective_opts),
       posture: Guides.posture_meta(options),
       network_spec: Guides.network_spec(options.network),
       asset_spec: Guides.active_asset_spec(options),
-      asset_normalized_note: note
+      asset_normalized_note: note,
+      structured_content: structured
     )
   end
 
@@ -270,10 +274,10 @@ defmodule RegentsWeb.Cloak.GuidesLive do
           </nav>
 
           <header class="cg-hero">
-            <p class="cloak-pill">Regents Cloak · Interactive Guides · {@checksums.tag}</p>
+            <p class="cloak-pill">Regents Cloak · Guides · {@checksums.tag}</p>
             <h1 id="cloak-guides-heading" class="cg-title">Cloak Guides</h1>
             <p class="cg-lede">
-              Hands-on, interactive walkthroughs for private local AI, isolated per-transaction Tor circuits, and verifiable privacy setups. Toggle your exact path and copy agent-ready instructions in one click.
+              Practical walkthroughs for anonymous cloud AI, Android install and desktop pairing, idle earning with Darkbloom, offline local models, the Radial Command Wheel, and Privacy Pools v2 over per-transaction Tor.
             </p>
             <div class="cg-top-actions">
               <Regent.Primitives.copy_button
@@ -309,7 +313,14 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                 <.link navigate={Guides.guide_path(guide.slug)}>{guide.title}</.link>
               </h2>
               <p class="cg-index-card__body">{guide.summary}</p>
-              <ul class="cg-choice-chips" aria-label="Interactive choices in this guide">
+              <ul
+                class="cg-choice-chips"
+                aria-label={
+                  if guide.interactive_options?,
+                    do: "Interactive choices in this guide",
+                    else: "Topics covered in this guide"
+                }
+              >
                 <li :for={choice <- guide.interactive_choices} class="cg-choice-chip">
                   {choice}
                 </li>
@@ -319,7 +330,9 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                   navigate={Guides.guide_path(guide.slug)}
                   class="rg-button rg-button--primary"
                 >
-                  <span class="rg-button__label">Open Interactive Guide</span>
+                  <span class="rg-button__label">
+                    {if guide.interactive_options?, do: "Open Interactive Guide", else: "Read Guide"}
+                  </span>
                 </.link>
                 <a
                   href={Guides.markdown_path(guide.slug)}
@@ -382,8 +395,8 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         <div
           id="cloak-guide-shell"
           class="cloak cloak-guides-shell"
-          phx-hook=".GuideMath"
-          data-math-enabled={to_string(@options.show_math)}
+          phx-hook={@guide.supports_math? && ".GuideMath"}
+          data-math-enabled={to_string(@guide.supports_math? and @options.show_math)}
         >
           <div class="cg-layout">
             <article class="cg-article" aria-labelledby="cg-guide-heading">
@@ -468,23 +481,55 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                     </div>
                   </span>
 
-                  <.link navigate={~p"/cloak/download/mac"} class="rg-button rg-button--primary">
-                    <span class="rg-button__label">Download Cloak</span>
-                  </.link>
+                  <%= if @structured_content && @structured_content.cta_external? do %>
+                    <a
+                      href={@structured_content.cta_href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="rg-button rg-button--primary"
+                    >
+                      <span class="rg-button__label">{@structured_content.cta_label}</span>
+                    </a>
+                  <% else %>
+                    <.link
+                      navigate={
+                        (@structured_content && @structured_content.cta_href) ||
+                          ~p"/cloak/download/mac"
+                      }
+                      class="rg-button rg-button--primary"
+                    >
+                      <span class="rg-button__label">
+                        {(@structured_content && @structured_content.cta_label) || "Download Cloak"}
+                      </span>
+                    </.link>
+                  <% end %>
                 </div>
 
-                <div class="cg-callout cg-callout--info" role="note">
-                  <div class="cg-callout__head">Release availability</div>
-                  <p>
-                    <strong>Cloak {@checksums.release} (macOS)</strong>
-                    is live today with bundled Tor and global <code>Anon only</code>
-                    mode. Full <strong>Anon Funds</strong>
-                    (clickable Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) ships to production in
-                    <strong>Cloak v0.9.0</strong>
-                    and is previewable today in <code>Cloak Dev</code>
-                    builds from source.
-                  </p>
-                </div>
+                <%= if @structured_content do %>
+                  <div
+                    :if={@structured_content.hero_callout}
+                    class={["cg-callout", "cg-callout--#{@structured_content.hero_callout.tone}"]}
+                    role="note"
+                  >
+                    <div class="cg-callout__head">{@structured_content.hero_callout.title}</div>
+                    <div class="cg-prose">
+                      {Guides.render_prose_markdown(@structured_content.hero_callout.body_md)}
+                    </div>
+                  </div>
+                <% else %>
+                  <div class="cg-callout cg-callout--info" role="note">
+                    <div class="cg-callout__head">Release availability</div>
+                    <p>
+                      <strong>Cloak {@checksums.release} (macOS)</strong>
+                      is live today with bundled Tor and global <code>Anon only</code>
+                      mode. Full <strong>Anon Funds</strong>
+                      (clickable Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) ships to production in
+                      <strong>Cloak v0.9.0</strong>
+                      and is previewable today in <code>Cloak Dev</code>
+                      builds from source.
+                    </p>
+                  </div>
+                <% end %>
               </header>
 
               <%!-- Mobile TOC --%>
@@ -501,809 +546,24 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                 </ol>
               </details>
 
-              <%!-- Interactive Ash Guide Configurator --%>
-              <section id="configure-guide" class="cg-config-card" aria-labelledby="cg-config-title">
-                <div class="cg-config-card__head">
-                  <div>
-                    <p class="cg-kicker">Interactive path · Powered by Ash</p>
-                    <h2 id="cg-config-title" class="cg-config-card__title">
-                      Tailor every step to your setup
-                    </h2>
-                  </div>
-                  <div class="cg-config-card__right">
-                    <span class={["cg-posture", "cg-posture--#{@posture.id}"]}>
-                      {@posture.label}
-                    </span>
-                    <button
-                      type="button"
-                      class="cg-reset-btn"
-                      phx-click="reset_options"
-                    >
-                      Reset defaults
-                    </button>
-                  </div>
-                </div>
-                <p class="cg-config-card__sub">
-                  {@posture.detail} Switching any choice below updates the steps, terminal commands, URL query string, and
-                  <strong>Copy for Agent</strong>
-                  payload live.
-                </p>
-
-                <.form
-                  for={@form}
-                  id="cloak-guide-options-form"
-                  phx-change="configure"
-                  class="cg-config-grid"
-                >
-                  <div class="cg-control">
-                    <span class="cg-control__label">Install method</span>
-                    <div class="cg-seg" role="group" aria-label="Install method">
-                      <.option_pill
-                        field="install_method"
-                        value="homebrew"
-                        active={@options.install_method == :homebrew}
-                        label="Homebrew"
-                      />
-                      <.option_pill
-                        field="install_method"
-                        value="dmg"
-                        active={@options.install_method == :dmg}
-                        label="Signed DMG"
-                      />
-                    </div>
-                  </div>
-
-                  <div class="cg-control">
-                    <span class="cg-control__label">Tor routing</span>
-                    <div class="cg-seg" role="group" aria-label="Tor routing">
-                      <.option_pill
-                        field="tor_mode"
-                        value="anon_only"
-                        active={@options.tor_mode == :anon_only}
-                        label="Global Anon only"
-                      />
-                      <.option_pill
-                        field="tor_mode"
-                        value="wallet_only"
-                        active={@options.tor_mode == :wallet_only}
-                        label="Per-Wallet Tor"
-                      />
-                    </div>
-                  </div>
-
-                  <div class="cg-control cg-control--wide">
-                    <span class="cg-control__label">Wallet setup</span>
-                    <div class="cg-seg" role="group" aria-label="Wallet setup">
-                      <.option_pill
-                        field="wallet_source"
-                        value="create_new"
-                        active={@options.wallet_source == :create_new}
-                        label="Create New"
-                      />
-                      <.option_pill
-                        field="wallet_source"
-                        value="import_seed"
-                        active={@options.wallet_source == :import_seed}
-                        label="Import 12 Words"
-                      />
-                      <.option_pill
-                        field="wallet_source"
-                        value="viewing_key"
-                        active={@options.wallet_source == :viewing_key}
-                        label="Viewing Key"
-                      />
-                      <.option_pill
-                        field="wallet_source"
-                        value="hardware_usb"
-                        active={@options.wallet_source == :hardware_usb}
-                        label="Ledger / Trezor"
-                      />
-                    </div>
-                  </div>
-
-                  <div class="cg-control">
-                    <span class="cg-control__label">Network</span>
-                    <div class="cg-seg" role="group" aria-label="Network">
-                      <.option_pill
-                        field="network"
-                        value="base"
-                        active={@options.network == :base}
-                        label="Base"
-                      />
-                      <.option_pill
-                        field="network"
-                        value="ethereum"
-                        active={@options.network == :ethereum}
-                        label="Ethereum"
-                      />
-                      <.option_pill
-                        field="network"
-                        value="sepolia"
-                        active={@options.network == :sepolia}
-                        label="Sepolia"
-                      />
-                    </div>
-                  </div>
-
-                  <div class="cg-control">
-                    <span class="cg-control__label">Asset</span>
-                    <div class="cg-seg" role="group" aria-label="Asset">
-                      <.option_pill
-                        field="asset"
-                        value="usdc"
-                        active={@options.asset == :usdc}
-                        label="USDC"
-                      />
-                      <.option_pill
-                        field="asset"
-                        value="eth"
-                        active={@options.asset == :eth}
-                        label="ETH"
-                      />
-                      <.option_pill
-                        field="asset"
-                        value="usdt"
-                        active={@options.asset == :usdt}
-                        disabled={not @network_spec.usdt_supported?}
-                        label="USDT"
-                      />
-                    </div>
-                  </div>
-
-                  <div class="cg-control cg-control--toggles cg-control--wide">
-                    <button
-                      type="button"
-                      class={["cg-switch-pill", @options.multi_rpc_quorum && "is-on"]}
-                      phx-click="toggle_option"
-                      phx-value-field="multi_rpc_quorum"
-                      aria-pressed={to_string(@options.multi_rpc_quorum)}
-                    >
-                      <span class="cg-switch-dot" aria-hidden="true"></span>
-                      <span>Multi-RPC quorum (2+ HTTPS RPCs)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      class={["cg-switch-pill", @options.prewarm_circuits && "is-on"]}
-                      phx-click="toggle_option"
-                      phx-value-field="prewarm_circuits"
-                      aria-pressed={to_string(@options.prewarm_circuits)}
-                    >
-                      <span class="cg-switch-dot" aria-hidden="true"></span>
-                      <span>Pre-warm ZK circuits upfront</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      class={["cg-switch-pill", @options.show_math && "is-on"]}
-                      phx-click="toggle_option"
-                      phx-value-field="show_math"
-                      aria-pressed={to_string(@options.show_math)}
-                    >
-                      <span class="cg-switch-dot" aria-hidden="true"></span>
-                      <span>Show LaTeX crypto proofs</span>
-                    </button>
-                  </div>
-                </.form>
-
-                <p :if={@asset_normalized_note} class="cg-ash-note" role="status">
-                  {@asset_normalized_note}
-                </p>
-              </section>
-
-              <%!-- STEP 1 --%>
-              <section id="step-1-install" class="cg-step" aria-labelledby="step-1-title">
-                <div class="cg-step__head">
-                  <h2 id="step-1-title">1. Install Cloak (macOS — No Account Needed)</h2>
-                  <div class="cg-inline-toggle" role="group" aria-label="Step 1 install choice">
-                    <.option_pill
-                      field="install_method"
-                      value="homebrew"
-                      active={@options.install_method == :homebrew}
-                      label="Homebrew"
-                    />
-                    <.option_pill
-                      field="install_method"
-                      value="dmg"
-                      active={@options.install_method == :dmg}
-                      label="Signed DMG"
-                    />
-                  </div>
-                </div>
-
-                <ul class="cg-bullets">
-                  <li>
-                    <strong>No sign-up or Regents account required.</strong>
-                    Cloak runs 100% locally with bundled Tor included (you do not need to install Tor separately).
-                  </li>
-                </ul>
-
-                <%= if @options.install_method == :homebrew do %>
-                  <ul class="cg-bullets">
-                    <li>
-                      Install via Homebrew (also installs the <code>cloak</code> CLI):
-                    </li>
-                  </ul>
-                  <.code_block
-                    id="code-install-brew"
-                    lang="bash"
-                    title="Install Regents Cloak via Homebrew"
-                    code="brew install --cask regents-ai/tap/regents-cloak"
-                    guide={@guide}
-                    options={@options}
-                  />
-                  <ul class="cg-bullets">
-                    <li>
-                      <em>(Optional verification)</em>
-                      Confirm Apple Developer ID signature (Team <code>{@checksums.team_id}</code>) and Gatekeeper notarization after installing:
-                    </li>
-                  </ul>
-                  <.code_block
-                    id="code-verify-brew"
-                    lang="bash"
-                    title="Verify Apple signature and notarization"
-                    code={"codesign -dvv --strict \"/Applications/Cloak.app\"\nspctl --assess --type execute -vv \"/Applications/Cloak.app\""}
-                    guide={@guide}
-                    options={@options}
-                  />
-                <% else %>
-                  <ul class="cg-bullets">
-                    <li>
-                      Download <code>{@checksums.dmg_filename}</code>
-                      from
-                      <.link navigate={~p"/cloak/download/mac"} class="cg-link">
-                        https://regents.sh/cloak/download/mac
-                      </.link>
-                      (or <a
-                        href={@checksums.release_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="cg-link"
-                      >
-                        GitHub Releases
-                      </a>).
-                    </li>
-                    <li>
-                      Drag <strong>Cloak</strong> into <code>/Applications</code> and open it.
-                    </li>
-                    <li>
-                      <em>(Optional verification)</em>
-                      Check the download against <code>SHA256SUMS.txt</code>
-                      on GitHub Releases or <.link
-                        navigate={~p"/cloak/install#verify"}
-                        class="cg-link"
-                      >https://regents.sh/cloak/install#verify</.link>:
-                    </li>
-                  </ul>
-                  <.code_block
-                    id="code-verify-dmg"
-                    lang="bash"
-                    title="Verify downloaded DMG SHA-256"
-                    code={"shasum -a 256 ~/Downloads/#{@checksums.dmg_filename}\n# Expected (#{@checksums.tag}): #{@checksums.dmg_sha256}"}
-                    guide={@guide}
-                    options={@options}
-                  />
-                  <figure class="cg-figure">
-                    <img
-                      src={~p"/images/cloak/install-window.webp"}
-                      width="640"
-                      height="388"
-                      loading="lazy"
-                      alt="Regents Cloak DMG installer window showing Cloak.app dragged into Applications"
-                    />
-                    <figcaption>
-                      Signed and Apple-notarized DMG (<code>{@checksums.tag}</code>): drag
-                      <code>Cloak.app</code>
-                      to <code>/Applications</code>.
-                    </figcaption>
-                  </figure>
-                <% end %>
-              </section>
-
-              <%!-- STEP 2 --%>
-              <section id="step-2-tor" class="cg-step" aria-labelledby="step-2-title">
-                <div class="cg-step__head">
-                  <h2 id="step-2-title">2. Lock On Fresh Per-Tx Tor Circuits</h2>
-                  <div class="cg-inline-toggle" role="group" aria-label="Step 2 Tor mode">
-                    <.option_pill
-                      field="tor_mode"
-                      value="anon_only"
-                      active={@options.tor_mode == :anon_only}
-                      label="Global Anon only"
-                    />
-                    <.option_pill
-                      field="tor_mode"
-                      value="wallet_only"
-                      active={@options.tor_mode == :wallet_only}
-                      label="Per-Wallet Tor"
-                    />
-                  </div>
-                </div>
-
-                <%= if @options.tor_mode == :anon_only do %>
-                  <p class="cg-p">
-                    Open <strong>Cloak → Settings → General → Connections</strong>
-                    and select <strong>Anon only</strong>. This locks Tor on globally inside Cloak’s Supervisor with zero clearnet fallback across every tab, CLI command, and transaction.
-                  </p>
-                <% else %>
-                  <p class="cg-p">
-                    Keep <strong>Direct clearnet (disable Tor)</strong>
-                    switched <strong>off</strong>
-                    inside <strong>Anon Funds / Shielded Wallet → Privacy &amp; Nodes</strong>. Every wallet RPC, bulk ASP sync, and relayer request remains locked to fresh Tor circuits while other Cloak tabs stay flexible.
-                  </p>
-                <% end %>
-
-                <figure class="cg-figure">
-                  <img
-                    src={~p"/images/cloak/guides/settings-connections.webp"}
-                    width="1200"
-                    height="800"
-                    loading="lazy"
-                    alt="Regents Cloak Settings showing Connections mode selector with Local only, Anon only, and All modes"
-                  />
-                  <figcaption>
-                    Cloak Settings → General → Connections. Picking <strong>Anon only</strong>
-                    enforces Tor globally with zero clearnet fallback.
-                  </figcaption>
-                </figure>
-
-                <h3 class="cg-h3">
-                  What Cloak does automatically under the hood (zero config needed)
-                </h3>
-                <ul class="cg-bullets">
-                  <li>
-                    Runs its bundled <code>tor</code>
-                    daemon on an owner-only Unix socket with <code>IsolateSOCKSAuth</code>
-                    and remote DNS (<code>ATYP=0x03</code>).
-                  </li>
-                  <li>
-                    Mints fresh random <strong>128-bit SOCKS5 credentials</strong>
-                    on every RPC, ASP, and relayer request — so every transaction and quote uses its own Tor circuit.
-                  </li>
-                  <li>
-                    Disables TLS session resumption (<code>Resumption::disabled()</code>) and HTTP connection pooling (<code>pool_max_idle_per_host(0)</code>) so relayers and RPCs cannot correlate two circuits via TLS session tickets.
-                  </li>
-                  <li>
-                    Enforces a <strong>bulk-only ASP firewall</strong>
-                    (blocks individual note <code>/labels</code>
-                    lookups) and fails closed if Tor drops.
-                  </li>
-                </ul>
-
-                <.tor_isolation_diagram />
-
-                <div :if={@options.show_math} class="cg-math-card">
-                  <div class="cg-math-card__head">Circuit Unlinkability Model (LaTeX)</div>
-                  <div class="cg-math-card__body">
-                    {Guides.render_markdown(
-                      "For each wallet action $i \\in \\{\\text{deposit},\\; \\text{ASP}_{\\text{bulk}},\\; \\text{quote},\\; \\text{relay}\\}$, Cloak draws a fresh uniform SOCKS5 credential:\n\n$$u_i \\leftarrow \\{0,1\\}^{128}, \\qquad C_i \\perp C_j \\quad (i \\neq j)$$\n\nWith `Resumption::disabled()` and `pool_max_idle_per_host(0)`, neither IP exits nor TLS session tickets link $C_{\\text{deposit}}$, $C_{\\text{ASP}}$, and $C_{\\text{relay}}$."
-                    )}
-                  </div>
-                </div>
-
-                <%= if @options.multi_rpc_quorum do %>
-                  <div class="cg-subcard">
-                    <div class="cg-subcard__head">
-                      <strong>Multi-RPC Quorum Enabled</strong>
-                      <span class="cg-badge cg-badge--ok">Fail-closed quorum</span>
-                    </div>
-                    <p class="cg-p">
-                      Under <strong>Privacy &amp; Nodes → Configure…</strong>, add
-                      <strong>2+ independent HTTPS RPC URLs</strong>
-                      for <strong>{@network_spec.name}</strong>
-                      so Cloak cross-checks finalized block hashes over independent Tor circuits and halts if providers disagree:
-                    </p>
-                    <.code_block
-                      id="code-multi-rpc"
-                      lang="json"
-                      title={"Configure 2+ independent HTTPS RPCs for #{@network_spec.name}"}
-                      code={
-                        ~s|{\n  "network": "#{@options.network}",\n  "rpc_urls": [\n    "https://rpc-provider-a.example/#{@options.network}",\n    "https://rpc-provider-b.example/#{@options.network}"\n  ],\n  "quorum_required": 2\n}|
-                      }
-                      guide={@guide}
-                      options={@options}
-                    />
-                  </div>
-                <% else %>
-                  <p class="cg-p cg-p--muted">
-                    <em>Optional hardening:</em>
-                    Toggle
-                    <button
-                      type="button"
-                      class="cg-inline-link-btn"
-                      phx-click="toggle_option"
-                      phx-value-field="multi_rpc_quorum"
-                    >
-                      Multi-RPC quorum
-                    </button>
-                    above to add 2+ independent HTTPS RPC URLs under
-                    <strong>Privacy &amp; Nodes → Configure…</strong>
-                    for fail-closed finalized block-hash checks.
-                  </p>
-                <% end %>
-              </section>
-
-              <%!-- STEP 3 --%>
-              <section id="step-3-wallet" class="cg-step" aria-labelledby="step-3-title">
-                <div class="cg-step__head">
-                  <h2 id="step-3-title">3. Create or Import a Wallet</h2>
-                  <div class="cg-inline-toggle" role="group" aria-label="Step 3 wallet source">
-                    <.option_pill
-                      field="wallet_source"
-                      value="create_new"
-                      active={@options.wallet_source == :create_new}
-                      label="Create New"
-                    />
-                    <.option_pill
-                      field="wallet_source"
-                      value="import_seed"
-                      active={@options.wallet_source == :import_seed}
-                      label="Import Seed"
-                    />
-                    <.option_pill
-                      field="wallet_source"
-                      value="viewing_key"
-                      active={@options.wallet_source == :viewing_key}
-                      label="Viewing Key"
-                    />
-                    <.option_pill
-                      field="wallet_source"
-                      value="hardware_usb"
-                      active={@options.wallet_source == :hardware_usb}
-                      label="USB Hardware"
-                    />
-                  </div>
-                </div>
-
-                <%= case @options.wallet_source do %>
-                  <% :create_new -> %>
-                    <div class="cg-branch-card">
-                      <div class="cg-branch-card__head">
-                        <h3>Create wallet</h3>
-                        <span class="cg-badge cg-badge--ok">Recommended · Strongest privacy</span>
-                      </div>
-                      <ul class="cg-bullets">
-                        <li>
-                          Open <strong>Anon Funds / Shielded Wallet</strong>
-                          in Cloak and click <strong>Create wallet</strong>.
-                        </li>
-                        <li>
-                          Generates a fresh <strong>12-word BIP-39 recovery phrase</strong>
-                          locally and seals it in your macOS Keychain (Touch ID / password protected).
-                        </li>
-                        <li>
-                          Write down all 12 words offline on paper or steel before funding. Using a fresh wallet prevents linking historical public EOA activity to new Privacy Pools v2 deposits.
-                        </li>
-                      </ul>
-                    </div>
-                  <% :import_seed -> %>
-                    <div class="cg-branch-card">
-                      <div class="cg-branch-card__head">
-                        <h3>Add existing (import 12-word phrase)</h3>
-                        <span class="cg-badge">Existing EOA</span>
-                      </div>
-                      <ul class="cg-bullets">
-                        <li>
-                          Click <strong>Add existing (import)</strong>
-                          and paste your existing <strong>12-word BIP-39 recovery phrase</strong>.
-                        </li>
-                        <li>
-                          Cloak restores your standard Ethereum EOA (<code>m/44'/60'/0'/0/0</code>) and deterministically derives/restores your Privacy Pools v2 vault keys on-device.
-                        </li>
-                      </ul>
-                      <div class="cg-callout cg-callout--warn">
-                        <div class="cg-callout__head">Privacy tip</div>
-                        <p>
-                          Importing an existing wallet works cleanly, but using a fresh wallet avoids linking old public EOA history to new Privacy Pools deposits.
-                        </p>
-                      </div>
-                    </div>
-                  <% :viewing_key -> %>
-                    <div class="cg-branch-card">
-                      <div class="cg-branch-card__head">
-                        <h3>Add existing (Viewing Key · Read-only)</h3>
-                        <span class="cg-badge">Watch-only</span>
-                      </div>
-                      <ul class="cg-bullets">
-                        <li>
-                          Click <strong>Add existing (import)</strong>
-                          and paste a <strong>Viewing Key</strong>
-                          for read-only shielded balance and ASP inclusion tracking.
-                        </li>
-                        <li>
-                          No spending keys are stored on this Mac. Switch to <strong>Create New</strong>, <strong>Import Seed</strong>, or
-                          <strong>USB Hardware</strong>
-                          when you want to sign deposits or private withdrawals.
-                        </li>
-                      </ul>
-                    </div>
-                  <% :hardware_usb -> %>
-                    <div class="cg-branch-card">
-                      <div class="cg-branch-card__head">
-                        <h3>USB Hardware… (Ledger or Trezor)</h3>
-                        <span class="cg-badge cg-badge--ok">Hardware-backed</span>
-                      </div>
-                      <ul class="cg-bullets">
-                        <li>
-                          Click <strong>USB Hardware…</strong>
-                          and connect your <strong>Ledger</strong>
-                          or <strong>Trezor</strong>
-                          over USB (<strong>Bluetooth is blocked</strong>
-                          by policy).
-                        </li>
-                        <li>
-                          Cloak derives shielded wallet keys deterministically from a hardware signature while keeping your hardware root seed offline.
-                        </li>
-                      </ul>
-                    </div>
-                <% end %>
-
-                <p class="cg-p">
-                  <strong>Local encryption &amp; clipboard hygiene:</strong>
-                  Local wallet state is encrypted on disk with <code>CSW2</code>
-                  AEAD (<code>0600</code>, opaque HMAC filename), and any copied secrets auto-clear from the macOS clipboard after
-                  <strong>30 seconds</strong>
-                  with <code>.currentHostOnly</code>
-                  so they never sync via Universal Clipboard.
-                </p>
-              </section>
-
-              <%!-- STEP 4 --%>
-              <section id="step-4-fund" class="cg-step" aria-labelledby="step-4-title">
-                <div class="cg-step__head">
-                  <h2 id="step-4-title">4. Fund the Wallet</h2>
-                  <div class="cg-inline-toggle" role="group" aria-label="Step 4 network">
-                    <.option_pill
-                      field="network"
-                      value="base"
-                      active={@options.network == :base}
-                      label="Base"
-                    />
-                    <.option_pill
-                      field="network"
-                      value="ethereum"
-                      active={@options.network == :ethereum}
-                      label="Ethereum"
-                    />
-                    <.option_pill
-                      field="network"
-                      value="sepolia"
-                      active={@options.network == :sepolia}
-                      label="Sepolia"
-                    />
-                  </div>
-                </div>
-
-                <ul class="cg-bullets">
-                  <li>
-                    Select <strong>{@network_spec.name}</strong>
-                    (Chain ID <code>{@network_spec.chain_id}</code>) at the top of Anon Funds / Shielded Wallet.
-                  </li>
-                  <li>
-                    Copy your <strong>Public address (<code>0x…</code>)</strong>
-                    under <strong>Addresses</strong>
-                    and send funds from an exchange or another wallet:
-                    <ul class="cg-bullets cg-bullets--nested">
-                      <li><strong>Gas:</strong> {@network_spec.gas_note}</li>
-                      <li>
-                        <strong>Selected asset:</strong> <code>{@asset_spec.symbol}</code>
-                        — <span class="cg-tabular">{@asset_spec.minimum}</span>
-                        ({@asset_spec.yield_note}).
-                      </li>
-                    </ul>
-                  </li>
-                </ul>
-
-                <div
-                  class="cg-table-wrap"
-                  tabindex="0"
-                  role="region"
-                  aria-label="Supported Privacy Pools v2 networks and minimums"
-                >
-                  <table class="cg-table">
-                    <thead>
-                      <tr>
-                        <th>Network</th>
-                        <th>Supported Assets &amp; Minimums</th>
-                        <th>Notes</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr class={@options.network == :base && "is-selected"}>
-                        <td><strong>Base</strong> <code>8453</code></td>
-                        <td class="cg-tabular">
-                          ETH (≥ 0.004 ETH), USDC → ppUSDC (≥ 10 USDC), ETH → ppETH (≥ 0.004 ETH)
-                        </td>
-                        <td>ppUSDC earns Aave v3 yield; lowest L2 gas</td>
-                      </tr>
-                      <tr class={@options.network == :ethereum && "is-selected"}>
-                        <td><strong>Ethereum</strong> <code>1</code></td>
-                        <td class="cg-tabular">
-                          ETH (≥ 0.004 ETH), USDC → ppUSDC, USDT → ppUSDT, ETH → ppETH
-                        </td>
-                        <td>Full mainnet liquidity and USDT support</td>
-                      </tr>
-                      <tr class={@options.network == :sepolia && "is-selected"}>
-                        <td><strong>Sepolia</strong> <code>11155111</code></td>
-                        <td class="cg-tabular">ETH, USDC, USDT</td>
-                        <td>Zero-cost rehearsal before mainnet</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <%!-- STEP 5 --%>
-              <section id="step-5-privacy-pools" class="cg-step" aria-labelledby="step-5-title">
-                <div class="cg-step__head">
-                  <h2 id="step-5-title">5. Use Privacy Pools v2 Over Per-Tx Tor</h2>
-                  <button
-                    type="button"
-                    class={["cg-switch-pill", @options.prewarm_circuits && "is-on"]}
-                    phx-click="toggle_option"
-                    phx-value-field="prewarm_circuits"
-                    aria-pressed={to_string(@options.prewarm_circuits)}
-                  >
-                    <span class="cg-switch-dot" aria-hidden="true"></span>
-                    <span>Pre-warm ZK circuits</span>
-                  </button>
-                </div>
-
-                <%= if @options.prewarm_circuits do %>
-                  <div class="cg-callout cg-callout--ok">
-                    <div class="cg-callout__head">Pre-warm ZK circuits (recommended)</div>
-                    <p>
-                      Click <strong>Pre-warm</strong>
-                      under <strong>Privacy &amp; Nodes</strong>
-                      once so Groth16 proving files are cached locally and SHA-256 verified upfront — preventing on-demand download timing leaks right before a transaction.
-                    </p>
-                  </div>
-                <% else %>
-                  <p class="cg-p cg-p--muted">
-                    <em>On-demand mode selected:</em>
-                    ZK circuit files will download and SHA-256 verify on your first shield/withdraw. Enable
-                    <strong>Pre-warm ZK circuits</strong>
-                    if you want zero download timing signals before transacting.
-                  </p>
-                <% end %>
-
-                <.privacy_pools_lifecycle_diagram />
-
-                <%= if @options.wallet_source == :viewing_key do %>
-                  <div class="cg-branch-card">
-                    <div class="cg-branch-card__head">
-                      <h3>Viewing Key mode (read-only ASP tracking)</h3>
-                      <span class="cg-badge">Watch-only</span>
-                    </div>
-                    <p class="cg-p">
-                      Cloak syncs the bulk Association Set Provider (ASP) root over an isolated Tor circuit and monitors which notes move from
-                      <strong>Pending ASP</strong>
-                      to <strong>Spendable</strong>. To deposit, withdraw, or ragequit, switch Step 3 to a signing wallet.
-                    </p>
-                  </div>
-                <% else %>
-                  <ol class="cg-flow-steps">
-                    <li>
-                      <strong>Deposit (Shield):</strong>
-                      Choose <strong>Privacy Pools v2</strong>, pick
-                      <strong>{@asset_spec.symbol}</strong>
-                      on <strong>{@network_spec.name}</strong>, enter a common, round deposit amount (e.g. {@asset_spec.example_amount}), and approve with <strong>Touch ID</strong>. Cloak broadcasts the deposit over a fresh Tor circuit and saves the encrypted note locally.
-                    </li>
-                    <li>
-                      <strong>Wait for ASP inclusion:</strong>
-                      Cloak syncs the Association Set Provider (ASP) in bulk over a separate Tor circuit (never querying your individual note). Once your deposit enters the active ASP root, the note moves from
-                      <code>Pending ASP</code>
-                      to <code>Spendable</code>.
-                    </li>
-                    <li>
-                      <strong>Withdraw or Pay Privately:</strong>
-                      Choose <strong>Withdraw / Pay</strong>, enter a fresh recipient address (<em>never</em>
-                      your original funding EOA — or use Cloak’s one-time ephemeral / ERC-5564 stealth address), review the relayer fee cap, and confirm with <strong>Touch ID</strong>. Cloak proves the withdrawal locally inside a
-                      <strong>zero-network sandbox</strong>
-                      and submits it to the Privacy Pools v2 relayer over a brand-new isolated Tor circuit separate from earlier RPC and ASP syncs.
-                    </li>
-                  </ol>
-
-                  <div class="cg-callout cg-callout--warn">
-                    <div class="cg-callout__head">Emergency exit (Ragequit)</div>
-                    <p>
-                      <strong>Ragequit</strong>
-                      is always available permissionlessly to exit directly back to the original depositor address if an ASP ever excludes a note — however, it breaks unlinkability and requires explicit confirmation.
-                    </p>
-                  </div>
-                <% end %>
-
-                <div :if={@options.show_math} class="cg-math-card">
-                  <div class="cg-math-card__head">
-                    Zero-Knowledge Note &amp; ASP Membership Proof (LaTeX)
-                  </div>
-                  <div class="cg-math-card__body">
-                    {Guides.render_markdown(
-                      "A Privacy Pools v2 note commits amount $v$, ASP label $\\ell$, nullifier key $k$, and randomness $r$:\n\n$$C = \\mathrm{Poseidon}(v,\\; \\ell,\\; k,\\; r), \\qquad h = \\mathrm{Poseidon}(k,\\; \\ell)$$\n\nInside Cloak's zero-network local prover sandbox, a private withdrawal constructs a Groth16 proof $\\pi_{\\text{Groth16}}$ showing:\n\n$$\\exists\\,(v, \\ell, k, r, \\mathrm{path}_{\\text{state}}, \\mathrm{path}_{\\text{ASP}}) : C \\in R_{\\text{state}} \\;\\land\\; \\ell \\in R_{\\text{ASP}} \\;\\land\\; h \\notin \\mathcal{N}$$\n\nOnly the nullifier $h$, new commitment $C'$, and public relayer fee cap reach the chain — never the link between $C$ and $h$."
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              <%!-- STEP 6 --%>
-              <section id="step-6-verify" class="cg-step" aria-labelledby="step-6-title">
-                <div class="cg-step__head">
-                  <h2 id="step-6-title">6. Verify Your Privacy Setup Anytime</h2>
-                </div>
-
-                <p class="cg-p">
-                  Click <strong>Privacy Audit…</strong>
-                  inside Anon Funds / Shielded Wallet to run a live self-check confirming every isolation invariant:
-                </p>
-
-                <ul class="cg-audit-grid">
-                  <li>
-                    <span class="cg-check-icon" aria-hidden="true">✓</span>
-                    <div>
-                      <strong>Isolated Tor</strong>
-                      <p>
-                        <code>IsolateSOCKSAuth</code>, remote DNS (<code>ATYP=0x03</code>), and TLS resumption disabled.
-                      </p>
-                    </div>
-                  </li>
-                  <li>
-                    <span class="cg-check-icon" aria-hidden="true">✓</span>
-                    <div>
-                      <strong>Encrypted CSW2 local state</strong>
-                      <p><code>0600</code> permissions with opaque HMAC filename on disk.</p>
-                    </div>
-                  </li>
-                  <li>
-                    <span class="cg-check-icon" aria-hidden="true">✓</span>
-                    <div>
-                      <strong>Verified ZK circuits</strong>
-                      <p>SHA-256 verification across every cached Groth16 proving artifact.</p>
-                    </div>
-                  </li>
-                  <li>
-                    <span class="cg-check-icon" aria-hidden="true">✓</span>
-                    <div>
-                      <strong>Live RPC quorum &amp; Chainlink checks</strong>
-                      <p>
-                        Plus optional <strong>Copy redacted proof</strong>
-                        (strips addresses, balances, and secrets) to share or archive.
-                      </p>
-                    </div>
-                  </li>
-                </ul>
-
-                <p class="cg-p">
-                  You can also inspect Cloak’s local runtime and cryptographic readiness from Terminal:
-                </p>
-
-                <.code_block
-                  id="code-cli-verify"
-                  lang="bash"
-                  title="Check Cloak runtime and cryptographic posture via CLI"
-                  code="cloak status\ncloak crypto-status"
+              <%= if @structured_content do %>
+                <.structured_guide_body
                   guide={@guide}
                   options={@options}
+                  content={@structured_content}
                 />
-              </section>
-
-              <%!-- SECURITY NOTE --%>
-              <section
-                id="security-note"
-                class="cg-security-note"
-                aria-labelledby="security-note-title"
-              >
-                <h2 id="security-note-title">Security Note (Dec 2026)</h2>
-                <p>
-                  Keep shielded balances modest while Privacy Pools and RAILGUN transition off BN254 Groth16 to next-generation and post-quantum proving, and always back up your 12-word recovery phrase offline before wiping or switching Macs.
-                </p>
-                <div class="cg-security-note__links">
-                  <.link navigate={~p"/cloak/guides"}>All Cloak guides</.link>
-                  <span aria-hidden="true">·</span>
-                  <.link navigate={~p"/cloak/install#verify"}>Verify release checksums</.link>
-                  <span aria-hidden="true">·</span>
-                  <a href="https://regents.sh/patchbay/cloak">Discuss on Patchbay</a>
-                </div>
-              </section>
+              <% else %>
+                <.privacy_pools_body
+                  guide={@guide}
+                  options={@options}
+                  form={@form}
+                  checksums={@checksums}
+                  posture={@posture}
+                  network_spec={@network_spec}
+                  asset_spec={@asset_spec}
+                  asset_normalized_note={@asset_normalized_note}
+                />
+              <% end %>
             </article>
 
             <aside class="cg-toc" aria-labelledby="cg-toc-title">
@@ -1314,32 +574,45 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                 </li>
               </ol>
 
-              <div class="cg-toc__summary">
-                <p class="cg-toc__title">Active Ash path</p>
-                <dl class="cg-toc__dl">
-                  <div>
-                    <dt>Install</dt><dd>
-                      {if @options.install_method == :homebrew, do: "Homebrew", else: "Signed DMG"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Tor</dt><dd>
-                      {if @options.tor_mode == :anon_only,
-                        do: "Global Anon only",
-                        else: "Per-Wallet Tor"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Wallet</dt><dd>{wallet_short_label(@options.wallet_source)}</dd>
-                  </div>
-                  <div>
-                    <dt>Network</dt><dd>{@network_spec.name}</dd>
-                  </div>
-                  <div>
-                    <dt>Asset</dt><dd>{String.upcase(to_string(@options.asset))}</dd>
-                  </div>
-                </dl>
-              </div>
+              <%= if @structured_content do %>
+                <div class="cg-toc__summary">
+                  <p class="cg-toc__title">Quick reference</p>
+                  <dl class="cg-toc__dl">
+                    <div :for={{label, value} <- @structured_content.quick_facts}>
+                      <dt>{label}</dt><dd>{value}</dd>
+                    </div>
+                  </dl>
+                </div>
+              <% else %>
+                <div class="cg-toc__summary">
+                  <p class="cg-toc__title">Active Ash path</p>
+                  <dl class="cg-toc__dl">
+                    <div>
+                      <dt>Install</dt><dd>
+                        {if @options.install_method == :homebrew,
+                          do: "Homebrew",
+                          else: "Signed DMG"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Tor</dt><dd>
+                        {if @options.tor_mode == :anon_only,
+                          do: "Global Anon only",
+                          else: "Per-Wallet Tor"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Wallet</dt><dd>{wallet_short_label(@options.wallet_source)}</dd>
+                    </div>
+                    <div>
+                      <dt>Network</dt><dd>{@network_spec.name}</dd>
+                    </div>
+                    <div>
+                      <dt>Asset</dt><dd>{String.upcase(to_string(@options.asset))}</dd>
+                    </div>
+                  </dl>
+                </div>
+              <% end %>
             </aside>
           </div>
         </div>
@@ -1389,6 +662,1124 @@ defmodule RegentsWeb.Cloak.GuidesLive do
       </main>
       <div class="visually-hidden" id="announce" role="status"></div>
     </div>
+    """
+  end
+
+  # --- Structured Guide Renderer ---
+
+  attr :guide, :any, required: true
+  attr :options, :any, required: true
+  attr :content, :map, required: true
+
+  defp structured_guide_body(assigns) do
+    ~H"""
+    <section
+      :for={section <- @content.sections}
+      id={section.id}
+      class="cg-step"
+      aria-labelledby={"#{section.id}-title"}
+    >
+      <div class="cg-step__head">
+        <h2 id={"#{section.id}-title"}>{section.title}</h2>
+      </div>
+      <.guide_block
+        :for={block <- section.blocks}
+        block={block}
+        guide={@guide}
+        options={@options}
+      />
+    </section>
+
+    <section
+      :if={@content.closing_note}
+      id={@content.closing_note.id}
+      class="cg-security-note"
+      aria-labelledby={"#{@content.closing_note.id}-title"}
+    >
+      <h2 id={"#{@content.closing_note.id}-title"}>{@content.closing_note.title}</h2>
+      <div class="cg-prose">
+        {Guides.render_prose_markdown(@content.closing_note.body_md)}
+      </div>
+      <div class="cg-security-note__links">
+        <%= for {{label, href}, idx} <- Enum.with_index(@content.closing_note.links) do %>
+          <span :if={idx > 0} aria-hidden="true">·</span>
+          <%= if String.starts_with?(href, "http") do %>
+            <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+          <% else %>
+            <.link navigate={href}>{label}</.link>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+    """
+  end
+
+  attr :block, :any, required: true
+  attr :guide, :any, required: true
+  attr :options, :any, required: true
+
+  defp guide_block(%{block: {:md, markdown}} = assigns) do
+    assigns = assign(assigns, :html, Guides.render_prose_markdown(markdown))
+
+    ~H"""
+    <div class="cg-prose">{@html}</div>
+    """
+  end
+
+  defp guide_block(%{block: {:callout, tone, title, body}} = assigns) do
+    assigns =
+      assign(assigns,
+        tone: tone,
+        title: title,
+        html: Guides.render_prose_markdown(body)
+      )
+
+    ~H"""
+    <div class={["cg-callout", "cg-callout--#{@tone}"]} role="note">
+      <div class="cg-callout__head">{@title}</div>
+      <div class="cg-prose">{@html}</div>
+    </div>
+    """
+  end
+
+  defp guide_block(%{block: {:code, id, lang, title, code}} = assigns) do
+    assigns = assign(assigns, id: id, lang: lang, title: title, code: code)
+
+    ~H"""
+    <.code_block
+      id={@id}
+      lang={@lang}
+      title={@title}
+      code={@code}
+      guide={@guide}
+      options={@options}
+    />
+    """
+  end
+
+  defp guide_block(%{block: {:table, label, headers, rows}} = assigns) do
+    assigns = assign(assigns, label: label, headers: headers, rows: rows)
+
+    ~H"""
+    <div class="cg-table-wrap" tabindex="0" role="region" aria-label={@label}>
+      <table class="cg-table">
+        <thead>
+          <tr>
+            <th :for={header <- @headers}>{header}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={row <- @rows}>
+            <td :for={cell <- row} class="cg-prose">{Guides.render_prose_markdown(cell)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    """
+  end
+
+  defp guide_block(%{block: {:checklist, items}} = assigns) do
+    assigns = assign(assigns, :items, items)
+
+    ~H"""
+    <ul class="cg-audit-grid">
+      <li :for={{title, detail} <- @items}>
+        <span class="cg-check-icon" aria-hidden="true">✓</span>
+        <div>
+          <strong>{title}</strong>
+          <div class="cg-prose cg-prose--compact">
+            {Guides.render_prose_markdown(detail)}
+          </div>
+        </div>
+      </li>
+    </ul>
+    """
+  end
+
+  defp guide_block(%{block: {:video, src, caption}} = assigns) do
+    assigns = assign(assigns, src: src, caption: caption)
+
+    ~H"""
+    <figure class="cg-figure">
+      <video controls playsinline muted preload="metadata">
+        <source src={@src} type="video/mp4" />
+      </video>
+      <figcaption>{@caption}</figcaption>
+    </figure>
+    """
+  end
+
+  defp guide_block(%{block: {:image, src, width, height, alt, caption}} = assigns) do
+    assigns =
+      assign(assigns, src: src, width: width, height: height, alt: alt, caption: caption)
+
+    ~H"""
+    <figure class="cg-figure">
+      <img src={@src} width={@width} height={@height} loading="lazy" alt={@alt} />
+      <figcaption>{@caption}</figcaption>
+    </figure>
+    """
+  end
+
+  defp guide_block(%{block: {:diagram, :vitalik_stack}} = assigns) do
+    ~H"""
+    <.vitalik_stack_diagram />
+    """
+  end
+
+  defp guide_block(%{block: {:diagram, :command_wheel}} = assigns) do
+    ~H"""
+    <.command_wheel_diagram />
+    """
+  end
+
+  defp vitalik_stack_diagram(assigns) do
+    ~H"""
+    <figure
+      class="cg-diagram"
+      aria-label="Diagram mapping Vitalik's paranoid mode anonymous cloud AI layers to Regents Cloak"
+    >
+      <svg viewBox="0 0 760 214" role="img" aria-labelledby="vitalik-diag-title">
+        <title id="vitalik-diag-title">Anonymous Cloud AI architecture in Regents Cloak</title>
+        <defs>
+          <marker
+            id="cg-arrow-vk"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.65" />
+          </marker>
+        </defs>
+
+        <rect x="12" y="24" width="166" height="162" rx="10" class="cg-svg-box" />
+        <text x="26" y="52" class="cg-svg-heading">1. Local Scrub</text>
+        <text x="26" y="72" class="cg-svg-sub">On your machine</text>
+        <rect x="24" y="88" width="142" height="32" rx="6" class="cg-svg-pill" />
+        <text x="32" y="108" class="cg-svg-mono">Secret Tripwire</text>
+        <rect x="24" y="130" width="142" height="40" rx="6" class="cg-svg-pill" />
+        <text x="32" y="148" class="cg-svg-mono">Privacy Shield</text>
+        <text x="32" y="162" class="cg-svg-mono-sm">+ Local Rewriter</text>
+
+        <line x1="178" y1="105" x2="210" y2="105" class="cg-svg-line" marker-end="url(#cg-arrow-vk)" />
+
+        <rect x="214" y="24" width="166" height="162" rx="10" class="cg-svg-box cg-svg-box--accent" />
+        <text x="228" y="52" class="cg-svg-heading">2. Tor + Cover</text>
+        <text x="228" y="72" class="cg-svg-sub">Anon only lock</text>
+        <rect x="226" y="88" width="142" height="32" rx="6" class="cg-svg-pill" />
+        <text x="234" y="108" class="cg-svg-mono">Fresh Tor circuit</text>
+        <rect x="226" y="130" width="142" height="40" rx="6" class="cg-svg-pill" />
+        <text x="234" y="148" class="cg-svg-mono">Cover traffic</text>
+        <text x="234" y="162" class="cg-svg-mono-sm">Remote DNS · No TLS resume</text>
+
+        <line x1="380" y1="105" x2="412" y2="105" class="cg-svg-line" marker-end="url(#cg-arrow-vk)" />
+
+        <rect x="416" y="24" width="160" height="162" rx="10" class="cg-svg-box cg-svg-box--ok" />
+        <text x="430" y="52" class="cg-svg-heading">3. zkAPI Pay</text>
+        <text x="430" y="72" class="cg-svg-sub">Unlinkable auth</text>
+        <rect x="428" y="88" width="136" height="32" rx="6" class="cg-svg-pill" />
+        <text x="436" y="108" class="cg-svg-mono">One-time ZK cred</text>
+        <rect x="428" y="130" width="136" height="40" rx="6" class="cg-svg-pill" />
+        <text x="436" y="148" class="cg-svg-mono">30-day ETH deposit</text>
+        <text x="436" y="162" class="cg-svg-mono-sm">No card or email</text>
+
+        <line x1="576" y1="105" x2="608" y2="105" class="cg-svg-line" marker-end="url(#cg-arrow-vk)" />
+
+        <rect x="612" y="42" width="136" height="126" rx="10" class="cg-svg-box" />
+        <text x="626" y="74" class="cg-svg-heading">4. Cloud LLM</text>
+        <text x="626" y="98" class="cg-svg-sub">Sees zero IP link</text>
+        <text x="626" y="116" class="cg-svg-sub">Zero billing link</text>
+        <text x="626" y="134" class="cg-svg-sub">Rewritten prose</text>
+      </svg>
+      <figcaption>
+        Every prompt (from Cloak Chat or coding agents on <code>127.0.0.1:8742</code>) is scrubbed and rewritten locally, routed over a fresh Tor circuit with cover traffic, and paid with a zero-knowledge
+        <code>zkAPI</code>
+        credential.
+      </figcaption>
+    </figure>
+    """
+  end
+
+  defp command_wheel_diagram(assigns) do
+    ~H"""
+    <figure
+      class="cg-diagram"
+      aria-label="Schematic of Cloak's 2-ring Radial Command Wheel showing 4 quadrants and 16 actions"
+    >
+      <svg viewBox="0 0 760 292" role="img" aria-labelledby="wheel-diag-title">
+        <title id="wheel-diag-title">Cloak 4x4 Radial Command Wheel map</title>
+
+        <%!-- North: ASK --%>
+        <rect x="200" y="12" width="360" height="62" rx="8" class="cg-svg-box cg-svg-box--accent" />
+        <text x="380" y="34" text-anchor="middle" class="cg-svg-label">ASK (North · W)</text>
+        <text x="380" y="55" text-anchor="middle" class="cg-svg-sub">
+          1 Quick Bar · 2 Local Chat · 3 Cloud Chat · 4 Voice Note
+        </text>
+
+        <%!-- West: OPEN --%>
+        <rect x="14" y="96" width="218" height="100" rx="8" class="cg-svg-box" />
+        <text x="123" y="120" text-anchor="middle" class="cg-svg-label">OPEN (West · A)</text>
+        <text x="123" y="140" text-anchor="middle" class="cg-svg-sub">1 Connected Apps</text>
+        <text x="123" y="156" text-anchor="middle" class="cg-svg-sub">2 Cloud &amp; Funds</text>
+        <text x="123" y="172" text-anchor="middle" class="cg-svg-sub">
+          3 Library / Local · 4 Settings
+        </text>
+
+        <%!-- Center Hub --%>
+        <circle cx="380" cy="146" r="56" class="cg-svg-box cg-svg-box--ok" />
+        <text x="380" y="139" text-anchor="middle" class="cg-svg-label">Center Hub</text>
+        <text x="380" y="156" text-anchor="middle" class="cg-svg-sub">Live posture</text>
+        <text x="380" y="171" text-anchor="middle" class="cg-svg-mono-sm">Click to cancel</text>
+
+        <%!-- East: POSTURE --%>
+        <rect x="528" y="96" width="218" height="100" rx="8" class="cg-svg-box" />
+        <text x="637" y="120" text-anchor="middle" class="cg-svg-label">POSTURE (East · D)</text>
+        <text x="637" y="140" text-anchor="middle" class="cg-svg-sub">
+          1 Local Only · 2 Anon Only
+        </text>
+        <text x="637" y="156" text-anchor="middle" class="cg-svg-sub">3 All Modes</text>
+        <text x="637" y="172" text-anchor="middle" class="cg-svg-sub">4 Pause / Resume Apps</text>
+
+        <%!-- South: PROTECT --%>
+        <rect x="186" y="218" width="388" height="62" rx="8" class="cg-svg-box" />
+        <text x="380" y="240" text-anchor="middle" class="cg-svg-label">PROTECT (South · S)</text>
+        <text x="380" y="261" text-anchor="middle" class="cg-svg-sub">
+          1 Scrub Clipboard · 2 Test Secret Block · 3 Live Activity · 4 Trust &amp; Proofs
+        </text>
+
+        <%!-- Spokes --%>
+        <line x1="380" y1="90" x2="380" y2="74" class="cg-svg-line" />
+        <line x1="380" y1="202" x2="380" y2="218" class="cg-svg-line" />
+        <line x1="324" y1="146" x2="232" y2="146" class="cg-svg-line" />
+        <line x1="436" y1="146" x2="528" y2="146" class="cg-svg-line" />
+      </svg>
+      <figcaption>
+        Hover any inner quadrant to expand its 4 outer actions and click — or press Arrow /
+        <code>WASD</code>
+        followed by <code>1</code>–<code>4</code>.
+      </figcaption>
+    </figure>
+    """
+  end
+
+  # --- Privacy Pools v2 Interactive Ash Guide Body ---
+
+  attr :guide, :any, required: true
+  attr :options, :any, required: true
+  attr :form, :any, required: true
+  attr :checksums, :map, required: true
+  attr :posture, :map, required: true
+  attr :network_spec, :map, required: true
+  attr :asset_spec, :map, required: true
+  attr :asset_normalized_note, :string, default: nil
+
+  defp privacy_pools_body(assigns) do
+    ~H"""
+    <%!-- Interactive Ash Guide Configurator --%>
+    <section id="configure-guide" class="cg-config-card" aria-labelledby="cg-config-title">
+      <div class="cg-config-card__head">
+        <div>
+          <p class="cg-kicker">Interactive path · Powered by Ash</p>
+          <h2 id="cg-config-title" class="cg-config-card__title">
+            Tailor every step to your setup
+          </h2>
+        </div>
+        <div class="cg-config-card__right">
+          <span class={["cg-posture", "cg-posture--#{@posture.id}"]}>
+            {@posture.label}
+          </span>
+          <button
+            type="button"
+            class="cg-reset-btn"
+            phx-click="reset_options"
+          >
+            Reset defaults
+          </button>
+        </div>
+      </div>
+      <p class="cg-config-card__sub">
+        {@posture.detail} Switching any choice below updates the steps, terminal commands, URL query string, and
+        <strong>Copy for Agent</strong>
+        payload live.
+      </p>
+
+      <.form
+        for={@form}
+        id="cloak-guide-options-form"
+        phx-change="configure"
+        class="cg-config-grid"
+      >
+        <div class="cg-control">
+          <span class="cg-control__label">Install method</span>
+          <div class="cg-seg" role="group" aria-label="Install method">
+            <.option_pill
+              field="install_method"
+              value="homebrew"
+              active={@options.install_method == :homebrew}
+              label="Homebrew"
+            />
+            <.option_pill
+              field="install_method"
+              value="dmg"
+              active={@options.install_method == :dmg}
+              label="Signed DMG"
+            />
+          </div>
+        </div>
+
+        <div class="cg-control">
+          <span class="cg-control__label">Tor routing</span>
+          <div class="cg-seg" role="group" aria-label="Tor routing">
+            <.option_pill
+              field="tor_mode"
+              value="anon_only"
+              active={@options.tor_mode == :anon_only}
+              label="Global Anon only"
+            />
+            <.option_pill
+              field="tor_mode"
+              value="wallet_only"
+              active={@options.tor_mode == :wallet_only}
+              label="Per-Wallet Tor"
+            />
+          </div>
+        </div>
+
+        <div class="cg-control cg-control--wide">
+          <span class="cg-control__label">Wallet setup</span>
+          <div class="cg-seg" role="group" aria-label="Wallet setup">
+            <.option_pill
+              field="wallet_source"
+              value="create_new"
+              active={@options.wallet_source == :create_new}
+              label="Create New"
+            />
+            <.option_pill
+              field="wallet_source"
+              value="import_seed"
+              active={@options.wallet_source == :import_seed}
+              label="Import 12 Words"
+            />
+            <.option_pill
+              field="wallet_source"
+              value="viewing_key"
+              active={@options.wallet_source == :viewing_key}
+              label="Viewing Key"
+            />
+            <.option_pill
+              field="wallet_source"
+              value="hardware_usb"
+              active={@options.wallet_source == :hardware_usb}
+              label="Ledger / Trezor"
+            />
+          </div>
+        </div>
+
+        <div class="cg-control">
+          <span class="cg-control__label">Network</span>
+          <div class="cg-seg" role="group" aria-label="Network">
+            <.option_pill
+              field="network"
+              value="base"
+              active={@options.network == :base}
+              label="Base"
+            />
+            <.option_pill
+              field="network"
+              value="ethereum"
+              active={@options.network == :ethereum}
+              label="Ethereum"
+            />
+            <.option_pill
+              field="network"
+              value="sepolia"
+              active={@options.network == :sepolia}
+              label="Sepolia"
+            />
+          </div>
+        </div>
+
+        <div class="cg-control">
+          <span class="cg-control__label">Asset</span>
+          <div class="cg-seg" role="group" aria-label="Asset">
+            <.option_pill
+              field="asset"
+              value="usdc"
+              active={@options.asset == :usdc}
+              label="USDC"
+            />
+            <.option_pill
+              field="asset"
+              value="eth"
+              active={@options.asset == :eth}
+              label="ETH"
+            />
+            <.option_pill
+              field="asset"
+              value="usdt"
+              active={@options.asset == :usdt}
+              disabled={not @network_spec.usdt_supported?}
+              label="USDT"
+            />
+          </div>
+        </div>
+
+        <div class="cg-control cg-control--toggles cg-control--wide">
+          <button
+            type="button"
+            class={["cg-switch-pill", @options.multi_rpc_quorum && "is-on"]}
+            phx-click="toggle_option"
+            phx-value-field="multi_rpc_quorum"
+            aria-pressed={to_string(@options.multi_rpc_quorum)}
+          >
+            <span class="cg-switch-dot" aria-hidden="true"></span>
+            <span>Multi-RPC quorum (2+ HTTPS RPCs)</span>
+          </button>
+
+          <button
+            type="button"
+            class={["cg-switch-pill", @options.prewarm_circuits && "is-on"]}
+            phx-click="toggle_option"
+            phx-value-field="prewarm_circuits"
+            aria-pressed={to_string(@options.prewarm_circuits)}
+          >
+            <span class="cg-switch-dot" aria-hidden="true"></span>
+            <span>Pre-warm ZK circuits upfront</span>
+          </button>
+
+          <button
+            type="button"
+            class={["cg-switch-pill", @options.show_math && "is-on"]}
+            phx-click="toggle_option"
+            phx-value-field="show_math"
+            aria-pressed={to_string(@options.show_math)}
+          >
+            <span class="cg-switch-dot" aria-hidden="true"></span>
+            <span>Show LaTeX crypto proofs</span>
+          </button>
+        </div>
+      </.form>
+
+      <p :if={@asset_normalized_note} class="cg-ash-note" role="status">
+        {@asset_normalized_note}
+      </p>
+    </section>
+
+    <%!-- STEP 1 --%>
+    <section id="step-1-install" class="cg-step" aria-labelledby="step-1-title">
+      <div class="cg-step__head">
+        <h2 id="step-1-title">1. Install Cloak (macOS — No Account Needed)</h2>
+        <div class="cg-inline-toggle" role="group" aria-label="Step 1 install choice">
+          <.option_pill
+            field="install_method"
+            value="homebrew"
+            active={@options.install_method == :homebrew}
+            label="Homebrew"
+          />
+          <.option_pill
+            field="install_method"
+            value="dmg"
+            active={@options.install_method == :dmg}
+            label="Signed DMG"
+          />
+        </div>
+      </div>
+
+      <ul class="cg-bullets">
+        <li>
+          <strong>No sign-up or Regents account required.</strong>
+          Cloak runs 100% locally with bundled Tor included (you do not need to install Tor separately).
+        </li>
+      </ul>
+
+      <%= if @options.install_method == :homebrew do %>
+        <ul class="cg-bullets">
+          <li>
+            Install via Homebrew (also installs the <code>cloak</code> CLI):
+          </li>
+        </ul>
+        <.code_block
+          id="code-install-brew"
+          lang="bash"
+          title="Install Regents Cloak via Homebrew"
+          code="brew install --cask regents-ai/tap/regents-cloak"
+          guide={@guide}
+          options={@options}
+        />
+        <ul class="cg-bullets">
+          <li>
+            <em>(Optional verification)</em>
+            Confirm Apple Developer ID signature (Team <code>{@checksums.team_id}</code>) and Gatekeeper notarization after installing:
+          </li>
+        </ul>
+        <.code_block
+          id="code-verify-brew"
+          lang="bash"
+          title="Verify Apple signature and notarization"
+          code={"codesign -dvv --strict \"/Applications/Cloak.app\"\nspctl --assess --type execute -vv \"/Applications/Cloak.app\""}
+          guide={@guide}
+          options={@options}
+        />
+      <% else %>
+        <ul class="cg-bullets">
+          <li>
+            Download <code>{@checksums.dmg_filename}</code>
+            from
+            <.link navigate={~p"/cloak/download/mac"} class="cg-link">
+              https://regents.sh/cloak/download/mac
+            </.link>
+            (or <a
+              href={@checksums.release_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="cg-link"
+            >
+                        GitHub Releases
+                      </a>).
+          </li>
+          <li>
+            Drag <strong>Cloak</strong> into <code>/Applications</code> and open it.
+          </li>
+          <li>
+            <em>(Optional verification)</em>
+            Check the download against <code>SHA256SUMS.txt</code>
+            on GitHub Releases or <.link
+              navigate={~p"/cloak/install#verify"}
+              class="cg-link"
+            >https://regents.sh/cloak/install#verify</.link>:
+          </li>
+        </ul>
+        <.code_block
+          id="code-verify-dmg"
+          lang="bash"
+          title="Verify downloaded DMG SHA-256"
+          code={"shasum -a 256 ~/Downloads/#{@checksums.dmg_filename}\n# Expected (#{@checksums.tag}): #{@checksums.dmg_sha256}"}
+          guide={@guide}
+          options={@options}
+        />
+        <figure class="cg-figure">
+          <img
+            src={~p"/images/cloak/install-window.webp"}
+            width="640"
+            height="388"
+            loading="lazy"
+            alt="Regents Cloak DMG installer window showing Cloak.app dragged into Applications"
+          />
+          <figcaption>
+            Signed and Apple-notarized DMG (<code>{@checksums.tag}</code>): drag
+            <code>Cloak.app</code>
+            to <code>/Applications</code>.
+          </figcaption>
+        </figure>
+      <% end %>
+    </section>
+
+    <%!-- STEP 2 --%>
+    <section id="step-2-tor" class="cg-step" aria-labelledby="step-2-title">
+      <div class="cg-step__head">
+        <h2 id="step-2-title">2. Lock On Fresh Per-Tx Tor Circuits</h2>
+        <div class="cg-inline-toggle" role="group" aria-label="Step 2 Tor mode">
+          <.option_pill
+            field="tor_mode"
+            value="anon_only"
+            active={@options.tor_mode == :anon_only}
+            label="Global Anon only"
+          />
+          <.option_pill
+            field="tor_mode"
+            value="wallet_only"
+            active={@options.tor_mode == :wallet_only}
+            label="Per-Wallet Tor"
+          />
+        </div>
+      </div>
+
+      <%= if @options.tor_mode == :anon_only do %>
+        <p class="cg-p">
+          Open <strong>Cloak → Settings → General → Connections</strong>
+          and select <strong>Anon only</strong>. This locks Tor on globally inside Cloak’s Supervisor with zero clearnet fallback across every tab, CLI command, and transaction.
+        </p>
+      <% else %>
+        <p class="cg-p">
+          Keep <strong>Direct clearnet (disable Tor)</strong>
+          switched <strong>off</strong>
+          inside <strong>Anon Funds / Shielded Wallet → Privacy &amp; Nodes</strong>. Every wallet RPC, bulk ASP sync, and relayer request remains locked to fresh Tor circuits while other Cloak tabs stay flexible.
+        </p>
+      <% end %>
+
+      <figure class="cg-figure">
+        <img
+          src={~p"/images/cloak/guides/settings-connections.webp"}
+          width="1200"
+          height="800"
+          loading="lazy"
+          alt="Regents Cloak Settings showing Connections mode selector with Local only, Anon only, and All modes"
+        />
+        <figcaption>
+          Cloak Settings → General → Connections. Picking <strong>Anon only</strong>
+          enforces Tor globally with zero clearnet fallback.
+        </figcaption>
+      </figure>
+
+      <h3 class="cg-h3">
+        What Cloak does automatically under the hood (zero config needed)
+      </h3>
+      <ul class="cg-bullets">
+        <li>
+          Runs its bundled <code>tor</code>
+          daemon on an owner-only Unix socket with <code>IsolateSOCKSAuth</code>
+          and remote DNS (<code>ATYP=0x03</code>).
+        </li>
+        <li>
+          Mints fresh random <strong>128-bit SOCKS5 credentials</strong>
+          on every RPC, ASP, and relayer request — so every transaction and quote uses its own Tor circuit.
+        </li>
+        <li>
+          Disables TLS session resumption (<code>Resumption::disabled()</code>) and HTTP connection pooling (<code>pool_max_idle_per_host(0)</code>) so relayers and RPCs cannot correlate two circuits via TLS session tickets.
+        </li>
+        <li>
+          Enforces a <strong>bulk-only ASP firewall</strong>
+          (blocks individual note <code>/labels</code>
+          lookups) and fails closed if Tor drops.
+        </li>
+      </ul>
+
+      <.tor_isolation_diagram />
+
+      <div :if={@options.show_math} class="cg-math-card">
+        <div class="cg-math-card__head">Circuit Unlinkability Model (LaTeX)</div>
+        <div class="cg-math-card__body">
+          {Guides.render_markdown(
+            "For each wallet action $i \\in \\{\\text{deposit},\\; \\text{ASP}_{\\text{bulk}},\\; \\text{quote},\\; \\text{relay}\\}$, Cloak draws a fresh uniform SOCKS5 credential:\n\n$$u_i \\leftarrow \\{0,1\\}^{128}, \\qquad C_i \\perp C_j \\quad (i \\neq j)$$\n\nWith `Resumption::disabled()` and `pool_max_idle_per_host(0)`, neither IP exits nor TLS session tickets link $C_{\\text{deposit}}$, $C_{\\text{ASP}}$, and $C_{\\text{relay}}$."
+          )}
+        </div>
+      </div>
+
+      <%= if @options.multi_rpc_quorum do %>
+        <div class="cg-subcard">
+          <div class="cg-subcard__head">
+            <strong>Multi-RPC Quorum Enabled</strong>
+            <span class="cg-badge cg-badge--ok">Fail-closed quorum</span>
+          </div>
+          <p class="cg-p">
+            Under <strong>Privacy &amp; Nodes → Configure…</strong>, add
+            <strong>2+ independent HTTPS RPC URLs</strong>
+            for <strong>{@network_spec.name}</strong>
+            so Cloak cross-checks finalized block hashes over independent Tor circuits and halts if providers disagree:
+          </p>
+          <.code_block
+            id="code-multi-rpc"
+            lang="json"
+            title={"Configure 2+ independent HTTPS RPCs for #{@network_spec.name}"}
+            code={
+              ~s|{\n  "network": "#{@options.network}",\n  "rpc_urls": [\n    "https://rpc-provider-a.example/#{@options.network}",\n    "https://rpc-provider-b.example/#{@options.network}"\n  ],\n  "quorum_required": 2\n}|
+            }
+            guide={@guide}
+            options={@options}
+          />
+        </div>
+      <% else %>
+        <p class="cg-p cg-p--muted">
+          <em>Optional hardening:</em>
+          Toggle
+          <button
+            type="button"
+            class="cg-inline-link-btn"
+            phx-click="toggle_option"
+            phx-value-field="multi_rpc_quorum"
+          >
+            Multi-RPC quorum
+          </button>
+          above to add 2+ independent HTTPS RPC URLs under
+          <strong>Privacy &amp; Nodes → Configure…</strong>
+          for fail-closed finalized block-hash checks.
+        </p>
+      <% end %>
+    </section>
+
+    <%!-- STEP 3 --%>
+    <section id="step-3-wallet" class="cg-step" aria-labelledby="step-3-title">
+      <div class="cg-step__head">
+        <h2 id="step-3-title">3. Create or Import a Wallet</h2>
+        <div class="cg-inline-toggle" role="group" aria-label="Step 3 wallet source">
+          <.option_pill
+            field="wallet_source"
+            value="create_new"
+            active={@options.wallet_source == :create_new}
+            label="Create New"
+          />
+          <.option_pill
+            field="wallet_source"
+            value="import_seed"
+            active={@options.wallet_source == :import_seed}
+            label="Import Seed"
+          />
+          <.option_pill
+            field="wallet_source"
+            value="viewing_key"
+            active={@options.wallet_source == :viewing_key}
+            label="Viewing Key"
+          />
+          <.option_pill
+            field="wallet_source"
+            value="hardware_usb"
+            active={@options.wallet_source == :hardware_usb}
+            label="USB Hardware"
+          />
+        </div>
+      </div>
+
+      <%= case @options.wallet_source do %>
+        <% :create_new -> %>
+          <div class="cg-branch-card">
+            <div class="cg-branch-card__head">
+              <h3>Create wallet</h3>
+              <span class="cg-badge cg-badge--ok">Recommended · Strongest privacy</span>
+            </div>
+            <ul class="cg-bullets">
+              <li>
+                Open <strong>Anon Funds / Shielded Wallet</strong>
+                in Cloak and click <strong>Create wallet</strong>.
+              </li>
+              <li>
+                Generates a fresh <strong>12-word BIP-39 recovery phrase</strong>
+                locally and seals it in your macOS Keychain (Touch ID / password protected).
+              </li>
+              <li>
+                Write down all 12 words offline on paper or steel before funding. Using a fresh wallet prevents linking historical public EOA activity to new Privacy Pools v2 deposits.
+              </li>
+            </ul>
+          </div>
+        <% :import_seed -> %>
+          <div class="cg-branch-card">
+            <div class="cg-branch-card__head">
+              <h3>Add existing (import 12-word phrase)</h3>
+              <span class="cg-badge">Existing EOA</span>
+            </div>
+            <ul class="cg-bullets">
+              <li>
+                Click <strong>Add existing (import)</strong>
+                and paste your existing <strong>12-word BIP-39 recovery phrase</strong>.
+              </li>
+              <li>
+                Cloak restores your standard Ethereum EOA (<code>m/44'/60'/0'/0/0</code>) and deterministically derives/restores your Privacy Pools v2 vault keys on-device.
+              </li>
+            </ul>
+            <div class="cg-callout cg-callout--warn">
+              <div class="cg-callout__head">Privacy tip</div>
+              <p>
+                Importing an existing wallet works cleanly, but using a fresh wallet avoids linking old public EOA history to new Privacy Pools deposits.
+              </p>
+            </div>
+          </div>
+        <% :viewing_key -> %>
+          <div class="cg-branch-card">
+            <div class="cg-branch-card__head">
+              <h3>Add existing (Viewing Key · Read-only)</h3>
+              <span class="cg-badge">Watch-only</span>
+            </div>
+            <ul class="cg-bullets">
+              <li>
+                Click <strong>Add existing (import)</strong>
+                and paste a <strong>Viewing Key</strong>
+                for read-only shielded balance and ASP inclusion tracking.
+              </li>
+              <li>
+                No spending keys are stored on this Mac. Switch to <strong>Create New</strong>, <strong>Import Seed</strong>, or
+                <strong>USB Hardware</strong>
+                when you want to sign deposits or private withdrawals.
+              </li>
+            </ul>
+          </div>
+        <% :hardware_usb -> %>
+          <div class="cg-branch-card">
+            <div class="cg-branch-card__head">
+              <h3>USB Hardware… (Ledger or Trezor)</h3>
+              <span class="cg-badge cg-badge--ok">Hardware-backed</span>
+            </div>
+            <ul class="cg-bullets">
+              <li>
+                Click <strong>USB Hardware…</strong>
+                and connect your <strong>Ledger</strong>
+                or <strong>Trezor</strong>
+                over USB (<strong>Bluetooth is blocked</strong>
+                by policy).
+              </li>
+              <li>
+                Cloak derives shielded wallet keys deterministically from a hardware signature while keeping your hardware root seed offline.
+              </li>
+            </ul>
+          </div>
+      <% end %>
+
+      <p class="cg-p">
+        <strong>Local encryption &amp; clipboard hygiene:</strong>
+        Local wallet state is encrypted on disk with <code>CSW2</code>
+        AEAD (<code>0600</code>, opaque HMAC filename), and any copied secrets auto-clear from the macOS clipboard after
+        <strong>30 seconds</strong>
+        with <code>.currentHostOnly</code>
+        so they never sync via Universal Clipboard.
+      </p>
+    </section>
+
+    <%!-- STEP 4 --%>
+    <section id="step-4-fund" class="cg-step" aria-labelledby="step-4-title">
+      <div class="cg-step__head">
+        <h2 id="step-4-title">4. Fund the Wallet</h2>
+        <div class="cg-inline-toggle" role="group" aria-label="Step 4 network">
+          <.option_pill
+            field="network"
+            value="base"
+            active={@options.network == :base}
+            label="Base"
+          />
+          <.option_pill
+            field="network"
+            value="ethereum"
+            active={@options.network == :ethereum}
+            label="Ethereum"
+          />
+          <.option_pill
+            field="network"
+            value="sepolia"
+            active={@options.network == :sepolia}
+            label="Sepolia"
+          />
+        </div>
+      </div>
+
+      <ul class="cg-bullets">
+        <li>
+          Select <strong>{@network_spec.name}</strong>
+          (Chain ID <code>{@network_spec.chain_id}</code>) at the top of Anon Funds / Shielded Wallet.
+        </li>
+        <li>
+          Copy your <strong>Public address (<code>0x…</code>)</strong>
+          under <strong>Addresses</strong>
+          and send funds from an exchange or another wallet:
+          <ul class="cg-bullets cg-bullets--nested">
+            <li><strong>Gas:</strong> {@network_spec.gas_note}</li>
+            <li>
+              <strong>Selected asset:</strong> <code>{@asset_spec.symbol}</code>
+              — <span class="cg-tabular">{@asset_spec.minimum}</span>
+              ({@asset_spec.yield_note}).
+            </li>
+          </ul>
+        </li>
+      </ul>
+
+      <div
+        class="cg-table-wrap"
+        tabindex="0"
+        role="region"
+        aria-label="Supported Privacy Pools v2 networks and minimums"
+      >
+        <table class="cg-table">
+          <thead>
+            <tr>
+              <th>Network</th>
+              <th>Supported Assets &amp; Minimums</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class={@options.network == :base && "is-selected"}>
+              <td><strong>Base</strong> <code>8453</code></td>
+              <td class="cg-tabular">
+                ETH (≥ 0.004 ETH), USDC → ppUSDC (≥ 10 USDC), ETH → ppETH (≥ 0.004 ETH)
+              </td>
+              <td>ppUSDC earns Aave v3 yield; lowest L2 gas</td>
+            </tr>
+            <tr class={@options.network == :ethereum && "is-selected"}>
+              <td><strong>Ethereum</strong> <code>1</code></td>
+              <td class="cg-tabular">
+                ETH (≥ 0.004 ETH), USDC → ppUSDC, USDT → ppUSDT, ETH → ppETH
+              </td>
+              <td>Full mainnet liquidity and USDT support</td>
+            </tr>
+            <tr class={@options.network == :sepolia && "is-selected"}>
+              <td><strong>Sepolia</strong> <code>11155111</code></td>
+              <td class="cg-tabular">ETH, USDC, USDT</td>
+              <td>Zero-cost rehearsal before mainnet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <%!-- STEP 5 --%>
+    <section id="step-5-privacy-pools" class="cg-step" aria-labelledby="step-5-title">
+      <div class="cg-step__head">
+        <h2 id="step-5-title">5. Use Privacy Pools v2 Over Per-Tx Tor</h2>
+        <button
+          type="button"
+          class={["cg-switch-pill", @options.prewarm_circuits && "is-on"]}
+          phx-click="toggle_option"
+          phx-value-field="prewarm_circuits"
+          aria-pressed={to_string(@options.prewarm_circuits)}
+        >
+          <span class="cg-switch-dot" aria-hidden="true"></span>
+          <span>Pre-warm ZK circuits</span>
+        </button>
+      </div>
+
+      <%= if @options.prewarm_circuits do %>
+        <div class="cg-callout cg-callout--ok">
+          <div class="cg-callout__head">Pre-warm ZK circuits (recommended)</div>
+          <p>
+            Click <strong>Pre-warm</strong>
+            under <strong>Privacy &amp; Nodes</strong>
+            once so Groth16 proving files are cached locally and SHA-256 verified upfront — preventing on-demand download timing leaks right before a transaction.
+          </p>
+        </div>
+      <% else %>
+        <p class="cg-p cg-p--muted">
+          <em>On-demand mode selected:</em>
+          ZK circuit files will download and SHA-256 verify on your first shield/withdraw. Enable
+          <strong>Pre-warm ZK circuits</strong>
+          if you want zero download timing signals before transacting.
+        </p>
+      <% end %>
+
+      <.privacy_pools_lifecycle_diagram />
+
+      <%= if @options.wallet_source == :viewing_key do %>
+        <div class="cg-branch-card">
+          <div class="cg-branch-card__head">
+            <h3>Viewing Key mode (read-only ASP tracking)</h3>
+            <span class="cg-badge">Watch-only</span>
+          </div>
+          <p class="cg-p">
+            Cloak syncs the bulk Association Set Provider (ASP) root over an isolated Tor circuit and monitors which notes move from
+            <strong>Pending ASP</strong>
+            to <strong>Spendable</strong>. To deposit, withdraw, or ragequit, switch Step 3 to a signing wallet.
+          </p>
+        </div>
+      <% else %>
+        <ol class="cg-flow-steps">
+          <li>
+            <strong>Deposit (Shield):</strong>
+            Choose <strong>Privacy Pools v2</strong>, pick <strong>{@asset_spec.symbol}</strong>
+            on <strong>{@network_spec.name}</strong>, enter a common, round deposit amount (e.g. {@asset_spec.example_amount}), and approve with <strong>Touch ID</strong>. Cloak broadcasts the deposit over a fresh Tor circuit and saves the encrypted note locally.
+          </li>
+          <li>
+            <strong>Wait for ASP inclusion:</strong>
+            Cloak syncs the Association Set Provider (ASP) in bulk over a separate Tor circuit (never querying your individual note). Once your deposit enters the active ASP root, the note moves from
+            <code>Pending ASP</code>
+            to <code>Spendable</code>.
+          </li>
+          <li>
+            <strong>Withdraw or Pay Privately:</strong>
+            Choose <strong>Withdraw / Pay</strong>, enter a fresh recipient address (<em>never</em>
+            your original funding EOA — or use Cloak’s one-time ephemeral / ERC-5564 stealth address), review the relayer fee cap, and confirm with <strong>Touch ID</strong>. Cloak proves the withdrawal locally inside a
+            <strong>zero-network sandbox</strong>
+            and submits it to the Privacy Pools v2 relayer over a brand-new isolated Tor circuit separate from earlier RPC and ASP syncs.
+          </li>
+        </ol>
+
+        <div class="cg-callout cg-callout--warn">
+          <div class="cg-callout__head">Emergency exit (Ragequit)</div>
+          <p>
+            <strong>Ragequit</strong>
+            is always available permissionlessly to exit directly back to the original depositor address if an ASP ever excludes a note — however, it breaks unlinkability and requires explicit confirmation.
+          </p>
+        </div>
+      <% end %>
+
+      <div :if={@options.show_math} class="cg-math-card">
+        <div class="cg-math-card__head">
+          Zero-Knowledge Note &amp; ASP Membership Proof (LaTeX)
+        </div>
+        <div class="cg-math-card__body">
+          {Guides.render_markdown(
+            "A Privacy Pools v2 note commits amount $v$, ASP label $\\ell$, nullifier key $k$, and randomness $r$:\n\n$$C = \\mathrm{Poseidon}(v,\\; \\ell,\\; k,\\; r), \\qquad h = \\mathrm{Poseidon}(k,\\; \\ell)$$\n\nInside Cloak's zero-network local prover sandbox, a private withdrawal constructs a Groth16 proof $\\pi_{\\text{Groth16}}$ showing:\n\n$$\\exists\\,(v, \\ell, k, r, \\mathrm{path}_{\\text{state}}, \\mathrm{path}_{\\text{ASP}}) : C \\in R_{\\text{state}} \\;\\land\\; \\ell \\in R_{\\text{ASP}} \\;\\land\\; h \\notin \\mathcal{N}$$\n\nOnly the nullifier $h$, new commitment $C'$, and public relayer fee cap reach the chain — never the link between $C$ and $h$."
+          )}
+        </div>
+      </div>
+    </section>
+
+    <%!-- STEP 6 --%>
+    <section id="step-6-verify" class="cg-step" aria-labelledby="step-6-title">
+      <div class="cg-step__head">
+        <h2 id="step-6-title">6. Verify Your Privacy Setup Anytime</h2>
+      </div>
+
+      <p class="cg-p">
+        Click <strong>Privacy Audit…</strong>
+        inside Anon Funds / Shielded Wallet to run a live self-check confirming every isolation invariant:
+      </p>
+
+      <ul class="cg-audit-grid">
+        <li>
+          <span class="cg-check-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>Isolated Tor</strong>
+            <p>
+              <code>IsolateSOCKSAuth</code>, remote DNS (<code>ATYP=0x03</code>), and TLS resumption disabled.
+            </p>
+          </div>
+        </li>
+        <li>
+          <span class="cg-check-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>Encrypted CSW2 local state</strong>
+            <p><code>0600</code> permissions with opaque HMAC filename on disk.</p>
+          </div>
+        </li>
+        <li>
+          <span class="cg-check-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>Verified ZK circuits</strong>
+            <p>SHA-256 verification across every cached Groth16 proving artifact.</p>
+          </div>
+        </li>
+        <li>
+          <span class="cg-check-icon" aria-hidden="true">✓</span>
+          <div>
+            <strong>Live RPC quorum &amp; Chainlink checks</strong>
+            <p>
+              Plus optional <strong>Copy redacted proof</strong>
+              (strips addresses, balances, and secrets) to share or archive.
+            </p>
+          </div>
+        </li>
+      </ul>
+
+      <p class="cg-p">
+        You can also inspect Cloak’s local runtime and cryptographic readiness from Terminal:
+      </p>
+
+      <.code_block
+        id="code-cli-verify"
+        lang="bash"
+        title="Check Cloak runtime and cryptographic posture via CLI"
+        code="cloak status\ncloak crypto-status"
+        guide={@guide}
+        options={@options}
+      />
+    </section>
+
+    <%!-- SECURITY NOTE --%>
+    <section
+      id="security-note"
+      class="cg-security-note"
+      aria-labelledby="security-note-title"
+    >
+      <h2 id="security-note-title">Security Note (Dec 2026)</h2>
+      <p>
+        Keep shielded balances modest while Privacy Pools and RAILGUN transition off BN254 Groth16 to next-generation and post-quantum proving, and always back up your 12-word recovery phrase offline before wiping or switching Macs.
+      </p>
+      <div class="cg-security-note__links">
+        <.link navigate={~p"/cloak/guides"}>All Cloak guides</.link>
+        <span aria-hidden="true">·</span>
+        <.link navigate={~p"/cloak/install#verify"}>Verify release checksums</.link>
+        <span aria-hidden="true">·</span>
+        <a href="https://regents.sh/patchbay/cloak">Discuss on Patchbay</a>
+      </div>
+    </section>
     """
   end
 

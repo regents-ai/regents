@@ -234,5 +234,113 @@ defmodule RegentsWeb.CloakGuidesTest do
 
       assert Cloak.release_checksums().tag != ""
     end
+
+    test "lists and serves all five new Cloak user guides in HTML, Markdown, and PublicDocuments" do
+      android = Cloak.android_beta_release()
+      guides = Regents.Cloak.list_guides!()
+      slugs = Enum.map(guides, & &1.slug)
+
+      expected = [
+        {"anonymous-cloud-ai", "Cloak · Anonymous Cloud AI",
+         [
+           "https://x.com/VitalikButerin/status/2111046730959433793",
+           "Anon only",
+           "zkAPI",
+           "127.0.0.1:8742",
+           "demo-zkapi.mp4"
+         ]},
+        {"install-android", "Cloak · Android Install Guide",
+         [
+           android.tag,
+           android.apk_filename,
+           android.apk_url,
+           android.apk_sha256,
+           "LiteRT-LM",
+           "ECDSA P-256",
+           "adb install -r"
+         ]},
+        {"earn-idle-darkbloom", "Cloak · Earn with Darkbloom",
+         [
+           "0%",
+           "SLDQ2GJ6TL",
+           "console.darkbloom.dev",
+           "On Battery",
+           "Running Hot",
+           "Quiet Hours",
+           "Instant Handoff",
+           "demo-darkbloom.mp4"
+         ]},
+        {"local-ai-and-library", "Cloak · Local AI & Library",
+         [
+           "vmlx-swift",
+           "nanoattention",
+           "Ollama",
+           "Voice Notes",
+           "Portable AI Profile",
+           ".cloaklibrary",
+           "demo-local-inkling.mp4"
+         ]},
+        {"radial-command-wheel", "Cloak · Radial Command Wheel",
+         [
+           "Option + Shift + Space",
+           "Alt + Shift + Space",
+           "ASK",
+           "POSTURE",
+           "PROTECT",
+           "OPEN",
+           "Scrub Clipboard",
+           "Test Secret Block",
+           "Point and click"
+         ]}
+      ]
+
+      hub_conn = build_conn() |> get("/cloak/guides")
+      assert hub_conn.status == 200
+      sitemap = PublicDocuments.sitemap()
+
+      for {slug, expected_title, needles} <- expected do
+        assert slug in slugs
+        assert {:ok, guide} = Regents.Cloak.get_guide(slug)
+        refute guide.interactive_options?
+        assert hub_conn.resp_body =~ "/cloak/guides/#{slug}"
+
+        html_conn = build_conn() |> get("/cloak/guides/#{slug}")
+        assert html_conn.status == 200
+        doc = Floki.parse_document!(html_conn.resp_body)
+
+        expected_html_title =
+          expected_title |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
+        assert Floki.text(Floki.find(doc, "head > title")) == expected_html_title
+        assert html_conn.resp_body =~ "Copy for Agent"
+        assert html_conn.resp_body =~ "Copy Markdown"
+        assert html_conn.resp_body =~ "View as Markdown"
+        assert html_conn.resp_body =~ "Ask AI"
+        assert html_conn.resp_body =~ "/cloak/guides/#{slug}.md"
+
+        md_conn = build_conn() |> get("/cloak/guides/#{slug}.md")
+        assert md_conn.status == 200
+        assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
+
+        assert %{markdown: doc_md} = PublicDocuments.document("/cloak/guides/#{slug}")
+        assert sitemap =~ "/cloak/guides/#{slug}</loc>"
+
+        for needle <- needles do
+          assert html_conn.resp_body =~ needle,
+                 "expected #{inspect(needle)} in HTML for /cloak/guides/#{slug}"
+
+          assert md_conn.resp_body =~ needle,
+                 "expected #{inspect(needle)} in Markdown for /cloak/guides/#{slug}.md"
+
+          assert doc_md =~ needle,
+                 "expected #{inspect(needle)} in PublicDocuments for /cloak/guides/#{slug}"
+        end
+      end
+
+      # Ensure the Radial Command Wheel guide never recommends "flick outward" or "Release to run"
+      wheel_md = PublicDocuments.document("/cloak/guides/radial-command-wheel").markdown
+      refute String.contains?(String.downcase(wheel_md), "flick outward")
+      refute String.contains?(String.downcase(wheel_md), "release to run")
+    end
   end
 end

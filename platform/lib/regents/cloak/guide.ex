@@ -17,6 +17,121 @@ defmodule Regents.Cloak.Guide do
 
   @guides [
     %{
+      slug: "anonymous-cloud-ai",
+      title: "Use Cloud AI Anonymously (Vitalik's Paranoid Mode in Cloak)",
+      short_title: "Anonymous Cloud AI",
+      subtitle:
+        "Run frontier cloud models without linking your IP address, account, writing style, or payment trail — using Tor, cover traffic, local prompt rewriting, and unlinkable zkAPI credentials.",
+      category: "Private Cloud · Tor · zkAPI",
+      reading_minutes: 6,
+      badge: "Guide · Privacy",
+      published_on: ~D[2026-12-08],
+      summary:
+        "A practical walkthrough of Vitalik Buterin's 'paranoid mode' stack for anonymous cloud AI and how Cloak ships it out of the box: Anon only posture, bundled Tor with cover traffic, on-device prompt rewriting, unlinkable zkAPI ETH payments, and routing coding agents through 127.0.0.1:8742.",
+      interactive_choices: [
+        "Anon Only Posture",
+        "Vitalik's Paranoid Mode",
+        "Tor + Cover Traffic",
+        "Local Prompt Rewriter",
+        "zkAPI Unlinkable ETH",
+        "Coding Agents (127.0.0.1:8742)"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
+      slug: "install-android",
+      title: "Install Regents Mobile on Android & Pair with Cloak",
+      short_title: "Android Install Guide",
+      subtitle:
+        "Download and SHA-256 verify the signed arm64 Android APK (no tester cap), launch straight into private chat, and pair with Cloak Desktop over Wi-Fi or Tailscale.",
+      category: "Mobile · Android Beta",
+      reading_minutes: 5,
+      badge: "Beta · Direct APK",
+      published_on: ~D[2026-12-08],
+      summary:
+        "Complete Android install and desktop pairing walkthrough covering direct signed APK sideloading and ADB install, SHA-256 verification, on-device LiteRT-LM setup, LAN/Tailscale QR pairing with Cloak Desktop, hardware ECDSA P-256 approvals, and Android-only Quick Settings and text-selection shortcuts.",
+      interactive_choices: [
+        "Direct Signed APK",
+        "SHA-256 Verification",
+        "Phone Sideload or ADB",
+        "LAN / Tailscale Pairing",
+        "On-Device LiteRT-LM",
+        "Biometric Approvals"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
+      slug: "earn-idle-darkbloom",
+      title: "How to Earn Whenever Your Laptop Is Idle with Darkbloom",
+      short_title: "Earn with Darkbloom",
+      subtitle:
+        "Let your Apple Silicon Mac serve inference jobs while you step away — with 0% platform cut, automatic pause while you work, battery and thermal guardrails, and instant handoff back to your own apps.",
+      category: "Idle Compute · macOS",
+      reading_minutes: 5,
+      badge: "Guide · Idle Earn",
+      published_on: ~D[2026-12-08],
+      summary:
+        "Set up Darkbloom Earn directly inside Cloak on Apple Silicon: verified runtime install, payout-ranked model picks, one-time browser account linking, In-Use vs. Idle RAM and compute limits, On Battery / Running Hot / Quiet Hours auto-pause, Instant Handoff, and local OpenAI-compatible API access.",
+      interactive_choices: [
+        "0% Platform Cut",
+        "Idle-Only Default",
+        "Battery & Thermal Auto-Pause",
+        "Instant Handoff (--me-first)",
+        "Payout-Ranked Models",
+        "Local API & Cluster"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
+      slug: "local-ai-and-library",
+      title: "Local AI Models & Your Private Library",
+      short_title: "Local AI & Library",
+      subtitle:
+        "Run fast offline models matched to your hardware, search approved folders and offline packs, transcribe voice notes privately, and keep a portable AI profile that never touches the cloud.",
+      category: "Offline AI · Library",
+      reading_minutes: 7,
+      badge: "Guide · Offline",
+      published_on: ~D[2026-12-08],
+      summary:
+        "Tour all five pillars of Cloak's Local workspace: hardware-ranked built-in models (vMLX, nanoattention, llama.cpp) plus Ollama/LM Studio/oMLX discovery, approved folder RAG and Recipes, offline Voice Notes, Private Inbox + Portable AI Profile + Memory & Projects, and encrypted .cloaklibrary backups.",
+      interactive_choices: [
+        "Hardware-Matched Models",
+        "Files & Recipes RAG",
+        "Offline Voice Notes",
+        "Portable AI Profile & Memory",
+        "Offline Reference Packs",
+        "Encrypted .cloaklibrary Backup"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
+      slug: "radial-command-wheel",
+      title: "Set Up and Use the Radial Command Wheel",
+      short_title: "Radial Command Wheel",
+      subtitle:
+        "Open Cloak's 2-ring radial menu anywhere on macOS, Windows, or Linux to start a chat, flip privacy posture, scrub secrets from your clipboard, or jump straight to any screen.",
+      category: "Shortcuts · Desktop",
+      reading_minutes: 5,
+      badge: "Guide · Workflow",
+      published_on: ~D[2026-12-08],
+      summary:
+        "Master Cloak's 4x4 Radial Command Wheel across macOS (Option+Shift+Space), Windows, and Linux (Alt+Shift+Space): simple point-and-click selection, arrow/WASD + 1-4 keyboard control, every action across ASK, POSTURE, PROTECT, and OPEN, one-time arrival cues, and companion desktop shortcuts.",
+      interactive_choices: [
+        "Option+Shift+Space / Alt+Shift+Space",
+        "Point & Click or Keyboard 1–4",
+        "4 Quadrants · 16 Actions",
+        "Instant Posture Switching",
+        "Clipboard Secret Scrub",
+        "Direct Arrival Cues"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
       slug: "privacy-pools-v2-per-tx-tor",
       title: "Running Privacy Pools v2 in Regents Cloak (With Fresh Tor Circuits Per Tx)",
       short_title: "Privacy Pools v2 over Per-Tx Tor",
@@ -35,6 +150,7 @@ defmodule Regents.Cloak.Guide do
         "Base vs. Ethereum vs. Sepolia + Asset Minimums",
         "LaTeX Cryptographic Proofs"
       ],
+      interactive_options?: true,
       supports_math?: true
     }
   ]
@@ -55,6 +171,7 @@ defmodule Regents.Cloak.Guide do
       default: [],
       public?: true
 
+    attribute :interactive_options?, :boolean, allow_nil?: false, default: false, public?: true
     attribute :supports_math?, :boolean, allow_nil?: false, default: false, public?: true
   end
 

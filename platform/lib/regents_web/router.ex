@@ -1083,8 +1083,16 @@ defmodule RegentsWeb.Router do
 
     get "/cloak/guides.md", Cloak.GuidesController, :index_md
 
-    get "/cloak/guides/privacy-pools-v2-per-tx-tor.md", Cloak.GuidesController, :show_md,
-      private: %{slug: "privacy-pools-v2-per-tx-tor"}
+    for slug <- ~w(
+          anonymous-cloud-ai
+          install-android
+          earn-idle-darkbloom
+          local-ai-and-library
+          radial-command-wheel
+          privacy-pools-v2-per-tx-tor
+        ) do
+      get "/cloak/guides/#{slug}.md", Cloak.GuidesController, :show_md, private: %{slug: slug}
+    end
 
     get "/cloak/guides/:slug/index.md", Cloak.GuidesController, :show_md
 

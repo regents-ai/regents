@@ -10,12 +10,20 @@ defmodule RegentsWeb.Cloak.Guides do
   """
 
   alias Regents.Cloak.{Guide, GuideOptions}
-  alias RegentsWeb.PublicDocuments
+  alias RegentsWeb.{Cloak, PublicDocuments}
+  alias RegentsWeb.Cloak.GuideContent
 
   @mdex_extension [
     table: true,
     strikethrough: true,
     math_dollars: true,
+    inline_code_attributes: false
+  ]
+
+  @mdex_prose_extension [
+    table: true,
+    strikethrough: true,
+    math_dollars: false,
     inline_code_attributes: false
   ]
 
@@ -53,9 +61,22 @@ defmodule RegentsWeb.Cloak.Guides do
     |> Phoenix.HTML.raw()
   end
 
+  @doc "Renders trusted Markdown prose without `$...$` LaTeX parsing (safe for literal dollar signs)."
+  def render_prose_markdown(markdown) when is_binary(markdown) do
+    markdown
+    |> MDEx.to_html!(extension: @mdex_prose_extension, render: [unsafe: false])
+    |> Phoenix.HTML.raw()
+  end
+
+  @doc "Returns the structured content map for a non-configurator guide, or `nil`."
+  def structured_content(%Guide{slug: slug}, checksums) do
+    GuideContent.fetch(slug, checksums, Cloak.android_beta_release())
+  end
+
   @doc "Builds the Ask AI (`Claude` / `ChatGPT`) links matching `/docs`."
-  def ask_ai_links(%Guide{} = guide, %GuideOptions{} = opts) do
-    md_url = PublicDocuments.url(markdown_path(guide.slug, opts))
+  def ask_ai_links(%Guide{} = guide, opts \\ nil) do
+    effective_opts = if guide.interactive_options?, do: opts, else: nil
+    md_url = PublicDocuments.url(markdown_path(guide.slug, effective_opts))
 
     prompt =
       "Read #{md_url} and help me walk through this Regents Cloak guide step by step. " <>
@@ -69,7 +90,7 @@ defmodule RegentsWeb.Cloak.Guides do
     }
   end
 
-  @doc "Table-of-contents entries for the Privacy Pools v2 guide."
+  @doc "Table-of-contents entries for any Cloak guide."
   def toc(%Guide{slug: "privacy-pools-v2-per-tx-tor"}) do
     [
       %{id: "configure-guide", title: "Tailor this guide"},
@@ -83,7 +104,12 @@ defmodule RegentsWeb.Cloak.Guides do
     ]
   end
 
-  def toc(_guide), do: []
+  def toc(%Guide{} = guide) do
+    case structured_content(guide, Cloak.release_checksums()) do
+      nil -> []
+      content -> GuideContent.toc(content)
+    end
+  end
 
   @doc "Human-readable badge metadata for the current Ash `GuideOptions` posture."
   def posture_meta(%GuideOptions{} = opts) do
@@ -218,8 +244,9 @@ defmodule RegentsWeb.Cloak.Guides do
   end
 
   @doc "Wraps a single code snippet into a clean agent prompt for the `@` header button."
-  def code_agent_prompt(title, lang, code, %Guide{} = guide, %GuideOptions{} = opts) do
-    url = PublicDocuments.url(guide_path(guide.slug, opts))
+  def code_agent_prompt(title, lang, code, %Guide{} = guide, opts) do
+    effective_opts = if guide.interactive_options?, do: opts, else: nil
+    url = PublicDocuments.url(guide_path(guide.slug, effective_opts))
 
     """
     Follow this step from the Regents Cloak guide (#{url}):
@@ -229,7 +256,7 @@ defmodule RegentsWeb.Cloak.Guides do
     #{String.trim(code)}
     ```
 
-    Verify the output locally on macOS. Never print or transmit private keys, 12-word recovery phrases, or viewing keys.
+    Verify the output locally. Never print or transmit private keys, 12-word recovery phrases, or viewing keys.
     """
     |> String.trim()
   end
@@ -266,13 +293,16 @@ defmodule RegentsWeb.Cloak.Guides do
         url = PublicDocuments.url(guide_path(guide.slug))
         md_url = PublicDocuments.url(markdown_path(guide.slug))
 
+        topics_label =
+          if guide.interactive_options?, do: "Toggleable choices (Ash)", else: "Covers"
+
         """
         ## #{guide.title}
 
         - **Category:** #{guide.category} · #{guide.reading_minutes} min read
-        - **Interactive guide:** #{url}
+        - **Guide:** #{url}
         - **Standalone Markdown:** #{md_url}
-        - **Toggleable choices (Ash):** #{Enum.join(guide.interactive_choices, ", ")}
+        - **#{topics_label}:** #{Enum.join(guide.interactive_choices, ", ")}
 
         #{guide.summary}
         """
@@ -282,13 +312,13 @@ defmodule RegentsWeb.Cloak.Guides do
     """
     ---
     title: "Regents Cloak Guides"
-    description: "Interactive step-by-step guides for Regents Cloak — private local AI, per-tx Tor routing, Privacy Pools v2, and verifiable privacy audits."
+    description: "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, earning while idle with Darkbloom, Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."
     canonical: "#{PublicDocuments.url(index_path())}"
     ---
 
     # Regents Cloak Guides
 
-    Hands-on, interactive walkthroughs for running Regents Cloak on your Mac. Every guide lets you toggle your exact setup (install method, Tor posture, wallet type, network, and LaTeX math notes) and copy tailored instructions for your coding agent.
+    Practical walkthroughs for running Regents Cloak across macOS, Windows, Linux, and Android. Every guide has a standalone `.md` twin and one-click Copy for Agent export.
 
     #{entries}
     """
@@ -393,6 +423,13 @@ defmodule RegentsWeb.Cloak.Guides do
     Keep shielded balances modest while Privacy Pools and RAILGUN transition off BN254 Groth16 to next-generation / post-quantum proving, and always back up your 12-word recovery phrase offline before wiping or switching Macs.
     """
     |> String.trim()
+  end
+
+  def markdown(%Guide{} = guide, _opts, checksums) do
+    case structured_content(guide, checksums) do
+      nil -> ""
+      content -> GuideContent.to_markdown(guide, content, checksums)
+    end
   end
 
   defp install_markdown(:homebrew, _checksums) do
@@ -576,10 +613,11 @@ defmodule RegentsWeb.Cloak.Guides do
 
   @doc "Agent-ready prompt wrapping the tailored Markdown for the top `Copy for Agent` button."
   def agent_prompt(%Guide{} = guide, %GuideOptions{} = opts, checksums) do
-    canonical = PublicDocuments.url(guide_path(guide.slug, opts))
+    effective_opts = if guide.interactive_options?, do: opts, else: nil
+    canonical = PublicDocuments.url(guide_path(guide.slug, effective_opts))
 
     """
-    Help me execute the Regents Cloak guide "#{guide.title}" (#{canonical}) using my chosen configuration below.
+    Help me execute the Regents Cloak guide "#{guide.title}" (#{canonical}) using the walkthrough below.
     IMPORTANT SAFETY RULE: Never ask me to paste private keys, 12-word recovery phrases, or viewing keys into chat, and never bypass Tor or SHA-256 verification checks.
 
     #{markdown(guide, opts, checksums)}
@@ -589,7 +627,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
   # --- Lightweight Syntax Highlighter matching dark terminal styling ---
 
-  @bash_subcommands ~w(install upgrade tap status crypto-status assess verify)
+  @bash_subcommands ~w(install upgrade tap status crypto-status assess verify doctor benchmark cluster logs login schedule)
 
   defp highlight_bash_line(line) do
     trimmed = String.trim_leading(line)

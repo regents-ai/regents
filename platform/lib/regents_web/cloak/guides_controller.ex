@@ -33,8 +33,9 @@ defmodule RegentsWeb.Cloak.GuidesController do
           |> Regents.Cloak.configure_guide_options!()
 
         checksums = Cloak.release_checksums()
+        effective_opts = if guide.interactive_options?, do: opts, else: nil
         body = Guides.markdown(guide, opts, checksums)
-        canonical = PublicDocuments.url(Guides.guide_path(guide.slug, opts))
+        canonical = PublicDocuments.url(Guides.guide_path(guide.slug, effective_opts))
 
         conn
         |> put_resp_content_type("text/markdown", "utf-8")

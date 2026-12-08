@@ -81,7 +81,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -149,7 +149,22 @@ defmodule RegentsWeb.PublicDocuments do
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
     "/cloak/guides" =>
       {"Cloak · Guides",
-       "Interactive, toggleable walkthroughs for Regents Cloak — per-tx Tor circuits, Privacy Pools v2, local AI, and verifiable privacy audits."},
+       "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
+    "/cloak/guides/anonymous-cloud-ai" =>
+      {"Cloak · Anonymous Cloud AI",
+       "Use frontier cloud models anonymously with Vitalik's paranoid mode in Cloak: Anon only posture, Tor with cover traffic, local prompt rewriting, zkAPI unlinkable ETH credentials, and CloakDoor (127.0.0.1:8742)."},
+    "/cloak/guides/install-android" =>
+      {"Cloak · Android Install Guide",
+       "Download, SHA-256 verify, and install Regents Mobile for Android (direct signed arm64 APK, no tester cap) and pair with Cloak Desktop over Wi-Fi or Tailscale."},
+    "/cloak/guides/earn-idle-darkbloom" =>
+      {"Cloak · Earn with Darkbloom",
+       "Earn when your Apple Silicon Mac is idle with Darkbloom inside Cloak — 0% cut, paused while in use by default, battery and thermal auto-pause, and Instant Handoff back to your own apps."},
+    "/cloak/guides/local-ai-and-library" =>
+      {"Cloak · Local AI & Library",
+       "Use Cloak's Local workspace across hardware-matched offline models, folder RAG & Recipes, offline Voice Notes, Portable AI Profile & Memory, Offline Packs, and encrypted .cloaklibrary backups."},
+    "/cloak/guides/radial-command-wheel" =>
+      {"Cloak · Radial Command Wheel",
+       "Set up and use Cloak's 2-ring Radial Command Wheel on macOS, Windows, and Linux — point-and-click or keyboard 1-4 selection across all 16 ASK, POSTURE, PROTECT, and OPEN actions."},
     "/cloak/guides/privacy-pools-v2-per-tx-tor" =>
       {"Cloak · Privacy Pools v2",
        "Interactive step-by-step guide to installing Regents Cloak, locking on fresh per-tx Tor circuits, shielding into Privacy Pools v2, and running a live Privacy Audit."},
@@ -1678,7 +1693,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /ios /siwa
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /ios /siwa
           /techtree /techtree/app /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/influencer /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1699,8 +1714,13 @@ defmodule RegentsWeb.PublicDocuments do
         {Changelog.path(slug), if(latest, do: latest.date, else: @changelog_date)}
       end)
 
+    cloak_guide_entries =
+      Enum.map(Regents.Cloak.list_guides!(), fn guide ->
+        {"/cloak/guides/#{guide.slug}", guide.published_on}
+      end)
+
     locations =
-      (changelogs ++ Enum.map(paths, &static_entry/1) ++ reading_entries())
+      (changelogs ++ Enum.map(paths, &static_entry/1) ++ cloak_guide_entries ++ reading_entries())
       |> Enum.reject(fn {path, _} -> private_route?(path) end)
       |> Enum.uniq_by(&elem(&1, 0))
       |> Enum.map_join("\n", &sitemap_entry/1)
@@ -1738,6 +1758,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/download" => ~D[2026-12-07],
     "/cloak/download/mac" => ~D[2026-12-07],
     "/cloak/install" => ~D[2026-12-07],
+    "/cloak/guides" => ~D[2026-12-08],
     "/ios" => ~D[2026-12-07],
     "/docs" => ~D[2026-11-30],
     "/docs/agent-reads" => ~D[2026-11-25],
