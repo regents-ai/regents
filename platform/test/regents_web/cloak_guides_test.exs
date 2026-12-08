@@ -242,7 +242,7 @@ defmodule RegentsWeb.CloakGuidesTest do
       assert Cloak.release_checksums().tag != ""
     end
 
-    test "lists and serves all five new Cloak user guides in HTML, Markdown, and PublicDocuments" do
+    test "lists and serves all structured Cloak user guides in HTML, Markdown, and PublicDocuments" do
       android = Cloak.android_beta_release()
       guides = Regents.Cloak.list_guides!()
       slugs = Enum.map(guides, & &1.slug)
@@ -276,6 +276,19 @@ defmodule RegentsWeb.CloakGuidesTest do
            "Quiet Hours",
            "Instant Handoff",
            "demo-darkbloom.mp4"
+         ]},
+        {"taskmarket", "Cloak · Taskmarket Guide",
+         [
+           "https://taskmarket.dev",
+           "Base Sepolia",
+           "Local Work",
+           "Create Task (Requester)",
+           "Work in Isolated Chat",
+           "Stage Local Deliverable",
+           "Pay this worker for this task",
+           "Resume / Reconcile",
+           "cloak_tm_propose_action",
+           "Export LoRA JSONL"
          ]},
         {"local-ai-and-library", "Cloak · Local AI & Library",
          [

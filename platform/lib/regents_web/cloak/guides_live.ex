@@ -277,7 +277,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
             <p class="cloak-pill">Regents Cloak · Guides · {@checksums.tag}</p>
             <h1 id="cloak-guides-heading" class="cg-title">Cloak Guides</h1>
             <p class="cg-lede">
-              Practical walkthroughs for anonymous cloud AI, Android install and desktop pairing, idle earning with Darkbloom, offline local models, the Radial Command Wheel, and Privacy Pools v2 over per-transaction Tor.
+              Practical walkthroughs for anonymous cloud AI, Android install and desktop pairing, idle earning with Darkbloom, requesting and completing paid tasks on Taskmarket, offline local models, the Radial Command Wheel, and Privacy Pools v2 over per-transaction Tor.
             </p>
             <div class="cg-top-actions">
               <Regent.Primitives.copy_button
@@ -832,6 +832,12 @@ defmodule RegentsWeb.Cloak.GuidesLive do
     """
   end
 
+  defp guide_block(%{block: {:diagram, :taskmarket_flow}} = assigns) do
+    ~H"""
+    <.taskmarket_flow_diagram />
+    """
+  end
+
   defp vitalik_stack_diagram(assigns) do
     ~H"""
     <figure
@@ -959,6 +965,93 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         Hover any inner quadrant to expand its 4 outer actions and click — or press Arrow /
         <code>WASD</code>
         followed by <code>1</code>–<code>4</code>.
+      </figcaption>
+    </figure>
+    """
+  end
+
+  defp taskmarket_flow_diagram(assigns) do
+    ~H"""
+    <figure
+      class="cg-diagram"
+      aria-label="Diagram of Taskmarket requester and worker workflows running through Cloak's supervised local gate"
+    >
+      <svg viewBox="0 0 760 284" role="img" aria-labelledby="taskmarket-diag-title">
+        <title id="taskmarket-diag-title">
+          Taskmarket Requester and Worker flows in Regents Cloak
+        </title>
+        <defs>
+          <marker
+            id="cg-arrow-tm"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.65" />
+          </marker>
+        </defs>
+
+        <%!-- Top lane: Requester --%>
+        <rect x="12" y="14" width="218" height="92" rx="10" class="cg-svg-box cg-svg-box--accent" />
+        <text x="26" y="38" class="cg-svg-heading">Request · 1. Create</text>
+        <text x="26" y="58" class="cg-svg-sub">Brief, category &amp; escrow</text>
+        <text x="26" y="76" class="cg-svg-mono-sm">Biometric + 402 escrow</text>
+        <text x="26" y="92" class="cg-svg-mono-sm">Base Sepolia / Base / Tempo</text>
+
+        <line x1="230" y1="60" x2="266" y2="60" class="cg-svg-line" marker-end="url(#cg-arrow-tm)" />
+
+        <rect x="270" y="14" width="218" height="92" rx="10" class="cg-svg-box" />
+        <text x="284" y="38" class="cg-svg-heading">2. Poll &amp; Review</text>
+        <text x="284" y="58" class="cg-svg-sub">Track HTTP event feed</text>
+        <text x="284" y="76" class="cg-svg-mono-sm">/ecosystem/events · no XMTP</text>
+        <text x="284" y="92" class="cg-svg-mono-sm">Verify delivery locally</text>
+
+        <line x1="488" y1="60" x2="524" y2="60" class="cg-svg-line" marker-end="url(#cg-arrow-tm)" />
+
+        <rect x="528" y="14" width="220" height="92" rx="10" class="cg-svg-box cg-svg-box--ok" />
+        <text x="542" y="38" class="cg-svg-heading">3. Accept or Reject</text>
+        <text x="542" y="58" class="cg-svg-sub">Plain-language payout</text>
+        <text x="542" y="76" class="cg-svg-mono-sm">Pay this worker for this task</text>
+        <text x="542" y="92" class="cg-svg-mono-sm">Or Reject Delivery</text>
+
+        <%!-- Bottom lane: Worker --%>
+        <rect x="12" y="124" width="218" height="92" rx="10" class="cg-svg-box cg-svg-box--accent" />
+        <text x="26" y="148" class="cg-svg-heading">Earn · 1. Browse</text>
+        <text x="26" y="168" class="cg-svg-sub">Net USDC &amp; bonus scan</text>
+        <text x="26" y="186" class="cg-svg-mono-sm">Eligibility + prompt risk</text>
+        <text x="26" y="202" class="cg-svg-mono-sm">Hardware-matched $0 model</text>
+
+        <line x1="230" y1="170" x2="266" y2="170" class="cg-svg-line" marker-end="url(#cg-arrow-tm)" />
+
+        <rect x="270" y="124" width="218" height="92" rx="10" class="cg-svg-box" />
+        <text x="284" y="148" class="cg-svg-heading">2. Work &amp; Stage</text>
+        <text x="284" y="168" class="cg-svg-sub">Isolated Chat (no keys)</text>
+        <text x="284" y="186" class="cg-svg-mono-sm">Narrow checks + Leak Scan</text>
+        <text x="284" y="202" class="cg-svg-mono-sm">Immutable frozen_sha256</text>
+
+        <line x1="488" y1="170" x2="524" y2="170" class="cg-svg-line" marker-end="url(#cg-arrow-tm)" />
+
+        <rect x="528" y="124" width="220" height="92" rx="10" class="cg-svg-box cg-svg-box--ok" />
+        <text x="542" y="148" class="cg-svg-heading">3. Submit &amp; Withdraw</text>
+        <text x="542" y="168" class="cg-svg-sub">Header-stripped upload</text>
+        <text x="542" y="186" class="cg-svg-mono-sm">Re-hashed pre-upload</text>
+        <text x="542" y="202" class="cg-svg-mono-sm">Withdraw to pinned 0x</text>
+
+        <%!-- Shared guardrail foundation --%>
+        <rect x="12" y="232" width="736" height="44" rx="8" class="cg-svg-pill" />
+        <text x="380" y="250" text-anchor="middle" class="cg-svg-label">
+          Cloak Supervised Gate · Dedicated Wallet · Fail-Closed SpendLedger
+        </text>
+        <text x="380" y="266" text-anchor="middle" class="cg-svg-mono-sm">
+          All modes (Local compute) · Optional isolated Tor · Crash-safe Durable Operation Journal
+        </text>
+      </svg>
+      <figcaption>
+        Both sides of Taskmarket run inside <strong>Work → Taskmarket</strong>
+        with explicit human confirmation, isolated task workspaces, and crash-safe payment reconciliation.
       </figcaption>
     </figure>
     """

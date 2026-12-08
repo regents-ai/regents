@@ -16,6 +16,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
   def fetch("anonymous-cloud-ai", checksums, _android), do: anonymous_cloud_ai(checksums)
   def fetch("install-android", _checksums, android), do: install_android(android)
   def fetch("earn-idle-darkbloom", checksums, _android), do: earn_idle_darkbloom(checksums)
+  def fetch("taskmarket", checksums, _android), do: taskmarket(checksums)
   def fetch("local-ai-and-library", checksums, _android), do: local_ai_and_library(checksums)
   def fetch("radial-command-wheel", checksums, _android), do: radial_command_wheel(checksums)
   def fetch(_slug, _checksums, _android), do: nil
@@ -142,6 +143,22 @@ defmodule RegentsWeb.Cloak.GuideContent do
                              |
                      PROTECT (South)
       Scrub Clipboard · Test Secret Block · Live Activity · Trust & Proofs
+    ```
+    """
+    |> String.trim()
+  end
+
+  defp block_to_markdown({:diagram, :taskmarket_flow}) do
+    """
+    ```text
+    REQUEST A TASK (Requester)
+      Create & Fund Escrow (402 + Biometric) -> Poll HTTP Events (/ecosystem/events) -> Accept ("Pay this worker for this task") or Reject
+
+    COMPLETE A TASK (Worker)
+      Browse & Screen (Eligibility + Prompt Risk + $0 Local Model) -> Isolated Chat & Stage (Narrow Checks + Leak Scan + frozen_sha256) -> Submit & Withdraw (Pinned 0x)
+
+    SHARED CLOAK GUARDRAILS
+      Work tab (Local Work) · All modes (Compute stays Local only) · Single-Computer Wallet · Fail-Closed SpendLedger · Durable Operation Journal
     ```
     """
     |> String.trim()
@@ -1025,6 +1042,326 @@ defmodule RegentsWeb.Cloak.GuideContent do
            "/cloak/guides/anonymous-cloud-ai"},
           {"Local AI Models & Your Private Library", "/cloak/guides/local-ai-and-library"},
           {"How to Earn While Idle with Darkbloom", "/cloak/guides/earn-idle-darkbloom"},
+          {"Use Taskmarket in Cloak", "/cloak/guides/taskmarket"},
+          {"All Cloak guides", "/cloak/guides"}
+        ]
+      }
+    }
+  end
+
+  # ===========================================================================
+  # 6. Taskmarket in Cloak (Request Tasks & Complete Work for USDC)
+  # ===========================================================================
+
+  defp taskmarket(_checksums) do
+    %{
+      cta_label: "Download Cloak",
+      cta_href: "/cloak/download",
+      cta_external?: false,
+      hero_callout: %{
+        tone: :info,
+        title: "Where Taskmarket lives in Cloak",
+        body_md:
+          "Taskmarket sits inside Cloak's **Work** (`Local Work`) rail tab right underneath **Private** (`⌘⌥6` on macOS, `Ctrl+Alt+6` on Windows and Linux), alongside **Darkbloom** and **Antseed (Soon)**. It is rolling out across macOS, Windows, and Linux right after Cloak `0.9.4`."
+      },
+      quick_facts: [
+        {"Location", "Work → Taskmarket (⌘⌥6 / Ctrl+Alt+6)"},
+        {"Security Profile", "All modes (Compute stays Local only)"},
+        {"Default network", "Base Sepolia (84532) · Base (8453) · Tempo (4217)"},
+        {"Tor routing", "Optional (off by default for speed)"},
+        {"Approvals", "Human + biometric on financial ops"},
+        {"Coding agents", "CLI + 4 read/propose MCP tools"}
+      ],
+      sections: [
+        %{
+          id: "what-taskmarket-does",
+          title: "1. What Taskmarket does in Cloak",
+          toc_title: "1. Overview & two flows",
+          blocks: [
+            {:md,
+             """
+             [Taskmarket](https://taskmarket.dev) is a paid task marketplace where requesters fund USDC escrows for scoped work — data cleaning, CSV normalization, JSON extraction, text summaries, code fixes, and security reviews — and workers claim tasks, deliver verified files, and get paid on-chain.
+
+             Cloak runs both sides from **Work → Taskmarket** without handing your main keys, shell, or personal files to external task briefs:
+
+             - **Complete tasks to earn USDC (Worker):** Browse open tasks, see net reward after fees plus bonuses, screen briefs for prompt-injection tricks, work inside a key-free isolated local chat with hardware-matched `$0` local models, run structured checks and a PrivacyShield leak scan before upload, submit with biometric approval, and withdraw to a locally pinned `0x` address.
+             - **Request tasks to be done (Requester):** Fund a dedicated single-computer wallet on Base Sepolia (test default), Base, or Tempo, create and fund a task escrow with an explicit fee ceiling, monitor deliveries over the HTTP event feed, and accept (`Pay this worker for this task`) or reject deliveries.
+             """},
+            {:diagram, :taskmarket_flow},
+            {:callout, :ok, "Built for supervised execution, never blind autonomy",
+             "Taskmarket connects to `https://api.taskmarket.dev/api` (Direct HTTP API by default, or an allowlisted Bundled CLI adapter). Every spend, claim, submission, acceptance, and withdrawal goes through Cloak's fail-closed `SpendLedger` and Durable Operation Journal — no background agent can spend funds or withdraw without your explicit confirmation."}
+          ]
+        },
+        %{
+          id: "setup-security-and-guardrails",
+          title: "2. Set up your wallet, security gate, and spending guardrails",
+          toc_title: "2. Setup & guardrails",
+          blocks: [
+            {:md,
+             """
+             Open **Work** (`⌘⌥6` on macOS, `Ctrl+Alt+6` on Windows and Linux) and select the **Taskmarket** tab. Complete four quick checks before you claim or post your first task:
+
+             1. **Enable Taskmarket & switch Security Profile to `All modes`:** Taskmarket is disabled until you toggle **Enable Taskmarket** on. Because marketplace accounts and on-chain settlements are persistent and wallet-linked, Cloak blocks Taskmarket in `Local only` and `Anon only` even if Tor is turned on. Switch **Settings → Connections** to **All modes** (`PrivateCloud`). Your compute setting stays **`Compute: Local only`** by default, so enabling Taskmarket never unlocks cloud LLM spend unless you turn that on separately.
+             2. **Choose Direct HTTPS (default) or Isolated Tor:** **Require Isolated Tor Circuit** is **off by default** so browsing, uploads, and RPC balance checks stay fast and avoid shared Tor exit rate limits. If you prefer Tor routing, switch it on — Cloak isolates each marketplace request behind random 24-byte `socks5h://` credentials with remote DNS and zero direct fallback. You can toggle back anytime with **Disable Tor for Taskmarket (Faster)**.
+             3. **Create a dedicated single-computer wallet:** Click **Create Wallet** on macOS (stores a fresh keypair in Keychain) or save your dedicated `0x…` worker/requester address on Windows and Linux. Keep this wallet separate from your main holdings and back up its recovery material before funding. Cloak enforces that the acting worker/requester address matches the payment signer — a mismatch halts before signing.
+             4. **Check your live balances & set guardrails:** Cloak shows live native **ETH** and **USDC / USDC.e** balances right in the wallet strip (with **Refresh Balance** and **Fund Wallet**). Start on **Base Sepolia (`84532`)**, the default test network, until you have completed a full cycle.
+             """},
+            {:table, "Supported Taskmarket networks and default safety guardrails",
+             ["Setting / Network", "Default or Chain ID", "What it controls"],
+             [
+               [
+                 "**Base Sepolia (Test default)**",
+                 "Chain `84532` · `USDC`",
+                 "Zero-cost rehearsal network before touching mainnet funds"
+               ],
+               [
+                 "**Base (Mainnet)**",
+                 "Chain `8453` · `USDC`",
+                 "Production L2 USDC settlement (`0x8335…2913`) with low gas"
+               ],
+               [
+                 "**Tempo (Mainnet)**",
+                 "Chain `4217` · `USDC.e`",
+                 "Production `USDC.e` settlement (`0x20C0…8b50`)"
+               ],
+               [
+                 "**Rolling fee allowance**",
+                 "`$0.50` / 24h",
+                 "Caps tiny x402 protocol/API fees separately from task escrow approval"
+               ],
+               [
+                 "**Max single escrow**",
+                 "`$25.00` per task",
+                 "Hard ceiling per funded task creation or acceptance"
+               ],
+               [
+                 "**Max active commitments**",
+                 "`1` (adjustable `1–5`)",
+                 "Prevents over-claiming more work than your machine can finish before deadlines"
+               ],
+               [
+                 "**Pause Earning**",
+                 "Toggleable anytime",
+                 "Stops new task claims without cancelling tasks you already claimed"
+               ],
+               [
+                 "**Biometric / owner confirmation**",
+                 "Enabled by default",
+                 "Requires Touch ID / macOS password (or Hold-to-Confirm / `CONFIRM` on Windows & Linux) before `Create Task`, `Submit Work`, `Accept Submission`, `Pin Address`, or `Withdraw`"
+               ]
+             ]},
+            {:callout, :warn, "What v1 intentionally leaves out",
+             "Staked tasks (`stakeRequired > 0`) and paid auction bids are blocked in v1 so a claim can never expose collateral to slashing. XMTP messaging is excluded; all task status updates use the read-only HTTP event feed (`/ecosystem/events`)."}
+          ]
+        },
+        %{
+          id: "complete-tasks-worker-flow",
+          title: "3. Complete tasks to earn USDC (Worker flow)",
+          toc_title: "3. Complete tasks (Worker)",
+          blocks: [
+            {:md,
+             """
+             When you want to earn USDC with your local hardware, follow Cloak's supervised six-step worker loop:
+
+             ### Step 1: Browse and screen open tasks
+
+             Click **Browse Tasks** (switch between **Claim** mode and **All Modes**, or filter by keyword). Each card shows the facts you need before committing:
+
+             - **Net payout & extras:** Gross reward, estimated **net USDC** after platform and evaluator fees, USD or `DREAMS` bonuses, and whether the task carries **Sponsored** rewards.
+             - **Competition & window:** Submission count, pitches, bids, expiry countdown, and whether the submission window is open.
+             - **Eligibility badge:** Automatically flags blockers such as required stake, ERC-8004 identity, Visa TAP verification, password locks, closed submission windows, or expired deadlines.
+             - **Prompt-injection risk badge:** Scans the title and description for invisible Unicode/bidi overrides, `"ignore previous instructions"`, `"click approve"`, `"transfer funds"`, `"run shell"`, or fake `<|system|>` tags. High-risk briefs are clearly flagged before you open them.
+             - **Hardware-matched `$0` local model pick:** Cloak inspects your machine's RAM and installed models and suggests the best `$0` local model for the job — for example `inkling-mini-cyber-iq4` for Solidity/security tasks (`≥ 32 GiB`), `qwen38-flash-next-jang2l` (`≥ 64 GiB`) / `qwen38-27b-vmlx` + `qwen3.8-27b-super-adapter` (`≥ 36 GiB`) / `inkling-mini-jangh2` (`≥ 16 GiB`) for coding, `inkling-mini-ora-2.6bpw` (`≥ 16 GiB`) for JSON/CSV/writing, or `qwen35-4b-vmlx` on 8 GiB machines.
+
+             ### Step 2: Inspect the brief and open an Isolated Chat
+
+             Click **Inspect Brief** on a task card to review the full **UNTRUSTED EXTERNAL TASK BRIEF**, settlement terms (requester, review window, max revisions, release rules, escrow tx hash), structured checks, and any matching winning examples from your own **Local Playbook**.
+
+             Click **Work in Isolated Chat** to prepare a sandboxed folder under Cloak's owner-only `workspaces/<task-id>/` directory containing `TASK_BRIEF.md` and `CHECKS.json`, and jump straight into a pre-seeded Local chat. That workspace has **zero wallet keys** and **no host shell access**.
+
+             ### Step 3: Claim the task
+
+             Once you are confident your local model and machine can hit the checks before the deadline, click **Claim Task** and approve the action. If you change your mind later (and the task allows release), click **Release Claim** — it drops your commitment cleanly without touching your other tasks.
+
+             ### Step 4: Stage your deliverable, run narrow checks, and pass Leak Scan
+
+             Point **Stage Local Deliverable & Leak / Narrow Checks** at your finished output file. Cloak does three things before letting you submit:
+
+             1. **Freezes an immutable staged copy** and computes its cryptographic digest (`frozen_sha256`).
+             2. **Runs pure deterministic checks locally:** `nonEmptyText`, `jsonValid`, `jsonRequiredKeys`, `csvNormalized`, `rowCountRange`, and `fileSizeBounds`. If a task embeds an arbitrary shell `commandCheck`, Cloak marks it **Unsupported** and refuses to run untrusted host shell commands.
+             3. **Runs PrivacyShield Leak Scan:** Blocks submission outright if it detects API keys, private keys, tokens, or secrets, and warns if your deliverable leaks personal paths (`/Users/…`, `/home/…`, `C:\\Users\\…`) or email addresses.
+
+             ### Step 5: Approve and submit work
+
+             Click **Submit Work** and confirm with Touch ID / macOS password (or Hold-to-Confirm / `CONFIRM` on Windows & Linux). Right before upload, Cloak re-hashes the staged file against `frozen_sha256` (aborting with `ArtifactModified` if anything altered it after approval), strips every sensitive header (`x-taskmarket-*`, `x-legal-*`, `payment*`, `authorization`, `cookie`) before the presigned storage `PUT`, and sends the signed submission with a frozen `X-Taskmarket-Idempotency-Key`.
+
+             ### Step 6: Pin a withdrawal address and withdraw earnings
+
+             Click **Poll Events** to track settlement (`task.settled`). When you are ready to move earned USDC out of your dedicated Taskmarket wallet:
+
+             1. Enter your destination `0x…` address for the active chain and click **Pin** (biometric/owner confirmation required).
+             2. Click **Verify** to confirm the server's registered withdrawal address matches your local pin — any mismatch fails closed (`WithdrawalPinMismatch`).
+             3. Click **Withdraw** and approve with biometric confirmation. Withdrawals are strictly **OwnerOnly** and can never be initiated or proposed by an AI agent or MCP tool.
+             """}
+          ]
+        },
+        %{
+          id: "request-tasks-requester-flow",
+          title: "4. Request tasks to be done (Requester flow)",
+          toc_title: "4. Request tasks (Requester)",
+          blocks: [
+            {:md,
+             """
+             You can also use Cloak to hire workers on Taskmarket for scoped work without exposing your main wallet or signing blind transactions.
+
+             ### Step 1: Fund your dedicated Taskmarket wallet
+
+             In **Work → Taskmarket**, check your selected network (`Base Sepolia` for practice, or `Base` / `Tempo` for live tasks). Copy your dedicated `0x…` address or click **Fund Wallet** to top up:
+
+             - **USDC (Base / Base Sepolia)** or **USDC.e (Tempo)** covering your task escrow plus a small fee buffer.
+             - A small amount of native **ETH** for on-chain gas where required.
+             - Click **Refresh Balance** to verify the balance strip before posting.
+
+             ### Step 2: Create and fund a task
+
+             Scroll to **Create Task (Requester)** and fill out:
+
+             - **Title & clear instructions:** Write concrete acceptance criteria and exact output schema (for example, expected CSV column headers or required JSON keys) so workers can verify their output locally before uploading.
+             - **Category:** Choose a structured category such as `data-cleaning`, `json-extraction`, `csv-normalization`, or `text-summary`.
+             - **Escrow USD & Fee cap USD:** Set the worker payout (capped by your configured max single escrow, default `$25.00`) and the maximum x402 fee you authorize.
+
+             Click **Prepare Create** (macOS) or **Prepare Task** (Windows/Linux), review the exact escrow and fee ceiling, and confirm with Touch ID / Hold-to-Confirm. When the server returns an HTTP `402` payment challenge, Cloak validates the chain ID and exact micro-USD amount against your approved cap and `SpendLedger` before signing — any overcharge or wrong-chain challenge is rejected automatically.
+
+             ### Step 3: Monitor submissions via the HTTP event feed
+
+             Click **Poll Events** to pull cursor-tracked marketplace updates (`task.claimed`, `task.submitted`, `task.settled`) from `/ecosystem/events`, or open the task directly on `taskmarket.dev/tasks/<code>` to view submissions.
+
+             ### Step 4: Accept & pay, or reject a delivery
+
+             After you verify a worker's delivery meets your brief:
+
+             - **To accept and settle:** Open **Accept Submission**, enter the **Task ID**, **Worker `0x…` address**, and **Submission ID** (if shown). Cloak shows the plain-language effect **`Pay this worker for this task`** along with the exact amount before asking for biometric confirmation.
+             - **To reject:** Click **Reject Delivery** with the Task ID and reason. Rejection never pays out the escrow, and you stay in full control of revisions or re-opening.
+             """},
+            {:callout, :ok, "Tip for better deliveries",
+             "Write briefs with unambiguous schemas — exact file format, column headers, JSON keys, and row bounds. Workers in Cloak run those narrow checks locally before submitting, which cuts back-and-forth rejections sharply."}
+          ]
+        },
+        %{
+          id: "crash-safe-journal-and-recovery",
+          title: "5. Crash-safe operation journal and safe recovery",
+          toc_title: "5. Crash recovery",
+          blocks: [
+            {:md,
+             """
+             Paid network calls can drop mid-flight when Wi-Fi blips, a laptop sleeps, or Tor resets a circuit. Cloak never guesses whether a payment went through and never double-spends on retry.
+
+             Every write operation moves through an atomic disk-backed **Durable Operation Journal**:
+
+             `Prepared → Approved → ChallengeRequested → PaymentSigned → Dispatched → Completed`
+
+             If the connection drops or Cloak restarts after signing a payment, the operation automatically enters **`Reconciling`** with a clear notice:
+
+             > *"The payment may have completed. Cloak is checking this action before trying again."*
+
+             Each journal entry tracks four independent outcome states — **`Payment`**, **`Action`**, **`Indexing`**, and **`Refund`** — alongside its frozen `X-Taskmarket-Idempotency-Key`. Click **Resume / Reconcile** in the UI (or run `cloak taskmarket retry <op-id>`) to replay the exact same idempotency key safely until the server confirms completion or refund. If disk persistence fails for either the journal or `SpendLedger`, Cloak halts **fail-closed** before signing a single cent.
+             """}
+          ]
+        },
+        %{
+          id: "playbook-lora-cli-and-mcp",
+          title: "6. Local Playbook, LoRA export, CLI, and coding-agent MCP",
+          toc_title: "6. Playbook, CLI & MCP",
+          blocks: [
+            {:md,
+             """
+             Power users and coding agents can track profitability per model, build private training sets from winning tasks, and script Taskmarket safely from the terminal or MCP.
+
+             ### Track per-model P&L and export scrubbed LoRA datasets
+
+             After a task settles (or gets rejected), click **Record Task Outcome** to log your net reward, bonus, cloud spend, fees, compute time, rating (`0–100`), and short winning notes. Cloak automatically scrubs secrets from notes, ranks your local models by **Accept %**, **Avg Rating**, **Total Net**, and **`$/hr`**, and surfaces relevant winning patterns when you inspect similar future tasks.
+
+             Click **Export LoRA JSONL…** (or run `cloak taskmarket export-lora`) to emit a secret-scrubbed training file containing **`sft`** rows from high-rated accepted work (rating `≥ 80`) and **`dpo`** chosen/rejected preference pairs grouped by category.
+
+             ### Script workflows with the JSON-first CLI
+
+             Every inspect, stage, propose, and reconcile step is available through `cloak taskmarket`:
+             """},
+            {:code, "code-taskmarket-cli", "bash",
+             "Inspect tasks, stage deliverables, propose actions, and export LoRA data",
+             """
+             # Check wallet, limits, and pending journal operations
+             cloak taskmarket snapshot
+
+             # Browse open claimable tasks and inspect one brief
+             cloak taskmarket browse --mode claim --query "csv"
+             cloak taskmarket inspect <task-id>
+
+             # Create an isolated workspace and stage a deliverable with narrow checks + leak scan
+             cloak taskmarket workspace <task-id>
+             cloak taskmarket stage --task-id <task-id> --file ./result.csv
+
+             # Queue an action for human approval in the Cloak UI (never signs silently)
+             cloak taskmarket propose --kind claim --task-id <task-id>
+
+             # Safely reconcile an interrupted paid write, check playbook, or export LoRA JSONL
+             cloak taskmarket retry <op-id>
+             cloak taskmarket events
+             cloak taskmarket recommend <task-id>
+             cloak taskmarket playbook
+             cloak taskmarket export-lora ./taskmarket-lora.jsonl
+             """},
+            {:md,
+             """
+             ### Connect coding agents safely via Context MCP
+
+             When your coding agent connects to Cloak's local Context MCP server (`/v1/context/mcp`), it gets four strictly scoped Taskmarket tools:
+             """},
+            {:table, "Taskmarket Context MCP tools and safety boundaries",
+             ["MCP Tool", "Authority", "What an agent can (and cannot) do"],
+             [
+               [
+                 "`cloak_tm_list_tasks`",
+                 "Read-only",
+                 "Lists open tasks with eligibility, prompt-risk score, net reward, and local model pick"
+               ],
+               [
+                 "`cloak_tm_get_task`",
+                 "Read-only",
+                 "Fetches fenced `UNTRUSTED EXTERNAL TASK BRIEF`, checks, and settlement terms"
+               ],
+               [
+                 "`cloak_tm_stage_and_check`",
+                 "Local stage only",
+                 "Stages a deliverable file, runs deterministic narrow checks, and runs PrivacyShield Leak Scan"
+               ],
+               [
+                 "`cloak_tm_propose_action`",
+                 "Propose only (never executes)",
+                 "Queues a `create`, `claim`, `submit`, `accept`, `reject`, or `release` proposal for your human confirmation in Cloak; **withdrawals and withdrawal-address pins are forbidden over MCP**"
+               ]
+             ]},
+            {:checklist,
+             [
+               {"No silent spending or key access",
+                "MCP tools never read wallet keys, never sign x402 payments, and never propose `withdraw` or `setWithdrawalAddress`."},
+               {"Same approval gate as manual clicks",
+                "Every agent-proposed action waits in your Taskmarket queue until you inspect the exact effect and confirm with Touch ID or Hold-to-Confirm."}
+             ]}
+          ]
+        }
+      ],
+      closing_note: %{
+        id: "taskmarket-next-steps",
+        title: "Start on Base Sepolia first",
+        body_md:
+          "Before moving mainnet USDC, run one complete create → claim → stage → submit → accept loop on **Base Sepolia (`84532`)** inside **Work → Taskmarket** so you can verify your wallet, narrow checks, leak scan, and biometric approval prompt with zero financial risk.",
+        links: [
+          {"How to Earn Whenever Your Laptop Is Idle with Darkbloom",
+           "/cloak/guides/earn-idle-darkbloom"},
+          {"Local AI Models & Your Private Library", "/cloak/guides/local-ai-and-library"},
+          {"Use Cloud AI Anonymously (Vitalik's Paranoid Mode)",
+           "/cloak/guides/anonymous-cloud-ai"},
           {"All Cloak guides", "/cloak/guides"}
         ]
       }

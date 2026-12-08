@@ -312,7 +312,7 @@ defmodule RegentsWeb.Cloak.Guides do
     """
     ---
     title: "Regents Cloak Guides"
-    description: "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, earning while idle with Darkbloom, Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."
+    description: "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, earning while idle with Darkbloom, Taskmarket (requesting and completing paid tasks), Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."
     canonical: "#{PublicDocuments.url(index_path())}"
     ---
 
@@ -627,7 +627,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
   # --- Lightweight Syntax Highlighter matching dark terminal styling ---
 
-  @bash_subcommands ~w(install upgrade tap status crypto-status assess verify doctor benchmark cluster logs login schedule)
+  @bash_subcommands ~w(install upgrade tap status crypto-status assess verify doctor benchmark cluster logs login schedule taskmarket snapshot browse inspect workspace stage propose retry events recommend playbook export-lora)
 
   defp highlight_bash_line(line) do
     trimmed = String.trim_leading(line)

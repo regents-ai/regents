@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -146,7 +146,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
     "/cloak/guides" =>
       {"Cloak · Guides",
-       "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
+       "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Taskmarket (requesting and completing paid tasks), Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
     "/cloak/guides/anonymous-cloud-ai" =>
       {"Cloak · Anonymous Cloud AI",
        "Use frontier cloud models anonymously with Vitalik's paranoid mode in Cloak: Anon only posture, Tor with cover traffic, local prompt rewriting, zkAPI unlinkable ETH credentials, and CloakDoor (127.0.0.1:8742)."},
@@ -156,6 +156,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/guides/earn-idle-darkbloom" =>
       {"Cloak · Earn with Darkbloom",
        "Earn when your Apple Silicon Mac is idle with Darkbloom inside Cloak — 0% cut, paused while in use by default, battery and thermal auto-pause, and Instant Handoff back to your own apps."},
+    "/cloak/guides/taskmarket" =>
+      {"Cloak · Taskmarket Guide",
+       "Request paid tasks or complete work to earn USDC inside Cloak's Work tab — with local $0 models, isolated workspaces, prompt-injection screening, leak scans, biometric approvals, crash-safe recovery, CLI, and read-and-propose MCP tools."},
     "/cloak/guides/local-ai-and-library" =>
       {"Cloak · Local AI & Library",
        "Use Cloak's Local workspace across hardware-matched offline models, folder RAG & Recipes, offline Voice Notes, Portable AI Profile & Memory, Offline Packs, and encrypted .cloaklibrary backups."},

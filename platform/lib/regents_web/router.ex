@@ -1087,6 +1087,7 @@ defmodule RegentsWeb.Router do
           anonymous-cloud-ai
           install-android
           earn-idle-darkbloom
+          taskmarket
           local-ai-and-library
           radial-command-wheel
           privacy-pools-v2-per-tx-tor

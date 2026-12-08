@@ -86,6 +86,29 @@ defmodule Regents.Cloak.Guide do
       supports_math?: false
     },
     %{
+      slug: "taskmarket",
+      title: "Use Taskmarket in Cloak: Request Tasks & Complete Work for USDC",
+      short_title: "Taskmarket Guide",
+      subtitle:
+        "Post paid tasks or earn USDC completing work from Cloak's Work tab — with local $0 models, isolated workspaces, prompt-injection screening, leak scans, biometric approvals, and crash-safe payment recovery.",
+      category: "Local Work · Taskmarket",
+      reading_minutes: 7,
+      badge: "Guide · Local Work",
+      published_on: ~D[2026-12-08],
+      summary:
+        "Complete walkthrough of Taskmarket inside Cloak's Local Work sphere for both workers and requesters: All modes setup with local-only compute, dedicated wallet and balance strip, browsing and screening tasks, working in isolated chat, staging with narrow checks and PrivacyShield leak scans, creating and funding tasks, accepting or rejecting deliveries, crash-safe reconciliation, LoRA export, CLI, and read-and-propose Context MCP tools.",
+      interactive_choices: [
+        "Complete Tasks for USDC",
+        "Request & Fund Tasks",
+        "Isolated Chat & Leak Scan",
+        "Biometric & Pin Guardrails",
+        "Crash-Safe Journal",
+        "CLI, Playbook & MCP"
+      ],
+      interactive_options?: false,
+      supports_math?: false
+    },
+    %{
       slug: "local-ai-and-library",
       title: "Local AI Models & Your Private Library",
       short_title: "Local AI & Library",
