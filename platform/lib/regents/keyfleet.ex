@@ -153,7 +153,8 @@ defmodule Regents.Keyfleet do
       WalletSteps,
       WalletSteps.Reads,
       WalletSteps.VoteSteps,
-      WorkspacePulse
+      WorkspacePulse,
+      YukonSprint
     ]
 
   @doc "The schema Keyfleet's tables live in, for statements that name it."

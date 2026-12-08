@@ -84,7 +84,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Fleets.Answer do
     Graph,
     Proposals,
     Rooms,
-    Search
+    Search,
+    SkillPacks
   }
 
   alias Regents.Account.Actors.{Agent, Human}
@@ -139,6 +140,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Fleets.Answer do
         missing: standing.missing,
         setup: Upkeep.setup(actor, fleet_id, standing.profile, upkeep),
         gas: upkeep.gas,
+        recommended_skills: SkillPacks.recommendations(fleet_id: fleet_id),
         versions: Capabilities.versions(),
         build: Application.fetch_env!(:regents, :build)
       })

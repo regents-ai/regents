@@ -1,6 +1,7 @@
 defmodule RegentsWeb.AgentTools.ReturnBrief do
   @moduledoc "A read-only digest of the paired account, including partial product readings."
 
+  alias Regents.Keyfleet.SkillPacks
   alias Regents.Products.AccountOverview
   alias RegentsWeb.{AgentContract, AgentTools}
 
@@ -52,9 +53,16 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
       paired_agents: agents,
       highlights: highlights,
       watch_plan: AgentContract.watch_plan_for_brief(overview, staking),
+      recommended_skills: SkillPacks.recommendations(fleet_id: primary_fleet_id(overview)),
       next_actions: actions
     }
   end
+
+  defp primary_fleet_id({:ok, %{keyfleet: %{status: "ready", primary_fleet_id: id}}})
+       when is_binary(id),
+       do: id
+
+  defp primary_fleet_id(_overview), do: nil
 
   defp fleet_follow_up(
          {:ok, %{keyfleet: %{status: "ready", needs_attention: true, primary_fleet_id: id}}}

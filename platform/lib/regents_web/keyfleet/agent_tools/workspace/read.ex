@@ -4,7 +4,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
   as the calling agent, and answers what its signed request answers.
   """
 
-  alias Regents.Keyfleet.{Access, Code, Fleets, Graph, Notebooks, Projects, Rooms}
+  alias Regents.Keyfleet.{Access, Code, Fleets, Graph, Notebooks, Projects, Rooms, SkillPacks}
 
   alias Regents.Keyfleet.Graph.Errors.{
     ComingSoonFleetError,
@@ -145,7 +145,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Workspace.Read do
                folder: pin.folder?,
                url: Endpoint.url() <> Code.files_path(fleet_id, repository, pin.target)
              }
-           end
+           end,
+         recommended_skills: SkillPacks.recommendations(fleet_id: fleet_id)
        }}
     end
   end

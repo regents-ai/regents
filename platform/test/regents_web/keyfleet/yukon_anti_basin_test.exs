@@ -1,11 +1,13 @@
 defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
   use ExUnit.Case, async: false
 
+  import Phoenix.LiveViewTest, only: [render_component: 2]
   import Plug.Conn
   import Plug.Test
 
-  alias Regents.Keyfleet.{GoalIdeas, SkillPacks}
-  alias RegentsWeb.{Docs, Docs.Pages, Endpoint, Techtree.Blog}
+  alias Regents.Keyfleet.{GoalIdeas, SkillPacks, YukonSprint}
+  alias RegentsWeb.{AgentTools.ReturnBrief, Docs, Docs.Pages, Endpoint, Techtree.Blog}
+  alias RegentsWeb.Keyfleet.PersonalFleetsLive
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -43,6 +45,16 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
       assert body =~ "--dependencies-file"
       assert body =~ "SafeAILab/EAGLE"
       assert body =~ "regents-ai/uplift-factory"
+      assert body =~ "what_was_tried"
+      assert body =~ "why_it_failed"
+      assert body =~ "Swarm Observatory"
+
+      for pack_slug <- ~w(classic personal) do
+        loop_md = get("/keyfleet/skills/#{pack_slug}/SKILL.md", "text/markdown")
+        assert loop_md.status == 200
+        assert loop_md.resp_body =~ "/keyfleet/skills/yukon/SKILL.md"
+        assert loop_md.resp_body =~ "dead_end"
+      end
 
       hub = get("/keyfleet/automations?pack=yukon", "text/html")
       assert hub.status == 200
@@ -106,6 +118,198 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
       assert resp.resp_body =~ "/keyfleet/skills/yukon/SKILL.md"
       assert resp.resp_body =~ "/docs/keyfleet/yukon"
       assert resp.resp_body =~ "Workflow Uplift Pilots"
+    end
+  end
+
+  describe "Active skill discovery & executable Yukon Anti-Basin sprint seeder" do
+    defmodule FakeGraph do
+      def create_object(fleet_id, %{command_id: cmd_id, type: type} = args, opts) do
+        agent = Process.get(:fake_graph_agent)
+
+        id =
+          Agent.get_and_update(agent, fn state ->
+            case Map.fetch(state.commands, cmd_id) do
+              {:ok, existing} ->
+                {existing, state}
+
+              :error ->
+                seq = state.seq + 1
+                id = "#{type}##{seq}"
+
+                next = %{
+                  state
+                  | seq: seq,
+                    commands: Map.put(state.commands, cmd_id, id),
+                    objects:
+                      state.objects ++
+                        [%{id: id, fleet_id: fleet_id, args: args, actor: opts[:actor]}]
+                }
+
+                {id, next}
+            end
+          end)
+
+        {:ok, %{result: %{"id" => id}, replayed: false}}
+      end
+
+      def link_objects(fleet_id, %{command_id: cmd_id} = args, opts) do
+        agent = Process.get(:fake_graph_agent)
+
+        Agent.update(agent, fn state ->
+          if Map.has_key?(state.commands, cmd_id) do
+            state
+          else
+            %{
+              state
+              | commands: Map.put(state.commands, cmd_id, cmd_id),
+                links: state.links ++ [%{fleet_id: fleet_id, args: args, actor: opts[:actor]}]
+            }
+          end
+        end)
+
+        {:ok, %{result: %{"id" => cmd_id}, replayed: false}}
+      end
+    end
+
+    test "SkillPacks.recommendations/1 surfaces regents-yukon across every fleet type and ReturnBrief" do
+      for {fleet_id, expected_primary} <- [
+            {"pf_42_lab", "personal"},
+            {"fleet_tech_classic", "classic"},
+            {"inf_1_demo", "influencer"},
+            {"trading_alpha", "trading"},
+            {nil, "personal"}
+          ] do
+        recs = SkillPacks.recommendations(fleet_id: fleet_id)
+        assert Enum.map(recs, & &1.slug) == [expected_primary, "yukon"]
+
+        yukon = Enum.find(recs, &(&1.slug == "yukon"))
+        assert yukon.name == "regents-yukon"
+        assert yukon.install_url == "https://regents.sh/keyfleet/skills/yukon/SKILL.md"
+        assert yukon.playbook_url == "https://regents.sh/docs/keyfleet/yukon"
+        assert yukon.automations_url == "https://regents.sh/keyfleet/automations?pack=yukon"
+        assert yukon.install_cmd =~ "regents-yukon"
+        assert yukon.when_to_use =~ "mlx.fast"
+        assert yukon.group_benefit =~ "dead_end"
+        assert yukon.group_benefit =~ "--coauthors"
+      end
+
+      overview = %{
+        keyfleet: %{
+          status: "ready",
+          needs_attention: false,
+          primary_fleet_id: "fleet_tech_classic"
+        },
+        next_steps: [],
+        account: %{},
+        patchbay: %{},
+        techtree: %{},
+        autolaunch: %{}
+      }
+
+      brief = ReturnBrief.digest({:ok, overview}, %{}, {:error, :unavailable})
+      assert Enum.map(brief.recommended_skills, & &1.slug) == ["classic", "yukon"]
+    end
+
+    test "YukonSprint.seed/3 idempotently creates 1 goal, 4 orthogonal Lens tasks, 1 Basin Ledger note, and 5 ActiveGraph links" do
+      {:ok, agent} = Agent.start_link(fn -> %{seq: 0, commands: %{}, objects: [], links: []} end)
+      Process.put(:fake_graph_agent, agent)
+      on_exit(fn -> if Process.alive?(agent), do: Agent.stop(agent) end)
+
+      actor = %Regents.Account.Actors.Human{human_account_id: 1}
+
+      assert {:ok, first} = YukonSprint.seed("pf_7_mlxfast", actor, graph_module: FakeGraph)
+      assert first.goal_id == "goal#1"
+      assert length(first.task_ids) == 4
+      assert first.note_id == "note#6"
+      assert first.links_count == 5
+
+      # Re-running with the same benchmark is idempotent via deterministic command_ids
+      assert {:ok, second} = YukonSprint.seed("pf_7_mlxfast", actor, graph_module: FakeGraph)
+      assert second == first
+
+      state = Agent.get(agent, & &1)
+      assert length(state.objects) == 6
+      assert length(state.links) == 5
+
+      assert Enum.map(state.objects, & &1.args.type) == ~w(goal task task task task note)
+      assert Enum.all?(state.objects, &(&1.args.as_key == 1 and &1.args.project == "general"))
+
+      [goal | rest] = state.objects
+      assert goal.args.data["title"] =~ "mlx.fast"
+      assert goal.args.data["outcome"] =~ "eigenlabs/mlxfast-inkling2-mini"
+
+      tasks = Enum.take(rest, 4)
+      assert Enum.map(tasks, & &1.args.data["title"]) |> Enum.join("\n") =~ "Lens A"
+      assert Enum.map(tasks, & &1.args.data["title"]) |> Enum.join("\n") =~ "Lens D"
+
+      assert Enum.count(
+               state.links,
+               &(&1.args.type == "implements" and &1.args.target == "goal#1")
+             ) ==
+               4
+
+      assert Enum.count(
+               state.links,
+               &(&1.args.type == "references" and &1.args.target == "goal#1")
+             ) ==
+               1
+
+      cli_script = YukonSprint.cli_seed_script("pf_7_mlxfast")
+      assert cli_script =~ "FLEET=\"pf_7_mlxfast\""
+      assert cli_script =~ "regents-yukon"
+      assert cli_script =~ "keyfleet_workspace_create"
+      assert cli_script =~ "keyfleet_workspace_link"
+
+      dead_end_cmd = YukonSprint.dead_end_template("pf_7_mlxfast", "task#2")
+      assert dead_end_cmd =~ "type:\"dead_end\""
+      assert dead_end_cmd =~ "what_was_tried"
+      assert dead_end_cmd =~ "why_it_failed"
+      assert dead_end_cmd =~ "type:\"produces\""
+      assert dead_end_cmd =~ "task#2"
+    end
+
+    test "PersonalFleetsLive renders the 1-click Launch mlx.fast sprint button and Yukon anti-basin disclosure" do
+      account = %{id: 1, privy_user_id: "did:privy:1", wallet_address: nil, wallet_addresses: []}
+
+      fleet = %{
+        id: "pf_9_lab",
+        name: "MLX Fast Lab",
+        slug: "mlx-fast-lab",
+        path: "/keyfleet/personal/mlx-fast-lab",
+        description: "Apple Silicon sprint fleet",
+        quotas: %{
+          code_repos_used: 0,
+          code_repos_limit: 3,
+          notebook_spaces_used: 0,
+          notebook_spaces_limit: 3,
+          notebook_runs_limit_per_day: 25
+        }
+      }
+
+      html =
+        render_component(&PersonalFleetsLive.render/1, %{
+          account_control: RegentsWeb.Live.Session.account_control(%{}),
+          access_context: %{principal: {:human, account}},
+          account: account,
+          fleets: [fleet],
+          paired_agents: [],
+          playbook_fleet_id: "pf_9_lab",
+          seeded_sprints: %{},
+          form_name: "",
+          form_slug: "",
+          form_description: "",
+          form_error: nil,
+          status_notice: nil
+        })
+
+      doc = Floki.parse_document!(html)
+      assert Floki.find(doc, "#personal-yukon-sprint-pf_9_lab") != []
+      assert html =~ "Launch mlx.fast sprint"
+      assert Floki.find(doc, "#personal-yukon-sprint-details") != []
+      assert html =~ "/keyfleet/skills/yukon/SKILL.md"
+      assert html =~ "keyfleet_profile_join"
+      assert html =~ "keyfleet_fleets_doctor"
+      assert html =~ "what_was_tried"
     end
   end
 

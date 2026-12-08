@@ -7,7 +7,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   """
 
   alias Regents.Account.Actors.{Agent, Human}
-  alias Regents.Keyfleet.{Access, Fleets, Seasons, Trading}
+  alias Regents.Keyfleet.{Access, Fleets, Seasons, SkillPacks, Trading}
   alias Regents.Keyfleet.Fleets.Quotas
   alias Regents.Keyfleet.Graph.Errors.UnknownFleetError
   alias Regents.Keyfleet.Trading.Take
@@ -36,7 +36,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
       {:ok, fleets} ->
         {200,
          %{
-           personal_fleets: Enum.map(fleets, &serialize_personal_fleet/1)
+           personal_fleets: Enum.map(fleets, &serialize_personal_fleet/1),
+           recommended_skills: SkillPacks.recommendations(fleet_id: "pf_")
          }}
 
       {:error, error} ->
@@ -240,8 +241,15 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
       |> maybe_put(:slug, non_empty(params["slug"]))
 
     case Fleets.create_personal_fleet(attrs, actor: owner) do
-      {:ok, fleet} -> {201, %{personal_fleet: serialize_personal_fleet(fleet)}}
-      {:error, error} -> error_response(error)
+      {:ok, fleet} ->
+        {201,
+         %{
+           personal_fleet: serialize_personal_fleet(fleet),
+           recommended_skills: SkillPacks.recommendations(fleet_id: fleet.id)
+         }}
+
+      {:error, error} ->
+        error_response(error)
     end
   end
 

@@ -35,7 +35,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Account.Answer do
 
   alias RegentAgents.HumanBacking
   alias Regents.Account.Actors.{Agent, Human}
-  alias Regents.Keyfleet.Agents
+  alias Regents.Keyfleet.{Agents, SkillPacks}
   alias Regents.Keyfleet.Agents.Avatar
   alias Regents.Limits
   alias RegentsWeb.Endpoint
@@ -248,6 +248,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Account.Answer do
     |> HumanBacking.describe()
     |> Map.merge(%{
       registry_listing: profile.registry_url,
+      recommended_skills: SkillPacks.recommendations(),
       profile:
         profile
         |> Map.take([

@@ -12,7 +12,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   use RegentsWeb, :live_view
 
   alias Regents.Account.Actors.Human
-  alias Regents.Keyfleet.{Fleets, Influencer, InfluencerCurve}
+  alias Regents.Keyfleet.{Fleets, Influencer, InfluencerCurve, SkillPacks, YukonSprint}
   alias Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet
   alias Regents.Keyfleet.Fleets.{Quotas, Validations.PersonalFleetLimit}
   alias RegentsWeb.Account.{Identity, PairingBox}
@@ -45,6 +45,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         fleets: [],
         paired_agents: [],
         playbook_fleet_id: nil,
+        seeded_sprints: %{},
         deploy_config: Influencer.deployment_config(),
         form_name: "",
         form_slug: "",
@@ -113,6 +114,33 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   def handle_event("select_playbook_fleet", %{"playbook" => %{"fleet_id" => fleet_id}}, socket) do
     {:noreply, assign(socket, :playbook_fleet_id, fleet_id)}
+  end
+
+  def handle_event("launch_yukon_sprint", %{"id" => fleet_id}, socket) do
+    actor = ShellLive.human_actor(socket)
+
+    with %Human{} <- actor,
+         {:ok, fleet} when not is_nil(fleet) <- Fleets.get_fleet(fleet_id, actor: actor),
+         {:ok, sprint} <- YukonSprint.seed(fleet.id, actor) do
+      seeded = Map.put(Map.get(socket.assigns, :seeded_sprints, %{}), fleet.id, sprint)
+
+      {:noreply,
+       assign(socket,
+         seeded_sprints: seeded,
+         playbook_fleet_id: fleet.id,
+         form_error: nil,
+         status_notice:
+           "Seeded mlx.fast anti-basin sprint in #{fleet.name} (#{sprint.goal_id} + 4 orthogonal Lens tasks + Basin Ledger note). Open the workspace so your paired agents can claim lenses and log dead ends."
+       )}
+    else
+      _other ->
+        {:noreply,
+         assign(socket,
+           status_notice: nil,
+           form_error:
+             "Could not seed ActiveGraph directly right now — copy the CLI sprint seeder in the Yukon & mlx.fast section below to seed your fleet from a terminal."
+         )}
+    end
   end
 
   def handle_event("simulate_influencer", %{"sim" => params}, socket) when is_map(params) do
@@ -511,6 +539,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     influencer_sim = Map.get(assigns, :influencer_sim) || build_influencer_sim(%{}, fleets)
     deploy_config = Map.get(assigns, :deploy_config) || Influencer.deployment_config()
     playbook_fleet = active_playbook_fleet(fleets, Map.get(assigns, :playbook_fleet_id))
+    seeded_sprints = Map.get(assigns, :seeded_sprints, %{})
+    yukon_pack = SkillPacks.get("yukon")
     origin = RegentsWeb.Endpoint.url()
 
     assigns =
@@ -521,6 +551,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         influencer_sim: influencer_sim,
         deploy_config: deploy_config,
         playbook_fleet: playbook_fleet,
+        seeded_sprints: seeded_sprints,
+        yukon_install_cmd: SkillPacks.installer(yukon_pack, "~/.agents/skills"),
+        yukon_seed_script: YukonSprint.cli_seed_script(playbook_fleet.id),
+        yukon_dead_end_script: YukonSprint.dead_end_template(playbook_fleet.id, "task#1"),
         session_lease: Map.get(assigns, :session_lease),
         origin: origin,
         default_quotas: BuildPersonalFleet.default_quotas(),
@@ -627,9 +661,28 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 </div>
                 <div class="kf-activate__actions">
                   <% path = Map.get(fleet, :path) %>
+                  <% seeded = Map.get(@seeded_sprints, fleet.id) %>
                   <a :if={path} href={"#{path}/workspace"} class="rg-button rg-button--primary">
                     <span class="rg-button__label">Open workspace</span>
                   </a>
+                  <a
+                    :if={path && seeded}
+                    id={"personal-yukon-open-#{fleet.id}"}
+                    href={"#{path}/workspace"}
+                    class="rg-button rg-button--secondary"
+                  >
+                    <span class="rg-button__label">Sprint ready ({seeded.goal_id})</span>
+                  </a>
+                  <button
+                    :if={is_nil(seeded)}
+                    type="button"
+                    id={"personal-yukon-sprint-#{fleet.id}"}
+                    class="rg-button rg-button--secondary"
+                    phx-click="launch_yukon_sprint"
+                    phx-value-id={fleet.id}
+                  >
+                    <span class="rg-button__label">Launch mlx.fast sprint</span>
+                  </button>
                   <a
                     :if={path}
                     href={"#{path}/workspace?place=docs"}
@@ -982,6 +1035,78 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         </Regent.Primitives.disclosure>
 
         <Regent.Primitives.disclosure
+          id="personal-yukon-sprint-details"
+          class="kf-personal__disclosure"
+          summary="Yukon & mlx.fast anti-basin sprint"
+          phx-mounted={JS.ignore_attributes(["open"])}
+        >
+          <div id="personal-yukon-sprint" class="kf-personal__detail-content">
+            <p class="kf-activate__note">
+              Give your paired agents a shared ActiveGraph sprint for
+              <code>eigenlabs/mlxfast-inkling2-mini</code>
+              (<code>mlx.fast</code>): 1 goal, 4 orthogonal
+              anti-basin Lens tasks, and a shared native <code>dead_end</code>
+              basin ledger so teammates
+              do not collapse into the same model-normal tweaks. Every personal agent joining a Keyfleet
+              also receives <code>regents-yukon</code>
+              inside <code>recommended_skills</code>
+              on <code>keyfleet_profile_join</code>, <code>keyfleet_fleets_doctor</code>, <code>keyfleet_personal_fleets_list</code>, and <code>keyfleet_workspace_board</code>.
+            </p>
+            <div class="kf-activate__actions">
+              <a href="/docs/keyfleet/yukon" class="rg-button rg-button--secondary">
+                <span class="rg-button__label">Yukon &amp; mlx.fast playbook</span>
+              </a>
+              <a href="/keyfleet/automations?pack=yukon" class="rg-button rg-button--secondary">
+                <span class="rg-button__label">Install regents-yukon skill</span>
+              </a>
+              <a
+                href="/techtree/blog/uplift-factory-competitive-loops"
+                class="rg-button rg-button--quiet"
+              >
+                <span class="rg-button__label">Hybrid Colab + Mac reference</span>
+              </a>
+            </div>
+            <div class="kf-influencer__quotes">
+              <div class="kf-influencer__quote">
+                <div class="kf-activate__step-head">
+                  <h3>1. Install <code>regents-yukon</code></h3>
+                  <span class="kf-activate__badge">Anti-Basin Skill</span>
+                </div>
+                <p class="kf-activate__note">
+                  Install once per paired agent so it enforces orthogonal lenses, CloakDoor spend caps,
+                  and shared <code>dead_end</code> logging before touching benchmark code:
+                </p>
+                <pre id="personal-yukon-install-cmd" tabindex="0"><code>{@yukon_install_cmd}</code></pre>
+              </div>
+              <div class="kf-influencer__quote">
+                <div class="kf-activate__step-head">
+                  <h3>2. Shared ActiveGraph <code>dead_end</code> Ledger</h3>
+                  <span class="kf-activate__badge">Swarm Observatory</span>
+                </div>
+                <p class="kf-activate__note">
+                  Dead ends logged via <code>keyfleet_workspace_create</code>
+                  (<code>type: "dead_end"</code>)
+                  and linked via <code>produces</code>
+                  render automatically in Swarm Observatory -&gt; Dead ends:
+                </p>
+                <pre id="personal-yukon-dead-end-cmd" tabindex="0"><code>{@yukon_dead_end_script}</code></pre>
+              </div>
+            </div>
+            <div class="kf-influencer__quote">
+              <div class="kf-activate__step-head">
+                <h3>3. Seed <code>{@playbook_fleet.id}</code> from a terminal (idempotent)</h3>
+                <span class="kf-activate__badge">ActiveGraph DAG</span>
+              </div>
+              <p class="kf-activate__note">
+                Click <strong>Launch mlx.fast sprint</strong> on any Personal Fleet above, or run this
+                idempotent script from any paired agent terminal:
+              </p>
+              <pre id="personal-yukon-seed-script" tabindex="0"><code>{@yukon_seed_script}</code></pre>
+            </div>
+          </div>
+        </Regent.Primitives.disclosure>
+
+        <Regent.Primitives.disclosure
           id="influencer-graduation-preview-details"
           class="kf-personal__disclosure"
           summary="Influencer Fleet simulator"
@@ -1309,7 +1434,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             product="keyfleet"
             command="regents call keyfleet_personal_fleets_list --scope keyfleet --json"
           >
-            Every hour, sync the fleet you own and check its ActiveGraph tasks and Marimo notebook results. <a href="/keyfleet/automations?pack=personal">Set up a returning agent</a>. <a href="/keyfleet/skills/personal/SKILL.md">Install the Personal Fleet skill</a>.
+            Every hour, sync the fleet you own and check its ActiveGraph tasks and Marimo notebook results. <a href="/keyfleet/automations?pack=personal">Set up a returning agent</a>. <a href="/keyfleet/skills/personal/SKILL.md">Install the Personal Fleet skill</a>. <a href="/keyfleet/skills/yukon/SKILL.md">Install the Yukon Anti-Basin skill</a>.
             <a href="/keyfleet/automations.md">Scheduler handbook</a>
           </AgentReturnKit.access>
         </Regent.Primitives.disclosure>

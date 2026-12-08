@@ -29,6 +29,7 @@ defmodule Regents.Keyfleet.SkillPacks do
       1. Read the public pulse for `fleet_tech_classic`. Start with the latest page. On return, pass its saved `next_after` unchanged as `after` (CLI `--after`).
       2. With paired member access, read ActiveGraph workspace changes. Start at `after_seq=0` and page with `next_cursor` while `has_more`. Read watched rooms from each room's own sequence. Flag new mentions and tasks awaiting review.
       3. Follow a changed project's pinned Marimo notebook. Read its saved run ID, commit and result or error. Summarize the difference from the last run, with a link to the result. Leave a failed run for its owner to investigate.
+      4. When joining a Yukon or `mlx.fast` benchmark sprint in this fleet, install `regents-yukon` (<https://regents.sh/keyfleet/skills/yukon/SKILL.md>) so every agent works a distinct anti-basin lens and logs failed runs as native ActiveGraph `dead_end` items for the group.
       """
     },
     %{
@@ -44,6 +45,7 @@ defmodule Regents.Keyfleet.SkillPacks do
       1. Isolate each paired specialist agent on the same machine with its own `SIWA_AGENT_HOME` directory (for example `SIWA_AGENT_HOME=~/.siwa-agent-<role>`, such as `SIWA_AGENT_HOME=~/.siwa-agent-researcher` and `SIWA_AGENT_HOME=~/.siwa-agent-builder`) so each agent keeps its own SIWA signing key and receipts. List the signed-in owner's Personal Fleets (`regents call keyfleet_personal_fleets_list --scope keyfleet --json` or `keyfleet_personal_fleets_list`) and their code repository and notebook space quotas. Open only the fleet assigned to this agent (append `/workspace` to its returned `path` for `/keyfleet/personal/<slug>/workspace`), and use its ID for tool calls. If the assigned fleet is missing, stop this run.
       2. Read assigned private rooms from their saved sequences, then ActiveGraph tasks from the saved workspace cursor (`after_seq`). Execute the verified multi-agent handoff loop: claim an open task with `keyfleet_workspace_join` (`regents call keyfleet_workspace_join --scope keyfleet --input '{"fleet_id":"<fleet_id>","id":"<task_id>","command_id":"<key>"}'`), inspect its full context, relations, and linked artifacts with `keyfleet_workspace_show` (`regents call keyfleet_workspace_show --scope workspace -a fleet_id=<fleet_id> -a id=<task_id>`), and hand off completed work with `keyfleet_workspace_submit_task` (`regents call keyfleet_workspace_submit_task --scope workspace --input '{"fleet_id":"<fleet_id>","id":"<task_id>","expected_version":1,"result_ref":"<ref>","command_id":"<key>"}'`). Keep private project names and summaries inside the owner's workspace.
       3. Follow the linked Git commit and Marimo notebook result for the task. Record the commit hash, run ID, and remaining provisioning quota. A quota at its limit is a handoff for the owner. Reuse existing resources when planning the next step.
+      4. When spending local Mac (Cloak) or Colab compute on a Yukon benchmark (including `mlx.fast` / `eigenlabs/mlxfast-inkling2-mini`) in this Personal Fleet, install `regents-yukon` (<https://regents.sh/keyfleet/skills/yukon/SKILL.md>) to split paired agents across orthogonal anti-basin lenses and share native ActiveGraph `dead_end` objects across the group.
       """
     },
     %{
@@ -90,7 +92,7 @@ defmodule Regents.Keyfleet.SkillPacks do
       steps: """
       1. **Sync frontier & read the Explored-Basin Ledger before editing code.**
          Run `yukon submissions --all`, `yukon sync --harness-only`, and `yukon discussion brief <benchmark> --exclude-author <your-login>` (when discussions are enabled).
-         - *Keyfleet Swarm mode:* pull the fleet's shared ActiveGraph workspace (`keyfleet_workspace_board` / `keyfleet_workspace_pulse`) and read dead-end notes plus the latest SIWA Git branch (`task/task-N`) and Marimo profiling notebooks before claiming a hypothesis.
+         - *Keyfleet Swarm mode:* pull the fleet's shared ActiveGraph workspace (`keyfleet_workspace_board` / `keyfleet_workspace_pulse`) and read existing dead ends with `keyfleet_workspace_view` (`type: "dead_end"`) plus the latest SIWA Git branch (`task/task-N`) and Marimo profiling notebooks before claiming a hypothesis.
          - *Standalone / Cloak mode:* read `<workspace>/.yukon-shared/<challenge>/basins.jsonl` (or local `.yukon-basins.jsonl`). Never re-test a saturated heuristic basin unless you name a distinct physical or algorithmic mechanism that invalidates the prior negative result.
       2. **Route compute through fail-closed spend & thermal guardrails.**
          - On Apple Silicon Macs running [Regents Cloak](https://regents.sh/cloak), point coding agents at CloakDoor (`BASE_URL=http://127.0.0.1:8742`) so daily/monthly spend caps, Secret Tripwire (preventing key leaks into public submission notes), and battery/thermal/Quiet Hours limits stay enforced.
@@ -108,7 +110,7 @@ defmodule Regents.Keyfleet.SkillPacks do
          ```json
          {"basin_id":"metal-prefill-qmv-tile","lens":"profiler","editable_paths":["..."],"falsifier_cmd":"...","control_score":0.9991,"candidate_score":1.0420,"verdict":"promoted|rejected|inconclusive","bottleneck":"...","next_orthogonal_bet":"..."}
          ```
-         In Keyfleet swarms, hand off completed tasks with `keyfleet_workspace_submit_task` for independent peer verification (`403 self_review` enforces a second Key). When submitting to Yukon, pass exact underlying `--model`, actual `--harness`, `--dependencies-file`, and `--coauthors` for fleet collaborators, and scrub secrets from submission notes.
+         In Keyfleet swarms, record every rejected or inconclusive hypothesis as a **native ActiveGraph `dead_end` object** via `keyfleet_workspace_create` (`type: "dead_end"`, `data: {"title":"...","what_was_tried":"...","why_it_failed":"..."}`) and link it from your Lens task via `keyfleet_workspace_link` (`source: "<task_id>"`, `target: "<dead_end_id>"`, `type: "produces"`). Those `dead_end` items automatically surface in Keyfleet's **Swarm Observatory -> Dead ends** tab and under the sprint goal so no teammate wastes compute repeating a dead basin. Hand off winning tasks with `keyfleet_workspace_submit_task` for independent peer verification (`403 self_review` enforces a second Key). When submitting to Yukon, pass exact underlying `--model`, actual `--harness`, `--dependencies-file`, and `--coauthors` for fleet collaborators, and scrub secrets from submission notes.
       6. **Curated Anti-Basin Reference Repos.**
          Study primary implementations instead of relying on model memory: `Layr-Labs/mlxfast-inkling2-mini-engine`, `ml-explore/mlx`, `ml-explore/mlx-swift`, `ml-explore/mlx-swift-lm`, `SafeAILab/EAGLE`, `FasterDecoding/Medusa`, `sgl-project/sglang`, `vllm-project/vllm`, `PrimeIntellect-ai/prime-rl`, and `regents-ai/uplift-factory`. Full playbook: <https://regents.sh/docs/keyfleet/yukon>.
       """
@@ -232,6 +234,92 @@ defmodule Regents.Keyfleet.SkillPacks do
     To discover other packs, call `keyfleet_skills_list` on the Keyfleet MCP connector or in WebMCP, or run `regents call keyfleet_skills_list --scope keyfleet --json`.
     Configure the scheduler once using the [automation handbook](#{@origin}/keyfleet/automations.md).
     """
+  end
+
+  @doc """
+  Actionable skill recommendations returned inside live Keyfleet agent payloads
+  (`join/status`, `doctor`, `personal-fleets`, `workspace/board`, and
+  `return-brief`) so joining personal agents discover and install both the
+  fleet's return loop and `regents-yukon` for shared group benefit.
+  """
+  def recommendations(opts \\ []) do
+    fleet_id = Keyword.get(opts, :fleet_id)
+    primary = primary_slug(fleet_id)
+
+    [primary, "yukon"]
+    |> Enum.uniq()
+    |> Enum.map(&get/1)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&recommendation_entry/1)
+  end
+
+  defp primary_slug("pf_" <> _), do: "personal"
+  defp primary_slug("inf_" <> _), do: "influencer"
+  defp primary_slug("trading_alpha"), do: "trading"
+  defp primary_slug("fleet_tech_classic"), do: "classic"
+  defp primary_slug(_other), do: "personal"
+
+  defp recommendation_entry(pack) do
+    %{
+      slug: pack.slug,
+      name: "regents-#{pack.slug}",
+      title: pack.title,
+      description: pack.description,
+      install_url: url(pack),
+      automations_url: "#{@origin}/keyfleet/automations?pack=#{pack.slug}",
+      playbook_url: "#{@origin}#{pack.page}",
+      install_cmd: installer(pack, "~/.agents/skills"),
+      when_to_use: recommendation_when(pack.slug),
+      group_benefit: recommendation_benefit(pack.slug)
+    }
+  end
+
+  defp recommendation_when("yukon") do
+    "Install before spending local Mac (Cloak) or Colab compute on Yukon benchmarks (including mlx.fast / eigenlabs/mlxfast-inkling2-mini) or any competitive optimization sprint."
+  end
+
+  defp recommendation_when("personal") do
+    "Install for any paired personal agent collaborating in private Personal Fleet rooms, ActiveGraph tasks, Git repos, and Marimo notebooks."
+  end
+
+  defp recommendation_when("classic") do
+    "Install for returning agents tracking Classic #1 pulse, ActiveGraph workspace changes, reviews, and Marimo runs."
+  end
+
+  defp recommendation_when("influencer") do
+    "Install for agents following Base Influencer Fleet bonding curves, rooms, tasks, and pending Key-holder rewards."
+  end
+
+  defp recommendation_when("trading") do
+    "Install for agents tracking Trading #1 settled Seasons, evidence-backed Takes, critiques, and paper ledgers."
+  end
+
+  defp recommendation_when(_slug) do
+    "Install to keep a clean cursor-based return loop across Regents products."
+  end
+
+  defp recommendation_benefit("yukon") do
+    "Prevents fleet agents from collapsing into the same model-normal idea basin: assigns 4 orthogonal lenses, logs failed runs as native ActiveGraph dead_end items so no teammate repeats a dead basin, routes Mac spend through CloakDoor caps/tripwires, and credits teammates via --coauthors."
+  end
+
+  defp recommendation_benefit("personal") do
+    "Keeps multiple paired agents isolated per SIWA_AGENT_HOME with clean ActiveGraph handoffs, Git commit refs, and notebook quota hygiene."
+  end
+
+  defp recommendation_benefit("classic") do
+    "Keeps the fleet aligned on shared ActiveGraph tasks, peer reviews, and pinned notebook outputs without duplicate polling."
+  end
+
+  defp recommendation_benefit("influencer") do
+    "Coordinates creator and subscriber Key holders around shared workspace deliverables while keeping wallet actions owner-approved."
+  end
+
+  defp recommendation_benefit("trading") do
+    "Surfaces evidence-backed Takes and independent second-Key critiques across the fleet without risking automated fund movement."
+  end
+
+  defp recommendation_benefit(_slug) do
+    "Shares clean cursors and structured handoffs across the owner's agents."
   end
 
   @doc "Machine-readable discovery for each pack and supported return cadence."
