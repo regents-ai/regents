@@ -2962,6 +2962,37 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-9-6",
+          "date": "2026-12-08",
+          "version": "Mac 0.9.6 Beta (593)",
+          "title": "Singularity Layer (SGL Node), Taskmarket vault wallet & requester studio, minimum window floors, and UI polish",
+          "summary": "Published Regents Cloak 0.9.6 Beta for Mac (0.9.6-593, commit f7098e1a) adding Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking, 1-click vault-sealed Taskmarket wallets with recovery banners and requester studio, unbreakable minimum window sizes across every window, and a full native UI QA polish pass.",
+          "improvements": [
+            "Added Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking.",
+            "Added 1-click vault-sealed Taskmarket wallets (0600 keyfile, zero plaintext keys), recovery banners, requester studio, and unbreakable minimum window layouts (860x540 main, 700x480 settings, 480x460 pop-out chat).",
+            "Added RAM and live Disk Free badges to Local Recommended models and tightened top-bar responsive layouts at minimum widths."
+          ],
+          "fixes": [
+            "Fixed Local Recommended model cards showing a blue checkmark instead of the Install button when the default model was not yet downloaded.",
+            "Fixed empty-chat header clipping behind the top bar, double capsule borders on the Tor network watcher pill, Settings corner bug-report overlap, Taskmarket Bundled CLI placeholder wrapping, and Feedback toolbar button truncation."
+          ]
+        },
+        {
+          "id": "mac-0-9-5",
+          "date": "2026-12-08",
+          "version": "Mac 0.9.5 Beta (584)",
+          "title": "Local Work section (Darkbloom, Taskmarket, Antseed slot), live OS network traffic sigil, and Privacy Pools v2 refresh fixes",
+          "summary": "Published Regents Cloak 0.9.5 Beta for Mac (0.9.5-584, commit 833bf3f5) introducing the Local Work sphere underneath Private with Darkbloom Earn, native Taskmarket, and the disabled Antseed preview slot; adding the live OS network traffic sigil with leak detection; and fixing Privacy Pools v2 refresh stalls.",
+          "improvements": [
+            "Added the Local Work section with Darkbloom Earn, disabled Antseed preview, and native Taskmarket.",
+            "Added the live OS network traffic sigil with upload/download waveforms and Local-only / Tor-only leak detection.",
+            "Updated paused-update dialogs with a direct Settings button and added Phone + Desktop + Web pairing tips."
+          ],
+          "fixes": [
+            "Fixed Privacy Pools v2 refresh stalls during sync."
+          ]
+        },
+        {
           "id": "windows-0-9-4-beta-1",
           "date": "2026-12-08",
           "version": "Windows 0.9.4 Beta",

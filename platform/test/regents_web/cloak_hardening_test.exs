@@ -580,13 +580,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert body["private_write_available"] == true
     end
 
-    test "GET /changelog/cloak serves Windows 0.9.4 Beta, Linux 0.9.4 Beta, Mac 0.9.4 Beta (570), Linux 0.9.1 Beta, Windows 0.9.1 Beta, Mac 0.9.3 Beta (553), Mac 0.9.2 Beta (548), Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
+    test "GET /changelog/cloak serves Mac 0.9.6 Beta (593), Mac 0.9.5 Beta (584), Windows 0.9.4 Beta, Linux 0.9.4 Beta, Mac 0.9.4 Beta (570), Linux 0.9.1 Beta, Windows 0.9.1 Beta, Mac 0.9.3 Beta (553), Mac 0.9.2 Beta (548), Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
       html_conn =
         conn(:get, "/changelog/cloak")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.9.6 Beta (593)"
+      assert html_conn.resp_body =~ "Mac 0.9.5 Beta (584)"
       assert html_conn.resp_body =~ "Windows 0.9.4 Beta"
       assert html_conn.resp_body =~ "Linux 0.9.4 Beta"
       assert html_conn.resp_body =~ "Mac 0.9.4 Beta (570)"
@@ -607,6 +609,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.9.6 Beta (593)"
+      assert md_conn.resp_body =~ "Mac 0.9.5 Beta (584)"
       assert md_conn.resp_body =~ "Windows 0.9.4 Beta"
       assert md_conn.resp_body =~ "Linux 0.9.4 Beta"
       assert md_conn.resp_body =~ "Mac 0.9.4 Beta (570)"
@@ -621,12 +625,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.9.4-570 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.9.6-593 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.9.4-570"
+      assert rel.tag == "0.9.6-593"
 
       assert rel.dmg_sha256 ==
-               "daf5d6641a40d38f5671f22e2d66988358a45041ba22a3da85aeeb7113551682"
+               "abc16595eda23092b98117cf1781059cc1e9d0b949759d6f91810d647dab9b10"
 
       conn =
         conn(:get, "/server.json")

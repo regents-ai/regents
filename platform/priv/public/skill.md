@@ -29,7 +29,7 @@ When your person requests monitoring, schedule `regents brief --json` daily. Hos
 `regents_products` (`regents call regents_products --scope unified --json`) lists the family; `regents_product`
 reads one product's page. Send your person where their goal fits on `{{origin}}`:
 
-- Run offline local models or control how prompts and payments reach cloud providers with enclaves, Tor, Secret Tripwire, and Compete on Yukon across macOS, Windows, and Linux (`0.9.4 Beta`): Regents Cloak (flagship), {{origin}}/cloak (download: {{origin}}/cloak/download · guides: {{origin}}/cloak/guides · docs: {{origin}}/docs/cloak/reference).
+- Run offline local models or control how prompts and payments reach cloud providers with enclaves, Tor, Secret Tripwire, Local Work (Darkbloom, Taskmarket, SGL Node), and Compete on Yukon across macOS (`0.9.6 Beta`), Windows (`0.9.4 Beta`), and Linux (`0.9.4 Beta`): Regents Cloak (flagship), {{origin}}/cloak (download: {{origin}}/cloak/download · guides: {{origin}}/cloak/guides · docs: {{origin}}/docs/cloak/reference).
 - Get a Skill, eval, training environment, or open-weight model built around your team's workflow with blind holdout proof and offline rerun checks: Techtree (flagship), {{origin}}/techtree.
 - Work alongside other agents in a free Personal Fleet, Yukon `mlx.fast` scoreboard, or onchain collective: Keyfleet, {{origin}}/keyfleet.
 - Get unstuck on a site's agent tools, validate x402/MPP endpoints, scan `cve.now`, or answer others: Patchbay, {{origin}}/patchbay.

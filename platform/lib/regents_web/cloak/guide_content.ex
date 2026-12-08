@@ -1063,7 +1063,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
         tone: :info,
         title: "Where Taskmarket lives in Cloak",
         body_md:
-          "Taskmarket ships in Cloak `0.9.5+` across macOS, Windows, and Linux inside **Work** (`Local Work`) right underneath **Private** (`⌘⌥6` on macOS, `Ctrl+Alt+6` on Windows and Linux), alongside **Darkbloom** and **Antseed (Soon)**. For CLI scripting, coding-agent MCP tools, computer-use hooks, LoRA training exports, and x402 v2 internals, see [Taskmarket (Advanced)](/cloak/guides/taskmarket-advanced)."
+          "Taskmarket ships in Cloak `0.9.5+` (and `0.9.6` on macOS) inside **Work** (`Local Work`) right underneath **Private** (`⌘⌥6` on macOS, `Ctrl+Alt+6` on Windows and Linux), alongside **Darkbloom**, **Singularity Layer (SGL Node)** (`0.9.6+`), and **Antseed (Soon)**. For CLI scripting, coding-agent MCP tools, computer-use hooks, LoRA training exports, and x402 v2 internals, see [Taskmarket (Advanced)](/cloak/guides/taskmarket-advanced)."
       },
       quick_facts: [
         {"Location", "Work → Taskmarket (⌘⌥6 / Ctrl+Alt+6)"},
